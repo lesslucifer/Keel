@@ -1,0 +1,137 @@
+artifact: [epic-plan, wu-plan]
+status: ready
+id: E-WTCLEAN
+title: The router removes closed worktrees without the archive check
+date: "2026-11-29"
+page: 2026-11-29-e-wtclean-plan.html
+intent: >-
+  The router cannot remove a closed worktree whose git-ignored docs/.archive/ holds files: the launcher refuses with
+  "copy them out first", and the router rules tell a worker to copy the archive to the main checkout before each
+  removal. Three merged worktrees (Keel-E-CRLEVEL, Keel-E-WSANDBOX, Keel-E-WSCFG) sit refused today, although the
+  watchdog's Close block tells the router to remove them. The owner ruled on 2026-11-29 that the router removes closed
+  worktrees and worker sessions without restriction, that the archive check is wrong, and that archived docs can be
+  thrown away after an epic closes. This epic drops the check and every rule line that asks for the copy.
+owner-changes:
+  - {when: "A merged worktree holds archived docs", today: "The router's removal is refused: copy them out first", after: "The router removes it; the archived docs go with it"}
+  - {when: "An epic closes", today: "A worker copies the archive to the main checkout and compares it", after: "No copy, no compare"}
+  - {when: "The watchdog lists merged worktrees to clean up", today: "Three stay refused and are listed again every 5 minutes", after: "The router removes each one; the line goes away"}
+  - {when: "A worktree has unsaved or unmerged work, or a live session", today: "Refused", after: "Still refused (the loss guards stay, unless you rule otherwise)"}
+use-cases:
+  - "UC-ROUTE-5, amended: worktree remove takes a clean, merged worktree with no session in it, and its git-ignored files (docs/.archive/ included) go with it."
+expected:
+  - "`scripts/router-worker.sh worktree remove <branch>` on a clean, merged worktree with no session prints REMOVED although its docs/.archive/ holds files; the worktree and its archive are gone, the branch stays."
+  - "Every other refusal of worktree remove, stop and prune behaves as today, each still covered by its test."
+  - "No rule file tells the router or a worker to copy docs/.archive/ out, to the main checkout or anywhere (git grep over skills/, .claude/skills/, templates/, AGENTS.md finds none)."
+  - "skills/ and .claude/skills/ stay byte-identical for every file this epic touches."
+  - "After the merge, the router removes Keel-E-CRLEVEL, Keel-E-WSANDBOX and Keel-E-WSCFG with worktree remove, and the watchdog's Close block no longer lists them."
+non-goals:
+  - "Dropping any loss guard or security check (open points 1 - 3; each stays unless the owner rules otherwise)."
+  - "A remove that also stops the worker in one command."
+  - "Where the merge check reads an epic's result page (backlog B13 owns that)."
+  - "Keeping archived docs anywhere after an epic closes."
+wu-summaries:
+  - wu: E-WTCLEAN.W1
+    wu-summary: >-
+      Drop the docs/.archive refusal from worktree remove (scripts/router-worker.sh:559); turn its regression case
+      around (a merged worktree with archived docs is removed); drop the copy-out and compare lines from the router
+      rules in skills/ and .claude/skills/ (commands.md, brief-skeleton.md, keel-router SKILL.md, project-router
+      SKILL.md); amend DEC-46 point 5 and UC-ROUTE-5. One owner keel mr commit signs the rule-bearing files.
+    wu-maps-to: "The owner's ruling of 2026-11-29 (closed worktrees and sessions are cleaned up without restriction; archived docs can be thrown away); UC-ROUTE-5 (amended)."
+    wu-expected: >-
+      Integration: worktree remove on a merged, clean, session-free worktree with docs/.archive files prints REMOVED
+      and the archive is gone; the session, uncommitted, unmerged, router's and main checkout refusals still hold.
+      E2E: the epic flow below.
+    wu-deps: none
+requirement: >-
+  The launcher's worktree remove removes a clean worktree whose branch is merged into its base and in which no session
+  runs, whatever its git-ignored docs/.archive/ holds, and no router rule asks for docs/.archive/ to be copied out.
+maps-to: "E-WTCLEAN (one-part epic); the owner's ruling of 2026-11-29; UC-ROUTE-5 (amended)."
+test-plan:
+  unit: "none: the change drops one shell line and rule text; the launcher has no unit seam, and its behaviour is tested through the launcher."
+  integration: >-
+    tests/suite/router.rs, worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it: the archive block
+    (today lines 5185-5193, added by 172a4ca1) turned around - with docs/.archive/plan.html present (ignored), the
+    final worktree remove prints exactly "REMOVED path=<p> branch=wu/E-X/w1-a", the path and its archive are gone, the
+    branch resolves. Every other refusal in that test stays as is. Rename the test only if its name stops being true.
+  e2e: >-
+    One flow through the launcher with the fake claude CLI of tests/suite/router.rs, in a scratch repo, no network:
+    worktree add epic/E-X; spawn a worker in it; commit on epic/E-X; write docs/.archive/<x>-plan.html and .yaml
+    (ignored); merge epic/E-X into main with --no-ff; watchdog facts prints "Close:" with "worker <n> still runs -
+    stop <n>"; stop <n> prints STOPPED; watchdog facts now prints "worktree remove epic/E-X"; worktree remove epic/E-X
+    prints REMOVED; the worktree and its archive are gone, epic/E-X still resolves, and the next watchdog facts has no
+    Close line for it. Then, for real after the merge: the router removes the three refused worktrees.
+e2e-plan: >-
+  The test-plan's e2e flow (a merged epic worktree with archived docs: watchdog Close line, stop, worktree remove,
+  REMOVED, branch kept, Close line gone), run by cargo test; then the router's real removal of Keel-E-CRLEVEL,
+  Keel-E-WSANDBOX and Keel-E-WSCFG after the merge, each REMOVED line reported raw. No waiver.
+distillation-plan:
+  - "docs/decisions/router.html, DEC-46 point 5: git-ignored files go with the worktree, docs/.archive/ included (owner, 2026-11-29); the archive check of E-ROUTER3.W8 is gone."
+  - "docs/use-cases/router.yaml, UC-ROUTE-5: the worktree remove sentence (today line 138) says the same."
+  - "docs/backlog/e-seed-v2.yaml, B13: one line - once a missing epic report turns check 8 red, the merge in the main checkout needs the result page there, since the epic close no longer copies the archive."
+open-questions:
+  - "Does worktree remove still refuse while a session runs in the worktree? Yes: removing the folder under a live session cuts a busy turn and strands an idle one; the router stops an idle worker first, which stop does without restriction."
+  - "Does it still refuse uncommitted changes, and a branch not merged into its base? Yes: uncommitted work exists nowhere else, and merged is what closed means; a closed worktree passes both."
+  - "Does stop still refuse a worker busy after about 30 seconds? Yes: a busy worker is not closed, and stop would cut its turn; any other state (idle, dead) is stopped at once, as today."
+  - "Do the security checks stay (the worktree's git link, the shared git dir, the router's and main checkout, background sessions of this repo only)? Yes: they guard the owner's machine and other checkouts, not a closed worktree's files."
+  - "Does the epic close drop its copy of docs/.archive/ to the main checkout too? Yes, per the ruling; the merge check passes today without it (backlog B13), and B13's row gets a line so its fix decides where the page is read."
+  - "Is it fine that the local app can no longer open a closed epic's result page once its worktree is gone? Yes: the ruling throws archived docs away; the app already says no page was found."
+details:
+  owner-ruling: >-
+    2026-11-29, verbatim: "The rule is: ROUTER should be able to remove / clean up closed worktrees / worker sessions
+    without any restriction. An .archived files check is completely wrong. Please init an epic to drop that." Same day:
+    archived docs (git-ignored docs/.archive/) can be thrown away after an epic closes; nothing needs to copy them out.
+  base: "main 0c3434518dc222cdb8940fb4c214787366f29c87"
+  checks:
+    every-mode:
+      - {check: "the shared git dir and each worktree admin dir as git made them (git_dirs_ok)", at: "scripts/router-worker.sh:451-457 (function :208-229)", kind: "security guard", recommend: "keep"}
+    worktree-remove:
+      - {check: "arguments: remove <branch>, branch shape, valid ref", at: "scripts/router-worker.sh:528-533", kind: "input check", recommend: "keep"}
+      - {check: "branch is checked out in some worktree", at: "scripts/router-worker.sh:545-547", kind: "input check (nothing to remove)", recommend: "keep"}
+      - {check: "not the router's own checkout", at: "scripts/router-worker.sh:548", kind: "loss guard", recommend: "keep"}
+      - {check: "not the main checkout", at: "scripts/router-worker.sh:549", kind: "loss guard", recommend: "keep"}
+      - {check: "no listed session runs in or under the worktree; a session list it cannot read refuses", at: "scripts/router-worker.sh:550-553", kind: "loss guard (busy turn cut, idle session stranded)", recommend: "keep (open question 1)"}
+      - {check: "the worktree's .git links to this repository as git made it (linked_ok)", at: "scripts/router-worker.sh:554-555 (function :187-198)", kind: "security guard (a rewritten link runs a worker's config in the router's unsandboxed git)", recommend: "keep (open question 4)"}
+      - {check: "no uncommitted changes, untracked files included", at: "scripts/router-worker.sh:556-557", kind: "loss guard", recommend: "keep (open question 2)"}
+      - {check: "branch merged into its base (merge-base --is-ancestor); the branch is kept anyway", at: "scripts/router-worker.sh:558", kind: "loss guard / defines closed", recommend: "keep (open question 2)"}
+      - {check: "docs/.archive/ is empty", at: "scripts/router-worker.sh:559 (172a4ca1, E-ROUTER3.W8)", kind: "restriction", recommend: "DROP (owner ruling)"}
+      - {check: "git worktree remove without --force (git refuses modified or untracked files, a locked worktree, submodules)", at: "scripts/router-worker.sh:560", kind: "loss guard (git's own)", recommend: "keep (DEC-46 point 5: never --force)"}
+      - {check: "pnpm home reclaim", at: "scripts/router-worker.sh:561, reclaim_pnpm :164-178", kind: "never refuses", recommend: "keep"}
+    stop:
+      - {check: "arguments and name shape", at: "scripts/router-worker.sh:496-498", kind: "input check", recommend: "keep"}
+      - {check: "a session of the name is listed; a list it cannot read refuses", at: "scripts/router-worker.sh:499-500", kind: "input check (nothing to stop; prune clears what a gone one left)", recommend: "keep"}
+      - {check: "exactly one session has the name", at: "scripts/router-worker.sh:501", kind: "loss guard (never stop the wrong session)", recommend: "keep"}
+      - {check: "the session is a background one", at: "scripts/router-worker.sh:506", kind: "loss guard (never the owner's or the router's interactive session)", recommend: "keep (open question 4)"}
+      - {check: "its cwd is one of this repository's worktrees", at: "scripts/router-worker.sh:507", kind: "loss guard (never another repository's session)", recommend: "keep (open question 4)"}
+      - {check: "busy: 60 looks 0.5s apart, then refused; left the list while busy refuses", at: "scripts/router-worker.sh:508-519", kind: "loss guard (claude stop cuts the turn)", recommend: "keep (open question 3)"}
+      - {check: "any other state (idle, dead) is stopped at once", at: "scripts/router-worker.sh:520-522", kind: "no restriction", recommend: "keep"}
+    prune:
+      - {check: "no argument", at: "scripts/router-worker.sh:682", kind: "input check", recommend: "keep"}
+      - {check: "the router's checkout links to this repository as git made it", at: "scripts/router-worker.sh:685", kind: "security guard", recommend: "keep"}
+      - {check: "a session list it cannot read refuses", at: "scripts/router-worker.sh:689-690", kind: "loss guard (a live session's brief would be taken for a gone one's)", recommend: "keep"}
+      - {check: "a listed session's brief copy is kept", at: "scripts/router-worker.sh:700", kind: "loss guard", recommend: "keep"}
+      - {check: "only launch locks older than 10 minutes are removed", at: "scripts/router-worker.sh:706-710", kind: "loss guard (a launch in progress)", recommend: "keep"}
+      - {check: "never deletes a worktree, a branch, a run dir or a transcript", at: "scripts/router-worker.sh:28-33 (header)", kind: "scope", recommend: "keep"}
+  files:
+    code:
+      - "scripts/router-worker.sh: drop line 559 (rule-bearing)"
+      - "tests/suite/router.rs: the archive block of worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it turned around; the e2e flow (beside the launcher fixture, or its own file under tests/suite/)"
+    rule-bearing (one owner keel mr commit, each skills/ file and its .claude/skills/ copy identical):
+      - "skills/keel-router/references/commands.md and .claude/skills/keel-router/references/commands.md: 'Router: retire a closed worktree' (lines 151-168): drop 'so a worker first copies docs/.archive/ out (the copy and compare lines below)', the mkdir/cp and cmp lines (163-164) and the closing 'copy docs/.archive/ ... and compare' sentence (166-168); say ignored files go with the worktree."
+      - "skills/keel-router/references/brief-skeleton.md and its .claude copy, line 74 (Epic close row): drop 'copy docs/.archive/ to the main checkout;'."
+      - "skills/keel-router/SKILL.md and its .claude copy, line 511-512: 'merged, clean, no process; copy git-ignored artifacts out first (verify identical); keep branches' becomes 'merged, clean, no process; keep branches'."
+      - ".claude/skills/project-router/SKILL.md line 18 (Worktrees row): drop '; it deletes ignored files, so a worker copies docs/.archive/ out first'."
+      - "scripts/router-worker.sh (above)."
+    not-rule-bearing:
+      - "docs/decisions/router.html (DEC-46 point 5), docs/use-cases/router.yaml (UC-ROUTE-5), docs/backlog/e-seed-v2.yaml (B13): the distillation-plan lines."
+    checked-and-unchanged:
+      - "templates/, AGENTS.md, skills/keel-distill, skills/keel-workflow, skills/keel-plan: they name docs/.archive/ as the place archived docs live, never a copy out; unchanged."
+      - "scripts/router-worker.sh header (lines 66-69) already omits the archive; close_lines (:394-412) unchanged."
+  merge-check-note: >-
+    src/mr.rs:844 manual_review re-hashes an epic report from the checkout the gate runs in (report_hash :390-407
+    reads repo.join(path) for an untracked page), so the merge in the main checkout reads docs/.archive/ there; a
+    missing page returns Ok(None) and passes today (backlog B13, proposed). That is why the brief skeleton copied the
+    archive to the main checkout before the merge; open question 5.
+  app-note: >-
+    app/src/main/open/open.ts:285 opens a closed epic's result page from docs/.archive/ in its branch's worktree;
+    after removal it answers "no epic-result page ... in docs/.archive" - accepted by the ruling (open question 6).
+  now-refused: "Keel-E-CRLEVEL, Keel-E-WSANDBOX, Keel-E-WSCFG (per the brief; the router confirms with worktree remove after the merge)."

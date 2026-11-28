@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-WTCLEAN epic plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-WTCLEAN · The router removes closed worktrees without the archive check</h1>
+      <p>A one-part epic plan, from your ruling of 29 November.</p>
+      <div class="meta">T3 · epic plan · its data file, 2026-11-29-e-wtclean-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The router cannot remove a closed worktree when its archive folder holds files. The tool refuses and says "copy them out first". The rules also tell a worker to copy the archive to the main folder at every epic close. Three merged worktrees sit refused today, and the watchdog lists them again every 5 minutes. You ruled that closed worktrees and idle workers are cleaned up without restriction, and that archived docs can be thrown away.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>A merged worktree holds archived docs</td><td>Removal refused</td><td>Removed; the archive goes with it</td></tr>
+    <tr><td>An epic closes</td><td>A worker copies the archive out and compares it</td><td>No copy</td></tr>
+    <tr><td>The watchdog lists merged worktrees</td><td>Three stay refused</td><td>The router removes them</td></tr>
+    <tr><td>A worktree has unsaved or unmerged work, or a live session</td><td>Refused</td><td>Still refused, unless you rule otherwise</td></tr>
+  </tbody>
+</table>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Closed worktree</td><td>A work folder whose branch is merged, with nothing unsaved and no session in it.</td></tr>
+    <tr><td>Archive folder</td><td>The folder git ignores, where finished plans and reports are kept after an epic.</td></tr>
+    <tr><td>Loss guard</td><td>A refusal that stops real work being lost: unsaved files, unmerged commits, a busy session.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Drop the archive check and the copy rule"] --> M["You sign and merge"] --> R["The router removes the three worktrees"]
+</pre>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Drop the archive check</td><td>The removal no longer looks at the archive. Its old test now proves the removal works. The router rules lose the copy step. The decision and use case say archived docs go with the worktree.</td><td>Closed worktrees go in one command. You sign the rule files once.</td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<p>Every other check was listed. Each one below guards real loss or your machine, so the default keeps it.</p>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Still refuse removal while a session runs in the worktree?</td><td><b>Yes.</b> Removing the folder cuts a busy session or strands an idle one. The router stops an idle worker first, without restriction.</td></tr>
+    <tr><td>2</td><td>Still refuse unsaved changes, or a branch not merged?</td><td><b>Yes.</b> Unsaved work exists nowhere else. Merged is what closed means.</td></tr>
+    <tr><td>3</td><td>Still refuse to stop a worker that stays busy?</td><td><b>Yes.</b> A busy worker is not closed, and stopping it cuts its turn. Idle or dead workers stop at once, as today.</td></tr>
+    <tr><td>4</td><td>Keep the security checks?</td><td><b>Yes.</b> They protect your machine, the main folder and the router's folder, not a closed worktree's files.</td></tr>
+    <tr><td>5</td><td>Drop the archive copy at epic close too?</td><td><b>Yes</b>, per your ruling. The merge check passes without it today. Backlog row B13, which may change that, gets a note.</td></tr>
+    <tr><td>6</td><td>Accept that the app cannot open a closed epic's report once its worktree is gone?</td><td><b>Yes.</b> The report is thrown away by your ruling. The app already says "no page".</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>A merged, clean worktree with archived docs is removed, and its branch stays.</li>
+  <li>Every other refusal still holds, each with its test.</li>
+  <li>No rule tells anyone to copy the archive out.</li>
+  <li>After the merge, the router removes the three refused worktrees, and the watchdog stops listing them.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>Dropping any loss guard, unless you rule so above.</li>
+  <li>One command that stops a worker and removes its worktree.</li>
+  <li>Where the merge check reads an epic's report (B13).</li>
+</ul>
+<p>For agents: the data file holds the full checks table with lines, the files, the tests and the end-to-end flow.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true });
+  </script>
+</body>
+</html>
