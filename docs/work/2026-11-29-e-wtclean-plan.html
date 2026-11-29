@@ -8,34 +8,43 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-WTCLEAN · The router removes closed worktrees without the archive check</h1>
-      <p>An epic plan from your ruling and your comment of 29 November.</p>
-      <div class="meta">Draft v2 · 2026-11-29 · Keel · T3 epic plan · its data file, 2026-11-29-e-wtclean-plan.yaml, sits beside this page</div>
+      <h1>E-WTCLEAN · The router cleans up closed worktrees and stuck sessions by a checked override</h1>
+      <p>A one-part epic plan, from your rulings of 29 November.</p>
+      <div class="meta">Draft v3 · 2026-11-29 · Keel · T3 epic plan · its data file, 2026-11-29-e-wtclean-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">The router cannot remove a closed worktree when its archive folder holds files. The tool refuses and says "copy them out first". The rules also tell a worker to copy the archive to the main folder at every epic close. Three merged worktrees sit refused today, and the watchdog lists them again every 5 minutes. You ruled that the archive check is wrong and archived docs can be thrown away.</p>
-<p data-c="problem-2">You also ruled that the other refusals are for the router to judge, not for the tool to enforce. The router leaves a worktree alone when a router runs in it, when it holds unsaved work, or when its work is not merged. It acts anyway only once it has made sure that is harmless. When it cannot decide, it asks you.</p>
+<p data-c="problem">The router cannot remove a closed worktree when its archive folder holds files, and the rules ask for a copy first. Three merged worktrees sit refused. You ruled that the archive check goes. The other refusals stay, but they become the router's call: each one says what it saw and what to check, and the router acts only after confirming every check. When it cannot confirm one, it asks you.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>A merged worktree holds archived docs</td><td>Removal refused</td><td>Removed; the archive goes with it</td></tr>
-    <tr><td>An epic closes</td><td>A worker copies the archive out and compares it</td><td>No copy</td></tr>
-    <tr><td>The watchdog lists merged worktrees</td><td>Three stay refused</td><td>The router removes them</td></tr>
-    <tr><td>A session is stuck, or a worktree has unsaved or unmerged work</td><td>The tool refuses; only you can act</td><td>The router acts only when sure it is harmless, else asks you</td></tr>
+    <tr><td>A merged worktree holds archived docs</td><td>Removal refused</td><td>Removed with its archive</td></tr>
+    <tr><td>An epic closes</td><td>A worker copies the archive out</td><td>No copy</td></tr>
+    <tr><td>A session is stuck, or a worktree has unsaved or unmerged work</td><td>Only you can act</td><td>The router acts after a checklist, or asks you</td></tr>
+    <tr><td>The review</td><td>One per part, then one per epic</td><td>Epic review only; you waive the part's at sign-off</td></tr>
   </tbody>
 </table>
+
+<h2 id="example">Example: a stuck worker in a merged worktree</h2>
+<ol data-c="example">
+  <li>The router asks to stop the worker. Refused: it is busy.</li>
+  <li>The refusal lists what it saw, the two checks (its report arrived; it has been quiet 15 minutes), a short code and the exact command to override.</li>
+  <li>The router checks both. Both hold, so it sends that command with the code and both checks.</li>
+  <li>The worker stops. Removing the worktree is refused: one scratch file is unsaved.</li>
+  <li>Same again: one check, confirmed, removed.</li>
+  <li>Had a check failed, or had a router run there, it would have asked you.</li>
+</ol>
 
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Closed worktree</td><td>A work folder whose branch is merged, with nothing unsaved and no session in it.</td></tr>
-    <tr><td>Archive folder</td><td>The folder git ignores, where finished plans and reports are kept after an epic.</td></tr>
-    <tr><td>Stuck session</td><td>A worker that finished its job but still shows as busy.</td></tr>
+    <tr><td>Override</td><td>The refused command again, plus the refusal's code and every check it listed.</td></tr>
+    <tr><td>Code</td><td>A short tag of what the refusal saw. If anything changes, the old code stops working.</td></tr>
+    <tr><td>Stuck session</td><td>A worker that finished but still shows as busy.</td></tr>
   </tbody>
 </table>
 
@@ -43,16 +52,14 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Drop the archive check and the copy rule"] --> W2["W2 The router judges the other refusals"]
-  W1 --> R["The router removes the three worktrees"]
+  W1["W1 Archive check gone, checked override"] --> E["Epic review, you sign and merge"] --> R["The router removes the three worktrees"]
 </pre>
-<div class="caption">An arrow means "comes after". W2 waits for your answer to question 1.</div>
+<div class="caption">One part. An arrow means "comes after".</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Drop the archive check</td><td>The removal no longer looks at the archive. Its old test now proves the removal works. The router rules lose the copy step.</td><td>Closed worktrees go in one command. You sign the rule files once.</td><td>—</td></tr>
-    <tr><td>W2 · The router judges</td><td>The router rules name the three cases, the check before acting anyway, and when to ask you. The tool lets a judged action through, the way you pick.</td><td>Stuck sessions and leftover merged worktrees get cleaned up without you.</td><td>W1</td></tr>
+    <tr><td>W1 · Checked cleanup</td><td>Drops the archive check and the copy rule. Four refusals print what they saw and a checklist; an override must repeat both. The router rules say when to override and when to ask.</td><td>Closed worktrees and stuck workers cleaned up without you, on a record. You sign the rule files once.</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -60,30 +67,30 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>How does the router get past a refusal it judged harmless?</td><td><b>Your call.</b> (A) The tool drops those refusals, and the router's rule alone decides. (B) The tool keeps them and prints why, and the router passes an explicit override after its check. W2's plan waits for this; W1 goes ahead.</td></tr>
-    <tr><td>2</td><td>Which refusals can the router get past?</td><td><b>Proposed:</b> a session in the worktree, unsaved work, unmerged work, a stuck session. Never the main folder or the router's own folder.</td></tr>
-    <tr><td>3</td><td>Keep the security checks?</td><td><b>Yes.</b> They protect your machine from a tampered worktree, not a closed worktree's work.</td></tr>
-    <tr><td>4</td><td>Drop the archive copy at epic close too?</td><td><b>Yes</b>, per your ruling. The merge check passes without it today. Backlog row B13, which may change that, gets a note.</td></tr>
-    <tr><td>5</td><td>Accept that the app cannot open a closed epic's report once its worktree is gone?</td><td><b>Yes.</b> Your ruling throws the report away. The app already says "no page".</td></tr>
+    <tr><td>1</td><td>How does the router pass a refusal?</td><td><b>RULED: an explicit override</b>; the tool keeps refusing by default.</td></tr>
+    <tr><td>2–5</td><td>Which refusals; security checks; the archive copy; the app</td><td><b>RULED as proposed:</b> four refusals, never the main or router folder; security stays; no copy; the app says "no page".</td></tr>
+    <tr><td>6</td><td>How is the part reviewed?</td><td><b>RULED: waived</b>; you type the waiver at its sign-off; the epic review runs.</td></tr>
+    <tr><td>7</td><td>How does the router give the checklist?</td><td><b>The code plus every check's name.</b> The code proves it read the current facts; the names make it state each check.</td></tr>
+    <tr><td>8</td><td>Several refusals at once?</td><td><b>One override confirms them all.</b> Fewer steps, nothing passes unconfirmed.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>A merged, clean worktree with archived docs is removed, and its branch stays.</li>
-  <li>No rule tells anyone to copy the archive out.</li>
-  <li>After W1's merge, the router removes the three refused worktrees.</li>
-  <li>After W2, the router stops a stuck session and removes a merged worktree it judged harmless; the main folder is still refused.</li>
-  <li>The router rules say when it acts, and when it asks you.</li>
+  <li>A merged, clean worktree with archived docs is removed; its branch stays.</li>
+  <li>Each of the four refusals prints a block a program can read, with its checklist.</li>
+  <li>An override with a stale code or a missing check is refused.</li>
+  <li>The main folder, the router's folder and the security checks refuse every override.</li>
+  <li>After the merge, the router removes the three refused worktrees.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
-  <li>Lifting the security checks, or the main and router folder refusals.</li>
+  <li>Overriding a security check or the main or router folder.</li>
   <li>One command that stops a worker and removes its worktree.</li>
   <li>Where the merge check reads an epic's report (B13).</li>
 </ul>
-<p>For agents: the data file holds the full checks table with lines, your comment verbatim, the files, the tests and the end-to-end flow.</p>
+<p>For agents: the data file holds the block and override shapes, the checks table, your rulings verbatim, the waiver commands, the files and the tests.</p>
 
   </main>
   <script type="module">
