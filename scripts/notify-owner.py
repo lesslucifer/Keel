@@ -24,8 +24,10 @@ that cannot be written does not stop the send: one stderr line says why. `--dry-
 lines it would write and writes none.
 
 No command-line argument can choose a file, credential, chat or endpoint. The
-KEEL_NOTIFY_ENV, KEEL_NOTIFY_ACCESS, KEEL_NOTIFY_API_BASE and
-KEEL_NOTIFY_TIMEOUT variables are the test seam: a normal invocation sets none.
+KEEL_NOTIFY_ENV, KEEL_NOTIFY_ACCESS, KEEL_NOTIFY_API_BASE, KEEL_NOTIFY_TIMEOUT and
+KEEL_NOTIFY_APP_TIMEOUT variables are the test seam: a normal invocation sets none.
+KEEL_NOTIFY_APP_TIMEOUT only shortens the writer's 10 s bound (E-CHECKFAST.W4); like
+every seam variable it never reaches router-app.sh.
 """
 
 import argparse
@@ -57,7 +59,7 @@ USE_FILE = object()
 
 # The update log (E-APPLIST.W3): router-app.sh beside this file, its grammars and caps.
 APP = Path(__file__).resolve().parent / "router-app.sh"
-APP_TIMEOUT = 10
+APP_TIMEOUT = 10.0
 WU = re.compile(r"E-[A-Z0-9]{1,16}\.W[0-9]{1,3}")
 QUESTION = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
 HEADER = re.compile(r"(wu|question):(.*)")
@@ -239,7 +241,7 @@ def ended(signum, frame):
     sys.exit(128 + signum)
 
 
-def write_line(args):
+def write_line(args, app_timeout=APP_TIMEOUT):
     """Run router-app.sh with args (no shell string), in a session of its own; its line number, or None and why.
 
     That session no longer hears a signal sent to ours, so while it runs a TERM or HUP to the sender
@@ -264,10 +266,10 @@ def write_line(args):
         except OSError as error:
             return None, f"cannot run /bin/sh: {error.strerror or error.__class__.__name__}"
         try:
-            out, err = child.communicate(timeout=APP_TIMEOUT)
+            out, err = child.communicate(timeout=app_timeout)
         except subprocess.TimeoutExpired:
             stop(child)
-            return None, f"router-app.sh did not answer within {APP_TIMEOUT} s"
+            return None, f"router-app.sh did not answer within {app_timeout:g} s"
         except BaseException:
             stop(child)
             raise
@@ -282,17 +284,17 @@ def write_line(args):
     return (match.group(1) if match else "?"), None
 
 
-def write_lines(parsed):
+def write_lines(parsed, app_timeout=APP_TIMEOUT):
     """The question line, then the alert line; the alert's number, or None. Each failure is one stderr line."""
     if not APP.is_file():
         print(f"notify-owner: no desk alert: {APP.name} is not beside the sender", file=sys.stderr)
         return None
     question = question_value(parsed)
     if question is not None:
-        _, why = write_line(["set", f"question/{parsed['question']}", compact(question)])
+        _, why = write_line(["set", f"question/{parsed['question']}", compact(question)], app_timeout)
         if why:
             print("notify-owner: no question line: " + one_line(why), file=sys.stderr)
-    number, why = write_line(["alert", compact(alert_value(parsed))])
+    number, why = write_line(["alert", compact(alert_value(parsed))], app_timeout)
     if why:
         print("notify-owner: no desk alert: " + one_line(why), file=sys.stderr)
     return number
@@ -316,6 +318,17 @@ def check_timeout(value):
         raise NotifyError("KEEL_NOTIFY_TIMEOUT is not a number") from None
     if not 0 < seconds <= 120:
         raise NotifyError("KEEL_NOTIFY_TIMEOUT must be between 0 and 120 seconds")
+    return seconds
+
+
+def check_app_timeout(value):
+    """The writer's bound in seconds: KEEL_NOTIFY_APP_TIMEOUT may shorten the default, never lengthen it."""
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise NotifyError("KEEL_NOTIFY_APP_TIMEOUT is not a number") from None
+    if not 0 < seconds <= APP_TIMEOUT:
+        raise NotifyError(f"KEEL_NOTIFY_APP_TIMEOUT must be between 0 and {APP_TIMEOUT:g} seconds")
     return seconds
 
 
@@ -430,6 +443,7 @@ def main(argv):
 
     api_base = check_api_base(os.environ.get("KEEL_NOTIFY_API_BASE", DEFAULT_API_BASE))
     timeout = check_timeout(os.environ.get("KEEL_NOTIFY_TIMEOUT", str(DEFAULT_TIMEOUT)))
+    app_timeout = check_app_timeout(os.environ.get("KEEL_NOTIFY_APP_TIMEOUT", str(APP_TIMEOUT)))
     token = read_env(os.environ.get("KEEL_NOTIFY_ENV", str(DEFAULT_ENV)))
 
     if args.check:
@@ -465,7 +479,7 @@ def main(argv):
         print(f"dry-run: would write alert {compact(alert_value(parsed))}")
         return 0
 
-    number = write_lines(parsed)
+    number = write_lines(parsed, app_timeout)
     try:
         result = request("sendMessage", token, api_base, {"chat_id": chat, "text": text}, timeout)
     except NotifyError as error:

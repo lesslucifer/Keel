@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bfbc09f34851f0dfb30c8">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST.W2 result: fewer replays in the gate tests</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W2 result: fewer replays in the gate tests</h1>
+      <p>Eight gate tests now replay their review history once, not four times.</p>
+      <div class="meta">WU result · E-CHECKFAST.W2 · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="happened">What happened</h2>
+    <p>The eight tests that replayed a whole review under four schedules now use one: at most 5 rounds, the first 2 over the whole change, smaller findings fixed without a new round from round 4. One test keeps an extra case of its own. Nothing else changed, and every test still runs on every check.</p>
+    <table data-c="counts">
+      <tr><th>Counted the same way</th><th>keel runs before → after</th><th>git processes before → after</th></tr>
+      <tr><td>All 76 gate tests (<code>verify_dod</code>)</td><td>2,840 → 2,187</td><td>27,479 → 21,174 (−23 %)</td></tr>
+      <tr><td>The eight tests</td><td>1,052 → 399</td><td>9,685 → 3,380</td></tr>
+    </table>
+    <p>W1 re-timed it in your shell (three runs each where marked, median):</p>
+    <table data-c="timing">
+      <tr><th>Run</th><th>Before → after</th></tr>
+      <tr><td>Whole Rust suite, 3 runs</td><td>92.71 → 88.92 s</td></tr>
+      <tr><td><code>keel check</code>, cache cleared, 3 runs</td><td>104.29 → 95.64 s (Rust stage 103.7 → 95.1, app 41.7 → 40.2)</td></tr>
+      <tr><td>Gate tests alone</td><td>32.40 → 26.51 s; CPU 288 → 216 s</td></tr>
+      <tr><td>The eight tests, each alone</td><td>34.65 → 13.31 s in all</td></tr>
+    </table>
+    <p>Load before the runs was 5.7 to 12.9; runs before 18:10 may overlap a counting run. The tip holds W2's change only, not W4's. Counts remain the proof of this WU's gain; the epic's final timing in your shell measures wall time.</p>
+
+    <h2 id="checklist">The plan's "how you'll know"</h2>
+    <ul>
+      <li><b>Met:</b> the full test suite and <code>keel check</code> pass (untimed runs at the tip).</li>
+      <li><b>Met, a little lower than estimated:</b> 653 fewer keel runs and 6,305 fewer git processes, against about 790 and 7,260.</li>
+      <li><b>Met:</b> W1 re-timed the gate tests (32.40 → 26.51 s) and the Rust stage (103.7 → 95.1 s).</li>
+    </ul>
+
+    <h2 id="example">The main case, run for real</h2>
+    <ol>
+      <li>Run "every round finds a blocker" alone, with git traced.</li>
+      <li>Before: 180 keel runs and 2,162 git processes, its history replayed four times.</li>
+      <li>After: 63 keel runs and 702 git processes, one replay. The test passes.</li>
+    </ol>
+
+    <h2 id="diff">Differences from the plan</h2>
+    <p>The saving is smaller than the estimate. Part of each test runs once, outside its schedule loop, and one test drops from five schedules to two, not one.</p>
+
+    <h2 id="left">What is left</h2>
+    <p>Making keel itself start fewer git processes is W3's work. Splitting the large gate test file waits for a later epic; the epic result records it.</p>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

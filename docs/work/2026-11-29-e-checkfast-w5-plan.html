@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bf1b89f34851f0dfb30ac">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST.W5 plan: faster app tests</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-CHECKFAST.W5 plan: faster app tests</h1>
+      <p>Make the app's tests start fewer programs, with every test still running on every check.</p>
+      <div class="meta">WU plan · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="problem">The problem</h2>
+    <p>The app's tests take 12.1 s alone and 40.1 s beside the Rust tests. The time goes to starting programs,
+      mostly git. git-facts is the slowest file, at about 40 s beside Rust. Its tests rebuild the same repository
+      again and again.</p>
+
+    <h2 id="get">What you get</h2>
+    <p>A faster app stage in keel check. No test removed, none moved out of keel check, every check kept.</p>
+
+    <h2 id="how">How it works: your decisions</h2>
+    <table data-c="decisions">
+      <thead><tr><th>Option</th><th>What changes in the test</th><th>Counted saving</th><th>Your ruling</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td>git-facts builds its test repository once and gives each test a copy.</td><td>about 380 git runs</td><td>Yes</td></tr>
+        <tr><td>C</td><td>open does the same.</td><td>about 135 git runs</td><td>Yes</td></tr>
+        <tr><td>D</td><td>doc-roles reads every old doc with one git run and asks keel about all of them in one run. Four docs are still asked about one at a time. Still every doc, every check.</td><td>about 618 programs</td><td>Yes</td></tr>
+        <tr><td>E</td><td>e2e-world stops reading the same state twice.</td><td>4 reads, 2 watchdog runs</td><td>Yes</td></tr>
+        <tr><td>B</td><td>Fewer git runs in two tests' branch setup.</td><td>about 175 git runs</td><td>Dropped: a test detail</td></tr>
+        <tr><td>F, G</td><td>Made-up docs; running tests less often.</td><td>-</td><td>No</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="makes">What it makes</h2>
+    <p>Changes to four test files' setup only. No app code changes. It closes three test items of backlog A11.</p>
+
+    <h2 id="decide">What you decide</h2>
+    <table data-c="open-points">
+      <thead><tr><th>Question</th><th>Answer first</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Time git-facts once on a memory disk?</td><td>No.</td><td>The time is program starts, not disk writes.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="know">How you'll know it worked</h2>
+    <ul>
+      <li>W1 re-times the app stage the same way as the baseline: alone and beside the Rust tests. Both are faster than 12.1 s and 40.1 s.</li>
+      <li>The app suite is green, with the same tests as before.</li>
+      <li>A11's three test items are closed.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

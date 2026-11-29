@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bf1c09f34851f0dfb30ae">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST.W2 plan: fewer replays in the gate tests</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W2 plan: fewer replays in the gate tests</h1>
+      <p>Eight gate tests run their whole review history four times; they will run it once.</p>
+      <div class="meta">WU plan · E-CHECKFAST.W2 · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="problem">The problem</h2>
+    <p>Eight tests of the merge gate replay a whole review, round by round, under four different review schedules. Together they take 99.2 s of test time and start keel 1,052 times and git 9,685 times. The rule they check under each schedule already has 23 small unit tests.</p>
+
+    <h2 id="get">What you get</h2>
+    <p>The same eight tests, each running its history once, under one schedule. They should start about three quarters fewer programs. Every test still runs on every check.</p>
+
+    <h2 id="how">How it works</h2>
+    <table data-c="how">
+      <tr><th>Now</th><th>After</th></tr>
+      <tr><td>Each test repeats its history under the default schedule and three others.</td><td>Each test runs its history under one schedule: at most 5 rounds, the first 2 over the whole change, smaller findings fixed without a new round from round 4.</td></tr>
+      <tr><td>The default schedule is checked in all eight.</td><td>The default schedule stays checked from start to end by the review e2e test, and by one gate test that changes one setting only.</td></tr>
+    </table>
+    <p>Keel starting fewer git processes, the other half of your decision, is W3's work.</p>
+
+    <h2 id="makes">What it makes</h2>
+    <p>A change to one test file. No change to keel itself.</p>
+
+    <h2 id="decide">What you decide</h2>
+    <table data-c="decide">
+      <tr><th>Question</th><th>Answer</th><th>Why</th></tr>
+      <tr><td>Which schedule stays?</td><td>At most 5 rounds, 2 over the whole change, from round 4 on (your pick of the recommendation).</td><td>It has the most rounds in each phase of the four.</td></tr>
+      <tr><td>When does the build start?</td><td>When the router says the machine is free.</td><td>Your re-timing is running.</td></tr>
+    </table>
+
+    <h2 id="know">How you'll know it worked</h2>
+    <ul>
+      <li>The full test suite and <code>keel check</code> pass.</li>
+      <li>Counted the same way as the findings, the eight tests start about 790 fewer keel runs and 7,260 fewer git processes.</li>
+      <li>W1 re-times the gate tests and the Rust stage in your shell, against its baseline of 32.4 s for the gate tests alone.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
