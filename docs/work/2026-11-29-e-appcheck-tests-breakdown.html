@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0b73569f34851f0dfb2f00">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — The tests: what runs, how long, and when</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>The tests: what runs, how long, and when</h1>
+      <p>Every test suite and check in Keel, counted and timed, and the action that starts each one.</p>
+      <div class="meta">T3 research · E-APPCHECK · 2026-11-29 · Keel · measured on this Mac (Apple M4 Pro, 14 cores), inside a worker's sandbox</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="short">In short</h2>
+<ul data-c="short">
+  <li>Keel has <b>about 1,310 tests</b> in six groups. Only three groups run on their own: the Rust tests, the app's main-part tests, and the lint.</li>
+  <li><b>The check</b> runs the lint, then the Rust tests, then the app tests: about 2.5 minutes. It runs before a review, at the merge into main, and at every push.</li>
+  <li>A commit runs only the lint, in under a second.</li>
+  <li>The app's window tests, its screen test and its type check run only by hand.</li>
+</ul>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>The check</td><td><code>keel check</code>: the two commands in Keel's rules file, lint then test (<code>.keel/config.toml:16-18</code>).</td></tr>
+    <tr><td>Unit · integration · e2e</td><td>The three test levels of the workflow's testing charter: one function; one part's contract with real files and git; a whole epic's flow.</td></tr>
+    <tr><td>Main part · window</td><td>The app's two halves: the Node side that reads git and runs commands, and the screen.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="suites">The suites</h2>
+<table data-c="suites">
+  <thead><tr><th>Suite</th><th>Level</th><th>Tests · files</th><th>Time</th><th>Slowest</th><th>Runs in</th></tr></thead>
+  <tbody>
+    <tr><td>Rust unit tests, inside <code>src/</code></td><td>unit</td><td>165 · 8</td><td>0.3 s</td><td>—</td><td>the check</td></tr>
+    <tr><td>Rust suite, <code>tests/suite/</code></td><td>integration; 7 are e2e</td><td>497 · 18 modules</td><td>56.5 to 58.6 s</td><td>review's epic e2e: 19 s alone, 36 s under load</td><td>the check</td></tr>
+    <tr><td>App main part, unit (<code>app/test/unit/</code>)</td><td>unit</td><td>261 · 26</td><td>0.3 s</td><td>0.2 s per file</td><td>the check</td></tr>
+    <tr><td>App main part, integration (<code>app/test/integration/</code>)</td><td>integration; one e2e twin</td><td>186 · 17</td><td>91 s</td><td><code>git-facts</code>: 78 s alone</td><td>the check</td></tr>
+    <tr><td>App window, Vitest (<code>app/test-window/</code>)</td><td>unit and integration</td><td>about 204, by reading · 18</td><td>not measured</td><td>not measured</td><td>by hand</td></tr>
+    <tr><td>App screen test, Playwright (<code>app/e2e/</code>)</td><td>e2e</td><td>1 test, 12 steps · 1</td><td>not measured</td><td>timeout 6 min</td><td>by hand, the owner</td></tr>
+    <tr><td>Rust lint: format and clippy</td><td>—</td><td>—</td><td>0.3 s built</td><td>—</td><td>commit, the check</td></tr>
+    <tr><td>App type check and lint</td><td>—</td><td>—</td><td>not measured</td><td>—</td><td>by hand</td></tr>
+  </tbody>
+</table>
+<p data-c="suites-notes">How to read it:</p>
+<ul data-c="suites-notes-list">
+  <li><b>Rust suite:</b> it runs 14 tests at once, and most of its time goes on starting processes, mostly git. Its 7 e2e tests are the 5 tests of the four <code>*_e2e</code> modules, <code>review::epic_e2e_…</code> and <code>router::epic_e2e_…</code>. Every module also carries one marker test that proves it was compiled (18 of the 497).</li>
+  <li><b>App main part:</b> 13 files run at once, but the tests inside a file run one after another. The slowest file sets the time. One integration test is skipped in the sandbox, which refuses file-watch events.</li>
+  <li><b>The e2e twin:</b> <code>e2e-world.test.ts</code> reads the screen test's world as the app does, so the check covers the epic flow without a window. It takes 9 s alone.</li>
+  <li><b>Window and screen tests:</b> counted by reading the files, not by running them. The app's packages are not installed in this worktree. The screen test needs a debugging port, which the sandbox refuses, so the owner runs it.</li>
+</ul>
+
+<h2 id="when">When each one runs</h2>
+<div class="diagram" data-c="flow">
+<pre class="mermaid">
+flowchart LR
+  C["git commit"] -->|"code changed"| L["Lint only"]
+  P["Review starts"] --> K["The check"]
+  M1["Merge a part into its epic"] --> G["Gate on notes, no tests"]
+  M2["Merge the epic into main"] --> G2["Gate, then the check on the merged tree"]
+  U["git push"] --> K2["The check on every pushed tree"]
+  H["By hand"] --> W["Window, screen, type check, app lint"]
+  K --> S["Lint, Rust tests, app tests, one after another"]
+  G2 --> S
+  K2 --> S
+</pre>
+<div class="caption">An action on the left starts what is on the right.</div>
+</div>
+<table data-c="when">
+  <thead><tr><th>Action</th><th>What runs</th><th>Who, usually</th><th>Where in the code</th></tr></thead>
+  <tbody>
+    <tr><td>A commit that changes code</td><td>The lint only, never tests. A commit on main is refused.</td><td>A worker</td><td><code>src/main.rs:672</code></td></tr>
+    <tr><td>Its commit message</td><td>No tests: only the signer line for rule files.</td><td>Anyone</td><td><code>src/main.rs:863</code></td></tr>
+    <tr><td>A review starts (<code>keel preflight</code>)</td><td>The check on the tip.</td><td>A worker</td><td><code>src/gate.rs:570</code></td></tr>
+    <tr><td>Merge a part into its epic</td><td>The part's gate on notes, no tests.</td><td>The owner</td><td><code>src/gate.rs:446-449</code></td></tr>
+    <tr><td>Merge the epic into main</td><td>The epic's gate, then the check on the merged tree.</td><td>The owner</td><td><code>src/gate.rs:451</code></td></tr>
+    <tr><td>A push</td><td>The check on each pushed tree. A tree that is not the clean checkout runs in a temporary copy.</td><td>The owner</td><td><code>src/main.rs:384-410</code></td></tr>
+    <tr><td>By hand</td><td><code>pnpm test:window</code>, <code>pnpm e2e</code>, <code>pnpm typecheck</code>, <code>pnpm lint</code>, <code>pnpm make</code>.</td><td>A worker, or the owner for the screen test</td><td><code>app/package.json:16-24</code></td></tr>
+  </tbody>
+</table>
+
+<h2 id="cache">When the check is skipped</h2>
+<p data-c="cache">The check remembers its last green run, one per checkout (<code>src/main.rs:361-380</code>). It is skipped when the files and both commands match that run exactly.</p>
+<ul data-c="cache-list">
+  <li><b>Skipped:</b> the same files, untouched, in the same checkout. An example is the push right after the merge into main, which already checked that tree.</li>
+  <li><b>Runs again:</b> any change to any file, a docs edit included. It also runs again in a new worktree, in the temporary copy a push uses (which also builds from scratch; not measured), and after any red run, since a red run is never remembered.</li>
+</ul>
+
+<h2 id="numbers">The numbers behind it</h2>
+<ul data-c="numbers">
+  <li>A whole check in a fresh worktree took 161.9 s: build 10.3 s, Rust tests 56.8 s, app tests 94.3 s. A second, already built run took about 149 s.</li>
+  <li>The app's integration files, each alone: <code>git-facts</code> 77.6 s, <code>run</code> 33.8 s, <code>open</code> 32.5 s, <code>items-flow</code> 18.1 s, <code>alerter</code> 14.8 s, <code>doc-roles</code> 14.7 s, <code>e2e-world</code> 9.0 s. The others are under 7 s.</li>
+  <li>The Rust modules' CPU time: <code>verify_dod</code> 260 s, <code>router</code> 158 s, <code>mr</code> 77 s. Together that is 85 % of the suite.</li>
+  <li><b>Caveat:</b> in the sandbox, macOS's git launcher cannot write its cache file (<code>xcrun_db … Operation not permitted</code>). The app tests' 42 ms per git call may be partly the sandbox's cost, and the same tests in your terminal may be faster. That is not measured.</li>
+</ul>
+<p>Sources: the plan's data file beside this page holds the raw measurements (<a href="2026-11-29-e-appcheck-plan.html">the E-APPCHECK plan</a>).</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
