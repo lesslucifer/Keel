@@ -27,6 +27,9 @@ function recorded() {
     'waiting.get': h('waiting.get'),
     'item.open': h('item.open'),
     'item.mark': h('item.mark'),
+    'item.changed': h('item.changed'),
+    'unit.get': h('unit.get'),
+    'unit.changes': h('unit.changes'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -47,14 +50,18 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['item.mark', { item: 'plan/E-APPLIST.W6@0f1e2d3c4b5a', sent: 'no' }],
   ['alert.test', {}],
   ['waiting.get', {}],
+  ['item.changed', { item: 'result/E-APPSIGN.W2@0f1e2d3' }],
+  ['unit.get', { item: 'result/E-APPSIGN.W2@0f1e2d3' }],
+  ['unit.changes', { item: 'result/E-APPSIGN.W2@0f1e2d3' }],
 ];
 
-test('the wire contract is locked: two channels, nine request names with their slots, two push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, twelve request names with their slots, two push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
     requests: {
       'alert.test': {},
+      'item.changed': { item: `item-id ${ITEM}` },
       'item.mark': { item: `item-id ${ITEM}`, sent: 'one of yes|no' },
       'item.open': { item: `item-id ${ITEM}` },
       'projects.add': {},
@@ -62,6 +69,8 @@ test('the wire contract is locked: two channels, nine request names with their s
       'settings.choose': { tool: 'one of keel|git|claude' },
       'settings.reset': { tool: 'one of keel|git|claude' },
       'state.get': {},
+      'unit.changes': { item: `item-id ${ITEM}` },
+      'unit.get': { item: `item-id ${ITEM}` },
       'waiting.get': {},
     },
     push: { 'state.changed': 'none', 'waiting.changed': 'none' },

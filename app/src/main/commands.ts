@@ -15,7 +15,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { Socket } from 'node:net';
 import path from 'node:path';
 import { NOTE_KINDS } from '../shared/contract.ts';
-import { keelBranch } from '../shared/names.ts';
+import { isEpicBranch, keelBranch } from '../shared/names.ts';
 
 export const LOCKED: readonly string[] = Object.freeze(['-c', 'core.fsmonitor=false', '--no-optional-locks', '--no-lazy-fetch']);
 
@@ -45,7 +45,7 @@ export const OUTPUT_CAP = 1024 * 1024;
 /** The most a stream is read, and dropped, after the answer; then it is paused (its writer waits, unharmed). */
 export const LATE_OUTPUT_CAP = 1024 * 1024;
 
-type SlotName = 'project' | 'kind' | 'ref' | 'object';
+type SlotName = 'project' | 'kind' | 'ref' | 'object' | 'base';
 /** A word of a command: fixed text, or a slot's value (after a fixed prefix, as one argument). */
 type Token = string | { readonly slot: SlotName; readonly prefix?: string };
 const PROJECT: Token = Object.freeze({ slot: 'project' as const });
@@ -92,10 +92,18 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     'main-remote': Object.freeze(['-C', PROJECT, 'config', '--get', 'branch.main.remote']),
     // W6, Open: a commit's docs/ tree, each entry with its mode, type, id and size (open/docs.ts).
     'ls-docs': Object.freeze(['-C', PROJECT, 'ls-tree', '-r', '-z', '-l', '--full-tree', Object.freeze({ slot: 'object' as const }), '--', 'docs/']),
+    // E-APPSIGN.W2, screen 3: where a work unit leaves its epic (the base of its range), by two full ids.
+    'merge-base': Object.freeze(['-C', PROJECT, 'merge-base', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const })]),
+    // W2: the unit's commits, base..tip, newest first: full id, committer time, subject, NUL-separated.
+    'unit-log': Object.freeze(['-C', PROJECT, 'log', '-z', '--format=%H%x00%cI%x00%s', Object.freeze({ slot: 'object' as const }), Object.freeze({ slot: 'base' as const, prefix: '^' }), '--']),
+    // W2: the unit's changed paths with their status, renames found (-M), NUL-separated.
+    'unit-files': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', '--name-status', '-z', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
+    // W2, Code changes: the whole patch, base tip, renames found; lock() adds --no-ext-diff --no-textconv.
+    'unit-diff': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
   }),
 );
 
-export type CommandName = 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote';
+export type CommandName = 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -129,6 +137,7 @@ export function argv(name: string, slots: Record<string, string>, before245 = fa
   if ('kind' in slots && !KINDS.includes(slots.kind as string)) throw new Error(`${name}: the note kind must be one of ${KINDS.join(', ')}`);
   if ('ref' in slots && !refOk(slots.ref)) throw new Error(`${name}: the ref must be main, an epic or a work unit branch, as refs/heads/...`);
   if ('object' in slots && !OBJECT.test(slots.object as string)) throw new Error(`${name}: the object must be a full object id`);
+  if ('base' in slots && !OBJECT.test(slots.base as string)) throw new Error(`${name}: the base must be a full object id`);
   return lock(
     shape.map((t) => (typeof t === 'string' ? t : `${t.prefix ?? ''}${slots[t.slot] as string}`)),
     before245,
@@ -174,7 +183,7 @@ function groupGone(pgid: number): boolean {
 }
 
 /**
- * Run `file` with `args` and exactly `env`: never a shell, stdin closed, cwd /, each stream capped.
+ * Run `file` with `args` and exactly `env`: never a shell, stdin closed, cwd / (or `cwd`: keel's gate read only, run in the project), each stream capped.
  * The answer comes from the program's own exit, never from the pipes alone: a background job or a
  * process that left the group may hold them open for ever. Once the program has exited by itself,
  * the pipes get EXIT_GRACE_MS for its last output, then it is answered with its code; nothing is
@@ -186,7 +195,7 @@ function groupGone(pgid: number): boolean {
  * A program that cannot start (ENOENT, EACCES, EMFILE, ...) is answered with the reason. Never
  * throws or rejects for the program's own failure.
  */
-export function capture(file: string, args: readonly string[], env: Record<string, string>, timeoutMs: number): Promise<Captured> {
+export function capture(file: string, args: readonly string[], env: Record<string, string>, timeoutMs: number, cwd = '/'): Promise<Captured> {
   return new Promise((resolve) => {
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -222,7 +231,7 @@ export function capture(file: string, args: readonly string[], env: Record<strin
       if (late[key] > LATE_OUTPUT_CAP) stream.pause();
     };
     try {
-      child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, cwd: '/', detached: true });
+      child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, cwd, detached: true });
     } catch (e) {
       done(null, (e as NodeJS.ErrnoException).code ?? String(e));
       return;
@@ -369,4 +378,21 @@ export async function runDocRoles(keel: string, files: readonly string[], opts: 
 export async function run(git: string, name: CommandName, slots: Record<string, string>, opts: RunOptions): Promise<Captured> {
   if (typeof git !== 'string' || !path.isAbsolute(git)) throw new Error('git must be an absolute path');
   return capture(git, argv(name, slots, opts.before245 === true), childEnv(opts.path, opts.source), opts.timeoutMs ?? READ_TIMEOUT_MS);
+}
+
+/** K1's timeout: the gate reads notes and git only, never runs a test, but on a large range it reads more than one git line. */
+export const CHECKS_TIMEOUT_MS = 30_000;
+
+/** K1's argv (E-APPSIGN.W1): the gate on a work unit's full tip against its epic, printed as dod-checks/v1 JSON, no receipt written. */
+export function checksArgv(tip: string, target: string): string[] {
+  if (!OBJECT.test(tip)) throw new Error('verify-dod: the tip must be a full object id');
+  if (!isEpicBranch(target)) throw new Error('verify-dod: the target must be an epic branch');
+  return ['verify-dod', 'wu', tip, '--target', target, '--no-receipt', '--json'];
+}
+
+/** Run K1 with `keel` (absolute) in `project` (its main checkout, absolute): keel finds the repository from its folder. No shell, the locked environment. */
+export async function runChecks(keel: string, project: string, tip: string, target: string, opts: Omit<RunOptions, 'before245'>): Promise<Captured> {
+  if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
+  if (!projectOk(project)) throw new Error('the project must be an absolute path with no control character');
+  return capture(keel, checksArgv(tip, target), childEnv(opts.path, opts.source), opts.timeoutMs ?? CHECKS_TIMEOUT_MS, project);
 }

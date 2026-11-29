@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, RequestName, View } from '../shared/contract.ts';
+import type { AlertOutcome, Answer, AppState, Change, RequestName, UnitAnswer, View } from '../shared/contract.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
 /** A sentence ends with one full stop. */
@@ -40,8 +40,10 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 }
 
 /** What each change says when it was done. */
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get'>, string> = {
   'item.open': 'Opened in your browser.',
+  'item.changed': 'Opened in your browser, showing what changed.',
+  'unit.changes': 'The code changes opened in your browser.',
   'projects.add': 'Project added.',
   'projects.remove': 'Project removed from the list. Add brings it back.',
   'settings.choose': 'Saved: Keel uses the chosen file.',
@@ -53,6 +55,7 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
   switch (request.name) {
     case 'state.get':
     case 'waiting.get':
+    case 'unit.get':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -186,4 +189,43 @@ export function useAction(packaged = true): ActionView {
   );
 
   return { busy, note, run };
+}
+
+export interface UnitView {
+  /** The last answer for the item; null until the first. */
+  answer: UnitAnswer | null;
+  /** The ask's refusal or failure in words; '' once an ask succeeds. */
+  error: string;
+}
+
+/** Screen 3's unit (E-APPSIGN.W2): asked when `item` is set, and again on each waiting.changed (a moved tip then says so). */
+export function useUnit(item: string | null): UnitView {
+  const bridge = useBridge();
+  const [unit, setUnit] = useState<UnitView>({ answer: null, error: '' });
+  const latest = useRef(0);
+
+  useEffect(() => {
+    if (item === null) return;
+    let live = true;
+    setUnit({ answer: null, error: '' });
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<UnitAnswer>;
+      try {
+        a = await ask(bridge, 'unit.get', { item });
+      } catch (e) {
+        a = { ok: false, failed: e instanceof Error ? e.message : String(e) };
+      }
+      if (!live || mine !== latest.current) return;
+      setUnit((u) => (a.ok ? { answer: a.value, error: '' } : { answer: u.answer, error: answerText(a) }));
+    };
+    void refresh();
+    const off = onPush(bridge, 'waiting.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge, item]);
+
+  return unit;
 }

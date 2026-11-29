@@ -1,4 +1,4 @@
-// The nine requests' handlers: everything the shell does for the window except Electron itself. The
+// The twelve requests' handlers: everything the shell does for the window except Electron itself. The
 // shell hands in its parts (the app folder, the PATH it read at start, its two dialogs, its test
 // alert and its push); the handlers read and write only the app folder, run git only through the
 // fixed commands, and run their reads and writes one at a time, so two changes never interleave.
@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type Tool, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -38,7 +38,11 @@ export interface Parts {
   /** The reader's view as it stands (reader/view.ts); reading it runs nothing. */
   view(): View;
   /** W6: open an item's page or epic result in the owner's browser (open/open.ts); the item is one `view` lists, and `view` is the one to open it by. */
-  open(item: Item, view: View): Promise<Change>;
+  open(item: Item, view: View, diff?: boolean): Promise<Change>;
+  /** E-APPSIGN.W2: read one work unit for screen 3 (unit/unit.ts readUnit), as `view` lists the item. */
+  unit(item: Item, view: View): Promise<UnitAnswer>;
+  /** W2: write and open the unit's code-changes page (unit/unit.ts writeChanges). */
+  changes(item: Item, view: View): Promise<Change>;
   /** W6: the focus count waiting.get handed the window's page (alerts.ts Focus.read). */
   seen?(seq: number): void;
   /** W6: mark a markable item sent, or not (items/sent.ts): the write only, run in the queue. */
@@ -157,7 +161,11 @@ export function makeHandlers(parts: Parts): Handlers {
       // W6 (review round 1, open.ts:78): its copies of committed docs go with it, through the Opens' queue so an
       // Open in flight finishes first (round 2, handlers.ts:143), and outside `queue`, which nothing slow may hold
       // (round 3, handlers.ts:144). The id passed the project-id slot.
-      await opens(() => rm(path.join(appDir, 'open', args.project as string), { recursive: true, force: true }));
+      await opens(async () => {
+        await rm(path.join(appDir, 'open', args.project as string), { recursive: true, force: true });
+        // E-APPSIGN.W2: its code-changes pages go with it.
+        await rm(path.join(appDir, 'changes', args.project as string), { recursive: true, force: true });
+      });
       return DONE;
     },
 
@@ -200,6 +208,33 @@ export function makeHandlers(parts: Parts): Handlers {
         if (item.open === 'text') return notDone('a question shows its text in the list itself');
         if (item.open === 'none') return notDone('this item has nothing to open');
         return parts.open(item, view);
+      }),
+
+    // E-APPSIGN.W2, What changed: Open with htmldoc's ?diff=latest, in the Opens' queue.
+    'item.changed': (args) =>
+      opens(async (): Promise<Change> => {
+        const view = parts.view();
+        const item = listed(view, args.item as string);
+        if (typeof item === 'string') return notDone(item);
+        if (item.open !== 'page' && item.open !== 'archive') return notDone('this item has no page to show the changes of');
+        return parts.open(item, view, true);
+      }),
+
+    // W2, screen 3: a read only (git and keel's K1, which writes nothing); not queued, it touches no app file.
+    'unit.get': async (args): Promise<UnitAnswer> => {
+      const view = parts.view();
+      const item = listed(view, args.item as string);
+      if (typeof item === 'string') return { found: false, why: item };
+      return parts.unit(item, view);
+    },
+
+    // W2, Code changes: writes only under the app folder's changes/, in the Opens' queue so two never write at once.
+    'unit.changes': (args) =>
+      opens(async (): Promise<Change> => {
+        const view = parts.view();
+        const item = listed(view, args.item as string);
+        if (typeof item === 'string') return notDone(item);
+        return parts.changes(item, view);
       }),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow

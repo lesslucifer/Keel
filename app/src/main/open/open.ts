@@ -252,7 +252,7 @@ async function copyOf(parts: OpenParts, tip: string, role: string, id: string): 
 }
 
 /** An epic result, in place: the epic's worktree's docs/.archive/, the page its data file names. */
-async function openArchive(item: Item, facts: GitFacts, parts: OpenParts): Promise<Change> {
+async function openArchive(item: Item, facts: GitFacts, parts: OpenParts, diff: boolean): Promise<Change> {
   const branch = item.branch ?? '';
   const wt = facts.worktrees.find((w) => w.branch === branch);
   if (wt === undefined) return notDone(`${branch} has no worktree here, so its result in docs/.archive cannot be found`);
@@ -283,16 +283,19 @@ async function openArchive(item: Item, facts: GitFacts, parts: OpenParts): Promi
   const st = file === null ? null : await lstat(file).catch(() => null);
   const url = file === null || st === null || !st.isFile() ? null : fileUrlInside(file, [dir]);
   if (url === null) return notDone(`no epic-result page for ${item.epic ?? '?'} in docs/.archive of ${branch}'s worktree`);
-  await parts.openUrl(url);
+  await parts.openUrl(diff ? url + DIFF_LATEST : url);
   return DONE;
 }
 
-/** Open `item` (a plan, a work unit's result, an epic result) in the owner's browser, as the facts stand now. */
-export async function openItem(item: Item, facts: GitFacts | null, parts: OpenParts): Promise<Change> {
+/** htmldoc's deep link (E-APPSIGN.W2, What changed): the page opens in diff mode on its latest snapshot. */
+export const DIFF_LATEST = '?diff=latest';
+
+/** Open `item` (a plan, a work unit's result, an epic result) in the owner's browser, as the facts stand now; `diff`: with htmldoc's ?diff=latest. */
+export async function openItem(item: Item, facts: GitFacts | null, parts: OpenParts, diff = false): Promise<Change> {
   const role = roleOf(item.kind);
   if (role === null) return notDone('this item has nothing to open');
   if (facts === null) return notDone('git was not read');
-  if (item.open === 'archive') return openArchive(item, facts, parts);
+  if (item.open === 'archive') return openArchive(item, facts, parts, diff);
   const id = item.wu;
   const branch = facts.branches.find((b) => b.name === item.branch);
   if (id === null || branch === undefined || item.tip === null || !branch.tip.startsWith(item.tip)) {
@@ -303,7 +306,7 @@ export async function openItem(item: Item, facts: GitFacts | null, parts: OpenPa
   const file = path.join(copy.dir, copy.page);
   const url = (await exists(file)) ? fileUrlInside(file, [path.join(parts.appDir, 'open')]) : null;
   if (url === null) return notDone(`the ${role} page for ${id} could not be copied as text`);
-  await parts.openUrl(url);
+  await parts.openUrl(diff ? url + DIFF_LATEST : url);
   return DONE;
 }
 
@@ -317,6 +320,7 @@ export async function openListed(
   view: View,
   projects: readonly ProjectEntry[],
   parts: Omit<OpenParts, 'project' | 'listed' | 'runner'> & { runnerFor?: (root: string) => ProjectRunner | null },
+  diff = false,
 ): Promise<Change> {
   if (view.project === null) return notDone('no project is listed');
   const id = view.project.id;
@@ -324,5 +328,5 @@ export async function openListed(
   if (project === undefined) return notDone('the list is of a project no longer listed: it shows the listed one at its next read');
   const { runnerFor, ...rest } = parts;
   const runner = runnerFor?.(project.path) ?? undefined;
-  return openItem(item, view.git, { ...rest, project: { id, path: project.path }, listed: projects.map((p) => p.id), ...(runner === undefined ? {} : { runner }) });
+  return openItem(item, view.git, { ...rest, project: { id, path: project.path }, listed: projects.map((p) => p.id), ...(runner === undefined ? {} : { runner }) }, diff);
 }

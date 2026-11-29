@@ -20,6 +20,9 @@ export interface Args {
   'waiting.get': Record<string, never>;
   'item.open': { item: string };
   'item.mark': { item: string; sent: 'yes' | 'no' };
+  'item.changed': { item: string };
+  'unit.get': { item: string };
+  'unit.changes': { item: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */

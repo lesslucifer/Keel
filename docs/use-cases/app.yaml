@@ -3,8 +3,8 @@
 title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
-  how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-3 to UC-APP-6 stay unrecorded until A4, A5 and L1 plan
-  them (backlog local-app). What the router writes for the app is UC-ROUTE-8 (router.yaml).
+  how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's; UC-APP-3, UC-APP-5 and
+  UC-APP-6 stay unrecorded until their work units land (E-APPSIGN W3, W4). What the router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
     title: "the local app"
@@ -53,3 +53,27 @@ areas:
         failure: >-
           An item that stays after its source says it left, or leaves before; Open showing a working file or a page
           outside the copy, or a page keel doc-roles does not name; a router item shown while the router is not heard; any file written inside a project.
+      - id: UC-APP-4
+        title: "you read one work unit and its code changes before you sign"
+        trigger: >-
+          A work unit's result is on Waits on you (a review note on its tip), and the owner clicks Read the work unit.
+        expected: >-
+          Screen 3 shows that work unit as git and keel see it now: first what he can do (Open the result, What changed,
+          Code changes, and the line he types himself), then one badge per gate check as keel's own verdict (keel
+          verify-dod wu <tip> --target <epic> --no-receipt --json, K1, which writes nothing), each in words - passes,
+          fails, waived, not needed - with each failure's fix line and each waiver; the tip's review; how many paths and
+          commits; its history; the docs it changed; and its review rounds (commits whose subject names "review round
+          N") folded. With no usable keel, or a keel without K1, the badges say why and the rest still reads. Code
+          changes writes git diff --no-ext-diff --no-textconv -M base tip (base: the merge-base with its epic) as one
+          page in the app's folder (changes/<project>/<tip>.html, the last 8 kept) and opens it in the browser: every
+          changed path listed, each file's patch, every byte escaped (markup as entities; control, bidi, separator and
+          zero-width characters as a red \u{..} mark), no script and a policy that runs none; a cut answer says so.
+          What changed opens the item's page as Open does, with htmldoc's ?diff=latest. Screen 3 has no button that
+          runs a command (E-APPSIGN.W3). An item no longer listed, not a result, or whose tip moved is refused with
+          why, and nothing is read into a page or written. Tests: app/test/unit/unit-screen.test.ts;
+          app/test/integration/unit-screen.test.ts, open.test.ts, bridge.test.ts; the window's unit.test.tsx (Vitest,
+          by hand, DEC-73).
+        failure: >-
+          A badge the app judged itself instead of keel; a worker's text rendered as markup, a script, or a hidden
+          or reordering character on the page or the screen; a page written outside the app's folder or into the
+          project; a page or a read for a moved or unlisted item; a button on screen 3 that runs a command.

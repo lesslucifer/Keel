@@ -18,6 +18,10 @@ const SLOTS: Record<string, Record<string, string>> = {
   'commit-time': { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'ls-docs': { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'main-remote': { project: '/p' },
+  'merge-base': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'unit-log': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'unit-files': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'unit-diff': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
 };
 
 test('every fixed command starts with -c core.fsmonitor=false --no-optional-locks --no-lazy-fetch', () => {
@@ -26,8 +30,8 @@ test('every fixed command starts with -c core.fsmonitor=false --no-optional-lock
   for (const name of Object.keys(COMMANDS)) assert.deepEqual(argv(name, SLOTS[name] as Record<string, string>).slice(0, 4), LOCKED, name);
 });
 
-test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads', () => {
-  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merged', 'note-of', 'promisor-config', 'refs', 'toplevel', 'worktrees']);
+test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads; E-APPSIGN.W2 four for screen 3', () => {
+  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merged', 'note-of', 'promisor-config', 'refs', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
   assert.deepEqual(argv('promisor-config', { project: '/Users/me/Keel' }, true), [
     '-c', 'core.fsmonitor=false', '--no-optional-locks', '-C', '/Users/me/Keel', 'config', '--get-regexp', '^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$',
   ]);

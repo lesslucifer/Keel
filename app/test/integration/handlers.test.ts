@@ -1,4 +1,4 @@
-// The nine requests' handlers at their real boundary: through the dispatcher the shell hands to
+// The twelve requests' handlers at their real boundary: through the dispatcher the shell hands to
 // ipcMain.handle, with the shell's parts faked (the two dialogs, the test alert, the push), real git
 // in temp projects and fake tools in temp folders.
 import { test } from 'node:test';
@@ -32,7 +32,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0 };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0 };
   const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     appDir: path.join(dir, 'app-folder'),
@@ -45,7 +45,9 @@ function world(t: { after: (fn: () => void) => void }) {
     testAlert: async () => { seen.alerts++; return answers.alert; },
     push: () => { seen.pushes++; },
     view: () => answers.view,
-    open: async (item) => { seen.opened.push(item.id); return { done: true }; },
+    open: async (item, _view, diff) => { seen.opened.push(item.id); if (diff === true) seen.diffs.push(item.id); return { done: true }; },
+    unit: async (item) => { seen.units.push(item.id); return { found: false, why: 'test' }; },
+    changes: async (item) => { seen.changes.push(item.id); return { done: true }; },
     mark: async (item, sent) => { seen.marked.push([item.id, sent]); return { done: true }; },
     reread: async () => { seen.rereads++; },
   };

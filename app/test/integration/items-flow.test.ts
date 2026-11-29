@@ -60,6 +60,8 @@ function world(t: { after: (fn: () => void) => void }) {
       push: () => undefined,
       view: () => reader.view(),
       open: async () => ({ done: true }),
+      unit: async () => ({ found: false, why: 'not read here' }),
+      changes: async () => ({ done: true }),
       mark: async () => ({ done: true }),
     }),
   );

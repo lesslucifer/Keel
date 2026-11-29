@@ -10,7 +10,7 @@
 import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, type AlertOutcome, type Answer, type AppState, type Change, type Item, type Replies, type RequestName, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
-import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, type ScenarioName, type ViewName } from './fixtures.ts';
+import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
@@ -97,6 +97,24 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       if (i.open === 'none') return notDone('this item has nothing to open');
       return DONE;
     },
+    'item.changed': ({ item }) => {
+      const i = listed(item as string);
+      if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
+      if (i.open !== 'page' && i.open !== 'archive') return notDone('this item has no page to show the changes of');
+      return DONE;
+    },
+    'unit.get': ({ item }) => {
+      const i = listed(item as string);
+      if (i === undefined) return { found: false, why: 'that item has left the list or moved on: the list shows it as it is now' };
+      if (i.kind !== 'result') return { found: false, why: 'only a work unit result has a work unit screen' };
+      return { found: true, unit: fakeUnit(i) };
+    },
+    'unit.changes': ({ item }) => {
+      const i = listed(item as string);
+      if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
+      if (i.kind !== 'result') return notDone('only a work unit result has a work unit screen');
+      return DONE;
+    },
     'item.mark': ({ item, sent: mark }) => {
       const i = listed(item as string);
       if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
@@ -117,7 +135,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     if (scenario.answers === 'fail' && n !== 'state.get') return { ok: false, failed: 'fixture: the failing scenario fails every change' };
     const value = handlers[n](args);
     if (n === 'item.mark' && (value as Change).done) waitingChanged();
-    else if (n !== 'state.get' && n !== 'alert.test' && n !== 'waiting.get' && n !== 'item.open' && (value as Change).done) changed();
+    else if (n !== 'state.get' && n !== 'alert.test' && n !== 'waiting.get' && n !== 'item.open' && n !== 'item.changed' && n !== 'unit.get' && n !== 'unit.changes' && (value as Change).done) changed();
     return { ok: true, value };
   };
 
