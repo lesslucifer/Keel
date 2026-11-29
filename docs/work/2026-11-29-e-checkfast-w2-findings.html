@@ -9,68 +9,86 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>W2 findings: the gate's tests</h1>
-      <p>Why verify_dod, mr, review and close_walk are slow, what each group proves, and what to cut.</p>
-      <div class="meta">T3 findings · E-CHECKFAST.W2 · 2026-11-29 · Keel · counts only, no timed runs</div>
+      <p>Why the tests of the merge gate and the sign-off are slow, what each group proves, and what to change.</p>
+      <div class="meta">T3 findings · E-CHECKFAST.W2 · 2026-11-29 · Keel · v2: the owner's general feedback applied, W1's timings added</div>
     </div>
   </header>
   <main>
     <h2 id="short">In short</h2>
-    <p>The four modules hold <b>135 tests</b>, all green. Run one at a time, they start keel <b>4,326 times</b> and git <b>44,160 times</b>. <b>88 % of the git calls (38,825) come from keel itself</b>, not from the tests.</p>
-    <p>The biggest test-side waste: <b>8 tests replay every review history 4 times</b>, once per schedule in <code>SCHEDULES</code> (<code>verify_dod.rs:1316</code>). Those 8 make 1,052 keel runs and 9,685 git calls, 22 % of the four modules' git calls. The schedule rule they check per schedule already has 23 unit tests in <code>src/review.rs:845-1567</code>.</p>
-    <div class="callout"><b>Recommendation:</b> run those 8 tests on one schedule, not four (option A). It saves about 790 keel runs and 7,260 git calls, about 16 % of the four modules' git calls. Then take W3's batched git reads, which cut the other 88 % at its source.</div>
+    <p>This WU covers four test files: <code>verify_dod</code> (the merge gate), <code>mr</code> (the owner's sign-off), <code>review</code> (the review schedule from start to end) and <code>close_walk</code> (closing an epic). Together they hold <b>135 tests</b>, all passing.</p>
+    <p>W1 timed them in your own shell. Each file alone takes: <code>verify_dod</code> 32.4 s, <code>mr</code> 8.4 s, <code>review</code> 8.2 s, <code>close_walk</code> 3.5 s. The whole Rust suite takes 92.7 s.</p>
+    <p>Most of the time goes on starting programs. Run one at a time, the 135 tests start keel 4,326 times and git 44,160 times. <b>Keel itself starts 88 % of those git processes</b>, not the tests.</p>
+    <p>The largest waste on the tests' side: <b>8 tests run their whole review history four times</b>, once for each of four review schedules. They take 99.2 s of test time between them. The rule they check four times already has 23 small unit tests in <code>src/review.rs:845-1567</code>.</p>
+    <div class="callout"><b>Recommendation:</b> run each of those 8 tests under one schedule, not four (option A). It removes about 790 keel runs and 7,260 git processes, three quarters of what those tests start. Then make keel itself start fewer git processes (option D, which is W3's work).</div>
 
-    <h2 id="method">How it was counted</h2>
-    <p>A copy of this tip in a scratch folder, with two changes only there: the tests' git config turned on git's trace2 (one file per git process), and a small wrapper in front of the keel binary logged each run and sent its git traces to a second folder. Each test ran alone (<code>--exact --test-threads=1</code>). Counts include each test building its own fixture template; in a module run the templates are shared, so the real numbers are a little lower. Nothing in this worktree changed.</p>
+    <h2 id="timings">W1's timings for this scope</h2>
+    <p>From W1's baseline report (<code>git show 5f1f944a:docs/work/e-checkfast-timings/2026-11-29-1509-baseline.json</code>), run in your own shell at rest.</p>
+    <table data-c="timings">
+      <tr><th>Run</th><th>Wall</th><th>User CPU</th><th>System CPU</th></tr>
+      <tr><td><code>verify_dod</code> alone</td><td>32.4 s</td><td>75.1 s</td><td>212.9 s</td></tr>
+      <tr><td><code>mr</code> alone</td><td>8.4 s</td><td>20.0 s</td><td>61.0 s</td></tr>
+      <tr><td><code>review</code> alone</td><td>8.2 s</td><td>7.9 s</td><td>7.0 s</td></tr>
+      <tr><td><code>close_walk</code> alone</td><td>3.5 s</td><td>4.6 s</td><td>5.4 s</td></tr>
+      <tr><td>Whole Rust suite, median of 3</td><td>92.7 s</td><td>181.4 s</td><td>751.3 s</td></tr>
+    </table>
+    <p>System CPU is far above user CPU: the machine spends its time starting processes, not running test code.</p>
+    <p>The slowest tests in this scope, from the full suite run: review's epic test of cap waivers 19.4 s (<code>review.rs:360</code>), every round finds a blocker 18.3 s (<code>verify_dod.rs:1333</code>), a fix pass answers a failed round 16.3 s (<code>:1786</code>), a WU review follows its target's table 15.3 s (<code>:2580</code>), importants earn a round 14.3 s (<code>:1392</code>).</p>
 
-    <h2 id="totals">Counts per module</h2>
+    <h2 id="method">How the counts were made</h2>
+    <p>I copied this branch to a scratch folder and changed two things in the copy only. Git wrote one trace file for each git process. A small script in front of the keel program logged every keel run. Each test then ran alone. The counts include each test building its own starting repository; in a normal run tests share those, so real counts are a little lower. Nothing in this branch changed.</p>
+
+    <h2 id="totals">Counts per file</h2>
     <table data-c="totals">
-      <tr><th>Module</th><th>Tests</th><th>keel runs</th><th>git by the test</th><th>git by keel</th></tr>
+      <tr><th>File</th><th>Tests</th><th>keel runs</th><th>git started by the test</th><th>git started by keel</th></tr>
       <tr><td>verify_dod</td><td>76</td><td>2,840</td><td>3,418</td><td>24,061</td></tr>
       <tr><td>mr</td><td>46</td><td>893</td><td>1,234</td><td>8,304</td></tr>
-      <tr><td>review (epic e2e)</td><td>5</td><td>328</td><td>251</td><td>3,741</td></tr>
+      <tr><td>review</td><td>5</td><td>328</td><td>251</td><td>3,741</td></tr>
       <tr><td>close_walk</td><td>8</td><td>265</td><td>432</td><td>2,719</td></tr>
       <tr><td><b>All</b></td><td>135</td><td>4,326</td><td>5,335</td><td>38,825</td></tr>
     </table>
-    <p>The test counts include each module's marker test. In the busiest tests, the commands keel runs most are <code>rev-parse</code>, <code>diff</code>, <code>cat-file</code> and <code>notes</code>.</p>
+    <p>Each file's count includes one marker test that only proves the file was compiled. The git commands keel runs most are <code>rev-parse</code>, <code>diff</code>, <code>cat-file</code> and <code>notes</code>: each looks up one small thing.</p>
 
-    <h2 id="groups">The owner's four questions, per group</h2>
+    <h2 id="groups">The four questions, per group</h2>
+    <p>Every group is needed, and every group stays in <code>keel check</code> (your rule: every test runs on every check). Question 3 is therefore "yes" on every row.</p>
     <table data-c="groups">
-      <tr><th>Group</th><th>1 What it proves</th><th>2 Needed?</th><th>3 In keel check?</th><th>4 Why slow (counts)</th></tr>
-      <tr><td>Review schedule, verify_dod <code>:1333-1962</code>, <code>:2580-2815</code> (26 tests)</td><td>Rounds, scopes, caps, fix passes and bad settings, through the real writer, preflight, gate and sign-off.</td><td>Yes, once: it is the only proof that the commands obey the rule. The rule itself is also unit-tested (23 tests in <code>src/review.rs</code>), so running it under 4 schedules repeats the unit tests.</td><td>Yes, with one schedule.</td><td>1,690 keel runs, 16,359 git calls (60 % of verify_dod). 8 tests loop over 4 schedules: 1,052 keel runs, 9,685 git calls. <code>:1333</code> alone: 180 keel runs, 2,162 git calls.</td></tr>
-      <tr><td>Diff binding, verify_dod <code>:748</code>, <code>:2059-2190</code>, <code>:2455-2528</code> (8)</td><td>A review and sign-off bind to the exact code diff: back-merges, renames, short hashes.</td><td>Yes; nothing else checks it.</td><td>Yes.</td><td>281 keel runs, 2,047 git calls.</td></tr>
-      <tr><td>Waivers and review notes, verify_dod <code>:801-1216</code> (12)</td><td>Who may write a waiver, what the owner sees, what the gate prints.</td><td>Yes.</td><td>Yes.</td><td>232 keel runs, 3,224 git calls.</td></tr>
-      <tr><td>Arguments and help, verify_dod <code>:2218-2397</code> (7)</td><td>Bad arguments and help change nothing.</td><td>Yes; cheap.</td><td>Yes.</td><td>171 keel runs, 1,295 git calls.</td></tr>
-      <tr><td>Gate basics, docs, hooks, walk, verify_dod (23)</td><td>Each check's red case, docs tiers and archiving, hooks, the epic walk and push.</td><td>Yes.</td><td>Yes.</td><td>466 keel runs, 4,554 git calls.</td></tr>
-      <tr><td>mr (46)</td><td>Sign-off: keys, roster, reports, waivers at sign-off, refusing forged git links.</td><td>Yes. One heavy test: <code>report_policy_matrix_at_wu_level</code> (<code>mr.rs:515</code>), 72 keel runs.</td><td>Yes.</td><td>893 keel runs, 9,538 git calls; spread out, no single hot spot.</td></tr>
-      <tr><td>review, epic e2e (4 + marker)</td><td>The schedule per level, end to end through a <code>keel init</code> repo and the real hooks.</td><td>Yes: the epic's e2e by the testing charter. It overlaps the verify_dod schedule group by design.</td><td>Could run only at epic preflight, but the charter and DEC-73 keep e2e in the check. Owner's call.</td><td>328 keel runs, 3,992 git calls; <code>:360</code> alone 147 keel runs, 2,190 git calls.</td></tr>
-      <tr><td>close_walk (7 + marker)</td><td>An epic-close commit is judged by its epic notes, in the push and in the walk.</td><td>Yes.</td><td>Yes.</td><td>265 keel runs, 3,151 git calls.</td></tr>
+      <tr><th>Group</th><th>What it proves</th><th>Needed? Duplicated?</th><th>Why slow</th></tr>
+      <tr><td>Review schedule: <code>verify_dod.rs:1333-1962</code> and <code>:2580-2815</code>, 26 tests</td><td>A review runs the right number of rounds, each round covers the right code, the cap stops it, small fixes pass without a new round, and a bad schedule setting is refused. Checked through the real commands: the review writer, preflight, the gate and the sign-off.</td><td>Needed: only these prove the commands follow the rule. 8 of them repeat their whole run under 4 schedules; the unit tests already check the rule under many schedules, so 3 of the 4 runs add little.</td><td>1,690 keel runs and 16,359 git processes, 60 % of <code>verify_dod</code>'s. Each test builds a history round by round: commit a fix, write its notes, run preflight, write the review, repeat.</td></tr>
+      <tr><td>What a review binds to: <code>verify_dod.rs:748</code>, <code>:2059-2190</code>, <code>:2455-2528</code>, 8 tests</td><td>A review and a sign-off stay tied to the exact code they saw, through back-merges, renames and git lengthening its short hashes.</td><td>Needed; nothing else checks it.</td><td>281 keel runs, 2,047 git processes.</td></tr>
+      <tr><td>Waivers: <code>verify_dod.rs:801-1216</code>, 12 tests</td><td>Who may skip a review, what you are shown before you confirm a skip, and what the gate prints.</td><td>Needed.</td><td>232 keel runs, 3,224 git processes.</td></tr>
+      <tr><td>Arguments and help: <code>verify_dod.rs:2218-2397</code>, 7 tests</td><td>A wrong argument or a help request changes nothing.</td><td>Needed; cheap.</td><td>171 keel runs, 1,295 git processes.</td></tr>
+      <tr><td>The rest of <code>verify_dod</code>, 23 tests</td><td>Each gate check turns red when its evidence is missing; doc tiers and archiving; the hooks; walking an epic's WUs; pushes.</td><td>Needed.</td><td>466 keel runs, 4,554 git processes.</td></tr>
+      <tr><td><code>mr</code>, 46 tests</td><td>The owner's sign-off: keys, the list of who may sign, reports, waivers at sign-off, and refusing a checkout with forged git links.</td><td>Needed. The heaviest is <code>mr.rs:515</code> (72 keel runs), which tries each report rule.</td><td>893 keel runs, 9,538 git processes, spread evenly.</td></tr>
+      <tr><td><code>review</code>, 4 tests</td><td>The review schedule from start to end in a repo set up by <code>keel init</code>, merging through the real hooks.</td><td>Needed: the testing rules ask for one end-to-end test per epic. It overlaps the schedule group on purpose.</td><td>328 keel runs, 3,992 git processes. <code>review.rs:360</code> alone: 147 keel runs, 2,190 git processes, 19.4 s.</td></tr>
+      <tr><td><code>close_walk</code>, 7 tests</td><td>An epic's closing commit is judged by its epic notes, both when it is pushed and when the epic's WUs are walked.</td><td>Needed.</td><td>265 keel runs, 3,151 git processes.</td></tr>
     </table>
 
-    <h2 id="options">Options</h2>
+    <h2 id="waits">Waits</h2>
+    <p>One wait in this scope: <code>mr.rs:1449-1458</code> checks every 50 ms whether <code>keel mr</code> has finished, and fails the test after 20 s. The tests that use it feed keel a pipe that would block forever if keel opened it, so the limit turns a hang into a clear failure. A passing run never waits the 20 s: keel refuses the pipe at once. The wait is needed and costs nothing on a green run.</p>
+    <p>No test in this scope reaches the pnpm seed or the real TMPDIR beyond its own temporary repos: none runs the worktree scripts. The gap W4 found between your shell and the sandbox does not apply here.</p>
+
+    <h2 id="options">Options, ranked by measured gain</h2>
     <table data-c="options">
-      <tr><th>Option</th><th>Saves (from counts)</th><th>Risk</th><th>Recommendation</th></tr>
-      <tr><td><b>A.</b> The 8 <code>SCHEDULES</code> loops run one non-default schedule (keep <code>:1786</code>'s extra case), with the default values covered by the unit tests and by review's e2e.</td><td>About 790 keel runs and 7,260 git calls (3/4 of 1,052 and 9,685). Test-side: W2.</td><td>A command that reads one schedule key wrong only under some values. The unit tests cover the values; one integration schedule covers the wiring.</td><td><b>Yes.</b></td></tr>
-      <tr><td><b>B.</b> Build each review history once and copy it per test, as the base fixtures are.</td><td>Little: the histories differ per test and per schedule; only a few share a prefix.</td><td>Template code grows; harder to read.</td><td>No, after A.</td></tr>
-      <tr><td><b>C.</b> Move review's 4 epic e2e tests out of keel check, to epic preflight only.</td><td>328 keel runs, 3,992 git calls (9 %).</td><td>Changes the charter's rule that e2e runs in the check; a break would surface only at the epic.</td><td>No by default; owner's call.</td></tr>
-      <tr><td><b>D.</b> Batch keel's git reads (backlog B26). Product-side: W3.</td><td>Acts on the 38,825 git calls keel makes here, 88 %. Not counted here: it depends on W3's design.</td><td>A product change in the gate; W3 weighs it.</td><td>Yes, in W3. A and D add up: A removes runs, D makes each run cheaper.</td></tr>
+      <tr><th>Option</th><th>Now → instead (example)</th><th>Saves</th><th>Risk</th><th>Verdict</th></tr>
+      <tr><td><b>A.</b> One schedule per test, not four</td><td>Now: <code>verify_dod.rs:1335</code> runs its whole history under the default schedule and under <code>{max 5, whole 2, from 4}</code>, <code>{2, 1, 2}</code> and <code>{4, 3, 3}</code> (list at <code>:1302</code>). It takes 18.3 s, 180 keel runs. Instead: it runs under <code>{max 5, whole 2, from 4}</code> only. The same applies to <code>:1393, :1594, :1744, :1788, :1905, :1926, :1995</code>; <code>:1788</code> keeps its extra fifth schedule.</td><td>These 8 tests take 99.2 s of test time and start 1,052 keel runs and 9,685 git processes. A quarter remains: about 790 keel runs and 7,260 git processes removed.</td><td>A command that misreads a schedule value only for some values. The unit tests check the rule under many values; one schedule still checks that the commands read it.</td><td><b>Yes</b></td></tr>
+      <tr><td><b>D.</b> Keel starts fewer git processes (W3's work, backlog B26)</td><td>Now: keel looks up objects and refs one git process at a time, for example one <code>cat-file</code> per note. Instead: one git process answers many lookups.</td><td>Acts on the 38,825 git processes keel starts here, 88 %. How many it removes depends on W3's design.</td><td>A change to the gate itself; W3 weighs it.</td><td><b>Yes, in W3.</b> A and D add up: A means fewer keel runs, D makes each run cheaper.</td></tr>
+      <tr><td><b>B.</b> Build each review history once and copy it for each test</td><td>Now: each schedule test builds its own history round by round. Instead: a shared history built once and copied, as the starting repos already are (<code>tests/common/mod.rs:195</code>).</td><td>Little: the histories differ per test and per schedule, and only a few share their first rounds.</td><td>More setup code; the tests become harder to read.</td><td>No</td></tr>
+      <tr><td><b>C.</b> Run review's end-to-end tests only at epic preflight</td><td>Now: <code>review.rs:285-412</code> runs in every check. Instead: only before an epic's review.</td><td>328 keel runs, 3,992 git processes, 8.2 s wall alone.</td><td>A break would show only at the epic.</td><td><b>No</b> (owner rule: every test runs on every check)</td></tr>
     </table>
 
     <h2 id="split">What is W2's and what is W3's</h2>
-    <p>W2, test-side: how many keel runs the tests make (option A, B, C). W3, product-side: how many git calls each keel run makes (option D). The 5,335 git calls the tests make themselves (12 %) are fixture building and assertions; none is worth a change on its own.</p>
+    <p>W2 changes the tests: how many times they run keel (options A, B, C). W3 changes keel: how many git processes each keel run starts (option D). The 5,335 git processes the tests start themselves (12 %) build the starting repos and check results; none is worth changing alone.</p>
 
-    <h2 id="open">Open points for the owner</h2>
-    <ul>
-      <li>Option C: should the epic e2e stay in every check (today's rule), or run at epic preflight only?</li>
-      <li>Option A keeps which schedule? Recommended: <code>{max 5, whole 2, from 4}</code>, the one that exercises every phase.</li>
-    </ul>
+    <h2 id="later">For a later epic</h2>
+    <p><code>verify_dod.rs</code> has 2,827 lines and <code>mr.rs</code> 1,694. <code>verify_dod.rs</code> is large enough to be hard to work with: split it by group in a later epic, not in this one.</p>
+
+    <h2 id="left">What this work left on your machine</h2>
+    <p>Nothing. The scratch copy used for counting (<code>/tmp/claude-502/w2count</code>, inside the sandbox's temp folder) was removed; check with <code>ls -d /tmp/claude-502/w2count</code>, which should report "No such file". Each test removes its temporary repos when it ends. One older folder, <code>/tmp/claude-502/keel-fixtures-uPDmPP</code>, dates from 09:54, before this work, and is not from it; the suite's own sweep removes such folders after 24 hours.</p>
+
+    <h2 id="open">Open point for you</h2>
+    <p>Option A keeps which schedule? Recommended: <code>{max 5, whole 2, from 4}</code>, because it has the most rounds of the four, and the most in each phase: two whole-range rounds, then three rounds on the latest fix, with importants fixed under a fix pass from round 4.</p>
 
     <h2 id="timed">Timed runs needed (for W1's queue)</h2>
-    <p>Worktree <code>/Users/nguyenvanluong/Documents/proj/misc/Keel-E-CHECKFAST-w2-gate-tests</code>, tip of <code>wu/E-CHECKFAST/w2-gate-tests</code>, warm build per the protocol:</p>
-    <ul>
-      <li><code>cargo test -q --test suite -- verify_dod::</code> wall, user, sys.</li>
-      <li><code>cargo test -q --test suite -- mr::</code>, <code>review::</code>, <code>close_walk::</code>, the same.</li>
-      <li>The 8 <code>SCHEDULES</code> tests alone, one at a time, <code>--test-threads=1</code>: verify_dod <code>:1333, :1392, :1593, :1743, :1786, :1904, :1925, :1962</code>, each by its full name.</li>
-    </ul>
+    <p>The module times above are in W1's baseline. After the build, re-time the same commands in <code>/Users/nguyenvanluong/Documents/proj/misc/Keel-E-CHECKFAST-w2-gate-tests</code>: each of the four modules alone, and the 8 tests of option A one at a time by full name.</p>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
