@@ -5,7 +5,7 @@
 
 use crate::{gate, mr, notes};
 
-/// `run()`'s own usage errors print these; `tests/suite/verify_dod.rs` keeps the copies equal.
+/// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
 const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
 const INIT: &str = "usage: keel init [--force | -f]";
 const HOOKS: &str = "usage: keel hooks install [--force]";
@@ -203,8 +203,14 @@ mod tests {
         ("init.rs", include_str!("init.rs")),
         ("mr.rs", include_str!("mr.rs")),
         ("notes.rs", include_str!("notes.rs")),
+        ("notes_docs.rs", include_str!("notes_docs.rs")),
+        ("notes_read.rs", include_str!("notes_read.rs")),
+        ("notes_shapes.rs", include_str!("notes_shapes.rs")),
         ("review.rs", include_str!("review.rs")),
         ("verify_doc.rs", include_str!("verify_doc.rs")),
+        ("verify_doc_data.rs", include_str!("verify_doc_data.rs")),
+        ("verify_doc_page.rs", include_str!("verify_doc_page.rs")),
+        ("verify_doc_pair.rs", include_str!("verify_doc_pair.rs")),
     ];
 
     /// Where keel dispatches a command: the file, the fn, and the words that lead to it.

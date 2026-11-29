@@ -4,8 +4,14 @@ mod help;
 mod init;
 mod mr;
 mod notes;
+mod notes_docs;
+mod notes_read;
+mod notes_shapes;
 mod review;
 mod verify_doc;
+mod verify_doc_data;
+mod verify_doc_page;
+mod verify_doc_pair;
 
 use serde::Deserialize;
 use std::path::{Path, PathBuf};

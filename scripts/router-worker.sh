@@ -75,10 +75,10 @@ die() { echo "router-worker: $*" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 B="$ROOT/.router/briefs"
 C=${ROUTER_CLAUDE:-$HOME/.local/bin/claude}
-# Keel's branch policy (.keel/config.toml [branches], held equal by tests/suite/router.rs)
+# Keel's branch policy (.keel/config.toml [branches], held equal by tests/suite/router/worktree.rs)
 main_b=main epic_p=epic/ wu_p=wu/
 # the one worker-name rule: spawn, stop, resume and status check it here; the guard's resume and status
-# shapes repeat it (spawn's and stop's leave it to the launcher), tied by tests/suite/router.rs
+# shapes repeat it (spawn's and stop's leave it to the launcher), tied by tests/suite/router/guard.rs
 name_ok() { expr "$1" : '^[a-z0-9][a-z0-9-]\{0,40\}$' >/dev/null; }
 valid_name() { name_ok "$1" || die "bad name"; }
 # the base a branch is cut off, in base: main for epic/E, epic/E for wu/E/slug, the WU branch for a task
