@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bcb209f34851f0dfb301b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST.W4 findings: the router tests</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-CHECKFAST.W4 findings: the router's tests and scripts</h1>
+      <p>What the 222 router tests prove, why they are slow, and what to cut. Phase 1: counts only, no code changed.</p>
+      <div class="meta">Draft v1 · 2026-11-29 · Keel · branch wu/E-CHECKFAST/w4-router-tests</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="answer">The answer in short</h2>
+    <div class="callout" data-c="answer-box">
+      <p><b>Every commit runs 222 router tests that start thousands of shell programs, even when the commit touches no router file.</b>
+      Three things cost the most:</p>
+      <ol>
+        <li><b>notify_owner waits, it does not work.</b> One test, <code>a_writer_that_hangs_is_killed…</code> (notify_owner.rs:550), waits out the sender's fixed 10 s writer timeout (<code>APP_TIMEOUT = 10</code>, scripts/notify-owner.py:60) plus a 1 s TERM grace. That one test is the module's 10.5 s wall.</li>
+        <li><b>Every update-log write starts 19 programs</b> (traced: 3 jq, 3 mkdir, 2 sed, 2 rmdir, 2 dirname, git, env, date, mktemp, wc, tr, mv). The watchdog tests write the log through it; :4060 alone makes 77 writes, about 1,460 programs.</li>
+        <li><b>Whole launcher cycles test a one-line rule.</b> :1422 runs 21 spawn-and-stop cycles (42 launcher runs, 10 config commits) to check which permission mode a policy gives.</li>
+      </ol>
+      <p><b>Recommendation:</b> give the router tests a check stage of their own, keyed on the router's files (option A), and add a short writer-timeout seam to the sender (option B). The other cuts are smaller and optional.</p>
+    </div>
+
+    <h2 id="groups">The four questions, per group</h2>
+    <p>"Runs" counts the script invocations in the test source (loops expanded for the leads). Programs per run: router-app.sh write 19 (traced with <code>sh -x</code>); launcher runs are not traced yet (timed run 4).</p>
+    <table data-c="groups-table">
+      <thead><tr><th>Group (tests)</th><th>1. What it proves</th><th>2. Needed?</th><th>3. In keel check?</th><th>4. Why slow (counts)</th></tr></thead>
+      <tbody>
+        <tr><td>Router guard shapes, router.rs :53-:545, :2157-:2195, :3207, :3236, :5242, :5398-:5504, :5977, :6746 (about 25)</td>
+          <td>The router may run only the plain command shapes the guard admits; settings allow exactly those.</td>
+          <td>Yes: the guard is the router's security boundary. No duplicate.</td>
+          <td>Only when the guard, settings or these tests change.</td>
+          <td>Cheap: one jq per case, no fixture.</td></tr>
+        <tr><td>Rule text checks, :1011-:1082, :5324, :5514, :5526, :6011, :6112, :6129 (about 10)</td>
+          <td>The skills and the config state the policy the launcher enforces.</td>
+          <td>Yes; they catch drift between text and script.</td>
+          <td>Only when skills, config or scripts change.</td>
+          <td>Reads files; no programs.</td></tr>
+        <tr><td>Launcher: spawn, stop, resume, status, prune, modes, :802-:2134, :4427-:5070, :5749-:6253 (about 40)</td>
+          <td>A worker starts with the right grant, mode, effort, file guard and sandbox; refusals start nothing.</td>
+          <td>Yes. :1422 and :1468 overlap: both walk the mode table.</td>
+          <td>Only when router-worker.sh, the guards or config change.</td>
+          <td>Launcher runs: :802 24, :1422 43, :5873 11, :2032 10. Each run calls jq and the stub claude several times.</td></tr>
+        <tr><td>Worker file guard, :1558 (1)</td>
+          <td>File tools edit only the worktree and never read ~/.ssh or channels.</td><td>Yes (security).</td><td>On guard change.</td><td>17 guard calls in 8 loops.</td></tr>
+        <tr><td>Watcher (router-watch.sh), :2518-:3161 (13)</td>
+          <td>Commit, sign, merge, push and tag probes fire on the right event and time out.</td>
+          <td>Yes. Already stepped by a sleep shim: no real waits.</td>
+          <td>On router-watch.sh change.</td>
+          <td>git calls: up to 17 per test (:2863, :3058).</td></tr>
+        <tr><td>Watchdog facts and the update log, :3344-:4369, :5564, :5595, :6152 (about 30)</td>
+          <td>The watchdog's fact block, and that each tick writes changed keys once, heartbeat last.</td>
+          <td>Yes. :4060's 14 random ticks repeat what :3940-:4041 prove one case each.</td>
+          <td>On router-worker.sh or router-app.sh change.</td>
+          <td>:4060: 14 facts runs, 77 log writes, about 1,460 programs. Each other tick test: 1-8 runs.</td></tr>
+        <tr><td>pnpm homes, worktree add/remove, overrides, :4624-:4903, :5115-:5279, :6293-:6788 (about 25)</td>
+          <td>Worktrees get their own package home; add, remove and override refusals hold.</td><td>Yes.</td><td>On router-worker.sh change.</td><td>Up to 10 launcher runs and 9 git calls per test.</td></tr>
+        <tr><td>Scratch helper, :4514-:4593 (3)</td>
+          <td>router-scratch.sh makes a fresh repo and runs keel init only there.</td><td>Yes.</td><td>On the script or keel init change (src/).</td><td>One keel init each.</td></tr>
+        <tr><td>Router e2e, :2277, :6788 (2)</td>
+          <td>A router drives a worker to its end; retires a worktree by checked overrides.</td><td>Yes: the epic-level proof.</td><td>Could run at epic preflight only.</td><td>Many steps; counts in timed run 4.</td></tr>
+        <tr><td>router_app.rs (22)</td>
+          <td>router-app.sh: numbered lines, lock, rollover at 2,000, refusals, no symlinks.</td>
+          <td>Yes; the app reads these files.</td><td>On router-app.sh change.</td>
+          <td>:456 starts 16 writers at once (about 300 programs); :404 21 writes. Lock tests use a sleep shim.</td></tr>
+        <tr><td>router_inbox.rs (33)</td>
+          <td>Inbox post, watch, consume: ids, caps, symlinks, concurrency.</td><td>Yes.</td><td>On router-inbox.sh change.</td><td>Small: one fresh dir, a few script runs each.</td></tr>
+        <tr><td>notify_owner.rs (35)</td>
+          <td>The sender's body parse, its log lines, no credential in output, a hung writer killed.</td>
+          <td>Yes. Parse tests (14) drive python3 once per case.</td><td>On notify-owner.py or router-app.sh change.</td>
+          <td>Wall: :550 waits 10 s + 1 s grace. CPU: 23 python3 parse runs, 18 sender runs, 25 temp repos (git init + a router-app start each).</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="options">Options</h2>
+    <table data-c="options-table">
+      <thead><tr><th>Option</th><th>What it saves (counts)</th><th>Risk</th><th>Recommend</th></tr></thead>
+      <tbody>
+        <tr><td><b>A.</b> A <code>router</code> check stage running only router, router_app, router_inbox and notify_owner, keyed on scripts/router-*, scripts/notify-owner.py, scripts/router-guard.jq, .claude/, .keel/config.toml, tests/suite/router*, tests/suite/notify_owner.rs, tests/common/; the rust stage skips those modules.</td>
+          <td>All 222 tests on every commit that touches none of those paths (most src/ commits).</td>
+          <td>A missed path lets a change skip its tests. The scratch-helper tests run keel init, so the stage also needs src/ or those 3 tests stay in rust. Changes UC-GATE-4's stage list.</td>
+          <td><b>Yes</b></td></tr>
+        <tr><td><b>B.</b> A writer-timeout seam: KEEL_NOTIFY_APP_TIMEOUT (bounded, default 10), set to 1 by :550.</td>
+          <td>About 9 s wall from notify_owner (its whole tail).</td>
+          <td>A script change (rule-bearing: owner commit). The seam must be stripped from the writer's env, as the others are.</td>
+          <td><b>Yes</b></td></tr>
+        <tr><td><b>C.</b> router-app.sh with fewer programs: one jq for check and size, no env|sed loop, no dirname/pwd subshells, no wc|tr.</td>
+          <td>19 to about 11 programs per write; about 600 programs in :4060 and some in every tick, app and notify test.</td>
+          <td>Rule-bearing; the 22 router_app tests guard the contract.</td>
+          <td>Optional, after A</td></tr>
+        <tr><td><b>D.</b> :1422 without the stop per cycle (names are already unique), and its narrowing loop cut to one case per policy.</td>
+          <td>43 to about 12 launcher runs.</td><td>Low: :1468 still covers refusals.</td><td>Yes, cheap</td></tr>
+        <tr><td><b>E.</b> :4060 with 5 random ticks instead of 14.</td><td>About 50 writes, 950 programs.</td><td>Fewer random states seen.</td><td>Optional</td></tr>
+        <tr><td><b>F.</b> The two router e2e tests only at epic preflight.</td><td>Their runs per commit.</td><td>A router regression is caught later.</td><td>No, if A lands</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="open">Open points for the owner</h2>
+    <ul data-c="open-list">
+      <li>A changes the stage list (UC-GATE-4). Do you accept a third stage, or should the router modules stay in rust with only B, C, D?</li>
+      <li>B and C change rule-bearing scripts: each needs your Reviewed-By.</li>
+    </ul>
+
+    <h2 id="timed">Timed runs I need (for W1's window)</h2>
+    <p>Worktree /Users/nguyenvanluong/Documents/proj/misc/Keel-E-CHECKFAST-w4-router-tests, at this page's commit; three runs each, uptime before and after.</p>
+    <ol data-c="timed-list">
+      <li><code>/usr/bin/time -l cargo test --test suite router::</code> (CPU and wall of router.rs alone)</li>
+      <li><code>/usr/bin/time -l cargo test --test suite router_app:: router_inbox::</code></li>
+      <li><code>/usr/bin/time -l cargo test --test suite notify_owner::</code>, and the same with <code>-- --skip a_writer_that_hangs</code> (shows the wait)</li>
+      <li>Per-test wall of router.rs: <code>cargo test --test suite router:: -- -Z unstable-options --report-time</code> or the JSON report W1 writes, to rank :1422, :4060, :802, :2277.</li>
+    </ol>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
