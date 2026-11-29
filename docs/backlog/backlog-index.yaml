@@ -8,9 +8,10 @@ files:
     scope: >-
       Work deferred at the E-SEED, E-SEED2, E-SEED3, E-CRCAP, E-DOCSTYLE and E-TESTOPT closes: release, per-language
       e2e, Trawler re-records, the gate fixes, the notes fetch, accepted limits of the doc check, small follow-ups; from
-      the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48),
-      the leftover pnpm homes (B49).
-    next-free: B50
+      the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48, done by
+      E-MODSPLIT), the leftover pnpm homes (B49); from the E-MODSPLIT close: src/notes.rs's unit-test helpers (B50), the
+      copied test helpers (B51).
+    next-free: B52
   - letter: R
     file: e-router-v2.yaml
     scope: >-
@@ -80,10 +81,10 @@ order:
       R39, R41, R44 - R48, R51, R52, R54 - R58, R60 (R23 and R53 done by E-WSANDBOX.W5; R40 ran in W1 and R42 is
       ruled out at the E-WSANDBOX close; R59 and R61 fixed at that close). R20 and R29 close with the owner's
       post-merge install (epic plan details.close-steps-w7); R47's L3 is wanted soon.
-  - rank: in progress
+  - rank: none
     epic: E-MODSPLIT · split the long source files
-    status: "planned 2026-11-29 (the owner's goal: long source file modularization); plan confirmed by the owner 2026-11-29, two WUs"
-    rows: "B48 (router.rs, verify_dod.rs), and by the owner's rulings tests/suite/mr.rs, tests/suite/cli.rs, src/notes.rs and src/verify_doc.rs"
+    status: "closed 2026-11-29 with its e2e layer waived (owner ruling 4): six long files split by topic in two WUs, every test byte-equal and still listed (DEC-83)"
+    rows: "e-seed-v2 B48 done; B50 (src/notes.rs's unit-test helpers) and B51 (copied test helpers) added, unordered: small test-only WUs the B46 epic may take"
   - rank: 3
     epic: keel check under 30 s (follow-up to E-CHECKFAST)
     status: proposed by the owner's ruling of 2026-11-29; the owner orders it

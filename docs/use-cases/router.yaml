@@ -39,7 +39,7 @@ areas:
           naming its trigger and what skipping it cost. Read tools serve dispatch, verification and relaying, never
           deriving the substance, and never a document a worker was just sent to read. A turn never closes with a
           live worker and no wake armed, and a call denied since the last message is named with its exact command,
-          never retried and never handed to a worker. Tests: `tests/suite/router.rs` `watch_*`; `tests/suite/init.rs`
+          never retried and never handed to a worker. Tests: `tests/suite/router/watch.rs` `watch_*`; `tests/suite/init.rs`
           `router_ships_the_moment_of_action_checklists` (the three lists, their triggers, and a row for each of the
           four failures the DSH guard plugin will enforce); the guard's `SendMessage` tests on the captured real
           payloads; delivery between real sessions is live evidence only (W7).
@@ -158,7 +158,7 @@ areas:
           takes `low` for a worker and `high` for a planner, `--effort` names a level explicitly, and the two are
           never given together (E-WSANDBOX.W9: the same level on DSH, passed explicitly in `worker_spawn`'s
           `effort`) - and it records the mode and the effort in the
-          run dir and on the `RUNNING` line. Tests: `tests/suite/router.rs`
+          run dir and on the `RUNNING` line. Tests: `tests/suite/router/` (launcher.rs, file_guard.rs, watchdog.rs, update_log.rs, e2e.rs)
           `launcher_refuses_unsafe_targets_and_runs_one_worker_per_name`,
           `launcher_starts_a_worker_as_a_background_session_with_the_grant_and_a_validated_mode`,
           `worker_permission_mode_comes_from_the_committed_policy`,
@@ -228,7 +228,7 @@ areas:
           `<cwd>/.router/notify/owner.md`. A guard error denies. Other agent types pass untouched. Run with `--arg
           watchdog_to <router-name>` (the watchdog session's only tool hook, DEC-45) it allows only `CronCreate` and
           a `SendMessage` to that router, for any agent type. Watch probes it stages fire only on the real event
-          (PUSHED = the tip is in `origin/<b>`). Tests: `tests/suite/router.rs`, among them
+          (PUSHED = the tip is in `origin/<b>`). Tests: `tests/suite/router/guard.rs` (and `rule_text.rs`), among them
           `router_guard_allows_the_owner_sender_only_as_a_plain_shape`,
           `router_guard_admits_the_inbox_watcher_and_consume_but_never_post`,
           `the_guard_and_the_inbox_script_take_the_same_ids_and_seconds` and
@@ -273,7 +273,7 @@ areas:
           then the router's heartbeat, and never drops its facts block for a failed write; `notify-owner.py --send`
           writes the question line and the alert line (with `keel://wu/<id>` when the body names a work unit) before
           it sends. A refused call writes nothing and exits 2. The local app reads the two files (UC-APP-1, UC-APP-2).
-          Tests: `tests/suite/router_app.rs`; in `tests/suite/router.rs`
+          Tests: `tests/suite/router_app.rs`; in `tests/suite/router/update_log.rs` and `guard.rs`
           `watchdog_tick_writes_each_live_worker_and_then_the_heartbeat`,
           `a_failing_log_write_never_drops_the_facts_block` and `the_guard_and_the_app_script_take_the_same_words`;
           `tests/suite/notify_owner.rs` (`a_send_writes_one_alert_line_before_the_message`,

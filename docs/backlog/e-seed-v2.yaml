@@ -260,16 +260,16 @@ open:
 
   - id: B27
     title: "Two test-helper nits left at the E-TESTOPT close"
-    status: "backlog: unowned; the next epic or WU that edits `tests/common` or `tests/suite/router.rs`"
+    status: "backlog: unowned; the next epic or WU that edits `tests/common` or `tests/suite/router/launcher.rs`"
     problem: >-
       Two test-helper nits left at the E-TESTOPT close, listed as items.
     proposal: "See the fix direction in each item."
     source: "E-TESTOPT epic close, the W5 review's round-3 nit (nit 1); E-TESTOPT.W5 result, review round 1, nit 2 (nit 2)."
-    taken-by: "unowned: the next epic or WU that edits `tests/common` or `tests/suite/router.rs`"
+    taken-by: "unowned: the next epic or WU that edits `tests/common` or `tests/suite/router/launcher.rs`"
     items:
       - >-
         nit 1, the shim test skips the shim builder: `router::the_git_shim_runs_from_a_path_with_quotes_and_spaces`
-        (`tests/suite/router.rs`) builds its script with `common::git_shim_script`, not with `common::git_shim` (both
+        (`tests/suite/router/launcher.rs`) builds its script with `common::git_shim_script`, not with `common::git_shim` (both
         in `tests/common/mod.rs` since the epic review's round 1), so a change to how `git_shim` finds git or writes
         the file is not covered by it. Fix direction: drive `git_shim` itself, with the config path as a parameter or
         through a directory whose path holds a quote.
@@ -440,13 +440,13 @@ open:
     title: "Test helpers can fail on a broken pipe when the command exits without reading its input"
     status: "proposed: E-GATEFIX"
     problem: >-
-      The `run()` helper in `tests/suite/verify_dod.rs:27` writes the test's input to the child's stdin with
+      The `run()` helper in `tests/suite/verify_dod/mod.rs` writes the test's input to the child's stdin with
       `.unwrap()`. When the command prints its usage or refuses and exits without reading stdin
       (`keel notes write test --help`, `--tagret`), a parent that runs late writes after the child has gone and gets
       a broken pipe, and the test fails. It failed once in the pre-push `keel check` during E-CRLEVEL; it passed 15
       times out of 15 alone. It is older than that epic (the E-SEED.W3 helper, the E-KEELFIX.W2 test). The same
       write sits in tests/suite/review.rs:28, keelfix_e2e.rs:33, close_walk.rs:27, seed3_e2e.rs:33,
-      ghrevert_e2e.rs:32, docsplit_e2e.rs:26, verify_doc.rs:25 and mr.rs:224.
+      ghrevert_e2e.rs:32, docsplit_e2e.rs:26, verify_doc.rs:25 and mr/mod.rs (`notes_with`); the line numbers are from before E-MODSPLIT.
     proposal: >-
       Ignore a broken pipe on that write, as tests/suite/init.rs:259 already does, in every helper listed. A
       test-only change, but `tests/` is code, so it needs a small epic or a WU of one.
@@ -492,17 +492,14 @@ open:
       - "W3 2: src/notes.rs:801, no test for a non-UTF-8 tree entry dropping only itself. Add one."
       - "W3 3: src/notes.rs:317, prefetch repeats cr_line's pipeline (notes.rs:639-650). Share a helper."
       - "W3 4: src/notes.rs:325, prefetch lists every note of each kind, and cr notes are listed again by cr_line. List them once."
+    moved: >-
+      The file:line places are at the reviewed tips. Since E-MODSPLIT: the W4 router items are in
+      tests/suite/router/launcher.rs (worker_permission_mode_comes_from_the_committed_policy) and file_guard.rs
+      (launcher_passes_every_worker_the_file_guard_and_refuses_worktrees_it_cannot_bound); W2's SCHEDULES and
+      on_target in tests/suite/verify_dod/mod.rs and its item 3 in verify_dod/schedule.rs; W3's TREES in
+      src/notes_docs.rs, prefetch in src/notes_read.rs, cr_line still in src/notes.rs.
     source: "E-CHECKFAST close; the cr notes on the WU tips W2 3afb4003, W3 2a142dad, W4 01b9b32c, W5 89c1472e, as the reviewers reported them to router keel-54."
     taken-by: "unowned: the B46 epic may take any item that touches its files"
-  - id: B48
-    title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"
-    status: "planned: E-MODSPLIT (epic plan confirmed by the owner 2026-11-29)"
-    problem: >-
-      tests/suite/router.rs is 6,845 lines and tests/suite/verify_dod.rs 2,827. Both are hard to read and to review,
-      and their fixtures are shared by copy and paste within the file.
-    proposal: "Split each by topic into a folder of modules under tests/suite/, with no test changed; a test-only WU."
-    source: "E-CHECKFAST W2 and W4 findings and results, archived."
-    taken-by: "E-MODSPLIT: W1 router.rs; W2 verify_dod.rs with mr.rs, cli.rs, src/notes.rs and src/verify_doc.rs (docs/work/2026-11-29-e-modsplit-plan.html)"
   - id: B49
     title: "Leftover worker pnpm homes in the owner's temp folder"
     status: "open: an owner action"
@@ -516,7 +513,34 @@ open:
       of live workers, when no worker or test is running.
     source: "E-CHECKFAST.W4 findings and result, archived."
     taken-by: "the owner"
+  - id: B50
+    title: "src/notes.rs is still 1,506 lines: its unit tests' shared helpers"
+    status: "backlog: unowned; one small refactor WU"
+    problem: >-
+      E-MODSPLIT.W2 split src/notes.rs by job, but the file stays at 1,506 lines (947 code, 559 unit tests), over the
+      split's target of about 1,000 (DEC-83). The target grammar, the binding hashes and the writers must stay in
+      notes.rs by name (two guards and help.rs's DISPATCHERS read it so), and 28 of its unit tests stay because they
+      use the tests module's shared helpers (repo_with_tree, cfg_with, raw, stored).
+    proposal: >-
+      Move those helpers to a test-only module the sibling files can share, then move each unit test to the file
+      of the code it tests, byte-equal, proved by the test list and the body compare as in E-MODSPLIT.
+    source: "E-MODSPLIT.W2 result, deviations and follow-ups (archived)."
+    taken-by: "unowned"
+  - id: B51
+    title: "Copied test helpers outside the split test folders"
+    status: "backlog: unowned; one small test-only WU"
+    problem: >-
+      E-MODSPLIT moved into tests/common only the byte-identical helpers among the split folders (text, write,
+      refused; owner ruling 3 of 2026-11-29). Other suite files still copy helpers: path_with_keel has 7 copies,
+      git 5. keel, commit and path_with_keel also stay per folder in verify_dod/, mr/ and cli/ because each copy
+      calls its own folder's run/git or common:: by path. The router folder was not read for copies.
+    proposal: "Make the copies call one shared helper with the varying part as a parameter, tests byte-equal; a test-only WU."
+    source: "E-MODSPLIT epic plan, non-goals; E-MODSPLIT.W2 result, deviations (archived)."
+    taken-by: "unowned"
 closed:
+  - id: B48
+    title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"
+    closed: "done by E-MODSPLIT (2026-11-29): router.rs, verify_dod.rs, and by the owner's rulings mr.rs, cli.rs, src/notes.rs and src/verify_doc.rs split by topic with every test byte-equal (DEC-83); src/notes.rs's leftover is B50, the copied helpers B51"
   - id: B1
     title: "E-SEED.W10 release pipeline (parked branch)"
     closed: "done: absorbed by E-SEED2.W1 and hardened by E-SEED2.W11 (DEC-38); what remains before a real release is the proposed E-RELEASE epic"
