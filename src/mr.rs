@@ -1036,13 +1036,48 @@ fn rule_files(patterns: &[String], staged: &[String]) -> serde_json::Value {
     serde_json::json!({ "schema": "rule-files/v1", "staged": staged, "rule_bearing": hits })
 }
 
-pub(crate) const MR_USAGE: &str = "usage: keel mr <setup --as <id> [--key <path>] | commit -m <msg> [--as <id>] | staged | confirm <wu|epic> [<tip>] [--as <id>] [--target R] [--report <path>] [--roster-change]>";
+pub(crate) const ROSTER_USAGE: &str = "usage: keel mr roster <confirm <tip> --target R | commit>\n       (prints who may sign and with which tier, as keel mr confirm (the target's roster, else the tip's; the folder's config) or keel mr commit (HEAD's roster, else the staged one; HEAD's committed config) judges it, as JSON, roster/v1)";
+
+/// `keel mr roster`: who may sign and with which tier, read by the very rules the signing command applies (the
+/// `roster` and `tier_of` of `confirm` and `commit`, under the config the dispatcher loads for each), as one
+/// `roster/v1` document; a roster keel would refuse is refused here with the same words. A read: writes nothing.
+/// The local app asks it instead of copying keel's rules (E-APPSIGN epic review round 2).
+fn roster_cmd(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
+    let (judge, carried) = match args {
+        ["commit"] => ("HEAD".to_string(), String::new()),
+        ["commit", a, ..] => return Err(format!("keel: mr roster refused - unknown argument '{a}'\n{ROSTER_USAGE}")),
+        ["confirm", tip, rest @ ..] => {
+            let target = crate::notes::target_flag(rest).filter(|t| rest.len() == 2 && !t.starts_with('-') && !tip.starts_with('-'));
+            let Some(target) = target else {
+                return Err(format!("keel: mr roster refused - confirm takes <tip> --target R\n{ROSTER_USAGE}"));
+            };
+            let tip = git(repo, &["rev-parse", "--verify", "-q", &format!("{tip}^{{commit}}")], &[])
+                .map_err(|_| format!("keel: mr roster refused - {tip} is not a commit"))?;
+            (target.to_string(), tip)
+        }
+        _ => return Err(ROSTER_USAGE.into()),
+    };
+    let (allowed, src) = roster(repo, cfg, &judge, &carried)?;
+    println!("{}", roster_json(&allowed, &src));
+    Ok(0)
+}
+
+/// The `roster/v1` answer: each listed identity once, by name, with the tier `tier_of` gives it and whether that is a key.
+fn roster_json(allowed: &[Entry], src: &str) -> serde_json::Value {
+    let ids: std::collections::BTreeSet<&str> = allowed.iter().map(|e| e.identity.as_str()).collect();
+    let signers: Vec<serde_json::Value> =
+        ids.into_iter().filter_map(|id| tier_of(allowed, id).map(|t| serde_json::json!({ "identity": id, "tier": t, "key": t == "key" }))).collect();
+    serde_json::json!({ "schema": "roster/v1", "source": src, "signers": signers })
+}
+
+pub(crate) const MR_USAGE: &str = "usage: keel mr <setup --as <id> [--key <path>] | commit -m <msg> [--as <id>] | staged | roster <confirm <tip> --target R | commit> | confirm <wu|epic> [<tip>] [--as <id>] [--target R] [--report <path>] [--roster-change]>";
 
 pub fn run(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
     match args {
         ["setup", rest @ ..] => setup(repo, cfg, rest),
         ["commit", rest @ ..] => commit(repo, cfg, rest),
         ["staged", rest @ ..] => staged(repo, cfg, rest),
+        ["roster", rest @ ..] => roster_cmd(repo, cfg, rest),
         ["confirm", rest @ ..] => confirm(repo, cfg, rest),
         _ => Err(MR_USAGE.into()),
     }
@@ -1051,8 +1086,8 @@ pub fn run(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        default_tiers, landed, parse_roster, payload, positionals, printable, roster_change, rule_bearing, rule_files, sha256, signer, stale_change, tier_of,
-        unlisted, waive_reason, waiver_code, waiver_drift, waiver_listing, KNOWN_TIERS,
+        default_tiers, landed, parse_roster, payload, positionals, printable, roster_change, roster_json, rule_bearing, rule_files, sha256, signer,
+        stale_change, tier_of, unlisted, waive_reason, waiver_code, waiver_drift, waiver_listing, KNOWN_TIERS,
     };
     use crate::notes::CrNote;
 
@@ -1063,6 +1098,21 @@ mod tests {
 
     fn tiers(t: &[&str]) -> Vec<String> {
         t.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// E-APPSIGN epic review round 2: the roster/v1 answer lists each identity once, by name, with tier_of's tier.
+    #[test]
+    fn roster_json_lists_each_signer_once_with_the_tier_keel_signs_by() {
+        let all = parse_roster("username: vu\nemail: a@b.c\nkey: vu ssh-ed25519 AAAA c\nusername: b\n", &default_tiers(), "r").unwrap();
+        assert_eq!(
+            roster_json(&all, "main:.keel/mr-allowed"),
+            serde_json::json!({"schema": "roster/v1", "source": "main:.keel/mr-allowed", "signers": [
+                {"identity": "a@b.c", "tier": "email", "key": false},
+                {"identity": "b", "tier": "username", "key": false},
+                {"identity": "vu", "tier": "key", "key": true},
+            ]})
+        );
+        assert_eq!(roster_json(&[], "r")["signers"], serde_json::json!([]));
     }
 
     #[test]

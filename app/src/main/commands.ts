@@ -105,12 +105,6 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     'unit-diff': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
     // E-APPSIGN.W3, a run's checks: a folder's tracked changes, staged or not (nothing uncommitted: an empty answer).
     status: Object.freeze(['-C', PROJECT, 'status', '--porcelain=v1', '-z', '--untracked-files=no', '--ignore-submodules=none']),
-    // W3: the roster a tip commits (.keel/mr-allowed at a full id); exit 128 when it holds none.
-    roster: Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/mr-allowed' })]),
-    // Epic review round 1 (values.ts:35): the roster a folder stages (keel's bootstrap for a commit, mr.rs roster), and the
-    // .keel/config.toml a tip commits, for [mr] tiers; exit 128 when it holds none.
-    'roster-staged': Object.freeze(['-C', PROJECT, 'cat-file', 'blob', ':.keel/mr-allowed']),
-    'config-at': Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/config.toml' })]),
     // W3: git's own check of a branch's name (exit 0: a name git takes).
     'check-ref': Object.freeze(['-C', PROJECT, 'check-ref-format', Object.freeze({ slot: 'ref' as const })]),
     // W3 review round 1: a folder's staged content, each path with its blob ids (full, not abbreviated): what Commit… binds.
@@ -120,7 +114,7 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
   }),
 );
 
-export type CommandName = 'staged-raw' | 'status' | 'roster' | 'roster-staged' | 'config-at' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'staged-raw' | 'status' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -421,6 +415,25 @@ export async function runChecks(keel: string, project: string, tip: string, targ
 
 /** K5's argv (E-APPSIGN.W1): the staged files and the rule-bearing ones among them, as rule-files/v1 JSON; a read. */
 export const STAGED_ARGV: readonly string[] = Object.freeze(['mr', 'staged']);
+
+/**
+ * The roster read's argv (E-APPSIGN epic review round 2): who may sign, with which tier, as keel mr confirm judges a
+ * sign-off of `tip` into `target`, or as keel mr commit judges the folder's commit; roster/v1 JSON, a read.
+ */
+export function rosterArgv(how: { confirm: { tip: string; target: string } } | 'commit'): string[] {
+  if (how === 'commit') return ['mr', 'roster', 'commit'];
+  const { tip, target } = how.confirm;
+  if (!OBJECT.test(tip)) throw new Error('mr roster: the tip must be a full object id');
+  if (!(target === 'main' || isEpicBranch(target))) throw new Error('mr roster: the target must be main or an epic branch');
+  return ['mr', 'roster', 'confirm', tip, '--target', target];
+}
+
+/** Run the roster read with `keel` (absolute) in `folder` (absolute), where the signing command will run, so keel loads the config it will. */
+export async function runRoster(keel: string, folder: string, how: Parameters<typeof rosterArgv>[0], opts: Omit<RunOptions, 'before245'>): Promise<Captured> {
+  if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
+  if (!projectOk(folder)) throw new Error('the folder must be an absolute path with no control character');
+  return capture(keel, rosterArgv(how), childEnv(opts.path, opts.source), opts.timeoutMs ?? READ_TIMEOUT_MS, folder);
+}
 
 /** Run K5 with `keel` (absolute) in `folder` (absolute): keel reads that folder's index. No shell, the locked environment, the read timeout. */
 export async function runStaged(keel: string, folder: string, opts: Omit<RunOptions, 'before245'>): Promise<Captured> {

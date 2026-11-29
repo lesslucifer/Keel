@@ -22,87 +22,44 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 export const codeOk = (s: unknown): s is string => typeof s === 'string' && CODE.test(s);
 
-/** One entry of a committed roster (.keel/mr-allowed), as keel reads it (mr.rs parse_roster): tier, identity, and whether it holds a key. */
+/** One signer as keel's roster read gives it (keel mr roster, roster/v1): the identity, the tier keel signs it by, and whether that is a key. */
 export interface RosterEntry {
-  tier: string;
   identity: string;
+  tier: string;
   key: boolean;
 }
 
-/** The tiers keel knows (mr.rs KNOWN_TIERS); [mr] tiers unset means all three. */
-export const KNOWN_TIERS: readonly string[] = Object.freeze(['email', 'username', 'key']);
-
-/** keel's valid_identity (mr.rs): never allowed_signers pattern syntax or whitespace. */
+/** keel's identity class (mr.rs valid_identity), for the signer the line names. */
 const IDENTITY = /^[A-Za-z0-9@._+-]+$/;
 
 /**
- * [mr] tiers of a committed .keel/config.toml, as keel reads it (main.rs MrCfg, validate): unset, or no file, is
- * every known tier; a tier keel does not know is refused, as keel refuses the run. Epic review round 1
- * (values.ts:35): the app ignored the policy, so a tier the project turned off still offered its signers.
+ * keel's roster/v1 answer, read as data: who may sign and with which tier, judged by keel itself where the signing
+ * command will run (E-APPSIGN epic review round 2: the app no longer copies keel's rules). Anything else is null.
  */
-export function mrTiers(config: string | null): string[] {
-  if (config === null) return [...KNOWN_TIERS];
-  const lines = config.split('\n');
-  let table = '';
-  for (let n = 0; n < lines.length; n++) {
-    const line = (lines[n] as string).replace(/\s+#.*$/, '').trim();
-    const head = /^\[([^\][]+)\]$/.exec(line);
-    if (head !== null) {
-      table = (head[1] as string).trim();
-      continue;
-    }
-    if (table !== 'mr') continue;
-    const m = /^tiers\s*=\s*(.*)$/.exec(line);
-    if (m === null) continue;
-    let value = m[1] as string;
-    while (!value.includes(']') && n + 1 < lines.length) value += ' ' + (lines[++n] as string).replace(/\s+#.*$/, '');
-    const tiers = [...value.matchAll(/"([^"]*)"|'([^']*)'/g)].map((x) => (x[1] ?? x[2]) as string);
-    const unknown = tiers.find((t) => !KNOWN_TIERS.includes(t));
-    if (unknown !== undefined) throw new Error(`unknown mr tier '${unknown}' in .keel/config.toml (known: ${KNOWN_TIERS.join(', ')})`);
-    return tiers;
+export function readRoster(stdout: string): { source: string; entries: RosterEntry[] } | null {
+  let j: unknown;
+  try {
+    j = JSON.parse(stdout);
+  } catch {
+    return null;
   }
-  return [...KNOWN_TIERS];
+  const o = j as { schema?: unknown; source?: unknown; signers?: unknown };
+  if (o === null || typeof o !== 'object' || o.schema !== 'roster/v1' || typeof o.source !== 'string' || !Array.isArray(o.signers)) return null;
+  const entries: RosterEntry[] = [];
+  for (const x of o.signers as unknown[]) {
+    const e = x as { identity?: unknown; tier?: unknown; key?: unknown };
+    if (e === null || typeof e !== 'object' || typeof e.identity !== 'string' || typeof e.tier !== 'string' || typeof e.key !== 'boolean') return null;
+    entries.push({ identity: e.identity, tier: e.tier, key: e.key });
+  }
+  return { source: o.source, entries };
 }
 
-/**
- * A roster's lines exactly as keel reads them (mr.rs parse_roster): `<tier>: <identity>` or
- * `key: <identity> <keytype> <base64> [comment]`, the tier one keel knows; a line of a known tier that `tiers`
- * leaves out authorises nothing; any other line refuses the whole roster, naming its line in `src`, as keel's
- * run would (epic review round 1, values.ts:35: the app skipped a bad line and offered the rest).
- */
-export function parseRoster(text: string, tiers: readonly string[], src: string): RosterEntry[] {
-  const out: RosterEntry[] = [];
-  const lines = text.split(/\r?\n/);
-  if (lines.at(-1) === '') lines.pop();
-  lines.forEach((raw, n) => {
-    const line = raw.trim();
-    if (line === '' || line.startsWith('#')) return;
-    const bad = (): Error => new Error(`${src} line ${n + 1}: expected \`<tier>: <identity>\` or \`key: <identity> <ssh-pubkey>\`, tier one of ${KNOWN_TIERS.join(', ')}`);
-    const colon = line.indexOf(':');
-    if (colon < 0) throw bad();
-    const tier = line.slice(0, colon).trim();
-    if (!KNOWN_TIERS.includes(tier)) throw bad();
-    const f = line.slice(colon + 1).split(/\s+/).filter((x) => x !== '');
-    const identity = f[0];
-    if (identity === undefined || !IDENTITY.test(identity)) throw bad();
-    let key = false;
-    if (tier === 'key') {
-      const t = f[1];
-      if (t === undefined || f[2] === undefined || !['ssh-', 'ecdsa-', 'sk-'].some((p) => t.startsWith(p))) throw bad();
-      key = true;
-    } else if (f.length > 1) throw bad();
-    if (tiers.includes(tier)) out.push({ tier, identity, key });
-  });
-  return out;
-}
-
-/** The identities a roster lists, each once, sorted. */
+/** The identities that may be offered, each once, sorted; never one keel's class refuses or one starting with - (it would read as an option after --as). */
 export function identities(entries: readonly RosterEntry[]): string[] {
-  // An identity starting with - is never offered: it would read as an option after --as.
-  return [...new Set(entries.map((e) => e.identity).filter((i) => !i.startsWith('-')))].sort();
+  return [...new Set(entries.map((e) => e.identity).filter((i) => IDENTITY.test(i) && !i.startsWith('-')))].sort();
 }
 
-/** Whether `id` signs with a key (keel's rule: a key line wins, so a key holder never signs unsigned). */
+/** Whether keel signs `id` with a key: its own answer says so. */
 export const signsWithKey = (entries: readonly RosterEntry[], id: string): boolean => entries.some((e) => e.identity === id && e.key);
 
 /** The two programs a run may be. */

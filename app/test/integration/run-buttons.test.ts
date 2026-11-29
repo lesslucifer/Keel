@@ -199,7 +199,7 @@ test('a target that commits no roster: nobody may sign there, and nothing runs',
   const w = world(t, { roster: false });
   const item = await w.unitItem();
   const r = await w.runs.start('waive', item, w.view([item]), { reason: 'ok' }, w.parts);
-  assert.match((r as { why: string }).why, /nobody is listed: neither epic\/E-A nor the change commits \.keel\/mr-allowed/);
+  assert.match((r as { why: string }).why, /keel refuses: nobody is listed - neither epic\/E-A nor the change commits \.keel\/mr-allowed/);
   assert.equal(w.confirms.length, 0);
 });
 
@@ -222,8 +222,48 @@ test('epic review round 1 (values.ts:35): a bad line in the target\'s roster ref
   sh(GIT, w.epic, ['commit', '-q', '-am', 'roster: a broken line']);
   const item = await w.unitItem();
   const r = await w.runs.start('waive', item, w.view([item]), { reason: 'ok' }, w.parts);
-  assert.match((r as { why: string }).why, /keel would refuse the roster: epic\/E-A:\.keel\/mr-allowed line 2/);
+  assert.match((r as { why: string }).why, /keel refuses: keel: epic\/E-A:\.keel\/mr-allowed line 2/);
   assert.equal(w.confirms.length, 0);
+});
+
+test('epic review round 2 (values.ts:79): a roster line keel refuses for a byte-order mark before its tier is refused, not offered', async (t) => {
+  const w = world(t);
+  writeFileSync(path.join(w.epic, '.keel', 'mr-allowed'), '\ufeffusername: vu\n');
+  sh(GIT, w.epic, ['commit', '-q', '-am', 'roster: a BOM']);
+  const item = await w.unitItem();
+  const r = await w.runs.start('waive', item, w.view([item]), { reason: 'ok' }, w.parts);
+  assert.match((r as { why: string }).why, /keel refuses: keel: epic\/E-A:\.keel\/mr-allowed line 1/);
+  assert.equal(w.confirms.length, 0);
+});
+
+test('epic review round 2 (values.ts:44): mr.tiers written as a dotted key is the policy keel reads: a username-only roster offers nobody', async (t) => {
+  const w = world(t);
+  const cfg = path.join(w.epic, '.keel', 'config.toml');
+  writeFileSync(cfg, readFileSync(cfg, 'utf8').replace('[check]', 'mr.tiers = ["key"]\n[check]'));
+  sh(GIT, w.epic, ['commit', '-q', '-am', 'policy: keys only, dotted']);
+  const item = await w.unitItem();
+  const r = await w.runs.start('waive', item, w.view([item]), { reason: 'ok' }, w.parts);
+  assert.match((r as { why: string }).why, /lists nobody keel accepts/);
+  assert.equal(w.confirms.length, 0);
+});
+
+test('epic review round 2 (run.ts:156): Commit… offers exactly the signers keel mr roster commit gives in that folder, with its config uncommitted there', async (t) => {
+  const w = world(t);
+  // The unit's folder: a widened tiers line in the working copy only, and a staged rule file.
+  const cfg = path.join(w.w1, '.keel', 'config.toml');
+  writeFileSync(cfg, readFileSync(cfg, 'utf8') + '[mr]\ntiers = ["key"]\n');
+  mkdirSync(path.join(w.w1, '.keel'), { recursive: true });
+  writeFileSync(path.join(w.w1, '.keel', 'mr-allowed'), 'username: vu\nusername: second\n');
+  sh(GIT, w.w1, ['add', '.keel/mr-allowed']);
+  const item = await w.unitItem();
+  const keelSays = JSON.parse(execFileSync(w.parts.keel as string, ['mr', 'roster', 'commit'], { cwd: w.w1, encoding: 'utf8', env: { PATH: `${path.dirname(GIT)}:/usr/bin:/bin`, HOME: w.root, LANG: 'C' } })) as { signers: { identity: string }[] };
+  const offered: string[][] = [];
+  w.answer.confirm = false;
+  const parts: RunParts = { ...w.parts, choose: async (_t, _m, options) => (offered.push([...options]), 0) };
+  await w.runs.start('commit', item, w.view([item]), { message: 'docs: roster' }, parts);
+  const ids = keelSays.signers.map((s) => s.identity).sort();
+  if (ids.length > 1) assert.deepEqual(offered[0], ids);
+  else assert.match((w.confirms[0] as Confirm).line, new RegExp(`--as ${ids[0]}`));
 });
 
 test('epic review round 1 (values.ts:61, mr.rs:67): [mr] tiers committed in the folder leaves a tier out: its signers are not offered', async (t) => {

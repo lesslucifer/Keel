@@ -14,10 +14,10 @@ import type { Change, GitBranch, GitWorktree, Item, Run, RunKind, View } from '.
 import { epicOfUnit, isEpicBranch, isTaskBranch, isUnitBranch, keelBranch, unitOfTask } from '../../shared/names.ts';
 import { RESULT_TITLE } from '../../shared/items.ts';
 import { visible } from '../../shared/hidden.ts';
-import { ProjectRunner, runStaged, type Captured, type CommandName, type RunOptions } from '../commands.ts';
+import { ProjectRunner, runRoster, runStaged, type Captured, type CommandName, type RunOptions } from '../commands.ts';
 import { parseRefs, parseRemote, parseWorktrees } from '../reader/git.ts';
 import { archivedResults, resultPageAt, type OpenParts } from '../open/open.ts';
-import { commitLine, FULL_TIP, identities, mergeLine, mrTiers, neededInput, parseRoster, pushLine, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
+import { commitLine, FULL_TIP, identities, mergeLine, neededInput, pushLine, readRoster, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
 import { runEnv, startRun, type Running } from './runner.ts';
 
 /** The most of a run's words kept: the last this many characters. */
@@ -147,43 +147,20 @@ class Checks {
   }
 
   /**
-   * The identities that may sign, read as keel reads them (mr.rs roster): the roster committed at `judge` (the merge
-   * target's tip, or HEAD for a commit), else - keel's bootstrap - the one the change carries (`carried`: its tip, or
-   * the folder's staged copy); [mr] tiers from the .keel/config.toml committed at `config` (the folder's HEAD, where
-   * keel runs). A bad line or an unknown tier refuses, as keel's run would. Epic review round 1 (values.ts:35).
+   * Who may sign, asked of keel in `folder`, where the signing command will run, so keel loads the config and the
+   * roster it will (keel mr roster: confirm <tip> --target R, or commit). The app judges no roster line and no tier
+   * itself (E-APPSIGN epic review round 2); a roster keel refuses is refused here in keel's words.
    */
-  async roster(judge: string, where: string, carried: { tip: string } | { staged: string }, config: string): Promise<{ ids: string[]; entries: RosterEntry[] } | { why: string }> {
-    const cfg = await this.read('config-at', { object: config });
-    if (typeof cfg === 'string') return { why: cfg };
-    let tiers: string[];
-    try {
-      tiers = mrTiers(cfg.code === 0 ? cfg.stdout : null);
-    } catch (e) {
-      return { why: (e as Error).message };
-    }
-    let text: string;
-    let src: string;
-    const r = await this.read('roster', { object: judge });
-    if (typeof r === 'string') return { why: r };
-    if (r.code === 0) {
-      text = r.stdout;
-      src = `${where}:.keel/mr-allowed`;
-    } else {
-      const c = 'tip' in carried ? await this.read('roster', { object: carried.tip }) : await this.read('roster-staged', { project: carried.staged });
-      if (typeof c === 'string') return { why: c };
-      if (c.code !== 0) return { why: `nobody is listed: neither ${where} nor the change commits .keel/mr-allowed` };
-      text = c.stdout;
-      src = 'tip' in carried ? `${carried.tip.slice(0, 10)}:.keel/mr-allowed` : 'the staged .keel/mr-allowed';
-    }
-    let entries: RosterEntry[];
-    try {
-      entries = parseRoster(text, tiers, src);
-    } catch (e) {
-      return { why: `keel would refuse the roster: ${(e as Error).message}` };
-    }
-    const ids = identities(entries);
-    if (ids.length === 0) return { why: `${src} lists nobody keel accepts` };
-    return { ids, entries };
+  async roster(folder: string, how: { confirm: { tip: string; target: string } } | 'commit'): Promise<{ ids: string[]; entries: RosterEntry[] } | { why: string }> {
+    if (this.parts.keel === null) return { why: 'keel was not found: choose it in the settings' };
+    const r = await runRoster(this.parts.keel, folder, how, this.parts.runOptions);
+    if (r.timedOut) return { why: 'keel did not answer who may sign' };
+    if (r.code !== 0) return { why: `keel refuses: ${r.stderr.trim().split('\n').slice(0, 3).join(' ') || 'it gave no reason'}` };
+    const answer = readRoster(r.stdout);
+    if (answer === null) return { why: "keel's answer on who may sign was not roster/v1: update keel" };
+    const ids = identities(answer.entries);
+    if (ids.length === 0) return { why: `${answer.source} lists nobody keel accepts` };
+    return { ids, entries: answer.entries };
   }
 
   /** The folder is mid-merge (MERGE_HEAD exists there). */
@@ -223,8 +200,7 @@ async function signPlan(kind: RunKind, item: Item, typed: Typed, parts: RunParts
   if (isWhy(folder)) return folder.why;
   const targetTip = await c.tipOf(target);
   if (isWhy(targetTip)) return targetTip.why;
-  // keel runs in the folder, whose HEAD is the epic's tip: the target's for a unit, the signed tip for an epic.
-  const roster = await c.roster(targetTip, target, { tip }, epic ? tip : targetTip);
+  const roster = await c.roster(folder, { confirm: { tip, target } });
   if (isWhy(roster)) return roster.why;
   const id = await signer(parts, roster.ids);
   if (isWhy(id)) return id.why;
@@ -394,7 +370,7 @@ async function commitPlan(typed: Typed, parts: RunParts, c: Checks, branch: stri
   if (first.ruleBearing.length === 0) return `no rule-bearing file is staged in ${folder}`;
   const firstContent = await content();
   if (isWhy(firstContent)) return firstContent.why;
-  const roster = await c.roster(tip, branch, { staged: folder }, tip);
+  const roster = await c.roster(folder, 'commit');
   if (isWhy(roster)) return roster.why;
   const id = await signer(parts, roster.ids);
   if (isWhy(id)) return id.why;

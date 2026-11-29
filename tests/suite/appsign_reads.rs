@@ -270,3 +270,79 @@ fn k5_names_the_staged_rule_files_by_heads_committed_rules_not_the_folders() {
     let j = staged(p);
     assert_eq!(j["rule_bearing"], serde_json::json!(["README", "src/a.py"]), "{j}");
 }
+
+/// E-APPSIGN epic review round 2: `keel mr roster` answers who may sign, and with which tier, exactly as `keel mr
+/// confirm` (the target's roster, else the tip's; the folder's config) and `keel mr commit` (HEAD's roster, else the
+/// staged one; HEAD's committed config) would judge it - the app asks keel instead of copying its rules. A read.
+#[test]
+fn mr_roster_answers_who_may_sign_as_confirm_and_commit_judge_it() {
+    let d = project();
+    let p = d.path();
+    let roster = |p: &Path, a: &[&str]| -> serde_json::Value {
+        let before = state(p);
+        let mut args = vec!["mr", "roster"];
+        args.extend_from_slice(a);
+        let o = ok(keel(p, &args, ""));
+        assert_eq!(state(p), before, "the read wrote nothing");
+        serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{e}: {}", text(&o)))
+    };
+    let tip = git(p, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        roster(p, &["confirm", &tip, "--target", "main"]),
+        serde_json::json!({"schema": "roster/v1", "source": "main:.keel/mr-allowed", "signers": [{"identity": "t", "tier": "username", "key": false}]})
+    );
+    assert_eq!(roster(p, &["commit"])["source"], "HEAD:.keel/mr-allowed");
+
+    // A key line for t and a second username on the epic: [mr] tiers = ["username"] (committed) leaves the key out.
+    write(p, ".keel/mr-allowed", "username: t\nusername: u\nkey: t ssh-ed25519 AAAA t@mac\n");
+    git(p, &["add", "-A"]);
+    ok(keel(p, &["mr", "commit", "-m", "roster: u and t's key", "--as", "t"], ""));
+    let ids = |j: &serde_json::Value| {
+        j["signers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| (s["identity"].as_str().unwrap().to_string(), s["tier"].as_str().unwrap().to_string(), s["key"].as_bool().unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let epic_tip = git(p, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        ids(&roster(p, &["confirm", &epic_tip, "--target", "epic/e"])),
+        [("t".into(), "username".into(), false), ("u".into(), "username".into(), false)]
+    );
+    // confirm reads the folder's config, as keel mr confirm does: the working copy's tiers count, uncommitted.
+    write(p, ".keel/config.toml", &RULES.replace("tiers = [\"username\"]", "tiers = [\"username\", \"key\"]"));
+    assert_eq!(
+        ids(&roster(p, &["confirm", &epic_tip, "--target", "epic/e"])),
+        [("t".into(), "key".into(), true), ("u".into(), "username".into(), false)],
+        "the key wins for t"
+    );
+    // commit judges by HEAD's committed config, as keel mr commit does: the uncommitted widening does not count.
+    assert_eq!(ids(&roster(p, &["commit"])), [("t".into(), "username".into(), false), ("u".into(), "username".into(), false)]);
+    git(p, &["checkout", "-q", "--", ".keel/config.toml"]);
+
+    // A bad line refuses the whole roster, naming it, as keel mr confirm would; nothing on stdout.
+    git(p, &["switch", "-q", "-c", "side"]);
+    write(p, ".keel/mr-allowed", "username: t\ngithub: 5499546 lesslucifer\n");
+    git(p, &["add", "-A"]);
+    ok(keel(p, &["mr", "commit", "-m", "roster: broken", "--as", "t"], ""));
+    let side = git(p, &["rev-parse", "HEAD"]);
+    let o = keel(p, &["mr", "roster", "confirm", &side, "--target", "side"], "");
+    assert!(!o.status.success() && o.stdout.is_empty() && text(&o).contains("side:.keel/mr-allowed line 2"), "{}", text(&o));
+
+    // A target with no roster: keel falls back to the one the signed tip carries.
+    git(p, &["switch", "-q", "epic/e"]);
+    git(p, &["rm", "-q", ".keel/mr-allowed"]);
+    ok(keel(p, &["mr", "commit", "-m", "roster: removed", "--as", "t"], ""));
+    assert_eq!(roster(p, &["confirm", &epic_tip, "--target", "epic/e"])["source"], serde_json::json!(format!("{epic_tip}:.keel/mr-allowed")));
+
+    // An unknown or missing argument is refused before reading anything.
+    for (args, needle) in [
+        (&["mr", "roster"][..], "usage: keel mr roster"),
+        (&["mr", "roster", "confirm", &epic_tip], "--target"),
+        (&["mr", "roster", "commit", "--x"], "unknown argument '--x'"),
+    ] {
+        let o = keel(p, args, "");
+        assert!(!o.status.success() && o.stdout.is_empty() && text(&o).contains(needle), "{args:?}: {}", text(&o));
+    }
+}

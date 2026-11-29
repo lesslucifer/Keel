@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LOCKED, LOCKED_BEFORE_2_45, MIN_GIT, NO_EXTERNAL, ENV_KEYS, READ_TIMEOUT_MS, COMMANDS, argv, lock, childEnv, refusedFlag, docRolesArgv, docRolesFile, DOC_ROLES_BATCH } from '../../src/main/commands.ts';
+import { LOCKED, LOCKED_BEFORE_2_45, MIN_GIT, NO_EXTERNAL, ENV_KEYS, READ_TIMEOUT_MS, COMMANDS, argv, lock, childEnv, refusedFlag, docRolesArgv, docRolesFile, DOC_ROLES_BATCH, rosterArgv } from '../../src/main/commands.ts';
 import { seeded, hostileString, pick } from '../support/seeded.ts';
 
 /** Good slots for each fixed command: the project, and W5's note kind and branch ref where a command takes them. */
@@ -23,18 +23,22 @@ const SLOTS: Record<string, Record<string, string>> = {
   'unit-files': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'unit-diff': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   status: { project: '/p' },
-  roster: { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'check-ref': { project: '/p', ref: 'refs/heads/epic/E-APPLIST' },
   'merge-head': { project: '/p' },
   'staged-raw': { project: '/p' },
-  'roster-staged': { project: '/p' },
-  'config-at': { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
 };
 
-test('W3\'s reads: the roster read names its blob at the full id, joined, so the path is never an argument of its own', () => {
-  const a = argv('roster', SLOTS.roster as Record<string, string>);
-  assert.equal(a.at(-1), 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:.keel/mr-allowed');
-  assert.throws(() => argv('roster', { project: '/p', object: 'HEAD' }));
+test('epic review round 2: who may sign is keel\'s own read - keel mr roster confirm <full tip> --target <main|epic>, or commit; a bad value builds nothing', () => {
+  const tip = 'a'.repeat(40);
+  assert.deepEqual(rosterArgv({ confirm: { tip, target: 'epic/E-A' } }), ['mr', 'roster', 'confirm', tip, '--target', 'epic/E-A']);
+  assert.deepEqual(rosterArgv({ confirm: { tip, target: 'main' } }), ['mr', 'roster', 'confirm', tip, '--target', 'main']);
+  assert.deepEqual(rosterArgv('commit'), ['mr', 'roster', 'commit']);
+  assert.throws(() => rosterArgv({ confirm: { tip: 'HEAD', target: 'main' } }));
+  assert.throws(() => rosterArgv({ confirm: { tip, target: '--upload-pack=x' } }));
+  assert.throws(() => rosterArgv({ confirm: { tip, target: 'wu/E-A/w1' } }));
+});
+
+test('W3\'s reads: a ref git checks is never an option', () => {
   assert.throws(() => argv('check-ref', { project: '/p', ref: 'refs/heads/--upload-pack=x' }));
 });
 
@@ -45,7 +49,7 @@ test('every fixed command starts with -c core.fsmonitor=false --no-optional-lock
 });
 
 test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads; E-APPSIGN.W2 four for screen 3', () => {
-  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'check-ref', 'commit-time', 'common-dir', 'config-at', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merge-head', 'merged', 'note-of', 'promisor-config', 'refs', 'roster', 'roster-staged', 'staged-raw', 'status', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
+  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'check-ref', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merge-head', 'merged', 'note-of', 'promisor-config', 'refs', 'staged-raw', 'status', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
   assert.deepEqual(argv('promisor-config', { project: '/Users/me/Keel' }, true), [
     '-c', 'core.fsmonitor=false', '--no-optional-locks', '-C', '/Users/me/Keel', 'config', '--get-regexp', '^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$',
   ]);

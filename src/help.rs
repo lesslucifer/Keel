@@ -6,7 +6,7 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
 const INIT: &str = "usage: keel init [--force | -f]";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
@@ -47,6 +47,9 @@ const TABLE: &[(&[&str], &str)] = &[
     (&["mr", "setup"], mr::SETUP_USAGE),
     (&["mr", "commit"], mr::COMMIT_USAGE),
     (&["mr", "staged"], mr::STAGED_USAGE),
+    (&["mr", "roster"], mr::ROSTER_USAGE),
+    (&["mr", "roster", "commit"], mr::ROSTER_USAGE),
+    (&["mr", "roster", "confirm"], mr::ROSTER_USAGE),
     (&["mr", "confirm"], mr::CONFIRM_USAGE),
 ];
 
@@ -220,6 +223,7 @@ mod tests {
         ("gate.rs", "verify_dod", &["verify-dod"]),
         ("gate.rs", "preflight_cmd", &["preflight"]),
         ("mr.rs", "run", &["mr"]),
+        ("mr.rs", "roster_cmd", &["mr", "roster"]),
         ("notes.rs", "write", &["notes", "write"]),
         ("notes.rs", "known_args", &["notes", "write"]),
     ];

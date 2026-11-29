@@ -3,7 +3,7 @@
 // generator: a value a check refuses never reaches a line, and a line keeps each value one argument.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOk, commitLine, KNOWN_TIERS, mergeLine, mrTiers, neededInput, parseRoster, identities, pushLine, shown, signLine, signsWithKey, typedWhy, FULL_TIP } from '../../src/main/run/values.ts';
+import { codeOk, commitLine, mergeLine, neededInput, readRoster, identities, pushLine, shown, signLine, signsWithKey, typedWhy, FULL_TIP } from '../../src/main/run/values.ts';
 import { parseStaged } from '../../src/main/run/run.ts';
 import { keelBranch } from '../../src/shared/names.ts';
 import { HOSTILE, hostileString, seeded } from '../support/seeded.ts';
@@ -22,48 +22,16 @@ test('a code is keel\'s 12 lowercase hex digits and nothing else', () => {
   assert.equal(FULL_TIP.test('A'.repeat(40)), false);
 });
 
-test('the roster as keel reads it (mr.rs parse_roster): identity tiers and key lines with a real key type; comments and blanks left out', () => {
-  const r = parseRoster('# owners\n\nusername: vu\nemail: a@b.c\nkey: vu ssh-ed25519 AAAA c\n', KNOWN_TIERS, 'r');
-  assert.deepEqual(r, [
-    { tier: 'username', identity: 'vu', key: false },
-    { tier: 'email', identity: 'a@b.c', key: false },
-    { tier: 'key', identity: 'vu', key: true },
-  ]);
-  assert.deepEqual(identities(r), ['a@b.c', 'vu']);
-  assert.equal(signsWithKey(r, 'vu'), true);
-  assert.equal(signsWithKey(r, 'a@b.c'), false);
-});
-
-test('epic review round 1 (values.ts:35): a bad roster line refuses the whole roster, naming its line, as keel does (mr.rs tests a_roster_reads_the_same... and a_roster_line_of_a_tier_keel_does_not_know...)', () => {
-  for (const bad of ['key: vu cert-authority ssh-ed25519 AAAA', 'username: v*u', 'key: vu', 'username: vu extra', 'no colon here', 'github: 5499546 lesslucifer', 'github: 5499546', 'usrname: vu', 'Key: vu ssh-ed25519 AAAA', ': vu']) {
-    assert.throws(() => parseRoster(`username: ok\n${bad}\n`, ['username', 'key'], 'HEAD:.keel/mr-allowed'), (e: Error) => e.message.includes('HEAD:.keel/mr-allowed line 2') && e.message.includes('tier one of email, username, key') && !e.message.includes('github'), bad);
-  }
-  // line numbers count blank and comment lines, as keel's do
-  assert.throws(() => parseRoster('# c\n\nusername: ok\nbad\n', KNOWN_TIERS, 'r'), /r line 4:/);
-});
-
-test('epic review round 1 (values.ts:61, mr.rs:67): a tier [mr] tiers leaves out authorises nothing, so its key note is never shown', () => {
-  const text = 'email: a@b.c\nusername: vu\nkey: vu ssh-ed25519 AAAA comment here\n';
-  assert.deepEqual(parseRoster(text, ['key'], 'r').map((e) => e.tier), ['key']);
-  const noKey = parseRoster(text, ['email', 'username'], 'r');
-  assert.equal(signsWithKey(noKey, 'vu'), false);
-  assert.deepEqual(identities(noKey), ['a@b.c', 'vu']);
-  // seeded: every entry's tier is in the policy
-  let x = 0x5eed;
-  const lcg = () => (x = (x * 1103515245 + 12345) % 2147483648);
-  for (let n = 0; n < 300; n++) {
-    const policy = KNOWN_TIERS.filter(() => lcg() % 2 === 0);
-    const roster = Array.from({ length: lcg() % 6 }, (_, i) => [`email: u${i}@x.y`, `username: u${i}`, `key: u${i} ssh-ed25519 AAAA${i}`][lcg() % 3]).join('\n');
-    for (const e of parseRoster(roster, policy, 'r')) assert.ok(policy.includes(e.tier), `${e.tier} under ${policy}`);
-  }
-});
-
-test('epic review round 1 (values.ts:35): [mr] tiers read from the committed config as keel reads it; unset is all three, an unknown tier refused', () => {
-  assert.deepEqual(mrTiers(null), KNOWN_TIERS);
-  assert.deepEqual(mrTiers('[check]\nlint = "x"\n'), KNOWN_TIERS);
-  assert.deepEqual(mrTiers('[mr]\ntiers = ["username", "key"]   # a comment\n[review]\ntiers = ["email"]\n'), ['username', 'key']);
-  assert.deepEqual(mrTiers("[mr]\ntiers = [\n  'key',\n]\n"), ['key']);
-  assert.throws(() => mrTiers('[mr]\ntiers = ["github"]\n'), /unknown mr tier 'github'/);
+test('epic review round 2: who may sign is keel\'s roster/v1 answer, read as data; anything else is no answer', () => {
+  const r = readRoster(JSON.stringify({ schema: 'roster/v1', source: 'main:.keel/mr-allowed', signers: [{ identity: 'a@b.c', tier: 'email', key: false }, { identity: 'vu', tier: 'key', key: true }] }));
+  assert.ok(r !== null);
+  assert.equal(r.source, 'main:.keel/mr-allowed');
+  assert.deepEqual(identities(r.entries), ['a@b.c', 'vu']);
+  assert.equal(signsWithKey(r.entries, 'vu'), true);
+  assert.equal(signsWithKey(r.entries, 'a@b.c'), false);
+  for (const bad of ['', 'not json', '{"schema":"roster/v2","source":"x","signers":[]}', '{"schema":"roster/v1","signers":[]}', '{"schema":"roster/v1","source":"x","signers":[{"identity":"vu","tier":"key"}]}', 'null']) assert.equal(readRoster(bad), null, bad);
+  // an identity that would read as an option, or that keel's class refuses, is never offered
+  assert.deepEqual(identities([{ identity: '--as', tier: 'username', key: false }, { identity: 'v u', tier: 'username', key: false }, { identity: 'ok', tier: 'username', key: false }]), ['ok']);
 });
 
 test('each line, exactly: R1 with each waiver step, R3, R2/R4 and the task\'s merge, the push, R5', () => {
