@@ -161,10 +161,14 @@ cleanup() {
 # layout's modules-<cksum> is reclaimed too when it is there. It runs after git's removal, so it never
 # exits non-zero: a reclaim that cannot finish names what is left and leaves the removal a success
 # (review round 2's important).
+# wt_tmp: the temp root, resolved. pnpm_home_of ROOT WORKTREE: that worktree's pnpm home under ROOT,
+# keel-worker-pnpm-<cksum of the worktree path> - the one place the name is made (spawn, seed, reclaim).
+wt_tmp() { cd -P "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P; }
+pnpm_home_of() { printf '%s/keel-worker-pnpm-%s\n' "$1" "$(printf '%s\n' "$2" | cksum | cut -d' ' -f1)"; }
 reclaim_pnpm() {
-  rp_root=$(cd -P "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P) || return 0
+  rp_root=$(wt_tmp) || return 0
   rp_sum=$(printf '%s\n' "$1" | cksum | cut -d' ' -f1)
-  for rp_d in "$rp_root/keel-worker-pnpm-$rp_sum" "$rp_root/keel-worker-pnpm/modules-$rp_sum"; do
+  for rp_d in "$(pnpm_home_of "$rp_root" "$1")" "$rp_root/keel-worker-pnpm/modules-$rp_sum"; do
     [ -e "$rp_d" ] || [ -L "$rp_d" ] || continue
     [ -d "$rp_d" ] && [ ! -L "$rp_d" ] && [ -O "$rp_d" ] || continue
     # The worker owns this tree through its allowWrite root and can leave it unwritable; the owner can
@@ -183,7 +187,7 @@ reclaim_pnpm() {
 # node_modules). After the add it clones the seed into the new worker's pnpm home as its store, so an
 # install the worker runs (which recreates the cloned folder, confirmModulesPurge: false) takes seconds.
 # None of this may fail the add: each step that cannot run prints one line and the add goes on.
-wt_tmp() { cd -P "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P; }
+# cow is the post-checkout hook's clone() (src/main.rs POST_CHECKOUT), byte for byte; a test holds them equal.
 cow() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -c -pR "$1" "$2" 2>/dev/null; }; }
 # bound SECS WHAT CMD...: run CMD in its own process group, no input, output dropped. Past SECS the
 # whole group is killed, one "timed out" line printed, and it returns 124; else CMD's status. The launcher
@@ -239,7 +243,7 @@ seed_worker() {
   sw_tmp=$(wt_tmp) || return 0
   sw_seed=$sw_tmp/keel-worker-pnpm-seed
   [ -d "$sw_seed" ] && [ ! -L "$sw_seed" ] || return 0
-  sw_home=$sw_tmp/keel-worker-pnpm-$(printf '%s\n' "$1" | cksum | cut -d' ' -f1)
+  sw_home=$(pnpm_home_of "$sw_tmp" "$1")
   [ ! -e "$sw_home/store" ] && [ ! -L "$sw_home/store" ] || return 0
   if [ -e "$sw_home" ] || [ -L "$sw_home" ]; then [ -d "$sw_home" ] && [ ! -L "$sw_home" ] && [ -O "$sw_home" ] || return 0
   else mkdir "$sw_home" || return 0; fi
@@ -251,8 +255,9 @@ seed_worker() {
 # background, for the next worktree (owner ruling on the plan's open question 2).
 lean_target() {
   [ -d "$main/target" ] && [ -f "$main/Cargo.toml" ] || return 0
-  lt_n=$(find "$main/target" 2>/dev/null | wc -l | tr -d ' ')
+  lt_n=$(find "$main/target" 2>/dev/null | head -n 10001 | wc -l | tr -d ' ')
   [ "$lt_n" -gt 10000 ] || return 0
+  lt_n="over 10,000"
   command -v cargo > /dev/null 2>&1 || { echo "router-worker: the main's target/ holds $lt_n entries; no cargo on PATH to clean it" >&2; return 0; }
   lt_r=0; bound 120 "cargo clean of the main's target/" cargo clean --manifest-path "$main/Cargo.toml" || lt_r=$?
   if [ "$lt_r" -eq 0 ]; then
@@ -926,9 +931,8 @@ if [ -e "$wt/app" ] || [ -L "$wt/app" ]; then
   [ -d "$wt/app" ] && [ ! -L "$wt/app" ] || die "the worktree's app is not a real directory: $wt/app"
   app_real=$(cd -P "$wt/app" 2>/dev/null && pwd -P) || die "cannot resolve $wt/app"
   [ "$app_real" = "$wt/app" ] || die "the worktree's app resolves outside it: $wt/app -> $app_real"
-  pnpm_tmp=${TMPDIR:-/tmp}
-  pnpm_tmp=$(cd -P "$pnpm_tmp" 2>/dev/null && pwd -P) || die "cannot resolve the temp folder ${TMPDIR:-/tmp}"
-  pnpm_home=$pnpm_tmp/keel-worker-pnpm-$(printf '%s\n' "$wt" | cksum | cut -d' ' -f1)
+  pnpm_tmp=$(wt_tmp) || die "cannot resolve the temp folder ${TMPDIR:-/tmp}"
+  pnpm_home=$(pnpm_home_of "$pnpm_tmp" "$wt")
   if [ -e "$pnpm_home" ] || [ -L "$pnpm_home" ]; then
     [ -d "$pnpm_home" ] && [ ! -L "$pnpm_home" ] && [ -O "$pnpm_home" ] || die "the worker's pnpm home $pnpm_home is not a directory this user owns"
   else

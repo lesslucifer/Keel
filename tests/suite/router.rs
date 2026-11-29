@@ -6351,7 +6351,7 @@ fn worktree_add_cleans_a_main_target_past_ten_thousand_entries_and_leaves_a_smal
     }
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/b"], &env);
     assert!(ok, "{out}");
-    assert!(out.contains("router-worker: the main's target/ held 10003 entries: cleaned; rebuilding it in the background"), "{out}");
+    assert!(out.contains("router-worker: the main's target/ held over 10,000 entries: cleaned; rebuilding it in the background"), "{out}");
     assert!(!l.main.join("target").exists());
     let want = [
         format!("{} | clean --manifest-path {}/Cargo.toml | store= | wt=yes", l.main.display(), l.main.display()),
@@ -6389,4 +6389,17 @@ fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() 
         let alive = common::cmd("kill").args(["-0", p]).output().unwrap().status.success();
         assert!(!alive, "process {p} the launcher started is still running");
     }
+}
+
+/// E-WTCOPY.W1 review round 1: the launcher's cow() and the post-checkout hook's clone() are one rule
+/// (copy-on-write only, reflink then clonefile); a change to one must reach the other.
+#[test]
+fn the_launchers_cow_is_the_post_checkout_hooks_clone() {
+    let body = |text: &str, name: &str| -> String {
+        let l = text.lines().find(|l| l.starts_with(&format!("{name}() {{"))).unwrap_or_else(|| panic!("no {name}()"));
+        l[name.len()..].to_string()
+    };
+    let launcher = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    let main = std::fs::read_to_string(root().join("src/main.rs")).unwrap();
+    assert_eq!(body(&launcher, "cow"), body(&main, "clone"));
 }
