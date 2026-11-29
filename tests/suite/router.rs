@@ -6377,6 +6377,56 @@ fn worktree_remove_refusals_print_a_yaml_checklist_and_only_its_exact_override_p
     git(&l.main, &["rev-parse", "--verify", "-q", b]);
 }
 
+/// E-WTCLEAN epic review round 1: a dirty override's code binds the op, the target, the resolved path and
+/// the full dirty state (every path and its content, not the 20-line display), so --force never takes
+/// work the router did not see.
+#[test]
+fn a_dirty_override_code_binds_its_worktree_and_every_files_content() {
+    let l = launcher();
+    let strs = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let run = |a: &[String]| l.run(&a.iter().map(String::as_str).collect::<Vec<_>>());
+    let add = |b: &str| {
+        let (ok, out) = l.run(&["worktree", "add", b]);
+        assert!(ok, "{out}");
+        PathBuf::from(field(&out, "path="))
+    };
+    let refuse = |b: &str| {
+        let (ok, out) = l.run(&["worktree", "remove", b]);
+        assert!(!ok, "{out}");
+        let y = refusal_block(&out);
+        assert_eq!(refusal_parts(&y).0, strs(&["dirty"]), "{out}");
+        y["code"].as_str().unwrap().to_string()
+    };
+    let ov = |b: &str, code: &str| strs(&["worktree", "remove", b, "--override", code, "dirty-not-needed"]);
+
+    // (a) a code read on worktree A never passes worktree B with the same porcelain lines
+    let (a, b) = ("wu/E-X/w1-a", "wu/E-X/w1-b");
+    let (pa, pb) = (add(a), add(b));
+    std::fs::write(pa.join("scratch.txt"), "x\n").unwrap();
+    std::fs::write(pb.join("scratch.txt"), "x\n").unwrap();
+    let code_a = refuse(a);
+    let (ok, out) = run(&ov(b, &code_a));
+    assert!(!ok && out.contains("is stale") && pb.join(".git").exists(), "A's code removed B: {out}");
+
+    // (b) a content change to a listed file makes the code stale
+    std::fs::write(pa.join("scratch.txt"), "work the router never saw\n").unwrap();
+    let (ok, out) = run(&ov(a, &code_a));
+    assert!(!ok && out.contains("is stale") && pa.join(".git").exists(), "a changed file's content kept the code: {out}");
+
+    // (c) a change past the 20th file, at the same count, makes the code stale
+    for i in 0..25 {
+        std::fs::write(pb.join(format!("f{i:02}.txt")), "x\n").unwrap();
+    }
+    let code_b = refuse(b);
+    std::fs::rename(pb.join("f24.txt"), pb.join("f99.txt")).unwrap();
+    let (ok, out) = run(&ov(b, &code_b));
+    assert!(!ok && out.contains("is stale") && pb.join(".git").exists(), "a change past the 20th file kept the code: {out}");
+
+    // the fresh code still acts
+    let code_b = refuse(b);
+    let (ok, out) = run(&ov(b, &code_b));
+    assert!(ok && !pb.exists(), "{out}");
+}
 /// E-WTCLEAN: an override never passes the main checkout, the router's checkout or an unreadable
 /// session list (the unlinked worktree: a_worktree_whose_git_link_was_changed_is_never_run_git_in);
 /// an override on a refusal-free worktree acts as a plain call.
