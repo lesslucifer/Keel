@@ -16,6 +16,14 @@ rule_bearing = ["AGENTS.md", "docs/*.html"]
 [check]
 lint = {{LINT}}
 test = {{TEST}}
+# Or stages (test then stays as the fallback for an older keel): they run side by side after lint, each with an optional time
+# budget (past it: a warning) and optional git pathspecs it reads (it reruns only when they
+# change; none = the whole tree). The merge into main reruns every stage on the whole tree.
+# [[check.stage]]
+# name = "unit"
+# run = "cargo test"
+# budget = "30s"
+# paths = [":(exclude)web/"]
 
 [branches]
 main = {{MAIN}}
