@@ -955,7 +955,7 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     };
     stub(&d.join("claude"), "#!/bin/sh\n[ \"$1 $2\" = \"agents --json\" ] && { cat \"$(dirname \"$0\")/agents.json\" 2>/dev/null || echo '[]'; }\n");
     // verify-dod is red on a note whose sig is FORGED (keel's real check 8 refuses a bad signature)
-    // --key-signed: keel's tier rule, here the roster's one key line (k); the real rule is keel's (verify_dod/key_signed.rs)
+    // --key-signed: keel's tier rule, here the roster's one key line (k); the real rule is keel's (tests/suite/verify_dod/one_part.rs key_signed_needs_the_signers_roster_tier_to_be_key)
     stub(
         &d.join("keel"),
         "#!/bin/sh\ngit notes --ref=mr show \"$3\" 2>/dev/null | grep -q FORGED && exit 1\ncase \"$*\" in *--key-signed*) git notes --ref=mr show \"$3\" | grep -q '\"signer\":\"k\"' || exit 1;; esac\nexit 0\n",
@@ -1114,4 +1114,90 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     assert!(c == 2 && e.contains("transport"), "{e}");
     g(&repo, &["config", "--unset", "http.proxy"]);
     assert!(!g(&origin, &["for-each-ref", "refs/tags"]).contains("refs/"), "a tag was pushed");
+}
+
+/// E-ROUTERMERGE epic review round 1 (the blocker): push sends the tip it checked, never the branch as it is
+/// when git runs. A git on PATH moves the local branch, or origin's, right after the launcher's ls-remote:
+/// a moved local branch still pushes the checked sha (and says so); a moved origin refuses (the lease).
+#[test]
+fn push_sends_the_checked_tip_and_a_moved_origin_refuses() {
+    let t = TempDir::new().unwrap();
+    let d = t.path().canonicalize().unwrap();
+    let (repo, origin, bin) = (d.join("r"), d.join("origin.git"), d.join("bin"));
+    std::fs::create_dir_all(repo.join("scripts")).unwrap();
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::copy(root().join("scripts/router-worker.sh"), repo.join("scripts/router-worker.sh")).unwrap();
+    let exe = |p: &Path, body: &str| {
+        std::fs::write(p, body).unwrap();
+        std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    };
+    let g = |dir: &Path, a: &[&str]| -> String {
+        let o =
+            common::cmd("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]).args(a).current_dir(dir).output().unwrap();
+        assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).trim().to_string()
+    };
+    let real = format!("{}/git", g(&d, &["--exec-path"]));
+    // the git the launcher finds first: runs the real one, then after an ls-remote moves what MOVE_* name
+    exe(
+        &bin.join("git"),
+        &format!(
+            "#!/bin/sh\n\"{real}\" \"$@\"; r=$?\ncase \" $* \" in *\" ls-remote \"*)\n  [ -z \"$MOVE_LOCAL\" ] || \"{real}\" -C \"{r}\" update-ref refs/heads/epic/E-X \"$MOVE_LOCAL\"\n  [ -z \"$MOVE_REMOTE\" ] || \"{real}\" -C \"{o}\" update-ref refs/heads/epic/E-X \"$MOVE_REMOTE\";;\nesac\nexit $r\n",
+            r = repo.display(),
+            o = origin.display()
+        ),
+    );
+    // the session list is read after the target's tip is checked: MOVE_TARGET moves the epic right there
+    exe(
+        &d.join("claude"),
+        &format!("#!/bin/sh\n[ -z \"$MOVE_TARGET\" ] || \"{real}\" -C \"{}\" update-ref refs/heads/epic/E-X \"$MOVE_TARGET\"\necho '[]'\n", repo.display()),
+    );
+    exe(&d.join("keel"), "#!/bin/sh\nexit 0\n");
+    g(&d, &["init", "-q", "-b", "main", repo.to_str().unwrap()]);
+    std::fs::create_dir_all(repo.join(".keel")).unwrap();
+    std::fs::write(repo.join(".keel/config.toml"), format!("[push]\norigin = \"{}\"\n", origin.display())).unwrap();
+    g(&repo, &["add", "-A"]);
+    g(&repo, &["commit", "-qm", "init"]);
+    g(&d, &["init", "-q", "--bare", origin.to_str().unwrap()]);
+    g(&repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    g(&repo, &["push", "-q", "origin", "main"]);
+    g(&repo, &["branch", "epic/E-X"]);
+    let checked = g(&repo, &["commit-tree", "-p", "main", "-m", "checked", "main^{tree}"]);
+    g(&repo, &["update-ref", "refs/heads/epic/E-X", &checked]);
+    let unchecked = g(&repo, &["commit-tree", "-p", &checked, "-m", "slipped in", "main^{tree}"]);
+    let run = |envs: &[(&str, &str)]| -> (i32, String, String) {
+        let mut c = common::cmd("sh");
+        let args: Vec<&str> = envs.iter().find(|(k, _)| *k == "ARGS").map(|(_, v)| v.split(' ').collect()).unwrap_or(vec!["push", "epic/E-X"]);
+        c.arg(repo.join("scripts/router-worker.sh")).args(args).current_dir(&repo).env("PATH", common::path_with(&bin));
+        c.env("ROUTER_CLAUDE", d.join("claude")).env("ROUTER_KEEL", d.join("keel")).env("KEEL_LAUNCHER_BOUND", "30");
+        for (k, v) in envs {
+            c.env(k, v);
+        }
+        let o = c.output().unwrap();
+        (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    // the local branch moves after the check: the checked tip is sent, and the line says the branch moved
+    let (c, o, e) = run(&[("MOVE_LOCAL", &unchecked)]);
+    assert!(c == 0 && o.contains(&format!("new={checked}")) && o.contains("moved"), "{o}{e}");
+    assert_eq!(g(&origin, &["rev-parse", "epic/E-X"]), checked, "an unchecked tip reached origin");
+    // origin's branch moves after the check: refused (the lease), origin keeps what it moved to
+    let other = g(&repo, &["commit-tree", "-p", &checked, "-m", "theirs", "main^{tree}"]);
+    g(&repo, &["push", "-q", "origin", &format!("{other}:refs/heads/side")]);
+    let next = g(&repo, &["commit-tree", "-p", &checked, "-m", "ours", "main^{tree}"]);
+    g(&repo, &["update-ref", "refs/heads/epic/E-X", &next]);
+    let before = g(&origin, &["rev-parse", "epic/E-X"]);
+    let (c, _, e) = run(&[("MOVE_REMOTE", &other)]);
+    assert!(c == 2 && e.contains("failed"), "a push over a moved origin: {e}");
+    assert_eq!(g(&origin, &["rev-parse", "epic/E-X"]), other, "the push overwrote origin's moved branch (was {before})");
+    // review round 1 nit 1: the target moves after its check and before git merges: refused, nothing merged
+    let wt = d.join("r-epic");
+    g(&repo, &["worktree", "add", "-q", wt.to_str().unwrap(), "epic/E-X"]);
+    let wu = g(&repo, &["commit-tree", "-p", &next, "-m", "wu", "main^{tree}"]);
+    g(&repo, &["update-ref", "refs/heads/wu/E-X/a", &wu]);
+    g(&repo, &["notes", "--ref=mr", "add", "-m", "{}", &wu]);
+    let moved = g(&repo, &["commit-tree", "-p", &next, "-m", "moved", "main^{tree}"]);
+    let a = format!("merge wu/E-X/a {wu}");
+    let (c, _, e) = run(&[("ARGS", &a), ("MOVE_TARGET", &moved)]);
+    assert!(c == 2 && e.contains("moved") && e.contains("nothing merged"), "{e}");
+    assert_eq!(g(&repo, &["rev-parse", "epic/E-X"]), moved, "a merge landed on a target that moved after its check");
 }
