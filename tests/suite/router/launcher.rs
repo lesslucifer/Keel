@@ -951,18 +951,14 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     std::fs::copy(root().join("scripts/router-worker.sh"), repo.join("scripts/router-worker.sh")).unwrap();
     let stub = |p: &Path, body: &str| {
         std::fs::write(p, body).unwrap();
-        std::process::Command::new("chmod").arg("755").arg(p).status().unwrap();
+        std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     };
     stub(&d.join("claude"), "#!/bin/sh\n[ \"$1 $2\" = \"agents --json\" ] && { cat \"$(dirname \"$0\")/agents.json\" 2>/dev/null || echo '[]'; }\n");
     // verify-dod is red on a note whose sig is FORGED (keel's real check 8 refuses a bad signature)
     stub(&d.join("keel"), "#!/bin/sh\ngit notes --ref=mr show \"$3\" 2>/dev/null | grep -q FORGED && exit 1\nexit 0\n");
     let g = |dir: &Path, a: &[&str]| -> String {
-        let o = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"])
-            .args(a)
-            .current_dir(dir)
-            .output()
-            .unwrap();
+        let o =
+            common::cmd("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]).args(a).current_dir(dir).output().unwrap();
         assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).trim().to_string()
     };
@@ -986,7 +982,7 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     g(&wu_wt, &["commit", "-qm", "wu"]);
     let tip = g(&repo, &["rev-parse", "wu/E-X/a"]);
     let run = |a: &[&str]| -> (i32, String, String) {
-        let o = Command::new("sh")
+        let o = common::cmd("sh")
             .arg(repo.join("scripts/router-worker.sh"))
             .args(a)
             .current_dir(&repo)

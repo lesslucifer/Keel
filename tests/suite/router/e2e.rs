@@ -349,7 +349,7 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
     let path = common::path_with(bin);
     // no live session: the launcher's busy check reads this stub, never the real claude
     std::fs::write(d.join("claude"), "#!/bin/sh\necho '[]'\n").unwrap();
-    std::process::Command::new("chmod").arg("755").arg(d.join("claude")).status().unwrap();
+    std::fs::set_permissions(d.join("claude"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let cmd = |prog: &str, dir: &Path, a: &[&str]| -> std::process::Output {
         common::cmd(prog)
             .args(a)

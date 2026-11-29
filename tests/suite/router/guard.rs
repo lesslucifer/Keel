@@ -841,7 +841,7 @@ fn the_router_file_reads_stay_off_the_credential_stores() {
     }
     std::os::unix::fs::symlink(h.join(".ssh"), h.join("x/link")).unwrap();
     let hook = |agent: &str, tool: &str, input: serde_json::Value| -> bool {
-        let mut c = Command::new("sh");
+        let mut c = common::cmd("sh");
         c.arg(root().join("scripts/router-file-guard.sh")).arg("--router").arg(&h).stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut ch = c.spawn().unwrap();
         let ev = serde_json::json!({"agent_type": agent, "tool_name": tool, "tool_input": input, "cwd": h.join("x")});
