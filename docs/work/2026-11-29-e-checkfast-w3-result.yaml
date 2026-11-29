@@ -1,0 +1,41 @@
+artifact: wu-result
+status: ready
+id: E-CHECKFAST.W3
+epic: E-CHECKFAST
+title: "E-CHECKFAST.W3 result: fewer git runs in keel"
+date: "2026-11-29"
+page: 2026-11-29-e-checkfast-w3-result.html
+outcome: >-
+  Delivered. B: at_tip (src/notes.rs) answers from one `git ls-tree -r -t -z --full-tree <tip>` per full commit id,
+  kept for the run; a ref name is still asked of git each time; an unreadable tree is not cached. C: the epic walk
+  (src/gate.rs walk) reads its seams' test, doc and cr notes ahead with one `notes --ref=<kind> list` per kind and
+  one `cat-file --batch` (notes::prefetch); raw answers from that, and any note written in the run drops it. keel
+  verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt: 850 git calls before, 244 after (cat-file 580 to 6,
+  notes 58 to 8, ls-tree 2 to 20), output byte-identical, green. keel preflight epic on the same tip: 48 to 20,
+  output identical.
+deviations: >-
+  244 calls, not about 235: the epic tip's own notes are read outside the walk, one by one. The fixed-repo count
+  test pins 43 runs (48 before) on close_walk's one-WU fixture, so the cut there is small; it still turns red on a
+  slip back. The note-listing assertion allows one per kind (the tip's own) instead of none. close_walk.rs's
+  fixture helpers became pub(super) so tests/suite/gitreads.rs can reuse them; no expectation in verify_dod,
+  close_walk, docsplit_e2e or mr was edited. No re-timing: the owner ruled counts instead of per-WU timing.
+evidence: >-
+  Commit fda2d583 (src/notes.rs, src/gate.rs, tests/suite/gitreads.rs, tests/suite/close_walk.rs visibility,
+  tests/suite/main.rs). Unit tests in src/notes.rs: at_tip_from_the_listing_answers_as_cat_file_does_for_files_folders_and_missing_paths,
+  at_tip_on_a_commit_git_cannot_read_says_absent_and_caches_nothing, a_tree_listing_keeps_files_folders_and_links_and_drops_submodules,
+  a_full_commit_id_is_40_or_64_hex_digits_and_nothing_else, prefetched_notes_match_raw_and_a_write_drops_them.
+  Integration tests in tests/suite/gitreads.rs: the_epic_gate_asks_git_once_per_commit_tree_and_once_per_note_kind,
+  a_distill_target_missing_is_refused_and_a_folder_counts_as_at_the_tip_as_before. cargo test: 177 unit + 537
+  suite green; keel lint green; keel check green (untimed; the stages printed their budget warnings under load).
+  Counts by GIT_TRACE on the debug build, as in the findings.
+distillation: "nothing citable yet: B26's counts and status move to docs/backlog/e-seed-v2.yaml at the epic close"
+follow-ups: >-
+  E-CHECKFAST epic close: update backlog B26 (keel's gate calls cut by B + C; D and E still open as options).
+  W1's drive.py may time the epic check at the epic's re-measure if the owner wants a time.
+details:
+  counts:
+    verify-dod-epic-before: {total: 850, cat-file: 580, diff: 62, merge-base: 59, notes: 58, rev-parse: 28, rev-list: 27, diff-tree: 26, hash-object: 6, ls-tree: 2, show: 1, config: 1}
+    verify-dod-epic-after: {total: 244, diff: 62, merge-base: 59, rev-parse: 28, rev-list: 27, diff-tree: 26, ls-tree: 20, notes: 8, hash-object: 6, cat-file: 6, show: 1, config: 1}
+    preflight-epic: {before: 48, after: 20}
+    fixture-epic-gate: {before: 48, after: 43}
+  plan: docs/work/2026-11-29-e-checkfast-w3-plan.yaml (commit 3b5530d0)
