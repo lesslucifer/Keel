@@ -29,6 +29,7 @@ import { readUnit, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
+import { Runs, type Confirm, type RunParts } from './run/run.ts';
 
 // Set by Forge's Vite plugin: the dev server's URL under electron-forge start (undefined in a
 // build), and the renderer's name, which names its build folder.
@@ -182,6 +183,37 @@ function chooseFile(tool: Tool): Promise<string | null> {
   return showOpen({ title: `Choose ${tool}`, message: `Choose the ${tool} program`, buttonLabel: 'Choose', properties: ['openFile', 'showHiddenFiles', 'noResolveAliases'] });
 }
 
+/** E-APPSIGN.W3's confirm: a macOS dialog from the main part showing what runs, its folder and the full line; true only on the owner's click of the action. */
+async function confirmRun(c: Confirm): Promise<boolean> {
+  const w = liveWindow();
+  const options = {
+    type: 'warning' as const,
+    buttons: ['Cancel', c.title],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: c.title,
+    message: `${c.title}?`,
+    detail: plain(`Folder:\n${c.folder}\n\nLine:\n${c.line}${c.detail === '' ? '' : `\n\n${c.detail}`}`, 4000),
+  };
+  const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
+  return r.response === 1;
+}
+
+/** W3: a choice among a few values (a signer, an archived result), each a button; null when cancelled. */
+async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
+  const w = liveWindow();
+  const options = { type: 'question' as const, buttons: ['Cancel', ...choices.map((x) => plain(x, 200))], defaultId: 0, cancelId: 0, noLink: true, title, message: plain(message, 500) };
+  const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
+  return r.response === 0 ? null : r.response - 1;
+}
+
+/** The owner's runs (E-APPSIGN.W3), one per project; their changes reach the window as run.changed. */
+const runs = new Runs(() => {
+  push('run.changed');
+  void watcher?.kick();
+});
+
 function notify() {
   return testAlert(Notification.isSupported(), () => new Notification({ title: ALERT_TITLE, body: ALERT_BODY }));
 }
@@ -306,6 +338,15 @@ async function start(): Promise<void> {
     reread: async () => {
       await watcher?.kick();
     },
+    // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
+    run: async (kind, item, view, typed) => {
+      const u = await unitParts(view);
+      if (typeof u === 'string') return { done: false, why: u };
+      const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne };
+      return runs.start(kind, item, view, typed, runParts);
+    },
+    stop: (project) => runs.stop(project, confirmRun),
+    runs: () => ({ runs: runs.list() }),
   });
   ipcMain.handle(ASK_CHANNEL, dispatcher(expected, handlers));
   started = true;
@@ -326,6 +367,17 @@ if (!app.requestSingleInstanceLock()) {
     if (started) openMain();
   });
   // The app stays running with no window, so alerts still come (DEC-77); Cmd-Q quits it.
+  // W3: quitting while a run goes asks first; on Quit anyway the run goes on, the owner's (no group kill).
+  let quitAsked = false;
+  app.on('before-quit', (event) => {
+    if (quitAsked || !runs.running()) return;
+    event.preventDefault();
+    const choice = dialog.showMessageBoxSync({ type: 'warning', buttons: ['Keep Keel open', 'Quit anyway'], defaultId: 0, cancelId: 0, noLink: true, message: 'A command still runs. Quit Keel?', detail: 'Its words would no longer show. It keeps running on its own.' });
+    if (choice === 1) {
+      quitAsked = true;
+      app.quit();
+    }
+  });
   app.on('window-all-closed', () => {
     if (quitWhenAllClosed()) app.quit();
   });

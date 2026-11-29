@@ -287,6 +287,47 @@ async function openArchive(item: Item, facts: GitFacts, parts: OpenParts, diff: 
   return DONE;
 }
 
+/**
+ * E-APPSIGN.W3, R1's report: the wu-result page for `id` at `tip`, found as Open finds it (the tip's docs/
+ * copied from git, its roles read by keel doc-roles), as a path in the repository (docs/...); or why not.
+ */
+export async function resultPageAt(parts: OpenParts, tip: string, id: string): Promise<string | Change> {
+  const copy = await copyOf(parts, tip, 'wu-result', id);
+  return 'done' in copy ? copy : copy.page;
+}
+
+/**
+ * W3, R3's report: every epic-result page for `epic` in `folder`'s docs/.archive, as keel doc-roles reads
+ * their data files there, each as a path in the repository (docs/.archive/<name>), sorted; or why not. The
+ * owner chooses among several; the app never guesses (the owner's ruling of 2026-11-29).
+ */
+export async function archivedResults(folder: string, epic: string, keel: string, runOptions: OpenParts['runOptions']): Promise<string[] | string> {
+  const dir = path.join(folder, 'docs', '.archive');
+  let names: string[];
+  try {
+    names = (await readdir(dir)).sort();
+  } catch {
+    return 'the epic\'s folder has no docs/.archive';
+  }
+  const data: string[] = [];
+  for (const name of names) {
+    if (!name.endsWith('.yaml')) continue;
+    if ((await lstat(path.join(dir, name))).isFile()) data.push(name);
+  }
+  const asked = data.length === 0 ? new Map<string, DataHead>() : await docHeads(keel, data.map((n) => path.join(dir, n)), runOptions);
+  if (typeof asked === 'string') return asked;
+  const pages = new Set<string>();
+  for (const name of data) {
+    const head = asked.get(path.join(dir, name));
+    if (head === undefined) continue;
+    const page = findPage([{ path: name, head }], 'epic-result', epic);
+    if (page === null) continue;
+    const st = await lstat(path.join(dir, page)).catch(() => null);
+    if (st !== null && st.isFile()) pages.add(`docs/.archive/${page}`);
+  }
+  return [...pages].sort();
+}
+
 /** htmldoc's deep link (E-APPSIGN.W2, What changed): the page opens in diff mode on its latest snapshot. */
 export const DIFF_LATEST = '?diff=latest';
 

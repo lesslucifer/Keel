@@ -7,9 +7,10 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, type AlertOutcome, type Answer, type AppState, type Change, type Item, type Replies, type RequestName, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
+import { typedWhy } from '../../shared/typed.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
@@ -24,6 +25,8 @@ const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function slotAccepts(slot: Slot, v: unknown): boolean {
+  if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
+  if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
@@ -65,6 +68,22 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
   const listed = (id: string): Item | undefined => view.items.find((i) => i.id === id);
   // The marks the fixture view starts with, then the owner's; the list is drawn again by the main part's rules.
   const sent = new Set(view.items.filter((i) => i.group === 'sent').map((i) => i.id));
+
+  // E-APPSIGN.W3: the runs, in memory; a run ends at once with the fake's words and pushes run.changed.
+  const runs: Run[] = [];
+  const runListeners = new Set<(payload: unknown) => void>();
+  const runChanged = () => {
+    for (const cb of [...runListeners]) cb(null);
+  };
+  const fakeRun = (kind: RunKind, id: string): Change => {
+    const i = listed(id);
+    if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
+    const at = new Date().toISOString();
+    const project = state.projects[0]?.id ?? 'p00000000';
+    runs.splice(0, runs.length, { project, item: i.id, branch: i.branch, kind, line: `fake: the ${kind} line for ${i.branch ?? i.id}`, folder: '/Users/owner/code/keel', startedAt: at, endedAt: at, state: 'done', code: 0, output: `fake: ${kind} ran\n`, note: '', needsInput: false });
+    runChanged();
+    return DONE;
+  };
 
   type Handlers = { [N in RequestName]: (args: Record<string, string>) => Replies[N] };
   const handlers: Handlers = {
@@ -115,6 +134,15 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       if (i.kind !== 'result') return notDone('only a work unit result has a work unit screen');
       return DONE;
     },
+    'run.sign': ({ item }) => fakeRun('sign', item as string),
+    'run.waive': ({ item }) => fakeRun('waive', item as string),
+    'run.waive-confirm': ({ item }) => fakeRun('waive-confirm', item as string),
+    'run.accept': ({ item }) => fakeRun('accept', item as string),
+    'run.merge': ({ item }) => fakeRun('merge', item as string),
+    'run.push': ({ item }) => fakeRun('push', item as string),
+    'run.commit': ({ item }) => fakeRun('commit', item as string),
+    'run.stop': () => notDone('nothing runs in this project'),
+    'run.get': () => ({ runs: structuredClone(runs) }),
     'item.mark': ({ item, sent: mark }) => {
       const i = listed(item as string);
       if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
@@ -135,7 +163,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     if (scenario.answers === 'fail' && n !== 'state.get') return { ok: false, failed: 'fixture: the failing scenario fails every change' };
     const value = handlers[n](args);
     if (n === 'item.mark' && (value as Change).done) waitingChanged();
-    else if (n !== 'state.get' && n !== 'alert.test' && n !== 'waiting.get' && n !== 'item.open' && n !== 'item.changed' && n !== 'unit.get' && n !== 'unit.changes' && (value as Change).done) changed();
+    else if (n !== 'state.get' && n !== 'alert.test' && n !== 'waiting.get' && n !== 'item.open' && n !== 'item.changed' && n !== 'unit.get' && n !== 'unit.changes' && !n.startsWith('run.') && (value as Change).done) changed();
     return { ok: true, value };
   };
 
@@ -146,7 +174,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     },
     on(event: string, callback: (payload: unknown) => void): () => void {
       if (typeof event !== 'string' || !Object.hasOwn(PUSH_EVENTS, event)) throw new Error(`not a push event: ${String(event)}`);
-      const set = event === 'waiting.changed' ? waitingListeners : listeners;
+      const set = event === 'waiting.changed' ? waitingListeners : event === 'run.changed' ? runListeners : listeners;
       set.add(callback);
       return () => {
         set.delete(callback);

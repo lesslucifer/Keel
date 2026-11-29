@@ -1,0 +1,41 @@
+// A run under its item (E-APPSIGN.W3): the full line the owner confirmed and its folder, keel's or git's
+// words as they arrive, the time it has run, where it stands in one sentence, what it left (git mid-merge,
+// a run that needs input and its line for a terminal), and Stop… while it runs (the main part asks once).
+// Every value is React text, and every string from a run passes visible(): its words keep their lines.
+import { useEffect, useState } from 'react';
+import type { Run } from '../../shared/contract.ts';
+import { visible } from '../../shared/hidden.ts';
+import { runStateText, type ActionView } from '../hooks.ts';
+import { Button } from './Button.tsx';
+import { Path } from './Path.tsx';
+
+export function RunPanel({ run, action }: { run: Run; action: ActionView }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (run.state !== 'running') return;
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, [run.state]);
+  return (
+    <section aria-label="The run" className="flex flex-col gap-half">
+      <span className="text-ui-sm text-ink-secondary">{visible(`In ${run.folder}`)}</span>
+      <Path path={visible(run.line)} />
+      {run.output === '' ? null : (
+        <pre aria-label="Its words" className="m-0 whitespace-pre-wrap break-all font-mono text-ui-sm text-ink">
+          {visible(run.output, true)}
+        </pre>
+      )}
+      <p role="status" className="m-0 text-ink">
+        {runStateText(run, now)}
+      </p>
+      {run.note === '' ? null : <p className="m-0 font-medium text-problem">{visible(run.note)}</p>}
+      {run.state === 'running' ? (
+        <div className="flex">
+          <Button disabled={action.busy} onClick={() => void action.run({ name: 'run.stop', args: { project: run.project } })}>
+            Stop…
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

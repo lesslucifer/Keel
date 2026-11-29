@@ -301,3 +301,9 @@ test('epic review round 1 (git.ts:106, items.ts:30, items.ts:172): the id patter
   assert.match(source('shared/items.ts'), imports(['epicOfUnit', 'epicOfWu', 'routerKey', 'WU_ID'], './names.ts'));
   assert.match(source('main/reader/git.ts'), imports(['epicOfUnit', 'unitPrefix'], '../../shared/names.ts'));
 });
+
+test('E-APPSIGN.W3: only commands.ts (the reads) and run/runner.ts (the owner\'s confirmed runs) spawn anything; the window and the bridge spawn nothing', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const spawning = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => m === 'child_process' || m === 'node:child_process')).map((f) => path.relative(SRC, f)).sort();
+  assert.deepEqual(spawning, ['main/commands.ts', 'main/run/runner.ts']);
+});

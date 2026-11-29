@@ -5,8 +5,9 @@
 // brought into view; with none, a line says nothing of it waits on you. Every value is React text.
 import { useEffect, useRef } from 'react';
 import type { Item, ItemGroup, View } from '../../shared/contract.ts';
-import type { ActionView } from '../hooks.ts';
-import { ItemRow } from '../ui/ItemRow.tsx';
+import { useRuns, type ActionView } from '../hooks.ts';
+import { ItemRow, runOf } from '../ui/ItemRow.tsx';
+import { RunPanel } from '../ui/RunPanel.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
 
@@ -24,6 +25,8 @@ function routerLine(view: View): string | null {
 }
 
 export function Waits({ view, error, action, focus, onRead }: { view: View | null; error: string; action: ActionView; focus: { wu: string | null; seq: number } | null; onRead?: (id: string) => void }) {
+  // E-APPSIGN.W3: the owner's runs, live under their items.
+  const runs = useRuns();
   const first = useRef<HTMLDivElement | null>(null);
   const focusedWu = focus?.wu ?? null;
   const firstFocused = view?.items.find((i) => focusedWu !== null && i.wu === focusedWu)?.id ?? null;
@@ -48,12 +51,24 @@ export function Waits({ view, error, action, focus, onRead }: { view: View | nul
     const focused = focusedWu !== null && item.wu === focusedWu;
     return (
       <div key={item.id} ref={item.id === firstFocused ? first : undefined}>
-        <ItemRow item={item} action={action} focused={focused} onRead={onRead} />
+        <ItemRow item={item} action={action} focused={focused} onRead={onRead} runs={runs} />
       </div>
     );
   };
+  // A run whose item has left the list (a merge moved it on) shows on its own, so its words stay readable.
+  const mine = view.project === null ? [] : runs.filter((r) => r.project === view.project?.id);
+  const loose = mine.filter((r) => !view.items.some((i) => runOf(i, [r]) !== null));
   return (
     <div className="flex flex-col gap-xxl">
+      {loose.length === 0 ? null : (
+        <Section title="Your last run">
+          {loose.map((r) => (
+            <Row key={r.startedAt}>
+              <RunPanel run={r} action={action} />
+            </Row>
+          ))}
+        </Section>
+      )}
       {line === null ? null : (
         <p role="status" className="m-0 font-medium text-problem">
           {line}

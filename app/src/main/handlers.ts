@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -49,6 +49,12 @@ export interface Parts {
   mark(item: Item, sent: boolean): Promise<Change>;
   /** Read the view again now (the watcher's kick), after a mark: slow (git), so never run in the queue (epic review round 1, index.ts:266). */
   reread?(): Promise<void>;
+  /** E-APPSIGN.W3: check, confirm and start one of the owner's commands on an item `view` lists (run/run.ts Runs.start). */
+  run(kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }): Promise<Change>;
+  /** W3: Stop… the project's run, after one confirm. */
+  stop(project: string): Promise<Change>;
+  /** W3: the runs as they stand. */
+  runs(): Runs;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -114,6 +120,19 @@ export function makeHandlers(parts: Parts): Handlers {
   const opens = serial();
   const changed = () => parts.push('state.changed');
   const runOpts = () => ({ path: parts.loginPath.entries, ...(parts.env === undefined ? {} : { source: parts.env }) });
+
+  function runOn(kind: RunKind, args: Record<string, string>): Promise<Change> {
+    return dialogs(async (): Promise<Change> => {
+      const view = parts.view();
+      const item = listed(view, args.item as string);
+      if (typeof item === 'string') return notDone(item);
+      const typed: { reason?: string; code?: string; message?: string } = {};
+      if (args.reason !== undefined) typed.reason = args.reason;
+      if (args.code !== undefined) typed.code = args.code;
+      if (args.message !== undefined) typed.message = args.message;
+      return parts.run(kind, item, view, typed);
+    });
+  }
 
   async function read() {
     const settings = (await loadSettings(appDir)).value;
@@ -236,6 +255,19 @@ export function makeHandlers(parts: Parts): Handlers {
         if (typeof item === 'string') return notDone(item);
         return parts.changes(item, view);
       }),
+
+    // E-APPSIGN.W3, the owner's commands: each in the dialogs' queue (one confirm at a time), outside `queue`
+    // (a run's checks read git; the run itself goes on after the answer). The item must be listed now.
+    'run.sign': (args) => runOn('sign', args),
+    'run.waive': (args) => runOn('waive', args),
+    'run.waive-confirm': (args) => runOn('waive-confirm', args),
+    'run.accept': (args) => runOn('accept', args),
+    'run.merge': (args) => runOn('merge', args),
+    'run.push': (args) => runOn('push', args),
+    'run.commit': (args) => runOn('commit', args),
+    'run.stop': (args) => dialogs(() => parts.stop(args.project as string)),
+    // Not queued: the runs are held in memory.
+    'run.get': () => parts.runs(),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.

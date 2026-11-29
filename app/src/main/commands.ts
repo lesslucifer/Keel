@@ -50,7 +50,7 @@ export const LATE_DRAIN_MS = 1_000;
 
 type SlotName = 'project' | 'kind' | 'ref' | 'object' | 'base';
 /** A word of a command: fixed text, or a slot's value (after a fixed prefix, as one argument). */
-type Token = string | { readonly slot: SlotName; readonly prefix?: string };
+type Token = string | { readonly slot: SlotName; readonly prefix?: string; readonly suffix?: string };
 const PROJECT: Token = Object.freeze({ slot: 'project' as const });
 
 /** The note kinds a notes read takes: the contract's, one list. */
@@ -103,10 +103,18 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     'unit-files': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', '--name-status', '-z', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
     // W2, Code changes: the whole patch, base tip, renames found; lock() adds --no-ext-diff --no-textconv.
     'unit-diff': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
+    // E-APPSIGN.W3, a run's checks: a folder's tracked changes, staged or not (nothing uncommitted: an empty answer).
+    status: Object.freeze(['-C', PROJECT, 'status', '--porcelain=v1', '-z', '--untracked-files=no', '--ignore-submodules=none']),
+    // W3: the roster a tip commits (.keel/mr-allowed at a full id); exit 128 when it holds none.
+    roster: Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/mr-allowed' })]),
+    // W3: git's own check of a branch's name (exit 0: a name git takes).
+    'check-ref': Object.freeze(['-C', PROJECT, 'check-ref-format', Object.freeze({ slot: 'ref' as const })]),
+    // W3: whether a folder is mid-merge (exit 0 and MERGE_HEAD's id), after a merge is stopped.
+    'merge-head': Object.freeze(['-C', PROJECT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']),
   }),
 );
 
-export type CommandName = 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'status' | 'roster' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -142,7 +150,7 @@ export function argv(name: string, slots: Record<string, string>, before245 = fa
   if ('object' in slots && !OBJECT.test(slots.object as string)) throw new Error(`${name}: the object must be a full object id`);
   if ('base' in slots && !OBJECT.test(slots.base as string)) throw new Error(`${name}: the base must be a full object id`);
   return lock(
-    shape.map((t) => (typeof t === 'string' ? t : `${t.prefix ?? ''}${slots[t.slot] as string}`)),
+    shape.map((t) => (typeof t === 'string' ? t : `${t.prefix ?? ''}${slots[t.slot] as string}${t.suffix ?? ''}`)),
     before245,
   );
 }
@@ -403,4 +411,14 @@ export async function runChecks(keel: string, project: string, tip: string, targ
   if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
   if (!projectOk(project)) throw new Error('the project must be an absolute path with no control character');
   return capture(keel, checksArgv(tip, target), childEnv(opts.path, opts.source), opts.timeoutMs ?? CHECKS_TIMEOUT_MS, project);
+}
+
+/** K5's argv (E-APPSIGN.W1): the staged files and the rule-bearing ones among them, as rule-files/v1 JSON; a read. */
+export const STAGED_ARGV: readonly string[] = Object.freeze(['mr', 'staged']);
+
+/** Run K5 with `keel` (absolute) in `folder` (absolute): keel reads that folder's index. No shell, the locked environment, the read timeout. */
+export async function runStaged(keel: string, folder: string, opts: Omit<RunOptions, 'before245'>): Promise<Captured> {
+  if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
+  if (!projectOk(folder)) throw new Error('the folder must be an absolute path with no control character');
+  return capture(keel, STAGED_ARGV, childEnv(opts.path, opts.source), opts.timeoutMs ?? READ_TIMEOUT_MS, folder);
 }
