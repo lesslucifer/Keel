@@ -9,14 +9,15 @@ intent: >-
   dependency and its first pnpm install downloads every package. The owner asked (2026-11-29) for both to be copied
   into a new worktree by copy-on-write clone, through the .gitworktreecopy list the post-checkout hook already reads,
   in one quick WU. Today the hook copies files only (cp -p), and Keel's list is empty. After this epic the hook clones
-  a listed directory (APFS clonefile, Linux reflink), and Keel's list names target. app/node_modules is not listed:
-  measured, the main checkout has none, a worker's is a tree of links into its own private pnpm home, and an owner's
-  hoisted tree cloned into a worker breaks the worker's pnpm install (details.measurements).
+  a listed directory (APFS clonefile, Linux reflink), and Keel's list names target. The app side follows the owner's
+  pick (open question 1): recommended, the launcher seeds each new worker's private pnpm store from a Keel seed store
+  it keeps; or, the owner's idea, the launcher installs in the main checkout and the hook clones app/node_modules,
+  which a worker can use but not install over (details.measurements, comment round 1).
 owner-changes:
   - {when: "A new worktree is made", today: "No target/: the first test build compiles every dependency", after: "target/ is a copy-on-write clone of the main checkout's: dependencies are reused, only Keel itself rebuilds"}
   - {when: "The clone runs", today: "Nothing to wait for", after: "worktree add waits for it: 1.3-1.5 s on a lean target, 21-36 s on today's 2.6 GB main target (40,000 files)"}
   - {when: "A listed directory cannot be cloned (no copy-on-write, a denied file)", today: "cp -p fails on a directory; nothing copied", after: "Skipped with one line on stderr; no half copy left; the worktree is made"}
-  - {when: "app/node_modules", today: "Installed per worktree, cold", after: "Unchanged: not listed (your decision 1)"}
+  - {when: "A worker's first app install", today: "3m 29s: every package downloaded into its empty private store", after: "About 4 s, by the owner's pick (open question 1): seed store clone 2 s + install 1.5 s, or a cloned app/node_modules used as is"}
 use-cases:
   - "None amended: the hook's seeding has no use case (docs/use-cases/ names no post-checkout seeding); the architecture page's hook row carries the contract."
 expected:
@@ -24,28 +25,33 @@ expected:
   - "Where cloning is not possible the directory is skipped with one stderr line naming it; no <name>.keel-copy.* temp is left; git worktree add succeeds."
   - "Keel's .gitworktreecopy lists target; in a new worktree of Keel, the first cargo test --no-run prints Compiling for keel only."
   - "An entry that already exists in the new worktree is left alone, file or directory."
+  - "By the owner's pick: a new worker's first pnpm --dir app install --frozen-lockfile finishes in seconds from its seeded store, or its app tests run on a cloned app/node_modules with no install."
   - "The e2e test passes."
 non-goals:
-  - "Cloning app/node_modules (decision 1)."
-  - "Warming a worker's private pnpm store (decision 2)."
-  - "Pruning or cleaning the main checkout's target/ in code (decision 3 is an owner action)."
+  - "Pruning or cleaning the main checkout's target/ in code (open question 2 is an owner action)."
   - "Seeding a WU worktree from its epic worktree instead of the main checkout."
-  - "Making .gitworktreecopy rule-bearing (decision 4)."
+  - "Making .gitworktreecopy rule-bearing (open question 3)."
+  - "Giving a worker write access to the owner's pnpm store."
 wu-summaries:
   - wu: E-WTCOPY.W1
     wu-summary: >-
       The post-checkout hook (src/main.rs POST_CHECKOUT) clones a listed directory into a temp name with copy-on-write
       (cp -pR --reflink=always, else cp -cpR), renames it into place on success, else removes the temp and prints one
       skip line; a trailing / on an entry is allowed; files keep cp -p. Keel's .gitworktreecopy lists target. Tests:
-      the hook test extended (directory, mtimes, existing entry kept, clone refused by a cp shim), one e2e. Docs: the
-      hook's row in the architecture page, keel-workflow and keel-router (both skill copies). One owner keel mr commit
-      signs the rule-bearing files.
+      the hook test extended (directory, mtimes, existing entry kept, clone refused by a cp shim), one e2e. The app
+      side by the owner's pick (open question 1): recommended, scripts/router-worker.sh keeps a Keel seed store
+      (pnpm fetch with the owner's rights, at worktree add) and clones it into each new worker's pnpm home; or it runs
+      pnpm --dir app install --frozen-lockfile in the main checkout before git worktree add and .gitworktreecopy
+      lists app/node_modules. Docs: the hook's row in the architecture page, keel-workflow and keel-router (both skill
+      copies), and project-router's launcher row if the launcher changes. One owner keel mr commit signs the
+      rule-bearing files.
     wu-maps-to: "The owner's ask of 2026-11-29 (warm worktrees through .gitworktreecopy, copy-on-write, one WU); no use case."
     wu-expected: "Integration: the test-plan below. E2E: the epic flow."
     wu-deps: none
 requirement: >-
   When git makes a new worktree, the post-checkout hook clones each directory listed in the main checkout's
-  .gitworktreecopy that exists there and not here, copy-on-write, whole or not at all, and Keel's list names target.
+  .gitworktreecopy that exists there and not here, copy-on-write, whole or not at all, and Keel's list names target;
+  a new worker's first app install is warm by the owner's pick (open question 1).
 maps-to: "E-WTCOPY (one-part epic); the owner's ask of 2026-11-29; no use case."
 test-plan:
   unit: "none: the hook is a shell script held in a string; it has no Rust seam, and tests/suite runs it through real git, as today."
@@ -56,7 +62,11 @@ test-plan:
     (3) a listed directory that already exists in the new worktree (tracked) is left unchanged; (4) with a PATH shim
     cp that fails on --reflink=always and -c, the directory is skipped, stderr names it, no *.keel-copy.* is left,
     listed files still copy, and worktree add exits 0; (5) the existing file cases (secret.env, nested/trust.txt,
-    merge.ff) still pass.
+    merge.ff) still pass. By the owner's pick, in tests/suite/router.rs through the launcher fixture: (6a) seed store -
+    worktree add of an app worktree leaves the new worker's pnpm home holding a clone of the seed store and the seed
+    is unchanged after the worker's install (a stub pnpm on PATH records its args and env, no network); or (6b) main
+    install - worktree add runs pnpm --dir app install --frozen-lockfile in the main checkout before git worktree add
+    (stub pnpm), and a failing install still makes the worktree, with one line.
   e2e: >-
     tests/suite/wtcopy_e2e.rs, no network: a scratch repo holding a one-file Cargo crate with no dependencies and a
     .gitworktreecopy listing target; cargo build --offline in the main checkout; keel hooks install; git worktree add
@@ -71,15 +81,25 @@ distillation-plan:
   - "docs/architecture.html: the post-checkout row (line 94) says it clones listed directories copy-on-write, skipped where it cannot."
   - "docs/decisions/router.html: the DEC record at line 143's 'Rejected' cell, '(it lists nothing in Keel)' becomes '(it lists only build caches in Keel)'."
 open-questions:
-  - "Clone app/node_modules too? No. The main checkout has none (ls, 2026-11-29). A worker's is links into its own pnpm home, useless elsewhere. An owner's hoisted tree, once installed, holds a .vscode file the worker sandbox refuses (clonefile: Operation not permitted), and pnpm install in the worker then stops with ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY."
-  - "Warm a worker's pnpm store instead, the real 3.5-minute cost? Not in this epic: a launcher change with a trust choice. Cloning your store takes 100 s per worktree add (284,284 files); cloning another worker's store lets one worker feed packages to the next. A backlog row if you want it."
-  - "Clone today's 2.6 GB main target/? Only after you run cargo clean once in the main checkout. As it is (40,000 files, mostly old test binaries and incremental caches) the clone takes 21-36 s and the build after it 15-33 s: no faster than cold (13-50 s). A lean target clones in 1.5 s and the build after it took 19.8 s against 32.0 s cold."
+  - >-
+    OPEN (owner's pick; comment round 1): how does a worker's app install start warm? Recommended: seed its private
+    pnpm store - the launcher keeps a Keel seed store outside every worktree, filled only by itself (pnpm fetch from
+    the lockfile), and clones it into each new worker's home (2 s, 13,117 files), so the worker's install takes 1.5 s
+    instead of 209 s and no worker writes the owner's store. Or the owner's idea: install in the main checkout before
+    each worktree add and list app/node_modules; workers run tests on it as is (446/447 pass, 1 skipped) but a
+    worker's own pnpm install over it stops (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY: built from another store),
+    and passing it needs write access to the owner's store (read-only: ERR_SQLITE_ERROR). Or both.
+  - "Clean the main target/ before every clone? No: once now, again when it grows. A clean before each clone leaves nothing to clone, and a fresh build in main first costs a full build each time (13-50 s cold)."
   - "Make .gitworktreecopy rule-bearing now that it lists something? No: it lists a build cache, and any new entry still goes through the merge review. DEC record at docs/decisions/router.html:143 rejected it when the list was empty."
-  - "Where copy-on-write is not available, copy in full or skip? Skip on Linux (reflink=always fails); on macOS, cp -c itself falls back to a full copy (man cp), which happens only across volumes; worktrees are siblings of the main checkout, on its volume."
+  - "Is a clone on the owner's Mac ever a full copy? No: on APFS cp -c is clonefile; it falls back to a full copy only across volumes (man cp), and worktrees are siblings of the main checkout on its volume (the 2.6 GB clone used +508 KB). On Linux without reflink, skip."
 details:
   owner-ask:
     - "2026-11-29, verbatim: \"I think the node_modules worth a copy (soft copy or something, we only create new files if changed, I forget the tech) to the worktree just like the target folder of rust.\""
     - "Same day, verbatim: \"that's stupid that we don't have it now, I think we already have it in the .gitworktreecopy, just need to config. No need backlog, setup a quick 1 WU epic for it\""
+  owner-comments-round-1:
+    - "6b0b80239f34851f0dfb2f72 (decision 1), verbatim: \"What is the refusal ? I've done similar thing in another project and it works properly. We can run pnpm install in the main checkout everytime before doing the clone. Same for cargo clean. I think it has something to do with pnpm workspace config or hoisted setup\""
+    - "6b0b804e9f34851f0dfb2f75 (decision 2), verbatim: \"Warming the store make sense ? Can you elaborate it clearer. How can we do that technically ?\""
+    - "6b0b80b49f34851f0dfb2f78 (decision 5), verbatim: \"I thought we will use APFS, so it shouldn't be a full copy ?\""
   base: "main 0c3434518dc222cdb8940fb4c214787366f29c87"
   branches:
     wu: "wu/E-WTCOPY/w1-clone-dirs, cut off epic/E-WTCOPY by the router (worktree add)"
@@ -110,6 +130,7 @@ details:
     exit 0
   files:
     code: [src/main.rs, tests/suite/cli.rs, tests/suite/wtcopy_e2e.rs, tests/suite/main.rs]
+    code-by-pick: "scripts/router-worker.sh and tests/suite/router.rs (either app option changes the launcher); scripts/router-worker.sh is rule-bearing, and so is .claude/skills/project-router/SKILL.md's launcher row."
     not-code: [.gitworktreecopy]
     rule-bearing: [docs/architecture.html, skills/keel-workflow/SKILL.md, .claude/skills/keel-workflow/SKILL.md, skills/keel-router/references/commands.md, .claude/skills/keel-router/references/commands.md]
     rule-bearing-note: ".gitworktreecopy is not in .keel/config.toml rule_bearing; docs/decisions/router.html is not matched by docs/*.html (one segment)."
@@ -125,3 +146,15 @@ details:
     pnpm-hoisted-clone: "a hoisted install (the app's nodeLinker, the owner's layout) built in scratch: 215M, 15,963 entries, xmlbuilder/.vscode present; cp -c -R into this worktree under the worker sandbox: 2.60 s, exit 1, 'cp: app/node_modules/xmlbuilder/.vscode/launch.json: clonefile failed: Operation not permitted'."
     pnpm-over-hoisted: "pnpm --dir app install --frozen-lockfile (worker env, isolated linker) over that clone: exit 1, ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY 'Aborted removal of modules directory due to no TTY'. node --test 'app/test/**/*.test.ts' on it: 447 tests, 446 pass, 1 skipped, 0 fail."
     pnpm-owner-store: "~/Library/pnpm/store/v11: 5.6G, 284,284 entries; cp -c -R into this worker's home: 100 s; install from that clone: 2.2 s."
+    round-1-setup: "Comment round 1 (09:35-09:52): two router-scratch.sh dirs, 'main' and 'worktree', each with app/ from HEAD; a stand-in owner store (a clone of this worker's warm store); main installed hoisted with it (2 s; .modules.yaml storeDir that store, virtualStoreDir .pnpm, xmlbuilder/.vscode present); its node_modules cloned into 'worktree' before each trial; all cleaned after."
+    round-1-trials:
+      - "T1 worker env (isolated, private store and vstore): exit 1, ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY, 0.3 s."
+      - "T2 hoisted, private store, private vstore: same error."
+      - "T6 hoisted, private store, default vstore: same error - the store alone forces the rebuild."
+      - "T3 main's exact settings (hoisted, main's store, default vstore): exit 0, 'Packages: -31', 'Done in 482ms'. Its first run printed 'Done in 4.6s' and then did not exit for over 5 minutes (stopped); not reproduced on the rerun."
+      - "T7 as T3 with main's store read-only (chmod -R a-w): exit 1, ERR_SQLITE_ERROR 'attempt to write a readonly database', twice."
+      - "T4b worker env with CI=true (purge allowed): exit 0, 'Done in 864ms', node_modules now isolated (rebuilt from a warm private store; from an empty one it is the 209 s cold install)."
+      - "T5b hoisted, private store, CI=true: exit 0, 'Packages: +368', 'Done in 1.8s'."
+    seed-fill: "pnpm 11.18.0's fetch is marked experimental ('Breaking changes may be introduced in non-major versions'); the WU fills the seed with pnpm fetch, else with pnpm --dir <scratch copy of app> install --frozen-lockfile run against store_dir=<seed>, chosen by its test."
+    seed-store: "this worker's warm store (209M, 13,117 entries) cloned: 2.09 s, 1.87 s; pnpm --dir app install --frozen-lockfile from the clone with an empty vstore: 'Done in 1.4s' (1.5 s wall)."
+    not-measured: "Whether the router's session (which runs the launcher's git worktree add, so the hook) refuses writes to xmlbuilder/.vscode in a sibling worktree: a worker cannot see that sandbox. In this worker's sandbox the clone of that file fails (clonefile: Operation not permitted), so a worker could neither create nor, presumably, delete it; deletion unmeasured because the file cannot be made here."

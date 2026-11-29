@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-WTCOPY · A new worktree starts with the Rust build already there</h1>
       <p>A one-part epic plan, from your ask of 29 November.</p>
-      <div class="meta">Draft v1 · 2026-11-29 · Keel · T3 epic plan · its data file, 2026-11-29-e-wtcopy-plan.yaml, sits beside this page</div>
+      <div class="meta">Draft v2 · 2026-11-29 · Keel · T3 epic plan · its data file, 2026-11-29-e-wtcopy-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
@@ -23,9 +23,9 @@
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
     <tr><td>A worktree is made</td><td>No Rust build folder</td><td>A clone of the main checkout's: only Keel itself rebuilds</td></tr>
-    <tr><td>The clone runs</td><td>Nothing to wait for</td><td>1.5 s on a clean build folder; 21-36 s on today's 2.6 GB one</td></tr>
+    <tr><td>The clone runs</td><td>Nothing to wait for</td><td>1.5 s on a clean build folder; 21-36 s on today's 2.6 GB one, no faster than an empty start</td></tr>
     <tr><td>A clone is not possible</td><td>Folders are never copied</td><td>Skipped with one line; the worktree is still made</td></tr>
-    <tr><td>App packages</td><td>Installed per worktree</td><td>Unchanged (decision 1)</td></tr>
+    <tr><td>A worker's first app install</td><td>3.5 minutes: every package downloaded</td><td>About 4 s, by the way you pick (decision 1)</td></tr>
   </tbody>
 </table>
 
@@ -35,6 +35,7 @@
     <tr><td>Clone</td><td>A copy-on-write copy: near-instant, no new disk until a file changes.</td></tr>
     <tr><td>The copy list</td><td>The tracked file naming what a new worktree gets from the main checkout.</td></tr>
     <tr><td>Build folder</td><td>Rust's output folder: compiled dependencies and Keel.</td></tr>
+    <tr><td>Package store</td><td>pnpm's cache, every package file once. The packages folder is built from it.</td></tr>
   </tbody>
 </table>
 
@@ -47,54 +48,57 @@ flowchart LR
   C -->|"yes"| W["Folder in place, whole"]
   C -->|"no"| S["Skipped, one line"]
 </pre>
-<div class="caption">One part. The hook either places the whole folder or nothing.</div>
+<div class="caption">One part: the whole folder or nothing.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Clone listed folders</td><td>The hook clones a listed folder; the copy list names the build folder. Tests and rule text follow.</td><td>A warm first build in every new worktree. One signature from you.</td><td>—</td></tr>
+    <tr><td>W1 · Warm worktrees</td><td>The hook clones listed folders; the list names the build folder. The app side as you pick in decision 1.</td><td>Warm worktrees. One signature from you.</td><td>—</td></tr>
   </tbody>
 </table>
 
-<h2 id="measured">What a clone gives, measured</h2>
-<p data-c="measured-note">Measured on 29 November, with other sessions loading the machine, so times vary threefold.</p>
-<table data-c="measured">
-  <thead><tr><th>First test build in a new path</th><th>Clone</th><th>Build</th></tr></thead>
-  <tbody>
-    <tr><td>Empty build folder</td><td>—</td><td>13-50 s</td></tr>
-    <tr><td>Today's main folder (40,000 files, mostly old builds)</td><td>21-36 s</td><td>15-33 s</td></tr>
-    <tr><td>A clean main folder</td><td>1.5 s</td><td>19.8 s, against 32.0 s empty</td></tr>
-  </tbody>
-</table>
-<p data-c="measured-why">Keel itself always rebuilds: a checkout gives its sources fresh times. So the clone saves the dependencies only. App packages: a warm package store makes the install 2 s instead of 3.5 minutes, but no folder in the main checkout can give that (decision 1).</p>
+<h2 id="why-packages">Why a cloned packages folder fails here</h2>
+<ol data-c="why-packages">
+  <li>You install in the main checkout, from your store, in the app's flat layout.</li>
+  <li>The hook clones that folder into a worker's worktree. Tests run on it as is: 446 of 447 pass, 1 skipped.</li>
+  <li>The worker runs its own install, from its private store: no worker writes yours.</li>
+  <li>pnpm sees a folder built from another store and wants to rebuild it. With no terminal it stops: "Aborted removal of modules directory".</li>
+  <li>With your store, it passes in 0.5 s, but only if it may write that store ("attempt to write a readonly database").</li>
+</ol>
+<p data-c="why-other">Your other project likely uses one store on both sides, so pnpm finds nothing to rebuild. Also, the worker sandbox refuses writes to the <code>.vscode</code> folder the flat layout holds.</p>
+
+<h2 id="store">How warming the store works</h2>
+<ol data-c="store">
+  <li>The launcher keeps one seed store for Keel, outside every worktree, filled only by itself from the lockfile.</li>
+  <li>At worktree add, it clones the seed into the new worker's private store: 2 s for 13,117 files.</li>
+  <li>The worker's install builds from it: 1.5 s instead of 209 s.</li>
+  <li>The worker writes only its clone; the seed stays untouched.</li>
+</ol>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Clone the app packages folder too?</td><td><b>No.</b> The main checkout has none. A worker's holds only links into its private store. Your full install, once cloned, makes the worker's install stop with an error, and the worker's sandbox refuses one of its files.</td></tr>
-    <tr><td>2</td><td>Warm each worker's package store instead?</td><td><b>Not in this epic.</b> Cloning your store takes 100 s per worktree. Cloning another worker's lets one worker feed packages to the next. A backlog row if you want it.</td></tr>
-    <tr><td>3</td><td>Clone today's 2.6 GB build folder?</td><td><b>Yes, after you clean it once</b> (<code>cargo clean</code> in the main checkout). As it is, the clone costs more than it saves.</td></tr>
-    <tr><td>4</td><td>Must you sign changes to the copy list?</td><td><b>No.</b> It names a build cache; a new entry still passes the merge review.</td></tr>
-    <tr><td>5</td><td>No clone possible: full copy or skip?</td><td><b>Skip on Linux.</b> On a Mac the copy tool falls back to a full copy, only across disks; worktrees sit beside the main checkout.</td></tr>
+    <tr><td>1</td><td>How does a worker's app install start warm? <b>Open: your pick.</b></td><td><b>Recommended: warm its store</b>, as above; workers stay off your store. Or your idea: install in the main checkout, then clone the packages folder; workers use it but cannot install over it. Or both.</td></tr>
+    <tr><td>2</td><td>Clean the build folder before every clone?</td><td><b>No: once now, again when it grows.</b> A clean before each clone leaves nothing to clone.</td></tr>
+    <tr><td>3</td><td>Must you sign changes to the copy list?</td><td><b>No.</b> It names a build cache; a new entry still passes the merge review.</td></tr>
+    <tr><td>4</td><td>Is a clone on this Mac ever a full copy?</td><td><b>No.</b> On APFS it is a clone: 2.6 GB cloned used 0.5 MB. A full copy happens only across disks; worktrees share the main checkout's. Linux without clones: skip.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
   <li>The router's next new worktree has the build folder, and its first test build compiles only Keel.</li>
-  <li>A folder that cannot be cloned is skipped with one line; no half copy is left.</li>
-  <li>Files on the copy list still arrive as before.</li>
+  <li>The worker's first app install takes seconds, not minutes.</li>
+  <li>A folder that cannot be cloned is skipped, with no half copy.</li>
   <li>The end-to-end test passes.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
-  <li>The app packages folder and the package store (decisions 1 and 2).</li>
   <li>Cleaning the main build folder in code.</li>
-  <li>Seeding a part's worktree from its epic's worktree.</li>
-</ul>
-<p>For agents: the data file holds the raw measurements, the hook's shape, the files, the tests and the distillation plan.</p>
+  </ul>
+<p>For agents: the data file holds the measurements, files and tests.</p>
 
   </main>
   <script type="module">
