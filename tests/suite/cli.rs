@@ -1291,6 +1291,25 @@ fn a_check_keys_its_stages_from_its_own_temp_index_never_another_runs() {
 }
 
 #[test]
+fn a_check_sweeps_a_killed_runs_stale_temp_index_and_keeps_a_live_runs() {
+    // A run killed mid-key (SIGKILL, Ctrl-C) leaves its keel-tmp-index.<pid>.<nanos>; the next
+    // check removes one older than an hour and leaves a fresh one, which a live run may hold.
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let gd = p.join(".git");
+    let stale = gd.join("keel-tmp-index.1.1");
+    let live = gd.join("keel-tmp-index.2.2");
+    std::fs::write(&stale, "x").unwrap();
+    std::fs::write(&live, "x").unwrap();
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 3600);
+    std::fs::File::options().write(true).open(&stale).unwrap().set_modified(old).unwrap();
+    let o = keel(p, &["check"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(!stale.exists(), "a killed run's stale temp index is swept");
+    assert!(live.exists(), "a fresh temp index, perhaps a live run's, is kept");
+}
+
+#[test]
 fn a_docs_only_change_reruns_no_path_scoped_stage_but_a_stage_without_paths_reruns() {
     // docs/ belongs to app here, so use a stage set where docs/ is outside every path list.
     let d = staged_repo("0", "[[check.stage]]\nname = \"all\"\nrun = \"echo all >> runs.log\"\n");

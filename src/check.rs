@@ -118,7 +118,9 @@ pub(crate) fn report(name: &str, green: bool, took: Duration, budget: Option<Dur
 fn keys(repo: &Path, stages: &[Stage], full: bool) -> Result<(String, Vec<Result<String, String>>), String> {
     // One name per run: two checks on one git dir (worktrees share it) never touch each other's index.
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let idx = git_dir(repo)?.join(format!("keel-tmp-index.{}.{nanos}", std::process::id()));
+    let gd = git_dir(repo)?;
+    sweep_stale_indexes(&gd, STALE_INDEX_AGE);
+    let idx = gd.join(format!("keel-tmp-index.{}.{nanos}", std::process::id()));
     let _ = std::fs::copy(repo.join(git(repo, &["rev-parse", "--git-path", "index"], &[])?), &idx);
     let e = [("GIT_INDEX_FILE", idx.as_path())];
     let built = (|| {
@@ -144,6 +146,23 @@ fn keys(repo: &Path, stages: &[Stage], full: bool) -> Result<(String, Vec<Result
     })();
     let _ = std::fs::remove_file(&idx);
     built
+}
+
+/// A temp index untouched this long belongs to a run that was killed (a live one lives for its
+/// `git add` and `ls-files`, seconds), so the next check removes it.
+const STALE_INDEX_AGE: Duration = Duration::from_secs(3600);
+
+/// Removes `keel-tmp-index.*` files in the git dir last written more than `age` ago; a younger
+/// one may be a concurrent run's and is left alone.
+fn sweep_stale_indexes(git_dir: &Path, age: Duration) {
+    let Ok(entries) = std::fs::read_dir(git_dir) else { return };
+    for e in entries.flatten() {
+        let stale = e.file_name().to_string_lossy().starts_with("keel-tmp-index.")
+            && e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|el| el > age);
+        if stale {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 /// Per-stage caches, one file per stage. A new name: a keel built before the stages writes its own
