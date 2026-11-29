@@ -6,7 +6,6 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
 use crate::{git, git_dir, no_git_env, Config};
 
@@ -94,7 +93,7 @@ pub(crate) fn stage_key(read: &str, run: &str, config_hash: &str) -> String {
 }
 
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    crate::notes::sha256(bytes).trim_start_matches("sha256:").to_string()
 }
 
 /// Seconds, as the report prints them.
@@ -155,18 +154,39 @@ fn cache_dir(repo: &Path) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn run_shell(repo: &Path, cmd: &str, capture: bool) -> Result<(bool, Vec<u8>), String> {
-    let mut c = no_git_env(Command::new("sh"), false);
-    c.args(["-c", cmd]).current_dir(repo).stdin(Stdio::null());
-    let fail = |e: std::io::Error| format!("keel: cannot run `{cmd}`: {e}");
-    if capture {
-        let o = c.output().map_err(fail)?;
-        let mut all = o.stdout;
-        all.extend(o.stderr);
-        Ok((o.status.success(), all))
-    } else {
-        c.status().map(|s| (s.success(), Vec::new())).map_err(fail)
+/// Lint: its output straight to the terminal, as before the stages.
+fn run_shell(repo: &Path, cmd: &str) -> Result<bool, String> {
+    no_git_env(Command::new("sh"), false)
+        .args(["-c", cmd])
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .map_err(|e| format!("keel: cannot run `{cmd}`: {e}"))
+}
+
+/// A stage: stdout and stderr both into one spool file (their order kept, nothing held in memory),
+/// streamed to the terminal whole when the stage ends, so two stages' lines never mix.
+fn run_stage(repo: &Path, s: &Stage, spool: &Path) -> Result<bool, String> {
+    use std::io::Write;
+    let fail = |e: std::io::Error| format!("keel: stage {}: `{}`: {e}", s.name, s.run);
+    let file = std::fs::File::create(spool).map_err(fail)?;
+    let err = file.try_clone().map_err(fail)?;
+    let t = Instant::now();
+    let status = no_git_env(Command::new("sh"), false).args(["-c", &s.run]).current_dir(repo).stdin(Stdio::null()).stdout(file).stderr(err).status();
+    let took = t.elapsed();
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "── check {} output ──", s.name);
+    if let Ok(mut f) = std::fs::File::open(spool) {
+        let _ = std::io::copy(&mut f, &mut out);
     }
+    let _ = std::fs::remove_file(spool);
+    let ok = status.map_err(fail)?.success();
+    report(&s.name, ok, took, s.budget).iter().for_each(|l| {
+        let _ = writeln!(out, "{l}");
+    });
+    let _ = out.flush();
+    Ok(ok)
 }
 
 /// `keel check`: lint alone, then every stage whose key is not cached green, all at once. `full`
@@ -193,7 +213,7 @@ pub(crate) fn check(repo: &Path, cfg: &Config, full: bool) -> Result<i32, String
     } else {
         ran = true;
         let t = Instant::now();
-        let (ok, _) = run_shell(repo, &cfg.check.lint, false)?;
+        let ok = run_shell(repo, &cfg.check.lint)?;
         report("lint", ok, t.elapsed(), lint_budget).iter().for_each(|l| println!("{l}"));
         if !ok {
             eprintln!("check red - lint; not cached");
@@ -230,31 +250,20 @@ pub(crate) fn check(repo: &Path, cfg: &Config, full: bool) -> Result<i32, String
         let handles: Vec<_> = todo
             .iter()
             .map(|(s, _, _)| {
-                sc.spawn(move || {
-                    let t = Instant::now();
-                    let r = run_shell(repo, &s.run, true);
-                    let took = t.elapsed();
-                    // Printed whole when it ends, so two stages' lines never mix.
-                    let mut out = std::io::stdout().lock();
-                    if let Ok((ok, bytes)) = &r {
-                        let _ = writeln!(out, "── check {} output ──", s.name);
-                        let _ = out.write_all(bytes);
-                        report(&s.name, *ok, took, s.budget).iter().for_each(|l| {
-                            let _ = writeln!(out, "{l}");
-                        });
-                    }
-                    let _ = out.flush();
-                    r.map(|(ok, _)| ok)
-                })
+                let spool = dir.join(format!("{}.out", s.name));
+                sc.spawn(move || run_stage(repo, s, &spool))
             })
             .collect();
         handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("keel: a stage thread panicked".into()))).collect()
     });
     for ((s, file, key), r) in todo.iter().zip(results) {
-        if r? {
-            save(file, key)?;
-        } else {
-            red.push(s.name.clone());
+        match r {
+            Ok(true) => save(file, key)?,
+            Ok(false) => red.push(s.name.clone()),
+            Err(e) => {
+                eprintln!("check {}: RED - {e}", s.name);
+                red.push(s.name.clone());
+            }
         }
     }
     if !red.is_empty() {

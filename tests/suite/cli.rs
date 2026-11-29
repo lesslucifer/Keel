@@ -1377,3 +1377,28 @@ fn a_stage_check_leaves_the_older_keels_cache_file_writable_and_untouched() {
     assert!(keel(p, &["check"]).status.success());
     assert_eq!(std::fs::read_to_string(&old).unwrap(), "older keel's key", "the stage check touched the older keel's cache");
 }
+
+/// W2 review: a stage's stdout and stderr go to one spool file (their order kept) and stream out whole
+/// when it ends - a large output passes through in full and the spool is gone after.
+#[test]
+fn a_stage_output_keeps_its_stdout_stderr_order_streams_in_full_and_leaves_no_spool() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    let big = "echo app >> runs.log; echo first; echo second >&2; echo third; yes 0123456789abcdef | head -n 400000; echo last >&2";
+    std::fs::write(p.join(".keel/config.toml"), c.replace("echo app >> runs.log; sleep 0", big)).unwrap();
+    let o = keel(p, &["check"]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let t = String::from_utf8_lossy(&o.stdout);
+    let at = |s: &str| t.find(s).unwrap_or_else(|| panic!("{s} missing"));
+    assert!(at("── check app output ──") < at("first\nsecond\nthird\n"), "stdout and stderr lost their order");
+    assert_eq!(t.matches("0123456789abcdef\n").count(), 400_000, "the output did not stream in full");
+    assert!(at("0123456789abcdef") < at("last\n") && at("last\n") < at("check app: green"));
+    let gd = String::from_utf8(run("git", p, &["rev-parse", "--absolute-git-dir"]).stdout).unwrap();
+    let spools: Vec<_> = std::fs::read_dir(Path::new(gd.trim()).join("keel-check-cache"))
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".out"))
+        .collect();
+    assert!(spools.is_empty(), "a spool file was left behind");
+}
