@@ -169,11 +169,11 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
             assert!(router.contains(w), "{base} keel-router lacks {w:?}");
         }
         for (said, shape) in [
-            ("scripts/router-worker.sh merge wu/$E/$W $T", format!("scripts/router-worker.sh merge wu/E-X/w1 {sha}")),
-            ("scripts/router-worker.sh merge epic/$E $T", format!("scripts/router-worker.sh merge epic/E-X {sha}")),
-            ("scripts/router-worker.sh push main", "scripts/router-worker.sh push main".into()),
-            ("scripts/router-worker.sh push epic/$E", "scripts/router-worker.sh push epic/E-X".into()),
-            ("scripts/router-worker.sh sync epic/$E", "scripts/router-worker.sh sync epic/E-X".into()),
+            ("<launcher> merge wu/$E/$W $T", format!("scripts/router-worker.sh merge wu/E-X/w1 {sha}")),
+            ("<launcher> merge epic/$E $T", format!("scripts/router-worker.sh merge epic/E-X {sha}")),
+            ("<launcher> push main", "scripts/router-worker.sh push main".into()),
+            ("<launcher> push epic/$E", "scripts/router-worker.sh push epic/E-X".into()),
+            ("<launcher> sync epic/$E", "scripts/router-worker.sh sync epic/E-X".into()),
         ] {
             assert!(commands.contains(said), "{base} commands.md lacks {said:?}");
             assert_eq!(super::bash(&shape), None, "the guard refuses {shape:?}");
