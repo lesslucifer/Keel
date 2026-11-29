@@ -16,8 +16,9 @@
   <main>
     <h2 id="what">What happened</h2>
     <p>All four options you approved are built: A, C, D and E. Only test setup changed; no app code. The app's tests
-      went from 2,183 git programs per run to 1,178. Doc-roles' keel runs went from 314 to 9. Per your ruling, the
-      gain is proven by counting programs; one timing at the epic's end, in your shell, will measure wall time.</p>
+      went from 2,183 git programs per run to 1,178. Doc-roles' keel runs went from 314 to 9. Your re-timing in your shell
+      confirms it: the app stage is 23 % faster alone and 26 % faster beside the Rust tests. The timing at the epic's
+      end will measure the whole check.</p>
     <table data-c="counts">
       <thead><tr><th>Test file</th><th>git programs before</th><th>after</th></tr></thead>
       <tbody>
@@ -28,9 +29,21 @@
       </tbody>
     </table>
 
+    <table data-c="timings">
+      <thead><tr><th>Wall time, your shell</th><th>before</th><th>after</th></tr></thead>
+      <tbody>
+        <tr><td>App stage alone (3 runs)</td><td>12.05 s</td><td>9.24 s</td></tr>
+        <tr><td>App stage beside the Rust tests (3 runs)</td><td>40.12 s</td><td>29.55 s</td></tr>
+        <tr><td>git-facts alone</td><td>9.33 s</td><td>7.48 s</td></tr>
+        <tr><td>doc-roles alone</td><td>3.89 s</td><td>2.40 s</td></tr>
+      </tbody>
+    </table>
+    <p>The machine was busy for these runs: load 5.3 to 6.6 before the alone runs, and 5.4, 12.6 and 11.5 before the
+      side-by-side runs. Runs that started before 18:10 may overlap my counting run; W1's report flags them.</p>
+
     <h2 id="checklist">How you'll know it worked</h2>
     <ul>
-      <li>Faster in W1's re-timing: replaced by your ruling. Counts prove each WU; the epic-end run measures time.</li>
+      <li>Faster than 12.1 s alone and 40.1 s beside the Rust tests: met, 9.24 s and 29.55 s.</li>
       <li>The app suite green, the same tests: met. 450 tests, 449 passed, 1 skipped by the sandbox as before, 0 failed.</li>
       <li>A11's three test items closed: met.</li>
     </ul>
@@ -44,7 +57,7 @@
     </ol>
 
     <h2 id="diff">Differences from the plan</h2>
-    <p>The planned re-timing became a count, by your ruling. Otherwise none.</p>
+    <p>Your ruling made counts the proof for each WU. You re-timed anyway, so the result carries both. Otherwise none.</p>
 
     <h2 id="left">What is left, and who takes it</h2>
     <p>The wall time: the epic-end timing (E-CHECKFAST close). Backlog A11's other items stay with A11.</p>

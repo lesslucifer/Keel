@@ -10,8 +10,8 @@ outcome: >-
   app's tests start 1,178 git programs per run, down from 2,183; doc-roles' history test makes 9 keel runs, down from
   314. Every test and every assert kept; the suite green.
 deviations: >-
-  The plan's re-timing of the app stage (W1's queue) is replaced by counts, by the owner's ruling of 2026-11-29:
-  per-WU gains are proven by counts; one wall-time measurement at the epic's end, in the owner's shell.
+  The owner's ruling of 2026-11-29 made counts the proof per WU, with one wall-time measurement at the epic's end;
+  the owner then ran W5's re-timing anyway, so this report carries both the counts and that timing.
 evidence:
   commits:
     - "0e3daff3 A and C: git-facts and open build their repository once per file, copy per test (fs.ts copied())"
@@ -28,6 +28,11 @@ evidence:
   green-runs: >-
     Untimed: full app suite 450 tests, 449 pass, 1 skipped (fs.watch, sandbox), 0 fail; keel lint exit 0; keel check
     green (rust 532 passed). Each counting run file exit 0.
-  timing-note: "The epic-end timing, in the owner's shell, measures wall time; this WU proves its gain by counts."
+  timings: >-
+    git show 20c50259:docs/work/e-checkfast-timings/2026-11-29-1751-w5-remeasure.json (W1, the owner's shell),
+    baseline -> after, wall: app alone (3 runs) 12.05 -> 9.24 s (-23 %); side by side, app half 40.12 -> 29.55 s
+    (-26 %); git-facts 9.33 -> 7.48 s; doc-roles 3.89 -> 2.40 s. Loads before: app 5.3-6.6; side by side 5.4, 12.6,
+    11.5. Runs started before 18:10 may overlap W5's counting run; the report flags them.
+  timing-note: "The epic-end timing, in the owner's shell, measures the whole keel check's wall time."
 distillation: "nothing citable: the counts are in this report; DEC-80's numbers are distilled at the epic close."
 follow-ups: "The wall time of the app stage: the E-CHECKFAST epic-end timing. A11's remaining items: backlog A11."
