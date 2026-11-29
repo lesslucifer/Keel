@@ -1,0 +1,46 @@
+artifact: wu-result
+status: ready
+id: E-APPSIGN.W2
+epic: E-APPSIGN
+title: "E-APPSIGN.W2 result: one work unit, to read"
+date: "2026-11-29"
+page: 2026-11-29-e-appsign-w2-result.html
+outcome: >-
+  Delivered. Screen 3 opens from a result item (Read the work unit). It shows the actions first (Open the result,
+  What changed, Code changes, the item's typed line), then keel's gate as one badge per check from K1
+  (verify-dod wu <tip> --target <epic> --no-receipt --json, run in the project folder), each in words with
+  failures, fix lines and waivers. Then the tip's review, the path and commit counts, history, changed docs and
+  review rounds, folded. Code changes writes git diff --no-ext-diff --no-textconv -M base tip to
+  changes/<project>/<tip>.html in the app folder and opens it: every byte escaped, CSP default-src 'none', no
+  script. What changed opens the item's page with ?diff=latest. The bridge gained item.changed, unit.get and
+  unit.changes, each taking one item-id slot. No button runs a command. Cursor's guard: none (see details).
+deviations: >-
+  Choices the plan left open: the base is git merge-base(epic tip, unit tip); a review round is a commit whose
+  subject names "review round N"; Code changes keeps the last 8 pages per project; the code-changes page shows
+  hidden characters as a visible \u{..} mark instead of dropping them. No other difference.
+evidence: >-
+  Commit 0097b02c. app/src/main/unit/unit.ts (rangeOf, parseChecks, parseLog, foldRounds, parseFiles, readUnit,
+  writeChanges), unit/page.ts (escapeText, renderPage, PAGE_CSP), shared/badges.ts, commands.ts (merge-base,
+  unit-log, unit-files, unit-diff; checksArgv, runChecks; capture takes a cwd), contract.ts (three requests, Unit
+  types), handlers.ts, index.ts, open.ts (diff flag), and the window: screens/UnitScreen.tsx, App.tsx, Waits.tsx,
+  ItemRow.tsx, hooks.ts useUnit, fake bridge. Unit: test/unit/unit-screen.test.ts (8 tests, a seeded property test
+  of the escaping over the hostile alphabet among them), commands.test.ts updated. Integration (node --test, in
+  keel check): test/integration/unit-screen.test.ts (6 tests, real git and keel: badges equal keel's JSON, hostile
+  diff and names as text, app folder only, moved and unlisted items refused through the bridge), open.test.ts
+  (?diff=latest), bridge.test.ts (contract snapshot, twelve requests). Window (Vitest, by hand, DEC-73):
+  test-window/integration/unit.test.tsx (2 tests); vitest 234 passed. keel check green at 0097b02c.
+distillation: >-
+  UC-APP-4 added in this WU (docs/use-cases/app.yaml and the index). docs/local-app.html (screen 3, Code changes,
+  the Cursor answer) and docs/architecture.html take it at the epic close (W5), per the plan; both are rule-bearing.
+follow-ups: >-
+  W3 adds the run buttons to screen 3's "What you can do now". W5 records the Cursor answer in local-app.html.
+details:
+  cursor: >-
+    Cursor 3.32.10 (/Applications/Cursor.app), read from its bundled workbench code: security.workspace.trust.enabled
+    defaults to false (turned on only by a Cursor team admin's workspaceTrustControls), and task.allowAutomaticTasks
+    defaults to "on". The owner's Cursor user settings set neither. So opening a worker's folder gives no Restricted
+    Mode, and a .vscode/tasks.json with runOn folderOpen runs at once. Reading code is safe through Code changes.
+    Turning trust on in Cursor's user settings is the owner's choice; nothing was changed.
+  dev-run: >-
+    pnpm dev:browser served browser.html (HTTP 200) in the sandbox. No Playwright browser is installed and the
+    Electron app was not started, so the owner's first look is pnpm start.
