@@ -115,6 +115,8 @@ open:
       lands, an archived epic report must stay on disk at its path until the epic merges, because the gate would not
       notice it missing. Since E-CRCAP a waiver like this one is recordable as WAIVED (UC-REV-2); this note stays as it
       was written.
+      E-WTCLEAN (2026-11-29): once a missing epic report turns check 8 red, the merge in the main checkout needs the
+      result page there, since the epic close no longer copies `docs/.archive/` to the main checkout.
     proposal: >-
       Fix sketch. A missing or unreadable local report is red at check 8, with a `fix ->` line naming the path.
       Regression test first: delete an archived epic report after `mr confirm`, and `verify-dod epic` turns red on

@@ -17,8 +17,10 @@ cuts the branch off its fixed base (`<epic_prefix><epic>`, which must exist, or
 main; an existing branch is used as it is) at `<main checkout>-<branch without
 its prefix, / as ->` and prints `WORKTREE path=… branch=… base=… tip=…`. After
 the merge and the worker's stop, `<launcher> worktree remove <branch>` removes
-it (`REMOVED path=… branch=…`); it refuses a dirty tree, an unmerged branch, a
-session in it, the router's checkout and the main one, and keeps the branch.
+it (`REMOVED path=… branch=…`, its git-ignored files going with it); a dirty
+tree, an unmerged branch or a session in it refuses with a YAML checklist that
+an override passes (`--override <code> <check-id>...`, SKILL.md), the router's
+checkout and the main one refuse always, and the branch is kept.
 Without that mode a worker creates it as the brief's first step:
 `git worktree add ../<Repo>-<epic-slug>-<wu-slug> -b <wu_prefix><epic>/<wu-slug> <epic_prefix><epic>`
 (prefixes from `.keel/config.toml` `[branches]`). Don't use the `Agent` tool's
@@ -141,9 +143,11 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   the spawn's branch (a finding: ask the worker why). A report arrives
   before the worker's turn has ended, so `stop` gives a busy worker up to 30 s to
   go idle, then refuses, because `claude stop` cuts the turn (seen cutting one
-  after 4 of 30 calls): ask the worker to finish, or leave a stuck one to the owner
-  (`claude stop <id>`; the router has no `claude` or `kill`, lessons D2): a busy
-  worker is refused with `the owner decides (claude stop <id>)`. A dead worker,
+  after 4 of 30 calls): ask the worker to finish; a stuck one is refused with
+  `stopping it would cut its turn; override after the checks below, or ask the
+  owner` and a YAML checklist, which the router passes only when every check
+  holds (`STOPPED … override=<code> kinds=busy`), else it asks the owner (the
+  router has no `claude` or `kill`, lessons D2). A dead worker,
   neither busy nor idle (waiting on a prompt, blocked, failed), is stopped at
   once and its line names the state: `STOPPED name=… id=… session=… state=<state>`
   (E-WSANDBOX.W7, owner 2026-11-28). `stop` reads a row's `status`, else its
