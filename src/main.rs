@@ -579,8 +579,8 @@ while IFS= read -r f || [ -n "$f" ]; do
     rm -rf "$t"
     if clone "$main/$f" "$t"; then how=cloned
     else rm -rf "$t"; how="cloned without .vscode (the whole clone was refused)"; clone_bare "$main/$f" "$t" || how=; fi
-    [ -z "$how" ] || find "$t" -type d -name .vscode -prune -exec rm -rf {} + 2>/dev/null
-    if [ -n "$how" ] && [ ! -e "$here/$f" ] && [ ! -d "$t/.vscode" ] && mv "$t" "$here/$f"; then
+    [ "$how" != cloned ] || find "$t" -type d -name .vscode -prune -exec rm -rf {} + 2>/dev/null
+    if [ -n "$how" ] && [ ! -e "$here/$f" ] && [ -z "$(find "$t" -name .vscode -prune -print | head -n 1)" ] && mv "$t" "$here/$f"; then
       echo "keel post-checkout: $f $how" >&2
     else rm -rf "$t"; echo "keel post-checkout: $f not cloned (no copy-on-write here); skipped" >&2; fi
   else cp -p "$main/$f" "$here/$f"
