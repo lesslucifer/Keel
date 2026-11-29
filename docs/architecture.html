@@ -48,7 +48,7 @@ flowchart LR
 </table>
 
 <h2 id="cli">The CLI</h2>
-<p>One binary, <code>keel</code> (<code>src/main.rs</code>). How each command fits the flow is skill <code>keel-workflow</code>. <code>keel hook …</code> is for git, not a person. <code>--help</code> or <code>-h</code> on any command prints its usage and writes nothing (<code>src/help.rs</code>). <code>verify-dod</code>, <code>preflight</code> and <code>notes write</code> refuse an argument they do not know before reading anything.</p>
+<p>One binary, <code>keel</code> (<code>src/main.rs</code>). How each command fits the flow is skill <code>keel-workflow</code>. <code>--help</code> or <code>-h</code> on any command prints its usage and writes nothing (<code>src/help.rs</code>). <code>verify-dod</code>, <code>preflight</code> and <code>notes write</code> refuse an argument they do not know before reading anything.</p>
 <table data-c="cli">
   <thead><tr><th>Command</th><th>What it does</th><th>Notes</th></tr></thead>
   <tbody>
@@ -62,7 +62,7 @@ flowchart LR
     <tr><td><code>keel verify-dod commit|range|hook</code></td><td>The standalone commit gate, the walk of a pushed range, and the gate as <code>pre-merge-commit</code> runs it.</td><td></td></tr>
     <tr><td><code>keel preflight wu|epic &lt;tip&gt; [--target R]</code></td><td>The review's first step: the hooks, a clean checkout of the tip, <code>keel check</code>, checks 1–2, the round cap.</td><td>An exempt range stops early.</td></tr>
     <tr><td><code>keel notes write test|doc|cr</code></td><td>Writes <code>test/v1</code>, <code>doc/v1</code> and <code>cr/v1</code> (<a href="#evidence">the evidence</a>).</td><td>Counts and ranges are derived, never typed.</td></tr>
-    <tr><td><code>keel mr setup|commit|confirm|staged</code></td><td>The owner's roster line, his rule-bearing commit (a <code>Reviewed-By</code> trailer) and his sign-off (<code>mr/v1</code>); <code>staged</code> lists the staged rule-bearing files by <code>HEAD</code>'s rules (<code>rule-files/v1</code>).</td><td>Never run by an agent.</td></tr>
+    <tr><td><code>keel mr setup|commit|confirm|staged|roster</code></td><td>The owner's roster line, his rule-bearing commit (a <code>Reviewed-By</code> trailer) and his sign-off (<code>mr/v1</code>); <code>staged</code> lists the staged rule-bearing files by <code>HEAD</code>'s rules (<code>rule-files/v1</code>); <code>roster</code> who may sign (<code>roster/v1</code>).</td><td>Never run by an agent.</td></tr>
   </tbody>
 </table>
 
