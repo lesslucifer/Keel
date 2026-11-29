@@ -496,13 +496,13 @@ open:
     taken-by: "unowned: the B46 epic may take any item that touches its files"
   - id: B48
     title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"
-    status: "planned: E-MODSPLIT (epic plan 2026-11-29, awaiting the owner's confirmation)"
+    status: "planned: E-MODSPLIT (epic plan confirmed by the owner 2026-11-29)"
     problem: >-
       tests/suite/router.rs is 6,845 lines and tests/suite/verify_dod.rs 2,827. Both are hard to read and to review,
       and their fixtures are shared by copy and paste within the file.
     proposal: "Split each by topic into a folder of modules under tests/suite/, with no test changed; a test-only WU."
     source: "E-CHECKFAST W2 and W4 findings and results, archived."
-    taken-by: "E-MODSPLIT: W1 router.rs, W2 verify_dod.rs (with mr.rs and cli.rs if the owner agrees); the epic also proposes W3, src/notes.rs and src/verify_doc.rs (docs/work/2026-11-29-e-modsplit-plan.html)"
+    taken-by: "E-MODSPLIT: W1 router.rs; W2 verify_dod.rs with mr.rs, cli.rs, src/notes.rs and src/verify_doc.rs (docs/work/2026-11-29-e-modsplit-plan.html)"
   - id: B49
     title: "Leftover worker pnpm homes in the owner's temp folder"
     status: "open: an owner action"

@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-MODSPLIT · split the long source files</h1>
       <p>Six files too long to read or review become folders by topic. No test changes; keel behaves the same.</p>
-      <div class="meta">T3 · epic plan · 2026-11-29 · data file 2026-11-29-e-modsplit-plan.yaml beside this page</div>
+      <div class="meta">T3 · epic plan v2, your rulings in · 2026-11-29 · data file 2026-11-29-e-modsplit-plan.yaml beside this page</div>
     </div>
   </header>
   <main>
@@ -44,29 +44,29 @@
 <pre class="mermaid">
 flowchart LR
   W1["W1 Router tests"]
-  W2["W2 Gate, sign-off and CLI tests"] --> W3["W3 Two product files"]
+  W2["W2 Gate, sign-off and CLI tests, then two product files"]
 </pre>
-<div class="caption">An arrow means "starts after". W1 and W2 can run side by side.</div>
+<div class="caption">The two parts share no file, so they can run side by side.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Router tests</td><td>The 6,880-line router test file becomes a folder of about 14 topic files.</td><td>Router reviews read one topic. Half of all long lines gone.</td><td>—</td></tr>
-    <tr><td>W2 · Gate, sign-off and CLI tests</td><td>Three test files of 1,600 to 2,800 lines, split the same way.</td><td>The merge check's tests readable by topic.</td><td>—</td></tr>
-    <tr><td>W3 · Two product files</td><td>Keel's record writer and doc checker, split by job. Five tests that read the source folder are taught the new files first.</td><td>Product code you can read one job at a time.</td><td>W2</td></tr>
+    <tr><td>W1 · Router tests</td><td>The 6,880-line router test file becomes a folder of about 14 topic files. One small commit, which you sign, fixes the old file name in three router scripts' comments.</td><td>Router reviews read one topic. Half of all long lines gone.</td><td>—</td></tr>
+    <tr><td>W2 · Gate tests and product files</td><td>Three test files of 1,600 to 2,800 lines, split the same way; identical copied helpers kept once. Then keel's record writer and doc checker, split by job. Five tests that read the source folder are taught the new files first.</td><td>The merge check's tests readable by topic, and product code you can read one job at a time.</td><td>—</td></tr>
   </tbody>
 </table>
 <p>Each move is one commit holding only the move, so git's line history follows each line to the commit that wrote it.</p>
 
-<h2 id="decide">What you decide</h2>
+<h2 id="decide">What you decided</h2>
 <table data-c="decide">
-  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <thead><tr><th>#</th><th>Question</th><th>Your ruling, 2026-11-29</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Split product code too?</td><td><b>Yes, W3.</b> Behaviour stays the same. Or: tests only now, product later.</td></tr>
-    <tr><td>2</td><td>Take the sign-off and CLI tests with the gate's?</td><td><b>Yes.</b> Both are over 1,500 lines and mix topics. Or: the backlog's two files only.</td></tr>
-    <tr><td>3</td><td>Merge helpers copied between the split files?</td><td><b>Yes, identical copies only</b>, after the move. Tests stay unchanged. Or: a pure move and a backlog row.</td></tr>
-    <tr><td>4</td><td>Skip a new end-to-end test?</td><td><b>Yes.</b> Nothing behaves differently; the equal test lists and the green suite prove it.</td></tr>
-    <tr><td>5</td><td>Fix the old file name in three router scripts' comments?</td><td><b>Yes</b>, one comment-only commit you sign. Or: leave them stale.</td></tr>
+    <tr><td>1</td><td>Split product code too?</td><td><b>Yes</b>, behaviour unchanged.</td></tr>
+    <tr><td>2</td><td>Take the sign-off and CLI tests with the gate's?</td><td><b>Yes.</b></td></tr>
+    <tr><td>3</td><td>Merge helpers copied between the split files?</td><td><b>Yes, identical copies only</b>, after the move.</td></tr>
+    <tr><td>4</td><td>Skip a new end-to-end test?</td><td><b>Yes.</b></td></tr>
+    <tr><td>5</td><td>Fix the old file name in three router scripts' comments?</td><td><b>Yes</b>, one commit you sign, in W1.</td></tr>
+    <tr><td>—</td><td>How many parts?</td><td><b>Two.</b> The gate tests and the product files are one part.</td></tr>
   </tbody>
 </table>
 

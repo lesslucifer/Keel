@@ -82,8 +82,8 @@ order:
       post-merge install (epic plan details.close-steps-w7); R47's L3 is wanted soon.
   - rank: in progress
     epic: E-MODSPLIT · split the long source files
-    status: "planned 2026-11-29 (the owner's goal: long source file modularization); the plan awaits the owner's confirmation"
-    rows: "B48 (router.rs, verify_dod.rs), and by the plan's proposal tests/suite/mr.rs, tests/suite/cli.rs, src/notes.rs and src/verify_doc.rs"
+    status: "planned 2026-11-29 (the owner's goal: long source file modularization); plan confirmed by the owner 2026-11-29, two WUs"
+    rows: "B48 (router.rs, verify_dod.rs), and by the owner's rulings tests/suite/mr.rs, tests/suite/cli.rs, src/notes.rs and src/verify_doc.rs"
   - rank: 3
     epic: keel check under 30 s (follow-up to E-CHECKFAST)
     status: proposed by the owner's ruling of 2026-11-29; the owner orders it
