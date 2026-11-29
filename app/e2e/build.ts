@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 /** The app folder: package.json, forge.config.ts and .vite/ live here. */
 export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** What the shell reads: package.json's main, the preload index.ts loads, the window's page (renderer main_window). */
-export const OUTPUTS: readonly string[] = Object.freeze(['.vite/build/main.cjs', '.vite/build/preload.cjs', '.vite/renderer/main_window/index.html']);
+/** What the shell reads: package.json's main, the preload index.ts loads, the window's page (renderer main_window); E-APPSIGN.W4: the terminal window's preload and page. */
+export const OUTPUTS: readonly string[] = Object.freeze(['.vite/build/main.cjs', '.vite/build/preload.cjs', '.vite/renderer/main_window/index.html', '.vite/build/terminal_preload.cjs', '.vite/renderer/terminal_window/index.html']);
 
 /** One step of a task list, as Listr takes it. */
 export interface Step {

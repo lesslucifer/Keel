@@ -105,10 +105,10 @@ test('the import reader sees every import form, so the guard above cannot be dod
   assert.deepEqual(imports(text).sort(), ['../c.ts', './b.ts', './d.ts', './gh.ts', './side.ts', './star.ts', 'child_process', 'electron', 'node:fs'].sort());
 });
 
-test('only the shell (src/main/index.ts) and the preload entry import electron; the window imports no node: module, no electron and nothing from the main part', () => {
+test('only the shell (src/main/index.ts) and the two preload entries (the app window\'s, the terminal window\'s) import electron; the window imports no node: module, no electron and nothing from the main part', () => {
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
   const electron = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((s) => s === 'electron' || s.startsWith('electron/')));
-  assert.deepEqual(electron.map((f) => path.relative(SRC, f)).sort(), ['main/index.ts', 'preload/index.ts']);
+  assert.deepEqual(electron.map((f) => path.relative(SRC, f)).sort(), ['main/index.ts', 'preload/index.ts', 'preload/terminal.ts']);
   const window = sources.filter((f) => f.startsWith(path.join(SRC, 'window') + path.sep));
   assert.ok(window.length > 0, 'app/src/window holds no source');
   for (const f of window) {
@@ -306,4 +306,33 @@ test('E-APPSIGN.W3: only commands.ts (the reads) and run/runner.ts (the owner\'s
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
   const spawning = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => m === 'child_process' || m === 'node:child_process')).map((f) => path.relative(SRC, f)).sort();
   assert.deepEqual(spawning, ['main/commands.ts', 'main/run/runner.ts']);
+});
+
+test('E-APPSIGN.W4: only terminal/pty.ts loads node-pty, and only the shell imports pty.ts; no node test reaches either', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const loads = sources.filter((f) => /['"`]node-pty['"`]/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
+  assert.deepEqual(loads, ['main/terminal/pty.ts']);
+  const importers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /(^|\/)pty\.ts$/.test(m))).map((f) => path.relative(SRC, f));
+  assert.deepEqual(importers, ['main/index.ts']);
+  const tests = walk(path.join(APP, 'test')).filter((f) => f.endsWith('.ts'));
+  for (const f of tests) assert.ok(!imports(readFileSync(f, 'utf8')).some((m) => /pty\.ts$|^node-pty$|^electron$/.test(m)), f);
+});
+
+test('E-APPSIGN.W4: the terminal page imports only xterm.js, its fit and web-links addons, its sheet and the terminal bridge\'s type; no clipboard addon (OSC 52 stays off), no title shown', () => {
+  const files = walk(path.join(SRC, 'terminal')).filter((f) => /\.(ts|tsx)$/.test(f));
+  assert.deepEqual(files.map((f) => path.relative(SRC, f)), ['terminal/main.ts']);
+  const text = readFileSync(files[0] as string, 'utf8');
+  assert.deepEqual(imports(text).sort(), ['../preload/terminal-bridge.ts', './styles.css', '@xterm/addon-fit', '@xterm/addon-web-links', '@xterm/xterm'].sort());
+  assert.match(text, /import type \{ TermBridge \}/);
+  const code = text.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  assert.doesNotMatch(code, /clipboard|onTitleChange|document\.title/i);
+  const pkg = JSON.parse(readFileSync(path.join(APP, 'package.json'), 'utf8')) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) assert.ok(!/clipboard|addon-serialize/.test(name), name);
+});
+
+test('E-APPSIGN.W4: the app window\'s preload and bridge know no terminal channel; the terminal\'s channels are read only by its preload bridge and the shell', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const readers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /shared\/terminal\.ts$/.test(m))).map((f) => path.relative(SRC, f)).sort();
+  assert.deepEqual(readers, ['main/index.ts', 'main/terminal/host.ts', 'preload/terminal-bridge.ts']);
+  for (const f of ['preload/index.ts', 'preload/bridge.ts', 'main/bridge.ts']) assert.doesNotMatch(readFileSync(path.join(SRC, f), 'utf8'), /keel:term-|TERM_/, f);
 });

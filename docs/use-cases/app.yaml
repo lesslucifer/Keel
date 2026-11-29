@@ -4,7 +4,7 @@ title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
   how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
-  W3's; UC-APP-6 stays unrecorded until its work unit lands (E-APPSIGN.W4). What the router writes for the app is UC-ROUTE-8 (router.yaml).
+  W3's, UC-APP-6 W4's (the app's terminal and links). What the router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
     title: "the local app"
@@ -120,3 +120,26 @@ areas:
         failure: >-
           A commit with no rule-bearing file staged or with a message he did not type; a staged set that changed
           after the confirm; a push of anything but main, or one that waits for a password.
+      - id: UC-APP-6
+        title: "you run a command in the app's terminal, and open a link from the app"
+        trigger: >-
+          The owner clicks Terminal on an item with a branch (its folder as git worktree list gives it), Terminal in the
+          main folder on Waits on you (the project's main checkout), or Run it in Keel's terminal… under a run that
+          needed input (UC-APP-3, UC-APP-5); or clicks an address in a run's words or in the terminal.
+        expected: >-
+          A terminal window of its own opens (xterm.js over a pseudo-terminal the main part holds, node-pty) in that
+          folder, on his login shell (-l) and login PATH; what he types runs there, input included. A run's line is
+          typed into the shell and runs only when he presses Return. Only a terminal window's own main frame on the
+          terminal page reaches its own shell; the main window's bridge names an item or a project only and has no
+          terminal channel. Closing the window or quitting hangs up its shell. An http or https link opens in his
+          browser only after a dialog shows the full address as the browser will read it (the site in its xn-- form)
+          and the address as written when it differs; a file link opens only a page the app made in its own folder
+          (open/, changes/), by its real path; keel:// only moves the focus; any other scheme, a link holding a hidden
+          character, or one naming a user before the site stays text. Tests: app/test/integration/terminal.test.ts
+          (an injected pty: senders, folders, the typed line, the link rule on a real app folder), handlers.test.ts,
+          bridge.test.ts; app/test/unit/terminal.test.ts, guards.test.ts; the window's terminal.test.tsx (Vitest, by
+          hand, DEC-73). The real pty and xterm.js drawing are the epic test's and the owner's live check.
+        failure: >-
+          The main window, another window or a subframe writing to a shell; a typed line that runs without his Return;
+          a terminal in a folder the main part did not check; a link opening with no dialog, opening an address other
+          than the one shown, or starting another program; a file outside the app's page folders opened.

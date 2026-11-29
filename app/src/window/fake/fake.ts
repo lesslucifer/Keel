@@ -7,7 +7,7 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, type AlertOutcome, type Answer, type AppState, type Change, type Item, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
@@ -27,6 +27,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
+  if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
@@ -87,6 +88,11 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
 
   type Handlers = { [N in RequestName]: (args: Record<string, string>) => Replies[N] };
   const handlers: Handlers = {
+    // E-APPSIGN.W4: the browser mode has no terminal and opens no link.
+    'terminal.open': () => notDone('fake: the browser mode has no terminal'),
+    'terminal.project': () => notDone('fake: the browser mode has no terminal'),
+    'terminal.handoff': () => notDone('fake: the browser mode has no terminal'),
+    'link.open': () => notDone('fake: the browser mode opens no link'),
     'state.get': () => structuredClone(state),
     'projects.add': () => {
       if (state.projects.length > 0) return notDone('Keel holds one project; remove it first');

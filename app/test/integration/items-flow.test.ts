@@ -66,6 +66,10 @@ function world(t: { after: (fn: () => void) => void }) {
       run: async () => ({ done: false, why: 'not run here' }),
       stop: async () => ({ done: false, why: 'not run here' }),
       runs: () => ({ runs: [] }),
+      terminal: async () => ({ done: false, why: 'not opened here' }),
+      terminalProject: async () => ({ done: false, why: 'not opened here' }),
+      handoff: async () => ({ done: false, why: 'not opened here' }),
+      link: async () => ({ done: false, why: 'not opened here' }),
     }),
   );
   /** Read the project again, then the list as waiting.get answers it. */

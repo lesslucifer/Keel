@@ -10,6 +10,7 @@ import { ItemRow, runOf } from '../ui/ItemRow.tsx';
 import { RunPanel } from '../ui/RunPanel.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
+import { Button } from '../ui/Button.tsx';
 
 const GROUPS: Array<{ group: ItemGroup; title: string; empty: string }> = [
   { group: 'yours', title: 'Yours', empty: 'Nothing waits on you.' },
@@ -58,8 +59,14 @@ export function Waits({ view, error, action, focus, onRead }: { view: View | nul
   // A run whose item has left the list (a merge moved it on) shows on its own, so its words stay readable.
   const mine = view.project === null ? [] : runs.filter((r) => r.project === view.project?.id);
   const loose = mine.filter((r) => !view.items.some((i) => runOf(i, [r]) !== null));
+  const projectId = view.project.id;
   return (
     <div className="flex flex-col gap-xxl">
+      <div className="flex">
+        <Button disabled={action.busy} onClick={() => void action.run({ name: 'terminal.project', args: { project: projectId } })}>
+          Terminal in the main folder
+        </Button>
+      </div>
       {loose.length === 0 ? null : (
         <Section title="Your last run">
           {loose.map((r) => (
@@ -95,7 +102,7 @@ export function Waits({ view, error, action, focus, onRead }: { view: View | nul
         );
       })}
       <div className="flex flex-col gap-half px-half">
-        {action.note === '' ? null : (
+        {action.note === '' || view.items.some((i) => i.id === action.subject) ? null : (
           <p role="status" className="m-0 text-ink">
             {action.note}
           </p>

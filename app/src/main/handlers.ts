@@ -55,6 +55,14 @@ export interface Parts {
   stop(project: string): Promise<Change>;
   /** W3: the runs as they stand. */
   runs(): Runs;
+  /** E-APPSIGN.W4: open the app's terminal window in the item's folder (an item `view` lists). */
+  terminal(item: Item, view: View): Promise<Change>;
+  /** W4: open the app's terminal window in the listed project's main folder. */
+  terminalProject(project: string): Promise<Change>;
+  /** W4: open the app's terminal window in the folder of the project's run that needed input, its checked line typed. */
+  handoff(project: string): Promise<Change>;
+  /** W4: a link the owner clicked in the app's text, by the link rule (terminal/links.ts), after its dialog. */
+  link(link: string): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -268,6 +276,19 @@ export function makeHandlers(parts: Parts): Handlers {
     'run.stop': (args) => dialogs(() => parts.stop(args.project as string)),
     // Not queued: the runs are held in memory.
     'run.get': () => parts.runs(),
+
+    // E-APPSIGN.W4, the app's terminal and links: the window names an item or a project; the main part finds the folder.
+    'terminal.open': async (args): Promise<Change> => {
+      const view = parts.view();
+      const item = listed(view, args.item as string);
+      if (typeof item === 'string') return notDone(item);
+      return parts.terminal(item, view);
+    },
+    'terminal.project': (args) => parts.terminalProject(args.project as string),
+    // Review round 1 nit (handlers.ts:288): only the listed project's hand-off, as terminal.project in index.ts.
+    'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
+    // In the dialogs' queue: one dialog at a time.
+    'link.open': (args) => dialogs(() => parts.link(args.link as string)),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.

@@ -3,9 +3,11 @@
 # needs a flat tree under pnpm.
 nodeLinker: hoisted
 # pnpm 11 fails an install on any build script not listed here. fsevents ships its binary prebuilt: its
-# rebuild never runs. Electron 45 has no install script (it fetches its binary on first run).
+# rebuild never runs. Electron 45 has no install script (it fetches its binary on first run). node-pty
+# (E-APPSIGN.W4, the terminal window) takes its prebuilt binary or builds; Forge rebuilds it for Electron.
 allowBuilds:
   fsevents: false
+  node-pty: true
 # A new worktree's node_modules is cloned from the main checkout, built from the owner's store
 # (E-WTCOPY.W1). A worker installs from its own store, so pnpm must replace that folder: without a TTY it
 # asks first and aborts (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY); this lets it recreate the folder.

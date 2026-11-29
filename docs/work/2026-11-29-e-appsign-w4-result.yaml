@@ -1,0 +1,82 @@
+artifact: wu-result
+status: ready
+id: E-APPSIGN.W4
+epic: E-APPSIGN
+title: "E-APPSIGN.W4 result: your terminal and links"
+date: "2026-11-29"
+page: 2026-11-29-e-appsign-w4-result.html
+outcome: >-
+  Delivered. A terminal window of its own: xterm.js on its own page (app://terminal/, its own preload exposing
+  window.keelTerm only, the same locked webPreferences) over a pseudo-terminal the main part holds
+  (terminal/host.ts TerminalHost behind an injected spawn; terminal/pty.ts the real node-pty, loaded on first use).
+  Opened from an item with a branch (Terminal: its folder from git worktree list, uncommitted changes allowed,
+  run.ts terminalFolder), from Waits on you (Terminal in the main folder: the listed project's main checkout), or
+  under a run that needed input (Run it in Keel's terminal…: Runs.handoff's checked line typed once the shell first
+  speaks, never followed by Return). The owner's login shell with -l, his login PATH, Electron's variables left out.
+  Only a terminal window's own main frame on the terminal page reaches its own shell (bridge.ts senderRefusal per
+  window); the main window's bridge gains terminal.open {item}, terminal.project {project}, terminal.handoff
+  {project} and link.open {link}, never a folder or a line. Closing the window or quitting hangs up the shell. No
+  clipboard addon (OSC 52 does nothing), the shell's title is not shown, copy only on his Cmd-C. Links
+  (terminal/links.ts): http and https open after a dialog showing the address as the browser reads it (the site in
+  its xn-- form) and as written; a file link only to an .html page under the app folder's open/ or changes/, by its
+  real path; keel:// moves the focus (alerter/link.ts); every other scheme, a hidden or control character, or a
+  user before the site stays text. A run's http(s) addresses are links in the window (Linked); a link in the
+  terminal (a URL or an OSC 8 hyperlink) goes through the same rule.
+deviations: >-
+  No menu bar entry (the app has no menu bar item): the main-folder terminal is a button on Waits on you. The
+  terminal page's CSP allows inline styles (xterm.js themes its rows with a style element); script-src stays
+  'self'. xterm.js and its two addons are devDependencies bundled into the page by Vite (the CSS check refuses a
+  runtime package that brings a stylesheet); node-pty is the one runtime package. node-pty 1.1.0's macOS prebuilds
+  ship spawn-helper without its execute bit: pty.ts sets it on first use when writable. Forge's Vite plugin packages
+  .vite only, so a packaged Keel.app does not yet carry node-pty (W5's packaging step); pnpm start runs it from
+  node_modules. The sandbox refuses a pseudo-terminal (posix_spawnp failed, even with the bit set), so the real pty
+  was not run here. The hand-off line is typed as W3 kept it; keel and git check it again when he presses Return.
+  pnpm typecheck reports forge.config.ts's @electron-forge/shared-types missing from node_modules (in the lockfile;
+  not from this WU's files). The test helper sh() (app/test/support/fs.ts) takes a 1 GiB buffer: git rev-list --all
+  --objects of this repository passed node's 1 MiB default with this WU's commits, so doc-roles.test.ts failed with
+  ENOBUFS. Review round 1 (FAIL, 2 importants, 1 nit) fixed under a fix-PASS: an address longer than the dialog
+  shows in full (1500 characters, as written or once percent-encoded) stays text, so the browser gets only what he
+  saw (links.ts SHOWN_CAP); the shell's output has flow control - the page acknowledges each chunk once xterm.js has
+  drawn it (TERM_ACK) and the host pauses the pty above 256000 characters waiting and resumes below 32000
+  (host.ts ack); terminal.handoff opens only the listed project's hand-off (handlers.ts). The verifier notes that
+  nothing is asar-unpacked yet, so in a packaged build pty.ts's chmod of node-pty's spawn-helper may be skipped:
+  W5's packaged live check must see a shell start. The owner's live check (pnpm start) found a blank terminal
+  window and a Sign off… that showed nothing. The blank window: Vite answered 504 "Outdated Optimize Dep" for the
+  three @xterm modules, because both renderers' dev servers shared one pre-bundle cache (app/node_modules/.vite,
+  holding the main window's react only) and each rewrote it; the terminal config now has its own cacheDir
+  (node_modules/.vite-terminal) and pre-bundles the @xterm packages (optimizeDeps.include). Every silent path now
+  speaks: the unpackaged run traces on stdout ("[keel …]", main/log.ts; KEEL_APP_LOG=1 when packaged) each
+  request and its answer, each step of a run (received, each check, the dialog and its answer, why it did not
+  run, started, ended), each terminal window's page load, console, preload error and missing first size, each
+  refused send (sender, frame, the page expected) and each shell start and outcome; the terminal page shows a
+  notice that stays when its script never runs, and says why when its bridge or element is missing; a request's
+  outcome (and "Waiting for Keel…" while it waits) shows beside the row that asked; a confirm dialog brings the
+  main window forward first, so its sheet is never behind a terminal window. Why Sign off… showed nothing is not
+  proven from the code; the trace will say. A reloaded terminal page resumes a paused shell (the fix review's nit).
+evidence: >-
+  Commit 3f45eaae. New: app/src/main/terminal/host.ts (TerminalHost, shellEnv, loginShell, folderRefusal),
+  terminal/links.ts (judgeLink, openClicked, pageRoots), terminal/pty.ts, src/shared/terminal.ts (channels),
+  shared/link-text.ts (splitLinks), src/preload/terminal-bridge.ts and terminal.ts, src/terminal/ (index.html,
+  main.ts, styles.css), vite.terminal.config.ts, window ui/Linked.tsx; changed: contract.ts and bridge.ts (four
+  requests, the link slot), handlers.ts, index.ts, run.ts terminalFolder, window-options.ts (TERMINAL_PAGE,
+  TERMINAL_CSP, terminalCsp, terminalPages, terminalWindowOptions), assets.ts (app://terminal/), forge.config.ts
+  and e2e/build.ts (the terminal preload and renderer), RunPanel, ItemRow, Waits, hooks, fake bridge. Integration
+  (node --test, in keel check): test/integration/terminal.test.ts (6: senders, the typed line, folders and hang-up,
+  a spawn that throws, terminalFolder on a real repo with a worktree, the link rule on a real app folder with a
+  symlink out), handlers.test.ts (+1), bridge.test.ts (25 requests, hostile slots). Unit:
+  test/unit/terminal.test.ts (8, a seeded property test), guards.test.ts (+3), e2e-build.test.ts. Window (Vitest,
+  by hand, DEC-73): test-window/integration/terminal.test.tsx (2), fake.test.ts; 243 passed. keel check green at
+  3f45eaae. docs/use-cases/app.yaml UC-APP-6 and the index.
+distillation: >-
+  UC-APP-6 added (docs/use-cases/app.yaml and the index). docs/local-app.html (the terminal window and the link
+  rule, 'Three rules' and 'Closed to workers'), DEC-70's amendment and the terminal's DEC record are the epic
+  close's (W5), per the plan; all rule-bearing.
+follow-ups: >-
+  W5: the epic test opens a real terminal (a typed command in an item's folder, the hand-off line on Return) and an
+  https link after its dialog; the packaged app carries node-pty (an unpacked native module, its helper's execute
+  bit, checked by a shell that starts in the packaged build: nothing is asar-unpacked yet); the docs above. The owner's live check: the real pty, xterm.js drawing and resize, Cmd-C copy.
+details:
+  try: >-
+    pnpm install, then pnpm start, in app/; Terminal in the main folder, type pwd; Terminal on a work unit's result;
+    echo https://example.com and click it: the dialog shows the address.
+  live-only: "The real node-pty shell, xterm.js drawing, resize and copy; the sandbox refuses a pseudo-terminal."

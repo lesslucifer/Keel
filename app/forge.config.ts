@@ -40,8 +40,13 @@ const config: ForgeConfig = {
       build: [
         { entry: { main: 'src/main/index.ts' }, config: 'vite.main.config.ts', target: 'main' },
         { entry: { preload: 'src/preload/index.ts' }, config: 'vite.preload.config.ts', target: 'preload' },
+        // E-APPSIGN.W4: the terminal window's own preload and page.
+        { entry: { terminal_preload: 'src/preload/terminal.ts' }, config: 'vite.preload.config.ts', target: 'preload' },
       ],
-      renderer: [{ name: 'main_window', config: 'vite.renderer.config.ts' }],
+      renderer: [
+        { name: 'main_window', config: 'vite.renderer.config.ts' },
+        { name: 'terminal_window', config: 'vite.terminal.config.ts' },
+      ],
     }),
     new FusesPlugin(fuses),
   ],

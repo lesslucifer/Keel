@@ -5,7 +5,7 @@
 // Push: the main part sends only an event name in the contract's list, only to the app's window,
 // with every string passed through plain(). Pure: the shell (index.ts) hands Electron's objects in.
 
-import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
+import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
 import { plain } from './text.ts';
 import { typedWhy } from '../shared/typed.ts';
 
@@ -36,6 +36,8 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
+  // A link: one line, no control character; whether it opens is the link rule's (terminal/links.ts), after its dialog.
+  if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
@@ -175,7 +177,9 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
               ? `item-id ${ITEM_ID_SOURCE}`
               : s.kind === 'typed'
                 ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
-                : `code ${CODE_SOURCE}`;
+                : s.kind === 'code'
+                  ? `code ${CODE_SOURCE}`
+                  : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
     }
     requests[name] = desc;
   }

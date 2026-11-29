@@ -57,6 +57,10 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'projects.remove': 'Project removed from the list. Add brings it back.',
   'settings.choose': 'Saved: Keel uses the chosen file.',
   'settings.reset': 'Saved: Keel uses the one on the PATH.',
+  'terminal.open': "Opened Keel's terminal in the item's folder.",
+  'terminal.project': "Opened Keel's terminal in the project's main folder.",
+  'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
+  'link.open': 'Opened in your browser.',
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */
@@ -167,6 +171,11 @@ export interface ActionView {
   busy: boolean;
   /** The last request's outcome, a sentence; '' before the first. */
   note: string;
+  /**
+   * The item or project the last request named (its item or project argument), or null: the row that asked shows
+   * the outcome beside its buttons (the owner's live check: a note only at the page's foot went unseen).
+   */
+  subject: string | null;
   /** Send `request` unless one is running; resolves when its outcome is shown. */
   run(request: Request): Promise<void>;
 }
@@ -176,6 +185,7 @@ export function useAction(packaged = true): ActionView {
   const bridge = useBridge();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [subject, setSubject] = useState<string | null>(null);
   const running = useRef(false);
   const isPackaged = useRef(packaged);
   isPackaged.current = packaged;
@@ -185,6 +195,10 @@ export function useAction(packaged = true): ActionView {
       if (running.current) return;
       running.current = true;
       setBusy(true);
+      const args = request.args as Record<string, string>;
+      setSubject(args.item ?? args.project ?? null);
+      // Said while it waits, so a request that never answers shows as waiting, never as nothing.
+      setNote(`Waiting for Keel to answer ${request.name}…`);
       try {
         const a = (await bridge.ask(request.name, request.args as Record<string, string>)) as Answer;
         setNote(outcomeText(request, a, isPackaged.current));
@@ -198,7 +212,7 @@ export function useAction(packaged = true): ActionView {
     [bridge],
   );
 
-  return { busy, note, run };
+  return { busy, note, subject, run };
 }
 
 export interface UnitView {
