@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPCHECK · The check under 30 s, and kept there</h1>
       <p>Epic plan: make the check you wait on fast, and keep it fast as tests grow.</p>
-      <div class="meta">Draft v2 · 2026-11-29 · Keel · T3 · epic plan · data file beside this page</div>
+      <div class="meta">v2 · approved 2026-11-29, every default ruled · Keel · T3 · epic plan · data file beside this page</div>
     </div>
   </header>
   <main>
@@ -68,9 +68,10 @@ flowchart LR
   </tbody>
 </table>
 
-<h2 id="decide">What you decide</h2>
+<h2 id="decide">What you decided</h2>
+<p data-c="ruled">You approved this plan on 29 November and ruled every answer below as written.</p>
 <table data-c="decide">
-  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <thead><tr><th>#</th><th>Question</th><th>Ruling, and why</th></tr></thead>
   <tbody>
     <tr><td>1</td><td>Switch the Rust tests to nextest?</td><td><b>No.</b> Measured here: 64 to 67 s against 59 s for today's runner. It starts one process per test, and these tests are already bound by starting processes. Its slow-test report is useful by hand.</td></tr>
     <tr><td>2</td><td>Is 30 s warm or cold?</td><td><b>Warm.</b> A fresh folder adds its build, 10 s here.</td></tr>

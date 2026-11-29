@@ -74,13 +74,21 @@ distillation-plan:
   - "docs/local-app.html: the tests row says app tests run git from its exec-path folder."
   - "docs/backlog/local-app.yaml A11: close the doc-roles batching, git-facts spawn and e2e-world tick items as measured minor, or keep them with the new numbers."
 open-questions:
-  - "Switch the Rust suite to cargo-nextest? No: measured 66.92 s and 65.67 s (64 s at 8 or 20 threads) against 58.6 s for cargo test; one process per test adds start-up to a suite already bound by starting processes, it is an outside tool keel check would need on PATH, and DEC-59 rejected it before. Its per-test times stay useful by hand."
-  - "Is the 30 s target warm or cold? Warm: a fresh worktree adds its build, measured 10.3 s here."
-  - "Does a stage past its budget fail the check? No, it warns: time under load varies, and a check that fails on a busy Mac is a flake. Only an app test past the hard cap fails."
-  - "Build the per-stage cache in this epic? Yes, opt-in per stage, inside W2: most pushes touch one side, and a stage with no paths keeps today's whole-tree key."
-  - "If the Rust suite stays above 25 s after W1? Take B26 (batch keel's git calls) as the next epic, not this one: it changes the gate for every user."
-  - "Where is the target measured? In a worker's sandbox on this Mac, where the baseline was taken; you time one check in your terminal at sign-off."
+  - "Ruled 2026-11-29 (the default): Switch the Rust suite to cargo-nextest? No: measured 66.92 s and 65.67 s (64 s at 8 or 20 threads) against 58.6 s for cargo test; one process per test adds start-up to a suite already bound by starting processes, it is an outside tool keel check would need on PATH, and DEC-59 rejected it before. Its per-test times stay useful by hand."
+  - "Ruled 2026-11-29 (the default): Is the 30 s target warm or cold? Warm: a fresh worktree adds its build, measured 10.3 s here."
+  - "Ruled 2026-11-29 (the default): Does a stage past its budget fail the check? No, it warns: time under load varies, and a check that fails on a busy Mac is a flake. Only an app test past the hard cap fails."
+  - "Ruled 2026-11-29 (the default): Build the per-stage cache in this epic? Yes, opt-in per stage, inside W2: most pushes touch one side, and a stage with no paths keeps today's whole-tree key."
+  - "Ruled 2026-11-29 (the default): If the Rust suite stays above 25 s after W1? Take B26 (batch keel's git calls) as the next epic, not this one: it changes the gate for every user."
+  - "Ruled 2026-11-29 (the default): Where is the target measured? In a worker's sandbox on this Mac, where the baseline was taken; you time one check in your terminal at sign-off."
 details:
+  rulings:
+    - >-
+      2026-11-29, first (router keel-54, on 2d8bb458): the owner asked to weigh another Rust test runner (cargo-nextest
+      first) and to combine the parts: fewer, larger WUs, since each WU costs a review. v2 (dfe89dd7) measured nextest
+      and cut five parts to two.
+    - >-
+      2026-11-29, second (router keel-54, on dfe89dd7): the owner approved plan v2 with every default ("I'm good with
+      the plan appcheck"); open questions 1-6 are ruled as their defaults.
   machine: "Apple M4 Pro, 14 cores, 48 GB, node v24.18.0, git 2.50.1 (Apple Git-155); every run inside the worker sandbox."
   baseline:
     full-check-cold: "keel check in this fresh worktree (no target/): real 161.88 s, user 276.76 s, sys 443.41 s, green. Clippy build 4.84 s, test build 5.46 s, unit tests 0.29 s, Rust suite 56.52 s, node tests 94.3 s."
