@@ -508,8 +508,11 @@ missing from it is a finding to report, never a file for you to create or append
   on a shared port; a worker checks `lsof -iTCP:<port> -sTCP:LISTEN` first; the
   owner kills orphans. Remove temp worktrees right after use.
 - Try-recipes touching real state back up and restore (not to `/tmp`); prefer
-  temp homes. Disk cleanup of a worktree: merged, clean, no process; copy
-  git-ignored artifacts out first (verify identical); keep branches.
+  temp homes. Disk cleanup of a worktree: merged, clean, no process; keep
+  branches; ignored files (`docs/.archive/`) go with it, no copy. A refusal with
+  a YAML block is the router's judgment: override (`--override <code> <ids>`,
+  commands.md) only when every check holds; never when a router or the owner's
+  session is listed; ask the owner when a check cannot be verified.
 - Durable state lives in git and briefs, not context; `/tmp` is wiped on reboot.
   After a compaction re-read "The router posture", this section and "Talking to
   the owner" *(inference)*.
