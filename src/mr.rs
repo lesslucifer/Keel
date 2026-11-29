@@ -1005,12 +1005,34 @@ pub fn commit_msg(repo: &Path, cfg: &Config, msg_file: &str) -> Result<i32, Stri
     Ok(1)
 }
 
-pub(crate) const MR_USAGE: &str = "usage: keel mr <setup --as <id> [--key <path>] | commit -m <msg> [--as <id>] | confirm <wu|epic> [<tip>] [--as <id>] [--target R] [--report <path>] [--roster-change]>";
+pub(crate) const STAGED_USAGE: &str =
+    "usage: keel mr staged\n       (prints the folder's staged paths and the rule-bearing ones among them, by HEAD's committed rules, as JSON, rule-files/v1)";
+
+/// K5, `keel mr staged`: the folder's staged paths and those HEAD's committed rules call rule-bearing
+/// (`cfg` from `load_config_committed`, as `keel mr commit` and the commit-msg hook judge them), as
+/// one `rule-files/v1` document. A read: takes no argument and writes nothing.
+fn staged(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
+    if let Some(a) = args.first() {
+        return Err(format!("keel: mr staged refused - unknown argument '{a}'\n{STAGED_USAGE}"));
+    }
+    let paths = notes::zpaths(&git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z"], &[])?);
+    println!("{}", rule_files(&cfg.rule_bearing, &paths));
+    Ok(0)
+}
+
+/// The `rule-files/v1` answer for these staged paths under the `rule_bearing` patterns.
+fn rule_files(patterns: &[String], staged: &[String]) -> serde_json::Value {
+    let hits: Vec<&String> = staged.iter().filter(|p| rule_bearing(patterns, p)).collect();
+    serde_json::json!({ "schema": "rule-files/v1", "staged": staged, "rule_bearing": hits })
+}
+
+pub(crate) const MR_USAGE: &str = "usage: keel mr <setup --as <id> [--key <path>] | commit -m <msg> [--as <id>] | staged | confirm <wu|epic> [<tip>] [--as <id>] [--target R] [--report <path>] [--roster-change]>";
 
 pub fn run(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
     match args {
         ["setup", rest @ ..] => setup(repo, cfg, rest),
         ["commit", rest @ ..] => commit(repo, cfg, rest),
+        ["staged", rest @ ..] => staged(repo, cfg, rest),
         ["confirm", rest @ ..] => confirm(repo, cfg, rest),
         _ => Err(MR_USAGE.into()),
     }
@@ -1019,8 +1041,8 @@ pub fn run(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        default_tiers, landed, parse_roster, payload, positionals, printable, roster_change, rule_bearing, sha256, signer, stale_change, tier_of, unlisted,
-        waive_reason, waiver_code, waiver_drift, waiver_listing, KNOWN_TIERS,
+        default_tiers, landed, parse_roster, payload, positionals, printable, roster_change, rule_bearing, rule_files, sha256, signer, stale_change, tier_of,
+        unlisted, waive_reason, waiver_code, waiver_drift, waiver_listing, KNOWN_TIERS,
     };
     use crate::notes::CrNote;
 
@@ -1358,5 +1380,20 @@ mod tests {
         }
         assert_eq!(printable(r"\u{1b}"), r"\\u{1b}", "a typed escape never reads as a real one");
         assert_eq!(printable("café 日本 x9"), "café 日本 x9");
+    }
+
+    /// K5: the answer names every staged path and, in their order, exactly the rule-bearing ones.
+    #[test]
+    fn rule_files_lists_the_staged_paths_and_the_rule_bearing_ones_among_them() {
+        let pats = tiers(&["docs/*.html", ".keel/", "AGENTS.md"]);
+        let staged = tiers(&["src/a.rs", "docs/a.html", "docs/work/b.html", ".keel/config.toml", ".keel/mr-allowed", "AGENTS.md.bak", "AGENTS.md"]);
+        let j = rule_files(&pats, &staged);
+        assert_eq!(j["schema"], "rule-files/v1");
+        assert_eq!(j["staged"], serde_json::json!(staged));
+        assert_eq!(j["rule_bearing"], serde_json::json!(["docs/a.html", ".keel/config.toml", ".keel/mr-allowed", "AGENTS.md"]));
+        let none = rule_files(&[], &tiers(&["src/a.rs"]));
+        assert_eq!(none["rule_bearing"], serde_json::json!([]));
+        assert_eq!(rule_files(&[], &tiers(&[".keel/mr-allowed"]))["rule_bearing"], serde_json::json!([".keel/mr-allowed"]), "the roster always is");
+        assert_eq!(rule_files(&pats, &[])["staged"], serde_json::json!([]));
     }
 }

@@ -346,8 +346,11 @@ fn guard_hooks(repo: &Path, r: &mut Report) {
 
 /// Verify, print, and on a full green wu/epic write the dod/v1 receipt. `guard`: run guard D
 /// (verify-dod wu|epic by hand; the hook, range and commit gates run from Keel's hooks by construction).
-/// `receipt`: false for `--no-receipt` (K2), which runs the same gate and writes nothing.
-fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, guard: bool, receipt: bool) -> Result<i32, String> {
+/// `out`: `Out::Dry` for `--no-receipt` (K2), which runs the same gate and writes nothing.
+/// `Out::Json` (K1, never a receipt): the same gate printed as one `dod-checks/v1` document
+/// on stdout instead of the text lines, so the local app reads keel's own verdicts.
+fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, guard: bool, out: Out) -> Result<i32, String> {
+    let (receipt, json) = (out == Out::Receipt, out == Out::Json);
     let mut r = verify(repo, cfg, level, tip_ref, target)?;
     if guard {
         guard_hooks(repo, &mut r);
@@ -361,6 +364,10 @@ fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, gua
             Err((what, fix)) => r.fail("8·manual-review", what, fix),
         }
         r.exempt &= r.failures.is_empty();
+    }
+    if json {
+        println!("{}", checks_json(&r, target));
+        return Ok(if r.failures.is_empty() { 0 } else { 1 });
     }
     print(&r, "verify-dod");
     if !r.failures.is_empty() {
@@ -387,6 +394,62 @@ fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, gua
         notes::store(repo, "dod", &r.tip, &note)?;
     }
     Ok(0)
+}
+
+/// A check's name in a failure or waiver id: `3·review` -> `review`, `7·walk·3·review` -> `walk`.
+fn check_name(id: &str) -> &str {
+    id.split('·').nth(1).unwrap_or(id).split(&[' ', ':'][..]).next().unwrap_or("")
+}
+
+/// The number the gate prints before a check's name (`0·hooks` is guard D, run before the checks).
+fn check_id(name: &str) -> String {
+    let n = ["hooks", "notes", "manifest", "review", "review-base", "diff-binding", "doc-note", "walk", "manual-review"].iter().position(|c| *c == name);
+    n.map_or(name.to_string(), |n| format!("{n}·{name}"))
+}
+
+/// Checks an exempt diff does not ask for (UC-GATE-5): the evidence ones. The walk and the sign-off still run.
+const EVIDENCE: [&str; 6] = ["notes", "manifest", "review", "review-base", "diff-binding", "doc-note"];
+
+/// K1: the gate's verdict per check as `dod-checks/v1` - each check red (its failures, each with
+/// keel's fix line), waived (its waivers' text), exempt or green - judged by the same `Report` the
+/// text gate prints. A failure under a check the level does not list (guard D) is listed first.
+fn checks_json(r: &Report, target: &str) -> serde_json::Value {
+    let mut names: Vec<&str> = r.failures.iter().map(|f| check_name(&f.check)).filter(|n| !r.level.checks().contains(n)).collect();
+    names.dedup();
+    names.extend(r.level.checks());
+    let checks: Vec<serde_json::Value> = names
+        .iter()
+        .map(|name| {
+            let failures: Vec<serde_json::Value> = r
+                .failures
+                .iter()
+                .filter(|f| check_name(&f.check) == *name)
+                .map(|f| serde_json::json!({ "check": f.check, "what": f.what, "fix": f.fix }))
+                .collect();
+            let waivers: Vec<&String> = r.waived.iter().filter(|w| check_name(w) == *name).collect();
+            let verdict = if !failures.is_empty() {
+                "red"
+            } else if r.exempt && EVIDENCE.contains(name) {
+                "exempt"
+            } else if !waivers.is_empty() {
+                "waived"
+            } else {
+                "green"
+            };
+            serde_json::json!({ "id": check_id(name), "name": name, "verdict": verdict, "failures": failures, "waivers": waivers })
+        })
+        .collect();
+    let verdict = if !r.failures.is_empty() {
+        "red"
+    } else if r.exempt {
+        "exempt"
+    } else {
+        "green"
+    };
+    serde_json::json!({
+        "schema": "dod-checks/v1", "level": r.level.name(), "tip": r.tip, "base": r.base, "target": target,
+        "verdict": verdict, "receipt": false, "checks": checks,
+    })
 }
 
 /// The range a sign-off signs, once checks 1-7 are green on it.
@@ -451,7 +514,7 @@ fn hook(repo: &Path, cfg: &Config) -> Result<i32, String> {
             Ok(0)
         }
         [tip] => {
-            let code = run(repo, cfg, level, tip, "HEAD", false, true)?;
+            let code = run(repo, cfg, level, tip, "HEAD", false, Out::Receipt)?;
             if code != 0 || level == Level::Wu {
                 return Ok(code);
             }
@@ -599,21 +662,34 @@ fn preflight(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &st
 }
 
 pub(crate) const USAGE: &str =
-    "usage: keel verify-dod <wu|epic> <tip> [--target R] [--no-receipt] | commit <sha> | hook | range <old> <new>\n       keel preflight <wu|epic> <tip> [--target R]";
+    "usage: keel verify-dod <wu|epic> <tip> [--target R] [--no-receipt [--json]] | commit <sha> | hook | range <old> <new>\n       keel preflight <wu|epic> <tip> [--target R]";
+
+/// What a gate run gives: the receipt on green, a dry run (`--no-receipt`), or K1's JSON read.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Out {
+    Receipt,
+    Dry,
+    Json,
+}
 
 /// The gate's options after `<level> <tip>` (K2), checked before anything runs: `--target R` on both,
 /// `--no-receipt` on `verify-dod` (`receipt_ok`); the strict reader is `notes::args_problem`, so a
-/// typo is refused and never writes. `Ok(receipt)`: false under `--no-receipt`.
-fn opts(cmd: &str, tip: &str, rest: &[&str], receipt_ok: bool) -> Result<bool, String> {
-    let bare: &[&str] = if receipt_ok { &["--no-receipt"] } else { &[] };
+/// typo is refused and never writes. `--json` (K1) only beside `--no-receipt`: the JSON read never
+/// writes.
+fn opts(cmd: &str, tip: &str, rest: &[&str], receipt_ok: bool) -> Result<Out, String> {
+    let bare: &[&str] = if receipt_ok { &["--no-receipt", "--json"] } else { &[] };
+    let (receipt, json) = (!rest.contains(&"--no-receipt"), rest.contains(&"--json"));
     let problem = if tip.starts_with('-') {
         Some(format!("'{tip}' is not a tip: give the WU or epic tip before any option"))
     } else {
         notes::args_problem(rest, &[notes::TARGET], bare, &[])
+            .or_else(|| (json && receipt).then(|| "--json needs --no-receipt: the JSON read writes nothing".to_string()))
     };
     match problem {
         Some(what) => Err(format!("keel: {cmd} refused - {what}\n{USAGE}")),
-        None => Ok(!rest.contains(&"--no-receipt")),
+        None if json => Ok(Out::Json),
+        None if receipt => Ok(Out::Receipt),
+        None => Ok(Out::Dry),
     }
 }
 
@@ -665,13 +741,13 @@ fn target_of(repo: &Path, cfg: &Config, level: Level, tip: &str, rest: &[&str]) 
 
 pub fn verify_dod(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
     match args {
-        ["commit", sha] => run(repo, cfg, Level::Commit, sha, &format!("{sha}^"), false, true),
+        ["commit", sha] => run(repo, cfg, Level::Commit, sha, &format!("{sha}^"), false, Out::Receipt),
         ["hook"] => hook(repo, cfg),
         ["range", old, new] => range(repo, cfg, old, new, new),
         [lvl, tip, rest @ ..] => {
             let level = level_of(lvl)?;
-            let receipt = opts("verify-dod", tip, rest, true)?;
-            run(repo, cfg, level, tip, &target_of(repo, cfg, level, tip, rest)?, true, receipt)
+            let out = opts("verify-dod", tip, rest, true)?;
+            run(repo, cfg, level, tip, &target_of(repo, cfg, level, tip, rest)?, true, out)
         }
         _ => Err(USAGE.into()),
     }
@@ -692,7 +768,7 @@ pub fn preflight_cmd(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, St
 mod tests {
     use super::inert;
     use super::review_verdict as review;
-    use super::{judged_as, note_range, opts, Level, NoteRange};
+    use super::{check_name, checks_json, judged_as, note_range, opts, Failure, Level, NoteRange, Out, Report};
     use crate::notes::CrNote;
 
     #[test]
@@ -765,11 +841,13 @@ mod tests {
     #[test]
     fn opts_take_a_target_and_no_receipt_once_each_in_either_order() {
         let ok = |rest: &[&str], receipt_ok| opts("verify-dod", "wu/e/a", rest, receipt_ok).unwrap();
-        assert!(ok(&[], true));
-        assert!(!ok(&["--no-receipt"], true));
-        assert!(!ok(&["--target", "epic/e", "--no-receipt"], true));
-        assert!(!ok(&["--no-receipt", "--target", "epic/e"], true));
-        assert!(ok(&["--target", "epic/e"], false), "preflight takes --target");
+        assert_eq!(ok(&[], true), Out::Receipt);
+        assert_eq!(ok(&["--no-receipt"], true), Out::Dry);
+        assert_eq!(ok(&["--target", "epic/e", "--no-receipt"], true), Out::Dry);
+        assert_eq!(ok(&["--no-receipt", "--target", "epic/e"], true), Out::Dry);
+        assert_eq!(ok(&["--target", "epic/e"], false), Out::Receipt, "preflight takes --target");
+        assert_eq!(ok(&["--no-receipt", "--json"], true), Out::Json, "K1");
+        assert_eq!(ok(&["--json", "--target", "epic/e", "--no-receipt"], true), Out::Json, "K1, any order");
     }
 
     #[test]
@@ -784,9 +862,95 @@ mod tests {
             ("wu/e/a", &["--no-receipt", "--no-receipt"], true, "--no-receipt given twice"),
             ("wu/e/a", &["--no-receipt"], false, "unknown argument '--no-receipt'"),
             ("--target", &["epic/e"], true, "'--target' is not a tip"),
+            ("wu/e/a", &["--json"], true, "--json needs --no-receipt"),
+            ("wu/e/a", &["--json", "--target", "epic/e"], true, "--json needs --no-receipt"),
+            ("wu/e/a", &["--no-receipt", "--json", "--json"], true, "--json given twice"),
+            ("wu/e/a", &["--no-receipt", "--json=1"], true, "unknown argument '--json=1'"),
+            ("wu/e/a", &["--no-receipt", "--json"], false, "unknown argument '--no-receipt'"),
         ] {
             let e = opts("verify-dod", tip, rest, receipt_ok).unwrap_err();
             assert!(e.starts_with("keel: verify-dod refused - ") && e.contains(needle) && e.ends_with(super::USAGE), "{rest:?}: {e}");
         }
+    }
+
+    fn report(level: Level, exempt: bool, failures: &[(&str, &str)], waived: &[&str]) -> Report {
+        Report {
+            level,
+            tip_ref: "wu/e/a".into(),
+            tip: "t".repeat(40),
+            base: "b".repeat(40),
+            exempt,
+            failures: failures.iter().map(|(c, w)| Failure { check: c.to_string(), what: w.to_string(), fix: format!("fix {c}") }).collect(),
+            waived: waived.iter().map(|w| w.to_string()).collect(),
+            review_waiver: None,
+            tip_cr: None,
+            seen: vec![],
+        }
+    }
+
+    fn verdicts(j: &serde_json::Value) -> Vec<(String, String)> {
+        j["checks"].as_array().unwrap().iter().map(|c| (c["id"].as_str().unwrap().into(), c["verdict"].as_str().unwrap().into())).collect()
+    }
+
+    #[test]
+    fn a_check_name_is_the_word_after_its_number_in_a_failure_or_a_waiver() {
+        for (id, name) in [
+            ("1·notes", "notes"),
+            ("0·hooks", "hooks"),
+            ("7·walk·3·review", "walk"),
+            ("3·review: owner ruling", "review"),
+            ("7·walk seam abc waived: safe", "walk"),
+            ("7·walk [wu abc] 3·review: x", "walk"),
+            ("8·manual-review", "manual-review"),
+        ] {
+            assert_eq!(check_name(id), name, "{id}");
+        }
+    }
+
+    /// K1: one entry per check of the level, in the gate's order, each with its own verdict.
+    #[test]
+    fn the_json_gives_each_check_of_the_level_its_verdict_and_keels_fix_line() {
+        let green = checks_json(&report(Level::Wu, false, &[], &[]), "epic/e");
+        assert_eq!(green["schema"], "dod-checks/v1");
+        assert_eq!((green["verdict"].as_str(), green["level"].as_str(), green["target"].as_str()), (Some("green"), Some("wu"), Some("epic/e")));
+        assert_eq!(green["receipt"], false);
+        let ids: Vec<String> = verdicts(&green).into_iter().map(|(i, v)| format!("{i}={v}")).collect();
+        assert_eq!(
+            ids,
+            ["1·notes", "2·manifest", "3·review", "4·review-base", "5·diff-binding", "6·doc-note", "8·manual-review"].map(|i| format!("{i}=green"))
+        );
+
+        let red = checks_json(&report(Level::Epic, false, &[("1·notes", "no test"), ("7·walk·3·review", "[wu x] bad")], &["3·review: ruled"]), "main");
+        assert_eq!(red["verdict"], "red");
+        let v = verdicts(&red);
+        assert!(v.contains(&("1·notes".into(), "red".into())) && v.contains(&("7·walk".into(), "red".into())), "{v:?}");
+        assert!(v.contains(&("3·review".into(), "waived".into())) && v.contains(&("2·manifest".into(), "green".into())), "{v:?}");
+        let walk = red["checks"].as_array().unwrap().iter().find(|c| c["name"] == "walk").unwrap();
+        assert_eq!(walk["failures"][0]["fix"], "fix 7·walk·3·review");
+        assert_eq!(walk["failures"][0]["check"], "7·walk·3·review");
+        let review = red["checks"].as_array().unwrap().iter().find(|c| c["name"] == "review").unwrap();
+        assert_eq!(review["waivers"][0], "3·review: ruled");
+    }
+
+    #[test]
+    fn an_exempt_diff_exempts_the_evidence_checks_only_and_guard_d_comes_first() {
+        let ex = checks_json(&report(Level::Epic, true, &[], &[]), "main");
+        assert_eq!(ex["verdict"], "exempt");
+        for (id, v) in verdicts(&ex) {
+            let want = if id == "7·walk" || id == "8·manual-review" { "green" } else { "exempt" };
+            assert_eq!(v, want, "{id}");
+        }
+        let hooks = checks_json(&report(Level::Wu, false, &[("0·hooks", "core.hooksPath unset")], &[]), "epic/e");
+        assert_eq!(verdicts(&hooks)[0], ("0·hooks".into(), "red".into()));
+        assert_eq!(verdicts(&hooks).len(), 8);
+    }
+
+    #[test]
+    fn recorded_text_in_the_json_stays_text() {
+        let j = checks_json(&report(Level::Wu, false, &[("6·doc-note", "a\u{1b}[2K\n<b>\"x\"")], &[]), "epic/e");
+        let out = j.to_string();
+        assert!(!out.contains('\u{1b}') && !out.contains('\n'), "{out}");
+        let back: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(back["checks"][5]["failures"][0]["what"], "a\u{1b}[2K\n<b>\"x\"");
     }
 }
