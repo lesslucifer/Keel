@@ -21,6 +21,10 @@ export interface Parts {
   /** The app's own folder (Electron's userData). */
   appDir: string;
   version: string;
+  /** W5: the build id (branch @ commit) Vite wrote into the main part. */
+  build: string;
+  /** W5: when a second launch last quit in favour of this one (HH:MM), or null. */
+  secondLaunch: () => string | null;
   /** Whether the app is packaged (Electron's app.isPackaged): state.get passes it on to the window. */
   packaged: boolean;
   /** The PATH read once at start: git runs with it and unset tools are looked up on it. */
@@ -153,7 +157,7 @@ export function makeHandlers(parts: Parts): Handlers {
     'state.get': () =>
       queue(async (): Promise<AppState> => {
         const { projects, tools } = await read();
-        return { version: parts.version, packaged: parts.packaged, path: parts.loginPath, tools, projects };
+        return { version: parts.version, build: parts.build, secondLaunch: parts.secondLaunch(), packaged: parts.packaged, path: parts.loginPath, tools, projects };
       }),
 
     // Refused before the dialog when the list is full or git is unusable: the owner picks nothing for nothing.

@@ -155,6 +155,10 @@ export interface ProjectEntry {
 /** state.get's value. */
 export interface AppState {
   version: string;
+  /** E-APPSIGN.W5, the owner's live check: the build this window runs, its branch and commit as Vite built it ('unknown' when git was not read). */
+  build: string;
+  /** W5: when a second launch last lost the single-instance lock to this Keel (HH:MM, local), or null: the window says so, not only stderr. */
+  secondLaunch: string | null;
   /** W9: the packaged Keel.app (true), or the unpackaged app under pnpm start (false): macOS files their alerts under Keel or Electron. */
   packaged: boolean;
   path: LoginPathState;

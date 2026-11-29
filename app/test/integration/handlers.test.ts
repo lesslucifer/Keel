@@ -37,6 +37,8 @@ function world(t: { after: (fn: () => void) => void }) {
   const parts: Parts = {
     appDir: path.join(dir, 'app-folder'),
     version: '0.1.0',
+    build: 'wu/E-X/w1 @ 0123abcd',
+    secondLaunch: () => null,
     packaged: false,
     loginPath,
     env: { HOME: mk(path.join(dir, 'home')), LANG: 'C' },
@@ -69,6 +71,8 @@ test('state.get answers the version, whether the app is packaged, the PATH and i
     ok: true,
     value: {
       version: '0.1.0',
+      build: 'wu/E-X/w1 @ 0123abcd',
+      secondLaunch: null,
       packaged: false,
       path: w.loginPath,
       tools: {
@@ -86,9 +90,19 @@ test('W9: state.get says whether the app is packaged as the shell gives it, so t
   w.parts.packaged = true;
   const packaged = (await w.call('state.get')) as { ok: true; value: Record<string, unknown> };
   assert.equal(packaged.value.packaged, true);
-  assert.deepEqual(Object.keys(packaged.value).sort(), ['packaged', 'path', 'projects', 'tools', 'version']);
+  assert.deepEqual(Object.keys(packaged.value).sort(), ['build', 'packaged', 'path', 'projects', 'secondLaunch', 'tools', 'version']);
   w.parts.packaged = false;
   assert.equal(((await w.call('state.get')) as { ok: true; value: Record<string, unknown> }).value.packaged, false);
+});
+
+test('W5, the owner\'s live check: state.get names the build the window runs and when a second launch last quit in favour of this one', async (t) => {
+  const w = world(t);
+  let second: string | null = null;
+  w.parts.secondLaunch = () => second;
+  const state = async () => ((await w.call('state.get')) as { ok: true; value: { build: string; secondLaunch: string | null } }).value;
+  assert.deepEqual([(await state()).build, (await state()).secondLaunch], ['wu/E-X/w1 @ 0123abcd', null]);
+  second = '22:31';
+  assert.equal((await state()).secondLaunch, '22:31');
 });
 
 test('projects.add opens the folder dialog, lists a Keel main checkout, pushes once; state.get shows it; remove takes it off and leaves its files', async (t) => {

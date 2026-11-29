@@ -43,6 +43,9 @@ import { TERM_ACK, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.t
 // build), and the renderer's name, which names its build folder.
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;
+// E-APPSIGN.W5: the build id vite.main.config.ts writes in (src/build/build-id.ts).
+declare const __KEEL_BUILD__: string | undefined;
+const BUILD = typeof __KEEL_BUILD__ === 'string' ? __KEEL_BUILD__ : 'unknown';
 // E-APPSIGN.W4: the terminal window's renderer, likewise.
 declare const TERMINAL_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const TERMINAL_WINDOW_VITE_NAME: string;
@@ -81,6 +84,8 @@ let mainWindow: BrowserWindow | null = null;
 /** mainWindow's life: painted (until then it is not shown, so no blank window flashes), and whether its renderer is gone. */
 let mainLife = windowLife();
 let started = false;
+/** W5: when a second launch last quit in favour of this Keel (HH:MM), shown in the window. */
+let secondLaunchAt: string | null = null;
 
 function liveWindow(): BrowserWindow | null {
   return mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null;
@@ -407,6 +412,8 @@ async function start(): Promise<void> {
   const handlers = makeHandlers({
     appDir,
     version: app.getVersion(),
+    build: BUILD,
+    secondLaunch: () => secondLaunchAt,
     packaged: app.isPackaged,
     loginPath,
     chooseFolder,
@@ -506,6 +513,7 @@ async function start(): Promise<void> {
     return a;
   });
   started = true;
+  log(`Keel ${app.getVersion()}, build ${BUILD}`);
   openMain();
   await watcher.start();
 }
@@ -516,6 +524,11 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('web-contents-created', (_event, contents) => lockDown(contents));
   app.on('second-instance', () => {
+    // W5, the owner's live check: the window says a newer launch quit and this build stays, not only stdout.
+    const at = new Date();
+    secondLaunchAt = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    log(`second launch at ${secondLaunchAt}: it quit; this Keel (${BUILD}) stays`);
+    push('state.changed');
     if (started) openMain();
   });
   // The Dock icon clicked: the window comes back, or comes forward.

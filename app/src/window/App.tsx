@@ -73,7 +73,12 @@ export function App({ start }: { start?: Screen } = {}) {
           <Projects state={state} action={action} error={error} waiting={waiting.view} onShowWaits={() => pick('waits')} />
         )}
       </main>
-      {state === null ? null : <footer className="px-xxl pb-xl text-legal text-ink-secondary">{`Keel ${state.version}`}</footer>}
+      {state === null || state.secondLaunch === null ? null : (
+        <p role="status" className="mx-auto m-0 w-full max-w-column px-xxl pb-row text-ink">
+          {`Keel was launched again at ${state.secondLaunch}; that launch quit, as one Keel runs at a time. This window is the one running, build ${state.build}. To run a newer build, quit Keel (Cmd-Q) and launch it again.`}
+        </p>
+      )}
+      {state === null ? null : <footer className="px-xxl pb-xl text-legal text-ink-secondary">{`Keel ${state.version} · build ${state.build}`}</footer>}
     </div>
   );
 }

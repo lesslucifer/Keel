@@ -304,13 +304,14 @@ test('epic review round 1 (git.ts:106, items.ts:30, items.ts:172): the id patter
 
 test('E-APPSIGN.W3: only commands.ts (the reads) and run/runner.ts (the owner\'s confirmed runs) spawn anything; the window and the bridge spawn nothing', () => {
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
-  const spawning = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => m === 'child_process' || m === 'node:child_process')).map((f) => path.relative(SRC, f)).sort();
+  // W5: src/build/ is the packager's (forge.config.ts, vite.main.config.ts), run at build time and never bundled: the last test holds that no app file imports it.
+  const spawning = sources.filter((f) => !path.relative(SRC, f).startsWith('build/')).filter((f) => imports(readFileSync(f, 'utf8')).some((m) => m === 'child_process' || m === 'node:child_process')).map((f) => path.relative(SRC, f)).sort();
   assert.deepEqual(spawning, ['main/commands.ts', 'main/run/runner.ts']);
 });
 
 test('E-APPSIGN.W4: only terminal/pty.ts loads node-pty, and only the shell imports pty.ts; no node test reaches either', () => {
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
-  const loads = sources.filter((f) => /['"`]node-pty['"`]/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
+  const loads = sources.filter((f) => !path.relative(SRC, f).startsWith('build/')).filter((f) => /['"`]node-pty['"`]/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
   assert.deepEqual(loads, ['main/terminal/pty.ts']);
   const importers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /(^|\/)pty\.ts$/.test(m))).map((f) => path.relative(SRC, f));
   assert.deepEqual(importers, ['main/index.ts']);
@@ -335,4 +336,11 @@ test('E-APPSIGN.W4: the app window\'s preload and bridge know no terminal channe
   const readers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /shared\/terminal\.ts$/.test(m))).map((f) => path.relative(SRC, f)).sort();
   assert.deepEqual(readers, ['main/index.ts', 'main/terminal/host.ts', 'preload/terminal-bridge.ts']);
   for (const f of ['preload/index.ts', 'preload/bridge.ts', 'main/bridge.ts']) assert.doesNotMatch(readFileSync(path.join(SRC, f), 'utf8'), /keel:term-|TERM_/, f);
+});
+
+test('E-APPSIGN.W5: src/build/ (the build id, node-pty\'s packaging, the package options) runs at build time only: no file of the app imports it, and it loads no node-pty', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const app = sources.filter((f) => !path.relative(SRC, f).startsWith('build/'));
+  for (const f of app) assert.ok(!imports(readFileSync(f, 'utf8')).some((m) => /(^|\/)build\//.test(m)), f);
+  for (const f of sources.filter((x) => path.relative(SRC, x).startsWith('build/'))) assert.ok(!imports(readFileSync(f, 'utf8')).some((m) => m === 'node-pty' || m === 'electron'), f);
 });
