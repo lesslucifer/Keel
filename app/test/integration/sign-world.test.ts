@@ -19,7 +19,7 @@ import { openFileSink } from '../../src/main/alerter/seams.ts';
 import { splitLinks } from '../../src/shared/link-text.ts';
 import { itemsOf } from '../../src/shared/items.ts';
 import type { GitFacts, Item, Run, RouterView, Unit, View } from '../../src/shared/contract.ts';
-import { makeSignWorld, EPIC_BRANCH, EPIC_REPORT, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT } from '../../e2e/sign-world.ts';
+import { makeSignWorld, PROMPT, EPIC_BRANCH, EPIC_REPORT, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT } from '../../e2e/sign-world.ts';
 import { sinkLines } from '../../e2e/world.ts';
 import { within } from '../support/fs.ts';
 
@@ -67,6 +67,9 @@ test('the epic walk\'s sign world through the main part: a task merged, a rule f
     await new Promise((r) => setTimeout(r, 300));
     return runs.list()[0] as Run;
   };
+
+  // The terminal's shells start with a startup file and the walk's prompt in HOME (no zsh new-user menu).
+  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) assert.equal(readFileSync(path.join(w.root, f), 'utf8'), `PS1='${PROMPT}'\n`, f);
 
   // 1. The task, listed as Task into its work unit; a refused confirm runs nothing; Merge task… merges it in the unit's folder; it leaves.
   assert.deepEqual(await titles(), ['Task into its work unit']);

@@ -16,6 +16,8 @@ import path from 'node:path';
 import { keel as builtKeel, realGit } from '../test/support/fs.ts';
 
 export const SIGNER = 'vu';
+/** The prompt the world's shells show (its startup files in HOME): the walk types once it is drawn. */
+export const PROMPT = 'e2e-ready$ ';
 export const EPIC = 'E-A';
 export const EPIC_BRANCH = 'epic/E-A';
 export const UNIT = { wu: 'E-A.W1', branch: 'wu/E-A/w1-sign', report: 'docs/work/2026-11-29-e-a-w1-result.html' } as const;
@@ -93,6 +95,10 @@ function build(root: string): SignWorld {
 
   mkdirSync(project);
   mkdirSync(hooks);
+  // The terminal's login shell runs with HOME = root. With no startup file there, macOS's zsh opens its new-user
+  // menu, which takes the typed line as menu keys (the owner's run of 2026-11-29: step 5's pwd never ran). Each
+  // shell gets a startup file and a prompt the walk waits for before it types.
+  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) writeFileSync(path.join(root, f), `PS1='${PROMPT}'\n`);
   // A merge's words carry an https address (a link the window draws) and one of another scheme (text only).
   writeFileSync(path.join(hooks, 'post-merge'), `#!/bin/sh\necho "merged; its log: ${LINK} and ${OTHER_SCHEME}"\n`, { mode: 0o755 });
   gitIn(project, 'init', '-q', '-b', 'main');

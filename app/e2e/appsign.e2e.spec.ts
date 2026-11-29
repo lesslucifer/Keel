@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ROOT } from './build.ts';
 import { sinkLines } from './world.ts';
-import { makeSignWorld, EPIC_BRANCH, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, type SignWorld } from './sign-world.ts';
+import { makeSignWorld, PROMPT, EPIC_BRANCH, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, type SignWorld } from './sign-world.ts';
 import { SECOND_LAUNCH, SECOND_LAUNCH_SHOWN } from '../src/main/instance.ts';
 
 const PAGE = /^app:\/\/keel\//;
@@ -174,6 +174,8 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await win().getByRole('button', { name: 'Terminal in the main folder' }).click();
       const term = await opened;
       await expect(term.locator('.xterm')).toBeVisible();
+      // The shell's own prompt first (the world's startup file), so nothing typed reaches a menu or an unready shell.
+      await expect(term.locator('.xterm-rows')).toContainText(PROMPT.trim(), { timeout: 30_000 });
       await term.locator('.xterm').click();
       await term.keyboard.type(`pwd > '${proof}'`);
       await term.keyboard.press('Enter');
