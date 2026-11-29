@@ -85,6 +85,9 @@ function workers(values: Record<string, unknown>): Array<[string, Record<string,
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** A result's titles by its state: the list draws them and the run path reads them (epic review round 1 nit, run.ts:176: one source, never two copies of display words). */
+export const RESULT_TITLE = Object.freeze({ sign: 'Result to sign', epicSign: 'Epic result to sign', merge: 'Result to merge', epicMerge: 'Epic result to merge' } as const);
+
 function resultItems(git: GitFacts, epics: Set<string>, units: Set<string>, workerOn: (branch: string) => string | null): Item[] {
   const out: Item[] = [];
   for (const b of git.branches) {
@@ -111,10 +114,10 @@ function resultItems(git: GitFacts, epics: Set<string>, units: Set<string>, work
     } else if (review.verdict === 'FAIL') {
       out.push(item({ ...base, group: 'not-yours', title: 'Review failed', why: `${plural(review.blockers, 'blocker')} and ${plural(review.importants, 'important')} open: its worker fixes them.`, worker: workerOn(b.name) }));
     } else if (git.notes.mr.includes(b.tip)) {
-      out.push(item({ ...base, title: isEpic ? 'Epic result to merge' : 'Result to merge', why: `Signed. The merge into ${target} is yours, in your terminal.${suffix}`, open: opens(isEpic ? 'archive' : 'page'), line: `git merge --no-ff --no-edit ${shQuote(b.name)}` }));
+      out.push(item({ ...base, title: isEpic ? RESULT_TITLE.epicMerge : RESULT_TITLE.merge, why: `Signed. The merge into ${target} is yours, in your terminal.${suffix}`, open: opens(isEpic ? 'archive' : 'page'), line: `git merge --no-ff --no-edit ${shQuote(b.name)}` }));
     } else {
       const why = review.verdict === 'PASS' ? 'The review passed. Your sign-off is missing.' : `The review was waived with ${plural(review.blockers, 'blocker')} and ${plural(review.importants, 'important')} open. Your sign-off is missing.`;
-      out.push(item({ ...base, title: isEpic ? 'Epic result to sign' : 'Result to sign', why: `${why}${suffix}`, open: opens(isEpic ? 'archive' : 'page') }));
+      out.push(item({ ...base, title: isEpic ? RESULT_TITLE.epicSign : RESULT_TITLE.sign, why: `${why}${suffix}`, open: opens(isEpic ? 'archive' : 'page') }));
     }
   }
   return out;

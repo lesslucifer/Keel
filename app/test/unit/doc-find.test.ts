@@ -187,3 +187,10 @@ test('epic review round 2 (docs.ts:24): the data files of a copy go to keel in b
   }
   assert.equal(DOC_ROLES_BATCH, 100);
 });
+
+test('epic review round 1 nit (docs.ts:149): a page or data file whose name holds a hidden character is never found', () => {
+  for (const c of ['​', '‮', '­', '﻿']) {
+    assert.equal(findPage([{ path: 'docs/work/r.yaml', head: { artifact: ['wu-result'], id: 'E-A.W1', page: `r${c}.html` } }], 'wu-result', 'E-A.W1'), null, `page ${c.codePointAt(0)}`);
+    assert.equal(findPage([{ path: `docs/work/r${c}.yaml`, head: { artifact: ['wu-result'], id: 'E-A.W1', page: 'r.html' } }], 'wu-result', 'E-A.W1'), null, `path ${c.codePointAt(0)}`);
+  }
+});

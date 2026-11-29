@@ -107,6 +107,10 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     status: Object.freeze(['-C', PROJECT, 'status', '--porcelain=v1', '-z', '--untracked-files=no', '--ignore-submodules=none']),
     // W3: the roster a tip commits (.keel/mr-allowed at a full id); exit 128 when it holds none.
     roster: Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/mr-allowed' })]),
+    // Epic review round 1 (values.ts:35): the roster a folder stages (keel's bootstrap for a commit, mr.rs roster), and the
+    // .keel/config.toml a tip commits, for [mr] tiers; exit 128 when it holds none.
+    'roster-staged': Object.freeze(['-C', PROJECT, 'cat-file', 'blob', ':.keel/mr-allowed']),
+    'config-at': Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/config.toml' })]),
     // W3: git's own check of a branch's name (exit 0: a name git takes).
     'check-ref': Object.freeze(['-C', PROJECT, 'check-ref-format', Object.freeze({ slot: 'ref' as const })]),
     // W3 review round 1: a folder's staged content, each path with its blob ids (full, not abbreviated): what Commit… binds.
@@ -116,7 +120,7 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
   }),
 );
 
-export type CommandName = 'staged-raw' | 'status' | 'roster' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'staged-raw' | 'status' | 'roster' | 'roster-staged' | 'config-at' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 

@@ -3,7 +3,7 @@
 // generator: a value a check refuses never reaches a line, and a line keeps each value one argument.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOk, commitLine, mergeLine, neededInput, parseRoster, identities, pushLine, shown, signLine, signsWithKey, typedWhy, FULL_TIP } from '../../src/main/run/values.ts';
+import { codeOk, commitLine, KNOWN_TIERS, mergeLine, mrTiers, neededInput, parseRoster, identities, pushLine, shown, signLine, signsWithKey, typedWhy, FULL_TIP } from '../../src/main/run/values.ts';
 import { parseStaged } from '../../src/main/run/run.ts';
 import { keelBranch } from '../../src/shared/names.ts';
 import { HOSTILE, hostileString, seeded } from '../support/seeded.ts';
@@ -22,8 +22,8 @@ test('a code is keel\'s 12 lowercase hex digits and nothing else', () => {
   assert.equal(FULL_TIP.test('A'.repeat(40)), false);
 });
 
-test('the roster as keel reads it: identity tiers, key lines with a real key type, comments and broken lines left out', () => {
-  const r = parseRoster('# owners\n\nusername: vu\nemail: a@b.c\nkey: vu ssh-ed25519 AAAA c\nkey: k cert-authority AAAA\nkey: z\nusername: --as\nno colon\ngithub: x\n');
+test('the roster as keel reads it (mr.rs parse_roster): identity tiers and key lines with a real key type; comments and blanks left out', () => {
+  const r = parseRoster('# owners\n\nusername: vu\nemail: a@b.c\nkey: vu ssh-ed25519 AAAA c\n', KNOWN_TIERS, 'r');
   assert.deepEqual(r, [
     { tier: 'username', identity: 'vu', key: false },
     { tier: 'email', identity: 'a@b.c', key: false },
@@ -32,6 +32,38 @@ test('the roster as keel reads it: identity tiers, key lines with a real key typ
   assert.deepEqual(identities(r), ['a@b.c', 'vu']);
   assert.equal(signsWithKey(r, 'vu'), true);
   assert.equal(signsWithKey(r, 'a@b.c'), false);
+});
+
+test('epic review round 1 (values.ts:35): a bad roster line refuses the whole roster, naming its line, as keel does (mr.rs tests a_roster_reads_the_same... and a_roster_line_of_a_tier_keel_does_not_know...)', () => {
+  for (const bad of ['key: vu cert-authority ssh-ed25519 AAAA', 'username: v*u', 'key: vu', 'username: vu extra', 'no colon here', 'github: 5499546 lesslucifer', 'github: 5499546', 'usrname: vu', 'Key: vu ssh-ed25519 AAAA', ': vu']) {
+    assert.throws(() => parseRoster(`username: ok\n${bad}\n`, ['username', 'key'], 'HEAD:.keel/mr-allowed'), (e: Error) => e.message.includes('HEAD:.keel/mr-allowed line 2') && e.message.includes('tier one of email, username, key') && !e.message.includes('github'), bad);
+  }
+  // line numbers count blank and comment lines, as keel's do
+  assert.throws(() => parseRoster('# c\n\nusername: ok\nbad\n', KNOWN_TIERS, 'r'), /r line 4:/);
+});
+
+test('epic review round 1 (values.ts:61, mr.rs:67): a tier [mr] tiers leaves out authorises nothing, so its key note is never shown', () => {
+  const text = 'email: a@b.c\nusername: vu\nkey: vu ssh-ed25519 AAAA comment here\n';
+  assert.deepEqual(parseRoster(text, ['key'], 'r').map((e) => e.tier), ['key']);
+  const noKey = parseRoster(text, ['email', 'username'], 'r');
+  assert.equal(signsWithKey(noKey, 'vu'), false);
+  assert.deepEqual(identities(noKey), ['a@b.c', 'vu']);
+  // seeded: every entry's tier is in the policy
+  let x = 0x5eed;
+  const lcg = () => (x = (x * 1103515245 + 12345) % 2147483648);
+  for (let n = 0; n < 300; n++) {
+    const policy = KNOWN_TIERS.filter(() => lcg() % 2 === 0);
+    const roster = Array.from({ length: lcg() % 6 }, (_, i) => [`email: u${i}@x.y`, `username: u${i}`, `key: u${i} ssh-ed25519 AAAA${i}`][lcg() % 3]).join('\n');
+    for (const e of parseRoster(roster, policy, 'r')) assert.ok(policy.includes(e.tier), `${e.tier} under ${policy}`);
+  }
+});
+
+test('epic review round 1 (values.ts:35): [mr] tiers read from the committed config as keel reads it; unset is all three, an unknown tier refused', () => {
+  assert.deepEqual(mrTiers(null), KNOWN_TIERS);
+  assert.deepEqual(mrTiers('[check]\nlint = "x"\n'), KNOWN_TIERS);
+  assert.deepEqual(mrTiers('[mr]\ntiers = ["username", "key"]   # a comment\n[review]\ntiers = ["email"]\n'), ['username', 'key']);
+  assert.deepEqual(mrTiers("[mr]\ntiers = [\n  'key',\n]\n"), ['key']);
+  assert.throws(() => mrTiers('[mr]\ntiers = ["github"]\n'), /unknown mr tier 'github'/);
 });
 
 test('each line, exactly: R1 with each waiver step, R3, R2/R4 and the task\'s merge, the push, R5', () => {
@@ -130,4 +162,44 @@ test('review round 1 nit: a run\'s words are kept as chunks, cut from the front 
   big.add('a'.repeat(RUN_OUTPUT_CAP + 5) + 'END');
   assert.equal(big.text().length, RUN_OUTPUT_CAP);
   assert.ok(big.text().endsWith('END'));
+});
+
+test('epic review round 1 (run.ts:393): a read near the cap, then more words, keeps the last RUN_OUTPUT_CAP characters, not only the latest chunk', async () => {
+  const { Words, RUN_OUTPUT_CAP } = await import('../../src/main/run/run.ts');
+  const w = new Words();
+  for (let i = 0; i < 199; i++) w.add('y'.repeat(1000));
+  assert.equal(w.text().length, 199_000);
+  w.add('z'.repeat(5000));
+  const t = w.text();
+  assert.equal(t.length, RUN_OUTPUT_CAP);
+  assert.ok(t.endsWith('z'.repeat(5000)) && t.startsWith('y'));
+  // and every later read and add keeps the window whole
+  w.add('END');
+  assert.equal(w.text().length, RUN_OUTPUT_CAP);
+  assert.ok(w.text().endsWith('END'));
+});
+
+test('epic review round 1 nit (run.ts:176): the run path and the list share one set of result titles', async () => {
+  const { applies } = await import('../../src/main/run/run.ts');
+  const { RESULT_TITLE } = await import('../../src/shared/items.ts');
+  const it = (title: string, kind = 'result') => ({ title, kind }) as Parameters<typeof applies>[1];
+  assert.equal(applies('sign', it(RESULT_TITLE.sign)), null);
+  assert.equal(applies('sign', it(RESULT_TITLE.epicSign, 'epic-result')), null);
+  assert.equal(applies('merge', it(RESULT_TITLE.merge)), null);
+  assert.equal(applies('merge', it(RESULT_TITLE.epicMerge, 'epic-result')), null);
+  assert.notEqual(applies('sign', it(RESULT_TITLE.merge)), null);
+  assert.notEqual(applies('merge', it(RESULT_TITLE.sign)), null);
+});
+
+test('epic review round 1 nit (values.ts:80): a report path with a hidden character is refused', () => {
+  const base = { tip: TIP, id: 'vu', folder: '/f', level: 'wu' as const, target: 'epic/E-A', waiver: { mode: 'none' as const } };
+  for (const c of ['​', '‮', '­', ' ']) assert.throws(() => signLine({ ...base, report: `docs/work/r${c}.html` }), /relative \.html path/, `${c.codePointAt(0)}`);
+  assert.doesNotThrow(() => signLine({ ...base, report: 'docs/work/r.html' }));
+});
+
+test('epic review round 1 nit (run.ts:374): the commit dialog marks a zero-width or bidi character in a staged name', async () => {
+  const { commitDetail } = await import('../../src/main/run/run.ts');
+  const d = commitDetail(['docs/a​.html', 'docs/b.html'], ['docs/‮a.html']);
+  assert.ok(d.includes('docs/a\\u{200b}.html') && d.includes('docs/\\u{202e}a.html') && d.includes('docs/b.html'), d);
+  assert.ok(!/[​‮]/.test(d));
 });

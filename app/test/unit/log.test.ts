@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeLog } from '../../src/main/log.ts';
+import { makeLog, traceValue } from '../../src/main/log.ts';
 
 const at = () => new Date('2026-11-29T12:34:56.789Z');
 
@@ -34,4 +34,14 @@ test('the terminal page carries a notice that stays when its script never runs, 
   assert.match(main, /status\.textContent = text/);
   assert.match(main, /its bridge \(window\.keelTerm, the terminal preload\) is missing/);
   assert.match(main, /sending the first size/);
+});
+
+test('epic review round 1 nit (index.ts:505): the trace prints any value without throwing - a cycle, a BigInt, undefined - and cuts it', () => {
+  const cyc: Record<string, unknown> = {};
+  cyc.self = cyc;
+  assert.equal(traceValue(cyc), '[unprintable: TypeError]');
+  assert.equal(traceValue({ n: 1n }), '[unprintable: TypeError]');
+  assert.equal(traceValue(undefined), '[unprintable: no JSON form]');
+  assert.equal(traceValue({ a: 'x'.repeat(600) }).length, 500);
+  assert.equal(traceValue(['p', 1]), '["p",1]');
 });

@@ -12,10 +12,12 @@
 import path from 'node:path';
 import type { Change, GitBranch, GitWorktree, Item, Run, RunKind, View } from '../../shared/contract.ts';
 import { epicOfUnit, isEpicBranch, isTaskBranch, isUnitBranch, keelBranch, unitOfTask } from '../../shared/names.ts';
+import { RESULT_TITLE } from '../../shared/items.ts';
+import { visible } from '../../shared/hidden.ts';
 import { ProjectRunner, runStaged, type Captured, type CommandName, type RunOptions } from '../commands.ts';
 import { parseRefs, parseRemote, parseWorktrees } from '../reader/git.ts';
 import { archivedResults, resultPageAt, type OpenParts } from '../open/open.ts';
-import { commitLine, FULL_TIP, identities, mergeLine, neededInput, parseRoster, pushLine, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
+import { commitLine, FULL_TIP, identities, mergeLine, mrTiers, neededInput, parseRoster, pushLine, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
 import { runEnv, startRun, type Running } from './runner.ts';
 
 /** The most of a run's words kept: the last this many characters. */
@@ -144,14 +146,43 @@ class Checks {
     return wt.path;
   }
 
-  /** The identities the roster committed at `tip` lists, with its entries; or why none. */
-  async roster(tip: string, where: string): Promise<{ ids: string[]; entries: ReturnType<typeof parseRoster> } | { why: string }> {
-    const r = await this.read('roster', { object: tip });
+  /**
+   * The identities that may sign, read as keel reads them (mr.rs roster): the roster committed at `judge` (the merge
+   * target's tip, or HEAD for a commit), else - keel's bootstrap - the one the change carries (`carried`: its tip, or
+   * the folder's staged copy); [mr] tiers from the .keel/config.toml committed at `config` (the folder's HEAD, where
+   * keel runs). A bad line or an unknown tier refuses, as keel's run would. Epic review round 1 (values.ts:35).
+   */
+  async roster(judge: string, where: string, carried: { tip: string } | { staged: string }, config: string): Promise<{ ids: string[]; entries: RosterEntry[] } | { why: string }> {
+    const cfg = await this.read('config-at', { object: config });
+    if (typeof cfg === 'string') return { why: cfg };
+    let tiers: string[];
+    try {
+      tiers = mrTiers(cfg.code === 0 ? cfg.stdout : null);
+    } catch (e) {
+      return { why: (e as Error).message };
+    }
+    let text: string;
+    let src: string;
+    const r = await this.read('roster', { object: judge });
     if (typeof r === 'string') return { why: r };
-    if (r.code !== 0) return { why: `${where} commits no .keel/mr-allowed, so nobody may sign there` };
-    const entries = parseRoster(r.stdout);
+    if (r.code === 0) {
+      text = r.stdout;
+      src = `${where}:.keel/mr-allowed`;
+    } else {
+      const c = 'tip' in carried ? await this.read('roster', { object: carried.tip }) : await this.read('roster-staged', { project: carried.staged });
+      if (typeof c === 'string') return { why: c };
+      if (c.code !== 0) return { why: `nobody is listed: neither ${where} nor the change commits .keel/mr-allowed` };
+      text = c.stdout;
+      src = 'tip' in carried ? `${carried.tip.slice(0, 10)}:.keel/mr-allowed` : 'the staged .keel/mr-allowed';
+    }
+    let entries: RosterEntry[];
+    try {
+      entries = parseRoster(text, tiers, src);
+    } catch (e) {
+      return { why: `keel would refuse the roster: ${(e as Error).message}` };
+    }
     const ids = identities(entries);
-    if (ids.length === 0) return { why: `${where}'s .keel/mr-allowed lists nobody` };
+    if (ids.length === 0) return { why: `${src} lists nobody keel accepts` };
     return { ids, entries };
   }
 
@@ -172,9 +203,9 @@ async function signer(parts: RunParts, ids: string[]): Promise<string | { why: s
 }
 
 /** The item as one this kind applies to, or why not. */
-function applies(kind: RunKind, item: Item): string | null {
-  const toSign = item.title === 'Result to sign' || item.title === 'Epic result to sign';
-  const toMerge = item.title === 'Result to merge' || item.title === 'Epic result to merge';
+export function applies(kind: RunKind, item: Item): string | null {
+  const toSign = item.title === RESULT_TITLE.sign || item.title === RESULT_TITLE.epicSign;
+  const toMerge = item.title === RESULT_TITLE.merge || item.title === RESULT_TITLE.epicMerge;
   if (kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept') return toSign ? null : 'only a result to sign is signed off';
   if (kind === 'merge') return toMerge || item.kind === 'task' ? null : 'only a signed result or a task is merged';
   if (kind === 'push') return item.kind === 'push' ? null : 'only main not pushed is pushed';
@@ -192,7 +223,8 @@ async function signPlan(kind: RunKind, item: Item, typed: Typed, parts: RunParts
   if (isWhy(folder)) return folder.why;
   const targetTip = await c.tipOf(target);
   if (isWhy(targetTip)) return targetTip.why;
-  const roster = await c.roster(targetTip, target);
+  // keel runs in the folder, whose HEAD is the epic's tip: the target's for a unit, the signed tip for an epic.
+  const roster = await c.roster(targetTip, target, { tip }, epic ? tip : targetTip);
   if (isWhy(roster)) return roster.why;
   const id = await signer(parts, roster.ids);
   if (isWhy(id)) return id.why;
@@ -333,6 +365,12 @@ export function parseStaged(out: string): { staged: string[]; ruleBearing: strin
   return { staged: o.staged, ruleBearing: o.rule_bearing };
 }
 
+/** The commit dialog's words: each staged name with its hidden characters as visible marks (epic review round 1 nit, run.ts:374: a zero-width character made two names look alike). */
+export function commitDetail(staged: readonly string[], ruleBearing: readonly string[]): string {
+  const names = (l: readonly string[]) => l.map((f) => visible(f)).join(', ');
+  return `Staged: ${names(staged)}. Rule-bearing: ${names(ruleBearing)}. The commit carries your Reviewed-By trailer.`;
+}
+
 async function commitPlan(typed: Typed, parts: RunParts, c: Checks, branch: string, tip: string): Promise<Plan | string> {
   if (parts.keel === null) return 'keel was not found: choose it in the settings';
   const keel = parts.keel;
@@ -356,7 +394,7 @@ async function commitPlan(typed: Typed, parts: RunParts, c: Checks, branch: stri
   if (first.ruleBearing.length === 0) return `no rule-bearing file is staged in ${folder}`;
   const firstContent = await content();
   if (isWhy(firstContent)) return firstContent.why;
-  const roster = await c.roster(tip, branch);
+  const roster = await c.roster(tip, branch, { staged: folder }, tip);
   if (isWhy(roster)) return roster.why;
   const id = await signer(parts, roster.ids);
   if (isWhy(id)) return id.why;
@@ -371,7 +409,7 @@ async function commitPlan(typed: Typed, parts: RunParts, c: Checks, branch: stri
     title: 'Commit the rule files',
     line,
     program: keel,
-    detail: `Staged: ${first.staged.join(', ')}. Rule-bearing: ${first.ruleBearing.join(', ')}. The commit carries your Reviewed-By trailer.`,
+    detail: commitDetail(first.staged, first.ruleBearing),
     again: async () => {
       const now = await c.tipOf(branch);
       if (isWhy(now)) return now.why;
@@ -393,11 +431,18 @@ export class Words {
   add(t: string): void {
     this.chunks.push(t);
     this.size += t.length;
-    while (this.size > RUN_OUTPUT_CAP && this.chunks.length > 1) this.size -= (this.chunks.shift() as string).length;
-    if (this.size > RUN_OUTPUT_CAP) {
-      const only = (this.chunks[0] as string).slice(this.size - RUN_OUTPUT_CAP);
-      this.chunks = [only];
-      this.size = only.length;
+    // Drop whole chunks only while each lies wholly past the cap; cut the first one kept from its front (epic review
+    // round 1, run.ts:393: a chunk text() joined is near the cap, and dropping it whole lost all but the latest words).
+    while (this.size > RUN_OUTPUT_CAP) {
+      const first = this.chunks[0] as string;
+      const excess = this.size - RUN_OUTPUT_CAP;
+      if (first.length <= excess) {
+        this.chunks.shift();
+        this.size -= first.length;
+      } else {
+        this.chunks[0] = first.slice(excess);
+        this.size -= excess;
+      }
     }
   }
   text(): string {

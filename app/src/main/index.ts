@@ -36,7 +36,7 @@ import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts'
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
 import { openClicked, pageRoots } from './terminal/links.ts';
-import { makeLog } from './log.ts';
+import { makeLog, traceValue } from './log.ts';
 import { TERM_ACK, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
 
 // Set by Forge's Vite plugin: the dev server's URL under electron-forge start (undefined in a
@@ -505,11 +505,11 @@ async function start(): Promise<void> {
   ipcMain.handle(ASK_CHANNEL, async (event, call) => {
     const name = typeof (call as { name?: unknown } | null)?.name === 'string' ? (call as { name: string }).name : '?';
     const loud = !QUIET.has(name);
-    if (loud) log(`request ${name} ${JSON.stringify((call as { args?: unknown } | null)?.args ?? null)} from contents ${event.sender.id}`);
+    if (loud) log(`request ${name} ${traceValue((call as { args?: unknown } | null)?.args ?? null)} from contents ${event.sender.id}`);
     const a = await answer(event, call);
     if ('refused' in a) log(`request ${name}: refused by the bridge (${a.refused}): nothing ran`);
     else if ('failed' in a) log(`request ${name}: failed: ${a.failed}`);
-    else if (loud) log(`request ${name}: answered ${JSON.stringify(a.value).slice(0, 500)}`);
+    else if (loud) log(`request ${name}: answered ${traceValue(a.value)}`);
     return a;
   });
   started = true;

@@ -13,3 +13,17 @@ export function makeLog(packaged: boolean, env: Readonly<Record<string, string |
   if (!on) return () => undefined;
   return (line) => write(`[keel ${now().toISOString().slice(11, 23)}] ${plain(String(line), 2000).replace(/[\r\n]+/g, ' ')}\n`);
 }
+
+/**
+ * A value as the trace prints it: JSON cut to `cap` characters, or "[unprintable: why]" when JSON.stringify throws (a
+ * cycle, a BigInt) or gives nothing. Epic review round 1 nit (index.ts:505): an odd argument from the window threw in
+ * the trace line, before the bridge could refuse the call.
+ */
+export function traceValue(v: unknown, cap = 500): string {
+  try {
+    const s = JSON.stringify(v);
+    return s === undefined ? '[unprintable: no JSON form]' : s.slice(0, cap);
+  } catch (e) {
+    return `[unprintable: ${e instanceof Error ? e.name : 'error'}]`;
+  }
+}

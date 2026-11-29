@@ -13,6 +13,7 @@ export const FULL_TIP = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 export { typedWhy, TYPED_CAP } from '../../shared/typed.ts';
 import { typedWhy } from '../../shared/typed.ts';
+import { hasHidden } from '../../shared/hidden.ts';
 
 /** keel's waiver code: the first 12 hex digits of a sha-256 (mr.rs waiver_code). */
 export const CODE = /^[0-9a-f]{12}$/;
@@ -28,33 +29,77 @@ export interface RosterEntry {
   key: boolean;
 }
 
-const IDENTITY = /^[A-Za-z0-9._@+-]{1,128}$/;
+/** The tiers keel knows (mr.rs KNOWN_TIERS); [mr] tiers unset means all three. */
+export const KNOWN_TIERS: readonly string[] = Object.freeze(['email', 'username', 'key']);
 
-/** A roster's lines (`<tier>: <identity>` or `key: <identity> <keytype> <base64> [comment]`); a line the app cannot read is left out. */
-export function parseRoster(text: string): RosterEntry[] {
-  const out: RosterEntry[] = [];
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (line === '' || line.startsWith('#')) continue;
-    const colon = line.indexOf(':');
-    if (colon < 0) continue;
-    const tier = line.slice(0, colon).trim();
-    const fields = line.slice(colon + 1).trim().split(/\s+/);
-    const identity = fields[0] ?? '';
-    if (!IDENTITY.test(identity) || identity.startsWith('-')) continue;
-    if (tier === 'key') {
-      const t = fields[1] ?? '';
-      if (fields.length >= 3 && ['ssh-', 'ecdsa-', 'sk-'].some((p) => t.startsWith(p))) out.push({ tier, identity, key: true });
-    } else if ((tier === 'email' || tier === 'username') && fields.length === 1) {
-      out.push({ tier, identity, key: false });
+/** keel's valid_identity (mr.rs): never allowed_signers pattern syntax or whitespace. */
+const IDENTITY = /^[A-Za-z0-9@._+-]+$/;
+
+/**
+ * [mr] tiers of a committed .keel/config.toml, as keel reads it (main.rs MrCfg, validate): unset, or no file, is
+ * every known tier; a tier keel does not know is refused, as keel refuses the run. Epic review round 1
+ * (values.ts:35): the app ignored the policy, so a tier the project turned off still offered its signers.
+ */
+export function mrTiers(config: string | null): string[] {
+  if (config === null) return [...KNOWN_TIERS];
+  const lines = config.split('\n');
+  let table = '';
+  for (let n = 0; n < lines.length; n++) {
+    const line = (lines[n] as string).replace(/\s+#.*$/, '').trim();
+    const head = /^\[([^\][]+)\]$/.exec(line);
+    if (head !== null) {
+      table = (head[1] as string).trim();
+      continue;
     }
+    if (table !== 'mr') continue;
+    const m = /^tiers\s*=\s*(.*)$/.exec(line);
+    if (m === null) continue;
+    let value = m[1] as string;
+    while (!value.includes(']') && n + 1 < lines.length) value += ' ' + (lines[++n] as string).replace(/\s+#.*$/, '');
+    const tiers = [...value.matchAll(/"([^"]*)"|'([^']*)'/g)].map((x) => (x[1] ?? x[2]) as string);
+    const unknown = tiers.find((t) => !KNOWN_TIERS.includes(t));
+    if (unknown !== undefined) throw new Error(`unknown mr tier '${unknown}' in .keel/config.toml (known: ${KNOWN_TIERS.join(', ')})`);
+    return tiers;
   }
+  return [...KNOWN_TIERS];
+}
+
+/**
+ * A roster's lines exactly as keel reads them (mr.rs parse_roster): `<tier>: <identity>` or
+ * `key: <identity> <keytype> <base64> [comment]`, the tier one keel knows; a line of a known tier that `tiers`
+ * leaves out authorises nothing; any other line refuses the whole roster, naming its line in `src`, as keel's
+ * run would (epic review round 1, values.ts:35: the app skipped a bad line and offered the rest).
+ */
+export function parseRoster(text: string, tiers: readonly string[], src: string): RosterEntry[] {
+  const out: RosterEntry[] = [];
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === '') lines.pop();
+  lines.forEach((raw, n) => {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#')) return;
+    const bad = (): Error => new Error(`${src} line ${n + 1}: expected \`<tier>: <identity>\` or \`key: <identity> <ssh-pubkey>\`, tier one of ${KNOWN_TIERS.join(', ')}`);
+    const colon = line.indexOf(':');
+    if (colon < 0) throw bad();
+    const tier = line.slice(0, colon).trim();
+    if (!KNOWN_TIERS.includes(tier)) throw bad();
+    const f = line.slice(colon + 1).split(/\s+/).filter((x) => x !== '');
+    const identity = f[0];
+    if (identity === undefined || !IDENTITY.test(identity)) throw bad();
+    let key = false;
+    if (tier === 'key') {
+      const t = f[1];
+      if (t === undefined || f[2] === undefined || !['ssh-', 'ecdsa-', 'sk-'].some((p) => t.startsWith(p))) throw bad();
+      key = true;
+    } else if (f.length > 1) throw bad();
+    if (tiers.includes(tier)) out.push({ tier, identity, key });
+  });
   return out;
 }
 
 /** The identities a roster lists, each once, sorted. */
 export function identities(entries: readonly RosterEntry[]): string[] {
-  return [...new Set(entries.map((e) => e.identity))].sort();
+  // An identity starting with - is never offered: it would read as an option after --as.
+  return [...new Set(entries.map((e) => e.identity).filter((i) => !i.startsWith('-')))].sort();
 }
 
 /** Whether `id` signs with a key (keel's rule: a key line wins, so a key holder never signs unsigned). */
@@ -78,7 +123,7 @@ function folderOk(folder: string): void {
 }
 
 function reportOk(report: string): void {
-  if (report === '' || path.isAbsolute(report) || report.startsWith('-') || CONTROL.test(report) || report.split('/').some((p) => p === '..' || p === '') || !report.endsWith('.html')) {
+  if (report === '' || path.isAbsolute(report) || report.startsWith('-') || CONTROL.test(report) || hasHidden(report) || report.split('/').some((p) => p === '..' || p === '') || !report.endsWith('.html')) {
     throw new Error('the report must be a relative .html path inside the project');
   }
 }

@@ -13,6 +13,11 @@ export const HIDDEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Bidi_Cont
 /** The same class without tab and newline, for text that keeps its lines (a diff). */
 export const HIDDEN_BUT_LINES = /(?![\t\n])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu;
 
+/** Whether `s` holds a hidden character (tab and newline included); stateless, unlike HIDDEN's /g. */
+export function hasHidden(s: string): boolean {
+  return new RegExp(HIDDEN.source, 'u').test(s);
+}
+
 /** A hidden character's visible mark: \u{202e}. */
 export function markOf(c: string): string {
   return `\\u{${(c.codePointAt(0) as number).toString(16)}}`;
