@@ -28,11 +28,13 @@ deviations: >-
   reviewed results (W3's deviation), and W3's integration test covers the unit-level waiver. The epic is signed on a
   PASS review. The hand-off line run on Return is not in the walk (W3 and W4 integration tests cover it). The
   rule-file commit is made from the unit's screen 3, as built (run.ts applies). The world writes its fixture reviews
-  with keel notes write cr inside its own temp repository. Why Sign off… showed nothing at W4's live check is still
+  with keel notes write cr inside its own temp repository. Review round 1 (FAIL, 1 important): the build id ignored
+  untracked files (git status --untracked-files=no), so a build using a new, unadded file showed no "+ changes";
+  build-id.ts now reads --untracked-files=normal, and a real-repository test fails on the old code. Why Sign off… showed nothing at W4's live check is still
   not proven: the twin lands it through the main part, and the walk and the packaged live check test the dialog.
 evidence: >-
   Commits 9ad290dc (carry-over code) and a23b313f (epic test and twin), then this result. New: app/src/build/build-id.ts,
-  app/src/build/native.ts, app/e2e/sign-world.ts, app/e2e/appsign.e2e.spec.ts, test/unit/build-id.test.ts (2),
+  app/src/build/native.ts, app/e2e/sign-world.ts, app/e2e/appsign.e2e.spec.ts, test/unit/build-id.test.ts (3, one for review round 1),
   test/integration/native.test.ts (3, one on the app's real node-pty), test/integration/sign-world.test.ts (1, the
   twin). Changed: contract.ts AppState build and secondLaunch, handlers.ts (+1 test), index.ts, instance.ts, App.tsx,
   hooks.ts (FOCUS_HINT), forge.config.ts, vite.main.config.ts, guards.test.ts (+1, src/build/ is build-time only).
