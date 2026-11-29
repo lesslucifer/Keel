@@ -15,7 +15,8 @@ open:
     status: >-
       planned 2026-11-29, waiting for the owner's confirm: the E-APPSIGN epic plan,
       docs/work/2026-11-29-e-appsign-plan.html (W1 keel's two reads, K1 and K5; W2 one work unit, to read; W3 your
-      commands; W4 the epic test and the close). A2 and A3 are done.
+      commands; W4 your terminal and links, by the owner's ruling of 2026-11-29; W5 the epic test and the close). A2
+      and A3 are done.
     problem: >-
       First use: the sign-off and the merge from the app (n3), and the code read before you sign (n6).
     proposal: >-

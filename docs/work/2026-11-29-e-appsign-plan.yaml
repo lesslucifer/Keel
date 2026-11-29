@@ -10,7 +10,9 @@ intent: >-
   confirm, git merge, keel mr commit and git push, and reads the code in a terminal or an editor. After this epic he
   does each of those from the app: one work unit's screen with its badges and actions, the code changes as a page in
   his browser, and a button per command that shows the full line and its folder and runs it only on his confirm in a
-  macOS dialog. Keel stays the one judge (DEC-70); the sign-off stays the owner's own act (DEC-46, DEC-48). Now,
+  macOS dialog. By the owner's ruling of 2026-11-29 the app also gets its own terminal window, opened in an item's
+  folder, where he runs any command he types, and links he clicks open in his browser after he sees them. Keel stays
+  the one judge (DEC-70); the sign-off stays the owner's own act (DEC-46, DEC-48). Now,
   because E-APPLIST (A3) built the read-only app and its list, and A5 (E-APPFLEET) waits on this epic.
 owner-changes:
   - {when: "A work unit's result waits for your sign-off", today: "You open Terminal, change to the epic's folder and type keel mr confirm wu with the tip, your id, the target and the report", after: "Sign off… on its item: the app shows the line and its folder, you confirm once, keel's words appear under the item"}
@@ -20,22 +22,26 @@ owner-changes:
   - {when: "A rule-file commit waits", today: "The router stages keel mr commit; you change folder and paste it", after: "Commit… lists the staged rule files and takes the message you type"}
   - {when: "An epic is done", today: "You find its archived result, type the sign-off (and the waiver steps when its review is waived), merge into main and push", after: "Sign off the epic…, Merge into main… and Push…, each from the list; the waiver asks for your reason and keel's code, as in Terminal"}
   - {when: "A task branch is ready", today: "You check out its work unit and type git merge --no-ff", after: "Merge task… on its item"}
+  - {when: "You need any other command", today: "You switch to Terminal and change to the right folder", after: "The app's terminal window opens in the item's folder, your login shell and PATH; you type what you want"}
+  - {when: "A run needs a passphrase or a password", today: "You type it in Terminal", after: "The button offers to rerun its line in the app's terminal, where you type it"}
 use-cases:
-  - "UC-APP-3, new: you sign off and merge from the app - a work unit, an epic, a task - including the review-waiver steps, the choice of the epic's archived result, a run followed live, Stop… and Run in Terminal… (W3)"
+  - "UC-APP-3, new: you sign off and merge from the app - a work unit, an epic, a task - including the review-waiver steps, the choice of the epic's archived result, a run followed live and Stop… (W3), its rerun in the app's terminal (W4)"
   - "UC-APP-4, new: you read one work unit and its code changes before you sign - screen 3, the gate's checks as badges, the code-changes page, What changed on a doc (W2)"
   - "UC-APP-5, new: your rule-file commit and your push from the app (W3)"
+  - "UC-APP-6, new: you run any command in the app's terminal window and open a link from the app (W4; the owner's ruling of 2026-11-29)"
   - "UC-GATE-2, amended: the gate's checks as JSON with no receipt written (K1, W1)"
   - "UC-MR-2, amended: keel names the rule-bearing files among a folder's staged files, as a read (K5, W1)"
 expected:
   - "From the app the owner signs off and merges a work unit and an epic, merges a task, makes a rule-file commit and pushes main; each run is exactly the line its dialog showed, and the same line pasted in a terminal does the same."
   - "Nothing runs without the owner's confirm in the main part's dialog; a moved tip, a folder with uncommitted changes, a signer not in the target's committed roster or a report keel would not attest turns the button off with the reason, and nothing runs."
-  - "A run's words show live under its item; Stop… interrupts it after one confirm; a run that needs typed input fails at once and offers Run in Terminal… with the same line; the app runs no command but its buttons and opens no link but its own pages."
+  - "A run's words show live under its item; Stop… interrupts it after one confirm; a run that needs typed input fails at once and offers its same line in the app's terminal."
+  - "The app's terminal window opens in an item's folder on the owner's login shell and runs what he types, input included; the main window still sends no command, path or text to a shell; a link opens in the browser only after its full address is shown, and a link that would start another program stays text."
   - "The code-changes page shows every changed file of base..tip in the browser, every byte escaped and no script; a worker's text there is never markup."
   - "A review waiver from the app needs the reason the owner types and the code keel printed, typed by him; no session can reach a button, and the workers' deny list and sandbox are unchanged."
   - "The epic test passes, every new main-part test runs in keel check (DEC-82), and the owner's packaged live check passes."
 non-goals:
   - "Screens 4 and 5 (epics, the fleet), Attach, a note to a worker, many projects: A5 (E-APPFLEET)."
-  - "Signing with a passphrase key from the app: it needs a terminal for the passphrase; such a key keeps signing in Terminal."
+  - "A button that signs with a passphrase key: such a key signs from a terminal (the app's or macOS Terminal), where the owner types the passphrase."
   - "The window's Vitest tests and the Playwright epic test inside keel check: backlog local-app L6 (DEC-73, DEC-75 stand)."
   - "Tray, menu, login item (L9); alerts when away (L2); message the router (L1)."
   - "Any change to what the gate judges: keel's checks, notes and sign-off rules stay as they are; W1 adds two reads."
@@ -79,65 +85,93 @@ wu-summaries:
       showing keel's or git's words as text, live as they arrive, with the time it has run. Stop… asks once, then
       interrupts the run as Ctrl-C would; a merge stopped half-way leaves git mid-merge and the item says so. A run
       gets no input (stdin closed, git's and ssh's prompts off); one that needs a passphrase, password or PIN fails
-      at once and offers Run in Terminal…, the same checked line opened in a Terminal window in its folder. Quitting
-      the app during a run asks first. The app runs nothing else and opens only pages it writes from git. The buttons: Sign off… and Merge… for a work unit (R1, R2) and an epic
+      at once with its words and shows its line (W4 offers it in the app's terminal). Quitting the app during a run
+      asks first. The buttons: Sign off… and Merge… for a work unit (R1, R2) and an epic
       (R3, R4), Merge task…, Commit… (R5: the rule files from W1's K5 and the message the owner types), Push… (main
       to its upstream). The waiver steps: the reason the owner types (--waive-review), then the code he reads in
       keel's words and types (--confirm-waiver), or --accept-waiver with the code; the app never reads the code out
       of keel's output. An epic whose folder holds several archived results asks the owner which one. A touch key
       signs when the signer's roster line is a key. Two A11 items in the code it changes: a tool path reached through
       a chain of links is checked hop by hop; a left job's paused pipe is read to its end.
-    wu-maps-to: "The owner's two comments of 2026-11-29 (other commands and links; long runs and input); backlog A4 (the five run lines, the dialog and keel's words, Commit…, Merge task…, Push…, the waiver step, the archived epic result, signing with a key); A11's link-hop and late-pipe items; UC-APP-3 and UC-APP-5, new."
+    wu-maps-to: "The owner's comment of 2026-11-29 on long runs; backlog A4 (the five run lines, the dialog and keel's words, Commit…, Merge task…, Push…, the waiver step, the archived epic result, signing with a key); A11's link-hop and late-pipe items; UC-APP-3 and UC-APP-5, new."
     wu-expected: >-
       Integration (node --test, in keel check, the real keel from target/debug on temp repos with a committed roster):
       each button's run writes the same mr note, merge or commit the typed line writes; a refused dialog runs nothing;
       a moved tip, a dirty folder, an unlisted signer, a report keel would not attest or a second run in the same
       project runs nothing and says why; a run's words reach the window as they arrive; Stop… interrupts a hanging
-      run and the item says what state it left; a run that would prompt fails at once, never waits, and offers Run
-      in Terminal… with the same line; a waiver runs only with the typed reason and the typed code; a message or
+      run and the item says what state it left; a run that would prompt fails at once, never waits, and shows its
+      line; a waiver runs only with the typed reason and the typed code; a message or
       reason starting with - is refused; the bridge takes no line, path or commit. Unit: each value check and the
       line builder (property tests over branch names and messages). Window (Vitest, by hand): one action at a time,
       each outcome a sentence.
     wu-deps: [E-APPSIGN.W2]
   - wu: E-APPSIGN.W4
     wu-summary: >-
+      Your terminal and links (the owner's ruling of 2026-11-29: the app should run other commands and open other
+      links). A terminal window of its own, opened from an item (in its worktree's folder) or from the menu bar's
+      project (its main folder): xterm.js in a separate BrowserWindow over a pseudo-terminal the main part holds
+      (node-pty, built for Electron), running the owner's login shell with his PATH; any command, input included, so
+      a passphrase or password is typed there. A button's run that needs input offers its same checked line there,
+      typed into the shell for the owner to press Return. Only the terminal window's frame may send keystrokes or a
+      resize, and only to its own shell; the main window's bridge still takes no command, path or text. Escape
+      sequences that reach outside the terminal are off: no clipboard write (OSC 52), no title or link action
+      without the owner's click. Links: an http or https link in the app's text, or in the terminal, opens in the
+      browser after a dialog shows its full address; a file link opens only a page the app made in its folder; any
+      other scheme stays text. Closing the window ends its shell after a confirm when a program still runs.
+    wu-maps-to: "The owner's comments of 2026-11-29 ('Yes, it should be able to' run other commands and open other links; 'So we will have an internal terminal to run commands?'); UC-APP-6, new; DEC-70 amended."
+    wu-expected: >-
+      Integration (node --test, in keel check, the pty behind an injected interface since keel check installs no
+      package): only the terminal window's frame reaches the shell, the main window's and any other sender's
+      keystrokes are refused; a shell starts in the item's checked folder, never a path the window names; a button's
+      line is typed into the shell, never run until the owner presses Return; a link of another scheme opens
+      nothing, an https link opens only after the dialog, a file link only inside the app's folder. Unit: the link
+      rule (property test over schemes and addresses), the folder choice, the escape-sequence filter. Window
+      (Vitest, by hand): the terminal draws, resizes, and copies only on the owner's action. The real pty: the epic
+      test and the live check.
+    wu-deps: [E-APPSIGN.W3]
+  - wu: E-APPSIGN.W5
+    wu-summary: >-
       The epic test and the close. The Playwright epic test on the unpackaged app (DEC-75) in a temp world with the
       real keel: a work unit read on screen 3 and its code changes, signed and merged from the app; a task merged; a
       rule-file commit; the epic signed with a review waiver, merged into main and pushed to a bare upstream; each item
-      leaving the list on its own source. Its keel-check twin over the same world. The test alert names a macOS Focus
+      leaving the list on its own source; a command typed in the app's terminal; an https link opened after its dialog.
+      Its keel-check twin over the same world. The test alert names a macOS Focus
       as a cause when no banner shows (A4's follow-up). The owner's packaged live check. Distillation per the plan.
     wu-maps-to: "The epic's e2e (DEC-75); backlog A4's alert-focus follow-up; the distillation plan."
     wu-expected: >-
       E2E: the Playwright test passes, run by the worker and recorded in the result, and again by the owner on his
       Mac. Integration: the keel-check twin passes in keel check. The owner's packaged live check passes, each step
       recorded. The T1 and T2 docs carry the epic's truth.
-    wu-deps: [E-APPSIGN.W3]
+    wu-deps: [E-APPSIGN.W4]
 e2e-plan: >-
   app/e2e: one Playwright test on the unpackaged app (DEC-75), in a temp world built like E-APPLIST's (main pushed to
   a bare upstream, an epic, two work units and a task in their own worktrees, a committed roster, the real router
   scripts and the real keel). The macOS dialog is answered inside the test run by Playwright's hold on the main
   process; the app gains no switch that confirms for it. Steps: open a work unit's screen, read its badges and its
   code-changes page; Sign off… then Merge…, the item leaves on the mr note and then on the merge; Merge task…;
-  Commit… for a staged rule file with a typed message; a refused confirm runs nothing; a run's words appear while it runs, and a run that would prompt fails at once and offers Run in Terminal…; Sign off the epic… with a
+  Commit… for a staged rule file with a typed message; a refused confirm runs nothing; a run's words appear while it runs, and a run that would prompt fails at once and its line, offered in the app's terminal, runs there on Return; a
+  command typed in the terminal runs in the item's folder; a link of another scheme opens nothing and an https link
+  opens after its dialog; Sign off the epic… with a
   review waiver (typed reason, typed code), Merge into main…, Push…, and "main not pushed" leaves. A keel-check twin
   (node --test) drives the same world through the main part. Run by the worker in its worktree and by the owner by
   hand; the packaged build (real dialog, real banner, a touch key if the owner adds one) is the owner's live check at
   the close.
 distillation-plan:
-  - "docs/local-app.html (T1, rule-bearing, the owner's keel mr commit): A4 as built - screen 3, the code-changes page, the run path and its value checks, the buttons, the waiver steps, key signing; the hand-off table's Push… and Merge task… built; the 'Not designed' paragraph removed."
+  - "docs/local-app.html (T1, rule-bearing, the owner's keel mr commit): A4 as built - screen 3, the code-changes page, the run path and its value checks, the buttons, the waiver steps, key signing, the terminal window and the link rule; its 'Three rules' and 'Closed to workers' rewritten for the terminal; the hand-off table's Push… and Merge task… built; the 'Not designed' paragraph removed."
   - "docs/architecture.html (T1, rule-bearing): the two new keel reads (K1, K5)."
-  - "docs/decisions/workflow-gates.html: DEC-70 amended by the owner's answers to open questions 1 and 2 (Push…, the gate with no receipt); docs/decisions/app.html: one record for the run path, the waiver steps and key signing (next free DEC-83)."
-  - "docs/use-cases/app.yaml UC-APP-3, UC-APP-4, UC-APP-5 new, with use-cases-index.yaml; docs/use-cases/workflow.yaml UC-GATE-2 and UC-MR-2 amended."
+  - "docs/decisions/workflow-gates.html: DEC-70 amended by the owner's answers to open questions 1, 2 and 7 (Push…, the gate with no receipt, the app's terminal and links); docs/decisions/app.html: one record for the run path, the waiver steps and key signing, one for the terminal window and the link rule (next free DEC-83)."
+  - "docs/use-cases/app.yaml UC-APP-3 to UC-APP-6 new, with use-cases-index.yaml; docs/use-cases/workflow.yaml UC-GATE-2 and UC-MR-2 amended."
   - "docs/backlog/local-app.yaml: A4 closed, done by E-APPSIGN; A11's two items closed; anything left placed on a row; backlog-index.yaml."
 open-questions:
   - "May the app push? Yes: Push… sends main to its upstream on your confirm, and DEC-70's 'never a push' becomes 'never on its own'. The hand-off table already planned it; if git needs a password the push fails with git's words and Terminal still works. Other options: show the line only; push the epics and tags too."
   - "May the app run the gate to show which check is red? Yes, only with --no-receipt, which writes nothing: DEC-70's 'never runs keel verify-dod' becomes 'never a run that writes evidence'. Without it the screen can show only the notes, not why a sign-off would be refused."
-  - "Signing with a key from the app? Yes for a security key you touch; a passphrase key signs in Terminal. Your username keeps signing as today until you add a key. A passphrase typed into the app would pass through a window a worker's text reaches."
+  - "Signing with a key from the app? From the buttons, a security key you touch; a passphrase key signs in a terminal, the app's (W4) or macOS Terminal, where you type the passphrase. Your username keeps signing as today until you add a key."
   - "How does a review waiver work from the app? As in Terminal: you type the reason, keel shows the waiver and a code, you type the code. The app never reads the code out of keel's words, so the waiver is read by you, not by the app."
   - "Which archived result does an epic's sign-off attest when its folder holds several? The one you choose among those keel doc-roles names as this epic's result; the app never guesses. Option: the newest by date."
   - "Do the window's tests and the epic test join keel check (DEC-82)? No, backlog L6 stays its own row: every rule that guards a sign-off lives in the main part, whose tests run on every check. Option: take L6 into this epic."
-  - "Can the app run other commands, or open other links? No (the owner's comment of 2026-11-29): it runs only the buttons this plan lists and its existing reads; there is no command box. It opens only pages it writes from git in its own folder (the committed docs copy, the code-changes page) in your browser, where links between those docs work; keel:// only moves the window's focus; a link or path a worker wrote is shown as text, never opened. A new command is a new button, planned and approved by you (a DEC-70 change), never a field you or a worker fill."
-  - "What about a long run, or one that asks for input? (the owner's comment of 2026-11-29) You follow it under its item: its words stream in live, as text, with the time it has run; the item and its button say running; one run per project, no timeout; quitting the app during a run asks first. You can stop it: Stop… asks once, then interrupts it as Ctrl-C would; a merge stopped half-way leaves git mid-merge and the item says so. Nothing is typed into the app: the run gets no input and git's and ssh's prompts are off, so a run that needs a passphrase, a password or a key's PIN fails at once with its words and offers Run in Terminal…, which opens a Terminal window on the same checked line in its folder, where you follow and type. A key you touch needs no typing: its request shows live. Options: an input box in the app (rejected: your secret would pass through a window a worker's text reaches); no Stop (a stuck run then holds the project until you quit)."
+  - "Can the app run other commands, or open other links? Yes, by the owner's ruling of 2026-11-29 ('Yes, it should be able to'; first answer 'No' withdrawn): in the app's own terminal window (W4), any command he types, in an item's folder; links he clicks open in his browser after a dialog shows the full address, and a link that would start another program (any scheme but http, https and the app's own pages) stays text. The security line moves rather than goes: only the terminal window reaches a shell; the main window, which shows workers' text, still names items only and sends no command, path or text. DEC-70 is amended: the app runs your buttons and your terminal, never a command of its own. Options: macOS Terminal opened in the item's folder instead (nothing new in the app can run a command; you leave the app); no terminal (this plan's first answer)."
+  - "So we will have an internal terminal? (the owner's comment of 2026-11-29) Yes: a terminal window inside the app (W4), xterm.js over a pseudo-terminal the main part holds (node-pty, a native package built for Electron), on your login shell and PATH. It opens in the folder of the item you open it from, or the project's main folder. It is a window of its own, not a panel of the main window, so the window that draws workers' text never holds a shell. Option: a panel in the main window (rejected: a flaw in drawing a worker's text would then reach a shell)."
+  - "What about a long run, or one that asks for input? (the owner's comment of 2026-11-29) You follow a button's run under its item: its words stream in live, as text, with the time it has run; the item and its button say running; one run per project, no timeout; quitting the app during a run asks first. Stop… asks once, then interrupts it as Ctrl-C would; a merge stopped half-way leaves git mid-merge and the item says so. A button's run takes no input (git's and ssh's prompts off): one that needs a passphrase, a password or a key's PIN fails at once and offers its same checked line in the app's terminal (W4), typed there for you to press Return, where you type what it asks. A key you touch needs no typing: its request shows live. Option: no Stop (a stuck run then holds the project until you quit)."
   - "Does the app get a test switch that confirms for it? No: the epic test answers the dialog through Playwright's hold on the main process; the packaged app has nothing that skips your confirm."
   - "Which of A11's open ends does this epic take? Two, in the code W3 changes: a tool path checked link by link, and a left job's pipe read to its end. The rest stay on A11."
 details:
@@ -154,14 +188,15 @@ details:
     - "app/src/main/reader/git.ts: cr verdict and counts parsed; dod notes listed, never read; items.ts:88-121 the sign and merge states."
     - "app/src/main/tools.ts:27-59: the tool trust check, one symlink hop (A11's chain item)."
     - "app/src/main/index.ts: the only electron import (guard test test/unit/guards.test.ts:108); window locked down; two folder/file dialogs; keel:// moves focus only (alerter/link.ts)."
-    - "app/e2e/world.ts and applist.e2e.spec.ts: the temp world W4 extends; step 8 today writes cr and mr notes by hand; test/integration/e2e-world.test.ts its keel-check twin."
+    - "app/e2e/world.ts and applist.e2e.spec.ts: the temp world W5 extends; step 8 today writes cr and mr notes by hand; test/integration/e2e-world.test.ts its keel-check twin."
   keel-as-built:
     - "src/mr.rs: confirm (578), commit (552: git commit with the Reviewed-By trailer), sign via ssh-keygen -Y sign with stdin piped (409-428): a security key's touch needs no terminal, a passphrase prompt does."
     - "src/main.rs:848 doc-roles, 877-878 mr dispatch; verify-dod --no-receipt exists (K2, E-KEELFIX)."
   security:
     - "Only the owner starts a run: a button in the window and a confirm in a main-part macOS dialog; no port, no web server; keel:// only moves the window's focus; the router and the workers have no request that runs anything."
     - "The window names an item and a kind, never a line, a path or a commit; the main part re-reads and checks every value from git and rebuilds the line; a moved tip redraws the item and runs nothing."
-    - "Nothing else runs or opens: no command box; the app opens only pages it writes from git in its own folder; a worker's link or path is text. A run takes no input: a passphrase, password or PIN is typed only in Terminal (Run in Terminal…), never in the app."
+    - "The terminal window (W4, the owner's ruling) is the one place the app runs what you type. It is its own BrowserWindow: only its frame may send keystrokes, only to its own shell; the main window, which draws workers' text, keeps a bridge that takes no command, path or text. The shell starts in a folder the main part checked. A button's line offered there is typed, not run, until you press Return. Escape sequences that act outside the terminal (clipboard writes, OSC 52) are off."
+    - "Links: http and https open in the browser only after a dialog shows the full address; a file link only inside the app's own folder; every other scheme (one that could start another program) stays text. keel:// still only moves the window's focus."
     - "Free text is the owner's only: the commit message and the waiver reason start empty, are typed by him and never start with -; nothing a worker wrote is pre-filled."
     - "The workers' deny list (keel mr, git push, DEC-46 point 10) and the sandbox (Apple Events off) are unchanged; this epic gives a session no new way to the app."
     - "Unchanged limit, DEC-48 item 4: the username tier is a name, not a signature; a same-user process past the deny list can already run keel mr confirm itself. The app adds no new path; a touch key closes it."
@@ -170,8 +205,10 @@ details:
     - "Git hooks run during the app's merges, commits and pushes call keel by PATH (the login PATH), not the app's set keel; the dialog names both when they differ."
     - "A merge into main runs keel check (about a minute) and a push runs it again: no timeout, one run per project, the button shows it running."
     - "The waiver and key steps are the least tested by the epic test; the owner's live check covers the real dialog and a touch key."
-    - "DEC-70 changes (open questions 1, 2) are the owner's to rule before W3; on 'no', Push… stays a line shown as text and the badges come from the notes alone."
+    - "The terminal is the first place the app turns typed text into a command (DEC-70's largest change): a flaw in the terminal window's drawing (xterm.js and the escape sequences it reads, often a worker's bytes from git log or a diff) is a flaw next to a shell. Mitigations: its own window and frame check, the clipboard sequence off, xterm.js pinned and watched like Electron. A same-user process past the deny list could already run any command (DEC-48), so this adds no power a worker lacks; it adds a new surface."
+    - "node-pty is a native package: it must be rebuilt for each Electron upgrade (Forge's rebuild), it needs a compiler at pnpm install, and keel check installs nothing, so the main part's terminal code sits behind an injected interface and the real pty is tested only by the epic test and the live check (DEC-73, DEC-78)."
+    - "DEC-70 changes (open questions 1, 2, 7) are the owner's to rule before W3; on 'no', Push… stays a line shown as text and the badges come from the notes alone."
   test-layers:
     unit: "Each WU: the new functions (JSON shape, path matching, escaping, value checks, line builder), node --test or cargo test, in keel check."
-    integration: "Each WU's contract at its boundary: keel on temp repos (W1); the main part's requests and runs with the real keel on temp repos (W2, W3); all in keel check (DEC-82)."
-    e2e: "W4's Playwright epic test, by hand (DEC-75), with its keel-check twin; the packaged live check by the owner."
+    integration: "Each WU's contract at its boundary: keel on temp repos (W1); the main part's requests and runs with the real keel on temp repos (W2, W3); the terminal's sender, folder and link rules with an injected pty (W4); all in keel check (DEC-82)."
+    e2e: "W5's Playwright epic test, by hand (DEC-75), with its keel-check twin; the packaged live check by the owner."

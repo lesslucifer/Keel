@@ -24,25 +24,25 @@
   <tbody>
     <tr><td>A work unit waits for your sign-off</td><td>You type it in its folder</td><td>Sign off…, then Merge…, on its item</td></tr>
     <tr><td>You read the code first</td><td>A terminal, or a worker's folder in your editor</td><td>Code changes: one page in your browser</td></tr>
-    <tr><td>A sign-off is refused</td><td>You run the gate and read its lines</td><td>The work unit's screen shows the red check</td></tr>
+    <tr><td>A sign-off is refused</td><td>You run the gate</td><td>Its screen shows the red check</td></tr>
     <tr><td>A rule-file commit waits</td><td>You paste the staged line</td><td>Commit… lists the rule files and takes your message</td></tr>
     <tr><td>An epic is done</td><td>You find its result, type the sign-off, merge, push</td><td>Sign off the epic…, Merge into main…, Push…</td></tr>
+    <tr><td>You need any other command</td><td>You find the folder in Terminal</td><td>The app's terminal opens in the item's folder</td></tr>
   </tbody>
 </table>
 
 <h2 id="example">Example: you sign a work unit</h2>
 <ol data-c="example">
-  <li>Its item says "Result to sign". On its screen you read the result and Code changes.</li>
-  <li>You click Sign off…. A macOS dialog shows the folder and the full line.</li>
-  <li>You confirm. Keel's words appear under the item.</li>
-  <li>You click Merge… and confirm. The item leaves.</li>
+  <li>On the item's screen you read the result and Code changes.</li>
+  <li>Sign off… shows the folder and full line in a macOS dialog.</li>
+  <li>You confirm; keel's words appear.</li>
+  <li>Merge…, confirm; the item leaves.</li>
 </ol>
 
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>The line</td><td>The exact command the app runs; it works pasted in Terminal too.</td></tr>
-    <tr><td>Badge</td><td>One machine check (gate, tests, review) as a word on a pill.</td></tr>
+    <tr><td>The line</td><td>The exact command a button runs; it works typed in any terminal.</td></tr>
   </tbody>
 </table>
 
@@ -52,24 +52,26 @@
 flowchart LR
   W1["W1 Keel's two reads"] --> W2["W2 One work unit, to read"]
   W2 --> W3["W3 Your commands"]
-  W3 --> W4["W4 Epic test and close"]
+  W3 --> W4["W4 Your terminal and links"]
+  W4 --> W5["W5 Epic test and close"]
 </pre>
 <div class="caption">An arrow means "starts after".</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Keel's two reads</td><td>The gate's checks as data, writing nothing; the rule files among staged files.</td><td>Facts the app shows, from keel itself.</td><td>—</td></tr>
-    <tr><td>W2 · One work unit, to read</td><td>Its screen: actions, badges, history, docs. The code-changes page. "What changed" on a doc.</td><td>Everything you read before signing, in one place.</td><td>W1</td></tr>
+    <tr><td>W1 · Keel's two reads</td><td>The gate's checks as data, writing nothing; the rule files among staged files.</td><td>Facts from keel itself.</td><td>—</td></tr>
+    <tr><td>W2 · One work unit, to read</td><td>Its screen: actions, checks, history, docs. The code-changes page. "What changed" on a doc.</td><td>All you read before signing.</td><td>W1</td></tr>
     <tr><td>W3 · Your commands</td><td>Sign off and merge (work unit, epic, task), Commit…, Push…, each behind your confirm; the waiver steps; a key you touch signs.</td><td>No more typing your commands.</td><td>W2</td></tr>
-    <tr><td>W4 · Epic test and close</td><td>The whole flow tested on a scratch project; your live check; the docs.</td><td>Proof it works.</td><td>W3</td></tr>
+    <tr><td>W4 · Your terminal and links</td><td>A terminal window in the app, opened in an item's folder; links open in your browser after you see them.</td><td>Any command, any link, from the app.</td><td>W3</td></tr>
+    <tr><td>W5 · Epic test and close</td><td>The whole flow tested; your live check; the docs.</td><td>Proof it works.</td><td>W4</td></tr>
   </tbody>
 </table>
 
 <h2 id="yours">How the sign-off stays yours</h2>
 <ul data-c="yours">
   <li>Only your click and your confirm start a run; workers have no way to ask.</li>
-  <li>The app re-reads every value from git and rebuilds the line. If the tip moved, nothing runs.</li>
+  <li>Every value is re-read from git; if the tip moved, nothing runs.</li>
   <li>A commit message or waiver reason is typed by you, never filled from a worker's text.</li>
   <li>Unchanged: your username is a name, not a signature. A key you touch makes it one.</li>
 </ul>
@@ -80,20 +82,19 @@ flowchart LR
   <tbody>
     <tr><td>1</td><td>May the app push?</td><td><b>Yes, main, on your confirm.</b> The rule becomes "never on its own".</td></tr>
     <tr><td>2</td><td>May it run the gate to show the red check?</td><td><b>Yes, the no-receipt run only.</b> It writes nothing.</td></tr>
-    <tr><td>3</td><td>Sign with a key from the app?</td><td><b>A key you touch, yes; a passphrase key in Terminal.</b> A passphrase should never pass through the app.</td></tr>
+    <tr><td>3</td><td>Sign with a key from the app?</td><td><b>A key you touch, from the buttons.</b> A passphrase key signs in a terminal, where you type.</td></tr>
     <tr><td>4</td><td>A review waiver?</td><td><b>As in Terminal:</b> you type the reason, then the code keel shows you.</td></tr>
-    <tr><td>5</td><td>An epic with several archived results?</td><td><b>You choose.</b> The app never guesses what you attest.</td></tr>
-    <tr><td>6</td><td>Window tests in every check?</td><td><b>Not here</b> (row L6). Every rule guarding a sign-off is tested on every check.</td></tr>
-    <tr><td>7</td><td>Can it run other commands, or open other links?</td><td><b>No.</b> Only these buttons. It opens only pages it makes from git; a worker's link stays text. A new command is a new button you approve.</td></tr>
-    <tr><td>8</td><td>A long run, or one that asks for input?</td><td><b>You watch its words live, and can stop it.</b> A run needing a passphrase or password fails at once and offers Run in Terminal….</td></tr>
+    <tr><td>5</td><td>An epic with several archived results?</td><td><b>You choose;</b> the app never guesses.</td></tr>
+    <tr><td>6</td><td>Window tests in every check?</td><td><b>Not here</b> (row L6); the sign-off's rules are.</td></tr>
+    <tr><td>7</td><td>Can it run other commands, or open other links?</td><td><b>Yes (your ruling), in the app's terminal window:</b> any command you type. Only that window reaches a shell, never the main one. A link opens after you see its address; one that starts another program stays text.</td></tr>
+    <tr><td>8</td><td>A long run, or one that asks for input?</td><td><b>You watch its words live, and can stop it.</b> A run needing typing offers to rerun its line in the app's terminal.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>You sign, merge, commit a rule file and push, all from the app.</li>
-  <li>Each run is exactly the line its dialog showed.</li>
-  <li>Nothing runs unconfirmed.</li>
+  <li>You sign, merge, commit a rule file, push and run any command, all from the app.</li>
+  <li>Each button runs exactly the line you confirmed.</li>
   <li>The epic test passes, and so does your live check.</li>
 </ul>
 
@@ -101,7 +102,6 @@ flowchart LR
 <ul data-c="not">
   <li>The epics and fleet screens, Attach, many projects (E-APPFLEET).</li>
 </ul>
-<p>For agents: the data file holds the rest.</p>
 
   </main>
   <script type="module">
