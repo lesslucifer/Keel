@@ -80,10 +80,14 @@ order:
       R39, R41, R44 - R48, R51, R52, R54 - R58, R60 (R23 and R53 done by E-WSANDBOX.W5; R40 ran in W1 and R42 is
       ruled out at the E-WSANDBOX close; R59 and R61 fixed at that close). R20 and R29 close with the owner's
       post-merge install (epic plan details.close-steps-w7); R47's L3 is wanted soon.
+  - rank: in progress
+    epic: E-MODSPLIT · split the long source files
+    status: "planned 2026-11-29 (the owner's goal: long source file modularization); the plan awaits the owner's confirmation"
+    rows: "B48 (router.rs, verify_dod.rs), and by the plan's proposal tests/suite/mr.rs, tests/suite/cli.rs, src/notes.rs and src/verify_doc.rs"
   - rank: 3
     epic: keel check under 30 s (follow-up to E-CHECKFAST)
     status: proposed by the owner's ruling of 2026-11-29; the owner orders it
-    rows: "B46 (the Rust stage at about 59 s); B47 (E-CHECKFAST's waived review nits) and B48 (the router.rs and verify_dod.rs split) may go with it"
+    rows: "B46 (the Rust stage at about 59 s); B47 (E-CHECKFAST's waived review nits) may go with it; B48 went to E-MODSPLIT"
   - rank: none
     epic: E-CHECKFAST · keel check under 30 s
     status: "closed 2026-11-29 with its e2e layer waived and its goal missed: keel check 104.3 to 59.4 s (median of 3, every cache cleared, the owner's shell); every test still runs on every check (DEC-82)"

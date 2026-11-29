@@ -1,0 +1,156 @@
+artifact: epic-plan
+status: ready
+id: E-MODSPLIT
+title: "Split the long source files into topic modules, with no test dropped and no behaviour changed"
+date: "2026-11-29"
+page: 2026-11-29-e-modsplit-plan.html
+intent: >-
+  Six source files are too long to read or review: tests/suite/router.rs (6,880 lines, 133 tests), the gate's tests
+  tests/suite/verify_dod.rs (2,827), the sign-off tests tests/suite/mr.rs (1,694), the CLI tests tests/suite/cli.rs
+  (1,638), and in the product src/notes.rs (2,068) and src/verify_doc.rs (2,211). Each mixes several topics, so a
+  reviewer must page through unrelated tests or code to judge one change, and a helper is found only by searching.
+  Backlog B48 (owner ruling 2026-11-29) asked for the two biggest test files; the owner's goal of 2026-11-29 ("init
+  the epic for long source code file modularization") covers long source files in general. After this epic each of
+  the six is a folder (or a set of files) by topic, every test still runs on every check (DEC-82) with its text
+  unchanged, and the product behaves exactly as before.
+owner-changes:
+  - {when: "You or a reviewer open the router's tests", today: "One file of 6,880 lines and 133 tests on ten topics", after: "A folder of topic files (guard, launcher, watch, watchdog, worktrees ...), each under about 1,000 lines"}
+  - {when: "A WU changes one topic's tests", today: "The diff sits in a file that also holds every other topic", after: "The diff sits in that topic's file; the review reads that file"}
+  - {when: "A test needs a helper", today: "Search a long file; the same helper is copied into several files", after: "Each folder's shared module holds its helpers; byte-identical copies among the split files live once, in tests/common (if you pick it, decision 3)"}
+  - {when: "You read how keel writes notes", today: "src/notes.rs mixes note shapes, note reads, diff ranges, doc tiers and the writers in 2,068 lines", after: "One file per job; keel behaves the same, byte for byte"}
+  - {when: "A split lands", today: "Nothing proves a move dropped no test", after: "The result shows the test list before and after: same tests, same text, plus one marker per new file"}
+use-cases:
+  - "None: a process epic. No UC-* contract changes; keel's behaviour, output and files are unchanged."
+expected:
+  - "At the epic tip, `cargo test -- --list` lists every test the base 3e4d3bf9 lists (715: 178 in the keel binary, 537 in the suite), under its new module path, plus one compiled_file marker per new suite file; nothing else added or lost."
+  - "Every moved test function's text is byte-equal to its text at the base, by name within its old file (a scratch script's output in each WU result)."
+  - "No file in scope is left over about 1,000 lines; a WU result names any new file over it, with why."
+  - "keel check is green at every WU tip; keel's output on the existing e2e fixtures is unchanged because no test changed and all pass."
+  - "`git blame -C` on a moved line names the commit that wrote it, not the split commit (each move is one commit holding only that move)."
+non-goals:
+  - "Changing any test's body, name or assertions, or merging tests (B48's rule). The only test edits allowed are W3's source guards, so they read the new files (details.src-guards)."
+  - "Any behaviour change in src/: no new flag, message, output or file."
+  - "The files under the threshold, the rule-bearing scripts and the app (details.out-of-scope)."
+  - "Making keel check faster (backlog B46); the split neither adds nor removes work."
+  - "Copied helpers outside the four split test files (path_with_keel has 7 copies, git 5); a new backlog row takes them if decision 3 is yes."
+wu-summaries:
+  - wu: E-MODSPLIT.W1
+    wu-summary: >-
+      Split tests/suite/router.rs into the folder tests/suite/router/: a mod.rs with the shared helpers and one file
+      per topic (details.layout.W1 is the starting proposal; the W1 plan fixes it). One commit holds only the move.
+      The three rule-bearing scripts whose comments name tests/suite/router.rs get one comment-only commit staged
+      for the owner (decision 5).
+    wu-maps-to: "Backlog B48 (router.rs); the owner's goal of 2026-11-29."
+    wu-expected: >-
+      Integration: the router folder's files, counted by the rust adapter: 133 tests plus one compiled_file marker
+      per file, each test's text byte-equal to the base (the scratch script's output in the result); keel check
+      green. Unit: waived, no product code. Evidence: `cargo test --test suite -- --list` at the base and the tip,
+      router:: names compared after the module path is stripped.
+    wu-deps: none
+  - wu: E-MODSPLIT.W2
+    wu-summary: >-
+      Split the gate's, the sign-off's and the CLI's tests (tests/suite/verify_dod.rs, mr.rs, cli.rs) into folders
+      of topic modules the same way (details.layout.W2). The two paths other files call, crate::verify_dod's
+      short_hash_len and grow_past_2_14 (from mr.rs) and crate::cli's cp_shim and files_of (from wtcopy_e2e.rs),
+      keep working through a re-export, so no caller's text changes. If decision 3 is yes, a later commit moves
+      the byte-identical helper copies among the four split files into tests/common.
+    wu-maps-to: "Backlog B48 (verify_dod.rs); the owner's goal of 2026-11-29 (mr.rs and cli.rs, decision 2)."
+    wu-expected: >-
+      Integration: the three folders' files: 75 + 45 + 64 tests plus one marker per file, each test byte-equal to
+      the base; keel check green. Unit: waived, no product code. Evidence: the list compare and the body compare as
+      in W1, per old file.
+    wu-deps: none
+  - wu: E-MODSPLIT.W3
+    wu-summary: >-
+      Split the product files src/notes.rs (1,441 lines of code on five jobs: note shapes, note reads, diff ranges
+      and the target grammar, doc tiers and archives, the writers) and src/verify_doc.rs (873 lines of code: the
+      page scanner, the data-file checks, the pairs; 1,338 lines of unit tests) by job, with no behaviour change.
+      Five tests read src/ as one flat folder (details.src-guards); the W3 plan picks flat sibling files or a folder
+      with those guards taught to read it, and each guard still refuses a planted line in a new file (a scratch run,
+      in the result).
+    wu-maps-to: "The owner's goal of 2026-11-29 (product code, decision 1)."
+    wu-expected: >-
+      Unit: the moved unit tests, counted in the new files: 31 (notes) + 58 (verify_doc), byte-equal to the base.
+      Integration: the guard tests W3 widens, if any, else waived (no behaviour change; the suite runs unchanged).
+      keel check green; the 178 binary tests and 537 suite tests still listed.
+    wu-deps: [E-MODSPLIT.W2]
+e2e-plan: >-
+  Waived, the intent stated here: the epic adds no flow and changes no behaviour, so a new end-to-end test would
+  prove nothing the unchanged suite does not. The proof is that every existing test, the e2e ones included
+  (router's epic_e2e_router_drives_a_granted_worker..., the *_e2e.rs files), runs unchanged and green at the epic
+  tip, and that the epic tip's test list equals the base's plus the new markers (decision 4).
+distillation-plan:
+  - "docs/decisions/workflow-gates.html: one record (the next free DEC id, DEC-83 today) - a long file is split by topic into modules; a split moves tests without changing them and proves it by the test list and the body compare; each move is one commit so git blame -C follows it."
+  - "docs/decisions/decisions-index.yaml: the record's row and next-free."
+  - "docs/backlog/e-seed-v2.yaml: B48 closed by E-MODSPLIT; a new row for the copied helpers outside the split files if decision 3 is yes."
+  - "docs/backlog/backlog-index.yaml: E-MODSPLIT's order row closed."
+open-questions:
+  - "1. Split product code in this epic? Yes, W3: src/notes.rs and src/verify_doc.rs, behaviour unchanged. The alternative is tests only (B48 as written), product code later."
+  - "2. Take mr.rs and cli.rs with verify_dod.rs in W2? Yes: both are over 1,500 lines and mix topics; the alternative is B48's two files only."
+  - "3. Merge copied helpers? Yes, but only byte-identical copies among the four split test files, into tests/common, in a commit after the move; tests stay byte-equal. The alternative is a pure move and a backlog row."
+  - "4. Waive the epic's end-to-end layer? Yes: nothing behaves differently; the equal test lists and the green suite are the proof."
+  - "5. Update the stale comments in the three rule-bearing router scripts? Yes, one comment-only commit you sign with keel mr commit; the alternative is leaving them naming a file that no longer exists."
+details:
+  base: "3e4d3bf9 (main = epic/E-MODSPLIT at planning)"
+  threshold: >-
+    In scope: a source file over 1,500 lines that mixes topics. Out: a file under it, a file on one topic, a
+    generated file, a rule-bearing file. Target: each new file under about 1,000 lines.
+  survey:
+    tests/suite/router.rs: "6,880 lines, 133 tests: the router guard and settings, the launcher (spawn, policy, argv, modes, sandbox, pnpm homes), the file guard, the owner-action watch and PUSHED probe, the watchdog session and facts, the update log ticks, worktree add/remove and prune, resume/status/reuse, the YAML override checklists, the router text checks, two e2e flows. IN (W1)."
+    app/pnpm-lock.yaml: "3,627 lines, generated by pnpm. OUT: generated."
+    tests/suite/verify_dod.rs: "2,827 lines, 75 tests: the gate's checks 1-8 red and green, bare tips and prefixes, the epic walk and hooks, the doc note and T3 archives, review waivers, the review schedule and fix-PASS, back-merges, no-receipt/args/help, git's short hashes, the per-level schedules. IN (W2)."
+    src/verify_doc.rs: "2,211 lines: 873 code (the HTML tag scanner, links, labels and caps; the data-file field checks; the pairs) and 1,338 unit tests (58). IN (W3)."
+    src/notes.rs: "2,068 lines: 1,441 code (note shapes, note reads and prefetch, the target grammar and own diffs, globs/tiers/archives, the test/doc/cr writers) and 627 unit tests (31). IN (W3)."
+    tests/suite/mr.rs: "1,694 lines, 45 tests: the sign-off, the roster, the report search, waivers at sign-off, the checkout safety checks, the github-tier removal. IN (W2, decision 2)."
+    tests/suite/cli.rs: "1,638 lines, 64 tests: the check cache, hooks install, git env stripping, the commit hooks' rules, worktree copy. IN (W2, decision 2)."
+    src/review.rs: "1,577 lines: 750 code on one topic (the review schedule) and 827 unit tests. OUT: one topic; a split would only move its tests."
+    src/mr.rs: "1,362 lines: 1,019 code on one topic (the sign-off and roster), 343 tests. OUT: under the threshold, one topic."
+    tests/suite/init.rs: "1,249 lines, 31 tests on keel init and the shipped skills. OUT: under the threshold."
+    src/main.rs: "1,232 lines: 891 code (config, git helpers, hook texts, pre-commit, verify-doc, dispatch), 341 tests. OUT: under the threshold; a later epic may take it."
+    tests/suite/router_app.rs: "1,153 lines, 22 tests on scripts/router-app.sh. OUT: under the threshold, one topic."
+    scripts/router-worker.sh: "1,142 lines, the launcher. OUT: rule-bearing (every commit needs your signature), and splitting a shell script adds sourced paths the guard and settings would have to admit."
+    tests/suite/notify_owner.rs: "907 lines. OUT: under the threshold."
+    app: "No file over 600 lines (largest app/eslint-rules/classes.js, 564). OUT."
+    scripts/notify-owner.py: "515 lines, rule-bearing. OUT."
+  baseline-test-list:
+    command: "cargo test -q -- --list at 3e4d3bf9"
+    total: 715
+    keel-binary: 178
+    suite: 537
+    per-file: {router: "134 = 133 + 1 marker", verify_dod: "76 = 75 + 1", mr: "46 = 45 + 1", cli: "65 = 64 + 1", "src notes": 31, "src verify_doc": 58}
+  evidence-per-wu: >-
+    (1) `cargo test --test suite -- --list` (W3 also `--bin keel`) at the WU base and tip: after stripping the
+    module path, the moved file's test names equal the base's, plus one compiled_file per new file. (2) A scratch
+    script (not committed) extracts each `#[test]` function by name from the old file at the base and from the new
+    files at the tip and compares the text; output in the result data. (3) keel check green. (4) The test note's
+    integration layer names the new files; the rust adapter counts them.
+  layout:
+    W1: "tests/suite/router/: mod.rs (root, the guard helpers, consts), fixture.rs (Launcher, stub claude, sleep shim, Stepped, Watcher), guard.rs, launcher.rs, sandbox.rs (pnpm homes, sandbox), file_guard.rs, watch.rs, watchdog.rs, update_log.rs, worktree.rs (add, remove, prune, scratch helper), resume.rs (resume, status, reuse), overrides.rs, rule_text.rs, e2e.rs. A proposal; the W1 plan fixes it."
+    W2: "tests/suite/verify_dod/: mod.rs (fixture), gate.rs, walk_hooks.rs, doc_note.rs, waiver.rs, schedule.rs, levels.rs, back_merge.rs, surface.rs (no-receipt, args, help), short_hash.rs. tests/suite/mr/: mod.rs, sign_off.rs, roster.rs, report.rs, waiver.rs, checkout.rs. tests/suite/cli/: mod.rs, check_cache.rs, hooks.rs, git_env.rs, commit_rules.rs, worktree_copy.rs."
+    W3: "src/notes: shapes, read, range, docs, write; src/verify_doc: page, data, pair, with the unit tests split along. Flat sibling files or folders: the W3 plan's choice (details.src-guards)."
+  suite-rules:
+    - "Every new file under tests/suite/ calls compiled!(), or layout::the_suite_is_the_only_test_program fails naming it."
+    - "tests/suite/main.rs keeps `mod router;` etc.; a folder with mod.rs takes the old file's place, so main.rs does not change."
+    - "The app stage of keel check excludes tests/suite/ and tests/common/, so W1 and W2 rerun only the rust stage."
+  src-guards:
+    - "src/help.rs: SOURCES include_str!s each module file by name; DISPATCHERS and NOT_COMMANDS name notes.rs and verify_doc.rs lines."
+    - "tests/suite/cli.rs the_target_grammar_is_written_once_in_notes: reads src/*.rs flat, skips notes.rs."
+    - "tests/suite/cli.rs every_keel_spawn_strips_gits_env: raw_spawns walks folders, so it keeps working."
+    - "tests/suite/init.rs (the bare-skill-name test, line 334): read_to_string on every entry of src/; a folder there makes it panic."
+    - "src/notes.rs only_store_and_store_all_write_notes: reads src/*.rs flat and src/notes.rs by name."
+  stale-path-mentions:
+    rule-bearing: "scripts/router-guard.jq (lines 13, 34), scripts/router-worker.sh (78, 81), scripts/router-inbox.sh (18) name tests/suite/router.rs: one comment-only commit, staged for the owner (decision 5)."
+    other: "src/help.rs line 8 names tests/suite/verify_dod.rs; tests/suite/mr.rs line 987 names it; tests/suite/cli.rs lines 517 and 537 name src/notes.rs. Comments and a message: updated by the WU that moves the file (cli.rs line 537 is an assert message inside a test, so it changes only if W3 moves the target grammar out of notes.rs, which the W3 plan should avoid)."
+  risks:
+    merge-conflicts: >-
+      An open branch that edits a split file must redo its edit by hand in the new file. Today only stale branches
+      touch them (wu/E-LOOPBIND/w1-local-bind, 2026-11-15; wu/E-GHFLOW2/w5-tryit, 2026-11-16, the GitHub flow
+      reverted); epic/E-WSANDBOX-CFG touches only .keel/config.toml. Mitigation: no other epic that edits these
+      files (B46's, E-GATEFIX) starts until the WU that moves them merges; each WU is a move, so it lands fast.
+    git-blame: >-
+      A move resets plain git blame to the split commit. Each move is one commit holding only the move (the old
+      file deleted, the new files added), so git blame -C follows each line to the commit that wrote it; any
+      tidy-up is a later commit.
+    review: "A 6,880-line move cannot be read line by line; the body compare does that check, and the reviewer judges the module borders, the shared helpers and the re-exports."
+    silent-drop: "A file left out of the build is caught by the layout guard; a test left out of a file is caught by the list compare."
+  branches: {W1: "wu/E-MODSPLIT/w1-router-tests", W2: "wu/E-MODSPLIT/w2-gate-tests", W3: "wu/E-MODSPLIT/w3-src-split"}
