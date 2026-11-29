@@ -155,16 +155,27 @@ Only when merged, clean and no process runs in it; keep the branch (its notes
 live on it). Where the launcher has the mode, the router runs
 `<launcher> worktree remove <branch>` once the worker is stopped: it checks
 merged, clean and no listed session, keeps the branch, and deletes git-ignored
-files with the worktree, so a worker first copies `docs/.archive/` out (the
-copy and compare lines below). Otherwise a worker runs all of it:
+files with the worktree, `docs/.archive/` included: archived docs need no copy
+(owner, 2026-11-29). Otherwise a worker runs all of it:
 ```sh
 cd $M && b=$(git -C <Repo>-<slug> branch --show-current) && git -C $MAIN merge-base --is-ancestor $b epic/$E && echo merged   # main for an epic
 git -C $M/<Repo>-<slug> status --short | wc -l                                  # 0
 ps -axo pid,command | grep '<Repo>-<slug>' | grep -v grep                        # nothing (but the checker's own shell if its command names the path)
-mkdir -p $MAIN/docs/.archive && cp -Rn $M/<Repo>-<slug>/docs/.archive/. $MAIN/docs/.archive/   # git-ignored: lost with the worktree otherwise
-(cd $M/<Repo>-<slug>/docs/.archive && find . -type f) | while read -r f; do cmp -s "$M/<Repo>-<slug>/docs/.archive/$f" "$MAIN/docs/.archive/$f" || echo "DIFF $f"; done
 git -C $MAIN worktree remove $M/<Repo>-<slug> && git -C $MAIN worktree prune
 ```
-`git status --short` does not show git-ignored files and `git worktree remove`
-deletes them without `--force` (checked): copy `docs/.archive/` (ignored in Keel)
-and any other ignored artifact out first, and compare.
+A session in the worktree, uncommitted work, an unmerged branch (`worktree
+remove`) and a busy worker (`stop`) refuse with a reason line and a YAML block:
+`facts`, `checks` (each an `id` and what to `verify`), a `code` and the exact
+`override` line. The router checks each one against the facts and its own reading
+(`git log`, `git status`, the worker's report, `status <name>`), then sends the
+printed line as it is:
+```sh
+<launcher> worktree remove <branch> --override <code> <check-id>...   # REMOVED … override=<code> kinds=<kind,...>
+<launcher> stop <name> --override <code> <check-id>...                # STOPPED … override=<code> kinds=busy
+```
+Override only when every check holds and the action loses nothing; never when a
+router, the watchdog or the owner's session is listed; when a check cannot be
+verified, send the owner the block and ask. A stale code (a fact changed) or ids
+that are not exactly the block's refuse with a fresh block. The main checkout,
+the router's checkout, an unlinked worktree and an unreadable session list
+refuse whatever the override.

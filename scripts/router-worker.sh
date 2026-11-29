@@ -3,11 +3,11 @@
 # hook allows ONLY this script's shapes; every argument is validated here, and the prompt is fixed
 # text, so no untrusted string ever reaches `claude`.
 #   router-worker.sh spawn  <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review]
-#   router-worker.sh stop   <name>
+#   router-worker.sh stop   <name> [--override <code> <check-id>...]
 #   router-worker.sh resume <name>
 #   router-worker.sh status [<name>]
 #   router-worker.sh prune
-#   router-worker.sh worktree add|remove <epic/E | wu/E/slug>
+#   router-worker.sh worktree add|remove <epic/E | wu/E/slug>   (remove: [--override <code> <check-id>...])
 #   router-worker.sh watchdog start|stop <router-name>   (watchdog facts <router-name>: its prompt hook only)
 # No inherited GIT_* reaches the launcher's git or a session it starts (E-ROUTER3.W8 P1: a --bg
 # session takes the launching shell's environment).
@@ -26,7 +26,7 @@
 # router by SendMessage and stays alive idle; a follow-up task is the router's own SendMessage, so
 # the launcher has no mode for it. stop closes an idle worker (`claude stop`, then `claude rm`, which
 # keeps its transcript and its worktree); a worker still busy after about 30s is refused, because
-# `claude stop` cuts its turn; a dead one (any listed state but idle and busy) is stopped at once and
+# `claude stop` cuts its turn, unless an override passes that refusal (E-WTCLEAN); a dead one (any listed state but idle and busy) is stopped at once and
 # its STOPPED line names the state (E-WSANDBOX.W7 C9). prune clears what gone workers and removed
 # worktrees leave: git's record of a worktree whose directory is gone, the brief copies of sessions no
 # longer listed, and launch locks older than 10 minutes; it never deletes a worktree, a branch, a run
@@ -64,9 +64,11 @@
 # .router/runs/.lock-<name> from its live check to its start.
 # worktree add cuts epic/E off main, wu/E/slug off epic/E and a task wu/E/wu_task (three words
 # without _; E-GHREVERT.W1 keep 4) off its WU branch wu/E/wu (an existing branch is used as it is) at
-# <main checkout>-<branch without its prefix, / as ->; worktree remove takes only a clean worktree
-# whose branch is merged into its base and in which no session runs, keeps the branch, and reclaims
-# the worker's pnpm home.
+# <main checkout>-<branch without its prefix, / as ->; worktree remove takes a clean worktree whose
+# branch is merged into its base and in which no session runs, its git-ignored files (docs/.archive/
+# included) going with it (E-WTCLEAN), keeps the branch, and reclaims the worker's pnpm home. A
+# session in it, uncommitted work or an unmerged branch, and a busy worker for stop, refuse with a
+# YAML block that an override naming its code and every check id passes (judge, below).
 set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 die() { echo "router-worker: $*" >&2; exit 2; }
@@ -535,6 +537,79 @@ app_lines() {
   done
   return 0
 }
+# E-WTCLEAN (owner, 2026-11-29): four refusals are the router's judgment, not enforced logic - a
+# session in the worktree, uncommitted work, an unmerged branch (worktree remove) and a busy worker
+# (stop). Each still refuses by default, with one reason line and one YAML document on stderr: the
+# facts it saw, the checks the router must confirm, a code and the exact override line. The code is
+# the first 8 hex of the SHA-256 of the op, the target, the path, the refused list as printed and the full state behind it (bind), so any changed fact makes it stale.
+# An override repeats the code and every check id; the launcher rebuilds the list and acts only on an
+# exact match. Security checks, the main and the router's checkout and an unreadable session list are
+# never overridable (they die before any of this).
+ov_ids_all="session-no-router session-ended dirty-not-needed unmerged-landed unmerged-unowned busy-reported busy-stuck"
+# one refusal object, appended to the JSON array in refused: kind, facts (JSON), checks by kind
+add_refusal() {
+  refused=$(jq -c -n --argjson r "${refused:-[]}" --arg k "$1" --argjson f "$2" '
+    def clean: if type == "string" then explode | map(select(. >= 32 and (. < 127 or . > 159))) | implode
+      elif type == "array" then map(clean) elif type == "object" then map_values(clean) else . end;
+    {session: [{id: "session-no-router", verify: "no listed session is a router, the watchdog or the owner'\''s own session"},
+               {id: "session-ended", verify: "each listed session is a closed worker that ended or is stuck, and its report arrived or is not needed"}],
+     dirty: [{id: "dirty-not-needed", verify: "every file listed is scratch, or its content is committed elsewhere"}],
+     unmerged: [{id: "unmerged-landed", verify: "every commit listed reached main or the base another way, or the owner dropped it; the branch is kept either way"},
+                {id: "unmerged-unowned", verify: "no worker, WU or task still builds on this branch"}],
+     busy: [{id: "busy-reported", verify: "its report arrived, or its brief'\''s work is merged"},
+            {id: "busy-stuck", verify: "its transcript has not changed for 15 minutes or more, and it answers no message"}]} as $c
+    | $r + [{kind: $k, facts: ($f | clean), checks: $c[$k]}]')
+}
+# lines on stdin as a JSON list of at most 20, and the count past it: {<key>: [...], more: n}
+cap20() { jq -R -s -c --arg k "$1" 'split("\n") | map(select(. != "")) | {($k): .[:20], more: ((length - 20) | if . < 0 then 0 else . end)}'; }
+# the refused list as printed (YAML block lines), and its code
+render_refused() {
+  printf '%s' "$refused" | jq -r 'def flow: if type == "object" then "{" + (to_entries | map("\(.key | tojson): \(.value | flow)") | join(", ")) + "}"
+      elif type == "array" then "[" + (map(flow) | join(", ")) + "]" else tojson end;
+    .[] | "    - kind: \(.kind | tojson)\n      facts: \(.facts | flow)\n      checks:\n" + ([.checks[] | "        - \(flow)"] | join("\n"))'
+}
+# Judge the refusals in refused for op $1 on target $2 (path $3, reasons $4): none, return and act; an
+# override that matches ($ov_code, $ov_ids), set ov_line and return; else refuse with the block.
+judge() {
+  [ "$refused" != "[]" ] || { ov_line=; return 0; }
+  ry=$(render_refused)
+  # the code binds the op, the target, the resolved path, the printed list and the full state behind it
+  # (bind: every dirty path and its content, the unmerged tip and base, the uncapped session rows)
+  code=$(printf '%s\n' "$1" "$2" "$3" "$ry" "${bind:-}" | shasum -a 256 | cut -c1-8)
+  ids=$(printf '%s' "$refused" | jq -r '[.[].checks[].id] | join(" ")')
+  kinds=$(printf '%s' "$refused" | jq -r '[.[].kind] | join(",")')
+  why="$1 $2 refused: $4; override after the checks below, or ask the owner"
+  if [ -n "${ov_code:-}" ]; then
+    want=$(printf '%s\n' $ids | sort | tr '\n' ' ') got=$(printf '%s\n' $ov_ids | sort | tr '\n' ' ')
+    if [ "$ov_code" = "$code" ] && [ "$want" = "$got" ]; then ov_line=" override=$code kinds=$kinds"; return 0; fi
+    if [ "$ov_code" != "$code" ]; then why="$1 $2: override refused, its code $ov_code is stale (the facts changed); $why"
+    else why="$1 $2: override refused, its check ids are not exactly ($ids); $why"; fi
+  fi
+  {
+    echo "router-worker: $why"
+    echo "---"; echo "refusal:"
+    printf '  op: %s\n  target: %s\n' "$(jq -n --arg v "$1" '$v')" "$(jq -n --arg v "$2" '$v')"
+    [ -z "$3" ] || printf '  path: %s\n' "$(jq -n --arg v "$3" '$v | explode | map(select(. >= 32 and (. < 127 or . > 159))) | implode')"
+    printf '  code: "%s"\n  refused:\n%s\n' "$code" "$ry"
+    printf '  override: %s\n' "$(jq -n --arg v "scripts/router-worker.sh $1 $2 --override $code $ids" '$v')"
+    echo "..."
+  } >&2
+  exit 2
+}
+# --override <8 hex> <check-id>... after a mode's own arguments, into ov_code and ov_ids
+parse_override() {
+  ov_code= ov_ids=
+  [ $# -gt 0 ] || return 0
+  [ "$1" = --override ] && [ $# -ge 3 ] || die "$ov_usage"
+  expr "x$2" : 'x[0-9a-f]\{8\}$' > /dev/null || die "override code must be 8 lowercase hex characters"
+  ov_code=$2; shift 2
+  for i in "$@"; do
+    case " $ov_ids_all " in *" $i "*) ;; *) die "unknown check id: $i (known: $ov_ids_all)";; esac
+    case " $ov_ids " in *" $i "*) die "check id $i given twice";; esac
+    ov_ids="$ov_ids $i"
+  done
+  ov_ids=${ov_ids# }
+}
 mode=${1:-}; [ $# -ge 1 ] && shift
 # before any other git in any mode; the watchdog's facts, which never fail, report it instead
 if ! git_dirs_ok; then
@@ -582,8 +657,9 @@ EOF
   echo "RUNNING name=$name id=$id session=$sid router=$rn model=$policy_watchdog every=5m"; exit 0
 fi
 if [ "$mode" = stop ]; then
-  [ $# -eq 1 ] || die "stop <name>"
-  name=$1
+  [ $# -ge 1 ] || die "stop <name> [--override <code> <check-id>...]"
+  name=$1; shift
+  ov_usage="stop <name> [--override <code> <check-id>...]"; parse_override "$@"
   valid_name "$name"
   r=$(rows) || nolist
   [ -n "$r" ] || die "worker $name is not running"
@@ -598,6 +674,7 @@ EOF
   # find it busy: give the turn 60 more looks, 0.5s apart, to end, then refuse; the looks follow
   # this session's id, never another session that takes the name
   n=0
+  [ -z "$ov_code" ] || n=60
   while [ "$status" = busy ] && [ $n -lt 60 ]; do
     sleep 0.5; n=$((n+1))
     r=$(rows) || nolist
@@ -605,18 +682,33 @@ EOF
     [ -n "$row" ] || die "worker $name left the session list while busy; nothing to stop"
     norm_state "$(printf '%s\n' "$row" | cut -d "$US" -f 4)"; status=$st
   done
-  [ "$status" != busy ] || die "worker $name is still busy: stopping it would cut its turn; the owner decides (claude stop $id)"
+  refused='[]' ov_line= bind=
+  if [ "$status" = busy ]; then
+    # the busy facts; git runs in the worker's worktree only once it links to this repository
+    transcript "$sid"; tc=; [ -z "$t" ] || tc=$(stat -c %Y "$t" 2>/dev/null || stat -f %m "$t" 2>/dev/null) || tc=
+    case "$tc" in ""|*[!0-9]*) tc=; quiet='?';; *) quiet=$(( ($(date +%s) - tc) / 60 ));; esac
+    br=unlinked dc='?'
+    if common_dir && linked_ok "$cwd"; then
+      br=$(git -c core.fsmonitor=false -C "$cwd" branch --show-current 2>/dev/null) || br=
+      dc=$(git -c core.fsmonitor=false --no-optional-locks -C "$cwd" status --porcelain 2>/dev/null | wc -l | tr -d ' ') || dc='?'
+    fi
+    add_refusal busy "$(jq -n -c --arg n "$name" --arg i "$id" --arg c "$cwd" --arg b "${br:-detached}" --arg t "$tc" --arg d "$dc" \
+      '{name: $n, id: $i, state: "busy", cwd: $c, branch: $b, "transcript-changed": (if $t == "" then "none" else ($t | tonumber) end), uncommitted: (if $d == "?" then "?" else ($d | tonumber) end)}')"
+    judge stop "$name" "$cwd" "worker $name is still busy (quiet ${quiet}m): stopping it would cut its turn"
+  fi
   st_word=; [ "$status" = idle ] || st_word=" state=${status:-unknown}"
   "$C" stop "$id" > /dev/null || die "claude stop $id failed"
   "$C" rm "$id" > /dev/null || die "claude rm $id failed"
   common_dir || gd=/nonexistent
   cleanup
-  echo "STOPPED name=$name id=$id session=$sid$st_word$drift"; exit 0
+  echo "STOPPED name=$name id=$id session=$sid$st_word$drift$ov_line"; exit 0
 fi
 if [ "$mode" = worktree ]; then
-  [ $# -eq 2 ] || die "worktree add|remove <branch>"
-  op=$1 b=$2
+  [ $# -ge 2 ] || die "worktree add|remove <branch>"
+  op=$1 b=$2; shift 2
   case "$op" in add|remove) ;; *) die "worktree add|remove <branch>";; esac
+  [ "$op" = remove ] || [ $# -eq 0 ] || die "worktree add|remove <branch>"
+  ov_usage="worktree add|remove <branch> (remove: [--override <code> <check-id>...])"; parse_override "$@"
   base_of "$b" || die "branch must be $epic_p<E> or $wu_p<E>/<slug> in plain words"
   case "$b" in *..*) die "branch must be $epic_p<E> or $wu_p<E>/<slug> in plain words";; esac
   git check-ref-format "refs/heads/$b" || die "not a valid branch name: $b"
@@ -640,18 +732,57 @@ if [ "$mode" = worktree ]; then
   [ "$wt" != "$ROOT" ] || die "may not remove the router's own checkout ($wt)"
   [ "$wt" != "$main" ] || die "may not remove the repository's main checkout ($wt)"
   list=$("$C" agents --json) || nolist
-  rc=0; printf '%s\n' "$list" | jq -e --arg p "$wt" 'any(.[]; (.cwd // "") as $c | $c == $p or ($c | startswith($p + "/")))' > /dev/null 2>&1 || rc=$?
-  [ "$rc" -ne 0 ] || die "a session runs in $wt: stop it first"
-  [ "$rc" -eq 1 ] || nolist
+  in_wt=$(printf '%s\n' "$list" | jq -c --arg p "$wt" '[.[] | select((.cwd // "") as $c | $c == $p or ($c | startswith($p + "/")))]' 2>/dev/null) || nolist
   common_dir || die "cannot resolve this repository's git dir"
   linked_ok "$wt" || die "worktree $wt's .git does not link to this repository as git made it: the owner decides"
+  refused='[]' reasons= bind=
+  if [ "$in_wt" != "[]" ]; then
+    add_refusal session "$(printf '%s' "$in_wt" | jq -c '{sessions: (map({name: (.name // ""), id: (.id // ""), state: (.status // .state // ""), kind: (.kind // ""), cwd: (.cwd // "")}) | .[:20]), more: ((length - 20) | if . < 0 then 0 else . end)}')"
+    bind="sessions $in_wt"
+    reasons="a session runs in $wt"
+  fi
   st=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" status --porcelain) || die "cannot read the status of $wt"
-  [ -z "$st" ] || die "worktree $wt has uncommitted changes: the owner decides"
-  git -C "$ROOT" merge-base --is-ancestor "refs/heads/$b" "refs/heads/$base" 2>/dev/null || die "branch $b is not merged into $base: the owner decides"
-  [ -z "$(ls -A "$wt/docs/.archive" 2>/dev/null)" ] || die "worktree $wt holds archived docs in docs/.archive: copy them out first (git worktree remove deletes ignored files)"
-  git -C "$ROOT" worktree remove "$wt" >&2 || die "git worktree remove failed"
+  if [ -n "$st" ]; then
+    add_refusal dirty "$(printf '%s\n' "$st" | cap20 files)"
+    # every changed path and its content: the tracked diff against HEAD, then each untracked file's blob.
+    # Each stage is checked on its own (sh has no pipefail): a failure refuses, never hashes partial output.
+    # An untracked nested repository (a "dir/" entry) has no blob to bind: it refuses, not overridable.
+    # streamed into shasum, never held in the shell; git's status comes back on fd 3 beside the digest
+    dd=$( { { git -c core.fsmonitor=false --no-optional-locks -C "$wt" diff HEAD --binary --no-ext-diff --no-textconv; echo "rc=$?" >&3; } \
+      | shasum -a 256 | cut -c1-64; } 3>&1) || die "cannot read the diff of $wt"
+    case "$dd" in *rc=0*) dd=$(printf '%s\n' "$dd" | grep '^[0-9a-f]\{64\}$') || die "cannot read the diff of $wt";;
+      *) die "cannot read the diff of $wt";; esac
+    # the list C-quoted (core.quotePath), its status checked; then the blobs in the same order, -z for the real
+    # names, and as many blobs as entries, so a failed or short second listing refuses too
+    lo=$(git -c core.fsmonitor=false -c core.quotePath=true --no-optional-locks -C "$wt" ls-files -o --exclude-standard) || die "cannot read the untracked files of $wt"
+    if printf '%s\n' "$lo" | grep -q '/"\{0,1\}$'; then die "worktree $wt holds an untracked nested repository ($(printf '%s\n' "$lo" | grep '/"\{0,1\}$' | head -1)): its content cannot be bound to an override code; the owner decides"; fi
+    hb=
+    if [ -n "$lo" ]; then
+      hb=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z | xargs -0 git -C "$wt" hash-object --no-filters --) || die "cannot read the untracked files of $wt (git hash-object failed)"
+      [ "$(printf '%s\n' "$hb" | grep -c .)" = "$(printf '%s\n' "$lo" | grep -c .)" ] || die "cannot read the untracked files of $wt (the listing changed)"
+    fi
+    du=$(printf '%s\n%s' "$lo" "$hb" | shasum -a 256)
+    bind="$bind
+dirty $st
+diff $dd
+untracked $du"
+    reasons="${reasons:+$reasons, }uncommitted changes"
+  fi
+  if ! git -C "$ROOT" merge-base --is-ancestor "refs/heads/$b" "refs/heads/$base" 2>/dev/null; then
+    tip=$(git -C "$ROOT" rev-parse --short=12 "refs/heads/$b") || die "cannot resolve $b"
+    im=false; ! git -C "$ROOT" merge-base --is-ancestor "refs/heads/$b" "refs/heads/$main_b" 2>/dev/null || im=true
+    cm=$(git -C "$ROOT" log --format='%h %s' --abbrev=12 "refs/heads/$base..refs/heads/$b" | cap20 commits)
+    bind="$bind
+unmerged $(git -C "$ROOT" rev-parse "refs/heads/$b" "refs/heads/$base" | tr '\n' ' ')"
+    add_refusal unmerged "$(jq -n -c --arg b "$base" --arg t "$tip" --argjson m "$im" --argjson c "$cm" '{base: $b, tip: $t, "in-main": $m} + $c')"
+    reasons="${reasons:+$reasons, }branch not merged into $base"
+  fi
+  judge "worktree remove" "$b" "$wt" "$reasons"
+  # a passed dirty refusal is the one case for --force (DEC-46 point 5, amended)
+  force=; case "$ov_line" in *dirty*) force=--force;; esac
+  git -C "$ROOT" worktree remove $force "$wt" >&2 || die "git worktree remove failed"
   reclaim_pnpm "$wt"
-  echo "REMOVED path=$wt branch=$b"; exit 0
+  echo "REMOVED path=$wt branch=$b$ov_line"; exit 0
 fi
 # E-WSANDBOX.W5: every run dir that recorded a session, one per worker name, newest first (by its
 # second, then its pid): "<name> <dir>". A run dir is <name>-<14 digits>-<pid>-<mode>, the mode spawn or
