@@ -1,0 +1,40 @@
+artifact: wu-plan
+status: ready
+id: E-CHECKFAST.W2
+epic: E-CHECKFAST
+title: "E-CHECKFAST.W2 plan: fewer replays in the gate tests"
+date: "2026-11-29"
+page: 2026-11-29-e-checkfast-w2-plan.html
+requirement: >-
+  The 8 verify_dod tests that replay a whole review history under each of four review schedules run it
+  under one schedule ({max 5, whole 2, from 4}), while every contract they prove stays proven and every
+  test still runs on every keel check.
+maps-to: >-
+  E-CHECKFAST.W2 (the gate's tests) in the epic plan; the owner's ask (verify_dod tests); backlog B26's
+  test-side proposal. No use case changes: the check's stages stay as they are.
+expected: >-
+  cargo test and keel check green. The 8 tests (verify_dod.rs :1333 :1392 :1593 :1743 :1786 :1904 :1925
+  :1962) each run one schedule; :1786 keeps its extra {max 3, whole 1, from 1} case. Counted the same way as
+  the findings, they start about 790 fewer keel runs and 7,260 fewer git processes (from 1,052 and 9,685).
+  W1's protocol re-times verify_dod alone, the 8 tests alone and the Rust stage in the owner's shell.
+test-plan:
+  unit: "none: no product code changes; the schedule rule keeps its 23 unit tests in src/review.rs:845-1567"
+  integration: >-
+    tests/suite/verify_dod.rs: the 8 loops over SCHEDULES run one schedule; the SCHEDULES list and its doc
+    comment say why one is enough (the rule's values are unit-tested; the integration test proves the
+    commands read the target's schedule). The other schedule tests (:1488 :1525 :2580-2815) are unchanged.
+    The full suite stays green.
+  e2e: "none: no user flow changes; review.rs's epic e2e still covers the default values end to end; the epic's e2e layer is per the epic plan"
+details:
+  owner-ruling: >-
+    2026-11-29, relayed by router keel-54: A + D as recommended. A is W2's (one schedule per test). D (keel
+    starts fewer git processes) is W3's work, not built here. B and E no; M not worth it; C no by the owner's
+    rule (every test runs on every check). The schedule kept is the recommended {max 5, whole 2, from 4}.
+  findings: docs/work/2026-11-29-e-checkfast-w2-findings.html (commit c3f9f477)
+  coverage-after: >-
+    Default values: review.rs epic e2e (:285) and verify_dod :1488 (max_rounds alone keeps the other keys'
+    defaults). Other values: src/review.rs unit tests. Wiring of a target's schedule into the writer,
+    preflight, gate and sign-off: the 8 tests under {5,2,4}.
+  baseline: "W1 docs/work/e-checkfast-timings/2026-11-29-1509-baseline.json at 5f1f944a: verify_dod 32.4 s alone; the 8 tests 99.2 s of test time"
+  counts: "findings method (trace2 per git process, a keel wrapper, each test alone) in a scratch copy, removed after"
+  build-gate: "the build waits until the router says the machine is free (the owner's re-timing)"
