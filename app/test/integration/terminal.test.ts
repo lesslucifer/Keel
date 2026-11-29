@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { TerminalHost, type PtyLike, type TermWindowLike } from '../../src/main/terminal/host.ts';
 import { openClicked, pageRoots } from '../../src/main/terminal/links.ts';
 import { terminalFolder } from '../../src/main/run/run.ts';
-import { TERM_EXIT, TERM_OUTPUT } from '../../src/shared/terminal.ts';
+import { TERM_EXIT, TERM_HIGH_WATER, TERM_LOW_WATER, TERM_OUTPUT } from '../../src/shared/terminal.ts';
 import type { Item } from '../../src/shared/contract.ts';
 import { mk, realGit, sh, tempDir } from '../support/fs.ts';
 
@@ -23,6 +23,7 @@ class FakePty implements PtyLike {
   written: string[] = [];
   sizes: Array<[number, number]> = [];
   killed: string[] = [];
+  pauses: string[] = [];
   private data: Array<(d: string) => void> = [];
   private exit: Array<(c: number | null) => void> = [];
   readonly file: string;
@@ -38,6 +39,8 @@ class FakePty implements PtyLike {
   write(d: string): void { this.written.push(d); }
   resize(c: number, r: number): void { this.sizes.push([c, r]); }
   kill(s?: string): void { this.killed.push(s ?? 'SIGTERM'); }
+  pause(): void { this.pauses.push('pause'); }
+  resume(): void { this.pauses.push('resume'); }
   say(d: string): void { for (const cb of this.data) cb(d); }
   end(code: number): void { for (const cb of this.exit) cb(code); }
 }
@@ -272,4 +275,38 @@ test('links: https opens only after the dialog, with the address the dialog show
   assert.equal((await openClicked('keel://rm', parts)).done, false);
   assert.deepEqual(focused, ['keel://wu/E-X.W1', 'keel://rm']);
   assert.equal(asked.length, asks);
+});
+
+test('review round 1 (host.ts:178): a flooding shell is paused while more than the high water waits to be drawn, and resumed below the low water by the page\'s acks; only its own page acks', async (t) => {
+  const dir = tempDir(t, 'term-flood');
+  const w = world();
+  await w.host.open(dir);
+  await w.host.open(dir);
+  const [a, b] = w.windows;
+  assert.ok(a !== undefined && b !== undefined);
+  w.host.size(w.from(a.id), { cols: 80, rows: 24 });
+  const p = w.ptys[0];
+  assert.ok(p !== undefined);
+  const chunk = 'y\n'.repeat(8192);
+  let sent = 0;
+  // A flood (yes): it pauses once, past the high water, and the output in flight stays bounded.
+  while (p.pauses.length === 0 && sent < TERM_HIGH_WATER * 4) { p.say(chunk); sent += chunk.length; }
+  assert.deepEqual(p.pauses, ['pause']);
+  assert.ok(sent <= TERM_HIGH_WATER + chunk.length, String(sent));
+  p.say(chunk);
+  assert.deepEqual(p.pauses, ['pause']);
+  sent += chunk.length;
+  // Another window, the main window, or a bad count acks nothing.
+  assert.equal(w.host.ack(w.from(b.id), sent), true);
+  assert.equal(w.host.ack(w.from(MAIN_ID, MAIN_PAGE), sent), false);
+  assert.equal(w.host.ack(w.from(a.id), -1), false);
+  assert.equal(w.host.ack(w.from(a.id), 1.5), false);
+  assert.deepEqual(p.pauses, ['pause']);
+  // Acks down to just above the low water: still paused; below it: resumed once.
+  assert.equal(w.host.ack(w.from(a.id), sent - TERM_LOW_WATER), true);
+  assert.deepEqual(p.pauses, ['pause']);
+  assert.equal(w.host.ack(w.from(a.id), 1), true);
+  assert.deepEqual(p.pauses, ['pause', 'resume']);
+  assert.equal(w.host.ack(w.from(a.id), 10 ** 9), true);
+  assert.deepEqual(p.pauses, ['pause', 'resume']);
 });

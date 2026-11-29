@@ -15,6 +15,13 @@ export const TERM_OUTPUT = 'keel:term-out';
 /** The shell ended: its exit code (or null), to its own terminal window only. */
 export const TERM_EXIT = 'keel:term-exit';
 
+/** The page's acknowledgement of output it has drawn: a count of characters (review round 1, host.ts:178, flow control). */
+export const TERM_ACK = 'keel:term-ack';
+
+/** Output sent but not yet drawn above which the shell is paused, and below which it resumes. */
+export const TERM_HIGH_WATER = 256_000;
+export const TERM_LOW_WATER = 32_000;
+
 /** A link the owner clicked in the terminal (invoke): the main part judges it and shows its address before anything opens. */
 export const TERM_LINK = 'keel:term-link';
 

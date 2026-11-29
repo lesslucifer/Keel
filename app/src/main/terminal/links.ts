@@ -27,6 +27,14 @@ export function pageRoots(appDir: string): string[] {
 
 const text = (why: string): LinkVerdict => ({ kind: 'text', why });
 
+/**
+ * The longest address the dialog shows in full (review round 1, links.ts:44): the browser gets exactly what
+ * the dialog showed, so an address longer than this - as written, or once the browser has percent-encoded it -
+ * stays text rather than being cut in the dialog. With the site, the labels and the written form, the dialog's
+ * detail stays under its 4000-character cap (index.ts confirmLink).
+ */
+export const SHOWN_CAP = 1500;
+
 /** Judge one clicked link. `roots`: the folders whose pages a file link may open (pageRoots). */
 export async function judgeLink(raw: unknown, roots: readonly string[], realpath: (p: string) => Promise<string> = fsRealpath): Promise<LinkVerdict> {
   if (typeof raw !== 'string' || raw === '') return text('not a link');
@@ -41,6 +49,7 @@ export async function judgeLink(raw: unknown, roots: readonly string[], realpath
   if (u.protocol === 'http:' || u.protocol === 'https:') {
     if (u.username !== '' || u.password !== '') return text(`it names a user before the site (${visible(u.hostname)}), so it stays text`);
     if (u.hostname === '') return text('it names no site');
+    if (u.href.length > SHOWN_CAP || raw.length > SHOWN_CAP) return text(`an address longer than ${SHOWN_CAP} characters stays text: the dialog could not show it in full`);
     return { kind: 'web', url: u.href, site: u.hostname, written: raw === u.href ? null : raw };
   }
   if (u.protocol === 'file:') {

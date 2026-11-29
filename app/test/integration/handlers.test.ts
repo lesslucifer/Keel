@@ -458,7 +458,10 @@ test('E-APPSIGN.W4: terminal.open opens only for an item the view lists now; ter
   const w = world(t);
   const view = emptyView();
   view.items = [item({ id: 'result/E-A.W1@0f1e2d3', kind: 'result', open: 'page', markable: false })];
+  view.project = { id: 'p0a1b2c3d', name: 'proj' };
   w.answers.view = view;
+  // Review round 1 nit: a hand-off of a project not listed now opens nothing.
+  assert.deepEqual(await w.call('terminal.handoff', { project: 'p99999999' }), { ok: true, value: { done: false, why: 'that project is not the listed one' } });
   assert.deepEqual(await w.call('terminal.open', { item: 'result/E-A.W1@0f1e2d3' }), { ok: true, value: { done: true } });
   const gone = (await w.call('terminal.open', { item: 'result/E-A.W1@1111111' })) as { ok: true; value: { done: false; why: string } };
   assert.equal(gone.value.done, false);

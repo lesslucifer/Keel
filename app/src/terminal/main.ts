@@ -35,7 +35,8 @@ if (bridge !== undefined && host !== null) {
   fit.fit();
   term.onData((data) => bridge.input(data));
   term.onResize(({ cols, rows }) => bridge.size(cols, rows));
-  bridge.onOutput((data) => term.write(data));
+  // Each chunk acknowledged once drawn: the main part pauses the shell while too much waits (flow control).
+  bridge.onOutput((data) => term.write(data, () => bridge.ack(data.length)));
   bridge.onExit((code) => {
     term.write(`\r\n[The shell ended${code === null ? '' : ` with exit code ${code}`}. Close this window to finish.]\r\n`);
   });

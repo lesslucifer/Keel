@@ -36,7 +36,7 @@ import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts'
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
 import { openClicked, pageRoots } from './terminal/links.ts';
-import { TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
+import { TERM_ACK, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
 
 // Set by Forge's Vite plugin: the dev server's URL under electron-forge start (undefined in a
 // build), and the renderer's name, which names its build folder.
@@ -440,6 +440,8 @@ async function start(): Promise<void> {
       return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path);
     },
     handoff: async (id) => {
+      // Review round 1 nit (handlers.ts:288): only the listed project, as terminalProject.
+      if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
       const h = runs.handoff(id);
       return h === null ? { done: false, why: 'no run of this project needs its line typed in a terminal' } : terminals.open(h.folder, h.line);
     },
@@ -448,6 +450,7 @@ async function start(): Promise<void> {
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));
   ipcMain.on(TERM_SIZE, (event, value) => void terminals.size(event, value));
+  ipcMain.on(TERM_ACK, (event, count) => void terminals.ack(event, count));
   ipcMain.handle(TERM_LINK, async (event, url) => (terminals.allowed(event) ? clicked(url) : { done: false, why: 'refused' }));
   ipcMain.handle(ASK_CHANNEL, dispatcher(expected, handlers));
   started = true;

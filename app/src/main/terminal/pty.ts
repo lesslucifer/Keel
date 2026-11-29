@@ -16,6 +16,8 @@ interface NodePty {
     write(d: string): void;
     resize(c: number, r: number): void;
     kill(signal?: string): void;
+    pause(): void;
+    resume(): void;
   };
 }
 
@@ -49,6 +51,8 @@ export function realSpawn(): SpawnPty {
       write: (d) => p.write(d),
       resize: (c, r) => p.resize(c, r),
       kill: (s) => p.kill(s),
+      pause: () => p.pause(),
+      resume: () => p.resume(),
     };
   };
 }

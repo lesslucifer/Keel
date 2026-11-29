@@ -285,7 +285,8 @@ export function makeHandlers(parts: Parts): Handlers {
       return parts.terminal(item, view);
     },
     'terminal.project': (args) => parts.terminalProject(args.project as string),
-    'terminal.handoff': (args) => parts.handoff(args.project as string),
+    // Review round 1 nit (handlers.ts:288): only the listed project's hand-off, as terminal.project in index.ts.
+    'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.
     'link.open': (args) => dialogs(() => parts.link(args.link as string)),
 

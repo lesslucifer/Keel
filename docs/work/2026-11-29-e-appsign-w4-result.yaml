@@ -34,7 +34,13 @@ deviations: >-
   pnpm typecheck reports forge.config.ts's @electron-forge/shared-types missing from node_modules (in the lockfile;
   not from this WU's files). The test helper sh() (app/test/support/fs.ts) takes a 1 GiB buffer: git rev-list --all
   --objects of this repository passed node's 1 MiB default with this WU's commits, so doc-roles.test.ts failed with
-  ENOBUFS.
+  ENOBUFS. Review round 1 (FAIL, 2 importants, 1 nit) fixed under a fix-PASS: an address longer than the dialog
+  shows in full (1500 characters, as written or once percent-encoded) stays text, so the browser gets only what he
+  saw (links.ts SHOWN_CAP); the shell's output has flow control - the page acknowledges each chunk once xterm.js has
+  drawn it (TERM_ACK) and the host pauses the pty above 256000 characters waiting and resumes below 32000
+  (host.ts ack); terminal.handoff opens only the listed project's hand-off (handlers.ts). The verifier notes that
+  nothing is asar-unpacked yet, so in a packaged build pty.ts's chmod of node-pty's spawn-helper may be skipped:
+  W5's packaged live check must see a shell start.
 evidence: >-
   Commit 3f45eaae. New: app/src/main/terminal/host.ts (TerminalHost, shellEnv, loginShell, folderRefusal),
   terminal/links.ts (judgeLink, openClicked, pageRoots), terminal/pty.ts, src/shared/terminal.ts (channels),
@@ -56,7 +62,7 @@ distillation: >-
 follow-ups: >-
   W5: the epic test opens a real terminal (a typed command in an item's folder, the hand-off line on Return) and an
   https link after its dialog; the packaged app carries node-pty (an unpacked native module, its helper's execute
-  bit); the docs above. The owner's live check: the real pty, xterm.js drawing and resize, Cmd-C copy.
+  bit, checked by a shell that starts in the packaged build: nothing is asar-unpacked yet); the docs above. The owner's live check: the real pty, xterm.js drawing and resize, Cmd-C copy.
 details:
   try: >-
     pnpm install, then pnpm start, in app/; Terminal in the main folder, type pwd; Terminal on a work unit's result;

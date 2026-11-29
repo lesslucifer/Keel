@@ -10,7 +10,7 @@
 import { stat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Change } from '../../shared/contract.ts';
-import { TERM_COLS, TERM_EXIT, TERM_INPUT_CAP, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
+import { TERM_COLS, TERM_EXIT, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
 
 /** The part of a pseudo-terminal the host uses (node-pty's IPty). */
@@ -20,6 +20,9 @@ export interface PtyLike {
   write(data: string): void;
   resize(cols: number, rows: number): void;
   kill(signal?: string): void;
+  /** Stop reading the shell's output (node-pty's pause), so the shell blocks on a full pipe; resume reads again. */
+  pause(): void;
+  resume(): void;
 }
 
 export type SpawnPty = (file: string, args: readonly string[], options: { cwd: string; env: Record<string, string>; cols: number; rows: number }) => PtyLike;
@@ -55,6 +58,9 @@ interface Session {
   typed: string | null;
   pty: PtyLike | null;
   ended: boolean;
+  /** Output sent to the page and not yet acknowledged as drawn. */
+  unacked: number;
+  paused: boolean;
 }
 
 /** The environment a terminal's shell gets: the app's own, his login PATH, a terminal's TERM; Electron's own variables left out. */
@@ -123,7 +129,7 @@ export class TerminalHost {
     let id = -1;
     const win = this.parts.makeWindow(`Terminal — ${folder}`, () => this.closed(id));
     id = win.contentsId;
-    this.sessions.set(id, { win, folder, typed, pty: null, ended: false });
+    this.sessions.set(id, { win, folder, typed, pty: null, ended: false, unacked: 0, paused: false });
     return { done: true };
   }
 
@@ -158,6 +164,23 @@ export class TerminalHost {
     return true;
   }
 
+  /**
+   * The page drew `count` characters of output (xterm.js's write callback). Flow control (review round 1,
+   * host.ts:178): the shell is paused while more than TERM_HIGH_WATER characters wait to be drawn and resumed
+   * below TERM_LOW_WATER, so a flood (yes, a large cat) never grows the main part's memory or the IPC queue
+   * without bound. False for any other sender or value.
+   */
+  ack(event: EventLike, count: unknown): boolean {
+    const s = this.sessionOf(event);
+    if (s === null || typeof count !== 'number' || !Number.isInteger(count) || count < 0) return false;
+    s.unacked = Math.max(0, s.unacked - count);
+    if (s.paused && s.unacked < TERM_LOW_WATER && s.pty !== null && !s.ended) {
+      s.paused = false;
+      s.pty.resume();
+    }
+    return true;
+  }
+
   /** Whether `event` is a terminal page allowed to ask (its link clicks). */
   allowed(event: EventLike): boolean {
     return this.sessionOf(event) !== null;
@@ -177,6 +200,11 @@ export class TerminalHost {
     let first = true;
     pty.onData((data) => {
       this.send(s, TERM_OUTPUT, data);
+      s.unacked += data.length;
+      if (!s.paused && s.unacked > TERM_HIGH_WATER) {
+        s.paused = true;
+        pty.pause();
+      }
       if (first) {
         first = false;
         // Typed once the shell first speaks, so its line editor has it; no Return: the owner presses it.

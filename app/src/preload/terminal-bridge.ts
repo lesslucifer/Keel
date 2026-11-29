@@ -4,7 +4,7 @@
 // hand their callback the value alone, never Electron's event. The main part checks the sender of each:
 // only a terminal window's frame reaches its own shell. The main window's preload has none of these.
 
-import { TERM_EXIT, TERM_INPUT, TERM_LINK, TERM_OUTPUT, TERM_SIZE } from '../shared/terminal.ts';
+import { TERM_ACK, TERM_EXIT, TERM_INPUT, TERM_LINK, TERM_OUTPUT, TERM_SIZE } from '../shared/terminal.ts';
 
 type Listener = (event: unknown, value: unknown) => void;
 
@@ -19,6 +19,7 @@ export interface TermBridge {
   input(data: string): void;
   size(cols: number, rows: number): void;
   link(url: string): Promise<unknown>;
+  ack(count: number): void;
   onOutput(callback: (data: string) => void): void;
   onExit(callback: (code: number | null) => void): void;
 }
@@ -29,6 +30,7 @@ export function makeTermBridge(ipc: TermIpcLike): TermBridge {
       if (typeof data === 'string' && data !== '') ipc.send(TERM_INPUT, data);
     },
     size: (cols: number, rows: number): void => ipc.send(TERM_SIZE, { cols, rows }),
+    ack: (count: number): void => ipc.send(TERM_ACK, count),
     link: (url: string): Promise<unknown> => ipc.invoke(TERM_LINK, String(url)),
     onOutput: (callback: (data: string) => void): void => {
       ipc.on(TERM_OUTPUT, (_e, v) => {

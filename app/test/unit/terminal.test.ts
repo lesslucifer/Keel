@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { judgeLink } from '../../src/main/terminal/links.ts';
+import { judgeLink, SHOWN_CAP } from '../../src/main/terminal/links.ts';
 import { loginShell, shellEnv } from '../../src/main/terminal/host.ts';
 import { splitLinks } from '../../src/shared/link-text.ts';
 import { makeTermBridge } from '../../src/preload/terminal-bridge.ts';
-import { TERM_EXIT, TERM_INPUT, TERM_LINK, TERM_OUTPUT, TERM_SIZE } from '../../src/shared/terminal.ts';
+import { TERM_ACK, TERM_EXIT, TERM_INPUT, TERM_LINK, TERM_OUTPUT, TERM_SIZE } from '../../src/shared/terminal.ts';
 import { CSP, TERMINAL_CSP, TERMINAL_PAGE, terminalCsp, terminalPages, terminalWindowOptions, withCsp } from '../../src/main/window-options.ts';
 import { resolveAsset, TERMINAL_PREFIX } from '../../src/main/assets.ts';
 import { HOSTILE, hostileString, seeded } from '../support/seeded.ts';
@@ -27,6 +27,20 @@ test('the link rule: http and https are web links shown in full; keel:// moves t
   assert.equal((await judgeLink('https://a@b.example/', ROOTS, same)).kind, 'text');
   assert.equal((await judgeLink(`https://e.com/${'x'.repeat(2048)}`, ROOTS, same)).kind, 'text');
   assert.equal((await judgeLink(42, ROOTS, same)).kind, 'text');
+  // Review round 1 (links.ts:44): an address the dialog cannot show in full stays text - as written, or once
+  // percent-encoded past the cap (each space becomes %20) - so the browser never gets more than he saw.
+  const at = `https://example.com/${'a'.repeat(SHOWN_CAP - 'https://example.com/'.length)}`;
+  assert.equal(at.length, SHOWN_CAP);
+  assert.equal((await judgeLink(at, ROOTS, same)).kind, 'web');
+  assert.equal((await judgeLink(`${at}b`, ROOTS, same)).kind, 'text');
+  const spaced = `https://example.com/${' x'.repeat(600)}`;
+  assert.ok(spaced.length < SHOWN_CAP && new URL(spaced).href.length > SHOWN_CAP);
+  assert.equal((await judgeLink(spaced, ROOTS, same)).kind, 'text');
+  // The longest allowed link, its site and its written form fit the dialog's 4000-character detail in full.
+  const v = await judgeLink(`https://${'b'.repeat(60)}.example/${'é'.repeat(150)}`, ROOTS, same);
+  assert.equal(v.kind, 'web');
+  if (v.kind === 'web') assert.ok(`Address:\n${v.url}\n\nSite:\n${v.site}\n\nAs written:\n${v.written}`.length < 4000);
+  assert.ok(SHOWN_CAP * 2 + 253 + 40 < 4000);
 });
 
 test('the link rule: a file link opens only an .html page inside the app folder\'s page folders, by its real path', async () => {
@@ -81,7 +95,8 @@ test('the terminal preload bridge sends on its own channels only, and hands call
   bridge.input('ls\r');
   bridge.input('');
   bridge.size(80, 24);
-  assert.deepEqual(sent, [[TERM_INPUT, 'ls\r'], [TERM_SIZE, { cols: 80, rows: 24 }]]);
+  bridge.ack(4096);
+  assert.deepEqual(sent, [[TERM_INPUT, 'ls\r'], [TERM_SIZE, { cols: 80, rows: 24 }], [TERM_ACK, 4096]]);
   assert.deepEqual(await bridge.link('https://x'), [TERM_LINK, 'https://x']);
   const out: string[] = [];
   const exits: Array<number | null> = [];
