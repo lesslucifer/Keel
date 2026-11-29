@@ -1350,11 +1350,14 @@ fn an_old_lint_and_test_config_still_runs_as_one_stage_and_caches() {
 }
 
 #[test]
-fn a_config_with_both_test_and_stages_is_refused() {
+fn with_both_test_and_stages_the_stages_run_and_test_is_left_for_older_keel() {
     let d = staged_repo("0", "");
     let p = d.path();
     let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
-    std::fs::write(p.join(".keel/config.toml"), c.replace("lint = \"true\"\n", "lint = \"true\"\ntest = \"true\"\n")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), c.replace("lint = \"true\"\n", "lint = \"true\"\ntest = \"echo serial >> runs.log\"\n")).unwrap();
     let o = keel(p, &["check"]);
-    assert!(!o.status.success() && text(&o).contains("both test and [[check.stage]]"), "{}", text(&o));
+    assert!(o.status.success() && text(&o).contains("[check] test is the fallback for older keel, not run here"), "{}", text(&o));
+    let mut r = ran(p);
+    r.sort();
+    assert_eq!(r, ["app", "rust"], "{}", text(&o));
 }

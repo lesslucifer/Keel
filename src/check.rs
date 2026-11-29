@@ -13,7 +13,8 @@ use crate::{git, git_dir, no_git_env, Config};
 #[derive(Deserialize)]
 pub(crate) struct Check {
     pub(crate) lint: String,
-    /// The pre-stage form: one test command, run as the stage `test` on the whole tree.
+    /// The pre-stage form: one test command, run as the stage `test` on the whole tree. Beside
+    /// `[[check.stage]]` it is the fallback an older keel runs (it ignores the stages); this one runs the stages.
     pub(crate) test: Option<String>,
     pub(crate) lint_budget: Option<String>,
     #[serde(default, rename = "stage")]
@@ -60,14 +61,13 @@ pub(crate) fn parse_budget(s: &str) -> Result<Duration, String> {
 }
 
 /// The stages a `[check]` table names: its `[[check.stage]]` list, or its old `test` as one stage
-/// named `test` on the whole tree. Both, neither, a duplicate or unsafe name, an empty path list or
-/// a bad budget: refused.
+/// named `test` on the whole tree. Both: the stages win, and `test` stays for older keel. Neither, a
+/// duplicate or unsafe name, an empty path list or a bad budget: refused.
 pub(crate) fn stages(c: &Check) -> Result<Vec<Stage>, String> {
     let list = match (&c.test, c.stages.is_empty()) {
-        (Some(_), false) => return Err("[check] has both test and [[check.stage]] - keep one (move test into a stage)".into()),
         (None, true) => return Err("[check] has no test and no [[check.stage]] - set one".into()),
         (Some(t), true) => vec![StageCfg { name: "test".into(), run: t.clone(), budget: None, paths: None }],
-        (None, false) => c.stages.clone(),
+        (_, false) => c.stages.clone(),
     };
     let mut out: Vec<Stage> = Vec::new();
     for s in list {
@@ -183,6 +183,9 @@ pub(crate) fn check(repo: &Path, cfg: &Config, full: bool) -> Result<i32, String
     let cached = |file: &str, key: &str| std::fs::read_to_string(dir.join(file)).ok().as_deref() == Some(key);
     let save = |file: &str, key: &str| std::fs::write(dir.join(file), key).map_err(|e| format!("keel: write cache: {e}"));
     let mut ran = false;
+    if cfg.check.test.is_some() && !cfg.check.stages.is_empty() {
+        println!("check: running the [[check.stage]] list; [check] test is the fallback for older keel, not run here");
+    }
 
     let lint_key = stage_key(&format!("tree {tree}"), &cfg.check.lint, &config_hash);
     if cached("lint", &lint_key) {
@@ -300,7 +303,6 @@ mod tests {
     fn bad_stage_configs_are_refused() {
         let st = |body: &str| format!("[check]\nlint = \"true\"\n{body}");
         for (body, want) in [
-            ("test = \"x\"\n[[check.stage]]\nname = \"a\"\nrun = \"x\"\n", "both test and"),
             ("", "no test and no"),
             ("[[check.stage]]\nname = \"a\"\nrun = \"x\"\n[[check.stage]]\nname = \"a\"\nrun = \"y\"\n", "listed twice"),
             ("[[check.stage]]\nname = \"a b\"\nrun = \"x\"\n", "letters, digits"),
@@ -312,6 +314,12 @@ mod tests {
             let e = parse(&st(body)).unwrap_err();
             assert!(e.contains(want), "{body:?} -> {e}");
         }
+    }
+
+    #[test]
+    fn stages_win_over_test_which_stays_as_the_older_keels_fallback() {
+        let s = parse("[check]\nlint = \"true\"\ntest = \"serial\"\n[[check.stage]]\nname = \"a\"\nrun = \"x\"\n").unwrap();
+        assert_eq!(s, vec![Stage { name: "a".into(), run: "x".into(), budget: None, paths: None }]);
     }
 
     #[test]
