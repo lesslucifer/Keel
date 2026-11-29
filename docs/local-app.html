@@ -20,9 +20,9 @@
 
 <h2 id="rules">Three rules</h2>
 <ol data-c="rules">
-  <li><b>The app judges nothing.</b> The gate, the notes and the sign-off stay in keel and its git hooks. The app never runs <code>keel verify-dod</code>, <code>keel preflight</code>, <code>keel notes write</code>, a fetch or a push.</li>
-  <li><b>It runs only your commands, by a button with a confirm.</b> Three commands, listed under <a href="#handoff">The hand-off</a>. Each shows its full line, asks once, and runs exactly what you would type.</li>
-  <li><b>The terminal works without it.</b> Every line the app runs is shown, and works pasted in a terminal. The router, the watchdog and the notes keep working with the app closed.</li>
+  <li><b>The app judges nothing.</b> The gate, the notes and the sign-off stay in keel and its git hooks. The app never runs <code>keel preflight</code>, <code>keel notes write</code> or a fetch; it runs the gate only with <code>--no-receipt</code>, which writes nothing, and pushes only on your confirm.</li>
+  <li><b>It runs only your commands: a button with a confirm, or what you type in its terminal.</b> The buttons are listed under <a href="#handoff">The hand-off</a>; each shows its full line and folder, asks once, and runs exactly what you would type. The app's terminal window runs what you type there, and nothing else (<a href="decisions/app.html#dec-87">DEC-87</a>).</li>
+  <li><b>Your own terminal works without it.</b> Every line the app runs is shown, and works pasted in a terminal. The router, the watchdog and the notes keep working with the app closed.</li>
 </ol>
 
 <h2 id="shape">The shape</h2>
@@ -75,10 +75,10 @@ flowchart LR
   </tbody>
 </table>
 <ul data-c="safety">
-  <li><b>Closed to workers.</b> No network port, no web server, no link another program can call except the app's own link scheme for alerts. Every branch name, note, commit message, report and brief is a worker's text: shown as text, control characters blanked, never as a page or a command.</li>
+  <li><b>Closed to workers.</b> No network port, no web server, no link another program can call except the app's own link scheme for alerts. Every branch name, note, commit message, report and brief is a worker's text: shown as text, hidden characters shown as a visible mark, never as a page or a command. Only the terminal window, a window of its own, reaches a shell; the main window, which draws workers' text, names items and projects only. A link opens in your browser only after a dialog shows its address; any scheme but http, https and the app's own pages stays text.</li>
   <li><b>Fixed commands, no shell.</b> Each program runs with a fixed list of values. <code>keel</code>, <code>git</code> and <code>claude</code> run from paths set in the app, never from a repository; the PATH is filled once from your login shell, because git's hooks call keel by PATH.</li>
   <li><b>Locked-down git.</b> No inherited <code>GIT_*</code> settings, <code>-c core.fsmonitor=false</code>, <code>--no-optional-locks</code>, and <code>--no-ext-diff --no-textconv</code> on any diff, as the watchdog's facts do (<code>scripts/router-worker.sh</code>). Notes are read with <code>git log --notes=&lt;kind&gt; --format=%N -1 &lt;tip&gt;</code>.</li>
-  <li><b>The gate, read-only.</b> What happened is read from the notes on the tip. "Would it pass now?" is K2, done by E-KEELFIX: <code>keel verify-dod … --no-receipt</code> runs the gate and writes no receipt.</li>
+  <li><b>The gate, read-only.</b> What happened is read from the notes on the tip. "Would it pass now?" is <code>keel verify-dod … --no-receipt --json</code> (K2, K1): the gate's checks, nothing written.</li>
   <li><b>Cost.</b> A large download; a major Electron upgrade at least every 6 months (a new major every 8 weeks, the latest three supported); a signed app, or alerts fail. Whether a free signature on your Mac is enough is decided at the first build; Apple's paid membership only if not. Packaged with Electron Forge. No automatic updates at first. Windows and Linux later, in their own epic.</li>
 </ul>
 
@@ -137,14 +137,14 @@ flowchart LR
   <tbody>
     <tr><td>Result to sign (a work unit)</td><td>you</td><td>The result page as committed at the tip; Code changes: the diff page</td><td>Sign off… (R1), then Merge… (R2)</td><td>A sign-off note on the tip; then the tip is in the epic</td></tr>
     <tr><td>Result to sign (an epic)</td><td>you</td><td>The epic result in the epic's folder, <code>docs/.archive/</code>: the file keel hashes</td><td>Sign off the epic… (R3), then Merge into main… (R4)</td><td>A sign-off note; then the tip is in main, and "main not pushed" appears</td></tr>
-    <tr><td>Rule-file commit to sign</td><td>you</td><td>The staged change as a diff page</td><td>Commit… (R5), with the message you type</td><td>The branch's new tip carries your <code>Reviewed-By</code> trailer</td></tr>
+    <tr><td>Rule-file commit to sign</td><td>you</td><td>The staged change as a diff page</td><td>Commit… (R5), with the message you type; built on a work unit's screen 3, not yet its own item (A5)</td><td>The branch's new tip carries your <code>Reviewed-By</code> trailer</td></tr>
     <tr><td>Plan to read</td><td>you, by a message to the router</td><td>The plan page</td><td>Mark sent</td><td>Enters on the router's stage line; leaves on "plan approved" (backstop: the branch moves past the plan)</td></tr>
     <tr><td>Question from the router</td><td>you, by a message</td><td>The question, as text</td><td>Mark sent</td><td>The router removes its question line</td></tr>
     <tr><td>Worker waits on a permission</td><td>you</td><td>—</td><td>Attach</td><td>The watchdog's worker line no longer says it waits</td></tr>
     <tr><td>Work in motion: plan being written · building · in review</td><td>its worker</td><td>—</td><td>none</td><td>The router's stage moves on; a PASS or WAIVED review note on the tip replaces it</td></tr>
     <tr><td>Gate failed · merge conflict (A5, with K6)</td><td>its worker</td><td>Screen 3</td><td>none</td><td>The FAIL lines are gone · the branch holds its target</td></tr>
-    <tr><td>Main not pushed</td><td>you</td><td>—</td><td>Push… (after E-GHREVERT, A4); until then the line as text</td><td>main matches its upstream</td></tr>
-    <tr><td>Task into its work unit</td><td>you, on your Mac</td><td>The task's diff page</td><td>Merge task… (A4)</td><td>The task tip is in its work unit</td></tr>
+    <tr><td>Main not pushed</td><td>you</td><td>—</td><td>Push… (R7)</td><td>main matches its upstream</td></tr>
+    <tr><td>Task into its work unit</td><td>you, on your Mac</td><td>The task's diff page</td><td>Merge task… (R6)</td><td>The task tip is in its work unit</td></tr>
   </tbody>
 </table>
 <table data-c="run-lines">
@@ -155,21 +155,23 @@ flowchart LR
     <tr><td>R3</td><td>Sign off the epic…</td><td><code>keel mr confirm epic &lt;tip&gt; --as &lt;id&gt; --report &lt;report&gt;</code></td><td>the epic's folder</td></tr>
     <tr><td>R4</td><td>Merge into main…</td><td><code>git merge --no-ff --no-edit &lt;epic&gt;</code></td><td>the main folder</td></tr>
     <tr><td>R5</td><td>Commit…</td><td><code>keel mr commit -m &lt;message&gt; --as &lt;id&gt;</code></td><td>the branch's folder</td></tr>
+    <tr><td>R6</td><td>Merge task…</td><td><code>git merge --no-ff --no-edit &lt;task branch&gt;</code></td><td>the work unit's folder</td></tr>
+    <tr><td>R7</td><td>Push…</td><td><code>git push --no-follow-tags &lt;remote&gt; main</code></td><td>the main folder</td></tr>
   </tbody>
 </table>
 <ol data-c="one-run">
   <li>You click. The window names the item, never a command.</li>
   <li>The main part re-reads every value from git and rebuilds the line. If the tip moved, the item is redrawn and nothing runs.</li>
   <li>A macOS dialog from the main part shows the folder and the full line. You confirm once.</li>
-  <li>It runs the program with its values, with no shell, one run at a time per project, with no timeout (a merge stopped half-way leaves git mid-merge).</li>
-  <li>Keel's words appear under the item as text. The app reads nothing into the exit code; the watcher sees the note or the merge and moves the item on.</li>
+  <li>It checks again, then runs the program with its values: no shell, no input, no timeout, one run at a time per project. Stop… asks once and interrupts it as Ctrl-C would; a merge stopped half-way leaves git mid-merge and the item says so.</li>
+  <li>Keel's words appear under the item as text, live, with the time it has run. The app reads nothing into the exit code; the watcher sees the note or the merge and moves the item on. A run that needs a passphrase, password or PIN fails at once and offers its line in the app's terminal, typed for your Return.</li>
 </ol>
 <ul data-c="values">
-  <li><b>Values are checked before the button is on.</b> The tip: 40 lowercase hex. A branch: keel's naming shape and <code>git check-ref-format</code>. The folder: listed by <code>git worktree list --porcelain</code> with exactly that branch and nothing uncommitted. The signer id: listed in the target's committed <code>.keel/mr-allowed</code>. The report: under the docs folder, the right role, present at the tip (an epic's: a file in the folder's <code>docs/.archive/</code>). The message: typed by you, starting empty, never starting with <code>-</code>.</li>
+  <li><b>Values are checked before the button is on.</b> The tip: 40 lowercase hex. A branch: keel's naming shape and <code>git check-ref-format</code>. The folder: listed by <code>git worktree list --porcelain</code> with exactly that branch and nothing uncommitted. The signer id: one <code>keel mr roster</code> answers for that sign-off or commit, run in its folder (keel judges the roster, the app never parses it). The report: under the docs folder, the right role, present at the tip (an epic's: a file in the folder's <code>docs/.archive/</code>). The message: typed by you, starting empty, never starting with <code>-</code>.</li>
   <li><b>Open shows the committed bytes.</b> The app copies the tip's docs from git into its own folder and opens the page there, so you read what keel hashes; links between docs and htmldoc's comments still work. Only an epic result opens in place.</li>
   <li><b>Code changes</b> is a page the app writes in its folder from <code>git diff --no-ext-diff --no-textconv -M &lt;base&gt; &lt;tip&gt;</code>, every byte escaped and no script allowed, and opens in your browser: the only place a worker's text cannot reach anything that runs.</li>
-  <li><b>Beside the three commands</b> the app only opens a terminal window on a live session (Attach, <code>claude attach &lt;id&gt;</code>, no confirm: it writes nothing; K13) and posts your note to the router's inbox on your Send (K11).</li>
-  <li><b>Not designed:</b> signing with a key (no terminal for a passphrase; your username signs) and a sign-off that waives a review (you type <code>--waive-review</code>, then <code>--confirm-waiver</code>, in the terminal); both are A4's.</li>
+  <li><b>Beside the buttons</b> the app only opens its own terminal window (<a href="#built-terminal">below</a>), opens a terminal window on a live session (Attach, <code>claude attach &lt;id&gt;</code>, no confirm: it writes nothing; K13) and posts your note to the router's inbox on your Send (K11).</li>
+  <li><b>A review waiver</b> is typed as in Terminal: your reason, then the code you read in keel's words; the app never reads the code itself. <b>A key</b> signs from a button only by a touch; a passphrase key signs in a terminal (<a href="decisions/app.html#dec-86">DEC-86</a>).</li>
 </ul>
 
 <h2 id="built">A3 as built (E-APPLIST)</h2>
@@ -204,6 +206,16 @@ flowchart LR
 <p data-c="worker-loops">A worker session runs all three loops in its own worktree: the launcher gives it the install (pnpm's home, content store and package tree outside the worktree, <a href="install.html#app">install.html</a>) and local ports (E-WSANDBOX.W2 - W4, W10), so the owner-run install and port lanes are gone. Packaging the app (<code>pnpm make</code>) still needs a real <code>node_modules</code>: that stays yours.</p>
 <p data-c="seams">The epic test drives the unpackaged app through four <code>KEEL_APP_*</code> variables the packaged app ignores (<a href="decisions/app.html#dec-78">DEC-78</a>). What no test reaches, the real banner, <code>keel://</code>, Telegram's link and the packaged look, you check on one packaged build at the epic's close (<a href="decisions/app.html#dec-75">DEC-75</a>).</p>
 
+<h2 id="built-sign">A4 as built (E-APPSIGN)</h2>
+<p data-c="built-sign">You sign off, merge, commit a rule file and push from the app, and run anything else in its terminal. The contracts are <code>use-cases/app.yaml</code> UC-APP-3 to UC-APP-6; the choices <a href="decisions/app.html#dec-86">DEC-86</a> and <a href="decisions/app.html#dec-87">DEC-87</a>.</p>
+<h3 id="built-unit">One work unit: screen 3 and Code changes (UC-APP-4)</h3>
+<p data-c="built-unit">Read the work unit, on a result item, opens screen 3: what you can do now first, then one badge per gate check from keel's JSON, each red one with keel's fix line, then the review, the history, the changed docs and the review rounds, folded. Code changes writes the diff from the merge base to the tip as a page in the app's folder, every byte escaped, hidden characters shown as a visible mark, no script, and opens it in your browser; the last eight per project are kept. What changed opens a doc with htmldoc's <code>?diff=latest</code>. Cursor's guard was checked (Cursor 3.32): workspace trust is off by default and folder-open tasks run, so opening a worker's folder in Cursor can run its code; read code through Code changes. Turning trust on is your choice.</p>
+<h3 id="built-run">The buttons (UC-APP-3, UC-APP-5)</h3>
+<p data-c="built-run">R1 to R7 run as <a href="#handoff">the hand-off</a> says. The window sends an item, a kind and at most what you typed into an empty box; the main part re-reads every value and builds the line. Commit… binds the staged content it showed you and reads it again after your confirm; Push… checks main's remote and folder again. An epic with several archived results asks which one; a roster with several signers asks who signs. The list shows a result to sign only once it has a review note, so a sign-off that waives an unreviewed tip stays in Terminal.</p>
+<h3 id="built-terminal">The terminal window and links (UC-APP-6)</h3>
+<p data-c="built-terminal">Terminal on an item opens its worktree's folder; Terminal on Waits on you opens the main folder; Run it in Keel's terminal… under a run that needed input types its line for your Return. Your login shell with your PATH, in a window of its own; copy only on Cmd-C; closing it or quitting hangs the shell up. Packaged, Keel.app carries node-pty outside the asar. The window's footer names the build it runs (branch @ commit, and "+ changes"), and a second launch that quit in favour of this one is said in the window. The test alert names a macOS Focus as a cause when no banner shows.</p>
+<p data-c="built-sign-tests">The epic test is <code>app/e2e/appsign.e2e.spec.ts</code> (Playwright, by hand) with its twin <code>test/integration/sign-world.test.ts</code> in <code>keel check</code>. A worker cannot run Playwright or a real pseudo-terminal in its sandbox, so the walk and the packaged check are yours (backlog E-WEXCEPT).</p>
+
 <h2 id="build">The build order</h2>
 <table data-c="epics">
   <thead><tr><th>#</th><th>Epic</th><th>First use</th><th>K-numbers</th><th>Waits on</th></tr></thead>
@@ -211,7 +223,7 @@ flowchart LR
     <tr><td>A1</td><td>E-GHREVERT · back to before GitHub</td><td>n3: typed sign-off, local merge, your pushes</td><td>—</td><td>—</td></tr>
     <tr><td>A2</td><td>E-KEELFIX · keel fixes</td><td>n3: safe rule-file commits; the gate with nothing written</td><td>K9, K2</td><td>A1</td></tr>
     <tr><td>A3</td><td>E-APPLIST · alerts and your list: <b>built</b> (<a href="#built">as built</a>)</td><td>n1, n2, read-only</td><td>K14, K15, K4, K10, K12</td><td>A1</td></tr>
-    <tr><td>A4</td><td>E-APPSIGN · sign off and merge from the app</td><td>n3 from the app, n6</td><td>K1, K5</td><td>A1, A2, A3</td></tr>
+    <tr><td>A4</td><td>E-APPSIGN · sign off and merge from the app: <b>built</b> (<a href="#built-sign">as built</a>)</td><td>n3 from the app, n6</td><td>K1, K5</td><td>A1, A2, A3</td></tr>
     <tr><td>A5</td><td>E-APPFLEET · fleet, epics, many projects</td><td>n4, n5, n7</td><td>K6, K7, K8, K11, K13</td><td>A3, A4</td></tr>
   </tbody>
 </table>
@@ -235,7 +247,7 @@ flowchart LR
     <tr><td>K15</td><td>The watchdog writes each changed worker and the router's heartbeat line, at most one per worker per tick</td><td>A3</td></tr>
   </tbody>
 </table>
-<p data-c="later">Later, with no epic yet: L1 message the router (n8), L2 alerts when away (n9), L3 a home other than GitHub (n10), L4 the app on DeepSeek Harness. Rows: <code>backlog/local-app.yaml</code>.</p>
+<p data-c="later">Next, proposed (the owner's ruling of 2026-11-29): the app connected to the router and the workers and made to work in practice (backlog local-app A13). Later, with no epic yet: L1 message the router (n8), L2 alerts when away (n9), L3 a home other than GitHub (n10), L4 the app on DeepSeek Harness. Rows: <code>backlog/local-app.yaml</code>.</p>
 
 <h2 id="github">GitHub</h2>
 <p data-c="github">Its flow is dropped: the checks, the sign-off by approval, auto-merge, the bot, the watch, the docs site, the settings check. E-GHREVERT reverts it first, after you switch your GitHub settings off. Two things stay: releases (<code>release.yml</code> on a version tag, with no pull-request run) and your own pushes of main, the epics, the notes and the tags. E-GHSETUP is closed.</p>

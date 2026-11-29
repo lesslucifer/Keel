@@ -1,6 +1,7 @@
 // Electron Forge: Vite builds the main part, the preload and the window; the packager makes Keel.app
 // and signs it (KEEL_SIGN_IDENTITY, ad-hoc by default: the plan's signing ladder); the fuses plugin
-// flips the fuses before the signature; the zip maker wraps it for darwin. Every value comes from
+// flips the fuses before the signature; the zip maker wraps it for darwin. W5: node-pty is copied in
+// (packageAfterCopy) and kept outside the asar, its spawn-helper executable. Every value comes from
 // src/build/package-options.ts, which a node test pins.
 
 import type { ForgeConfig } from '@electron-forge/shared-types';
@@ -9,6 +10,9 @@ import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion, type FuseV1Config } from '@electron/fuses';
 import { FUSES, PACKAGER, signOptions, perFileSign, type FuseName } from './src/build/package-options.ts';
+import { ASAR_UNPACK, copyNodePty } from './src/build/native.ts';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const sign = signOptions(process.env);
 
@@ -24,14 +28,23 @@ const config: ForgeConfig = {
     name: PACKAGER.name,
     executableName: PACKAGER.executableName,
     appBundleId: PACKAGER.appBundleId,
-    asar: PACKAGER.asar,
+    // E-APPSIGN.W5: node-pty (a native module and spawn-helper) stays outside the asar (src/build/native.ts).
+    asar: PACKAGER.asar ? { unpack: ASAR_UNPACK } : false,
     protocols: PACKAGER.protocols.map((p) => ({ name: p.name, schemes: [...p.schemes] })),
     ...(cacheRoot ? { download: { cacheRoot } } : {}),
     // No osxNotarize: notarizing needs Apple's paid membership, rung 3, the owner's decision.
     osxSign: {
       identity: sign.identity,
       identityValidation: sign.identityValidation,
-      optionsForFile: (file) => perFileSign(file, sign),
+      optionsForFile: (file: string) => perFileSign(file, sign),
+    },
+  },
+  // E-APPSIGN.W5: the Vite plugin packs .vite/ alone; node-pty's runtime files join the build here, before the asar.
+  hooks: {
+    packageAfterCopy: async (_config, buildPath) => {
+      const from = path.dirname(createRequire(import.meta.url).resolve('node-pty/package.json'));
+      const files = copyNodePty(from, buildPath);
+      console.log(`packaged node-pty: ${files.length} files from ${from}`);
     },
   },
   makers: [new MakerZIP({}, ['darwin'])],
@@ -40,8 +53,13 @@ const config: ForgeConfig = {
       build: [
         { entry: { main: 'src/main/index.ts' }, config: 'vite.main.config.ts', target: 'main' },
         { entry: { preload: 'src/preload/index.ts' }, config: 'vite.preload.config.ts', target: 'preload' },
+        // E-APPSIGN.W4: the terminal window's own preload and page.
+        { entry: { terminal_preload: 'src/preload/terminal.ts' }, config: 'vite.preload.config.ts', target: 'preload' },
       ],
-      renderer: [{ name: 'main_window', config: 'vite.renderer.config.ts' }],
+      renderer: [
+        { name: 'main_window', config: 'vite.renderer.config.ts' },
+        { name: 'terminal_window', config: 'vite.terminal.config.ts' },
+      ],
     }),
     new FusesPlugin(fuses),
   ],

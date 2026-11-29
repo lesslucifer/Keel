@@ -90,7 +90,7 @@ test('a background job the program left keeps writing to its output after the an
   assert.ok(await within(5_000, () => existsSync(after)), "the job died writing to the program's output after the answer");
 });
 
-test('a job the program left that writes without stopping is read only up to a bound after the answer, then waits, unharmed', async (t) => {
+test('a job the program left that writes without stopping is read at full speed only up to a bound after the answer, then slowly, unharmed', async (t) => {
   const dir = tempDir(t, 'run');
   const count = path.join(dir, 'count');
   const pidFile = path.join(dir, 'job');
@@ -103,22 +103,33 @@ test('a job the program left that writes without stopping is read only up to a b
   const r = await capture(fake, [], { PATH: '/usr/bin:/bin' }, 5_000);
   assert.deepEqual([r.code, r.timedOut, r.stdout], [0, false, 'done\n']);
   const writes = () => Number(existsSync(count) ? readFileSync(count, 'utf8').trim() || '0' : '0');
-  // The job stops advancing: its count stays the same for a whole second (its writes block on the
-  // full pipe). Read forever, it would run on to 4000 writes before it stood still.
+  // The job slows to a crawl: fewer than 16 writes (128 KiB) in a whole second, as the pipe is read one
+  // chunk per LATE_DRAIN_MS (A11). Read at full speed, it would run on to 4000 writes first.
   let last = -1;
   let since = Date.now();
   const still = await within(20_000, () => {
     const n = writes();
-    if (n !== last) {
-      last = n;
-      since = Date.now();
-    }
-    return n > 0 && Date.now() - since >= 1_000;
+    if (Date.now() - since < 1_000) return false;
+    const slow = last >= 0 && n > 0 && n - last < 16;
+    last = n;
+    since = Date.now();
+    return slow;
   });
-  assert.ok(still, `the job never stood still (${writes()} writes of 8 KiB)`);
-  // It stood still within the late-output bound plus what the pipe holds, and it is alive.
-  assert.ok(writes() * 8192 <= LATE_OUTPUT_CAP + 512 * 1024, `${writes()} writes of 8 KiB were read after the answer`);
+  assert.ok(still, `the job never slowed (${writes()} writes of 8 KiB)`);
+  // It slowed within the late-output bound plus what the pipe holds, and it is alive.
+  assert.ok(writes() * 8192 <= LATE_OUTPUT_CAP + 1024 * 1024, `${writes()} writes of 8 KiB were read after the answer`);
   assert.ok(alive(Number(readFileSync(pidFile, 'utf8'))), 'the job was killed');
+});
+
+test('a left job that wrote past the late bound and then stops is read to its end, so it finishes and its pipe closes (A11)', async (t) => {
+  const dir = tempDir(t, 'run');
+  const end = path.join(dir, 'end');
+  // 160 writes of 8 KiB (1.25 MiB): past LATE_OUTPUT_CAP by a quarter MiB, so its last writes wait on the slow drain.
+  const job = `s=$(/usr/bin/printf '%08192d' 0); /bin/sleep 0.5; n=0; while [ $n -lt 160 ]; do printf '%s\\n' "$s"; n=$((n+1)); done; echo ok > ${end}`;
+  const fake = program(path.join(dir, 'fake'), `#!/bin/sh\n/bin/sh -c '${job}' &\necho done\n`);
+  const r = await capture(fake, [], { PATH: '/usr/bin:/bin' }, 5_000);
+  assert.deepEqual([r.code, r.timedOut, r.stdout], [0, false, 'done\n']);
+  assert.ok(await within(18_000, () => existsSync(end)), 'the paused pipe was never read to its end');
 });
 
 test('a program that exits while the event loop is blocked past its timeout is answered from its exit, not killed and reported timed out', async (t) => {

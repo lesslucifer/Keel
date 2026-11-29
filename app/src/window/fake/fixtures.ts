@@ -2,7 +2,7 @@
 // from. Each state has the contract's shapes (test-window/unit/fixtures.test.ts) and paths shaped like
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import type { AppState, GitFacts, Tool, ToolState, View } from '../../shared/contract.ts';
+import type { AppState, GitFacts, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 
 export const SCENARIO_NAMES = Object.freeze(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow'] as const);
@@ -34,6 +34,8 @@ const onPath = (tool: Tool): ToolState => ({ path: ON_PATH[tool], source: 'path'
 function base(): AppState {
   return {
     version: '0.1.0',
+    build: 'main @ 0123abcd',
+    secondLaunch: null,
     packaged: true,
     path: { entries: [...LOGIN_PATH], source: 'login-shell', reason: null },
     tools: { keel: onPath('keel'), git: onPath('git'), claude: onPath('claude') },
@@ -244,4 +246,35 @@ export const SCENARIOS: Readonly<Record<ScenarioName, Scenario>> = Object.freeze
 /** The scenario a ?state= value names; anything else is the default, one-project. */
 export function scenarioOf(value: string | null): ScenarioName {
   return (SCENARIO_NAMES as readonly string[]).includes(value ?? '') ? (value as ScenarioName) : 'one-project';
+}
+
+/** Screen 3's unit for a result item (E-APPSIGN.W2): a gate with a red, a waived and a green check, two commits, a doc, two review rounds. */
+export function fakeUnit(item: Item): Unit {
+  const tip = `${item.tip ?? '0000000'}${'0'.repeat(33)}`;
+  return {
+    item,
+    tip,
+    base: 'b'.repeat(40),
+    target: `epic/${item.epic ?? 'E-X'}`,
+    gate: {
+      verdict: 'red',
+      problem: null,
+      checks: [
+        { id: '1·notes', name: 'notes', verdict: 'green', failures: [], waivers: [] },
+        { id: '3·review', name: 'review', verdict: 'waived', failures: [], waivers: ['3·review: waived by the owner - <b>not markup</b>'] },
+        { id: '8·manual-review', name: 'manual-review', verdict: 'red', failures: [{ what: 'no sign-off on this tip', fix: 'keel mr confirm wu <tip> --as <you>' }], waivers: [] },
+      ],
+    },
+    review: { verdict: 'PASS', blockers: 0, importants: 1 },
+    history: [
+      { hash: 'a1b2c3d', at: '2026-11-29T10:00:00Z', subject: 'feat(E-X.W1): the reader <script>alert(1)</script>' },
+      { hash: 'a1b2c3e', at: '2026-11-29T09:00:00Z', subject: 'docs(E-X.W1): the plan' },
+    ],
+    rounds: [
+      { n: 2, commits: [{ hash: 'c0ffee2', at: '2026-11-29T12:00:00Z', subject: 'fix(E-X.W1 review round 2): the last nit' }] },
+      { n: 1, commits: [{ hash: 'c0ffee1', at: '2026-11-29T11:00:00Z', subject: 'fix(E-X.W1 review round 1): the blocker' }] },
+    ],
+    docs: [{ status: 'A', path: 'docs/work/2026-11-29-e-x-w1-result.html' }],
+    files: 4,
+  };
 }

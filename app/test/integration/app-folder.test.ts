@@ -117,6 +117,28 @@ test('a tool path that is relative, a folder, not executable, misnamed, missing 
   assert.deepEqual((await loadSettings(app)).value, { version: 1, tools: {} });
 });
 
+test('a tool reached through a chain of links whose middle hop is inside a project is refused, hop by hop (A11)', async (t) => {
+  const dir = tempDir(t, 'settings');
+  const project = mk(path.join(dir, 'proj'));
+  const outside = program(path.join(mk(path.join(dir, 'real')), 'git'), '#!/bin/sh\n');
+  // bin/git -> <proj>/bin/git -> real/git: neither the first path nor the last is inside the project.
+  const middle = path.join(mk(path.join(project, 'bin')), 'git');
+  symlinkSync(outside, middle);
+  const first = path.join(mk(path.join(dir, 'bin')), 'git');
+  symlinkSync(middle, first);
+  assert.match((await toolProblem('git', first, [project])) ?? 'accepted', /reached through a link inside the project/);
+  // A relative middle hop is resolved from its own folder.
+  const rel = path.join(mk(path.join(dir, 'bin2')), 'git');
+  symlinkSync(path.relative(path.dirname(rel), middle), rel);
+  assert.match((await toolProblem('git', rel, [project])) ?? 'accepted', /inside the project/);
+  // The same chain with its middle hop outside every project is accepted.
+  const mid2 = path.join(mk(path.join(dir, 'mid')), 'git');
+  symlinkSync(outside, mid2);
+  const ok = path.join(mk(path.join(dir, 'bin3')), 'git');
+  symlinkSync(mid2, ok);
+  assert.equal(await toolProblem('git', ok, [project]), null);
+});
+
 test('a tool named by a link keeps the link\'s path, so a versioned target (claude\'s) still checks', async (t) => {
   const dir = tempDir(t, 'settings');
   const target = program(path.join(mk(path.join(dir, 'versions')), '2.1.0'), '#!/bin/sh\n');

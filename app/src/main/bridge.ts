@@ -5,8 +5,9 @@
 // Push: the main part sends only an event name in the contract's list, only to the app's window,
 // with every string passed through plain(). Pure: the shell (index.ts) hands Electron's objects in.
 
-import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
+import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
 import { plain } from './text.ts';
+import { typedWhy } from '../shared/typed.ts';
 
 export const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
@@ -33,6 +34,10 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** Whether `v` is a value `slot` allows: a string, not empty, within the cap, no control character, then the slot's own rule. */
 export function slotAccepts(slot: Slot, v: unknown): boolean {
+  if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
+  if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
+  // A link: one line, no control character; whether it opens is the link rule's (terminal/links.ts), after its dialog.
+  if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
@@ -163,7 +168,18 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
   for (const name of Object.keys(REQUESTS).sort()) {
     const desc: Record<string, string> = {};
     for (const [k, s] of Object.entries(REQUESTS[name as RequestName])) {
-      desc[k] = s.kind === 'enum' ? `one of ${s.values.join('|')}` : s.kind === 'project-id' ? `project-id ${PROJECT_ID_SOURCE}` : `item-id ${ITEM_ID_SOURCE}`;
+      desc[k] =
+        s.kind === 'enum'
+          ? `one of ${s.values.join('|')}`
+          : s.kind === 'project-id'
+            ? `project-id ${PROJECT_ID_SOURCE}`
+            : s.kind === 'item-id'
+              ? `item-id ${ITEM_ID_SOURCE}`
+              : s.kind === 'typed'
+                ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
+                : s.kind === 'code'
+                  ? `code ${CODE_SOURCE}`
+                  : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
     }
     requests[name] = desc;
   }

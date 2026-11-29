@@ -19,8 +19,11 @@ files:
       watchdog, the report channel, the shared git dir; rows for the next router epic, the rule-set load gate and
       the parallel test isolation (R58, R59), the e2e re-run (R60), the T1 pages' and skills' remaining
       wording (R61), the router's merges and push after the sign-off (R62, done by E-ROUTERMERGE) and its follow-ups:
-      the one-part sync nit (R63), the rule that a gate rule cannot judge its own epic (R64), the live check (R65).
-    next-free: R66
+      the one-part sync nit (R63), the rule that a gate rule cannot judge its own epic (R64), the live check (R65);
+      from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
+      .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
+      ids (R71).
+    next-free: R72
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -28,8 +31,9 @@ files:
       E-KEELFIX), the app's three build epics (A3 - A5, A3 done by E-APPLIST), in order. From the E-KEELFIX close: the
       plan-WU flow review (A6), the push hook's rules (A7, accepted), the dispatch guard (A8), the roster lock-out (A9),
       small follow-ups (A10). From the E-APPLIST close: the app's open ends (A11). From the E-WSANDBOX close: five
-      node tests' timeouts on this Mac (A12, fixed by 9ecb9d35).
-    next-free: A13
+      node tests' timeouts on this Mac (A12, fixed by 9ecb9d35). A4 done by E-APPSIGN; from its close: the app connected
+      to the router and the workers (A13, a proposed epic), the w<n> result rule (A14), the unreviewed waiver (A15).
+    next-free: A16
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -48,13 +52,21 @@ files:
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
   - rank: 1
-    epic: E-APPSIGN · sign off and merge from the app
-    status: proposed; E-APPLIST closed
-    rows: local-app A4
+    epic: E-WEXCEPT · workers run the app's e2e, with sandbox exceptions the router decides
+    status: "planned on epic/E-WEXCEPT (f999f78c), paused for the owner's review (his ruling of 2026-11-29); it renumbers its DEC-86 after E-APPSIGN's DEC-86 and DEC-87"
+    rows: the E-APPSIGN close's finding that a worker cannot run Electron, a pty or pnpm in app/ safely
+  - rank: 2
+    epic: the app connected to the router and the workers, made to work in practice
+    status: proposed by the owner's ruling of 2026-11-29; the owner orders it against E-APPFLEET
+    rows: local-app A13; A14, A15 may go with it
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
-    status: proposed, after E-APPSIGN
+    status: proposed, after E-APPSIGN; A13 may absorb it
     rows: local-app A5
+  - rank: none
+    epic: E-APPSIGN · sign off and merge from the app
+    status: "closed 2026-11-30: five parts W1 - W5; you sign off, merge, commit a rule file and push from the app, and run any command in its terminal (DEC-86, DEC-87, DEC-70 amended); the epic test green on the owner's Mac at 27c5d0cb and his packaged live check passed"
+    rows: "local-app A4 done, A11's two items done; A13 - A15 and e-router-v2 R66 - R71 added"
   - rank: 3
     epic: E-RELEASE
     status: proposed

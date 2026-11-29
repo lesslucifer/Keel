@@ -1,4 +1,4 @@
-// The nine requests' handlers at their real boundary: through the dispatcher the shell hands to
+// The twelve requests' handlers at their real boundary: through the dispatcher the shell hands to
 // ipcMain.handle, with the shell's parts faked (the two dialogs, the test alert, the push), real git
 // in temp projects and fake tools in temp folders.
 import { test } from 'node:test';
@@ -32,11 +32,13 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0 };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as string[], terminals: [] as string[], links: [] as string[] };
   const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     appDir: path.join(dir, 'app-folder'),
     version: '0.1.0',
+    build: 'wu/E-X/w1 @ 0123abcd',
+    secondLaunch: () => null,
     packaged: false,
     loginPath,
     env: { HOME: mk(path.join(dir, 'home')), LANG: 'C' },
@@ -45,9 +47,18 @@ function world(t: { after: (fn: () => void) => void }) {
     testAlert: async () => { seen.alerts++; return answers.alert; },
     push: () => { seen.pushes++; },
     view: () => answers.view,
-    open: async (item) => { seen.opened.push(item.id); return { done: true }; },
+    open: async (item, _view, diff) => { seen.opened.push(item.id); if (diff === true) seen.diffs.push(item.id); return { done: true }; },
+    unit: async (item) => { seen.units.push(item.id); return { found: false, why: 'test' }; },
+    changes: async (item) => { seen.changes.push(item.id); return { done: true }; },
     mark: async (item, sent) => { seen.marked.push([item.id, sent]); return { done: true }; },
     reread: async () => { seen.rereads++; },
+    run: async (kind, item, _view, typed) => { seen.runs.push([kind, item.id, JSON.stringify(typed)]); return { done: true }; },
+    stop: async (project) => { seen.stops.push(project); return { done: true }; },
+    runs: () => ({ runs: [] }),
+    terminal: async (item) => { seen.terminals.push(`item:${item.id}`); return { done: true }; },
+    terminalProject: async (project) => { seen.terminals.push(`project:${project}`); return { done: true }; },
+    handoff: async (project) => { seen.terminals.push(`handoff:${project}`); return { done: true }; },
+    link: async (link) => { seen.links.push(link); return { done: true }; },
   };
   const ask = dispatcher(() => ({ contentsId: 1, pages: [PAGE] }), makeHandlers(parts));
   const call = (name: string, args: Record<string, string> = {}) => ask(own, { name, args });
@@ -60,6 +71,8 @@ test('state.get answers the version, whether the app is packaged, the PATH and i
     ok: true,
     value: {
       version: '0.1.0',
+      build: 'wu/E-X/w1 @ 0123abcd',
+      secondLaunch: null,
       packaged: false,
       path: w.loginPath,
       tools: {
@@ -77,9 +90,19 @@ test('W9: state.get says whether the app is packaged as the shell gives it, so t
   w.parts.packaged = true;
   const packaged = (await w.call('state.get')) as { ok: true; value: Record<string, unknown> };
   assert.equal(packaged.value.packaged, true);
-  assert.deepEqual(Object.keys(packaged.value).sort(), ['packaged', 'path', 'projects', 'tools', 'version']);
+  assert.deepEqual(Object.keys(packaged.value).sort(), ['build', 'packaged', 'path', 'projects', 'secondLaunch', 'tools', 'version']);
   w.parts.packaged = false;
   assert.equal(((await w.call('state.get')) as { ok: true; value: Record<string, unknown> }).value.packaged, false);
+});
+
+test('W5, the owner\'s live check: state.get names the build the window runs and when a second launch last quit in favour of this one', async (t) => {
+  const w = world(t);
+  let second: string | null = null;
+  w.parts.secondLaunch = () => second;
+  const state = async () => ((await w.call('state.get')) as { ok: true; value: { build: string; secondLaunch: string | null } }).value;
+  assert.deepEqual([(await state()).build, (await state()).secondLaunch], ['wu/E-X/w1 @ 0123abcd', null]);
+  second = '22:31';
+  assert.equal((await state()).secondLaunch, '22:31');
 });
 
 test('projects.add opens the folder dialog, lists a Keel main checkout, pushes once; state.get shows it; remove takes it off and leaves its files', async (t) => {
@@ -443,4 +466,30 @@ test('W6 review round 3 (alerts.ts:152): waiting.get tells the shell which focus
   w.answers.view = view;
   await w.call('waiting.get');
   assert.deepEqual(seen, [4], 'only a focus the answer carried');
+});
+
+test('E-APPSIGN.W4: terminal.open opens only for an item the view lists now; terminal.project and terminal.handoff name a project; link.open hands the link to the link rule; none takes a path or a line', async (t) => {
+  const w = world(t);
+  const view = emptyView();
+  view.items = [item({ id: 'result/E-A.W1@0f1e2d3', kind: 'result', open: 'page', markable: false })];
+  view.project = { id: 'p0a1b2c3d', name: 'proj' };
+  w.answers.view = view;
+  // Review round 1 nit: a hand-off of a project not listed now opens nothing.
+  assert.deepEqual(await w.call('terminal.handoff', { project: 'p99999999' }), { ok: true, value: { done: false, why: 'that project is not the listed one' } });
+  assert.deepEqual(await w.call('terminal.open', { item: 'result/E-A.W1@0f1e2d3' }), { ok: true, value: { done: true } });
+  const gone = (await w.call('terminal.open', { item: 'result/E-A.W1@1111111' })) as { ok: true; value: { done: false; why: string } };
+  assert.equal(gone.value.done, false);
+  assert.deepEqual(await w.call('terminal.project', { project: 'p0a1b2c3d' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('terminal.handoff', { project: 'p0a1b2c3d' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('link.open', { link: 'https://example.com/a' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.terminals, ['item:result/E-A.W1@0f1e2d3', 'project:p0a1b2c3d', 'handoff:p0a1b2c3d']);
+  assert.deepEqual(w.seen.links, ['https://example.com/a']);
+  // A folder, a line, a control character: refused by the bridge, nothing ran.
+  assert.deepEqual(await w.call('terminal.open', { item: '/Users/x' }), { ok: false, refused: 'bad-slot:item' });
+  assert.deepEqual(await w.call('terminal.project', { project: '/tmp' }), { ok: false, refused: 'bad-slot:project' });
+  assert.deepEqual(await w.call('terminal.open', { item: 'result/E-A.W1@0f1e2d3', line: 'rm -rf ~' }), { ok: false, refused: 'bad-args' });
+  assert.deepEqual(await w.call('link.open', { link: 'https://example.com/\u0007' }), { ok: false, refused: 'bad-slot:link' });
+  assert.deepEqual(await w.call('link.open', { link: 'x'.repeat(2049) }), { ok: false, refused: 'bad-slot:link' });
+  assert.deepEqual(w.seen.terminals.length, 3);
+  assert.deepEqual(w.seen.links, ['https://example.com/a']);
 });

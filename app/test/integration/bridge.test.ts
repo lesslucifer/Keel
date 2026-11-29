@@ -27,6 +27,22 @@ function recorded() {
     'waiting.get': h('waiting.get'),
     'item.open': h('item.open'),
     'item.mark': h('item.mark'),
+    'item.changed': h('item.changed'),
+    'unit.get': h('unit.get'),
+    'unit.changes': h('unit.changes'),
+    'run.sign': h('run.sign'),
+    'run.waive': h('run.waive'),
+    'run.waive-confirm': h('run.waive-confirm'),
+    'run.accept': h('run.accept'),
+    'run.merge': h('run.merge'),
+    'run.push': h('run.push'),
+    'run.commit': h('run.commit'),
+    'run.stop': h('run.stop'),
+    'run.get': h('run.get'),
+    'terminal.open': h('terminal.open'),
+    'terminal.project': h('terminal.project'),
+    'terminal.handoff': h('terminal.handoff'),
+    'link.open': h('link.open'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -47,24 +63,56 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['item.mark', { item: 'plan/E-APPLIST.W6@0f1e2d3c4b5a', sent: 'no' }],
   ['alert.test', {}],
   ['waiting.get', {}],
+  ['item.changed', { item: 'result/E-APPSIGN.W2@0f1e2d3' }],
+  ['unit.get', { item: 'result/E-APPSIGN.W2@0f1e2d3' }],
+  ['unit.changes', { item: 'result/E-APPSIGN.W2@0f1e2d3' }],
+  ['run.sign', { item: 'result/E-APPSIGN.W3@0f1e2d3' }],
+  ['run.waive', { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: 'owner ruling: a docs-only unit, no code to review' }],
+  ['run.waive-confirm', { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: 'owner ruling', code: '0123456789ab' }],
+  ['run.accept', { item: 'epic-result/E-APPSIGN@0f1e2d3', code: '0123456789ab' }],
+  ['run.merge', { item: 'task/wu-E-X-w1_probe@0f1e2d3' }],
+  ['run.push', { item: 'push/main@0f1e2d3' }],
+  ['run.commit', { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'chore: the roster gains a key, as I typed it' }],
+  ['run.stop', { project: 'p00c0ffee' }],
+  ['run.get', {}],
+  ['terminal.open', { item: 'result/E-APPSIGN.W4@0f1e2d3' }],
+  ['terminal.project', { project: 'p00c0ffee' }],
+  ['terminal.handoff', { project: 'p00c0ffee' }],
+  ['link.open', { link: 'https://example.com/a?b=c#d' }],
 ];
 
-test('the wire contract is locked: two channels, nine request names with their slots, two push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, twenty-five request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
     requests: {
       'alert.test': {},
+      'item.changed': { item: `item-id ${ITEM}` },
       'item.mark': { item: `item-id ${ITEM}`, sent: 'one of yes|no' },
       'item.open': { item: `item-id ${ITEM}` },
       'projects.add': {},
+      'run.accept': { item: `item-id ${ITEM}`, code: 'code ^[0-9a-f]{12}$' },
+      'run.commit': { item: `item-id ${ITEM}`, message: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
+      'run.get': {},
+      'run.merge': { item: `item-id ${ITEM}` },
+      'run.push': { item: `item-id ${ITEM}` },
+      'run.sign': { item: `item-id ${ITEM}` },
+      'run.stop': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'run.waive': { item: `item-id ${ITEM}`, reason: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
+      'run.waive-confirm': { item: `item-id ${ITEM}`, reason: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -', code: 'code ^[0-9a-f]{12}$' },
       'projects.remove': { project: 'project-id ^p[0-9a-f]{8}$' },
       'settings.choose': { tool: 'one of keel|git|claude' },
       'settings.reset': { tool: 'one of keel|git|claude' },
       'state.get': {},
+      'unit.changes': { item: `item-id ${ITEM}` },
+      'unit.get': { item: `item-id ${ITEM}` },
+      'terminal.open': { item: `item-id ${ITEM}` },
+      'terminal.project': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
       'waiting.get': {},
     },
-    push: { 'state.changed': 'none', 'waiting.changed': 'none' },
+    push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
   });
   assert.deepEqual(Object.keys(REQUESTS).sort(), Object.keys(contract().requests));
   assert.deepEqual(Object.keys(PUSH_EVENTS).sort(), Object.keys(contract().push));
@@ -95,6 +143,29 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'item.open', args: { item: 'shell/E-APPLIST.W6@0f1e2d3' } }, 'bad-slot:item'],
     [own, { name: 'item.mark', args: { item: 'plan/E-APPLIST.W6@0f1e2d3', sent: 'maybe' } }, 'bad-slot:sent'],
     [own, { name: 'item.mark', args: { item: 'plan/E-APPLIST.W6@0f1e2d3' } }, 'bad-args'],
+    // E-APPSIGN.W3: the bridge takes no line, path or commit; a typed text is one line, never an option.
+    [own, { name: 'run.sign', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', line: 'keel mr confirm wu HEAD' } }, 'bad-args'],
+    [own, { name: 'run.merge', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', branch: 'wu/E-X/w1' } }, 'bad-args'],
+    [own, { name: 'run.push', args: { item: 'push/main@0f1e2d3', remote: 'origin' } }, 'bad-args'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: '--amend' } }, 'bad-slot:message'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: '  -n' } }, 'bad-slot:message'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'two\nlines' } }, 'bad-slot:message'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'bidi \u202e' } }, 'bad-slot:message'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: '' } }, 'bad-slot:message'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'x'.repeat(501) } }, 'bad-slot:message'],
+    [own, { name: 'run.commit', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'ok', path: '/tmp/x' } }, 'bad-args'],
+    [own, { name: 'run.waive', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: '--confirm-waiver' } }, 'bad-slot:reason'],
+    [own, { name: 'run.waive-confirm', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: 'ok', code: '0123456789AB' } }, 'bad-slot:code'],
+    [own, { name: 'run.accept', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', code: '0123456789ab --x' } }, 'bad-slot:code'],
+    [own, { name: 'run.stop', args: { project: '/Users/owner/code' } }, 'bad-slot:project'],
+    // E-APPSIGN.W4: the terminal requests name an item or a project, never a folder or a line; a link has no control character.
+    [own, { name: 'terminal.open', args: { item: '/Users/owner/code' } }, 'bad-slot:item'],
+    [own, { name: 'terminal.open', args: { item: 'result/E-APPSIGN.W4@0f1e2d3', line: 'echo hi' } }, 'bad-args'],
+    [own, { name: 'terminal.project', args: { project: '/Users/owner/code' } }, 'bad-slot:project'],
+    [own, { name: 'terminal.handoff', args: { project: 'p00c0ffee', line: 'keel mr confirm' } }, 'bad-args'],
+    [own, { name: 'link.open', args: { link: 'https://example.com/\r\nx' } }, 'bad-slot:link'],
+    [own, { name: 'link.open', args: { link: '' } }, 'bad-slot:link'],
+    [own, { name: 'link.open', args: { link: 'x'.repeat(2049) } }, 'bad-slot:link'],
   ];
   for (const [event, call, refused] of cases) {
     assert.deepEqual(await ask(event, structuredClone(call)), { ok: false, refused }, refused);

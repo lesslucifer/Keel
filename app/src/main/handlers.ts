@@ -1,4 +1,4 @@
-// The nine requests' handlers: everything the shell does for the window except Electron itself. The
+// The twelve requests' handlers: everything the shell does for the window except Electron itself. The
 // shell hands in its parts (the app folder, the PATH it read at start, its two dialogs, its test
 // alert and its push); the handlers read and write only the app folder, run git only through the
 // fixed commands, and run their reads and writes one at a time, so two changes never interleave.
@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type Tool, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -21,6 +21,10 @@ export interface Parts {
   /** The app's own folder (Electron's userData). */
   appDir: string;
   version: string;
+  /** W5: the build id (branch @ commit) Vite wrote into the main part. */
+  build: string;
+  /** W5: when a second launch last quit in favour of this one (HH:MM), or null. */
+  secondLaunch: () => string | null;
   /** Whether the app is packaged (Electron's app.isPackaged): state.get passes it on to the window. */
   packaged: boolean;
   /** The PATH read once at start: git runs with it and unset tools are looked up on it. */
@@ -38,13 +42,31 @@ export interface Parts {
   /** The reader's view as it stands (reader/view.ts); reading it runs nothing. */
   view(): View;
   /** W6: open an item's page or epic result in the owner's browser (open/open.ts); the item is one `view` lists, and `view` is the one to open it by. */
-  open(item: Item, view: View): Promise<Change>;
+  open(item: Item, view: View, diff?: boolean): Promise<Change>;
+  /** E-APPSIGN.W2: read one work unit for screen 3 (unit/unit.ts readUnit), as `view` lists the item. */
+  unit(item: Item, view: View): Promise<UnitAnswer>;
+  /** W2: write and open the unit's code-changes page (unit/unit.ts writeChanges). */
+  changes(item: Item, view: View): Promise<Change>;
   /** W6: the focus count waiting.get handed the window's page (alerts.ts Focus.read). */
   seen?(seq: number): void;
   /** W6: mark a markable item sent, or not (items/sent.ts): the write only, run in the queue. */
   mark(item: Item, sent: boolean): Promise<Change>;
   /** Read the view again now (the watcher's kick), after a mark: slow (git), so never run in the queue (epic review round 1, index.ts:266). */
   reread?(): Promise<void>;
+  /** E-APPSIGN.W3: check, confirm and start one of the owner's commands on an item `view` lists (run/run.ts Runs.start). */
+  run(kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }): Promise<Change>;
+  /** W3: Stop… the project's run, after one confirm. */
+  stop(project: string): Promise<Change>;
+  /** W3: the runs as they stand. */
+  runs(): Runs;
+  /** E-APPSIGN.W4: open the app's terminal window in the item's folder (an item `view` lists). */
+  terminal(item: Item, view: View): Promise<Change>;
+  /** W4: open the app's terminal window in the listed project's main folder. */
+  terminalProject(project: string): Promise<Change>;
+  /** W4: open the app's terminal window in the folder of the project's run that needed input, its checked line typed. */
+  handoff(project: string): Promise<Change>;
+  /** W4: a link the owner clicked in the app's text, by the link rule (terminal/links.ts), after its dialog. */
+  link(link: string): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -111,6 +133,19 @@ export function makeHandlers(parts: Parts): Handlers {
   const changed = () => parts.push('state.changed');
   const runOpts = () => ({ path: parts.loginPath.entries, ...(parts.env === undefined ? {} : { source: parts.env }) });
 
+  function runOn(kind: RunKind, args: Record<string, string>): Promise<Change> {
+    return dialogs(async (): Promise<Change> => {
+      const view = parts.view();
+      const item = listed(view, args.item as string);
+      if (typeof item === 'string') return notDone(item);
+      const typed: { reason?: string; code?: string; message?: string } = {};
+      if (args.reason !== undefined) typed.reason = args.reason;
+      if (args.code !== undefined) typed.code = args.code;
+      if (args.message !== undefined) typed.message = args.message;
+      return parts.run(kind, item, view, typed);
+    });
+  }
+
   async function read() {
     const settings = (await loadSettings(appDir)).value;
     const projects = (await loadProjects(appDir)).value.projects;
@@ -122,7 +157,7 @@ export function makeHandlers(parts: Parts): Handlers {
     'state.get': () =>
       queue(async (): Promise<AppState> => {
         const { projects, tools } = await read();
-        return { version: parts.version, packaged: parts.packaged, path: parts.loginPath, tools, projects };
+        return { version: parts.version, build: parts.build, secondLaunch: parts.secondLaunch(), packaged: parts.packaged, path: parts.loginPath, tools, projects };
       }),
 
     // Refused before the dialog when the list is full or git is unusable: the owner picks nothing for nothing.
@@ -157,7 +192,11 @@ export function makeHandlers(parts: Parts): Handlers {
       // W6 (review round 1, open.ts:78): its copies of committed docs go with it, through the Opens' queue so an
       // Open in flight finishes first (round 2, handlers.ts:143), and outside `queue`, which nothing slow may hold
       // (round 3, handlers.ts:144). The id passed the project-id slot.
-      await opens(() => rm(path.join(appDir, 'open', args.project as string), { recursive: true, force: true }));
+      await opens(async () => {
+        await rm(path.join(appDir, 'open', args.project as string), { recursive: true, force: true });
+        // E-APPSIGN.W2: its code-changes pages go with it.
+        await rm(path.join(appDir, 'changes', args.project as string), { recursive: true, force: true });
+      });
       return DONE;
     },
 
@@ -201,6 +240,59 @@ export function makeHandlers(parts: Parts): Handlers {
         if (item.open === 'none') return notDone('this item has nothing to open');
         return parts.open(item, view);
       }),
+
+    // E-APPSIGN.W2, What changed: Open with htmldoc's ?diff=latest, in the Opens' queue.
+    'item.changed': (args) =>
+      opens(async (): Promise<Change> => {
+        const view = parts.view();
+        const item = listed(view, args.item as string);
+        if (typeof item === 'string') return notDone(item);
+        if (item.open !== 'page' && item.open !== 'archive') return notDone('this item has no page to show the changes of');
+        return parts.open(item, view, true);
+      }),
+
+    // W2, screen 3: a read only (git and keel's K1, which writes nothing); not queued, it touches no app file.
+    'unit.get': async (args): Promise<UnitAnswer> => {
+      const view = parts.view();
+      const item = listed(view, args.item as string);
+      if (typeof item === 'string') return { found: false, why: item };
+      return parts.unit(item, view);
+    },
+
+    // W2, Code changes: writes only under the app folder's changes/, in the Opens' queue so two never write at once.
+    'unit.changes': (args) =>
+      opens(async (): Promise<Change> => {
+        const view = parts.view();
+        const item = listed(view, args.item as string);
+        if (typeof item === 'string') return notDone(item);
+        return parts.changes(item, view);
+      }),
+
+    // E-APPSIGN.W3, the owner's commands: each in the dialogs' queue (one confirm at a time), outside `queue`
+    // (a run's checks read git; the run itself goes on after the answer). The item must be listed now.
+    'run.sign': (args) => runOn('sign', args),
+    'run.waive': (args) => runOn('waive', args),
+    'run.waive-confirm': (args) => runOn('waive-confirm', args),
+    'run.accept': (args) => runOn('accept', args),
+    'run.merge': (args) => runOn('merge', args),
+    'run.push': (args) => runOn('push', args),
+    'run.commit': (args) => runOn('commit', args),
+    'run.stop': (args) => dialogs(() => parts.stop(args.project as string)),
+    // Not queued: the runs are held in memory.
+    'run.get': () => parts.runs(),
+
+    // E-APPSIGN.W4, the app's terminal and links: the window names an item or a project; the main part finds the folder.
+    'terminal.open': async (args): Promise<Change> => {
+      const view = parts.view();
+      const item = listed(view, args.item as string);
+      if (typeof item === 'string') return notDone(item);
+      return parts.terminal(item, view);
+    },
+    'terminal.project': (args) => parts.terminalProject(args.project as string),
+    // Review round 1 nit (handlers.ts:288): only the listed project's hand-off, as terminal.project in index.ts.
+    'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
+    // In the dialogs' queue: one dialog at a time.
+    'link.open': (args) => dialogs(() => parts.link(args.link as string)),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.

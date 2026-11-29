@@ -52,6 +52,8 @@ function world(t: { after: (fn: () => void) => void }) {
     makeHandlers({
       appDir: path.join(tempDir(t, 'items-flow-app'), 'Keel'),
       version: '0.1.0',
+      build: 'main @ 0123abcd',
+      secondLaunch: () => null,
       packaged: false,
       loginPath: { entries: [path.dirname(GIT)], source: 'login-shell', reason: null },
       chooseFolder: async () => null,
@@ -60,7 +62,16 @@ function world(t: { after: (fn: () => void) => void }) {
       push: () => undefined,
       view: () => reader.view(),
       open: async () => ({ done: true }),
+      unit: async () => ({ found: false, why: 'not read here' }),
+      changes: async () => ({ done: true }),
       mark: async () => ({ done: true }),
+      run: async () => ({ done: false, why: 'not run here' }),
+      stop: async () => ({ done: false, why: 'not run here' }),
+      runs: () => ({ runs: [] }),
+      terminal: async () => ({ done: false, why: 'not opened here' }),
+      terminalProject: async () => ({ done: false, why: 'not opened here' }),
+      handoff: async () => ({ done: false, why: 'not opened here' }),
+      link: async () => ({ done: false, why: 'not opened here' }),
     }),
   );
   /** Read the project again, then the list as waiting.get answers it. */

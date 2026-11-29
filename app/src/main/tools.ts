@@ -4,7 +4,7 @@
 // its folder's real path (a link inside a project, named through a linked parent folder such as /tmp)
 // or by its real path, so a project's own files never become the program the app runs.
 
-import { stat, realpath, access, constants } from 'node:fs/promises';
+import { stat, realpath, access, constants, lstat, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { TOOL_NAMES, type Tool, type ToolState } from '../shared/contract.ts';
 import type { Settings } from './settings.ts';
@@ -52,8 +52,48 @@ export async function toolProblem(tool: Tool, p: string, projects: readonly stri
   } catch {
     return 'not found';
   }
+  const hops = await linkHops(p);
+  if (hops === null) return 'not found';
   for (const project of projects) {
     if (inside(p, project) || inside(viaRealFolder, project) || inside(real, project)) return `inside the project ${path.basename(project)}`;
+    if (hops.some((h) => inside(h, project))) return `reached through a link inside the project ${path.basename(project)}`;
+  }
+  return null;
+}
+
+/** The most links a path is followed through, as the system's own limit (MAXSYMLINKS) is 32. */
+export const MAX_HOPS = 32;
+
+/**
+ * Every hop of the link chain from `p` (A11): each link's path as named and with its folders resolved, and
+ * each target in turn, so a middle hop inside a project is seen even when the first and the last are not.
+ * Null when a hop cannot be read or the chain is longer than MAX_HOPS.
+ */
+export async function linkHops(p: string): Promise<string[] | null> {
+  const hops: string[] = [];
+  let at = p;
+  for (let i = 0; i <= MAX_HOPS; i++) {
+    let resolved: string;
+    try {
+      resolved = path.join(await realpath(path.dirname(at)), path.basename(at));
+    } catch {
+      return null;
+    }
+    hops.push(at, resolved);
+    let link: boolean;
+    try {
+      link = (await lstat(resolved)).isSymbolicLink();
+    } catch {
+      return null;
+    }
+    if (!link) return hops;
+    let target: string;
+    try {
+      target = await readlink(resolved);
+    } catch {
+      return null;
+    }
+    at = path.resolve(path.dirname(resolved), target);
   }
   return null;
 }

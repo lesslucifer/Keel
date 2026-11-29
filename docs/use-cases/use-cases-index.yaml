@@ -38,8 +38,8 @@ areas:
   - area: UC-APP
     file: app.yaml
     scope: >-
-      the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); UC-APP-3 to
-      UC-APP-6 come with A4, A5 and L1
+      the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); one work unit
+      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4)
   - area: UC-DSH
     file: dsh.yaml
     scope: >-
@@ -132,6 +132,15 @@ use-cases:
     file: app.yaml
   - id: UC-APP-2
     title: "you open a waiting item and see its committed doc"
+    file: app.yaml
+  - id: UC-APP-3
+    title: "you sign off and merge from the app"
+    file: app.yaml
+  - id: UC-APP-4
+    title: "you read one work unit and its code changes before you sign"
+    file: app.yaml
+  - id: UC-APP-5
+    title: "your rule-file commit and your push from the app"
     file: app.yaml
   - id: UC-DSH-1
     title: "init gives DSH the skills through one shared root"

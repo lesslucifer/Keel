@@ -4,42 +4,12 @@ title: "Backlog: the local app"
 letters: [A, L]
 about: >-
   Going back to before GitHub's flow, then building the desktop app in place of it: five epics in order (A1 - A5),
-  then later needs and one re-pointed idea (L1 - L9). E-LOCALTOOL closed on 2026-11-19 with a design and no code:
+  then later needs and one re-pointed idea (L1 - L9); from the E-APPSIGN close, A13 - A15. E-LOCALTOOL closed on 2026-11-19 with a design and no code:
   docs/local-app.html is the app as designed, and DEC-70 records why. Each epic waits only on the ones before it and is
   useful on its own. Its parts and K-numbers (the keel or router changes the app needs) are in docs/local-app.html,
   under "The build order"; the needs n1 - n10 are listed there too. Distilled from E-LOCALTOOL (W5 result, P4 to P6,
   and the close).
 open:
-  - id: A4
-    title: "E-APPSIGN · Sign off and merge from the app"
-    status: after A2, A3
-    problem: >-
-      First use: the sign-off and the merge from the app (n3), and the code read before you sign (n6).
-    proposal: >-
-      Parts: the five run lines, the dialog and keel's words; the diff page; screen 3 (one work unit); Commit… for a
-      rule-file commit (K5, keel names the rule files among staged files); Merge task… and Push…; the gate's checks as
-      JSON for the dialog (K1); signing with a key; Cursor's guard of a worker's folder checked. From the E-LOCALTOOL
-      close's walk-through: the epic sign-off's waiver step (the typed `--waive-review` then `--confirm-waiver`, or
-      `--accept-waiver`), and which archived epic result the epic item opens and signs when its folder holds several.
-      Waits on: A1, A2, A3.
-    source: >-
-      E-LOCALTOOL.W5 result, P4 to P6, and the close's walk-through.
-    taken-by: "E-APPSIGN"
-    follow-ups:
-      - >-
-        "What changed" on a page can open with htmldoc's ?diff=latest: the owner's E-APPLIST.W9 packaged live check
-        (2026-11-23, step 7) found that `open 'file://...?diff=latest'` from Terminal keeps the query and opens
-        htmldoc's diff mode, as W6 found for the address bar. A4's diff link may use it. Source: E-APPLIST.W6 live
-        check; E-APPLIST.W9 live check, step 7. Taken by: this row.
-      - >-
-        The keel:// link at the end of a router's Telegram message opens Keel on the owner's Mac: yes, the owner's
-        E-APPLIST.W9 packaged live check (2026-11-23, step 5). No row of its own is needed. Source: E-APPLIST.W3 and
-        W6 results; W9 live check, step 5. Taken by: this row (answered).
-      - >-
-        The desk alerts were silent during the live check only because macOS's Sleep focus was on: the owner's finding
-        of 2026-11-23, no app defect. A screen that says why an alert did not show could name a focus as a cause.
-        Source: the owner, E-APPLIST.W9 live check. Taken by: this row.
-
   - id: A5
     title: "E-APPFLEET · Fleet, epics, many projects"
     status: after A3, A4
@@ -132,7 +102,7 @@ open:
 
   - id: A11
     title: "The app's open ends after E-APPLIST"
-    status: "open (the owner's answer to E-APPLIST.W9's open point 4, 2026-11-22); E-CHECKFAST.W5 (2026-11-29) closed three test items: e2e-world.test.ts:51 (repeat reads and ticks), doc-roles.test.ts:39 (shallow clone) and :46 (one cat-file --batch)"
+    status: "open (the owner's answer to E-APPLIST.W9's open point 4, 2026-11-22); E-APPSIGN.W3 closed the link-hop and late-pipe items; E-CHECKFAST.W5 (2026-11-29) closed three test items: e2e-world.test.ts:51 (repeat reads and ticks), doc-roles.test.ts:39 (shallow clone) and :46 (one cat-file --batch)"
     problem: >-
       E-APPLIST left about a dozen small items in the app: none is wrong for the owner today, each is a sharper edge
       or a fix waiting for a first real need. Kept together so they are read and picked up at once.
@@ -157,11 +127,11 @@ open:
       - >-
         A tool reached through a chain of links whose middle hop is inside a project (/usr/local/bin/git ->
         <proj>/bin/git -> /outside/git) is still accepted; fix by walking each link hop. Source: E-APPLIST.W7 review
-        round 3 (791eca7). Taken by: this row.
+        round 3 (791eca7). Closed: done by E-APPSIGN.W3 (each hop checked).
       - >-
         After a left job that wrote past LATE_OUTPUT_CAP ends, its paused pipe is never read to its end, so the app
         keeps that pipe until it quits (app/src/main/commands.ts:177; bounded, the login-shell read once per launch).
-        Source: E-APPLIST.W7 review round 4, waived nit (791eca7). Taken by: this row.
+        Source: E-APPLIST.W7 review round 4, waived nit (791eca7). Closed: done by E-APPSIGN.W3 (the pipe read to its end).
       - >-
         app/src/shared/contract.ts:129-131 against app/src/main/reader/git.ts:89 (mayBeFresh): state the narrowing, or
         count a unit main holds as merged only when name-rev puts it off main's line. Source: E-APPLIST.W5 review, its
@@ -238,6 +208,48 @@ open:
         Open at that tip fails, as a named notDone. Bound a batch by its answer too (split and ask again on a cut
         answer), or have keel refuse an id or page past a small cap. Source: E-APPLIST.W13 review round 1, refuted
         candidate (cr note on 57f1586). Taken by: this row.
+
+  - id: A13
+    title: "The app connected to the router and the workers, made to work in practice"
+    status: "proposed epic, after E-APPSIGN (the owner's ruling of 2026-11-29: 'defer an epic to connect router / worker to the app and make it works in practice'); the owner orders it"
+    problem: >-
+      The app reads the router's update log and shows desk alerts, and since E-APPSIGN runs the owner's sign-offs,
+      merges and pushes, but it has never been used with a live router and its workers: proven by tests and walks in
+      temp worlds only. The router missed writing update-log stages for E-MODSPLIT and E-APPSIGN.W1 - W2 until
+      2026-11-29 about 21:15, so the app showed only desk alerts for them; nothing caught it.
+    proposal: >-
+      An epic that connects the app to the router and the workers and makes it work day to day: message the router
+      (L1's need, by a way only the owner can use), see and steer the workers (A5's fleet screen, K8, K11, K13), the
+      update log kept live by the router at every stage, checked against the router's own state. A message from the
+      app is never the owner's sign-off. Its own live use across one real epic is its e2e. May absorb A5 and L1; the
+      owner decides at its plan.
+    source: "The owner's ruling of 2026-11-29; the E-APPSIGN close (router carry-over)."
+    taken-by: "no epic yet: the owner names and orders it"
+  - id: A14
+    title: "The app finds a work unit's result page by its branch's w<n>"
+    status: "open: the close's recommendation, for the owner's ruling"
+    problem: >-
+      app/src/shared/items.ts (resultItems) finds a work unit's result page by the w<n> in its branch name
+      (wu/<epic>/w<n>-...). keel-workflow names a WU branch wu/<epic>/<slug>, with no w<n>, and keel's sign-off finds
+      the result by its data file's role, never by name. So E-APPSIGN's own branches keel-reads, unit-screen,
+      run-buttons and app-terminal showed "cannot find its result page" with Open off; w5-epic-test worked.
+    proposal: >-
+      Recommended: the app finds the result as keel does, by the data file at the tip whose artifact is wu-result
+      (keel doc-roles, which Open already asks), and drops the w<n> rule. Option: keel-workflow requires
+      wu/<epic>/w<n>-<slug> (rule-bearing). A unit test on a branch with no w<n>.
+    source: "E-APPSIGN close (W5 carry-over; shared/items.ts:95-103)."
+    taken-by: "A13 or A5, or a small app WU"
+  - id: A15
+    title: "A sign-off that waives an unreviewed tip is not reachable from the app"
+    status: "open: W3's deviation"
+    problem: >-
+      The list draws a result to sign only when its tip has a review note, so the owner's own --waive-review on a tip
+      no review ran on (unreviewed: true) stays in Terminal. W5's epic walk signs on a PASS review for that reason.
+    proposal: >-
+      List a result whose work is done and whose review is missing as "Unreviewed", with the waiver steps (typed
+      reason, typed code) on screen 3; an integration case on an unreviewed tip.
+    source: "E-APPSIGN.W3 and W5 results, deviations."
+    taken-by: "A13 or A5"
 
   - id: L1
     title: "Message the router from the app"
@@ -348,6 +360,14 @@ open:
 
 
 closed:
+  - id: A4
+    title: "E-APPSIGN · Sign off and merge from the app"
+    closed: >-
+      done by E-APPSIGN (W1 - W5), closed 2026-11-30: keel's gate as JSON and the staged rule-file read (K1, K5;
+      UC-GATE-2, UC-MR-2), screen 3 and Code changes (UC-APP-4), the run buttons with their checks, the waiver steps
+      and key signing by touch (UC-APP-3, UC-APP-5, DEC-86), the app's terminal window and the link rule (UC-APP-6,
+      DEC-87, DEC-70 amended), the epic test app/e2e/appsign.e2e.spec.ts; its three follow-ups built (?diff=latest,
+      the Focus cause) or answered (keel://). Left: A13 - A15. Result: the E-APPSIGN epic result (archived).
   - id: A3
     title: "E-APPLIST · Alerts and your list"
     closed: >-

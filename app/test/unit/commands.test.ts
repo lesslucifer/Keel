@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LOCKED, LOCKED_BEFORE_2_45, MIN_GIT, NO_EXTERNAL, ENV_KEYS, READ_TIMEOUT_MS, COMMANDS, argv, lock, childEnv, refusedFlag, docRolesArgv, docRolesFile, DOC_ROLES_BATCH } from '../../src/main/commands.ts';
+import { LOCKED, LOCKED_BEFORE_2_45, MIN_GIT, NO_EXTERNAL, ENV_KEYS, READ_TIMEOUT_MS, COMMANDS, argv, lock, childEnv, refusedFlag, docRolesArgv, docRolesFile, DOC_ROLES_BATCH, rosterArgv } from '../../src/main/commands.ts';
 import { seeded, hostileString, pick } from '../support/seeded.ts';
 
 /** Good slots for each fixed command: the project, and W5's note kind and branch ref where a command takes them. */
@@ -18,7 +18,29 @@ const SLOTS: Record<string, Record<string, string>> = {
   'commit-time': { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'ls-docs': { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'main-remote': { project: '/p' },
+  'merge-base': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'unit-log': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'unit-files': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'unit-diff': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  status: { project: '/p' },
+  'check-ref': { project: '/p', ref: 'refs/heads/epic/E-APPLIST' },
+  'merge-head': { project: '/p' },
+  'staged-raw': { project: '/p' },
 };
+
+test('epic review round 2: who may sign is keel\'s own read - keel mr roster confirm <full tip> --target <main|epic>, or commit; a bad value builds nothing', () => {
+  const tip = 'a'.repeat(40);
+  assert.deepEqual(rosterArgv({ confirm: { tip, target: 'epic/E-A' } }), ['mr', 'roster', 'confirm', tip, '--target', 'epic/E-A']);
+  assert.deepEqual(rosterArgv({ confirm: { tip, target: 'main' } }), ['mr', 'roster', 'confirm', tip, '--target', 'main']);
+  assert.deepEqual(rosterArgv('commit'), ['mr', 'roster', 'commit']);
+  assert.throws(() => rosterArgv({ confirm: { tip: 'HEAD', target: 'main' } }));
+  assert.throws(() => rosterArgv({ confirm: { tip, target: '--upload-pack=x' } }));
+  assert.throws(() => rosterArgv({ confirm: { tip, target: 'wu/E-A/w1' } }));
+});
+
+test('W3\'s reads: a ref git checks is never an option', () => {
+  assert.throws(() => argv('check-ref', { project: '/p', ref: 'refs/heads/--upload-pack=x' }));
+});
 
 test('every fixed command starts with -c core.fsmonitor=false --no-optional-locks --no-lazy-fetch', () => {
   // --no-lazy-fetch: in a partial clone a read never fetches a missing object into the project's .git.
@@ -26,8 +48,8 @@ test('every fixed command starts with -c core.fsmonitor=false --no-optional-lock
   for (const name of Object.keys(COMMANDS)) assert.deepEqual(argv(name, SLOTS[name] as Record<string, string>).slice(0, 4), LOCKED, name);
 });
 
-test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads', () => {
-  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merged', 'note-of', 'promisor-config', 'refs', 'toplevel', 'worktrees']);
+test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads; E-APPSIGN.W2 four for screen 3', () => {
+  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'check-ref', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merge-head', 'merged', 'note-of', 'promisor-config', 'refs', 'staged-raw', 'status', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
   assert.deepEqual(argv('promisor-config', { project: '/Users/me/Keel' }, true), [
     '-c', 'core.fsmonitor=false', '--no-optional-locks', '-C', '/Users/me/Keel', 'config', '--get-regexp', '^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$',
   ]);
