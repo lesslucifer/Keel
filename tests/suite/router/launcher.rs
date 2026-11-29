@@ -955,7 +955,11 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     };
     stub(&d.join("claude"), "#!/bin/sh\n[ \"$1 $2\" = \"agents --json\" ] && { cat \"$(dirname \"$0\")/agents.json\" 2>/dev/null || echo '[]'; }\n");
     // verify-dod is red on a note whose sig is FORGED (keel's real check 8 refuses a bad signature)
-    stub(&d.join("keel"), "#!/bin/sh\ngit notes --ref=mr show \"$3\" 2>/dev/null | grep -q FORGED && exit 1\nexit 0\n");
+    // --key-signed: keel's tier rule, here the roster's one key line (k); the real rule is keel's (verify_dod/key_signed.rs)
+    stub(
+        &d.join("keel"),
+        "#!/bin/sh\ngit notes --ref=mr show \"$3\" 2>/dev/null | grep -q FORGED && exit 1\ncase \"$*\" in *--key-signed*) git notes --ref=mr show \"$3\" | grep -q '\"signer\":\"k\"' || exit 1;; esac\nexit 0\n",
+    );
     let g = |dir: &Path, a: &[&str]| -> String {
         let o =
             common::cmd("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]).args(a).current_dir(dir).output().unwrap();
@@ -1085,5 +1089,29 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     assert!(g(&other, &["for-each-ref"]).is_empty(), "the other remote got a push");
     let (c, _, e) = run(&["push", "wu/E-X/a"]);
     assert!(c == 2 && e.contains("never a wu branch"), "{e}");
+    // a merge whose tree is not git's plain merge of its parents (a change made by hand inside it) is
+    // never pushed, and a local origin/main moved onto it changes nothing: origin is asked (ls-remote)
+    let landed = g(&repo, &["rev-parse", "main"]);
+    g(&repo, &["branch", "side", "main"]);
+    g(&repo, &["switch", "-q", "side"]);
+    std::fs::write(repo.join("s"), "s\n").unwrap();
+    g(&repo, &["add", "s"]);
+    g(&repo, &["commit", "-qm", "side"]);
+    let side = g(&repo, &["rev-parse", "HEAD"]);
+    g(&repo, &["notes", "--ref=mr", "add", "-f", "-m", r#"{"signer":"k","tier":"key","sig":"S"}"#, &side]);
+    g(&repo, &["switch", "-q", "main"]);
+    g(&repo, &["merge", "-q", "--no-ff", "--no-commit", "side"]);
+    std::fs::write(repo.join("f"), "slipped in\n").unwrap();
+    g(&repo, &["add", "f"]);
+    g(&repo, &["commit", "-qm", "hand-made merge"]);
+    g(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    let (c, _, e) = run(&["push", "main"]);
+    assert!(c == 2 && e.contains("not the plain merge"), "{e}");
+    assert_eq!(g(&origin, &["rev-parse", "main"]), landed, "a hand-made merge reached origin");
+    // a transport setting that re-routes or unverifies the push: refused
+    g(&repo, &["config", "http.proxy", "http://127.0.0.1:9"]);
+    let (c, _, e) = run(&["push", "main"]);
+    assert!(c == 2 && e.contains("transport"), "{e}");
+    g(&repo, &["config", "--unset", "http.proxy"]);
     assert!(!g(&origin, &["for-each-ref", "refs/tags"]).contains("refs/"), "a tag was pushed");
 }
