@@ -209,3 +209,14 @@ test('through the bridge: an unknown item id is refused by the handlers and noth
   assert.deepEqual(await ask('unit.changes', { item: item.id }), { ok: true, value: { done: true } });
   assert.equal(w.opened.length, 1);
 });
+
+test('review round 1 nit: a page whose rename fails leaves no temp file behind', async (t) => {
+  const w = world(t);
+  const f = await w.facts();
+  const tip = rev(w.dir, 'wu/E-A/w1-reader');
+  const dir = path.join(w.appDir, 'changes', 'p0a1b2c3d');
+  mkdirSync(path.join(dir, `${tip}.html`, 'blocker'), { recursive: true });
+  await assert.rejects(writeChanges(w.result(f), f, w.parts));
+  assert.deepEqual(readdirSync(dir), [`${tip}.html`]);
+  assert.equal(w.opened.length, 0);
+});

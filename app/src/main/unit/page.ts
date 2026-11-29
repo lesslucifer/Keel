@@ -5,12 +5,10 @@
 // hides. The page carries no script and a CSP that allows none (default-src 'none'), so even a byte
 // this escaping missed could not run. Pure: no file, no git.
 
+import { HIDDEN_BUT_LINES, markOf } from '../../shared/hidden.ts';
+
 /** The page's Content-Security-Policy: nothing loads, nothing runs; only the page's own <style>. */
 export const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
-
-// C0 but tab and newline, DEL and C1; the bidi marks, embeddings, overrides and isolates; the line and
-// paragraph separators; the BOM and zero-width characters that hide text.
-const MARKED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\u2028\u2029\ufeff]/gu;
 
 const ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -19,7 +17,7 @@ export function escapeText(s: string): string {
   return String(s)
     .toWellFormed()
     .replace(/[&<>"']/g, (c) => ENTITY[c] as string)
-    .replace(MARKED, (c) => `<span class="mark">\\u{${(c.codePointAt(0) as number).toString(16)}}</span>`);
+    .replace(HIDDEN_BUT_LINES, (c) => `<span class="mark">${markOf(c)}</span>`);
 }
 
 export interface PageFacts {

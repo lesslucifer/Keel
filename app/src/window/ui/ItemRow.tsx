@@ -6,6 +6,7 @@
 // of items holds no solid one (mx3a: one at most per card, and here each row is equal).
 import { useState } from 'react';
 import type { Item } from '../../shared/contract.ts';
+import { visible } from '../../shared/hidden.ts';
 import { sinceText, type ActionView } from '../hooks.ts';
 import { Badge } from './Badge.tsx';
 import { Button } from './Button.tsx';
@@ -69,15 +70,15 @@ export function ItemRow({ item, action, focused, onRead }: { item: Item; action:
           <Badge tone="set">From your alert</Badge>
         </div>
       ) : null}
-      {info === '' ? null : <span className="text-ui-sm text-ink-secondary">{info}</span>}
-      <span className="text-ink">{item.why}</span>
-      {item.worker === null ? null : <span className="text-ui-sm text-ink-secondary">{`Its worker: ${item.worker}`}</span>}
-      {item.line === null ? null : <Path path={item.line} />}
+      {info === '' ? null : <span className="text-ui-sm text-ink-secondary">{visible(info)}</span>}
+      <span className="text-ink">{visible(item.why)}</span>
+      {item.worker === null ? null : <span className="text-ui-sm text-ink-secondary">{visible(`Its worker: ${item.worker}`)}</span>}
+      {item.line === null ? null : <Path path={visible(item.line)} />}
       {item.open === 'text' && shown ? (
         <ul aria-label="The question" className="m-0 flex flex-col gap-half pl-xl">
           {item.text.map((line, i) => (
             <li key={`${i}:${line}`} className="text-ink">
-              {line}
+              {visible(line)}
             </li>
           ))}
         </ul>

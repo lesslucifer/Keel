@@ -2,9 +2,11 @@
 // Waits on you. What the owner can do now comes first (Open the result, What changed, Code changes),
 // then keel's gate as one badge per check (K1: keel's own verdicts, never the app's), tests and review,
 // the work, its history, its docs, and its review rounds folded. No button here runs a command: signing
-// and merging from the app are W3's. Every value is React text, never markup.
+// and merging from the app are W3's. Every value is React text, never markup, and every worker's string
+// passes visible() (shared/hidden.ts): a hidden, reordering or look-alike character shows as its \u{..} mark.
 import { badgeOf, gateWords } from '../../shared/badges.ts';
 import type { Unit, UnitCommit } from '../../shared/contract.ts';
+import { visible } from '../../shared/hidden.ts';
 import { sinceText, useUnit, type ActionView } from '../hooks.ts';
 import { Badge } from '../ui/Badge.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -18,7 +20,7 @@ function Commits({ commits }: { commits: UnitCommit[] }) {
       {commits.map((c) => (
         <li key={c.hash} className="text-ink">
           <span className="text-ui-sm text-ink-secondary">{`${c.hash} · ${sinceText(c.at).replace(/^since /, '')} · `}</span>
-          {c.subject}
+          {visible(c.subject)}
         </li>
       ))}
     </ul>
@@ -73,7 +75,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
   return (
     <div className="flex flex-col gap-xxl">
       {back}
-      <p className="m-0 text-ink">{`${it.wu ?? ''} · ${unit.item.branch ?? ''} · tip ${unit.tip.slice(0, 10)} · ${it.why}`}</p>
+      <p className="m-0 text-ink">{visible(`${it.wu ?? ''} · ${unit.item.branch ?? ''} · tip ${unit.tip.slice(0, 10)} · ${it.why}`)}</p>
 
       <Section title="What you can do now">
         <Row
@@ -96,7 +98,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
         </Row>
         {it.line === null ? null : (
           <Row label="Then, in a terminal">
-            <Path path={it.line} />
+            <Path path={visible(it.line)} />
           </Row>
         )}
         {action.note === '' ? null : (
@@ -116,7 +118,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
               const b = badgeOf(c);
               return (
                 <li key={c.id} className="flex">
-                  <Badge tone={b.tone}>{b.words}</Badge>
+                  <Badge tone={b.tone}>{visible(b.words)}</Badge>
                 </li>
               );
             })}
@@ -124,16 +126,16 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
         </Row>
         {red.flatMap((c) =>
           c.failures.map((f, i) => (
-            <Row key={`${c.id}:${i}`} label={`${c.id}: ${f.what}`}>
-              <Path path={f.fix} />
+            <Row key={`${c.id}:${i}`} label={visible(`${c.id}: ${f.what}`)}>
+              <Path path={visible(f.fix, true)} />
             </Row>
           )),
         )}
         {waived.map((c) => (
-          <Row key={`w:${c.id}`} label={`${c.id} waived`}>
+          <Row key={`w:${c.id}`} label={visible(`${c.id} waived`)}>
             {c.waivers.map((w, i) => (
               <span key={`${i}:${w}`} className="text-ink">
-                {w}
+                {visible(w)}
               </span>
             ))}
           </Row>
@@ -164,7 +166,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
             <ul aria-label="The changed docs" className="m-0 flex flex-col gap-half pl-xl">
               {unit.docs.map((d) => (
                 <li key={`${d.status}:${d.path}`} className="text-ink">
-                  {`${d.status} ${d.path}`}
+                  {visible(`${d.status} ${d.path}`)}
                 </li>
               ))}
             </ul>

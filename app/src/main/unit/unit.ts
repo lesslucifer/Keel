@@ -173,8 +173,8 @@ export async function readUnit(item: Item, facts: GitFacts | null, parts: UnitPa
   let log: Captured | string;
   try {
     base = await baseOf(runner, parts.git, r);
-    files = await filesOf(runner, parts.git, base, r.tip);
-    log = await runner.run(parts.git, 'unit-log', { base, object: r.tip });
+    // Independent reads, side by side (review round 1 nit, unit.ts:175).
+    [files, log] = await Promise.all([filesOf(runner, parts.git, base, r.tip), runner.run(parts.git, 'unit-log', { base, object: r.tip })]);
   } catch (e) {
     return { found: false, why: e instanceof Error ? e.message : String(e) };
   }
@@ -212,13 +212,14 @@ export async function writeChanges(item: Item, facts: GitFacts | null, parts: Un
   const runner = parts.runner ?? new ProjectRunner(parts.project.path, parts.runOptions);
   let base: string;
   let files: UnitFile[];
+  let diff: Captured | string;
   try {
     base = await baseOf(runner, parts.git, r);
-    files = await filesOf(runner, parts.git, base, r.tip);
+    // Independent reads, side by side (review round 1 nit, unit.ts:216).
+    [files, diff] = await Promise.all([filesOf(runner, parts.git, base, r.tip), runner.run(parts.git, 'unit-diff', { base, object: r.tip })]);
   } catch (e) {
     return notDone(e instanceof Error ? e.message : String(e));
   }
-  const diff = await runner.run(parts.git, 'unit-diff', { base, object: r.tip });
   const why = failed(diff, 'the code changes');
   if (why !== null) return notDone(why);
   const d = diff as Captured;
@@ -229,8 +230,14 @@ export async function writeChanges(item: Item, facts: GitFacts | null, parts: Un
   const name = `${r.tip}.html`;
   const file = path.join(dir, name);
   const tmp = path.join(dir, `.tmp-${process.pid}-${randomBytes(4).toString('hex')}`);
-  await writeFile(tmp, html, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-  await rename(tmp, file);
+  try {
+    await writeFile(tmp, html, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    await rename(tmp, file);
+  } catch (e) {
+    // No temp file is left behind when the write or the rename fails (review round 1 nit, unit.ts:232).
+    await rm(tmp, { force: true });
+    throw e;
+  }
   await prune(dir, name);
   const url = fileUrlInside(file, [root]);
   if (url === null) return notDone('the page could not be written in the app folder');

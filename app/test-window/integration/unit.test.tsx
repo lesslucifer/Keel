@@ -65,3 +65,30 @@ test('an item that moved says why on screen 3, and Back returns', async () => {
   await user.click(screen.getByRole('button', { name: 'Back to the list' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Waits on you' })).toBeInTheDocument();
 });
+
+test('review round 1: every hidden character in a worker\'s text shows as its mark on screen 3 and on the list, never as itself', async () => {
+  const one = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\p{Zl}\p{Zp}]/u;
+  const all: string[] = [];
+  for (let c = 0; c <= 0x10ffff; c++) if ((c < 0xd800 || c > 0xdfff) && one.test(String.fromCodePoint(c))) all.push(String.fromCodePoint(c));
+  const hostile = `x${all.join('')}y`;
+  const view: View = structuredClone(VIEWS['every-kind']);
+  const result = view.items.find((i) => i.kind === 'result') as Item;
+  result.why = hostile;
+  const unit = fakeUnit(result);
+  unit.history = [{ hash: 'a1b2c3d', at: '2026-11-29T10:00:00Z', subject: hostile }];
+  unit.docs = [{ status: 'A', path: `docs/${hostile}` }];
+  const stub = makeStub({ 'waiting.get': () => ok(structuredClone(view)), 'unit.get': () => ok({ found: true, unit }) });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  const user = userEvent.setup();
+  await screen.findAllByRole('button', { name: 'Read the work unit' });
+  expect(one.test(document.body.textContent ?? '')).toBe(false);
+  expect(document.body.textContent).toContain('\\u{202e}');
+  await user.click((await screen.findAllByRole('button', { name: 'Read the work unit' }))[0] as HTMLElement);
+  await screen.findByRole('heading', { level: 1, name: 'Work unit' });
+  expect(one.test(document.body.textContent ?? '')).toBe(false);
+  for (const mark of ['\\u{61c}', '\\u{ad}', '\\u{3164}', '\\u{fe0f}', '\\u{e007f}', '\\u{2066}']) expect(document.body.textContent).toContain(mark);
+});
