@@ -9,7 +9,7 @@
 **Read first:** cd <abs worktree> && open <result report>
 **Run in order:**
 1. cd <abs> && keel mr confirm wu <tip> --as <id> --target epic/<slug>
-2. cd <abs> && git switch epic/<slug> && git merge --no-ff <wu branch>
+(After it: the router merges `<wu branch>` into `epic/<slug>` and pushes it, then tells you.)
 **Watching:** <probe that detects done> · **Up next:** <one line per queued task>
 **What you need to do now:** <this one task>
 ```

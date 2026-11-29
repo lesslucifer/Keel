@@ -33,7 +33,7 @@ The data file's `artifact` field says which doc it is:
 | WU result report | `wu-result` | at the WU's completion, before its merge; tracked at the WU tip — `keel mr confirm wu` finds it through its data file and attests the page's bytes (unless `[mr] report = "none"`) |
 | Epic result report | `epic-result` | at epic close, in `docs/.archive/` (untracked, the data file beside its page) — `keel mr confirm epic --report <page>` names it and attests the page's bytes (unless `[mr] report = "none"`) |
 
-**One-part epic**: a one-WU epic may combine the plans
+**One-part epic**: a one-WU epic combines the plans
 (`artifact: [epic-plan, wu-plan]`) and the results
 (`artifact: [epic-result, wu-result]`). The data file holds the union of both
 roles' fields, a shared field once, and the page takes the epic's shape and

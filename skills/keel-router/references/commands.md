@@ -42,17 +42,21 @@ red and writes the `dod` receipt only on a full green. `keel preflight wu $T
 --target epic/$E` (a worker's step, before the review) also runs `keel check`,
 so it builds and tests: not a quick probe.
 
-## Owner: sign and merge
+## Owner: sign; router: merge and push (E-ROUTERMERGE)
 ```sh
 # rule-bearing doc (rule_bearing in config): the worker left only that doc staged
 cd $WT && keel mr commit -m $'<E>.<Wn>: <subject>\n\n<body; apostrophes as \'>' --as $ID
-# WU: sign, then merge into the epic (in the checkout holding epic/$E; switch is a no-op if already on it)
+# WU: the owner signs; the router then merges into the epic and pushes it
 cd $WT && keel mr confirm wu $T --as $ID --target epic/$E --report docs/work/<date>-<epic>-w<n>-<slug>-result.html
-cd $EWT && git switch epic/$E && git merge --no-ff wu/$E/$W
-# epic: sign, merge into main, push
+scripts/router-worker.sh merge wu/$E/$W $T          # router, after the signed watch sees the note on $T
+scripts/router-worker.sh push epic/$E               # router
+# epic: the owner signs (key-backed for the router to merge); the router merges into main and pushes
 cd $EWT && keel mr confirm epic $T --as $ID --report docs/.archive/<date>-<slug>-epic-result.html
-cd $MAIN && git merge --no-ff epic/$E
-cd $MAIN && git push origin main
+scripts/router-worker.sh merge epic/$E $T           # router; a non-key sign-off: the owner merges
+scripts/router-worker.sh push main                  # router
+# a task into its WU, main into an epic: the router, no sign-off
+scripts/router-worker.sh merge wu/$E/${W}_<task> <tip>
+scripts/router-worker.sh sync epic/$E
 ```
 `--report` is required when more than one page carries the level's result role
 (its data file's `artifact: wu-result` / `epic-result`), and an epic sign-off

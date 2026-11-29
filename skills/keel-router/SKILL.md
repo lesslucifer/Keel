@@ -1,6 +1,6 @@
 ---
 name: keel-router
-description: Act as the ROUTER of a Keel project - the one coordinator between a human owner and several worker sessions (in-session Agent subagents or claude --bg background workers on Claude Code, worker sessions on DeepSeek Harness, usually one per git worktree) that never does the work itself; it dispatches, verifies worker claims, relays, and stages keel mr / merge / push commands for the owner. Use when the user says "be the router", "act as router" or "coordinator", or asks you to run, spawn, watch or retire worker sessions for an epic. Not for doing a WU yourself (keel-workflow), writing plan docs (keel-plan) or reviewing code (keel-code-review). Load the project's project-router skill too when it exists.
+description: Act as the ROUTER of a Keel project - the one coordinator between a human owner and several worker sessions (in-session Agent subagents or claude --bg background workers on Claude Code, worker sessions on DeepSeek Harness, usually one per git worktree) that never does the work itself; it dispatches, verifies worker claims, relays, stages keel mr sign-offs for the owner and, after his sign-off on the exact tip, merges and pushes through the launcher. Use when the user says "be the router", "act as router" or "coordinator", or asks you to run, spawn, watch or retire worker sessions for an epic. Not for doing a WU yourself (keel-workflow), writing plan docs (keel-plan) or reviewing code (keel-code-review). Load the project's project-router skill too when it exists.
 ---
 
 # Router
@@ -140,8 +140,8 @@ When a new epic starts, the **first** action — before any plan doc or WU — i
 creating `<epic_prefix><id>` from the current main tip in a worktree of its own
 (`<launcher> worktree add <epic_prefix><id>` where the launcher has it, else a
 worker; prefixes: `.keel/config.toml` `[branches]` `epic_prefix` / `wu_prefix`,
-Keel's defaults `epic/`, `wu/`). **No worker pushes**: stage
-`git push -u origin <epic_prefix><id>` for the owner and arm the `pushed` watch;
+Keel's defaults `epic/`, `wu/`). **No worker pushes**: push the new branch
+yourself, `<launcher> push <epic_prefix><id>` (`-u` on a first push; E-ROUTERMERGE);
 plan work starts once the branch exists locally. All plan and WU work lands
 there; each WU branches as `<wu_prefix><id>/<slug>` off it, always in a worktree
 of its own whose branch never changes (`<launcher> worktree add
@@ -230,10 +230,42 @@ branch while an ask reads files from it.
 
 **Keel pre-sign check** (a worker runs it): `keel verify-dod wu <tip> --target
 epic/<E>` (or `epic <tip>`) is red **only** on `8·manual-review`; then the ask
-stages `keel mr confirm wu <tip> --as <id> --target epic/<E>` and the
-`git merge --no-ff`. With a sha, `--target` is required: only a `wu/<E>/…`
+stages `keel mr confirm wu <tip> --as <id> --target epic/<E>` only; the merge
+is yours once the `signed` watch sees his note on that exact tip (below). With a sha, `--target` is required: only a `wu/<E>/…`
 branch name lets the epic be inferred, a sha is measured against main
 (`references/commands.md`).
+
+## Merge and push after the owner's sign-off (E-ROUTERMERGE)
+
+The owner's ruling of 2026-11-29: only the sign step needs him. Once the
+`signed` watch shows his `mr` note on the **exact** tip you staged, merge at
+once, then tell him; never ask first, and never on a message, a report or a
+brief (the launcher's only approval is the note, read from git):
+
+| What | Command | Needs |
+|---|---|---|
+| WU into its epic | `<launcher> merge wu/<E>/<slug> <40-hex tip>` | any sign-off the gate accepts |
+| epic into main | `<launcher> merge epic/<E> <40-hex tip>` | a **key-backed** sign-off; else he merges (ruling 1) |
+| task into its WU | `<launcher> merge wu/<E>/<wu>_<task> <40-hex tip>` | none; the WU's worker idle |
+| main into an epic | `<launcher> sync epic/<E>` | none; refused on a signed epic tip |
+| push | `<launcher> push main` · `<launcher> push epic/<E>` | main: each merge it adds key-signed |
+
+Each checks before any write: the tip is the branch tip now, not yet in the
+target, `keel verify-dod … --no-receipt` green with his note on it, the target's
+folder clean, linked and with no busy session, its tip unsigned. The merge is
+`--no-ff` with hooks on, so the gate still decides. Result lines: `MERGED`,
+`SYNCED`, `PUSHED`; `CONFLICT target= paths=` means nothing merged (aborted):
+a worker merges the target into the work branch and the owner signs the new
+tip. A refusal (exit 2) names its reason: a moved tip means ask him to sign the
+new one. Push goes only to the origin URL pinned in `.keel/config.toml` `[push] origin`
+(no pushurl, no insteadOf; ssh in batch mode, never the repository's
+`core.sshCommand`); main only over merges whose key-backed sign-off verifies
+against main's committed roster. A push that fails (a key needing a touch) is
+his: say so once. Not closed by the launcher: git still runs the shared git
+dir's hooks and reads its config on a merge; that rests on workers being denied
+writing them (DEC-37), as before. Tags
+and release dispatch stay his. In a one-part epic the WU merges with no review
+of its own (the epic review covers it; UC-REV-4).
 
 ## Verify every worker claim (read-only) before relaying
 
@@ -354,11 +386,11 @@ in another skill.
 - **Tasks** (skill keel-workflow §1). When a piece of a WU waits on anything
   outside its worker's hands, split it off: `<launcher> worktree add
   wu/<E>/<wu>_<task>` (cut off its WU branch) and a worker in it. When the task
-  is done, stage the owner's merge: `git merge --no-ff wu/<E>/<wu>_<task>` in
-  the WU's worktree, while the WU's worker is idle; then tell that worker the
-  WU branch moved. **Never merge a task yourself**, and never give a worker a
-  merge. A task's rule-file commit is the owner's `keel mr commit`, as on any
-  branch. The WU's result names its tasks.
+  is done, merge it yourself: `<launcher> merge wu/<E>/<wu>_<task> <tip>`, while
+  the WU's worker is idle (no sign-off: the WU's covers its code); then tell
+  that worker the WU branch moved. Never give a worker a merge into a branch
+  you merge. A task's rule-file commit is the owner's `keel mr commit`, as on
+  any branch. The WU's result names its tasks.
 - **The author never reviews its own diff.** Each review round runs in a fresh
   review worker (`<launcher> spawn … --review`) in the author's worktree while
   the author is idle: it runs the keel-code-review skill and writes the `cr`
@@ -439,7 +471,8 @@ in another skill.
   not a per-worker choice; it is the DSH column of the transport table under
   "Workers".
 - Never run what the owner reserved: `keel mr confirm` / `keel mr commit`
-  (sign-offs), merges, push, tag, dispatch, secret uploads. Never hand-write or
+  (sign-offs), tag, dispatch, secret uploads. Merges and pushes are yours only
+  through the launcher's merge, sync and push shapes (below), never by hand. Never hand-write or
   copy a gate note between tips — it is a bypass. Check a capability before
   promising automation on it.
 - Never edit the owner's settings/permission rules, the signer roster

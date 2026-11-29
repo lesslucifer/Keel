@@ -11,6 +11,13 @@
 #   Read: denied under <home>/.ssh and <home>/.claude/channels (the sandbox's denyRead for the shell).
 #   Grep, Glob: denied when their path is, lies under, or contains one of those two directories.
 #   Every other tool passes untouched.
+#   router-file-guard.sh --router <home>     (E-ROUTERMERGE: the router's own file reads)
+#   Only a session whose agent_type is "router" is judged; any other passes untouched. Its Read, Grep and
+#   Glob are denied on, under or (a search) over <home>/.ssh, .claude/channels, .git-credentials,
+#   .config/git/credentials, .config/gh and .netrc: the router now runs git push, and the credential that
+#   push uses is never its to read. The macOS keychain and a custom credential helper are not files a
+#   path check can name: they stay out of scope (a Read cannot query the keychain; a helper's store is
+#   wherever its config says). The router's edits stay with scripts/router-guard.jq.
 # Resolution: every existing component is resolved (symlinks too: a link in the worktree to a file
 # outside it is judged by its target); a path that does not exist yet is judged by its deepest
 # existing ancestor plus the rest. Relative paths and "." or ".." components are refused for the
@@ -24,9 +31,10 @@
 # loses it to command substitution and is judged without it (R35); the path is resolved before the
 # tool opens it (R36).
 set -u
-[ $# -eq 2 ] || { echo "usage: router-file-guard.sh <worktree> <home>" >&2; exit 2; }
+[ $# -eq 2 ] || { echo "usage: router-file-guard.sh <worktree> <home> | --router <home>" >&2; exit 2; }
+who=worker; [ "$1" != --router ] || who=router
 deny() {
-  jq -n -c --arg r "worker file guard: $1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
+  jq -n -c --arg r "$who file guard: $1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
   exit 0
 }
 nl='
@@ -58,10 +66,15 @@ canon() {
 # $1 lies under (or is) directory $2, compared lowercased
 within_ci() { a=$(lower "$1") b=$(lower "$2"); b=${b%/}; [ "$a" = "$b" ] || case "$a" in "$b"/*) true;; *) false;; esac; }
 
-wt=$(cd -P "$1" 2>/dev/null && pwd -P) || { echo "router-file-guard: no worktree $1" >&2; exit 2; }
+if [ "$who" = router ]; then wt=
+else wt=$(cd -P "$1" 2>/dev/null && pwd -P) || { echo "router-file-guard: no worktree $1" >&2; exit 2; }; fi
 home=$(cd -P "$2" 2>/dev/null && pwd -P) || home=${2%/}
 in=$(cat)
 tool=$(printf '%s' "$in" | jq -r '.tool_name // ""') || exit 2
+if [ "$who" = router ]; then
+  [ "$(printf '%s' "$in" | jq -r '.agent_type // ""')" = router ] || exit 0
+  case "$tool" in Read|Grep|Glob) ;; *) exit 0;; esac
+fi
 case "$tool" in
   Edit|Write|MultiEdit) kind=edit key=file_path;;
   NotebookEdit) kind=edit key=notebook_path;;
@@ -93,9 +106,11 @@ if [ "$kind" = edit ]; then
   fi
   exit 0
 fi
-for d in "$home/.ssh" "$home/.claude/channels"; do
+set -- "$home/.ssh" "$home/.claude/channels"
+[ "$who" = worker ] || set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc"
+for d in "$@"; do
   d=$(canon "$d") || deny "$tool: $d cannot be resolved"
-  within_ci "$c" "$d" && deny "$tool of $p: $d is not readable to a worker"
-  [ "$kind" = search ] && within_ci "$d" "$c" && deny "$tool over $p: it contains $d, which is not readable to a worker"
+  within_ci "$c" "$d" && deny "$tool of $p: $d is not readable to a $who"
+  [ "$kind" = search ] && within_ci "$d" "$c" && deny "$tool over $p: it contains $d, which is not readable to a $who"
 done
 exit 0
