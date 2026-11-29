@@ -25,7 +25,7 @@ distillation:
   - "docs/architecture.html post-checkout row; docs/decisions/router.html DEC 'Rejected' cell; project-router launcher row; keel-workflow hook table; keel-router commands.md worktree paragraph."
 follow-ups:
   - "The router reads the hook's lines on its next worktree add of Keel after the merge, and runs the plan's live e2e lines (the epic's e2e-plan, E-WTCOPY close)."
-  - "A real pnpm install in the main checkout has no time bound in the launcher, so a hung pnpm would hang worktree add. The router watches for this on the live run; if it happens, it becomes a backlog row (E-WTCOPY close)."
+  - "none beyond the live check: every launcher pnpm step and cargo clean is now bounded (600 s / 120 s, killed with its process group, one timed-out line) and skipped while the lockfile is unchanged; router review fix, tested in router.rs."
 details:
   hook-paths: "cloned | cloned without .vscode (the whole clone was refused) | not cloned (no copy-on-write here); skipped"
   fallback-mechanism: "clone_bare: a POSIX sh walk that clones every child holding no .vscode whole (cp -c / reflink) and walks down only directories that lead to one. It never creates a .vscode, and costs one find per child on the walked path only."

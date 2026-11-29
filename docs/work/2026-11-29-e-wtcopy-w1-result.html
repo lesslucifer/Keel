@@ -38,12 +38,12 @@
       <li>No live <code>.vscode</code> check. Both paths are built and tested instead (router's ruling).</li>
       <li>The seed store is filled by a normal install in a throwaway folder, not by pnpm's experimental fetch.</li>
       <li>The hook now prints a line on success too, so you can see which path ran.</li>
+      <li>Each launcher install is skipped while the lockfile is unchanged, and stopped after 10 minutes, so a hung pnpm never holds up a new worktree.</li>
     </ul>
     <h2 id="left">What is left</h2>
     <ul>
       <li>Your signature on the launcher and docs changes (one owner commit).</li>
       <li>After the merge, the router's next worktree add shows the hook's lines and runs the live checks (epic close).</li>
-      <li>The launcher's install in the main checkout has no time limit. The router watches for a hang on the live run (epic close).</li>
     </ul>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
