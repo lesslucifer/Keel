@@ -41,9 +41,10 @@ skeleton, hooks), then follow the bootstrap and `keel mr setup` lines it prints.
   plain words, no `_` inside one) cut off the WU branch, in its own worktree
   with its own worker, and the rest of the WU goes on. A task gets no gate,
   notes, review or report of its own; its rule-file commit carries the
-  `Reviewed-By` trailer like any other. **The owner merges a task into its WU
-  on his Mac**: `git merge --no-ff wu/<e>/<wu>_<task>` with the WU branch
-  checked out, never a rebase; an agent never merges one. The WU's tests,
+  `Reviewed-By` trailer like any other. **The router merges a task into its WU**
+  when its worker reports it done (`scripts/router-worker.sh merge
+  wu/<e>/<wu>_<task> <tip>`, `--no-ff`, never a rebase; the WU's sign-off covers
+  its code); a worker never merges one. The WU's tests,
   review, result report and sign-off go on the WU branch's last commit, after
   every task is merged in. The WU plan lists the tasks known up front; the
   result names every task.
@@ -53,9 +54,12 @@ skeleton, hooks), then follow the bootstrap and `keel mr setup` lines it prints.
 - **Always `--no-ff`** (`post-checkout` heals `merge.ff=false`) so every gated
   tip stays addressable from main.
 - **Collapse rule**: a small epic may be one WU, a small WU one commit — every
-  gate is still met explicitly, with all notes written. A one-WU epic may
-  combine its plans (its data file's `artifact: [epic-plan, wu-plan]`) and
-  its results (`artifact: [epic-result, wu-result]`).
+  gate is still met explicitly, with all notes written. A one-WU epic
+  combines its plans (its data file's `artifact: [epic-plan, wu-plan]`) and
+  its results (`artifact: [epic-result, wu-result]`). Such a **one-part epic**'s
+  WU merges with no review of its own (UC-REV-4): the gate reads the epic's
+  committed plan, prints the exemption, and the epic review covers the code
+  before main. A second WU in it, or any WU of another epic, needs its review.
 - **Code vs docs/infra**: a path is code when it starts with one of
   `code_paths` (every path, when the list is empty). A diff touching no code path
   is **exempt** from test, cr and doc evidence — never from the human sign-off
@@ -78,7 +82,7 @@ preference:
 | 3 | preflight, then the code review → `cr/v1` PASS on the code paths, round by round on the schedule (skill `keel-code-review` §5); or the human waives it at step 5 (§5) | `keel preflight wu <tip>` · skill `keel-code-review` |
 | 4 | check: red **only** on `8·manual-review` (and on `1·notes` for the missing cr note, when the human will waive the review at step 5) | `keel verify-dod wu <tip>` |
 | 5 | **the human** signs last | `keel mr confirm wu <tip> --as <id>` |
-| 6 | the human merges | `git switch epic/<slug> && git merge --no-ff wu/<slug>/<x>` |
+| 6 | the router merges (after step 5, on that exact tip) | `scripts/router-worker.sh merge wu/<slug>/<x> <tip>` (else the human: `git merge --no-ff`) |
 
 `keel mr confirm` refuses while checks 1–7 are red on the tip (the tip's own
 review excepted when the human waives it in this sign-off, §5), before any
