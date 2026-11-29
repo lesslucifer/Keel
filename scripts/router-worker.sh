@@ -739,15 +739,12 @@ mg_seg='[a-z0-9][a-z0-9-]\{0,40\}' mg_epic='E-[A-Z0-9]\{1,16\}'
 mg_clean() { tr -d '\000-\011\013-\037\177' | sed -e 's#\(://\)[^/@[:space:]]*@#\1#g' | cut -c1-300; }
 # the mr note on $1, as JSON (empty: none)
 mr_note() { git -c core.fsmonitor=false -C "$ROOT" notes --ref=mr show "$1" 2>/dev/null || :; }
-# key_signed TIP TARGET: a key-backed sign-off, judged by the target's committed roster and the real
-# signature, never by the note's own words (a note any writer of refs/notes/mr can forge): the note's
-# signer has a key line in TARGET's .keel/mr-allowed (so keel's tier for it is key and check 8 verifies
-# the ssh signature), and keel verify-dod epic TIP --target TARGET --no-receipt is green.
+# key_signed TIP TARGET: a key-backed sign-off, judged by keel itself and never by the note's own words
+# (a note any writer of refs/notes/mr can forge): keel verify-dod epic TIP --target TARGET --no-receipt
+# --key-signed is green - check 8 verifies the signature, and the signer's tier in TARGET's committed
+# roster, by keel's own rule under the configured tiers, is key.
 key_signed() {
-  ks_s=$(mr_note "$1" | jq -r 'if type == "object" and (.signer | type) == "string" then .signer else "" end' 2>/dev/null) || ks_s=
-  [ -n "$ks_s" ] || return 1
-  git -C "$ROOT" show "$2:.keel/mr-allowed" 2>/dev/null | awk -v id="$ks_s" '$1 == "key:" && $2 == id { f = 1 } END { exit !f }' || return 1
-  (cd "$ROOT" && "$rm_keel" verify-dod epic "$1" --target "$2" --no-receipt > /dev/null 2>&1)
+  (cd "$ROOT" && "$rm_keel" verify-dod epic "$1" --target "$2" --no-receipt --key-signed > /dev/null 2>&1)
 }
 # The target $1 checked out: its worktree in tw, resolved, linked as git made it, clean, with no busy
 # session but the router's own; idle workers there in idle.
@@ -772,13 +769,14 @@ target_ready() {
   [ -z "$busy" ] || die "a session is busy in $tw ($(printf '%s' "$busy" | tr '\n' ' ' | mg_clean)): nothing merges under it"
   idle=$(printf '%s\n' "$list" | jq -r --arg p "$tw" '[.[] | select(.kind == "background") | select((.cwd // "") as $c | $c == $p or ($c | startswith($p + "/"))) | .name // ""] | join(",")' | mg_clean) || idle=
 }
-# merge sha $1 (named $2) into the target $3 in tw; prints $4 (the result words) with the merge, or CONFLICT (exit 1), or the gate's
-# refusal (exit 2); never leaves a merge in progress
+# merge sha $1 (named $2) into the target $3 (at $5) in tw; prints $4 (the result words) with the merge, or CONFLICT (exit 1), or
+# the gate's refusal (exit 2); never leaves a merge in progress
 run_merge() {
   mo=$(git -c core.fsmonitor=false -C "$tw" merge --no-ff --no-edit -m "Merge branch '$2' into $3" "$1" 2>&1) && mr=0 || mr=$?
   if [ "$mr" -eq 0 ]; then
     mc=$(git -c core.fsmonitor=false -C "$tw" rev-parse HEAD)
     [ "$(git -C "$tw" rev-parse HEAD^2 2>/dev/null)" = "$1" ] || die "the merge in $tw did not record $1 as its second parent: the owner looks"
+    [ "$(git -C "$tw" rev-parse HEAD^1 2>/dev/null)" = "$5" ] || die "the merge in $tw is not on $3's checked tip $5 (it moved): the owner looks"
     echo "$4 merge=$mc${idle:+ idle=$idle}"; return 0
   fi
   paths=$(git -c core.fsmonitor=false -C "$tw" diff --name-only --diff-filter=U 2>/dev/null | tr '\n' ' ' | mg_clean)
@@ -788,6 +786,29 @@ run_merge() {
   if [ -n "$paths" ]; then echo "CONFLICT target=$3 tip=$1 paths=${paths% }"; exit 1; fi
   printf '%s\n' "$mo" | mg_clean | tail -n 40 >&2
   die "the merge of $2 into $3 was refused (the lines above); nothing merged"
+}
+# remote_git WHAT ARGS...: git ARGS against origin from ROOT, bounded (KEEL_LAUNCHER_BOUND s), no prompt, the launcher's
+# ssh (never core.sshCommand), git's "To" lines and any user:password@ out; its output in rg_out; a failure dies
+remote_git() {
+  rg_what=$1; shift
+  po=$(mktemp "${TMPDIR:-/tmp}/router-push.XXXXXX") || die "no temp file for the $rg_what output"
+  set -m
+  ( cd "$ROOT" && GIT_SSH_COMMAND="ssh -o BatchMode=yes" GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS= SSH_ASKPASS_REQUIRE=never GCM_INTERACTIVE=never \
+    exec git -c core.sshCommand="ssh -o BatchMode=yes" -c core.fsmonitor=false -c core.askPass= -c credential.interactive=false -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+      "$@" ) < /dev/null > "$po" 2>&1 & pp=$!
+  set +m
+  ps_t=$(date +%s) ps_lim=${KEEL_LAUNCHER_BOUND:-120} pr=
+  while kill -0 "$pp" 2>/dev/null; do
+    if [ $(( $(date +%s) - ps_t )) -ge "$ps_lim" ]; then
+      kill -TERM -- "-$pp" 2>/dev/null || kill -TERM "$pp" 2>/dev/null || :
+      sleep 1; kill -KILL -- "-$pp" 2>/dev/null || :; pr=124; break
+    fi
+    sleep 0.2 2>/dev/null || sleep 1
+  done
+  r=0; wait "$pp" 2>/dev/null || r=$?; [ -z "$pr" ] || r=$pr
+  rg_out=$(grep -v '^To ' "$po" | tr '\t' ' ' | mg_clean | tail -n 20); rm -f -- "$po"
+  [ "$r" -ne 124 ] || die "$rg_what timed out after $ps_lim s: nothing is known to have moved; the owner pushes"
+  if [ "$r" -ne 0 ]; then printf '%s\n' "$rg_out" >&2; die "$rg_what to origin failed (the lines above): the owner pushes"; fi
 }
 if [ "$mode" = merge ]; then
   [ $# -eq 2 ] || die "merge <wu/E/slug | wu/E/wu_task | epic/E> <40-hex tip>"
@@ -812,7 +833,7 @@ if [ "$mode" = merge ]; then
     fi
   fi
   target_ready "$target"
-  run_merge "$tip" "$b" "$target" "MERGED target=$target tip=$tip"
+  run_merge "$tip" "$b" "$target" "MERGED target=$target tip=$tip" "$ttip"
   exit 0
 fi
 if [ "$mode" = sync ]; then
@@ -825,7 +846,7 @@ if [ "$mode" = sync ]; then
   et=$(git -C "$ROOT" rev-parse "refs/heads/$e")
   [ -z "$(mr_note "$et")" ] || die "the tip of $e ($et) carries a sign-off: a sync would orphan it; merge the epic first, or the owner decides"
   target_ready "$e"
-  run_merge "$mt" "$main_b" "$e" "SYNCED epic=$e main=$mt"
+  run_merge "$mt" "$main_b" "$e" "SYNCED epic=$e main=$mt" "$et"
   exit 0
 fi
 if [ "$mode" = push ]; then
@@ -841,39 +862,34 @@ if [ "$mode" = push ]; then
   [ "$ourl" = "$pin" ] || die "origin's URL is not the one pinned in .keel/config.toml [push] origin: nothing is pushed; the owner decides"
   ! git -C "$ROOT" config --get-all remote.origin.pushurl > /dev/null 2>&1 || die "origin has a pushurl: nothing is pushed; the owner decides"
   ! git -C "$ROOT" config --get-regexp '^url\..*\.(insteadof|pushinsteadof)$' > /dev/null 2>&1 || die "a url.*.insteadOf rewrite is configured: nothing is pushed; the owner decides"
-  old=$(git -C "$ROOT" rev-parse -q --verify "refs/remotes/origin/$b^{commit}" 2>/dev/null) || old=
+  # nothing that runs a program for, re-routes or unverifies the transport: receivepack, uploadpack,
+  # a proxy or a proxy command, sslVerify off
+  ! git -C "$ROOT" config --get-regexp '^(remote\.origin\.(receivepack|uploadpack|proxy)|core\.gitproxy|http\..*proxy|http\..*sslverify)$' > /dev/null 2>&1 \
+    || die "origin's transport is configured (receivepack, uploadpack, a proxy or sslVerify): nothing is pushed; the owner decides"
+  # where origin's branch really is (ls-remote), never a local tracking ref anyone can move
+  remote_git "ls-remote" ls-remote --heads origin "refs/heads/$b"
+  old=$(printf '%s\n' "$rg_out" | awk -v r="refs/heads/$b" '$2 == r { print $1; exit }')
+  [ -z "$old" ] || expr "x$old" : 'x[0-9a-f]\{40\}$' > /dev/null || die "origin answered no plain sha for $b: the owner pushes"
   [ "$old" != "$new" ] || { echo "PUSHED branch=$b old=$old new=$new (already there)"; exit 0; }
   if [ -n "$old" ]; then
-    git -C "$ROOT" merge-base --is-ancestor "$old" "$new" || die "$b is not a fast-forward of origin/$b: nothing is forced; the owner decides"
+    git -C "$ROOT" cat-file -e "$old^{commit}" 2>/dev/null || die "origin's $b ($old) is not in this repository: fetch first; nothing is forced"
+    git -C "$ROOT" merge-base --is-ancestor "$old" "$new" || die "$b is not a fast-forward of origin's $b: nothing is forced; the owner decides"
   fi
   if [ "$b" = "$main_b" ]; then
-    # owner ruling 1: each commit main adds is a merge of a key-signed tip
+    # owner ruling 1: each commit main adds is a plain merge of a key-signed tip
     [ -n "$old" ] || die "origin has no $main_b yet: the owner pushes it first"
     for c in $(git -C "$ROOT" rev-list --first-parent "$old..$new"); do
       p2=$(git -C "$ROOT" rev-parse -q --verify "$c^2" 2>/dev/null) || die "$main_b adds $c, which is not a merge: the owner pushes main"
-      key_signed "$p2" "$(git -C "$ROOT" rev-parse "$c^1")" || die "$main_b adds $c, whose merged tip $p2 has no key-backed sign-off (owner ruling 1): the owner pushes main"
+      ! git -C "$ROOT" rev-parse -q --verify "$c^3" > /dev/null 2>&1 || die "$main_b adds $c, an octopus merge: the owner pushes main"
+      p1=$(git -C "$ROOT" rev-parse "$c^1")
+      # the merge's tree is exactly git's merge of its parents: no change made by hand inside it
+      mt_tree=$(git -c core.fsmonitor=false -C "$ROOT" merge-tree --write-tree "$p1" "$p2" 2>/dev/null | head -n 1) || mt_tree=
+      [ -n "$mt_tree" ] && [ "$mt_tree" = "$(git -C "$ROOT" rev-parse "$c^{tree}")" ] || die "$main_b adds $c, whose tree is not the plain merge of its parents: the owner pushes main"
+      key_signed "$p2" "$p1" || die "$main_b adds $c, whose merged tip $p2 has no key-backed sign-off (owner ruling 1): the owner pushes main"
     done
   fi
   u=; [ -n "$old" ] || u=-u
-  po=$(mktemp "${TMPDIR:-/tmp}/router-push.XXXXXX") || die "no temp file for the push output"
-  set -m
-  # ssh is always the launcher's (GIT_SSH_COMMAND outranks core.sshCommand), never the repository's
-  ( cd "$ROOT" && GIT_SSH_COMMAND="ssh -o BatchMode=yes" GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS= SSH_ASKPASS_REQUIRE=never GCM_INTERACTIVE=never \
-    exec git -c core.sshCommand="ssh -o BatchMode=yes" -c core.fsmonitor=false -c core.askPass= -c credential.interactive=false -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
-      push --porcelain --no-follow-tags --no-signed $u origin "refs/heads/$b:refs/heads/$b" ) < /dev/null > "$po" 2>&1 & pp=$!
-  set +m
-  ps_t=$(date +%s) ps_lim=${KEEL_LAUNCHER_BOUND:-120} pr=
-  while kill -0 "$pp" 2>/dev/null; do
-    if [ $(( $(date +%s) - ps_t )) -ge "$ps_lim" ]; then
-      kill -TERM -- "-$pp" 2>/dev/null || kill -TERM "$pp" 2>/dev/null || :
-      sleep 1; kill -KILL -- "-$pp" 2>/dev/null || :; pr=124; break
-    fi
-    sleep 0.2 2>/dev/null || sleep 1
-  done
-  r=0; wait "$pp" 2>/dev/null || r=$?; [ -z "$pr" ] || r=$pr
-  out=$(grep -v '^To ' "$po" | mg_clean | tail -n 20); rm -f -- "$po"
-  [ "$r" -ne 124 ] || die "git push $b timed out after $ps_lim s: nothing is known to have moved; the owner pushes"
-  if [ "$r" -ne 0 ]; then printf '%s\n' "$out" >&2; die "git push $b to origin failed (the lines above): the owner pushes"; fi
+  remote_git "git push $b" push --porcelain --no-follow-tags --no-signed $u origin "refs/heads/$b:refs/heads/$b"
   echo "PUSHED branch=$b old=${old:-none} new=$new"; exit 0
 fi
 if [ "$mode" = worktree ]; then
