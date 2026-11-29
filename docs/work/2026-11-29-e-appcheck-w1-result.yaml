@@ -22,7 +22,7 @@ deviations: >-
 evidence:
   commits: [4e02fbc9 realGit from exec-path + guard, de24ef13 primed fakes + short timeouts, 5aec0c31 router rule-bearing one commit, 0dbb67d2 review e2e split, 26038534 notify_owner chat id]
   tests-added: [app/test/unit/real-git.test.ts (2 tests), "review:: 3 tests replace 1"]
-  staged-for-owner: ".keel/config.toml: node --test --test-timeout=20000 --test-force-exit"
+  config: "No config change in W1: the app test cap (node --test --test-timeout=20000 --test-force-exit) ships with W2's staged .keel/config.toml, which W2 owns. W1's tests do not depend on it; the hung-test run under the cap stays as evidence."
   measured: see details.measured
 distillation: "docs/local-app.html tests row (app tests run git from its exec-path folder): at epic close, per the epic's distillation plan."
 follow-ups: >-

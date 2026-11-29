@@ -29,7 +29,7 @@
     <ol>
       <li>I wrote a test that never ends.</li>
       <li>I ran it with a 3 s cap: it failed at 3.0 s, named "a runaway test that never ends", and node exited 1.</li>
-      <li>With the cap alone, node never exited. That is why the staged command also has <code>--test-force-exit</code>.</li>
+      <li>With the cap alone, node never exited. That is why the cap W2 ships also has <code>--test-force-exit</code>.</li>
     </ol>
     <h2 id="differences">Differences from the plan</h2>
     <ul>
@@ -43,7 +43,7 @@
     <ul>
       <li>The Rust suite above 25 s: B26, the next epic, as the epic plan says.</li>
       <li>You time both suites in your own terminal at epic sign-off.</li>
-      <li>The cap in .keel/config.toml is staged for your <code>keel mr commit</code>.</li>
+      <li>The cap ships with W2's config change, not this part. These tests do not need it.</li>
     </ul>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
