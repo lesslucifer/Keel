@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bf2dc9f34851f0dfb30b6">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST.W4 result: faster router tests</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-CHECKFAST.W4 result: faster router tests</h1>
+      <p>The router tests went from 61 s to 16 s in your shell, and the Rust stage from 93 s to 61 s.</p>
+      <div class="meta">Ready · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="happened">What happened</h2>
+    <p>The three fixes you picked landed: each test run uses its own temp folder (G), the permission-mode test starts fewer fake workers (D), and the stuck-writer test waits 1 s instead of 10 s (B). W1 re-timed them in your shell.</p>
+    <table data-c="numbers">
+      <thead><tr><th>Run</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>
+        <tr><td>Rust stage (plain)</td><td>92.71 s</td><td>61.48 s</td></tr>
+        <tr><td>Rust stage (with per-test report)</td><td>95.59 s</td><td>67.61 s</td></tr>
+        <tr><td>router module</td><td>61.19 s (CPU 444.6 s)</td><td>16.49 s (CPU 148.5 s)</td></tr>
+        <tr><td>notify_owner</td><td>10.60 s</td><td>2.66 s</td></tr>
+        <tr><td>router_app and router_inbox; notify_owner without the stuck-writer test</td><td colspan="2">unchanged, within noise</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn" data-c="gaps"><p>Gaps: only one run was at rest; the others ran at load 7 to 11. Each module was timed once.</p></div>
+
+    <h2 id="checklist">How you'll know it worked</h2>
+    <ul data-c="checklist">
+      <li>Met: the full test suite and keel check pass.</li>
+      <li>Met: re-timed in your shell with W1's drive.py and compared with the baseline (table above).</li>
+      <li>Met: every router test still runs on every check.</li>
+    </ul>
+
+    <h2 id="example">The main case, for real</h2>
+    <ol>
+      <li>A router test adds a worktree.</li>
+      <li>Before: the launcher found your real seed store in your temp folder and copied its 13,115 entries.</li>
+      <li>Now: the launcher sees only the test's own temp folder, which holds no seed, so nothing is copied and nothing is left behind. A new test checks that the launcher reads that folder.</li>
+    </ol>
+
+    <h2 id="diff">Differences from the plan</h2>
+    <p>None. The permission-mode test makes 13 launcher runs instead of 43.</p>
+
+    <h2 id="left">What is left, and who takes it</h2>
+    <ul>
+      <li>Splitting the router test file (6,845 lines) into modules: a later epic, as you ruled.</li>
+      <li>The leftover pnpm folders in your temp folder: you, with the command on the findings page.</li>
+      <li>The Rust stage at 61 s is still over its 25 s budget: the other parts of this epic.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
