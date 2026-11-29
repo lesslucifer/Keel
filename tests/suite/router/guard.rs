@@ -107,6 +107,10 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
             Some(p) if p.ends_with("router-app.sh start") => format!("{p} keel-1c"),
             Some(p) if p.ends_with("router-app.sh stage") => format!("{p} E-APPLIST.W1 plan-to-read 1a2b3c4"),
             Some(p) if p.ends_with("router-app.sh del") => format!("{p} question/q1"),
+            // E-ROUTERMERGE: merge, sync and push after the owner's sign-off
+            Some(p) if p.ends_with("router-worker.sh merge") => format!("{p} wu/E-X/w1-a 0123456789abcdef0123456789abcdef01234567"),
+            Some(p) if p.ends_with("router-worker.sh sync") => format!("{p} epic/E-X"),
+            Some(p) if p.ends_with("router-worker.sh push") => format!("{p} main"),
             Some(p) if p.starts_with("scripts/") => format!("{p} n /w .router/briefs/n.md opus"),
             Some(p) => format!("{p} HEAD"),
             None => a.to_string(),
@@ -500,7 +504,11 @@ fn the_guard_and_the_inbox_script_take_the_same_ids_and_seconds() {
 #[test]
 fn settings_run_the_guard_on_every_tool_and_fail_closed() {
     let pre = settings()["hooks"]["PreToolUse"].as_array().unwrap().clone();
-    assert_eq!(pre.len(), 1, "one PreToolUse group: the guard");
+    // E-ROUTERMERGE: a second group, the router's file guard on Read, Grep and Glob, fail-closed too
+    assert_eq!(pre.len(), 2, "two PreToolUse groups: the guard, then the router's file guard");
+    assert_eq!(pre[1]["matcher"], "Read|Grep|Glob");
+    let fg = pre[1]["hooks"][0]["command"].as_str().unwrap();
+    assert!(fg.contains("scripts/router-file-guard.sh\" --router \"$HOME\"") && fg.contains("exit 2"), "{fg}");
     assert!(pre[0].get("matcher").is_none(), "the guard must see every tool");
     let cmd = pre[0]["hooks"][0]["command"].as_str().unwrap().to_string();
     let run = |dir: &Path, path: &str| {
@@ -625,7 +633,10 @@ fn settings_allow_exactly_the_launcher_shapes_the_guard_admits() {
         .filter_map(|a| a.as_str().unwrap().strip_prefix("Bash(scripts/router-worker.sh ").map(|m| m.trim_end_matches(" *)").trim_end_matches(')').to_string()))
         .collect();
     // E-WSANDBOX.W7 C10: prune, bare
-    assert_eq!(modes, ["spawn", "stop", "resume", "status", "status", "prune", "watchdog start", "watchdog stop", "worktree add", "worktree remove"]);
+    assert_eq!(
+        modes,
+        ["spawn", "stop", "resume", "status", "status", "prune", "merge", "sync", "push", "watchdog start", "watchdog stop", "worktree add", "worktree remove"]
+    );
     assert_eq!(bash("scripts/router-worker.sh prune"), None, "the guard refuses the allowed prune");
     assert_eq!(bash("scripts/router-worker.sh status"), None, "the guard refuses the allowed bare status");
     for (m, arg) in [
@@ -722,6 +733,9 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/router-watch.sh signed *)", "scripts/router-watch.sh signed abc1234"),
         ("Bash(scripts/router-watch.sh tagged *)", "scripts/router-watch.sh tagged v1.0.0"),
         ("Bash(scripts/router-worker.sh prune)", "scripts/router-worker.sh prune"),
+        ("Bash(scripts/router-worker.sh merge *)", "scripts/router-worker.sh merge epic/E-X 0123456789abcdef0123456789abcdef01234567"),
+        ("Bash(scripts/router-worker.sh sync *)", "scripts/router-worker.sh sync epic/E-X"),
+        ("Bash(scripts/router-worker.sh push *)", "scripts/router-worker.sh push epic/E-X"),
         ("Bash(scripts/router-worker.sh resume *)", "scripts/router-worker.sh resume w1"),
         ("Bash(scripts/router-worker.sh status)", "scripts/router-worker.sh status"),
         ("Bash(scripts/router-worker.sh status *)", "scripts/router-worker.sh status w1"),
@@ -769,4 +783,80 @@ fn the_guards_worker_name_is_the_launchers_name_rule() {
         let tail = &guard[at + "scripts/router-worker\\\\.sh ".len() + shape.len()..];
         assert!(tail.starts_with(&rule), "the guard's {shape:?} name is not the launcher's rule {rule:?}: {}", &tail[..60]);
     }
+}
+
+/// E-ROUTERMERGE (owner ruling 2026-11-29): the router's merge, sync and push shapes pass, one fixed
+/// shape each over generated branch, task and sha words; an option, a quote, a short sha, a second
+/// argument, a tag, a wu branch push, a force or another remote is denied.
+#[test]
+fn the_merge_sync_and_push_shapes_pass_and_every_near_miss_is_denied() {
+    let sha = "0123456789abcdef0123456789abcdef01234567";
+    let (epics, slugs) = (["E-X", "E-ROUTERMERGE", "E-A1B2C3D4E5F6G7H8"], ["w1", "w1-merge-push", "a", "x-1-y"]);
+    for e in epics {
+        assert_eq!(bash(&format!("scripts/router-worker.sh merge epic/{e} {sha}")), None, "{e}");
+        assert_eq!(bash(&format!("scripts/router-worker.sh sync epic/{e}")), None, "{e}");
+        assert_eq!(bash(&format!("scripts/router-worker.sh push epic/{e}")), None, "{e}");
+        for s in slugs {
+            assert_eq!(bash(&format!("scripts/router-worker.sh merge wu/{e}/{s} {sha}")), None, "{e}/{s}");
+            assert_eq!(bash(&format!("scripts/router-worker.sh merge wu/{e}/{s}_rule-files {sha}")), None, "{e}/{s}");
+        }
+    }
+    assert_eq!(bash("scripts/router-worker.sh push main"), None);
+    for denied in [
+        format!("scripts/router-worker.sh merge epic/E-X {}", &sha[..7]),
+        format!("scripts/router-worker.sh merge epic/E-X {sha} extra"),
+        format!("scripts/router-worker.sh merge epic/E-X --no-verify {sha}"),
+        format!("scripts/router-worker.sh merge main {sha}"),
+        format!("scripts/router-worker.sh merge epic/E-x {sha}"),
+        format!("scripts/router-worker.sh merge wu/E-X/A {sha}"),
+        format!("scripts/router-worker.sh merge wu/E-X/a/b {sha}"),
+        format!("scripts/router-worker.sh merge epic/E-ABCDEFGHIJKLMNOPQ {sha}"),
+        format!("scripts/router-worker.sh merge 'epic/E-X' {sha}"),
+        format!("scripts/router-worker.sh merge epic/E-X {}", sha.to_uppercase()),
+        "scripts/router-worker.sh sync main".into(),
+        "scripts/router-worker.sh sync wu/E-X/a".into(),
+        "scripts/router-worker.sh push --force main".into(),
+        "scripts/router-worker.sh push main --tags".into(),
+        "scripts/router-worker.sh push -f main".into(),
+        "scripts/router-worker.sh push wu/E-X/a".into(),
+        "scripts/router-worker.sh push v1.0.0".into(),
+        "scripts/router-worker.sh push upstream main".into(),
+        "scripts/router-worker.sh push :main".into(),
+        "scripts/router-worker.sh push +main".into(),
+        "git push origin main".into(),
+        "git merge --no-ff epic/E-X".into(),
+    ] {
+        assert!(bash(&denied).is_some(), "admitted: {denied}");
+    }
+}
+
+/// E-ROUTERMERGE: the router's own Read, Grep and Glob never reach a credential store, judged on the
+/// resolved path (a symlink into ~/.ssh too); a worker's call, and a plain read, pass this mode untouched.
+#[test]
+fn the_router_file_reads_stay_off_the_credential_stores() {
+    let t = TempDir::new().unwrap();
+    let h = t.path().canonicalize().unwrap();
+    for p in [".ssh", ".claude/channels", ".config/gh", ".config/git", "x"] {
+        std::fs::create_dir_all(h.join(p)).unwrap();
+    }
+    std::os::unix::fs::symlink(h.join(".ssh"), h.join("x/link")).unwrap();
+    let hook = |agent: &str, tool: &str, input: serde_json::Value| -> bool {
+        let mut c = common::cmd("sh");
+        c.arg(root().join("scripts/router-file-guard.sh")).arg("--router").arg(&h).stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut ch = c.spawn().unwrap();
+        let ev = serde_json::json!({"agent_type": agent, "tool_name": tool, "tool_input": input, "cwd": h.join("x")});
+        std::io::Write::write_all(ch.stdin.as_mut().unwrap(), ev.to_string().as_bytes()).unwrap();
+        let o = ch.wait_with_output().unwrap();
+        assert!(o.status.success());
+        String::from_utf8_lossy(&o.stdout).contains("\"deny\"")
+    };
+    let f = |p: &str| serde_json::json!({"file_path": h.join(p)});
+    for p in [".ssh/id_ed25519", "x/link/id_ed25519", ".claude/channels/a", ".git-credentials", ".config/git/credentials", ".config/gh/hosts.yml", ".netrc"] {
+        assert!(hook("router", "Read", f(p)), "router read {p}");
+    }
+    assert!(hook("router", "Grep", serde_json::json!({"path": h})), "a search over the home holds .ssh");
+    assert!(hook("router", "Glob", serde_json::json!({"path": h.join(".config")})), "a search over .config holds gh");
+    assert!(!hook("router", "Read", f("x/a")), "a plain read");
+    assert!(!hook("worker", "Read", f(".ssh/id_ed25519")), "this mode judges the router only");
+    assert!(!hook("router", "Write", f(".ssh/x")), "edits stay with router-guard.jq");
 }

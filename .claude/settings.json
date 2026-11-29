@@ -45,6 +45,9 @@
       "Bash(scripts/router-worker.sh status)",
       "Bash(scripts/router-worker.sh status *)",
       "Bash(scripts/router-worker.sh prune)",
+      "Bash(scripts/router-worker.sh merge *)",
+      "Bash(scripts/router-worker.sh sync *)",
+      "Bash(scripts/router-worker.sh push *)",
       "Bash(scripts/router-worker.sh watchdog start *)",
       "Bash(scripts/router-worker.sh watchdog stop *)",
       "Bash(scripts/router-worker.sh worktree add *)",
@@ -60,6 +63,17 @@
             "command": "jq -c -f \"$CLAUDE_PROJECT_DIR/scripts/router-guard.jq\" || { echo 'router guard: jq failed (missing jq or guard file?) - tool call denied' >&2; exit 2; }",
             "timeout": 10,
             "statusMessage": "router guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/router-file-guard.sh\" --router \"$HOME\" || { echo 'router file guard: failed - tool call denied' >&2; exit 2; }",
+            "timeout": 10,
+            "statusMessage": "router file guard"
           }
         ]
       }

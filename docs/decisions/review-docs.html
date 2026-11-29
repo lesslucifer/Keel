@@ -44,6 +44,13 @@
       <tr><th>Rejected</th><td>Always refuting a repeat (a fix that did not work passes unseen). Re-judging repeats normally (what looped). Giving finders the list too (it would change what reviewers look for).</td></tr>
     </table>
 
+    <h3 id="dec-85">DEC-85 · A one-part epic's work unit needs no review of its own; it keeps one plan doc and one result doc</h3>
+    <table data-c="dec-85">
+      <tr><th>Choice</th><td>An epic whose one epic plan is ready and carries <code>artifact: [epic-plan, wu-plan]</code> is one-part. Its first work unit merges with no <code>cr/v1</code> note: the gate prints the waiver line and the receipt records <code>review: "ONE-PART"</code>; a cr note present is still judged. The walk and an epic push apply the same rule at the seam, from the epic's own base. The epic review against main still runs. Its plans are one doc, its results one doc (<code>[epic-result, wu-result]</code>). Code: <code>src/one_part.rs</code>; contract: UC-REV-4, UC-GATE-3.</td></tr>
+      <tr><th>Why</th><td>The owner's comments of 2026-11-29 on E-ROUTERMERGE's plan: in a one-part epic the WU review and the epic review read the same code. A rule a branch ships cannot judge that branch: E-ROUTERMERGE.W1 still had its own review and result, because the installed keel judged it (backlog R64).</td></tr>
+      <tr><th>Rejected</th><td>Skipping the epic review instead (it is the one against main). Reading one-part from a plan on the WU branch or from any file but the epic's own committed plan. Exempting a second WU of the same epic.</td></tr>
+    </table>
+
     <h2 id="docs">Documentation</h2>
     <h3 id="dec-27">DEC-27 · Doc tiers by config globs; archiving needs lineage</h3>
     <table data-c="dec-27">

@@ -116,6 +116,16 @@ fn tier_of<'a>(allowed: &'a [Entry], id: &str) -> Option<&'a str> {
     mine().find(|e| e.key.is_some()).or_else(|| mine().next()).map(|e| e.tier.as_str())
 }
 
+/// The tier the target's committed roster gives the signer of `tip`'s mr note, by keel's own rule
+/// (`tier_of` under the configured tiers), never the note's own words; `None`: no note, or unlisted.
+/// Only meaningful beside a green check 8, which verifies a key tier's signature.
+pub(crate) fn signer_tier(repo: &Path, cfg: &Config, tip: &str, target: &str) -> Result<Option<String>, String> {
+    let Some(raw) = notes::raw(repo, "mr", tip)? else { return Ok(None) };
+    let Ok(n) = serde_json::from_str::<MrNote>(&raw) else { return Ok(None) };
+    let (allowed, _) = roster(repo, cfg, target, tip)?;
+    Ok(tier_of(&allowed, &n.signer).map(String::from))
+}
+
 fn keys_of<'a>(allowed: &'a [Entry], id: &str) -> Vec<&'a str> {
     allowed.iter().filter(|e| e.identity == id).filter_map(|e| e.key.as_deref()).collect()
 }

@@ -17,11 +17,12 @@
 
 <h2 id="shape">The shape</h2>
 <p>Keel is one binary plus the rules it writes into a repository. The binary serves the CLI and the git hooks. The repository holds the policy (committed) and the evidence (git notes, which travel with the code).</p>
-<p>Work moves from the owner to a router to a worker in one worktree. A worker commits on <code>wu/&lt;epic&gt;/&lt;slug&gt;</code> or <code>epic/&lt;epic&gt;</code>. Each WU and then the epic is gated at its merge into its target; the owner signs last.</p>
+<p>Work moves from the owner to a router to a worker in one worktree. A worker commits on <code>wu/&lt;epic&gt;/&lt;slug&gt;</code> or <code>epic/&lt;epic&gt;</code>. Each WU and then the epic is gated at its merge into its target; the owner signs last, and the router merges and pushes after his sign-off (<a href="decisions/router-merge.html#dec-84">DEC-84</a>).</p>
 <div class="diagram" data-c="shape-diagram">
   <pre class="mermaid">
 flowchart LR
-  O["Owner"] -->|"signs, merges, pushes"| M["main"]
+  O["Owner"] -->|"signs"| R["router: launcher merge, push"]
+  R --> M["main"]
   E["epic/E"] -->|"epic gate"| M
   W["worker in a worktree"] -->|"WU gate"| E
   W -->|"writes"| N["refs/notes/*"]
@@ -138,7 +139,7 @@ flowchart LR
 <table data-c="router-tools">
   <thead><tr><th>Tool</th><th>What it may do</th><th>What it may not do</th></tr></thead>
   <tbody>
-    <tr><td><b>Launcher</b> <code>scripts/router-worker.sh</code></td><td>Start one background worker per name in a registered worktree, under the <code>[router]</code> policy at <code>HEAD</code>; stop it; add or remove a worktree (a task&#39;s off its WU branch); run one watchdog.</td><td>Spawn while the shared git dir is not as git makes it (<a href="decisions/router.html#dec-37">DEC-37</a>), in the router's own or the main checkout, or beyond the policy (DEC-39, DEC-46).</td></tr>
+    <tr><td><b>Launcher</b> <code>scripts/router-worker.sh</code></td><td>Start one background worker per name in a registered worktree, under the <code>[router]</code> policy at <code>HEAD</code>; stop it; add or remove a worktree (a task&#39;s off its WU branch); run one watchdog. After the owner's sign-off on the exact tip, <code>merge</code>, <code>sync</code> and <code>push</code> (<a href="decisions/router-merge.html#dec-84">DEC-84</a>).</td><td>Spawn while the shared git dir is not as git makes it (<a href="decisions/router.html#dec-37">DEC-37</a>), in the router's own or the main checkout, or beyond the policy (DEC-39, DEC-46); merge or push an unsigned tip.</td></tr>
     <tr><td><b>Watch</b> <code>scripts/router-watch.sh</code></td><td>Wait for the owner's commit, sign-off, merge, push or tag and print one line. Its only write is <code>git fetch origin</code>.</td><td>Update a local ref, merge, push or tag.</td></tr>
     <tr><td><b>Router guard</b> <code>scripts/router-guard.jq</code></td><td>Allows the router read tools, its briefs, a fixed Bash whitelist and messages to a named session; a <code>jq</code> error denies (DEC-30).</td><td>No Agent, Edit, general Bash or direct <code>claude</code>.</td></tr>
     <tr><td><b>Worker file guard</b> <code>scripts/router-file-guard.sh</code></td><td>Lets a worker edit only under its own worktree.</td><td>No edit of <code>.git</code> or the settings files, or through a hard link. Known gaps were accepted on 2026-11-12.</td></tr>
@@ -163,14 +164,14 @@ flowchart LR
 <p>Keel's <code>keel check</code> runs the <code>app</code> stage (it builds keel, then <code>node --test 'app/test/**/*.test.ts'</code> with a 20 s cap per test) beside the <code>rust</code> stage (<code>cargo test</code>), with no package installed. The app tests run git from <code>git --exec-path</code>, never through macOS's <code>/usr/bin/git</code>, which cost about 42 ms a call under a temporary home (<code>app/test/support/fs.ts · realGit</code>, guarded by <code>app/test/unit/real-git.test.ts</code>): a node test may import only Node's own modules and the app's own files. The app reads one script's files: <code>scripts/router-app.sh</code>'s log and state, fed by the router, its watchdog's facts step (<code>scripts/router-worker.sh</code>) and <code>scripts/notify-owner.py</code>. Building and installing it: <a href="install.html#app">install.html</a>.</p>
 
 <h2 id="close">The epic close</h2>
-<p>An epic closes on its own branch, then lands on main. The code enforces the evidence at each step; the owner signs, merges and pushes. In full: skill <code>keel-workflow</code> §2, and skill <code>keel-distill</code> for distilling.</p>
+<p>An epic closes on its own branch, then lands on main. The code enforces the evidence at each step; the owner signs, the router merges and pushes. In full: skill <code>keel-workflow</code> §2, and skill <code>keel-distill</code> for distilling.</p>
 <ol data-c="close-steps">
   <li>Merge main in if it moved.</li>
   <li>Distil each T3 doc into T1/T2, then <code>git rm</code> it, a page and its data file together; a copy stays in the ignored <code>docs/.archive/</code>.</li>
   <li>On that archive commit, write the epic's test (e2e) and doc notes, with no <code>--target</code>.</li>
   <li>Write the epic result pair into <code>docs/.archive/</code>.</li>
   <li><code>keel preflight epic</code>, the epic code review, then <code>keel verify-dod epic</code>: only check 8 is red.</li>
-  <li>The owner signs (<code>keel mr confirm epic</code>), merges <code>--no-ff</code> into main and pushes.</li>
+  <li>The owner signs (<code>keel mr confirm epic</code>). On a key-backed one the router merges it into main and pushes; otherwise the owner does (DEC-84).</li>
 </ol>
 <h3 id="close-notes">A close commit is judged by its epic-range notes</h3>
 <p>A plain commit whose notes name the epic's base is judged at the close level (checks 1, 2 with e2e, and 6) when it is the pushed tip or changes no code. That makes the archive commit pushable (skill <code>keel-workflow</code> §3, §4).</p>

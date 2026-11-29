@@ -155,7 +155,8 @@ open:
       deny does not stop it. Same class as `src/mr.rs` `tier_of`'s accepted limitation, DEC-33 and DEC-37, but
       seeding made it reachable in every worktree.
     proposal: >-
-      The remaining fix is an owner commit setting `tiers = ["key"]` with a presence key (DEC-48 item 4). Original
+      The remaining fix is an owner commit setting `tiers = ["key"]` with a presence key (DEC-48 item 4). Since
+      E-ROUTERMERGE a key line in the roster also lets the router merge an epic into main and push main (DEC-84). Original
       fix options: key-only `[mr] tiers`, or stop seeding `.mr-allowed` (the second is done).
     source: >-
       Carried over from the dropped E-SEED2.W9 (branch `wu/E-SEED2/w9-router-followups`, a51bb88; dropped by owner
@@ -639,6 +640,44 @@ open:
       `:271`; the red-doc 14 -> 7 against the 16/2 line; the `ok: built` early-exit line at `:103-105`.
     source: "E-WSANDBOX close (owner ruling 2026-11-28); the W10 result and the e2e harness; the epic plan's e2e-plan."
     taken-by: "the next Claude quota (owner); a worker judges the run"
+  - id: R63
+    title: "A sync of main into a one-part epic before its WU merges makes that WU need a review"
+    status: "open: fails safe; a fix-check nit of E-ROUTERMERGE.W1's review"
+    problem: >-
+      `src/one_part.rs` `exemption` counts every first-parent merge on the epic whose second parent is not in the
+      epic's base as a WU seam already landed. A sync of main into the epic (the launcher's `sync`) is such a merge,
+      so if it lands before the epic's one WU merges, that WU is no longer the first and needs its own review.
+      It fails safe (a review more, never one less).
+    proposal: >-
+      Tell a main sync from a WU seam (its second parent on main's first-parent line, or its subject) and skip it;
+      a unit test and a case in `tests/suite/verify_dod/one_part.rs`.
+    source: "E-ROUTERMERGE.W1 review round 1, fix check nit; the E-ROUTERMERGE result's follow-ups."
+    taken-by: "unowned: the next router epic"
+  - id: R64
+    title: "Say in the rules that a new gate rule cannot apply to the epic that ships it"
+    status: "open: rule-bearing (skills)"
+    problem: >-
+      E-ROUTERMERGE's plan said its one WU needed no review and no result doc of its own (DEC-85), but the keel
+      installed while it ran judged it, so W1 still had both and the first sign-off was refused. The plan's text
+      did not say so, and nothing in the skills warns a planner.
+    proposal: >-
+      A sentence in `keel-plan` (plan rules) and `keel-workflow` (gates): a gate rule an epic adds applies from the
+      owner's install after its merge, never to the epic itself; plan its own docs and reviews by today's rules.
+    source: "E-ROUTERMERGE.W1 follow-up; the E-ROUTERMERGE result's deviations and follow-ups."
+    taken-by: "unowned: E-GATEFIX or the next router epic; an owner keel mr commit"
+  - id: R65
+    title: "The router's first real merge and push, checked live"
+    status: "open: after the owner's install of E-ROUTERMERGE"
+    problem: >-
+      The launcher's merge, sync and push are proven only by tests and the epic e2e in scratch repositories. No real
+      signed WU has been merged and pushed by the router yet, and main's merge and push need a key line in the
+      owner's roster, which it does not have today.
+    proposal: >-
+      On the next epic's first signed WU, the router runs `merge` and `push epic/<id>` and the router-watch lines
+      confirm both; record the outcome here. Main's merge and push stay the owner's until his roster has a key line
+      (DEC-84; R14's key-only flip).
+    source: "E-ROUTERMERGE result, follow-ups (the live check)."
+    taken-by: "the router, on the next epic's first signed WU"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
@@ -721,3 +760,6 @@ closed:
   - id: R61
     title: "The T1 pages' E-WSANDBOX facts and the router skills' wording"
     closed: "landed by the owner's rule commit 0aa37df8: architecture's [router] row gains the two reuse ceilings, local-app's test loops say a worker session runs them, worker-ops names --role, and the two W9 wording nits are fixed (the host's own default on omission; the allowed levels named, not the refused one)"
+  - id: R62
+    title: "After the owner's sign-off, the router merges and pushes"
+    closed: "done by E-ROUTERMERGE (one part, W1): the launcher's merge, sync and push modes check the exact signed tip; an epic reaches main and main is pushed only on a key-backed sign-off (DEC-84); the one-part rule (DEC-85, UC-REV-4); follow-ups R63 - R65"

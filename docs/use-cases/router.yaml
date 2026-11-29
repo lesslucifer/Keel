@@ -14,8 +14,9 @@ areas:
         trigger: >-
           A router session coordinating worker sessions on a Keel project.
         expected: >-
-          It verifies workers' claims against the repo, stages the owner's commands (sign-off, merge, push, tag) for
-          the owner to run, and never signs (`keel mr`), merges or pushes for the owner. In the turn it stages an
+          It verifies workers' claims against the repo, stages the owner's commands (sign-off, tag) for the owner to
+          run, and never signs (`keel mr`). After the owner's sign-off on the exact tip it merges and pushes itself,
+          only through the launcher's `merge`, `sync` and `push` modes (UC-ROUTE-9, owner ruling 2026-11-29). In the turn it stages an
           owner action it arms a read-only watch for it in the background (Keel: `scripts/router-watch.sh
           commit|signed|merged|pushed|tagged <args>`, DEC-30), so it learns the action landed without the owner
           saying "done". The watch checks at once and then polls until the state holds. It wakes the router with one
@@ -57,12 +58,12 @@ areas:
         expected: >-
           Its first action, before any plan doc or WU, is creating `<epic_prefix><id>` from the current main tip in a
           worktree of its own (prefixes from `.keel/config.toml` `[branches]`; Keel: the router runs
-          `scripts/router-worker.sh worktree add epic/<id>`, DEC-46). No worker pushes: the router stages `git push -u
-          origin <epic branch>` for the owner and arms the `pushed` watch; plan work starts once the branch exists
+          `scripts/router-worker.sh worktree add epic/<id>`, DEC-46). No worker pushes: the router pushes the new epic branch
+          itself with `scripts/router-worker.sh push epic/<id>` (`-u` on a first push, UC-ROUTE-9); plan work starts once the branch exists
           locally. All plan and WU work lands there; WUs branch as `<wu_prefix><id>/<slug>` and merge back `--no-ff`;
           main receives only the closed epic (DEC-12).
         failure: >-
-          A plan drafted before the branch exists; a worker pushing; any WU or T3 doc of an unclosed epic reaching main;
+          A plan drafted before the branch exists; a worker pushing; the router pushing by any other command; any WU or T3 doc of an unclosed epic reaching main;
           an epic retrofitted onto its branch afterwards.
       - id: UC-ROUTE-3
         title: "substance comes from workers"
@@ -189,7 +190,7 @@ areas:
           these tools, is dated, and says to re-check the host's tool list. On every host a dispatch first writes the
           brief file `<checkout>/.router/briefs/<name>.md` and reads it back; on DSH the prompt is that same text, so a
           restart still finds what was dispatched. A Claude Code worker cannot post (its sandbox does not reach the
-          inbox, DEC-46) and reports by `SendMessage`.
+          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9.
         failure: >-
           A worker started in the router's checkout or main, without its persona, with the user's settings, an MCP
           server, an inherited `GIT_*` or outside the sandbox; a stopped worker revived without every launch flag,
@@ -252,7 +253,10 @@ areas:
           Telegram bot, prints `id N` and empties the body file; `--dry-run` validates and prints the request without
           reaching the network; `--check` names the bot and sends nothing. A failure is one line and exits non-zero;
           no mode prints the credential or the chat id. Tests: `tests/suite/notify_owner.rs`, against a local mock of
-          the API. The first real send is the owner's live evidence.
+          the API. The first real send is the owner's live evidence. The guard admits the launcher's `merge`, `sync` and `push` shapes of UC-ROUTE-9 and nothing near them (an option,
+          a quote, a short sha, a second argument); the router's `Read`, `Grep` and `Glob` are denied
+          `~/.ssh`, `~/.claude/channels`, `~/.git-credentials`, `~/.config/git/credentials` and `~/.config/gh`, judged on
+          the resolved path (E-ROUTERMERGE).
         failure: >-
           Any shell spelling that reassembles a denied flag (`--out""put=`); a subagent or forked skill started by
           the router; gh pointed at another host; a hook error or timeout that allows the call; a watcher that fires
@@ -283,3 +287,35 @@ areas:
           Two writers interleaving or repeating a number; a symlinked or hardlinked file followed out of
           `.router/app/`; a half-written line read as whole; the router writing free text into the log through its own
           command; a watchdog tick that loses its facts block, or deletes a live worker's line, because a write failed.
+      - id: UC-ROUTE-9
+        title: "after the owner's sign-off, the router merges and pushes"
+        trigger: >-
+          The router's sign-off watch sees the owner's sign-off on a work unit's or an epic's exact tip; a task
+          branch's worker reports it done; main moves while an epic is open; a new epic branch exists.
+        expected: >-
+          The router runs one of five fixed launcher commands, each admitted by the guard in exactly this shape
+          (DEC-46 amended): `scripts/router-worker.sh merge wu/<E>/<slug> <40-hex tip>` (into `epic/<E>`, in the
+          worktree that holds it), `merge epic/<E> <tip>` (into main, in the main checkout), `merge
+          wu/<E>/<wu>_<task> <tip>` (into its work unit; no sign-off, the WU's covers it; the WU's worker idle), `sync
+          epic/<E>` (main's tip into the epic) and `push main|epic/<E>` (origin only, the same name, `-u` on a first
+          push, no force, no tag, no prompt). Before any write a merge checks: the tip argument equals the branch tip
+          now; the branch is not already in the target; for a WU or an epic, `keel verify-dod <level> <tip> --target
+          <target> --no-receipt` is green (the owner's `mr/v1` on the exact tip, checks 1-8); for an epic into main the
+          sign-off is key-backed, by keel's own rule (`keel verify-dod epic <tip> --target <t> --no-receipt
+          --key-signed`: check 8 green and the signer's tier in the target's roster `key`; else it refuses and says
+          the owner merges); the target worktree is the
+          one git lists for the branch, clean, and has no busy session but the router's; the target tip carries no
+          `mr` note. It then runs `git merge --no-ff` with the hooks on, so the merge gate still decides; a conflict is
+          aborted (`merge --abort`) and named (`CONFLICT target= paths=`); a red hook leaves no merge. Each run prints
+          one result line (`MERGED`, `SYNCED`, `CONFLICT`, `PUSHED`) or a refusal with one reason (exit 2). After the merge its
+          first parent must be the target tip checked. A push reads where origin's branch is from origin itself
+          (`ls-remote`), never a local tracking ref; pushes main only when each commit it adds is a two-parent merge
+          whose tree is exactly git's merge of its parents and whose merged tip is key-signed; refuses an origin with
+          a pushurl, an insteadOf rewrite, a receivepack, uploadpack or proxy, or `sslVerify`; sets
+          `GIT_TERMINAL_PROMPT=0`, bounds the run and strips `user:password@` from git's output; the router never sees
+          the credential. The sign-off stays the owner's typed act; tags and releases stay his.
+        failure: >-
+          A merge of an unsigned, wrongly signed or moved tip; a merge into a dirty or busy folder; a half-merge left
+          behind; `--no-verify` or a fast-forward; a force push, a tag push, a work-unit branch push, a deletion or a
+          push to another remote; a credential printed; a peer message taken as approval.
+

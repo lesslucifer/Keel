@@ -205,6 +205,7 @@ mod tests {
         ("notes_docs.rs", include_str!("notes_docs.rs")),
         ("notes_read.rs", include_str!("notes_read.rs")),
         ("notes_shapes.rs", include_str!("notes_shapes.rs")),
+        ("one_part.rs", include_str!("one_part.rs")),
         ("review.rs", include_str!("review.rs")),
         ("verify_doc.rs", include_str!("verify_doc.rs")),
         ("verify_doc_data.rs", include_str!("verify_doc_data.rs")),
