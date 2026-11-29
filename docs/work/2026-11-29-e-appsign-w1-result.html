@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c19fd9f34851f0dfb3164">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPSIGN.W1 result: keel's two reads for the app</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W1 result: keel's two reads for the app</h1>
+      <p>keel can now tell the app why a sign-off would be refused, and which staged files need your commit, without writing anything.</p>
+      <div class="meta">WU result · E-APPSIGN.W1 · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="happened">What happened</h2>
+    <p>Two new reads, both answering in JSON and both writing nothing:</p>
+    <ul data-c="reads">
+      <li><b>The gate's checks.</b> <code>keel verify-dod wu &lt;tip&gt; --no-receipt --json</code> runs the same gate as today and lists each check as green, red, waived or exempt, a red one with keel's fix line. Screen 3's badges (W2) will read it.</li>
+      <li><b>The staged rule files.</b> <code>keel mr staged</code> lists the staged files and the rule files among them, judged by the rules committed at HEAD, as <code>keel mr commit</code> judges them. Commit… (W3) will read it.</li>
+    </ul>
+
+    <h2 id="checklist">The plan's "how you'll know"</h2>
+    <ul>
+      <li><b>Met:</b> on a red, a green, a waived and an exempt work unit, the JSON gives the same verdicts and exit code as the text gate.</li>
+      <li><b>Met:</b> no run of either read, and no refused one, changes a note, a ref, the index or the folder.</li>
+      <li><b>Met:</b> the rule-file read follows HEAD's rules: an uncommitted or staged edit of the rules changes nothing until it is committed.</li>
+      <li><b>Met:</b> an unknown flag, or <code>--json</code> without <code>--no-receipt</code>, is refused before anything is read.</li>
+      <li><b>Met:</b> <code>keel check</code> is green.</li>
+    </ul>
+
+    <h2 id="example">The main case, run for real</h2>
+    <ol>
+      <li>In a test project, a work unit with code and no notes: the JSON says red, with "1·notes" red and its fix line "keel notes write test".</li>
+      <li>Notes written, review passed, signed: the JSON says green, seven checks green, and no receipt is written.</li>
+      <li>The review waived on its note: "3·review" says waived, with the reason.</li>
+      <li>A docs-only unit, signed: the JSON says exempt; six checks exempt, the sign-off still judged.</li>
+    </ol>
+
+    <h2 id="diff">Differences from the plan</h2>
+    <p>The plan named no command for the rule-file read; it is <code>keel mr staged</code>, next to <code>keel mr commit</code>. Its answer also lists every staged file, so Commit… can show what else the commit takes.</p>
+
+    <h2 id="left">What is left</h2>
+    <p>The architecture page and the workflow skill name the two reads at the epic's close (W5), as the plan says; both are rule files, so that is your commit.</p>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
