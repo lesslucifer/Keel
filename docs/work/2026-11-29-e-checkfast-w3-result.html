@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c01d79f34851f0dfb30de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST.W3 result: fewer git runs in keel</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W3 result: fewer git runs in keel</h1>
+      <p>Keel now asks git fewer, bigger questions. The checks give the same answers.</p>
+      <div class="meta">Result · 2026-11-29 · Keel · E-CHECKFAST.W3</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="happened">What happened</h2>
+    <p>Both fixes you picked are in. Keel lists each commit's files once and answers every "is this file there?"
+      from that list. The epic check reads all the notes it walks over in three git runs instead of two per note. On
+      E-WSANDBOX the epic check now starts git <b>244</b> times instead of <b>850</b>. Its printout is byte for byte the
+      same.</p>
+
+    <h2 id="checklist">How you'll know it worked</h2>
+    <table data-c="checklist">
+      <thead><tr><th>From the plan</th><th>Met?</th></tr></thead>
+      <tbody>
+        <tr><td>The full test suite and keel check pass, no existing test's expectation changed</td><td>Yes: 537 tests green; keel check and keel lint green</td></tr>
+        <tr><td>The epic check prints the same result</td><td>Yes: identical output, before and after</td></tr>
+        <tr><td>It starts git about 235 times (was 850)</td><td>Yes: 244</td></tr>
+        <tr><td>Re-timed in your shell</td><td>Not done: you ruled counts instead of per-WU timing</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="example">The main case, run for real</h2>
+    <ol>
+      <li>Ran <code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code> with git's trace on, before the change: 850 git runs, 543 of them one-file checks.</li>
+      <li>Same command after: 244 runs, no one-file checks, 20 file listings, 3 note listings.</li>
+      <li>Compared the two printouts: the same, both green.</li>
+      <li><code>keel preflight epic</code> on the same commit: 48 runs became 20, the same printout.</li>
+    </ol>
+
+    <h2 id="differences">Differences from the plan</h2>
+    <ul>
+      <li>244 runs, not about 235: the epic's own tip still reads its notes one by one, outside the walk.</li>
+      <li>On the small test repository the count goes from 48 to 43, because it has only one WU. The test pins 43, so a slip back shows red.</li>
+      <li>The new test file reuses close_walk's repository builder. Its helpers became shareable; no test there changed.</li>
+    </ul>
+
+    <h2 id="left">What is left, and who takes it</h2>
+    <ul>
+      <li>Timing the epic check in your shell, if you want it: W1's drive.py, at the epic's re-measure.</li>
+      <li>Updating backlog B26 with these counts: the epic close.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
