@@ -5,7 +5,7 @@
 
 use crate::{gate, mr, notes};
 
-/// `run()`'s own usage errors print these; `tests/suite/verify_dod.rs` keeps the copies equal.
+/// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
 const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
 const INIT: &str = "usage: keel init [--force | -f]";
 const HOOKS: &str = "usage: keel hooks install [--force]";
