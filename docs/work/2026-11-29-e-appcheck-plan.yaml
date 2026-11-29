@@ -16,7 +16,7 @@ owner-changes:
   - {when: "Only the app changed", today: "The Rust suite runs too", after: "Only the app tests run"}
   - {when: "A new test is slow", today: "Nothing says so; the check just gets slower", after: "The check names the slow stage or test; a runaway app test fails"}
 use-cases:
-  - "UC-GATE-4, amended: keel check runs its stages side by side, reports each stage's time against its budget, and caches each stage by the paths it reads (W4, W5)"
+  - "UC-GATE-4, amended: keel check runs its stages side by side, reports each stage's time against its budget, and caches each stage by the paths it reads (W2)"
 expected:
   - "On this Mac, in a worker's sandbox, a warm keel check over the epic tip takes under 30 s, and prints each stage's time."
   - "Per stage, warm: lint at most 2 s, the Rust tests at most 25 s, the app tests at most 15 s."
@@ -33,60 +33,34 @@ non-goals:
 wu-summaries:
   - wu: E-APPCHECK.W1
     wu-summary: >-
-      The app tests run the real git: realGit() resolves the git in `git --exec-path` (as tests/common does since
-      E-TESTOPT.W1), and every app test spawn of git, the test's own setup and the reader under test, uses it. A unit
-      test guards that realGit() never returns the xcrun launcher.
-    wu-maps-to: "The owner's ask (check under 30 s); the measured cause: 41.9 ms per git call through /usr/bin/git with a temporary HOME, 3.5 ms for the real binary."
+      Fast tests, app and Rust, with no change to keel itself. App: realGit() resolves the git in `git --exec-path`
+      (as tests/common does since E-TESTOPT.W1) and every app test spawn of git uses it, with a unit guard; the timing
+      tests in run.test.ts (31 s of fixed waits) and login-path.test.ts (3 s) get short timeouts back, with each fake's
+      start no longer racing its timeout; a hard per-test cap (node --test-timeout) in the app command. Rust: count
+      spawns per test in verify_dod, router and mr (85 % of the suite's CPU) and cut repeated setup with shared fixture
+      copies; shorten the two longest tests (review::epic_e2e_... 36 s and router::keels_router_security_files_... 20 s
+      under full load, per nextest); fix the notify_owner chat-id flake. The runner stays cargo test.
+    wu-maps-to: "The owner's ask (check under 30 s, kept there as tests grow); the measured causes in details.baseline."
     wu-expected: >-
-      Integration: the app suite's wall drops from 89.6 s to about 34 s (measured by putting the real git first on
-      PATH: 33.8 s), git-facts.test.ts from 77.6 s to about 10 s. Unit: realGit() returns a git inside an exec-path
-      folder.
+      Integration: the app suite at most 15 s warm (W1's git change alone measured 33.8 s); the Rust suite at most
+      25 s warm; both on this Mac in a worker's sandbox, times and the three modules' CPU before and after in the
+      result. The timing tests pass 10 runs in a row with the Rust suite running beside them. A test past the app cap
+      fails with its name. Unit: realGit() returns a git inside an exec-path folder.
     wu-deps: none
   - wu: E-APPCHECK.W2
     wu-summary: >-
-      The timing tests stop waiting out wide timeouts: run.test.ts carries 31 s of fixed waits (a 15 s hang timeout, a
-      10 s blocked loop, a 6 s wait) and login-path.test.ts 3 s, all widened by 9ecb9d35 for a first-run delay under
-      load. Make each fake's start not race its timeout, so the short timeouts come back, or run those tests at once.
-      Add the app's guards: a hard per-test cap (node --test-timeout) and a per-file time report against a budget.
-    wu-maps-to: "The owner's ask (check under 30 s, and kept there as tests grow)."
-    wu-expected: >-
-      Integration: run.test.ts at most 8 s alone; the app suite at most 15 s warm; a test past the cap fails with its
-      name; a file past its budget is named in the report. The first-run delay is shown not to come back: the tests
-      pass 10 runs in a row with the Rust suite running beside them.
-    wu-deps: [E-APPCHECK.W1]
-  - wu: E-APPCHECK.W3
-    wu-summary: >-
-      Halve the Rust suite. It is CPU-bound in the kernel (user about 200 s, sys about 435 s for a 58 s run); three
-      modules spend 85 % of that: verify_dod 260 CPU-s, router 158, mr 77. Count each test's spawns there, then cut
-      repeated setup with shared fixture copies (tests/suite/fixtures.rs) and drop calls a test does not assert on.
-      Also fix the flake notify_owner::no_line_carries_the_credential_or_the_chat: its chat id "4242" can occur in
-      the log by chance.
-    wu-maps-to: "The owner's ask (check under 30 s); DEC-59's suite, which grew from about 28 s to 58 s."
-    wu-expected: >-
-      Integration: cargo test's suite at most 25 s warm on this Mac, in a worker's sandbox; the three modules' CPU
-      time printed before and after in the result. Unit: none beyond the fixtures' own tests.
-    wu-deps: none
-  - wu: E-APPCHECK.W4
-    wu-summary: >-
-      keel check runs its stages side by side: [check] holds named stages, each with its command and a time budget;
-      lint first, then the test stages at once; each stage's time is printed, and a stage past its budget prints a
-      warning, not a failure. The old lint and test keys keep working. Keel's own .keel/config.toml splits test into
-      the Rust and app stages.
-    wu-maps-to: "UC-GATE-4 (amended)."
-    wu-expected: >-
-      Integration: two stages that each sleep 2 s finish together in about 2 s; a red stage makes the check red and
-      names it; a stage past its budget warns; an old config runs as today. Unit: the config parse.
-    wu-deps: none
-  - wu: E-APPCHECK.W5
-    wu-summary: >-
-      Each stage is cached by the paths it reads: a stage may name its paths, and its cache key is the tree of those
-      paths plus its command. A stage that names none keys on the whole tree, as today. Keel's own stages: Rust on all
-      but app/, the app on app/ and docs/.
+      keel check runs named stages side by side, each cached by the paths it reads. [check] holds stages, each with a
+      command, a time budget and optional paths; lint first, then the test stages at once; each stage's time is
+      printed, and a stage past its budget warns, not fails; a stage's cache key is the tree of its paths plus its
+      command, and a stage with no paths keys on the whole tree, as today. The old lint and test keys keep working.
+      Keel's own .keel/config.toml: a Rust stage on all but app/, an app stage on app/ and docs/.
     wu-maps-to: "UC-GATE-4 (amended); the owner's ask (kept fast as tests grow)."
     wu-expected: >-
-      Integration: after a green check, a docs-only change reruns no Rust stage, an app-only change reruns only the
-      app stage, a change to a named path reruns its stage, and a stage with no paths reruns on any change.
-    wu-deps: [E-APPCHECK.W4]
+      Integration: two stages that each sleep 2 s finish together in about 2 s; a red stage makes the check red and
+      names it; a stage past its budget warns; after a green check a docs-only change reruns no stage, an app-only
+      change reruns only the app stage, and a stage with no paths reruns on any change; an old config runs as today.
+      Unit: the config parse and the per-stage key.
+    wu-deps: none
 e2e-plan: >-
   On a fresh worktree of the epic tip, on this Mac in a worker's sandbox: build once, then change one source line and
   time keel check: under 30 s, each stage's time printed and within its budget. Then a docs-only commit: no stage
@@ -100,10 +74,11 @@ distillation-plan:
   - "docs/local-app.html: the tests row says app tests run git from its exec-path folder."
   - "docs/backlog/local-app.yaml A11: close the doc-roles batching, git-facts spawn and e2e-world tick items as measured minor, or keep them with the new numbers."
 open-questions:
+  - "Switch the Rust suite to cargo-nextest? No: measured 66.92 s and 65.67 s (64 s at 8 or 20 threads) against 58.6 s for cargo test; one process per test adds start-up to a suite already bound by starting processes, it is an outside tool keel check would need on PATH, and DEC-59 rejected it before. Its per-test times stay useful by hand."
   - "Is the 30 s target warm or cold? Warm: a fresh worktree adds its build, measured 10.3 s here."
   - "Does a stage past its budget fail the check? No, it warns: time under load varies, and a check that fails on a busy Mac is a flake. Only an app test past the hard cap fails."
-  - "Build the per-stage cache (W5) in this epic? Yes, opt-in per stage: most pushes touch one side, and a stage with no paths keeps today's whole-tree key."
-  - "If the Rust suite stays above 25 s after W3? Take B26 (batch keel's git calls) as the next epic, not this one: it changes the gate for every user."
+  - "Build the per-stage cache in this epic? Yes, opt-in per stage, inside W2: most pushes touch one side, and a stage with no paths keeps today's whole-tree key."
+  - "If the Rust suite stays above 25 s after W1? Take B26 (batch keel's git calls) as the next epic, not this one: it changes the gate for every user."
   - "Where is the target measured? In a worker's sandbox on this Mac, where the baseline was taken; you time one check in your terminal at sign-off."
 details:
   machine: "Apple M4 Pro, 14 cores, 48 GB, node v24.18.0, git 2.50.1 (Apple Git-155); every run inside the worker sandbox."
@@ -135,14 +110,17 @@ details:
     first-exec-scan: "Not seen at rest (3.1 against 3.0 ms); the widened timeouts guard a delay under load."
   check-runs-at: "keel preflight (review), pre-merge-commit (merge gate), pre-push (every pushed tree); src/main.rs check(), check_push()."
   cache: "src/main.rs check(): one key, the working tree's git tree plus the lint and test commands, in <git dir>/keel-check-green."
+  nextest:
+    version: "cargo-nextest 0.9.151, installed; no config file, default profile, warm build."
+    runs: "Default threads: real 66.92 s user 226.54 sys 458.58 (662 tests, all pass); again real 65.67 s user 225.43 sys 480.76. --test-threads 8: real 63.89 s user 195.11 sys 267.08. --test-threads 20: real 64.02 s user 226.14 sys 476.46. cargo test, same tree: 58.6 to 59.1 s."
+    slowest-under-load: "review::epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver 36.15 s; router::keels_router_security_files_are_rule_bearing 20.00 s; verify_dod::every_round_finding_a_blocker_... 15.75 s; router::fact_block_states_a_worker_from_its_transcript_tail_within_its_bound 15.74 s; router::worker_permission_mode_comes_from_the_committed_policy 14.61 s; verify_dod::a_fix_pass_answers_a_failed_round_only_with_a_code_fix_and_never_replaces_a_reviewed_note 14.58 s."
+    reading: "The longest test sets a floor near 36 s under full load, so W1 must shorten it for a 25 s suite. Retries would hide the flake, not fix it."
   files:
-    W1: [app/test/support/fs.ts, app/test/support/router.ts, app/test/unit/]
-    W2: [app/test/integration/run.test.ts, app/test/integration/login-path.test.ts, .keel/config.toml]
-    W3: [tests/suite/verify_dod.rs, tests/suite/router.rs, tests/suite/mr.rs, tests/suite/fixtures.rs, tests/suite/notify_owner.rs]
-    W4: [src/main.rs, templates/config.toml, .keel/config.toml, tests/suite/cli.rs]
-    W5: [src/main.rs, templates/config.toml, .keel/config.toml, tests/suite/cli.rs]
+    W1: [app/test/support/fs.ts, app/test/support/router.ts, app/test/unit/, app/test/integration/run.test.ts, app/test/integration/login-path.test.ts, .keel/config.toml, tests/suite/verify_dod.rs, tests/suite/router.rs, tests/suite/mr.rs, tests/suite/review.rs, tests/suite/fixtures.rs, tests/suite/notify_owner.rs]
+    W2: [src/main.rs, templates/config.toml, .keel/config.toml, tests/suite/cli.rs]
+  dropped-at-owner-feedback: "The per-file time report for the app tests (W2 of v1): the stage budget warning covers growth. Five parts became two (owner, 2026-11-29: fewer, larger WUs)."
   risks:
-    - "The Rust suite may not reach 25 s through test changes alone; then the check lands at about the Rust suite's time, and B26 is next."
+    - "The Rust suite may not reach 25 s through test changes alone (its longest test takes 36 s under load); then the check lands at about the Rust suite's time, and B26 is next."
     - "Side by side, the suites slow each other: Rust went from 58.6 s to 67.4 s next to the unfixed app suite."
-    - "A wrong path list in W5 could pass a stale tree; paths are opt-in, and Keel's own lists stay wide."
+    - "A wrong path list in W2 could pass a stale tree; paths are opt-in, and Keel's own lists stay wide."
     - "The sandbox inflates spawn cost; numbers in the owner's terminal may differ, so he times one check at sign-off."

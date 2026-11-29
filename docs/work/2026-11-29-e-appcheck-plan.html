@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPCHECK · The check under 30 s, and kept there</h1>
       <p>Epic plan: make the check you wait on fast, and keep it fast as tests grow.</p>
-      <div class="meta">Draft v1 · 2026-11-29 · Keel · T3 · epic plan · data file beside this page</div>
+      <div class="meta">Draft v2 · 2026-11-29 · Keel · T3 · epic plan · data file beside this page</div>
     </div>
   </header>
   <main>
@@ -55,20 +55,16 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 App tests use the real git"] --> W2["W2 No long waits in app tests"]
-  W3["W3 Halve the Rust tests"]
-  W4["W4 Stages side by side"] --> W5["W5 Rerun only what changed"]
+  W1["W1 Fast tests"]
+  W2["W2 Stages side by side, rerun only what changed"]
 </pre>
-<div class="caption">An arrow means "starts after".</div>
+<div class="caption">No arrow: the two parts can run at once.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · The real git</td><td>App tests run git directly, as the Rust tests already do.</td><td>App tests 90 s → about 34 s (measured).</td><td>—</td></tr>
-    <tr><td>W2 · No long waits</td><td>Timing tests get short timeouts back (31 s of waiting today). A runaway test fails; a slow file is named.</td><td>App tests under 15 s.</td><td>W1</td></tr>
-    <tr><td>W3 · Halve the Rust tests</td><td>Three test files use 85 % of the CPU. Cut their repeated setup. Fix one random failure.</td><td>Rust tests under 25 s.</td><td>—</td></tr>
-    <tr><td>W4 · Side by side</td><td>The check runs both suites at once, prints each stage's time, and warns past a budget.</td><td>The check takes as long as its slowest stage.</td><td>—</td></tr>
-    <tr><td>W5 · Only what changed</td><td>Each stage reruns only when the files it reads change.</td><td>Most pushes rerun one stage or none.</td><td>W4</td></tr>
+    <tr><td>W1 · Fast tests</td><td>App tests run git directly, as the Rust tests already do. Timing tests get short timeouts back (31 s of waiting today). A runaway app test fails. The Rust tests lose repeated setup in the three files that use 85 % of the CPU, and their two longest tests get shorter. One random failure is fixed.</td><td>App tests under 15 s. Rust tests under 25 s.</td><td>—</td></tr>
+    <tr><td>W2 · Stages side by side</td><td>The check runs both suites at once and prints each stage's time. It warns past a budget. Each stage reruns only when the files it reads change.</td><td>The check takes as long as its slowest stage. Most pushes rerun one stage or none.</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -76,11 +72,11 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Is 30 s warm or cold?</td><td><b>Warm.</b> A fresh folder adds its build, 10 s here.</td></tr>
-    <tr><td>2</td><td>Does a stage past its budget fail the check?</td><td><b>No, it warns.</b> Time varies with load; failing on a busy Mac is a false red. A runaway app test does fail.</td></tr>
-    <tr><td>3</td><td>Build W5 now?</td><td><b>Yes, opt-in per stage.</b> Most pushes touch one side. A stage that lists no files keeps today's rule.</td></tr>
-    <tr><td>4</td><td>What if the Rust tests stay above 25 s?</td><td><b>Next epic: fewer git calls inside keel itself</b> (backlog B26). It changes the check for every user.</td></tr>
-    <tr><td>5</td><td>Where is it measured?</td><td><b>Here, in a worker's sandbox</b>, as the baseline was. You time one check in your terminal at sign-off.</td></tr>
+    <tr><td>1</td><td>Switch the Rust tests to nextest?</td><td><b>No.</b> Measured here: 64 to 67 s against 59 s for today's runner. It starts one process per test, and these tests are already bound by starting processes. Its slow-test report is useful by hand.</td></tr>
+    <tr><td>2</td><td>Is 30 s warm or cold?</td><td><b>Warm.</b> A fresh folder adds its build, 10 s here.</td></tr>
+    <tr><td>3</td><td>Does a stage past its budget fail the check?</td><td><b>No, it warns.</b> Time varies with load; failing on a busy Mac is a false red. A runaway app test does fail.</td></tr>
+    <tr><td>4</td><td>Rerun only what changed, now?</td><td><b>Yes, opt-in per stage.</b> Most pushes touch one side. A stage that lists no files keeps today's rule.</td></tr>
+    <tr><td>5</td><td>What if the Rust tests stay above 25 s?</td><td><b>Next epic: fewer git calls inside keel itself</b> (backlog B26). It changes the check for every user.</td></tr>
   </tbody>
 </table>
 
@@ -102,7 +98,7 @@ flowchart LR
 <ul data-c="not">
   <li>The app's type check, lint and window tests: the check does not run them.</li>
   <li>Fewer git calls inside keel (B26).</li>
-  <li>A different Rust test runner or thread cap: measured and rejected before.</li>
+  <li>A different Rust test runner or thread cap: measured, no gain.</li>
 </ul>
 <p>For agents: the data file holds the raw measurements, the leads checked, each part's files and the end-to-end test.</p>
 
