@@ -48,15 +48,15 @@ so it builds and tests: not a quick probe.
 cd $WT && keel mr commit -m $'<E>.<Wn>: <subject>\n\n<body; apostrophes as \'>' --as $ID
 # WU: the owner signs; the router then merges into the epic and pushes it
 cd $WT && keel mr confirm wu $T --as $ID --target epic/$E --report docs/work/<date>-<epic>-w<n>-<slug>-result.html
-scripts/router-worker.sh merge wu/$E/$W $T          # router, after the signed watch sees the note on $T
-scripts/router-worker.sh push epic/$E               # router
+<launcher> merge wu/$E/$W $T          # router, after the signed watch sees the note on $T
+<launcher> push epic/$E               # router
 # epic: the owner signs (key-backed for the router to merge); the router merges into main and pushes
 cd $EWT && keel mr confirm epic $T --as $ID --report docs/.archive/<date>-<slug>-epic-result.html
-scripts/router-worker.sh merge epic/$E $T           # router; a non-key sign-off: the owner merges
-scripts/router-worker.sh push main                  # router
+<launcher> merge epic/$E $T           # router; a non-key sign-off: the owner merges
+<launcher> push main                  # router
 # a task into its WU, main into an epic: the router, no sign-off
-scripts/router-worker.sh merge wu/$E/${W}_<task> <tip>
-scripts/router-worker.sh sync epic/$E
+<launcher> merge wu/$E/${W}_<task> <tip>
+<launcher> sync epic/$E
 ```
 `--report` is required when more than one page carries the level's result role
 (its data file's `artifact: wu-result` / `epic-result`), and an epic sign-off
