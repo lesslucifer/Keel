@@ -1,0 +1,143 @@
+artifact: [epic-plan, wu-plan]
+status: ready
+id: E-WEXCEPT
+title: A worker may run the app's test, through a listed sandbox exception
+date: "2026-11-29"
+page: 2026-11-29-e-wexcept-plan.html
+intent: >-
+  No worker can run the app's end-to-end test: Claude Code's Bash sandbox refuses Electron's start (bootstrap_check_in,
+  Permission denied (1100)) and a pseudo-terminal, and the launcher switched the per-call escape off
+  (allowUnsandboxedCommands false). The owner ruled on 2026-11-29 that a worker running the e2e "totally makes sense",
+  that there must be a way to configure such exceptions, and that the router reviews and decides them, asking him only
+  when it cannot. After this epic, Keel commits a list of sandbox exceptions (one fixed command each), the router grants
+  a listed one to a worker at spawn or resume by its own checklist, a new entry needs the owner's keel mr commit, and a
+  worker's pnpm in app/ no longer deletes the worktree's app install. Now, because E-APPSIGN.W5's worker is blocked on
+  exactly this.
+owner-changes:
+  - {when: "A worker needs the app's end-to-end test", today: "It fails at the app's start; you run it yourself", after: "The router grants the app-test exception at the worker's start, and the worker runs it"}
+  - {when: "A worker needs another command outside the sandbox", today: "No way at all", after: "A worker adds it to a committed list; your usual rule commit approves it; then the router grants it"}
+  - {when: "The router weighs a grant", today: "Nothing to decide with", after: "A checklist: a listed exception that fits the work it grants alone; anything else comes to you"}
+  - {when: "A worker runs a pnpm script in the app folder", today: "pnpm may delete the worktree's app install", after: "The install is left alone; a dependency change goes through the app-install exception"}
+use-cases:
+  - "UC-ROUTE-5, amended: spawn and resume take --except <id>; the worker's environment names its granted exceptions and the pnpm rule"
+  - "UC-ROUTE-10, new: the router grants a listed sandbox exception by its checklist; a new entry is the owner's rule commit"
+expected:
+  - "A worker spawned with --except app-e2e in an app worktree runs the granted command and the app's e2e passes; a worker without the grant fails at Electron's start as today."
+  - "Every command but the granted exact one still runs in the sandbox (pnpm make, pnpm e2e typed directly, the wrapper with other arguments)."
+  - "spawn and resume refuse an id not on the committed list, a list entry whose worktree kind does not match, and --except with --review; the guard admits the resume shape."
+  - "A worker's pnpm run in app/ leaves a warm (hoisted) app/node_modules in place; pnpm install, add, remove and update are refused there with a reason naming the app-install exception."
+  - "keel-router's Permissions section carries the grant checklist; project-router names the list, the wrapper and the grants."
+non-goals:
+  - "gh for workers (backlog R21): a candidate entry, the owner's call later."
+  - "App packaging (pnpm make): with E-APPSIGN it signs with the owner's identity, so it stays the owner's step and is not listed."
+  - "Any other sandbox limit (hosts, ports, the cargo paths, the file guard)."
+  - "DSH workers: they have no launcher and no Claude Code sandbox."
+  - "Per-call grants inside a live session: Claude Code fixes excludedCommands at the session's start."
+wu-summaries:
+  - wu: E-WEXCEPT.W1
+    wu-summary: >-
+      The committed exception list (.keel/worker-exceptions.toml: id, the exact command, the worktree kind, the box,
+      why, the risk), a fixed wrapper outside every worker's reach (scripts/router-except.sh <id>, run by absolute path
+      from the router checkout) that checks the caller's worktree and runs the command in Keel's own seatbelt box,
+      spawn/resume --except <id> adding exactly that wrapper call to the session's excludedCommands and allowedTools,
+      the guard's resume shape, the pnpm rule (no pre-run reinstall; install verbs refused over a warm hoisted install),
+      DEC-86 with DEC-37 and DEC-46 amended, keel-router's grant checklist, project-router, UC-ROUTE-5 and UC-ROUTE-10,
+      and the epic e2e in the probe clone.
+    wu-maps-to: "The owner's rulings of 2026-11-29 on the app's e2e and on configurable exceptions decided by the router; UC-ROUTE-5 (amended), UC-ROUTE-10 (new)."
+    wu-expected: >-
+      Integration: the launcher with a fake claude prints the settings and flags a grant adds, and refuses what the
+      list does not allow; the wrapper refuses outside a granted app worktree and logs each run; a pnpm run over a
+      hoisted install changes nothing. Unit: the list reader and the box's profile builder. E2e: a real worker in the
+      probe clone runs the app's e2e green through the grant and is refused without it.
+    wu-deps: none
+e2e-plan: >-
+  In the probe clone Keel-probe at the epic tip, with the E-WSANDBOX harness reused (the owner's three commands:
+  prepare, sign the Haiku setting and start the probe router, finish). The probe router spawns two Haiku workers in an
+  app worktree of the clone whose app/node_modules is warm. Worker A, no grant: the wrapper call and pnpm e2e both fail
+  at Electron's start (1100), and pnpm -s typecheck leaves app/node_modules intact. Worker B, --except app-e2e: the
+  wrapper runs the app's e2e green; pnpm make and a bare pnpm e2e are still sandboxed; the run log names the worker and
+  the exit. Finish checks the install's .modules.yaml is unchanged and that no probe session, worktree or branch is left.
+  Default if the owner prefers no steps: no pre-merge run, a recorded e2e waiver, and the live check is E-APPSIGN.W5's
+  worker resumed with the grant after the merge (open question 5).
+distillation-plan:
+  - "docs/decisions/router.html: DEC-86 (sandbox exceptions: a committed list, the router grants, the owner adds); DEC-37 and DEC-46 amended (grants, point 9 and point 10); the index's next-free."
+  - "docs/use-cases/router.yaml: UC-ROUTE-5 amended, UC-ROUTE-10 new; the use-case index."
+  - "skills/keel-router (and its .claude/skills copy): the grant checklist under Permissions; .claude/skills/project-router: Workers."
+  - "docs/architecture.html: the worker's environment names the exceptions."
+  - "docs/backlog/e-router-v2.yaml: R21 noted as a candidate entry; a row for a narrower box if the probe falls back."
+open-questions:
+  - "Who approves a new exception? The owner, once, by the keel mr commit of the list file (rule-bearing); the router then grants it alone. A worker must never widen its own box, and the router writes no files."
+  - "How tight is the app test's box? Keel's own seatbelt profile (the worktree, temp, the worker's pnpm home, loopback only, plus mach-register and the pty). If W1's probe shows Electron cannot start in it, the entry falls back to unsandboxed, still one fixed command granted by the router; the owner already said yes to the e2e, so no new ask."
+  - "Does a granted command skip the auto reviewer? Yes: it is added to --allowedTools as the exact string; the router's grant is the review, and a reviewer's refusal would stall a background worker."
+  - "Is pnpm make listed? No: with E-APPSIGN it signs with the owner's identity (keychain), so it stays the owner's step."
+  - "How is the epic proven? The probe clone run with the owner's three commands (proof before main). Alternative: a recorded e2e waiver and E-APPSIGN.W5's worker as the live check after the merge, no owner steps."
+  - "A grant to a live worker? stop, then resume <name> --except <id>; Claude Code fixes excludedCommands at a session's start, so no per-call grant."
+requirement: >-
+  A worker spawned or resumed with --except <id> for an id on the committed list, in a worktree of the entry's kind, can
+  run exactly that entry's wrapper call outside Claude Code's sandbox (inside the entry's box), every other command
+  stays sandboxed, and a worker's pnpm in app/ never replaces the worktree's warm install.
+maps-to: "E-WEXCEPT (one part); UC-ROUTE-5 (amended), UC-ROUTE-10 (new); the owner's rulings of 2026-11-29."
+test-plan:
+  unit: >-
+    The list reader (a valid entry, an unknown key, a duplicate id, a command with a quote or newline refused); the
+    box's profile builder (the worktree, temp and pnpm home writable, loopback only, mach-register and pty present,
+    nothing else).
+  integration: >-
+    tests/suite/router/launcher.rs with a fake claude: --except app-e2e adds one excludedCommands entry and one exact
+    allowedTools entry and nothing else; unknown id, non-app worktree, --review with --except, a list read from a dirty
+    worktree instead of the router checkout's HEAD all refused; resume keeps the run's grants and adds new ones;
+    pnpm_config_verify_deps_before_run=false in every worker's env; install, add, remove, update denied over a hoisted
+    install and still granted without one. The wrapper: refuses the router or main checkout, an unregistered or
+    unlinked worktree, a missing app install; writes one run line. The guard: resume <name> --except <id> admitted,
+    other resume words refused. Rule text: DEC-86, keel-router and project-router name the list and the wrapper.
+  e2e: >-
+    The probe clone run (e2e-plan): a real Haiku worker runs the app's e2e green with the grant and is refused without
+    it; the warm install survives a pnpm run.
+details:
+  reported-facts:
+    - "E-APPSIGN.W5's worker: dangerouslyDisableSandbox is disabled by the session's configuration (allowUnsandboxedCommands false in the launcher's --settings)."
+    - "The same worker: pnpm -s typecheck in app/ began Recreating app/node_modules, deleted the cloned hoisted install and failed EPERM on node_modules/xmlbuilder/.vscode/launch.json."
+  verified-by-the-planner:
+    - "Electron 45.4.1 (the cached zip, run from TMPDIR inside this worker's sandbox): FATAL bootstrap_check_in com.github.Electron.MachPortRendezvousServer.<pid>: Permission denied (1100), exit 133; also EPERM on ~/Library/Application Support/Chromium."
+    - "Pseudo-terminal inside the sandbox: script(1) prints openpty: Operation not permitted; python pty.fork raises out of pty devices."
+    - "A nested seatbelt inside the sandbox: sandbox-exec prints sandbox_apply: Operation not permitted (exit 71). So Keel's own box works only from an unsandboxed process, which is what excludedCommands gives the wrapper."
+    - "pnpm 11.18.0 defaults verify-deps-before-run to install (dist/pnpm.mjs line 150046); the app's pnpm-workspace.yaml sets confirmModulesPurge false and nodeLinker hoisted, and the launcher pins node_linker isolated, so any pnpm run over the warm hoisted clone reinstalls and purges it."
+    - "Electron has no install script: node_modules/electron fetches dist on first run from ~/Library/Caches/electron (the cache holds electron-v45.4.1-darwin-arm64.zip)."
+  from-docs-unverified-at-the-installed-version:
+    - "code.claude.com/docs/en/sandboxing: excludedCommands entries in --settings run outside the sandbox (no filesystem limit, no network proxy) and still count when allowUnsandboxedCommands is false from --settings; entries in the repository's .claude/settings*.json are then ignored."
+    - "Matching is Bash(...) rule syntax: an entry without a wildcard is exact; every command of a compound call must match; a cd, a redirect or $(...) keeps the call sandboxed; an excluded command goes through the regular permission flow (auto's reviewer unless an allow rule matches)."
+    - "No mach-register key exists; network.allowMachLookup allows lookups only, and bootstrap_check_in is a register. allowPty exists in sandbox-runtime but not in Claude Code's settings schema."
+    - "The installed claude version was not read: the auto reviewer denied claude --version in this worker (Undermining Oversight)."
+  design:
+    list-file: >-
+      .keel/worker-exceptions.toml (rule-bearing by .keel/), read from the router checkout's HEAD as read_policy reads
+      [router]; one table per id with command (run in dir), dir, worktrees ("app": a real app/ directory),
+      box ("keel" or "none"), why, risk. First entries: app-e2e (pnpm e2e in app/, box keel) and app-install
+      (pnpm install --frozen-lockfile in app/ with the hoisted linker and the worker's own store, box keel).
+    wrapper: >-
+      scripts/router-except.sh <id> in the router checkout, added to rule_bearing in .keel/config.toml and to the cr's
+      scripts/ module. The session's excludedCommands and --allowedTools get the exact string "<router checkout>/scripts/router-except.sh <id>"
+      (no wildcard). It resolves the caller's worktree from pwd -P, requires a registered, linked worktree that is not the
+      router or main checkout and is the worktree the run was granted for (recorded in the run dir), unsets the
+      worker's isolated-linker pin, sets pnpm_config_verify_deps_before_run=false, runs the entry's command in its dir
+      under sandbox-exec with the generated profile when box is keel, and appends one line (time, worker, id, exit) to
+      the run dir's exceptions.log.
+    box: >-
+      The keel box: deny default, read anywhere but ~/.ssh and ~/.claude/channels, write the worktree (not its .git
+      link or settings files), the temp folder and the worker's pnpm home; network loopback only (app-install adds
+      registry.npmjs.org and github.com for Electron's binary); mach-register and mach-lookup; pty. Chromium's own
+      sandbox cannot nest inside it, so app-e2e launches Electron with --no-sandbox (an env the e2e reads), the first
+      thing the probe checks. Unverified until W1's probe.
+    pnpm-rule: >-
+      Every worker's --settings env adds pnpm_config_verify_deps_before_run=false. In a worktree whose app/node_modules
+      is a real hoisted install (.modules.yaml nodeLinker hoisted), the deny list adds pnpm install|i|add|remove|rm|update|up
+      (Bash(x) and Bash(x *)) and the grant drops pnpm install and pnpm add; without one, today's isolated install stays.
+    router-checklist: >-
+      keel-router Permissions: grant alone when every item holds: the id is on the committed list at the router
+      checkout's HEAD; the worktree is the worker's own WU or task worktree and of the entry's kind; the WU's plan or the
+      task names the need (an e2e in its test plan, a dependency change) or the worker reported that exact command
+      refused; the worker is not a reviewer; the brief names the grant and the exact command. To the owner: a command not
+      on the list (a worker writes the entry in a WU; his keel mr commit approves it), a wider box for a listed one,
+      anything touching his keys, keychain, tokens or real app data, and any doubt.
+    files: [.keel/worker-exceptions.toml, .keel/config.toml, scripts/router-except.sh, scripts/router-worker.sh, scripts/router-guard.jq, tests/suite/router/launcher.rs, tests/suite/router/mod.rs, tests/suite/router/rule_text.rs, docs/decisions/router.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml, docs/architecture.html, docs/backlog/e-router-v2.yaml, skills/keel-router/SKILL.md, .claude/skills/keel-router/SKILL.md, .claude/skills/project-router/SKILL.md]
+  first-use: "After the merge, the router resumes E-APPSIGN.W5's worker with --except app-e2e (and app-install once, to restore the install it lost)."
