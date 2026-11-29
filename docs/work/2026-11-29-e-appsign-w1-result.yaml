@@ -26,7 +26,7 @@ evidence: >-
   the two opts tests extended; mr::tests rule_files_lists_the_staged_paths_and_the_rule_bearing_ones_among_them.
   Integration, new file tests/suite/appsign_reads.rs: K1 agrees with the text gate on a red, green, waived and
   exempt tip and writes nothing; both refuse unknown or unpaired flags and write nothing; K5 judges by HEAD's
-  rules, not the folder's or the staged config. keel check green at 8fb9b51d (541 suite tests, 184 unit).
+  rules, not the folder's or the staged config. keel check green at 8fb9b51d (541 suite tests, 183 unit).
 distillation: >-
   UC-GATE-2 and UC-MR-2 amended in this WU (docs/use-cases/workflow.yaml). docs/architecture.html's command table
   takes K1 and K5 at the epic close, per the plan's distillation (rule-bearing, the owner's commit).
