@@ -15,7 +15,7 @@
   </header>
   <main>
     <h2 id="happened">What happened</h2>
-    <p>keel check now runs lint, then its stages at once, prints each stage's time against its budget, and skips a stage whose files did not change. The merge into main and the epic's review rerun every stage. Old configs work as before. Keel's own config is staged for you, not committed; it keeps the old test line, so the keel installed today still reads it.</p>
+    <p>keel check now runs lint, then its stages at once, prints each stage's time against its budget, and skips a stage whose files did not change. The merge into main and the epic's review rerun every stage. Old configs work as before. Keel's own config is not in this part: it lands once on the epic, after W1 and W2 merge, as one commit by you. It keeps the old test line, so the keel installed today still reads it.</p>
     <div class="callout warn" data-c="slower">The times below ran while W1's tests ran on the same Mac, so they are not a baseline. Side by side stays, as you ruled; the epic's end-to-end test measures it with W1.</div>
 
     <h2 id="checklist">How you'll know it worked</h2>
@@ -46,7 +46,7 @@
     <h2 id="left">What is left, and who takes it</h2>
     <table data-c="left">
       <tr><th>Item</th><th>Who</th></tr>
-      <tr><td>Commit the staged config</td><td>You</td></tr>
+      <tr><td>Keel's own stages and the 20 s app test cap, in one commit on the epic after W1 merges (here, without W1, 10 app tests hit the cap)</td><td>You, with the epic worker</td></tr>
       <tr><td>Drop the old test line once every keel in use has stages</td><td>A later epic</td></tr>
       <tr><td>Measure W1 and W2 together</td><td>The epic's end-to-end test</td></tr>
     </table>
