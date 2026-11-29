@@ -452,7 +452,7 @@ app_lines() {
 # session in the worktree, uncommitted work, an unmerged branch (worktree remove) and a busy worker
 # (stop). Each still refuses by default, with one reason line and one YAML document on stderr: the
 # facts it saw, the checks the router must confirm, a code and the exact override line. The code is
-# the first 8 hex of the SHA-256 of the refused list as printed, so any changed fact makes it stale.
+# the first 8 hex of the SHA-256 of the op, the target, the path, the refused list as printed and the full state behind it (bind), so any changed fact makes it stale.
 # An override repeats the code and every check id; the launcher rebuilds the list and acts only on an
 # exact match. Security checks, the main and the router's checkout and an unreadable session list are
 # never overridable (they die before any of this).
@@ -484,7 +484,9 @@ render_refused() {
 judge() {
   [ "$refused" != "[]" ] || { ov_line=; return 0; }
   ry=$(render_refused)
-  code=$(printf '%s\n' "$ry" | shasum -a 256 | cut -c1-8)
+  # the code binds the op, the target, the resolved path, the printed list and the full state behind it
+  # (bind: every dirty path and its content, the unmerged tip and base, the uncapped session rows)
+  code=$(printf '%s\n' "$1" "$2" "$3" "$ry" "${bind:-}" | shasum -a 256 | cut -c1-8)
   ids=$(printf '%s' "$refused" | jq -r '[.[].checks[].id] | join(" ")')
   kinds=$(printf '%s' "$refused" | jq -r '[.[].kind] | join(",")')
   why="$1 $2 refused: $4; override after the checks below, or ask the owner"
@@ -591,7 +593,7 @@ EOF
     [ -n "$row" ] || die "worker $name left the session list while busy; nothing to stop"
     norm_state "$(printf '%s\n' "$row" | cut -d "$US" -f 4)"; status=$st
   done
-  refused='[]' ov_line=
+  refused='[]' ov_line= bind=
   if [ "$status" = busy ]; then
     # the busy facts; git runs in the worker's worktree only once it links to this repository
     transcript "$sid"; tc=; [ -z "$t" ] || tc=$(stat -c %Y "$t" 2>/dev/null || stat -f %m "$t" 2>/dev/null) || tc=
@@ -641,20 +643,32 @@ if [ "$mode" = worktree ]; then
   in_wt=$(printf '%s\n' "$list" | jq -c --arg p "$wt" '[.[] | select((.cwd // "") as $c | $c == $p or ($c | startswith($p + "/")))]' 2>/dev/null) || nolist
   common_dir || die "cannot resolve this repository's git dir"
   linked_ok "$wt" || die "worktree $wt's .git does not link to this repository as git made it: the owner decides"
-  refused='[]' reasons=
+  refused='[]' reasons= bind=
   if [ "$in_wt" != "[]" ]; then
     add_refusal session "$(printf '%s' "$in_wt" | jq -c '{sessions: (map({name: (.name // ""), id: (.id // ""), state: (.status // .state // ""), kind: (.kind // ""), cwd: (.cwd // "")}) | .[:20]), more: ((length - 20) | if . < 0 then 0 else . end)}')"
+    bind="sessions $in_wt"
     reasons="a session runs in $wt"
   fi
   st=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" status --porcelain) || die "cannot read the status of $wt"
   if [ -n "$st" ]; then
     add_refusal dirty "$(printf '%s\n' "$st" | cap20 files)"
+    # every changed path and its content: the tracked diff against HEAD, then each untracked file's blob
+    dd=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" diff HEAD --binary --no-ext-diff --no-textconv | shasum -a 256) || die "cannot read the diff of $wt"
+    du=$( (git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z | tr '\0' '\n'
+      git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z \
+        | xargs -0 git -C "$wt" hash-object --no-filters -- ) | shasum -a 256) || die "cannot read the untracked files of $wt"
+    bind="$bind
+dirty $st
+diff $dd
+untracked $du"
     reasons="${reasons:+$reasons, }uncommitted changes"
   fi
   if ! git -C "$ROOT" merge-base --is-ancestor "refs/heads/$b" "refs/heads/$base" 2>/dev/null; then
     tip=$(git -C "$ROOT" rev-parse --short=12 "refs/heads/$b") || die "cannot resolve $b"
     im=false; ! git -C "$ROOT" merge-base --is-ancestor "refs/heads/$b" "refs/heads/$main_b" 2>/dev/null || im=true
     cm=$(git -C "$ROOT" log --format='%h %s' --abbrev=12 "refs/heads/$base..refs/heads/$b" | cap20 commits)
+    bind="$bind
+unmerged $(git -C "$ROOT" rev-parse "refs/heads/$b" "refs/heads/$base" | tr '\n' ' ')"
     add_refusal unmerged "$(jq -n -c --arg b "$base" --arg t "$tip" --argjson m "$im" --argjson c "$cm" '{base: $b, tip: $t, "in-main": $m} + $c')"
     reasons="${reasons:+$reasons, }branch not merged into $base"
   fi
