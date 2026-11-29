@@ -652,11 +652,20 @@ if [ "$mode" = worktree ]; then
   st=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" status --porcelain) || die "cannot read the status of $wt"
   if [ -n "$st" ]; then
     add_refusal dirty "$(printf '%s\n' "$st" | cap20 files)"
-    # every changed path and its content: the tracked diff against HEAD, then each untracked file's blob
-    dd=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" diff HEAD --binary --no-ext-diff --no-textconv | shasum -a 256) || die "cannot read the diff of $wt"
-    du=$( (git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z | tr '\0' '\n'
-      git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z \
-        | xargs -0 git -C "$wt" hash-object --no-filters -- ) | shasum -a 256) || die "cannot read the untracked files of $wt"
+    # every changed path and its content: the tracked diff against HEAD, then each untracked file's blob.
+    # Each stage is checked on its own (sh has no pipefail): a failure refuses, never hashes partial output.
+    # An untracked nested repository (a "dir/" entry) has no blob to bind: it refuses, not overridable.
+    dd=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" diff HEAD --binary --no-ext-diff --no-textconv) || die "cannot read the diff of $wt"
+    # the list C-quoted (core.quotePath), its status checked; then the blobs in the same order, -z for the real
+    # names, and as many blobs as entries, so a failed or short second listing refuses too
+    lo=$(git -c core.fsmonitor=false -c core.quotePath=true --no-optional-locks -C "$wt" ls-files -o --exclude-standard) || die "cannot read the untracked files of $wt"
+    if printf '%s\n' "$lo" | grep -q '/"\{0,1\}$'; then die "worktree $wt holds an untracked nested repository ($(printf '%s\n' "$lo" | grep '/"\{0,1\}$' | head -1)): its content cannot be bound to an override code; the owner decides"; fi
+    hb=
+    if [ -n "$lo" ]; then
+      hb=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z | xargs -0 git -C "$wt" hash-object --no-filters --) || die "cannot read the untracked files of $wt (git hash-object failed)"
+      [ "$(printf '%s\n' "$hb" | grep -c .)" = "$(printf '%s\n' "$lo" | grep -c .)" ] || die "cannot read the untracked files of $wt (the listing changed)"
+    fi
+    dd=$(printf '%s' "$dd" | shasum -a 256) du=$(printf '%s\n%s' "$lo" "$hb" | shasum -a 256)
     bind="$bind
 dirty $st
 diff $dd

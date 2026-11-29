@@ -6427,6 +6427,38 @@ fn a_dirty_override_code_binds_its_worktree_and_every_files_content() {
     let (ok, out) = run(&ov(b, &code_b));
     assert!(ok && !pb.exists(), "{out}");
 }
+/// E-WTCLEAN epic review round 2: a dirty worktree holding an untracked nested repository, or an
+/// untracked file git cannot hash, refuses with no override: its content cannot be bound to a code.
+#[test]
+fn a_dirty_worktree_whose_content_cannot_be_bound_refuses_with_no_override() {
+    let l = launcher();
+    let b = "wu/E-X/w1-a";
+    let (ok, out) = l.run(&["worktree", "add", b]);
+    assert!(ok, "{out}");
+    let p = PathBuf::from(field(&out, "path="));
+    let code_of = |out: &str| out.contains("\n---\n").then(|| refusal_block(out)["code"].as_str().unwrap().to_string());
+
+    // (1) a nested repository: a file in it changes after the refusal; no code may pass
+    let sub = p.join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    git(&sub, &["init", "-q"]);
+    std::fs::write(sub.join("work.txt"), "a\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    assert!(!ok && out.contains("nested repository") && code_of(&out).is_none(), "{out}");
+    std::fs::write(sub.join("work.txt"), "work the router never saw\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b, "--override", "0123abcd", "dirty-not-needed"]);
+    assert!(!ok && sub.join("work.txt").exists(), "{out}");
+    std::fs::remove_dir_all(&sub).unwrap();
+
+    // (2) an untracked file git cannot hash: the failure refuses, it is never hashed as empty
+    let f = p.join("locked.txt");
+    std::fs::write(&f, "x\n").unwrap();
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    assert!(!ok && out.contains("cannot read the untracked files") && code_of(&out).is_none() && p.join(".git").exists(), "{out}");
+}
+
 /// E-WTCLEAN: an override never passes the main checkout, the router's checkout or an unreadable
 /// session list (the unlinked worktree: a_worktree_whose_git_link_was_changed_is_never_run_git_in);
 /// an override on a refusal-free worktree acts as a plain call.
