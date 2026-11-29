@@ -641,7 +641,7 @@ open:
     taken-by: "the next Claude quota (owner); a worker judges the run"
   - id: R62
     title: "After the owner's sign-off, the router merges and pushes"
-    status: "planned: E-ROUTERMERGE (docs/work/2026-11-29-e-routermerge-plan.html)"
+    status: "confirmed 2026-11-29 (the owner: go as recommended): E-ROUTERMERGE, one part (docs/work/2026-11-29-e-routermerge-plan.html)"
     problem: >-
       The owner's ruling of 2026-11-29: "only the sign step require human"; he chose "Merges and push" as the steps
       the router takes over after his sign-off. Today DEC-46 point 1, the router guard, the launcher, both router

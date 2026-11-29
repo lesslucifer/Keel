@@ -18,7 +18,7 @@ intent: >-
   these typed merges.
 owner-changes:
   - {when: "You sign off a work unit", today: "You change to the epic's folder and type git merge --no-ff, then git push", after: "The router merges it into its epic and pushes the epic branch, then tells you"}
-  - {when: "You sign off an epic", today: "You merge it into main in the main folder and push main", after: "The router merges it into main and pushes main, if your sign-off passes the rule you choose (open point 1)"}
+  - {when: "You sign off an epic", today: "You merge it into main in the main folder and push main", after: "The router merges it into main and pushes main, if your sign-off passes the rule you chose (open point 1)"}
   - {when: "Main moved while an epic is open", today: "You or a worker merge main into the epic", after: "The router does it; a conflict goes to a worker, never half-done"}
   - {when: "A task branch is ready", today: "You check out its work unit and merge it", after: "The router merges it; your work-unit sign-off still covers its code"}
   - {when: "A new epic starts", today: "The router stages its first push for you", after: "The router pushes the new epic branch itself"}
@@ -103,18 +103,27 @@ distillation-plan:
   - "The keel-router, project-router, keel-workflow and keel-plan skills: who merges and pushes, the commands, the one-part rule."
   - "docs/backlog: R62 closed, the order row closed; R14's row notes the new reason to choose key-only."
 open-questions:
-  - "Which sign-off lets the router merge? Recommended: a work unit on any sign-off the gate accepts; an epic into main, and main's push, only on a key-backed sign-off (a key that needs your touch). Why: today a worker that slips past its deny list can sign by name (DEC-48 item 4, R14) and can already forge an inner merge (DEC-48 item 2), so router merges into an epic add little; main is the boundary, and your own merge is today's human check there. Until your roster has a key line, the launcher refuses the epic merge and says you merge it. Other options: any accepted sign-off at every level, the risk recorded; a key at every level."
-  - "Do tags and release dispatch stay yours? Yes. Other option: the router tags a version you name."
-  - "Who merges a task branch into its work unit? The router, when the task's worker reports it done (changed by the owner's comment of 2026-11-29). A task is a side branch of a work unit for a piece that waits on you, such as a rule-file commit (E-MODSPLIT.W1's script-comment-paths task, merged at 65f13219). Its merge needs no sign-off, since your work-unit sign-off covers its code. Other option: you, as today."
-  - "When does the router merge? At once, when its sign-off watch sees your sign-off on the exact commit, then it tells you. Other option: it asks you first, which is a second human step."
-  - "What happens on a conflict? The merge is undone, a worker merges the target into the work branch, and you sign the new tip (the old sign-off no longer covers it). For main into an epic, the worker resolves in the epic folder and no sign-off is involved."
-  - "Do E-APPSIGN's Merge… and Push… buttons stay? Yes, as your own path: the same hooks decide either way, and the second one finds nothing to do."
-  - "How does the gate know an epic is one-part? From the epic's plan committed on the epic branch: its data file lists both plan roles under the epic's id. Only the epic's first work unit is exempt; a review note there is still judged. Why: the fact is committed where the owner reads it, and a worker cannot change it unseen. Other option: no code; you type the waiver at each such sign-off, as today."
+  - "Ruled 2026-11-29 (the owner: go as recommended). Which sign-off lets the router merge? A work unit on any sign-off the gate accepts; an epic into main, and main's push, only on a key-backed sign-off (a key that needs your touch). Why: today a worker that slips past its deny list can sign by name (DEC-48 item 4, R14) and can already forge an inner merge (DEC-48 item 2), so router merges into an epic add little; main is the boundary, and your own merge is today's human check there. Until your roster has a key line, the launcher refuses the epic merge and says you merge it. Other options: any accepted sign-off at every level, the risk recorded; a key at every level."
+  - "Ruled 2026-11-29 (the owner: go as recommended). Do tags and release dispatch stay yours? Yes. Other option: the router tags a version you name."
+  - "Ruled 2026-11-29 (the owner: go as recommended). Who merges a task branch into its work unit? The router, when the task's worker reports it done (changed by the owner's comment of 2026-11-29). A task is a side branch of a work unit for a piece that waits on you, such as a rule-file commit (E-MODSPLIT.W1's script-comment-paths task, merged at 65f13219). Its merge needs no sign-off, since your work-unit sign-off covers its code. Other option: you, as today."
+  - "Ruled 2026-11-29 (the owner: go as recommended). When does the router merge? At once, when its sign-off watch sees your sign-off on the exact commit, then it tells you. Other option: it asks you first, which is a second human step."
+  - "Ruled 2026-11-29 (the owner: go as recommended). What happens on a conflict? The merge is undone, a worker merges the target into the work branch, and you sign the new tip (the old sign-off no longer covers it). For main into an epic, the worker resolves in the epic folder and no sign-off is involved."
+  - "Ruled 2026-11-29 (the owner: go as recommended). Do E-APPSIGN's Merge… and Push… buttons stay? Yes, as your own path: the same hooks decide either way, and the second one finds nothing to do."
+  - "Ruled 2026-11-29 (the owner: go as recommended). How does the gate know an epic is one-part? From the epic's plan committed on the epic branch: its data file lists both plan roles under the epic's id. Only the epic's first work unit is exempt; a review note there is still judged. Why: the fact is committed where the owner reads it, and a worker cannot change it unseen. Other option: no code; you type the waiver at each such sign-off, as today."
 details:
   ruling: >-
     Owner, 2026-11-29: "only the sign step require human"; asked which steps the router takes over after his
     sign-off, he chose "Merges and push": the router merges each WU into its epic, the epic into main, main into an
     epic, and pushes the epic branches and main. keel mr confirm and keel mr commit stay his typed act.
+  plan-confirmed: "Owner, 2026-11-29, on the plan at 6809ebc1: \"go as recommended\" - all seven open points ruled as recommended (open-questions, each marked Ruled)."
+  branches:
+    wu: "wu/E-ROUTERMERGE/w1-merge-push"
+    task: >-
+      wu/E-ROUTERMERGE/w1-merge-push_rule-files, cut off the WU branch: the rule-bearing changes (scripts/router-worker.sh,
+      scripts/router-guard.jq, .claude/settings.json, skills/ and .claude/skills/ keel-router, project-router,
+      keel-workflow, keel-plan), each staged alone for the owner's keel mr commit --as vuluu, so the code, tests and
+      T2 docs go on meanwhile; merged into the WU by the router once done (open point 3), before the WU's tests,
+      review, result and sign-off on its last commit.
   owner-comments-2026-11-29:
     - "'combine to be a single WU epic only ... a rule that single WU epic can waive WU CR ... add in this epic as well, still keep one WU' -> one part; the one-part review rule added (UC-REV-4, open point 7)."
     - "'What is merging a task to WU ? Currently we only have commits in WU ?' -> answered in open point 3; the router now merges tasks."

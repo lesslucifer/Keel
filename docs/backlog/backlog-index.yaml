@@ -52,7 +52,7 @@ order:
     rows: local-app A4
   - rank: 1
     epic: E-ROUTERMERGE · after your sign-off, the router merges and pushes
-    status: "planned 2026-11-29 (docs/work/2026-11-29-e-routermerge-plan.html), in parallel with E-APPSIGN by the owner's ruling of that day"
+    status: "plan confirmed 2026-11-29 (the owner: go as recommended; docs/work/2026-11-29-e-routermerge-plan.html), one part, in parallel with E-APPSIGN by the owner's ruling of that day"
     rows: e-router-v2 R62
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
