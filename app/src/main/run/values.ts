@@ -119,11 +119,11 @@ export function mergeLine(branch: string, folder: string): Line {
   return { program: 'git', args: ['merge', '--no-ff', '--no-edit', branch], folder };
 }
 
-/** Push…: git push <remote> main, in main's folder; the remote as git names it, never '.', empty or an option. */
+/** Push…: git push --no-follow-tags <remote> main, in main's folder (push.followTags never sends a tag along: a tag can start a release); the remote as git names it, never '.', empty or an option. */
 export function pushLine(remote: string, folder: string): Line {
   if (remote === '' || remote === '.' || remote.startsWith('-') || CONTROL.test(remote) || /\s/.test(remote) || remote.length > 200) throw new Error("main's remote must be a remote's name");
   folderOk(folder);
-  return { program: 'git', args: ['push', remote, 'main'], folder };
+  return { program: 'git', args: ['push', '--no-follow-tags', remote, 'main'], folder };
 }
 
 /** R5: keel mr commit -m <message> --as <id>, in the branch's folder, the message as he typed it. */

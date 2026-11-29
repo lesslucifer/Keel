@@ -353,15 +353,17 @@ export interface Run {
   endedAt: string | null;
   state: RunState;
   code: number | null;
-  /** keel's or git's words, as they arrived (the last RUN_OUTPUT_CAP characters). */
+  /** keel's or git's words, as they arrived: the last characters only (run.ts RUN_VIEW_CAP). */
   output: string;
+  /** Earlier words were left out of `output`. */
+  cut: boolean;
   /** What the run left, in one sentence: git mid-merge, a run that needs input and its line for a terminal; '' when nothing. */
   note: string;
   /** The run needed input a button's run cannot give: its same line is offered in a terminal (E-APPSIGN.W4). */
   needsInput: boolean;
 }
 
-/** run.get's value: the runs of this app's life, the newest per project. */
+/** run.get's value: the listed project's run (its newest), if any. */
 export interface Runs {
   runs: Run[];
 }

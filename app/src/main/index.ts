@@ -346,7 +346,7 @@ async function start(): Promise<void> {
       return runs.start(kind, item, view, typed, runParts);
     },
     stop: (project) => runs.stop(project, confirmRun),
-    runs: () => ({ runs: runs.list() }),
+    runs: () => ({ runs: runs.list(reader.view().project?.id ?? null) }),
   });
   ipcMain.handle(ASK_CHANNEL, dispatcher(expected, handlers));
   started = true;
@@ -372,9 +372,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     if (quitAsked || !runs.running()) return;
     event.preventDefault();
-    const choice = dialog.showMessageBoxSync({ type: 'warning', buttons: ['Keep Keel open', 'Quit anyway'], defaultId: 0, cancelId: 0, noLink: true, message: 'A command still runs. Quit Keel?', detail: 'Its words would no longer show. It keeps running on its own.' });
+    const choice = dialog.showMessageBoxSync({ type: 'warning', buttons: ['Keep Keel open', 'Stop it and quit'], defaultId: 0, cancelId: 0, noLink: true, message: 'A command still runs. Stop it and quit Keel?', detail: 'It is interrupted as Ctrl-C would. A merge stopped half-way leaves git mid-merge in its folder.' });
     if (choice === 1) {
       quitAsked = true;
+      runs.stopAll();
       app.quit();
     }
   });

@@ -22,7 +22,10 @@ import { runEnv, startRun, type Running } from './runner.ts';
 export const RUN_OUTPUT_CAP = 200_000;
 
 /** How often, at most, a run's new words are pushed to the window. */
-export const PUSH_EVERY_MS = 100;
+export const PUSH_EVERY_MS = 250;
+
+/** The most of a run's words run.get sends: the last this many characters (review round 1, run.ts:388); the rest stays here. */
+export const RUN_VIEW_CAP = 16_000;
 
 /** What the owner typed for a run: a waiver's reason, the code keel showed, a commit message. */
 export interface Typed {
@@ -299,10 +302,16 @@ async function pushPlan(parts: RunParts, c: Checks, tip: string): Promise<Plan |
     line,
     program: parts.git,
     detail: `main goes to ${remote}. If git needs a password or a passphrase, the push fails with git's words: push it in a terminal.`,
+    // Review round 1 (run.ts:302): main's tip, its remote and its folder, all as they were at the confirm.
     again: async () => {
       const now = await c.tipOf('main');
       if (isWhy(now)) return now.why;
-      return now === tip ? null : MOVED;
+      if (now !== tip) return MOVED;
+      const r2 = await c.read('main-remote');
+      if (readFailed(r2, "main's upstream remote") !== null || parseRemote((r2 as Captured).stdout) !== remote) return "main's remote changed since the check: nothing ran";
+      const f = await c.folderOf('main', true);
+      if (isWhy(f)) return f.why;
+      return f === folder ? null : "main's folder changed since the check: nothing ran";
     },
   };
 }
@@ -334,9 +343,17 @@ async function commitPlan(typed: Typed, parts: RunParts, c: Checks, branch: stri
     if (r.code !== 0 || r.timedOut || r.cut) return "keel could not read the folder's staged files";
     return parseStaged(r.stdout) ?? "keel's mr staged answer is not one this app reads (rule-files/v1): update keel";
   };
+  // Review round 1 (run.ts:355): the staged content itself, each path's blob ids, so a re-stage under the same paths is seen.
+  const content = async (): Promise<string | { why: string }> => {
+    const r = await c.read('staged-raw', { project: folder });
+    const why = readFailed(r, "the folder's staged content");
+    return why !== null ? { why } : (r as Captured).stdout;
+  };
   const first = await staged();
   if (typeof first === 'string') return first;
   if (first.ruleBearing.length === 0) return `no rule-bearing file is staged in ${folder}`;
+  const firstContent = await content();
+  if (isWhy(firstContent)) return firstContent.why;
   const roster = await c.roster(tip, branch);
   if (isWhy(roster)) return roster.why;
   const id = await signer(parts, roster.ids);
@@ -359,13 +376,37 @@ async function commitPlan(typed: Typed, parts: RunParts, c: Checks, branch: stri
       if (now !== tip) return MOVED;
       const s = await staged();
       if (typeof s === 'string') return s;
-      return same(s.staged, first.staged) && same(s.ruleBearing, first.ruleBearing) ? null : 'the staged files changed since the check: nothing ran';
+      if (!same(s.staged, first.staged) || !same(s.ruleBearing, first.ruleBearing)) return 'the staged files changed since the check: nothing ran';
+      const nowContent = await content();
+      if (isWhy(nowContent)) return nowContent.why;
+      return nowContent === firstContent ? null : 'the staged content changed since the check: nothing ran';
     },
   };
 }
 
+/** A run's words: chunks kept with their total, cut from the front past RUN_OUTPUT_CAP, joined only when read (review round 1 nit, run.ts:452). */
+export class Words {
+  private chunks: string[] = [];
+  private size = 0;
+  add(t: string): void {
+    this.chunks.push(t);
+    this.size += t.length;
+    while (this.size > RUN_OUTPUT_CAP && this.chunks.length > 1) this.size -= (this.chunks.shift() as string).length;
+    if (this.size > RUN_OUTPUT_CAP) {
+      const only = (this.chunks[0] as string).slice(this.size - RUN_OUTPUT_CAP);
+      this.chunks = [only];
+      this.size = only.length;
+    }
+  }
+  text(): string {
+    if (this.chunks.length > 1) this.chunks = [this.chunks.join('')];
+    return this.chunks[0] ?? '';
+  }
+}
+
 interface Record_ {
   run: Run;
+  words: Words;
   running: Running | null;
   handoff: Handoff | null;
 }
@@ -384,9 +425,18 @@ export class Runs {
     this.now = now;
   }
 
-  /** Every run kept, the newest per project. */
-  list(): Run[] {
-    return [...this.records.values()].map((r) => ({ ...r.run }));
+  /**
+   * The runs the window draws: only `project`'s (the listed one; every project's when not given), each with
+   * the last RUN_VIEW_CAP characters of its words (review round 1, run.ts:388: run.changed asks this up to
+   * four times a second, never the whole output of every project).
+   */
+  list(project?: string | null): Run[] {
+    return [...this.records.entries()]
+      .filter(([id]) => project === undefined || project === id)
+      .map(([, r]) => {
+        const output = r.words.text();
+        return { ...r.run, output: output.length > RUN_VIEW_CAP ? output.slice(output.length - RUN_VIEW_CAP) : output, cut: output.length > RUN_VIEW_CAP };
+      });
   }
 
   /** Whether any run is going (quitting asks first). */
@@ -445,12 +495,11 @@ export class Runs {
   }
 
   private begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks): void {
-    const run: Run = { project, item: item.id, branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', note: '', needsInput: false };
-    const record: Record_ = { run, running: null, handoff: null };
+    const run: Run = { project, item: item.id, branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
+    const record: Record_ = { run, words: new Words(), running: null, handoff: null };
     this.records.set(project, record);
     const running = startRun(plan.program, plan.line.args, runEnv(parts.runOptions.path, parts.runOptions.source), plan.line.folder, (text) => {
-      const out = run.output + text;
-      run.output = out.length > RUN_OUTPUT_CAP ? out.slice(out.length - RUN_OUTPUT_CAP) : out;
+      record.words.add(text);
       this.soon();
     });
     record.running = running;
@@ -472,7 +521,10 @@ export class Runs {
       if (kind === 'merge' && run.state !== 'done' && (await c.midMerge(plan.line.folder).catch(() => false))) {
         notes.push(`git is mid-merge in ${plan.line.folder}: finish the merge there, or undo it with git merge --abort.`);
       }
-      if (run.state === 'failed' && neededInput(run.output)) {
+      if (run.state === 'stopped' && (kind === 'sign' || kind === 'waive-confirm' || kind === 'accept' || kind === 'commit')) {
+        notes.push(kind === 'commit' ? 'Check whether the commit landed: the list and screen 3 show the branch as it is at their next read.' : 'Check whether the sign-off landed: the item moves to Result to merge if it did.');
+      }
+      if (run.state === 'failed' && neededInput(record.words.text())) {
         run.needsInput = true;
         record.handoff = { program: plan.program, args: [...plan.line.args], folder: plan.line.folder, line };
         notes.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
@@ -480,6 +532,11 @@ export class Runs {
       if (notes.length > 0) run.note = [run.note, ...notes].filter((n) => n !== '').join(' ');
       this.push();
     });
+  }
+
+  /** Stop every run at once, with no confirm: quitting with Quit anyway (review round 1 nit, index.ts:369), so no run is left detached. */
+  stopAll(): void {
+    for (const r of this.records.values()) r.running?.stop();
   }
 
   /** Stop the project's run, after one confirm. */

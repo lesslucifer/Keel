@@ -243,13 +243,13 @@ test('a push that would prompt for a password fails at once, never waits, and ke
   const item: Item = { id: `push/main@${main.tip.slice(0, 12)}`, kind: 'push', group: 'yours', wu: null, epic: null, title: 'Main not pushed', branch: 'main', tip: main.tip.slice(0, 7), since: null, why: '', open: 'none', markable: false, worker: null, line: 'git push origin main', text: [] };
   const started = Date.now();
   assert.deepEqual(await w.runs.start('push', item, w.view([item]), {}, w.parts), { done: true });
-  assert.equal((w.confirms[0] as Confirm).line, `${GIT} push origin main`);
+  assert.equal((w.confirms[0] as Confirm).line, `${GIT} push --no-follow-tags origin main`);
   const r = await w.ended();
   assert.ok(Date.now() - started < 10_000, 'it waited');
   assert.equal(r.state, 'failed');
   assert.equal(r.needsInput, true, r.output);
   assert.match(r.note, /run its line in a terminal/);
-  assert.deepEqual(w.runs.handoff(PROJECT), { program: GIT, args: ['push', 'origin', 'main'], folder: w.proj, line: r.line });
+  assert.deepEqual(w.runs.handoff(PROJECT), { program: GIT, args: ['push', '--no-follow-tags', 'origin', 'main'], folder: w.proj, line: r.line });
 });
 
 test('Push… sends main to its upstream, a local bare remote here', async (t) => {
@@ -350,4 +350,71 @@ test('Sign off the epic…: with several archived results he chooses the one he 
   assert.equal(c.line, `${KEEL} mr confirm epic ${tip} --as vu --report docs/.archive/2026-11-29-e-a-epic-result.html`);
   assert.match(c.detail, /signs with a key: touch it/);
   assert.deepEqual(w.runs.list(), []);
+});
+
+test('review round 1: Commit… binds the staged content he confirmed - a re-stage of other content under the same path after the confirm runs nothing', async (t) => {
+  const w = world(t);
+  const item = await w.unitItem();
+  writeFileSync(path.join(w.w1, '.keel', 'mr-allowed'), 'username: vu\nusername: second\n');
+  sh(GIT, w.w1, ['add', '.keel/mr-allowed']);
+  const tip = rev(w.proj, WU);
+  const restage: RunParts = {
+    ...w.parts,
+    confirm: async () => {
+      writeFileSync(path.join(w.w1, '.keel', 'mr-allowed'), 'username: vu\nusername: intruder\n');
+      sh(GIT, w.w1, ['add', '.keel/mr-allowed']);
+      return true;
+    },
+  };
+  const r = await w.runs.start('commit', item, w.view([item]), { message: 'chore: a second signer' }, restage);
+  assert.deepEqual(r, { done: false, why: 'the staged content changed since the check: nothing ran' });
+  assert.equal(rev(w.proj, WU), tip, 'nothing was committed');
+  assert.deepEqual(w.runs.list(), []);
+});
+
+test('review round 1: Push… never sends a tag along (push.followTags on), and a remote changed during the dialog runs nothing', async (t) => {
+  const w = world(t);
+  const bare = path.join(w.root, 'remote.git');
+  const other = path.join(w.root, 'other.git');
+  sh(GIT, w.root, ['init', '-q', '--bare', bare]);
+  sh(GIT, w.root, ['init', '-q', '--bare', other]);
+  sh(GIT, w.proj, ['remote', 'add', 'origin', bare]);
+  sh(GIT, w.proj, ['remote', 'add', 'other', other]);
+  sh(GIT, w.proj, ['config', 'branch.main.remote', 'origin']);
+  sh(GIT, w.proj, ['config', 'branch.main.merge', 'refs/heads/main']);
+  sh(GIT, w.proj, ['config', 'push.followTags', 'true']);
+  sh(GIT, w.proj, ['tag', '-a', '-m', 'a release', 'v9.9.9', 'main']);
+  const f = await w.facts();
+  const main = f.branches.find((b) => b.name === 'main') as { tip: string };
+  const item: Item = { id: `push/main@${main.tip.slice(0, 12)}`, kind: 'push', group: 'yours', wu: null, epic: null, title: 'Main not pushed', branch: 'main', tip: main.tip.slice(0, 7), since: null, why: '', open: 'none', markable: false, worker: null, line: 'git push origin main', text: [] };
+  const switching: RunParts = {
+    ...w.parts,
+    confirm: async () => {
+      sh(GIT, w.proj, ['config', 'branch.main.remote', 'other']);
+      return true;
+    },
+  };
+  assert.deepEqual(await w.runs.start('push', item, w.view([item]), {}, switching), { done: false, why: "main's remote changed since the check: nothing ran" });
+  sh(GIT, w.proj, ['config', 'branch.main.remote', 'origin']);
+  assert.deepEqual(await w.runs.start('push', item, w.view([item]), {}, w.parts), { done: true });
+  assert.equal((w.confirms[0] as Confirm).line, `${GIT} push --no-follow-tags origin main`);
+  const r = await w.ended();
+  assert.equal(r.state, 'done', r.output);
+  assert.equal(execFileSync(GIT, ['rev-parse', 'main'], { cwd: bare, encoding: 'utf8' }).trim(), main.tip);
+  assert.equal(execFileSync(GIT, ['tag', '--list'], { cwd: bare, encoding: 'utf8' }), '', 'no tag reached the remote');
+  assert.equal(execFileSync(GIT, ['for-each-ref', 'refs/heads/'], { cwd: other, encoding: 'utf8' }), '');
+});
+
+test('review round 1: run.get sends only the listed project\'s run and only its last words; a stopped sign-off says to check whether it landed', async (t) => {
+  const w = world(t);
+  const item = await w.unitItem('Result to merge');
+  writeFileSync(path.join(w.root, 'hooks', 'pre-merge-commit'), `#!/bin/sh\n/usr/bin/yes 0123456789 | /usr/bin/head -c 300000\nexec /bin/sleep 300\n`);
+  chmodSync(path.join(w.root, 'hooks', 'pre-merge-commit'), 0o755);
+  assert.deepEqual(await w.runs.start('merge', item, w.view([item]), {}, w.parts), { done: true });
+  assert.ok(await within(10_000, () => (w.runs.list(PROJECT)[0]?.cut ?? false)), 'the words were never cut for the window');
+  const seen = w.runs.list(PROJECT)[0] as Run;
+  assert.equal(seen.output.length, 16_000);
+  assert.deepEqual(w.runs.list('p00000000'), []);
+  await w.runs.stop(PROJECT, async () => true);
+  await w.ended();
 });

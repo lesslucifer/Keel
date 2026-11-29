@@ -43,7 +43,7 @@ test('each line, exactly: R1 with each waiver step, R3, R2/R4 and the task\'s me
   assert.deepEqual(mergeLine('wu/E-A/w1-x', '/f'), { program: 'git', args: ['merge', '--no-ff', '--no-edit', 'wu/E-A/w1-x'], folder: '/f' });
   assert.deepEqual(mergeLine('wu/E-A/w1-x_probe', '/f').args.at(-1), 'wu/E-A/w1-x_probe');
   assert.deepEqual(mergeLine('epic/E-A', '/f').args.at(-1), 'epic/E-A');
-  assert.deepEqual(pushLine('origin', '/f'), { program: 'git', args: ['push', 'origin', 'main'], folder: '/f' });
+  assert.deepEqual(pushLine('origin', '/f'), { program: 'git', args: ['push', '--no-follow-tags', 'origin', 'main'], folder: '/f' });
   assert.deepEqual(commitLine('msg', 'vu', '/f'), { program: 'keel', args: ['mr', 'commit', '-m', 'msg', '--as', 'vu'], folder: '/f' });
   assert.equal(shown(commitLine("it's $(x)", 'vu', '/f'), '/opt/keel'), "/opt/keel mr commit -m 'it'\\''s $(x)' --as vu");
 });
@@ -116,5 +116,18 @@ test('K5\'s answer is read only as rule-files/v1', () => {
 test('a run\'s environment: the login PATH, LC_ALL=C, the account variables and the agent socket only, with git\'s and ssh\'s prompts off', async () => {
   const { runEnv } = await import('../../src/main/run/runner.ts');
   const env = runEnv(['/a', '/b'], { HOME: '/h', USER: 'vu', SSH_AUTH_SOCK: '/s', GIT_DIR: '/evil', GIT_SSH_COMMAND: 'evil', DISPLAY: ':0', SSH_ASKPASS: '/x' });
-  assert.deepEqual(env, { PATH: '/a:/b', LC_ALL: 'C', HOME: '/h', USER: 'vu', SSH_AUTH_SOCK: '/s', GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: 'ssh -o BatchMode=yes', SSH_ASKPASS_REQUIRE: 'never', GIT_EDITOR: 'true' });
+  assert.deepEqual(env, { PATH: '/a:/b', LC_ALL: 'C', HOME: '/h', USER: 'vu', SSH_AUTH_SOCK: '/s', GIT_TERMINAL_PROMPT: '0', SSH_ASKPASS_REQUIRE: 'never', GIT_EDITOR: 'true' });
+});
+
+test('review round 1 nit: a run\'s words are kept as chunks, cut from the front past the cap, joined only when read', async () => {
+  const { Words, RUN_OUTPUT_CAP } = await import('../../src/main/run/run.ts');
+  const w = new Words();
+  for (let i = 0; i < 300; i++) w.add(`${String(i).padStart(4, '0')}${'x'.repeat(996)}`);
+  const t = w.text();
+  assert.equal(t.length, RUN_OUTPUT_CAP);
+  assert.ok(t.endsWith('x') && t.includes('0299'));
+  const big = new Words();
+  big.add('a'.repeat(RUN_OUTPUT_CAP + 5) + 'END');
+  assert.equal(big.text().length, RUN_OUTPUT_CAP);
+  assert.ok(big.text().endsWith('END'));
 });

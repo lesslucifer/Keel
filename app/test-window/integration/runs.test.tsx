@@ -39,7 +39,7 @@ function draw(runs: Run[] = [], toSign = false) {
   return { stub, view, result, current };
 }
 
-const run = (over: Partial<Run>): Run => ({ project: 'p0a1b2c3d', item: '', branch: null, kind: 'merge', line: "/usr/bin/git merge --no-ff --no-edit 'wu/E-X/w1'", folder: '/Users/owner/code/keel-epic', startedAt: new Date(Date.now() - 5000).toISOString(), endedAt: null, state: 'running', code: null, output: '', note: '', needsInput: false, ...over });
+const run = (over: Partial<Run>): Run => ({ project: 'p0a1b2c3d', item: '', branch: null, kind: 'merge', line: "/usr/bin/git merge --no-ff --no-edit 'wu/E-X/w1'", folder: '/Users/owner/code/keel-epic', startedAt: new Date(Date.now() - 5000).toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false, ...over });
 
 test('each command button sends exactly its request with the item\'s id, and its outcome is a sentence', async () => {
   const user = userEvent.setup();

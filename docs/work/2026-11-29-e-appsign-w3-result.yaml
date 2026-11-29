@@ -29,7 +29,13 @@ deviations: >-
   the target's tip for a sign-off and from the branch tip for a commit, as keel does. A sign-off with a cr PASS
   note is not run for real in the tests (a bound review note needs the review tool); the waived sign-off runs the
   same line plus the waiver flags. The first run of this WU was stopped by a classifier denial on reading keel mr's
-  help; the owner then approved it (2026-11-29).
+  help; the owner then approved it (2026-11-29). Review round 1 (FAIL, 3 importants, 6 nits) fixed under a fix-PASS:
+  Commit… binds the staged content (each path's blob ids, git diff --cached --raw, read again after the confirm);
+  Push… runs git push --no-follow-tags and checks main's remote and folder again after the confirm; run.get sends
+  only the listed project's run and its last 16000 characters, pushed at most four times a second. Nits: words kept
+  as chunks; the window marks them once per change; ssh keeps the owner's config (no GIT_SSH_COMMAND: a run has no
+  terminal, so ssh cannot ask); Quit becomes "Stop it and quit"; a stopped sign-off or commit says to check whether
+  it landed. Left: tools.ts:77 reads each link hop again (a settings check, once per change; not worth a cache).
 evidence: >-
   Commits fec4bcaf (carry-over, A11) and 12fc71b4 (the run path). New: app/src/main/run/values.ts (typedWhy via
   shared/typed.ts, codeOk, parseRoster, signLine, mergeLine, pushLine, commitLine, shown, neededInput),
@@ -43,7 +49,9 @@ evidence: >-
   (late pipe read to its end). Unit: test/unit/run-values.test.ts (10, two seeded property tests),
   commands.test.ts, guards.test.ts (spawn points). Window (Vitest, by hand, DEC-73): runs.test.tsx (5),
   unit.test.tsx, waits.test.tsx; 241 passed. docs/use-cases/app.yaml UC-APP-3 and UC-APP-5, index. keel check
-  green at 12fc71b4 (app stage 26.6 s past its 15 s budget; the one skip is the fs.watch test the sandbox refuses).
+  green at 12fc71b4. Review fix: run-buttons.test.ts (+3: a re-stage after the confirm, followTags with an
+  annotated tag and a remote changed in the dialog, the windowed run.get), run-values.test.ts (+1, Words); vitest 241
+  passed; keel check green at the fix tip (app stage 26.6 s past its 15 s budget; the one skip is the fs.watch test the sandbox refuses).
 distillation: >-
   UC-APP-3 and UC-APP-5 added (docs/use-cases/app.yaml and the index). docs/local-app.html (the run path, the
   buttons, the waiver steps, key signing), DEC-70's amendment and DEC-83 are the epic close's (W5), per the plan;

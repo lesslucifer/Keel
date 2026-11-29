@@ -109,12 +109,14 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     roster: Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/mr-allowed' })]),
     // W3: git's own check of a branch's name (exit 0: a name git takes).
     'check-ref': Object.freeze(['-C', PROJECT, 'check-ref-format', Object.freeze({ slot: 'ref' as const })]),
+    // W3 review round 1: a folder's staged content, each path with its blob ids (full, not abbreviated): what Commit… binds.
+    'staged-raw': Object.freeze(['-C', PROJECT, 'diff', '--cached', '--raw', '-z', '--no-abbrev', '--no-renames']),
     // W3: whether a folder is mid-merge (exit 0 and MERGE_HEAD's id), after a merge is stopped.
     'merge-head': Object.freeze(['-C', PROJECT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']),
   }),
 );
 
-export type CommandName = 'status' | 'roster' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'staged-raw' | 'status' | 'roster' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 

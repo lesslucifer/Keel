@@ -13,10 +13,13 @@ import { childEnv, EXIT_GRACE_MS } from '../commands.ts';
 /** What a run takes from the app's environment beyond childEnv's: the agent socket, so a key in ssh-agent (a touch key too) can sign or push. */
 export const RUN_ENV_KEYS: readonly string[] = Object.freeze(['SSH_AUTH_SOCK']);
 
-/** The prompts a run turns off: git's username and password prompt, ssh's questions (BatchMode), ssh's askpass. */
+/**
+ * The prompts a run turns off: git's username and password prompt and ssh's askpass. ssh itself keeps the
+ * owner's own config and core.sshCommand (review round 1, runner.ts:19): a run leads a session with no
+ * terminal, so ssh has nowhere to ask a passphrase or a host-key question and fails at once instead.
+ */
 export const NO_PROMPTS: Readonly<Record<string, string>> = Object.freeze({
   GIT_TERMINAL_PROMPT: '0',
-  GIT_SSH_COMMAND: 'ssh -o BatchMode=yes',
   SSH_ASKPASS_REQUIRE: 'never',
   GIT_EDITOR: 'true',
 });
