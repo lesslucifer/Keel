@@ -24,6 +24,7 @@ mod close_walk;
 mod docsplit_e2e;
 mod fixtures;
 mod ghrevert_e2e;
+mod gitreads;
 mod init;
 mod keelfix_e2e;
 mod layout;

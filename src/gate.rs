@@ -258,6 +258,9 @@ fn judge(repo: &Path, cfg: &Config, mut r: Report, names: &[String], target: &st
 fn walk(repo: &Path, cfg: &Config, r: &mut Report, target: &str) -> Result<(), String> {
     let waivers = notes::cr_note(repo, &r.tip).map(|n| n.walk_waivers).unwrap_or_default();
     let lines = git(repo, &["rev-list", "--first-parent", "--parents", &format!("{}..{}", r.base, r.tip)], &[])?;
+    // Every seam's notes are read below; read them all now in three git runs, not two per note (B26).
+    let seams: Vec<&str> = lines.lines().flat_map(|l| l.split_whitespace().take(3)).collect();
+    notes::prefetch(repo, &["test", "doc", "cr"], &seams);
     for line in lines.lines() {
         let p: Vec<&str> = line.split_whitespace().collect();
         let (seam, failures, level) = match p.as_slice() {

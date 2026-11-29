@@ -28,26 +28,26 @@ fn run(prog: &str, d: &Path, a: &[&str], input: &str) -> Output {
     c.wait_with_output().unwrap()
 }
 
-fn text(o: &Output) -> String {
+pub(super) fn text(o: &Output) -> String {
     format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
 }
 
-fn git(d: &Path, a: &[&str]) -> String {
+pub(super) fn git(d: &Path, a: &[&str]) -> String {
     let o = run("git", d, a, "");
     assert!(o.status.success(), "git {a:?}: {}", text(&o));
     String::from_utf8(o.stdout).unwrap().trim().to_string()
 }
 
-fn keel(d: &Path, a: &[&str], input: &str) -> Output {
+pub(super) fn keel(d: &Path, a: &[&str], input: &str) -> Output {
     run(env!("CARGO_BIN_EXE_keel"), d, a, input)
 }
 
-fn ok(o: Output) -> Output {
+pub(super) fn ok(o: Output) -> Output {
     assert!(o.status.success(), "{}", text(&o));
     o
 }
 
-fn red(o: &Output, needles: &[&str]) {
+pub(super) fn red(o: &Output, needles: &[&str]) {
     let t = text(o);
     assert!(!o.status.success(), "expected red: {t}");
     for n in needles {
@@ -77,7 +77,7 @@ const EPIC_TESTS: &str = r#"{"e2e":{"waived":"no e2e harness in the fixture"}}"#
 /// main → epic/e with WU a merged through the real hook (code, a test, a T3 plan, a doc), the
 /// epic pushed to a bare remote. HEAD on epic/e. The remote's TempDir is returned to keep it alive.
 /// A copy of a template built once per run (E-TESTOPT.W4); the copy's origin is the remote's copy.
-fn epic_with_a_merged_wu() -> (TempDir, TempDir) {
+pub(super) fn epic_with_a_merged_wu() -> (TempDir, TempDir) {
     let mut c = common::fixture_parts(FIXTURE, &["repo", "remote"], |t| build_epic_with_a_merged_wu(&t.join("repo"), &t.join("remote")));
     let remote = c.pop().unwrap();
     (c.pop().unwrap(), remote)
@@ -122,7 +122,7 @@ fn build_epic_with_a_merged_wu(p: &Path, remote: &Path) {
 
 /// The close's archive commit: the T3 plan distilled and removed, the epic result committed, and
 /// the epic's test and doc notes written on it while it is the tip. Returns its sha.
-fn archive_commit(p: &Path) -> String {
+pub(super) fn archive_commit(p: &Path) -> String {
     git(p, &["rm", "-q", "docs/work/plan.html"]);
     write(p, "docs/decisions/d.html", "<p>why</p>");
     write(p, "docs/result.html", "<p>result</p>");
@@ -152,7 +152,7 @@ fn review_fix(p: &Path, n: u32) -> String {
     sha
 }
 
-fn review_and_sign_epic(p: &Path) {
+pub(super) fn review_and_sign_epic(p: &Path) {
     ok(keel(p, &["notes", "write", "cr", "--verdict", "PASS"], ""));
     ok(keel(p, &["mr", "confirm", "epic", "--as", "t", "--report", "docs/result.html"], ""));
 }
