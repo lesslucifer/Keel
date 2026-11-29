@@ -1297,14 +1297,14 @@ fn row(t: &str, sha: &str) -> String {
     t.lines().find(|l| l.trim_start().starts_with(&sha[..10])).map(String::from).unwrap_or_else(|| panic!("no history row for {}: {t}", &sha[..10]))
 }
 
-/// The schedules each behaviour test runs: the default values (the target sets nothing) and three a
-/// target sets. Every expectation is computed from the schedule, never typed for one of them.
-const SCHEDULES: [Option<Sched>; 4] = [
-    None,
-    Some(Sched { max: 5, whole: 2, from: 4, fb: None }),
-    Some(Sched { max: 2, whole: 1, from: 2, fb: None }),
-    Some(Sched { max: 4, whole: 3, from: 3, fb: None }),
-];
+/// The schedule each behaviour test runs, set on the target. Every expectation is computed from the
+/// schedule, never typed for it. One is enough here (E-CHECKFAST.W2): these tests prove the commands
+/// read the target's schedule through a whole history; the rule's values are unit-tested in
+/// src/review.rs, and the default values end to end in review.rs and by
+/// `max_rounds_alone_on_the_target_moves_the_cap_and_the_other_keys_keep_their_default_values`.
+/// This one has the most rounds in each phase: two whole-range, then three on the last fix, with
+/// importants fixed under a fix pass from round 4.
+const SCHEDULES: [Option<Sched>; 1] = [Some(Sched { max: 5, whole: 2, from: 4, fb: None })];
 
 /// The target's committed `[review]` table: `lines` under it, appended to epic/e's rules file. The
 /// commit skips the hooks, so a schedule the pre-commit hook refuses can land on the target as by

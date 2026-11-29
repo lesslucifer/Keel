@@ -13,7 +13,7 @@ import { openFileSink } from '../../src/main/alerter/seams.ts';
 import { GitReader } from '../../src/main/reader/git.ts';
 import { itemsOf } from '../../src/shared/items.ts';
 import type { GitFacts, Item, RouterView } from '../../src/shared/contract.ts';
-import { realGit, sh, tempDir, mk, snapshot, program, oldGit, records, keel } from '../support/fs.ts';
+import { realGit, sh, tempDir, mk, snapshot, program, oldGit, records, keel, copied } from '../support/fs.ts';
 
 const GIT = realGit();
 const rev = (dir: string, ref: string) => sh(GIT, dir, ['rev-parse', ref]).trim();
@@ -22,8 +22,8 @@ const PLAN_YAML = 'artifact: wu-plan\nstatus: ready\nid: E-A.W1\nepic: E-A\npage
 const PLAN_PAGE = '<!DOCTYPE html><html><body><p>The committed plan.</p><a href="../other.html">other</a></body></html>\n';
 const RESULT_YAML = 'artifact: wu-result\nstatus: ready\nid: E-A.W1\nepic: E-A\npage: 2026-11-22-e-a-w1-result.html\n';
 
-function world(t: { after: (fn: () => void) => void }) {
-  const root = tempDir(t, 'open');
+/** The committed project every test starts from, built once per file (copied per test). */
+function build(root: string) {
   const dir = mk(path.join(root, 'proj'));
   mkdirSync(path.join(dir, '.keel'));
   writeFileSync(path.join(dir, '.keel', 'config.toml'), 'code_paths = ["src/"]\n');
@@ -41,6 +41,11 @@ function world(t: { after: (fn: () => void) => void }) {
   symlinkSync('/etc/hosts', path.join(dir, 'docs', 'hosts.html'));
   sh(GIT, dir, ['add', '.']);
   sh(GIT, dir, ['commit', '-q', '-m', 'the plan']);
+}
+
+function world(t: { after: (fn: () => void) => void }) {
+  const { root } = copied(t, 'open', build);
+  const dir = path.join(root, 'proj');
   const appDir = path.join(root, 'Keel');
   const opened: string[] = [];
   const parts = {

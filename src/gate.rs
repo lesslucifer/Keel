@@ -254,15 +254,22 @@ fn judge(repo: &Path, cfg: &Config, mut r: Report, names: &[String], target: &st
     Ok(r)
 }
 
+/// The note kinds a seam's gate reads: `verify` (via `check_tip`) reads all three, `verify_plain` the
+/// first two. The walk reads them ahead, so a kind added to the gate goes here.
+const SEAM_NOTES: [&str; 3] = ["test", "doc", "cr"];
+
 /// 7·walk: every first-parent seam since the base must pass its own gate.
 fn walk(repo: &Path, cfg: &Config, r: &mut Report, target: &str) -> Result<(), String> {
     let waivers = notes::cr_note(repo, &r.tip).map(|n| n.walk_waivers).unwrap_or_default();
     let lines = git(repo, &["rev-list", "--first-parent", "--parents", &format!("{}..{}", r.base, r.tip)], &[])?;
-    for line in lines.lines() {
-        let p: Vec<&str> = line.split_whitespace().collect();
+    // Parent 2 already reachable from the mainline or the target: a back-merge, not a seam.
+    let back_merge = |p: &[&str]| matches!(p, [_, main, wu] if is_ancestor(repo, wu, main) || is_ancestor(repo, wu, target));
+    let lines: Vec<Vec<&str>> = lines.lines().map(|l| l.split_whitespace().collect()).filter(|p: &Vec<&str>| !back_merge(p)).collect();
+    // Every seam's notes are read below; read them all now in three git runs, not two per note (B26).
+    let seams: Vec<&str> = lines.iter().flat_map(|p| p.iter().take(3).copied()).collect();
+    notes::prefetch(repo, &SEAM_NOTES, &seams);
+    for p in &lines {
         let (seam, failures, level) = match p.as_slice() {
-            // Parent 2 already reachable from the mainline or the target: a back-merge, not a seam.
-            [_, main, wu] if is_ancestor(repo, wu, main) || is_ancestor(repo, wu, target) => continue,
             [m, main, wu] => {
                 let seam = verify(repo, cfg, Level::Wu, wu, main)?;
                 if seam.failures.is_empty() {
@@ -536,7 +543,7 @@ fn judged_as(notes: NoteRange, pushed_tip: bool, changes_code: bool) -> Level {
 /// commit gate judges it and reports why.
 fn verify_plain(repo: &Path, cfg: &Config, c: &str, parent: &str, main: &str, pushed_tip: bool) -> Result<Report, String> {
     let epic_base = git(repo, &["merge-base", main, c], &[])?;
-    let seen: Vec<(&'static str, Result<Option<String>, String>)> = ["test", "doc"].into_iter().map(|kind| (kind, notes::raw(repo, kind, c))).collect();
+    let seen: Vec<(&'static str, Result<Option<String>, String>)> = SEAM_NOTES[..2].iter().copied().map(|kind| (kind, notes::raw(repo, kind, c))).collect();
     let bases: Vec<String> = seen
         .iter()
         .filter_map(|(_, raw)| raw.as_ref().map(Option::as_deref).transpose())

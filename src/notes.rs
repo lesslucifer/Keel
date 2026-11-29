@@ -283,6 +283,9 @@ pub(crate) fn unreadable(t: &str, why: &str) -> (String, String) {
 /// "no note". Read through plumbing only - `notes list` names the note's blob, `cat-file blob` prints
 /// its bytes - so no display config (`log.*`, `i18n.*`, `format.*`) can re-encode, decorate or drop it.
 pub(crate) fn raw(repo: &Path, kind: &str, rev: &str) -> Result<Option<String>, String> {
+    if let Some(read) = prefetched(repo, kind, rev) {
+        return Ok(read);
+    }
     let list = ["notes", &format!("--ref={kind}"), "list", rev];
     let o = git_raw(repo, &list, None)?;
     if o.status.code() == Some(1) {
@@ -294,6 +297,75 @@ pub(crate) fn raw(repo: &Path, kind: &str, rev: &str) -> Result<Option<String>, 
         return Err(format!("the {kind} note on {rev} names blob {blob}, which git cannot print: {}", String::from_utf8_lossy(&body.stderr).trim()));
     }
     String::from_utf8(body.stdout).map(Some).map_err(|_| format!("the {kind} note on {rev} is not UTF-8"))
+}
+
+/// Notes read ahead by `prefetch`, for this run: (repo, kind, commit) -> the note as `raw` gives it.
+/// Every note write must clear it (`forget_ahead`): `store` and `store_all` are keel's only note
+/// writers, and the test `only_store_and_store_all_write_notes` fails on a new one.
+type Ahead = std::collections::HashMap<(std::path::PathBuf, String, String), Option<String>>;
+static AHEAD: std::sync::LazyLock<std::sync::Mutex<Ahead>> = std::sync::LazyLock::new(Default::default);
+
+/// A note `prefetch` already read, or `None` when it did not (then `raw` asks git).
+fn prefetched(repo: &Path, kind: &str, rev: &str) -> Option<Option<String>> {
+    let ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
+    ahead.get(&(repo.to_path_buf(), kind.to_string(), rev.to_string())).cloned()
+}
+
+/// Read the `kinds` notes of every commit in `commits` (full ids) ahead, so `raw` answers them without
+/// git (E-CHECKFAST.W3, B26: the epic walk read each note with two git runs). One `notes list` per
+/// kind and one `cat-file --batch` for every body, as `cr_line` reads the cr notes. Only what was read
+/// cleanly is kept: a note that cannot be listed or printed is left to `raw`, which names the failure
+/// as before. Any note this run writes drops what was read (`forget_ahead`).
+pub(crate) fn prefetch(repo: &Path, kinds: &[&str], commits: &[&str]) {
+    let wanted: std::collections::HashSet<&str> = commits.iter().copied().filter(|c| is_full_id(c)).collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let mut found: Vec<(&str, String, String)> = vec![]; // kind, commit, blob
+    let mut none: Vec<(&str, String)> = vec![];
+    for kind in kinds {
+        let Ok(blobs) = note_blobs(repo, kind) else { continue };
+        for c in &wanted {
+            match blobs.get(*c) {
+                Some(b) => found.push((kind, c.to_string(), b.clone())),
+                None => none.push((kind, c.to_string())),
+            }
+        }
+    }
+    let mut ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
+    for (kind, c) in none {
+        ahead.insert((repo.to_path_buf(), kind.to_string(), c), None);
+    }
+    let blobs: Vec<&str> = found.iter().map(|(_, _, b)| b.as_str()).collect();
+    let Ok(bodies) = read_blobs(repo, &blobs) else { return };
+    for ((kind, c, _), body) in found.into_iter().zip(bodies) {
+        if let Ok(body) = body {
+            ahead.insert((repo.to_path_buf(), kind.to_string(), c), Some(body));
+        }
+    }
+}
+
+/// Every `kind` note in the repo, as commit -> the note's blob: one `git notes list`.
+fn note_blobs(repo: &Path, kind: &str) -> Result<std::collections::HashMap<String, String>, String> {
+    let listed = git(repo, &["notes", &format!("--ref={kind}"), "list"], &[])?;
+    Ok(listed.lines().filter_map(|l| l.split_once(' ')).map(|(blob, commit)| (commit.to_string(), blob.to_string())).collect())
+}
+
+/// The text of each blob in `blobs`, in order, or why git cannot print it: one `cat-file --batch`,
+/// none when `blobs` is empty. Plumbing only, so no display config changes a note.
+fn read_blobs(repo: &Path, blobs: &[&str]) -> Result<Vec<Result<String, String>>, String> {
+    if blobs.is_empty() {
+        return Ok(vec![]);
+    }
+    let input: String = blobs.iter().map(|b| format!("{b}\n")).collect();
+    let args = ["cat-file", "--batch"];
+    let out = ok_bytes(&args, git_raw(repo, &args, Some(input.as_bytes()))?)?;
+    Ok(parse_batch(&out, blobs.len()))
+}
+
+/// Drop every note read ahead: called by each note writer, so no read in this run is stale.
+fn forget_ahead() {
+    AHEAD.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
 
 pub(crate) fn cr_raw(repo: &Path, rev: &str) -> Result<Option<String>, String> {
@@ -581,16 +653,9 @@ pub(crate) type StoredNote = (String, Result<String, String>);
 /// line's blobs. Plumbing only, so no display config changes a note.
 pub(crate) fn cr_line(repo: &Path, base: &str, tip: &str, skip: Option<&str>) -> Result<Vec<StoredNote>, String> {
     let commits = git(repo, &["rev-list", "--first-parent", "--end-of-options", &format!("{base}..{tip}")], &[])?;
-    let listed = git(repo, &["notes", "--ref=cr", "list"], &[])?;
-    let blobs: std::collections::HashMap<&str, &str> = listed.lines().filter_map(|l| l.split_once(' ')).map(|(blob, commit)| (commit, blob)).collect();
-    let on_line: Vec<(&str, &str)> = commits.lines().filter(|c| Some(*c) != skip).filter_map(|c| blobs.get(c).map(|b| (c, *b))).collect();
-    if on_line.is_empty() {
-        return Ok(vec![]);
-    }
-    let input: String = on_line.iter().map(|(_, b)| format!("{b}\n")).collect();
-    let args = ["cat-file", "--batch"];
-    let out = ok_bytes(&args, git_raw(repo, &args, Some(input.as_bytes()))?)?;
-    let bodies = parse_batch(&out, on_line.len());
+    let blobs = note_blobs(repo, "cr")?;
+    let on_line: Vec<(&str, &str)> = commits.lines().filter(|c| Some(*c) != skip).filter_map(|c| blobs.get(c).map(|b| (c, b.as_str()))).collect();
+    let bodies = read_blobs(repo, &on_line.iter().map(|(_, b)| *b).collect::<Vec<_>>())?;
     Ok(on_line.into_iter().zip(bodies).map(|((c, _), body)| (c.to_string(), body)).collect())
 }
 
@@ -702,8 +767,50 @@ pub(crate) fn tier_of(cfg: &Config, path: &str) -> Option<&'static str> {
     tier
 }
 
+/// Whether `path` is in the commit `tip` names: a file, a folder or a link (a submodule entry, whose
+/// commit lives in another repository, is not). A full commit id is immutable, so its tree is
+/// listed once per run and every later question is a lookup (E-CHECKFAST.W3, B26: the epic gate asked
+/// this 543 times over 18 commits); a ref name can move, so it is asked of git each time.
 pub(crate) fn at_tip(repo: &Path, tip: &str, path: &str) -> bool {
-    git(repo, &["cat-file", "-e", &format!("{tip}:{path}")], &[]).is_ok()
+    if !is_full_id(tip) {
+        return git(repo, &["cat-file", "-e", &format!("{tip}:{path}")], &[]).is_ok();
+    }
+    let path = path.trim_end_matches('/');
+    let mut trees = TREES.lock().unwrap_or_else(|e| e.into_inner());
+    let key = (repo.to_path_buf(), tip.to_string());
+    if !trees.contains_key(&key) {
+        let args = ["ls-tree", "-r", "-t", "-z", "--full-tree", tip];
+        let listed = git_raw(repo, &args, None).ok().filter(|o| o.status.success()).map(|o| o.stdout);
+        let Some(listed) = listed else {
+            // An unreadable tree is not cached: git answers each question, as before.
+            drop(trees);
+            return git(repo, &["cat-file", "-e", &format!("{tip}:{path}")], &[]).is_ok();
+        };
+        trees.insert(key.clone(), tree_paths(&listed));
+    }
+    path.is_empty() || trees[&key].contains(path)
+}
+
+/// A commit id in full (40 or 64 hex digits): what names one commit for good.
+fn is_full_id(s: &str) -> bool {
+    matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+type Trees = std::collections::HashMap<(std::path::PathBuf, String), std::collections::HashSet<String>>;
+/// Each listed commit's paths, for this run (`at_tip`).
+static TREES: std::sync::LazyLock<std::sync::Mutex<Trees>> = std::sync::LazyLock::new(Default::default);
+
+/// `git ls-tree -r -t -z` output as the set of its paths: every file, link and folder. A submodule
+/// entry is left out - its commit lives in another repository.
+fn tree_paths(listed: &[u8]) -> std::collections::HashSet<String> {
+    listed
+        .split(|&b| b == 0)
+        .filter_map(|entry| {
+            let entry = std::str::from_utf8(entry).ok()?;
+            let (meta, path) = entry.split_once('\t')?;
+            (meta.split(' ').nth(1) != Some("commit")).then(|| path.to_string())
+        })
+        .collect()
 }
 
 fn archived(repo: &Path, cfg: &Config, tip: &str, path: &str) -> bool {
@@ -938,6 +1045,7 @@ fn layer(repo: &Path, cfg: &Config, r: &Range, name: &str, j: &JLayer) -> Result
 
 pub(crate) fn store<T: Serialize>(repo: &Path, kind: &str, tip: &str, note: &T) -> Result<(), String> {
     let json = serde_json::to_string(note).map_err(|e| e.to_string())?;
+    forget_ahead();
     git(repo, &["notes", &format!("--ref={kind}"), "add", "-f", "-m", &json, tip], &[])?;
     println!("wrote refs/notes/{kind} on {}", tip.get(..8).unwrap_or(tip));
     Ok(())
@@ -973,6 +1081,7 @@ fn transaction(moves: &[Move]) -> String {
 /// every real ref and deletes the pending refs. On any failure the pending refs are deleted and no
 /// real ref has moved. Kinds are distinct.
 pub(crate) fn store_all(repo: &Path, notes: &[(&str, &str, String)]) -> Result<(), String> {
+    forget_ahead();
     let mut moves = vec![];
     let result = (|| {
         for (kind, tip, json) in notes {
@@ -1331,6 +1440,125 @@ fn write_cr(repo: &Path, cfg: &Config, r: Range, args: &[&str]) -> Result<(), St
 
 #[cfg(test)]
 mod tests {
+    /// A repository at a temp dir with one commit: `a/b.txt`, `a/c/d.txt`, `top.txt`, a link `l`.
+    fn repo_with_tree() -> (tempfile::TempDir, String) {
+        let d = tempfile::tempdir().unwrap();
+        let g = |args: &[&str]| {
+            let o = crate::no_git_env(std::process::Command::new("git"), false)
+                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+                .args(args)
+                .current_dir(d.path())
+                .output()
+                .unwrap();
+            assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+            String::from_utf8(o.stdout).unwrap().trim().to_string()
+        };
+        g(&["init", "-q"]);
+        for (f, body) in [("a/b.txt", "b"), ("a/c/d.txt", "d"), ("top.txt", "t")] {
+            std::fs::create_dir_all(d.path().join(f).parent().unwrap()).unwrap();
+            std::fs::write(d.path().join(f), body).unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("top.txt", d.path().join("l")).unwrap();
+        g(&["add", "-A"]);
+        g(&["commit", "-qm", "one"]);
+        let sha = g(&["rev-parse", "HEAD"]);
+        (d, sha)
+    }
+
+    /// E-CHECKFAST.W3: at_tip answers from one listing per commit exactly as `cat-file -e` does, for a
+    /// file, a folder (with or without its slash), a link, the root, and missing paths; a ref name, not
+    /// cached, gives the same answers.
+    #[test]
+    fn at_tip_from_the_listing_answers_as_cat_file_does_for_files_folders_and_missing_paths() {
+        let (d, sha) = repo_with_tree();
+        let present = ["a/b.txt", "a", "a/", "a/c", "a/c/d.txt", "top.txt", "l", ""];
+        let missing = ["a/x.txt", "b", "a/c/d", "top", "a/b.txt/x", "A/b.txt"];
+        for tip in [sha.as_str(), "HEAD"] {
+            for p in present {
+                assert!(at_tip(d.path(), tip, p), "{p:?} is at {tip}");
+            }
+            for p in missing {
+                assert!(!at_tip(d.path(), tip, p), "{p:?} is not at {tip}");
+            }
+        }
+        for p in present.iter().chain(&missing).filter(|p| !p.is_empty()) {
+            let cat = crate::git(d.path(), &["cat-file", "-e", &format!("{sha}:{p}")], &[]).is_ok();
+            assert_eq!(at_tip(d.path(), &sha, p), cat, "{p:?}: the listing and cat-file -e agree");
+        }
+    }
+
+    #[test]
+    fn at_tip_on_a_commit_git_cannot_read_says_absent_and_caches_nothing() {
+        let (d, _) = repo_with_tree();
+        let ghost = "0123456789012345678901234567890123456789";
+        assert!(!at_tip(d.path(), ghost, "a/b.txt"));
+        assert!(!super::TREES.lock().unwrap().contains_key(&(d.path().to_path_buf(), ghost.to_string())));
+    }
+
+    #[test]
+    fn a_tree_listing_keeps_files_folders_and_links_and_drops_submodules() {
+        let out = b"040000 tree aaa\ta\x00100644 blob bbb\ta/b c.txt\x00120000 blob ccc\tl\x00160000 commit ddd\tsub\x00";
+        let got = tree_paths(out);
+        let want: std::collections::HashSet<String> = ["a", "a/b c.txt", "l"].map(String::from).into();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn a_full_commit_id_is_40_or_64_hex_digits_and_nothing_else() {
+        assert!(is_full_id(&"a".repeat(40)) && is_full_id(&"0".repeat(64)));
+        for s in ["HEAD", "main", &"a".repeat(39), &"g".repeat(40), &"a".repeat(41), "abc1234"] {
+            assert!(!is_full_id(s), "{s}");
+        }
+    }
+
+    /// E-CHECKFAST.W3: notes read ahead are what `raw` reads itself - a note, no note, for a commit
+    /// asked by full id - and a note written in the same run drops them.
+    #[test]
+    fn only_store_and_store_all_write_notes() {
+        // A note writer that skips forget_ahead would let prefetched reads go stale (E-CHECKFAST review).
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut writers = vec![];
+        for e in std::fs::read_dir(&src).unwrap() {
+            let path = e.unwrap().path();
+            if path.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let text = text.split("#[cfg(test)]").next().unwrap();
+                for (i, line) in text.lines().enumerate() {
+                    if line.contains("\"notes\"") && line.contains("\"add\"") {
+                        writers.push(format!("{}:{}", path.file_name().unwrap().to_string_lossy(), i + 1));
+                    }
+                }
+            }
+        }
+        let text = std::fs::read_to_string(src.join("notes.rs")).unwrap();
+        let in_writer = |at: &str| {
+            let n: usize = at.rsplit(':').next().unwrap().parse().unwrap();
+            let before: Vec<&str> = text.lines().take(n).collect();
+            let f = before.iter().rev().find(|l| l.starts_with("pub(crate) fn ") || l.starts_with("fn ")).unwrap();
+            f.starts_with("pub(crate) fn store<") || f.starts_with("pub(crate) fn store_all(")
+        };
+        assert_eq!(writers.len(), 2, "{writers:?}");
+        assert!(writers.iter().all(|w| w.starts_with("notes.rs:") && in_writer(w)), "{writers:?}");
+    }
+
+    #[test]
+    fn prefetched_notes_match_raw_and_a_write_drops_them() {
+        let (d, sha) = repo_with_tree();
+        crate::git(d.path(), &["-c", "user.name=t", "-c", "user.email=t@t", "notes", "--ref=test", "add", "-m", "{\"t\":1}", &sha], &[]).unwrap();
+        let want_test = note_raw(d.path(), "test", &sha).unwrap();
+        let want_doc = note_raw(d.path(), "doc", &sha).unwrap();
+        assert_eq!(want_test.as_deref(), Some("{\"t\":1}\n"));
+        assert_eq!(want_doc, None);
+        prefetch(d.path(), &["test", "doc"], &[&sha, "HEAD"]);
+        assert_eq!(prefetched(d.path(), "test", &sha), Some(want_test.clone()));
+        assert_eq!(prefetched(d.path(), "doc", &sha), Some(None));
+        assert_eq!(prefetched(d.path(), "test", "HEAD"), None, "a ref name is never read ahead");
+        assert_eq!(note_raw(d.path(), "test", &sha).unwrap(), want_test);
+        forget_ahead();
+        assert_eq!(prefetched(d.path(), "test", &sha), None);
+    }
+
     #[test]
     fn a_batch_read_gives_each_blob_or_why_not_in_order() {
         let out = b"aaa blob 5\nhello\nbbb missing\nccc tree 3\nxyz\nddd blob 2\n\xff\xfe\n";
@@ -1368,6 +1596,7 @@ mod tests {
         assert_eq!(changed_text(Err("git failed".into()), "s..t"), "unknown (git failed)");
     }
 
+    use super::{at_tip, forget_ahead, is_full_id, prefetch, prefetched, raw as note_raw, tree_paths};
     use super::{bound, cr_counts, cr_lists, cr_verdict, diff_argv, waive, waiver_reason, CrNote, CrWrite, Identity, LEGACY_ABBREV};
     use super::{changed_text, own_diff_argv, own_diff_commands, parse_batch, shell_quote, union_of_z, OwnDiff};
     use super::{distill_of, half_archived, partner};

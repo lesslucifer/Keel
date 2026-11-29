@@ -258,43 +258,6 @@ open:
     source: "E-SEED3.W2 result, follow-ups; owner ruling 2026-11-13 that the case stays red."
     taken-by: "unowned: the next epic that owns the walk"
 
-  - id: B26
-    title: "Keel calls git many times per gate step"
-    status: "backlog: unowned; an epic that owns the gate's git calls"
-    problem: >-
-      Most of the test suite's process cost is keel's own git calls, not the tests'. E-TESTOPT.W4 counted every git
-      process of one run per test on `5d2ab18`: 29,524 in all; keel and Keel's hook scripts made 23,088 (78 %), the
-      test code 3,487 (12 %), the router scripts 2,026 (7 %), git's own children 923 (3 %). After W4's fixture
-      templates, keel's share is about 80 % of 25,554. Keel's subcommands, most used first: `rev-parse` 5,887 · `diff`
-      3,136 · `cat-file` 2,642 · `notes` 2,547 · `merge-base` 1,273 · `symbolic-ref` 1,142 · `rev-list` 1,136 ·
-      `config` 1,113 · `show` 884 · `var` 822. The epic baseline found only 5 % of calls in one process to be exact
-      repeats, so a cache of identical calls buys little. Every user's gate pays the same calls, so it is a product
-      change, not a test change (E-TESTOPT epic plan, open point 4). Git's automatic maintenance (`git maintenance run
-      --auto` after a commit or merge) was 789 of those 29,524 processes. The tests turn it off since E-TESTOPT.W5:
-      every test spawn's global config is `tests/common/gitconfig`, `maintenance.auto = false` (DEC-59). Keel itself
-      leaves it alone in a user's repo: there it is the user's setting.
-      E-APPCHECK (2026-11-29) kept the Rust suite past its 25 s `rust` stage budget (DEC-80): 56.5 to 58.6 s in a
-      worker's sandbox before W1, 75.5 s after it at load 9; W1 cut CPU about 15 % (user+sys 719 s to 591 - 615 s),
-      most of it the kernel starting processes (403 - 421 s sys). `verify_dod` (260 CPU-s) and `router` (158) are 71 %
-      of the suite's CPU. In `verify_dod`, 20,088 of 22,737 git calls come from 1,356 keel runs, about 15 each; the 25
-      review-schedule tests (verify_dod.rs:1333-1962, 2580-2815) take two thirds of its time, and :1333 alone starts
-      keel 104 times. One at a time it costs 92.7 CPU-s (41.5 in the kernel), 14 at once 260 (197). In `router`, one
-      update-log write by `router-app.sh` starts about 20 programs (sed, dirname, 4 jq, git, mkdir, date, mktemp, mv);
-      :1422 runs 16 spawn-and-stop cycles, :4036 14 random watchdog ticks. In the real epic gate (E-WSANDBOX, 16.3 s),
-      580 of 850 git calls read one object each (`cat-file`, 10.8 s). The app's `git-facts` test rebuilds the same
-      repository per test (836 of its 1,658 git calls; local-app A11).
-    proposal: >-
-      Batching is the direction: one `cat-file --batch` for object and note reads, one `rev-parse` for several refs.
-      With it, test-side cuts that do not change keel: build each review history once and copy it per test (as the
-      base fixtures are); fewer programs per router script step (shell built-ins, one jq doing more; rule-bearing
-      scripts); fewer launcher cycles and random ticks in router.rs :1422 and :4036; in git-facts, one repository
-      copied per test and one `update-ref --stdin`.
-    source: >-
-      E-TESTOPT.W4 result (the profile), W5 result; E-TESTOPT epic plan open point 4. E-APPCHECK: its tests
-      breakdown, archived (`git show 0d06841a:docs/work/2026-11-29-e-appcheck-tests-breakdown.html`, htmldoc id
-      6b0b73569f34851f0dfb2f00, kept for a future optimization epic by the owner's ruling) and its W1 result.
-    taken-by: "unowned: the next epic that owns the gate's git calls; it brings the Rust suite under its 25 s budget"
-
   - id: B27
     title: "Two test-helper nits left at the E-TESTOPT close"
     status: "backlog: unowned; the next epic or WU that edits `tests/common` or `tests/suite/router.rs`"
@@ -489,6 +452,70 @@ open:
       test-only change, but `tests/` is code, so it needs a small epic or a WU of one.
     source: "The E-CRLEVEL pre-push keel check (2026-11-26), as the router recorded it."
     taken-by: "E-GATEFIX (proposed), or a small epic of its own"
+  - id: B46
+    title: "keel check still takes about 59 s: the Rust stage"
+    status: "backlog: unowned; a follow-up epic to E-CHECKFAST (the owner's ruling of 2026-11-29)"
+    problem: >-
+      E-CHECKFAST cut keel check, every stage cache cleared, from 104.3 to 59.4 s (median of 3, the owner's shell,
+      epic tip 947c4a66) and missed its 30 s goal. The Rust stage is the whole cost: 58.8 s (budget 25 s); the app
+      stage takes 29.1 s beside it (12.1 to 9.2 s alone), lint 0.3 s. Per module at the epic tip (rust-json-r1, sum of
+      test times): verify_dod 224.5 s, router 212.1 s, mr 98.7 s, close_walk 35.9 s, cli 30.2 s, review 29.3 s. Most
+      of the cost is the kernel starting processes (sys 467 s of 659 s CPU per check). Every test must keep running on
+      every check (DEC-82).
+    proposal: >-
+      Three leads, to measure by counts first: (1) one long-lived git per keel run (W3's option D: a cat-file --batch
+      and rev-parse kept open for the run, the reads B26 left after W3: diff 62, merge-base 59, rev-parse 28, rev-list
+      27 and diff-tree 26 of 244 calls on the E-WSANDBOX epic gate); (2) fewer keel runs in the gate tests
+      (verify_dod, mr, close_walk), beyond W2's one schedule; (3) the per-module table in the epic-end report, slowest
+      first, each asked what it proves and why it is slow, as E-CHECKFAST did.
+    source: >-
+      E-CHECKFAST epic result; the epic-end timing report, git show
+      029584d3:docs/work/e-checkfast-timings/2026-11-29-1854-epic-end.json; W3 findings (option D), archived.
+    taken-by: "unowned: the next epic for keel check under 30 s"
+  - id: B47
+    title: "E-CHECKFAST's waived review nits"
+    status: "backlog: unowned; one small test-and-helper WU"
+    problem: >-
+      The reviews of E-CHECKFAST.W2, W3, W4 and W5 passed with nits that were not fixed before sign-off. None changes
+      what a gate decides; each is a missing test, dead code, a stale comment or a speed or sharing point.
+    proposal: "Take the items below in one small WU; the B46 epic may take any item that touches its files."
+    items:
+      - "W4 (cr on 01b9b32c) 1: tests/suite/router.rs:1450, no test spawns successfully with an asked auto under an auto policy, or acceptEdits under auto; scripts/router-worker.sh:802-816 is right, but a regression would pass. Add those cases."
+      - "W4 2: tests/suite/router.rs:1450, the comment says one step and two, but the one-step case is at :1463. Fix the comment."
+      - "W4 3: tests/suite/router.rs:1696, the file-guard closure copies Launcher::cmd's env instead of calling it and has drifted (no XDG_CONFIG_HOME). Call Launcher::cmd."
+      - "W4 4: scripts/notify-owner.py:336, check_app_timeout repeats check_timeout's parse-and-range pattern. Share one helper (rule-bearing script)."
+      - "W5 (cr on 89c1472e) 1: app/test/integration/doc-roles.test.ts:37, the comment says shallow or partial clone but only --is-shallow-repository is checked; a blob-filtered clone with no reachable remote fails at :53 instead of skipping. Check for a partial clone too, or narrow the comment."
+      - "W2 (cr on 3afb4003) 1: tests/suite/verify_dod.rs:1307, SCHEDULES is a one-element array, so its loops run once (harness shape only)."
+      - "W2 2: tests/suite/verify_dod.rs:1328, no caller passes None to on_target any more; the None => DEFAULTS arm and the doc comment at :1321 are dead. Remove them."
+      - "W2 3: tests/suite/verify_dod.rs:1916, s.from > 1 is always true, so the else branch is dead (already so before W2). Remove it."
+      - "W3 (cr on 2a142dad) 1: src/notes.rs:771, the TREES mutex is held while ls-tree runs and parses, so threads on different tips wait (speed only). Release it around the git run."
+      - "W3 2: src/notes.rs:801, no test for a non-UTF-8 tree entry dropping only itself. Add one."
+      - "W3 3: src/notes.rs:317, prefetch repeats cr_line's pipeline (notes.rs:639-650). Share a helper."
+      - "W3 4: src/notes.rs:325, prefetch lists every note of each kind, and cr notes are listed again by cr_line. List them once."
+    source: "E-CHECKFAST close; the cr notes on the WU tips W2 3afb4003, W3 2a142dad, W4 01b9b32c, W5 89c1472e, as the reviewers reported them to router keel-54."
+    taken-by: "unowned: the B46 epic may take any item that touches its files"
+  - id: B48
+    title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"
+    status: "backlog: unowned; a later epic (the owner's ruling of 2026-11-29)"
+    problem: >-
+      tests/suite/router.rs is 6,845 lines and tests/suite/verify_dod.rs 2,827. Both are hard to read and to review,
+      and their fixtures are shared by copy and paste within the file.
+    proposal: "Split each by topic into a folder of modules under tests/suite/, with no test changed; a test-only WU."
+    source: "E-CHECKFAST W2 and W4 findings and results, archived."
+    taken-by: "unowned: a later epic; it may go with B46"
+  - id: B49
+    title: "Leftover worker pnpm homes in the owner's temp folder"
+    status: "open: an owner action"
+    problem: >-
+      Before E-CHECKFAST.W4, the router tests cloned the pnpm seed store into keel-worker-pnpm-* homes in the owner's
+      temp folder and nothing removed them (232 found by W4). W4 gave each launcher fixture its own TMPDIR, so no new
+      ones leak. 165 were still there at the E-CHECKFAST close (2026-11-29).
+    proposal: >-
+      The owner runs the cleanup command on the W4 findings page (git show
+      4e8fd0d2:docs/work/2026-11-29-e-checkfast-w4-findings.html, section "Leftover pnpm homes"), which keeps the homes
+      of live workers, when no worker or test is running.
+    source: "E-CHECKFAST.W4 findings and result, archived."
+    taken-by: "the owner"
 closed:
   - id: B1
     title: "E-SEED.W10 release pipeline (parked branch)"
@@ -550,3 +577,6 @@ closed:
   - id: B37
     title: "The independent-review prompt nests one placeholder inside another"
     closed: "done by E-CRLEVEL.W1 (de3d5779): messages.md gives one scope line per case"
+  - id: B26
+    title: "Keel calls git many times per gate step"
+    closed: "done in part by E-CHECKFAST (2026-11-29): W3 read trees and notes in batches (E-WSANDBOX epic gate 850 to 244 git calls), W2 and W4 cut the tests' keel and launcher runs, W5 the app tests' git runs (2,183 to 1,178); what is left is B46"

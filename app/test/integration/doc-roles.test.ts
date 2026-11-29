@@ -34,26 +34,50 @@ test('W12 review round 1 (docs.ts:172, docs.ts:127): every case of the shared ta
 
 test('W12 review round 1 (docs.ts:172): every docs/**/*.yaml data file in the repository\'s history gives Open the roles, id and page keel gives it alone, in batches past DOC_ROLES_BATCH; the four docs the old reader missed have their role', async (t) => {
   const GIT = realGit();
+  // A shallow or partial clone lacks the history this test reads (backlog A11).
+  if (sh(GIT, REPO, ['rev-parse', '--is-shallow-repository']).trim() === 'true') {
+    t.skip('a shallow clone holds no history of docs/');
+    return;
+  }
   const listed = sh(GIT, REPO, ['rev-list', '--all', '--objects'])
     .split('\n')
     .map((l) => l.split(' '))
     .filter((p): p is [string, string] => p.length === 2 && /^docs\/.*\.yaml$/.test(p[1] as string));
   const blobs = [...new Map(listed.map(([sha, p]) => [sha, p])).entries()];
   assert.ok(blobs.length > 0);
-  const paths = files(t, blobs.map(([sha]) => sh(GIT, REPO, ['cat-file', 'blob', sha])));
+  // Every blob through one git cat-file --batch: "<sha> blob <size>\n<bytes>\n" per blob.
+  const out = execFileSync(GIT, ['cat-file', '--batch'], { cwd: REPO, input: blobs.map(([sha]) => sha).join('\n') + '\n', maxBuffer: 1 << 30, env: { PATH: `${path.dirname(GIT)}:/usr/bin:/bin`, HOME: REPO, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'C' } });
+  const texts: string[] = [];
+  for (let at = 0; texts.length < blobs.length; ) {
+    const eol = out.indexOf(10, at);
+    const [sha, kind, size] = out.subarray(at, eol).toString('utf8').split(' ');
+    assert.equal(`${sha} ${kind}`, `${(blobs[texts.length] as [string, string])[0]} blob`);
+    texts.push(out.subarray(eol + 1, eol + 1 + Number(size)).toString('utf8'));
+    at = eol + 1 + Number(size) + 1;
+  }
+  const paths = files(t, texts);
   const heads = await docHeads(keel(), paths, opts);
   assert.ok(typeof heads !== 'string', String(heads));
   assert.equal(heads.size, paths.length);
-  // Each file alone, straight from keel: batching and reading the answer change nothing.
+  // Every file straight from keel in one unbatched run: the app's batches and its reading of the answer change nothing.
+  type Answer = { path: string; roles: string[]; id: string | null; page: string | null };
+  const whole = (JSON.parse(execFileSync(keel(), ['doc-roles', ...paths], { cwd: '/', encoding: 'utf8', maxBuffer: 1 << 28 })) as { files: Answer[] }).files;
+  assert.equal(whole.length, paths.length);
   for (const [i, f] of paths.entries()) {
-    const alone = (JSON.parse(execFileSync(keel(), ['doc-roles', f], { cwd: '/', encoding: 'utf8' })) as { files: Array<{ roles: string[]; id: string | null; page: string | null }> }).files[0];
-    assert.deepEqual(heads.get(f), { artifact: alone?.roles, id: alone?.id, page: alone?.page }, (blobs[i] as [string, string])[1]);
+    const one = whole[i];
+    assert.equal(one?.path, f);
+    assert.deepEqual(heads.get(f), { artifact: one?.roles, id: one?.id, page: one?.page }, (blobs[i] as [string, string])[1]);
   }
   assert.ok(paths.length > DOC_ROLES_BATCH, 'the history spans more than one batch');
   const missed = /(e-applist-w8-result|e-keelfix-w5-plan|e-keelfix-w5-result|e-keelfix-w3-plan)\.yaml$/;
   const named = blobs.map(([, p], i) => [p, paths[i] as string] as const).filter(([p]) => missed.test(p));
   assert.ok(named.length >= 4, `${named.length} versions of the four docs`);
-  for (const [p, f] of named) assert.ok((heads.get(f)?.artifact.length ?? 0) > 0, `${p} has its role`);
+  for (const [p, f] of named) {
+    assert.ok((heads.get(f)?.artifact.length ?? 0) > 0, `${p} has its role`);
+    // Each of these alone, as keel answers one file: the same as in the runs of many.
+    const alone = (JSON.parse(execFileSync(keel(), ['doc-roles', f], { cwd: '/', encoding: 'utf8' })) as { files: Answer[] }).files[0];
+    assert.deepEqual(heads.get(f), { artifact: alone?.roles, id: alone?.id, page: alone?.page }, `${p} alone`);
+  }
 });
 
 test('W12 (owner ruling 2026-11-23): keel runs with the locked environment, from /, as keel doc-roles and the files only', async (t) => {

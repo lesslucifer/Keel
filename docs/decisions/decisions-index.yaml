@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-82
+next-free: DEC-83
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -334,4 +334,8 @@ records:
   - id: DEC-81
     title: "A new worktree starts warm: listed caches cloned copy-on-write, the worker's pnpm store seeded"
     file: worktrees.html
+    status: live
+  - id: DEC-82
+    title: "Every test runs on every check; a speed-up is proven by counts and timed once per epic"
+    file: workflow-gates.html
     status: live
