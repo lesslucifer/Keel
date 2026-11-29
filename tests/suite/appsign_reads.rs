@@ -180,6 +180,37 @@ fn k1_the_json_gives_the_text_gates_verdicts_red_green_waived_exempt_and_writes_
     assert_eq!(ex, 6, "the six evidence checks are exempt, the sign-off is judged: {j}");
 }
 
+/// Review round 1, finding 2: a docs-only WU that archives a T3 doc is exempt, but the gate still
+/// reads its doc note (1·notes) and judges the distillation (6·doc-note): those two read green, not exempt.
+#[test]
+fn k1_an_archive_wus_doc_checks_ran_so_they_are_not_called_exempt() {
+    let d = project();
+    let p = d.path();
+    git(p, &["switch", "-q", "-c", "wu/e/b"]);
+    let b = "docs/work/2026-11-29-e-b-result.html";
+    common::doc_pair(p, b, "wu-result", "<html><p>b: done</p></html>");
+    git(p, &["add", "-A"]);
+    commit(p, "docs(e.W2): b");
+    ok(keel(p, &["mr", "confirm", "wu", "--as", "t", "--report", b], ""));
+    git(p, &["switch", "-q", "epic/e"]);
+    ok(run("git", p, &["merge", "-q", "--no-ff", "-m", "Merge e.W2", "wu/e/b"], ""));
+
+    git(p, &["switch", "-q", "-c", "wu/e/c"]);
+    git(p, &["rm", "-q", b, &b.replace(".html", ".yaml")]);
+    write(p, "docs/decisions/b.html", "<p>what b taught</p>");
+    let c = "docs/work/2026-11-29-e-c-result.html";
+    common::doc_pair(p, c, "wu-result", "<html><p>c: archived b</p></html>");
+    git(p, &["add", "-A"]);
+    commit(p, "docs(e.W3): archive b");
+    ok(keel(p, &["notes", "write", "doc", "--distill", &format!("{b}=docs/decisions/b.html")], ""));
+    ok(keel(p, &["mr", "confirm", "wu", "--as", "t", "--report", c], ""));
+    let (v, j) = agree(p, "wu/e/c");
+    assert_eq!((v.code, v.verdict.as_str()), (0, "exempt"), "{j}");
+    let of = |id: &str| j["checks"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap()["verdict"].as_str().unwrap().to_string();
+    assert_eq!((of("1·notes"), of("6·doc-note")), ("green".into(), "green".into()), "they ran: {j}");
+    assert_eq!(of("3·review"), "exempt", "{j}");
+}
+
 #[test]
 fn k1_and_k5_refuse_an_unknown_or_unpaired_flag_before_reading_anything() {
     let d = project();

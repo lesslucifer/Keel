@@ -23,13 +23,17 @@ impl Level {
             Level::Close => "close",
         }
     }
-    /// The receipt names of the checks this level runs.
-    fn checks(self) -> &'static [&'static str] {
+    /// The ids of the checks this level runs, as the gate prints them: the one list of checks.
+    fn ids(self) -> &'static [&'static str] {
         match self {
-            Level::Commit | Level::Close => &["notes", "manifest", "doc-note"],
-            Level::Wu => &["notes", "manifest", "review", "review-base", "diff-binding", "doc-note", "manual-review"],
-            Level::Epic => &["notes", "manifest", "review", "review-base", "diff-binding", "doc-note", "walk", "manual-review"],
+            Level::Commit | Level::Close => &["1·notes", "2·manifest", "6·doc-note"],
+            Level::Wu => &["1·notes", "2·manifest", "3·review", "4·review-base", "5·diff-binding", "6·doc-note", "8·manual-review"],
+            Level::Epic => &["1·notes", "2·manifest", "3·review", "4·review-base", "5·diff-binding", "6·doc-note", "7·walk", "8·manual-review"],
         }
+    }
+    /// The receipt names of the checks this level runs: its ids without their numbers.
+    fn checks(self) -> Vec<&'static str> {
+        self.ids().iter().map(|id| check_name(id)).collect()
     }
 }
 
@@ -45,6 +49,8 @@ struct Report {
     tip: String,
     base: String,
     exempt: bool,
+    /// The checks `judge` skipped because the range is exempt (UC-GATE-5), as ids; empty otherwise.
+    skipped: Vec<&'static str>,
     failures: Vec<Failure>,
     waived: Vec<String>,
     /// The tip's own review was waived: its reason, for the dod receipt.
@@ -70,7 +76,19 @@ fn open(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str) ->
     let base = git(repo, &["merge-base", target, &tip], &[])?;
     let names = notes::names(repo, &base, &tip, &[])?;
     let exempt = notes::exempt(repo, cfg, &base, &tip, &names)?;
-    let r = Report { level, tip_ref: tip_ref.into(), tip, base, exempt, failures: vec![], waived: vec![], review_waiver: None, tip_cr: None, seen: vec![] };
+    let r = Report {
+        level,
+        tip_ref: tip_ref.into(),
+        tip,
+        base,
+        exempt,
+        skipped: vec![],
+        failures: vec![],
+        waived: vec![],
+        review_waiver: None,
+        tip_cr: None,
+        seen: vec![],
+    };
     Ok((r, names))
 }
 
@@ -237,9 +255,12 @@ fn judge(repo: &Path, cfg: &Config, mut r: Report, names: &[String], target: &st
     if !r.exempt {
         check_tip(repo, cfg, &mut r, names, true, own_review)?;
     } else {
+        // check_tip's checks (1-6) are skipped, and recorded as skipped for the JSON read (K1).
+        r.skipped = level.ids().iter().copied().filter(|id| !["7·walk", "8·manual-review"].contains(id)).collect();
         // An archive commit is docs-only by nature; exempting it would leave distillation unchecked.
         let docs = notes::doc_paths(repo, cfg, &r.base, &r.tip, names)?;
         if notes::archives_t3(repo, cfg, &r.tip, &docs) {
+            r.skipped.retain(|id| !["1·notes", "6·doc-note"].contains(id));
             if let Some(doc) = read::<DocNote>(repo, &mut r, "doc", true) {
                 doc_note(repo, cfg, &mut r, &docs, &doc);
             }
@@ -401,25 +422,23 @@ fn check_name(id: &str) -> &str {
     id.split('·').nth(1).unwrap_or(id).split(&[' ', ':'][..]).next().unwrap_or("")
 }
 
-/// The number the gate prints before a check's name (`0·hooks` is guard D, run before the checks).
-fn check_id(name: &str) -> String {
-    let n = ["hooks", "notes", "manifest", "review", "review-base", "diff-binding", "doc-note", "walk", "manual-review"].iter().position(|c| *c == name);
-    n.map_or(name.to_string(), |n| format!("{n}·{name}"))
+/// A failure's own check id, its first two parts: `7·walk·3·review` -> `7·walk`, `0·tree` -> `0·tree`.
+fn top_id(id: &str) -> String {
+    id.splitn(3, '·').take(2).collect::<Vec<_>>().join("·")
 }
-
-/// Checks an exempt diff does not ask for (UC-GATE-5): the evidence ones. The walk and the sign-off still run.
-const EVIDENCE: [&str; 6] = ["notes", "manifest", "review", "review-base", "diff-binding", "doc-note"];
 
 /// K1: the gate's verdict per check as `dod-checks/v1` - each check red (its failures, each with
 /// keel's fix line), waived (its waivers' text), exempt or green - judged by the same `Report` the
 /// text gate prints. A failure under a check the level does not list (guard D) is listed first.
 fn checks_json(r: &Report, target: &str) -> serde_json::Value {
-    let mut names: Vec<&str> = r.failures.iter().map(|f| check_name(&f.check)).filter(|n| !r.level.checks().contains(n)).collect();
-    names.dedup();
-    names.extend(r.level.checks());
-    let checks: Vec<serde_json::Value> = names
+    let level = r.level.checks();
+    let mut ids: Vec<String> = r.failures.iter().filter(|f| !level.contains(&check_name(&f.check))).map(|f| top_id(&f.check)).collect();
+    ids.dedup();
+    ids.extend(r.level.ids().iter().map(|id| id.to_string()));
+    let checks: Vec<serde_json::Value> = ids
         .iter()
-        .map(|name| {
+        .map(|id| {
+            let name = &check_name(id);
             let failures: Vec<serde_json::Value> = r
                 .failures
                 .iter()
@@ -429,14 +448,14 @@ fn checks_json(r: &Report, target: &str) -> serde_json::Value {
             let waivers: Vec<&String> = r.waived.iter().filter(|w| check_name(w) == *name).collect();
             let verdict = if !failures.is_empty() {
                 "red"
-            } else if r.exempt && EVIDENCE.contains(name) {
+            } else if r.skipped.contains(&id.as_str()) {
                 "exempt"
             } else if !waivers.is_empty() {
                 "waived"
             } else {
                 "green"
             };
-            serde_json::json!({ "id": check_id(name), "name": name, "verdict": verdict, "failures": failures, "waivers": waivers })
+            serde_json::json!({ "id": id, "name": name, "verdict": verdict, "failures": failures, "waivers": waivers })
         })
         .collect();
     let verdict = if !r.failures.is_empty() {
@@ -768,7 +787,7 @@ pub fn preflight_cmd(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, St
 mod tests {
     use super::inert;
     use super::review_verdict as review;
-    use super::{check_name, checks_json, judged_as, note_range, opts, Failure, Level, NoteRange, Out, Report};
+    use super::{check_name, checks_json, judged_as, note_range, opts, top_id, Failure, Level, NoteRange, Out, Report};
     use crate::notes::CrNote;
 
     #[test]
@@ -880,6 +899,7 @@ mod tests {
             tip: "t".repeat(40),
             base: "b".repeat(40),
             exempt,
+            skipped: if exempt { level.ids().iter().copied().filter(|id| !id.starts_with('7') && !id.starts_with('8')).collect() } else { vec![] },
             failures: failures.iter().map(|(c, w)| Failure { check: c.to_string(), what: w.to_string(), fix: format!("fix {c}") }).collect(),
             waived: waived.iter().map(|w| w.to_string()).collect(),
             review_waiver: None,
@@ -943,6 +963,35 @@ mod tests {
         let hooks = checks_json(&report(Level::Wu, false, &[("0·hooks", "core.hooksPath unset")], &[]), "epic/e");
         assert_eq!(verdicts(&hooks)[0], ("0·hooks".into(), "red".into()));
         assert_eq!(verdicts(&hooks).len(), 8);
+    }
+
+    /// Review round 1, finding 1: a check's id is the gate's own, never rebuilt from a second list.
+    #[test]
+    fn every_check_id_in_the_json_is_the_one_the_text_gate_prints() {
+        for (id, top) in [("0·tree", "0·tree"), ("0·review-cap", "0·review-cap"), ("0·hooks", "0·hooks"), ("7·walk·3·review", "7·walk"), ("1·notes", "1·notes")]
+        {
+            assert_eq!(top_id(id), top);
+        }
+        for (check, want) in [("0·tree", "0·tree"), ("0·review-cap", "0·review-cap")] {
+            let j = checks_json(&report(Level::Wu, false, &[(check, "x")], &[]), "epic/e");
+            assert_eq!(j["checks"][0]["id"], want, "{j}");
+            assert_eq!(j["checks"][0]["failures"][0]["check"], check);
+        }
+        for level in [Level::Commit, Level::Close, Level::Wu, Level::Epic] {
+            let names: Vec<String> = level.ids().iter().map(|id| id.split('·').nth(1).unwrap().to_string()).collect();
+            assert_eq!(level.checks(), names, "the receipt names are the ids' names");
+        }
+    }
+
+    /// Review round 1, finding 2: "exempt" is what judge skipped, nothing else - an archive's doc-note ran.
+    #[test]
+    fn only_the_checks_judge_skipped_read_exempt() {
+        let mut r = report(Level::Wu, true, &[], &[]);
+        r.skipped.retain(|id| !["1·notes", "6·doc-note"].contains(id));
+        let j = checks_json(&r, "epic/e");
+        let v = verdicts(&j);
+        assert!(v.contains(&("6·doc-note".into(), "green".into())) && v.contains(&("1·notes".into(), "green".into())), "{v:?}");
+        assert!(v.contains(&("3·review".into(), "exempt".into())), "{v:?}");
     }
 
     #[test]
