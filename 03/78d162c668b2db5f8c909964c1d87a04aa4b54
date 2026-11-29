@@ -1,0 +1,1 @@
+{"schema":"test/v1","tip":"0378d162c668b2db5f8c909964c1d87a04aa4b54","base":"8b496e8f482468c48a9efefca071c7c0c91abd1a","branch":"wu/E-CHECKFAST/w4-router-tests","committer":"vuluu <quangvu.luu92@gmail.com>","timestamp":1795943160,"unit":{"waived":"a plan pair only, no code"},"integration":{"waived":"a plan pair only, no code"},"e2e":{"waived":"a plan pair only, no code"}}
