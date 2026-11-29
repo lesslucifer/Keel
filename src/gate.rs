@@ -53,6 +53,8 @@ struct Report {
     tip_cr: Option<CrNote>,
     /// UC-REV-4: a WU merging into a one-part epic - the plan that makes it one, so no review of its own.
     one_part: Option<String>,
+    /// The target the range was measured against, for the one-part lookup (read only when needed).
+    target: String,
     /// Notes already read from the tip (kind, as `notes::raw` gave it): check 1 reads them from here.
     seen: Vec<(&'static str, Result<Option<String>, String>)>,
 }
@@ -72,7 +74,6 @@ fn open(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str) ->
     let base = git(repo, &["merge-base", target, &tip], &[])?;
     let names = notes::names(repo, &base, &tip, &[])?;
     let exempt = notes::exempt(repo, cfg, &base, &tip, &names)?;
-    let one_part = if level == Level::Wu { crate::one_part::exemption(repo, cfg, target)? } else { None };
     let r = Report {
         level,
         tip_ref: tip_ref.into(),
@@ -83,7 +84,8 @@ fn open(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str) ->
         waived: vec![],
         review_waiver: None,
         tip_cr: None,
-        one_part,
+        one_part: None,
+        target: target.into(),
         seen: vec![],
     };
     Ok((r, names))
@@ -137,6 +139,10 @@ fn check_tip(repo: &Path, cfg: &Config, r: &mut Report, names: &[String], full: 
     let docs = notes::doc_paths(repo, cfg, &r.base, &r.tip, names)?;
     let test = read::<TestNote>(repo, r, "test", true);
     // UC-REV-4: a one-part epic's WU needs no cr note; one present is judged as any other.
+    // Looked up only when the tip has no cr note, so a reviewed tip costs no extra git run.
+    if review && r.level == Level::Wu && matches!(notes::raw(repo, "cr", &r.tip), Ok(None)) {
+        r.one_part = crate::one_part::exemption(repo, cfg, &r.target.clone())?;
+    }
     let cr = if review { read::<CrNote>(repo, r, "cr", r.one_part.is_none()) } else { None };
     if review && cr.is_none() {
         if let Some(plan) = &r.one_part {
