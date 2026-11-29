@@ -17,6 +17,7 @@ use std::process::{Output, Stdio};
 use tempfile::TempDir;
 
 use crate::common::{self, last_fix, round_pair, whole, Sched, DEFAULTS};
+use crate::common::{refused, text, write};
 
 fn path_with_keel() -> String {
     let bin = Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap().to_owned();
@@ -38,10 +39,6 @@ fn run(prog: &str, d: &Path, a: &[&str], input: &str) -> Output {
     c.wait_with_output().unwrap()
 }
 
-fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
-}
-
 fn git(d: &Path, a: &[&str]) -> String {
     let o = run("git", d, a, "");
     assert!(o.status.success(), "git {a:?}: {}", text(&o));
@@ -50,12 +47,6 @@ fn git(d: &Path, a: &[&str]) -> String {
 
 fn keel(d: &Path, a: &[&str]) -> Output {
     run(env!("CARGO_BIN_EXE_keel"), d, a, "")
-}
-
-fn write(d: &Path, rel: &str, body: &str) {
-    let f = d.join(rel);
-    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-    std::fs::write(f, body).unwrap();
 }
 
 fn commit(d: &Path, msg: &str) {
@@ -205,14 +196,6 @@ fn waive_at_sign_off(p: &Path, level: &str, report: &str, reason: &str) -> Outpu
 fn ok(o: Output) -> Output {
     assert!(o.status.success(), "{}", text(&o));
     o
-}
-
-fn refused(o: &Output, needles: &[&str]) {
-    let t = text(o);
-    assert!(!o.status.success() && t.contains("fix ->"), "expected a refusal with a fix line: {t}");
-    for n in needles {
-        assert!(t.contains(n), "expected '{n}': {t}");
-    }
 }
 
 fn test_note(p: &Path) {

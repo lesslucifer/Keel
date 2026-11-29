@@ -15,6 +15,7 @@ use std::process::{Output, Stdio};
 use tempfile::TempDir;
 
 use crate::common;
+use crate::common::{refused, text, write};
 
 fn run(prog: &str, d: &Path, a: &[&str]) -> Output {
     let bin = Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap().to_owned();
@@ -26,10 +27,6 @@ fn run(prog: &str, d: &Path, a: &[&str]) -> Output {
         .stdin(Stdio::null())
         .output()
         .unwrap()
-}
-
-fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
 }
 
 fn git(d: &Path, a: &[&str]) -> String {
@@ -45,12 +42,6 @@ fn keel(d: &Path, a: &[&str]) -> Output {
 fn ok(o: Output) -> Output {
     assert!(o.status.success(), "{}", text(&o));
     o
-}
-
-fn write(d: &Path, rel: &str, body: &str) {
-    let f = d.join(rel);
-    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-    std::fs::write(f, body).unwrap();
 }
 
 fn commit(d: &Path, msg: &str) {
@@ -204,14 +195,6 @@ fn set_policy(p: &Path, policy: &str) {
 fn drop_fixture_report(p: &Path) {
     git(p, &["rm", "-q", "docs/work/a-result.html", "docs/work/a-result.yaml"]);
     git(p, &["commit", "-q", "--amend", "--no-edit"]);
-}
-
-fn refused(o: &Output, needles: &[&str]) {
-    let t = text(o);
-    assert!(!o.status.success() && t.contains("fix ->"), "expected a refusal with a fix line: {t}");
-    for n in needles {
-        assert!(t.contains(n), "expected '{n}': {t}");
-    }
 }
 
 fn notes(p: &Path, kinds: &[&str]) {

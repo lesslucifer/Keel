@@ -4,7 +4,7 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 use std::sync::OnceLock;
 
 /// `git rev-parse --local-env-vars` (git 2.x); `the_strip_lists_cover_gits_local_env_vars` guards drift.
@@ -509,5 +509,24 @@ impl Sched {
     /// The cap's waiver reason.
     pub fn cap(&self, blockers: u32) -> String {
         format!("review cap: {} rounds, {blockers} blockers open", self.max)
+    }
+}
+
+// E-MODSPLIT.W2: helpers the gate's, sign-off's and CLI's tests each carried a byte-identical copy of.
+pub fn text(o: &Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+pub fn write(d: &Path, rel: &str, body: &str) {
+    let f = d.join(rel);
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(f, body).unwrap();
+}
+
+pub fn refused(o: &Output, needles: &[&str]) {
+    let t = text(o);
+    assert!(!o.status.success() && t.contains("fix ->"), "expected a refusal with a fix line: {t}");
+    for n in needles {
+        assert!(t.contains(n), "expected '{n}': {t}");
     }
 }

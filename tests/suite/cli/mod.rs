@@ -12,6 +12,7 @@ use std::process::Output;
 use tempfile::TempDir;
 
 use crate::common;
+use crate::common::text;
 use common::cmd;
 
 fn path_with_keel() -> String {
@@ -29,10 +30,6 @@ fn git(d: &Path, a: &[&str]) {
 
 fn keel(d: &Path, a: &[&str]) -> Output {
     run(env!("CARGO_BIN_EXE_keel"), d, a)
-}
-
-fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
 }
 
 fn repo(with_config: bool) -> TempDir {
