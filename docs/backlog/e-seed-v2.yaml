@@ -271,10 +271,27 @@ open:
       --auto` after a commit or merge) was 789 of those 29,524 processes. The tests turn it off since E-TESTOPT.W5:
       every test spawn's global config is `tests/common/gitconfig`, `maintenance.auto = false` (DEC-59). Keel itself
       leaves it alone in a user's repo: there it is the user's setting.
+      E-APPCHECK (2026-11-29) kept the Rust suite past its 25 s `rust` stage budget (DEC-80): 56.5 to 58.6 s in a
+      worker's sandbox before W1, 75.5 s after it at load 9; W1 cut CPU about 15 % (user+sys 719 s to 591 - 615 s),
+      most of it the kernel starting processes (403 - 421 s sys). `verify_dod` (260 CPU-s) and `router` (158) are 71 %
+      of the suite's CPU. In `verify_dod`, 20,088 of 22,737 git calls come from 1,356 keel runs, about 15 each; the 25
+      review-schedule tests (verify_dod.rs:1333-1962, 2580-2815) take two thirds of its time, and :1333 alone starts
+      keel 104 times. One at a time it costs 92.7 CPU-s (41.5 in the kernel), 14 at once 260 (197). In `router`, one
+      update-log write by `router-app.sh` starts about 20 programs (sed, dirname, 4 jq, git, mkdir, date, mktemp, mv);
+      :1422 runs 16 spawn-and-stop cycles, :4036 14 random watchdog ticks. In the real epic gate (E-WSANDBOX, 16.3 s),
+      580 of 850 git calls read one object each (`cat-file`, 10.8 s). The app's `git-facts` test rebuilds the same
+      repository per test (836 of its 1,658 git calls; local-app A11).
     proposal: >-
       Batching is the direction: one `cat-file --batch` for object and note reads, one `rev-parse` for several refs.
-    source: "E-TESTOPT.W4 result (the profile), W5 result; E-TESTOPT epic plan open point 4."
-    taken-by: "unowned: an epic that owns the gate's git calls"
+      With it, test-side cuts that do not change keel: build each review history once and copy it per test (as the
+      base fixtures are); fewer programs per router script step (shell built-ins, one jq doing more; rule-bearing
+      scripts); fewer launcher cycles and random ticks in router.rs :1422 and :4036; in git-facts, one repository
+      copied per test and one `update-ref --stdin`.
+    source: >-
+      E-TESTOPT.W4 result (the profile), W5 result; E-TESTOPT epic plan open point 4. E-APPCHECK: its tests
+      breakdown, archived (`git show 0d06841a:docs/work/2026-11-29-e-appcheck-tests-breakdown.html`, htmldoc id
+      6b0b73569f34851f0dfb2f00, kept for a future optimization epic by the owner's ruling) and its W1 result.
+    taken-by: "unowned: the next epic that owns the gate's git calls; it brings the Rust suite under its 25 s budget"
 
   - id: B27
     title: "Two test-helper nits left at the E-TESTOPT close"
