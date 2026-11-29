@@ -209,8 +209,9 @@ open:
       - >-
         app/test/integration/e2e-world.test.ts:51: the keel-check twin re-reads the whole view with nothing changed
         between reads and ticks twice where nothing it asserts depends on it: about 2 s of a 14 s test on every keel
-        check. Derive the rows from the view already read and drop the two ticks. Source: E-APPLIST.W9 review round 1,
-        nit (cr note on a2201a7). Taken by: this row.
+        check. Derive the rows from the view already read and drop the two ticks. E-APPCHECK measured it minor: 9.0 s
+        alone, behind the slowest file; its 172 git calls through /usr/bin/git went to the real git in 54e5633f. Source:
+        E-APPLIST.W9 review round 1, nit (cr note on a2201a7). Taken by: this row.
       - >-
         app/test/integration/doc-roles.test.ts:39 (:37 at efdda3c): the history test reads git rev-list --all --objects
         of the live repository and asserts counts, so a shallow or partial clone fails it. Build its blobs in a temp
@@ -218,7 +219,8 @@ open:
         note on 835fed0). Taken by: this row.
       - >-
         app/test/integration/doc-roles.test.ts:46 (:43 at efdda3c): the history test runs one git cat-file blob per
-        historic blob (about 155, ~11 s). Read them all through one git cat-file --batch. Source: E-APPLIST.W12 review
+        historic blob (about 155, ~11 s). Read them all through one git cat-file --batch. E-APPCHECK measured the file
+        at 14.7 s alone, 3.5 s with the real git: mostly the macOS launcher's cost, now gone; the batch stays worth it. Source: E-APPLIST.W12 review
         round 2, nit (cr note on 835fed0). Taken by: this row.
       - >-
         app/src/main/open/open.ts:170: on a rebuild Open writes each data file twice, once to .tmp-heads for keel and
@@ -236,6 +238,9 @@ open:
         app/test/integration/git-facts.test.ts:362 (:361-367 at 321e4d4): the TIME_TIPS test builds its branches with
         181 serial git spawns (git branch, rev-parse, then commit-tree and update-ref per branch). Make each commit with
         commit-tree -p wu/E-A/w2 or epic/E-A and write all refs with one update-ref --stdin: the same refs in about 62.
+        E-APPCHECK: the file is 10.5 s alone after W1's real git (77.6 s before); 17 of its 18 tests rebuild the same
+        repository (git-facts.test.ts:16, about 22 calls), 836 of its 1,658 git calls are setup; build it once and copy
+        it per test.
         Source: E-APPLIST.W13 review round 1, nit (cr note on 57f1586). Taken by: this row.
       - >-
         app/src/main/open/open.ts:195: the head pass keeps a data file's text only while the kept texts stay within

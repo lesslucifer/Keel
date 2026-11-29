@@ -31,7 +31,7 @@ export function routerProject(t: { after: (fn: () => void) => void }, tag = 'rou
 export function routerApp(dir: string, ...args: string[]): string {
   return execFileSync(path.join(dir, 'scripts', 'router-app.sh'), args, {
     encoding: 'utf8',
-    env: { PATH: [path.dirname(onPath('jq')), path.dirname(realGit()), '/usr/bin', '/bin'].join(':'), HOME: dir, LANG: 'C' },
+    env: { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: dir, LANG: 'C' },
   });
 }
 

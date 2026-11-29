@@ -89,7 +89,12 @@ areas:
       - id: UC-GATE-4
         title: "keel check proves trees"
         expected: >-
-          `keel check` runs the configured lint and test commands. It proves the reviewed tip at preflight, the merged
+          `keel check` runs `[check] lint` alone, then every `[[check.stage]]` not cached green at once, and prints each
+          stage's time against its budget: past it, a warning naming the stage, never a failure; a red stage names itself
+          and makes the check red. Each stage is cached by what it reads (its `paths`, else the whole tree), its command
+          and the config file, so a change outside a stage's paths does not rerun it; the merge into main and an epic's
+          preflight key every stage on the whole tree. An old config's `test` runs as one whole-tree stage; with both,
+          the stages run and `test` is left for a keel built before them (DEC-80). It proves the reviewed tip at preflight, the merged
           tree of every epic → main merge (docs/infra-only ones included), and every pushed tree. A WU → epic merge
           checks notes only, so two WUs green alone but red together are caught by the epic's preflight, its merge into
           main, or a push. A tree whose content already passed under the same commands is skipped. Keel finds the

@@ -1,3 +1,4 @@
+mod check;
 mod gate;
 mod help;
 mod init;
@@ -62,11 +63,7 @@ struct TestsCfg {
     adapter: Option<String>,
     pattern: Option<String>,
 }
-#[derive(Deserialize)]
-struct Check {
-    lint: String,
-    test: String,
-}
+use check::Check;
 #[derive(Deserialize)]
 struct Branches {
     main: String,
@@ -320,7 +317,8 @@ fn repo_root() -> Result<PathBuf, String> {
     git(&cwd, &["rev-parse", "--show-toplevel"], &[]).map(PathBuf::from).map_err(|_| "keel: not inside a git repository".into())
 }
 
-fn sh(repo: &Path, cmd: &str) -> Result<bool, String> {
+/// A configured command (lint, a hook's check) run by `sh -c` in the repo, git's local env removed.
+pub(crate) fn sh(repo: &Path, cmd: &str) -> Result<bool, String> {
     no_git_env(Command::new("sh"), false)
         .args(["-c", cmd])
         .current_dir(repo)
@@ -334,21 +332,6 @@ fn git_dir(repo: &Path) -> Result<PathBuf, String> {
     git(repo, &["rev-parse", "--absolute-git-dir"], &[]).map(PathBuf::from)
 }
 
-/// Git tree hash of the working tree: every tracked file (even one .gitignore matches) plus the
-/// untracked, non-ignored ones - built in a copy of the real index, which stays untouched.
-/// ponytail: untracked ignored files (build output, a local .env) are outside the key; a check that
-/// reads one is not vouched for by its tree - track it (git add -f) to make it count.
-fn tree_key(repo: &Path) -> Result<String, String> {
-    let idx = git_dir(repo)?.join("keel-tmp-index");
-    let _ = std::fs::remove_file(&idx);
-    let _ = std::fs::copy(repo.join(git(repo, &["rev-parse", "--git-path", "index"], &[])?), &idx);
-    let e = [("GIT_INDEX_FILE", idx.as_path())];
-    git(repo, &["add", "-A"], &e)?;
-    let tree = git(repo, &["write-tree"], &e);
-    let _ = std::fs::remove_file(&idx);
-    tree
-}
-
 fn lint(repo: &Path, cfg: &Config) -> Result<i32, String> {
     Ok(if sh(repo, &cfg.check.lint)? {
         0
@@ -358,23 +341,9 @@ fn lint(repo: &Path, cfg: &Config) -> Result<i32, String> {
     })
 }
 
+/// `keel check` on the branch's path-scoped keys; see `check::check`.
 fn check(repo: &Path, cfg: &Config) -> Result<i32, String> {
-    // The cache vouches for a tree + the exact commands, never a bare verdict.
-    // Lives in the git dir: per-checkout, never synced, never tracked.
-    let key = format!("{}\n{}\n{}", tree_key(repo)?, cfg.check.lint, cfg.check.test);
-    let cache = git_dir(repo)?.join("keel-check-green");
-    if std::fs::read_to_string(&cache).ok().as_deref() == Some(key.as_str()) {
-        println!("check skipped - tree unchanged since last green");
-        return Ok(0);
-    }
-    if sh(repo, &cfg.check.lint)? && sh(repo, &cfg.check.test)? {
-        std::fs::write(&cache, key).map_err(|e| format!("keel: write cache: {e}"))?;
-        println!("check green - cached");
-        Ok(0)
-    } else {
-        eprintln!("check red - lint/tests failed; not cached");
-        Ok(1)
-    }
+    check::check(repo, cfg, false)
 }
 
 const ZERO_SHA: &str = "0000000000000000000000000000000000000000";

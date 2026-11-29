@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { readLoginPath, SYSTEM_PATH } from '../../src/main/login-path.ts';
-import { tempDir, program, HANG, groupGone, holder, endHolder, bounded, alive, mk, within } from '../support/fs.ts';
+import { tempDir, program, HANG, groupGone, holder, endHolder, bounded, alive, mk, within, primed } from '../support/fs.ts';
 
 process.env.GIT_DIR = '/nonexistent/.git';
 process.env.KEEL_TEST_SECRET = 'must-not-leak';
@@ -35,9 +35,9 @@ test('a login shell printing profile noise around the markers gives its PATH, re
 
 test('a login shell that hangs is killed at the timeout with its children, and the fallback says why', async (t) => {
   const dir = tempDir(t, 'login');
-  const shell = program(path.join(dir, 'zsh'), `#!/bin/sh\necho $$ > ${dir}/pid\n${HANG}\n`);
-  const r = await readLoginPath({ shell, timeoutMs: 3000, toolDirs: ['/Users/me/.cargo/bin'] });
-  assert.deepEqual(r, { entries: [...SYSTEM_PATH, '/Users/me/.cargo/bin'], source: 'fallback', reason: 'the login shell did not answer within 3 s' });
+  const shell = primed(path.join(dir, 'zsh'), `#!/bin/sh\necho $$ > ${dir}/pid\n${HANG}\n`);
+  const r = await readLoginPath({ shell, timeoutMs: 500, toolDirs: ['/Users/me/.cargo/bin'] });
+  assert.deepEqual(r, { entries: [...SYSTEM_PATH, '/Users/me/.cargo/bin'], source: 'fallback', reason: 'the login shell did not answer within 0.5 s' });
   assert.ok(groupGone(Number(readFileSync(path.join(dir, 'pid'), 'utf8'))), 'the hung shell or its child is still running');
 });
 

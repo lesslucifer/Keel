@@ -15,7 +15,24 @@ rule_bearing = ["AGENTS.md", "docs/*.html", "skills/", "templates/", ".keel/", "
 
 [check]
 lint = "cargo fmt --check && cargo clippy --all-targets -- -D warnings"
-test = "cargo test && ls app/test/unit/*.test.ts app/test/integration/*.test.ts >/dev/null && node --test 'app/test/**/*.test.ts'"
+lint_budget = "2s"
+# The serial fallback for a keel built before E-APPCHECK.W2 (it ignores [[check.stage]]); this keel runs the stages.
+test = "cargo test && ls app/test/unit/*.test.ts app/test/integration/*.test.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts'"
+
+# Stages run side by side after lint; each reruns only when its paths change (E-APPCHECK.W2).
+# rust: everything but app/ (its tests copy docs/ and the skills). app: everything but the Rust
+# test code - it runs the keel binary (src/, templates/, skills) and reads docs/ history and tests/data/.
+[[check.stage]]
+name = "rust"
+run = "cargo test"
+budget = "25s"
+paths = [":(exclude)app/"]
+
+[[check.stage]]
+name = "app"
+run = "cargo build -q --bin keel && ls app/test/unit/*.test.ts app/test/integration/*.test.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts'"
+budget = "15s"
+paths = [":(exclude)tests/suite/", ":(exclude)tests/common/"]
 
 [branches]
 main = "main"
