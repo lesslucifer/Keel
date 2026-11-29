@@ -23,7 +23,7 @@
         <li><b>Every update-log write starts 19 programs</b> (traced: 3 jq, 3 mkdir, 2 sed, 2 rmdir, 2 dirname, git, env, date, mktemp, wc, tr, mv). The watchdog tests write the log through it; :4060 alone makes 77 writes, about 1,460 programs.</li>
         <li><b>Whole launcher cycles test a one-line rule.</b> :1422 runs 21 spawn-and-stop cycles (42 launcher runs, 10 config commits) to check which permission mode a policy gives.</li>
       </ol>
-      <p><b>Update after W1's baseline:</b> the biggest cost is the seed-store clone on each worktree add (see the next section). <b>First fix:</b> option G, a TMPDIR of the tests' own. <b>Then:</b> give the router tests a check stage of their own, keyed on the router's files (option A), and add a short writer-timeout seam to the sender (option B). The other cuts are smaller and optional.</p>
+      <p><b>Update after W1's baseline:</b> the biggest cost is the seed-store clone on each worktree add (see the next section). <b>First fix:</b> option G, a TMPDIR of the tests' own. <b>Then:</b> a 1 s writer timeout for the hung-writer test (option B), then fewer fake-worker cycles (D). The owner rejected a stage keyed on file changes (A): every router test runs on every check.</p>
     </div>
 
     <h2 id="timed-cause">Timed numbers (W1 baseline) and the cause</h2>
@@ -98,30 +98,56 @@
           <td>Every seed clone in the router tests: about 37 per run, 13,115 entries each. In the owner's shell router.rs is expected to drop toward the sandbox's 18 s. It also stops leaking a cloned store per add.</td>
           <td>Low. It changes test code only, not a rule-bearing script, and the 5 tests that set TMPDIR keep their own value.</td>
           <td><b>Yes, first</b></td></tr>
-        <tr><td><b>A.</b> A <code>router</code> check stage running only router, router_app, router_inbox and notify_owner, keyed on scripts/router-*, scripts/notify-owner.py, scripts/router-guard.jq, .claude/, .keel/config.toml, tests/suite/router*, tests/suite/notify_owner.rs, tests/common/; the rust stage skips those modules.</td>
-          <td>All 222 tests on every commit that touches none of those paths (most src/ commits).</td>
-          <td>A missed path lets a change skip its tests. The scratch-helper tests run keel init, so the stage also needs src/ or those 3 tests stay in rust. Changes UC-GATE-4's stage list.</td>
+        <tr><td><b>A.</b> A router check stage that runs the router tests only when router files change.</td>
+          <td>All 222 tests on commits that touch no router file.</td>
+          <td>A change outside the listed files would skip the tests that could catch it.</td>
+          <td><b>Rejected by the owner</b> (2026-11-29): tests exist to catch the unexpected, so they run on every check.</td></tr>
+        <tr><td><b>B.</b> Let the hung-writer test use a 1 s writer timeout instead of 10 s. The sender gets a test-only setting, KEEL_NOTIFY_APP_TIMEOUT. Real runs keep 10 s.</td>
+          <td>About 9 s of notify_owner's 10.6 s (2.5 s without that test, W1 baseline).</td>
+          <td>Changes a rule-bearing script, so it is an owner commit. The setting must not reach router-app.sh, like the other test settings.</td>
           <td><b>Yes</b></td></tr>
-        <tr><td><b>B.</b> A writer-timeout seam: KEEL_NOTIFY_APP_TIMEOUT (bounded, default 10), set to 1 by :550.</td>
-          <td>About 9 s wall from notify_owner (its whole tail).</td>
-          <td>A script change (rule-bearing: owner commit). The seam must be stripped from the writer's env, as the others are.</td>
-          <td><b>Yes</b></td></tr>
-        <tr><td><b>C.</b> router-app.sh with fewer programs: one jq for check and size, no env|sed loop, no dirname/pwd subshells, no wc|tr.</td>
-          <td>19 to about 11 programs per write; about 600 programs in :4060 and some in every tick, app and notify test.</td>
-          <td>Rule-bearing; the 22 router_app tests guard the contract.</td>
-          <td>Optional, after A</td></tr>
-        <tr><td><b>D.</b> :1422 without the stop per cycle (names are already unique), and its narrowing loop cut to one case per policy.</td>
-          <td>43 to about 12 launcher runs.</td><td>Low: :1468 still covers refusals.</td><td>Yes, cheap</td></tr>
-        <tr><td><b>E.</b> :4060 with 5 random ticks instead of 14.</td><td>About 50 writes, 950 programs.</td><td>Fewer random states seen.</td><td>Optional</td></tr>
-        <tr><td><b>F.</b> The two router e2e tests only at epic preflight.</td><td>Their runs per commit.</td><td>A router regression is caught later.</td><td>No, if A lands</td></tr>
+        <tr><td><b>C.</b> Make one update-log write start fewer programs (examples below the table).</td>
+          <td>19 to about 11 programs per write: about 600 fewer in :4060 alone, and fewer in every watchdog, app and notify test.</td>
+          <td>Rule-bearing script; the 22 router_app tests guard what it writes.</td>
+          <td>Optional, after G and B</td></tr>
+        <tr><td><b>D.</b> The permission-mode test (router.rs:1422) starts a fake worker and stops it 21 times, to check which mode the config gives. Stopping each fake worker is not needed (every one has its own name). Checking one asked-for mode per policy is enough; the refusals have their own test (:1468).</td>
+          <td>43 launcher runs down to about 12.</td><td>Low.</td><td>Yes, cheap</td></tr>
+        <tr><td><b>E.</b> The update-log test (router.rs:4060) checks 14 random fleets of fake workers. Check 5.</td>
+          <td>About 50 fewer log writes (about 950 programs).</td><td>Fewer random cases are seen; the one-case tests next to it still each run.</td><td>Optional</td></tr>
+        <tr><td><b>F.</b> Run the two long router end-to-end tests only before an epic merges, not on every commit.</td>
+          <td>Their time on every commit (40 s and 7 s in the W1 baseline).</td><td>A break is found later.</td><td><b>No</b>: it is the same limit the owner rejected in A.</td></tr>
+      </tbody>
+    </table>
+    <h3 id="c-examples">Option C, by example</h3>
+    <table data-c="c-examples">
+      <thead><tr><th>Now (router-app.sh)</th><th>Instead</th><th>Programs saved per write</th></tr></thead>
+      <tbody>
+        <tr><td><code>for v in $(env | sed -n 's/^\(GIT_…\)=.*/\1/p'); do unset "$v"; done</code> (:29)</td><td>Unset the GIT_* names inside the git call: <code>env -u GIT_DIR -u GIT_WORK_TREE … git</code>, or have git ignore them with <code>git --git-dir</code> derived once</td><td>2 (env, sed)</td></tr>
+        <tr><td><code>HERE=$(cd "$(dirname "$0")" &amp;&amp; pwd -P)</code> (:32)</td><td><code>HERE=${0%/*}</code> (pure shell), resolved once by git rev-parse below</td><td>1 (dirname)</td></tr>
+        <tr><td>Two jq runs: one checks the words (:95), one measures the line length (:105)</td><td>One jq that checks and measures, printing both</td><td>1</td></tr>
+        <tr><td><code>ROOT=$(dirname "$common")</code> (:110)</td><td><code>ROOT=${common%/*}</code></td><td>1</td></tr>
+        <tr><td><code>lines=$(wc -l &lt; "$LOG" | tr -d ' ')</code> (:173)</td><td>Let the state's jq run also print whether the log is past 2,000 lines (the line number n is already in the state)</td><td>2 (wc, tr)</td></tr>
+        <tr><td><code>at=$(date … | sed 's/\(..\)$/:\1/')</code> (:141)</td><td>jq's <code>now | strftime</code> in the state's jq run</td><td>2 (date, sed)</td></tr>
       </tbody>
     </table>
 
+    <h2 id="decisions">Owner decisions (2026-11-29, page comments)</h2>
+    <ul data-c="decisions-list">
+      <li><b>A rejected:</b> every router test runs on every check; no stage keyed on file changes.</li>
+      <li><b>Leftover pnpm homes:</b> the owner removes them with the command below.</li>
+      <li><b>Splitting router.rs (6,845 lines) into modules:</b> deferred to a later epic, out of this one's scope.</li>
+    </ul>
+    <p>Command for the owner (removes the 224 leftover homes; keeps the seed and the 6 homes of this repository's live worktrees):</p>
+    <pre data-c="cleanup-cmd">T=/private/var/folders/fy/xdktytm16l3b3s06f3n7x5wr0000gp/T
+keep=$(git -C ~/Documents/proj/misc/Keel worktree list --porcelain | sed -n 's/^worktree //p' | while read p; do printf '%s\n' "$p" | cksum | cut -d' ' -f1; done)
+for d in "$T"/keel-worker-pnpm-[0-9]*; do printf '%s\n' "$keep" | grep -qx "${d##*-}" || { chmod -R u+rwX "$d"; rm -rf "$d"; }; done</pre>
+
     <h2 id="open">Open points for the owner</h2>
     <ul data-c="open-list">
-      <li>The owner's temp folder holds 232 leaked <code>keel-worker-pnpm-*</code> homes from test runs. They are yours to remove; my sandbox may not write there. Should <code>seed_worker</code> also refuse to seed a worktree outside the router's repository? That would be a script change.</li>
-      <li>A changes the stage list (UC-GATE-4). Do you accept a third stage, or should the router modules stay in rust with only B, C, D?</li>
-      <li>B and C change rule-bearing scripts: each needs your Reviewed-By.</li>
+      <li>G (a temp folder per test run): approve? Test code only.</li>
+      <li>B, and C if wanted: each changes a rule-bearing script and needs your Reviewed-By.</li>
+      <li>D and E: approve?</li>
+      <li>Should the launcher refuse to seed a worktree outside its repository? With G no test does this any more; I recommend no change.</li>
     </ul>
 
     <h2 id="timed">Timed runs I need (for W1's window)</h2>
