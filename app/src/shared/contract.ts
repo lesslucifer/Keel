@@ -33,9 +33,10 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
 /**
  * An argument slot: one of a fixed list of values, a project id, an item id, a text the owner typed into an
  * empty box (E-APPSIGN.W3: a commit message, a waiver's reason), or the 12 hex digits of a code keel showed
- * him. No slot takes a path, a command, a commit or a line.
+ * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog. No slot
+ * takes a path, a command, a commit or a line.
  */
-export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' };
+export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' };
 
 /** The most characters a typed slot takes (the other slots: SLOT_CAP). */
 export const TYPED_SLOT_CAP = 500;
@@ -49,8 +50,12 @@ const ITEM_SLOT: Slot = Object.freeze({ kind: 'item-id' });
 const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['yes', 'no']) });
 const TYPED_SLOT: Slot = Object.freeze({ kind: 'typed' });
 const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
+const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get';
+/** The most characters a link slot takes. */
+export const LINK_SLOT_CAP = 2048;
+
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -94,6 +99,14 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'run.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // The runs as they stand: each one's line, folder, words so far and state.
   'run.get': frozenTable<Slot>({}),
+  // E-APPSIGN.W4, the app's terminal: a window of its own, in the item's folder (git worktree list), the project's
+  // main folder, or the folder of the run that needed input with its checked line typed (never run until Return).
+  // The window names the item or project only; the terminal window alone sends keystrokes, to its own shell.
+  'terminal.open': frozenTable<Slot>({ item: ITEM_SLOT }),
+  'terminal.project': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
+  'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -329,6 +342,10 @@ export interface Replies {
   'run.commit': Change;
   'run.stop': Change;
   'run.get': Runs;
+  'terminal.open': Change;
+  'terminal.project': Change;
+  'terminal.handoff': Change;
+  'link.open': Change;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----

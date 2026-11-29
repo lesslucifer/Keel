@@ -5,16 +5,19 @@
 // dispatcher, and the push channel to the app's window only; the two dialogs and the Notification
 // handed to the handlers. W5: the view reader, its watcher and the alerter on the listed project; the
 // keel:// link (claimed only when packaged). The app keeps running with no window (DEC-77), so alerts
-// still come. Checked live on the owner's Mac.
+// still come. E-APPSIGN.W4: the terminal windows (terminal/host.ts over node-pty, terminal/pty.ts), each
+// with its own preload and page (app://terminal/), their channels answered only for their own frame; a
+// clicked link by the link rule (terminal/links.ts) after a dialog. Checked live on the owner's Mac.
 
 import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, session, shell, type OpenDialogOptions, type WebContents } from 'electron';
 import { mkdirSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ASK_CHANNEL, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
-import { resolveAsset } from './assets.ts';
-import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions } from './window-options.ts';
+import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
+import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages, terminalWindowOptions } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts } from './handlers.ts';
 import { ALERT_BODY, ALERT_TITLE, testAlert } from './alert.ts';
@@ -29,12 +32,19 @@ import { readUnit, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
-import { Runs, type Confirm, type RunParts } from './run/run.ts';
+import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts';
+import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
+import { realSpawn } from './terminal/pty.ts';
+import { openClicked, pageRoots } from './terminal/links.ts';
+import { TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
 
 // Set by Forge's Vite plugin: the dev server's URL under electron-forge start (undefined in a
 // build), and the renderer's name, which names its build folder.
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;
+// E-APPSIGN.W4: the terminal window's renderer, likewise.
+declare const TERMINAL_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
+declare const TERMINAL_WINDOW_VITE_NAME: string;
 
 const SCHEME = 'app';
 
@@ -46,6 +56,9 @@ const devServer = devServerOf(app.isPackaged, typeof MAIN_WINDOW_VITE_DEV_SERVER
 const where = { packaged: app.isPackaged, ...(devServer === undefined ? {} : { devServer }) };
 const allowedPages = pages(where);
 const rendererRoot = path.join(__dirname, '..', 'renderer', MAIN_WINDOW_VITE_NAME);
+const termDevServer = devServerOf(app.isPackaged, typeof TERMINAL_WINDOW_VITE_DEV_SERVER_URL === 'string' ? TERMINAL_WINDOW_VITE_DEV_SERVER_URL : undefined);
+const termPages = terminalPages({ packaged: app.isPackaged, ...(termDevServer === undefined ? {} : { devServer: termDevServer }) });
+const terminalRoot = path.join(__dirname, '..', 'renderer', TERMINAL_WINDOW_VITE_NAME);
 
 /** Where a click on an alert or a keel:// link points the window; set before start, too (a link that launched the app). */
 const focus = new Focus();
@@ -80,11 +93,12 @@ const push = pusher(liveWindow);
 function serveApp(): void {
   protocol.handle(SCHEME, async (request) => {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
-    const hit = resolveAsset(request.url, rendererRoot);
+    const terminal = request.url.startsWith(TERMINAL_PREFIX);
+    const hit = terminal ? resolveAsset(request.url, terminalRoot, TERMINAL_PREFIX) : resolveAsset(request.url, rendererRoot);
     if (hit === null) return new Response(null, { status: 404 });
     try {
       const body = await readFile(hit.file);
-      return new Response(body, { status: 200, headers: { 'content-type': hit.type, 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' } });
+      return new Response(body, { status: 200, headers: { 'content-type': hit.type, 'content-security-policy': terminal ? TERMINAL_CSP : CSP, 'x-content-type-options': 'nosniff' } });
     } catch {
       return new Response(null, { status: 404 });
     }
@@ -214,6 +228,55 @@ const runs = new Runs(() => {
   void watcher?.kick();
 });
 
+/** W4: a link's dialog - the full address the browser will get, its site, and the address as written when it differs. */
+async function confirmLink(c: { address: string; site: string; written: string | null }): Promise<boolean> {
+  const w = BrowserWindow.getFocusedWindow() ?? liveWindow();
+  const options = {
+    type: 'question' as const,
+    buttons: ['Cancel', 'Open in browser'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: 'Open a link',
+    message: 'Open this address in your browser?',
+    detail: plain(`Address:\n${c.address}\n\nSite:\n${c.site}${c.written === null ? '' : `\n\nAs written:\n${c.written}`}`, 4000),
+  };
+  const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
+  return r.response === 1;
+}
+
+/** W4: the real pty, loaded on the first terminal (a missing native build says so in that window). */
+let spawner: SpawnPty | null = null;
+const terminals = new TerminalHost({
+  spawn: (file, args, o) => (spawner ??= realSpawn())(file, args, o),
+  shell: loginShell((() => {
+    try {
+      return userInfo().shell;
+    } catch {
+      return null;
+    }
+  })()),
+  env: {},
+  pages: termPages,
+  makeWindow: (title, closed) => {
+    const win = new BrowserWindow(terminalWindowOptions(path.join(__dirname, 'terminal_preload.cjs'), plain(title, 300)));
+    const contents = win.webContents;
+    // The page's own <title> never replaces the folder in the window's title; a shell's title sequence is not drawn.
+    win.on('page-title-updated', (event) => event.preventDefault());
+    win.on('closed', closed);
+    win.loadURL(termDevServer ?? TERMINAL_PAGE).catch((e: unknown) => {
+      if (win.isDestroyed()) return;
+      dialog.showErrorBox('Keel could not load its terminal', plain(e instanceof Error ? e.message : String(e), 500));
+    });
+    return {
+      contentsId: contents.id,
+      isDestroyed: () => win.isDestroyed() || contents.isDestroyed(),
+      send: (channel, value) => contents.send(channel, value),
+      focus: () => win.focus(),
+    };
+  },
+});
+
 function notify() {
   return testAlert(Notification.isSupported(), () => new Notification({ title: ALERT_TITLE, body: ALERT_BODY }));
 }
@@ -237,6 +300,8 @@ async function start(): Promise<void> {
   if (app.isPackaged) app.setAsDefaultProtocolClient('keel');
   const appDir = app.getPath('userData');
   const loginPath = await prepare(appDir, (toolDirs) => readLoginPath({ toolDirs }));
+  // The terminal's shell: his login PATH, the app's environment otherwise (Electron's own variables left out).
+  terminals.setEnv(shellEnv(process.env, loginPath.entries));
   const alerter = new Alerter({
     appDir,
     sink: alertSink(),
@@ -263,6 +328,21 @@ async function start(): Promise<void> {
       if (await reader.read()) push('waiting.changed');
     },
   });
+  // W4: a clicked link, from the app's text or a terminal, by the link rule; the dialog shows the address first.
+  const clicked = (link: unknown) =>
+    openClicked(link, {
+      roots: pageRoots(appDir),
+      confirm: confirmLink,
+      openExternal: async (url) => {
+        const sink = seams.openSink === null ? null : openFileSink(seams.openSink);
+        await (sink === null ? shell.openExternal(url) : sink(url));
+      },
+      focus: (url) => {
+        if (!openLink(url, focus)) return false;
+        pointed();
+        return true;
+      },
+    });
   // W2: what screen 3's reads need, for the project `view` lists; a string is why not.
   const unitParts = async (view: View): Promise<UnitParts | string> => {
     if (view.project === null) return 'no project is listed';
@@ -347,7 +427,28 @@ async function start(): Promise<void> {
     },
     stop: (project) => runs.stop(project, confirmRun),
     runs: () => ({ runs: runs.list(reader.view().project?.id ?? null) }),
+    // E-APPSIGN.W4: the app's terminal, in a folder the main part found; the window named an item or a project.
+    terminal: async (item, view) => {
+      const u = await unitParts(view);
+      if (typeof u === 'string') return { done: false, why: u };
+      const folder = await terminalFolder(item, u);
+      return typeof folder === 'string' ? terminals.open(folder) : { done: false, why: folder.why };
+    },
+    terminalProject: async (id) => {
+      if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
+      const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
+      return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path);
+    },
+    handoff: async (id) => {
+      const h = runs.handoff(id);
+      return h === null ? { done: false, why: 'no run of this project needs its line typed in a terminal' } : terminals.open(h.folder, h.line);
+    },
+    link: (link) => clicked(link),
   });
+  // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
+  ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));
+  ipcMain.on(TERM_SIZE, (event, value) => void terminals.size(event, value));
+  ipcMain.handle(TERM_LINK, async (event, url) => (terminals.allowed(event) ? clicked(url) : { done: false, why: 'refused' }));
   ipcMain.handle(ASK_CHANNEL, dispatcher(expected, handlers));
   started = true;
   openMain();
@@ -379,6 +480,8 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
     }
   });
+  // W4: quitting hangs up every terminal's shell, as closing its window does.
+  app.on('will-quit', () => terminals.closeAll());
   app.on('window-all-closed', () => {
     if (quitWhenAllClosed()) app.quit();
   });

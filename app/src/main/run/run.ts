@@ -550,3 +550,14 @@ export class Runs {
     return DONE;
   }
 }
+
+/**
+ * E-APPSIGN.W4: the folder the app's terminal opens in for `item` - its branch's folder as git worktree list
+ * gives it now (uncommitted changes allowed: he opens a terminal to look); or why none.
+ */
+export async function terminalFolder(item: Item, parts: Pick<RunParts, 'project' | 'git' | 'runOptions' | 'runner'>): Promise<string | { why: string }> {
+  const branch = item.branch;
+  if (branch === null) return { why: 'this item names no branch, so it has no folder' };
+  if (!keelBranch(branch)) return { why: `${branch} is not a branch name keel gives` };
+  return new Checks(parts as RunParts).folderOf(branch, true);
+}

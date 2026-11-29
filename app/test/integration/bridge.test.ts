@@ -39,6 +39,10 @@ function recorded() {
     'run.commit': h('run.commit'),
     'run.stop': h('run.stop'),
     'run.get': h('run.get'),
+    'terminal.open': h('terminal.open'),
+    'terminal.project': h('terminal.project'),
+    'terminal.handoff': h('terminal.handoff'),
+    'link.open': h('link.open'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -71,9 +75,13 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['run.commit', { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'chore: the roster gains a key, as I typed it' }],
   ['run.stop', { project: 'p00c0ffee' }],
   ['run.get', {}],
+  ['terminal.open', { item: 'result/E-APPSIGN.W4@0f1e2d3' }],
+  ['terminal.project', { project: 'p00c0ffee' }],
+  ['terminal.handoff', { project: 'p00c0ffee' }],
+  ['link.open', { link: 'https://example.com/a?b=c#d' }],
 ];
 
-test('the wire contract is locked: two channels, twenty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, twenty-five request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -98,6 +106,10 @@ test('the wire contract is locked: two channels, twenty-one request names with t
       'state.get': {},
       'unit.changes': { item: `item-id ${ITEM}` },
       'unit.get': { item: `item-id ${ITEM}` },
+      'terminal.open': { item: `item-id ${ITEM}` },
+      'terminal.project': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
       'waiting.get': {},
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
@@ -146,6 +158,14 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'run.waive-confirm', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: 'ok', code: '0123456789AB' } }, 'bad-slot:code'],
     [own, { name: 'run.accept', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', code: '0123456789ab --x' } }, 'bad-slot:code'],
     [own, { name: 'run.stop', args: { project: '/Users/owner/code' } }, 'bad-slot:project'],
+    // E-APPSIGN.W4: the terminal requests name an item or a project, never a folder or a line; a link has no control character.
+    [own, { name: 'terminal.open', args: { item: '/Users/owner/code' } }, 'bad-slot:item'],
+    [own, { name: 'terminal.open', args: { item: 'result/E-APPSIGN.W4@0f1e2d3', line: 'echo hi' } }, 'bad-args'],
+    [own, { name: 'terminal.project', args: { project: '/Users/owner/code' } }, 'bad-slot:project'],
+    [own, { name: 'terminal.handoff', args: { project: 'p00c0ffee', line: 'keel mr confirm' } }, 'bad-args'],
+    [own, { name: 'link.open', args: { link: 'https://example.com/\r\nx' } }, 'bad-slot:link'],
+    [own, { name: 'link.open', args: { link: '' } }, 'bad-slot:link'],
+    [own, { name: 'link.open', args: { link: 'x'.repeat(2049) } }, 'bad-slot:link'],
   ];
   for (const [event, call, refused] of cases) {
     assert.deepEqual(await ask(event, structuredClone(call)), { ok: false, refused }, refused);

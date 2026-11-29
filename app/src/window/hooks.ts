@@ -57,6 +57,10 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'projects.remove': 'Project removed from the list. Add brings it back.',
   'settings.choose': 'Saved: Keel uses the chosen file.',
   'settings.reset': 'Saved: Keel uses the one on the PATH.',
+  'terminal.open': "Opened Keel's terminal in the item's folder.",
+  'terminal.project': "Opened Keel's terminal in the project's main folder.",
+  'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
+  'link.open': 'Opened in your browser.',
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */

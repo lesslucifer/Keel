@@ -39,7 +39,7 @@ areas:
     file: app.yaml
     scope: >-
       the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); one work unit
-      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); UC-APP-6 comes with W4
+      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4)
   - area: UC-DSH
     file: dsh.yaml
     scope: >-

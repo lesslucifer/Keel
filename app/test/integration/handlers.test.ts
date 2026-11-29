@@ -32,7 +32,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as string[] };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as string[], terminals: [] as string[], links: [] as string[] };
   const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     appDir: path.join(dir, 'app-folder'),
@@ -53,6 +53,10 @@ function world(t: { after: (fn: () => void) => void }) {
     run: async (kind, item, _view, typed) => { seen.runs.push([kind, item.id, JSON.stringify(typed)]); return { done: true }; },
     stop: async (project) => { seen.stops.push(project); return { done: true }; },
     runs: () => ({ runs: [] }),
+    terminal: async (item) => { seen.terminals.push(`item:${item.id}`); return { done: true }; },
+    terminalProject: async (project) => { seen.terminals.push(`project:${project}`); return { done: true }; },
+    handoff: async (project) => { seen.terminals.push(`handoff:${project}`); return { done: true }; },
+    link: async (link) => { seen.links.push(link); return { done: true }; },
   };
   const ask = dispatcher(() => ({ contentsId: 1, pages: [PAGE] }), makeHandlers(parts));
   const call = (name: string, args: Record<string, string> = {}) => ask(own, { name, args });
@@ -448,4 +452,27 @@ test('W6 review round 3 (alerts.ts:152): waiting.get tells the shell which focus
   w.answers.view = view;
   await w.call('waiting.get');
   assert.deepEqual(seen, [4], 'only a focus the answer carried');
+});
+
+test('E-APPSIGN.W4: terminal.open opens only for an item the view lists now; terminal.project and terminal.handoff name a project; link.open hands the link to the link rule; none takes a path or a line', async (t) => {
+  const w = world(t);
+  const view = emptyView();
+  view.items = [item({ id: 'result/E-A.W1@0f1e2d3', kind: 'result', open: 'page', markable: false })];
+  w.answers.view = view;
+  assert.deepEqual(await w.call('terminal.open', { item: 'result/E-A.W1@0f1e2d3' }), { ok: true, value: { done: true } });
+  const gone = (await w.call('terminal.open', { item: 'result/E-A.W1@1111111' })) as { ok: true; value: { done: false; why: string } };
+  assert.equal(gone.value.done, false);
+  assert.deepEqual(await w.call('terminal.project', { project: 'p0a1b2c3d' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('terminal.handoff', { project: 'p0a1b2c3d' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('link.open', { link: 'https://example.com/a' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.terminals, ['item:result/E-A.W1@0f1e2d3', 'project:p0a1b2c3d', 'handoff:p0a1b2c3d']);
+  assert.deepEqual(w.seen.links, ['https://example.com/a']);
+  // A folder, a line, a control character: refused by the bridge, nothing ran.
+  assert.deepEqual(await w.call('terminal.open', { item: '/Users/x' }), { ok: false, refused: 'bad-slot:item' });
+  assert.deepEqual(await w.call('terminal.project', { project: '/tmp' }), { ok: false, refused: 'bad-slot:project' });
+  assert.deepEqual(await w.call('terminal.open', { item: 'result/E-A.W1@0f1e2d3', line: 'rm -rf ~' }), { ok: false, refused: 'bad-args' });
+  assert.deepEqual(await w.call('link.open', { link: 'https://example.com/\u0007' }), { ok: false, refused: 'bad-slot:link' });
+  assert.deepEqual(await w.call('link.open', { link: 'x'.repeat(2049) }), { ok: false, refused: 'bad-slot:link' });
+  assert.deepEqual(w.seen.terminals.length, 3);
+  assert.deepEqual(w.seen.links, ['https://example.com/a']);
 });

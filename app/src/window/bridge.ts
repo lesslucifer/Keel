@@ -32,6 +32,10 @@ export interface Args {
   'run.commit': { item: string; message: string };
   'run.stop': { project: string };
   'run.get': Record<string, never>;
+  'terminal.open': { item: string };
+  'terminal.project': { project: string };
+  'terminal.handoff': { project: string };
+  'link.open': { link: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */

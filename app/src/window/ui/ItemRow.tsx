@@ -83,6 +83,11 @@ export function ItemRow({ item, action, focused, onRead, runs = [] }: { item: It
           {shown ? 'Hide the question' : 'Show the question'}
         </Button>
       ) : null}
+      {item.branch !== null ? (
+        <Button disabled={busy} onClick={() => void run({ name: 'terminal.open', args: { item: item.id } })}>
+          Terminal
+        </Button>
+      ) : null}
       {item.markable && item.group !== 'sent' ? (
         <Button disabled={busy} onClick={() => void run({ name: 'item.mark', args: { item: item.id, sent: 'yes' } })}>
           Mark sent

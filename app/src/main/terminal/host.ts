@@ -1,0 +1,214 @@
+// The app's terminal windows (E-APPSIGN.W4; the owner's ruling of 2026-11-29, decisions 7 and 8): each a
+// window of its own holding one shell - the owner's login shell on his login PATH - in a folder the main
+// part checked (an item's worktree from git worktree list, or the project's main folder). The pseudo-
+// terminal is held here, behind an injected spawn (the real one is node-pty, terminal/pty.ts; keel check
+// installs nothing native, so its tests inject one). Only a terminal window's main frame on the terminal
+// page may send keystrokes, a size or a link, and only to its own shell: the main window, which draws
+// workers' text, is never one of them. A button's hand-off line is typed into the shell, never followed
+// by Return: it runs only when the owner presses it. Nothing here reads what the shell says.
+
+import { stat, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import type { Change } from '../../shared/contract.ts';
+import { TERM_COLS, TERM_EXIT, TERM_INPUT_CAP, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
+import { senderRefusal, type EventLike } from '../bridge.ts';
+
+/** The part of a pseudo-terminal the host uses (node-pty's IPty). */
+export interface PtyLike {
+  onData(cb: (data: string) => void): void;
+  onExit(cb: (code: number | null) => void): void;
+  write(data: string): void;
+  resize(cols: number, rows: number): void;
+  kill(signal?: string): void;
+}
+
+export type SpawnPty = (file: string, args: readonly string[], options: { cwd: string; env: Record<string, string>; cols: number; rows: number }) => PtyLike;
+
+/** A terminal window as the host sees it (Electron's BrowserWindow behind it). */
+export interface TermWindowLike {
+  readonly contentsId: number;
+  isDestroyed(): boolean;
+  send(channel: string, value: unknown): void;
+  focus(): void;
+}
+
+export interface HostParts {
+  spawn: SpawnPty;
+  /** The owner's login shell (absolute). */
+  shell: string;
+  /** The shell's environment: his login PATH in it (shellEnv). */
+  env: Record<string, string>;
+  /** A new terminal window, loading the terminal page; `closed` is called when it closes. */
+  makeWindow(title: string, closed: () => void): TermWindowLike;
+  /** The page(s) a terminal window may send from. */
+  pages: readonly string[];
+}
+
+/** The hand-off line's longest form (it is typed, so a longer one is refused). */
+export const TYPED_LINE_CAP = 8000;
+
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+interface Session {
+  win: TermWindowLike;
+  folder: string;
+  typed: string | null;
+  pty: PtyLike | null;
+  ended: boolean;
+}
+
+/** The environment a terminal's shell gets: the app's own, his login PATH, a terminal's TERM; Electron's own variables left out. */
+export function shellEnv(base: Readonly<Record<string, string | undefined>>, loginPath: readonly string[]): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(base)) {
+    if (v === undefined || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
+    env[k] = v;
+  }
+  if (loginPath.length > 0) env.PATH = loginPath.join(':');
+  env.TERM = 'xterm-256color';
+  env.COLORTERM = 'truecolor';
+  env.TERM_PROGRAM = 'Keel';
+  if (env.LANG === undefined || env.LANG === '') env.LANG = 'en_US.UTF-8';
+  return env;
+}
+
+/** The owner's login shell: the account's shell when it is an absolute path to a program, else /bin/zsh. */
+export function loginShell(accountShell: string | null | undefined): string {
+  return typeof accountShell === 'string' && path.isAbsolute(accountShell) && !CONTROL.test(accountShell) ? accountShell : '/bin/zsh';
+}
+
+/** Why `folder` is not one a terminal opens in, or null: absolute, its own real path, a folder. */
+export async function folderRefusal(folder: string): Promise<string | null> {
+  if (typeof folder !== 'string' || !path.isAbsolute(folder) || CONTROL.test(folder)) return 'the folder has a name the app does not open a terminal in';
+  try {
+    const st = await stat(folder);
+    if (!st.isDirectory()) return `${folder} is not a folder`;
+    await realpath(folder);
+  } catch {
+    return `${folder} is not there`;
+  }
+  return null;
+}
+
+function inBounds(n: unknown, b: { min: number; max: number }): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= b.min && n <= b.max;
+}
+
+export class TerminalHost {
+  private readonly parts: HostParts & { env: Record<string, string> };
+  private readonly sessions = new Map<number, Session>();
+
+  constructor(parts: HostParts) {
+    this.parts = parts;
+  }
+
+  /** The shell's environment, once the login PATH is read (index.ts start). */
+  setEnv(env: Record<string, string>): void {
+    this.parts.env = env;
+  }
+
+  /** How many terminal windows are open. */
+  count(): number {
+    return this.sessions.size;
+  }
+
+  /**
+   * Open a terminal window in `folder` (checked here again). `typed`: a button's checked line, typed into
+   * the shell once it first speaks, never followed by Return. The shell starts when the page sends its size.
+   */
+  async open(folder: string, typed: string | null = null): Promise<Change> {
+    const why = await folderRefusal(folder);
+    if (why !== null) return { done: false, why };
+    if (typed !== null && (typed === '' || typed.length > TYPED_LINE_CAP || CONTROL.test(typed))) return { done: false, why: 'that line cannot be typed into a terminal (empty, too long, or a control character in it)' };
+    let id = -1;
+    const win = this.parts.makeWindow(`Terminal — ${folder}`, () => this.closed(id));
+    id = win.contentsId;
+    this.sessions.set(id, { win, folder, typed, pty: null, ended: false });
+    return { done: true };
+  }
+
+  /** The session `event` may act on: a terminal window's own main frame on the terminal page; else null. */
+  private sessionOf(event: EventLike): Session | null {
+    const s = this.sessions.get(event.sender.id);
+    if (s === undefined || s.win.isDestroyed()) return null;
+    return senderRefusal(event, { contentsId: s.win.contentsId, pages: this.parts.pages }) === null ? s : null;
+  }
+
+  /** Keystrokes from a terminal page, to its own shell only; false (nothing written) for any other sender or value. */
+  input(event: EventLike, data: unknown): boolean {
+    const s = this.sessionOf(event);
+    if (s === null || s.pty === null || s.ended) return false;
+    if (typeof data !== 'string' || data === '' || data.length > TERM_INPUT_CAP) return false;
+    s.pty.write(data);
+    return true;
+  }
+
+  /** The page's size: the first one starts the shell, the next ones resize it. False for any other sender or value. */
+  size(event: EventLike, value: unknown): boolean {
+    const s = this.sessionOf(event);
+    if (s === null || s.ended) return false;
+    if (typeof value !== 'object' || value === null) return false;
+    const { cols, rows } = value as { cols?: unknown; rows?: unknown };
+    if (!inBounds(cols, TERM_COLS) || !inBounds(rows, TERM_ROWS)) return false;
+    if (s.pty !== null) {
+      s.pty.resize(cols, rows);
+      return true;
+    }
+    this.startShell(s, cols, rows);
+    return true;
+  }
+
+  /** Whether `event` is a terminal page allowed to ask (its link clicks). */
+  allowed(event: EventLike): boolean {
+    return this.sessionOf(event) !== null;
+  }
+
+  private startShell(s: Session, cols: number, rows: number): void {
+    let pty: PtyLike;
+    try {
+      pty = this.parts.spawn(this.parts.shell, ['-l'], { cwd: s.folder, env: this.parts.env, cols, rows });
+    } catch (e) {
+      s.ended = true;
+      this.send(s, TERM_OUTPUT, `\r\nKeel could not start ${this.parts.shell}: ${e instanceof Error ? e.message : String(e)}\r\n`);
+      this.send(s, TERM_EXIT, null);
+      return;
+    }
+    s.pty = pty;
+    let first = true;
+    pty.onData((data) => {
+      this.send(s, TERM_OUTPUT, data);
+      if (first) {
+        first = false;
+        // Typed once the shell first speaks, so its line editor has it; no Return: the owner presses it.
+        if (s.typed !== null && !s.ended) pty.write(s.typed);
+      }
+    });
+    pty.onExit((code) => {
+      s.ended = true;
+      this.send(s, TERM_EXIT, typeof code === 'number' ? code : null);
+    });
+  }
+
+  private send(s: Session, channel: string, value: unknown): void {
+    if (!s.win.isDestroyed()) s.win.send(channel, value);
+  }
+
+  /** A terminal window closed: its shell is hung up. */
+  closed(id: number): void {
+    const s = this.sessions.get(id);
+    if (s === undefined) return;
+    this.sessions.delete(id);
+    if (s.pty !== null && !s.ended) {
+      try {
+        s.pty.kill('SIGHUP');
+      } catch {
+        // Already gone.
+      }
+    }
+  }
+
+  /** Quitting: every shell hung up. */
+  closeAll(): void {
+    for (const id of [...this.sessions.keys()]) this.closed(id);
+  }
+}
