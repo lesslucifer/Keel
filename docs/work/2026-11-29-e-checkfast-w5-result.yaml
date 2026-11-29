@@ -1,0 +1,33 @@
+artifact: wu-result
+status: ready
+id: E-CHECKFAST.W5
+epic: E-CHECKFAST
+title: "E-CHECKFAST.W5 result: faster app tests"
+date: "2026-11-29"
+page: 2026-11-29-e-checkfast-w5-result.html
+outcome: >-
+  Delivered: options A, C, D, E built as planned (test setup only). Counted the same way as W1's counting run, the
+  app's tests start 1,178 git programs per run, down from 2,183; doc-roles' history test makes 9 keel runs, down from
+  314. Every test and every assert kept; the suite green.
+deviations: >-
+  The plan's re-timing of the app stage (W1's queue) is replaced by counts, by the owner's ruling of 2026-11-29:
+  per-WU gains are proven by counts; one wall-time measurement at the epic's end, in the owner's shell.
+evidence:
+  commits:
+    - "0e3daff3 A and C: git-facts and open build their repository once per file, copy per test (fs.ts copied())"
+    - "1f6c16d6 D: doc-roles history test, one cat-file --batch, one unbatched keel run, four one-file runs, shallow skip"
+    - "b33dc27b E: e2e-world asserts on the view just read; two unused watchdog ticks dropped"
+  counts: >-
+    Method as W1's count report (32af4975, docs/work/e-checkfast-timings/2026-11-29-1451-w1-count.json): fs.ts
+    sh()'s GIT_CONFIG_GLOBAL pointed at a config with trace2.eventTarget (a temporary edit, restored), each app test
+    file in its own process, git processes = trace2 start events. Before -> after: git-facts 1133 -> 607; open
+    292 -> 122; doc-roles 311 -> 2 traced plus 1 untraced (the cat-file --batch is spawned with its own env), so 3;
+    items-flow 243 -> 243; every other file unchanged; all app files 2183 -> 1178. e2e-world 0 -> 0 in both (its
+    git runs do not go through fs.ts sh()). keel doc-roles runs in the history test, from the code: 4 batched + 310
+    alone = 314 -> 4 batched + 1 unbatched + 4 alone = 9.
+  green-runs: >-
+    Untimed: full app suite 450 tests, 449 pass, 1 skipped (fs.watch, sandbox), 0 fail; keel lint exit 0; keel check
+    green (rust 532 passed). Each counting run file exit 0.
+  timing-note: "The epic-end timing, in the owner's shell, measures wall time; this WU proves its gain by counts."
+distillation: "nothing citable: the counts are in this report; DEC-80's numbers are distilled at the epic close."
+follow-ups: "The wall time of the app stage: the E-CHECKFAST epic-end timing. A11's remaining items: backlog A11."
