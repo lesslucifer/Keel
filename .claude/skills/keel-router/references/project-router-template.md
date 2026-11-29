@@ -34,7 +34,8 @@ disagrees with this file, they win — fix this file.
 | Plans, code, tests, results, distillation, `keel notes write`, `keel preflight`, `keel verify-dod`, the keel-code-review skill | worker |
 | Independent read-only review of what no gate reviews; reading CI runs and git state | router (strongest-model subagent) |
 | `keel mr commit` / `keel mr confirm` | **owner only** — the router stages, never runs |
-| `git merge --no-ff`, `git push`, tags, `<CI dispatch, secret uploads>` | owner |
+| sign-offs (`keel mr confirm` / `keel mr commit`), tags, `<CI dispatch, secret uploads>` | owner |
+| merges and pushes after the owner's sign-off on the exact tip (`<launcher> merge` / `sync` / `push`) | router |
 
 ## Sign-off sequences
 Default per the keel-workflow skill; exact owner commands in the keel-router skill's `references/commands.md`. Record only where this project differs:

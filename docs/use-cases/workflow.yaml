@@ -84,7 +84,8 @@ areas:
           fast-forward or `--no-verify` merge turns the epic red (`7·walk·<id>`). Only a `walk_waivers` entry with a
           non-blank reason, on the epic tip's cr note, overrides one seam. The epic tip itself is covered by the epic's
           own checks, not walked. A merged WU whose own review is WAIVED (UC-REV-2) passes its seam, and the epic prints
-          `WAIVED 7·walk [wu <sha>] 3·review: <reason>`. A push of an epic branch skips plain commits already on main,
+          `WAIVED 7·walk [wu <sha>] 3·review: <reason>`; the first work unit of a one-part epic (UC-REV-4) passes its
+          seam with no review note and the epic prints why. A push of an epic branch skips plain commits already on main,
           and judges a tip carrying epic-range notes the same way.
       - id: UC-GATE-4
         title: "keel check proves trees"
@@ -365,3 +366,22 @@ areas:
           names the recorded round it answers, and a fix-PASS written over the owner's waiver prints that it stands on a
           waiver and names the way on. The schedule counts only the branch's own line, and keeps the tip's own entry: a
           re-run on the same commit is the same round.
+      - id: UC-REV-4
+        title: "a one-part epic's work unit needs no review of its own"
+        expected: >-
+          An epic is one-part (E-ROUTERMERGE) when, of the data files under `docs.root` it added since it left main,
+          exactly one is an epic plan, and that one is ready, `artifact: [epic-plan, wu-plan]`, under the epic's id
+          (`epic/<id>`; a plain epic plan beside it, or a plan only on the WU branch, makes nothing one-part). Its first work unit's
+          merge gate (`keel verify-dod wu`, the merge hook, `keel mr confirm wu`) needs no `cr/v1` note: it prints
+          `WAIVED 3·review: not required - one-part epic (<plan>): the epic review covers this work unit (UC-REV-4)`,
+          and the `dod/v1` receipt records `review: "ONE-PART"` and the reason. A cr note present is judged as any
+          other. The epic walk and an epic branch's push apply the same rule at the seam, from the seam's first parent
+          and the epic's own base (so it holds after the epic is on main); the epic's id comes from the epic's branch
+          name, else from the merge's subject (`... into epic/<id>`), and with no id nothing is exempt. A second work unit merged into that epic, a
+          plain epic's work unit (`artifact: epic-plan`), a draft and another epic's plan still need their review. The
+          epic review against main still runs. A one-part epic combines its plans into one doc and its results into
+          one. Tests: `tests/suite/verify_dod/one_part.rs`; `src/one_part.rs` unit tests; the merge of a one-part epic into main and its push in `tests/suite/router/e2e.rs`.
+        failure: >-
+          a work unit of a plain or two-part epic merging with no review; a one-part exemption read from anything but
+          the epic branch's committed plan; a failing cr note passed because the epic is one-part.
+

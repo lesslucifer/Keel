@@ -100,6 +100,9 @@ use-cases:
   - id: UC-REV-3
     title: "the review follows its level's schedule"
     file: workflow.yaml
+  - id: UC-REV-4
+    title: "a one-part epic's work unit needs no review of its own"
+    file: workflow.yaml
   - id: UC-ROUTE-1
     title: "the router coordinates, the owner acts"
     file: router.yaml
@@ -120,6 +123,9 @@ use-cases:
     file: router.yaml
   - id: UC-ROUTE-8
     title: "the router tells the app what only it knows"
+    file: router.yaml
+  - id: UC-ROUTE-9
+    title: "after the owner's sign-off, the router merges and pushes"
     file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"

@@ -5,6 +5,7 @@ mod back_merge;
 mod doc_note;
 mod gate;
 mod levels;
+mod one_part;
 mod schedule;
 mod short_hash;
 mod surface;

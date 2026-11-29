@@ -228,12 +228,12 @@ export function realGit(): string {
   return real;
 }
 
-/** Real git run by the test to set repos up: no user or system config, no hooks, no signing. */
+/** Real git run by the test to set repos up: no user or system config, no hooks, no signing. Its output may be large (rev-list --all --objects of this repository passed 1 MiB, E-APPSIGN.W4). */
 export function sh(git: string, cwd: string, args: string[]): string {
   return execFileSync(
     git,
     ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args],
-    { cwd, encoding: 'utf8', env: { PATH: `${path.dirname(git)}:/usr/bin:/bin`, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'C' } },
+    { cwd, encoding: 'utf8', maxBuffer: 1 << 30, env: { PATH: `${path.dirname(git)}:/usr/bin:/bin`, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'C' } },
   );
 }
 
