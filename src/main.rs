@@ -7,6 +7,7 @@ mod notes;
 mod notes_docs;
 mod notes_read;
 mod notes_shapes;
+mod one_part;
 mod review;
 mod verify_doc;
 mod verify_doc_data;

@@ -51,6 +51,8 @@ struct Report {
     review_waiver: Option<String>,
     /// The tip's cr note as checks 3-5 read it, for check 8's waiver binding (read once).
     tip_cr: Option<CrNote>,
+    /// UC-REV-4: a WU merging into a one-part epic - the plan that makes it one, so no review of its own.
+    one_part: Option<String>,
     /// Notes already read from the tip (kind, as `notes::raw` gave it): check 1 reads them from here.
     seen: Vec<(&'static str, Result<Option<String>, String>)>,
 }
@@ -70,7 +72,20 @@ fn open(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str) ->
     let base = git(repo, &["merge-base", target, &tip], &[])?;
     let names = notes::names(repo, &base, &tip, &[])?;
     let exempt = notes::exempt(repo, cfg, &base, &tip, &names)?;
-    let r = Report { level, tip_ref: tip_ref.into(), tip, base, exempt, failures: vec![], waived: vec![], review_waiver: None, tip_cr: None, seen: vec![] };
+    let one_part = if level == Level::Wu { crate::one_part::exemption(repo, cfg, target)? } else { None };
+    let r = Report {
+        level,
+        tip_ref: tip_ref.into(),
+        tip,
+        base,
+        exempt,
+        failures: vec![],
+        waived: vec![],
+        review_waiver: None,
+        tip_cr: None,
+        one_part,
+        seen: vec![],
+    };
     Ok((r, names))
 }
 
@@ -121,7 +136,13 @@ fn check_tip(repo: &Path, cfg: &Config, r: &mut Report, names: &[String], full: 
     let review = full && own_review && matches!(r.level, Level::Wu | Level::Epic);
     let docs = notes::doc_paths(repo, cfg, &r.base, &r.tip, names)?;
     let test = read::<TestNote>(repo, r, "test", true);
-    let cr = if review { read::<CrNote>(repo, r, "cr", true) } else { None };
+    // UC-REV-4: a one-part epic's WU needs no cr note; one present is judged as any other.
+    let cr = if review { read::<CrNote>(repo, r, "cr", r.one_part.is_none()) } else { None };
+    if review && cr.is_none() {
+        if let Some(plan) = &r.one_part {
+            r.waived.push(format!("3·review: not required - one-part epic ({plan}): the epic review covers this work unit (UC-REV-4)"));
+        }
+    }
     let doc = if full { read::<DocNote>(repo, r, "doc", r.level != Level::Commit || !docs.is_empty()) } else { None };
 
     // 2·manifest: the level's layer, and every note bound to this very commit.
@@ -381,8 +402,15 @@ fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, gua
             diff_hash,
             report: attested.as_ref().map(|(r, _)| r.clone()),
             report_hash: attested.map(|(_, h)| h),
-            review: r.review_waiver.is_some().then(|| "WAIVED".into()),
-            waiver: r.review_waiver.clone(),
+            review: match (&r.review_waiver, &r.one_part, &r.tip_cr) {
+                (Some(_), ..) => Some("WAIVED".into()),
+                (None, Some(_), None) => Some("ONE-PART".into()),
+                _ => None,
+            },
+            waiver: r
+                .review_waiver
+                .clone()
+                .or_else(|| r.one_part.as_ref().filter(|_| r.tip_cr.is_none()).map(|p| format!("one-part epic ({p}): the epic review covers this work unit"))),
         };
         notes::store(repo, "dod", &r.tip, &note)?;
     }
