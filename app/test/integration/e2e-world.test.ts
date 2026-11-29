@@ -43,23 +43,25 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
     return v;
   };
   /** The list as the walk checks it on screen: group, title, work unit, worker. */
-  const list = async () => (await read()).items.map((i) => [i.group, i.title, i.wu, i.worker]);
+  const rows = (v: View) => v.items.map((i) => [i.group, i.title, i.wu, i.worker]);
+  const list = async () => rows(await read());
   const item = async (title: string) => (await read()).items.find((i) => i.title === title) as Item;
   const alerts = () => sinkLines(w.alertSink).map(({ title, subtitle, body, wu }) => ({ title, subtitle, body, wu }));
   const building = ['not-yours', 'Building', WORKER_UNIT.wu, WORKER_UNIT.worker];
 
   // 1. The project listed, the router not started: nothing waits, no router run.
-  assert.deepEqual(await list(), []);
-  assert.equal((await read()).router.run, null);
+  let v = await read();
+  assert.deepEqual(rows(v), []);
+  assert.equal(v.router.run, null);
 
   // 2. The router starts and stages building on E-A.W2; one watchdog tick writes the busy worker and the heartbeat.
   w.routerApp('start', ROUTER);
   w.routerApp('stage', WORKER_UNIT.wu, 'building');
   assert.match(w.tick(), new RegExp(`^${WORKER_UNIT.worker}: busy · quiet \\? · ${WORKER_UNIT.branch} · `, 'm'));
-  let v = await read();
+  v = await read();
   assert.deepEqual(v.router.values[`worker/${WORKER_UNIT.worker}`], { state: 'busy', session: WORKER_UNIT.session, branch: WORKER_UNIT.branch, tip: w.tip(WORKER_UNIT.branch).slice(0, 7), dirty: 0 });
   assert.deepEqual(v.router.values.router, { name: ROUTER, state: 'busy', workers: 1 });
-  assert.deepEqual(await list(), [building]);
+  assert.deepEqual(rows(v), [building]);
 
   // 3. Plan to read on E-A.W1, and the sender's message naming it: one alert line, the send itself failing (nothing listens).
   const planTip = w.tip(PLAN_UNIT.branch);
@@ -67,9 +69,10 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
   const sent = w.send(`wu: ${PLAN_UNIT.wu}\nPlan to read: ${PLAN_UNIT.wu}\nThe plan is committed.`);
   assert.notEqual(sent.code, 0, 'the send fails: nothing listens on the seam\'s port');
   assert.match(sent.stderr, /the desk alert was written \(n \d+\)/);
-  assert.deepEqual(await list(), [['yours', 'Plan to read', PLAN_UNIT.wu, null], building]);
+  v = await read();
+  assert.deepEqual(rows(v), [['yours', 'Plan to read', PLAN_UNIT.wu, null], building]);
   assert.deepEqual(alerts(), [{ title: `Plan to read: ${PLAN_UNIT.wu}`, subtitle: w.name, body: 'The plan is committed.', wu: PLAN_UNIT.wu }]);
-  assert.equal((await read()).alerts.at(-1)?.link, `keel://wu/${PLAN_UNIT.wu}`);
+  assert.equal(v.alerts.at(-1)?.link, `keel://wu/${PLAN_UNIT.wu}`);
 
   // 4. The plan's working page edited, then Open: one file URL under the app folder, holding the committed bytes.
   w.editPlanPage(EDITED_HTML);
@@ -91,7 +94,6 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
   assert.equal(alerts().length, 1);
 
   // 6. (A second launch is Electron's: the walk alone checks it.) 7. Plan approved: the plan leaves.
-  w.tick();
   w.routerApp('stage', PLAN_UNIT.wu, 'plan-approved', planTip.slice(0, 7));
   assert.deepEqual(await list(), [building]);
 
@@ -104,7 +106,6 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
   assert.deepEqual(await list(), [building]);
 
   // 9. A question, by the sender (one more alert line, no work unit); its text shown; then the router deletes it.
-  w.tick();
   const asked = w.send(`question: ${QUESTION.name}\n${QUESTION.headline}\n${QUESTION.lines[0]}`);
   assert.match(asked.stderr, /the desk alert was written \(n \d+\)/);
   const question = await item('Question from the router');
@@ -120,7 +121,7 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
   w.routerApp('start', ROUTER);
   v = await read();
   assert.deepEqual(v.router.values, {});
-  assert.deepEqual(await list(), [['yours', 'Main not pushed', null, null]]);
+  assert.deepEqual(rows(v), [['yours', 'Main not pushed', null, null]]);
   assert.equal(alerts().length, 2, 'a new run alerts nothing again');
 
   // 11. Silence past the limit: not heard; one heartbeat: heard again.
