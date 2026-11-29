@@ -655,7 +655,11 @@ if [ "$mode" = worktree ]; then
     # every changed path and its content: the tracked diff against HEAD, then each untracked file's blob.
     # Each stage is checked on its own (sh has no pipefail): a failure refuses, never hashes partial output.
     # An untracked nested repository (a "dir/" entry) has no blob to bind: it refuses, not overridable.
-    dd=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" diff HEAD --binary --no-ext-diff --no-textconv) || die "cannot read the diff of $wt"
+    # streamed into shasum, never held in the shell; git's status comes back on fd 3 beside the digest
+    dd=$( { { git -c core.fsmonitor=false --no-optional-locks -C "$wt" diff HEAD --binary --no-ext-diff --no-textconv; echo "rc=$?" >&3; } \
+      | shasum -a 256 | cut -c1-64; } 3>&1) || die "cannot read the diff of $wt"
+    case "$dd" in *rc=0*) dd=$(printf '%s\n' "$dd" | grep '^[0-9a-f]\{64\}$') || die "cannot read the diff of $wt";;
+      *) die "cannot read the diff of $wt";; esac
     # the list C-quoted (core.quotePath), its status checked; then the blobs in the same order, -z for the real
     # names, and as many blobs as entries, so a failed or short second listing refuses too
     lo=$(git -c core.fsmonitor=false -c core.quotePath=true --no-optional-locks -C "$wt" ls-files -o --exclude-standard) || die "cannot read the untracked files of $wt"
@@ -665,7 +669,7 @@ if [ "$mode" = worktree ]; then
       hb=$(git -c core.fsmonitor=false --no-optional-locks -C "$wt" ls-files -o --exclude-standard -z | xargs -0 git -C "$wt" hash-object --no-filters --) || die "cannot read the untracked files of $wt (git hash-object failed)"
       [ "$(printf '%s\n' "$hb" | grep -c .)" = "$(printf '%s\n' "$lo" | grep -c .)" ] || die "cannot read the untracked files of $wt (the listing changed)"
     fi
-    dd=$(printf '%s' "$dd" | shasum -a 256) du=$(printf '%s\n%s' "$lo" "$hb" | shasum -a 256)
+    du=$(printf '%s\n%s' "$lo" "$hb" | shasum -a 256)
     bind="$bind
 dirty $st
 diff $dd

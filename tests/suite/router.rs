@@ -6450,6 +6450,28 @@ fn a_dirty_worktree_whose_content_cannot_be_bound_refuses_with_no_override() {
     assert!(!ok && sub.join("work.txt").exists(), "{out}");
     std::fs::remove_dir_all(&sub).unwrap();
 
+    // (3) a tracked diff git cannot read refuses; a large tracked change still binds by its content
+    std::fs::write(p.join("big.txt"), "a".repeat(4 << 20)).unwrap();
+    git(&p, &["add", "big.txt"]);
+    git(&p, &["commit", "-q", "-m", "big"]);
+    let mut big = "a".repeat(4 << 20);
+    big.push('b');
+    std::fs::write(p.join("big.txt"), &big).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    let code = code_of(&out).expect(&out);
+    assert!(!ok);
+    big.push('c');
+    std::fs::write(p.join("big.txt"), &big).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b, "--override", &code, "dirty-not-needed", "unmerged-landed", "unmerged-unowned"]);
+    assert!(!ok && out.contains("is stale") && p.join(".git").exists(), "{out}");
+    let blob = String::from_utf8(git(&p, &["rev-parse", "HEAD:big.txt"]).stdout).unwrap();
+    let common = String::from_utf8(git(&p, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).stdout).unwrap();
+    let obj = PathBuf::from(common.trim()).join("objects").join(&blob[..2]).join(&blob.trim()[2..]);
+    std::fs::remove_file(&obj).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    assert!(!ok && out.contains("cannot read the diff") && code_of(&out).is_none() && p.join(".git").exists(), "{out}");
+    git(&p, &["reset", "-q", "--hard", "HEAD~1"]);
+
     // (2) an untracked file git cannot hash: the failure refuses, it is never hashed as empty
     let f = p.join("locked.txt");
     std::fs::write(&f, "x\n").unwrap();
