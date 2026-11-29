@@ -1,4 +1,4 @@
-artifact: [epic-plan, wu-plan]
+artifact: epic-plan
 status: ready
 id: E-WTCLEAN
 title: The router removes closed worktrees without the archive check
@@ -8,24 +8,29 @@ intent: >-
   The router cannot remove a closed worktree whose git-ignored docs/.archive/ holds files: the launcher refuses with
   "copy them out first", and the router rules tell a worker to copy the archive to the main checkout before each
   removal. Three merged worktrees (Keel-E-CRLEVEL, Keel-E-WSANDBOX, Keel-E-WSCFG) sit refused today, although the
-  watchdog's Close block tells the router to remove them. The owner ruled on 2026-11-29 that the router removes closed
-  worktrees and worker sessions without restriction, that the archive check is wrong, and that archived docs can be
-  thrown away after an epic closes. This epic drops the check and every rule line that asks for the copy.
+  watchdog's Close block tells the router to remove them. The owner ruled on 2026-11-29 that the archive check is
+  wrong and archived docs can be thrown away after an epic closes (W1). The owner's comment of the same day refines
+  the rest: a router session running in the worktree, uncommitted work and an unmerged branch are cases where the
+  router does not stop or remove, but that is the router's judgment, not enforced logic; it may still stop a session
+  and remove a worktree once it has made sure that is harmless (a closed session that is stuck, a worktree merged to
+  main but never removed), and it asks the owner when it cannot decide (W2).
 owner-changes:
   - {when: "A merged worktree holds archived docs", today: "The router's removal is refused: copy them out first", after: "The router removes it; the archived docs go with it"}
   - {when: "An epic closes", today: "A worker copies the archive to the main checkout and compares it", after: "No copy, no compare"}
   - {when: "The watchdog lists merged worktrees to clean up", today: "Three stay refused and are listed again every 5 minutes", after: "The router removes each one; the line goes away"}
-  - {when: "A worktree has unsaved or unmerged work, or a live session", today: "Refused", after: "Still refused (the loss guards stay, unless you rule otherwise)"}
+  - {when: "A worktree has a router running in it, uncommitted work or an unmerged branch, or its session is stuck", today: "The launcher refuses; only you can act", after: "The router leaves it by rule, acts only once it has made sure it is harmless, and asks you when it cannot decide"}
 use-cases:
-  - "UC-ROUTE-5, amended: worktree remove takes a clean, merged worktree with no session in it, and its git-ignored files (docs/.archive/ included) go with it."
+  - "UC-ROUTE-5, amended: worktree remove takes a clean, merged worktree with no session in it, and its git-ignored files (docs/.archive/ included) go with it (W1); how the router gets past a refusal it judged harmless, as the owner rules (W2)."
+  - "UC-ROUTE-6, amended only if the owner picks a new launcher shape (W2, open question 1): the router guard admits it."
 expected:
   - "`scripts/router-worker.sh worktree remove <branch>` on a clean, merged worktree with no session prints REMOVED although its docs/.archive/ holds files; the worktree and its archive are gone, the branch stays."
-  - "Every other refusal of worktree remove, stop and prune behaves as today, each still covered by its test."
   - "No rule file tells the router or a worker to copy docs/.archive/ out, to the main checkout or anywhere (git grep over skills/, .claude/skills/, templates/, AGENTS.md finds none)."
+  - "The router rules (keel-router SKILL.md and commands.md, project-router SKILL.md) name the three cases the router does not stop or remove in (a router running in the worktree, uncommitted work, an unmerged branch), the check it makes before acting anyway, and that it asks the owner when it cannot decide."
+  - "The router can stop a stuck session of a closed worker and remove a merged worktree it judged harmless, through the mechanism the owner picks (open question 1); the main and router checkouts and the security checks stay enforced unless the owner rules otherwise."
   - "skills/ and .claude/skills/ stay byte-identical for every file this epic touches."
-  - "After the merge, the router removes Keel-E-CRLEVEL, Keel-E-WSANDBOX and Keel-E-WSCFG with worktree remove, and the watchdog's Close block no longer lists them."
+  - "After W1's merge, the router removes Keel-E-CRLEVEL, Keel-E-WSANDBOX and Keel-E-WSCFG with worktree remove, and the watchdog's Close block no longer lists them."
 non-goals:
-  - "Dropping any loss guard or security check (open points 1 - 3; each stays unless the owner rules otherwise)."
+  - "Lifting the security checks or the main and router checkout refusals (open questions 2 and 3)."
   - "A remove that also stops the worker in one command."
   - "Where the merge check reads an epic's result page (backlog B13 owns that)."
   - "Keeping archived docs anywhere after an epic closes."
@@ -36,43 +41,42 @@ wu-summaries:
       around (a merged worktree with archived docs is removed); drop the copy-out and compare lines from the router
       rules in skills/ and .claude/skills/ (commands.md, brief-skeleton.md, keel-router SKILL.md, project-router
       SKILL.md); amend DEC-46 point 5 and UC-ROUTE-5. One owner keel mr commit signs the rule-bearing files.
-    wu-maps-to: "The owner's ruling of 2026-11-29 (closed worktrees and sessions are cleaned up without restriction; archived docs can be thrown away); UC-ROUTE-5 (amended)."
+    wu-maps-to: "The owner's ruling of 2026-11-29 (the archive check is wrong; archived docs can be thrown away); UC-ROUTE-5 (amended)."
     wu-expected: >-
-      Integration: worktree remove on a merged, clean, session-free worktree with docs/.archive files prints REMOVED
-      and the archive is gone; the session, uncommitted, unmerged, router's and main checkout refusals still hold.
-      E2E: the epic flow below.
+      Integration (tests/suite/router.rs, worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it):
+      with docs/.archive/plan.html present, the final remove prints exactly REMOVED, the archive is gone and the
+      branch resolves; every other refusal in that test stays. E2E: the epic flow's first half. Unit: none, one shell
+      line dropped and rule text.
     wu-deps: none
-requirement: >-
-  The launcher's worktree remove removes a clean worktree whose branch is merged into its base and in which no session
-  runs, whatever its git-ignored docs/.archive/ holds, and no router rule asks for docs/.archive/ to be copied out.
-maps-to: "E-WTCLEAN (one-part epic); the owner's ruling of 2026-11-29; UC-ROUTE-5 (amended)."
-test-plan:
-  unit: "none: the change drops one shell line and rule text; the launcher has no unit seam, and its behaviour is tested through the launcher."
-  integration: >-
-    tests/suite/router.rs, worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it: the archive block
-    (today lines 5185-5193, added by 172a4ca1) turned around - with docs/.archive/plan.html present (ignored), the
-    final worktree remove prints exactly "REMOVED path=<p> branch=wu/E-X/w1-a", the path and its archive are gone, the
-    branch resolves. Every other refusal in that test stays as is. Rename the test only if its name stops being true.
-  e2e: >-
-    One flow through the launcher with the fake claude CLI of tests/suite/router.rs, in a scratch repo, no network:
-    worktree add epic/E-X; spawn a worker in it; commit on epic/E-X; write docs/.archive/<x>-plan.html and .yaml
-    (ignored); merge epic/E-X into main with --no-ff; watchdog facts prints "Close:" with "worker <n> still runs -
-    stop <n>"; stop <n> prints STOPPED; watchdog facts now prints "worktree remove epic/E-X"; worktree remove epic/E-X
-    prints REMOVED; the worktree and its archive are gone, epic/E-X still resolves, and the next watchdog facts has no
-    Close line for it. Then, for real after the merge: the router removes the three refused worktrees.
+  - wu: E-WTCLEAN.W2
+    wu-summary: >-
+      The judgment rule from the owner's comment: the router rules name the three cases the router does not stop or
+      remove in, what it checks before acting anyway (the session is a closed worker's and stuck, the work is merged
+      into main or its base, nothing uncommitted is lost), and that it asks the owner when unsure. The launcher lets
+      a judged action through by the mechanism the owner picks (open question 1); DEC-46 point 5 and UC-ROUTE-5 (and
+      UC-ROUTE-6 and the router guard if a new shape is added) amended. Its WU plan is written after the owner rules.
+    wu-maps-to: "The owner's comment of 2026-11-29 on the plan (the cases are the router's judgment, not enforced logic; ask when unsure); UC-ROUTE-5 (amended), UC-ROUTE-6 if a shape is added."
+    wu-expected: >-
+      Integration: a stuck (busy) session of a merged worktree's worker is stopped, and a merged worktree the old
+      checks refused is removed, through the picked mechanism; the main and router checkouts and the security checks
+      still refuse. The router rule text says when to act and when to ask. E2E: the epic flow's second half.
+    wu-deps: [E-WTCLEAN.W1]
 e2e-plan: >-
-  The test-plan's e2e flow (a merged epic worktree with archived docs: watchdog Close line, stop, worktree remove,
-  REMOVED, branch kept, Close line gone), run by cargo test; then the router's real removal of Keel-E-CRLEVEL,
-  Keel-E-WSANDBOX and Keel-E-WSCFG after the merge, each REMOVED line reported raw. No waiver.
+  One flow through the launcher with the fake claude CLI of tests/suite/router.rs, in a scratch repo, no network.
+  W1: worktree add epic/E-X; spawn a worker; commit; write docs/.archive/<x>-plan.html and .yaml (ignored); merge
+  epic/E-X into main with --no-ff; watchdog facts prints "stop <n>"; stop prints STOPPED; facts prints "worktree remove
+  epic/E-X"; worktree remove prints REMOVED; the worktree and its archive are gone, the branch resolves, and the next
+  facts has no Close line for it. W2: a merged worktree whose worker stays busy is stopped and removed through the
+  picked mechanism, and the same action on the main checkout is still refused. Then, for real after W1's merge, the
+  router removes the three refused worktrees and reports each REMOVED line raw. No waiver.
 distillation-plan:
-  - "docs/decisions/router.html, DEC-46 point 5: git-ignored files go with the worktree, docs/.archive/ included (owner, 2026-11-29); the archive check of E-ROUTER3.W8 is gone."
-  - "docs/use-cases/router.yaml, UC-ROUTE-5: the worktree remove sentence (today line 138) says the same."
+  - "docs/decisions/router.html, DEC-46 point 5: git-ignored files go with the worktree, docs/.archive/ included (owner, 2026-11-29); the archive check of E-ROUTER3.W8 is gone; the router's judgment rule and the picked mechanism (W2)."
+  - "docs/use-cases/router.yaml, UC-ROUTE-5: the worktree remove and stop sentences (today lines 135-139) say the same; UC-ROUTE-6 if a shape is added."
   - "docs/backlog/e-seed-v2.yaml, B13: one line - once a missing epic report turns check 8 red, the merge in the main checkout needs the result page there, since the epic close no longer copies the archive."
 open-questions:
-  - "Does worktree remove still refuse while a session runs in the worktree? Yes: removing the folder under a live session cuts a busy turn and strands an idle one; the router stops an idle worker first, which stop does without restriction."
-  - "Does it still refuse uncommitted changes, and a branch not merged into its base? Yes: uncommitted work exists nowhere else, and merged is what closed means; a closed worktree passes both."
-  - "Does stop still refuse a worker busy after about 30 seconds? Yes: a busy worker is not closed, and stop would cut its turn; any other state (idle, dead) is stopped at once, as today."
-  - "Do the security checks stay (the worktree's git link, the shared git dir, the router's and main checkout, background sessions of this repo only)? Yes: they guard the owner's machine and other checkouts, not a closed worktree's files."
+  - "How does the router get past a refusal once it has judged the action harmless? Open, the owner's call between: (A) the launcher drops the session, uncommitted, unmerged and busy-stop refusals and the router's rule alone decides (git worktree remove then needs --force for a dirty worktree, so DEC-46's never --force goes); (B) the launcher keeps them as refusals that print the reason, and a new explicit override shape (e.g. worktree remove <branch> --judged, stop <name> --judged) lets the router act after its check, the guard admitting the shape. No default: W2's plan waits for this ruling; W1 goes ahead."
+  - "Which refusals can the router get past? Proposed: a session in the worktree, uncommitted work, an unmerged branch and a busy stop; never the main checkout or the router's own checkout."
+  - "Do the security checks stay enforced (the worktree's git link, the shared git dir, background sessions of this repo only)? Yes: they guard the owner's machine and other checkouts from a rewritten git link, not a closed worktree's work, and the comment does not touch them."
   - "Does the epic close drop its copy of docs/.archive/ to the main checkout too? Yes, per the ruling; the merge check passes today without it (backlog B13), and B13's row gets a line so its fix decides where the page is read."
   - "Is it fine that the local app can no longer open a closed epic's result page once its worktree is gone? Yes: the ruling throws archived docs away; the app already says no page was found."
 details:
@@ -80,6 +84,26 @@ details:
     2026-11-29, verbatim: "The rule is: ROUTER should be able to remove / clean up closed worktrees / worker sessions
     without any restriction. An .archived files check is completely wrong. Please init an epic to drop that." Same day:
     archived docs (git-ignored docs/.archive/) can be thrown away after an epic closes; nothing needs to copy them out.
+  owner-comment: >-
+    2026-11-29, on the plan page (htmldoc comment 6b0b6b1b9f34851f0dfb2eb7, section decide, quoting "Still refuse
+    removal while a session runs in the worktree?"), verbatim: "maybe no-restriction is too overpower. The router
+    shouldn't force remove worktrees / stop sessions in these case: - there is a router running - there is staged work
+    - the worktree work is not merged. However, it shouldn't be en enforced logic. The router can still do it but after
+    a careful consideration that the removal is not harmful at all. They can stop sessions and remove the worktree.
+    (eg: sessions was closed but stuck, worktrees already merged to main but not deleted). If it can't decide, that's
+    time to ask human"
+  w1-tests:
+    unit: "none: the change drops one shell line and rule text; the launcher has no unit seam."
+    integration: >-
+      tests/suite/router.rs, worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it: the archive
+      block (today lines 5185-5193, added by 172a4ca1) turned around - with docs/.archive/plan.html present (ignored),
+      the final worktree remove prints exactly "REMOVED path=<p> branch=wu/E-X/w1-a", the path and its archive are
+      gone, the branch resolves. Every other refusal in that test stays until W2.
+  w2-files-likely: >-
+    scripts/router-worker.sh (stop, worktree remove), scripts/router-guard.jq and its tests if option B adds shapes,
+    tests/suite/router.rs, the router rule files listed under files (both copies), docs/decisions/router.html (DEC-46,
+    and the whitelist record if a shape is added), docs/use-cases/router.yaml (UC-ROUTE-5, UC-ROUTE-6). Fixed by its WU
+    plan after the owner rules on open question 1.
   base: "main 0c3434518dc222cdb8940fb4c214787366f29c87"
   checks:
     every-mode:
@@ -89,20 +113,20 @@ details:
       - {check: "branch is checked out in some worktree", at: "scripts/router-worker.sh:545-547", kind: "input check (nothing to remove)", recommend: "keep"}
       - {check: "not the router's own checkout", at: "scripts/router-worker.sh:548", kind: "loss guard", recommend: "keep"}
       - {check: "not the main checkout", at: "scripts/router-worker.sh:549", kind: "loss guard", recommend: "keep"}
-      - {check: "no listed session runs in or under the worktree; a session list it cannot read refuses", at: "scripts/router-worker.sh:550-553", kind: "loss guard (busy turn cut, idle session stranded)", recommend: "keep (open question 1)"}
-      - {check: "the worktree's .git links to this repository as git made it (linked_ok)", at: "scripts/router-worker.sh:554-555 (function :187-198)", kind: "security guard (a rewritten link runs a worker's config in the router's unsandboxed git)", recommend: "keep (open question 4)"}
-      - {check: "no uncommitted changes, untracked files included", at: "scripts/router-worker.sh:556-557", kind: "loss guard", recommend: "keep (open question 2)"}
-      - {check: "branch merged into its base (merge-base --is-ancestor); the branch is kept anyway", at: "scripts/router-worker.sh:558", kind: "loss guard / defines closed", recommend: "keep (open question 2)"}
+      - {check: "no listed session runs in or under the worktree; a session list it cannot read refuses", at: "scripts/router-worker.sh:550-553", kind: "loss guard (busy turn cut, idle session stranded)", recommend: "W2: the router's judgment per the owner's comment; mechanism by open question 1"}
+      - {check: "the worktree's .git links to this repository as git made it (linked_ok)", at: "scripts/router-worker.sh:554-555 (function :187-198)", kind: "security guard (a rewritten link runs a worker's config in the router's unsandboxed git)", recommend: "keep (open question 3)"}
+      - {check: "no uncommitted changes, untracked files included", at: "scripts/router-worker.sh:556-557", kind: "loss guard", recommend: "W2: the router's judgment per the owner's comment; mechanism by open question 1"}
+      - {check: "branch merged into its base (merge-base --is-ancestor); the branch is kept anyway", at: "scripts/router-worker.sh:558", kind: "loss guard / defines closed", recommend: "W2: the router's judgment per the owner's comment; mechanism by open question 1"}
       - {check: "docs/.archive/ is empty", at: "scripts/router-worker.sh:559 (172a4ca1, E-ROUTER3.W8)", kind: "restriction", recommend: "DROP (owner ruling)"}
-      - {check: "git worktree remove without --force (git refuses modified or untracked files, a locked worktree, submodules)", at: "scripts/router-worker.sh:560", kind: "loss guard (git's own)", recommend: "keep (DEC-46 point 5: never --force)"}
+      - {check: "git worktree remove without --force (git refuses modified or untracked files, a locked worktree, submodules)", at: "scripts/router-worker.sh:560", kind: "loss guard (git's own)", recommend: "keep (DEC-46 point 5: never --force), unless the owner picks option A of open question 1"}
       - {check: "pnpm home reclaim", at: "scripts/router-worker.sh:561, reclaim_pnpm :164-178", kind: "never refuses", recommend: "keep"}
     stop:
       - {check: "arguments and name shape", at: "scripts/router-worker.sh:496-498", kind: "input check", recommend: "keep"}
       - {check: "a session of the name is listed; a list it cannot read refuses", at: "scripts/router-worker.sh:499-500", kind: "input check (nothing to stop; prune clears what a gone one left)", recommend: "keep"}
       - {check: "exactly one session has the name", at: "scripts/router-worker.sh:501", kind: "loss guard (never stop the wrong session)", recommend: "keep"}
-      - {check: "the session is a background one", at: "scripts/router-worker.sh:506", kind: "loss guard (never the owner's or the router's interactive session)", recommend: "keep (open question 4)"}
-      - {check: "its cwd is one of this repository's worktrees", at: "scripts/router-worker.sh:507", kind: "loss guard (never another repository's session)", recommend: "keep (open question 4)"}
-      - {check: "busy: 60 looks 0.5s apart, then refused; left the list while busy refuses", at: "scripts/router-worker.sh:508-519", kind: "loss guard (claude stop cuts the turn)", recommend: "keep (open question 3)"}
+      - {check: "the session is a background one", at: "scripts/router-worker.sh:506", kind: "loss guard (never the owner's or the router's interactive session)", recommend: "keep (open question 3)"}
+      - {check: "its cwd is one of this repository's worktrees", at: "scripts/router-worker.sh:507", kind: "loss guard (never another repository's session)", recommend: "keep (open question 3)"}
+      - {check: "busy: 60 looks 0.5s apart, then refused; left the list while busy refuses", at: "scripts/router-worker.sh:508-519", kind: "loss guard (claude stop cuts the turn)", recommend: "W2: the router's judgment per the owner's comment (a stuck session); mechanism by open question 1"}
       - {check: "any other state (idle, dead) is stopped at once", at: "scripts/router-worker.sh:520-522", kind: "no restriction", recommend: "keep"}
     prune:
       - {check: "no argument", at: "scripts/router-worker.sh:682", kind: "input check", recommend: "keep"}
@@ -130,8 +154,8 @@ details:
     src/mr.rs:844 manual_review re-hashes an epic report from the checkout the gate runs in (report_hash :390-407
     reads repo.join(path) for an untracked page), so the merge in the main checkout reads docs/.archive/ there; a
     missing page returns Ok(None) and passes today (backlog B13, proposed). That is why the brief skeleton copied the
-    archive to the main checkout before the merge; open question 5.
+    archive to the main checkout before the merge; open question 4.
   app-note: >-
     app/src/main/open/open.ts:285 opens a closed epic's result page from docs/.archive/ in its branch's worktree;
-    after removal it answers "no epic-result page ... in docs/.archive" - accepted by the ruling (open question 6).
+    after removal it answers "no epic-result page ... in docs/.archive" - accepted by the ruling (open question 5).
   now-refused: "Keel-E-CRLEVEL, Keel-E-WSANDBOX, Keel-E-WSCFG (per the brief; the router confirms with worktree remove after the merge)."
