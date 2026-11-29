@@ -34,7 +34,11 @@ deviations: >-
   this walk passed steps 1-4 and failed step 5 (the pwd typed in Keel's terminal never ran, 30 s). Cause in the
   test's world: its HOME had no shell startup file, so macOS's zsh opened its new-user menu, which took the typed
   line as menu keys. The world now writes .zshrc, .bashrc and .bash_profile with a prompt, and the walk waits for
-  that prompt before it types; the twin checks the files. Why Sign off… showed nothing at W4's live check is still
+  that prompt before it types; the twin checks the files. The owner's second run (23:38) failed the same step on that wait,
+  and error-context.md showed the screen: zsh read /Users/nguyenvanluong/.zshenv and .zshrc (oh-my-zsh, then the
+  Powerlevel10k wizard) because his ZDOTDIR was inherited. The world now sets ZDOTDIR to its own HOME, step 5 saves
+  the terminal's screen to the results folder (terminal-screen.txt) when the prompt does not show, and the twin
+  checks the environment. Not run here: the router held app/ for the owner's install, so no keel check this round. Why Sign off… showed nothing at W4's live check is still
   not proven: the twin lands it through the main part, and the walk and the packaged live check test the dialog.
 evidence: >-
   Commits 9ad290dc (carry-over code) and a23b313f (epic test and twin), then this result. New: app/src/build/build-id.ts,

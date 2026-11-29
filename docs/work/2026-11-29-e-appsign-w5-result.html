@@ -22,7 +22,7 @@
     <h2>How you'll know it worked</h2>
     <ul>
       <li>Met: the keel-check twin passes.</li>
-      <li>Not yet: the Playwright walk. Your first run passed steps 1 to 4. Step 5 failed because the test's shell had no startup file, so zsh opened its new-user menu. That is fixed; please run <code>cd app && pnpm e2e</code> again.</li>
+      <li>Not yet: the Playwright walk. Your first run passed steps 1 to 4. Step 5 failed because the test's shell had no startup file, so zsh opened its new-user menu. Your second run showed why: your ZDOTDIR made zsh read your own setup, and Powerlevel10k's wizard took the keys. The test now sets ZDOTDIR to its own folder; please run <code>cd app && pnpm e2e</code> again.</li>
       <li>Not yet: your packaged live check, below.</li>
     </ul>
 

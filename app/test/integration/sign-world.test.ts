@@ -71,6 +71,10 @@ test('the epic walk\'s sign world through the main part: a task merged, a rule f
   // The terminal's shells start with a startup file and the walk's prompt in HOME (no zsh new-user menu).
   for (const f of ['.zshrc', '.bashrc', '.bash_profile']) assert.equal(readFileSync(path.join(w.root, f), 'utf8'), `PS1='${PROMPT}'\n`, f);
 
+  // The app's environment points zsh at the world's startup files, whatever ZDOTDIR the caller has (the owner's run).
+  const env = w.appEnv({ ZDOTDIR: '/Users/someone', HOME: '/Users/someone', PATH: '/usr/bin' });
+  assert.deepEqual([env.HOME, env.ZDOTDIR], [w.root, w.root]);
+
   // 1. The task, listed as Task into its work unit; a refused confirm runs nothing; Merge task… merges it in the unit's folder; it leaves.
   assert.deepEqual(await titles(), ['Task into its work unit']);
   answer.confirm = false;

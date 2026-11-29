@@ -13,7 +13,7 @@
 
 import { test, expect, _electron as electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -175,7 +175,13 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       const term = await opened;
       await expect(term.locator('.xterm')).toBeVisible();
       // The shell's own prompt first (the world's startup file), so nothing typed reaches a menu or an unready shell.
-      await expect(term.locator('.xterm-rows')).toContainText(PROMPT.trim(), { timeout: 30_000 });
+      try {
+        await expect(term.locator('.xterm-rows')).toContainText(PROMPT.trim(), { timeout: 30_000 });
+      } catch (e) {
+        // What the shell drew, kept in the results folder for the next reader.
+        writeFileSync(test.info().outputPath('terminal-screen.txt'), await term.locator('.xterm-rows').innerText().catch((err: unknown) => `(unreadable: ${String(err)})`));
+        throw e;
+      }
       await term.locator('.xterm').click();
       await term.keyboard.type(`pwd > '${proof}'`);
       await term.keyboard.press('Enter');

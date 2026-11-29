@@ -167,7 +167,9 @@ function build(root: string): SignWorld {
     appEnv(base) {
       const out: Record<string, string> = {};
       for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith('KEEL_APP_') && !k.startsWith('GIT_')) out[k] = v;
-      return { ...out, HOME: root, PATH: `${env.PATH}`, KEEL_APP_DIR: world.appDir, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_LOG: '1' };
+      // ZDOTDIR = root too: an inherited ZDOTDIR (the owner's, 2026-11-29) made zsh read his own .zshenv and .zshrc
+      // (oh-my-zsh, then Powerlevel10k's wizard) instead of the world's, so the typed line answered the wizard.
+      return { ...out, HOME: root, ZDOTDIR: root, PATH: `${env.PATH}`, KEEL_APP_DIR: world.appDir, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_LOG: '1' };
     },
     upstreamMain() {
       const r = spawnSync(git, ['rev-parse', '--verify', '-q', 'refs/heads/main'], { cwd: upstream, encoding: 'utf8', env });
