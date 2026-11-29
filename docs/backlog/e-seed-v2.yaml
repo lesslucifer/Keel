@@ -474,13 +474,25 @@ open:
     taken-by: "unowned: the next epic for keel check under 30 s"
   - id: B47
     title: "E-CHECKFAST's waived review nits"
-    status: "backlog: unowned; items to be copied from the cr notes"
+    status: "backlog: unowned; one small test-and-helper WU"
     problem: >-
-      The reviews of E-CHECKFAST.W2, W3, W4 and W5 left nits that were not fixed before sign-off. They live on the cr
-      notes of the WU tips: W2 3afb4003, W3 2a142dad, W4 01b9b32c, W5 89c1472e. The close session could not read
-      those notes (its shell refused `git notes show`), so the items are not listed here yet.
-    proposal: "List each nit as an item (file:line, the fix, its source note), then take them in one small WU."
-    source: "E-CHECKFAST close; the cr notes on the four WU tips."
+      The reviews of E-CHECKFAST.W2, W3, W4 and W5 passed with nits that were not fixed before sign-off. None changes
+      what a gate decides; each is a missing test, dead code, a stale comment or a speed or sharing point.
+    proposal: "Take the items below in one small WU; the B46 epic may take any item that touches its files."
+    items:
+      - "W4 (cr on 01b9b32c) 1: tests/suite/router.rs:1450, no test spawns successfully with an asked auto under an auto policy, or acceptEdits under auto; scripts/router-worker.sh:802-816 is right, but a regression would pass. Add those cases."
+      - "W4 2: tests/suite/router.rs:1450, the comment says one step and two, but the one-step case is at :1463. Fix the comment."
+      - "W4 3: tests/suite/router.rs:1696, the file-guard closure copies Launcher::cmd's env instead of calling it and has drifted (no XDG_CONFIG_HOME). Call Launcher::cmd."
+      - "W4 4: scripts/notify-owner.py:336, check_app_timeout repeats check_timeout's parse-and-range pattern. Share one helper (rule-bearing script)."
+      - "W5 (cr on 89c1472e) 1: app/test/integration/doc-roles.test.ts:37, the comment says shallow or partial clone but only --is-shallow-repository is checked; a blob-filtered clone with no reachable remote fails at :53 instead of skipping. Check for a partial clone too, or narrow the comment."
+      - "W2 (cr on 3afb4003) 1: tests/suite/verify_dod.rs:1307, SCHEDULES is a one-element array, so its loops run once (harness shape only)."
+      - "W2 2: tests/suite/verify_dod.rs:1328, no caller passes None to on_target any more; the None => DEFAULTS arm and the doc comment at :1321 are dead. Remove them."
+      - "W2 3: tests/suite/verify_dod.rs:1916, s.from > 1 is always true, so the else branch is dead (already so before W2). Remove it."
+      - "W3 (cr on 2a142dad) 1: src/notes.rs:771, the TREES mutex is held while ls-tree runs and parses, so threads on different tips wait (speed only). Release it around the git run."
+      - "W3 2: src/notes.rs:801, no test for a non-UTF-8 tree entry dropping only itself. Add one."
+      - "W3 3: src/notes.rs:317, prefetch repeats cr_line's pipeline (notes.rs:639-650). Share a helper."
+      - "W3 4: src/notes.rs:325, prefetch lists every note of each kind, and cr notes are listed again by cr_line. List them once."
+    source: "E-CHECKFAST close; the cr notes on the WU tips W2 3afb4003, W3 2a142dad, W4 01b9b32c, W5 89c1472e, as the reviewers reported them to router keel-54."
     taken-by: "unowned: the B46 epic may take any item that touches its files"
   - id: B48
     title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"
