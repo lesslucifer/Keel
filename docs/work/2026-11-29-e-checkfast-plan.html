@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bc8359f34851f0dfb2ffc">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST epic plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-CHECKFAST · keel check under 30 s</h1>
+      <p>Each slow test group is asked why it runs and why it is slow. You pick the cuts.</p>
+      <div class="meta">T3 · epic plan · 2026-11-29 · data file 2026-11-29-e-checkfast-plan.yaml beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The check you wait on before a review, at a merge and at every push takes about 68 s. The goal was under 30 s. The Rust tests take 60 s alone and 68 s beside the app tests. The app tests take 12.5 s alone and 34 s beside the Rust tests. Nobody has asked of each slow group what it proves, whether it must run in the check, or why it is slow. Timings also swing with machine load, so a claimed speed-up is hard to trust.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You push, merge or start a review</td><td>The check takes about 68 s</td><td>Under 30 s, measured at rest</td></tr>
+    <tr><td>A slow group is cut</td><td>No one asked why it is there</td><td>You read a short report of facts and options, and pick</td></tr>
+    <tr><td>A part claims a speed-up</td><td>Timings swing from 57 s to 108 s with load</td><td>Every timing taken the same way, one at a time, load recorded</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Example: one part, three phases</h2>
+<ol data-c="example">
+  <li>The worker reads the gate's tests and counts what each one starts. It times nothing.</li>
+  <li>The measuring worker times it alone, when the Mac is quiet.</li>
+  <li>You read the report: what the tests prove, if they are needed, if the check needs them, why they are slow, and the options.</li>
+  <li>You pick. The worker builds it, and the same timing runs again.</li>
+</ol>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>At rest</td><td>The Mac's 1-minute load under 6, and no other worker of this epic busy.</td></tr>
+    <tr><td>The queue</td><td>Every timed run waits for one quiet window and runs alone.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Measure"] --> R["Investigations at once: W2 W3 W4 W5"]
+  R --> Q["Timed runs, one at a time"]
+  Q --> D["You decide, part by part"]
+  D --> B["Builds, one part at a time"]
+</pre>
+<div class="caption">Investigations run side by side; timings and builds run one at a time.</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it looks at</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Measure</td><td>One way to time the check; the baseline at rest; runs every timed run.</td><td>Numbers you can compare.</td><td>—</td></tr>
+    <tr><td>W2 · The gate's tests</td><td>verify_dod, with mr, review and close_walk: about half the Rust tests' work.</td><td>The biggest cut, if you pick it.</td><td>W1</td></tr>
+    <tr><td>W3 · Keel's git reads</td><td>Keel reads git one object per call. Batching them also speeds the real merge gate.</td><td>A faster gate for every user.</td><td>W1</td></tr>
+    <tr><td>W4 · The router's tests and scripts</td><td>Launcher cycles, watchdog ticks, about 20 programs per log write.</td><td>About a quarter of the Rust tests' work.</td><td>W1</td></tr>
+    <tr><td>W5 · The app tests</td><td>git-facts (10.6 s, its slowest), e2e-world (2.2 s now), the other git readers.</td><td>A faster app stage beside the Rust tests.</td><td>W1</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>How do side-by-side investigations not spoil timings?</td><td><b>They only read and count; one queue times.</b> Counts do not change with load.</td></tr>
+    <tr><td>2</td><td>What is at rest?</td><td><b>Load under 6, recorded before and after.</b> The Mac idles near 5 with other sessions.</td></tr>
+    <tr><td>3</td><td>Is 30 s timed with every cache cleared?</td><td><b>Yes.</b> That is what the merge into main runs.</td></tr>
+    <tr><td>4</td><td>Does the gate's part take mr, review and close_walk too?</td><td><b>Yes.</b> Same cause, same fix.</td></tr>
+    <tr><td>5</td><td>Is the end-to-end test waived?</td><td><b>Yes.</b> The timed check is the proof; no new user flow.</td></tr>
+    <tr><td>6</td><td>Still over 30 s after all parts?</td><td><b>The result says why; you choose.</b> No budget changes without you.</td></tr>
+    <tr><td>7</td><td>Should the timing become a script?</td><td><b>No.</b> The exact commands sit in the data file.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>The check, every cache cleared, at rest, median of three: under 30 s.</li>
+  <li>Each part's report answers the four questions with measured facts.</li>
+  <li>Each result re-times with the same commands, load recorded.</li>
+  <li>Every cut test names what still proves its contract.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>The app's window tests, screen test, type check and lint.</li>
+  <li>New test runners or thread caps.</li>
+  <li>Changing the stage budgets.</li>
+  <li>Load from other sessions.</li>
+</ul>
+<p>For agents: the data file holds the protocol, the queue, the planner's baseline and each part's scope.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
