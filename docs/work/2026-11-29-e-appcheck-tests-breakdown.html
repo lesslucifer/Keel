@@ -43,7 +43,8 @@
     <tr><td>App window, Vitest (<code>app/test-window/</code>)</td><td>unit and integration</td><td>about 204, by reading · 18</td><td>not measured</td><td>not measured</td><td>by hand</td></tr>
     <tr><td>App screen test, Playwright (<code>app/e2e/</code>)</td><td>e2e</td><td>1 test, 12 steps · 1</td><td>not measured</td><td>timeout 6 min</td><td>by hand, the owner</td></tr>
     <tr><td>Rust lint: format and clippy</td><td>—</td><td>—</td><td>0.3 s built</td><td>—</td><td>commit, the check</td></tr>
-    <tr><td>App type check and lint</td><td>—</td><td>—</td><td>not measured</td><td>—</td><td>by hand</td></tr>
+    <tr><td>App type check and lint</td><td>—</td><td>—</td><td>not measured: see <a href="#app-lint">below</a></td><td>—</td><td>by hand</td></tr>
+    <tr><td>The gate (<code>keel verify-dod</code>)</td><td>—</td><td>—</td><td>part 0.5 s · epic 16.3 s</td><td>the epic walk</td><td>review, merge, push: see <a href="#gate">below</a></td></tr>
   </tbody>
 </table>
 <p data-c="suites-notes">How to read it:</p>
@@ -52,6 +53,85 @@
   <li><b>App main part:</b> 13 files run at once, but the tests inside a file run one after another. The slowest file sets the time. One integration test is skipped in the sandbox, which refuses file-watch events.</li>
   <li><b>The e2e twin:</b> <code>e2e-world.test.ts</code> reads the screen test's world as the app does, so the check covers the epic flow without a window. It takes 9 s alone.</li>
   <li><b>Window and screen tests:</b> counted by reading the files, not by running them. The app's packages are not installed in this worktree. The screen test needs a debugging port, which the sandbox refuses, so the owner runs it.</li>
+</ul>
+
+<h2 id="app-lint">The app's type check and lint</h2>
+<table data-c="app-lint">
+  <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td>How long do they take?</td><td><b>Not measured.</b> They need the app's packages. Installing them here (<code>pnpm install --frozen-lockfile</code> in <code>app/</code>) was refused by this session's permissions. To time them yourself: <code>cd app &amp;&amp; pnpm install &amp;&amp; time pnpm typecheck &amp;&amp; time pnpm lint</code>.</td></tr>
+    <tr><td>What do they run?</td><td>The type check is <code>tsc --noEmit</code>. The lint is ESLint with no warnings allowed, then Keel's own check of the CSS Tailwind emits (<code>app/package.json:17,21</code>).</td></tr>
+    <tr><td>Why aren't they in the check?</td><td><b>The check installs nothing, and they need installed packages.</b> It runs on every push, so DEC-73 and DEC-78 keep only tests that run with Node alone: the main part's tests import nothing outside Node and the app's own code. The window tests and the screen test stay out for the same reason. Bringing them in is backlog local-app L6, status "later".</td></tr>
+    <tr><td>Who runs them today?</td><td>A worker by hand before a result, with the run recorded in the result. You have run them at sign-off too: E-APPLIST.W12 found a failed type check that way.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="gate">The gate</h2>
+<p data-c="gate">The gate is <code>keel verify-dod</code>. It runs no tests. It reads the git notes that record each step's evidence (tests, review, docs, sign-off) and checks that they are complete and match the code.</p>
+<table data-c="gate-checks">
+  <thead><tr><th>Check</th><th>What it proves</th><th>Part · epic</th></tr></thead>
+  <tbody>
+    <tr><td>0 · hooks, tree, review cap</td><td>Keel's hooks are installed. Before a review only: the checkout is the tip, nothing is uncommitted, the check is green, and the round is allowed.</td><td>both</td></tr>
+    <tr><td>1 · notes</td><td>The required notes exist and are valid.</td><td>both</td></tr>
+    <tr><td>2 · manifest</td><td>The level's tests ran or were waived: integration for a part, e2e for an epic.</td><td>both</td></tr>
+    <tr><td>3, 4, 5 · review</td><td>The review passed or was waived with a reason, against the current base and the exact code diff.</td><td>both</td></tr>
+    <tr><td>6 · doc note</td><td>The changed docs are listed with their tier, and archived plans left a lineage.</td><td>both</td></tr>
+    <tr><td>7 · walk</td><td>Every part merged into the epic passes its own gate again.</td><td>epic</td></tr>
+    <tr><td>8 · sign-off</td><td>Your signature is bound to this tip and its report.</td><td>both</td></tr>
+  </tbody>
+</table>
+<table data-c="gate-when">
+  <thead><tr><th>When</th><th>What runs</th><th>Measured</th></tr></thead>
+  <tbody>
+    <tr><td>A review starts (<code>keel preflight</code>)</td><td>Checks 0 to 2, plus the whole check (<code>src/gate.rs:559-572</code>).</td><td>The check's time: about 2.5 min</td></tr>
+    <tr><td>Merge a part into its epic</td><td>The part's gate, with no check (<code>src/gate.rs:446-449</code>).</td><td>0.5 s (a part of E-WSANDBOX)</td></tr>
+    <tr><td>Merge the epic into main</td><td>The epic's gate, then the whole check on the merged tree (<code>src/gate.rs:446-455</code>).</td><td>Gate 16.3 s (E-WSANDBOX, 27 commits and merges to walk), then the check</td></tr>
+    <tr><td>Push main or an epic branch</td><td>The check on each pushed tree, then the gate over the pushed range (<code>src/main.rs:418-430</code>).</td><td>Range gate not measured</td></tr>
+  </tbody>
+</table>
+<p data-c="gate-cost">Why the epic gate takes 16 s: it made 850 git calls. 580 of them read one object each (<code>cat-file</code>), which took 10.8 s. Reading them in one batch is backlog B26.</p>
+
+<h2 id="heavy">The two heavy suites, folder by folder</h2>
+<h3 id="heavy-rust">Rust suite, by what it tests</h3>
+<table data-c="heavy-rust">
+  <thead><tr><th>Group</th><th>Modules: tests · seconds alone · CPU seconds</th><th>Share of CPU</th></tr></thead>
+  <tbody>
+    <tr><td>The gate and sign-off</td><td><code>verify_dod</code> 76 · 24.9 · 260; <code>mr</code> 46 · 8.1 · 77; <code>review</code> 2 · 17.0 · 16; <code>close_walk</code> 8 · 3.5 · 10</td><td>62 %</td></tr>
+    <tr><td>The router's scripts</td><td><code>router</code> 122 · 18.6 · 158; <code>router_app</code> 23 · 2.1 · 12; <code>notify_owner</code> 36 · 10.4 · 10; <code>router_inbox</code> 34 · 1.2 · 4</td><td>31 %</td></tr>
+    <tr><td>CLI, setup and docs</td><td><code>cli</code> 46 · 1.7 · 16; <code>init</code> 32 · 1.0 · 7; <code>verify_doc</code> 35 · 0.6 · 4; <code>fixtures</code> 13 · 0.3; <code>layout</code> 8 · 0.0; <code>release</code> 6 · 0.0</td><td>5 %</td></tr>
+    <tr><td>Epic e2e modules</td><td><code>seed3_e2e</code> 2 · 4.6 · 4; <code>docsplit_e2e</code> 3 · 2.1 · 2; <code>ghrevert_e2e</code> 2 · 2.3 · 2; <code>keelfix_e2e</code> 2 · 2.2 · 2</td><td>2 %</td></tr>
+  </tbody>
+</table>
+<p data-c="heavy-rust-note">Each module ran alone, with its tests in parallel. The counts include each module's marker test, and the 497th test is the suite's own marker. CPU was not measured for the three smallest modules.</p>
+
+<h3 id="heavy-app">App integration, file by file</h3>
+<table data-c="heavy-app">
+  <thead><tr><th>File</th><th>What it tests</th><th>Tests</th><th>Alone</th><th>With git run directly</th><th>git calls</th></tr></thead>
+  <tbody>
+    <tr><td><code>git-facts</code></td><td>The git reader on a temp project</td><td>18</td><td>77.6 s</td><td>10.1 s</td><td>1,658</td></tr>
+    <tr><td><code>run</code></td><td>Spawned programs: timeouts, hangs, left jobs</td><td>14</td><td>33.8 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>open</code></td><td>Open: docs copied from git</td><td>19</td><td>32.5 s</td><td>5.0 s</td><td>666</td></tr>
+    <tr><td><code>items-flow</code></td><td>Items entering and leaving the list</td><td>8</td><td>18.1 s</td><td>4.3 s</td><td>338</td></tr>
+    <tr><td><code>alerter</code></td><td>Alert lines from the router's script</td><td>15</td><td>14.8 s</td><td>7.8 s</td><td>148</td></tr>
+    <tr><td><code>doc-roles</code></td><td>A data file's roles, read by keel</td><td>8</td><td>14.7 s</td><td>3.5 s</td><td>278</td></tr>
+    <tr><td><code>e2e-world</code></td><td>The screen test's world, without a window</td><td>1</td><td>9.0 s</td><td>—</td><td>117</td></tr>
+    <tr><td><code>app-folder</code></td><td>Settings and the project list</td><td>24</td><td>6.6 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>handlers</code></td><td>The window's nine requests</td><td>22</td><td>5.9 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>router-log</code></td><td>The router's update log</td><td>12</td><td>3.9 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>login-path</code></td><td>The PATH from a login shell</td><td>7</td><td>3.6 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>watch-view</code></td><td>The file watcher and view</td><td>6</td><td>2.7 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>focus</code></td><td>Where a click points the window</td><td>4</td><td>2.6 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>no-leak</code></td><td>A hung fake never outlives its test</td><td>6</td><td>2.4 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>sent</code></td><td>Mark sent</td><td>2</td><td>1.3 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>bridge</code></td><td>The window's wire contract</td><td>11</td><td>0.1 s</td><td>—</td><td>—</td></tr>
+    <tr><td><code>lockfile</code></td><td>The lockfile matches the pins</td><td>3</td><td>0.1 s</td><td>—</td><td>—</td></tr>
+  </tbody>
+</table>
+<p data-c="heavy-app-note">How to read it:</p>
+<ul data-c="heavy-app-note-list">
+  <li><b>Tests</b> are counted by reading the files: 180 in all. The runner counts 186, because some tests are made in loops.</li>
+  <li><b>With git run directly</b> is one run with the real git first on PATH and no file changed. A dash means not measured.</li>
+  <li><b>Where the time goes:</b> four files that read git make most of the time. <code>run</code> is slow for another reason: it waits out its own timeouts, 31 s in all.</li>
 </ul>
 
 <h2 id="when">When each one runs</h2>
