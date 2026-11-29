@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0b774b9f34851f0dfb2f28">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPCHECK.W2 result: keel check stages</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPCHECK.W2 · Result: check stages side by side, each cached</h1>
+      <p>WU result: what was built, what was measured, what you decide.</p>
+      <div class="meta">v1 · 2026-11-29 · Keel · T3 · WU result · data file beside this page</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="happened">What happened</h2>
+    <p>keel check now runs lint, then its stages at once, prints each stage's time against its budget, and skips a stage whose files did not change. The merge into main and the epic's review rerun every stage. Old configs work as before. Keel's own config is staged for you, not committed.</p>
+    <div class="callout warn" data-c="slower">Without W1, running the two suites at once is slower: 249 s, against 157 s one after the other, measured back to back on this Mac.</div>
+
+    <h2 id="checklist">How you'll know it worked</h2>
+    <table data-c="checklist">
+      <tr><th>From the plan</th><th>Met?</th></tr>
+      <tr><td>Two 2 s stages finish together in about 2 s</td><td>Yes (a test asserts under 3.5 s)</td></tr>
+      <tr><td>A red stage turns the check red and is named; a slow one warns</td><td>Yes</td></tr>
+      <tr><td>A docs edit reruns nothing; an app edit reruns only the app</td><td>App: yes. Docs: no in Keel itself, since both suites read docs</td></tr>
+      <tr><td>An old config runs as today</td><td>Yes</td></tr>
+      <tr><td>Time with W2 alone, measured</td><td>4 min 9 s; Rust 128 s, app 249 s, both warned</td></tr>
+    </table>
+
+    <h2 id="example">An example, run for real</h2>
+    <ol>
+      <li>keel check: <code>check lint: green 0.4 s (budget 2.0 s)</code>, then <code>check rust: running</code>, <code>check app: running</code>.</li>
+      <li><code>check rust: green 127.8 s (budget 25.0 s)</code>, then <code>check rust: warning - 127.8 s, past its 25.0 s budget</code>.</li>
+      <li><code>check app: green 248.9 s</code>, a warning, then <code>check green - cached</code>.</li>
+      <li>Run again: <code>check skipped - tree unchanged since last green</code>.</li>
+    </ol>
+
+    <h2 id="differences">Differences from the plan</h2>
+    <ul>
+      <li>The app tests run the keel binary and read docs and test data, so the app stage covers everything but the Rust test code, and builds keel first. A docs-only change reruns both stages.</li>
+      <li>Lint still reruns on any change (0.4 s).</li>
+      <li>The installed keel cannot read the new config: install this build before the config lands.</li>
+    </ul>
+
+    <h2 id="left">What is left, and who takes it</h2>
+    <table data-c="left">
+      <tr><th>Item</th><th>Who</th></tr>
+      <tr><td>Keep stages side by side before W1 lands, or run them one after the other until then?</td><td>You, at this merge</td></tr>
+      <tr><td>Install this keel, then commit the staged config</td><td>You</td></tr>
+      <tr><td>Measure W1 and W2 together</td><td>The epic's end-to-end test</td></tr>
+    </table>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

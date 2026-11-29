@@ -1,0 +1,30 @@
+artifact: wu-result
+status: ready
+id: E-APPCHECK.W2
+epic: E-APPCHECK
+title: "keel check runs its stages side by side, each cached by the paths it reads - result"
+date: "2026-11-29"
+page: 2026-11-29-e-appcheck-w2-result.html
+outcome: >-
+  Delivered as planned in code: lint alone, then [[check.stage]]s at once, each timed against its budget (warning
+  only), each cached by its paths, the command and the config file; whole-tree keys at the merge into main and an
+  epic preflight; old lint+test configs unchanged. Keel's own config is staged, not committed. Measured on this Mac
+  without W1, running side by side is slower than one after the other (249 s against 157 s).
+deviations:
+  - "Keel's own path lists differ from the plan's (rust = everything but app/, app = app/ and docs/). The app tests run the keel binary (src/, templates/, skills), read tests/data/ and docs/ history, and the Rust tests copy docs/. So app = everything but tests/suite/ and tests/common/, and its command first builds keel (cargo build -q --bin keel), because the app tests used to rely on cargo test building it first. The result: a docs-only change reruns both stages in Keel, not neither, against the epic's expected; an app-only change still reruns only the app stage."
+  - "Lint keeps a whole-tree key (no paths); it reruns on any change (0.4 s)."
+  - "Side by side measured slower than serial before W1 (249 s against 157 s; app 248.9 s next to cargo test). The plan named this risk; whether to keep the stages parallel before W1 lands is an open point for the owner."
+  - "The installed keel (~/.cargo/bin/keel, built before W2) cannot read the staged .keel/config.toml (missing field test): the stop-hook verify-doc and every hook would fail until the owner installs this build. The config must land after the new keel is installed."
+evidence:
+  tests-unit: "src/check.rs: 6 tests - old config as one test stage, stages parse, bad configs refused (both, neither, duplicate, bad name, lint name, bad budget, empty paths, unknown field), budgets, the per-stage key, the report and warning."
+  tests-integration: "tests/suite/cli.rs: two_stages_run_side_by_side_and_print_their_times, each_stage_reruns_only_when_its_paths_change, a_docs_only_change_reruns_no_path_scoped_stage_but_a_stage_without_paths_reruns, a_red_stage_names_itself_and_is_not_cached_while_the_green_one_is, a_stage_past_its_budget_warns_and_stays_green, a_stage_whose_paths_match_no_file_is_red, an_epic_preflight_keys_every_stage_on_the_whole_tree, an_old_lint_and_test_config_still_runs_as_one_stage_and_caches, a_config_with_both_test_and_stages_is_refused."
+  cargo-test: "171 unit + 506 suite pass; cargo test real 62.45 s."
+  measured-staged-config: "keel check (new build, staged config, cache cleared): lint green 0.4 s; rust green 127.8 s (budget 25 s, warned); app green 248.9 s (budget 15 s, warned); total real 4:09.31, user 264.89 s, sys 602.57 s. First run before that: app 163.1 s."
+  measured-serial-same-load: "cargo test alone real 58.692 s; node --test alone real 1:38.46 (sum 157 s)."
+  commits: [5a9d8a84 plan, f2962f28 code and tests, result commit]
+  files: [src/check.rs, src/main.rs, src/gate.rs, src/help.rs, tests/suite/cli.rs, ".keel/config.toml (staged)", "templates/config.toml (staged)"]
+distillation: "Nothing distilled in the WU; at epic close: docs/architecture.html check rows, a workflow-gates decision record, UC-GATE-4 amended (per the epic's distillation plan)."
+follow-ups:
+  - "E-APPCHECK (owner): install this keel before the staged config lands; decide whether stages run side by side before W1 merges."
+  - "E-APPCHECK W1 merge: re-measure keel check with W1 and W2 together (the epic's e2e)."
+  - "Backlog local-app A11 (E-APPCHECK distillation): whether docs-only should skip stages needs the tests split from what docs they read."
