@@ -17,6 +17,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { realGit } from '../test/support/fs.ts';
 
 /** The repository this app lives in: the router scripts come from its scripts/. */
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -139,7 +140,8 @@ export function makeWorld(tag = 'e2e'): World {
 }
 
 function build(root: string): World {
-  const git = onPath('git');
+  // git's own binary, never macOS's /usr/bin/git launcher (about 40 ms a call under this temp HOME).
+  const git = realGit();
   const jq = onPath('jq');
   const python = onPath('python3');
   const run = gitIn(git, root);
@@ -193,7 +195,8 @@ function build(root: string): World {
   writeFileSync(telegramEnv, 'TELEGRAM_BOT_TOKEN=e2e-token\n', { mode: 0o600 });
   writeFileSync(access, JSON.stringify({ allowFrom: ['4242'] }), { mode: 0o600 });
 
-  const scriptPath = [path.dirname(jq), path.dirname(git), path.dirname(python), '/usr/bin', '/bin'].join(':');
+  // git's folder first: jq's may be /usr/bin, whose git is the launcher.
+  const scriptPath = [path.dirname(git), path.dirname(jq), path.dirname(python), '/usr/bin', '/bin'].join(':');
   const scriptEnv = { PATH: scriptPath, HOME: root, LANG: 'C' };
   const script = (file: string, args: string[], extra: Record<string, string> = {}) =>
     spawnSync(file, args, { cwd: project, encoding: 'utf8', env: { ...scriptEnv, ...extra }, timeout: 60_000 });
