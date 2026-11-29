@@ -18,8 +18,9 @@ files:
       Router work deferred at the E-ROUTER close and since: the launcher, the worker environment and sandbox, the
       watchdog, the report channel, the shared git dir; rows for the next router epic, the rule-set load gate and
       the parallel test isolation (R58, R59), the e2e re-run (R60), the T1 pages' and skills' remaining
-      wording (R61), and the router's merges and push after the sign-off (R62, E-ROUTERMERGE).
-    next-free: R63
+      wording (R61), the router's merges and push after the sign-off (R62, done by E-ROUTERMERGE) and its follow-ups:
+      the one-part sync nit (R63), the rule that a gate rule cannot judge its own epic (R64), the live check (R65).
+    next-free: R66
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -50,10 +51,6 @@ order:
     epic: E-APPSIGN · sign off and merge from the app
     status: proposed; E-APPLIST closed
     rows: local-app A4
-  - rank: 1
-    epic: E-ROUTERMERGE · after your sign-off, the router merges and pushes
-    status: "plan confirmed 2026-11-29 (the owner: go as recommended; docs/work/2026-11-29-e-routermerge-plan.html), one part, in parallel with E-APPSIGN by the owner's ruling of that day"
-    rows: e-router-v2 R62
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN
@@ -82,9 +79,13 @@ order:
     status: not yet proposed; the owner orders it
     rows: >-
       R5's live part, R6 row 4's note, R7's open rows, R14 (DEC-48 item 4), R21, R22, R24 - R28, R31, R32, R34 -
-      R39, R41, R44 - R48, R51, R52, R54 - R58, R60 (R23 and R53 done by E-WSANDBOX.W5; R40 ran in W1 and R42 is
+      R39, R41, R44 - R48, R51, R52, R54 - R58, R60, R63, R64 (R23 and R53 done by E-WSANDBOX.W5; R40 ran in W1 and R42 is
       ruled out at the E-WSANDBOX close; R59 and R61 fixed at that close). R20 and R29 close with the owner's
       post-merge install (epic plan details.close-steps-w7); R47's L3 is wanted soon.
+  - rank: none
+    epic: E-ROUTERMERGE · after your sign-off, the router merges and pushes
+    status: "closed 2026-11-29, one part: the launcher merges and pushes after the owner's sign-off, main only on a key-backed one (DEC-84); a one-part epic's WU needs no review of its own (DEC-85)"
+    rows: "e-router-v2 R62 done; R63 (the one-part sync nit) and R64 (a gate rule cannot judge its own epic; rule-bearing) to the next router epic; R65 (the live check) to the router on the next epic's first signed WU; R14 noted"
   - rank: none
     epic: E-MODSPLIT · split the long source files
     status: "closed 2026-11-29 with its e2e layer waived (owner ruling 4): six long files split by topic in two WUs, every test byte-equal and still listed (DEC-83)"
