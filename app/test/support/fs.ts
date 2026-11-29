@@ -47,6 +47,19 @@ export function program(file: string, body: string): string {
   return file;
 }
 
+/**
+ * A shell fake (`body` starts with its #! line) that has already run once: a first line exits at
+ * once when KEEL_PRIME is set, and the fake is run that way before it is returned. macOS's first exec
+ * of a new file (its scan) is paid there, so a short timeout in the test times the fake, never that
+ * scan, even under load (E-APPCHECK.W1; the waits 9ecb9d35 widened).
+ */
+export function primed(file: string, body: string): string {
+  const nl = body.indexOf('\n');
+  program(file, `${body.slice(0, nl)}\n[ -n "$KEEL_PRIME" ] && exit 0\n${body.slice(nl + 1)}`);
+  execFileSync(file, [], { env: { PATH: '/usr/bin:/bin', KEEL_PRIME: '1' }, stdio: 'ignore', timeout: 30_000 });
+  return file;
+}
+
 /** A fake program (Node) that writes its argv and whole environment as JSON to `record`, prints `stdout`, exits `code`. */
 export function recorder(file: string, record: string, code = 0, stdout = ''): string {
   return program(
