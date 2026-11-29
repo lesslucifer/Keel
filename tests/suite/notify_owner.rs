@@ -563,11 +563,12 @@ echo $! >> "$d/pids"
 wait
 "#,
     );
+    // the writer's bound shortened to 1 s by the test seam (E-CHECKFAST.W4, B): the kill is the same at any bound
     let started_at = Instant::now();
-    let out = run(&dir, &["--send", "wu: E-X.W2\nPlan to read\n"], UNREACHED);
+    let out = run_with(&dir, &["--send", "wu: E-X.W2\nPlan to read\n"], UNREACHED, &[("KEEL_NOTIFY_APP_TIMEOUT", "1")]);
     assert!(started_at.elapsed() < Duration::from_secs(20), "the sender waited {:?}", started_at.elapsed());
     assert_send_was_tried(&out);
-    assert!(stderr(&out).contains("no desk alert") && stderr(&out).contains("did not answer"), "{}", stderr(&out));
+    assert!(stderr(&out).contains("no desk alert") && stderr(&out).contains("did not answer within 1 s"), "{}", stderr(&out));
     let recorded = std::fs::read_to_string(&pids).unwrap();
     assert_eq!(recorded.split_whitespace().count(), 2, "the fake did not record its pids: {recorded:?}");
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -588,7 +589,12 @@ fn the_writer_never_sees_the_credential_or_the_test_seam() {
 echo "OK run=fake n=2"
 "#,
     );
-    let out = run_with(&dir, &["--send", "wu: E-X.W2\nPlan to read\n"], UNREACHED, &[("TELEGRAM_BOT_TOKEN", TOKEN), ("TELEGRAM_STATE_DIR", "/x")]);
+    let out = run_with(
+        &dir,
+        &["--send", "wu: E-X.W2\nPlan to read\n"],
+        UNREACHED,
+        &[("TELEGRAM_BOT_TOKEN", TOKEN), ("TELEGRAM_STATE_DIR", "/x"), ("KEEL_NOTIFY_APP_TIMEOUT", "5")],
+    );
     assert_send_was_tried(&out);
     let env = std::fs::read_to_string(dir.path().join(".router/app/env")).unwrap();
     let leaked: Vec<&str> = env.lines().filter(|l| l.starts_with("TELEGRAM_") || l.starts_with("KEEL_NOTIFY_")).map(|l| l.split('=').next().unwrap()).collect();
@@ -880,4 +886,22 @@ fn the_sender_and_the_app_script_take_the_same_ids() {
         let sender = parse(&format!("question: {id}\nHead\n")).get("error").is_none();
         assert_eq!(sender, script(&["del", &format!("question/{id}")]), "the sender and router-app.sh disagree on the question id {id:?}");
     }
+}
+
+/// E-CHECKFAST.W4 (B): KEEL_NOTIFY_APP_TIMEOUT only shortens the writer's 10 s bound. A value that is
+/// not a number, not above 0 or above 10 is refused before anything is written or sent.
+#[test]
+fn the_writer_bound_seam_only_shortens_the_default() {
+    for bad in ["x", "0", "-1", "10.5", "60"] {
+        let dir = started();
+        let out = run_with(&dir, &["--send", "wu: E-X.W2\nPlan to read\n"], UNREACHED, &[("KEEL_NOTIFY_APP_TIMEOUT", bad)]);
+        assert!(!out.status.success(), "{bad}: accepted");
+        assert!(stderr(&out).contains("KEEL_NOTIFY_APP_TIMEOUT"), "{bad}: {}", stderr(&out));
+        assert!(written(&dir).is_empty(), "{bad}: a line was written");
+        assert_no_credential(&out);
+    }
+    let dir = started();
+    let out = run_with(&dir, &["--send", "wu: E-X.W2\nPlan to read\n"], UNREACHED, &[("KEEL_NOTIFY_APP_TIMEOUT", "10")]);
+    assert_send_was_tried(&out);
+    assert_eq!(alert_lines(&dir).len(), 1, "{}", stderr(&out));
 }
