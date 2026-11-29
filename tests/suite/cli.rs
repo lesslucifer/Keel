@@ -1266,6 +1266,31 @@ fn each_stage_reruns_only_when_its_paths_change() {
 }
 
 #[test]
+fn a_check_keys_its_stages_from_its_own_temp_index_never_another_runs() {
+    // Another keel check on the same git dir (a second worktree shares it) holds its temp index
+    // while this one runs. Stand in for it with a directory at the old fixed name, which this run
+    // can neither delete nor use: a run that shared one fixed path went red ("match no file").
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let gd = p.join(".git");
+    let held = gd.join("keel-tmp-index");
+    std::fs::create_dir_all(held.join("other-run")).unwrap();
+    let o = keel(p, &["check"]);
+    assert!(o.status.success(), "{}", text(&o));
+    let mut both = ran(p);
+    both.sort();
+    assert_eq!(both, ["app", "rust"]);
+    assert!(held.join("other-run").is_dir(), "another run's file is left alone");
+    let left: Vec<_> = std::fs::read_dir(&gd)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("keel-tmp-index."))
+        .collect();
+    assert!(left.is_empty(), "this run removes its own temp index: {left:?}");
+}
+
+#[test]
 fn a_docs_only_change_reruns_no_path_scoped_stage_but_a_stage_without_paths_reruns() {
     // docs/ belongs to app here, so use a stage set where docs/ is outside every path list.
     let d = staged_repo("0", "[[check.stage]]\nname = \"all\"\nrun = \"echo all >> runs.log\"\n");

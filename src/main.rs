@@ -317,7 +317,8 @@ fn repo_root() -> Result<PathBuf, String> {
     git(&cwd, &["rev-parse", "--show-toplevel"], &[]).map(PathBuf::from).map_err(|_| "keel: not inside a git repository".into())
 }
 
-fn sh(repo: &Path, cmd: &str) -> Result<bool, String> {
+/// A configured command (lint, a hook's check) run by `sh -c` in the repo, git's local env removed.
+pub(crate) fn sh(repo: &Path, cmd: &str) -> Result<bool, String> {
     no_git_env(Command::new("sh"), false)
         .args(["-c", cmd])
         .current_dir(repo)

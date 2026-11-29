@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
-use crate::{git, git_dir, no_git_env, Config};
+use crate::{git, git_dir, no_git_env, sh, Config};
 
 #[derive(Deserialize)]
 pub(crate) struct Check {
@@ -116,8 +116,9 @@ pub(crate) fn report(name: &str, green: bool, took: Duration, budget: Option<Dur
 /// ponytail: untracked ignored files (build output, a local .env) are outside the key; a check that
 /// reads one is not vouched for by its tree - track it (git add -f) to make it count.
 fn keys(repo: &Path, stages: &[Stage], full: bool) -> Result<(String, Vec<Result<String, String>>), String> {
-    let idx = git_dir(repo)?.join("keel-tmp-index");
-    let _ = std::fs::remove_file(&idx);
+    // One name per run: two checks on one git dir (worktrees share it) never touch each other's index.
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let idx = git_dir(repo)?.join(format!("keel-tmp-index.{}.{nanos}", std::process::id()));
     let _ = std::fs::copy(repo.join(git(repo, &["rev-parse", "--git-path", "index"], &[])?), &idx);
     let e = [("GIT_INDEX_FILE", idx.as_path())];
     let built = (|| {
@@ -152,17 +153,6 @@ fn cache_dir(repo: &Path) -> Result<PathBuf, String> {
     let dir = git_dir(repo)?.join("keel-check-cache");
     std::fs::create_dir_all(&dir).map_err(|e| format!("keel: cache dir: {e}"))?;
     Ok(dir)
-}
-
-/// Lint: its output straight to the terminal, as before the stages.
-fn run_shell(repo: &Path, cmd: &str) -> Result<bool, String> {
-    no_git_env(Command::new("sh"), false)
-        .args(["-c", cmd])
-        .current_dir(repo)
-        .stdin(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .map_err(|e| format!("keel: cannot run `{cmd}`: {e}"))
 }
 
 /// A stage: stdout and stderr both into one spool file (their order kept, nothing held in memory),
@@ -213,7 +203,7 @@ pub(crate) fn check(repo: &Path, cfg: &Config, full: bool) -> Result<i32, String
     } else {
         ran = true;
         let t = Instant::now();
-        let ok = run_shell(repo, &cfg.check.lint)?;
+        let ok = sh(repo, &cfg.check.lint)?;
         report("lint", ok, t.elapsed(), lint_budget).iter().for_each(|l| println!("{l}"));
         if !ok {
             eprintln!("check red - lint; not cached");
