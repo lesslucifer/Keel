@@ -43,7 +43,7 @@
     <tr><td>App window, Vitest (<code>app/test-window/</code>)</td><td>unit and integration</td><td>about 204, by reading · 18</td><td>not measured</td><td>not measured</td><td>by hand</td></tr>
     <tr><td>App screen test, Playwright (<code>app/e2e/</code>)</td><td>e2e</td><td>1 test, 12 steps · 1</td><td>not measured</td><td>timeout 6 min</td><td>by hand, the owner</td></tr>
     <tr><td>Rust lint: format and clippy</td><td>—</td><td>—</td><td>0.3 s built</td><td>—</td><td>commit, the check</td></tr>
-    <tr><td>App type check and lint</td><td>—</td><td>—</td><td>not measured: see <a href="#app-lint">below</a></td><td>—</td><td>by hand</td></tr>
+    <tr><td>App type check and lint</td><td>—</td><td>—</td><td>about 1 to 2 s each: see <a href="#app-lint">below</a></td><td>—</td><td>by hand</td></tr>
     <tr><td>The gate (<code>keel verify-dod</code>)</td><td>—</td><td>—</td><td>part 0.5 s · epic 16.3 s</td><td>the epic walk</td><td>review, merge, push: see <a href="#gate">below</a></td></tr>
   </tbody>
 </table>
@@ -59,7 +59,8 @@
 <table data-c="app-lint">
   <thead><tr><th>Question</th><th>Answer</th></tr></thead>
   <tbody>
-    <tr><td>How long do they take?</td><td><b>Not measured.</b> They need the app's packages. Installing them here (<code>pnpm install --frozen-lockfile</code> in <code>app/</code>) was refused by this session's permissions. To time them yourself: <code>cd app &amp;&amp; pnpm install &amp;&amp; time pnpm typecheck &amp;&amp; time pnpm lint</code>.</td></tr>
+    <tr><td>How long do they take?</td><td><b>About 1 to 2 s each</b>, measured twice each after a worker's install (<code>pnpm --dir app install --frozen-lockfile</code>, 30.3 s from an empty store). The clock was <code>date</code> in whole seconds around each run: type check 2 s and 1 s, lint 2 s and 1 s.</td></tr>
+    <tr><td>Do they pass?</td><td><b>The lint passes. The type check fails in a worker's install</b>, on 2 errors in <code>app/forge.config.ts</code>. Line 6 imports <code>@electron-forge/shared-types</code>, which <code>app/package.json</code> does not list; only other packages pull it in. Line 34 is a follow-on error. A worker's install keeps each package's own dependencies private (the isolated linker, set for workers by E-WSANDBOX), so that import is not found. The app's own setting lays every package flat (hoisted), where the import resolves. So your install should pass, but that is not measured here. A fix is to list the package in <code>app/package.json</code>.</td></tr>
     <tr><td>What do they run?</td><td>The type check is <code>tsc --noEmit</code>. The lint is ESLint with no warnings allowed, then Keel's own check of the CSS Tailwind emits (<code>app/package.json:17,21</code>).</td></tr>
     <tr><td>Why aren't they in the check?</td><td><b>The check installs nothing, and they need installed packages.</b> It runs on every push, so DEC-73 and DEC-78 keep only tests that run with Node alone: the main part's tests import nothing outside Node and the app's own code. The window tests and the screen test stay out for the same reason. Bringing them in is backlog local-app L6, status "later".</td></tr>
     <tr><td>Who runs them today?</td><td>A worker by hand before a result, with the run recorded in the result. You have run them at sign-off too: E-APPLIST.W12 found a failed type check that way.</td></tr>
