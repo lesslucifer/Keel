@@ -10,7 +10,7 @@
 def deny($why): {hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny",
   permissionDecisionReason: ("router guard: " + $why + ". Delegate anything else to a worker via scripts/router-worker.sh.")}};
 
-# Must equal the tools: line of .claude/agents/router.md (tests/suite/router.rs). No Agent:
+# Must equal the tools: line of .claude/agents/router.md (tests/suite/router/guard.rs). No Agent:
 # a subagent runs under its own agent_type, outside this guard, with full tools.
 def tools: ["Read", "Grep", "Glob", "Write", "Bash", "Skill", "ToolSearch", "TodoWrite", "AskUserQuestion", "SendMessage", "ListAgents"];
 
@@ -31,7 +31,7 @@ def skills: ["keel-router", "project-router", "keel-workflow", "keel-plan", "kee
 # value never starting with "-" (so it can never be read as, or hide, a flag of its own).
 def gh_args: "( ((--(json|state|limit|author|base|head|label|search)|-(L|s|A|B|H|l|S))[ =][A-Za-z0-9._,/][A-Za-z0-9._,/-]*|[A-Za-z0-9][A-Za-z0-9._/-]*))*";
 # The update log (E-APPLIST.W1, K14): the router's three shapes of scripts/router-app.sh, the words
-# that script takes (tests/suite/router.rs ties the two). set and alert carry free JSON, which no
+# that script takes (tests/suite/router/guard.rs ties the two). set and alert carry free JSON, which no
 # plain-word guard can admit (the inbox's post precedent): only the watchdog and the sender run them.
 def app_shapes: "scripts/router-app\\.sh (start [a-z0-9][a-z0-9-]{0,31}|stage E-[A-Z0-9]{1,16}\\.W[0-9]{1,3} (plan-in-work|plan-to-read|plan-approved|building|in-review)( [0-9a-f]{7,40})?|del (question/[a-z0-9][a-z0-9-]{0,40}|wu/E-[A-Z0-9]{1,16}\\.W[0-9]{1,3}/stage))";
 # E-WTCLEAN: the override of a checked refusal (the launcher's judge), an 8-hex code then one to six

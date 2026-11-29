@@ -1,0 +1,150 @@
+//! The router's skill and agent texts against what the launcher does.
+compiled!();
+
+use super::*;
+
+/// E-WSANDBOX.W9: the skills state the policy the launcher enforces - the project-router names Keel's
+/// keys and the role, the generic keel-router names the two hosts' mapping - and no skill still calls
+/// medium the worker default.
+#[test]
+fn one_effort_policy_is_stated_in_the_skills_as_the_launcher_enforces_it() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let project_router = read(".claude/skills/project-router/SKILL.md");
+    for line in ["worker_efforts = [\"low\", \"high\"]", "worker_default_effort = \"low\"", "planner_effort = \"high\""] {
+        assert!(project_router.contains(line), "project-router does not state {line}");
+    }
+    assert!(project_router.contains("--role worker|planner"), "project-router does not name the spawn role");
+
+    let keel_router = read("skills/keel-router/SKILL.md");
+    assert_eq!(keel_router, read(".claude/skills/keel-router/SKILL.md"), "the two keel-router copies differ");
+    for host in ["planner", "worker_spawn", "`low`", "`high`", "always"] {
+        assert!(keel_router.contains(host), "keel-router does not state {host}");
+    }
+
+    for doc in [".claude/skills/project-router/SKILL.md", "skills/keel-router/SKILL.md", ".claude/skills/keel-router/SKILL.md", ".claude/agents/worker.md"] {
+        let text = read(doc).to_lowercase();
+        for stale in ["--effort medium", "medium by default", "effort medium", "[\"medium\", \"high\"]"] {
+            assert!(!text.contains(stale), "{doc} still names medium as the worker effort ({stale})");
+        }
+    }
+}
+
+/// E-WSANDBOX.W10: project-router states what the launcher now does - the pnpm env through --settings
+/// (a background session gets no caller env), the pnpm grant (owner q2), the bare-shell deny (owner q1) -
+/// and that the router itself is never a background session (owner q3).
+#[test]
+fn project_router_states_the_w10_launcher_and_the_interactive_router() {
+    let s = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
+    for said in [
+        "pnpm_config_store_dir",
+        "pnpm_config_virtual_store_dir",
+        "pnpm_config_node_linker",
+        "`--settings` `env` object",
+        "`pnpm install|add|run|test`",
+        "`sh`, `bash`, `zsh`",
+        "never `claude --bg`",
+        "no modules dir is named",
+    ] {
+        assert!(s.contains(said), "project-router does not state {said}");
+    }
+    assert!(!s.contains("pnpm_config_modules_dir"), "project-router still names the modules dir that redirects a command run outside app/");
+}
+
+/// E-ROUTER3.W5: the router's rule-bearing text says what the launcher at this tip prints and holds no
+/// retired mechanism. Every outcome word the launcher prints as `<WORD> name=` or `<WORD> path=` is in
+/// worker-ops, with the UNLISTED respawn instruction, the stop refusal by state and the deny list as
+/// intent; no current text names `wait`, `.router/out`, a router that never messages or (E-WSANDBOX.W5)
+/// a worker that is never revived
+/// (lessons.md is the dated record of what was, so it is not read); router.md's body names the two
+/// fleet tools; project-router states the committed sign-off tiers.
+#[test]
+fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let launcher = read("scripts/router-worker.sh");
+    let ops = read("skills/keel-router/references/worker-ops.md");
+    let words: std::collections::BTreeSet<String> =
+        regex::Regex::new(r#"echo "([A-Z]+) (?:name|path)="#).unwrap().captures_iter(&launcher).map(|c| c[1].to_string()).collect();
+    assert!(words.len() >= 6, "the launcher's outcome words were not found: {words:?}");
+    for w in &words {
+        assert!(ops.contains(&format!("{w} name=")) || ops.contains(&format!("{w} path=")), "worker-ops never names {w}");
+    }
+    for (said, why) in [
+        ("before any respawn", "UNLISTED's instruction to check ListAgents"),
+        ("override after the checks below, or ask the", "stop's refusal of a worker still busy (E-WTCLEAN)"),
+        ("state=<state>", "stop of a dead worker, naming its state (E-WSANDBOX.W7 C9)"),
+        ("PRUNED worktrees=", "prune's outcome line (E-WSANDBOX.W7 C10)"),
+        ("intent", "the deny list as intent, the sandbox as the bound"),
+    ] {
+        assert!(ops.contains(said), "worker-ops omits {why}");
+    }
+    assert!(launcher.contains("check ListAgents before any respawn") && launcher.contains("override after the checks below, or ask the owner"));
+    assert!(launcher.contains("state=${status:-unknown}"), "stop no longer names a dead worker's state");
+
+    let mut current = Vec::new();
+    for dir in ["skills/keel-router", ".claude/skills/keel-router"] {
+        for f in [
+            "SKILL.md",
+            "references/worker-ops.md",
+            "references/commands.md",
+            "references/messages.md",
+            "references/brief-skeleton.md",
+            "references/review-checklists.md",
+            "references/project-router-template.md",
+        ] {
+            current.push(format!("{dir}/{f}"));
+        }
+    }
+    current.extend([".claude/skills/project-router/SKILL.md".to_string(), ".claude/agents/router.md".to_string()]);
+    for f in &current {
+        let body = read(f);
+        for retired in ["router-worker.sh wait", "<launcher> wait", ".router/out", "never message", "never revived", "has no resume", "No resume"] {
+            assert!(!body.contains(retired), "{f} names the retired {retired:?}");
+        }
+    }
+
+    let agent = read(".claude/agents/router.md");
+    let body = agent.splitn(3, "---\n").nth(2).unwrap();
+    for t in ["SendMessage", "ListAgents"] {
+        assert!(body.contains(&format!("`{t}`")), "router.md's posture omits {t}");
+    }
+    // E-APPLIST.W1: the router's three update-log verbs, in the words the guard admits, and never set or
+    // alert. E-WSANDBOX.W7 G2 (owner, 2026-11-28): router.md lists no shapes and points to the guard and
+    // UC-ROUTE-6, so the words are pinned in UC-ROUTE-6.
+    let uc = read("docs/use-cases/router.yaml").split_whitespace().collect::<Vec<_>>().join(" ");
+    for shape in [
+        "`scripts/router-app.sh start <router-name>`",
+        "stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]",
+        "`del question/<id>`",
+        "never `set` or `alert`",
+    ] {
+        assert!(uc.contains(shape), "UC-ROUTE-6 omits the update-log shape {shape:?}");
+    }
+
+    let policy: toml::Value = read(".keel/config.toml").parse().unwrap();
+    let tiers: Vec<String> = policy["mr"]["tiers"].as_array().unwrap().iter().map(|t| format!("{t}")).collect();
+    let tiers = format!("tiers = [{}]", tiers.join(", "));
+    assert!(read(".claude/skills/project-router/SKILL.md").contains(&tiers), "project-router does not state {tiers}");
+}
+
+// E-WSANDBOX.W7: the abilities and fixes the owner picked on 2026-11-28 (the W7 plan pair, details.candidates
+// C1, C5, C6, C9, C10, C11 and details.gaps G1, G2, G4).
+
+/// G2: the router agent file binds the tools and points to the guard and UC-ROUTE-6 for the shapes,
+/// instead of a hand list that drifts (it had dropped router-inbox.sh).
+#[test]
+fn router_agent_file_points_to_the_guard_instead_of_listing_shapes() {
+    let md = std::fs::read_to_string(root().join(".claude/agents/router.md")).unwrap();
+    let body = md.splitn(3, "---").nth(2).unwrap();
+    assert!(body.contains("scripts/router-guard.jq") && body.contains("UC-ROUTE-6"), "{body}");
+    for listed in ["router-app.sh start", "notify-owner.py --check", "worktree add|remove", "watchdog start|stop", "router-watch.sh"] {
+        assert!(!body.contains(listed), "router.md still lists {listed:?}");
+    }
+}
+
+/// G4: on DSH the router makes worktrees itself (owner, 2026-11-28); project-router no longer says the
+/// preset denies it.
+#[test]
+fn project_router_lets_the_router_make_worktrees_on_dsh() {
+    let s = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
+    assert!(!s.contains("preset denies"), "project-router still says the DSH preset denies worktrees");
+}
