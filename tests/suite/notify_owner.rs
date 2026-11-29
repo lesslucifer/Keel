@@ -23,7 +23,9 @@ use crate::common;
 
 /// A credential-shaped fake. The sender must never print it; a test failure never formats it.
 const TOKEN: &str = "123456789:AAHfakeTOKENfakeTOKENfakeTOKENfake00";
-const CHAT: &str = "4242";
+// Long enough that no timestamp, pid, port or line number in a log can hold it by chance (E-APPCHECK.W1:
+// "4242" did, 1 run in 3).
+const CHAT: &str = "-1009876543217";
 
 /// An address nothing answers on without binding a port (a worker's bind was refused when these
 /// tests were written; the port tests are gone, E-WSANDBOX.W2): a send to it fails after the
