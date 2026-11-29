@@ -2273,6 +2273,11 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     let home = base.join("home");
     std::fs::create_dir_all(&home).unwrap();
     common::git_shim(&base.join("shim"));
+    // E-WTCOPY.W1: the clone holds app/pnpm-lock.yaml, so worktree add runs pnpm: a stub that does
+    // nothing keeps the e2e off the network, and the seed store stays in this test's temp folder.
+    std::fs::write(base.join("shim/pnpm"), "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(base.join("shim/pnpm"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::create_dir_all(base.join("tmp")).unwrap();
     let path = format!("{}:{}", base.join("shim").display(), common::path_with(keel.parent().unwrap()));
     let stub = base.join("claude");
     stub_claude(&stub);
@@ -2291,6 +2296,7 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("PATH", &path)
+            .env("TMPDIR", base.join("tmp"))
             .envs(env.iter().map(|(k, v)| (k, v)));
         let r = bounded(p);
         printed.borrow_mut().push_str(&r.1);
@@ -6222,4 +6228,165 @@ fn stop_holds_a_worker_listed_only_as_working() {
     let (ok, out) = l.run_env(&["stop", "w"], &[("PATH", &path)]);
     assert!(!ok && out.contains("worker w is still busy: stopping it would cut its turn; the owner decides (claude stop w0)"), "{out}");
     assert!(calls(&l.state).iter().all(|(_, c)| c[0] == "agents"), "stop closed a working worker");
+}
+
+/// E-WTCOPY.W1: a stub `pnpm` and a stub `cargo` in `<state>/bin`, each appending one line per call to
+/// `<state>/<name>.log`: `<cwd> | <args> | store=<pnpm_config_store_dir> | wt=<yes when the new worktree
+/// exists>`. pnpm writes a file named after its cwd into the store it was given; it fails while
+/// `<state>/pnpm-fail` exists. `cargo clean` removes `target/` (--manifest-path's folder).
+fn wtcopy_stubs(l: &Launcher, wt: &Path) -> String {
+    let bin = l.state.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let log = |n: &str| {
+        format!(
+        "#!/bin/sh\nw=no; [ ! -e '{}' ] || w=yes\nprintf '%s | %s | store=%s | wt=%s\\n' \"$PWD\" \"$*\" \"${{pnpm_config_store_dir-}}\" \"$w\" >> \"$STUB_STATE/{n}.log\"\n",
+        wt.display()
+    )
+    };
+    let pnpm = format!("{}[ ! -e \"$STUB_STATE/pnpm-hang\" ] || {{ sleep 30 & echo $! >> \"$STUB_STATE/hang-pids\"; echo $$ >> \"$STUB_STATE/hang-pids\"; wait; }}\n[ ! -e \"$STUB_STATE/pnpm-fail\" ] || exit 1\n[ -z \"${{pnpm_config_store_dir-}}\" ] || {{ mkdir -p \"$pnpm_config_store_dir\" && echo pkg > \"$pnpm_config_store_dir/$(basename \"$PWD\").pkg\"; }}\n", log("pnpm"));
+    let cargo = format!("{}if [ \"$1\" = clean ]; then rm -rf \"$(dirname \"$3\")/target\"; fi\n", log("cargo"));
+    for (n, body) in [("pnpm", pnpm), ("cargo", cargo)] {
+        std::fs::write(bin.join(n), body).unwrap();
+        std::fs::set_permissions(bin.join(n), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+    common::path_with(bin)
+}
+
+fn stub_log(l: &Launcher, n: &str) -> Vec<String> {
+    std::fs::read_to_string(l.state.join(format!("{n}.log"))).unwrap_or_default().lines().map(String::from).collect()
+}
+
+#[test]
+fn worktree_add_refreshes_the_main_packages_and_the_seed_then_seeds_the_workers_store() {
+    let l = launcher();
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let tmp = tmp.canonicalize().unwrap();
+    std::fs::create_dir_all(l.main.join("app")).unwrap();
+    std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
+    std::fs::write(l.main.join("app/package.json"), "{}\n").unwrap();
+    let wt = l.main.parent().unwrap().join("main-E-X-v");
+    let path = wtcopy_stubs(&l, &wt);
+    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", "")];
+
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/v"], &env);
+    assert!(ok, "{out}");
+    assert_eq!(field(&out, "path="), wt.to_str().unwrap());
+    let seed = tmp.join("keel-worker-pnpm-seed");
+    let calls = stub_log(&l, "pnpm");
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    // (7) the main install, then the seed fill in a scratch copy, both before git worktree add
+    assert_eq!(calls[0], format!("{} | --dir {}/app install --frozen-lockfile | store= | wt=no", l.main.display(), l.main.display()));
+    assert!(
+        calls[1].contains(" install --frozen-lockfile --ignore-scripts | ") && calls[1].contains(&format!("store={} | wt=no", seed.display())),
+        "{calls:?}"
+    );
+    assert!(calls[1].contains("/keel-seed-fill."), "{calls:?}");
+    assert_eq!(
+        std::fs::read_dir(&tmp).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("keel-seed-fill.")).count(),
+        0,
+        "scratch removed"
+    );
+    // (8) the worker's home store is a copy of the seed, and its own writes never reach the seed
+    let sum =
+        String::from_utf8(common::cmd("sh").args(["-c", "printf '%s\\n' \"$1\" | cksum | cut -d' ' -f1", "-", wt.to_str().unwrap()]).output().unwrap().stdout)
+            .unwrap();
+    let store = tmp.join(format!("keel-worker-pnpm-{}/store", sum.trim()));
+    let names = |d: &Path| {
+        let mut v: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name()).collect();
+        v.sort();
+        v
+    };
+    assert_eq!(names(&store), names(&seed));
+    assert!(!names(&seed).is_empty());
+    let o = common::cmd("pnpm")
+        .args(["--dir", "app", "install", "--frozen-lockfile"])
+        .current_dir(&wt)
+        .env("PATH", &path)
+        .env("STUB_STATE", &l.state)
+        .env("pnpm_config_store_dir", &store)
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    assert!(store.join(format!("{}.pkg", wt.file_name().unwrap().to_string_lossy())).exists());
+    assert_ne!(names(&store), names(&seed), "the seed is unchanged by the worker's install");
+    assert!(stub_log(&l, "cargo").is_empty(), "no target/: nothing cleaned");
+
+    // an unchanged lockfile skips both installs
+    std::fs::create_dir_all(l.main.join("app/node_modules")).unwrap(); // what the real install made
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/u"], &env);
+    assert!(ok, "{out}");
+    assert_eq!(stub_log(&l, "pnpm").len(), 3, "only the worker's own install was added");
+
+    // a failing install and refresh (after a lockfile change) still make the worktree, with one line each
+    std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n# changed\n").unwrap();
+    std::fs::write(l.state.join("pnpm-fail"), "").unwrap();
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/w"], &env);
+    assert!(ok, "{out}");
+    assert!(out.contains("router-worker: pnpm install in the main checkout failed"), "{out}");
+    assert!(out.contains("router-worker: the seed store ") && out.contains(" was not refreshed"), "{out}");
+    assert!(PathBuf::from(field(&out, "path=")).is_dir());
+}
+
+#[test]
+fn worktree_add_cleans_a_main_target_past_ten_thousand_entries_and_leaves_a_small_one() {
+    let l = launcher();
+    std::fs::write(l.main.join("Cargo.toml"), "[package]\nname = \"x\"\n").unwrap();
+    let wt = l.main.parent().unwrap().join("main-E-X-a");
+    let path = wtcopy_stubs(&l, &wt);
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", "")];
+    // small: left alone
+    std::fs::create_dir_all(l.main.join("target/debug")).unwrap();
+    for i in 0..50 {
+        std::fs::write(l.main.join(format!("target/debug/f{i}")), "").unwrap();
+    }
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/a"], &env);
+    assert!(ok, "{out}");
+    assert!(stub_log(&l, "cargo").is_empty() && l.main.join("target/debug/f0").exists(), "{out}");
+    // past the limit: cleaned, then rebuilt in the background
+    for i in 50..10_001 {
+        std::fs::write(l.main.join(format!("target/debug/f{i}")), "").unwrap();
+    }
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/b"], &env);
+    assert!(ok, "{out}");
+    assert!(out.contains("router-worker: the main's target/ held 10003 entries: cleaned; rebuilding it in the background"), "{out}");
+    assert!(!l.main.join("target").exists());
+    let want = [
+        format!("{} | clean --manifest-path {}/Cargo.toml | store= | wt=yes", l.main.display(), l.main.display()),
+        format!("{} | test --no-run | store= | wt=yes", l.main.display()),
+    ];
+    let t = std::time::Instant::now();
+    while stub_log(&l, "cargo").len() < 2 && t.elapsed() < std::time::Duration::from_secs(10) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(stub_log(&l, "cargo"), want);
+}
+
+#[test]
+fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() {
+    let l = launcher();
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::fs::create_dir_all(l.main.join("app")).unwrap();
+    std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
+    let wt = l.main.parent().unwrap().join("main-E-X-h");
+    let path = wtcopy_stubs(&l, &wt);
+    std::fs::write(l.state.join("pnpm-hang"), "").unwrap();
+    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", ""), ("KEEL_LAUNCHER_BOUND", "1")];
+    let t = Instant::now();
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/h"], &env);
+    assert!(ok, "{out}");
+    assert!(t.elapsed() < Duration::from_secs(20), "{:?}", t.elapsed());
+    assert!(out.contains("router-worker: pnpm install in the main checkout timed out after 1 s; skipped"), "{out}");
+    assert!(out.contains("router-worker: the seed store refresh timed out after 1 s; skipped"), "{out}");
+    assert!(!out.contains("failed"), "{out}");
+    assert!(wt.is_dir());
+    let pids = std::fs::read_to_string(l.state.join("hang-pids")).unwrap();
+    assert_eq!(pids.lines().count(), 4, "{pids}");
+    for p in pids.lines() {
+        let alive = common::cmd("kill").args(["-0", p]).output().unwrap().status.success();
+        assert!(!alive, "process {p} the launcher started is still running");
+    }
 }

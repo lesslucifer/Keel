@@ -176,6 +176,90 @@ reclaim_pnpm() {
   done
   return 0
 }
+# E-WTCOPY.W1: a new worktree starts warm. The post-checkout hook clones the main checkout's target/ and
+# app/node_modules (.gitworktreecopy), so before git worktree add the launcher brings the app packages up
+# to date there and refreshes the seed store: keel-worker-pnpm-seed under the temp folder, a pnpm store
+# only the launcher fills (a throwaway copy of the app's manifests installed against it, never the main's
+# node_modules). After the add it clones the seed into the new worker's pnpm home as its store, so an
+# install the worker runs (which recreates the cloned folder, confirmModulesPurge: false) takes seconds.
+# None of this may fail the add: each step that cannot run prints one line and the add goes on.
+wt_tmp() { cd -P "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P; }
+cow() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -c -pR "$1" "$2" 2>/dev/null; }; }
+# bound SECS WHAT CMD...: run CMD in its own process group, no input, output dropped. Past SECS the
+# whole group is killed, one "timed out" line printed, and it returns 124; else CMD's status. The launcher
+# runs pnpm and cargo inside the router's worktree add, so a hung one (seen under a sandbox) must never
+# hang the add. macOS has no timeout(1): a background job under set -m leads its own group, so killing
+# -<pid> takes the job's children too. KEEL_LAUNCHER_BOUND overrides SECS (for tests only).
+bound() {
+  bd_s=${KEEL_LAUNCHER_BOUND:-$1} bd_w=$2; shift 2
+  set -m; "$@" < /dev/null > /dev/null 2>&1 & bd_p=$!; set +m
+  bd_t=$(date +%s)
+  while kill -0 "$bd_p" 2>/dev/null; do
+    if [ $(( $(date +%s) - bd_t )) -ge "$bd_s" ]; then
+      kill -TERM -- "-$bd_p" 2>/dev/null || kill -TERM "$bd_p" 2>/dev/null || :
+      sleep 1; kill -KILL -- "-$bd_p" 2>/dev/null || :
+      wait "$bd_p" 2>/dev/null || :
+      echo "router-worker: $bd_w timed out after $bd_s s; skipped" >&2; return 124
+    fi
+    sleep 0.2 2>/dev/null || sleep 1
+  done
+  bd_r=0; wait "$bd_p" || bd_r=$?; return "$bd_r"
+}
+# The bounds: a cold install with an empty store measured 209 s (load average 21-27); times vary 3x run to
+# run on this shared machine, so 600 s never cuts a normal cold run. Either install is skipped while the
+# lockfile is unchanged since its last success, so the bound is met only on a lockfile change or a hang.
+# cargo clean only deletes files: 120 s.
+warm_main() {
+  [ -f "$main/app/pnpm-lock.yaml" ] || return 0
+  command -v pnpm > /dev/null 2>&1 || { echo "router-worker: no pnpm on PATH: the main's app packages and the seed store are not refreshed" >&2; return 0; }
+  wm_tmp=$(wt_tmp) || return 0
+  wm_lock=$(cksum < "$main/app/pnpm-lock.yaml" | cut -d' ' -f1)
+  wm_stamp=$wm_tmp/keel-main-install-$(printf '%s\n' "$main" | cksum | cut -d' ' -f1)
+  if [ -d "$main/app/node_modules" ] && [ "$(cat "$wm_stamp" 2>/dev/null)" = "$wm_lock" ]; then :
+  else wm_r=0; bound 600 "pnpm install in the main checkout" pnpm --dir "$main/app" install --frozen-lockfile || wm_r=$?
+    case $wm_r in 0) printf '%s\n' "$wm_lock" > "$wm_stamp" || :;; 124) ;;
+      *) echo "router-worker: pnpm install in the main checkout failed: the new worktree's app/node_modules may be stale" >&2;; esac
+  fi
+  wm_seed=$wm_tmp/keel-worker-pnpm-seed
+  if [ -L "$wm_seed" ] || { [ -e "$wm_seed" ] && { [ ! -d "$wm_seed" ] || [ ! -O "$wm_seed" ]; }; }; then
+    echo "router-worker: the seed store $wm_seed is not a directory this user owns: not refreshed" >&2; return 0
+  fi
+  [ ! -d "$wm_seed" ] || [ "$(cat "$wm_seed.lock" 2>/dev/null)" != "$wm_lock" ] || return 0
+  wm_s=$(mktemp -d "$wm_tmp/keel-seed-fill.XXXXXX") || { echo "router-worker: the seed store was not refreshed (no scratch folder)" >&2; return 0; }
+  for wm_f in package.json pnpm-lock.yaml pnpm-workspace.yaml; do [ ! -f "$main/app/$wm_f" ] || cp -p "$main/app/$wm_f" "$wm_s/" || :; done
+  wm_r=0; mkdir -p "$wm_seed" || wm_r=1
+  [ "$wm_r" -ne 0 ] || bound 600 "the seed store refresh" env "pnpm_config_store_dir=$wm_seed" pnpm --dir "$wm_s" install --frozen-lockfile --ignore-scripts || wm_r=$?
+  case $wm_r in 0) printf '%s\n' "$wm_lock" > "$wm_seed.lock" || :;; 124) ;;
+    *) echo "router-worker: the seed store $wm_seed was not refreshed: a worker's first install may download" >&2;; esac
+  rm -rf -- "$wm_s"
+}
+# seed_worker <worktree path>: clone the seed into that worktree's pnpm home (named as the spawn names it)
+# as its store, unless the home already holds one.
+seed_worker() {
+  sw_tmp=$(wt_tmp) || return 0
+  sw_seed=$sw_tmp/keel-worker-pnpm-seed
+  [ -d "$sw_seed" ] && [ ! -L "$sw_seed" ] || return 0
+  sw_home=$sw_tmp/keel-worker-pnpm-$(printf '%s\n' "$1" | cksum | cut -d' ' -f1)
+  [ ! -e "$sw_home/store" ] && [ ! -L "$sw_home/store" ] || return 0
+  if [ -e "$sw_home" ] || [ -L "$sw_home" ]; then [ -d "$sw_home" ] && [ ! -L "$sw_home" ] && [ -O "$sw_home" ] || return 0
+  else mkdir "$sw_home" || return 0; fi
+  if cow "$sw_seed" "$sw_home/store.keel-copy.$$" && mv "$sw_home/store.keel-copy.$$" "$sw_home/store"; then :
+  else rm -rf -- "$sw_home/store.keel-copy.$$"; echo "router-worker: the seed store was not cloned into $sw_home: the worker's first install starts cold" >&2; fi
+}
+# lean_target: past 10,000 entries the main's target/ slows every clone (39,802 measured: 21-36 s; a
+# fresh build's 2,233: 1.3-1.5 s), so after the add the launcher cleans it and rebuilds it in the
+# background, for the next worktree (owner ruling on the plan's open question 2).
+lean_target() {
+  [ -d "$main/target" ] && [ -f "$main/Cargo.toml" ] || return 0
+  lt_n=$(find "$main/target" 2>/dev/null | wc -l | tr -d ' ')
+  [ "$lt_n" -gt 10000 ] || return 0
+  command -v cargo > /dev/null 2>&1 || { echo "router-worker: the main's target/ holds $lt_n entries; no cargo on PATH to clean it" >&2; return 0; }
+  lt_r=0; bound 120 "cargo clean of the main's target/" cargo clean --manifest-path "$main/Cargo.toml" || lt_r=$?
+  if [ "$lt_r" -eq 0 ]; then
+    echo "router-worker: the main's target/ held $lt_n entries: cleaned; rebuilding it in the background" >&2
+    (cd "$main" && nohup cargo test --no-run < /dev/null > /dev/null 2>&1 &)
+  elif [ "$lt_r" -ne 124 ]; then echo "router-worker: the main's target/ holds $lt_n entries and cargo clean failed" >&2; fi
+}
 # this repository's git dir (git's common dir), resolved from the router's checkout, never from a
 # worker's worktree (whose .git a worker could point elsewhere: E-WMODE review round 2, H2)
 common_dir() { gd=$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)" 2>/dev/null && pwd -P); }
@@ -538,8 +622,11 @@ if [ "$mode" = worktree ]; then
     git -C "$ROOT" show-ref --verify -q "refs/heads/$base" || die "base branch $base does not exist"
     at=$(checked_out_at)
     [ -z "$at" ] || die "branch $b is checked out at $at"
+    warm_main
     if git -C "$ROOT" show-ref --verify -q "refs/heads/$b"; then git -C "$ROOT" worktree add -q "$path" "$b" >&2 || die "git worktree add failed"
     else git -C "$ROOT" worktree add -q -b "$b" "$path" "$base" >&2 || die "git worktree add failed"; fi
+    seed_worker "$path"
+    lean_target
     echo "WORKTREE path=$path branch=$b base=$base tip=$(git -C "$path" rev-parse HEAD)"; exit 0
   fi
   at=$(checked_out_at)
