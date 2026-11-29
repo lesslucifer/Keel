@@ -15,7 +15,7 @@ deviations: >-
   The saving is 653 keel runs and 6,305 git processes, not the plan's estimate of about 790 and 7,260: part
   of each test runs once outside its schedule loop (for example the first half of :1962), and :1786 drops
   from five schedules to two, not one. Per-WU gains are proven by counts (the owner's ruling of
-  2026-11-29); W1's w2-remeasure timing report follows and is recorded under details.timing.
+  2026-11-29); W1's w2-remeasure timing is recorded under details.timing.
 evidence: >-
   Commit f06cceab (tests/suite/verify_dod.rs: SCHEDULES is one entry, with its reason), test and doc notes
   written. Untimed green runs at f06cceab: cargo test -q --test suite -- verify_dod:: 76 passed; cargo test -q
@@ -33,5 +33,11 @@ details:
     eight-tests: {keel-before: 1052, keel-after: 399, git-before: 9685, git-after: 3380}
     per-test-after: "every_round 63/702, importants_earn 52/573, rounds_recorded 43/400, no_fix_line 66/456, a_fix_pass_answers 61/448, a_commit_no_code_after_failed 14/94, a_second_code_fix 39/278, a_back_merge 61/429 (keel runs / git processes)"
     unchanged: "mr, review and close_walk: no change, not recounted (findings: 9,538, 3,992 and 3,151 git processes)"
-  timing: "W1's w2-remeasure report: to be added when it lands. The epic-end timing in the owner's shell measures wall time."
+  timing:
+    report: "git show 20c50259:docs/work/e-checkfast-timings/2026-11-29-1803-w2-remeasure.json (W1, owner shell)"
+    rust-plain-3-runs: "92.71 -> 88.92 s"
+    keel-check-cache-cleared-3-runs: "104.29 -> 95.64 s; rust stage 103.7 -> 95.1, app 41.7 -> 40.2"
+    verify_dod: "32.40 -> 26.51 s; CPU 288 -> 216 s"
+    eight-tests: "7.54->2.81, 5.97->2.13, 4.46->1.57, 4.84->1.76, 4.26->1.76, 1.15->0.44, 3.08->1.11, 3.35->1.73 s (:1333 :1392 :1593 :1743 :1786 :1904 :1925 :1962)"
+    caveats: "load before 5.7-12.9; runs before 18:10 may overlap W2's first counting run (17:45-18:20, which ran the suite's tests unmeasured); the tip holds W2's change only, not W4's; the epic-end timing measures wall time"
   baseline: "W1 baseline 5f1f944a: verify_dod 32.4 s alone; the 8 tests 99.2 s of test time"
