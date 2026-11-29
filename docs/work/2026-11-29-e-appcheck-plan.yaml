@@ -1,0 +1,148 @@
+artifact: epic-plan
+status: ready
+id: E-APPCHECK
+title: "keel check under 30 s, and kept there as tests grow"
+date: "2026-11-29"
+page: 2026-11-29-e-appcheck-plan.html
+intent: >-
+  keel check, which the owner waits on at review, merge and push, takes 2 min 42 s on this Mac (measured
+  2026-11-29). Most of it is two things: the app tests pay about 42 ms per git call through macOS's /usr/bin/git
+  launcher because they set a temporary HOME, and the Rust and app suites run one after the other. After this epic a
+  warm check takes under 30 s, each stage has a time budget it reports against, and a stage reruns only when what it
+  reads changed.
+owner-changes:
+  - {when: "You push, merge or start a review", today: "keel check takes 2.5 to 2.7 min", after: "Under 30 s warm"}
+  - {when: "Only docs changed", today: "Every test runs again", after: "No stage reruns"}
+  - {when: "Only the app changed", today: "The Rust suite runs too", after: "Only the app tests run"}
+  - {when: "A new test is slow", today: "Nothing says so; the check just gets slower", after: "The check names the slow stage or test; a runaway app test fails"}
+use-cases:
+  - "UC-GATE-4, amended: keel check runs its stages side by side, reports each stage's time against its budget, and caches each stage by the paths it reads (W4, W5)"
+expected:
+  - "On this Mac, in a worker's sandbox, a warm keel check over the epic tip takes under 30 s, and prints each stage's time."
+  - "Per stage, warm: lint at most 2 s, the Rust tests at most 25 s, the app tests at most 15 s."
+  - "A docs-only change reruns no stage; an app-only change reruns only the app tests."
+  - "A stage past its budget prints a warning naming it; an app test past the hard cap fails the check."
+  - "The app tests run git from git's own folder, not through /usr/bin/git, and a test guards it."
+  - "The epic test passes."
+non-goals:
+  - "The app's type check, lint, window tests and Playwright test: keel check does not run them (they run by hand)."
+  - "Batching keel's own git calls (backlog B26): a gate change for every user, its own epic."
+  - "cargo-nextest or a thread cap: DEC-59 measured and rejected both."
+  - "The pre-push proof of a non-HEAD tree in a scratch worktree, which builds from cold."
+  - "Backlog local-app A11's other items."
+wu-summaries:
+  - wu: E-APPCHECK.W1
+    wu-summary: >-
+      The app tests run the real git: realGit() resolves the git in `git --exec-path` (as tests/common does since
+      E-TESTOPT.W1), and every app test spawn of git, the test's own setup and the reader under test, uses it. A unit
+      test guards that realGit() never returns the xcrun launcher.
+    wu-maps-to: "The owner's ask (check under 30 s); the measured cause: 41.9 ms per git call through /usr/bin/git with a temporary HOME, 3.5 ms for the real binary."
+    wu-expected: >-
+      Integration: the app suite's wall drops from 89.6 s to about 34 s (measured by putting the real git first on
+      PATH: 33.8 s), git-facts.test.ts from 77.6 s to about 10 s. Unit: realGit() returns a git inside an exec-path
+      folder.
+    wu-deps: none
+  - wu: E-APPCHECK.W2
+    wu-summary: >-
+      The timing tests stop waiting out wide timeouts: run.test.ts carries 31 s of fixed waits (a 15 s hang timeout, a
+      10 s blocked loop, a 6 s wait) and login-path.test.ts 3 s, all widened by 9ecb9d35 for a first-run delay under
+      load. Make each fake's start not race its timeout, so the short timeouts come back, or run those tests at once.
+      Add the app's guards: a hard per-test cap (node --test-timeout) and a per-file time report against a budget.
+    wu-maps-to: "The owner's ask (check under 30 s, and kept there as tests grow)."
+    wu-expected: >-
+      Integration: run.test.ts at most 8 s alone; the app suite at most 15 s warm; a test past the cap fails with its
+      name; a file past its budget is named in the report. The first-run delay is shown not to come back: the tests
+      pass 10 runs in a row with the Rust suite running beside them.
+    wu-deps: [E-APPCHECK.W1]
+  - wu: E-APPCHECK.W3
+    wu-summary: >-
+      Halve the Rust suite. It is CPU-bound in the kernel (user about 200 s, sys about 435 s for a 58 s run); three
+      modules spend 85 % of that: verify_dod 260 CPU-s, router 158, mr 77. Count each test's spawns there, then cut
+      repeated setup with shared fixture copies (tests/suite/fixtures.rs) and drop calls a test does not assert on.
+      Also fix the flake notify_owner::no_line_carries_the_credential_or_the_chat: its chat id "4242" can occur in
+      the log by chance.
+    wu-maps-to: "The owner's ask (check under 30 s); DEC-59's suite, which grew from about 28 s to 58 s."
+    wu-expected: >-
+      Integration: cargo test's suite at most 25 s warm on this Mac, in a worker's sandbox; the three modules' CPU
+      time printed before and after in the result. Unit: none beyond the fixtures' own tests.
+    wu-deps: none
+  - wu: E-APPCHECK.W4
+    wu-summary: >-
+      keel check runs its stages side by side: [check] holds named stages, each with its command and a time budget;
+      lint first, then the test stages at once; each stage's time is printed, and a stage past its budget prints a
+      warning, not a failure. The old lint and test keys keep working. Keel's own .keel/config.toml splits test into
+      the Rust and app stages.
+    wu-maps-to: "UC-GATE-4 (amended)."
+    wu-expected: >-
+      Integration: two stages that each sleep 2 s finish together in about 2 s; a red stage makes the check red and
+      names it; a stage past its budget warns; an old config runs as today. Unit: the config parse.
+    wu-deps: none
+  - wu: E-APPCHECK.W5
+    wu-summary: >-
+      Each stage is cached by the paths it reads: a stage may name its paths, and its cache key is the tree of those
+      paths plus its command. A stage that names none keys on the whole tree, as today. Keel's own stages: Rust on all
+      but app/, the app on app/ and docs/.
+    wu-maps-to: "UC-GATE-4 (amended); the owner's ask (kept fast as tests grow)."
+    wu-expected: >-
+      Integration: after a green check, a docs-only change reruns no Rust stage, an app-only change reruns only the
+      app stage, a change to a named path reruns its stage, and a stage with no paths reruns on any change.
+    wu-deps: [E-APPCHECK.W4]
+e2e-plan: >-
+  On a fresh worktree of the epic tip, on this Mac in a worker's sandbox: build once, then change one source line and
+  time keel check: under 30 s, each stage's time printed and within its budget. Then a docs-only commit: no stage
+  reruns; an app-only commit: only the app stage runs. In a scratch repo: a stage made slow on purpose prints the
+  budget warning, and an app test past the hard cap fails the check. The owner then times one check in his own
+  terminal. No waiver.
+distillation-plan:
+  - "docs/architecture.html: the keel check and config rows (stages, budgets, per-stage cache)."
+  - "docs/decisions/workflow-gates.html: one new record for stages, budgets and per-stage keys; DEC-59's numbers updated."
+  - "docs/use-cases/workflow.yaml: UC-GATE-4 amended."
+  - "docs/local-app.html: the tests row says app tests run git from its exec-path folder."
+  - "docs/backlog/local-app.yaml A11: close the doc-roles batching, git-facts spawn and e2e-world tick items as measured minor, or keep them with the new numbers."
+open-questions:
+  - "Is the 30 s target warm or cold? Warm: a fresh worktree adds its build, measured 10.3 s here."
+  - "Does a stage past its budget fail the check? No, it warns: time under load varies, and a check that fails on a busy Mac is a flake. Only an app test past the hard cap fails."
+  - "Build the per-stage cache (W5) in this epic? Yes, opt-in per stage: most pushes touch one side, and a stage with no paths keeps today's whole-tree key."
+  - "If the Rust suite stays above 25 s after W3? Take B26 (batch keel's git calls) as the next epic, not this one: it changes the gate for every user."
+  - "Where is the target measured? In a worker's sandbox on this Mac, where the baseline was taken; you time one check in your terminal at sign-off."
+details:
+  machine: "Apple M4 Pro, 14 cores, 48 GB, node v24.18.0, git 2.50.1 (Apple Git-155); every run inside the worker sandbox."
+  baseline:
+    full-check-cold: "keel check in this fresh worktree (no target/): real 161.88 s, user 276.76 s, sys 443.41 s, green. Clippy build 4.84 s, test build 5.46 s, unit tests 0.29 s, Rust suite 56.52 s, node tests 94.3 s."
+    stages-warm: "cargo fmt --check 0.24 s; cargo clippy 0.11 s; cargo test 59.1 s (suite 58.61 s, one flaky failure); node --test 89.6 s (447 tests, 446 pass, 1 skipped)."
+    order: "[check] test runs cargo test, then node --test: the two suites never overlap."
+    node-files-alone-ms: {git-facts: 77609, run: 33822, open: 32505, items-flow: 18107, alerter: 14842, doc-roles: 14740, e2e-world: 9013, app-folder: 6647, handlers: 5916, router-log: 3862, login-path: 3616, others: "under 2.7 s each; every unit file under 0.21 s", sum-of-all-43-files: 233126}
+    node-concurrency: "node --test runs files 13 at a time (cores - 1); tests inside a file run one after another. The suite's wall is its slowest file."
+    git-cost-per-call-ms: {usr-bin-git-own-home: 6.2, usr-bin-git-temp-home: 41.9, usr-bin-git-temp-home-with-developer-dir: 42.1, real-binary-temp-home: 3.5}
+    git-facts-profile: "1,658 git spawns in the file; its slowest test (19.6 s) made 296 reader calls at 45 ms each (13.3 s) and 58 commit-tree calls (2.7 s)."
+    other-spawn-counts: {open: 666, items-flow: 338, doc-roles: 278, alerter: 148, e2e-world: 117}
+    real-git-experiment: "Real git first on PATH, no file changed: git-facts 10.1 s, open 5.0 s, items-flow 4.3 s, doc-roles 3.5 s, alerter 7.8 s; whole app suite 33.8 s, then bound by run.test.ts."
+    run-test-waits: "run.test.ts slowest tests: 15.0 s (hang timeout), 10.0 s (blocked loop), 6.0 s (wait past timeout), 1.6 s."
+    rust-modules-alone: "real s / CPU s: verify_dod 24.85 / 259.86, router 18.59 / 157.82, review 16.95 / 15.87, notify_owner 10.44 / 9.65, mr 8.14 / 77.01, seed3_e2e 4.57 / 4.31, close_walk 3.47 / 9.99, others under 2.3 s."
+    rust-slowest-tests: "4 at a time: review::epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver 19.3 s, router::keels_router_security_files_are_rule_bearing 12.2 s, notify_owner::a_writer_that_hangs_is_killed_with_its_children_and_its_lock_released 10.2 s, verify_dod::every_round_finding_a_blocker_runs_up_to_max_rounds_scoped_by_whole_range_rounds_and_ends_in_the_caps_waiver 8.8 s."
+    rust-threads: "Whole suite: 6 threads 64.13 s, 8 threads 57.03 s, 10 threads 55.30 s, default 14 about 58.6 s. verify_dod alone: sys 40 s at 2 threads, 47 s at 4, 83 s at 8, 197 s at 14."
+    rust-experiments-no-gain: "Real git first on PATH: 59.3 s (tests/common already puts git-core first). Dependencies at opt-level 3: 59.3 s."
+    side-by-side: "cargo test and the app suite (real git) at once: 67.5 s, app done at 34.0 s, cargo at 67.4 s."
+    flake: "notify_owner::no_line_carries_the_credential_or_the_chat failed 1 of 3 runs: 'log.jsonl holds the chat id' (CHAT = \"4242\")."
+    first-exec: "A fresh script's first exec 3.1 ms median, second 3.0 ms, at rest: no first-run delay outside load."
+    not-measured: "tsc, eslint, vitest, Playwright: not in keel check, and app/node_modules is not installed in this worktree."
+  leads:
+    serial-test-files: "Refuted: node runs 13 files at once. Tests inside one file are serial, so one slow file sets the wall."
+    git-facts-181-spawns: "Partly: the file makes 1,658 git calls, and the cost is each call's 42 ms launcher tax, not the count."
+    doc-roles-cat-file: "Mostly the same tax: 14.7 s, 3.5 s with the real git."
+    e2e-world-ticks: "Minor: 9.0 s alone, behind the slowest file."
+    timeouts-9ecb9d35: "Confirmed: 31 s of fixed waits in run.test.ts, the app's slowest file once git is fixed."
+    first-exec-scan: "Not seen at rest (3.1 against 3.0 ms); the widened timeouts guard a delay under load."
+  check-runs-at: "keel preflight (review), pre-merge-commit (merge gate), pre-push (every pushed tree); src/main.rs check(), check_push()."
+  cache: "src/main.rs check(): one key, the working tree's git tree plus the lint and test commands, in <git dir>/keel-check-green."
+  files:
+    W1: [app/test/support/fs.ts, app/test/support/router.ts, app/test/unit/]
+    W2: [app/test/integration/run.test.ts, app/test/integration/login-path.test.ts, .keel/config.toml]
+    W3: [tests/suite/verify_dod.rs, tests/suite/router.rs, tests/suite/mr.rs, tests/suite/fixtures.rs, tests/suite/notify_owner.rs]
+    W4: [src/main.rs, templates/config.toml, .keel/config.toml, tests/suite/cli.rs]
+    W5: [src/main.rs, templates/config.toml, .keel/config.toml, tests/suite/cli.rs]
+  risks:
+    - "The Rust suite may not reach 25 s through test changes alone; then the check lands at about the Rust suite's time, and B26 is next."
+    - "Side by side, the suites slow each other: Rust went from 58.6 s to 67.4 s next to the unfixed app suite."
+    - "A wrong path list in W5 could pass a stale tree; paths are opt-in, and Keel's own lists stay wide."
+    - "The sandbox inflates spawn cost; numbers in the owner's terminal may differ, so he times one check at sign-off."

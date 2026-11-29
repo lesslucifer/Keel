@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0b6e849f34851f0dfb2ecd">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPCHECK epic plan: keel check under 30 s</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPCHECK · The check under 30 s, and kept there</h1>
+      <p>Epic plan: make the check you wait on fast, and keep it fast as tests grow.</p>
+      <div class="meta">Draft v1 · 2026-11-29 · Keel · T3 · epic plan · data file beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The check runs at every review, merge and push. It took 2 min 42 s here today. Two things cost most of it:</p>
+<ul data-c="causes">
+  <li><b>The app tests pay a tax on every git call.</b> They give git a temporary home folder, and macOS's git launcher then takes 42 ms a call instead of 3.5 ms. One file makes 1,658 calls and takes 78 s.</li>
+  <li><b>The two suites run one after the other.</b> Rust tests 59 s, then app tests 90 s.</li>
+</ul>
+<table data-c="baseline">
+  <thead><tr><th>Stage (warm)</th><th>Today</th><th>Target</th></tr></thead>
+  <tbody>
+    <tr><td>Lint</td><td>0.3 s</td><td>2 s</td></tr>
+    <tr><td>Rust tests</td><td>59 s</td><td>25 s</td></tr>
+    <tr><td>App tests</td><td>90 s</td><td>15 s</td></tr>
+    <tr><td>Whole check</td><td>149 s (162 s cold)</td><td>under 30 s</td></tr>
+  </tbody>
+</table>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You push, merge or start a review</td><td>About 2.5 min</td><td>Under 30 s</td></tr>
+    <tr><td>Only docs changed</td><td>Every test runs again</td><td>Nothing reruns</td></tr>
+    <tr><td>Only the app changed</td><td>The Rust tests run too</td><td>Only the app tests run</td></tr>
+    <tr><td>A new test is slow</td><td>The check just gets slower</td><td>The check names it</td></tr>
+  </tbody>
+</table>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Stage</td><td>One part of the check: lint, Rust tests, app tests.</td></tr>
+    <tr><td>Warm</td><td>The build is already done; a fresh folder adds about 10 s.</td></tr>
+    <tr><td>Budget</td><td>The time a stage should take. Past it, the check warns.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 App tests use the real git"] --> W2["W2 No long waits in app tests"]
+  W3["W3 Halve the Rust tests"]
+  W4["W4 Stages side by side"] --> W5["W5 Rerun only what changed"]
+</pre>
+<div class="caption">An arrow means "starts after".</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · The real git</td><td>App tests run git directly, as the Rust tests already do.</td><td>App tests 90 s → about 34 s (measured).</td><td>—</td></tr>
+    <tr><td>W2 · No long waits</td><td>Timing tests get short timeouts back (31 s of waiting today). A runaway test fails; a slow file is named.</td><td>App tests under 15 s.</td><td>W1</td></tr>
+    <tr><td>W3 · Halve the Rust tests</td><td>Three test files use 85 % of the CPU. Cut their repeated setup. Fix one random failure.</td><td>Rust tests under 25 s.</td><td>—</td></tr>
+    <tr><td>W4 · Side by side</td><td>The check runs both suites at once, prints each stage's time, and warns past a budget.</td><td>The check takes as long as its slowest stage.</td><td>—</td></tr>
+    <tr><td>W5 · Only what changed</td><td>Each stage reruns only when the files it reads change.</td><td>Most pushes rerun one stage or none.</td><td>W4</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Is 30 s warm or cold?</td><td><b>Warm.</b> A fresh folder adds its build, 10 s here.</td></tr>
+    <tr><td>2</td><td>Does a stage past its budget fail the check?</td><td><b>No, it warns.</b> Time varies with load; failing on a busy Mac is a false red. A runaway app test does fail.</td></tr>
+    <tr><td>3</td><td>Build W5 now?</td><td><b>Yes, opt-in per stage.</b> Most pushes touch one side. A stage that lists no files keeps today's rule.</td></tr>
+    <tr><td>4</td><td>What if the Rust tests stay above 25 s?</td><td><b>Next epic: fewer git calls inside keel itself</b> (backlog B26). It changes the check for every user.</td></tr>
+    <tr><td>5</td><td>Where is it measured?</td><td><b>Here, in a worker's sandbox</b>, as the baseline was. You time one check in your terminal at sign-off.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>A warm check on a fresh copy of the epic takes under 30 s and prints each stage's time.</li>
+  <li>A docs-only change reruns nothing; an app-only change reruns only the app tests.</li>
+  <li>A stage made slow on purpose prints a warning naming it.</li>
+  <li>Your own timed check, in your terminal, is under 30 s.</li>
+</ul>
+
+<h2 id="risks">Risks</h2>
+<ul data-c="risks">
+  <li>The Rust tests may not halve by test changes alone; then question 4 applies.</li>
+  <li>Side by side, the suites slow each other: Rust went from 59 s to 67 s.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>The app's type check, lint and window tests: the check does not run them.</li>
+  <li>Fewer git calls inside keel (B26).</li>
+  <li>A different Rust test runner or thread cap: measured and rejected before.</li>
+</ul>
+<p>For agents: the data file holds the raw measurements, the leads checked, each part's files and the end-to-end test.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
