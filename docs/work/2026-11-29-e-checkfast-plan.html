@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-CHECKFAST · keel check under 30 s</h1>
       <p>Each slow test group is asked why it runs and why it is slow. You pick the cuts.</p>
-      <div class="meta">T3 · epic plan · 2026-11-29 · data file 2026-11-29-e-checkfast-plan.yaml beside this page</div>
+      <div class="meta">T3 · epic plan · 2026-11-29 · confirmed by the owner 2026-11-29: every default, plus a detailed JSON report in W1 · data file beside this page</div>
     </div>
   </header>
   <main>
@@ -58,7 +58,7 @@ flowchart LR
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it looks at</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Measure</td><td>One way to time the check; the baseline at rest; runs every timed run.</td><td>Numbers you can compare.</td><td>—</td></tr>
+    <tr><td>W1 · Measure</td><td>One way to time the check; the baseline at rest; runs every timed run and keeps it all in a JSON report.</td><td>Numbers you can compare, and dig into later without a rerun.</td><td>—</td></tr>
     <tr><td>W2 · The gate's tests</td><td>verify_dod, with mr, review and close_walk: about half the Rust tests' work.</td><td>The biggest cut, if you pick it.</td><td>W1</td></tr>
     <tr><td>W3 · Keel's git reads</td><td>Keel reads git one object per call. Batching them also speeds the real merge gate.</td><td>A faster gate for every user.</td><td>W1</td></tr>
     <tr><td>W4 · The router's tests and scripts</td><td>Launcher cycles, watchdog ticks, about 20 programs per log write.</td><td>About a quarter of the Rust tests' work.</td><td>W1</td></tr>
@@ -66,7 +66,7 @@ flowchart LR
   </tbody>
 </table>
 
-<h2 id="decide">What you decide</h2>
+<h2 id="decide">What you decided</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
@@ -95,7 +95,7 @@ flowchart LR
   <li>Changing the stage budgets.</li>
   <li>Load from other sessions.</li>
 </ul>
-<p>For agents: the data file holds the protocol, the queue, the planner's baseline and each part's scope.</p>
+<p>For agents: the data file holds the protocol, the report's schema, the queue and each part's scope.</p>
 
   </main>
   <script type="module">

@@ -24,6 +24,7 @@ expected:
   - "keel check at the epic tip, every stage cache cleared, at rest, median of three runs by the protocol in details.protocol: under 30 s, each stage's time printed."
   - "Each WU has a findings page answering the four questions with measured facts, and options each with a recommendation, before any of its code."
   - "Each WU's result re-measures with the same commands as its findings, with uptime recorded before and after each run."
+  - "Every timed run of the epic is in a committed JSON report (details.protocol.report), cited by git show after the archive."
   - "Every test removed, merged or moved out of keel check is listed with what still proves its contract, and where it now runs; both suites stay green."
   - "If the owner picks W3's batching: keel verify-dod epic on the same E-WSANDBOX tip makes fewer git calls than 850, counted the same way."
 non-goals:
@@ -39,11 +40,15 @@ wu-summaries:
       (each stage alone, then side by side, three runs each, median, uptime before and after) and a per-module
       table (Rust module wall and CPU alone, app file wall alone) that W2-W5 start from. After that, W1's worker
       runs every timed run of the epic through the queue (details.measurement-queue): no other worker times
-      wall clock. No code.
-    wu-maps-to: "The owner's ask: same measurement in phase 1 and phase 3, at rest, load noted; the router's ruling of 2026-11-29 (parallel investigations, timed runs one at a time)."
+      wall clock. Every timed run lands in a machine-readable JSON report (details.protocol.report), as detailed
+      as the harnesses give: per run, stage, test binary and module, and per test; wall, user and sys; uptime
+      before and after; git and process counts; the commit, the config and the machine. Later questions are
+      answered from the report, without a rerun (the owner's ruling of 2026-11-29). No code.
+    wu-maps-to: "The owner's ask: same measurement in phase 1 and phase 3, at rest, load noted; the router's ruling of 2026-11-29 (parallel investigations, timed runs one at a time); the owner's ruling of 2026-11-29 (a detailed JSON report in W1)."
     wu-expected: >-
-      A findings page with the baseline and the per-module table, each run with its uptime; the owner approves
-      the protocol and the at-rest threshold. Tests: none, no code (waived at its gate).
+      A findings page with the baseline and the per-module table, each run with its uptime, and the committed
+      JSON report behind every number on it, valid against the schema in details.protocol.report; the owner
+      approves the protocol and the at-rest threshold. Tests: none, no code (waived at its gate).
     wu-deps: none
   - wu: E-CHECKFAST.W2
     wu-summary: >-
@@ -112,6 +117,7 @@ distillation-plan:
   - "docs/use-cases/workflow.yaml: UC-GATE-4 amended only if a stage changes."
   - "docs/architecture.html: the check rows, only if a stage changes."
 open-questions:
+  - "Confirmed by the owner on 2026-11-29 (\"all ok and can go with recommended\"): every answer below stands as written; one addition, a JSON report in W1 as detailed as possible so no run is repeated for more numbers (details.protocol.report)."
   - "Do the five investigations run at once? Yes, each WU in its own worktree, by the router's ruling of 2026-11-29; builds land one WU at a time, in the order the owner picks."
   - "How do parallel investigations not spoil each other's timings? Phase 1 workers only read and count (tests, keel runs, git calls, programs started: counts do not depend on load); every wall-clock run goes into one queue that W1's worker runs alone, in a window when no other worker of the epic is running anything heavy. Phase 3 re-measures go through the same queue."
   - "What is at rest? The 1-min load average under 6 on this 14-core Mac before each run, no other worker of the epic active, uptime recorded before and after. The planner saw 5 with no test running; a lower bar may never be met while other sessions run."
@@ -122,6 +128,16 @@ open-questions:
   - "If every WU lands and the check is still over 30 s? The epic result says by how much and why; you pick more cuts or a budget change. No budget changes without you."
   - "Should the protocol become a committed script? No by default: the exact commands live here and in W1's findings; a script is code with its own tests, for a later need."
 details:
+  owner-ruling: >-
+    2026-11-29, relayed by router keel-54: the plan is confirmed with every recommended default ("all ok and can
+    go with recommended"). Addition: "we should have a json report in w1 as detailed as possible so we don't need
+    to re-run if need more information from the numbers" - now details.protocol.report and W1's summary.
+  branches:
+    E-CHECKFAST.W1: wu/E-CHECKFAST/w1-measure
+    E-CHECKFAST.W2: wu/E-CHECKFAST/w2-gate-tests
+    E-CHECKFAST.W3: wu/E-CHECKFAST/w3-git-reads
+    E-CHECKFAST.W4: wu/E-CHECKFAST/w4-router-tests
+    E-CHECKFAST.W5: wu/E-CHECKFAST/w5-app-tests
   order: >-
     W1 first: every other WU's timings come from it. W2-W5 in order of expected gain, from the CPU shares below:
     the gate's tests carry about half the Rust suite's CPU; keel's own git reads are about 80 % of every git
@@ -152,6 +168,40 @@ details:
     keel-check: "keel check with <git dir>/keel-check-cache removed first, built from this tip (cargo run -q --bin keel -- check, or the installed keel when it is at least E-APPCHECK.W2)"
     per-module: "/usr/bin/time -p cargo test -q --test suite <module>:: ; node --test ... app/test/integration/<file>.test.ts"
     runs: "three of each, median reported, every run's uptime kept"
+    per-test-rust: "RUSTC_BOOTSTRAP=1 cargo test -q -- -Z unstable-options --format json --report-time (one JSON event per line, exec_time per test; works on rustc 1.97.1, checked by the planner). W1 shows once that this form's wall matches the plain form's within noise, then every timed Rust run uses it; else a separate per-test run, marked as such."
+    per-test-app: "node --test ... --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=<run dir>/app-junit.xml (time per testcase and its file; checked by the planner on node v24.18.0)."
+    git-counts: "a separate counting run, never a timed one: GIT_TRACE2_EVENT=<empty dir> (one event file per git process, inherited by children unless a test clears the env); counted by subcommand, by test where the test name is recoverable, and by caller (keel, scripts, test code). W1 checks the count against B26's method on one module and records any gap."
+    process-counts: "other programs (jq, sed, mktemp, python and the rest) where a way exists in the sandbox (ps and sysctl are refused there); otherwise null with the reason, never a guess."
+    machine: "cores: getconf _NPROCESSORS_ONLN (14); model, memory, OS: node -e os.cpus(), os.totalmem(), os.release() (Apple M4 Pro, 48 GiB, Darwin 25.5.0); rustc, cargo, node, git versions; keel --version and the built keel's commit."
+    report:
+      location: >-
+        docs/work/e-checkfast-timings/<YYYY-MM-DD>-<HHMM>-<source>.json, one file per measurement window and
+        source (baseline, w2 ... w5, epic), committed on the branch of the WU that asked for it (the baseline
+        and the queue windows on W1's branch; a phase-3 re-measure on its own WU's branch; the epic run on the
+        epic). T3: archived at the epic close with git rm and kept in docs/.archive/; durable through
+        git show <commit>:<path>, the commit cited in the distilled decision (DEC-80 or its own record). Raw
+        harness output (cargo JSON lines, junit XML, trace2 files) is summarised into the report, not committed;
+        the report keeps every per-test number.
+      schema: "checkfast-timings/v1, a JSON object:"
+      fields:
+        schema: "\"checkfast-timings/v1\""
+        source: "baseline | w1 | w2 | w3 | w4 | w5 | epic"
+        purpose: "text: what the window measured and why"
+        commit: "full sha the runs measured; branch name; tree clean (bool)"
+        config: "the .keel/config.toml [check] and [[check.stage]] text as committed at that sha, and its sha256"
+        machine: "{cores, model, memory_gib, os, rustc, cargo, node, git, keel_installed, keel_built_from}"
+        at_rest_threshold: "the 1-min load bar used (6)"
+        runs: >-
+          list, one per run: {id, kind (rust-alone | app-alone | side-by-side | keel-check | rust-module |
+          app-file | git-count), command (exact), repeat (1..3), started_at and ended_at (ISO 8601),
+          uptime_before and uptime_after ({raw, load1, load5, load15}), other_epic_workers_active (bool),
+          exit, wall_s, user_s, sys_s, at_rest (bool), stages: [{name, wall_s, user_s, sys_s, budget_s,
+          cached, exit}], binaries: [{name (unit | suite | app), tests, passed, failed, ignored, skipped,
+          wall_s}], modules: [{name (Rust module or app file), tests, sum_exec_s, max_exec_s, slowest_test}],
+          tests: [{binary, module, name, exec_s, outcome}], git: {total, by_subcommand: {}, by_caller: {},
+          by_test: {}} or null, processes: {by_program: {}} or null with processes_why, notes}
+        medians: "per kind and command: median wall_s, user_s, sys_s over its repeats, and the run ids used"
+        gaps: "list of numbers the harness could not give, each with why (null fields name themselves here)"
   planner-baseline:
     note: "Taken by the planner at 633a55f9 on 2026-11-29 14:31-14:36, NOT at rest (load 5 to 21); W1 retakes it at rest."
     rust-alone: "532 suite + 172 unit tests pass; real 60.25 s, user 188.59, sys 478.16; load 5.08 before, 16.59 after"
