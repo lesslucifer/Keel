@@ -32,7 +32,9 @@ deviations: >-
   node_modules. The sandbox refuses a pseudo-terminal (posix_spawnp failed, even with the bit set), so the real pty
   was not run here. The hand-off line is typed as W3 kept it; keel and git check it again when he presses Return.
   pnpm typecheck reports forge.config.ts's @electron-forge/shared-types missing from node_modules (in the lockfile;
-  not from this WU's files).
+  not from this WU's files). The test helper sh() (app/test/support/fs.ts) takes a 1 GiB buffer: git rev-list --all
+  --objects of this repository passed node's 1 MiB default with this WU's commits, so doc-roles.test.ts failed with
+  ENOBUFS.
 evidence: >-
   Commit 3f45eaae. New: app/src/main/terminal/host.ts (TerminalHost, shellEnv, loginShell, folderRefusal),
   terminal/links.ts (judgeLink, openClicked, pageRoots), terminal/pty.ts, src/shared/terminal.ts (channels),
