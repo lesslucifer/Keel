@@ -1,7 +1,7 @@
 //! `keel verify-dod` + `keel preflight`: the merge gate (UC-GATE-2/3/5, UC-DOC-3).
 //! Ported from Trawler's xtask gate: same check ids, same `FAIL / fix ->` blocks, no cargo.
 use crate::notes::{self, CrNote, DocNote, DodNote, TestNote};
-use crate::{check, git, hooks_problem, mr, review, short, Config, HOOKS_FIX};
+use crate::{git, hooks_problem, mr, review, short, Config, HOOKS_FIX};
 use serde::de::DeserializeOwned;
 use std::path::Path;
 
@@ -448,7 +448,7 @@ fn hook(repo: &Path, cfg: &Config) -> Result<i32, String> {
             if code != 0 || level == Level::Wu {
                 return Ok(code);
             }
-            let code = check(repo, cfg)?; // the merged tree, before it lands on main
+            let code = crate::check::check(repo, cfg, true)?; // the merged tree, before it lands on main: every stage on the whole tree
             if code != 0 {
                 eprintln!("merge refused - the merged tree fails keel check; git merge --abort, fix it on the epic, merge again");
             }
@@ -567,7 +567,7 @@ fn preflight(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &st
         r.fail("0·tree", format!("the checkout is not on the tip {}", short(&r.tip)), format!("git checkout {tip_ref}, then preflight again"));
     } else if !git(repo, &["status", "--porcelain", "--untracked-files=no"], &[])?.is_empty() {
         r.fail("0·tree", "the working tree has uncommitted changes".into(), "commit or stash them, then preflight again");
-    } else if check(repo, cfg)? != 0 {
+    } else if crate::check::check(repo, cfg, level != Level::Wu)? != 0 {
         r.fail("0·tree", "keel check is red on the tip".into(), "get lint and tests green before the review runs");
     }
     check_tip(repo, cfg, &mut r, &names, false, true)?;

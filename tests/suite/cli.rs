@@ -1189,3 +1189,172 @@ fn a_conflicted_merge_finished_by_hand_into_main_runs_the_epic_gate_not_the_merg
     assert_eq!(out(p, &["rev-list", "--count", "HEAD"]), "2", "nothing landed");
     git(p, &["merge", "--abort"]);
 }
+
+// ── E-APPCHECK.W2: stages side by side, each cached by the paths it reads ──────────────────────
+
+/// A repo whose check has two stages: `rust` on everything but app/, `app` on app/ and docs/,
+/// each appending its name to runs.log (ignored) and sleeping `secs`.
+fn staged_repo(secs: &str, extra: &str) -> TempDir {
+    let d = repo(false);
+    let p = d.path();
+    std::fs::create_dir_all(p.join(".keel")).unwrap();
+    for f in ["src/a.rs", "app/a.ts", "docs/a.html"] {
+        std::fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+        std::fs::write(p.join(f), "1\n").unwrap();
+    }
+    std::fs::write(p.join(".gitignore"), "runs.log\n").unwrap();
+    std::fs::write(
+        p.join(".keel/config.toml"),
+        format!(
+            "code_paths = [\"src/\", \"app/\"]\n[check]\nlint = \"true\"\n\
+             [[check.stage]]\nname = \"rust\"\nrun = \"echo rust >> runs.log; sleep {secs}\"\npaths = [\":(exclude)app/\"]\n\
+             [[check.stage]]\nname = \"app\"\nrun = \"echo app >> runs.log; sleep {secs}\"\npaths = [\"app/\", \"docs/\"]\n{extra}\
+             [branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n"
+        ),
+    )
+    .unwrap();
+    git(p, &["add", "-A"]);
+    git(p, &["commit", "-qm", "init", "--no-verify"]);
+    d
+}
+
+fn ran(p: &Path) -> Vec<String> {
+    let v = std::fs::read_to_string(p.join("runs.log")).unwrap_or_default().lines().map(String::from).collect();
+    let _ = std::fs::remove_file(p.join("runs.log"));
+    v
+}
+
+#[test]
+fn two_stages_run_side_by_side_and_print_their_times() {
+    let d = staged_repo("2", "");
+    let p = d.path();
+    let t = std::time::Instant::now();
+    let o = keel(p, &["check"]);
+    let took = t.elapsed().as_secs_f64();
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(took < 3.5, "two 2 s stages took {took:.1} s: not side by side");
+    for l in ["check lint: green", "check rust: green 2.", "check app: green 2.", "check green - cached"] {
+        assert!(text(&o).contains(l), "{l} missing:\n{}", text(&o));
+    }
+}
+
+#[test]
+fn each_stage_reruns_only_when_its_paths_change() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    assert!(keel(p, &["check"]).status.success());
+    let mut both = ran(p);
+    both.sort();
+    assert_eq!(both, ["app", "rust"]);
+    let o = keel(p, &["check"]);
+    assert!(text(&o).contains("check skipped - tree unchanged"), "{}", text(&o));
+    assert!(ran(p).is_empty());
+
+    std::fs::write(p.join("app/a.ts"), "2\n").unwrap();
+    assert!(keel(p, &["check"]).status.success());
+    assert_eq!(ran(p), ["app"], "an app-only change reruns only the app stage");
+
+    std::fs::write(p.join("src/a.rs"), "2\n").unwrap();
+    assert!(keel(p, &["check"]).status.success());
+    assert_eq!(ran(p), ["rust"], "a src change reruns only the rust stage");
+
+    // The config file is in every key: editing it reruns both.
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), format!("{c}# edited\n")).unwrap();
+    assert!(keel(p, &["check"]).status.success());
+    assert_eq!(ran(p).len(), 2);
+}
+
+#[test]
+fn a_docs_only_change_reruns_no_path_scoped_stage_but_a_stage_without_paths_reruns() {
+    // docs/ belongs to app here, so use a stage set where docs/ is outside every path list.
+    let d = staged_repo("0", "[[check.stage]]\nname = \"all\"\nrun = \"echo all >> runs.log\"\n");
+    let p = d.path();
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), c.replace("[\"app/\", \"docs/\"]", "[\"app/\"]").replace(":(exclude)app/", "src/")).unwrap();
+    assert!(keel(p, &["check"]).status.success());
+    ran(p);
+    std::fs::write(p.join("docs/a.html"), "2\n").unwrap();
+    let o = keel(p, &["check"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert_eq!(ran(p), ["all"], "{}", text(&o));
+    assert!(text(&o).contains("check rust: skipped - its paths unchanged"), "{}", text(&o));
+}
+
+#[test]
+fn a_red_stage_names_itself_and_is_not_cached_while_the_green_one_is() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), c.replace("echo app >> runs.log; sleep 0", "echo app >> runs.log; echo boom; exit 3")).unwrap();
+    let o = keel(p, &["check"]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("check app: RED") && text(&o).contains("boom") && text(&o).contains("check red - app"), "{}", text(&o));
+    ran(p);
+    assert_eq!(keel(p, &["check"]).status.code(), Some(1));
+    assert_eq!(ran(p), ["app"], "the green rust stage stays cached");
+}
+
+#[test]
+fn a_stage_past_its_budget_warns_and_stays_green() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), c.replace("sleep 0\"\npaths = [\"app/\"", "sleep 1.2\"\nbudget = \"500ms\"\npaths = [\"app/\"")).unwrap();
+    let o = keel(p, &["check"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(text(&o).contains("check app: warning - 1."), "{}", text(&o));
+    assert!(text(&o).contains("past its 0.5 s budget"), "{}", text(&o));
+}
+
+#[test]
+fn a_stage_whose_paths_match_no_file_is_red() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), c.replace("[\"app/\", \"docs/\"]", "[\"ap/\"]")).unwrap();
+    let o = keel(p, &["check"]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("check app: RED - its paths [\"ap/\"] match no file"), "{}", text(&o));
+}
+
+#[test]
+fn an_epic_preflight_keys_every_stage_on_the_whole_tree() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    git(p, &["checkout", "-qb", "epic/x"]);
+    std::fs::write(p.join("app/a.ts"), "2\n").unwrap();
+    git(p, &["commit", "-qam", "app", "--no-verify"]);
+    assert!(keel(p, &["check"]).status.success());
+    ran(p);
+    // An app-only change: the scoped check reruns only the app stage.
+    std::fs::write(p.join("app/a.ts"), "3\n").unwrap();
+    git(p, &["commit", "-qam", "app 3", "--no-verify"]);
+    assert!(keel(p, &["check"]).status.success());
+    assert_eq!(ran(p), ["app"]);
+    // The epic's preflight ignores path lists: both stages run on the whole-tree key.
+    let o = keel(p, &["preflight", "epic", "epic/x"]);
+    let mut both = ran(p);
+    both.sort();
+    assert_eq!(both, ["app", "rust"], "{}", text(&o));
+}
+
+#[test]
+fn an_old_lint_and_test_config_still_runs_as_one_stage_and_caches() {
+    let d = repo(true);
+    let p = d.path();
+    let o = keel(p, &["check"]);
+    assert!(o.status.success() && text(&o).contains("check test: green"), "{}", text(&o));
+    assert!(text(&keel(p, &["check"])).contains("check skipped - tree unchanged since last green"));
+    assert_eq!(runs(p), 1);
+}
+
+#[test]
+fn a_config_with_both_test_and_stages_is_refused() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let c = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    std::fs::write(p.join(".keel/config.toml"), c.replace("lint = \"true\"\n", "lint = \"true\"\ntest = \"true\"\n")).unwrap();
+    let o = keel(p, &["check"]);
+    assert!(!o.status.success() && text(&o).contains("both test and [[check.stage]]"), "{}", text(&o));
+}
