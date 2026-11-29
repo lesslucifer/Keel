@@ -9,131 +9,175 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-CHECKFAST.W5 findings: the app tests</h1>
-      <p>What slows the app stage, what each slow file proves, and how to make it fast. Counted, not timed.</p>
-      <div class="meta">Phase 1 · 2026-11-29 · Keel · branch wu/E-CHECKFAST/w5-app-tests</div>
+      <p>What slows the app's tests in keel check, what each slow file proves, and how to make it cheaper without running any test less often.</p>
+      <div class="meta">Phase 1, revised for the owner's feedback · 2026-11-29 · Keel · branch wu/E-CHECKFAST/w5-app-tests</div>
     </div>
   </header>
   <main>
     <h2 id="problem">The problem</h2>
-    <p>The app stage takes 12.5 s alone, inside its 15 s budget. Beside the Rust stage it takes 31 to 60 s. Almost all of
-      that time goes to starting programs (git, keel, sh, node fakes), not to running test code. Starting a program on
-      macOS gets much slower when every core is busy, so the files that start the most programs suffer most side by
-      side. Fixed waits (a timer) do not get slower under load.</p>
+    <p>The app's tests take 12 s when they run alone. When they run beside the Rust tests, as keel check runs them,
+      they take 40 s. Most of that time goes to starting small programs: git, keel and shell scripts. On a Mac whose
+      cores are all busy, each start takes much longer. So the tests that start the most programs slow down the most.
+      A test that only waits on a timer does not slow down.</p>
+
+    <h2 id="measured">Measured (W1's baseline, the owner's shell)</h2>
+    <p>From <code>docs/work/e-checkfast-timings/2026-11-29-1509-baseline.json</code> at 5f1f944a, median of 3 runs.
+      The app's test files run at the same time, but the tests inside one file run one after another. So the slowest
+      file sets the stage's time.</p>
+    <table data-c="measured">
+      <thead><tr><th>What</th><th>Alone</th><th>Beside the Rust tests</th></tr></thead>
+      <tbody>
+        <tr><td>Whole app stage (wall)</td><td>12.1 s</td><td>40.1 s</td></tr>
+        <tr><td>git-facts, all 18 tests</td><td>9.3 s file wall; 11.8 s summed</td><td>about 40 s summed (the slowest file)</td></tr>
+        <tr><td>open, all 19 tests</td><td>7.0 s summed</td><td>about 21.8 s summed</td></tr>
+        <tr><td>doc-roles, all 8 tests</td><td>3.9 s file wall; history test 5.3 s</td><td>11.5-14.3 s; history test 11.0-13.7 s</td></tr>
+        <tr><td>e2e-world, 1 test</td><td>3.4 s</td><td>7.5-7.9 s</td></tr>
+        <tr><td>run, 14 tests (mostly waits)</td><td>6.5 s summed</td><td>7.2-7.4 s summed</td></tr>
+      </tbody>
+    </table>
+    <p>git-facts gets 4.3 times slower beside the Rust tests. run gets almost no slower, because its time is waiting,
+      not starting programs.</p>
 
     <h2 id="answer">The answer in short</h2>
     <div class="callout" data-c="rec-short">
-      <p><b>Recommended:</b> (1) git-facts builds its repository once per file and copies it per test; (2) doc-roles'
-        history test reads every blob through one <code>git cat-file --batch</code> and checks "each file alone" on a
-        fixed sample, not on all 310; (3) git-facts' 60-branch tests write their refs with one
-        <code>update-ref --stdin</code>; (4) e2e-world drops its repeat reads (A11 item). All four keep every test in
-        <code>keel check</code>; none removes a contract. Together they cut about 1,300 of the stage's program starts
-        (counts below).</p>
+      <p><b>Recommended, ranked by measured gain:</b> (1) git-facts builds its test repository once and copies it for
+        each test; (2) git-facts' two big tests make their 60 branches with one git run instead of 120; (3) open builds
+        its test repository once and copies it; (4) doc-roles' history test reads all old docs with one git run and asks
+        keel about all of them in one run, still checking every file; (5) e2e-world stops re-reading the screen when
+        nothing changed. Every test still runs on every keel check. No test is removed.</p>
     </div>
 
     <h2 id="table">The four questions, per file</h2>
-    <p>Counts are from reading the code (each <code>sh(GIT…)</code> call and loop), checked against the 836-of-1,658
-      git calls W1's baseline gives for git-facts. Programs started = git, keel and script runs the test causes.</p>
+    <p>Program counts come from reading the code: each git run a test makes, and each loop. git-facts' count agrees
+      with W1's count of 1,658 git runs, 836 of them building repositories.</p>
     <table data-c="per-file">
-      <thead><tr><th>File (tests)</th><th>1. What it tests</th><th>2. Needed?</th><th>3. In keel check?</th><th>4. Why slow (counts, file:line)</th></tr></thead>
+      <thead><tr><th>File (tests)</th><th>1. What it tests</th><th>2. Needed?</th><th>3. In keel check?</th><th>4. Why slow</th></tr></thead>
       <tbody>
-        <tr><td>integration/git-facts (18)</td><td>The app's git reader on a real repo: branches, upstreams, notes,
-          what each branch holds, worktrees, old or broken git, the output cap, the read caches, the caps on open
-          branches.</td><td>Yes. It is the only test of the reader against real git; unit/git-read fakes git's answers.
-          Not duplicated.</td><td>Yes: the reader changes often and a wrong list is the app's main failure.</td>
-          <td>17 of 18 tests call <code>world()</code> (:16), 24 git runs each, including a push and a worktree add:
-          about 408 runs that build the same repo. Three loops add about 390 more: 30 commits with two notes each (:132,
-          91 runs), 60 branches then 60 commit-tree + update-ref pairs (:325, 181 runs), 57 more pairs (:345, about 117
-          runs). The reads themselves are the other half (W1: 1,658 git calls, 10.6 s alone).</td></tr>
-        <tr><td>integration/doc-roles (8)</td><td>Open asks keel for a data file's roles: the shared roles table, every
-          docs/**/*.yaml version in the repo's history, the locked environment, and keel failing (old, missing, hung,
-          garbage).</td><td>Yes: it proves the app and keel agree. The history test (:37) is partly duplicated by the
-          shared table test (:28) and by keel's own tests of data_roles.</td><td>The table test and the error tests: yes.
-          The history test: its batch half yes; its "each file alone" half could run at epic preflight.</td>
-          <td>The history test grows with the repo: today 310 unique blobs. It runs 1 rev-list, 310
-          <code>git cat-file blob</code> (:46), 4 batched keel runs and 310 more keel runs, one per file (:52): about 625
-          programs, more with every commit that touches a yaml doc. It also fails on a shallow clone (A11).</td></tr>
-        <tr><td>integration/e2e-world (1)</td><td>The epic walk's world (router-app.sh, the watchdog tick,
-          notify-owner) read by the real reader, alerter, marks and Open, step by step as the Playwright walk checks it.
-        </td><td>Yes: it catches a router-script or reader drift before the slow Playwright test. Not duplicated.</td>
-          <td>Yes (it is the cheap twin of a test keel check never runs).</td><td>About 22 full view reads, each a full
-          git read; 7 router-app.sh runs, 4 watchdog ticks, 2 python sends, each several programs. A11's item: steps
-          re-read the view with nothing changed (<code>list()</code> then <code>read()</code>, :55-56, :70) and tick
-          twice where no assert needs it. 2.2 s alone since 54e5633f.</td></tr>
-        <tr><td>integration/open (19)</td><td>Open's copy of a branch's docs: from git, never the work tree; reuse;
-          rebuilds; data files through keel.</td><td>Yes; not duplicated.</td><td>Yes.</td><td><code>world()</code>
-          (:25) is 8 git runs, called by 18 tests (about 144), plus commitFiles (:188) and 3 loops.</td></tr>
-        <tr><td>integration/items-flow (8)</td><td>The list's items from real git and router facts end to end.</td>
-          <td>Yes; not duplicated.</td><td>Yes.</td><td><code>world()</code> (:22) is 13 git runs × 8 tests: about 104.
-          Small.</td></tr>
-        <tr><td>integration/app-folder, sent, watch-view (24, 2, 6)</td><td>The app folder's state, the sent marks, the
-          watcher's push.</td><td>Yes.</td><td>Yes.</td><td>12, 5 and 9 git runs: small. watch-view waits with
-          <code>within()</code>, a bounded poll, not a sleep.</td></tr>
-        <tr><td>integration/run, no-leak, handlers (14, 4, 22)</td><td>Running programs: timeouts, background jobs, no
-          leaked process; the main part's handlers.</td><td>Yes.</td><td>Yes.</td><td>Fixed waits, not spawns:
-          run.test.ts:79 waits about 2 s on purpose (the job must outlive the timeout). Waits do not grow under load;
-          these files suffer least side by side.</td></tr>
-        <tr><td>unit/* (git-read, real-git and the rest)</td><td>Pure rules with fakes.</td><td>Yes.</td><td>Yes.</td>
-          <td>No real git: CPU only, small.</td></tr>
+        <tr><td>git-facts (18)</td><td>The app reads a real git repository correctly: branches, what is pushed, review and
+          sign-off notes, what is merged, worktrees, an old or broken git, a too-long answer, and the limits on how many
+          branches it reads.</td><td>Yes. It is the only test of the reader against real git; the unit tests use made-up
+          git answers.</td><td>Yes (owner rule).</td><td>17 tests each build the same repository from scratch
+          (<code>world()</code>, git-facts.test.ts:16): 24 git runs each, 408 in all, including a push and a worktree.
+          Three tests add many branches one git run at a time: :132 (91 runs), :325 (181 runs), :345 (about 117 runs).
+          The slowest test is :345 (1.8 s alone).</td></tr>
+        <tr><td>open (19)</td><td>Open copies a branch's docs from git, never from the files on disk; it reuses copies,
+          rebuilds them, and asks keel about data files.</td><td>Yes; nothing else tests it.</td><td>Yes (owner rule).</td>
+          <td>18 tests each build the same repository (<code>world()</code>, open.test.ts:25): 8 git runs each, about 144
+          in all, plus commits per test (:188).</td></tr>
+        <tr><td>doc-roles (8)</td><td>Open asks keel what kind of doc a data file is. Tests: a shared table of cases, every
+          version of every docs/*.yaml file ever committed, the clean environment keel runs in, and keel being old,
+          missing, hung or broken.</td><td>Yes: it proves the app and keel agree on every real doc.</td><td>Yes (owner
+          rule).</td><td>The history test (doc-roles.test.ts:37) reads 310 old docs with one git run each (:46), then asks
+          keel about each doc again on its own, one keel run each (:52): about 625 programs. It grows with every commit
+          to a yaml doc. It also fails on a shallow clone, which lacks the history.</td></tr>
+        <tr><td>e2e-world (1)</td><td>The same steps as the slow screen test (Playwright), without the screen: the real
+          router scripts write, the real reader reads, and each step shows the items and alerts the screen test expects.
+        </td><td>Yes: it catches a script or reader change in keel check, before the slow screen test.</td><td>Yes
+          (owner rule).</td><td>About 22 full reads, each many git runs; 7 router-app.sh runs, 4 watchdog runs, 2
+          sends. Some steps read twice with nothing changed in between (e2e-world.test.ts:55-56, :70).</td></tr>
+        <tr><td>items-flow (8), app-folder (24), sent (2), watch-view (6)</td><td>The list's items end to end; the app's
+          folder; the "sent" marks; the file watcher.</td><td>Yes.</td><td>Yes (owner rule).</td><td>Small: 104, 12, 5
+          and 9 git runs.</td></tr>
+        <tr><td>run (14), no-leak (4), handlers (22)</td><td>Running programs: time limits, background jobs, no leftover
+          processes; the app's request handlers.</td><td>Yes.</td><td>Yes (owner rule).</td><td>Waits (see below), not
+          program starts. They barely slow down beside the Rust tests.</td></tr>
+        <tr><td>unit tests</td><td>Single rules, with made-up inputs.</td><td>Yes.</td><td>Yes (owner rule).</td><td>No
+          real git. Fast.</td></tr>
       </tbody>
     </table>
 
-    <h2 id="side-by-side">What suffers most beside the Rust stage</h2>
-    <p>Spawn-bound files: git-facts (about 1,658 git runs), doc-roles (about 625 programs), e2e-world (scripts that
-      each start several programs) and open (about 200 git runs). <code>node --test</code> runs files at once, so the
-      stage's wall is roughly its slowest file; git-facts is that file. CPU-bound work (unit tests, the reader's own
-      parsing) is small. Fixed waits (run, handlers, no-leak) do not slow down. So the cut that matters side by side is
-      program starts in git-facts first, then doc-roles.</p>
+    <h2 id="waits">The waits, and whether each is needed</h2>
+    <table data-c="waits">
+      <thead><tr><th>Where</th><th>What it waits for, and why</th><th>Needed?</th></tr></thead>
+      <tbody>
+        <tr><td>run.test.ts:79</td><td>A fixed wait until 2 s after the start. The program had a 1.5 s time limit; the
+          test proves its background job is still alive after that limit passed.</td><td>Yes. It must wait past the
+          limit. This is the one fixed wait; it costs 2 s, but run is not the slowest file, so it does not set the stage's time.</td></tr>
+        <tr><td>run.test.ts:110</td><td>Polls until a background job's write count stands still for 1 s (its pipe is
+          full). Up to 20 s.</td><td>Yes: "stands still" can only be seen over time. It stops as soon as it sees it.</td></tr>
+        <tr><td>run.test.ts:64, :76, :90</td><td>Upper limits (6 s, 3 s, 5 s) on a program finishing or a file appearing.
+          </td><td>Yes. They wait only as long as the thing takes; the limit is reached only when the code is broken.</td></tr>
+        <tr><td>handlers.test.ts:307-340, :424</td><td>Limits of 3-5 s on a reply while a dialog is open or git hangs.
+          :424 races the reply against 3 s.</td><td>Yes. Same kind: they cost time only on failure.</td></tr>
+        <tr><td>no-leak.test.ts:47, :53, :88, :94</td><td>Polls until a child starts (up to 10 s) and until its processes
+          are gone (up to 3 s).</td><td>Yes. Same kind.</td></tr>
+        <tr><td>watch-view.test.ts:32, :121, :145</td><td>Polls until the file watcher pushes a change (up to 2-5 s).</td>
+          <td>Yes. Same kind; the file says it never sleeps.</td></tr>
+      </tbody>
+    </table>
 
-    <h2 id="options">Options</h2>
+    <h2 id="options">Options, ranked by measured gain</h2>
     <table data-c="options">
-      <thead><tr><th>#</th><th>Option</th><th>Saves (counted)</th><th>Risk</th><th>Recommend</th></tr></thead>
+      <thead><tr><th>#</th><th>Now</th><th>Instead</th><th>Saves</th><th>Risk</th><th>Recommend</th></tr></thead>
       <tbody>
-        <tr><td>O1</td><td>git-facts: build <code>world()</code> once per file, copy the folder per test (as the Rust
-          base fixtures do). The worktree path is in .git/worktrees, so the copy repairs it with one
-          <code>git worktree repair</code> or the world is built without the worktree and each test that needs it adds
-          it.</td><td>About 380 of the 408 build runs (17×24 → 24 + about 1-2 per test).</td><td>Low. A copied repo with
-          a stale worktree path reads wrong; the first test (worktrees) would catch it.</td><td>Yes</td></tr>
-        <tr><td>O2</td><td>git-facts :325 and :345: write the 60 and 57 refs with one <code>update-ref --stdin</code>,
-          and make the commits with one <code>fast-import</code> or keep commit-tree.</td><td>About 175 runs
-          (update-ref only) to about 290 (both).</td><td>Low: setup only, the asserts are unchanged.</td><td>Yes, the
-          update-ref half</td></tr>
-        <tr><td>O3</td><td>doc-roles history test: one <code>git cat-file --batch</code> for all blobs (A11 item);
-          check "each file alone" on a fixed sample (the four named docs plus about ten) instead of all 310.</td>
-          <td>309 git runs and about 295 keel runs today; the test stops growing with history.</td><td>Low. The batch
-          path still reads every blob; one keel run per file adds little proof beyond the batch's own check.</td>
-          <td>Yes</td></tr>
-        <tr><td>O4</td><td>doc-roles history test: build its blobs in a temp repo, not the live repo's history (A11
-          item).</td><td>Fixes the shallow-clone failure; fixed cost.</td><td>Medium: loses "every real doc ever
-          written", the point of the test (the four docs the old reader missed).</td><td>No; take O3, and skip the count
-          asserts on a shallow clone</td></tr>
-        <tr><td>O5</td><td>e2e-world: drop repeat reads and the two needless ticks (A11 item).</td><td>About 4 view
-          reads and 2 ticks; small since 54e5633f.</td><td>Low.</td><td>Yes, it closes an A11 item</td></tr>
-        <tr><td>O6</td><td>Move git-facts or the doc-roles history test out of keel check to epic preflight.</td>
-          <td>Its whole cost per commit.</td><td>High: the reader is the app's core and changes often.</td><td>No; O1-O3
-          make it unneeded</td></tr>
+        <tr><td>A</td><td>git-facts.test.ts:16: each of 17 tests builds the same repository, 24 git runs.</td><td>Build it
+          once per file and give each test its own copy of the folder. The tests see the same repository as today.</td>
+          <td>About 380 of 1,658 git runs, on the file that sets the stage's time (about 40 s beside the Rust tests).</td>
+          <td>Low. The worktree records its own path, so the copy must fix that path (<code>git worktree repair</code>).
+          If it did not, the first test, which checks worktrees, would fail.</td><td>Yes</td></tr>
+        <tr><td>B</td><td>git-facts.test.ts:325 and :345: 60 and 57 branches made with two git runs each (a commit, then
+          the branch).</td><td>Keep the commits, and write all the branches with one <code>git update-ref --stdin</code>.
+          The tests check the same thing.</td><td>About 175 git runs, from the file's two slowest tests (1.8 s alone).</td>
+          <td>Low: setup only.</td><td>Yes</td></tr>
+        <tr><td>C</td><td>open.test.ts:25: each of 18 tests builds the same repository, 8 git runs.</td><td>Same as A:
+          build once, copy per test.</td><td>About 135 git runs; open is the second-slowest file (21.8 s beside the Rust
+          tests).</td><td>Low. Same check as A.</td><td>Yes</td></tr>
+        <tr><td>D</td><td>doc-roles.test.ts:46: 310 git runs, one per old doc. :52: 310 keel runs, each asking about one
+          doc, to prove the app's batches (100 docs per keel run) give the same answer as asking alone.</td><td>Read all
+          310 docs with one <code>git cat-file --batch</code>. Ask keel once about all 310 docs in a single run, with no
+          batches, and compare that answer to the app's batched one for every doc. Still every doc, every check. Skip the
+          count checks on a shallow clone.</td><td>About 309 git runs and 309 keel runs: from about 625 programs to about
+          7. The 11-14 s beside the Rust tests drops to about a second, and stops growing with history.</td><td>Low. It
+          trusts that keel answers each file the same way whatever other files share the run; keel reads each file on
+          its own. If the owner wants that proven, keep a few one-file runs (the four docs the old reader missed).</td>
+          <td>Yes, with the four one-file runs</td></tr>
+        <tr><td>E</td><td>e2e-world.test.ts:55-56, :70: steps read the whole screen state again with nothing changed, and
+          the watchdog runs twice where nothing checks it.</td><td>Check the items from the read just made; drop the two
+          extra watchdog runs.</td><td>About 4 full reads and 2 watchdog runs, from a 7.5 s test.</td><td>Low.</td>
+          <td>Yes (closes a backlog A11 item)</td></tr>
+        <tr><td>F</td><td>doc-roles: the history comes from the real repository.</td><td>Build made-up docs in a temp
+          repository.</td><td>Fixes the shallow clone; fixed cost.</td><td>It loses the point of the test: every real doc
+          ever written.</td><td>No. D's shallow-clone skip covers it.</td></tr>
+        <tr><td>G</td><td>git-facts and doc-roles run on every keel check.</td><td>Run them only at epic preflight, or
+          only when app files change.</td><td>Their whole cost on most checks.</td><td>Misses the unexpected.</td><td>No
+          (owner rule: every test runs on every check)</td></tr>
       </tbody>
     </table>
 
-    <h2 id="a11">A11's test items</h2>
+    <h2 id="a11">Backlog A11's test items</h2>
     <ul>
-      <li>e2e-world.test.ts:51, repeat reads and ticks: closed by O5.</li>
-      <li>doc-roles.test.ts:39, the shallow-clone failure: closed by a shallow check that skips the count asserts (with O3).</li>
-      <li>doc-roles.test.ts:46, one cat-file per blob: closed by O3.</li>
-      <li>world.ts:63 (waitFor unused) and the Playwright items: not keel check; outside this WU (epic non-goal).</li>
+      <li>e2e-world.test.ts:51, repeat reads and watchdog runs: closed by E.</li>
+      <li>doc-roles.test.ts:39, fails on a shallow clone: closed by D's skip.</li>
+      <li>doc-roles.test.ts:46, one git run per doc: closed by D.</li>
+      <li>world.ts:63 (an unused helper) and the screen test's items: keel check does not run them; outside this epic.</li>
     </ul>
+
+    <h2 id="machine">What the tests leave on your machine</h2>
+    <p>Nothing, as far as I found. Every test makes its temp folder under the system temp folder, named
+      <code>keel-app-…</code>, and removes it when it ends (app/test/support/fs.ts:37, app/e2e/world.ts:133 and :250).
+      No test in this scope makes a worker's pnpm folder or copies the pnpm seed: e2e-world runs only
+      <code>router-worker.sh watchdog facts</code>, which never touches pnpm. My own work started nothing on your
+      machine. If a run is killed part way, its folders can stay. This checks for them, then removes them:</p>
+    <pre>ls -d "${TMPDIR:-/tmp}"/keel-app-* 2>/dev/null
+rm -rf "${TMPDIR:-/tmp}"/keel-app-*</pre>
+    <p>Run it when no app test is running. The check prints nothing today in my sandbox.</p>
+
+    <h2 id="big-files">Files too big to change here</h2>
+    <p>None in this scope. The largest app test file is open.test.ts at 447 lines.</p>
 
     <h2 id="open-points">Open points for the owner</h2>
     <ol>
-      <li>O3's sample: is a fixed sample enough for "each file alone", or keep all 310 at epic preflight?</li>
-      <li>O1: copy the folder per test (cp -c on macOS) or rebuild without the worktree; recommended: copy.</li>
+      <li>D: is one keel run over all 310 docs, plus four one-file runs, enough to prove the app's batches change
+        nothing? The alternative keeps all 310 one-file runs, about 300 programs per check.</li>
+      <li>A and C: copy the folder per test (recommended), or build the repository without the worktree and add it only in
+        the tests that need it.</li>
     </ol>
 
-    <h2 id="timed-runs">Timed runs I need (for W1's queue)</h2>
+    <h2 id="timed-runs">Timed runs needed (W1's queue)</h2>
     <ol>
-      <li>The app stage alone and beside the Rust stage, per file wall (node --test's per-file duration), at this
-        tip: the baseline W1 already plans.</li>
-      <li>git-facts alone, and doc-roles alone, wall and CPU (user + sys), at rest.</li>
-      <li>After the build: the same three runs with the same commands.</li>
+      <li>Already done: the baseline above.</li>
+      <li>After the build: the app stage alone and beside the Rust tests, with the same commands, each test's time from
+        the junit report.</li>
     </ol>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
