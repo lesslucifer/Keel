@@ -132,7 +132,7 @@ open:
 
   - id: A11
     title: "The app's open ends after E-APPLIST"
-    status: open (the owner's answer to E-APPLIST.W9's open point 4, 2026-11-22)
+    status: "open (the owner's answer to E-APPLIST.W9's open point 4, 2026-11-22); E-CHECKFAST.W5 (2026-11-29) closed three test items: e2e-world.test.ts:51 (repeat reads and ticks), doc-roles.test.ts:39 (shallow clone) and :46 (one cat-file --batch)"
     problem: >-
       E-APPLIST left about a dozen small items in the app: none is wrong for the owner today, each is a sharper edge
       or a fix waiting for a first real need. Kept together so they are read and picked up at once.
@@ -207,22 +207,6 @@ open:
         app/e2e/world.ts:63: waitFor is exported and unit-tested but nothing calls it. Remove it and its unit cases, or
         use it. Source: E-APPLIST.W9 review round 1, nit (cr note on a2201a7). Taken by: this row.
       - >-
-        app/test/integration/e2e-world.test.ts:51: the keel-check twin re-reads the whole view with nothing changed
-        between reads and ticks twice where nothing it asserts depends on it: about 2 s of a 14 s test on every keel
-        check. Derive the rows from the view already read and drop the two ticks. E-APPCHECK measured it minor: 9.0 s
-        alone, behind the slowest file; its 172 git calls through /usr/bin/git went to the real git in 54e5633f. Source:
-        E-APPLIST.W9 review round 1, nit (cr note on a2201a7). Taken by: this row.
-      - >-
-        app/test/integration/doc-roles.test.ts:39 (:37 at efdda3c): the history test reads git rev-list --all --objects
-        of the live repository and asserts counts, so a shallow or partial clone fails it. Build its blobs in a temp
-        repository, or skip the count asserts when the clone is shallow. Source: E-APPLIST.W12 review round 2, nit (cr
-        note on 835fed0). Taken by: this row.
-      - >-
-        app/test/integration/doc-roles.test.ts:46 (:43 at efdda3c): the history test runs one git cat-file blob per
-        historic blob (about 155, ~11 s). Read them all through one git cat-file --batch. E-APPCHECK measured the file
-        at 14.7 s alone, 3.5 s with the real git: mostly the macOS launcher's cost, now gone; the batch stays worth it. Source: E-APPLIST.W12 review
-        round 2, nit (cr note on 835fed0). Taken by: this row.
-      - >-
         app/src/main/open/open.ts:170: on a rebuild Open writes each data file twice, once to .tmp-heads for keel and
         again into the copy. Write the copy first and ask keel about the copy's files. Source: E-APPLIST.W12 review
         round 2, nit (cr note on 835fed0). Taken by: this row.
@@ -238,9 +222,8 @@ open:
         app/test/integration/git-facts.test.ts:362 (:361-367 at 321e4d4): the TIME_TIPS test builds its branches with
         181 serial git spawns (git branch, rev-parse, then commit-tree and update-ref per branch). Make each commit with
         commit-tree -p wu/E-A/w2 or epic/E-A and write all refs with one update-ref --stdin: the same refs in about 62.
-        E-APPCHECK: the file is 10.5 s alone after W1's real git (77.6 s before); 17 of its 18 tests rebuild the same
-        repository (git-facts.test.ts:16, about 22 calls), 836 of its 1,658 git calls are setup; build it once and copy
-        it per test.
+        The per-test rebuild of the same repository is gone: E-CHECKFAST.W5 builds it once per file and copies it per
+        test (git-facts 1,133 to 607 git runs).
         Source: E-APPLIST.W13 review round 1, nit (cr note on 57f1586). Taken by: this row.
       - >-
         app/src/main/open/open.ts:195: the head pass keeps a data file's text only while the kept texts stay within

@@ -7,8 +7,10 @@ files:
     file: e-seed-v2.yaml
     scope: >-
       Work deferred at the E-SEED, E-SEED2, E-SEED3, E-CRCAP, E-DOCSTYLE and E-TESTOPT closes: release, per-language
-      e2e, Trawler re-records, the gate fixes, the notes fetch, accepted limits of the doc check, small follow-ups.
-    next-free: B46
+      e2e, Trawler re-records, the gate fixes, the notes fetch, accepted limits of the doc check, small follow-ups; from
+      the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48),
+      the leftover pnpm homes (B49).
+    next-free: B50
   - letter: R
     file: e-router-v2.yaml
     scope: >-
@@ -78,6 +80,14 @@ order:
       R39, R41, R44 - R48, R51, R52, R54 - R58, R60 (R23 and R53 done by E-WSANDBOX.W5; R40 ran in W1 and R42 is
       ruled out at the E-WSANDBOX close; R59 and R61 fixed at that close). R20 and R29 close with the owner's
       post-merge install (epic plan details.close-steps-w7); R47's L3 is wanted soon.
+  - rank: 3
+    epic: keel check under 30 s (follow-up to E-CHECKFAST)
+    status: proposed by the owner's ruling of 2026-11-29; the owner orders it
+    rows: "B46 (the Rust stage at about 59 s); B47 (E-CHECKFAST's waived review nits) and B48 (the router.rs and verify_dod.rs split) may go with it"
+  - rank: none
+    epic: E-CHECKFAST · keel check under 30 s
+    status: "closed 2026-11-29 with its e2e layer waived and its goal missed: keel check 104.3 to 59.4 s (median of 3, every cache cleared, the owner's shell); every test still runs on every check (DEC-82)"
+    rows: e-seed-v2 B26 closed in part, the rest B46; B46 - B49 added; local-app A11's three test items closed by W5
   - rank: none
     epic: E-CRLEVEL · a review schedule per level
     status: "closed: [review.wu] and [review.epic] over [review], per key, and fix_blockers_from; the level read from the review's target; Keel's WU review runs one round and fixes its blockers under a fix-PASS"
@@ -127,6 +137,6 @@ order:
     epic: stays in the backlog, unowned
     status: open
     rows: >-
-      B24 (an owner pick: A, B, C or E, then an epic), B25, B26 and B27; B21 (accepted limits); B19 (owed by the
+      B24 (an owner pick: A, B, C or E, then an epic), B25 and B27; B49 (an owner action); B21 (accepted limits); B19 (owed by the
       owner's reinstall); B7's open rows; B2's unbuilt follow-ups, only if asked; local-app A8, A9, A10, A11
       (A4 or A5 may take any item).
