@@ -202,8 +202,14 @@ mod tests {
         ("init.rs", include_str!("init.rs")),
         ("mr.rs", include_str!("mr.rs")),
         ("notes.rs", include_str!("notes.rs")),
+        ("notes_docs.rs", include_str!("notes_docs.rs")),
+        ("notes_read.rs", include_str!("notes_read.rs")),
+        ("notes_shapes.rs", include_str!("notes_shapes.rs")),
         ("review.rs", include_str!("review.rs")),
         ("verify_doc.rs", include_str!("verify_doc.rs")),
+        ("verify_doc_data.rs", include_str!("verify_doc_data.rs")),
+        ("verify_doc_page.rs", include_str!("verify_doc_page.rs")),
+        ("verify_doc_pair.rs", include_str!("verify_doc_pair.rs")),
     ];
 
     /// Where keel dispatches a command: the file, the fn, and the words that lead to it.
