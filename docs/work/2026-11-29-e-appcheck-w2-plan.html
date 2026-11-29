@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0b72c39f34851f0dfb2ef8">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPCHECK.W2 plan: keel check stages</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPCHECK.W2 · Check stages side by side, each cached</h1>
+      <p>WU plan: the check runs its parts at once and reruns only what changed.</p>
+      <div class="meta">Draft v1 · 2026-11-29 · Keel · T3 · WU plan · data file beside this page</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="problem">The problem</h2>
+    <p>keel check runs lint, then the Rust tests, then the app tests, one after the other, and reruns all of them on any change, even a docs edit. Nothing says which part is slow.</p>
+
+    <h2 id="get">What you get</h2>
+    <ul>
+      <li>The test stages run at the same time; the check takes about as long as its slowest stage.</li>
+      <li>Each stage prints its time and its budget. Past the budget it warns; it never fails for time.</li>
+      <li>A stage reruns only when the files it reads changed. A docs-only change reruns nothing; an app change reruns only the app tests.</li>
+      <li>Old configs (just lint and test) work as today.</li>
+    </ul>
+
+    <h2 id="how">How it works</h2>
+    <div class="diagram" data-c="flow"><pre class="mermaid">
+flowchart LR
+  L["lint (alone)"] --> R["rust stage"]
+  L --> A["app stage"]
+  R --> V["check green / red, naming red stages"]
+  A --> V
+</pre><div class="caption">Lint first, then every stage at once.</div></div>
+    <table data-c="config">
+      <tr><th>In .keel/config.toml</th><th>Means</th></tr>
+      <tr><td><code>[[check.stage]] name, run</code></td><td>A stage and its command</td></tr>
+      <tr><td><code>budget = "25s"</code></td><td>Optional; past it, a warning</td></tr>
+      <tr><td><code>paths = ["app/", "docs/"]</code></td><td>Optional; what it reads. None: the whole tree, as today</td></tr>
+    </table>
+    <p>A stage is skipped when its paths, its command and the config file are all as they were at its last green run.</p>
+    <div class="callout warn" data-c="safety">A wrong path list could skip a stage that should have run. Three limits: paths are opt-in; editing the config reruns everything; and the merge into main and the epic's review ignore paths and rerun every stage on the whole tree, so a stale skip never reaches main.</div>
+
+    <h2 id="makes">What it makes</h2>
+    <p>The stages in keel check, the per-stage cache, and Keel's own two stages: Rust on everything but the app, the app on the app and docs. The config change is staged for your commit.</p>
+
+    <h2 id="decide">What you decide</h2>
+    <table data-c="open-points">
+      <tr><th>Question</th><th>Answer</th><th>Why</th></tr>
+      <tr><td>Does main get a full rerun?</td><td>Yes: the merge into main and the epic review rerun every stage</td><td>Bounds a wrong path list to a branch</td></tr>
+      <tr><td>Lint inside the parallel stages?</td><td>No, it runs alone first</td><td>It shares the build folder with the Rust tests, and a red lint stops early</td></tr>
+      <tr><td>Stage output?</td><td>Printed whole when the stage ends, under its name</td><td>Two suites' lines would otherwise mix</td></tr>
+      <tr><td>A stage whose paths match no file?</td><td>Refused</td><td>A typo would make it skip forever</td></tr>
+    </table>
+
+    <h2 id="know">How you'll know it worked</h2>
+    <ul>
+      <li>Two stages that each wait 2 s finish together in about 2 s.</li>
+      <li>A red stage turns the check red and is named; a slow one warns.</li>
+      <li>After a green check, a docs edit reruns nothing and an app edit reruns only the app.</li>
+      <li>An old config runs as today. The time keel check takes with W2 alone, measured and reported.</li>
+    </ul>
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

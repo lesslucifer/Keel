@@ -196,6 +196,7 @@ mod tests {
     /// Every module the program compiles, as compiled.
     const SOURCES: &[(&str, &str)] = &[
         ("main.rs", include_str!("main.rs")),
+        ("check.rs", include_str!("check.rs")),
         ("gate.rs", include_str!("gate.rs")),
         ("help.rs", include_str!("help.rs")),
         ("init.rs", include_str!("init.rs")),

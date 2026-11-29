@@ -1,0 +1,58 @@
+artifact: wu-plan
+status: ready
+id: E-APPCHECK.W2
+epic: E-APPCHECK
+title: "keel check runs its stages side by side, each cached by the paths it reads"
+date: "2026-11-29"
+page: 2026-11-29-e-appcheck-w2-plan.html
+requirement: >-
+  keel check runs lint, then every [[check.stage]] at once; prints each stage's time against its budget and warns
+  (never fails) past it; skips a stage whose key (the tree of its paths, plus its command and the config file) last
+  passed; a stage with no paths keys on the whole tree; a config with only lint and test runs as today.
+maps-to: "E-APPCHECK, wu-summaries E-APPCHECK.W2; UC-GATE-4 (amended)."
+expected:
+  - "Two stages that each sleep 2 s finish together in about 2 s, each time printed."
+  - "A red stage makes the check red and names it; the other stages still finish and print."
+  - "A stage past its budget prints a warning naming it; the check stays green."
+  - "After a green check: a docs-only change reruns no path-scoped stage, an app-only change reruns only the app stage, a stage with no paths reruns on any change."
+  - "A config with only lint and test runs and caches as today (one stage named test, whole-tree key)."
+  - "The merge into main re-runs every stage on the whole-tree key, so a wrong path list cannot carry a stale tree onto main."
+test-plan:
+  unit: >-
+    Config parse: stages with and without paths and budget, old lint+test, both test and stages refused, duplicate
+    stage names refused, a bad budget refused. Per-stage key: changes when a file under its paths, its command or
+    .keel/config.toml changes; does not change for a file outside its paths; a stage with no paths takes the
+    whole-tree key. Budget formatting and the warning line.
+  integration: >-
+    tests/suite/cli.rs in a scratch repo: two sleep 2 stages finish in under 3.5 s; a red stage names itself and the
+    check exits 1; a budget of 1 s on a sleep 2 stage warns and exits 0; docs-only, app-only and no-paths reruns as
+    in expected, read from the printed skipped/ran lines; an old config passes and its second run is skipped; a
+    merge into main reruns every stage.
+  e2e: "none: the epic's e2e times keel check over the epic tip with W1 and W2 together."
+details:
+  config-example: |
+    [check]
+    lint = "cargo fmt --check && cargo clippy --all-targets -- -D warnings"
+    lint_budget = "2s"           # optional
+
+    [[check.stage]]
+    name = "rust"
+    run = "cargo test"
+    budget = "25s"               # optional; past it -> warning, never red
+    paths = [":(exclude)app/"]   # optional git pathspecs; absent -> whole tree, as today
+
+    [[check.stage]]
+    name = "app"
+    run = "ls app/test/unit/*.test.ts app/test/integration/*.test.ts >/dev/null && node --test 'app/test/**/*.test.ts'"
+    budget = "15s"
+    paths = ["app/", "docs/"]
+  old-config: "[check] lint + test (no stage): read as one stage named test, no paths, no budget. test and [[check.stage]] together are refused at load."
+  run-order: "lint alone first (clippy and cargo test share target/, and a red lint stops early); then every stage not skipped, spawned at once, each output captured and printed whole when it ends, prefixed with its name, so outputs never interleave."
+  report-lines: "per stage: `check <name>: green 12.4 s (budget 25 s)`, `check <name>: skipped - its paths unchanged since green`, `check <name>: RED 3.1 s`, `check <name>: warning - 31.2 s, past its 25 s budget`; last line `check green` / `check red - <names>`."
+  cache: "one file per stage, <git dir>/keel-check-green/<name>, plus lint's; key = the hash of `git ls-files -s -- <paths>` over the temporary index tree_key already builds (one git add -A per check, not per stage), plus the stage's command, plus the hash of .keel/config.toml. No paths -> the whole tree hash, as today. Only a green stage writes its file. The old single file keel-check-green is removed when found."
+  safety: "A wrong path list can skip a stage whose real inputs changed. Bounded three ways: paths are opt-in (absent = whole tree); the config file is in every key, so editing paths or commands reruns; and the merge into main (pre-merge-commit into the main branch) and keel preflight epic ignore path scoping and key every stage on the whole tree, so a stale skip can reach a WU or epic branch but never main. Keel's own lists stay wide: rust = everything but app/, app = app/ and docs/ (the app reads docs)."
+  where: "src/main.rs: Check, check(), check_push(), lint(); templates/config.toml comment; .keel/config.toml stages (staged for the owner's keel mr commit: rule-bearing); tests/suite/cli.rs."
+  risks:
+    - "Side by side the suites slow each other (Rust 58.6 -> 67.4 s next to the unfixed app suite); W2 alone may give little until W1 lands. Measured and reported raw."
+    - "A pathspec typo matches nothing: the stage would always skip. A stage whose paths match no file is refused at check time."
+    - "Captured output hides progress for a long stage; a line `check <name>: running` prints at start."
