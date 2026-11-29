@@ -2,7 +2,7 @@
 // os.tmpdir() and is removed when its test ends. A fake that can hang never outlives the test
 // process: it polls its parent and exits once the parent is gone (a panic, a failed assertion, ^C);
 // a background job from holder() polls the test process itself, since its parent is meant to exit first.
-import { mkdtempSync, realpathSync, rmSync, writeFileSync, chmodSync, existsSync, readdirSync, lstatSync, readlinkSync, readFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync, chmodSync, existsSync, readdirSync, lstatSync, readlinkSync, readFileSync, mkdirSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
@@ -260,4 +260,26 @@ export function snapshot(root: string): Record<string, string> {
 export function mk(dir: string): string {
   mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+const seeds = new Map<string, string>();
+process.on('exit', () => {
+  for (const seed of seeds.values()) rmSync(seed, { recursive: true, force: true });
+});
+
+/**
+ * A temp folder holding a copy of a fixture built once per test process: `build(root)` runs on the
+ * first call for `tag` only, and each call returns a fresh copy (symlinks kept as links), removed when
+ * its test ends. The fixture must hold no absolute path of its own root, or the caller fixes it in the copy.
+ */
+export function copied(t: { after: (fn: () => void) => void }, tag: string, build: (root: string) => void): { root: string; seed: string } {
+  let seed = seeds.get(tag);
+  if (seed === undefined) {
+    seed = realpathSync(mkdtempSync(path.join(os.tmpdir(), `keel-app-${tag}-seed-`)));
+    seeds.set(tag, seed);
+    build(seed);
+  }
+  const root = tempDir(t, tag);
+  cpSync(seed, root, { recursive: true, verbatimSymlinks: true });
+  return { root, seed };
 }

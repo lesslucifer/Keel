@@ -6,7 +6,7 @@ import { writeFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { GitReader, NOTE_TIPS, TIME_TIPS } from '../../src/main/reader/git.ts';
 import { OUTPUT_CAP, ProjectRunner } from '../../src/main/commands.ts';
-import { tempDir, realGit, sh, snapshot, mk, oldGit, records, program } from '../support/fs.ts';
+import { tempDir, realGit, sh, snapshot, mk, oldGit, records, program, copied } from '../support/fs.ts';
 
 const GIT = realGit();
 const opts = (dir: string) => ({ path: [path.dirname(GIT), '/usr/bin', '/bin'], source: { HOME: dir, LANG: 'C' } });
@@ -14,7 +14,15 @@ const rev = (dir: string, ref: string) => sh(GIT, dir, ['rev-parse', ref]).trim(
 
 /** A keel project: main pushed to a bare upstream then one ahead; epic/E-A holding wu/E-A/w1 (merged, --no-ff); wu/E-A/w2 with a task not merged; notes; a worktree. */
 function world(t: { after: (fn: () => void) => void }) {
-  const root = tempDir(t, 'git-facts');
+  // Built once per file, copied per test: the copy's two absolute paths (the upstream, the worktree) are pointed at the copy.
+  const { root } = copied(t, 'git-facts', build);
+  const dir = path.join(root, 'proj');
+  sh(GIT, dir, ['remote', 'set-url', 'origin', path.join(root, 'up.git')]);
+  sh(GIT, dir, ['worktree', 'repair', path.join(root, 'wt-w2')]);
+  return { root, dir };
+}
+
+function build(root: string) {
   const dir = mk(path.join(root, 'proj'));
   mkdirSync(path.join(dir, '.keel'));
   writeFileSync(path.join(dir, '.keel', 'config.toml'), 'code_paths = ["src/"]\n');
@@ -39,7 +47,6 @@ function world(t: { after: (fn: () => void) => void }) {
   sh(GIT, dir, ['notes', '--ref=cr', 'add', '-m', '{"schema":"cr/v1"}', 'wu/E-A/w2']);
   sh(GIT, dir, ['notes', '--ref=test', 'add', '-m', '{}', 'wu/E-A/w2']);
   sh(GIT, dir, ['worktree', 'add', '-q', path.join(root, 'wt-w2'), 'wu/E-A/w2']);
-  return { root, dir };
 }
 
 test('the reader gives the branches with their upstreams, the sign-off and review notes on tips, what each target holds, and the worktrees; it writes nothing', async (t) => {
