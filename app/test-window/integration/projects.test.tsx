@@ -44,7 +44,16 @@ test('on mount: one state.get, and the fixture drawn - the project, each tool wi
   expect(within(tool('claude')).getByText('missing')).toBeInTheDocument();
   expect(within(tool('claude')).getByText('not found on the PATH')).toBeInTheDocument();
   expect(screen.getByText('From your login shell.')).toBeInTheDocument();
-  expect(screen.getByRole('contentinfo')).toHaveTextContent('Keel 0.1.0');
+  expect(screen.getByRole('contentinfo')).toHaveTextContent('Keel 0.1.0 · build main @ 0123abcd');
+});
+
+test('W5: a second launch that quit in favour of this Keel is said in the window, naming the build that runs; none, nothing said', async () => {
+  draw({ 'state.get': () => ok(sampleState({ secondLaunch: '22:31', build: 'wu/E-X/w4 @ 36698ece' })) });
+  expect(await screen.findByText('Keel was launched again at 22:31; that launch quit, as one Keel runs at a time. This window is the one running, build wu/E-X/w4 @ 36698ece. To run a newer build, quit Keel (Cmd-Q) and launch it again.')).toBeInTheDocument();
+  cleanup();
+  draw();
+  await ready();
+  expect(screen.queryByText(/launched again/)).toBeNull();
 });
 
 test('the PATH\'s fallback is shown with why', async () => {
@@ -95,7 +104,7 @@ test('Use the PATH is absent for a tool found on the PATH or missing', async () 
 });
 
 test('Send a test alert sends alert.test and shows each of the three outcomes in words', async () => {
-  const outcomes = { shown: 'The test alert was shown.', 'not-shown': 'The test alert was not shown within 5 s. Check System Settings > Notifications > Keel.', 'not-supported': 'This Mac does not support alerts from Keel.' } as const;
+  const outcomes = { shown: 'The test alert was shown. No banner? A macOS Focus (Do Not Disturb, Sleep) holds banners back: check Control Center > Focus.', 'not-shown': 'The test alert was not shown within 5 s. Check System Settings > Notifications > Keel, and whether a macOS Focus (Do Not Disturb, Sleep) is on in Control Center > Focus.', 'not-supported': 'This Mac does not support alerts from Keel.' } as const;
   for (const [outcome, words] of Object.entries(outcomes)) {
     const stub = draw({ 'alert.test': () => ok(outcome) });
     await ready();
@@ -112,7 +121,7 @@ test('W9: under pnpm start (the state says not packaged) a test alert not shown 
     draw({ 'state.get': () => ok(sampleState({ packaged })), 'alert.test': () => ok('not-shown') });
     await ready();
     await userEvent.click(screen.getByRole('button', { name: 'Send a test alert' }));
-    expect((await screen.findByRole('status')).textContent).toBe(`The test alert was not shown within 5 s. Check System Settings > Notifications > ${place}.`);
+    expect((await screen.findByRole('status')).textContent).toBe(`The test alert was not shown within 5 s. Check System Settings > Notifications > ${place}, and whether a macOS Focus (Do Not Disturb, Sleep) is on in Control Center > Focus.`);
     cleanup();
   }
 });

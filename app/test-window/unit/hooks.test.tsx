@@ -27,16 +27,16 @@ test('changeText: done says the done sentence, not done says why, a refusal or f
 });
 
 test('alertText: each of the three outcomes in words, and a refusal', () => {
-  expect(alertText(ok('shown'))).toBe('The test alert was shown.');
-  expect(alertText(ok('not-shown'))).toMatch(/^The test alert was not shown within 5 s\. Check System Settings > Notifications > Keel\.$/);
+  expect(alertText(ok('shown'))).toBe('The test alert was shown. No banner? A macOS Focus (Do Not Disturb, Sleep) holds banners back: check Control Center > Focus.');
+  expect(alertText(ok('not-shown'))).toMatch(/^The test alert was not shown within 5 s\. Check System Settings > Notifications > Keel, and whether a macOS Focus \(Do Not Disturb, Sleep\) is on in Control Center > Focus\.$/);
   expect(alertText(ok('not-supported'))).toBe('This Mac does not support alerts from Keel.');
   expect(alertText({ ok: false, refused: 'busy' })).toBe('Keel refused the request (busy).');
 });
 
 test('alertText (W9): not shown names the place macOS files the alerts - Notifications > Keel when packaged, Notifications > Electron under pnpm start', () => {
-  expect(alertText(ok('not-shown'), true)).toBe('The test alert was not shown within 5 s. Check System Settings > Notifications > Keel.');
-  expect(alertText(ok('not-shown'), false)).toBe('The test alert was not shown within 5 s. Check System Settings > Notifications > Electron.');
-  expect(alertText(ok('shown'), false)).toBe('The test alert was shown.');
+  expect(alertText(ok('not-shown'), true)).toBe('The test alert was not shown within 5 s. Check System Settings > Notifications > Keel, and whether a macOS Focus (Do Not Disturb, Sleep) is on in Control Center > Focus.');
+  expect(alertText(ok('not-shown'), false)).toBe('The test alert was not shown within 5 s. Check System Settings > Notifications > Electron, and whether a macOS Focus (Do Not Disturb, Sleep) is on in Control Center > Focus.');
+  expect(alertText(ok('shown'), false)).toBe('The test alert was shown. No banner? A macOS Focus (Do Not Disturb, Sleep) holds banners back: check Control Center > Focus.');
   expect(alertText(ok('not-supported'), false)).toBe('This Mac does not support alerts from Keel.');
 });
 
@@ -118,7 +118,7 @@ test('useAction runs one request at a time: a second run while busy sends nothin
   });
   expect(stub.names()).toEqual(['alert.test']);
   await act(async () => held.resolve(ok('shown')));
-  expect(result.current.note).toBe('The test alert was shown.');
+  expect(result.current.note).toBe('The test alert was shown. No banner? A macOS Focus (Do Not Disturb, Sleep) holds banners back: check Control Center > Focus.');
 });
 
 test('useAction says each request\'s outcome in its own words, and a bridge that throws as a failure', async () => {

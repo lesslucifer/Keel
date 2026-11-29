@@ -23,12 +23,15 @@ export function changeText(a: Answer<Change>, done = 'Done.'): string {
 }
 
 /** The test alert's outcome in words; not shown names where macOS files the app's alerts (W9): Keel when packaged, Electron under pnpm start. */
+/** E-APPSIGN.W5, backlog A4's follow-up: macOS counts an alert as shown while a Focus (Do Not Disturb, Sleep) holds its banner back, so each outcome names a Focus as a cause. */
+export const FOCUS_HINT = 'No banner? A macOS Focus (Do Not Disturb, Sleep) holds banners back: check Control Center > Focus.';
+
 function alertWords(outcome: AlertOutcome, packaged: boolean): string {
   switch (outcome) {
     case 'shown':
-      return 'The test alert was shown.';
+      return `The test alert was shown. ${FOCUS_HINT}`;
     case 'not-shown':
-      return `The test alert was not shown within 5 s. Check System Settings > Notifications > ${packaged ? 'Keel' : 'Electron'}.`;
+      return `The test alert was not shown within 5 s. Check System Settings > Notifications > ${packaged ? 'Keel' : 'Electron'}, and whether a macOS Focus (Do Not Disturb, Sleep) is on in Control Center > Focus.`;
     case 'not-supported':
       return 'This Mac does not support alerts from Keel.';
   }

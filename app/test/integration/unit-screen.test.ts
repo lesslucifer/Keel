@@ -184,6 +184,8 @@ test('through the bridge: an unknown item id is refused by the handlers and noth
   const parts: Parts = {
     appDir: w.appDir,
     version: '0.1.0',
+    build: 'main @ 0123abcd',
+    secondLaunch: () => null,
     packaged: false,
     loginPath: { entries: w.parts.runOptions.path, source: 'login-shell', reason: null },
     chooseFolder: stub,

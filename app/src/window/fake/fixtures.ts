@@ -34,6 +34,8 @@ const onPath = (tool: Tool): ToolState => ({ path: ON_PATH[tool], source: 'path'
 function base(): AppState {
   return {
     version: '0.1.0',
+    build: 'main @ 0123abcd',
+    secondLaunch: null,
     packaged: true,
     path: { entries: [...LOGIN_PATH], source: 'login-shell', reason: null },
     tools: { keel: onPath('keel'), git: onPath('git'), claude: onPath('claude') },

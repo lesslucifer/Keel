@@ -34,6 +34,8 @@ export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => voi
 export function sampleState(over: Partial<AppState> = {}): AppState {
   return {
     version: '0.1.0',
+    build: 'main @ 0123abcd',
+    secondLaunch: null,
     packaged: true,
     path: { entries: ['/opt/homebrew/bin', '/usr/bin', '/bin'], source: 'login-shell', reason: null },
     tools: {
