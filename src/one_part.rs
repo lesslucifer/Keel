@@ -29,10 +29,12 @@ pub(crate) fn exemption(repo: &Path, cfg: &Config, e: &Epic) -> Result<Option<St
         },
     };
     // A WU seam already on the epic (a merge whose second parent is not landed history): not the first.
+    // Not landed = among the epic's own commits (base..target), one rev-list for all seams.
+    let own: std::collections::HashSet<String> = git(repo, &["rev-list", &format!("{base}..{}", e.target)], &[])?.lines().map(String::from).collect();
     let seams = git(repo, &["rev-list", "--first-parent", "--parents", &format!("{base}..{}", e.target)], &[])?;
     for line in seams.lines() {
         if let [_, _, second] = line.split_whitespace().collect::<Vec<_>>().as_slice() {
-            if git(repo, &["merge-base", "--is-ancestor", second, &base], &[]).is_err() {
+            if own.contains(*second) {
                 return Ok(None);
             }
         }
@@ -40,9 +42,13 @@ pub(crate) fn exemption(repo: &Path, cfg: &Config, e: &Epic) -> Result<Option<St
     // Only the files the epic added: the cost is the epic's, never the whole docs tree's.
     let root = cfg.docs.root.trim_end_matches('/');
     let added = git(repo, &["diff", "--name-only", "--no-renames", "--diff-filter=A", &base, e.target, "--", root], &[])?;
+    let paths: Vec<&str> = added.lines().filter(|f| f.ends_with(".yaml")).collect();
+    let names: Vec<String> = paths.iter().map(|p| format!("{}:{p}", e.target)).collect();
+    // one cat-file --batch for every added data file, never one git show each
+    let texts = crate::notes_read::read_blobs(repo, &names.iter().map(String::as_str).collect::<Vec<_>>())?;
     let mut plans = vec![];
-    for path in added.lines().filter(|f| f.ends_with(".yaml")) {
-        let Ok(src) = git(repo, &["show", &format!("{}:{path}", e.target)], &[]) else { continue };
+    for (path, src) in paths.iter().zip(texts) {
+        let Ok(src) = src else { continue };
         if let Some(one) = epic_plan(&src, id) {
             plans.push((path.to_string(), one));
         }
