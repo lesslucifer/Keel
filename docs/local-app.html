@@ -196,7 +196,7 @@ flowchart LR
 <table data-c="built-tests">
   <thead><tr><th>Loop</th><th>What it tests</th><th>Runs</th></tr></thead>
   <tbody>
-    <tr><td><code>node --test</code></td><td>The main part, its contract and the router's lines read for real</td><td>In <code>keel check</code>, with no package installed</td></tr>
+    <tr><td><code>node --test</code></td><td>The main part, its contract and the router's lines read for real</td><td>In <code>keel check</code>'s <code>app</code> stage, with no package installed, a 20 s cap per test, and git run from <code>git --exec-path</code>, never <code>/usr/bin/git</code></td></tr>
     <tr><td>Vitest</td><td>The window on a stub bridge</td><td>By hand, <code>pnpm test:window</code> (<a href="decisions/app.html#dec-73">DEC-73</a>)</td></tr>
     <tr><td>Playwright</td><td>The epic's flow on the unpackaged app, from a router line to the item on screen and out again</td><td>By hand, <code>pnpm e2e</code>: Vite's bundles, then the test (<a href="decisions/app.html#dec-75">DEC-75</a>)</td></tr>
   </tbody>
