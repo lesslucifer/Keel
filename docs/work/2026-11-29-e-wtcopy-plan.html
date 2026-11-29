@@ -10,32 +10,43 @@
     <div class="inner">
       <h1>E-WTCOPY · A new worktree starts with the Rust build already there</h1>
       <p>A one-part epic plan, from your ask of 29 November.</p>
-      <div class="meta">Draft v2 · 2026-11-29 · Keel · T3 epic plan · its data file, 2026-11-29-e-wtcopy-plan.yaml, sits beside this page</div>
+      <div class="meta">Draft v3 · 2026-11-29 · Keel · T3 epic plan · its data file, 2026-11-29-e-wtcopy-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">Every new worktree starts empty. Its first test build compiles every Rust dependency. Its first app install downloads every package, 3.5 minutes on 29 November. You asked for both folders to be cloned from the main checkout. A clone shares the disk blocks until a file changes. The hook that seeds new worktrees already exists, but it copies single files only, and Keel's list is empty.</p>
+<p data-c="problem">Every new worktree starts empty. Its first test build compiles every Rust dependency. Its first app install downloads every package: 3.5 minutes on 29 November. You asked for both folders to be cloned from the main checkout. A clone shares the disk blocks until a file changes. The hook that seeds new worktrees copies single files only, and Keel's copy list (what a new worktree gets) is empty.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>A worktree is made</td><td>No Rust build folder</td><td>A clone of the main checkout's: only Keel itself rebuilds</td></tr>
-    <tr><td>The clone runs</td><td>Nothing to wait for</td><td>1.5 s on a clean build folder; 21-36 s on today's 2.6 GB one, no faster than an empty start</td></tr>
-    <tr><td>A clone is not possible</td><td>Folders are never copied</td><td>Skipped with one line; the worktree is still made</td></tr>
-    <tr><td>A worker's first app install</td><td>3.5 minutes: every package downloaded</td><td>About 4 s, by the way you pick (decision 1)</td></tr>
+    <tr><td>A worktree is made</td><td>Empty: no build, no packages</td><td>Both folders cloned from the main checkout, under 1 MB of new disk</td></tr>
+    <tr><td>A worker runs the app tests</td><td>First a 3.5-minute install</td><td>At once, on the clone</td></tr>
+    <tr><td>A worker must install</td><td>The same 3.5 minutes</td><td>About 1 s, rebuilt from a warm store</td></tr>
+    <tr><td>Old builds pile up in the main checkout</td><td>Clones slow to 21-36 s</td><td>Cleaned without you (decision 2)</td></tr>
+    <tr><td>A clone is not possible</td><td>Folders are never copied</td><td>Skipped with one line</td></tr>
   </tbody>
 </table>
+
+<h2 id="example">Example: a worker adds a package</h2>
+<ol data-c="example">
+  <li>The router makes a worktree. The launcher first updates the main checkout's packages and the seed store.</li>
+  <li>The hook clones the build folder and the packages folder.</li>
+  <li>The launcher clones the seed store into the worker's private store.</li>
+  <li>The worker runs the tests at once.</li>
+  <li>The worker adds a package. pnpm rebuilds its folder from its warm store in about 1 s.</li>
+</ol>
+<p data-c="rust">Rust needs no store: cargo's download cache is already shared, and it rebuilds only what changed in a cloned build folder.</p>
 
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
     <tr><td>Clone</td><td>A copy-on-write copy: near-instant, no new disk until a file changes.</td></tr>
-    <tr><td>The copy list</td><td>The tracked file naming what a new worktree gets from the main checkout.</td></tr>
     <tr><td>Build folder</td><td>Rust's output folder: compiled dependencies and Keel.</td></tr>
-    <tr><td>Package store</td><td>pnpm's cache, every package file once. The packages folder is built from it.</td></tr>
+    <tr><td>Package store</td><td>pnpm's cache, every package file once. Each worker has a private one.</td></tr>
+    <tr><td>Seed store</td><td>One package store for Keel that only the launcher fills.</td></tr>
   </tbody>
 </table>
 
@@ -47,57 +58,42 @@ flowchart LR
   H -->|"folder on the list"| C{"Clone possible?"}
   C -->|"yes"| W["Folder in place, whole"]
   C -->|"no"| S["Skipped, one line"]
+  A --> P["Seed store cloned for the worker"]
 </pre>
-<div class="caption">One part: the whole folder or nothing.</div>
+<div class="caption">One part: each folder whole or not at all.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Warm worktrees</td><td>The hook clones listed folders; the list names the build folder. The app side as you pick in decision 1.</td><td>Warm worktrees. One signature from you.</td><td>—</td></tr>
+    <tr><td>W1 · Warm worktrees</td><td>The hook clones listed folders. The launcher keeps the seed store, refreshes the main checkout's packages and keeps its build folder lean.</td><td>Warm worktrees. One signature from you.</td><td>—</td></tr>
   </tbody>
 </table>
-
-<h2 id="why-packages">Why a cloned packages folder fails here</h2>
-<ol data-c="why-packages">
-  <li>You install in the main checkout, from your store, in the app's flat layout.</li>
-  <li>The hook clones that folder into a worker's worktree. Tests run on it as is: 446 of 447 pass, 1 skipped.</li>
-  <li>The worker runs its own install, from its private store: no worker writes yours.</li>
-  <li>pnpm sees a folder built from another store and wants to rebuild it. With no terminal it stops: "Aborted removal of modules directory".</li>
-  <li>With your store, it passes in 0.5 s, but only if it may write that store ("attempt to write a readonly database").</li>
-</ol>
-<p data-c="why-other">Your other project likely uses one store on both sides, so pnpm finds nothing to rebuild. Also, the worker sandbox refuses writes to the <code>.vscode</code> folder the flat layout holds.</p>
-
-<h2 id="store">How warming the store works</h2>
-<ol data-c="store">
-  <li>The launcher keeps one seed store for Keel, outside every worktree, filled only by itself from the lockfile.</li>
-  <li>At worktree add, it clones the seed into the new worker's private store: 2 s for 13,117 files.</li>
-  <li>The worker's install builds from it: 1.5 s instead of 209 s.</li>
-  <li>The worker writes only its clone; the seed stays untouched.</li>
-</ol>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>How does a worker's app install start warm? <b>Open: your pick.</b></td><td><b>Recommended: warm its store</b>, as above; workers stay off your store. Or your idea: install in the main checkout, then clone the packages folder; workers use it but cannot install over it. Or both.</td></tr>
-    <tr><td>2</td><td>Clean the build folder before every clone?</td><td><b>No: once now, again when it grows.</b> A clean before each clone leaves nothing to clone.</td></tr>
-    <tr><td>3</td><td>Must you sign changes to the copy list?</td><td><b>No.</b> It names a build cache; a new entry still passes the merge review.</td></tr>
-    <tr><td>4</td><td>Is a clone on this Mac ever a full copy?</td><td><b>No.</b> On APFS it is a clone: 2.6 GB cloned used 0.5 MB. A full copy happens only across disks; worktrees share the main checkout's. Linux without clones: skip.</td></tr>
+    <tr><td>1</td><td>How does a worker start warm?</td><td><b>RULED: both.</b> Clone the packages folder for reuse; warm each worker's store for the rare install, which may replace the folder.</td></tr>
+    <tr><td>2</td><td>How does the main build folder stay lean, with nothing for you to remember?</td><td><b>Open. Recommended: the launcher cleans it past 10,000 files, then rebuilds it in the background.</b> Not by clone time: a lean clone took 1.3-1.5 s under load, so 1 s would clean every time. Or the router reminds you.</td></tr>
+    <tr><td>3</td><td>Must you sign changes to the copy list?</td><td><b>No.</b> It names caches; a new entry still passes the merge review.</td></tr>
+    <tr><td>4</td><td>Is a clone on this Mac ever a full copy?</td><td><b>No.</b> Only across disks; worktrees share the main checkout's.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>The router's next new worktree has the build folder, and its first test build compiles only Keel.</li>
-  <li>The worker's first app install takes seconds, not minutes.</li>
+  <li>The next new worktree has both folders; its first test build compiles only Keel.</li>
+  <li>The worker's app tests run with no install; an install after a package change takes seconds.</li>
+  <li>The main build folder is cleaned before it slows clones.</li>
   <li>A folder that cannot be cloned is skipped, with no half copy.</li>
   <li>The end-to-end test passes.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
-  <li>Cleaning the main build folder in code.</li>
-  </ul>
+  <li>Giving workers write access to your package store.</li>
+  <li>Seeding a part's worktree from its epic's worktree.</li>
+</ul>
 <p>For agents: the data file holds the measurements, files and tests.</p>
 
   </main>
