@@ -1,0 +1,48 @@
+artifact: wu-plan
+status: ready
+id: E-CHECKFAST.W3
+epic: E-CHECKFAST
+title: "E-CHECKFAST.W3 plan: fewer git runs in keel"
+date: "2026-11-29"
+page: 2026-11-29-e-checkfast-w3-plan.html
+requirement: >-
+  keel answers "is this path at this commit?" from one file listing per commit kept for the run (B), and reads
+  test and doc notes with one listing per note kind and one batch read (C), so keel verify-dod epic on the
+  E-WSANDBOX tip makes about 235 git calls instead of 850, while every gate verdict stays the same.
+maps-to: >-
+  E-CHECKFAST.W3 (keel's git reads) in the epic plan; the owner's ask (keel's git reads); backlog B26's proposal
+  (batching). The epic plan's expected line: "verify-dod epic on the same E-WSANDBOX tip makes fewer git calls than
+  850, counted the same way". No use case changes: the gate decides the same things.
+expected: >-
+  cargo test and keel check green, with no existing test's expectation changed. keel verify-dod epic 14c408eff5
+  --target 9d00592572 --no-receipt prints the same verdict and lines as before and makes at most about 235 git calls
+  (GIT_TRACE count, as in the findings; was 850), of them about 18 ls-tree and no cat-file -e. W1's drive.py
+  re-times it (was 5.9 s), close_walk (3.5 s), docsplit_e2e (2.0 s), verify_dod and the Rust stage in the owner's
+  shell, after W2's re-timing.
+test-plan:
+  unit: >-
+    src/notes.rs: the tree-listing lookup answers a file, a folder (ls-tree -t lists trees) and a missing path like
+    cat-file -e did; the listing is read once per commit per run; the batched note reader splits a cat-file --batch
+    reply into one body per commit, a commit with no note gives None, a missing blob is an error, not "no note".
+  integration: >-
+    A new test file on a fixed repository built by the fixtures: (1) the git-call count - keel verify-dod run with
+    GIT_TRACE let through to that one spawn, the number of git calls and of each subcommand pinned (no cat-file -e;
+    one ls-tree per commit; one notes list per kind), so a regression back to one call per question turns it red;
+    (2) at_tip through the gate on a directory path and on a missing path - an archived T3 doc and a distill target
+    that is a folder or is gone give the same verdicts and messages as before; (3) verdicts unchanged - the existing
+    verify_dod, close_walk, docsplit_e2e and mr suites stay green with no expectation edited.
+  e2e: "none: no user flow changes; the epic's e2e layer is waived at its close (epic plan e2e-plan)"
+details:
+  owner-ruling: >-
+    2026-11-29, relayed by router keel-54 ("W3 is ok"): B + C as recommended. D (one long-lived git) not now,
+    revisit if B + C fall short; E (fewer range reads) not in this epic; A (a cache of answers) not worth it.
+    The build waits for W2's re-timing and keel-54's go.
+  findings: docs/work/2026-11-29-e-checkfast-w3-findings.html (commit b535ae1c)
+  options:
+    B: "src/notes.rs:705 at_tip looks the path up in a per-run map tip -> set of paths from git ls-tree -r -t --name-only -z <tip>; callers at notes.rs:724, :732, :777, :780, :790, :1177 and mr.rs:308 unchanged"
+    C: "src/notes.rs:285 raw (notes list <rev> + cat-file blob, :286 and :292) replaced, for gate reads, by one notes --ref=<kind> list and one cat-file --batch, as the cr reader at :580-592 does"
+  counts: "verify-dod epic 850 (580 cat-file, 543 of them -e over 159 distinct pairs on 18 tips; 58 notes list; 37 cat-file blob); preflight 48; verify-dod commit 9"
+  count-seam: >-
+    tests/common/mod.rs strips GIT_TRACE* from every spawn on purpose; the count test sets GIT_TRACE on its own keel
+    spawn after the strip (the explicit env wins), in its own fixture, so no other test sees it.
+  baseline: "W1 docs/work/e-checkfast-timings/2026-11-29-1509-baseline.json at 5f1f944a: verify-dod epic 5.89 s wall (2.68 user, 2.51 sys); preflight 0.35 s (stops early); close_walk 3.46 s; docsplit_e2e 2.0 s"
