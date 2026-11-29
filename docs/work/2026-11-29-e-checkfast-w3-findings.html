@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bcaf59f34851f0dfb3013">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST W3 findings: keel's git reads</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W3 findings: keel's git reads</h1>
+      <p>Why the epic gate starts 850 git processes, and which of them can go.</p>
+      <div class="meta">Findings v1 · 2026-11-29 · Keel · E-CHECKFAST.W3 · no code changed</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="answer">The answer</h2>
+    <p>Of the 850 git calls the epic gate makes on E-WSANDBOX, <b>543 ask one question again and again</b>: "is this
+      file still at this commit?" (<code>git cat-file -e tip:path</code>, <code>src/notes.rs:706</code>). Only 159 of
+      those questions are different. One file list per commit answers all of them: <b>543 calls become 18</b>. Reading
+      notes in one go removes about 90 more. Together: <b>850 calls to about 235</b>, with no change to what the gate
+      decides.</p>
+
+    <h2 id="how">How I counted</h2>
+    <p>Keel built from this branch (8b496e8f), run with <code>GIT_TRACE</code> on a file, one line per git process
+      counted by subcommand. No times taken (other investigations share the Mac). The E-WSANDBOX tip is
+      <code>14c408eff5</code>, its main base <code>9d00592572</code>.</p>
+    <table data-c="counts">
+      <tr><th>Command (read-only)</th><th>git calls</th><th>Of them <code>cat-file</code></th><th>Verdict</th></tr>
+      <tr><td><code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code></td><td>850</td><td>580 (543 <code>-e</code>, 37 <code>blob</code>)</td><td>green</td></tr>
+      <tr><td><code>keel preflight epic 14c408eff5 --target 9d00592572</code></td><td>48</td><td>32 (29 <code>-e</code>)</td><td>red (the tip is not HEAD; expected)</td></tr>
+      <tr><td><code>keel verify-dod commit 8b496e8f</code> (the commit hook's check)</td><td>9</td><td>2</td><td>green</td></tr>
+    </table>
+    <p>The 850 matches the backlog's B26 count exactly, so this is the same measure.</p>
+
+    <h2 id="calls">The owner's four questions, per group of calls</h2>
+    <table data-c="questions">
+      <tr><th>Calls (verify-dod epic)</th><th>1. What it serves</th><th>2. Needed?</th><th>3. Must run here?</th><th>4. Why so many</th></tr>
+      <tr><td><b>543</b> <code>cat-file -e tip:path</code></td>
+        <td>Check 6 (docs): is a T3 doc archived; is its pair's other half left; is a distill target still at the tip.</td>
+        <td>The answer, yes. The calls, no: 159 distinct (tip, path) pairs over 18 tips; 3 paths are asked 22-25 times each (<code>e-router-v2.yaml</code>, <code>router.html</code>, <code>router.yaml</code>).</td>
+        <td>Yes: it is the gate's verdict.</td>
+        <td>One process per question, no memory between them: <code>at_tip</code> (<code>notes.rs:705</code>), called from <code>archived</code> :709, <code>doc_problems</code> :777, :780, :790, and per WU in the walk.</td></tr>
+      <tr><td><b>95</b>: 58 <code>notes list &lt;commit&gt;</code> + 37 <code>cat-file blob</code></td>
+        <td>Reading one test or doc note for one commit.</td>
+        <td>Yes (notes are the proof).</td>
+        <td>Yes.</td>
+        <td>Two processes per note (<code>notes.rs:283-292</code>): find the blob, then print it. The cr notes already use one list and one <code>cat-file --batch</code> (:580-592).</td></tr>
+      <tr><td><b>~180</b>: per commit in the range, <code>rev-parse</code>, <code>merge-base</code> (59), <code>diff --name-only</code> (55), <code>rev-list</code>, <code>diff-tree --stdin</code></td>
+        <td>Each WU and commit's range: its tip, base, changed paths.</td>
+        <td>Yes.</td>
+        <td>Yes.</td>
+        <td>About 7 calls per commit for 26 commits (<code>gate.rs:69-70</code>, <code>notes.rs:720-722</code>). Each answers a different commit, so a cache does not help; batching needs a rewrite of the range code.</td></tr>
+      <tr><td>~30 other (<code>hash-object</code>, <code>ls-tree</code>, <code>show</code>, <code>config</code>)</td><td>Diff binding, the docs list, config.</td><td>Yes.</td><td>Yes.</td><td>Few; not worth touching.</td></tr>
+    </table>
+
+    <h2 id="options">Options</h2>
+    <table data-c="options">
+      <tr><th>Option</th><th>Saves (verify-dod epic, counted)</th><th>Risk</th><th>Recommend</th></tr>
+      <tr><td><b>A.</b> Remember each <code>at_tip</code> answer for the rest of the run</td><td>543 → 159 (−384)</td><td>Very low: same call, asked once.</td><td>Superseded by B</td></tr>
+      <tr><td><b>B.</b> One <code>git ls-tree -r -t --name-only -z &lt;tip&gt;</code> per tip, kept for the run; <code>at_tip</code> looks the path up in it</td><td>543 → 18 (−525); preflight 29 → 1</td><td>Low. The listing must include trees (<code>-t</code>) so a directory answers as <code>cat-file -e</code> did. A very large repo lists its whole tree once per tip: still one process.</td><td><b>Yes</b></td></tr>
+      <tr><td><b>C.</b> Read test and doc notes like cr notes: one <code>notes list</code> per ref, one <code>cat-file --batch</code> for every body</td><td>95 → about 6 (−89)</td><td>Low: the pattern already exists at <code>notes.rs:580</code> and is tested.</td><td><b>Yes</b></td></tr>
+      <tr><td><b>D.</b> One long-running <code>cat-file --batch-check</code> for every object read in a run</td><td>580 → 1 (−579)</td><td>Medium: a child process kept open across the run, its errors and shutdown; B and C get almost all of it.</td><td>No</td></tr>
+      <tr><td><b>E.</b> Batch the per-commit range reads</td><td>up to ~150</td><td>Medium-high: rewrites the range code every check reads.</td><td>Not now; a later epic if B+C are not enough</td></tr>
+    </table>
+    <div class="callout" data-c="recommend"><b>Recommendation: B + C.</b> The epic gate goes from 850 to about 235 git
+      calls (−72 %), preflight from 48 to about 20, the commit hook stays at 9. No check changes its verdict: B and C
+      give the same answers, read with fewer processes. Each needs its own integration test: the gate's call count on a
+      fixed repo, and a directory and a missing path through the new <code>at_tip</code>.</div>
+
+    <h2 id="suite">The test suite</h2>
+    <p>I could not count the suite: the test harness strips every <code>GIT_TRACE*</code> variable on purpose
+      (<code>tests/common/mod.rs:44-61</code>), and the brief forbids a git wrapper on PATH. B26's suite profile counts
+      2,642 <code>cat-file</code> and 2,547 <code>notes</code> calls from keel; B and C shrink the doc-heavy tests most
+      (close_walk, docsplit_e2e, verify_dod's doc group). The suite's real gain is for W1 to measure after the build.</p>
+
+    <h2 id="timed">Timed runs I need (for W1's window)</h2>
+    <table data-c="timed">
+      <tr><th>Run</th><th>When</th></tr>
+      <tr><td><code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code> (release build), 3 runs, median</td><td>Before and after B+C</td></tr>
+      <tr><td><code>keel preflight epic 14c408eff5 --target 9d00592572</code>, 3 runs</td><td>Before and after</td></tr>
+      <tr><td>The Rust stage of <code>keel check</code> (and verify_dod, close_walk, docsplit_e2e alone, CPU and wall)</td><td>Before and after</td></tr>
+    </table>
+
+    <h2 id="open">Open points for the owner</h2>
+    <ul>
+      <li>Pick B + C (recommended), A alone (smallest change), or add E now.</li>
+      <li>Should the build add a way to count keel's git calls in tests (an env the harness lets through), so the
+        suite can be counted? Not needed for B + C.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
