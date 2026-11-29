@@ -41,7 +41,7 @@
     <h2 id="answer">The answer in short</h2>
     <div class="callout" data-c="rec-short">
       <p><b>Recommended, ranked by measured gain:</b> (1) git-facts builds its test repository once and copies it for
-        each test; (2) git-facts' two big tests make their 60 branches with one git run instead of 120; (3) open builds
+        each test; (2) dropped by the owner (see Decisions); (3) open builds
         its test repository once and copies it; (4) doc-roles' history test reads all old docs with one git run and asks
         keel about all of them in one run, still checking every file; (5) e2e-world stops re-reading the screen when
         nothing changed. Every test still runs on every keel check. No test is removed.</p>
@@ -118,7 +118,7 @@
         <tr><td>B</td><td>git-facts.test.ts:325 and :345: 60 and 57 branches made with two git runs each (a commit, then
           the branch).</td><td>Keep the commits, and write all the branches with one <code>git update-ref --stdin</code>.
           The tests check the same thing.</td><td>About 175 git runs, from the file's two slowest tests (1.8 s alone).</td>
-          <td>Low: setup only.</td><td>Yes</td></tr>
+          <td>Low: setup only.</td><td>Dropped (owner, 2026-11-29: a test-detail change; focus on setup and infrastructure)</td></tr>
         <tr><td>C</td><td>open.test.ts:25: each of 18 tests builds the same repository, 8 git runs.</td><td>Same as A:
           build once, copy per test.</td><td>About 135 git runs; open is the second-slowest file (21.8 s beside the Rust
           tests).</td><td>Low. Same check as A.</td><td>Yes</td></tr>
@@ -143,6 +143,33 @@
           (owner rule: every test runs on every check)</td></tr>
       </tbody>
     </table>
+
+    <h2 id="why-slow">Why a repository build is slow, and a memory disk</h2>
+    <p>The owner asked: is it the build, or too many git runs at once, and would a folder in memory help? From the code
+      and the numbers:</p>
+    <ul>
+      <li>The tests inside one file run one after another (node's default), so git-facts never runs two git commands at
+        once. The 18 test files do run at the same time.</li>
+      <li>The build writes almost nothing: empty commits, one small config file. Its cost is 24 program starts per test.
+        Alone, git-facts uses 8.2 s of CPU (4.1 s user, 4.1 s system) in 9.3 s of wall time. That is starting programs,
+        not waiting on the disk.</li>
+      <li>Beside the Rust tests, the same file takes about 40 s with about the same work. The cores are busy, so each start
+        waits for a core.</li>
+    </ul>
+    <p>A memory disk would make file writes faster, but the writes are not where the time goes, so I expect little gain.
+      It would also need a disk made and removed on the owner's Mac for each run. Nothing measured so far separates
+      disk time from start time. If the owner wants proof, W1 can time git-facts once on a memory disk. My
+      recommendation: build once and copy (A, C). That removes the program starts.</p>
+
+    <h2 id="decisions">Decisions (the owner, 2026-11-29)</h2>
+    <ul>
+      <li>A, C, D, E: accepted as recommended. The owner did not comment, and his rule makes that acceptance.</li>
+      <li>B: dropped. It changes a test's details; the owner wants setup and infrastructure changes.</li>
+      <li>F, G: No, as recommended. G is No by the owner rule that every test runs on every check.</li>
+      <li>Open point 1: accepted as recommended. One keel run over all 310 docs, plus four one-file runs.</li>
+      <li>Open point 2: accepted as recommended. Copy the folder per test.</li>
+      <li>Still open: a memory disk. It is not recommended; the owner may ask W1 for one timed run of it.</li>
+    </ul>
 
     <h2 id="a11">Backlog A11's test items</h2>
     <ul>
