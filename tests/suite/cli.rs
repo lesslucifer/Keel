@@ -1449,14 +1449,29 @@ fn a_stage_output_keeps_its_stdout_stderr_order_streams_in_full_and_leaves_no_sp
 
 /// E-WTCOPY.W1: a PATH `cp` shim in `dir`. "vscode" refuses any copy whose source is or holds a
 /// `.vscode` path (a sandbox that will not create one); "none" refuses every recursive copy (no
-/// copy-on-write at all). Anything else goes to the real cp.
+/// copy-on-write at all); "gnu" acts as GNU cp with no reflink; "real" passes every call. Anything else goes to the real cp.
 pub(crate) fn cp_shim(dir: &Path, kind: &str) -> String {
     std::fs::create_dir_all(dir).unwrap();
     let real = String::from_utf8(cmd("sh").args(["-c", "command -v cp"]).output().unwrap().stdout).unwrap();
     let test = match kind {
         "vscode" => "for a in \"$@\"; do case \"$a\" in */.vscode|*/.vscode/*) exit 1;; -*) ;; *) [ ! -d \"$a\" ] || [ -z \"$(find \"$a\" -name .vscode | head -n 1)\" ] || exit 1;; esac; done",
+        // GNU coreutils on a file system with no reflink: --reflink=always fails, and -c is
+        // --preserve=context, so `cp -c -pR` makes a full deep copy (epic review round 1).
+        "gnu" => "for a in \"$@\"; do case \"$a\" in --reflink=always) exit 1;; esac; done; for a in \"$@\"; do shift; [ \"$a\" = -c ] || set -- \"$@\" \"$a\"; done",
+        "real" => ":",
         _ => "for a in \"$@\"; do case \"$a\" in -*R*) exit 1;; esac; done",
     };
+    if kind == "gnu" {
+        let u = dir.join("uname");
+        std::fs::write(
+            &u,
+            "#!/bin/sh
+echo Linux
+",
+        )
+        .unwrap();
+        std::fs::set_permissions(&u, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
     let p = dir.join("cp");
     std::fs::write(&p, format!("#!/bin/sh\n{test}\nexec {} \"$@\"\n", real.trim())).unwrap();
     std::fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
@@ -1564,6 +1579,44 @@ fn a_directory_that_cannot_be_cloned_is_skipped_with_one_line_and_no_temp() {
     assert_eq!(lines, ["keel post-checkout: cache not cloned (no copy-on-write here); skipped"]);
     assert!(!wt.join("cache").exists());
     assert_eq!(std::fs::read_to_string(wt.join("secret.env")).unwrap(), "TOKEN=abc", "files still copy");
+    assert!(no_temp(w.path()));
+}
+
+/// Epic review round 1 (src/main.rs clone()): off macOS, a cp that refuses reflink is never asked for
+/// `cp -c`, which GNU cp reads as --preserve=context and answers with a full deep copy: the directory
+/// is skipped, never copied.
+#[test]
+fn off_macos_a_refused_reflink_skips_the_directory_and_never_deep_copies() {
+    let d = copy_repo("cache\nsecret.env\n");
+    let w = TempDir::new().unwrap();
+    let wt = w.path().join("wt");
+    let path = cp_shim(&w.path().join("shim"), "gnu");
+    let o = add_workfiles_of(d.path(), &wt, Some(&path));
+    assert!(o.status.success(), "{}", text(&o));
+    let lines: Vec<String> = text(&o).lines().filter(|l| l.contains("keel post-checkout")).map(String::from).collect();
+    assert_eq!(lines, ["keel post-checkout: cache not cloned (no copy-on-write here); skipped"]);
+    assert!(!wt.join("cache").exists(), "a full copy was made");
+    assert_eq!(std::fs::read_to_string(wt.join("secret.env")).unwrap(), "TOKEN=abc", "files still copy");
+    assert!(no_temp(w.path()));
+}
+
+/// Epic review round 1 nit (src/main.rs): a whole clone whose .vscode folders cannot be removed falls
+/// back to the bare clone, never to "no copy-on-write here".
+#[test]
+fn a_whole_clone_whose_vscode_cannot_be_removed_falls_back_to_the_bare_clone() {
+    let d = copy_repo("cache\n");
+    let w = TempDir::new().unwrap();
+    let wt = w.path().join("wt");
+    let shim = w.path().join("shim");
+    let path = cp_shim(&shim, "real");
+    let real = String::from_utf8(cmd("sh").args(["-c", "command -v rm"]).output().unwrap().stdout).unwrap();
+    let rm = shim.join("rm");
+    std::fs::write(&rm, format!("#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in */.vscode) exit 1;; esac; done\nexec {} \"$@\"\n", real.trim())).unwrap();
+    std::fs::set_permissions(&rm, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let o = add_workfiles_of(d.path(), &wt, Some(&path));
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(text(&o).contains("keel post-checkout: cache cloned without .vscode (the whole clone was refused)\n"), "{}", text(&o));
+    assert_eq!(files_of(&wt.join("cache")), cache_without_vscode(d.path()));
     assert!(no_temp(w.path()));
 }
 

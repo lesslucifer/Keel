@@ -190,7 +190,7 @@ reclaim_pnpm() {
 # install the worker runs (which recreates the cloned folder, confirmModulesPurge: false) takes seconds.
 # None of this may fail the add: each step that cannot run prints one line and the add goes on.
 # cow is the post-checkout hook's clone() (src/main.rs POST_CHECKOUT), byte for byte; a test holds them equal.
-cow() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -c -pR "$1" "$2" 2>/dev/null; }; }
+cow() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; [ "$(uname)" = Darwin ] && cp -c -pR "$1" "$2" 2>/dev/null; }; }
 # bound SECS WHAT CMD...: run CMD in its own process group, no input, output dropped. Past SECS the
 # whole group is killed, one "timed out" line printed, and it returns 124; else CMD's status. The launcher
 # runs pnpm and cargo inside the router's worktree add, so a hung one (seen under a sandbox) must never
@@ -223,7 +223,8 @@ warm_main() {
   wm_stamp=$wm_tmp/keel-main-install-$(printf '%s\n' "$main" | cksum | cut -d' ' -f1)
   if [ -d "$main/app/node_modules" ] && [ "$(cat "$wm_stamp" 2>/dev/null)" = "$wm_lock" ]; then :
   else wm_r=0; bound 600 "pnpm install in the main checkout" pnpm --dir "$main/app" install --frozen-lockfile || wm_r=$?
-    case $wm_r in 0) printf '%s\n' "$wm_lock" > "$wm_stamp" || :;; 124) ;;
+    case $wm_r in 0) printf '%s\n' "$wm_lock" > "$wm_stamp" || :;;
+      124) echo "router-worker: the new worktree's app/node_modules may be stale (the main's install timed out)" >&2;;
       *) echo "router-worker: pnpm install in the main checkout failed: the new worktree's app/node_modules may be stale" >&2;; esac
   fi
   wm_seed=$wm_tmp/keel-worker-pnpm-seed

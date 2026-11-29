@@ -521,8 +521,9 @@ const POST_CHECKOUT: &str = r#"#!/bin/sh
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 here=$(git rev-parse --show-toplevel)
 [ "$main" != "$here" ] && [ -f "$main/.gitworktreecopy" ] || exit 0
-# clone SRC DST: copy-on-write only - reflink on Linux, clonefile (cp -c) on macOS.
-clone() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -c -pR "$1" "$2" 2>/dev/null; }; }
+# clone SRC DST: copy-on-write only - reflink where cp has it, clonefile (cp -c) on macOS only: GNU cp
+# reads -c as --preserve=context and would make a full copy (E-WTCOPY epic review round 1).
+clone() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; [ "$(uname)" = Darwin ] && cp -c -pR "$1" "$2" 2>/dev/null; }; }
 # The fallback, for a sandbox that refuses a .vscode file: clone every subtree that holds no .vscode
 # whole, and walk down only the directories on the way to one, so .vscode is never created.
 clone_bare() {
@@ -546,10 +547,16 @@ while IFS= read -r f || [ -n "$f" ]; do
   if [ -d "$main/$f" ]; then
     t="$here/$f.keel-copy.$$"
     rm -rf "$t"
-    if clone "$main/$f" "$t"; then how=cloned
-    else rm -rf "$t"; how="cloned without .vscode (the whole clone was refused)"; clone_bare "$main/$f" "$t" || how=; fi
-    [ "$how" != cloned ] || find "$t" -type d -name .vscode -prune -exec rm -rf {} + 2>/dev/null
-    if [ -n "$how" ] && [ ! -e "$here/$f" ] && [ -z "$(find "$t" -name .vscode -prune -print | head -n 1)" ] && mv "$t" "$here/$f"; then
+    # a whole clone, its .vscode folders removed; if the clone or that removal fails, the bare clone
+    how=cloned
+    if clone "$main/$f" "$t"; then
+      find "$t" -type d -name .vscode -prune -exec rm -rf {} + 2>/dev/null
+      [ -z "$(find "$t" -name .vscode -prune -print | head -n 1)" ] || how=
+    else how=; fi
+    if [ -z "$how" ]; then
+      rm -rf "$t"; how="cloned without .vscode (the whole clone was refused)"; clone_bare "$main/$f" "$t" || how=
+    fi
+    if [ -n "$how" ] && [ ! -e "$here/$f" ] && mv "$t" "$here/$f"; then
       echo "keel post-checkout: $f $how" >&2
     else rm -rf "$t"; echo "keel post-checkout: $f not cloned (no copy-on-write here); skipped" >&2; fi
   else cp -p "$main/$f" "$here/$f"
