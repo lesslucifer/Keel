@@ -1,0 +1,1 @@
+{"schema":"test/v1","tip":"40953540be0c4486dd26f12d707ae0531bd43eca","base":"029584d33861c0fdff67fe01f7ad1d4d81532a20","branch":"epic/E-CHECKFAST","committer":"vuluu <quangvu.luu92@gmail.com>","timestamp":1795950115,"unit":{"waived":"docs only: decision and backlog records, no code"},"integration":null,"e2e":null}
