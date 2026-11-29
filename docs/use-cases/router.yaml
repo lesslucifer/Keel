@@ -133,10 +133,15 @@ areas:
           plain `--bg --resume` drops every launch flag, so it is never used alone). `status [<name>]` is read-only: per
           worker, its context, peak, idle minutes, warm or cold cache, the two ceilings and `fits`, from its
           transcript's usage records and timestamps only. `stop` closes this repository's idle worker by id (`claude stop`, then
-          `claude rm`), refuses a busy one, removes that session's brief copies and reports `drift=<branch>` when its
+          `claude rm`), refuses a busy one (overridable, below), removes that session's brief copies and reports `drift=<branch>` when its
           worktree left the spawn's branch. `worktree add <epic/E | wu/E/slug>` cuts the branch off `main` or `epic/E`
-          at `<main checkout>-<branch, / as ->`; `worktree remove <branch>` takes only a clean worktree whose branch is
-          merged into its base, with no session in it, and keeps the branch. The worker reports by `SendMessage` to the
+          at `<main checkout>-<branch, / as ->`; `worktree remove <branch>` takes a clean worktree whose branch is
+          merged into its base, with no session in it, and keeps the branch; its git-ignored files, `docs/.archive/`
+          included, go with it (E-WTCLEAN). A session in the worktree, uncommitted work, an unmerged branch, and a busy
+          worker for `stop`, exit 2 with a reason line and one YAML document (kind, facts, check ids, a code, the exact
+          override line); `--override <code> <check-id>...` with that code and exactly those ids acts and its line names
+          `override=<code> kinds=<kind,...>`; a stale code or other ids refuse with a fresh block and change nothing; the
+          security checks, the main and the router's checkout and an unreadable session list never yield. The worker reports by `SendMessage` to the
           router its brief names and stays alive; a follow-up task is the router's message; a `notify_when_idle`
           subscription is an optional extra. A watchdog (DEC-45) reports every live worker to the router every 5
           minutes: `watchdog start|stop <router-name>` runs one background session `watchdog-<router-name>` on `[router]
@@ -212,7 +217,8 @@ areas:
           matching the whitelist (read-only git - `status|log|diff|show`, `branch -v|-vv|-a|-av|-va|-a -v|--all|--all
           -v`, and since E-WSANDBOX.W7 `grep` (never `-O` or `--open-files-in-pager`, which run a command), `ls-tree`,
           `worktree list` and `branch --list <names>` - gh with named query flags only, ps, the launcher's shapes: spawn,
-          stop, `prune`, `resume <name>`, `status [<name>]`, `worktree add|remove <epic/E or wu/E/slug>` and `watchdog
+          stop, `prune`, `resume <name>`, `status [<name>]`, `worktree add|remove <epic/E or wu/E/slug>` (since E-WTCLEAN, `stop <name>` and `worktree remove <branch>` may
+          end in `--override <8 hex> <one to six known check ids>`, nothing else) and `watchdog
           start|stop <router-name>`, the five
           `router-watch.sh` kinds, the owner sender's three plain shapes (`scripts/notify-owner.py
           --send|--dry-run|--check`), the inbox's `init|status|watch <seconds>|consume <id>`, never `post`

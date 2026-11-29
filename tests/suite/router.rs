@@ -1790,6 +1790,21 @@ fn a_worktree_whose_git_link_was_changed_is_never_run_git_in() {
     let (ok, out) = l.run(&["worktree", "remove", "wu/E-X/v"]);
     assert!(!ok && out.contains("does not link to this repository as git made it"), "{out}");
     assert!(!marker.exists(), "worktree remove ran git in the unlinked worktree");
+    // E-WTCLEAN: no override passes it, whatever its code and ids
+    let (ok, out) = l.run(&["worktree", "remove", "wu/E-X/v", "--override", "0123abcd", "dirty-not-needed"]);
+    assert!(!ok && out.contains("does not link to this repository as git made it") && v.join(".git").exists(), "{out}");
+    assert!(!marker.exists(), "an override ran git in the unlinked worktree");
+
+    // a busy worker there: its refusal block names the worktree unlinked, read by no git
+    l.set_sessions(&[
+        router_row(&l),
+        serde_json::json!({"id": "bz0", "sessionId": "bz0-x", "name": "bz", "cwd": l.wt, "kind": "background", "status": "busy"}),
+    ]);
+    std::fs::write(&link, format!("gitdir: {}\n", evil.display())).unwrap();
+    let (ok, out) = l.run_env(&["stop", "bz"], &[("PATH", &l.fast_path())]);
+    let y = refusal_block(&out);
+    assert!(!ok && y["refused"][0]["facts"]["branch"].as_str() == Some("unlinked") && y["refused"][0]["facts"]["uncommitted"].as_str() == Some("?"), "{out}");
+    assert!(!marker.exists(), "the busy refusal ran git in the unlinked worktree");
 
     // stop reports it instead of reading its branch
     std::fs::write(&link, &good).unwrap();
@@ -2020,7 +2035,10 @@ fn stop_stops_then_removes_this_repositorys_idle_worker_by_id() {
     let before = calls(&l.state).len();
     let path = l.fast_path();
     for (name, why) in [
-        ("b", format!("worker b is still busy: stopping it would cut its turn; the owner decides (claude stop {b})")),
+        (
+            "b",
+            "stop b refused: worker b is still busy (quiet ?m): stopping it would cut its turn; override after the checks below, or ask the owner".to_string(),
+        ),
         ("z", "worker z is not running".to_string()),
         ("c", "c runs outside this repository's worktrees (/elsewhere)".to_string()),
         ("d", "d is not a background session".to_string()),
@@ -2442,7 +2460,7 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     // 9 · the WU worktree holds the rewritten roster and an unmerged branch: the owner decides; the
     // epic worktree goes, its branch stays
     let (ok, out) = router("scripts/router-worker.sh worktree remove wu/E-X/e2e", &hostile);
-    assert!(!ok && out.contains("the owner decides") && l.wt.is_dir(), "{out}");
+    assert!(!ok && out.contains("override after the checks below, or ask the owner") && l.wt.is_dir(), "{out}");
     let o = hooked(&l.wt2, &["merge", "--abort"]);
     assert!(o.status.success(), "{}", text(&o));
     assert_eq!(launch("scripts/router-worker.sh worktree remove epic/E-X"), format!("REMOVED path={m}-E-X branch=epic/E-X\n"));
@@ -5144,8 +5162,9 @@ fn worktree_add_cuts_an_epic_or_wu_branch_off_its_base_at_the_derived_path() {
     assert!(before == snapshot(), "a refused worktree add changed the repository or its parent dir");
 }
 
-/// E-ROUTER3.W8 (DEC-46, point 5): the router removes only a clean worktree whose branch is merged
-/// into its base and in which no session runs, never its own checkout or the main one; the branch stays.
+/// E-ROUTER3.W8 (DEC-46, point 5): the router removes a clean worktree whose branch is merged into its
+/// base and in which no session runs, never its own checkout or the main one; the branch stays.
+/// E-WTCLEAN: its ignored files, docs/.archive/ included, go with it.
 #[test]
 fn worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it() {
     let l = launcher();
@@ -5160,16 +5179,16 @@ fn worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it() {
     };
     let (ok, out) = l.run(&["spawn", "n", p.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
-    refused(&format!("a session runs in {}: stop it first", p.display()));
+    refused(&format!("worktree remove {b} refused: a session runs in {}; override after the checks below, or ask the owner", p.display()));
     l.stop("n");
     std::fs::write(l.state.join("agents-ok"), "0").unwrap();
     refused("cannot list sessions (claude agents --json)");
     std::fs::remove_file(l.state.join("agents-ok")).unwrap();
     std::fs::write(p.join("new.txt"), "x").unwrap();
-    refused("has uncommitted changes: the owner decides");
+    refused("refused: uncommitted changes; override after");
     std::fs::remove_file(p.join("new.txt")).unwrap();
     git(&p, &["commit", "-q", "--allow-empty", "-m", "wu work"]);
-    refused("branch wu/E-X/w1-a is not merged into epic/E-X: the owner decides");
+    refused("refused: branch not merged into epic/E-X; override after");
     git(&l.main, &["branch", "-f", "epic/E-X", b]);
     let (ok, out) = l.run(&["worktree", "remove", "epic/E-X"]);
     assert!(!ok && out.contains("branch epic/E-X is checked out in no worktree"), "{out}");
@@ -5182,22 +5201,21 @@ fn worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it() {
         assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains(why), "{branch}: {o:?}");
     }
 
-    // an ignored archive of distilled docs blocks: git worktree remove would delete it
+    // E-WTCLEAN (owner, 2026-11-29; turns 172a4ca1 around): an ignored archive of distilled docs goes
+    // with the worktree
     let exclude = l.main.join(".git/info/exclude");
     let mut ex = std::fs::read_to_string(&exclude).unwrap_or_default();
     ex.push_str("\ndocs/.archive/\n");
     std::fs::write(&exclude, ex).unwrap();
     std::fs::create_dir_all(p.join("docs/.archive")).unwrap();
     std::fs::write(p.join("docs/.archive/plan.html"), "x").unwrap();
-    refused("holds archived docs in docs/.archive: copy them out first");
-    std::fs::remove_dir_all(p.join("docs/.archive")).unwrap();
 
-    // an ignored build dir does not block
+    // an ignored build dir does not block either
     std::fs::create_dir_all(p.join("target/debug")).unwrap();
     std::fs::write(p.join("target/debug/x"), "x").unwrap();
     let (ok, out) = l.run(&["worktree", "remove", b]);
     assert_eq!((ok, out.as_str()), (true, format!("REMOVED path={} branch={b}\n", p.display()).as_str()));
-    assert!(!p.exists());
+    assert!(!p.exists(), "the worktree or its archive is still there");
     assert!(!String::from_utf8(git(&l.main, &["worktree", "list"]).stdout).unwrap().contains(p.to_str().unwrap()));
     git(&l.main, &["rev-parse", "--verify", "-q", b]);
 }
@@ -5297,14 +5315,14 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
     }
     for (said, why) in [
         ("before any respawn", "UNLISTED's instruction to check ListAgents"),
-        ("the owner decides", "stop's refusal of a worker still busy"),
+        ("override after the checks below, or ask the", "stop's refusal of a worker still busy (E-WTCLEAN)"),
         ("state=<state>", "stop of a dead worker, naming its state (E-WSANDBOX.W7 C9)"),
         ("PRUNED worktrees=", "prune's outcome line (E-WSANDBOX.W7 C10)"),
         ("intent", "the deny list as intent, the sandbox as the bound"),
     ] {
         assert!(ops.contains(said), "worker-ops omits {why}");
     }
-    assert!(launcher.contains("check ListAgents before any respawn") && launcher.contains("; the owner decides (claude stop $id)"));
+    assert!(launcher.contains("check ListAgents before any respawn") && launcher.contains("override after the checks below, or ask the owner"));
     assert!(launcher.contains("state=${status:-unknown}"), "stop no longer names a dead worker's state");
 
     let mut current = Vec::new();
@@ -6220,6 +6238,416 @@ fn stop_holds_a_worker_listed_only_as_working() {
     l.set_sessions(&[serde_json::json!({"id": "w0", "sessionId": "w0-x", "name": "w", "cwd": wt, "kind": "background", "state": "working"})]);
     let path = l.fast_path();
     let (ok, out) = l.run_env(&["stop", "w"], &[("PATH", &path)]);
-    assert!(!ok && out.contains("worker w is still busy: stopping it would cut its turn; the owner decides (claude stop w0)"), "{out}");
+    assert!(
+        !ok && out.contains("worker w is still busy (quiet ?m): stopping it would cut its turn; override after the checks below, or ask the owner"),
+        "{out}"
+    );
     assert!(calls(&l.state).iter().all(|(_, c)| c[0] == "agents"), "stop closed a working worker");
+}
+
+/// E-WTCLEAN: the one YAML document of a checked refusal (between "---" and "..."), parsed; its
+/// `refusal` mapping. Panics when the output holds none or it does not parse.
+fn refusal_block(out: &str) -> yaml_rust2::Yaml {
+    let start = out.find("\n---\n").unwrap_or_else(|| panic!("no YAML block in {out}")) + 1;
+    let end = start + out[start..].find("\n...\n").unwrap_or_else(|| panic!("no YAML end in {out}")) + 5;
+    let docs = yaml_rust2::YamlLoader::load_from_str(&out[start..end]).unwrap_or_else(|e| panic!("{e}: {out}"));
+    assert_eq!(docs.len(), 1, "{out}");
+    docs[0]["refusal"].clone()
+}
+
+/// The refusal's kinds, its check ids, and its override line as launcher arguments.
+fn refusal_parts(y: &yaml_rust2::Yaml) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let list = y["refused"].as_vec().unwrap_or_else(|| panic!("no refused list: {y:?}"));
+    let kinds = list.iter().map(|r| r["kind"].as_str().unwrap().to_string()).collect();
+    let ids = list.iter().flat_map(|r| r["checks"].as_vec().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string())).collect();
+    let line = y["override"].as_str().unwrap();
+    let args = line.strip_prefix("scripts/router-worker.sh ").unwrap_or_else(|| panic!("{line}")).split(' ').map(String::from).collect();
+    (kinds, ids, args)
+}
+
+/// E-WTCLEAN (owner, 2026-11-29, option B): a session in the worktree, uncommitted work and an
+/// unmerged branch each refuse worktree remove with one parsing YAML block - kind, facts, checks, a
+/// code, the exact override line - and that line acts; a stale code or ids that are not exactly the
+/// block's are refused with a fresh block and change nothing.
+#[test]
+fn worktree_remove_refusals_print_a_yaml_checklist_and_only_its_exact_override_passes() {
+    let l = launcher();
+    let b = "wu/E-X/w1-a";
+    let (ok, out) = l.run(&["worktree", "add", b]);
+    assert!(ok, "{out}");
+    let p = PathBuf::from(field(&out, "path="));
+    let run = |a: &[String]| l.run(&a.iter().map(String::as_str).collect::<Vec<_>>());
+    let strs = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+
+    // one kind at a time: session, then dirty, then unmerged
+    assert!(l.run(&["spawn", "n", p.to_str().unwrap(), ".router/briefs/b.md", "opus"]).0);
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    assert!(!ok && out.starts_with(&format!("router-worker: worktree remove {b} refused: a session runs in {}", p.display())), "{out}");
+    let y = refusal_block(&out);
+    assert_eq!((y["op"].as_str(), y["target"].as_str(), y["path"].as_str()), (Some("worktree remove"), Some(b), p.to_str()));
+    let code = y["code"].as_str().unwrap().to_string();
+    assert!(code.len() == 8 && code.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()), "{code}");
+    let (kinds, ids, args) = refusal_parts(&y);
+    assert_eq!((kinds, ids), (strs(&["session"]), strs(&["session-no-router", "session-ended"])));
+    assert_eq!(args, strs(&["worktree", "remove", b, "--override", &code, "session-no-router", "session-ended"]));
+    let s = &y["refused"][0]["facts"]["sessions"][0];
+    assert_eq!((s["name"].as_str(), s["state"].as_str(), s["kind"].as_str(), s["cwd"].as_str()), (Some("n"), Some("idle"), Some("background"), p.to_str()));
+    assert!(y["refused"][0]["checks"][1]["verify"].as_str().unwrap().contains("closed worker"));
+    l.stop("n");
+
+    std::fs::write(p.join("scratch.txt"), "x\n").unwrap();
+    std::fs::write(p.join(".gitignore"), "changed\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    let y = refusal_block(&out);
+    assert!(!ok, "{out}");
+    assert_eq!(refusal_parts(&y).0, strs(&["dirty"]));
+    let f = &y["refused"][0]["facts"];
+    assert_eq!(f["files"].as_vec().unwrap().iter().map(|x| x.as_str().unwrap()).collect::<Vec<_>>(), [" M .gitignore", "?? scratch.txt"], "{out}");
+    assert_eq!(f["more"].as_i64(), Some(0));
+    git(&p, &["checkout", "-q", "--", ".gitignore"]);
+    std::fs::remove_file(p.join("scratch.txt")).unwrap();
+
+    git(&p, &["commit", "-q", "--allow-empty", "-m", "wu work"]);
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    let y = refusal_block(&out);
+    assert!(!ok, "{out}");
+    let (kinds, ids, _) = refusal_parts(&y);
+    assert_eq!((kinds, ids), (strs(&["unmerged"]), strs(&["unmerged-landed", "unmerged-unowned"])));
+    let f = &y["refused"][0]["facts"];
+    assert_eq!((f["base"].as_str(), f["in-main"].as_bool(), f["more"].as_i64()), (Some("epic/E-X"), Some(false), Some(0)));
+    let c = f["commits"].as_vec().unwrap();
+    assert!(c.len() == 1 && c[0].as_str().unwrap().ends_with(" wu work"), "{out}");
+
+    // all three at once: one block, one code, every id (plan point 8); a hostile file name stays data
+    assert!(l.run(&["spawn", "n2", p.to_str().unwrap(), ".router/briefs/b.md", "opus"]).0);
+    std::fs::write(p.join("a: \"b\" #{x}"), "x\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    assert!(!ok && out.contains("refused: a session runs in") && out.contains(", uncommitted changes, branch not merged into epic/E-X;"), "{out}");
+    let y = refusal_block(&out);
+    let (kinds, ids, args) = refusal_parts(&y);
+    assert_eq!(kinds, strs(&["session", "dirty", "unmerged"]));
+    assert_eq!(ids.len(), 5);
+    assert!(y["refused"][1]["facts"]["files"].as_vec().unwrap().iter().any(|x| x.as_str() == Some("?? \"a: \\\"b\\\" #{x}\"")), "{out}");
+    let code = y["code"].as_str().unwrap().to_string();
+
+    // refused, nothing changed: missing, extra, repeated, unknown ids; a 7-hex code
+    let with = |ids: &[&str]| {
+        let mut a = strs(&["worktree", "remove", b, "--override", &code]);
+        a.extend(strs(ids));
+        a
+    };
+    for (bad, why) in [
+        (with(&["session-no-router", "session-ended", "dirty-not-needed", "unmerged-landed"]), "its check ids are not exactly".to_string()),
+        (
+            with(&["session-no-router", "session-ended", "dirty-not-needed", "unmerged-landed", "unmerged-unowned", "busy-stuck"]),
+            "its check ids are not exactly".into(),
+        ),
+        (with(&["busy-reported", "busy-stuck"]), "its check ids are not exactly".into()),
+        (with(&["session-no-router", "session-no-router"]), "check id session-no-router given twice".into()),
+        (with(&["session-no-router", "nope"]), "unknown check id: nope".into()),
+        (strs(&["worktree", "remove", b, "--override", &code[..7], "dirty-not-needed"]), "override code must be 8 lowercase hex characters".into()),
+        (strs(&["worktree", "remove", b, "--override", &code]), "worktree add|remove <branch>".into()),
+        (strs(&["worktree", "add", "wu/E-X/w9", "--override", &code, "dirty-not-needed"]), "worktree add|remove <branch>".into()),
+    ] {
+        let (ok, out) = run(&bad);
+        assert!(!ok && out.contains(&why), "{bad:?}: {out}");
+        assert!(p.join(".git").exists(), "{bad:?} removed the worktree");
+    }
+    let (_, out) = run(&with(&["session-no-router"]));
+    assert_eq!(refusal_block(&out)["code"].as_str(), Some(code.as_str()), "a refused override's fresh block changed the code");
+
+    // a stale code: a file or a commit added after the refusal
+    std::fs::write(p.join("later.txt"), "x\n").unwrap();
+    let (ok, out) = run(&args);
+    assert!(!ok && out.contains(&format!("override refused, its code {code} is stale")) && p.join(".git").exists(), "{out}");
+    let y = refusal_block(&out);
+    assert_ne!(y["code"].as_str(), Some(code.as_str()));
+    std::fs::remove_file(p.join("later.txt")).unwrap();
+    git(&p, &["commit", "-q", "--allow-empty", "-m", "more"]);
+    let (ok, out) = run(&args);
+    assert!(!ok && out.contains("is stale") && p.join(".git").exists(), "{out}");
+    let (_, out) = l.run(&["worktree", "remove", b]);
+    let (_, _, args) = refusal_parts(&refusal_block(&out));
+    let code = args[4].clone();
+
+    // the printed line acts: --force takes the untracked file, the branch stays
+    let (ok, out) = run(&args);
+    assert_eq!((ok, out.as_str()), (true, format!("REMOVED path={} branch={b} override={code} kinds=session,dirty,unmerged\n", p.display()).as_str()));
+    assert!(!p.exists());
+    git(&l.main, &["rev-parse", "--verify", "-q", b]);
+}
+
+/// E-WTCLEAN epic review round 1: a dirty override's code binds the op, the target, the resolved path and
+/// the full dirty state (every path and its content, not the 20-line display), so --force never takes
+/// work the router did not see.
+#[test]
+fn a_dirty_override_code_binds_its_worktree_and_every_files_content() {
+    let l = launcher();
+    let strs = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let run = |a: &[String]| l.run(&a.iter().map(String::as_str).collect::<Vec<_>>());
+    let add = |b: &str| {
+        let (ok, out) = l.run(&["worktree", "add", b]);
+        assert!(ok, "{out}");
+        PathBuf::from(field(&out, "path="))
+    };
+    let refuse = |b: &str| {
+        let (ok, out) = l.run(&["worktree", "remove", b]);
+        assert!(!ok, "{out}");
+        let y = refusal_block(&out);
+        assert_eq!(refusal_parts(&y).0, strs(&["dirty"]), "{out}");
+        y["code"].as_str().unwrap().to_string()
+    };
+    let ov = |b: &str, code: &str| strs(&["worktree", "remove", b, "--override", code, "dirty-not-needed"]);
+
+    // (a) a code read on worktree A never passes worktree B with the same porcelain lines
+    let (a, b) = ("wu/E-X/w1-a", "wu/E-X/w1-b");
+    let (pa, pb) = (add(a), add(b));
+    std::fs::write(pa.join("scratch.txt"), "x\n").unwrap();
+    std::fs::write(pb.join("scratch.txt"), "x\n").unwrap();
+    let code_a = refuse(a);
+    let (ok, out) = run(&ov(b, &code_a));
+    assert!(!ok && out.contains("is stale") && pb.join(".git").exists(), "A's code removed B: {out}");
+
+    // (b) a content change to a listed file makes the code stale
+    std::fs::write(pa.join("scratch.txt"), "work the router never saw\n").unwrap();
+    let (ok, out) = run(&ov(a, &code_a));
+    assert!(!ok && out.contains("is stale") && pa.join(".git").exists(), "a changed file's content kept the code: {out}");
+
+    // (c) a change past the 20th file, at the same count, makes the code stale
+    for i in 0..25 {
+        std::fs::write(pb.join(format!("f{i:02}.txt")), "x\n").unwrap();
+    }
+    let code_b = refuse(b);
+    std::fs::rename(pb.join("f24.txt"), pb.join("f99.txt")).unwrap();
+    let (ok, out) = run(&ov(b, &code_b));
+    assert!(!ok && out.contains("is stale") && pb.join(".git").exists(), "a change past the 20th file kept the code: {out}");
+
+    // the fresh code still acts
+    let code_b = refuse(b);
+    let (ok, out) = run(&ov(b, &code_b));
+    assert!(ok && !pb.exists(), "{out}");
+}
+/// E-WTCLEAN epic review round 2: a dirty worktree holding an untracked nested repository, or an
+/// untracked file git cannot hash, refuses with no override: its content cannot be bound to a code.
+#[test]
+fn a_dirty_worktree_whose_content_cannot_be_bound_refuses_with_no_override() {
+    let l = launcher();
+    let b = "wu/E-X/w1-a";
+    let (ok, out) = l.run(&["worktree", "add", b]);
+    assert!(ok, "{out}");
+    let p = PathBuf::from(field(&out, "path="));
+    let code_of = |out: &str| out.contains("\n---\n").then(|| refusal_block(out)["code"].as_str().unwrap().to_string());
+
+    // (1) a nested repository: a file in it changes after the refusal; no code may pass
+    let sub = p.join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    git(&sub, &["init", "-q"]);
+    std::fs::write(sub.join("work.txt"), "a\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    assert!(!ok && out.contains("nested repository") && code_of(&out).is_none(), "{out}");
+    std::fs::write(sub.join("work.txt"), "work the router never saw\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b, "--override", "0123abcd", "dirty-not-needed"]);
+    assert!(!ok && sub.join("work.txt").exists(), "{out}");
+    std::fs::remove_dir_all(&sub).unwrap();
+
+    // (3) a tracked diff git cannot read refuses; a large tracked change still binds by its content
+    std::fs::write(p.join("big.txt"), "a".repeat(4 << 20)).unwrap();
+    git(&p, &["add", "big.txt"]);
+    git(&p, &["commit", "-q", "-m", "big"]);
+    let mut big = "a".repeat(4 << 20);
+    big.push('b');
+    std::fs::write(p.join("big.txt"), &big).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    let code = code_of(&out).expect(&out);
+    assert!(!ok);
+    big.push('c');
+    std::fs::write(p.join("big.txt"), &big).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b, "--override", &code, "dirty-not-needed", "unmerged-landed", "unmerged-unowned"]);
+    assert!(!ok && out.contains("is stale") && p.join(".git").exists(), "{out}");
+    let blob = String::from_utf8(git(&p, &["rev-parse", "HEAD:big.txt"]).stdout).unwrap();
+    let common = String::from_utf8(git(&p, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).stdout).unwrap();
+    let obj = PathBuf::from(common.trim()).join("objects").join(&blob[..2]).join(&blob.trim()[2..]);
+    std::fs::remove_file(&obj).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    assert!(!ok && out.contains("cannot read the diff") && code_of(&out).is_none() && p.join(".git").exists(), "{out}");
+    git(&p, &["reset", "-q", "--hard", "HEAD~1"]);
+
+    // (2) an untracked file git cannot hash: the failure refuses, it is never hashed as empty
+    let f = p.join("locked.txt");
+    std::fs::write(&f, "x\n").unwrap();
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b]);
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    assert!(!ok && out.contains("cannot read the untracked files") && code_of(&out).is_none() && p.join(".git").exists(), "{out}");
+}
+
+/// E-WTCLEAN: an override never passes the main checkout, the router's checkout or an unreadable
+/// session list (the unlinked worktree: a_worktree_whose_git_link_was_changed_is_never_run_git_in);
+/// an override on a refusal-free worktree acts as a plain call.
+#[test]
+fn an_override_never_passes_the_closed_checks() {
+    let l = launcher();
+    let ov = ["--override", "0123abcd", "dirty-not-needed"];
+    let b = "wu/E-X/w1-a";
+    let (ok, out) = l.run(&["worktree", "add", b]);
+    assert!(ok, "{out}");
+    let p = PathBuf::from(field(&out, "path="));
+    std::fs::write(l.state.join("agents-ok"), "0").unwrap();
+    let (ok, out) = l.run(&["worktree", "remove", b, ov[0], ov[1], ov[2]]);
+    assert!(!ok && out.contains("cannot list sessions (claude agents --json)") && p.exists(), "{out}");
+    std::fs::remove_file(l.state.join("agents-ok")).unwrap();
+    git(&l.main, &["switch", "-q", "-c", "epic/E-M"]);
+    git(&l.wt2, &["switch", "-q", "-c", "epic/E-R"]);
+    std::fs::write(l.wt2.join("scratch.txt"), "x").unwrap();
+    for (branch, why) in [("epic/E-R", "may not remove the router's own checkout"), ("epic/E-M", "may not remove the repository's main checkout")] {
+        let o = l.cmd(&["worktree", "remove", branch, ov[0], ov[1], ov[2]], &[]).current_dir(&l.wt2).output().unwrap();
+        assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains(why), "{branch}: {o:?}");
+    }
+    assert!(l.wt2.join("scratch.txt").exists() && l.main.join(".git").exists());
+    // nothing refused: the override is not needed and the line names none
+    let (ok, out) = l.run(&["worktree", "remove", b, ov[0], ov[1], ov[2]]);
+    assert_eq!((ok, out.as_str()), (true, format!("REMOVED path={} branch={b}\n", p.display()).as_str()));
+}
+
+/// E-WTCLEAN: a worker still busy after the wait refuses stop with a busy block; its override stops and
+/// removes it at once (no second wait), naming the override; a stale code is refused.
+#[test]
+fn stop_of_a_busy_worker_prints_a_yaml_checklist_and_its_override_stops_it() {
+    let l = launcher();
+    assert!(l.run(&["spawn", "b", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]).0);
+    edit_row(&l, "b", |r| r["status"] = "busy".into());
+    let id = l.sessions().iter().find(|r| r["name"] == "b").unwrap()["id"].as_str().unwrap().to_string();
+    let path = l.fast_path();
+    let (ok, out) = l.run_env(&["stop", "b"], &[("PATH", &path)]);
+    assert!(!ok && out.starts_with("router-worker: stop b refused: worker b is still busy (quiet ?m)"), "{out}");
+    let y = refusal_block(&out);
+    let (kinds, ids, args) = refusal_parts(&y);
+    assert_eq!((kinds, ids), (vec!["busy".to_string()], vec!["busy-reported".to_string(), "busy-stuck".to_string()]));
+    let f = &y["refused"][0]["facts"];
+    assert_eq!((f["name"].as_str(), f["id"].as_str(), f["branch"].as_str(), f["uncommitted"].as_i64()), (Some("b"), Some(id.as_str()), Some("w2"), Some(0)));
+    assert_eq!(f["transcript-changed"].as_str(), Some("none"));
+    assert!(calls(&l.state).iter().all(|(_, c)| c[0] != "stop"), "a refused stop called claude stop");
+
+    // the worktree's uncommitted count changed: stale
+    std::fs::write(l.wt2.join("scratch.txt"), "x").unwrap();
+    let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (ok, out) = l.run_env(&a, &[("PATH", &path)]);
+    assert!(!ok && out.contains("is stale") && refusal_block(&out)["refused"][0]["facts"]["uncommitted"].as_i64() == Some(1), "{out}");
+    let (_, _, args) = refusal_parts(&refusal_block(&out));
+    let code = args[3].clone();
+    let n0 = calls(&l.state).len();
+    let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (ok, out) = l.run_env(&a, &[("PATH", &path)]);
+    assert!(
+        ok && out.starts_with(&format!("STOPPED name=b id={id} ")) && out.trim_end().ends_with(&format!(" state=busy override={code} kinds=busy")),
+        "{out}"
+    );
+    let new: Vec<Vec<String>> = calls(&l.state)[n0..].iter().map(|(_, c)| c.clone()).collect();
+    assert_eq!(new.iter().filter(|c| c[0] == "agents").count(), 1, "the override waited on the busy turn again");
+    assert_eq!(new.iter().filter(|c| c[0] != "agents").cloned().collect::<Vec<_>>(), [vec!["stop".to_string(), id.clone()], vec!["rm".to_string(), id]]);
+}
+
+/// E-WTCLEAN (UC-ROUTE-6 amended): the guard admits stop <name> and worktree remove <branch> with
+/// --override, an 8-hex code and one to six known check ids, and nothing near them; its id list is
+/// the launcher's.
+#[test]
+fn router_guard_admits_exactly_the_two_override_shapes() {
+    let sh = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    let line = sh.lines().find(|l| l.starts_with("ov_ids_all=")).unwrap();
+    let ids: Vec<&str> = line.trim_start_matches("ov_ids_all=\"").trim_end_matches('"').split(' ').collect();
+    let jq = std::fs::read_to_string(root().join("scripts/router-guard.jq")).unwrap();
+    assert!(jq.contains(&format!("( ({}))", ids.join("|"))), "the guard's id list is not the launcher's {ids:?}");
+    for ok in [
+        "scripts/router-worker.sh stop w1".to_string(),
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-reported busy-stuck".into(),
+        "scripts/router-worker.sh worktree remove epic/E-X --override 3f9a1c07 dirty-not-needed".into(),
+        format!("scripts/router-worker.sh worktree remove wu/E-X/w1-a --override 0123abcd {}", ids[..6].join(" ")),
+    ] {
+        assert_eq!(bash(&ok), None, "guard denied {ok:?}");
+    }
+    for no in [
+        "scripts/router-worker.sh stop w1 --override",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c0 busy-stuck",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07a busy-stuck",
+        "scripts/router-worker.sh stop w1 --override 3F9A1C07 busy-stuck",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-nope",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-stuck \"x\"",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-stuck; id",
+        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck",
+        "scripts/router-worker.sh stop w1 --force",
+        "scripts/router-worker.sh stop W1",
+        "scripts/router-worker.sh worktree remove epic/E-X --override 3f9a1c07",
+        "scripts/router-worker.sh worktree remove epic/E-X --override  3f9a1c07 dirty-not-needed",
+        "scripts/router-worker.sh worktree remove epic/E-X --override 3f9a1c07 dirty-not-needed --force",
+        "scripts/router-worker.sh worktree add epic/E-X --override 3f9a1c07 dirty-not-needed",
+        "scripts/router-worker.sh worktree remove epic/E-X --override=3f9a1c07 dirty-not-needed",
+    ] {
+        assert!(bash(no).is_some(), "guard allowed {no:?}");
+    }
+    assert!(bash("scripts/router-worker.sh stop w1 --override").unwrap().contains("stop <name> [--override <8-hex code> <check-id>...]"));
+}
+
+/// E-WTCLEAN e2e (the plan's flow), one scratch repository, the stub CLI, no network: an epic
+/// worktree is merged and its worker stopped on the watchdog's word; its archive goes with it. A
+/// second worker stays busy over a scratch file: both refusals are passed by the overrides they print;
+/// the same override against the main checkout is refused.
+#[test]
+fn e2e_the_router_retires_a_merged_worktree_and_a_stuck_worker_by_checked_overrides() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let path = l.fast_path();
+    let run = |a: &[&str]| l.run_env(a, &[("PATH", &path), ("HOME", h.to_str().unwrap())]);
+    let (ok, out) = run(&["worktree", "add", "epic/E-X"]);
+    assert!(ok, "{out}");
+    let e = PathBuf::from(field(&out, "path="));
+    let (ok, out) = run(&["spawn", "e-x", e.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    std::fs::write(e.join("work.txt"), "x\n").unwrap();
+    git(&e, &["add", "work.txt"]);
+    git(&e, &["commit", "-qm", "epic work"]);
+    std::fs::write(l.main.join(".git/info/exclude"), "docs/.archive/\n").unwrap();
+    std::fs::create_dir_all(e.join("docs/.archive")).unwrap();
+    std::fs::write(e.join("docs/.archive/2026-11-29-e-x-result.html"), "<p>done</p>\n").unwrap();
+    git(&l.main, &["merge", "-q", "--no-ff", "-m", "merge epic", "epic/E-X"]);
+    let out = facts(&l, h);
+    assert!(out.contains("epic/E-X: merged into main, worker e-x still runs - stop e-x"), "{out}");
+    let (ok, out) = run(&["stop", "e-x"]);
+    assert!(ok && out.starts_with("STOPPED name=e-x "), "{out}");
+    assert!(facts(&l, h).contains("epic/E-X: merged into main, no worker - worktree remove epic/E-X"));
+    let (ok, out) = run(&["worktree", "remove", "epic/E-X"]);
+    assert_eq!((ok, out.as_str()), (true, format!("REMOVED path={} branch=epic/E-X\n", e.display()).as_str()));
+    assert!(!e.exists(), "the worktree or its archive is still there");
+    git(&l.main, &["rev-parse", "--verify", "-q", "epic/E-X"]);
+    assert!(!facts(&l, h).contains("epic/E-X:"), "the Close line is still there");
+
+    // the stuck worker, merged, over an untracked scratch file
+    let (ok, out) = run(&["worktree", "add", "epic/E-Y"]);
+    assert!(ok, "{out}");
+    let y = PathBuf::from(field(&out, "path="));
+    assert!(run(&["spawn", "e-y", y.to_str().unwrap(), ".router/briefs/b.md", "opus"]).0);
+    git(&l.main, &["merge", "-q", "--no-ff", "-m", "merge epic y", "epic/E-Y"]);
+    edit_row(&l, "e-y", |r| r["status"] = "busy".into());
+    std::fs::write(y.join("scratch.txt"), "x\n").unwrap();
+    let (ok, out) = run(&["stop", "e-y"]);
+    assert!(!ok, "{out}");
+    let (kinds, _, args) = refusal_parts(&refusal_block(&out));
+    assert_eq!(kinds, ["busy"]);
+    let (ok, out) = run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(ok && out.contains(" override=") && out.trim_end().ends_with("kinds=busy"), "{out}");
+    let (ok, out) = run(&["worktree", "remove", "epic/E-Y"]);
+    assert!(!ok, "{out}");
+    let (kinds, _, args) = refusal_parts(&refusal_block(&out));
+    assert_eq!(kinds, ["dirty"]);
+    // the same override against the main checkout is refused
+    git(&l.main, &["switch", "-q", "-c", "epic/E-M"]);
+    let mut on_main = args.clone();
+    on_main[2] = "epic/E-M".into();
+    let (ok, out) = run(&on_main.iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(!ok && out.contains("may not remove the router's own checkout") && l.main.join(".git").exists(), "{out}");
+    git(&l.main, &["switch", "-q", "main"]);
+    let (ok, out) = run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(ok && out.trim_end().ends_with("kinds=dirty") && !y.exists(), "{out}");
+    git(&l.main, &["rev-parse", "--verify", "-q", "epic/E-Y"]);
 }
