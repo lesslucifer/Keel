@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c32f39f34851f0dfb31c3">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPSIGN.W4 result: your terminal and links</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPSIGN.W4 result: your terminal and links</h1>
+      <p>The app has its own terminal window, opened in the right folder. A link opens in your browser only after you see its full address.</p>
+      <div class="meta">Ready · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2>What happened</h2>
+    <p>Click Terminal on an item and a terminal window opens in that item's folder, on your login shell and PATH. Terminal in the main folder opens one in the project's main checkout. When a button's run needed a passphrase, Run it in Keel's terminal… opens one with the line already typed. It runs only when you press Return.</p>
+    <p>Only the terminal window can send keys, and only to its own shell. The main window, which shows workers' text, still names an item or a project and nothing else.</p>
+    <p>A link in a run's words or in the terminal opens in your browser only after a dialog shows the full address. A lookalike site shows in its xn-- form. A file link opens only a page the app made; keel:// only moves the focus; any other kind of link stays text.</p>
+
+    <h2>How you'll know it worked</h2>
+    <ul>
+      <li>Met: the main window, another window or a frame inside one never reaches a shell (tested with a stand-in terminal).</li>
+      <li>Met: a run's line is typed with no Return; a line with a control character is never typed.</li>
+      <li>Met: javascript:, data:, other programs' schemes, a file outside the app's pages, a hidden character or a user before the site stay text; nothing opens and no dialog shows.</li>
+      <li>Not yet shown: the real terminal. The sandbox here refuses a pseudo-terminal, so the real shell is your live check and W5's epic test.</li>
+    </ul>
+
+    <h2>Differences from the plan</h2>
+    <p>There is no menu bar entry: the main-folder terminal is a button on Waits on you. The terminal page allows inline styles, which xterm.js needs; scripts stay the page's own. xterm.js is bundled into the page, so it is a build package, not a shipped one.</p>
+    <p>node-pty's macOS build ships its helper without the run permission; the app sets it at first use. A packaged Keel.app does not carry node-pty yet; that is W5's packaging step.</p>
+
+    <h2>What is left</h2>
+    <p>W5: the epic test opens a real terminal and a link; the packaged app carries node-pty; local-app.html and the decisions take the terminal and the link rule.</p>
+
+    <h2>Try it</h2>
+    <ol>
+      <li>Run <code>pnpm install</code>, then <code>pnpm start</code>, in <code>app/</code>.</li>
+      <li>Click Terminal in the main folder and type <code>pwd</code>: it shows the main checkout.</li>
+      <li>Click Terminal on a work unit's result: the shell starts in its folder.</li>
+      <li>Type <code>echo https://example.com</code> and click the address: the dialog shows it; Cancel opens nothing.</li>
+    </ol>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
