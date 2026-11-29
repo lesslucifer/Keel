@@ -1,0 +1,66 @@
+artifact: wu-result
+status: ready
+id: E-APPSIGN.W3
+epic: E-APPSIGN
+title: "E-APPSIGN.W3 result: your commands, each behind a confirm"
+date: "2026-11-29"
+page: 2026-11-29-e-appsign-w3-result.html
+outcome: >-
+  Delivered. The list and screen 3 carry the buttons: Sign off… and Merge… for a work unit (R1, R2) and an epic
+  (Sign off the epic…, Merge into main…: R3, R4), Merge task…, Push… (main to its upstream) and Commit… (R5: K5's
+  staged rule files, the message the owner types). The waiver steps: his reason (--waive-review, a preview showing
+  keel's waiver and code), then the code he typed (--confirm-waiver), or --accept-waiver with the code; the app never
+  reads the code out of keel's output. An epic with several archived results asks which one; a roster with several
+  signers asks who signs; a key signer is told to touch the key. The window names an item and a kind: the main part
+  re-reads and checks every value from git, builds the line, shows folder and full line in a macOS dialog, checks
+  again after the confirm (a moved tip runs nothing), and runs it with no shell, no timeout, no input (stdin closed,
+  own session, git's and ssh's prompts off), one run per project; words live under the item with the time run;
+  Stop… asks once then sends SIGINT to the group; a merge stopped half-way says git is mid-merge; a run needing a
+  passphrase, password or PIN fails at once and keeps its checked line (Runs.handoff, W4's hand-off point).
+  Quitting during a run asks first. A11's two items and W2's carry-over are done.
+deviations: >-
+  The bridge gains two slot kinds the earlier contract ruled out: 'typed' (what the owner typed into a box that
+  starts empty: one line, at most 500 characters, no hidden character, never a leading -) and 'code' (12 hex), as
+  the typed message, reason and code must reach the main part; still no line, path or commit. The waiver controls
+  sit on screen 3 for any result to sign; the list draws a result to sign only with a review note, so the owner's
+  own waiver (--waive-review) is reached for a WAIVED or PASS tip only, not an unreviewed one. Commit… acts in a work
+  unit's folder from its result item (no new rule-commit item kind; the hand-off table's own row is W5's or A5's).
+  A folder counts as clean with untracked files present (git status --untracked-files=no). The roster is read from
+  the target's tip for a sign-off and from the branch tip for a commit, as keel does. A sign-off with a cr PASS
+  note is not run for real in the tests (a bound review note needs the review tool); the waived sign-off runs the
+  same line plus the waiver flags. The first run of this WU was stopped by a classifier denial on reading keel mr's
+  help; the owner then approved it (2026-11-29). Review round 1 (FAIL, 3 importants, 6 nits) fixed under a fix-PASS:
+  Commit… binds the staged content (each path's blob ids, git diff --cached --raw, read again after the confirm);
+  Push… runs git push --no-follow-tags and checks main's remote and folder again after the confirm; run.get sends
+  only the listed project's run and its last 16000 characters, pushed at most four times a second. Nits: words kept
+  as chunks; the window marks them once per change; ssh keeps the owner's config (no GIT_SSH_COMMAND: a run has no
+  terminal, so ssh cannot ask); Quit becomes "Stop it and quit"; a stopped sign-off or commit says to check whether
+  it landed. Left: tools.ts:77 reads each link hop again (a settings check, once per change; not worth a cache).
+evidence: >-
+  Commits fec4bcaf (carry-over, A11) and 12fc71b4 (the run path). New: app/src/main/run/values.ts (typedWhy via
+  shared/typed.ts, codeOk, parseRoster, signLine, mergeLine, pushLine, commitLine, shown, neededInput),
+  run/runner.ts (startRun, runEnv), run/run.ts (Runs: start, stop, list, running, handoff; parseStaged);
+  commands.ts (fixed reads status, roster, check-ref, merge-head; runStaged; LATE_DRAIN_MS); tools.ts linkHops;
+  open.ts resultPageAt, archivedResults; contract.ts (nine run.* requests, run.changed, Run types); handlers.ts;
+  index.ts (confirm and choice dialogs, quit guard); window: ui/RunPanel.tsx, ui/TextBox.tsx, ItemRow commandOf,
+  Waits, UnitScreen, hooks useRuns, fake bridge. Integration (node --test, in keel check):
+  test/integration/run-buttons.test.ts (12 tests, real keel and git on temp repos with worktrees),
+  bridge.test.ts (contract snapshot, 21 requests, hostile slots), app-folder.test.ts (link chain), run.test.ts
+  (late pipe read to its end). Unit: test/unit/run-values.test.ts (10, two seeded property tests),
+  commands.test.ts, guards.test.ts (spawn points). Window (Vitest, by hand, DEC-73): runs.test.tsx (5),
+  unit.test.tsx, waits.test.tsx; 241 passed. docs/use-cases/app.yaml UC-APP-3 and UC-APP-5, index. keel check
+  green at 12fc71b4. Review fix: run-buttons.test.ts (+3: a re-stage after the confirm, followTags with an
+  annotated tag and a remote changed in the dialog, the windowed run.get), run-values.test.ts (+1, Words); vitest 241
+  passed; keel check green at the fix tip (app stage 26.6 s past its 15 s budget; the one skip is the fs.watch test the sandbox refuses).
+distillation: >-
+  UC-APP-3 and UC-APP-5 added (docs/use-cases/app.yaml and the index). docs/local-app.html (the run path, the
+  buttons, the waiver steps, key signing), DEC-70's amendment and DEC-83 are the epic close's (W5), per the plan;
+  all rule-bearing.
+follow-ups: >-
+  W4: the app's terminal takes Runs.handoff(project) and types its line for the owner's Return. W5: the epic test
+  answers the dialogs through Playwright; distils the docs above. Backlog A11 (local-app.yaml): its two items close
+  at W5's backlog edit.
+details:
+  try: >-
+    pnpm start in app/ on a project with a signable work unit; Sign off… shows the dialog with folder and line.
+  denied: "keel mr --help and keel mr confirm --help, first run; approved by the owner the same day."

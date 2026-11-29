@@ -42,12 +42,15 @@ export const READ_TIMEOUT_MS = 10_000;
 /** The most output kept from each stream; the rest is dropped. */
 export const OUTPUT_CAP = 1024 * 1024;
 
-/** The most a stream is read, and dropped, after the answer; then it is paused (its writer waits, unharmed). */
+/** The most a stream is read, and dropped, after the answer at full speed; then it is paused (its writer waits, unharmed). */
 export const LATE_OUTPUT_CAP = 1024 * 1024;
+
+/** Past LATE_OUTPUT_CAP, a paused stream is read one chunk per this many ms, so a left job's pipe is read to its end at a bounded cost (A11). */
+export const LATE_DRAIN_MS = 1_000;
 
 type SlotName = 'project' | 'kind' | 'ref' | 'object' | 'base';
 /** A word of a command: fixed text, or a slot's value (after a fixed prefix, as one argument). */
-type Token = string | { readonly slot: SlotName; readonly prefix?: string };
+type Token = string | { readonly slot: SlotName; readonly prefix?: string; readonly suffix?: string };
 const PROJECT: Token = Object.freeze({ slot: 'project' as const });
 
 /** The note kinds a notes read takes: the contract's, one list. */
@@ -100,10 +103,20 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     'unit-files': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', '--name-status', '-z', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
     // W2, Code changes: the whole patch, base tip, renames found; lock() adds --no-ext-diff --no-textconv.
     'unit-diff': Object.freeze(['-C', PROJECT, 'diff', '--no-color', '-M', Object.freeze({ slot: 'base' as const }), Object.freeze({ slot: 'object' as const }), '--']),
+    // E-APPSIGN.W3, a run's checks: a folder's tracked changes, staged or not (nothing uncommitted: an empty answer).
+    status: Object.freeze(['-C', PROJECT, 'status', '--porcelain=v1', '-z', '--untracked-files=no', '--ignore-submodules=none']),
+    // W3: the roster a tip commits (.keel/mr-allowed at a full id); exit 128 when it holds none.
+    roster: Object.freeze(['-C', PROJECT, 'cat-file', 'blob', Object.freeze({ slot: 'object' as const, suffix: ':.keel/mr-allowed' })]),
+    // W3: git's own check of a branch's name (exit 0: a name git takes).
+    'check-ref': Object.freeze(['-C', PROJECT, 'check-ref-format', Object.freeze({ slot: 'ref' as const })]),
+    // W3 review round 1: a folder's staged content, each path with its blob ids (full, not abbreviated): what Commit… binds.
+    'staged-raw': Object.freeze(['-C', PROJECT, 'diff', '--cached', '--raw', '-z', '--no-abbrev', '--no-renames']),
+    // W3: whether a folder is mid-merge (exit 0 and MERGE_HEAD's id), after a merge is stopped.
+    'merge-head': Object.freeze(['-C', PROJECT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']),
   }),
 );
 
-export type CommandName = 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'staged-raw' | 'status' | 'roster' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -139,7 +152,7 @@ export function argv(name: string, slots: Record<string, string>, before245 = fa
   if ('object' in slots && !OBJECT.test(slots.object as string)) throw new Error(`${name}: the object must be a full object id`);
   if ('base' in slots && !OBJECT.test(slots.base as string)) throw new Error(`${name}: the base must be a full object id`);
   return lock(
-    shape.map((t) => (typeof t === 'string' ? t : `${t.prefix ?? ''}${slots[t.slot] as string}`)),
+    shape.map((t) => (typeof t === 'string' ? t : `${t.prefix ?? ''}${slots[t.slot] as string}${t.suffix ?? ''}`)),
     before245,
   );
 }
@@ -189,8 +202,8 @@ function groupGone(pgid: number): boolean {
  * the pipes get EXIT_GRACE_MS for its last output, then it is answered with its code; nothing is
  * killed after that exit (what it left running is the owner's), and the pipes stay open: what a
  * left job writes later is read and dropped up to LATE_OUTPUT_CAP per stream, then the stream is
- * paused, so the job waits on a full pipe instead of dying of SIGPIPE, and a job that writes
- * without stopping costs the app nothing more. If the program has not exited at the timeout, its whole process group - a shell's
+ * paused, so the job waits on a full pipe instead of dying of SIGPIPE; then one chunk is read per
+ * LATE_DRAIN_MS, so the pipe is read to its end and a job that writes without stopping costs the app little. If the program has not exited at the timeout, its whole process group - a shell's
  * children too - is killed, and the answer waits (at most GROUP_GONE_MS) until the group is gone.
  * A program that cannot start (ENOENT, EACCES, EMFILE, ...) is answered with the reason. Never
  * throws or rejects for the program's own failure.
@@ -225,10 +238,15 @@ export function capture(file: string, args: readonly string[], env: Record<strin
       resolve(answer);
     };
     const late = { out: 0, err: 0 };
-    /** After the answer: count and drop; past the cap, stop reading (the writer waits on a full pipe). */
+    /**
+     * After the answer: count and drop; past the cap, pause (the writer waits on a full pipe), then read one
+     * more chunk every LATE_DRAIN_MS, so the pipe is still read to its end and closes when the job ends (A11).
+     */
     const lateData = (key: 'out' | 'err', stream: NodeJS.ReadableStream, b: Buffer) => {
       late[key] += b.length;
-      if (late[key] > LATE_OUTPUT_CAP) stream.pause();
+      if (late[key] <= LATE_OUTPUT_CAP) return;
+      stream.pause();
+      setTimeout(() => stream.resume(), LATE_DRAIN_MS).unref();
     };
     try {
       child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, cwd, detached: true });
@@ -395,4 +413,14 @@ export async function runChecks(keel: string, project: string, tip: string, targ
   if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
   if (!projectOk(project)) throw new Error('the project must be an absolute path with no control character');
   return capture(keel, checksArgv(tip, target), childEnv(opts.path, opts.source), opts.timeoutMs ?? CHECKS_TIMEOUT_MS, project);
+}
+
+/** K5's argv (E-APPSIGN.W1): the staged files and the rule-bearing ones among them, as rule-files/v1 JSON; a read. */
+export const STAGED_ARGV: readonly string[] = Object.freeze(['mr', 'staged']);
+
+/** Run K5 with `keel` (absolute) in `folder` (absolute): keel reads that folder's index. No shell, the locked environment, the read timeout. */
+export async function runStaged(keel: string, folder: string, opts: Omit<RunOptions, 'before245'>): Promise<Captured> {
+  if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
+  if (!projectOk(folder)) throw new Error('the folder must be an absolute path with no control character');
+  return capture(keel, STAGED_ARGV, childEnv(opts.path, opts.source), opts.timeoutMs ?? READ_TIMEOUT_MS, folder);
 }

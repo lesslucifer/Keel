@@ -63,6 +63,9 @@ function world(t: { after: (fn: () => void) => void }) {
       unit: async () => ({ found: false, why: 'not read here' }),
       changes: async () => ({ done: true }),
       mark: async () => ({ done: true }),
+      run: async () => ({ done: false, why: 'not run here' }),
+      stop: async () => ({ done: false, why: 'not run here' }),
+      runs: () => ({ runs: [] }),
     }),
   );
   /** Read the project again, then the list as waiting.get answers it. */

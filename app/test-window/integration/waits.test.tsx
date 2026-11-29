@@ -42,9 +42,9 @@ test('it opens on Waits on you and draws every kind in its group, with each grou
   expect(within(notYours).getByText('Its worker: e-applist-w10')).toBeInTheDocument();
   const sent = section(/^Sent/);
   expect(within(row('Plan to read', sent)[0] as HTMLElement).getByRole('button', { name: 'Not sent' })).toBeInTheDocument();
-  // A line the owner runs himself is text, never a button.
+  // E-APPSIGN.W3: each command is a button the main part checks and confirms; its line still shows as text.
   expect(screen.getByText('git push origin main')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /push|merge/i })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /push|merge/i }).map((b) => b.textContent)).toEqual(['Merge…', 'Merge task…', 'Push…']);
 });
 
 test('an item says which work unit, branch, tip and since when, and why it waits', async () => {

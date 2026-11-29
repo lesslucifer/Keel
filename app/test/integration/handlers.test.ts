@@ -32,7 +32,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0 };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as string[] };
   const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     appDir: path.join(dir, 'app-folder'),
@@ -50,6 +50,9 @@ function world(t: { after: (fn: () => void) => void }) {
     changes: async (item) => { seen.changes.push(item.id); return { done: true }; },
     mark: async (item, sent) => { seen.marked.push([item.id, sent]); return { done: true }; },
     reread: async () => { seen.rereads++; },
+    run: async (kind, item, _view, typed) => { seen.runs.push([kind, item.id, JSON.stringify(typed)]); return { done: true }; },
+    stop: async (project) => { seen.stops.push(project); return { done: true }; },
+    runs: () => ({ runs: [] }),
   };
   const ask = dispatcher(() => ({ contentsId: 1, pages: [PAGE] }), makeHandlers(parts));
   const call = (name: string, args: Record<string, string> = {}) => ask(own, { name, args });

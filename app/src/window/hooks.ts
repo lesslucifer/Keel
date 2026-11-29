@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, RequestName, UnitAnswer, View } from '../shared/contract.ts';
+import type { AlertOutcome, Answer, AppState, Change, RequestName, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
 /** A sentence ends with one full stop. */
@@ -40,7 +40,16 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 }
 
 /** What each change says when it was done. */
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get'>, string> = {
+const STARTED = 'Started: its words show under the item as they come.';
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get'>, string> = {
+  'run.sign': STARTED,
+  'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
+  'run.waive-confirm': STARTED,
+  'run.accept': STARTED,
+  'run.merge': STARTED,
+  'run.push': STARTED,
+  'run.commit': STARTED,
+  'run.stop': 'Stop sent: the run is interrupted as Ctrl-C would.',
   'item.open': 'Opened in your browser.',
   'item.changed': 'Opened in your browser, showing what changed.',
   'unit.changes': 'The code changes opened in your browser.',
@@ -56,6 +65,7 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'state.get':
     case 'waiting.get':
     case 'unit.get':
+    case 'run.get':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -228,4 +238,60 @@ export function useUnit(item: string | null): UnitView {
   }, [bridge, item]);
 
   return unit;
+}
+
+/** E-APPSIGN.W3: the runs as the main part holds them, asked on mount and on each run.changed; the newest ask wins. */
+export function useRuns(): Run[] {
+  const bridge = useBridge();
+  const [runs, setRuns] = useState<Run[]>([]);
+  const latest = useRef(0);
+
+  useEffect(() => {
+    let live = true;
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<Runs>;
+      try {
+        a = await ask(bridge, 'run.get', {});
+      } catch {
+        return;
+      }
+      if (!live || mine !== latest.current || !a.ok) return;
+      setRuns(a.value.runs);
+    };
+    void refresh();
+    const off = onPush(bridge, 'run.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge]);
+
+  return runs;
+}
+
+/** How long a run has run, in words: 4 s, 2 min 5 s, 1 h 3 min. */
+export function elapsedText(fromIso: string, toIso: string | null, now: Date = new Date()): string {
+  const to = toIso === null ? now.getTime() : Date.parse(toIso);
+  const s = Math.max(0, Math.floor((to - Date.parse(fromIso)) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+}
+
+/** Where a run stands, in one sentence, with the time it has run. */
+export function runStateText(run: Run, now: Date = new Date()): string {
+  const time = elapsedText(run.startedAt, run.endedAt, now);
+  switch (run.state) {
+    case 'running':
+      return `Running for ${time}.`;
+    case 'done':
+      return `Ended after ${time}: exit 0.`;
+    case 'failed':
+      return `Ended after ${time}: exit ${run.code ?? 'by a signal'}. Read its words above.`;
+    case 'stopped':
+      return `Stopped after ${time}.`;
+    case 'not-started':
+      return 'It did not start.';
+  }
 }

@@ -195,6 +195,9 @@ test('through the bridge: an unknown item id is refused by the handlers and noth
     mark: stub,
     unit: (i, v) => readUnit(i, v.git, w.parts),
     changes: (i, v) => writeChanges(i, v.git, w.parts),
+    run: stub,
+    stop: stub,
+    runs: () => ({ runs: [] }),
   };
   const handle = dispatcher(() => ({ contentsId: 1, pages: ['app://page'] }), makeHandlers(parts));
   const own = { sender: { id: 1 }, senderFrame: { url: 'app://page', parent: null } };

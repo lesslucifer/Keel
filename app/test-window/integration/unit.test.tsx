@@ -13,12 +13,12 @@ import { makeStub, ok } from '../support/stub-bridge.ts';
 
 afterEach(cleanup);
 
-function draw(found = true) {
+function draw(found = true, why = 'its tip moved since the list was drawn: the list shows it as it is now') {
   const view: View = structuredClone(VIEWS['every-kind']);
   const result = view.items.find((i) => i.kind === 'result') as Item;
   const stub = makeStub({
     'waiting.get': () => ok(structuredClone(view)),
-    'unit.get': () => ok(found ? { found: true, unit: fakeUnit(result) } : { found: false, why: 'its tip moved since the list was drawn: the list shows it as it is now' }),
+    'unit.get': () => ok(found ? { found: true, unit: fakeUnit(result) } : { found: false, why }),
     'item.open': () => ok({ done: true }),
     'item.changed': () => ok({ done: true }),
     'unit.changes': () => ok({ done: true }),
@@ -91,4 +91,14 @@ test('review round 1: every hidden character in a worker\'s text shows as its ma
   await screen.findByRole('heading', { level: 1, name: 'Work unit' });
   expect(one.test(document.body.textContent ?? '')).toBe(false);
   for (const mark of ['\\u{61c}', '\\u{ad}', '\\u{3164}', '\\u{fe0f}', '\\u{e007f}', '\\u{2066}']) expect(document.body.textContent).toContain(mark);
+});
+
+test('W3 carry-over: a why that may carry git or keel words shows a hidden character as its mark, never as itself', async () => {
+  const user = userEvent.setup();
+  draw(false, 'git said refs/heads/wu/E-X/w1\u202Etxt.exe');
+  const read = await screen.findAllByRole('button', { name: 'Read the work unit' });
+  await user.click(read[0] as HTMLElement);
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).not.toContain('\u202E');
+  expect(alert.textContent).toContain('\\u{202e}');
 });

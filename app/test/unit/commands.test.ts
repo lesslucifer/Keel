@@ -22,7 +22,19 @@ const SLOTS: Record<string, Record<string, string>> = {
   'unit-log': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'unit-files': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
   'unit-diff': { project: '/p', base: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  status: { project: '/p' },
+  roster: { project: '/p', object: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+  'check-ref': { project: '/p', ref: 'refs/heads/epic/E-APPLIST' },
+  'merge-head': { project: '/p' },
+  'staged-raw': { project: '/p' },
 };
+
+test('W3\'s reads: the roster read names its blob at the full id, joined, so the path is never an argument of its own', () => {
+  const a = argv('roster', SLOTS.roster as Record<string, string>);
+  assert.equal(a.at(-1), 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:.keel/mr-allowed');
+  assert.throws(() => argv('roster', { project: '/p', object: 'HEAD' }));
+  assert.throws(() => argv('check-ref', { project: '/p', ref: 'refs/heads/--upload-pack=x' }));
+});
 
 test('every fixed command starts with -c core.fsmonitor=false --no-optional-locks --no-lazy-fetch', () => {
   // --no-lazy-fetch: in a partial clone a read never fetches a missing object into the project's .git.
@@ -31,7 +43,7 @@ test('every fixed command starts with -c core.fsmonitor=false --no-optional-lock
 });
 
 test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads; E-APPSIGN.W2 four for screen 3', () => {
-  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merged', 'note-of', 'promisor-config', 'refs', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
+  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'check-ref', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merge-head', 'merged', 'note-of', 'promisor-config', 'refs', 'roster', 'staged-raw', 'status', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
   assert.deepEqual(argv('promisor-config', { project: '/Users/me/Keel' }, true), [
     '-c', 'core.fsmonitor=false', '--no-optional-locks', '-C', '/Users/me/Keel', 'config', '--get-regexp', '^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$',
   ]);

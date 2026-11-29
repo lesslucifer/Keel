@@ -5,14 +5,18 @@
 // and merging from the app are W3's. Every value is React text, never markup, and every worker's string
 // passes visible() (shared/hidden.ts): a hidden, reordering or look-alike character shows as its \u{..} mark.
 import { badgeOf, gateWords } from '../../shared/badges.ts';
+import { useState } from 'react';
 import type { Unit, UnitCommit } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
-import { sinceText, useUnit, type ActionView } from '../hooks.ts';
+import { sinceText, useRuns, useUnit, type ActionView } from '../hooks.ts';
 import { Badge } from '../ui/Badge.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Path } from '../ui/Path.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
+import { commandOf, runOf } from '../ui/ItemRow.tsx';
+import { RunPanel } from '../ui/RunPanel.tsx';
+import { TextBox } from '../ui/TextBox.tsx';
 
 function Commits({ commits }: { commits: UnitCommit[] }) {
   return (
@@ -35,8 +39,13 @@ function reviewWords(unit: Unit): string {
 }
 
 export function UnitScreen({ item, action, onBack }: { item: string; action: ActionView; onBack: () => void }) {
+  const runs = useRuns();
   const { answer, error } = useUnit(item);
   const { busy, run } = action;
+  // E-APPSIGN.W3: what the owner types, each box starting empty; never filled from a worker's text.
+  const [reason, setReason] = useState('');
+  const [code, setCode] = useState('');
+  const [message, setMessage] = useState('');
   const back = (
     <div className="flex">
       <Button disabled={false} onClick={onBack}>
@@ -52,7 +61,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
           <p className="m-0 text-ink-secondary">Reading the work unit…</p>
         ) : (
           <p role="alert" className="m-0 font-medium text-problem">
-            {`Keel could not read the work unit. ${error}`}
+            {visible(`Keel could not read the work unit. ${error}`)}
           </p>
         )}
       </div>
@@ -63,7 +72,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
       <div className="flex flex-col gap-xxl">
         {back}
         <p role="alert" className="m-0 font-medium text-problem">
-          {`This work unit cannot be shown: ${answer.why}.`}
+          {visible(`This work unit cannot be shown: ${answer.why}.`)}
         </p>
       </div>
     );
@@ -71,6 +80,10 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
   const unit = answer.unit;
   const it = unit.item;
   const red = unit.gate.checks.filter((c) => c.verdict === 'red');
+  const command = commandOf(it);
+  const toSign = it.title === 'Result to sign';
+  const going = runs.some((r) => r.state === 'running');
+  const mine = runOf(it, runs);
   const waived = unit.gate.checks.filter((c) => c.waivers.length > 0);
   return (
     <div className="flex flex-col gap-xxl">
@@ -96,15 +109,65 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
         >
           <span className="text-ui-sm text-ink-secondary">Code changes opens every changed file as one page in your browser; a worker's text there is only text.</span>
         </Row>
+        {command === null ? null : (
+          <Row
+            label="Then"
+            actions={
+              <Button disabled={busy || going} onClick={() => void run(command.request)}>
+                {command.words}
+              </Button>
+            }
+          >
+            <span className="text-ui-sm text-ink-secondary">Keel shows the folder and the full line in a dialog first; nothing runs until you confirm.</span>
+          </Row>
+        )}
+        {toSign ? (
+          <Row label="The review waiver">
+            <span className="text-ui-sm text-ink-secondary">
+              {unit.review?.verdict === 'WAIVED'
+                ? 'The review was waived. Sign off… shows the waiver and its code in keel\'s words; type that code here to accept it.'
+                : 'To waive the review yourself: type why, show the waiver, then type the code keel shows.'}
+            </span>
+            <TextBox label="Why the review is waived" value={reason} onChange={setReason} disabled={busy || going} />
+            <div className="flex flex-wrap gap-xs">
+              <Button disabled={busy || going || reason.trim() === ''} onClick={() => void run({ name: 'run.waive', args: { item: it.id, reason } })}>
+                Show the waiver…
+              </Button>
+            </div>
+            <TextBox label="The code keel showed" value={code} onChange={setCode} disabled={busy || going} />
+            <div className="flex flex-wrap gap-xs">
+              <Button disabled={busy || going || reason.trim() === '' || code.trim() === ''} onClick={() => void run({ name: 'run.waive-confirm', args: { item: it.id, reason, code: code.trim() } })}>
+                Confirm the waiver…
+              </Button>
+              <Button disabled={busy || going || code.trim() === ''} onClick={() => void run({ name: 'run.accept', args: { item: it.id, code: code.trim() } })}>
+                Accept the waiver…
+              </Button>
+            </div>
+          </Row>
+        ) : null}
+        <Row label="Rule files">
+          <span className="text-ui-sm text-ink-secondary">Commits the rule-bearing files staged in this work unit's folder, with your message and your Reviewed-By trailer.</span>
+          <TextBox label="Your commit message" value={message} onChange={setMessage} disabled={busy || going} />
+          <div className="flex">
+            <Button disabled={busy || going || message.trim() === ''} onClick={() => void run({ name: 'run.commit', args: { item: it.id, message } })}>
+              Commit…
+            </Button>
+          </div>
+        </Row>
+        {mine === null ? null : (
+          <Row>
+            <RunPanel run={mine} action={action} />
+          </Row>
+        )}
         {it.line === null ? null : (
-          <Row label="Then, in a terminal">
+          <Row label="The same, in a terminal">
             <Path path={visible(it.line)} />
           </Row>
         )}
         {action.note === '' ? null : (
           <Row>
             <span role="status" className="text-ink">
-              {action.note}
+              {visible(action.note)}
             </span>
           </Row>
         )}
@@ -150,7 +213,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
 
       <Section title="The work">
         <Row>
-          <span className="text-ink">{`${unit.files} ${unit.files === 1 ? 'path' : 'paths'} changed, ${unit.history.length + unit.rounds.reduce((n, r) => n + r.commits.length, 0)} commits, from ${unit.base.slice(0, 10)} on ${unit.target}.`}</span>
+          <span className="text-ink">{`${unit.files} ${unit.files === 1 ? 'path' : 'paths'} changed, ${unit.history.length + unit.rounds.reduce((n, r) => n + r.commits.length, 0)} commits, from ${unit.base.slice(0, 10)} on ${visible(unit.target)}.`}</span>
         </Row>
       </Section>
 

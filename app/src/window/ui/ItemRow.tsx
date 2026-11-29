@@ -5,13 +5,15 @@
 // An item a click on an alert pointed at carries a badge saying so. Buttons are outline pills: a card
 // of items holds no solid one (mx3a: one at most per card, and here each row is equal).
 import { useState } from 'react';
-import type { Item } from '../../shared/contract.ts';
+import type { Item, Run } from '../../shared/contract.ts';
+import type { Request } from '../bridge.ts';
 import { visible } from '../../shared/hidden.ts';
 import { sinceText, type ActionView } from '../hooks.ts';
 import { Badge } from './Badge.tsx';
 import { Button } from './Button.tsx';
 import { Path } from './Path.tsx';
 import { Row } from './Row.tsx';
+import { RunPanel } from './RunPanel.tsx';
 
 const OPEN_WORDS: Record<Item['kind'], string> = {
   result: 'Open the result',
@@ -30,11 +32,42 @@ function meta(item: Item): string {
   return parts.filter((p): p is string => p !== null && p !== '').join(' · ');
 }
 
-export function ItemRow({ item, action, focused, onRead }: { item: Item; action: ActionView; focused: boolean; onRead?: ((id: string) => void) | undefined }) {
+/** E-APPSIGN.W3: the item's command button, if it has one: its words and its request. The main part checks and confirms it. */
+export function commandOf(item: Item): { words: string; request: Request } | null {
+  const args = { item: item.id };
+  switch (item.title) {
+    case 'Result to sign':
+      return { words: 'Sign off…', request: { name: 'run.sign', args } };
+    case 'Epic result to sign':
+      return { words: 'Sign off the epic…', request: { name: 'run.sign', args } };
+    case 'Result to merge':
+      return { words: 'Merge…', request: { name: 'run.merge', args } };
+    case 'Epic result to merge':
+      return { words: 'Merge into main…', request: { name: 'run.merge', args } };
+  }
+  if (item.kind === 'task') return { words: 'Merge task…', request: { name: 'run.merge', args } };
+  if (item.kind === 'push' && item.line !== null) return { words: 'Push…', request: { name: 'run.push', args } };
+  return null;
+}
+
+/** The run that belongs under an item: started from it, or on its branch. */
+export function runOf(item: Item, runs: readonly Run[]): Run | null {
+  return runs.find((r) => r.item === item.id || (r.branch !== null && r.branch === item.branch)) ?? null;
+}
+
+export function ItemRow({ item, action, focused, onRead, runs = [] }: { item: Item; action: ActionView; focused: boolean; onRead?: ((id: string) => void) | undefined; runs?: readonly Run[] }) {
   const { busy, run } = action;
+  const command = commandOf(item);
+  const going = runs.some((r) => r.state === 'running');
+  const mine = runOf(item, runs);
   const [shown, setShown] = useState(false);
   const actions = (
     <>
+      {command === null ? null : (
+        <Button disabled={busy || going} onClick={() => void run(command.request)}>
+          {command.words}
+        </Button>
+      )}
       {item.kind === 'result' && onRead !== undefined ? (
         <Button kind="plain" disabled={false} onClick={() => onRead(item.id)}>
           Read the work unit
@@ -83,6 +116,7 @@ export function ItemRow({ item, action, focused, onRead }: { item: Item; action:
           ))}
         </ul>
       ) : null}
+      {mine === null ? null : <RunPanel run={mine} action={action} />}
     </Row>
   );
 }

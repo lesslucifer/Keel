@@ -23,6 +23,15 @@ export interface Args {
   'item.changed': { item: string };
   'unit.get': { item: string };
   'unit.changes': { item: string };
+  'run.sign': { item: string };
+  'run.waive': { item: string; reason: string };
+  'run.waive-confirm': { item: string; reason: string; code: string };
+  'run.accept': { item: string; code: string };
+  'run.merge': { item: string };
+  'run.push': { item: string };
+  'run.commit': { item: string; message: string };
+  'run.stop': { project: string };
+  'run.get': Record<string, never>;
 }
 
 /** One request with its arguments, as a value a button can hold. */
