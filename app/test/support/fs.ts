@@ -47,6 +47,19 @@ export function program(file: string, body: string): string {
   return file;
 }
 
+/**
+ * A shell fake (`body` starts with its #! line) that has already run once: a first line exits at
+ * once when KEEL_PRIME is set, and the fake is run that way before it is returned. macOS's first exec
+ * of a new file (its scan) is paid there, so a short timeout in the test times the fake, never that
+ * scan, even under load (E-APPCHECK.W1; the waits 9ecb9d35 widened).
+ */
+export function primed(file: string, body: string): string {
+  const nl = body.indexOf('\n');
+  program(file, `${body.slice(0, nl)}\n[ -n "$KEEL_PRIME" ] && exit 0\n${body.slice(nl + 1)}`);
+  execFileSync(file, [], { env: { PATH: '/usr/bin:/bin', KEEL_PRIME: '1' }, stdio: 'ignore', timeout: 30_000 });
+  return file;
+}
+
 /** A fake program (Node) that writes its argv and whole environment as JSON to `record`, prints `stdout`, exits `code`. */
 export function recorder(file: string, record: string, code = 0, stdout = ''): string {
   return program(
@@ -175,12 +188,44 @@ export function groupGone(pgid: number): boolean {
   }
 }
 
-/** The real git on this machine's PATH. */
-export function realGit(): string {
+/**
+ * The git binary inside the folder `execPath` names (git's own `--exec-path`), when that folder is
+ * absolute and holds `git`; else undefined. Pure, for the unit guard.
+ */
+export function gitInExecPath(execPath: string, isFile: (p: string) => boolean = existsSync): string | undefined {
+  const dir = execPath.trim();
+  if (!dir.startsWith('/')) return undefined;
+  const git = path.join(dir, 'git');
+  return isFile(git) ? git : undefined;
+}
+
+/** The first `git` on PATH. */
+function gitOnPath(): string {
   for (const dir of (process.env.PATH ?? '').split(':')) {
     if (dir.startsWith('/') && existsSync(path.join(dir, 'git'))) return path.join(dir, 'git');
   }
   throw new Error('no git on PATH');
+}
+
+let real: string | undefined;
+
+/**
+ * The real git: the binary in `git --exec-path`'s folder, as tests/common does for the Rust suite.
+ * macOS's /usr/bin/git is a launcher (xcrun) that costs about 40 ms per call under a temp HOME; the
+ * binary itself costs about 3 ms. Every test puts path.dirname(realGit()) first on its PATH, so the
+ * app's own `git` spawns take it too. Falls back to the first git on PATH. Resolved once per process.
+ */
+export function realGit(): string {
+  if (real !== undefined) return real;
+  const onPath = gitOnPath();
+  let execPath = '';
+  try {
+    execPath = execFileSync(onPath, ['--exec-path'], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: os.tmpdir() } });
+  } catch {
+    // keep the launcher
+  }
+  real = gitInExecPath(execPath) ?? onPath;
+  return real;
 }
 
 /** Real git run by the test to set repos up: no user or system config, no hooks, no signing. */
@@ -188,7 +233,7 @@ export function sh(git: string, cwd: string, args: string[]): string {
   return execFileSync(
     git,
     ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args],
-    { cwd, encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'C' } },
+    { cwd, encoding: 'utf8', env: { PATH: `${path.dirname(git)}:/usr/bin:/bin`, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'C' } },
   );
 }
 

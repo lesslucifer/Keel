@@ -1092,7 +1092,15 @@ fn keels_router_security_files_are_rule_bearing() {
     let run = |a: &[&str]| common::cmd("git").args(a).current_dir(&c).env("PATH", &path).envs(common::TESTER).output().unwrap();
     assert!(common::cmd(keel).args(["hooks", "install"]).current_dir(&c).output().unwrap().status.success());
     assert!(run(&["checkout", "-q", "-b", "wu/x/gate"]).status.success());
-    for f in [
+    // The clone's lint would build clippy from cold in the clone (most of this test's time): a setup
+    // commit, outside the gate, makes it `true`; the rule-bearing check runs before any lint.
+    let cfg = std::fs::read_to_string(c.join(".keel/config.toml")).unwrap();
+    let cfg: String = cfg.lines().map(|l| if l.starts_with("lint = ") { "lint = \"true\"\n".to_string() } else { format!("{l}\n") }).collect();
+    std::fs::write(c.join(".keel/config.toml"), cfg).unwrap();
+    assert!(run(&["commit", "-qam", "setup: a lint that builds nothing", "--no-verify"]).status.success());
+    // One commit for all of them (E-APPCHECK.W1: was two commits per file through the hook): a plain
+    // commit is refused naming every file, and the reviewed one lands them all.
+    let files = [
         "scripts/router-guard.jq",
         "scripts/router-worker.sh",
         "scripts/router-file-guard.sh",
@@ -1102,16 +1110,20 @@ fn keels_router_security_files_are_rule_bearing() {
         "scripts/router-scratch.sh",
         "scripts/notify-owner.py",
         ".claude/agents/worker.md",
-    ] {
+    ];
+    for f in files {
         let body = std::fs::read_to_string(c.join(f)).unwrap();
         std::fs::write(c.join(f), format!("{body}\n")).unwrap();
         assert!(run(&["add", f]).status.success());
-        let o = run(&["commit", "-qm", "a plain change"]);
-        let t = String::from_utf8_lossy(&o.stderr);
-        assert!(!o.status.success() && t.contains(f), "{f}: {t}");
-        let o = run(&["commit", "-qm", &format!("a reviewed change\n\nReviewed-By: {} {owner}", tier.trim())]);
-        assert!(o.status.success(), "{f}: {}", String::from_utf8_lossy(&o.stderr));
     }
+    let o = run(&["commit", "-qm", "a plain change"]);
+    let t = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success(), "a plain change landed: {t}");
+    for f in files {
+        assert!(t.contains(f), "{f} is not named as rule-bearing: {t}");
+    }
+    let o = run(&["commit", "-qm", &format!("a reviewed change\n\nReviewed-By: {} {owner}", tier.trim())]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 }
 
 const WORKER_GRANTS: [&str; 16] = [

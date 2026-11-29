@@ -15,15 +15,15 @@ import { fileSink, openFileSink } from '../../src/main/alerter/seams.ts';
 import { SentMarks } from '../../src/main/items/sent.ts';
 import { openListed } from '../../src/main/open/open.ts';
 import type { Item, View } from '../../src/shared/contract.ts';
-import { makeWorld, onPath, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT } from '../../e2e/world.ts';
-import { keel } from '../support/fs.ts';
+import { makeWorld, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT } from '../../e2e/world.ts';
+import { keel, realGit } from '../support/fs.ts';
 
 const SILENCE_MS = 60_000;
 
 test('the epic walk\'s world, read as the app reads it: each step holds exactly the items and alert lines the e2e looks for on screen', async (t) => {
   const w = makeWorld('e2e-world');
   t.after(() => w.close());
-  const git = onPath('git');
+  const git = realGit();
   const project = { id: 'p0e2e0001', name: w.name, path: w.project };
   const runOptions = { path: [path.dirname(git), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
   // The reader's clock: the real one, moved on only for the silence step.

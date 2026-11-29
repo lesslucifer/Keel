@@ -327,6 +327,10 @@ records:
     title: "Open asks keel for a doc's roles; the app reads no YAML"
     file: app.html
     status: live
+  - id: DEC-80
+    title: "keel check runs named stages side by side, each with a time budget and a cache keyed by its paths"
+    file: workflow-gates.html
+    status: live
   - id: DEC-81
     title: "A new worktree starts warm: listed caches cloned copy-on-write, the worker's pnpm store seeded"
     file: worktrees.html

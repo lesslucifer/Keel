@@ -238,8 +238,9 @@ fn blocker_fixed_wu(p: &Path, name: &str, s: Sched) {
     merge(p, name);
 }
 
-#[test]
-fn epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver() {
+/// A repo `keel init` set up, signed by `vu`, with main's epic level and an epic plan on `epic/e`.
+/// The TempDirs hold the repo and the owner's key.
+fn epic_repo() -> (TempDir, TempDir) {
     let (d, k) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let p = d.path();
     git(p, &["init", "-q", "-b", "main"]);
@@ -273,6 +274,17 @@ fn epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver()
     common::doc_pair(p, "docs/work/e-plan.html", "epic-plan", "<html><p>plan</p></html>");
     commit(p, "epic plan");
 
+    (d, k)
+}
+
+// E-APPCHECK.W1: the schedule's e2e, once one test of 8 WUs (the suite's longest, 36 s under load), is
+// four tests on the same repo setup, side by side: the default values (WUs A, B), the epic's own
+// schedule (D), a WU level (F, H), and the epic's close, whose one walk holds the cap waivers of WUs
+// C, E and G, cut under the default, the epic's and the WU level's schedules. Each keeps its assertions.
+#[test]
+fn epic_e2e_the_review_schedule_default_values_end_in_a_fix_pass_or_the_caps_waiver() {
+    let (d, _k) = epic_repo();
+    let p = d.path();
     // The default values (no shared key, no WU level: main's epic level never reaches a WU review).
     // WU A - round 1 finds only nits; the fix gets a fix-PASS.
     let (a1, a_tests) = start_wu(p, "a");
@@ -288,10 +300,14 @@ fn epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver()
     assert!(text(&o).contains(&format!("fix-PASS of round 1 on {}", &a1[..10])) && text(&o).contains("changed: src/a.py"), "{}", text(&o));
     assert_eq!(note(p, "mr", &a2)["tip"], a2.as_str());
     merge(p, "a");
-    // WU B: importants only; WU C: blockers to the cap.
+    // WU B: importants only (WU C, blockers to the cap, is cut in the epic-close test).
     importants_wu(p, "b", DEFAULTS);
-    let cap_c = blockers_wu(p, "c", DEFAULTS);
+}
 
+#[test]
+fn epic_e2e_the_review_schedule_the_epic_sets_is_checked_at_its_commit_and_followed() {
+    let (d, _k) = epic_repo();
+    let p = d.path();
     // A schedule the epic sets: a bad one is refused at its commit, a good one lands.
     let cfg = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
     assert!(cfg.lines().any(|l| l.starts_with("[review]")), "keel init writes a [review] table: {cfg}");
@@ -313,25 +329,55 @@ fn epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver()
     assert_eq!(git(p, &["rev-parse", "HEAD"]), before, "nothing landed");
     write(p, ".keel/config.toml", &with(SET.lines().trim_end()));
     commit(p, "the epic's review schedule");
-    // WUs D and E, cut after it, follow it.
+    // WU D, cut after it, follows it (WU E, blockers to its cap, is cut in the epic-close test).
     importants_wu(p, "d", SET);
-    let cap_e = blockers_wu(p, "e", SET);
+}
 
-    // The epic sets a WU level of one round: WU F's importants get a fix-PASS, WU G's blocker the cap's waiver.
+#[test]
+fn epic_e2e_the_review_schedule_a_wu_level_is_followed() {
+    let (d, _k) = epic_repo();
+    let p = d.path();
+    // The epic's schedule (checked in the test above), committed as it is there.
+    let cfg = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    let set = SET.lines();
+    let with: String = cfg.lines().flat_map(|l| if l.starts_with("[review]") { vec![l, set.trim_end()] } else { vec![l] }).map(|l| format!("{l}\n")).collect();
+    write(p, ".keel/config.toml", &with);
+    commit(p, "the epic's review schedule");
+    // The epic sets a WU level of one round: WU F's importants get a fix-PASS (WU G's blocker, the cap's
+    // waiver, is cut in the epic-close test).
     let shared = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
     write(p, ".keel/config.toml", &format!("{shared}[review.wu]\nmax_rounds = 1\n"));
     commit(p, "a WU level of one round");
     let one = SET.capped(1);
     importants_wu(p, "f", one);
-    let cap_g = blockers_wu(p, "g", one);
     // It adds fix_blockers_from = 1: WU H's round-1 blocker is fixed under a fix-PASS.
     write(p, ".keel/config.toml", &format!("{shared}[review.wu]\nmax_rounds = 1\nfix_blockers_from = 1\n"));
     commit(p, "a WU level whose blockers are fixed");
     blocker_fixed_wu(p, "h", Sched { fb: Some(1), ..one });
+}
+
+#[test]
+fn epic_e2e_the_review_schedule_the_epics_own_round_and_one_walk_of_cap_waivers_under_each_level() {
+    let (d, _k) = epic_repo();
+    let p = d.path();
+    // WU C under the default values, WU E under the epic's schedule, WU G under a WU level of one
+    // round: each runs its blockers to its cap and ends in the cap's waiver.
+    let cap_c = blockers_wu(p, "c", DEFAULTS);
+    // The epic's schedule (checked in the test above), committed as it is there.
+    let cfg = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    let set = SET.lines();
+    let with: String = cfg.lines().flat_map(|l| if l.starts_with("[review]") { vec![l, set.trim_end()] } else { vec![l] }).map(|l| format!("{l}\n")).collect();
+    write(p, ".keel/config.toml", &with);
+    commit(p, "the epic's review schedule");
+    let cap_e = blockers_wu(p, "e", SET);
+    let shared = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
+    write(p, ".keel/config.toml", &format!("{shared}[review.wu]\nmax_rounds = 1\n"));
+    commit(p, "a WU level of one round");
+    let cap_g = blockers_wu(p, "g", SET.capped(1));
 
     // The epic: its own round 1 on main's epic level (its WUs' rounds are theirs; the epic branch's
     // [review.wu] and SET never reach it), the walk shows WUs C, E and G waived, then main.
-    let wus = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let wus = ["c", "e", "g"];
     let mut archived: Vec<String> = vec!["docs/work/e-plan.html".into(), "docs/work/e-plan.yaml".into()];
     for w in wus {
         archived.push(format!("docs/work/{w}-result.html"));
@@ -346,7 +392,7 @@ fn epic_e2e_the_review_schedule_ends_in_a_fix_pass_or_an_owner_accepted_waiver()
         env!("CARGO_BIN_EXE_keel"),
         p,
         &["notes", "write", "test"],
-        &format!(r#"{{"e2e":{{"files":[{}],"covers":"a to h, through the schedule per level"}}}}"#, e2e_files.join(",")),
+        &format!(r#"{{"e2e":{{"files":[{}],"covers":"c, e and g, through the schedule per level"}}}}"#, e2e_files.join(",")),
     ));
     let mut distill: Vec<String> = vec!["docs/work/e-plan.html=docs/use-cases/review.html".into()];
     distill.extend(wus.iter().map(|w| format!("docs/work/{w}-result.html=docs/use-cases/review.html")));
