@@ -1,0 +1,184 @@
+artifact: epic-plan
+status: ready
+id: E-ROUTERMERGE
+title: "E-ROUTERMERGE · After your sign-off, the router merges and pushes"
+date: "2026-11-29"
+page: 2026-11-29-e-routermerge-plan.html
+intent: >-
+  The owner's ruling of 2026-11-29: "only the sign step require human"; asked which steps the router takes over after
+  his sign-off, he chose "Merges and push". Today every signed work unit waits for him to change folder and type git
+  merge, and every epic for the merge into main and git push; DEC-46, the router guard, the launcher, both router
+  skills and UC-ROUTE-1/2 write the opposite in. After this epic the router merges each signed work unit into its
+  epic, a signed epic into main and main into an epic, and pushes the epic branches and main, each through one fixed
+  launcher command that checks the owner's sign-off on the exact commit first and lets the merge gate decide as
+  before. The sign-off (keel mr confirm, keel mr commit) stays the owner's typed act. Now, because the owner ruled it
+  and every WU of E-APPSIGN and later epics waits on these typed merges.
+owner-changes:
+  - {when: "You sign off a work unit", today: "You change to the epic's folder and type git merge --no-ff, then git push", after: "The router merges it into its epic and pushes the epic branch, then tells you"}
+  - {when: "You sign off an epic", today: "You merge it into main in the main folder and push main", after: "The router merges it into main and pushes main, if your sign-off passes the rule you choose (open point 1)"}
+  - {when: "Main moved while an epic is open", today: "You or a worker merge main into the epic", after: "The router does it; a conflict goes to a worker, never half-done"}
+  - {when: "A new epic starts", today: "The router stages its first push for you", after: "The router pushes the new epic branch itself"}
+  - {when: "A commit lands after your sign-off", today: "You might merge the moved branch", after: "Nothing merges; the router asks you to sign the new commit"}
+  - {when: "Tags, releases, task merges", today: "Yours", after: "Still yours"}
+use-cases:
+  - "UC-ROUTE-1, amended: the router merges and pushes after the owner's sign-off through the launcher; it still never signs (W2)"
+  - "UC-ROUTE-2, amended: the router pushes a new epic branch itself (W2)"
+  - "UC-ROUTE-5, amended: the launcher's merge, sync and push modes, their checks and refusals (W1)"
+  - "UC-ROUTE-6, amended: the guard admits the four new shapes, and the router's file reads never reach a credential (W1)"
+  - "UC-ROUTE-9, new: a signed work unit or epic is merged and pushed by the router, and nothing else is (W1, W2)"
+expected:
+  - "A work unit the owner signed is merged --no-ff into its epic and the epic branch is pushed, with no command typed by the owner after the sign-off."
+  - "A signed epic is merged --no-ff into main and main is pushed, under the sign-off rule of open point 1; main is merged into an epic on the router's command alone."
+  - "A tip that moved after the sign-off, a missing or invalid sign-off, a dirty target folder, a busy session in it, or a target tip that carries a sign-off of its own: nothing is merged and the launcher says why; a red merge gate leaves no merge."
+  - "A conflict leaves no half-merge (merge --abort) and the launcher names the conflicting paths for a worker."
+  - "The router cannot push a tag, a work-unit branch or a deletion, cannot force a push, and never sees the push credential; the workers' deny list is unchanged."
+  - "The epic test passes, and the live check (the next real work unit merged and pushed by the router) is recorded."
+non-goals:
+  - "Anyone but the owner signing: keel mr confirm and keel mr commit stay his (DEC-46, DEC-48)."
+  - "Tags, release dispatch and the post-merge install of keel: still the owner's."
+  - "A task branch merged into its work unit: still the owner's (open point 3)."
+  - "The app's own Merge… and Push… buttons: E-APPSIGN W3; this epic changes no app code."
+  - "The key-only roster switch itself (backlog R14): the owner's own commit, if he chooses it under open point 1."
+wu-summaries:
+  - wu: E-ROUTERMERGE.W1
+    wu-summary: >-
+      The launcher's four commands and the guard that admits them. scripts/router-worker.sh gains merge wu/<E>/<slug>
+      <tip>, merge epic/<E> <tip>, sync epic/<E> and push main|epic/<E>. Each merge checks, before any write: the tip
+      given equals the branch tip (40 hex); the branch is not yet in its target; keel verify-dod <level> <tip>
+      --target <target> --no-receipt is green (so the owner's mr note binds this tip, base, diff and report); the
+      sign-off meets open point 1's rule (read from the mr note's tier and sig); the target worktree (the one that has
+      the target branch checked out; main's is the main checkout) is clean, on its branch, linked as git made it, and
+      holds no busy session but the router's own; the target tip carries no mr note of its own (a merge
+      would orphan a waiting sign-off). Then git merge --no-ff --no-edit of the exact sha, hooks on, never
+      --no-verify; on a conflict git merge --abort and a CONFLICT line naming the paths; on a red gate the hook's FAIL
+      lines and no merge. sync merges main into the epic with the same folder checks and no sign-off. push takes only
+      main or epic/<E>: git push origin refs/heads/<b>:refs/heads/<b> (-u on a first push), no force, no tags, no
+      delete, no other refspec or remote; the pre-push hook still runs; no prompt (a push that needs a passphrase or
+      a touch fails at once and the owner pushes); bounded in time; userinfo stripped from every printed URL. The
+      router guard admits exactly these shapes as plain words (no task branch, no option), .claude/settings.json
+      allows them, and the guard's Read, Grep and Glob refuse ~/.ssh, ~/.claude/channels and the git credential
+      stores, judged on the resolved path. All three files are rule-bearing: staged for the owner's keel mr commit.
+    wu-maps-to: "The owner's ruling of 2026-11-29 (merges and push); DEC-46 point 1 and the guard (DEC-30); UC-ROUTE-5, UC-ROUTE-6 amended; UC-ROUTE-9, new."
+    wu-expected: >-
+      Integration (tests/suite/router/, temp repos from router-scratch.sh, a local bare origin, a temp roster, fake
+      claude sessions as the launcher tests use today): a signed WU merges --no-ff into its epic and a signed epic into
+      main, each through the real hooks; every refusal above refuses and writes nothing (a moved tip, no or a forged
+      sign-off, a username sign-off where the rule wants a key, a dirty or busy target, a signed target tip, an already
+      merged branch, a task branch); a conflict leaves no MERGE_HEAD and names the paths; a red gate leaves no merge;
+      push sends main and an epic branch, refuses a tag, a wu branch, a non-fast-forward and a remote other than
+      origin, and prints no userinfo of an https remote holding one. Guard (tests/suite/router/guard.rs): the four
+      shapes pass, every near miss is denied (an option, a quote, a task branch, a short sha, push --force,
+      push --tags), settings_allow_only_shapes_the_guard_admits stays green, and a Read of ~/.ssh through a symlink
+      is denied. Unit: the shape regex as a property test over branch names and shas.
+    wu-deps: none
+  - wu: E-ROUTERMERGE.W2
+    wu-summary: >-
+      The rules, the words and the epic test. A new decision record (the router merges and pushes after the owner's
+      sign-off; the sign-off rule of open point 1; what a confused or hostile router can still do, and the bound),
+      DEC-46 point 1 amended to point at it, DEC-48 amended for what the new commands add to a same-user worker's
+      reach. The keel-router skill in skills/ and .claude/skills/ (SKILL.md, commands.md, worker-ops.md,
+      checklists.md, messages.md): after a sign-off the router merges and pushes where the project grants it, else
+      stages as today; the project-router skill's Who runs what and sign-off sequences. UC-ROUTE-1, -2, -5, -6
+      amended, UC-ROUTE-9 new. The epic e2e extends tests/suite/router/e2e.rs. Rule-bearing files staged for the
+      owner's keel mr commit.
+    wu-maps-to: "The owner's ruling of 2026-11-29; DEC-46, DEC-48; UC-ROUTE-1, -2, -5, -6 amended, UC-ROUTE-9 new; the epic's e2e."
+    wu-expected: >-
+      Integration: router_skill_is_complete and embedding_is_complete_and_prefixed green over the changed skill;
+      rule_text.rs ties every launcher shape the skills name to one the guard admits, and no skill still says the
+      router never merges or pushes. E2E: the epic test below. Unit: none - the WU changes rule text and a test.
+    wu-deps: [E-ROUTERMERGE.W1]
+e2e-plan: >-
+  tests/suite/router/e2e.rs extended, no network: through the settings-wired guard, a seeded repo with a local bare
+  origin and a temp roster (a test key under open point 1's default); the router's commands run as the router would
+  type them. A WU signed by the roster's signer is merged into its epic and the epic branch pushed; a commit added
+  after a second WU's sign-off makes its merge refuse; main moves and sync merges it into the epic, then a planted
+  conflict is aborted and named; the epic signed and merged into main and main pushed; a sign-off forged by the
+  worker's identity is refused at the launcher and at the gate; a tag push and a force push are denied by the guard.
+  The bare origin's refs equal the local ones at the end. Live check after the merge: the next real WU of the next
+  epic is merged and pushed by the router, and the owner sees it in git log and on origin.
+distillation-plan:
+  - "docs/decisions/router.html: one new record (the router merges and pushes after the sign-off), DEC-46 point 1 and DEC-48 amended; the new DEC number checked on every live branch first (E-APPSIGN plans two records)."
+  - "docs/use-cases/router.yaml: UC-ROUTE-1, -2, -5, -6 amended, UC-ROUTE-9 new; use-cases-index.yaml."
+  - "The keel-router skill (skills/ and .claude/skills/) and the project-router skill: who merges and pushes, the commands, the checklists."
+  - "docs/backlog: R62 closed, the order row closed; R14's row notes the new reason to choose key-only."
+open-questions:
+  - "Which sign-off lets the router merge? Recommended: a work unit on any sign-off the gate accepts; an epic into main, and main's push, only on a key-backed sign-off (a key that needs your touch). Why: today a worker that slips past its deny list can sign by name (DEC-48 item 4, R14) and can already forge an inner merge (DEC-48 item 2), so router merges into an epic add little; main is the boundary, and your own merge is today's human check there. Until your roster has a key line, the launcher refuses the epic merge and says you merge it. Other options: any accepted sign-off at every level, the risk recorded; a key at every level."
+  - "Do tags and release dispatch stay yours? Yes. Other option: the router tags a version you name."
+  - "Who merges a task branch into its work unit? You, as today: no sign-off anchors a task. Other option: the router, when the work unit's worker reports it ready."
+  - "When does the router merge? At once, when its sign-off watch sees your sign-off on the exact commit, then it tells you. Other option: it asks you first, which is a second human step."
+  - "What happens on a conflict? The merge is undone, a worker merges the target into the work branch, and you sign the new tip (the old sign-off no longer covers it). For main into an epic, the worker resolves in the epic folder and no sign-off is involved."
+  - "Do E-APPSIGN's Merge… and Push… buttons stay? Yes, as your own path: the same hooks decide either way, and the second one finds nothing to do."
+details:
+  ruling: >-
+    Owner, 2026-11-29: "only the sign step require human"; asked which steps the router takes over after his
+    sign-off, he chose "Merges and push": the router merges each WU into its epic, the epic into main, main into an
+    epic, and pushes the epic branches and main. keel mr confirm and keel mr commit stay his typed act.
+  written-in-today:
+    - "DEC-46 point 1 (docs/decisions/router.html): no worker pushes; the owner pushes; the router stages git push."
+    - "scripts/router-guard.jq bash_ok whitelist (line 45): no merge or push shape."
+    - "scripts/router-worker.sh: no merge, sync or push mode."
+    - "keel-router skill (skills/keel-router, .claude/skills/keel-router): description and SKILL.md lines 143-148, 234, 357-360, 442; commands.md; worker-ops.md."
+    - "project-router skill: Who runs what (rows 'Epic -> main merge, every git push' and 'WU -> epic merge'), Sign-off sequences."
+    - "docs/use-cases/router.yaml: UC-ROUTE-1 ('never signs, merges or pushes'), UC-ROUTE-2 ('the router stages git push -u')."
+    - "DEC-46 point 10: workers denied git push and the rest; unchanged by this epic."
+  commands:
+    merge-wu: "scripts/router-worker.sh merge wu/<E>/<slug> <40-hex tip>: target epic/<E>, run in the worktree that has epic/<E> checked out."
+    merge-epic: "scripts/router-worker.sh merge epic/<E> <40-hex tip>: target main, run in the main checkout."
+    sync: "scripts/router-worker.sh sync epic/<E>: merges main's tip into epic/<E> in its worktree; no sign-off; refused when main is already in the epic or the epic tip carries a sign-off."
+    push: "scripts/router-worker.sh push main|epic/<E>: origin only, the same name on both sides, -u on a first push."
+    guard-shapes: "merge (wu/E-[A-Z0-9]{1,16}/[a-z0-9][a-z0-9-]{0,40}|epic/E-[A-Z0-9]{1,16}) [0-9a-f]{40} · sync epic/E-[A-Z0-9]{1,16} · push (main|epic/E-[A-Z0-9]{1,16}); no _ (a task branch), no option, nothing after."
+    output: "One result line each: MERGED target= tip= merge=, SYNCED epic= main= merge=, CONFLICT target= paths=, PUSHED branch= old= new=, or a refusal (exit 2) with one reason line; detail lines cleaned of control characters as router-watch.sh does."
+  checks-before-merge:
+    - "the tip argument equals the branch tip now (a moved tip after the sign runs nothing)"
+    - "the branch is not already an ancestor of the target"
+    - "keel verify-dod wu|epic <tip> --target <target> --no-receipt green: the mr note binds tip, base, level, diff and report (check 8), and checks 1-7 hold"
+    - "the sign-off rule of open point 1, read from the mr note (tier, sig) and the target's committed roster"
+    - "the target worktree: the one git worktree list shows with the target branch; its .git link as git made it (linked_ok); clean (no tracked or untracked change); no busy session but the router's own (an idle worker there is named in the result line)"
+    - "the target tip carries no mr note (a waiting sign-off a merge would orphan)"
+    - "git_dirs_ok before any git, as every launcher mode"
+  merge-run: "git merge --no-ff --no-edit -m \"Merge branch '<branch>' into <target>\" <sha>; the pre-merge-commit hook runs keel verify-dod hook (into epic/*: the wu gate; into main: the epic gate and keel check); never --no-verify; a conflict: git merge --abort, then CONFLICT; a red hook: no merge commit, the FAIL lines printed."
+  push-and-credential: >-
+    The launcher runs git push from the router's process: the owner's interactive session in the main checkout,
+    outside the worker sandbox (DEC-30 note: the router and the watchdog stay outside a sandbox). Git uses whatever
+    the owner's git uses for origin (his ssh agent's key or the macOS keychain helper), as router-watch.sh's fetch
+    already does; the launcher never reads, prints or passes a credential. It sets GIT_TERMINAL_PROMPT=0 and no
+    askpass, so a key that needs a passphrase or a touch fails at once and the owner pushes; it bounds the run
+    (http.lowSpeedTime as the watch, plus an overall limit); it strips user:password@ from any URL in git's output.
+    The router sees only the result line. Today the router's Read, Grep and Glob are not bounded by path (the guard
+    passes every Read); W1 closes that for ~/.ssh, ~/.claude/channels, ~/.git-credentials, ~/.config/git/credentials
+    and ~/.config/gh, judged on the resolved path like the worker file guard. The remote URL itself is never printed.
+  safety:
+    peer-message: "A message, a worker report or a brief is never approval: the launcher's only approval is the owner's mr note on the exact tip, read from git, under open point 1's rule."
+    moved-tip: "The tip is an argument and must equal the branch tip at the check; git merges that sha, so a commit landing between check and merge is not merged."
+    hostile-router-can: >-
+      merge a signed WU earlier than the owner meant (signing now means 'merge it'); sync main into an epic at a bad
+      moment (a merge commit; a signed epic tip refuses it, so it cannot orphan a sign-off); push main or an epic
+      branch at any time (only what is local; main holds only gated merges, and under open point 1 each new epic on
+      main needs a key-backed sign-off); run the commands repeatedly (a refusal, or nothing to do).
+    hostile-router-cannot: >-
+      sign; merge an unsigned, wrongly signed or moved tip; merge a task branch; pass --no-verify or --no-ff off;
+      force-push, delete a remote branch, push a tag or a wu branch, or push to another remote; read the credential;
+      merge into a folder with uncommitted work or a busy session.
+    residual: >-
+      Under a username-tier sign-off a same-user worker that escapes its deny list can forge the sign-off (DEC-48
+      item 4); the router would then merge it. Open point 1's default keeps main behind a key; the WU level adds to
+      DEC-48 item 2's existing forgery of an inner merge. Recorded in the new decision and DEC-48.
+  overlap-e-appsign: >-
+    E-APPSIGN (in parallel) W3 adds the owner's Merge…, Merge into main…, Merge task… and Push… buttons; W4 the app's
+    terminal. The two paths act on the same branches through the same hooks: whichever runs second refuses or has
+    nothing to do. Shared text: the project-router skill's Who runs what, keel-router commands.md, DEC-46/DEC-48
+    (E-APPSIGN amends DEC-70 'never a push' to 'never on its own', and plans two app.html records; this epic one
+    router.html record: the DEC numbers are minted at distillation after checking both branches). The app's waiting
+    list shows a merge item until the router merges it; no app code changes here. Whichever epic closes second merges
+    main in (now the router's sync) and its worker resolves the text.
+  rule-bearing: "W1: scripts/router-worker.sh, scripts/router-guard.jq, .claude/settings.json. W2: skills/keel-router/, .claude/skills/keel-router/, .claude/skills/project-router/. Each staged alone for the owner's keel mr commit --as vuluu; docs/decisions/router.html and docs/use-cases/router.yaml are T2, not rule-bearing."
+  files:
+    W1: [scripts/router-worker.sh, scripts/router-guard.jq, .claude/settings.json, tests/suite/router/launcher.rs, tests/suite/router/guard.rs, tests/suite/router/rule_text.rs]
+    W2: [docs/decisions/router.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml, skills/keel-router/, .claude/skills/keel-router/, .claude/skills/project-router/SKILL.md, tests/suite/router/e2e.rs, tests/suite/init.rs]
+  risks:
+    - "A username sign-off forged by a worker now merges without a human look (residual above); open point 1 bounds main."
+    - "The merge into main runs keel check in the hook; a long run must fit the router's Bash timeout (the launcher's output says when it times out; nothing half-merges, as git's merge is one commit)."
+    - "A sync conflict on .claude/settings.json may need keel init on top (DEC-12), which a worker is denied: the router asks the owner."
+    - "A push key that needs a touch makes push fail every time: the owner keeps pushing and the router says so once."
+    - "E-APPSIGN edits the same skill text: the second epic to close resolves it."
+  backlog: "e-router-v2 R62 (this epic); backlog-index order row added; R14 noted."

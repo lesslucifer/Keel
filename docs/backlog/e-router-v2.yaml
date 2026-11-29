@@ -639,6 +639,20 @@ open:
       `:271`; the red-doc 14 -> 7 against the 16/2 line; the `ok: built` early-exit line at `:103-105`.
     source: "E-WSANDBOX close (owner ruling 2026-11-28); the W10 result and the e2e harness; the epic plan's e2e-plan."
     taken-by: "the next Claude quota (owner); a worker judges the run"
+  - id: R62
+    title: "After the owner's sign-off, the router merges and pushes"
+    status: "planned: E-ROUTERMERGE (docs/work/2026-11-29-e-routermerge-plan.html)"
+    problem: >-
+      The owner's ruling of 2026-11-29: "only the sign step require human"; he chose "Merges and push" as the steps
+      the router takes over after his sign-off. Today DEC-46 point 1, the router guard, the launcher, both router
+      skills and UC-ROUTE-1/2 keep every merge and push with the owner, so each signed WU and epic waits on him.
+    proposal: >-
+      Four fixed launcher commands (merge a WU into its epic, merge an epic into main, merge main into an epic, push
+      main or an epic branch) that check the owner's sign-off on the exact tip, the target folder and the sign-off
+      rule before any write, with the merge gate still deciding; the guard admits only their shapes; the rules and
+      skills say who merges now. The sign-off stays the owner's typed act; tags and release stay his.
+    source: "Owner ruling 2026-11-29 (router keel-54's question on which steps the router takes over)."
+    taken-by: "E-ROUTERMERGE"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

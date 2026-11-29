@@ -17,9 +17,9 @@ files:
     scope: >-
       Router work deferred at the E-ROUTER close and since: the launcher, the worker environment and sandbox, the
       watchdog, the report channel, the shared git dir; rows for the next router epic, the rule-set load gate and
-      the parallel test isolation (R58, R59), the e2e re-run (R60), and the T1 pages' and skills' remaining
-      wording (R61).
-    next-free: R62
+      the parallel test isolation (R58, R59), the e2e re-run (R60), the T1 pages' and skills' remaining
+      wording (R61), and the router's merges and push after the sign-off (R62, E-ROUTERMERGE).
+    next-free: R63
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -50,6 +50,10 @@ order:
     epic: E-APPSIGN · sign off and merge from the app
     status: proposed; E-APPLIST closed
     rows: local-app A4
+  - rank: 1
+    epic: E-ROUTERMERGE · after your sign-off, the router merges and pushes
+    status: "planned 2026-11-29 (docs/work/2026-11-29-e-routermerge-plan.html), in parallel with E-APPSIGN by the owner's ruling of that day"
+    rows: e-router-v2 R62
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN

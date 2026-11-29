@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c25a39f34851f0dfb3186">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-ROUTERMERGE epic plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-ROUTERMERGE · After your sign-off, the router merges and pushes</h1>
+      <p>Your ruling of 2026-11-29: only the sign-off needs you.</p>
+      <div class="meta">Draft v1 · 2026-11-29 · Keel · T3 epic plan · data file: 2026-11-29-e-routermerge-plan.yaml</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">You ruled that only the sign-off needs you. Yet after every sign-off you still change folder and type the merge, and for an epic the merge into main and the push. The router may not do them: its rules and its guard forbid it.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You sign off a work unit</td><td>You merge it and push</td><td>The router merges and pushes, then tells you</td></tr>
+    <tr><td>You sign off an epic</td><td>You merge it into main and push</td><td>The router does, under the rule you choose (point 1)</td></tr>
+    <tr><td>Main moved during an epic</td><td>Someone merges main in by hand</td><td>The router does; a conflict goes to a worker</td></tr>
+    <tr><td>A commit lands after your sign-off</td><td>You might merge it unseen</td><td>Nothing merges; you sign the new commit</td></tr>
+    <tr><td>Tags, releases, task merges</td><td>Yours</td><td>Still yours</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Example: one work unit</h2>
+<ol data-c="example">
+  <li>A worker finishes its work unit. The router checks it and asks you to sign.</li>
+  <li>You type the sign-off, in your terminal or the app.</li>
+  <li>The router sees your sign-off on that exact commit.</li>
+  <li>It runs one fixed merge command. The command checks your sign-off, the folder and the commit. The merge check runs as before.</li>
+  <li>It pushes the epic branch and messages you: "merged and pushed".</li>
+</ol>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Launcher</td><td>The one script the router may run to act. It checks before it acts.</td></tr>
+    <tr><td>Key-backed sign-off</td><td>A sign-off made with a key that needs your touch. A worker cannot make one.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Merge and push commands"] --> W2["W2 Rules, skills, epic test"]
+</pre>
+<div class="caption">An arrow means "starts after".</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Merge and push commands</td><td>Four launcher commands: merge a work unit, merge an epic, merge main into an epic, push. The guard admits only these exact shapes. The router can no longer read key files.</td><td>Merges that run only on your sign-off, on the exact commit; pushes with no force and no tags.</td><td>—</td></tr>
+    <tr><td>W2 · Rules, skills, epic test</td><td>The decision record, both router skills and the use cases say who merges now. One end-to-end test runs the whole flow.</td><td>Rules that match what runs.</td><td>W1</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Which sign-off lets the router merge?</td><td><b>A work unit: any valid one. Main: only key-backed.</b> Today your roster signs by name, which a stray worker could fake. Main is the boundary, and today your own merge guards it. Until you add a key, you merge epics. Options: any sign-off everywhere, the risk recorded; a key everywhere.</td></tr>
+    <tr><td>2</td><td>Do tags and releases stay yours?</td><td><b>Yes.</b> A release reaches users.</td></tr>
+    <tr><td>3</td><td>Who merges a task into its work unit?</td><td><b>You, as today.</b> No sign-off covers a task.</td></tr>
+    <tr><td>4</td><td>When does the router merge?</td><td><b>At once after your sign-off, then it tells you.</b> Asking first is a second human step.</td></tr>
+    <tr><td>5</td><td>What happens on a conflict?</td><td><b>The merge is undone; a worker fixes it; you sign the new commit.</b> Your sign-off covered the old one.</td></tr>
+    <tr><td>6</td><td>Do the app's Merge and Push buttons stay?</td><td><b>Yes, as your own path.</b> The same checks decide either way.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>After you sign a work unit, it is in its epic and pushed, with nothing more typed.</li>
+  <li>A commit after your sign-off, uncommitted files or a busy worker: nothing merges, and the router says why.</li>
+  <li>A conflict leaves no half-merge.</li>
+  <li>The router cannot force a push, push a tag or see the push key.</li>
+  <li>The epic test passes, and the next real work unit is merged and pushed by the router.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>Anyone but you signing.</li>
+  <li>Tags, releases, installing keel.</li>
+  <li>The app's buttons (E-APPSIGN).</li>
+  <li>Switching your roster to keys only: your own commit, if you choose it.</li>
+</ul>
+<p>For agents: the data file holds each command's checks, the credential path, what a hostile router could still do, the tests, the E-APPSIGN overlap and the distillation plan.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
