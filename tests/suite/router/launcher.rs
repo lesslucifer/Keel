@@ -1,0 +1,938 @@
+//! The launcher `scripts/router-worker.sh`: spawn, stop, the committed worker policy, argv and modes.
+compiled!();
+
+use super::*;
+
+/// E-TESTOPT.W4: each test owns its launcher and its watcher. No file of a copy names the template
+/// (the worktrees' links, the watcher's origin), and a commit in one copy reaches no other.
+#[test]
+fn each_fixture_copy_is_independent_of_its_template_and_its_siblings() {
+    let (a, b) = (launcher(), launcher());
+    let t = common::template(LAUNCHER, |_| unreachable!("built above"));
+    assert!(common::files_naming(a._d.path(), &common::rewrites(&[(t.clone(), t.clone())])).is_empty());
+    common::assert_independent(&t.join("main"), &a.main, &b.main);
+    let listed = String::from_utf8(git(&a.main, &["worktree", "list", "--porcelain"]).stdout).unwrap();
+    let trees: Vec<&str> = listed.lines().filter_map(|l| l.strip_prefix("worktree ")).collect();
+    assert_eq!(trees, [a.main.to_str().unwrap(), a.wt.to_str().unwrap(), a.wt2.to_str().unwrap()], "{listed}");
+    let top = String::from_utf8(git(&a.wt, &["rev-parse", "--show-toplevel"]).stdout).unwrap();
+    assert_eq!(top.trim(), a.wt.to_str().unwrap());
+    assert!(git(&a.wt, &["status", "--porcelain"]).status.success());
+
+    let (c, d) = (watcher(), watcher());
+    let t = common::template(WATCHER, |_| unreachable!("built above"));
+    assert!(common::files_naming(c._d.path(), &common::rewrites(&[(t.clone(), t.clone())])).is_empty());
+    let origin = String::from_utf8(git(&c.main, &["remote", "get-url", "origin"]).stdout).unwrap();
+    assert_eq!(origin.trim(), c.base.join("origin.git").to_str().unwrap());
+    common::assert_independent(&t.join("main"), &c.main, &d.main);
+}
+
+/// The launcher's refusals (none had a test before the close review) and one live session per name
+/// (E-ROUTER3.W10: any session the CLI lists under it, wherever it runs).
+#[test]
+fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    let wt2 = l.wt2.to_str().unwrap();
+    let main = l.main.to_str().unwrap();
+    let brief = ".router/briefs/b.md";
+    for (args, why) in [
+        (vec!["spawn", "n", main, brief, "opus"], "may not run in"),
+        (vec!["spawn", "n", "/tmp", brief, "opus"], "not a registered worktree"),
+        (vec!["spawn", "-n", wt, brief, "opus"], "bad name"),
+        (vec!["spawn", "n", wt, brief, "gpt"], "model must be opus ([router] worker_model in .keel/config.toml)"),
+        (vec!["spawn", "n", wt, brief, "sonnet"], "model must be opus ([router] worker_model in .keel/config.toml)"),
+        (vec!["spawn", "n", wt, brief, "haiku"], "model must be opus ([router] worker_model in .keel/config.toml)"),
+        (vec!["spawn", "n", wt, brief, "fable"], "model must be opus ([router] worker_model in .keel/config.toml)"),
+        (vec!["spawn", "n", wt, "scripts/router-worker.sh", "opus"], "file must be a .md under"),
+    ] {
+        let (ok, out) = l.run(&args);
+        assert!(!ok && out.contains(why), "{args:?} not refused for {why}: {out}");
+    }
+    std::os::unix::fs::symlink(l.main.join(".router/briefs/b.md"), l.main.join(".router/briefs/s.md")).unwrap();
+    let (ok, out) = l.run(&["spawn", "n", wt, ".router/briefs/s.md", "opus"]);
+    assert!(!ok && out.contains("symlinks refused"), "{out}");
+
+    let (ok, out) = l.run(&["spawn", "n", wt, brief, "opus"]);
+    assert!(ok && out.starts_with("RUNNING"), "{out}");
+    let copy = field(&out, "brief=").to_string();
+    assert!(copy.starts_with(wt) && std::fs::read_to_string(&copy).unwrap() == "do the thing\n", "{out}");
+
+    // a second run under a live name is refused
+    let (ok, out) = l.run(&["spawn", "n", wt2, brief, "opus"]);
+    assert!(!ok && out.contains("still running"), "{out}");
+    l.stop("n");
+
+    // any listed session holds its name, whatever its directory or kind: SendMessage addresses by name
+    let elsewhere = serde_json::json!({"id": "e1", "sessionId": "e1", "name": "n", "cwd": "/elsewhere", "kind": "interactive", "status": "busy"});
+    l.set_sessions(&[elsewhere]);
+    let (ok, out) = l.run(&["spawn", "n", wt, brief, "opus"]);
+    assert!(!ok && out.contains("still running"), "{out}");
+    l.set_sessions(&[]);
+
+    // E-SEED2.W7 (DEC-39): the policy is [router] in .keel/config.toml as committed at HEAD; anything
+    // the launcher's narrow reader does not accept refuses the run and starts nothing
+    let ok_policy = "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n";
+    let mut policy_refusals = vec![(None, "absent".to_string())];
+    for (bad, what) in [
+        ("code_paths = [\"src/\"]\n", "no [router]"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nplanner_effort = \"high\"\n", "missing worker_default_effort"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\n", "missing planner_effort"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"max\"\nplanner_effort = \"high\"\n", "default not in list"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"max\"\n", "planner not in list"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"ultracode\"]\nworker_default_effort = \"low\"\nplanner_effort = \"low\"\n", "unknown level"),
+        ("[router]\nworker_model = opus\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n", "unquoted"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\" \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n", "list without comma"),
+        (&format!("{ok_policy}worker_model = \"opus\"\n"), "repeated key"),
+        (&format!("{ok_policy}worker_extra = \"x\"\n"), "unknown key"),
+        (
+            "[router]\nworker_model = \"opus\"\n[other]\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n",
+            "key outside the section",
+        ),
+        (
+            "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\n[other]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n",
+            "key after another section",
+        ),
+        (&ok_policy.replace('\n', "\r\n"), "CRLF"),
+        (&ok_policy.replace("worker_model = ", "worker_model\t=\t"), "tabs around ="),
+        (&ok_policy.replace("\"opus\"", "'opus'"), "single quotes"),
+        ("[router]\nworker_model = \"opus\"\nworker_efforts = []\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n", "empty array"),
+        (&ok_policy.replace("\"high\"]", "\"high\",]"), "trailing comma"),
+        (&ok_policy.replace("[\"low\", \"high\"]", "[\n  \"low\",\n  \"high\",\n]"), "multi-line array"),
+        (&format!("{ok_policy}[router.x]\ny = 1\n"), "[router.x]"),
+        (&format!("{ok_policy}[[router]]\n"), "[[router]]"),
+        (&format!("{ok_policy}[ router ]\n"), "spaced header"),
+        (&format!("{ok_policy}[\"router\"]\n"), "quoted header"),
+        (&format!("  {ok_policy}"), "indented header"),
+        (&format!("{ok_policy}  [router]\n"), "indented second header"),
+        (&format!("{ok_policy}[router]\n"), "duplicate section"),
+        (
+            "[router]\nworker_model = \"opus\"\n[review]\nx = 1\n[router]\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n",
+            "split section",
+        ),
+        (&ok_policy.replace("[router]\n", "[router]\t\n"), "trailing tab on header"),
+        (&ok_policy.replace("[router]\n", "[router] \n"), "trailing space on header"),
+        (&ok_policy.replace("\"opus\"", "\"--dangerously-skip-permissions\""), "model starting with -"),
+        (&ok_policy.replace("\"opus\"", "\"4opus\""), "model starting with a digit"),
+        (&ok_policy.replace("worker_default_effort = \"low\"", "worker_default_effort = \"-low\""), "effort starting with -"),
+        ("[router]\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n", "missing worker_model"),
+        (&ok_policy.replace("[router]\n", "[router]# c\n"), "no space before the header's comment"),
+        (&format!("{ok_policy}\t[router]\n"), "tab-indented second header"),
+        (&format!("{ok_policy}[\trouter]\n"), "tab inside a second header"),
+        (&format!("{ok_policy}[router\t]\n"), "tab before a second header's ]"),
+        (&ok_policy.replace("worker_model", "  worker_model"), "indented worker_model"),
+        (&ok_policy.replace("worker_default_effort", "  worker_default_effort"), "indented worker_default_effort"),
+        (&ok_policy.replace("worker_efforts", "  worker_efforts"), "indented worker_efforts"),
+        (&ok_policy.replace("planner_effort", "  planner_effort"), "indented planner_effort"),
+        (&ok_policy.replace("\"opus\"", "\"opus\" x"), "junk after worker_model"),
+        (&ok_policy.replace("= \"low\"\n", "= \"low\" x\n"), "junk after worker_default_effort"),
+        (&ok_policy.replace("planner_effort = \"high\"\n", "planner_effort = \"high\" x\n"), "junk after planner_effort"),
+        (&ok_policy.replace("\"high\"]", "\"high\"] x"), "junk after worker_efforts"),
+        (&ok_policy.replace("worker_model = ", "worker_model  =  "), "two spaces around = (model)"),
+        (&ok_policy.replace("worker_default_effort = ", "worker_default_effort  =  "), "two spaces around = (default)"),
+        (&ok_policy.replace("planner_effort = ", "planner_effort  =  "), "two spaces around = (planner)"),
+        (&ok_policy.replace("worker_efforts = ", "worker_efforts  =  "), "two spaces around = (efforts)"),
+        (&ok_policy.replace("worker_efforts = ", "worker_efforts= "), "no space before = (efforts)"),
+        (&format!("{ok_policy}worker_default_effort = \"low\"\n"), "repeated worker_default_effort"),
+        (&format!("{ok_policy}planner_effort = \"high\"\n"), "repeated planner_effort"),
+        (&format!("{ok_policy}worker_efforts = [\"low\", \"high\"]\n"), "repeated worker_efforts"),
+        (&ok_policy.replace("\"opus\"", "\"opus x\""), "model with a space"),
+        (&ok_policy.replace("\"opus\"", "\"opUs\""), "model with a capital"),
+        (&ok_policy.replace("= \"low\"\n", "= \"low high\"\n"), "default with a space"),
+        (&ok_policy.replace("[\"low\", \"high\"]", "[\"low high\"]"), "list entry with a space"),
+        (&ok_policy.replace("\"high\"]", "\"high low\"]"), "later list entry with a space"),
+        (&ok_policy.replace("\"low\", \"high\"", "\"low\",  \"high\""), "two spaces after a comma"),
+        (&ok_policy.replace("\"high\"]", "\"below\"]"), "level word below"),
+        (&ok_policy.replace("\"high\"]", "\"highest\"]"), "level word highest"),
+    ] {
+        policy_refusals.push((Some(bad.to_string()), what.to_string()));
+    }
+    for (config, what) in policy_refusals {
+        l.commit_config(config.as_deref());
+        let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus"]);
+        assert!(
+            !ok && out
+                .contains("no worker policy: [router] worker_model / worker_efforts / worker_default_effort / planner_effort in .keel/config.toml at HEAD of"),
+            "{what}: {out}"
+        );
+        assert_eq!(l.starts("q"), 0, "{what}: started a worker");
+    }
+
+    // an uncommitted edit, even staged, cannot widen the committed policy
+    l.commit_config(Some("[router]   # comment\nworker_model = \"opus\"  # trailing\n\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n[next]\nx = 1\n"));
+    std::fs::write(
+        l.main.join(".keel/config.toml"),
+        "[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"max\"]\nworker_default_effort = \"max\"\nplanner_effort = \"max\"\n",
+    )
+    .unwrap();
+    git(&l.main, &["add", ".keel"]);
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet"]);
+    assert!(!ok && out.contains("model must be opus"), "{out}");
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus", "--effort", "max"]);
+    assert!(!ok && out.contains("effort must be one of: low high"), "{out}");
+
+    // the launcher enforces whatever the committed policy says; it hardcodes no model
+    l.commit_config(Some("[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"high\"]\nworker_default_effort = \"high\"\nplanner_effort = \"high\"\n"));
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus"]);
+    assert!(!ok && out.contains("model must be sonnet ([router] worker_model"), "{out}");
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet"]);
+    assert!(ok && out.contains(" effort=high "), "{out}");
+    l.stop("q");
+
+    // the accepted efforts are the committed list, not a built-in one: narrowed, low is refused;
+    // widened, max is accepted
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet", "--effort", "low"]);
+    assert!(!ok && out.contains("effort must be one of: high ("), "{out}");
+    l.commit_config(Some(
+        "[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"high\", \"max\"]\nworker_default_effort = \"high\"\nplanner_effort = \"high\"\n",
+    ));
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet", "--effort", "max"]);
+    assert!(ok && out.contains(" effort=max "), "{out}");
+    l.stop("q");
+    assert_eq!(option(&worker_argv(&l.state, "q"), "--effort"), "max");
+
+    // the worker's default is worker_default_effort, and a planner's is planner_effort, neither the
+    // list's first entry, read from HEAD on a branch other than main
+    git(&l.main, &["checkout", "-qb", "router"]);
+    l.commit_config(Some(
+        "[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"high\", \"low\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n",
+    ));
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet"]);
+    assert!(ok && out.contains(" effort=low "), "{out}");
+    l.stop("q");
+    assert_eq!(option(&worker_argv(&l.state, "q"), "--effort"), "low");
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet", "--role", "planner"]);
+    assert!(ok && out.contains(" effort=high "), "{out}");
+    l.stop("q");
+    assert_eq!(option(&worker_argv(&l.state, "q"), "--effort"), "high");
+
+    // every level word is accepted when committed: low and xhigh, as the default and as --effort (review r5 V1)
+    l.commit_config(Some(
+        "[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"low\", \"xhigh\"]\nworker_default_effort = \"low\"\nplanner_effort = \"xhigh\"\n",
+    ));
+    for (extra, effort) in [(vec![], "low"), (vec!["--effort", "xhigh"], "xhigh")] {
+        let mut args = vec!["spawn", "q", wt, brief, "sonnet"];
+        args.extend(&extra);
+        let (ok, out) = l.run(&args);
+        assert!(ok && out.contains(&format!(" effort={effort} ")), "{out}");
+        l.stop("q");
+        assert_eq!(option(&worker_argv(&l.state, "q"), "--effort"), effort);
+    }
+
+    // the reader's accepted edges in one policy: a tab before the header's comment, a dotted and
+    // hyphenated model, trailing blanks after a value, a three-entry list, and indented or similarly
+    // named headers that end the section
+    l.commit_config(Some("[router]\t# c\nworker_model = \"opus-4.5\" \t\nworker_efforts = [\"low\", \"medium\", \"xhigh\"]\nworker_default_effort = \"low\"\nplanner_effort = \"medium\"\n\t[next]\nx = 1\n  [routers]\ny = 2\n"));
+    for effort in ["low", "medium", "xhigh"] {
+        let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus-4.5", "--effort", effort]);
+        assert!(ok && out.contains(&format!(" effort={effort} ")), "{out}");
+        l.stop("q");
+    }
+    // an effort matches a whole list entry, never part of one
+    for part in ["med", "igh", "low medium"] {
+        let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus-4.5", "--effort", part]);
+        assert!(!ok && out.contains("effort must be one of: low medium xhigh ("), "{part}: {out}");
+    }
+}
+
+/// DEC-39 (amended by E-WSANDBOX.W9, owner ruling 2026-11-26): one effort policy, a worker low and a
+/// planner high, held in `[router]` and enforced by the launcher.
+/// E-WMODE.W1 (DEC-37 amended): Keel's workers start in auto mode, and project-router says so.
+#[test]
+fn committed_worker_policy_is_low_for_a_worker_and_high_for_a_planner_in_auto_mode() {
+    let config = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
+    let section: Vec<&str> =
+        config.lines().skip_while(|l| !l.starts_with("[router]")).skip(1).take_while(|l| !l.starts_with('[')).filter(|l| !l.trim().is_empty()).collect();
+    assert_eq!(
+        section,
+        [
+            "worker_model = \"opus\"",
+            "worker_efforts = [\"low\", \"high\"]",
+            "worker_default_effort = \"low\"",
+            "planner_effort = \"high\"",
+            "worker_permission_mode = \"auto\"",
+            "watchdog_model = \"haiku\"",
+            "reuse_max_context_cold = 200000",
+            "reuse_max_context_warm = 400000"
+        ]
+    );
+    let project_router = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
+    assert!(project_router.contains("`worker_permission_mode = \"auto\"`"), "project-router does not state the committed worker mode");
+}
+
+/// E-ROUTERFIX.W1: workers were refused cargo/keel, and the launcher hardcoded acceptEdits. The grant
+/// travels on the launcher's argv only; the mode is a validated per-run option. E-ROUTER3.W10: the
+/// worker is one `claude --bg` started in its worktree, with no print-mode, stream or budget flag.
+/// E-WMODE.W1: the mode with no option is the committed policy's (Keel's: auto).
+#[test]
+fn launcher_starts_a_worker_as_a_background_session_with_the_grant_and_a_validated_mode() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    let brief = ".router/briefs/b.md";
+    let mode_of = |name: &str| {
+        l.stop(name);
+        let a = worker_argv(&l.state, name);
+        option(&a, "--permission-mode")
+    };
+    let run_dir = |name: &str, kind: &str, file: &str| {
+        let runs = std::fs::read_dir(l.main.join(".router/runs")).unwrap();
+        let mut values: Vec<String> = runs
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                let f = p.file_name().unwrap().to_str().unwrap();
+                f.starts_with(&format!("{name}-")) && f.ends_with(&format!("-{kind}"))
+            })
+            .filter_map(|p| std::fs::read_to_string(p.join(file)).ok().map(|v| v.trim().to_string()))
+            .collect();
+        values.sort();
+        values
+    };
+    let run_dir_mode = |name: &str, kind: &str| run_dir(name, kind, "permission-mode");
+    let run_dir_effort = |name: &str, kind: &str| run_dir(name, kind, "effort");
+
+    for (i, (extra, why)) in [
+        (vec!["--permission-mode", "bypassPermissions"], "permission mode must be"),
+        (vec!["--permission-mode", "dontAsk"], "permission mode must be"),
+        (vec!["--permission-mode", "default"], "permission mode must be"),
+        (vec!["--permission-mode", ""], "permission mode must be"),
+        (vec!["--permission-mode"], "[--permission-mode plan|acceptEdits|auto]"),
+        (vec!["--bogus", "x"], "[--permission-mode plan|acceptEdits|auto]"),
+        (vec!["--permission-mode", "plan", "x"], "[--permission-mode plan|acceptEdits|auto]"),
+        (vec!["--effort", "medium"], "effort must be one of: low high ([router] worker_efforts in .keel/config.toml)"),
+        (vec!["--effort", "max"], "effort must be one of: low high"),
+        (vec!["--effort", "ultracode"], "effort must be one of: low high"),
+        (vec!["--effort", "medium high"], "effort must be one of: low high"),
+        (vec!["--effort", ""], "effort must be one of: low high"),
+        (vec!["--role", "bogus"], "role must be worker|planner"),
+        (vec!["--role", "planner", "--effort", "low"], "give --role or --effort, not both"),
+        (vec!["--effort"], "[--effort <level>]"),
+        (vec!["--role"], "[--role worker|planner"),
+        (vec!["--role", "worker", "--role", "planner"], "[--role worker|planner"),
+        (vec!["--effort", "high", "--effort", "high"], "[--effort <level>]"),
+        (vec!["--permission-mode", "plan", "--permission-mode", "plan"], "[--effort <level>]"),
+        (vec!["--permission-mode", "plan", "--effort"], "[--effort <level>]"),
+        (vec!["--effort", "high", "--permission-mode", "plan", "x", "y"], "[--effort <level>]"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let name = format!("r{i}");
+        let mut args = vec!["spawn", &name, wt, brief, "opus"];
+        args.extend(&extra);
+        let (ok, out) = l.run(&args);
+        assert!(!ok && out.contains(why), "{extra:?} not refused for {why}: {out}");
+        assert_eq!(l.starts(&name), 0, "{extra:?} started a worker");
+    }
+
+    // E-WMODE.W1: with no option the mode is the committed policy's (the fixture copies Keel's: auto)
+    let (ok, out) = l.run(&["spawn", "d", wt, brief, "opus"]);
+    assert!(ok && out.contains("permission-mode=auto"), "{out}");
+    let (dir, _) = calls(&l.state).into_iter().rfind(|(_, a)| a[0] == "--bg").unwrap();
+    assert_eq!(dir, wt, "the worker runs in its worktree");
+    assert!(field(&out, "brief=").starts_with(wt) && worker_argv(&l.state, "d").last().unwrap().contains(field(&out, "brief=")), "{out}");
+    let (ok, out) = l.run(&["spawn", "p", wt, brief, "opus", "--permission-mode", "plan"]);
+    assert!(ok && out.contains("permission-mode=plan"), "{out}");
+
+    assert_eq!(mode_of("d"), "auto");
+    assert_eq!(mode_of("p"), "plan");
+    assert_eq!(run_dir_mode("d", "spawn"), ["auto"]);
+    assert_eq!(run_dir_mode("p", "spawn"), ["plan"]);
+
+    // E-SEED2.W7, E-WSANDBOX.W9: a worker takes the policy's low default, a planner its high, and an
+    // explicit effort the level it names; each lands on the RUNNING line, in the run dir and after
+    // --model on the argv
+    let effort_of = |name: &str| {
+        l.stop(name);
+        let a = worker_argv(&l.state, name);
+        assert_eq!(option(&a, "--model"), "opus");
+        (option(&a, "--effort"), option(&a, "--permission-mode"))
+    };
+    for (name, extra, effort, mode) in [
+        ("e1", vec![], "low", "auto"),
+        ("e2", vec!["--effort", "high"], "high", "auto"),
+        ("e3", vec!["--effort", "high", "--permission-mode", "plan"], "high", "plan"),
+        ("e4", vec!["--permission-mode", "plan", "--effort", "high"], "high", "plan"),
+        ("e5", vec!["--role", "planner"], "high", "auto"),
+        ("e6", vec!["--role", "worker"], "low", "auto"),
+        ("e7", vec!["--role", "planner", "--permission-mode", "plan"], "high", "plan"),
+    ] {
+        let mut args = vec!["spawn", name, wt, brief, "opus"];
+        args.extend(&extra);
+        let (ok, out) = l.run(&args);
+        assert!(ok && out.contains(&format!(" permission-mode={mode} effort={effort} ")), "{extra:?}: {out}");
+        assert_eq!(effort_of(name), (effort.to_string(), mode.to_string()), "{extra:?}");
+        assert_eq!(run_dir_effort(name, "spawn"), [effort], "{extra:?}");
+    }
+
+    // router side: the guard admits the option on the launcher shape, and the grant never reaches it
+    assert_eq!(bash("scripts/router-worker.sh spawn n /w .router/briefs/n.md opus --permission-mode plan"), None);
+    assert_eq!(bash("scripts/router-worker.sh spawn n /w .router/briefs/n.md opus --effort high --permission-mode plan"), None);
+    assert_eq!(bash("scripts/router-worker.sh spawn n /w .router/briefs/n.md opus --role planner"), None);
+    for c in WORKER_GRANTS {
+        assert!(bash(&format!("{c} x")).is_some(), "router may run {c}");
+    }
+}
+
+/// The worker policy with no `worker_permission_mode` line.
+const MODELESS_POLICY: &str =
+    "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n";
+
+/// Spawn `name` with `extra`, expecting a start, and return its mode as the worker's argv, the
+/// RUNNING line and the run dir all carry it. No stop: every call takes a fresh name, and the launcher
+/// refuses only a second session under one name (E-CHECKFAST.W4, D).
+fn spawned_mode(l: &Launcher, name: &str, extra: &[&str]) -> String {
+    let mut args = vec!["spawn", name, l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"];
+    args.extend(extra);
+    let (ok, out) = l.run(&args);
+    assert!(ok, "{extra:?}: {out}");
+    let mode = option(&worker_argv(&l.state, name), "--permission-mode");
+    assert!(out.contains(&format!(" permission-mode={mode} effort=")), "{extra:?}: {out}");
+    assert_eq!(std::fs::read_to_string(run_dir(l, name).join("permission-mode")).unwrap(), format!("{mode}\n"));
+    mode
+}
+
+/// E-WMODE.W1 (DEC-37 amended): a worker starts in `[router] worker_permission_mode` as committed at
+/// the router checkout's HEAD, acceptEdits when the key is absent; `--permission-mode` only narrows
+/// it (plan < acceptEdits < auto).
+#[test]
+fn worker_permission_mode_comes_from_the_committed_policy() {
+    let l = launcher();
+    let mut n = 0;
+    let mut next = || {
+        n += 1;
+        format!("m{n}")
+    };
+    for (line, mode) in [
+        ("", "acceptEdits"),
+        ("worker_permission_mode = \"acceptEdits\"\n", "acceptEdits"),
+        ("worker_permission_mode = \"auto\"\n", "auto"),
+        ("worker_permission_mode = \"plan\"\n", "plan"),
+        ("worker_permission_mode = \"auto\"  # Keel's\n", "auto"),
+        ("worker_permission_mode = \"auto\"\nwatchdog_model = \"haiku\"\n", "auto"),
+    ] {
+        l.commit_config(Some(&format!("{MODELESS_POLICY}{line}")));
+        assert_eq!(spawned_mode(&l, &next(), &[]), mode, "{line:?}");
+    }
+    // the key may come first in the section
+    l.commit_config(Some(&MODELESS_POLICY.replace("[router]\n", "[router]\nworker_permission_mode = \"plan\"\n")));
+    assert_eq!(spawned_mode(&l, &next(), &[]), "plan");
+
+    // an option narrows the policy's mode, one step (auto to acceptEdits) or two (auto to plan), and
+    // may repeat it; one of them after another option (E-CHECKFAST.W4, D; the epic review round 1 put
+    // the one step back; the refusals are in the next test)
+    for (policy, extra) in [
+        ("auto", vec!["--effort", "high", "--permission-mode", "plan"]),
+        ("acceptEdits", vec!["--permission-mode", "acceptEdits"]),
+        ("auto", vec!["--permission-mode", "acceptEdits"]),
+        ("plan", vec!["--permission-mode", "plan"]),
+    ] {
+        l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"{policy}\"\n")));
+        let m = *extra.last().unwrap();
+        assert_eq!(spawned_mode(&l, &next(), &extra), m, "{policy} asked {m}");
+    }
+    // with no key, acceptEdits is the policy an option narrows
+    l.commit_config(Some(MODELESS_POLICY));
+    assert_eq!(spawned_mode(&l, &next(), &["--permission-mode", "plan"]), "plan");
+
+    // an uncommitted edit, even staged, cannot widen the committed mode
+    l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"acceptEdits\"\n")));
+    std::fs::write(l.main.join(".keel/config.toml"), format!("{MODELESS_POLICY}worker_permission_mode = \"auto\"\n")).unwrap();
+    git(&l.main, &["add", ".keel"]);
+    assert_eq!(spawned_mode(&l, &next(), &[]), "acceptEdits");
+    let (ok, out) = l.run(&["spawn", "w", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus", "--permission-mode", "auto"]);
+    assert!(!ok && out.contains("permission mode auto is wider than the policy's acceptEdits"), "{out}");
+}
+
+/// E-WMODE.W1: a mode outside plan|acceptEdits|auto, committed or asked for, and an asked mode wider
+/// than the committed one are refused before anything starts: no session, no run dir, no brief copy.
+#[test]
+fn a_permission_mode_outside_the_accepted_set_or_wider_than_the_policy_is_refused_before_any_start() {
+    let l = launcher();
+    let mut n = 0;
+    let mut refused = |extra: &[&str], why: &str| {
+        n += 1;
+        let name = format!("x{n}");
+        let mut args = vec!["spawn", &name, l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"];
+        args.extend(extra);
+        let (ok, out) = l.run(&args);
+        assert!(!ok && out.contains(why), "{extra:?} not refused for {why:?}: {out}");
+        assert_eq!(l.starts(&name), 0, "{extra:?} started a worker");
+        let runs = std::fs::read_dir(l.main.join(".router/runs")).map(|d| d.count()).unwrap_or(0);
+        assert_eq!(runs, 0, "{extra:?} left a run dir or a lock");
+        assert!(brief_copies(&l.wt).is_empty(), "{extra:?} left a brief copy");
+    };
+    let set = "worker_permission_mode must be one of: plan acceptEdits auto ([router] in .keel/config.toml)";
+    let malformed = "no worker policy: [router]";
+
+    // a well-formed committed value outside the set: refused by name, whatever the option asks
+    for bad in ["bypassPermissions", "dontAsk", "default", "Auto", "acceptedits", "AcceptEdits", "planning"] {
+        l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"{bad}\"\n")));
+        refused(&[], set);
+        refused(&["--permission-mode", "plan"], set);
+    }
+    // a malformed line fails the whole policy, as any other [router] line does
+    for bad in [
+        "worker_permission_mode = auto",
+        "worker_permission_mode = [\"auto\"]",
+        "worker_permission_mode = \"auto\" x",
+        "worker_permission_mode = \"\"",
+        "worker_permission_mode = \"auto-x\"",
+        "worker_permission_mode = \"accept edits\"",
+        "worker_permission_mode = \"--dangerously-skip-permissions\"",
+        "worker_permission_mode=\"auto\"",
+        "  worker_permission_mode = \"auto\"",
+        "worker_permission_mode = 'auto'",
+        "worker_permission_mode = \"auto\"\nworker_permission_mode = \"auto\"",
+        "worker_permission_mode = \"plan\"\nworker_permission_mode = \"auto\"",
+    ] {
+        l.commit_config(Some(&format!("{MODELESS_POLICY}{bad}\n")));
+        refused(&[], malformed);
+    }
+    // the key outside [router] is not the policy's: a later section's line is refused like any key there
+    l.commit_config(Some(&format!("{MODELESS_POLICY}[other]\nworker_permission_mode = \"auto\"\n")));
+    let (ok, out) = l.run(&["spawn", "o", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus", "--permission-mode", "auto"]);
+    assert!(!ok && out.contains("permission mode auto is wider than the policy's acceptEdits"), "{out}");
+
+    // an asked mode outside the set, under the widest policy
+    l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"auto\"\n")));
+    for bad in ["bypassPermissions", "dontAsk", "default", "Auto", "", "auto plan"] {
+        refused(&["--permission-mode", bad], "permission mode must be plan|acceptEdits|auto");
+    }
+    // an asked mode wider than the committed one
+    for (policy, wider) in [("acceptEdits", vec!["auto"]), ("plan", vec!["acceptEdits", "auto"])] {
+        l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"{policy}\"\n")));
+        for m in wider {
+            refused(
+                &["--permission-mode", m],
+                &format!("permission mode {m} is wider than the policy's {policy} ([router] worker_permission_mode in .keel/config.toml)"),
+            );
+        }
+    }
+    l.commit_config(Some(MODELESS_POLICY));
+    refused(&["--permission-mode", "auto"], "permission mode auto is wider than the policy's acceptEdits");
+}
+
+/// E-ROUTER3.W10: a start the CLI refuses (an untrusted worktree: "Workspace not trusted") or one that
+/// never shows in the session list is DEAD, with the CLI's own text, and exits 1.
+#[test]
+fn a_start_the_cli_refuses_is_reported_dead_with_its_reason() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    let why = "Workspace not trusted. Run `claude` in the worktree once and accept the trust prompt, then retry.";
+    std::fs::write(l.state.join("refuse"), format!("{why}\n")).unwrap();
+    let (ok, out) = l.run(&["spawn", "n", wt, ".router/briefs/b.md", "opus"]);
+    assert!(!ok && out.starts_with("DEAD name=n exit=1 snapshot=") && out.contains(why), "{out}");
+    std::fs::remove_file(l.state.join("refuse")).unwrap();
+
+    // E-ROUTER3.W10 review r1 B1: a session list the CLI fails to give is no list, never "no sessions":
+    // spawn must not take the name as free, nor stop report the worker gone
+    std::fs::write(l.state.join("agents-ok"), "0").unwrap();
+    let started = l.starts("n");
+    for args in [vec!["spawn", "n", wt, ".router/briefs/b.md", "opus"], vec!["stop", "n"]] {
+        let (ok, out) = l.run(&args);
+        assert!(!ok && out.contains("cannot list sessions (claude agents --json)"), "{args:?}: {out}");
+    }
+    assert_eq!(l.starts("n"), started, "a failed listing started a worker");
+
+    // review r2: a listing that fails once the session has started reports it as possibly running,
+    // with its snapshot, never as refused before any start
+    std::fs::write(l.state.join("agents-ok"), "1").unwrap();
+    let (ok, out) = l.run(&["spawn", "n", wt, ".router/briefs/b.md", "opus"]);
+    assert!(!ok && out.starts_with("UNLISTED name=n exit=0 snapshot=") && out.contains("backgrounded") && out.contains("the session may be running"), "{out}");
+    std::fs::remove_file(l.state.join("agents-ok")).unwrap();
+    assert!(l.sessions().iter().any(|r| r["name"] == "n"), "the stub did start it");
+    l.set_sessions(&[]);
+
+    // listed never: the launcher's polls run through an instant `sleep`
+    std::fs::write(l.state.join("unlisted"), "").unwrap();
+    let path = l.fast_path();
+    let (ok, out) = l.run_env(&["spawn", "n", wt, ".router/briefs/b.md", "opus"], &[("PATH", &path)]);
+    assert!(!ok && out.starts_with("DEAD name=n exit=0 ") && out.contains("backgrounded"), "{out}");
+}
+
+/// E-ROUTER3.W10: `stop` closes the named idle worker of this repository by its id, `claude stop` then
+/// `claude rm`, and refuses everything else before calling the CLI: a busy worker (stopping cuts its
+/// turn), an unlisted name, a session outside this repository's worktrees, an interactive session, an
+/// ambiguous name.
+#[test]
+fn stop_stops_then_removes_this_repositorys_idle_worker_by_id() {
+    let l = launcher();
+    let brief = ".router/briefs/b.md";
+    assert!(l.run(&["spawn", "a", l.wt.to_str().unwrap(), brief, "opus"]).0);
+    assert!(l.run(&["spawn", "b", l.wt2.to_str().unwrap(), brief, "opus"]).0);
+    let mut rows = l.sessions();
+    let id = |n: &str| rows.iter().find(|r| r["name"] == n).unwrap()["id"].as_str().unwrap().to_string();
+    let (a, b) = (id("a"), id("b"));
+    rows.iter_mut().find(|r| r["name"] == "b").unwrap()["status"] = "busy".into();
+    let wt = l.wt.to_str().unwrap();
+    rows.push(serde_json::json!({"id": "c0", "sessionId": "c0-x", "name": "c", "cwd": "/elsewhere", "kind": "background", "status": "idle"}));
+    rows.push(serde_json::json!({"id": "d0", "sessionId": "d0-x", "name": "d", "cwd": wt, "kind": "interactive", "status": "idle"}));
+    rows.push(serde_json::json!({"id": "e0", "sessionId": "e0-x", "name": "e", "cwd": wt, "kind": "background", "status": "idle"}));
+    rows.push(serde_json::json!({"id": "e1", "sessionId": "e1-x", "name": "e", "cwd": wt, "kind": "background", "status": "idle"}));
+    l.set_sessions(&rows);
+    let before = calls(&l.state).len();
+    let path = l.fast_path();
+    for (name, why) in [
+        (
+            "b",
+            "stop b refused: worker b is still busy (quiet ?m): stopping it would cut its turn; override after the checks below, or ask the owner".to_string(),
+        ),
+        ("z", "worker z is not running".to_string()),
+        ("c", "c runs outside this repository's worktrees (/elsewhere)".to_string()),
+        ("d", "d is not a background session".to_string()),
+        ("e", "more than one session is named e".to_string()),
+    ] {
+        let (ok, out) = l.run_env(&["stop", name], &[("PATH", &path)]);
+        assert!(!ok && out.contains(&why), "{name}: {out}");
+    }
+    assert!(calls(&l.state)[before..].iter().all(|(_, c)| c[0] == "agents"), "a refused stop called the CLI");
+
+    let (ok, out) = l.run(&["stop", "a"]);
+    assert!(ok, "{out}");
+    let sid = rows.iter().find(|r| r["name"] == "a").unwrap()["sessionId"].as_str().unwrap().to_string();
+    assert_eq!(out, format!("STOPPED name=a id={a} session={sid}\n"));
+    let tail: Vec<Vec<String>> = calls(&l.state).into_iter().map(|(_, c)| c).filter(|c| c[0] != "agents").collect();
+    assert_eq!(tail[tail.len() - 2..], [vec!["stop".to_string(), a.clone()], vec!["rm".to_string(), a]]);
+    assert!(l.sessions().iter().all(|r| r["name"] != "a") && l.sessions().iter().any(|r| r["name"] == "b"));
+
+    // review r2: Claude Code lists a blocked session (rate-limited, or waiting on its user) with a
+    // state and no status. E-WSANDBOX.W7 C9 (owner, 2026-11-28): such a dead worker is stopped and
+    // removed at once, without the busy wait, and its STOPPED line names the state; busy stays the owner's
+    let mut more = rows.clone();
+    more.push(serde_json::json!({"id": "f0", "sessionId": "f0-x", "name": "f", "cwd": wt, "kind": "background", "state": "blocked"}));
+    more.push(serde_json::json!({"id": "g0", "sessionId": "g0-x", "name": "g", "cwd": wt, "kind": "background", "status": "waiting", "waitingFor": "permission prompt", "state": "blocked"}));
+    l.set_sessions(&more);
+    for (name, state, id) in [("f", "blocked", "f0"), ("g", "waiting", "g0")] {
+        let n0 = calls(&l.state).len();
+        let (ok, out) = l.run_env(&["stop", name], &[("PATH", &path)]);
+        assert!(ok && out.starts_with(&format!("STOPPED name={name} id={id} session={id}-x state={state}")), "{name}: {out}");
+        let new: Vec<Vec<String>> = calls(&l.state)[n0..].iter().map(|(_, c)| c.clone()).collect();
+        assert_eq!(new.iter().filter(|c| c[0] == "agents").count(), 1, "{name}: stop waited on a session that is not busy");
+        assert_eq!(
+            new.iter().filter(|c| c[0] != "agents").cloned().collect::<Vec<_>>(),
+            [vec!["stop".to_string(), id.into()], vec!["rm".to_string(), id.into()]],
+            "{name}"
+        );
+    }
+    // E-ROUTER3.W5 (W8 result): a finished review worker listed idle with state blocked is stopped
+    more.push(serde_json::json!({"id": "h0", "sessionId": "h0-x", "name": "h", "cwd": wt, "kind": "background", "status": "idle", "state": "blocked"}));
+    l.set_sessions(&more);
+    let (ok, out) = l.run_env(&["stop", "h"], &[("PATH", &path)]);
+    assert!(ok && out.starts_with("STOPPED name=h id=h0 "), "{out}");
+    let tail: Vec<Vec<String>> = calls(&l.state).into_iter().map(|(_, c)| c).filter(|c| c[0] != "agents").collect();
+    assert_eq!(tail[tail.len() - 2..], [vec!["stop".to_string(), "h0".into()], vec!["rm".to_string(), "h0".into()]]);
+    l.set_sessions(&rows);
+
+    // review r2: the busy wait follows the worker's id, never another session that takes its name,
+    // and a listing that fails inside the wait stops it
+    std::fs::write(l.state.join("swap"), "").unwrap();
+    let (ok, out) = l.run_env(&["stop", "b"], &[("PATH", &path)]);
+    assert!(!ok && out.contains("worker b left the session list while busy; nothing to stop"), "{out}");
+    assert!(calls(&l.state).iter().all(|(_, c)| c[0] != "stop" || c[1] != "new0"), "stop closed the session that took the name");
+    std::fs::remove_file(l.state.join("swap")).unwrap();
+    l.set_sessions(&rows);
+    std::fs::write(l.state.join("agents-ok"), "1").unwrap();
+    let (ok, out) = l.run_env(&["stop", "b"], &[("PATH", &path)]);
+    assert!(!ok && out.contains("cannot list sessions (claude agents --json)"), "{out}");
+    std::fs::remove_file(l.state.join("agents-ok")).unwrap();
+
+    // review r1 I1: a busy worker whose session ends while stop waits is gone, said at once, not after 30s
+    std::fs::write(l.state.join("vanish"), "").unwrap();
+    let n0 = calls(&l.state).len();
+    let (ok, out) = l.run_env(&["stop", "b"], &[("PATH", &path)]);
+    assert!(!ok && out.contains("worker b left the session list while busy; nothing to stop"), "{out}");
+    assert_eq!(calls(&l.state).len() - n0, 2, "stop kept polling a gone session");
+    std::fs::remove_file(l.state.join("vanish")).unwrap();
+    l.set_sessions(&rows);
+
+    // live run 2026-11-11: a worker's report arrives while its turn is still ending, so the router's
+    // stop right after it finds the worker busy; stop waits (bounded) for the turn to end
+    std::fs::write(l.state.join("settle"), "").unwrap();
+    let (ok, out) = l.run_env(&["stop", "b"], &[("PATH", &path)]);
+    assert!(ok && out.starts_with(&format!("STOPPED name=b id={b} ")), "{out}");
+}
+
+/// E-ROUTER3.W10 (owner ruling 2026-11-11): `wait` and `send` are gone, with every file under
+/// .router/out: a spawn and a stop leave only the brief and its run dir. E-ROUTER3.W8 (owner ruling
+/// 2026-11-11, probe P3 i): the old `resume <name> <sid> <worktree> <brief>` is gone. E-WSANDBOX.W5:
+/// `resume <name>` and `status [<name>]` are modes again, taking nothing but a name.
+#[test]
+fn launcher_has_only_its_modes_and_writes_no_out_dir() {
+    let l = launcher();
+    for args in [vec!["wait", "n"], vec!["send", "n", ".router/briefs/b.md"], vec!["brief", "n", ".router/briefs/b.md"]] {
+        let o = l.cmd(&args, &[]).output().unwrap();
+        assert_eq!(o.status.code(), Some(2), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("spawn|stop|resume|status|prune|worktree|watchdog"), "{args:?}: {o:?}");
+    }
+    let o = l.cmd(&["resume", "n", "0b8a4f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b", l.wt.to_str().unwrap(), ".router/briefs/b.md"], &[]).output().unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("resume <name>"), "{o:?}");
+    assert_eq!(calls(&l.state).len(), 0, "an unknown mode called the CLI");
+    assert!(l.run(&["spawn", "n", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]).0);
+    l.stop("n");
+    let mut entries: Vec<String> = std::fs::read_dir(l.main.join(".router")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    entries.sort();
+    assert_eq!(entries, ["briefs", "runs"]);
+    assert_eq!(std::fs::read_dir(l.main.join(".router/runs")).unwrap().count(), 1);
+}
+
+/// Unit (E-TESTOPT.W5 round 2): the shim runs from a checkout whose path holds a quote, a space or a `$`.
+#[test]
+fn the_git_shim_runs_from_a_path_with_quotes_and_spaces() {
+    let d = TempDir::new().unwrap();
+    let dir = d.path().join("Bob's $HOME dir");
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = dir.join("gitconfig");
+    std::fs::write(&config, "[maintenance]\n\tauto = false\n").unwrap();
+    let real = String::from_utf8(common::cmd("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    let shim = dir.join("git");
+    std::fs::write(&shim, common::git_shim_script(real.trim(), config.to_str().unwrap())).unwrap();
+    let o = common::cmd("sh").arg(&shim).args(["config", "--global", "--list"]).env_remove("GIT_CONFIG_GLOBAL").output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "maintenance.auto=false\n", "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(common::sh_quote("it's"), "'it'\\''s'");
+}
+
+/// E-ROUTER3.W8 (DEC-46, points 6 and 7): a worker loads the project's and its worktree's local
+/// settings only and no MCP server (probe P1: the user source brought 42 allow entries, the user's
+/// plugins and the connectors); its prompt opens with the GIT_ check and asks every network command
+/// for a timeout (probe P3: a host outside the sandbox makes the call wait).
+#[test]
+fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    for (name, extra) in [("a", vec![]), ("p", vec!["--permission-mode", "plan"])] {
+        let mut args = vec!["spawn", name, wt, ".router/briefs/b.md", "opus"];
+        args.extend(&extra);
+        let (ok, out) = l.run(&args);
+        assert!(ok && out.contains(" branch=w snapshot="), "{out}");
+        let a = worker_argv(&l.state, name);
+        for once in ["--setting-sources", "--strict-mcp-config", "--settings"] {
+            assert_eq!(a.iter().filter(|x| *x == once).count(), 1, "{once} in {a:?}");
+        }
+        for no in ["--mcp-config", "--add-dir", "--resume", "--plugin-dir", "--dangerously-skip-permissions"] {
+            assert!(!a.iter().any(|x| x == no), "{no} in {a:?}");
+        }
+        let prompt = a.last().unwrap();
+        // the sandbox sets GIT_* of its own (proxy, safe.directory), so the check is where git
+        // resolves, not an empty environment (E-ROUTER3.W8 live run)
+        assert!(
+            prompt.contains(&format!("First action: git rev-parse --show-toplevel must print {} (", l.wt.canonicalize().unwrap().display()))
+                && prompt.contains("(if it prints anything else, report that and stop)")
+                && !prompt.contains("grep ^GIT_"),
+            "{prompt}"
+        );
+        assert!(prompt.contains("give every network command a timeout"), "{prompt}");
+    }
+}
+
+/// E-ROUTER3.W8 (DEC-46, point 4): the review runs in a fresh `--review` worker, the only one granted
+/// the cr note; it gets no edit tool, no `git add` and no `git commit`. Every other worker is denied
+/// the cr note.
+#[test]
+fn only_a_review_worker_is_granted_the_cr_note_and_it_gets_no_edit_tools() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    let brief = ".router/briefs/b.md";
+    for (i, extra) in
+        [vec!["--review", "--review"], vec!["--review", "yes"], vec!["--review=yes"], vec!["--review", "--effort", "high", "--review"]].into_iter().enumerate()
+    {
+        let name = format!("r{i}");
+        let mut args = vec!["spawn", name.as_str(), wt, brief, "opus"];
+        args.extend(&extra);
+        let (ok, out) = l.run(&args);
+        assert!(!ok && out.contains("[--review]"), "{extra:?}: {out}");
+        assert_eq!(l.starts(&name), 0, "{extra:?} started a worker");
+    }
+    let (ok, out) = l.run(&["spawn", "author", wt, brief, "opus"]);
+    assert!(ok, "{out}");
+    let (ok, out) = l.run(&["spawn", "reviewer", wt, brief, "opus", "--review", "--effort", "high"]);
+    assert!(ok, "{out}");
+    argv_of(&l.state, "author", false);
+    assert_eq!(option(&argv_of(&l.state, "reviewer", true), "--effort"), "high");
+    let review = |name: &str| std::fs::read_to_string(run_dir(&l, name).join("review")).unwrap();
+    assert_eq!((review("author"), review("reviewer")), ("no\n".to_string(), "yes\n".to_string()));
+}
+
+/// E-ROUTER3.W8 (DEC-46, point 12; probe P1: a `--bg` session takes the launching shell's
+/// environment, and a leaked GIT_DIR silenced the doc hooks). Run with GIT_* naming another
+/// repository, every mode acts on its own repository, that one stays byte-identical, and the CLI the
+/// launcher runs sees no GIT_* at all.
+#[test]
+fn launcher_ignores_inherited_git_variables() {
+    let l = launcher();
+    let other = l.main.parent().unwrap().join("other");
+    decoy(&other);
+    let before = decoy_state(&other);
+    let hostile = hostile_git_env(&other);
+    let env: Vec<(&str, &str)> = hostile.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let run = |args: &[&str]| {
+        let (ok, out) = l.run_env(args, &env);
+        assert!(ok, "{args:?}: {out}");
+        out
+    };
+    let wt = l.wt.to_str().unwrap();
+    let out = run(&["spawn", "n", wt, ".router/briefs/b.md", "opus"]);
+    assert!(out.contains(" branch=w ") && out.contains(&format!(" worktree={wt}")), "{out}");
+    let mut rows = l.sessions();
+    rows.push(router_row(&l));
+    l.set_sessions(&rows);
+    let out = run(&["watchdog", "facts", "r1"]);
+    assert!(out.contains("n: DONE · quiet ? · w · "), "{out}");
+    assert!(run(&["stop", "n"]).starts_with("STOPPED name=n "));
+    let p = format!("{}-E-X-w1-a", l.main.display());
+    assert!(run(&["worktree", "add", "wu/E-X/w1-a"]).starts_with(&format!("WORKTREE path={p} branch=wu/E-X/w1-a base=epic/E-X ")));
+    assert_eq!(run(&["worktree", "remove", "wu/E-X/w1-a"]), format!("REMOVED path={p} branch=wu/E-X/w1-a\n"));
+    assert_eq!(decoy_state(&other), before, "the other repository changed");
+    let seen = std::fs::read_to_string(l.state.join("git-env")).unwrap_or_default();
+    assert!(seen.is_empty(), "the CLI saw {seen}");
+    assert!(calls(&l.state).iter().any(|(_, a)| a[0] == "--bg"), "no session started");
+}
+
+/// E-ROUTER3.W8 (W3 absorbed, backlog R1): a worktree whose branch predates the worker persona would
+/// start a session without `--agent worker`'s file, which this repository's settings make a router.
+/// Refused before any run dir or brief copy exists; so is a detached worktree (DEC-46 point 15).
+#[test]
+fn spawn_refuses_a_worktree_without_the_worker_persona() {
+    let l = launcher();
+    std::fs::remove_file(l.wt.join(".claude/agents/worker.md")).unwrap();
+    let (ok, out) = l.run(&["spawn", "n", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(!ok, "{out}");
+    assert!(out.contains(&format!("no worker persona in {} (.claude/agents/worker.md): merge the base branch that carries it", l.wt.display())), "{out}");
+    git(&l.wt2, &["checkout", "-q", "--detach"]);
+    let (ok, out) = l.run(&["spawn", "n", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(!ok && out.contains("has a detached HEAD: a worker runs on a branch"), "{out}");
+    assert_eq!(l.starts("n"), 0);
+    assert!(!l.main.join(".router/runs").exists(), "a refused spawn left a run dir");
+    assert!(brief_copies(&l.wt).is_empty() && brief_copies(&l.wt2).is_empty());
+}
+
+/// E-ROUTER3.W8 (W3 absorbed, backlog R6 row 3): two launches of one name in the same second both
+/// passed the live check. The lock covers the live check and the start; no lock outlives a launch,
+/// whatever its outcome, and another name is not held up.
+#[test]
+fn a_name_whose_launch_is_in_progress_is_refused_and_no_lock_outlives_a_launch() {
+    let l = launcher();
+    let (wt, wt2, brief) = (l.wt.to_str().unwrap(), l.wt2.to_str().unwrap(), ".router/briefs/b.md");
+    let runs = l.main.join(".router/runs");
+    let lock = runs.join(".lock-n");
+    std::fs::create_dir_all(&lock).unwrap();
+    let (ok, out) = l.run(&["spawn", "n", wt, brief, "opus"]);
+    assert!(!ok && out.contains(&format!("a launch of n is in progress ({})", lock.display())), "{out}");
+    assert_eq!(l.starts("n"), 0);
+    assert!(lock.exists(), "a refused launch removed the lock it did not take");
+    let locks = || std::fs::read_dir(&runs).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_str().unwrap().starts_with(".lock-")).count();
+    // RUNNING, while n's launch holds its lock
+    let (ok, out) = l.run(&["spawn", "m", wt, brief, "opus"]);
+    assert!(ok && out.starts_with("RUNNING name=m "), "{out}");
+    std::fs::remove_dir(&lock).unwrap();
+    assert_eq!(locks(), 0, "RUNNING");
+    // refused inside the lock: the name is live
+    let (ok, out) = l.run(&["spawn", "m", wt2, brief, "opus"]);
+    assert!(!ok && out.contains("still running"), "{out}");
+    assert_eq!(locks(), 0, "refused");
+    // DEAD
+    std::fs::write(l.state.join("refuse"), "no\n").unwrap();
+    let (ok, out) = l.run(&["spawn", "d", wt, brief, "opus"]);
+    assert!(!ok && out.starts_with("DEAD name=d "), "{out}");
+    assert_eq!(locks(), 0, "DEAD");
+    std::fs::remove_file(l.state.join("refuse")).unwrap();
+    // UNLISTED: the live check reads the list, the look after the start cannot
+    std::fs::write(l.state.join("agents-ok"), "1").unwrap();
+    let (ok, out) = l.run(&["spawn", "u", wt, brief, "opus"]);
+    assert!(!ok && out.starts_with("UNLISTED name=u "), "{out}");
+    assert_eq!(locks(), 0, "UNLISTED");
+}
+
+/// E-ROUTER3.W8 (W3 absorbed, backlog R6 row 2; DEC-46 point 15): stop removes the brief copies its
+/// session's run dir records, only a real `.router-brief.XXXXXX` dir directly under that worktree, and
+/// leaves another session's; `drift=` names the branch the worktree moved to since the spawn.
+#[test]
+fn stop_removes_that_sessions_brief_copies_and_reports_branch_drift() {
+    let l = launcher();
+    let (wt, wt2, brief) = (l.wt.to_str().unwrap(), l.wt2.to_str().unwrap(), ".router/briefs/b.md");
+    let copy = |name: &str, wt: &str| {
+        let (ok, out) = l.run(&["spawn", name, wt, brief, "opus"]);
+        assert!(ok, "{out}");
+        PathBuf::from(field(&out, "brief=")).parent().unwrap().to_path_buf()
+    };
+    let (a, b) = (copy("a", wt), copy("b", wt));
+    let (ok, out) = l.run(&["stop", "a"]);
+    assert!(ok && !out.contains("drift="), "{out}");
+    assert!(!a.exists() && b.join("brief.md").exists(), "a's copy {a:?}, b's copy {b:?}");
+
+    git(&l.wt, &["switch", "-q", "-c", "other"]);
+    let (ok, out) = l.run(&["stop", "b"]);
+    assert!(ok && out.ends_with(" drift=other\n"), "{out}");
+    assert!(!b.exists());
+    assert!(brief_copies(&l.wt).is_empty(), "{:?}", brief_copies(&l.wt));
+
+    // a recorded copy swapped for a symlink is not followed
+    let victim = l.main.parent().unwrap().join("victim");
+    std::fs::create_dir_all(&victim).unwrap();
+    std::fs::write(victim.join("keep"), "x").unwrap();
+    let c = copy("c", wt2);
+    std::fs::remove_dir_all(&c).unwrap();
+    std::os::unix::fs::symlink(&victim, &c).unwrap();
+    l.stop("c");
+    assert!(victim.join("keep").exists(), "stop followed a symlinked copy");
+    // a recorded path outside the worktree is not removed
+    let outside = l.main.parent().unwrap().join(".router-brief.ABCDEF");
+    std::fs::create_dir_all(&outside).unwrap();
+    copy("e", wt2);
+    let rd = run_dir(&l, "e");
+    let set_mode = |p: &Path, m: u32| std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(m)).unwrap();
+    set_mode(&rd, 0o755);
+    set_mode(&rd.join("brief-copy"), 0o644);
+    std::fs::write(rd.join("brief-copy"), format!("{}\n", outside.display())).unwrap();
+    l.stop("e");
+    assert!(outside.exists(), "stop removed a path outside the worktree");
+}
+
+/// Independent review HIGH: a worker listed only as `state: working` is busy (as the watchdog reads it),
+/// so stop gives it the busy wait and then leaves it to the owner (Q2, owner 2026-11-28); C9 stops only a
+/// dead worker.
+#[test]
+fn stop_holds_a_worker_listed_only_as_working() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    l.set_sessions(&[serde_json::json!({"id": "w0", "sessionId": "w0-x", "name": "w", "cwd": wt, "kind": "background", "state": "working"})]);
+    let path = l.fast_path();
+    let (ok, out) = l.run_env(&["stop", "w"], &[("PATH", &path)]);
+    assert!(
+        !ok && out.contains("worker w is still busy (quiet ?m): stopping it would cut its turn; override after the checks below, or ask the owner"),
+        "{out}"
+    );
+    assert!(calls(&l.state).iter().all(|(_, c)| c[0] == "agents"), "stop closed a working worker");
+}
+
+/// E-CHECKFAST.W4 (G): a launcher run reads the fixture's TMPDIR, never the caller's: a worktree add
+/// seeds the new worktree's pnpm home from the seed under the fixture's temp root, so a real seed in
+/// the caller's temp folder is never cloned by a test.
+#[test]
+fn every_launcher_run_takes_the_fixtures_own_temp_root() {
+    let l = launcher();
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(tmp.join("keel-worker-pnpm-seed")).unwrap();
+    std::fs::write(tmp.join("keel-worker-pnpm-seed/marker"), "fixture seed\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "add", "wu/E-X/w1"]);
+    assert!(ok, "{out}");
+    let path = PathBuf::from(field(&out, "path="));
+    let home = pnpm_home_of(&tmp.canonicalize().unwrap(), &path);
+    assert_eq!(
+        std::fs::read_to_string(home.join("store/marker")).unwrap_or_default(),
+        "fixture seed\n",
+        "the add did not seed from the fixture's temp root: {out}"
+    );
+}
+
+/// E-WTCOPY.W1 review round 1: the launcher's cow() and the post-checkout hook's clone() are one rule
+/// (copy-on-write only, reflink then clonefile); a change to one must reach the other.
+#[test]
+fn the_launchers_cow_is_the_post_checkout_hooks_clone() {
+    let body = |text: &str, name: &str| -> String {
+        let l = text.lines().find(|l| l.starts_with(&format!("{name}() {{"))).unwrap_or_else(|| panic!("no {name}()"));
+        l[name.len()..].to_string()
+    };
+    let launcher = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    let main = std::fs::read_to_string(root().join("src/main.rs")).unwrap();
+    assert_eq!(body(&launcher, "cow"), body(&main, "clone"));
+}
