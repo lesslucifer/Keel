@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bfbb49f34851f0dfb30c6">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-CHECKFAST W1 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-CHECKFAST W1: measured</h1>
+      <p>keel check takes 104 s at the start of the epic. W4's changes cut the Rust suite by a third. One timing is left for the epic's end.</p>
+      <div class="meta">WU result · 2026-11-29 · Keel</div>
+    </div>
+  </header>
+  <main>
+    <h2>What happened</h2>
+    <p>You ran the timed runs in your shell, with a script, because my sandbox refused them. At the epic's start, keel check with its cache cleared takes 104.3 s: the Rust stage 103.7 s, app 41.7 s, lint 0.4 s. The Rust suite alone takes 92.7 s, the app suite alone 12.1 s. After W4, the Rust suite takes 61.5 s and the router tests 16.5 s, down from 61.2 s. An untimed count found 54,340 git calls, half of them from verify_dod.</p>
+    <p>Your ruling: no more timings per WU. Each WU proves its gain by counts. One timing remains, at the epic's end.</p>
+
+    <h2>How you'll know it worked</h2>
+    <ul>
+      <li>Met: a findings page with the baseline and the table per module, each run with its load.</li>
+      <li>Met: every number on it comes from a committed JSON report (the count, the baseline, the W4 re-measure).</li>
+      <li>Not met: at rest. Each Rust run pushes the load to 17–25, so most runs started above 6. Every run records its load.</li>
+      <li>Not met: the git count does not say which program made each call (git can't record that on macOS).</li>
+    </ul>
+
+    <h2>Example: the end-of-epic timing</h2>
+    <ol>
+      <li>Go to the epic's checkout at its tip.</li>
+      <li>Run the one command in the data file. It builds first, so compiling isn't timed.</li>
+      <li>It runs keel check three times back to back with every cache cleared, then the Rust suite once with a time for each test. It doesn't wait for the machine to quiet down, but it records the load.</li>
+      <li>I turn the results into the epic's report.</li>
+    </ol>
+
+    <h2>Differences from the plan</h2>
+    <ul>
+      <li>You ran the timings, not me, and in your shell, which is slower than my sandbox (92 s against 60 s for the Rust suite). We don't know why. Your timings compare only with each other.</li>
+      <li>Most runs ran once, not three times. The W3 gate run did not time anything: it needs a checkout of its tip.</li>
+      <li>The W5 and W2 re-timings were cancelled by your ruling.</li>
+    </ul>
+
+    <h2>What is left</h2>
+    <ul>
+      <li>The epic-end timing: the epic close, run by you.</li>
+      <li>Why your shell is slower: named in the epic result, unless you want it looked into.</li>
+    </ul>
+    <p>Details: <a href="2026-11-29-e-checkfast-w1-findings.html">the findings page</a>.</p>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
