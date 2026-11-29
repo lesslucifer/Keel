@@ -148,3 +148,44 @@ fn project_router_lets_the_router_make_worktrees_on_dsh() {
     let s = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     assert!(!s.contains("preset denies"), "project-router still says the DSH preset denies worktrees");
 }
+
+/// E-ROUTERMERGE: both copies of the skills name the router's merge, sync and push, every launcher
+/// shape a skill names in a code span is one the guard admits, and no skill still has the router
+/// staging a merge or a push for the owner, or the owner merging a task.
+#[test]
+fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits() {
+    let sha = "0123456789abcdef0123456789abcdef01234567";
+    for base in ["skills", ".claude/skills"] {
+        let router = std::fs::read_to_string(root().join(base).join("keel-router/SKILL.md")).unwrap();
+        let commands = std::fs::read_to_string(root().join(base).join("keel-router/references/commands.md")).unwrap();
+        let workflow = std::fs::read_to_string(root().join(base).join("keel-workflow/SKILL.md")).unwrap();
+        for w in [
+            "<launcher> merge wu/<E>/<slug> <40-hex tip>",
+            "<launcher> merge epic/<E> <40-hex tip>",
+            "<launcher> sync epic/<E>",
+            "<launcher> push main",
+            "key-backed",
+        ] {
+            assert!(router.contains(w), "{base} keel-router lacks {w:?}");
+        }
+        for (said, shape) in [
+            ("scripts/router-worker.sh merge wu/$E/$W $T", format!("scripts/router-worker.sh merge wu/E-X/w1 {sha}")),
+            ("scripts/router-worker.sh merge epic/$E $T", format!("scripts/router-worker.sh merge epic/E-X {sha}")),
+            ("scripts/router-worker.sh push main", "scripts/router-worker.sh push main".into()),
+            ("scripts/router-worker.sh push epic/$E", "scripts/router-worker.sh push epic/E-X".into()),
+            ("scripts/router-worker.sh sync epic/$E", "scripts/router-worker.sh sync epic/E-X".into()),
+        ] {
+            assert!(commands.contains(said), "{base} commands.md lacks {said:?}");
+            assert_eq!(super::bash(&shape), None, "the guard refuses {shape:?}");
+        }
+        assert!(workflow.contains("The router merges a task into its WU") && !workflow.contains("an agent never merges one"), "{base} keel-workflow");
+        for stale in ["stage\n`git push -u origin", "**Never merge a task yourself**", "git merge --no-ff epic/$E\ncd $MAIN && git push"] {
+            assert!(!router.contains(stale) && !commands.contains(stale), "{base}: still says {stale:?}");
+        }
+    }
+    let pr = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
+    assert!(
+        pr.contains("router, through `scripts/router-worker.sh merge`") && !pr.contains("every `git push` (the epic branch's first push too)"),
+        "project-router"
+    );
+}
