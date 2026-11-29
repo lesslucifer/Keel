@@ -9,84 +9,129 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>W3 findings: keel's git reads</h1>
-      <p>Why the epic gate starts 850 git processes, and which of them can go.</p>
-      <div class="meta">Findings v1 · 2026-11-29 · Keel · E-CHECKFAST.W3 · no code changed</div>
+      <p>Why the epic gate starts 850 git programs, and which of them can go.</p>
+      <div class="meta">Findings v2 · 2026-11-29 · Keel · E-CHECKFAST.W3 · no code changed · revised for the owner's generic feedback</div>
     </div>
   </header>
   <main>
     <h2 id="answer">The answer</h2>
-    <p>Of the 850 git calls the epic gate makes on E-WSANDBOX, <b>543 ask one question again and again</b>: "is this
-      file still at this commit?" (<code>git cat-file -e tip:path</code>, <code>src/notes.rs:706</code>). Only 159 of
-      those questions are different. One file list per commit answers all of them: <b>543 calls become 18</b>. Reading
-      notes in one go removes about 90 more. Together: <b>850 calls to about 235</b>, with no change to what the gate
-      decides.</p>
+    <p>Before an epic merges, keel checks it: <code>keel verify-dod epic</code>. On the E-WSANDBOX epic that check
+      started git 850 times and took <b>5.9 s</b> (W1, the owner's shell, release build). <b>543 of those 850 runs ask
+      the same kind of question again and again</b>: "is this file still in this commit?" Only 159 of the questions are
+      different. If keel lists each commit's files once and looks them up, the 543 runs become 18. If it also reads the
+      proof notes in one go, about 90 more runs go. Together: <b>850 runs become about 235</b>. The check's answers do
+      not change; only how many times it starts git.</p>
 
-    <h2 id="how">How I counted</h2>
-    <p>Keel built from this branch (8b496e8f), run with <code>GIT_TRACE</code> on a file, one line per git process
-      counted by subcommand. No times taken (other investigations share the Mac). The E-WSANDBOX tip is
-      <code>14c408eff5</code>, its main base <code>9d00592572</code>.</p>
-    <table data-c="counts">
-      <tr><th>Command (read-only)</th><th>git calls</th><th>Of them <code>cat-file</code></th><th>Verdict</th></tr>
-      <tr><td><code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code></td><td>850</td><td>580 (543 <code>-e</code>, 37 <code>blob</code>)</td><td>green</td></tr>
-      <tr><td><code>keel preflight epic 14c408eff5 --target 9d00592572</code></td><td>48</td><td>32 (29 <code>-e</code>)</td><td>red (the tip is not HEAD; expected)</td></tr>
-      <tr><td><code>keel verify-dod commit 8b496e8f</code> (the commit hook's check)</td><td>9</td><td>2</td><td>green</td></tr>
+    <h2 id="scope">What this WU changes, and what it does not</h2>
+    <p>This WU is about keel itself, the program every user runs, not about tests. No option here removes a test, skips
+      a test, or moves a test out of <code>keel check</code>. Tests that run keel get faster as a side effect, because
+      keel starts fewer git programs.</p>
+    <p><b>Waits:</b> keel's git reads have no waits. No timeout, sleep or poll is involved (<code>src/gate.rs</code> and
+      <code>src/notes.rs</code> contain none). The time is all in starting programs: about 6 to 7 ms each.</p>
+
+    <h2 id="measured">Measured</h2>
+    <table data-c="measured">
+      <tr><th>What</th><th>Time (W1, owner's shell, 1 run)</th><th>git runs (my count)</th></tr>
+      <tr><td><code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code>, the E-WSANDBOX epic</td><td>5.9 s wall, 5.2 s CPU (2.7 user, 2.5 system)</td><td>850</td></tr>
+      <tr><td><code>keel preflight epic 14c408eff5 --target 9d00592572</code> (stops early: that commit is not checked out)</td><td>0.35 s</td><td>48</td></tr>
+      <tr><td><code>keel verify-dod commit 8b496e8f</code>, the check every commit runs</td><td>not timed</td><td>9</td></tr>
+      <tr><td>Test module <code>close_walk</code> (8 tests, many epic walks)</td><td>3.5 s wall</td><td>not countable (see below)</td></tr>
+      <tr><td>Test module <code>docsplit_e2e</code> (3 tests)</td><td>2.0 s wall</td><td>not countable</td></tr>
     </table>
-    <p>The 850 matches the backlog's B26 count exactly, so this is the same measure.</p>
+    <p>How I counted: keel built from 8b496e8f, run with git's own trace (<code>GIT_TRACE</code>) writing to a file, one
+      line per git run, grouped by git command. The 850 matches the backlog's B26 count, so it is the same measure.
+      5.2 s of CPU over 850 runs is about 6 ms per run.</p>
 
-    <h2 id="calls">The owner's four questions, per group of calls</h2>
+    <h2 id="calls">Where the 850 runs go (the owner's four questions)</h2>
     <table data-c="questions">
-      <tr><th>Calls (verify-dod epic)</th><th>1. What it serves</th><th>2. Needed?</th><th>3. Must run here?</th><th>4. Why so many</th></tr>
-      <tr><td><b>543</b> <code>cat-file -e tip:path</code></td>
-        <td>Check 6 (docs): is a T3 doc archived; is its pair's other half left; is a distill target still at the tip.</td>
-        <td>The answer, yes. The calls, no: 159 distinct (tip, path) pairs over 18 tips; 3 paths are asked 22-25 times each (<code>e-router-v2.yaml</code>, <code>router.html</code>, <code>router.yaml</code>).</td>
-        <td>Yes: it is the gate's verdict.</td>
-        <td>One process per question, no memory between them: <code>at_tip</code> (<code>notes.rs:705</code>), called from <code>archived</code> :709, <code>doc_problems</code> :777, :780, :790, and per WU in the walk.</td></tr>
-      <tr><td><b>95</b>: 58 <code>notes list &lt;commit&gt;</code> + 37 <code>cat-file blob</code></td>
-        <td>Reading one test or doc note for one commit.</td>
-        <td>Yes (notes are the proof).</td>
+      <tr><th>git runs</th><th>1. What they answer</th><th>2. Needed?</th><th>3. Must they run in this check?</th><th>4. Why so many</th></tr>
+      <tr><td><b>543</b> "is this file in this commit?" (<code>git cat-file -e</code>)</td>
+        <td>The docs check: has a working doc been archived; is the other half of a page-and-data pair left behind; is the doc its lessons moved to still there.</td>
+        <td>The answers, yes. The repeats, no: 159 different questions over 18 commits. Three files are asked about 22 to 25 times each.</td>
+        <td>Yes: they decide whether the check passes.</td>
+        <td>Each question starts its own git, and keel forgets each answer at once. The asker is <code>at_tip</code>, <code>src/notes.rs:705</code>. It is called from <code>:724</code>, <code>:732</code>, <code>:777</code>, <code>:780</code>, <code>:790</code> and <code>:1177</code>, once per WU and once more for the epic.</td></tr>
+      <tr><td><b>95</b> note reads (58 "which note is on this commit", 37 "print that note")</td>
+        <td>Reading the test note and doc note that prove each commit was tested and documented.</td>
+        <td>Yes: the notes are the proof.</td>
         <td>Yes.</td>
-        <td>Two processes per note (<code>notes.rs:283-292</code>): find the blob, then print it. The cr notes already use one list and one <code>cat-file --batch</code> (:580-592).</td></tr>
-      <tr><td><b>~180</b>: per commit in the range, <code>rev-parse</code>, <code>merge-base</code> (59), <code>diff --name-only</code> (55), <code>rev-list</code>, <code>diff-tree --stdin</code></td>
-        <td>Each WU and commit's range: its tip, base, changed paths.</td>
+        <td>Two git runs per note: <code>src/notes.rs:286</code> finds it, <code>:292</code> prints it. The review notes already do it in one go (<code>:580-592</code>).</td></tr>
+      <tr><td><b>about 180</b> range reads (commit, base, changed files) for each of 26 commits</td>
+        <td>For each WU and commit: where it starts, where it ends, which files it changed.</td>
         <td>Yes.</td>
         <td>Yes.</td>
-        <td>About 7 calls per commit for 26 commits (<code>gate.rs:69-70</code>, <code>notes.rs:720-722</code>). Each answers a different commit, so a cache does not help; batching needs a rewrite of the range code.</td></tr>
-      <tr><td>~30 other (<code>hash-object</code>, <code>ls-tree</code>, <code>show</code>, <code>config</code>)</td><td>Diff binding, the docs list, config.</td><td>Yes.</td><td>Yes.</td><td>Few; not worth touching.</td></tr>
+        <td>About 7 runs per commit (<code>src/gate.rs:69-70</code>, <code>src/notes.rs:720-722</code>). Each asks about a different commit, so remembering answers does not help.</td></tr>
+      <tr><td>about 30 others</td><td>The diff fingerprint, the docs list, the config.</td><td>Yes.</td><td>Yes.</td><td>Few. Not worth changing.</td></tr>
     </table>
 
-    <h2 id="options">Options</h2>
+    <h2 id="options">Options, ranked by measured gain</h2>
+    <p>The time saved is the runs removed times about 6 ms, from the 5.9 s run above. It is a projection from counts;
+      the build re-measures it with the same command.</p>
     <table data-c="options">
-      <tr><th>Option</th><th>Saves (verify-dod epic, counted)</th><th>Risk</th><th>Recommend</th></tr>
-      <tr><td><b>A.</b> Remember each <code>at_tip</code> answer for the rest of the run</td><td>543 → 159 (−384)</td><td>Very low: same call, asked once.</td><td>Superseded by B</td></tr>
-      <tr><td><b>B.</b> One <code>git ls-tree -r -t --name-only -z &lt;tip&gt;</code> per tip, kept for the run; <code>at_tip</code> looks the path up in it</td><td>543 → 18 (−525); preflight 29 → 1</td><td>Low. The listing must include trees (<code>-t</code>) so a directory answers as <code>cat-file -e</code> did. A very large repo lists its whole tree once per tip: still one process.</td><td><b>Yes</b></td></tr>
-      <tr><td><b>C.</b> Read test and doc notes like cr notes: one <code>notes list</code> per ref, one <code>cat-file --batch</code> for every body</td><td>95 → about 6 (−89)</td><td>Low: the pattern already exists at <code>notes.rs:580</code> and is tested.</td><td><b>Yes</b></td></tr>
-      <tr><td><b>D.</b> One long-running <code>cat-file --batch-check</code> for every object read in a run</td><td>580 → 1 (−579)</td><td>Medium: a child process kept open across the run, its errors and shutdown; B and C get almost all of it.</td><td>No</td></tr>
-      <tr><td><b>E.</b> Batch the per-commit range reads</td><td>up to ~150</td><td>Medium-high: rewrites the range code every check reads.</td><td>Not now; a later epic if B+C are not enough</td></tr>
+      <tr><th>#</th><th>Option: what it does</th><th>git runs saved</th><th>Time saved (projected)</th><th>Risk</th><th>Recommend</th></tr>
+      <tr><td>1</td><td><b>B. List each commit's files once.</b> Keel asks git once for all the files in a commit, keeps the list while it runs, and answers "is this file there?" from the list.</td><td>525 of 850 (preflight: 28 of 48)</td><td>about 3.5 s of 5.9 s</td><td>Low. The list must include folders too, so a folder answers "yes" as before.</td><td><b>Yes</b></td></tr>
+      <tr><td>2</td><td><b>E. Read each commit's range in fewer runs.</b></td><td>up to about 150</td><td>about 1 s</td><td>Medium to high: rewrites the code every check uses to find a WU's commits.</td><td>No, not in this epic; only if B and C are not enough</td></tr>
+      <tr><td>3</td><td><b>C. Read all notes at once.</b> One run lists every note of a kind; one more prints them all, as review notes already do.</td><td>about 89</td><td>about 0.6 s</td><td>Low: the same way is already used and tested at <code>src/notes.rs:580</code>.</td><td><b>Yes</b></td></tr>
+      <tr><td>&ndash;</td><td><b>A. Remember each answer.</b> Keel asks each "is this file there?" only once.</td><td>384</td><td>about 2.5 s</td><td>Very low.</td><td>No: B saves more for the same work</td></tr>
+      <tr><td>&ndash;</td><td><b>D. Keep one git open</b> for the whole check and send it every read.</td><td>579</td><td>about 3.7 s</td><td>Medium: one program kept open across the check, with its own errors and shutdown.</td><td>No: B and C get almost all of it with less risk</td></tr>
     </table>
-    <div class="callout" data-c="recommend"><b>Recommendation: B + C.</b> The epic gate goes from 850 to about 235 git
-      calls (−72 %), preflight from 48 to about 20, the commit hook stays at 9. No check changes its verdict: B and C
-      give the same answers, read with fewer processes. Each needs its own integration test: the gate's call count on a
-      fixed repo, and a directory and a missing path through the new <code>at_tip</code>.</div>
+
+    <h3 id="b-examples">Option B, by example (E-WSANDBOX epic check)</h3>
+    <table data-c="b-examples">
+      <thead><tr><th>Now</th><th>Instead</th><th>git runs saved</th></tr></thead>
+      <tbody>
+        <tr><td>Archived-doc check, <code>src/notes.rs:777</code>: <code>git cat-file -e &lt;commit&gt;:docs/work/…-plan.html</code>, one run per doc, per WU. One plan page alone is asked 16 times.</td>
+          <td>One <code>git ls-tree -r -t --name-only -z &lt;commit&gt;</code> per commit; the doc is looked up in that list.</td>
+          <td>15 for that page; same for each doc</td></tr>
+        <tr><td>Lessons-moved-to check, <code>:790</code>: <code>docs/backlog/e-router-v2.yaml</code> asked 25 times, <code>docs/decisions/router.html</code> 24, <code>docs/use-cases/router.yaml</code> 22. Same three files, mostly the same commits.</td>
+          <td>Looked up in the list already made for that commit.</td>
+          <td>about 70</td></tr>
+        <tr><td>Whole check: 543 runs over 18 commits.</td><td>18 runs, one per commit.</td><td>525</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="c-examples">Option C, by example</h3>
+    <table data-c="c-examples">
+      <thead><tr><th>Now</th><th>Instead</th><th>git runs saved</th></tr></thead>
+      <tbody>
+        <tr><td>For each of 25 commits, <code>src/notes.rs:286</code>: <code>git notes --ref=test list &lt;commit&gt;</code>, then <code>:292</code> <code>git cat-file blob &lt;note&gt;</code>. Then the same for the doc note.</td>
+          <td>One <code>git notes --ref=test list</code> (every note at once) and one <code>git cat-file --batch</code> printing all of them; the same for doc notes. This is how review notes are read today (<code>:583-592</code>).</td>
+          <td>about 89 (95 become about 6)</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout" data-c="recommend"><b>Recommendation: B + C.</b> The epic check goes from 850 git runs to
+      about 235, a projected 5.9 s to about 1.8 s. The check every commit runs stays at 9. Every check gives the same
+      answers as before. Each option gets its own integration test: the number of git runs on a fixed repository, and a
+      folder and a missing file through the new lookup.</div>
 
     <h2 id="suite">The test suite</h2>
-    <p>I could not count the suite: the test harness strips every <code>GIT_TRACE*</code> variable on purpose
-      (<code>tests/common/mod.rs:44-61</code>), and the brief forbids a git wrapper on PATH. B26's suite profile counts
-      2,642 <code>cat-file</code> and 2,547 <code>notes</code> calls from keel; B and C shrink the doc-heavy tests most
-      (close_walk, docsplit_e2e, verify_dod's doc group). The suite's real gain is for W1 to measure after the build.</p>
+    <p>I could not count the suite's git runs. The test helpers remove git's trace setting on purpose
+      (<code>tests/common/mod.rs:44-61</code>), and my brief forbids wrapping git. B26 says keel makes 2,642 "print an
+      object" runs and 2,547 note runs across the suite. B and C cut most in tests that walk epics with many docs:
+      <code>close_walk</code> (3.5 s), <code>docsplit_e2e</code> (2.0 s) and the docs tests in <code>verify_dod</code>. The build re-times them.</p>
+    <p><b>The owner's pnpm store:</b> none of these runs touch it. keel's <code>verify-dod</code> and <code>preflight</code>
+      do not run pnpm, and <code>close_walk</code>, <code>docsplit_e2e</code> and <code>verify_dod</code> never name pnpm
+      or the temp folder (checked with grep). The shared test helper cleans up its own day-old fixture templates in the
+      temp folder (<code>tests/common/mod.rs:221</code>).</p>
 
-    <h2 id="timed">Timed runs I need (for W1's window)</h2>
+    <h2 id="leftovers">Left on the machine</h2>
+    <p>My count left a few small files in my sandbox's temp folder (<code>/tmp/claude-502</code>), nothing else: the git
+      traces, a counting script and two snapshot request bodies. To remove them:</p>
+    <pre data-c="cleanup-cmd">cd /tmp/claude-502 &amp;&amp; rm -f tr1.txt tr2.txt tr3.txt tr-verify.txt tr-prefli.txt cnt.sh snap.json w3snap.json</pre>
+    <p>The debug build is in this worktree's <code>target/</code>, as for any build; removing the worktree removes it.</p>
+
+    <h2 id="timed">Timed runs the build needs</h2>
     <table data-c="timed">
       <tr><th>Run</th><th>When</th></tr>
-      <tr><td><code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code> (release build), 3 runs, median</td><td>Before and after B+C</td></tr>
-      <tr><td><code>keel preflight epic 14c408eff5 --target 9d00592572</code>, 3 runs</td><td>Before and after</td></tr>
-      <tr><td>The Rust stage of <code>keel check</code> (and verify_dod, close_walk, docsplit_e2e alone, CPU and wall)</td><td>Before and after</td></tr>
+      <tr><td><code>keel verify-dod epic 14c408eff5 --target 9d00592572 --no-receipt</code> (release build), 3 runs, median</td><td>After B + C; before is W1's 5.9 s</td></tr>
+      <tr><td><code>close_walk</code>, <code>docsplit_e2e</code>, <code>verify_dod</code> alone, and the Rust stage of <code>keel check</code></td><td>After B + C, against W1's baseline</td></tr>
+      <tr><td><code>keel preflight epic</code> with the E-WSANDBOX tip checked out, so it runs to the end</td><td>Before and after (W1's 0.35 s stopped early)</td></tr>
     </table>
 
     <h2 id="open">Open points for the owner</h2>
     <ul>
-      <li>Pick B + C (recommended), A alone (smallest change), or add E now.</li>
-      <li>Should the build add a way to count keel's git calls in tests (an env the harness lets through), so the
-        suite can be counted? Not needed for B + C.</li>
+      <li>Pick B + C (recommended), A alone (the smallest change), or add E now.</li>
+      <li>Should keel let a counting setting through to its tests, so the suite's git runs can be counted? Not needed for B + C.</li>
     </ul>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
