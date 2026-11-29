@@ -146,11 +146,11 @@ fn keys(repo: &Path, stages: &[Stage], full: bool) -> Result<(String, Vec<Result
     built
 }
 
+/// Per-stage caches, one file per stage. A new name: a keel built before the stages writes its own
+/// cache as the file `<git dir>/keel-check-green`, and that name is never touched here, so both keels
+/// keep working in one checkout.
 fn cache_dir(repo: &Path) -> Result<PathBuf, String> {
-    let dir = git_dir(repo)?.join("keel-check-green");
-    if dir.is_file() {
-        let _ = std::fs::remove_file(&dir); // the pre-stage single cache file
-    }
+    let dir = git_dir(repo)?.join("keel-check-cache");
     std::fs::create_dir_all(&dir).map_err(|e| format!("keel: cache dir: {e}"))?;
     Ok(dir)
 }

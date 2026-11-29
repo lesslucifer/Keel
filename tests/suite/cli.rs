@@ -362,7 +362,7 @@ fn check_under_a_foreign_git_dir_uses_its_own_repo_and_leaves_the_other_untouche
     let a_git = out(a.path(), &["rev-parse", "--absolute-git-dir"]);
     assert_eq!(std::fs::read_to_string(&probe).unwrap().trim(), a_git);
     assert_eq!(out(a.path(), &["config", "keel.probe"]), "ran");
-    assert!(Path::new(&a_git).join("keel-check-green").exists());
+    assert!(Path::new(&a_git).join("keel-check-cache/test").exists());
     assert!(before == snapshot(&b_git), "the foreign repo's .git was written to");
 }
 
@@ -1360,4 +1360,20 @@ fn with_both_test_and_stages_the_stages_run_and_test_is_left_for_older_keel() {
     let mut r = ran(p);
     r.sort();
     assert_eq!(r, ["app", "rust"], "{}", text(&o));
+}
+
+/// W2 review: a keel built before the stages writes its cache as the file <git dir>/keel-check-green.
+/// A stage-era check must leave that name alone, so an older keel's check keeps working beside it.
+#[test]
+fn a_stage_check_leaves_the_older_keels_cache_file_writable_and_untouched() {
+    let d = staged_repo("0", "");
+    let p = d.path();
+    let gd = String::from_utf8(run("git", p, &["rev-parse", "--absolute-git-dir"]).stdout).unwrap();
+    let old = Path::new(gd.trim()).join("keel-check-green");
+    assert!(keel(p, &["check"]).status.success());
+    // the older keel's writer: std::fs::write(<git dir>/keel-check-green, key)
+    std::fs::write(&old, "older keel's key").expect("an older keel can no longer write its cache");
+    std::fs::write(p.join("src/a.rs"), "3\n").unwrap();
+    assert!(keel(p, &["check"]).status.success());
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "older keel's key", "the stage check touched the older keel's cache");
 }
