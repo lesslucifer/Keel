@@ -39,6 +39,7 @@
     <h2 id="differences">Differences from the plan</h2>
     <ul>
       <li>The app tests run the keel binary and read docs and test data, so the app stage covers everything but the Rust test code, and builds keel first. A docs-only change reruns both stages.</li>
+      <li>The stage results are saved under a new name, so the keel installed today keeps its own saved result and keeps working in the same checkout. Review caught that the first version broke it.</li>
       <li>Lint still reruns on any change (0.4 s).</li>
       <li>A config with both the old test line and stages is no longer refused: the stages run, and the test line stays for the keel built before this work, which still reads the file.</li>
     </ul>
