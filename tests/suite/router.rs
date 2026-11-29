@@ -1447,11 +1447,13 @@ fn worker_permission_mode_comes_from_the_committed_policy() {
     l.commit_config(Some(&MODELESS_POLICY.replace("[router]\n", "[router]\nworker_permission_mode = \"plan\"\n")));
     assert_eq!(spawned_mode(&l, &next(), &[]), "plan");
 
-    // an option narrows the policy's mode (one step and two), and may repeat it; one case per policy,
-    // one of them after another option (E-CHECKFAST.W4, D: :1468 holds the refusals)
+    // an option narrows the policy's mode, one step (auto to acceptEdits) or two (auto to plan), and
+    // may repeat it; one of them after another option (E-CHECKFAST.W4, D; the epic review round 1 put
+    // the one step back; the refusals are in the next test)
     for (policy, extra) in [
         ("auto", vec!["--effort", "high", "--permission-mode", "plan"]),
         ("acceptEdits", vec!["--permission-mode", "acceptEdits"]),
+        ("auto", vec!["--permission-mode", "acceptEdits"]),
         ("plan", vec!["--permission-mode", "plan"]),
     ] {
         l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"{policy}\"\n")));

@@ -269,15 +269,20 @@ process.on('exit', () => {
 
 /**
  * A temp folder holding a copy of a fixture built once per test process: `build(root)` runs on the
- * first call for `tag` only, and each call returns a fresh copy (symlinks kept as links), removed when
+ * first call for `tag` only (again after a build that throws), and each call returns a fresh copy (symlinks kept as links), removed when
  * its test ends. The fixture must hold no absolute path of its own root, or the caller fixes it in the copy.
  */
 export function copied(t: { after: (fn: () => void) => void }, tag: string, build: (root: string) => void): { root: string; seed: string } {
   let seed = seeds.get(tag);
   if (seed === undefined) {
     seed = realpathSync(mkdtempSync(path.join(os.tmpdir(), `keel-app-${tag}-seed-`)));
-    seeds.set(tag, seed);
-    build(seed);
+    try {
+      build(seed);
+    } catch (e) {
+      rmSync(seed, { recursive: true, force: true });
+      throw e;
+    }
+    seeds.set(tag, seed); // only a whole build is kept: a failed one is built again on the next call
   }
   const root = tempDir(t, tag);
   cpSync(seed, root, { recursive: true, verbatimSymlinks: true });

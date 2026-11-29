@@ -300,6 +300,8 @@ pub(crate) fn raw(repo: &Path, kind: &str, rev: &str) -> Result<Option<String>, 
 }
 
 /// Notes read ahead by `prefetch`, for this run: (repo, kind, commit) -> the note as `raw` gives it.
+/// Every note write must clear it (`forget_ahead`): `store` and `store_all` are keel's only note
+/// writers, and the test `only_store_and_store_all_write_notes` fails on a new one.
 type Ahead = std::collections::HashMap<(std::path::PathBuf, String, String), Option<String>>;
 static AHEAD: std::sync::LazyLock<std::sync::Mutex<Ahead>> = std::sync::LazyLock::new(Default::default);
 
@@ -322,11 +324,10 @@ pub(crate) fn prefetch(repo: &Path, kinds: &[&str], commits: &[&str]) {
     let mut found: Vec<(&str, String, String)> = vec![]; // kind, commit, blob
     let mut none: Vec<(&str, String)> = vec![];
     for kind in kinds {
-        let Ok(listed) = git(repo, &["notes", &format!("--ref={kind}"), "list"], &[]) else { continue };
-        let blobs: std::collections::HashMap<&str, &str> = listed.lines().filter_map(|l| l.split_once(' ')).map(|(blob, commit)| (commit, blob)).collect();
+        let Ok(blobs) = note_blobs(repo, kind) else { continue };
         for c in &wanted {
-            match blobs.get(c) {
-                Some(b) => found.push((kind, c.to_string(), b.to_string())),
+            match blobs.get(*c) {
+                Some(b) => found.push((kind, c.to_string(), b.clone())),
                 None => none.push((kind, c.to_string())),
             }
         }
@@ -335,17 +336,31 @@ pub(crate) fn prefetch(repo: &Path, kinds: &[&str], commits: &[&str]) {
     for (kind, c) in none {
         ahead.insert((repo.to_path_buf(), kind.to_string(), c), None);
     }
-    if found.is_empty() {
-        return;
-    }
-    let input: String = found.iter().map(|(_, _, b)| format!("{b}\n")).collect();
-    let args = ["cat-file", "--batch"];
-    let Ok(out) = git_raw(repo, &args, Some(input.as_bytes())).and_then(|o| ok_bytes(&args, o)) else { return };
-    for ((kind, c, _), body) in found.into_iter().zip(parse_batch(&out, input.lines().count())) {
+    let blobs: Vec<&str> = found.iter().map(|(_, _, b)| b.as_str()).collect();
+    let Ok(bodies) = read_blobs(repo, &blobs) else { return };
+    for ((kind, c, _), body) in found.into_iter().zip(bodies) {
         if let Ok(body) = body {
             ahead.insert((repo.to_path_buf(), kind.to_string(), c), Some(body));
         }
     }
+}
+
+/// Every `kind` note in the repo, as commit -> the note's blob: one `git notes list`.
+fn note_blobs(repo: &Path, kind: &str) -> Result<std::collections::HashMap<String, String>, String> {
+    let listed = git(repo, &["notes", &format!("--ref={kind}"), "list"], &[])?;
+    Ok(listed.lines().filter_map(|l| l.split_once(' ')).map(|(blob, commit)| (commit.to_string(), blob.to_string())).collect())
+}
+
+/// The text of each blob in `blobs`, in order, or why git cannot print it: one `cat-file --batch`,
+/// none when `blobs` is empty. Plumbing only, so no display config changes a note.
+fn read_blobs(repo: &Path, blobs: &[&str]) -> Result<Vec<Result<String, String>>, String> {
+    if blobs.is_empty() {
+        return Ok(vec![]);
+    }
+    let input: String = blobs.iter().map(|b| format!("{b}\n")).collect();
+    let args = ["cat-file", "--batch"];
+    let out = ok_bytes(&args, git_raw(repo, &args, Some(input.as_bytes()))?)?;
+    Ok(parse_batch(&out, blobs.len()))
 }
 
 /// Drop every note read ahead: called by each note writer, so no read in this run is stale.
@@ -638,16 +653,9 @@ pub(crate) type StoredNote = (String, Result<String, String>);
 /// line's blobs. Plumbing only, so no display config changes a note.
 pub(crate) fn cr_line(repo: &Path, base: &str, tip: &str, skip: Option<&str>) -> Result<Vec<StoredNote>, String> {
     let commits = git(repo, &["rev-list", "--first-parent", "--end-of-options", &format!("{base}..{tip}")], &[])?;
-    let listed = git(repo, &["notes", "--ref=cr", "list"], &[])?;
-    let blobs: std::collections::HashMap<&str, &str> = listed.lines().filter_map(|l| l.split_once(' ')).map(|(blob, commit)| (commit, blob)).collect();
-    let on_line: Vec<(&str, &str)> = commits.lines().filter(|c| Some(*c) != skip).filter_map(|c| blobs.get(c).map(|b| (c, *b))).collect();
-    if on_line.is_empty() {
-        return Ok(vec![]);
-    }
-    let input: String = on_line.iter().map(|(_, b)| format!("{b}\n")).collect();
-    let args = ["cat-file", "--batch"];
-    let out = ok_bytes(&args, git_raw(repo, &args, Some(input.as_bytes()))?)?;
-    let bodies = parse_batch(&out, on_line.len());
+    let blobs = note_blobs(repo, "cr")?;
+    let on_line: Vec<(&str, &str)> = commits.lines().filter(|c| Some(*c) != skip).filter_map(|c| blobs.get(c).map(|b| (c, b.as_str()))).collect();
+    let bodies = read_blobs(repo, &on_line.iter().map(|(_, b)| *b).collect::<Vec<_>>())?;
     Ok(on_line.into_iter().zip(bodies).map(|((c, _), body)| (c.to_string(), body)).collect())
 }
 
@@ -1506,6 +1514,34 @@ mod tests {
 
     /// E-CHECKFAST.W3: notes read ahead are what `raw` reads itself - a note, no note, for a commit
     /// asked by full id - and a note written in the same run drops them.
+    #[test]
+    fn only_store_and_store_all_write_notes() {
+        // A note writer that skips forget_ahead would let prefetched reads go stale (E-CHECKFAST review).
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut writers = vec![];
+        for e in std::fs::read_dir(&src).unwrap() {
+            let path = e.unwrap().path();
+            if path.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let text = text.split("#[cfg(test)]").next().unwrap();
+                for (i, line) in text.lines().enumerate() {
+                    if line.contains("\"notes\"") && line.contains("\"add\"") {
+                        writers.push(format!("{}:{}", path.file_name().unwrap().to_string_lossy(), i + 1));
+                    }
+                }
+            }
+        }
+        let text = std::fs::read_to_string(src.join("notes.rs")).unwrap();
+        let in_writer = |at: &str| {
+            let n: usize = at.rsplit(':').next().unwrap().parse().unwrap();
+            let before: Vec<&str> = text.lines().take(n).collect();
+            let f = before.iter().rev().find(|l| l.starts_with("pub(crate) fn ") || l.starts_with("fn ")).unwrap();
+            f.starts_with("pub(crate) fn store<") || f.starts_with("pub(crate) fn store_all(")
+        };
+        assert_eq!(writers.len(), 2, "{writers:?}");
+        assert!(writers.iter().all(|w| w.starts_with("notes.rs:") && in_writer(w)), "{writers:?}");
+    }
+
     #[test]
     fn prefetched_notes_match_raw_and_a_write_drops_them() {
         let (d, sha) = repo_with_tree();
