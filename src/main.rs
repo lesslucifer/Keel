@@ -514,15 +514,53 @@ exit 2
 
 const POST_CHECKOUT: &str = r#"#!/bin/sh
 # post-checkout: seed new worktrees from .gitworktreecopy, heal merge.ff=false.
+# A listed file is copied (cp -p). A listed directory is cloned copy-on-write to a temp name, its
+# .vscode folders removed, then renamed into place (E-WTCOPY.W1): whole or not at all, never a full copy.
 [ "$(git config --local --get merge.ff)" = "false" ] || git config --local merge.ff false
 [ "$1" = "0000000000000000000000000000000000000000" ] || exit 0
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 here=$(git rev-parse --show-toplevel)
 [ "$main" != "$here" ] && [ -f "$main/.gitworktreecopy" ] || exit 0
+# clone SRC DST: copy-on-write only - reflink where cp has it, clonefile (cp -c) on macOS only: GNU cp
+# reads -c as --preserve=context and would make a full copy (E-WTCOPY epic review round 1).
+clone() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; [ "$(uname)" = Darwin ] && cp -c -pR "$1" "$2" 2>/dev/null; }; }
+# The fallback, for a sandbox that refuses a .vscode file: clone every subtree that holds no .vscode
+# whole, and walk down only the directories on the way to one, so .vscode is never created.
+clone_bare() {
+  mkdir "$2" || return 1
+  for c in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ -e "$c" ] || [ -L "$c" ] || continue
+    n=${c##*/}
+    [ "$n" != .vscode ] || continue
+    if [ -d "$c" ] && [ ! -L "$c" ] && [ -n "$(find "$c" -name .vscode -prune -print | head -n 1)" ]
+    then clone_bare "$c" "$2/$n" || return 1
+    else clone "$c" "$2/$n" || return 1
+    fi
+  done
+  touch -r "$1" "$2"
+}
 while IFS= read -r f || [ -n "$f" ]; do
   case "$f" in ''|'#'*) continue ;; esac
+  f=${f%/}
   [ -e "$main/$f" ] && [ ! -e "$here/$f" ] || continue
-  mkdir -p "$(dirname "$here/$f")" && cp -p "$main/$f" "$here/$f"
+  mkdir -p "$(dirname "$here/$f")" || continue
+  if [ -d "$main/$f" ]; then
+    t="$here/$f.keel-copy.$$"
+    rm -rf "$t"
+    # a whole clone, its .vscode folders removed; if the clone or that removal fails, the bare clone
+    how=cloned
+    if clone "$main/$f" "$t"; then
+      find "$t" -type d -name .vscode -prune -exec rm -rf {} + 2>/dev/null
+      [ -z "$(find "$t" -name .vscode -prune -print | head -n 1)" ] || how=
+    else how=; fi
+    if [ -z "$how" ]; then
+      rm -rf "$t"; how="cloned without .vscode (the whole clone was refused)"; clone_bare "$main/$f" "$t" || how=
+    fi
+    if [ -n "$how" ] && [ ! -e "$here/$f" ] && mv "$t" "$here/$f"; then
+      echo "keel post-checkout: $f $how" >&2
+    else rm -rf "$t"; echo "keel post-checkout: $f not cloned (no copy-on-write here); skipped" >&2; fi
+  else cp -p "$main/$f" "$here/$f"
+  fi
 done < "$main/.gitworktreecopy"
 exit 0
 "#;

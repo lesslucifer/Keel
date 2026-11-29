@@ -146,7 +146,8 @@ base and the path are derived, never arguments. Without that launcher mode, a
 worker creates it as the first step of its brief
 (`git -C $MAIN worktree add ../<Repo>-<E>-$W -b wu/$E/$W epic/$E`). A worker
 never touches another WU's worktree. Keel's `post-checkout` hook (after `keel hooks install`) copies the
-files listed in `.gitworktreecopy` into it; the signer roster arrives by checkout.
+files listed in `.gitworktreecopy` into it and clones the listed directories copy-on-write (Keel lists
+`target` and `app/node_modules`; each line it prints names how); the signer roster arrives by checkout.
 
 ## Router: retire a closed worktree
 
