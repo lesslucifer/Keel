@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0bbae79f34851f0dfb2fe5">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Decisions: worktrees</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>Decisions: worktrees</h1>
+      <p>How a new worktree is seeded, so a worker starts warm.</p>
+      <div class="meta">T2 · decisions · current truth · 2026-11-29 · Keel · DEC-81</div>
+    </div>
+  </header>
+  <main>
+    <p data-c="how-to-read">Current truth: each record says what stands today, why, and what was rejected. Ids are never reused; git keeps the history. Who makes and removes worktrees is in <a href="router.html#dec-46">router.html, DEC-46</a>.</p>
+
+    <h2 id="seeding">Seeding a new worktree</h2>
+
+    <h3 id="dec-81">DEC-81 · A new worktree starts warm: listed caches cloned copy-on-write, the worker's pnpm store seeded</h3>
+    <table data-c="dec-81">
+      <tr><th>Choice</th><td>The post-checkout hook clones each directory <code>.gitworktreecopy</code> lists copy-on-write (reflink, else APFS <code>cp -c</code>): whole; else, if the whole clone is refused, again without <code>.vscode</code> folders; else skipped with one line. Each path prints its own line. Keel lists <code>target</code> and <code>app/node_modules</code>. The launcher's <code>worktree add</code> first installs in the main checkout and refreshes a seed pnpm store (both skipped while the lockfile is unchanged, bounded at 600 s), clones the seed into the new worker's private pnpm home, and cleans the main <code>target/</code> past 10,000 entries, rebuilding it in the background (bounded at 120 s). <code>app/pnpm-workspace.yaml</code> sets <code>confirmModulesPurge: false</code>, so a worker's install over the cloned folder recreates it from its warm store.</td></tr>
+      <tr><th>Why</th><td>A cold worktree cost a full dependency build and a 3m 29s install (measured 2026-11-29). A clone costs under 1 MB of disk; an install from a cloned store took 0.9-1.5 s. A large <code>target/</code> (40,000 entries) slowed a clone to 21-36 s; a lean one clones in about 1.3 s. The owner asked for both folders cloned, no manual cleaning, and a warm store for the rare install (2026-11-29).</td></tr>
+      <tr><th>Rejected</th><td>A shared cargo target dir. Worker write access to the owner's pnpm store (a read-only store fails the install). pnpm's experimental <code>fetch</code> to fill the seed. Cleaning <code>target/</code> by clone time over 1 s (a lean clone takes longer under load). Seeding a WU worktree from its epic worktree.</td></tr>
+    </table>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
