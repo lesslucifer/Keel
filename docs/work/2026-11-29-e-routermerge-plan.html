@@ -26,7 +26,8 @@
     <tr><td>You sign off an epic</td><td>You merge it into main and push</td><td>The router does, under the rule you choose (point 1)</td></tr>
     <tr><td>Main moved during an epic</td><td>Someone merges main in by hand</td><td>The router does; a conflict goes to a worker</td></tr>
     <tr><td>A commit lands after your sign-off</td><td>You might merge it unseen</td><td>Nothing merges; you sign the new commit</td></tr>
-    <tr><td>Tags, releases, task merges</td><td>Yours</td><td>Still yours</td></tr>
+    <tr><td>An epic has one work unit</td><td>Two reviews of the same code</td><td>One review, the epic's; one plan doc, one result doc</td></tr>
+    <tr><td>Tags and releases</td><td>Yours</td><td>Still yours</td></tr>
   </tbody>
 </table>
 
@@ -35,7 +36,7 @@
   <li>A worker finishes its work unit. The router checks it and asks you to sign.</li>
   <li>You type the sign-off, in your terminal or the app.</li>
   <li>The router sees your sign-off on that exact commit.</li>
-  <li>It runs one fixed merge command. The command checks your sign-off, the folder and the commit. The merge check runs as before.</li>
+  <li>It runs one fixed merge command, which checks your sign-off, the folder and the commit first.</li>
   <li>It pushes the epic branch and messages you: "merged and pushed".</li>
 </ol>
 
@@ -48,18 +49,21 @@
 </table>
 
 <h2 id="work">The parts, in build order</h2>
+<p data-c="one-part">One part, by your comment. This page is also its plan, and one result doc will close it.</p>
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Merge and push commands"] --> W2["W2 Rules, skills, epic test"]
+  S["You sign off"] --> C{"Launcher checks"}
+  C -->|"pass"| M["Merge, gate runs"]
+  C -->|"fail"| R["Nothing runs, router says why"]
+  M --> P["Push"]
 </pre>
-<div class="caption">An arrow means "starts after".</div>
+<div class="caption">What the part builds, after your sign-off.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Merge and push commands</td><td>Four launcher commands: merge a work unit, merge an epic, merge main into an epic, push. The guard admits only these exact shapes. The router can no longer read key files.</td><td>Merges that run only on your sign-off, on the exact commit; pushes with no force and no tags.</td><td>—</td></tr>
-    <tr><td>W2 · Rules, skills, epic test</td><td>The decision record, both router skills and the use cases say who merges now. One end-to-end test runs the whole flow.</td><td>Rules that match what runs.</td><td>W1</td></tr>
+    <tr><td>W1 · Merge and push after your sign-off</td><td>Merge and push commands, admitted by exact shape; no key files readable by the router; the one-part review rule; the rules and skills; one end-to-end test.</td><td>Merges only on your sign-off, on the exact commit; pushes with no force and no tags.</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -67,12 +71,13 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Which sign-off lets the router merge?</td><td><b>A work unit: any valid one. Main: only key-backed.</b> Today your roster signs by name, which a stray worker could fake. Main is the boundary, and today your own merge guards it. Until you add a key, you merge epics. Options: any sign-off everywhere, the risk recorded; a key everywhere.</td></tr>
+    <tr><td>1</td><td>Which sign-off lets the router merge?</td><td><b>A work unit: any valid one. Main: only key-backed.</b> Your roster signs by name, which a stray worker could fake. Until you add a key, you merge epics. Options: any sign-off; a key everywhere.</td></tr>
     <tr><td>2</td><td>Do tags and releases stay yours?</td><td><b>Yes.</b> A release reaches users.</td></tr>
-    <tr><td>3</td><td>Who merges a task into its work unit?</td><td><b>You, as today.</b> No sign-off covers a task.</td></tr>
+    <tr><td>3</td><td>Who merges a task into its work unit?</td><td><b>The router, when it is done.</b> A task is a side branch of a work unit, for a piece that waits on you. Your work-unit sign-off covers its code.</td></tr>
     <tr><td>4</td><td>When does the router merge?</td><td><b>At once after your sign-off, then it tells you.</b> Asking first is a second human step.</td></tr>
     <tr><td>5</td><td>What happens on a conflict?</td><td><b>The merge is undone; a worker fixes it; you sign the new commit.</b> Your sign-off covered the old one.</td></tr>
     <tr><td>6</td><td>Do the app's Merge and Push buttons stay?</td><td><b>Yes, as your own path.</b> The same checks decide either way.</td></tr>
+    <tr><td>7</td><td>How does the merge check know an epic is one-part?</td><td><b>From its committed plan, which lists both plan roles.</b> Only its first work unit skips the review. Option: you waive each one at sign-off, as today.</td></tr>
   </tbody>
 </table>
 
@@ -81,6 +86,7 @@ flowchart LR
   <li>After you sign a work unit, it is in its epic and pushed, with nothing more typed.</li>
   <li>A commit after your sign-off, uncommitted files or a busy worker: nothing merges, and the router says why.</li>
   <li>A conflict leaves no half-merge.</li>
+  <li>A one-part epic's work unit merges with no review of its own; the epic review still runs.</li>
   <li>The router cannot force a push, push a tag or see the push key.</li>
   <li>The epic test passes, and the next real work unit is merged and pushed by the router.</li>
 </ul>
@@ -92,7 +98,7 @@ flowchart LR
   <li>The app's buttons (E-APPSIGN).</li>
   <li>Switching your roster to keys only: your own commit, if you choose it.</li>
 </ul>
-<p>For agents: the data file holds each command's checks, the credential path, what a hostile router could still do, the tests, the E-APPSIGN overlap and the distillation plan.</p>
+<p>For agents: the details are in the data file.</p>
 
   </main>
   <script type="module">

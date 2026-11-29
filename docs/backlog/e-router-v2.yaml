@@ -647,10 +647,12 @@ open:
       the router takes over after his sign-off. Today DEC-46 point 1, the router guard, the launcher, both router
       skills and UC-ROUTE-1/2 keep every merge and push with the owner, so each signed WU and epic waits on him.
     proposal: >-
-      Four fixed launcher commands (merge a WU into its epic, merge an epic into main, merge main into an epic, push
-      main or an epic branch) that check the owner's sign-off on the exact tip, the target folder and the sign-off
-      rule before any write, with the merge gate still deciding; the guard admits only their shapes; the rules and
-      skills say who merges now. The sign-off stays the owner's typed act; tags and release stay his.
+      Fixed launcher commands (merge a WU into its epic, an epic into main, main into an epic, a task into its WU;
+      push main or an epic branch) that check the owner's sign-off on the exact tip, the target folder and the
+      sign-off rule before any write, with the merge gate still deciding; the guard admits only their shapes; the
+      rules and skills say who merges now. The sign-off stays the owner's typed act; tags and release stay his. By
+      the owner's plan comments of 2026-11-29 the epic is one part and adds the one-part rule: a one-part epic's WU
+      needs no review of its own, and its plans and results are one doc each.
     source: "Owner ruling 2026-11-29 (router keel-54's question on which steps the router takes over)."
     taken-by: "E-ROUTERMERGE"
 closed:
