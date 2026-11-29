@@ -82,3 +82,6 @@ worker_permission_mode = "auto"
 watchdog_model = "haiku"
 reuse_max_context_cold = 200000
 reuse_max_context_warm = 400000
+
+[push]   # read by scripts/router-worker.sh push, not by the CLI (E-ROUTERMERGE): the one URL the router pushes to
+origin = "https://github.com/lesslucifer/Keel.git"

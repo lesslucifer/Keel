@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-84
+next-free: DEC-86
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -23,6 +23,12 @@ pages:
       How code is reviewed (scope, waivers, the review schedule per level and its [review] settings, nits) and how docs are written, checked and kept
       short. Check here before "fixing" anything that looks deliberate.
     topics: ["Code review", "Documentation"]
+  - file: router-merge.html
+    title: "Decisions: the router's merges and pushes"
+    scope: >-
+      What the router does after the owner's sign-off (merges and pushes through fixed launcher commands) and what
+      stays his: the sign-off, and main's merge and push until his roster has a key line.
+    topics: ["Merges and pushes after the sign-off"]
   - file: router.html
     title: "Decisions: the router and its workers"
     scope: >-
@@ -342,4 +348,12 @@ records:
   - id: DEC-83
     title: "A long source file is split by topic in a move-only commit, proven by the test list and a body compare"
     file: workflow-gates.html
+    status: live
+  - id: DEC-84
+    title: "After the owner's sign-off, the router merges and pushes through fixed launcher commands"
+    file: router-merge.html
+    status: live
+  - id: DEC-85
+    title: "A one-part epic's work unit needs no review of its own; it keeps one plan doc and one result doc"
+    file: review-docs.html
     status: live

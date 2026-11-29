@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c3b909f34851f0dfb31ce">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Decisions: the router's merges and pushes</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>Decisions: the router's merges and pushes</h1>
+      <p>What the router does after the owner's sign-off, and what stays his.</p>
+      <div class="meta">T2 · decisions · current truth · 2026-11-29 · Keel · DEC-84</div>
+    </div>
+  </header>
+  <main>
+    <p data-c="how-to-read">Current truth: each record says what stands today, why, and what was rejected. Ids are never reused; git keeps the history. The router's posture and its workers' bounds are in <a href="router.html">router.html</a>.</p>
+
+    <h2 id="merge-push">Merges and pushes after the sign-off</h2>
+    <h3 id="dec-84">DEC-84 · After the owner's sign-off, the router merges and pushes through fixed launcher commands</h3>
+    <table data-c="dec-84">
+      <tr><th>Choice</th><td>Only the sign-off (<code>keel mr confirm</code>, <code>keel mr commit</code>) stays the owner's typed act (owner, 2026-11-29: "only the sign step require human"; asked which steps the router takes over, "Merges and push"). The launcher <code>scripts/router-worker.sh</code> has five fixed modes the guard admits by shape: <code>merge</code> a WU into its epic, an epic into main, a task into its WU; <code>sync</code> main into an epic; <code>push</code> main or <code>epic/&lt;E&gt;</code> to the one URL in <code>[push] origin</code>. Before any write each checks the owner's sign-off on the exact tip, the target's folder and clean state, and the sign-off rule; then <code>git merge --no-ff</code> runs and the merge gate decides as before. A failed merge is aborted, never left half done. The rule (open point 1, ruled "go as recommended"): a WU merges on any sign-off the gate accepts; an epic into main, and main's push, only on a key-backed sign-off, judged by keel (<code>keel verify-dod --key-signed</code>), never by the launcher reading the roster. Push reads origin's branch by <code>ls-remote</code>, pushes main only over plain merges of key-signed tips, checks a merge's first parent, and refuses a repo whose git config sets <code>receivepack</code>, <code>uploadpack</code>, a proxy, <code>sslVerify</code> off, <code>core.sshCommand</code> or a <code>pushurl</code>. Until the roster has a key line, main's merge and push stay the owner's. Contract: UC-ROUTE-9; tests: <code>tests/suite/router/launcher.rs</code>, <code>guard.rs</code>, <code>e2e.rs</code>.</td></tr>
+      <tr><th>Why</th><td>Every signed WU waited for the owner to change folder and type a merge and a push, a step with no judgement left in it once he had signed. A WU merge adds little risk: a worker past its deny list can already sign by name (<a href="router.html#dec-48">DEC-48</a> (4)) and forge an inner merge ((2)). Main is the boundary, so it asks for a key that needs his touch. Accepted with it (<a href="router.html#dec-48">DEC-48</a>): a same-user process that signs by name can have the router merge its WU.</td></tr>
+      <tr><th>Rejected</th><td>Any accepted sign-off at every level, the risk recorded. A key at every level (no key line yet: nothing would merge). A general <code>git merge</code> or <code>git push</code> in the router's whitelist. The launcher parsing <code>.keel/mr-allowed</code> itself (review round 1: keel's own tier rule is the one rule).</td></tr>
+    </table>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

@@ -16,7 +16,7 @@ ONE non-stop run; status messages are not stopping points; stop only at your fin
 No questions mid-run: decide reversible choices with a stated recommendation, or stop and report the options.
 ## Hard rules
 - Never run `keel mr`; stage `cd <worktree> && keel mr confirm|commit … --as <owner id>` and stop.
-- Never merge into a branch the owner merges, push, tag, dispatch workflows, `gh secret set`, or read
+- Never merge into a branch the owner or the router merges, push, tag, dispatch workflows, `gh secret set`, or read
   signing keys or tokens. Read-only `gh` is fine.
 - Never amend/rebase a gated branch; never hand-write or copy a gate note (`refs/notes/*`).
 - A permission denial or "Operation not permitted" is not routed around: report the exact command for the owner.

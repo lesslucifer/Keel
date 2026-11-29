@@ -57,6 +57,14 @@ struct Report {
     review_waiver: Option<String>,
     /// The tip's cr note as checks 3-5 read it, for check 8's waiver binding (read once).
     tip_cr: Option<CrNote>,
+    /// UC-REV-4: a WU merging into a one-part epic - the plan that makes it one, so no review of its own.
+    one_part: Option<String>,
+    /// The target the range was measured against, for the one-part lookup (read only when needed).
+    target: String,
+    /// A walk seam's epic: where it left main (the target alone cannot tell once the epic is on main).
+    epic_base: Option<String>,
+    /// The epic a WU merges into, by its id: from the target's branch name, or a walk seam's subject.
+    epic_id: Option<String>,
     /// Notes already read from the tip (kind, as `notes::raw` gave it): check 1 reads them from here.
     seen: Vec<(&'static str, Result<Option<String>, String>)>,
 }
@@ -87,6 +95,10 @@ fn open(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str) ->
         waived: vec![],
         review_waiver: None,
         tip_cr: None,
+        one_part: None,
+        target: target.into(),
+        epic_base: None,
+        epic_id: if level == Level::Wu { crate::one_part::id_of_ref(repo, cfg, target) } else { None },
         seen: vec![],
     };
     Ok((r, names))
@@ -139,7 +151,19 @@ fn check_tip(repo: &Path, cfg: &Config, r: &mut Report, names: &[String], full: 
     let review = full && own_review && matches!(r.level, Level::Wu | Level::Epic);
     let docs = notes::doc_paths(repo, cfg, &r.base, &r.tip, names)?;
     let test = read::<TestNote>(repo, r, "test", true);
-    let cr = if review { read::<CrNote>(repo, r, "cr", true) } else { None };
+    // UC-REV-4: a one-part epic's WU needs no cr note; one present is judged as any other.
+    // Looked up only when the tip has no cr note, so a reviewed tip costs no extra git run.
+    if review && r.level == Level::Wu && matches!(notes::raw(repo, "cr", &r.tip), Ok(None)) {
+        let epic = crate::one_part::Epic { target: &r.target, base: r.epic_base.as_deref(), id: r.epic_id.clone() };
+        let plan = crate::one_part::exemption(repo, cfg, &epic)?;
+        r.one_part = plan;
+    }
+    let cr = if review { read::<CrNote>(repo, r, "cr", r.one_part.is_none()) } else { None };
+    if review && cr.is_none() {
+        if let Some(plan) = &r.one_part {
+            r.waived.push(format!("3·review: not required - {}", one_part_why(plan)));
+        }
+    }
     let doc = if full { read::<DocNote>(repo, r, "doc", r.level != Level::Commit || !docs.is_empty()) } else { None };
 
     // 2·manifest: the level's layer, and every note bound to this very commit.
@@ -243,6 +267,15 @@ fn verify(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str) 
     verify_with(repo, cfg, level, tip_ref, target, true)
 }
 
+/// A WU seam `m` (second parent `wu`, first `first`) of an epic named by `epic_ref` (its branch, else
+/// the merge's subject names it) that left main at `epic_base` (`None`: still off main).
+fn verify_seam(repo: &Path, cfg: &Config, wu: &str, first: &str, epic_base: Option<&str>, epic_ref: &str, m: &str) -> Result<Report, String> {
+    let (mut seam, names) = open(repo, cfg, Level::Wu, wu, first)?;
+    seam.epic_base = epic_base.map(String::from);
+    seam.epic_id = crate::one_part::id_of_ref(repo, cfg, epic_ref).or_else(|| crate::one_part::id_of_merge(repo, cfg, m));
+    judge(repo, cfg, seam, &names, first, true)
+}
+
 fn verify_with(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, own_review: bool) -> Result<Report, String> {
     let (r, names) = open(repo, cfg, level, tip_ref, target)?;
     judge(repo, cfg, r, &names, target, own_review)
@@ -292,7 +325,8 @@ fn walk(repo: &Path, cfg: &Config, r: &mut Report, target: &str) -> Result<(), S
     for p in &lines {
         let (seam, failures, level) = match p.as_slice() {
             [m, main, wu] => {
-                let seam = verify(repo, cfg, Level::Wu, wu, main)?;
+                // The seam's epic is this one: its base, and its id from the epic's name or the merge's subject.
+                let seam = verify_seam(repo, cfg, wu, main, Some(&r.base), &r.tip_ref, m)?;
                 if seam.failures.is_empty() {
                     r.waived.extend(seam.waived.iter().map(|w| format!("7·walk [wu {}] {w}", short(m))));
                 }
@@ -365,12 +399,21 @@ fn guard_hooks(repo: &Path, r: &mut Report) {
     }
 }
 
-/// Verify, print, and on a full green wu/epic write the dod/v1 receipt. `guard`: run guard D
-/// (verify-dod wu|epic by hand; the hook, range and commit gates run from Keel's hooks by construction).
-/// `out`: `Out::Dry` for `--no-receipt` (K2), which runs the same gate and writes nothing.
-/// `Out::Json` (K1, never a receipt): the same gate printed as one `dod-checks/v1` document
-/// on stdout instead of the text lines, so the local app reads keel's own verdicts.
-fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, guard: bool, out: Out) -> Result<i32, String> {
+/// How `run` runs. `guard`: run guard D (verify-dod wu|epic by hand; the hook, range and commit gates
+/// run from Keel's hooks by construction). `out`: `Out::Dry` for `--no-receipt` (K2), which runs the
+/// same gate and writes nothing; `Out::Json` (K1, never a receipt): the same gate printed as one
+/// `dod-checks/v1` document on stdout instead of the text lines, so the local app reads keel's own
+/// verdicts. `key`: `--key-signed` - check 8 also needs the signer's tier in the target's roster to be `key`.
+#[derive(Clone, Copy)]
+struct RunOpts {
+    guard: bool,
+    out: Out,
+    key: bool,
+}
+
+/// Verify, print, and on a full green wu/epic write the dod/v1 receipt.
+fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, o: RunOpts) -> Result<i32, String> {
+    let RunOpts { guard, out, key } = o;
     let (receipt, json) = (out == Out::Receipt, out == Out::Json);
     let mut r = verify(repo, cfg, level, tip_ref, target)?;
     if guard {
@@ -383,6 +426,17 @@ fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, gua
         match mr::manual_review(repo, cfg, level.name(), &r.tip, &r.base, target, r.tip_cr.as_ref()) {
             Ok(a) => attested = a,
             Err((what, fix)) => r.fail("8·manual-review", what, fix),
+        }
+        if key && r.failures.is_empty() {
+            let tier = mr::signer_tier(repo, cfg, &r.tip, target)?;
+            if tier.as_deref() != Some("key") {
+                let t = tier.unwrap_or_else(|| "none".into());
+                r.fail(
+                    "8·manual-review",
+                    format!("--key-signed: the sign-off on {} is of tier {t} in {target}'s roster, not key", short(&r.tip)),
+                    "a key-backed sign-off: keel mr confirm by a signer with a key line in the target's roster",
+                );
+            }
         }
         r.exempt &= r.failures.is_empty();
     }
@@ -409,8 +463,12 @@ fn run(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &str, gua
             diff_hash,
             report: attested.as_ref().map(|(r, _)| r.clone()),
             report_hash: attested.map(|(_, h)| h),
-            review: r.review_waiver.is_some().then(|| "WAIVED".into()),
-            waiver: r.review_waiver.clone(),
+            review: match (&r.review_waiver, one_part_reason(&r)) {
+                (Some(_), _) => Some("WAIVED".into()),
+                (None, Some(_)) => Some("ONE-PART".into()),
+                _ => None,
+            },
+            waiver: r.review_waiver.clone().or_else(|| one_part_reason(&r)),
         };
         notes::store(repo, "dod", &r.tip, &note)?;
     }
@@ -469,6 +527,16 @@ fn checks_json(r: &Report, target: &str) -> serde_json::Value {
         "schema": "dod-checks/v1", "level": r.level.name(), "tip": r.tip, "base": r.base, "target": target,
         "verdict": verdict, "receipt": false, "checks": checks,
     })
+}
+
+/// UC-REV-4's one reason, printed by check 3 and recorded in the dod receipt.
+fn one_part_why(plan: &str) -> String {
+    format!("one-part epic ({plan}): the epic review covers this work unit (UC-REV-4)")
+}
+
+/// The tip passed with no review of its own because its epic is one-part: the reason, else `None`.
+fn one_part_reason(r: &Report) -> Option<String> {
+    r.one_part.as_deref().filter(|_| r.tip_cr.is_none()).map(one_part_why)
 }
 
 /// The range a sign-off signs, once checks 1-7 are green on it.
@@ -533,7 +601,7 @@ fn hook(repo: &Path, cfg: &Config) -> Result<i32, String> {
             Ok(0)
         }
         [tip] => {
-            let code = run(repo, cfg, level, tip, "HEAD", false, Out::Receipt)?;
+            let code = run(repo, cfg, level, tip, "HEAD", RunOpts { guard: false, out: Out::Receipt, key: false })?;
             if code != 0 || level == Level::Wu {
                 return Ok(code);
             }
@@ -570,8 +638,8 @@ pub(crate) fn range(repo: &Path, cfg: &Config, old: &str, new: &str, branch: &st
             [c, first] => verify_plain(repo, cfg, c, first, main, *c == tip)?,
             // Already landed on the remote branch, or a back-merge of main into an epic: not a seam.
             [_, first, wu] if is_ancestor(repo, wu, first) || is_ancestor(repo, wu, old) || (merges == Level::Wu && is_ancestor(repo, wu, main)) => continue,
-            [_, first, wu] => {
-                let mut r = verify(repo, cfg, merges, wu, first)?;
+            [m, first, wu] => {
+                let mut r = if merges == Level::Wu { verify_seam(repo, cfg, wu, first, None, branch, m)? } else { verify(repo, cfg, merges, wu, first)? };
                 if let Err((what, fix)) = mr::manual_review(repo, cfg, merges.name(), &r.tip, &r.base, first, r.tip_cr.as_ref()) {
                     r.fail("8·manual-review", what, fix);
                 }
@@ -681,7 +749,7 @@ fn preflight(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &st
 }
 
 pub(crate) const USAGE: &str =
-    "usage: keel verify-dod <wu|epic> <tip> [--target R] [--no-receipt [--json]] | commit <sha> | hook | range <old> <new>\n       keel preflight <wu|epic> <tip> [--target R]";
+    "usage: keel verify-dod <wu|epic> <tip> [--target R] [--no-receipt [--json]] [--key-signed] | commit <sha> | hook | range <old> <new>\n       keel preflight <wu|epic> <tip> [--target R]";
 
 /// What a gate run gives: the receipt on green, a dry run (`--no-receipt`), or K1's JSON read.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -696,7 +764,7 @@ enum Out {
 /// typo is refused and never writes. `--json` (K1) only beside `--no-receipt`: the JSON read never
 /// writes.
 fn opts(cmd: &str, tip: &str, rest: &[&str], receipt_ok: bool) -> Result<Out, String> {
-    let bare: &[&str] = if receipt_ok { &["--no-receipt", "--json"] } else { &[] };
+    let bare: &[&str] = if receipt_ok { &["--no-receipt", "--json", "--key-signed"] } else { &[] };
     let (receipt, json) = (!rest.contains(&"--no-receipt"), rest.contains(&"--json"));
     let problem = if tip.starts_with('-') {
         Some(format!("'{tip}' is not a tip: give the WU or epic tip before any option"))
@@ -760,13 +828,14 @@ fn target_of(repo: &Path, cfg: &Config, level: Level, tip: &str, rest: &[&str]) 
 
 pub fn verify_dod(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
     match args {
-        ["commit", sha] => run(repo, cfg, Level::Commit, sha, &format!("{sha}^"), false, Out::Receipt),
+        ["commit", sha] => run(repo, cfg, Level::Commit, sha, &format!("{sha}^"), RunOpts { guard: false, out: Out::Receipt, key: false }),
         ["hook"] => hook(repo, cfg),
         ["range", old, new] => range(repo, cfg, old, new, new),
         [lvl, tip, rest @ ..] => {
             let level = level_of(lvl)?;
             let out = opts("verify-dod", tip, rest, true)?;
-            run(repo, cfg, level, tip, &target_of(repo, cfg, level, tip, rest)?, true, out)
+            let key = rest.contains(&"--key-signed");
+            run(repo, cfg, level, tip, &target_of(repo, cfg, level, tip, rest)?, RunOpts { guard: true, out, key })
         }
         _ => Err(USAGE.into()),
     }
@@ -904,8 +973,31 @@ mod tests {
             waived: waived.iter().map(|w| w.to_string()).collect(),
             review_waiver: None,
             tip_cr: None,
+            one_part: None,
+            target: "epic/e".into(),
+            epic_base: None,
+            epic_id: None,
             seen: vec![],
         }
+    }
+
+    /// The merge of main into E-APPSIGN: a one-part WU's waived review (E-ROUTERMERGE) reads waived
+    /// in the K1 JSON, and `--key-signed` rides beside `--no-receipt --json`.
+    #[test]
+    fn a_one_part_wus_review_reads_waived_and_key_signed_takes_the_json_read() {
+        use super::{one_part_reason, one_part_why};
+        let w = format!("3·review: not required - {}", one_part_why("docs/work/e/plan.yaml"));
+        let mut r = report(Level::Wu, false, &[], &[&w]);
+        r.one_part = Some("docs/work/e/plan.yaml".into());
+        let j = checks_json(&r, "epic/e");
+        assert_eq!(j["verdict"], "green");
+        assert!(verdicts(&j).contains(&("3·review".into(), "waived".into())), "{j}");
+        assert_eq!(one_part_reason(&r).as_deref(), Some(w.trim_start_matches("3·review: not required - ")));
+        let ok = |rest: &[&str]| opts("verify-dod", "wu/e/a", rest, true).unwrap();
+        assert_eq!(ok(&["--no-receipt", "--json", "--key-signed"]), Out::Json);
+        assert_eq!(ok(&["--key-signed", "--no-receipt"]), Out::Dry);
+        assert_eq!(ok(&["--key-signed"]), Out::Receipt);
+        assert!(opts("verify-dod", "wu/e/a", &["--key-signed"], false).is_err(), "preflight refuses --key-signed");
     }
 
     fn verdicts(j: &serde_json::Value) -> Vec<(String, String)> {
