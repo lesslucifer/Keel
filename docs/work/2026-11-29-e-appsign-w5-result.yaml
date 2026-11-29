@@ -38,7 +38,10 @@ deviations: >-
   and error-context.md showed the screen: zsh read /Users/nguyenvanluong/.zshenv and .zshrc (oh-my-zsh, then the
   Powerlevel10k wizard) because his ZDOTDIR was inherited. The world now sets ZDOTDIR to its own HOME, step 5 saves
   the terminal's screen to the results folder (terminal-screen.txt) when the prompt does not show, and the twin
-  checks the environment. Not run here: the router held app/ for the owner's install, so no keel check this round. Why Sign off… showed nothing at W4's live check is still
+  checks the environment. The owner's third run at 27c5d0cb
+  was green (both walks), and his packaged live check passed steps 1-5 (build id, second-launch notice, Terminal pwd,
+  link dialog, Focus alert). Sign off… on a real row is his signing of W5 from the app after the fix check. keel
+  check green at 27c5d0cb (app 519 pass), with typecheck, lint and the window tests (245) run by node directly. Why Sign off… showed nothing at W4's live check is still
   not proven: the twin lands it through the main part, and the walk and the packaged live check test the dialog.
 evidence: >-
   Commits 9ad290dc (carry-over code) and a23b313f (epic test and twin), then this result. New: app/src/build/build-id.ts,
