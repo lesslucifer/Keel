@@ -9,7 +9,10 @@ outcome: >-
   Delivered. Commit c8f90b64 deletes tests/suite/router.rs (6,880 lines) and adds tests/suite/router/: mod.rs
   (958 lines: the old header, the 12 mod lines, the 70 helpers and consts two or more topics share) and twelve
   topic files, each with a one-line module doc, compiled!() and `use super::*;`, then its tests and the helpers
-  only it uses, in their old order. The commit holds only that move. All 133 tests and all 96 other items are
+  only it uses, in their old order. The commit holds only that move. Decision 5: the task branch
+  wu/E-MODSPLIT/w1-router-tests_script-comment-paths holds 70a05975, the owner's signed comment-only commit (5
+  comment lines in scripts/router-guard.jq, router-inbox.sh and router-worker.sh now name tests/suite/router/guard.rs
+  and worktree.rs), merged into W1 by the owner as 65f13219. All 133 tests and all 96 other items are
   byte-equal to the base. cargo test -- --list: 715 at aeb80339, 727 at c8f90b64, the 12 more all router
   compiled_file markers. keel check green.
 deviations: >-
@@ -29,13 +32,12 @@ evidence: >-
   files under tests/suite/router/; unit waived (no product code).
 distillation: "nothing citable: DEC-83 and the backlog rows are written at the epic close, per the epic plan"
 follow-ups: >-
-  Decision 5's comment fix in scripts/router-guard.jq, router-worker.sh and router-inbox.sh: the task branch
-  wu/E-MODSPLIT/w1-router-tests_script-comment-paths (router keel-54 starts it), merged into W1 by the owner.
   docs/use-cases/router.yaml (lines 42, 161, 231, 276) and docs/decisions/router.html still name
   tests/suite/router.rs: the E-MODSPLIT epic close, with DEC-83.
 details:
   base: aeb80339
   move-commit: c8f90b64
+  task: {branch: wu/E-MODSPLIT/w1-router-tests_script-comment-paths, commit: 70a05975, merged-as: 65f13219}
   layout:
     mod.rs: {lines: 958, tests: 0}
     guard.rs: {lines: 772, tests: 20}
