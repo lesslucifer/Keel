@@ -772,6 +772,8 @@ target_ready() {
 # merge sha $1 (named $2) into the target $3 (at $5) in tw; prints $4 (the result words) with the merge, or CONFLICT (exit 1), or
 # the gate's refusal (exit 2); never leaves a merge in progress
 run_merge() {
+  # the target's checked tip, again just before git writes: a moved target never gets a merge at all
+  [ "$(git -c core.fsmonitor=false -C "$tw" rev-parse HEAD 2>/dev/null)" = "$5" ] || die "$3 moved from its checked tip $5 before the merge: nothing merged; run it again"
   mo=$(git -c core.fsmonitor=false -C "$tw" merge --no-ff --no-edit -m "Merge branch '$2' into $3" "$1" 2>&1) && mr=0 || mr=$?
   if [ "$mr" -eq 0 ]; then
     mc=$(git -c core.fsmonitor=false -C "$tw" rev-parse HEAD)
@@ -825,12 +827,16 @@ if [ "$mode" = merge ]; then
   ttip=$(git -C "$ROOT" rev-parse "refs/heads/$target")
   [ -z "$(mr_note "$ttip")" ] || die "the tip of $target ($ttip) carries a sign-off of its own: a merge would orphan it"
   if [ "$level" != task ]; then
-    vo=$(cd "$ROOT" && "$rm_keel" verify-dod "$level" "$tip" --target "$target" --no-receipt 2>&1) && vr=0 || vr=$?
-    if [ "$vr" -ne 0 ]; then printf '%s\n' "$vo" | mg_clean | tail -n 40 >&2; die "keel verify-dod $level $tip --target $target is red (the lines above): no valid sign-off, nothing merged"; fi
-    [ -n "$(mr_note "$tip")" ] || die "$tip carries no mr note: nothing merges without the owner's sign-off"
-    if [ "$level" = epic ] && ! key_signed "$tip" "$ttip"; then
-      die "the sign-off on $tip is not key-backed: an epic merges into main only on a key-backed sign-off (owner ruling 1, 2026-11-29); the owner merges it"
+    # one gate run: an epic's asks keel for a key-backed sign-off too (--key-signed), a WU's for any it accepts
+    ks=; [ "$level" != epic ] || ks=--key-signed
+    vo=$(cd "$ROOT" && "$rm_keel" verify-dod "$level" "$tip" --target "$target" --no-receipt $ks 2>&1) && vr=0 || vr=$?
+    if [ "$vr" -ne 0 ]; then
+      printf '%s\n' "$vo" | mg_clean | tail -n 40 >&2
+      [ "$level" != epic ] || die "keel verify-dod epic $tip --target $target --key-signed is red (the lines above): no valid sign-off, or it is not key-backed - an epic merges into main only on a key-backed sign-off (owner ruling 1, 2026-11-29); the owner merges it"
+      die "keel verify-dod $level $tip --target $target is red (the lines above): no valid sign-off, nothing merged"
     fi
+    # check 8 already refuses a tip with no sign-off; this names it plainly, and holds whatever keel answers
+    [ -n "$(mr_note "$tip")" ] || die "$tip carries no mr note: nothing merges without the owner's sign-off"
   fi
   target_ready "$target"
   run_merge "$tip" "$b" "$target" "MERGED target=$target tip=$tip" "$ttip"
@@ -888,9 +894,17 @@ if [ "$mode" = push ]; then
       key_signed "$p2" "$p1" || die "$main_b adds $c, whose merged tip $p2 has no key-backed sign-off (owner ruling 1): the owner pushes main"
     done
   fi
-  u=; [ -n "$old" ] || u=-u
-  remote_git "git push $b" push --porcelain --no-follow-tags --no-signed $u origin "refs/heads/$b:refs/heads/$b"
-  echo "PUSHED branch=$b old=${old:-none} new=$new"; exit 0
+  # the checked sha, never the branch as it is when git runs (a worker can move a shared ref meanwhile), and
+  # only over the origin tip ls-remote saw (an empty lease: origin has no such branch), so a moved origin refuses
+  remote_git "git push $b" push --porcelain --no-follow-tags --no-signed --force-with-lease="refs/heads/$b:$old" origin "$new:refs/heads/$b"
+  now=$(git -C "$ROOT" rev-parse -q --verify "refs/heads/$b^{commit}") || now=
+  if [ "$now" = "$new" ]; then
+    [ -n "$old" ] || git -C "$ROOT" branch -q --set-upstream-to="origin/$b" "$b" > /dev/null 2>&1 || :
+    echo "PUSHED branch=$b old=${old:-none} new=$new"
+  else
+    echo "PUSHED branch=$b old=${old:-none} new=$new (the checked tip; $b moved to ${now:-nothing} meanwhile and that was not pushed)"
+  fi
+  exit 0
 fi
 if [ "$mode" = worktree ]; then
   [ $# -ge 2 ] || die "worktree add|remove <branch>"
