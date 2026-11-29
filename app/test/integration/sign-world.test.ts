@@ -74,6 +74,11 @@ test('the epic walk\'s sign world through the main part: a task merged, a rule f
   // The app's environment points zsh at the world's startup files, whatever ZDOTDIR the caller has (the owner's run).
   const env = w.appEnv({ ZDOTDIR: '/Users/someone', HOME: '/Users/someone', PATH: '/usr/bin' });
   assert.deepEqual([env.HOME, env.ZDOTDIR], [w.root, w.root]);
+  // Nor the caller's git config or shell hooks (W5 fix-PASS nits): XDG_CONFIG_HOME is the world's, the system
+  // gitconfig is off, and BASH_ENV, ENV and SSH_AUTH_SOCK never reach the app or its shell.
+  const leaky = w.appEnv({ XDG_CONFIG_HOME: '/Users/someone/.config', GIT_CONFIG_NOSYSTEM: '0', BASH_ENV: '/x', ENV: '/x', SSH_AUTH_SOCK: '/x.sock', PATH: '/usr/bin' });
+  assert.deepEqual([leaky.XDG_CONFIG_HOME, leaky.GIT_CONFIG_NOSYSTEM], [w.root, '1']);
+  for (const k of ['BASH_ENV', 'ENV', 'SSH_AUTH_SOCK']) assert.equal(leaky[k], undefined, k);
 
   // 1. The task, listed as Task into its work unit; a refused confirm runs nothing; Merge task… merges it in the unit's folder; it leaves.
   assert.deepEqual(await titles(), ['Task into its work unit']);

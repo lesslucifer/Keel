@@ -28,6 +28,8 @@ export const RULE_FILE = 'docs/rules.html';
 export const RULE_MESSAGE = 'docs(E-A): a rule page';
 /** An https address a run prints: the app shows it as a link; opened after its dialog. */
 export const LINK = 'https://example.com/e-a?x=1';
+/** Caller variables the app under test never gets: a shell's startup hook (BASH_ENV, ENV) and the caller's ssh agent. */
+const DROPPED_ENV = new Set(['BASH_ENV', 'ENV', 'SSH_AUTH_SOCK']);
 /** An address of another scheme in the same words: it stays text, nothing opens. */
 export const OTHER_SCHEME = 'ftp://example.com/e-a';
 
@@ -166,10 +168,12 @@ function build(root: string): SignWorld {
     },
     appEnv(base) {
       const out: Record<string, string> = {};
-      for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith('KEEL_APP_') && !k.startsWith('GIT_')) out[k] = v;
+      for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith('KEEL_APP_') && !k.startsWith('GIT_') && !DROPPED_ENV.has(k)) out[k] = v;
       // ZDOTDIR = root too: an inherited ZDOTDIR (the owner's, 2026-11-29) made zsh read his own .zshenv and .zshrc
       // (oh-my-zsh, then Powerlevel10k's wizard) instead of the world's, so the typed line answered the wizard.
-      return { ...out, HOME: root, ZDOTDIR: root, PATH: `${env.PATH}`, KEEL_APP_DIR: world.appDir, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_LOG: '1' };
+      // XDG_CONFIG_HOME = root and GIT_CONFIG_NOSYSTEM = 1 (W5 fix-PASS nits): git reads neither the caller's
+      // ~/.config/git nor the system gitconfig; BASH_ENV, ENV and SSH_AUTH_SOCK are dropped (DROPPED_ENV).
+      return { ...out, HOME: root, ZDOTDIR: root, XDG_CONFIG_HOME: root, GIT_CONFIG_NOSYSTEM: '1', PATH: `${env.PATH}`, KEEL_APP_DIR: world.appDir, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_LOG: '1' };
     },
     upstreamMain() {
       const r = spawnSync(git, ['rev-parse', '--verify', '-q', 'refs/heads/main'], { cwd: upstream, encoding: 'utf8', env });
