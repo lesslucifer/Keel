@@ -36,6 +36,7 @@ import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts'
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
 import { openClicked, pageRoots } from './terminal/links.ts';
+import { makeLog } from './log.ts';
 import { TERM_ACK, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
 
 // Set by Forge's Vite plugin: the dev server's URL under electron-forge start (undefined in a
@@ -72,6 +73,9 @@ if (seams.appDir !== null) {
   mkdirSync(seams.appDir, { recursive: true, mode: 0o700 });
   app.setPath('userData', seams.appDir);
 }
+
+/** The unpackaged run's trace on stdout (log.ts); the owner's live check found two silent paths. */
+const log = makeLog(app.isPackaged, process.env, (text) => process.stdout.write(text));
 
 let mainWindow: BrowserWindow | null = null;
 /** mainWindow's life: painted (until then it is not shown, so no blank window flashes), and whether its renderer is gone. */
@@ -210,7 +214,15 @@ async function confirmRun(c: Confirm): Promise<boolean> {
     message: `${c.title}?`,
     detail: plain(`Folder:\n${c.folder}\n\nLine:\n${c.line}${c.detail === '' ? '' : `\n\n${c.detail}`}`, 4000),
   };
+  // The sheet hangs on the main window: brought forward first, so it is never behind a terminal window.
+  if (w !== null) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  }
+  log(`dialog: "${c.title}" opened ${w !== null ? 'as a sheet on the main window' : 'on its own (no main window)'}; folder ${c.folder}; line ${c.line}`);
   const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
+  log(`dialog: "${c.title}" answered ${r.response === 1 ? c.title : 'Cancel'}`);
   return r.response === 1;
 }
 
@@ -218,7 +230,14 @@ async function confirmRun(c: Confirm): Promise<boolean> {
 async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
   const w = liveWindow();
   const options = { type: 'question' as const, buttons: ['Cancel', ...choices.map((x) => plain(x, 200))], defaultId: 0, cancelId: 0, noLink: true, title, message: plain(message, 500) };
+  if (w !== null) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  }
+  log(`dialog: choice "${title}" opened with ${choices.length} options`);
   const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
+  log(`dialog: choice "${title}" answered ${r.response === 0 ? 'Cancel' : `option ${r.response}`}`);
   return r.response === 0 ? null : r.response - 1;
 }
 
@@ -258,12 +277,33 @@ const terminals = new TerminalHost({
   })()),
   env: {},
   pages: termPages,
+  log,
   makeWindow: (title, closed) => {
     const win = new BrowserWindow(terminalWindowOptions(path.join(__dirname, 'terminal_preload.cjs'), plain(title, 300)));
     const contents = win.webContents;
     // The page's own <title> never replaces the folder in the window's title; a shell's title sequence is not drawn.
     win.on('page-title-updated', (event) => event.preventDefault());
     win.on('closed', closed);
+    // The owner's live check (a blank window): the page's load, its console and its preload, in the trace.
+    const id = contents.id;
+    let loads = 0;
+    let sized = false;
+    contents.on('did-finish-load', () => {
+      loads += 1;
+      log(`terminal ${id}: page loaded (${contents.getURL()})${loads > 1 ? ', again' : ''}`);
+      if (loads > 1) terminals.pageLoaded(id);
+      const at = loads;
+      setTimeout(() => {
+        if (!sized && at === loads && !win.isDestroyed()) log(`terminal ${id}: the page sent no size within 5 s of loading: its script did not run (see the console lines above, or View > Toggle Developer Tools)`);
+      }, 5000).unref();
+    });
+    contents.on('did-fail-load', (_e, code, description, url) => log(`terminal ${id}: page failed to load ${url}: ${code} ${description}`));
+    contents.on('preload-error', (_e, preload, error) => log(`terminal ${id}: preload ${preload} failed: ${error.message}`));
+    contents.on('render-process-gone', (_e, details) => log(`terminal ${id}: its renderer is gone (${details.reason})`));
+    contents.on('console-message', (e) => {
+      if (e.message.includes('first size')) sized = true;
+      log(`terminal ${id} page ${e.level}: ${e.message}${e.level === 'error' || e.level === 'warning' ? ` (${e.sourceId}:${e.lineNumber})` : ''}`);
+    });
     win.loadURL(termDevServer ?? TERMINAL_PAGE).catch((e: unknown) => {
       if (win.isDestroyed()) return;
       dialog.showErrorBox('Keel could not load its terminal', plain(e instanceof Error ? e.message : String(e), 500));
@@ -422,7 +462,7 @@ async function start(): Promise<void> {
     run: async (kind, item, view, typed) => {
       const u = await unitParts(view);
       if (typeof u === 'string') return { done: false, why: u };
-      const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne };
+      const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
       return runs.start(kind, item, view, typed, runParts);
     },
     stop: (project) => runs.stop(project, confirmRun),
@@ -452,7 +492,19 @@ async function start(): Promise<void> {
   ipcMain.on(TERM_SIZE, (event, value) => void terminals.size(event, value));
   ipcMain.on(TERM_ACK, (event, count) => void terminals.ack(event, count));
   ipcMain.handle(TERM_LINK, async (event, url) => (terminals.allowed(event) ? clicked(url) : { done: false, why: 'refused' }));
-  ipcMain.handle(ASK_CHANNEL, dispatcher(expected, handlers));
+  // Every request and its answer in the trace, but for the three the window polls (unless refused or failed).
+  const answer = dispatcher(expected, handlers);
+  const QUIET = new Set(['state.get', 'waiting.get', 'run.get']);
+  ipcMain.handle(ASK_CHANNEL, async (event, call) => {
+    const name = typeof (call as { name?: unknown } | null)?.name === 'string' ? (call as { name: string }).name : '?';
+    const loud = !QUIET.has(name);
+    if (loud) log(`request ${name} ${JSON.stringify((call as { args?: unknown } | null)?.args ?? null)} from contents ${event.sender.id}`);
+    const a = await answer(event, call);
+    if ('refused' in a) log(`request ${name}: refused by the bridge (${a.refused}): nothing ran`);
+    else if ('failed' in a) log(`request ${name}: failed: ${a.failed}`);
+    else if (loud) log(`request ${name}: answered ${JSON.stringify(a.value).slice(0, 500)}`);
+    return a;
+  });
   started = true;
   openMain();
   await watcher.start();

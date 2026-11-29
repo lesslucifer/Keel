@@ -310,3 +310,65 @@ test('review round 1 (host.ts:178): a flooding shell is paused while more than t
   assert.equal(w.host.ack(w.from(a.id), 10 ** 9), true);
   assert.deepEqual(p.pauses, ['pause', 'resume']);
 });
+
+test("the owner's live check: the host logs each refused send (sender, frame, the page it expected), the window's opening, each shell start and its outcome; a reloaded page resumes a paused shell", async (t) => {
+  const dir = tempDir(t, 'term-log');
+  const lines: string[] = [];
+  const ptys: FakePty[] = [];
+  let fail = false;
+  const host = new TerminalHost({
+    spawn: (file, args, o) => {
+      if (fail) throw new Error('posix_spawnp failed.');
+      const p = new FakePty(file, args, o.cwd);
+      ptys.push(p);
+      return p;
+    },
+    shell: '/bin/zsh', env: {}, pages: [PAGE], log: (l) => lines.push(l),
+    makeWindow: (_t, _c) => ({ contentsId: 7 + ptys.length * 0 + lines.length, isDestroyed: () => false, send: () => undefined, focus: () => undefined }),
+  });
+  await host.open(dir);
+  const id = 7 + 0;
+  const ev = (sid: number, url: string) => ({ sender: { id: sid }, senderFrame: { url, parent: null } });
+  host.size(ev(MAIN_ID, MAIN_PAGE), { cols: 80, rows: 24 });
+  host.size(ev(id, 'http://localhost:5174/'), { cols: 80, rows: 24 });
+  host.size(ev(id, PAGE), { cols: 80, rows: 24 });
+  const p = ptys[0];
+  assert.ok(p !== undefined);
+  p.say('%');
+  p.say('y'.repeat(TERM_HIGH_WATER + 1));
+  host.pageLoaded(id);
+  p.end(0);
+  const text = lines.join('\n');
+  assert.match(text, new RegExp(`terminal ${id}: window opened in ${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(text, /refused size from contents 1, frame app:\/\/keel\/index\.html: not an open terminal window/);
+  assert.match(text, /refused size from contents 7, frame http:\/\/localhost:5174\/: other-page \(expected app:\/\/terminal\/index\.html\)/);
+  assert.match(text, /first size 80x24; starting \/bin\/zsh -l in/);
+  assert.match(text, /the shell started/);
+  assert.match(text, /the shell's first output \(1 characters\)/);
+  assert.match(text, /paused the shell/);
+  assert.match(text, /its page loaded again; resumed the shell/);
+  assert.deepEqual(p.pauses, ['pause', 'resume']);
+  assert.match(text, /the shell ended, exit 0/);
+  // A shell that does not start says so in the trace too.
+  fail = true;
+  lines.length = 0;
+  await host.open(dir);
+  host.size(ev(7, PAGE), { cols: 80, rows: 24 });
+  assert.match(lines.join('\n'), /the shell did not start: posix_spawnp failed/);
+});
+
+test("the owner's live check: Sign off… logs each step - received with its item, each check, and why it did not run", async () => {
+  const { Runs } = await import('../../src/main/run/run.ts');
+  const lines: string[] = [];
+  const runs = new Runs(() => undefined);
+  const item = (branch: string | null): Item => ({ id: 'result/E-X.W1@0f1e2d3', kind: 'result', group: 'yours', wu: 'E-X.W1', epic: 'E-X', title: 'Result to sign', branch, tip: '0f1e2d3', since: null, why: '', open: 'page', markable: false, worker: null, line: null, text: [] });
+  const view = { project: { id: 'p0a1b2c3d', name: 'proj' } } as unknown as Parameters<typeof runs.start>[2];
+  const parts = { appDir: '/nonexistent', project: { id: 'p0a1b2c3d', path: '/nonexistent' }, git: '/usr/bin/false', keel: null, runOptions: { path: ['/usr/bin', '/bin'] }, confirm: async () => true, choose: async () => null, log: (l: string) => lines.push(l) };
+  const r = await runs.start('sign', item(null), view, {}, parts);
+  assert.equal(r.done, false);
+  assert.deepEqual(lines, ['run sign result/E-X.W1@0f1e2d3: received (project p0a1b2c3d, branch none, tip 0f1e2d3, title "Result to sign")', 'run sign result/E-X.W1@0f1e2d3: not run: this item names no branch']);
+  lines.length = 0;
+  const other = await runs.start('sign', item('wu/E-X/w1-a'), { project: { id: 'p11111111', name: 'x' } } as unknown as Parameters<typeof runs.start>[2], {}, parts);
+  assert.equal(other.done, false);
+  assert.match(lines.at(-1) ?? '', /not run: the list is of a project no longer listed/);
+});

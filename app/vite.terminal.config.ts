@@ -21,8 +21,19 @@ const devCsp: Plugin = {
   },
 };
 
+// Its own pre-bundle cache, and xterm.js pre-bundled at the dev server's start (the owner's live check: a blank
+// window, 504 "Outdated Optimize Dep" for the three @xterm modules). Both renderers' dev servers run at once
+// under electron-forge start, and both defaulted to app/node_modules/.vite: each one's optimizer rewrote the
+// shared deps folder and its browser hash (the main window's holds react only), so the terminal page asked for
+// pre-bundles another server had just replaced, and Vite answered 504. A cache of its own ends the race;
+// include makes the first page load find xterm.js already bundled instead of discovering it late.
+export const TERMINAL_CACHE_DIR = path.join(app, 'node_modules', '.vite-terminal');
+export const TERMINAL_PREBUNDLED = ['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links'];
+
 export default defineConfig({
   root: path.join(app, 'src', 'terminal'),
+  cacheDir: TERMINAL_CACHE_DIR,
+  optimizeDeps: { include: TERMINAL_PREBUNDLED },
   build: { outDir: path.join(app, '.vite', 'renderer', 'terminal_window'), emptyOutDir: true },
   plugins: [devCsp],
 });

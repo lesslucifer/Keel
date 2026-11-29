@@ -102,7 +102,7 @@ export function Waits({ view, error, action, focus, onRead }: { view: View | nul
         );
       })}
       <div className="flex flex-col gap-half px-half">
-        {action.note === '' ? null : (
+        {action.note === '' || view.items.some((i) => i.id === action.subject) ? null : (
           <p role="status" className="m-0 text-ink">
             {action.note}
           </p>

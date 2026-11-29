@@ -54,6 +54,8 @@ export interface RunParts {
   confirm(c: Confirm): Promise<boolean>;
   /** A choice among a few values (a signer, an archived result): its index, or null when cancelled. */
   choose(title: string, message: string, options: readonly string[]): Promise<number | null>;
+  /** The unpackaged run's trace (log.ts): each step of a run, and why it stopped (E-APPSIGN.W4, the owner's live check). */
+  log?: (line: string) => void;
 }
 
 /** A line a run needed input for, kept for the app's terminal (W4): its program, arguments and folder. */
@@ -461,18 +463,26 @@ export class Runs {
   /** Check, confirm, check again, then start `kind` on `item` (as `view` lists it). Done means it started; its end shows in run.get. */
   async start(kind: RunKind, item: Item, view: View, typed: Typed, parts: RunParts): Promise<Change> {
     const project = parts.project.id;
-    if (view.project === null || view.project.id !== project) return notDone('the list is of a project no longer listed');
-    if (this.preparing.has(project) || this.records.get(project)?.run.state === 'running') return notDone('a run is going in this project: wait for it to end, or Stop… it');
+    const log = (line: string) => parts.log?.(`run ${kind} ${item.id}: ${line}`);
+    const refuse = (why: string): Change => {
+      log(`not run: ${why}`);
+      return notDone(why);
+    };
+    log(`received (project ${project}, branch ${item.branch ?? 'none'}, tip ${item.tip ?? 'none'}, title "${item.title}")`);
+    if (view.project === null || view.project.id !== project) return refuse('the list is of a project no longer listed');
+    if (this.preparing.has(project) || this.records.get(project)?.run.state === 'running') return refuse('a run is going in this project: wait for it to end, or Stop… it');
     this.preparing.add(project);
     try {
       const why = applies(kind, item);
-      if (why !== null) return notDone(why);
+      if (why !== null) return refuse(why);
       const c = new Checks(parts);
       const branch = item.branch;
-      if (branch === null || item.tip === null) return notDone('this item names no branch');
+      if (branch === null || item.tip === null) return refuse('this item names no branch');
+      log(`checking ${branch}'s tip`);
       const tip = await c.tipOf(branch);
-      if (isWhy(tip)) return notDone(tip.why);
-      if (!tip.startsWith(item.tip)) return notDone(MOVED);
+      if (isWhy(tip)) return refuse(tip.why);
+      if (!tip.startsWith(item.tip)) return refuse(MOVED);
+      log(`tip ${tip} matches; checking the folder, the signer list and the report`);
       const plan =
         kind === 'merge'
           ? await mergePlan(item, parts, c, branch, tip)
@@ -481,14 +491,20 @@ export class Runs {
             : kind === 'commit'
               ? await commitPlan(typed, parts, c, branch, tip)
               : await signPlan(kind, item, typed, parts, c, branch, tip);
-      if (typeof plan === 'string') return notDone(plan);
+      if (typeof plan === 'string') return refuse(plan);
       const line = shown(plan.line, plan.program);
+      log(`checks passed; asking you to confirm, in ${plan.line.folder}: ${line}`);
       const yes = await parts.confirm({ title: plan.title, folder: plan.line.folder, line, detail: plan.detail });
-      if (!yes) return notDone('cancelled: nothing ran');
+      if (!yes) return refuse('cancelled: nothing ran');
+      log('confirmed; checking again');
       const again = await plan.again();
-      if (again !== null) return notDone(again);
+      if (again !== null) return refuse(again);
       this.begin(project, item, kind, plan, line, parts, c);
+      log('started');
       return DONE;
+    } catch (e) {
+      log(`failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw e;
     } finally {
       this.preparing.delete(project);
     }
@@ -530,6 +546,7 @@ export class Runs {
         notes.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
       }
       if (notes.length > 0) run.note = [run.note, ...notes].filter((n) => n !== '').join(' ');
+      parts.log?.(`run ${kind} ${item.id}: ended ${run.state}, exit ${String(run.code)}${run.note === '' ? '' : `; ${run.note}`}`);
       this.push();
     });
   }

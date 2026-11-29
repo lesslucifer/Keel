@@ -57,3 +57,25 @@ test('a run that needed input offers its line in Keel\'s terminal by the project
   expect(stub.asks.at(-1)).toEqual({ name: 'link.open', args: { link: 'https://example.com/help' } });
   expect(within(panel).queryByRole('button', { name: /javascript/ })).toBeNull();
 });
+
+test("the owner's live check: a request's outcome shows beside the row that asked, and while it waits the row says so", async () => {
+  const user = userEvent.setup();
+  const { stub, view } = draw();
+  const item = view.items.find((i) => i.branch !== null) as Item;
+  let release: (v: unknown) => void = () => undefined;
+  stub.answer('terminal.open', () => new Promise((r) => { release = r; }) as never);
+  const buttons = await screen.findAllByRole('button', { name: 'Terminal' });
+  await user.click(buttons[0] as HTMLElement);
+  expect(await screen.findByText('Waiting for Keel to answer terminal.open…')).toBeInTheDocument();
+  release(ok({ done: false, why: 'no folder here' }));
+  const note = await screen.findByText('Not done: no folder here.');
+  // Beside the row that asked: inside the same list row as its item's buttons.
+  // The nearest container holding a Terminal button is the row itself: exactly one, the item's own.
+  let row: HTMLElement | null = note.parentElement;
+  while (row !== null && within(row).queryAllByRole('button', { name: 'Terminal' }).length === 0) row = row.parentElement;
+  expect(row).not.toBeNull();
+  expect(within(row as HTMLElement).getAllByRole('button', { name: 'Terminal' }).length).toBe(1);
+  expect(within(row as HTMLElement).getByText(item.title === '' ? 'x' : item.title, { exact: false })).toBeInTheDocument();
+  expect(item.id).toBeTruthy();
+  expect(screen.getAllByText('Not done: no folder here.').length).toBe(1);
+});

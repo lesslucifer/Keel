@@ -31,7 +31,9 @@
     <p>There is no menu bar entry: the main-folder terminal is a button on Waits on you. The terminal page allows inline styles, which xterm.js needs; scripts stay the page's own. xterm.js is bundled into the page, so it is a build package, not a shipped one.</p>
     <p>node-pty's macOS build ships its helper without the run permission; the app sets it at first use. A packaged Keel.app does not carry node-pty yet; that is W5's packaging step.</p>
 
-    <p>Review round 1 asked for three fixes, all made: an address too long for the dialog to show in full now stays text, the terminal pauses a shell that prints faster than the window draws, and a typed-line terminal opens only for the listed project.</p>
+    <p>Review round 1's three fixes are made: an address too long to show stays text, a flooding shell is paused, and the typed line opens only for the listed project.</p>
+
+    <p>Your live check: a blank terminal (two dev servers shared one module cache; the terminal now has its own) and a silent Sign off…. Now <code>pnpm start</code> prints each step, and answers show beside the button.</p>
 
     <h2>What is left</h2>
     <p>W5: the epic test opens a real terminal and a link; the packaged app carries node-pty (nothing is unpacked from the app archive yet, so its helper's permission must be checked there); local-app.html and the decisions take the terminal and the link rule.</p>

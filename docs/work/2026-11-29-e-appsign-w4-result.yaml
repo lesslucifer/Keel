@@ -40,7 +40,19 @@ deviations: >-
   drawn it (TERM_ACK) and the host pauses the pty above 256000 characters waiting and resumes below 32000
   (host.ts ack); terminal.handoff opens only the listed project's hand-off (handlers.ts). The verifier notes that
   nothing is asar-unpacked yet, so in a packaged build pty.ts's chmod of node-pty's spawn-helper may be skipped:
-  W5's packaged live check must see a shell start.
+  W5's packaged live check must see a shell start. The owner's live check (pnpm start) found a blank terminal
+  window and a Sign off… that showed nothing. The blank window: Vite answered 504 "Outdated Optimize Dep" for the
+  three @xterm modules, because both renderers' dev servers shared one pre-bundle cache (app/node_modules/.vite,
+  holding the main window's react only) and each rewrote it; the terminal config now has its own cacheDir
+  (node_modules/.vite-terminal) and pre-bundles the @xterm packages (optimizeDeps.include). Every silent path now
+  speaks: the unpackaged run traces on stdout ("[keel …]", main/log.ts; KEEL_APP_LOG=1 when packaged) each
+  request and its answer, each step of a run (received, each check, the dialog and its answer, why it did not
+  run, started, ended), each terminal window's page load, console, preload error and missing first size, each
+  refused send (sender, frame, the page expected) and each shell start and outcome; the terminal page shows a
+  notice that stays when its script never runs, and says why when its bridge or element is missing; a request's
+  outcome (and "Waiting for Keel…" while it waits) shows beside the row that asked; a confirm dialog brings the
+  main window forward first, so its sheet is never behind a terminal window. Why Sign off… showed nothing is not
+  proven from the code; the trace will say. A reloaded terminal page resumes a paused shell (the fix review's nit).
 evidence: >-
   Commit 3f45eaae. New: app/src/main/terminal/host.ts (TerminalHost, shellEnv, loginShell, folderRefusal),
   terminal/links.ts (judgeLink, openClicked, pageRoots), terminal/pty.ts, src/shared/terminal.ts (channels),

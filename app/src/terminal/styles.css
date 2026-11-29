@@ -12,3 +12,18 @@ body {
   position: absolute;
   inset: 6px;
 }
+
+#status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  color: #f0f0f0;
+  font: 13px Menlo, Monaco, monospace;
+  white-space: pre-wrap;
+}
+
+#status[hidden] {
+  display: none;
+}

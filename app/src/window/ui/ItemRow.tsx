@@ -122,6 +122,11 @@ export function ItemRow({ item, action, focused, onRead, runs = [] }: { item: It
         </ul>
       ) : null}
       {mine === null ? null : <RunPanel run={mine} action={action} />}
+      {action.subject === item.id && action.note !== '' ? (
+        <p role="status" className="m-0 font-medium text-ink">
+          {visible(action.note)}
+        </p>
+      ) : null}
     </Row>
   );
 }

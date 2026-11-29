@@ -12,6 +12,7 @@ import path from 'node:path';
 import type { Change } from '../../shared/contract.ts';
 import { TERM_COLS, TERM_EXIT, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
+import type { Log } from '../log.ts';
 
 /** The part of a pseudo-terminal the host uses (node-pty's IPty). */
 export interface PtyLike {
@@ -45,6 +46,8 @@ export interface HostParts {
   makeWindow(title: string, closed: () => void): TermWindowLike;
   /** The page(s) a terminal window may send from. */
   pages: readonly string[];
+  /** The unpackaged run's trace (log.ts): refused sends, shell starts and their outcome. */
+  log?: Log;
 }
 
 /** The hand-off line's longest form (it is typed, so a longer one is refused). */
@@ -130,19 +133,30 @@ export class TerminalHost {
     const win = this.parts.makeWindow(`Terminal — ${folder}`, () => this.closed(id));
     id = win.contentsId;
     this.sessions.set(id, { win, folder, typed, pty: null, ended: false, unacked: 0, paused: false });
+    this.log(`terminal ${id}: window opened in ${folder}${typed === null ? '' : ', a line to type'}; the shell starts on the page's first size`);
     return { done: true };
   }
 
   /** The session `event` may act on: a terminal window's own main frame on the terminal page; else null. */
-  private sessionOf(event: EventLike): Session | null {
+  private sessionOf(event: EventLike, what: string): Session | null {
     const s = this.sessions.get(event.sender.id);
-    if (s === undefined || s.win.isDestroyed()) return null;
-    return senderRefusal(event, { contentsId: s.win.contentsId, pages: this.parts.pages }) === null ? s : null;
+    const frame = event.senderFrame === null || event.senderFrame === undefined ? 'none' : `${String(event.senderFrame.url)}${event.senderFrame.parent === null ? '' : ' (a subframe)'}`;
+    if (s === undefined || s.win.isDestroyed()) {
+      this.log(`terminal: refused ${what} from contents ${event.sender.id}, frame ${frame}: not an open terminal window`);
+      return null;
+    }
+    const why = senderRefusal(event, { contentsId: s.win.contentsId, pages: this.parts.pages });
+    if (why !== null) this.log(`terminal: refused ${what} from contents ${event.sender.id}, frame ${frame}: ${why} (expected ${this.parts.pages.join(' or ')})`);
+    return why === null ? s : null;
+  }
+
+  private log(line: string): void {
+    this.parts.log?.(line);
   }
 
   /** Keystrokes from a terminal page, to its own shell only; false (nothing written) for any other sender or value. */
   input(event: EventLike, data: unknown): boolean {
-    const s = this.sessionOf(event);
+    const s = this.sessionOf(event, 'input');
     if (s === null || s.pty === null || s.ended) return false;
     if (typeof data !== 'string' || data === '' || data.length > TERM_INPUT_CAP) return false;
     s.pty.write(data);
@@ -151,11 +165,14 @@ export class TerminalHost {
 
   /** The page's size: the first one starts the shell, the next ones resize it. False for any other sender or value. */
   size(event: EventLike, value: unknown): boolean {
-    const s = this.sessionOf(event);
+    const s = this.sessionOf(event, 'size');
     if (s === null || s.ended) return false;
     if (typeof value !== 'object' || value === null) return false;
     const { cols, rows } = value as { cols?: unknown; rows?: unknown };
-    if (!inBounds(cols, TERM_COLS) || !inBounds(rows, TERM_ROWS)) return false;
+    if (!inBounds(cols, TERM_COLS) || !inBounds(rows, TERM_ROWS)) {
+      this.log(`terminal ${s.win.contentsId}: refused size ${JSON.stringify(value)}`);
+      return false;
+    }
     if (s.pty !== null) {
       s.pty.resize(cols, rows);
       return true;
@@ -171,32 +188,51 @@ export class TerminalHost {
    * without bound. False for any other sender or value.
    */
   ack(event: EventLike, count: unknown): boolean {
-    const s = this.sessionOf(event);
+    const s = this.sessionOf(event, 'ack');
     if (s === null || typeof count !== 'number' || !Number.isInteger(count) || count < 0) return false;
     s.unacked = Math.max(0, s.unacked - count);
     if (s.paused && s.unacked < TERM_LOW_WATER && s.pty !== null && !s.ended) {
       s.paused = false;
       s.pty.resume();
+      this.log(`terminal ${s.win.contentsId}: resumed the shell`);
     }
     return true;
   }
 
+  /**
+   * The window's page loaded again (a reload, View > Reload): output in flight to the old page is never
+   * acknowledged, so the count starts again and a paused shell resumes (fix review's nit, host.ts:213).
+   */
+  pageLoaded(id: number): void {
+    const s = this.sessions.get(id);
+    if (s === undefined) return;
+    s.unacked = 0;
+    if (s.paused && s.pty !== null && !s.ended) {
+      s.paused = false;
+      s.pty.resume();
+      this.log(`terminal ${id}: its page loaded again; resumed the shell`);
+    }
+  }
+
   /** Whether `event` is a terminal page allowed to ask (its link clicks). */
   allowed(event: EventLike): boolean {
-    return this.sessionOf(event) !== null;
+    return this.sessionOf(event, 'link') !== null;
   }
 
   private startShell(s: Session, cols: number, rows: number): void {
     let pty: PtyLike;
+    this.log(`terminal ${s.win.contentsId}: first size ${cols}x${rows}; starting ${this.parts.shell} -l in ${s.folder}`);
     try {
       pty = this.parts.spawn(this.parts.shell, ['-l'], { cwd: s.folder, env: this.parts.env, cols, rows });
     } catch (e) {
+      this.log(`terminal ${s.win.contentsId}: the shell did not start: ${e instanceof Error ? e.message : String(e)}`);
       s.ended = true;
       this.send(s, TERM_OUTPUT, `\r\nKeel could not start ${this.parts.shell}: ${e instanceof Error ? e.message : String(e)}\r\n`);
       this.send(s, TERM_EXIT, null);
       return;
     }
     s.pty = pty;
+    this.log(`terminal ${s.win.contentsId}: the shell started`);
     let first = true;
     pty.onData((data) => {
       this.send(s, TERM_OUTPUT, data);
@@ -204,14 +240,17 @@ export class TerminalHost {
       if (!s.paused && s.unacked > TERM_HIGH_WATER) {
         s.paused = true;
         pty.pause();
+        this.log(`terminal ${s.win.contentsId}: paused the shell, ${s.unacked} characters not yet drawn`);
       }
       if (first) {
         first = false;
+        this.log(`terminal ${s.win.contentsId}: the shell's first output (${data.length} characters)${s.typed === null ? '' : '; typing the line, no Return'}`);
         // Typed once the shell first speaks, so its line editor has it; no Return: the owner presses it.
         if (s.typed !== null && !s.ended) pty.write(s.typed);
       }
     });
     pty.onExit((code) => {
+      this.log(`terminal ${s.win.contentsId}: the shell ended, exit ${String(code)}`);
       s.ended = true;
       this.send(s, TERM_EXIT, typeof code === 'number' ? code : null);
     });
@@ -226,6 +265,7 @@ export class TerminalHost {
     const s = this.sessions.get(id);
     if (s === undefined) return;
     this.sessions.delete(id);
+    this.log(`terminal ${id}: window closed${s.pty !== null && !s.ended ? '; hanging up its shell' : ''}`);
     if (s.pty !== null && !s.ended) {
       try {
         s.pty.kill('SIGHUP');
