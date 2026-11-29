@@ -47,8 +47,8 @@ files:
 order:
   - rank: 1
     epic: E-APPSIGN · sign off and merge from the app
-    status: proposed; E-APPLIST closed
-    rows: local-app A4
+    status: "planned 2026-11-29 (docs/work/2026-11-29-e-appsign-plan.html, four parts W1 - W4), waiting for the owner's confirm; E-APPLIST closed"
+    rows: local-app A4; A11's tool-path link hops and the left job's pipe (W3)
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN

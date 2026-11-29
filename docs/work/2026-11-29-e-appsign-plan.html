@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c0cc69f34851f0dfb30f3">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPSIGN epic plan · Sign off and merge from the app</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPSIGN · Sign off and merge from the app</h1>
+      <p>Your sign-offs, merges, rule-file commits and pushes, one click and one confirm away.</p>
+      <div class="meta">T3 · epic plan · draft v1 · 2026-11-29 · Keel · its data file, 2026-11-29-e-appsign-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The app tells you what waits on you, but every act is still typed. You open Terminal, find the right folder and type each sign-off, merge, commit and push. You read the code in a terminal or a worker's folder.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>A work unit waits for your sign-off</td><td>You type it in its folder</td><td>Sign off…, then Merge…, on its item</td></tr>
+    <tr><td>You read the code first</td><td>A terminal, or a worker's folder in your editor</td><td>Code changes: one page in your browser</td></tr>
+    <tr><td>A sign-off is refused</td><td>You run the gate and read its lines</td><td>The work unit's screen shows the red check</td></tr>
+    <tr><td>A rule-file commit waits</td><td>You paste the staged line</td><td>Commit… lists the rule files and takes your message</td></tr>
+    <tr><td>An epic is done</td><td>You find its result, type the sign-off, merge, push</td><td>Sign off the epic…, Merge into main…, Push…</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Example: you sign a work unit</h2>
+<ol data-c="example">
+  <li>Its item says "Result to sign". You open its screen.</li>
+  <li>You read the result page and Code changes.</li>
+  <li>You click Sign off…. A macOS dialog shows the folder and the full line.</li>
+  <li>You confirm. Keel's words appear under the item.</li>
+  <li>You click Merge… and confirm. The item leaves.</li>
+</ol>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>The line</td><td>The exact command the app runs; it works pasted in Terminal too.</td></tr>
+    <tr><td>Badge</td><td>One machine check (gate, tests, review) as a word on a pill.</td></tr>
+    <tr><td>Touch key</td><td>A security key that signs when you touch it.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Keel's two reads"] --> W2["W2 One work unit, to read"]
+  W2 --> W3["W3 Your commands"]
+  W3 --> W4["W4 Epic test and close"]
+</pre>
+<div class="caption">An arrow means "starts after".</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Keel's two reads</td><td>The gate's checks as data, writing nothing; the rule files among staged files.</td><td>Facts the app shows, from keel itself.</td><td>—</td></tr>
+    <tr><td>W2 · One work unit, to read</td><td>Its screen: actions, badges, history, docs. The code-changes page. "What changed" on a doc.</td><td>Everything you read before signing, in one place.</td><td>W1</td></tr>
+    <tr><td>W3 · Your commands</td><td>Sign off and merge (work unit, epic, task), Commit…, Push…, each behind your confirm; the waiver steps; a touch key signs.</td><td>No more typing your commands.</td><td>W2</td></tr>
+    <tr><td>W4 · Epic test and close</td><td>The whole flow tested on a scratch project; your live check; the docs.</td><td>Proof it works.</td><td>W3</td></tr>
+  </tbody>
+</table>
+
+<h2 id="yours">How the sign-off stays yours</h2>
+<ul data-c="yours">
+  <li>Only your click and your confirm start a run. No port, no link that runs anything; workers have no way to ask.</li>
+  <li>The app re-reads every value from git and rebuilds the line. If the tip moved, nothing runs.</li>
+  <li>A commit message or waiver reason is typed by you, never filled from a worker's text.</li>
+  <li>Unchanged: your username is a name, not a signature. A touch key makes it one.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>May the app push?</td><td><b>Yes, main, on your confirm.</b> The rule becomes "never on its own".</td></tr>
+    <tr><td>2</td><td>May it run the gate to show the red check?</td><td><b>Yes, the no-receipt run only.</b> It writes nothing.</td></tr>
+    <tr><td>3</td><td>Sign with a key from the app?</td><td><b>A touch key, yes; a passphrase key in Terminal.</b> A passphrase should never pass through the app.</td></tr>
+    <tr><td>4</td><td>A review waiver?</td><td><b>As in Terminal:</b> you type the reason, then the code keel shows you.</td></tr>
+    <tr><td>5</td><td>An epic with several archived results?</td><td><b>You choose.</b> The app never guesses what you attest.</td></tr>
+    <tr><td>6</td><td>Window tests in every check?</td><td><b>Not here</b> (row L6). Every rule guarding a sign-off is tested on every check.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>You sign and merge a work unit, an epic and a task, commit a rule file and push, all from the app.</li>
+  <li>Each run is exactly the line its dialog showed.</li>
+  <li>Nothing runs without your confirm; a moved tip or a dirty folder turns the button off, with why.</li>
+  <li>The epic test passes, and so does your live check.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>The epics and fleet screens, Attach, notes to workers, many projects (E-APPFLEET).</li>
+  <li>A passphrase key from the app.</li>
+  <li>Any change to what the gate judges.</li>
+</ul>
+<p>For agents: the data file holds the tests, use cases, risks (E-MODSPLIT first) and two more open points.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

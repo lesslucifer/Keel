@@ -12,7 +12,10 @@ about: >-
 open:
   - id: A4
     title: "E-APPSIGN · Sign off and merge from the app"
-    status: after A2, A3
+    status: >-
+      planned 2026-11-29, waiting for the owner's confirm: the E-APPSIGN epic plan,
+      docs/work/2026-11-29-e-appsign-plan.html (W1 keel's two reads, K1 and K5; W2 one work unit, to read; W3 your
+      commands; W4 the epic test and the close). A2 and A3 are done.
     problem: >-
       First use: the sign-off and the merge from the app (n3), and the code read before you sign (n6).
     proposal: >-
@@ -157,11 +160,11 @@ open:
       - >-
         A tool reached through a chain of links whose middle hop is inside a project (/usr/local/bin/git ->
         <proj>/bin/git -> /outside/git) is still accepted; fix by walking each link hop. Source: E-APPLIST.W7 review
-        round 3 (791eca7). Taken by: this row.
+        round 3 (791eca7). Taken by: E-APPSIGN.W3 (planned 2026-11-29).
       - >-
         After a left job that wrote past LATE_OUTPUT_CAP ends, its paused pipe is never read to its end, so the app
         keeps that pipe until it quits (app/src/main/commands.ts:177; bounded, the login-shell read once per launch).
-        Source: E-APPLIST.W7 review round 4, waived nit (791eca7). Taken by: this row.
+        Source: E-APPLIST.W7 review round 4, waived nit (791eca7). Taken by: E-APPSIGN.W3 (planned 2026-11-29).
       - >-
         app/src/shared/contract.ts:129-131 against app/src/main/reader/git.ts:89 (mayBeFresh): state the narrowing, or
         count a unit main holds as merged only when name-rev puts it off main's line. Source: E-APPLIST.W5 review, its
