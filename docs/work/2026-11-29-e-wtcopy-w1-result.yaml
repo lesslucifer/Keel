@@ -19,7 +19,7 @@ deviations:
   - "tests/suite/router.rs's existing epic e2e now puts a no-op pnpm on PATH and its own TMPDIR. The Keel clone it uses holds app/pnpm-lock.yaml, so worktree add would otherwise run the real pnpm, which hung past the 10 s bound under the sandbox."
 evidence:
   - "Commit 937ce9a6: hook (src/main.rs POST_CHECKOUT), .gitworktreecopy, app/pnpm-workspace.yaml confirmModulesPurge: false, docs/decisions/router.html, tests/suite/cli.rs (4 tests), tests/suite/wtcopy_e2e.rs; test and doc notes written."
-  - "Owner commit (staged): scripts/router-worker.sh (warm_main, seed_worker, lean_target), tests/suite/router.rs (2 tests, e2e stub), docs/architecture.html, skills/keel-workflow/SKILL.md, skills/keel-router/references/commands.md, and the .claude/ mirrors plus project-router through a patch file."
+  - "Owner commit f52b7021 (keel mr commit): scripts/router-worker.sh (warm_main, seed_worker, lean_target), tests/suite/router.rs (2 tests, e2e stub), docs/architecture.html, skills/keel-workflow/SKILL.md, skills/keel-router/references/commands.md, and the .claude/ mirrors plus project-router through a patch file."
   - "Measured: the 9 new or touched tests ran in 1.84 s. A real cp -c -pR of this worktree's target/ (674M, 4,837 entries) took 0.71 s, with no measurable disk growth."
 distillation:
   - "docs/architecture.html post-checkout row; docs/decisions/router.html DEC 'Rejected' cell; project-router launcher row; keel-workflow hook table; keel-router commands.md worktree paragraph."
