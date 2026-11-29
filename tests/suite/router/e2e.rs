@@ -401,18 +401,24 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
         ),
     )
     .unwrap();
-    keel(&repo, &["mr", "setup", "--as", "t"], "");
+    // the owner's signer: a key line, so the epic may reach main (owner ruling 1)
+    let key = d.join("key");
+    std::fs::create_dir_all(&key).unwrap();
+    let kg = cmd("ssh-keygen", &key, &["-q", "-t", "ed25519", "-N", "", "-C", "keel-test", "-f", "id"]);
+    assert!(kg.status.success(), "{}", String::from_utf8_lossy(&kg.stderr));
+    keel(&repo, &["mr", "setup", "--as", "t", "--key", key.join("id").to_str().unwrap()], "");
     std::fs::write(repo.join("README"), "x").unwrap();
     g(&repo, &["add", "-A"]);
     g(&repo, &["commit", "-qm", "base"]);
-    keel(&repo, &["hooks", "install"], "");
     g(&d, &["init", "-q", "--bare", origin.to_str().unwrap()]);
     g(&repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    g(&repo, &["push", "-q", "origin", "main"]);
+    keel(&repo, &["hooks", "install"], "");
     g(&repo, &["branch", "epic/E-X"]);
     g(&repo, &["worktree", "add", "-q", epic_wt.to_str().unwrap(), "epic/E-X"]);
     // the one-part plan, committed on the epic: [epic-plan, wu-plan] under the epic's id
-    std::fs::create_dir_all(epic_wt.join("docs/work")).unwrap();
-    std::fs::write(epic_wt.join("docs/work/plan.yaml"), "artifact: [epic-plan, wu-plan]\nstatus: ready\nid: E-X\n").unwrap();
+    std::fs::create_dir_all(epic_wt.join("docs")).unwrap();
+    std::fs::write(epic_wt.join("docs/plan.yaml"), "artifact: [epic-plan, wu-plan]\nstatus: ready\nid: E-X\n").unwrap();
     g(&epic_wt, &["add", "-A"]);
     g(&epic_wt, &["commit", "-qm", "the epic plan"]);
     g(&repo, &["worktree", "add", "-q", "-b", "wu/E-X/a", wu_wt.to_str().unwrap(), "epic/E-X"]);
@@ -462,4 +468,17 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
         assert!(wired_guard(root(), "Bash", serde_json::json!({"command": line})).is_some(), "the guard admitted {line}");
     }
     assert!(!g(&origin, &["for-each-ref"]).contains("refs/tags/"), "a tag reached origin");
+
+    // the epic: its own review and notes, the owner's key-backed sign-off, then the router merges it
+    // into main and pushes main - the walk passes the one-part WU's seam with no review note of its own
+    keel(&epic_wt, &["notes", "write", "test"], r#"{"e2e":{"waived":"the fixture has no e2e harness"}}"#);
+    keel(&epic_wt, &["notes", "write", "doc"], "");
+    keel(&epic_wt, &["notes", "write", "cr", "--verdict", "PASS"], "");
+    keel(&epic_wt, &["mr", "confirm", "epic", "--as", "t", "--report", "docs/a.html"], "");
+    let et = g(&repo, &["rev-parse", "epic/E-X"]);
+    let (ok, out) = router(&format!("scripts/router-worker.sh merge epic/E-X {et}"));
+    assert!(ok && out.contains("MERGED target=main"), "{out}");
+    let (ok, out) = router("scripts/router-worker.sh push main");
+    assert!(ok && out.contains("PUSHED branch=main"), "push main refused a one-part epic: {out}");
+    assert_eq!(g(&origin, &["rev-parse", "main"]), g(&repo, &["rev-parse", "main"]));
 }

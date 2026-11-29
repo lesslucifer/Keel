@@ -75,3 +75,66 @@ fn a_plain_epic_a_draft_or_another_epics_plan_still_needs_the_wu_review() {
         assert_red(&keel(p, &["verify-dod", "wu", "wu/e/a"]), "1·notes");
     }
 }
+
+#[test]
+fn a_plan_only_on_the_wu_branch_or_beside_a_plain_epic_plan_exempts_nothing() {
+    // the plan added on the WU branch alone: not the epic's committed fact
+    let d = fixture();
+    let p = d.path();
+    write(p, "docs/work/plan.yaml", ONE_PART);
+    commit(p, "plan on the wu");
+    bless_no_review(p, WU_TESTS);
+    assert_red(&keel(p, &["verify-dod", "wu", "wu/e/a"]), "1·notes");
+    // a two-part epic's plain plan beside an extra one-part file: two epic plans, none exempts
+    let d = epic_with_plan(ONE_PART);
+    let p = d.path();
+    git(p, &["switch", "-q", "epic/e"]);
+    write(p, "docs/work/epic.yaml", "artifact: epic-plan\nstatus: ready\nid: e\n");
+    commit(p, "the real plan");
+    git(p, &["switch", "-q", "wu/e/a"]);
+    git(p, &["merge", "-q", "--no-edit", "epic/e"]);
+    bless_no_review(p, WU_TESTS);
+    assert_red(&keel(p, &["verify-dod", "wu", "wu/e/a"]), "1·notes");
+}
+
+#[test]
+fn a_plan_committed_after_the_first_wu_merged_exempts_no_later_wu() {
+    let d = fixture();
+    let p = d.path();
+    bless(p, WU_TESTS, "PASS");
+    sign(p, "wu", "docs/a.html");
+    git(p, &["switch", "-q", "epic/e"]);
+    git(p, &["merge", "-q", "--no-ff", "--no-edit", "wu/e/a"]);
+    write(p, "docs/work/plan.yaml", ONE_PART);
+    commit(p, "the plan, late");
+    git(p, &["switch", "-q", "-c", "wu/e/b"]);
+    write(p, "src/b.py", "def b():\n    return 2\n");
+    write(p, "tests/test_b.py", "def test_b():\n    pass\n");
+    commit(p, "wu b");
+    bless_no_review(p, r#"{"integration":{"files":["tests/test_b.py"],"covers":"b"}}"#);
+    assert_red(&keel(p, &["verify-dod", "wu", "wu/e/b"]), "1·notes");
+}
+
+#[test]
+fn a_walk_seam_into_an_epic_whose_plan_names_another_epic_needs_its_review() {
+    let d = epic_with_plan("artifact: [epic-plan, wu-plan]\nstatus: ready\nid: other\n");
+    let p = d.path();
+    bless_no_review(p, WU_TESTS);
+    git(p, &["switch", "-q", "epic/e"]);
+    // past the merge gate by hand: the walk must still judge the seam
+    git(p, &["merge", "-q", "--no-ff", "--no-verify", "--no-edit", "wu/e/a"]);
+    let o = keel(p, &["verify-dod", "epic", "epic/e"]);
+    assert!(text(&o).contains("7·walk·1·notes"), "{}", text(&o));
+}
+
+#[test]
+fn key_signed_needs_the_signers_roster_tier_to_be_key() {
+    let d = fixture();
+    let p = d.path();
+    bless(p, WU_TESTS, "PASS");
+    sign(p, "wu", "docs/a.html");
+    assert!(keel(p, &["verify-dod", "wu", "wu/e/a", "--no-receipt"]).status.success());
+    let o = keel(p, &["verify-dod", "wu", "wu/e/a", "--no-receipt", "--key-signed"]);
+    assert_red(&o, "8·manual-review");
+    assert!(text(&o).contains("not key"), "{}", text(&o));
+}

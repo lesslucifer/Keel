@@ -301,11 +301,17 @@ areas:
           push, no force, no tag, no prompt). Before any write a merge checks: the tip argument equals the branch tip
           now; the branch is not already in the target; for a WU or an epic, `keel verify-dod <level> <tip> --target
           <target> --no-receipt` is green (the owner's `mr/v1` on the exact tip, checks 1-8); for an epic into main the
-          sign-off is key-backed (open point 1; else it refuses and says the owner merges); the target worktree is the
+          sign-off is key-backed, by keel's own rule (`keel verify-dod epic <tip> --target <t> --no-receipt
+          --key-signed`: check 8 green and the signer's tier in the target's roster `key`; else it refuses and says
+          the owner merges); the target worktree is the
           one git lists for the branch, clean, and has no busy session but the router's; the target tip carries no
           `mr` note. It then runs `git merge --no-ff` with the hooks on, so the merge gate still decides; a conflict is
           aborted (`merge --abort`) and named (`CONFLICT target= paths=`); a red hook leaves no merge. Each run prints
-          one result line (`MERGED`, `SYNCED`, `CONFLICT`, `PUSHED`) or a refusal with one reason (exit 2). A push sets
+          one result line (`MERGED`, `SYNCED`, `CONFLICT`, `PUSHED`) or a refusal with one reason (exit 2). After the merge its
+          first parent must be the target tip checked. A push reads where origin's branch is from origin itself
+          (`ls-remote`), never a local tracking ref; pushes main only when each commit it adds is a two-parent merge
+          whose tree is exactly git's merge of its parents and whose merged tip is key-signed; refuses an origin with
+          a pushurl, an insteadOf rewrite, a receivepack, uploadpack or proxy, or `sslVerify`; sets
           `GIT_TERMINAL_PROMPT=0`, bounds the run and strips `user:password@` from git's output; the router never sees
           the credential. The sign-off stays the owner's typed act; tags and releases stay his.
         failure: >-
