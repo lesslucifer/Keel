@@ -16,6 +16,7 @@
   <main>
     <h2>What happened</h2>
     <p>You ran the timed runs in your shell, with a script, because my sandbox refused them. At the epic's start, keel check with its cache cleared takes 104.3 s: the Rust stage 103.7 s, app 41.7 s, lint 0.4 s. The Rust suite alone takes 92.7 s, the app suite alone 12.1 s. After W4, the Rust suite takes 61.5 s and the router tests 16.5 s, down from 61.2 s. An untimed count found 54,340 git calls, half of them from verify_dod.</p>
+    <p>Your last per-WU run, at each WU's own tip: W5 cut the app suite alone from 12.1 to 9.2 s, and beside Rust from 40.1 to 29.6 s. W2 cut verify_dod from 32.4 to 26.5 s and the schedule tests by about 60 %; keel check went from 104.3 to 95.6 s. Each tip has only its own WU's changes.</p>
     <p>Your ruling: no more timings per WU. Each WU proves its gain by counts. One timing remains, at the epic's end.</p>
 
     <h2>How you'll know it worked</h2>
@@ -38,7 +39,7 @@
     <ul>
       <li>You ran the timings, not me, and in your shell, which is slower than my sandbox (92 s against 60 s for the Rust suite). We don't know why. Your timings compare only with each other.</li>
       <li>Most runs ran once, not three times. The W3 gate run did not time anything: it needs a checkout of its tip.</li>
-      <li>The W5 and W2 re-timings were cancelled by your ruling.</li>
+      <li>The W5 and W2 re-timing ran after your ruling and is the last one. Its first half may overlap the workers' counting runs; each run says so.</li>
     </ul>
 
     <h2>What is left</h2>
