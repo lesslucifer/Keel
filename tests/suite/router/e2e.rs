@@ -333,3 +333,133 @@ fn e2e_the_router_retires_a_merged_worktree_and_a_stuck_worker_by_checked_overri
     assert!(ok && out.trim_end().ends_with("kinds=dirty") && !y.exists(), "{out}");
     git(&l.main, &["rev-parse", "--verify", "-q", "epic/E-Y"]);
 }
+
+/// E-ROUTERMERGE e2e: a one-part epic in a temp repository with keel's real hooks, a username-tier
+/// roster and a local bare origin. Its WU, with no review note (UC-REV-4), is signed by the owner's
+/// `keel mr confirm`; the router's launcher commands, each first passed through the settings-wired
+/// guard, merge it into the epic (the real merge hook deciding) and push the epic. A tip that moved
+/// after the sign-off is refused and nothing merges; a tag push and a force push are denied by the
+/// guard. At the end the bare origin's epic ref equals the local one.
+#[test]
+fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else() {
+    let t = TempDir::new().unwrap();
+    let d = t.path().canonicalize().unwrap();
+    let (repo, epic_wt, wu_wt, origin) = (d.join("r"), d.join("r-epic"), d.join("r-wu"), d.join("origin.git"));
+    let bin = Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap().to_owned();
+    let path = common::path_with(bin);
+    // no live session: the launcher's busy check reads this stub, never the real claude
+    std::fs::write(d.join("claude"), "#!/bin/sh\necho '[]'\n").unwrap();
+    std::process::Command::new("chmod").arg("755").arg(d.join("claude")).status().unwrap();
+    let cmd = |prog: &str, dir: &Path, a: &[&str]| -> std::process::Output {
+        common::cmd(prog)
+            .args(a)
+            .current_dir(dir)
+            .env("PATH", &path)
+            .env("ROUTER_CLAUDE", d.join("claude"))
+            .env("ROUTER_KEEL", env!("CARGO_BIN_EXE_keel"))
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@t")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@t")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let g = |dir: &Path, a: &[&str]| -> String {
+        let o = cmd("git", dir, a);
+        assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).trim().to_string()
+    };
+    let keel = |dir: &Path, a: &[&str], input: &str| -> String {
+        let mut c = common::cmd(env!("CARGO_BIN_EXE_keel"))
+            .args(a)
+            .current_dir(dir)
+            .env("PATH", &path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut c.stdin.take().unwrap(), input.as_bytes()).unwrap();
+        let o = c.wait_with_output().unwrap();
+        let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        assert!(o.status.success(), "keel {a:?}: {out}");
+        out
+    };
+    std::fs::create_dir_all(&repo).unwrap();
+    g(&repo, &["init", "-q", "-b", "main"]);
+    g(&repo, &["config", "user.name", "t"]);
+    g(&repo, &["config", "user.email", "t@t"]);
+    std::fs::create_dir_all(repo.join("scripts")).unwrap();
+    std::fs::copy(root().join("scripts/router-worker.sh"), repo.join("scripts/router-worker.sh")).unwrap();
+    std::fs::create_dir_all(repo.join(".keel")).unwrap();
+    std::fs::write(
+        repo.join(".keel/config.toml"),
+        format!(
+            "code_paths = [\"src/\", \"tests/\"]\n[check]\nlint = \"true\"\ntest = \"true\"\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n[push]\norigin = \"{}\"\n",
+            origin.display()
+        ),
+    )
+    .unwrap();
+    keel(&repo, &["mr", "setup", "--as", "t"], "");
+    std::fs::write(repo.join("README"), "x").unwrap();
+    g(&repo, &["add", "-A"]);
+    g(&repo, &["commit", "-qm", "base"]);
+    keel(&repo, &["hooks", "install"], "");
+    g(&d, &["init", "-q", "--bare", origin.to_str().unwrap()]);
+    g(&repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    g(&repo, &["branch", "epic/E-X"]);
+    g(&repo, &["worktree", "add", "-q", epic_wt.to_str().unwrap(), "epic/E-X"]);
+    // the one-part plan, committed on the epic: [epic-plan, wu-plan] under the epic's id
+    std::fs::create_dir_all(epic_wt.join("docs/work")).unwrap();
+    std::fs::write(epic_wt.join("docs/work/plan.yaml"), "artifact: [epic-plan, wu-plan]\nstatus: ready\nid: E-X\n").unwrap();
+    g(&epic_wt, &["add", "-A"]);
+    g(&epic_wt, &["commit", "-qm", "the epic plan"]);
+    g(&repo, &["worktree", "add", "-q", "-b", "wu/E-X/a", wu_wt.to_str().unwrap(), "epic/E-X"]);
+    std::fs::create_dir_all(wu_wt.join("src")).unwrap();
+    std::fs::create_dir_all(wu_wt.join("tests")).unwrap();
+    std::fs::write(wu_wt.join("src/a.py"), "def a():\n    return 1\n").unwrap();
+    std::fs::write(wu_wt.join("tests/test_a.py"), "def test_a():\n    pass\n").unwrap();
+    std::fs::write(wu_wt.join("docs/a.html"), "<p>a</p>").unwrap();
+    g(&wu_wt, &["add", "-A"]);
+    g(&wu_wt, &["commit", "-qm", "wu a"]);
+    // the worker's notes - test and doc, no review - then the owner's sign-off on the exact tip
+    keel(&wu_wt, &["notes", "write", "test"], r#"{"integration":{"files":["tests/test_a.py"],"covers":"a"}}"#);
+    keel(&wu_wt, &["notes", "write", "doc"], "");
+    keel(&wu_wt, &["mr", "confirm", "wu", "--as", "t", "--report", "docs/a.html"], "");
+    let tip = g(&repo, &["rev-parse", "wu/E-X/a"]);
+
+    // every router command passes the guard as the router types it, and runs exactly as judged
+    let router = |line: &str| -> (bool, String) {
+        let verdict = wired_guard(root(), "Bash", serde_json::json!({"command": line}));
+        assert!(verdict.is_none(), "the guard denied {line}: {verdict:?}");
+        let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+        let o = cmd("sh", &repo, &[&[repo.join("scripts/router-worker.sh").to_str().unwrap()][..], &args].concat());
+        (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+    };
+    let epic_before = g(&repo, &["rev-parse", "epic/E-X"]);
+    // a tip that is not the signed one: refused, nothing merged
+    let (ok, out) = router(&format!("scripts/router-worker.sh merge wu/E-X/a {}", "0".repeat(40)));
+    assert!(!ok, "{out}");
+    assert_eq!(g(&repo, &["rev-parse", "epic/E-X"]), epic_before, "a refused merge moved the epic");
+    // the signed tip: merged --no-ff through the real hook, the one-part rule passing it unreviewed
+    let (ok, out) = router(&format!("scripts/router-worker.sh merge wu/E-X/a {tip}"));
+    assert!(ok && out.contains("MERGED target=epic/E-X"), "{out}");
+    assert_eq!(g(&repo, &["rev-parse", "epic/E-X^2"]), tip);
+    assert!(g(&repo, &["notes", "--ref=dod", "show", &tip]).contains("ONE-PART"), "the gate's receipt does not record the one-part rule");
+    let (ok, out) = router("scripts/router-worker.sh push epic/E-X");
+    assert!(ok && out.contains("PUSHED branch=epic/E-X"), "{out}");
+    assert_eq!(g(&origin, &["rev-parse", "epic/E-X"]), g(&repo, &["rev-parse", "epic/E-X"]));
+    // what the guard never admits
+    for line in [
+        "scripts/router-worker.sh push --force epic/E-X",
+        "scripts/router-worker.sh push --tags",
+        "scripts/router-worker.sh push wu/E-X/a",
+        "git push origin epic/E-X",
+        "git push --force origin main",
+        &format!("scripts/router-worker.sh merge wu/E-X/a {}", &tip[..12]),
+    ] {
+        assert!(wired_guard(root(), "Bash", serde_json::json!({"command": line})).is_some(), "the guard admitted {line}");
+    }
+    assert!(!g(&origin, &["for-each-ref"]).contains("refs/tags/"), "a tag reached origin");
+}
