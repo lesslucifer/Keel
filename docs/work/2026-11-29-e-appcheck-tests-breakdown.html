@@ -135,6 +135,77 @@
   <li><b>Where the time goes:</b> four files that read git make most of the time. <code>run</code> is slow for another reason: it waits out its own timeouts, 31 s in all.</li>
 </ul>
 
+<h2 id="deeper">The top two of each heavy suite, deeper</h2>
+<p data-c="deeper">Picked by cost. In the Rust suite: <code>verify_dod</code> and <code>router</code>, the two largest by CPU (260 and 158 of 583 CPU-s) and by time alone (24.9 and 18.6 s). In the app's integration folder, after W1: <code>git-facts</code> (10.5 s alone) and <code>e2e-world</code> (9.6 s). <code>run</code> fell from 33.8 to 6.7 s with W1, and <code>alerter</code> is third at 7.9 s.</p>
+<p data-c="deeper-load"><b>Read the times as rough.</b> Other sessions loaded the machine (load average 4 to 91 on 14 cores) during every run. Counts of tests and program starts do not depend on load. Per-test times come from nextest one test at a time, before W1's merge; W1 changed none of these tests except <code>router.rs:1082</code>. One slow test rerun alone took 7.8 s, not 27.8 s.</p>
+
+<h3 id="deeper-vdod">verify_dod: the gate's checks (75 tests)</h3>
+<table data-c="deeper-vdod-what">
+  <thead><tr><th>What it tests</th><th>Tests</th><th>Time, one at a time</th><th>git calls</th></tr></thead>
+  <tbody>
+    <tr><td><b>The review schedule:</b> rounds, fix passes, caps, bad settings (<code>verify_dod.rs:1333-1962, 2580-2815</code>)</td><td>25</td><td>166 s</td><td>13,751</td></tr>
+    <tr><td>The code diff a review and sign-off bind to: back-merges, renames, short hashes</td><td>10</td><td>29 s</td><td>1,591</td></tr>
+    <tr><td>Waivers and review notes (<code>:801-1216</code>)</td><td>12</td><td>18 s</td><td>2,893</td></tr>
+    <tr><td>Docs, tiers and archiving</td><td>7</td><td>11 s</td><td>1,257</td></tr>
+    <tr><td>Gate basics and evidence (<code>:147-322</code>)</td><td>9</td><td>10 s</td><td>1,265</td></tr>
+    <tr><td>Hooks, the epic walk and push</td><td>5</td><td>10 s</td><td>939</td></tr>
+    <tr><td>Arguments and help (<code>:2218-2397</code>)</td><td>7</td><td>9 s</td><td>1,041</td></tr>
+  </tbody>
+</table>
+<p data-c="deeper-vdod-top">Slowest ten (s): back-merge is no fix (<code>:1962</code>) 27.8, rerun 7.8 · a fix pass answers a failed round (<code>:1786</code>) 21.0, rerun 18.8 · a bad schedule on the target (<code>:1525</code>) 18.6 · a bad value at either level (<code>:2769</code>) 12.1 · every round finds a blocker (<code>:1333</code>) 9.7 · rounds under another schedule (<code>:1593</code>) 9.1 · a bad level value staged (<code>:2790</code>) 8.7 · importants earn a round (<code>:1392</code>) 7.9 · old short hashes (<code>:2475</code>) 7.6 · a second code fix (<code>:1925</code>) 6.2.</p>
+<table data-c="deeper-vdod-why">
+  <thead><tr><th>Why it is slow, measured</th><th>What would cut it</th><th>W1?</th></tr></thead>
+  <tbody>
+    <tr><td><b>Keel reads git one object at a time.</b> 20,088 of the module's 22,737 git calls come from 1,356 keel runs, about 15 calls each. In the real epic gate, 580 of 850 calls read one object.</td><td>Batch keel's reads (backlog B26).</td><td>No</td></tr>
+    <tr><td><b>The schedule tests replay whole review histories through keel.</b> 25 tests take two thirds of the time. <code>:1333</code> alone starts keel 104 times and makes 1,819 git calls.</td><td>Build each history once and copy it per test, as the base fixtures already are, or check fewer rounds per test.</td><td>No</td></tr>
+    <tr><td><b>Running 14 tests at once multiplies the kernel's work.</b> One at a time: 100 s, 92.7 CPU-s (41.5 in the kernel). 14 at once: 260 CPU-s (197 in the kernel).</td><td>Fewer program starts (the two rows above).</td><td>Measured, not cut</td></tr>
+  </tbody>
+</table>
+
+<h3 id="deeper-router">router: the router's scripts (121 tests)</h3>
+<table data-c="deeper-router-what">
+  <thead><tr><th>What it tests</th><th>Tests</th><th>Time, one at a time</th><th>git · jq calls</th></tr></thead>
+  <tbody>
+    <tr><td><b>The launcher:</b> spawn, stop, resume, status, prune, worktrees, pnpm homes, permission modes</td><td>49</td><td>166 s</td><td>2,591 · 1,612</td></tr>
+    <tr><td><b>The watchdog's facts and the app's update log</b></td><td>24</td><td>112 s</td><td>1,678 · 1,858</td></tr>
+    <tr><td>The git watcher</td><td>14</td><td>10 s</td><td>464 · 0</td></tr>
+    <tr><td>The e2e and the fixture check</td><td>2</td><td>6 s</td><td>148 · 57</td></tr>
+    <tr><td>The guard and settings text</td><td>29</td><td>5 s</td><td>26 · 675</td></tr>
+    <tr><td>The scratch helper</td><td>3</td><td>0.3 s</td><td>7 · 0</td></tr>
+  </tbody>
+</table>
+<p data-c="deeper-router-top">Slowest ten (s): permission mode from the policy (<code>router.rs:1422</code>) 34.3, rerun 16.6 · every tick writes each key once (<code>:4036</code>) 22.6 · security files are rule-bearing (<code>:1082</code>) 18.0, 1.5 after W1 · each changed field (<code>:3958</code>) 12.0 · a worker from its transcript tail (<code>:3640</code>) 11.0 · worktree add (<code>:5091</code>) 10.8 · resume refuses (<code>:5765</code>) 10.1 · what to close (<code>:5571</code>) 10.0 · the watchdog model (<code>:3447</code>) 9.4 · the file guard (<code>:1558</code>) 8.4.</p>
+<table data-c="deeper-router-why">
+  <thead><tr><th>Why it is slow, measured</th><th>What would cut it</th><th>W1?</th></tr></thead>
+  <tbody>
+    <tr><td><b>Each script step starts many small programs.</b> One update-log write by <code>router-app.sh</code> started 20: sed, dirname, 4 jq, git, 3 mkdir, 2 date, 2 mktemp, 2 mv and others. One at a time, the module ran 144 s wall on 112 CPU-s, 69 of them in the kernel starting programs. The other small programs were not counted: wrapping them to count hung a test.</td><td>Fewer programs per step: shell built-ins in place of dirname, basename and cat, and one jq call doing more. These are rule-bearing scripts.</td><td>No</td></tr>
+    <tr><td><b>Tests repeat whole launcher cycles.</b> <code>:1422</code> runs 16 spawn-and-stop cycles and 9 config commits. <code>:4036</code> runs 14 random full watchdog ticks.</td><td>Check the policy read once per case; fewer random ticks, or a unit test of the key rule.</td><td>No; W1 cut only <code>:1082</code></td></tr>
+    <tr><td><b>The same kernel contention.</b> 112 CPU-s one at a time against 158 with 14 at once.</td><td>Fewer program starts.</td><td>Measured, not cut</td></tr>
+  </tbody>
+</table>
+
+<h3 id="deeper-gitfacts">git-facts: the app's git reader (18 tests, 10.5 s)</h3>
+<p data-c="deeper-gitfacts">All 18 tests check one contract: what the reader shows as open, with its notes, times and tasks, and the limits of 40 branches with notes and 60 with times. The slowest are the two limit tests (<code>git-facts.test.ts:360</code>, <code>:378</code>, 1.5 and 1.9 s), then the notes bound (1.0 s). The other 15 take 0.1 to 0.7 s each.</p>
+<table data-c="deeper-gitfacts-why">
+  <thead><tr><th>Why it is slow, measured</th><th>What would cut it</th><th>W1?</th></tr></thead>
+  <tbody>
+    <tr><td><b>Each git call cost 42 ms through the macOS launcher.</b></td><td>Run git from its own folder.</td><td><b>Yes</b>: 77.6 → 10.5 s</td></tr>
+    <tr><td><b>Setup is rebuilt per test.</b> 17 of 18 tests build the same repository again (<code>:16</code>, about 22 git calls). The two limit tests add 60 branches at 2 to 3 calls each (<code>:362-368</code>, <code>:387</code>). Setup is 836 of the file's 1,658 git calls.</td><td>Build the repository once and copy it per test; write all branches with one <code>update-ref --stdin</code>.</td><td>No</td></tr>
+    <tr><td>The reader's own 822 calls: the code under test.</td><td>A product change, not a test change.</td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h3 id="deeper-e2e">e2e-world: the epic walk without a window (1 test, 9.6 s)</h3>
+<p data-c="deeper-e2e">One test walks the screen test's steps: the router's lines, a watchdog tick, two sends to the owner, Open, restarts and silence, each read as the app reads it (<code>e2e-world.test.ts</code>).</p>
+<table data-c="deeper-e2e-why">
+  <thead><tr><th>Why it is slow, measured</th><th>What would cut it</th><th>W1?</th></tr></thead>
+  <tbody>
+    <tr><td><b>The launcher tax W1 removed elsewhere.</b> It takes git from PATH, which is macOS's <code>/usr/bin/git</code>, with a temporary home folder (<code>e2e-world.test.ts:26</code>, <code>app/e2e/world.ts:142</code>; home at <code>world.ts:119,197,238</code>). That is 172 git calls at 132 ms each, measured at load 50.</td><td>Use the same real git as the other tests (<code>realGit()</code>) in both places.</td><td><b>No: missed</b></td></tr>
+    <tr><td>Two sends to the owner start Python, about 0.35 s each.</td><td>Keep them: they are the contract.</td><td>—</td></tr>
+    <tr><td>81 jq calls at about 4 ms each.</td><td>Minor.</td><td>—</td></tr>
+  </tbody>
+</table>
+
 <h2 id="when">When each one runs</h2>
 <div class="diagram" data-c="flow">
 <pre class="mermaid">
