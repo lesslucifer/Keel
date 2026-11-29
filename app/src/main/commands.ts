@@ -42,8 +42,11 @@ export const READ_TIMEOUT_MS = 10_000;
 /** The most output kept from each stream; the rest is dropped. */
 export const OUTPUT_CAP = 1024 * 1024;
 
-/** The most a stream is read, and dropped, after the answer; then it is paused (its writer waits, unharmed). */
+/** The most a stream is read, and dropped, after the answer at full speed; then it is paused (its writer waits, unharmed). */
 export const LATE_OUTPUT_CAP = 1024 * 1024;
+
+/** Past LATE_OUTPUT_CAP, a paused stream is read one chunk per this many ms, so a left job's pipe is read to its end at a bounded cost (A11). */
+export const LATE_DRAIN_MS = 1_000;
 
 type SlotName = 'project' | 'kind' | 'ref' | 'object' | 'base';
 /** A word of a command: fixed text, or a slot's value (after a fixed prefix, as one argument). */
@@ -189,8 +192,8 @@ function groupGone(pgid: number): boolean {
  * the pipes get EXIT_GRACE_MS for its last output, then it is answered with its code; nothing is
  * killed after that exit (what it left running is the owner's), and the pipes stay open: what a
  * left job writes later is read and dropped up to LATE_OUTPUT_CAP per stream, then the stream is
- * paused, so the job waits on a full pipe instead of dying of SIGPIPE, and a job that writes
- * without stopping costs the app nothing more. If the program has not exited at the timeout, its whole process group - a shell's
+ * paused, so the job waits on a full pipe instead of dying of SIGPIPE; then one chunk is read per
+ * LATE_DRAIN_MS, so the pipe is read to its end and a job that writes without stopping costs the app little. If the program has not exited at the timeout, its whole process group - a shell's
  * children too - is killed, and the answer waits (at most GROUP_GONE_MS) until the group is gone.
  * A program that cannot start (ENOENT, EACCES, EMFILE, ...) is answered with the reason. Never
  * throws or rejects for the program's own failure.
@@ -225,10 +228,15 @@ export function capture(file: string, args: readonly string[], env: Record<strin
       resolve(answer);
     };
     const late = { out: 0, err: 0 };
-    /** After the answer: count and drop; past the cap, stop reading (the writer waits on a full pipe). */
+    /**
+     * After the answer: count and drop; past the cap, pause (the writer waits on a full pipe), then read one
+     * more chunk every LATE_DRAIN_MS, so the pipe is still read to its end and closes when the job ends (A11).
+     */
     const lateData = (key: 'out' | 'err', stream: NodeJS.ReadableStream, b: Buffer) => {
       late[key] += b.length;
-      if (late[key] > LATE_OUTPUT_CAP) stream.pause();
+      if (late[key] <= LATE_OUTPUT_CAP) return;
+      stream.pause();
+      setTimeout(() => stream.resume(), LATE_DRAIN_MS).unref();
     };
     try {
       child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, cwd, detached: true });

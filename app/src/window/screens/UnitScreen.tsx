@@ -52,7 +52,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
           <p className="m-0 text-ink-secondary">Reading the work unit…</p>
         ) : (
           <p role="alert" className="m-0 font-medium text-problem">
-            {`Keel could not read the work unit. ${error}`}
+            {visible(`Keel could not read the work unit. ${error}`)}
           </p>
         )}
       </div>
@@ -63,7 +63,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
       <div className="flex flex-col gap-xxl">
         {back}
         <p role="alert" className="m-0 font-medium text-problem">
-          {`This work unit cannot be shown: ${answer.why}.`}
+          {visible(`This work unit cannot be shown: ${answer.why}.`)}
         </p>
       </div>
     );
@@ -104,7 +104,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
         {action.note === '' ? null : (
           <Row>
             <span role="status" className="text-ink">
-              {action.note}
+              {visible(action.note)}
             </span>
           </Row>
         )}
@@ -150,7 +150,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
 
       <Section title="The work">
         <Row>
-          <span className="text-ink">{`${unit.files} ${unit.files === 1 ? 'path' : 'paths'} changed, ${unit.history.length + unit.rounds.reduce((n, r) => n + r.commits.length, 0)} commits, from ${unit.base.slice(0, 10)} on ${unit.target}.`}</span>
+          <span className="text-ink">{`${unit.files} ${unit.files === 1 ? 'path' : 'paths'} changed, ${unit.history.length + unit.rounds.reduce((n, r) => n + r.commits.length, 0)} commits, from ${unit.base.slice(0, 10)} on ${visible(unit.target)}.`}</span>
         </Row>
       </Section>
 
