@@ -11,7 +11,7 @@ import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, session, s
 import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ASK_CHANNEL, type Tool } from '../shared/contract.ts';
+import { ASK_CHANNEL, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset } from './assets.ts';
 import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions } from './window-options.ts';
@@ -25,6 +25,7 @@ import { Alerter, Focus, heldSink, type AlertSink } from './alerter/alerts.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
 import { openListed } from './open/open.ts';
+import { readUnit, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
@@ -230,6 +231,27 @@ async function start(): Promise<void> {
       if (await reader.read()) push('waiting.changed');
     },
   });
+  // W2: what screen 3's reads need, for the project `view` lists; a string is why not.
+  const unitParts = async (view: View): Promise<UnitParts | string> => {
+    if (view.project === null) return 'no project is listed';
+    const id = view.project.id;
+    const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
+    if (project === undefined) return 'the list is of a project no longer listed: it shows the listed one at its next read';
+    const git = await parts.git();
+    if (git === null) return 'git was not found: choose it in the settings';
+    const keel = await keelOf({ appDir, loginPath })();
+    const sink = seams.openSink === null ? null : openFileSink(seams.openSink);
+    const runner = reader.runnerFor(project.path);
+    return {
+      appDir,
+      project: { id, path: project.path },
+      git,
+      keel,
+      runOptions: parts.runOptions,
+      ...(runner === null ? {} : { runner }),
+      openUrl: async (url) => (sink === null ? shell.openExternal(url) : sink(url)),
+    };
+  };
   const handlers = makeHandlers({
     appDir,
     version: app.getVersion(),
@@ -247,7 +269,7 @@ async function start(): Promise<void> {
     seen: (seq) => focus.read(seq),
     // Open: a copy of the committed docs (or an epic result in place) to the browser; W9's sink in its place when set.
     // The project, the item and the facts from one view (open.ts openListed).
-    open: async (item, view) => {
+    open: async (item, view, diff) => {
       const git = await parts.git();
       if (git === null) return { done: false, why: 'git was not found: choose it in the settings' };
       // Open reads each data file's roles through keel doc-roles (W12 review round 1, owner ruling 2026-11-23).
@@ -262,7 +284,16 @@ async function start(): Promise<void> {
         // The reader's runner for the project, so an old git it knows costs Open nothing (W12 review round 1 nit, open.ts:132).
         runnerFor: (root) => reader.runnerFor(root),
         openUrl: async (url) => (sink === null ? shell.openExternal(url) : sink(url)),
-      });
+      }, diff === true);
+    },
+    // E-APPSIGN.W2, screen 3 and Code changes: the listed project, from the same view as the item.
+    unit: async (item, view) => {
+      const u = await unitParts(view);
+      return typeof u === 'string' ? { found: false, why: u } : readUnit(item, view.git, u);
+    },
+    changes: async (item, view) => {
+      const u = await unitParts(view);
+      return typeof u === 'string' ? { done: false, why: u } : writeChanges(item, view.git, u);
     },
     // Mark sent: the mark in the app folder (in the handlers' queue); then the handler asks for a read now,
     // outside the queue, so the window gets waiting.changed (epic review round 1, index.ts:266).

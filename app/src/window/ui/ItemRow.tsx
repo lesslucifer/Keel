@@ -1,5 +1,6 @@
 // One item on screen 2 (E-APPLIST.W6): what it is, which work unit or epic, its tip and since when, why
-// it waits, who acts, a line the owner may run himself as text, and its actions: Open (a page, an epic
+// it waits, who acts, a line the owner may run himself as text, and its actions: Read the work unit
+// (a result: screen 3, E-APPSIGN.W2), Open (a page, an epic
 // result, or a question's text shown in place) and Mark sent or Not sent. Every value is React text.
 // An item a click on an alert pointed at carries a badge saying so. Buttons are outline pills: a card
 // of items holds no solid one (mx3a: one at most per card, and here each row is equal).
@@ -28,11 +29,16 @@ function meta(item: Item): string {
   return parts.filter((p): p is string => p !== null && p !== '').join(' · ');
 }
 
-export function ItemRow({ item, action, focused }: { item: Item; action: ActionView; focused: boolean }) {
+export function ItemRow({ item, action, focused, onRead }: { item: Item; action: ActionView; focused: boolean; onRead?: ((id: string) => void) | undefined }) {
   const { busy, run } = action;
   const [shown, setShown] = useState(false);
   const actions = (
     <>
+      {item.kind === 'result' && onRead !== undefined ? (
+        <Button kind="plain" disabled={false} onClick={() => onRead(item.id)}>
+          Read the work unit
+        </Button>
+      ) : null}
       {item.open === 'page' || item.open === 'archive' ? (
         <Button disabled={busy} onClick={() => void run({ name: 'item.open', args: { item: item.id } })}>
           {OPEN_WORDS[item.kind]}

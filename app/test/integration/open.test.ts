@@ -450,3 +450,14 @@ test('epic review round 2 (docs.ts:24): the temp folder of data files Open hands
   }
   assert.equal(runs.reduce((n, r) => n + r.files, 0), 6, 'every data file at the tip asked about, once');
 });
+
+test('E-APPSIGN.W2, What changed: Open with diff opens the same committed page with htmldoc\'s ?diff=latest', async (t) => {
+  const w = world(t);
+  const tip = rev(w.dir, 'wu/E-A/w1-reader');
+  const facts = await w.facts();
+  const plan = itemsOf({ git: facts, router: heard({ 'wu/E-A.W1/stage': { stage: 'plan to read', tip: tip.slice(0, 7) } }), sent: new Set() }).find((i) => i.kind === 'plan') as Item;
+  assert.deepEqual(await openItem(plan, facts, w.parts, true), { done: true });
+  assert.deepEqual(await openItem(plan, facts, w.parts), { done: true });
+  assert.equal(w.opened[0], `${w.opened[1] as string}?diff=latest`);
+  assert.equal(fileURLToPath(w.opened[1] as string).startsWith(path.join(w.appDir, 'open') + path.sep), true);
+});

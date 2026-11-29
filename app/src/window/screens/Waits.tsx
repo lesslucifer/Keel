@@ -23,7 +23,7 @@ function routerLine(view: View): string | null {
   return 'The router is not heard: plans to read, questions, workers waiting and work in motion are hidden until it is. What git shows is listed.';
 }
 
-export function Waits({ view, error, action, focus }: { view: View | null; error: string; action: ActionView; focus: { wu: string | null; seq: number } | null }) {
+export function Waits({ view, error, action, focus, onRead }: { view: View | null; error: string; action: ActionView; focus: { wu: string | null; seq: number } | null; onRead?: (id: string) => void }) {
   const first = useRef<HTMLDivElement | null>(null);
   const focusedWu = focus?.wu ?? null;
   const firstFocused = view?.items.find((i) => focusedWu !== null && i.wu === focusedWu)?.id ?? null;
@@ -48,7 +48,7 @@ export function Waits({ view, error, action, focus }: { view: View | null; error
     const focused = focusedWu !== null && item.wu === focusedWu;
     return (
       <div key={item.id} ref={item.id === firstFocused ? first : undefined}>
-        <ItemRow item={item} action={action} focused={focused} />
+        <ItemRow item={item} action={action} focused={focused} onRead={onRead} />
       </div>
     );
   };

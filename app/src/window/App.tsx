@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAction, useAppState, useWaiting } from './hooks.ts';
 import { Nav, type Screen } from './screens/Nav.tsx';
 import { Projects } from './screens/Projects.tsx';
+import { UnitScreen } from './screens/UnitScreen.tsx';
 import { Waits } from './screens/Waits.tsx';
 
 const TITLE: Record<Screen, string> = { waits: 'Waits on you', projects: 'Projects' };
@@ -22,12 +23,15 @@ export function App({ start }: { start?: Screen } = {}) {
   // The focus a click set, once the window has acted on it: a newer count acts again.
   const [focus, setFocus] = useState<{ wu: string | null; seq: number } | null>(null);
   const acted = useRef(0);
+  // E-APPSIGN.W2: the result item whose work unit screen 3 shows, opened from Waits on you; null: the list.
+  const [unit, setUnit] = useState<string | null>(null);
 
   const pointed = waiting.view?.focus ?? null;
   useEffect(() => {
     if (pointed === null || pointed.seq <= acted.current) return;
     acted.current = pointed.seq;
     setFocus(pointed);
+    setUnit(null);
     setPicked('waits');
   }, [pointed]);
 
@@ -39,6 +43,7 @@ export function App({ start }: { start?: Screen } = {}) {
   const screen: Screen = picked ?? (listed === true ? 'waits' : 'projects');
   const pick = (s: Screen) => {
     setPicked(s);
+    setUnit(null);
     if (s === 'projects') setFocus(null);
   };
 
@@ -51,7 +56,7 @@ export function App({ start }: { start?: Screen } = {}) {
       </header>
       {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} onPick={pick} />}
       <main className="mx-auto flex w-full max-w-column flex-1 flex-col gap-xxl px-xxl py-xxl">
-        <h1 className="m-0 font-serif text-heading font-regular text-ink">{TITLE[screen]}</h1>
+        <h1 className="m-0 font-serif text-heading font-regular text-ink">{screen === 'waits' && unit !== null ? 'Work unit' : TITLE[screen]}</h1>
         {state === null ? (
           error === '' ? (
             <p className="m-0 text-ink-secondary">Loading…</p>
@@ -60,8 +65,10 @@ export function App({ start }: { start?: Screen } = {}) {
               {`Keel could not read its state. ${error}`}
             </p>
           )
+        ) : screen === 'waits' && unit !== null ? (
+          <UnitScreen item={unit} action={action} onBack={() => setUnit(null)} />
         ) : screen === 'waits' ? (
-          <Waits view={waiting.view} error={waiting.error} action={action} focus={focus} />
+          <Waits view={waiting.view} error={waiting.error} action={action} focus={focus} onRead={setUnit} />
         ) : (
           <Projects state={state} action={action} error={error} waiting={waiting.view} onShowWaits={() => pick('waits')} />
         )}

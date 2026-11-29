@@ -38,7 +38,7 @@ const PROJECT_SLOT: Slot = Object.freeze({ kind: 'project-id' });
 const ITEM_SLOT: Slot = Object.freeze({ kind: 'item-id' });
 const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['yes', 'no']) });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -57,6 +57,12 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'item.open': frozenTable<Slot>({ item: ITEM_SLOT }),
   // W6: mark a plan or a question sent (yes), or back on the list (no).
   'item.mark': frozenTable<Slot>({ item: ITEM_SLOT, sent: SENT_SLOT }),
+  // E-APPSIGN.W2: open an item's page as Open does, with htmldoc's ?diff=latest (What changed).
+  'item.changed': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // W2, screen 3: one work unit read from git and keel (K1) for a result item; runs nothing that writes.
+  'unit.get': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // W2, Code changes: write the unit's base..tip diff as an escaped, script-free page in the app's folder and open it.
+  'unit.changes': frozenTable<Slot>({ item: ITEM_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed';
@@ -278,4 +284,71 @@ export interface Replies {
   'waiting.get': View;
   'item.open': Change;
   'item.mark': Change;
+  'item.changed': Change;
+  'unit.get': UnitAnswer;
+  'unit.changes': Change;
 }
+
+// ---- Screen 3, one work unit (E-APPSIGN.W2) ----
+
+/** A gate check's verdict as keel's dod-checks/v1 gives it (K1). */
+export type CheckVerdict = 'green' | 'red' | 'waived' | 'exempt';
+
+/** One gate check, a badge on screen 3: keel's id and name, its verdict, each failure with keel's fix line, its waivers. */
+export interface UnitCheck {
+  id: string;
+  name: string;
+  verdict: CheckVerdict;
+  failures: Array<{ what: string; fix: string }>;
+  waivers: string[];
+}
+
+/** The gate on the unit's tip, as keel judged it (K1), or why it could not be read. */
+export interface UnitGate {
+  verdict: CheckVerdict | null;
+  checks: UnitCheck[];
+  /** Why keel's read gave no checks, or null. */
+  problem: string | null;
+}
+
+/** One commit of the unit: its short id, committer time and subject. */
+export interface UnitCommit {
+  hash: string;
+  at: string;
+  subject: string;
+}
+
+/** A review round: the commits whose subject names that round. */
+export interface UnitRound {
+  n: number;
+  commits: UnitCommit[];
+}
+
+/** One changed path: git's status letter (A, M, D, R, C, T) and the path (a rename: from -> to). */
+export interface UnitFile {
+  status: string;
+  path: string;
+}
+
+/** unit.get's value for a result item. */
+export interface Unit {
+  item: Item;
+  /** The full tip, its base (where it leaves its epic) and the epic branch. */
+  tip: string;
+  base: string;
+  target: string;
+  gate: UnitGate;
+  /** The tip's review note, as the list read it; null with none. */
+  review: Review | null;
+  /** The unit's commits outside any review round, newest first. */
+  history: UnitCommit[];
+  /** Its review rounds, newest first, each folded on the screen. */
+  rounds: UnitRound[];
+  /** The changed docs (under docs/). */
+  docs: UnitFile[];
+  /** How many paths changed in all. */
+  files: number;
+}
+
+/** unit.get's answer: the unit, or why not (an unknown or moved item, git unread). */
+export type UnitAnswer = { found: true; unit: Unit } | { found: false; why: string };
