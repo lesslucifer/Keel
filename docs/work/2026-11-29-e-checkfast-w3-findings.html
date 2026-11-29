@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>W3 findings: keel's git reads</h1>
       <p>Why the epic gate starts 850 git programs, and which of them can go.</p>
-      <div class="meta">Findings v2 · 2026-11-29 · Keel · E-CHECKFAST.W3 · no code changed · revised for the owner's generic feedback</div>
+      <div class="meta">Findings v3 · 2026-11-29 · Keel · E-CHECKFAST.W3 · no code changed · revised for both rounds of the owner's generic feedback</div>
     </div>
   </header>
   <main>
@@ -21,6 +21,24 @@
       different. If keel lists each commit's files once and looks them up, the 543 runs become 18. If it also reads the
       proof notes in one go, about 90 more runs go. Together: <b>850 runs become about 235</b>. The check's answers do
       not change; only how many times it starts git.</p>
+
+    <h2 id="why">Why it is slow: the root cause</h2>
+    <p><b>The cost is starting git 850 times.</b> Not the work git does, not disk writes, not waiting:</p>
+    <table data-c="why">
+      <tr><th>Suspect</th><th>Measured fact</th><th>Verdict</th></tr>
+      <tr><td>Waiting (timeouts, sleeps, slow disk)</td><td>5.2 s of the 5.9 s is CPU (W1). Only 0.7 s is not CPU. The code has no waits.</td><td>Not the cause</td></tr>
+      <tr><td>Program starts</td><td>2.5 s is system time: the kernel creating 850 programs. The 2.7 s of user time is mostly git starting up each time: finding the repository, reading its config, opening its pack index. Each run then answers one tiny question.</td><td><b>The cause</b>: about 6 ms per run, almost all start-up</td></tr>
+      <tr><td>Disk writes</td><td>The check only reads; with <code>--no-receipt</code> it writes nothing.</td><td>Not the cause</td></tr>
+      <tr><td>Too many git runs at once</td><td>Keel runs its git calls one after another, never side by side.</td><td>Not in this command. Not measured: how much slower it is beside the test stages in <code>keel check</code></td></tr>
+    </table>
+    <p><b>The alternatives, for this root cause:</b></p>
+    <ul data-c="infra">
+      <li><b>A memory disk:</b> does not help. Nothing is written, and the files git reads are already in memory after
+        the first read (the system caches them). Start-up cost stays.</li>
+      <li><b>A shared fixture:</b> does not apply. This is keel running on the user's real repository, not a test setup.</li>
+      <li><b>Fewer starts:</b> helps, and is the fix. Either ask git bigger questions (one file list per commit instead
+        of one question per file; option 1), or keep one git open for the whole check and send it every question (option 2).</li>
+    </ul>
 
     <h2 id="scope">What this WU changes, and what it does not</h2>
     <p>This WU is about keel itself, the program every user runs, not about tests. No option here removes a test, skips
@@ -63,16 +81,16 @@
       <tr><td>about 30 others</td><td>The diff fingerprint, the docs list, the config.</td><td>Yes.</td><td>Yes.</td><td>Few. Not worth changing.</td></tr>
     </table>
 
-    <h2 id="options">Options, ranked by measured gain</h2>
-    <p>The time saved is the runs removed times about 6 ms, from the 5.9 s run above. It is a projection from counts;
-      the build re-measures it with the same command.</p>
+    <h2 id="options">Options, structural first</h2>
+    <p>All the options attack the root cause: how many times keel starts git. Time saved is the runs removed times
+      about 6 ms, from the 5.9 s run above. It is projected from counts; the build re-measures it with the same command.</p>
     <table data-c="options">
-      <tr><th>#</th><th>Option: what it does</th><th>git runs saved</th><th>Time saved (projected)</th><th>Risk</th><th>Recommend</th></tr>
-      <tr><td>1</td><td><b>B. List each commit's files once.</b> Keel asks git once for all the files in a commit, keeps the list while it runs, and answers "is this file there?" from the list.</td><td>525 of 850 (preflight: 28 of 48)</td><td>about 3.5 s of 5.9 s</td><td>Low. The list must include folders too, so a folder answers "yes" as before.</td><td><b>Yes</b></td></tr>
-      <tr><td>2</td><td><b>E. Read each commit's range in fewer runs.</b></td><td>up to about 150</td><td>about 1 s</td><td>Medium to high: rewrites the code every check uses to find a WU's commits.</td><td>No, not in this epic; only if B and C are not enough</td></tr>
-      <tr><td>3</td><td><b>C. Read all notes at once.</b> One run lists every note of a kind; one more prints them all, as review notes already do.</td><td>about 89</td><td>about 0.6 s</td><td>Low: the same way is already used and tested at <code>src/notes.rs:580</code>.</td><td><b>Yes</b></td></tr>
-      <tr><td>&ndash;</td><td><b>A. Remember each answer.</b> Keel asks each "is this file there?" only once.</td><td>384</td><td>about 2.5 s</td><td>Very low.</td><td>No: B saves more for the same work</td></tr>
-      <tr><td>&ndash;</td><td><b>D. Keep one git open</b> for the whole check and send it every read.</td><td>579</td><td>about 3.7 s</td><td>Medium: one program kept open across the check, with its own errors and shutdown.</td><td>No: B and C get almost all of it with less risk</td></tr>
+      <tr><th>#</th><th>Option: what changes in how keel reads git</th><th>git runs saved</th><th>Time saved (projected)</th><th>Risk</th><th>Recommend</th></tr>
+      <tr><td>1</td><td><b>B. Ask for a commit's whole file list once.</b> Keel asks git once for all the files in a commit, keeps the list while it runs, and answers every "is this file there?" from it.</td><td>525 of 850 (preflight: 28 of 48)</td><td>about 3.5 s of 5.9 s</td><td>Low. The list must include folders too, so a folder answers "yes" as before.</td><td><b>Yes</b></td></tr>
+      <tr><td>2</td><td><b>C. Read all notes of a kind at once.</b> The same idea as B, for the proof notes: one run lists them all, one more prints them all, as review notes are read today. Small on this check; the suite makes 2,547 note runs (B26), so it matters more there.</td><td>about 89</td><td>about 0.6 s</td><td>Low: the same way is already used and tested at <code>src/notes.rs:580</code>.</td><td><b>Yes, with B</b></td></tr>
+      <tr><td>3</td><td><b>D. Keep one git open for the whole check</b> and send it every object read: the long-lived-process alternative to B + C.</td><td>579</td><td>about 3.7 s</td><td>Medium: one program kept open across the check, with its own errors and shutdown.</td><td>No: B + C get almost as much with less risk; revisit if they fall short</td></tr>
+      <tr><td>4</td><td><b>E. Find each WU's commits in fewer runs.</b></td><td>up to about 150</td><td>about 1 s</td><td>Medium to high: rewrites the code every check uses to find a WU's commits.</td><td>Not in this epic</td></tr>
+      <tr><td>&ndash;</td><td><b>A. Remember each answer</b> (a local patch on one function).</td><td>384</td><td>about 2.5 s</td><td>Very low.</td><td>Not worth it: B replaces it</td></tr>
     </table>
 
     <h3 id="b-examples">Option B, by example (E-WSANDBOX epic check)</h3>
