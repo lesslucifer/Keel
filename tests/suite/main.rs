@@ -37,3 +37,4 @@ mod router_inbox;
 mod seed3_e2e;
 mod verify_doc;
 mod verify_dod;
+mod wtcopy_e2e;

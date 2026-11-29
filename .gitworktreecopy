@@ -1,1 +1,4 @@
 # Untracked files copied from the main checkout into each new worktree (keel post-checkout hook).
+# A directory is cloned copy-on-write (whole or skipped, never a full copy), without .vscode folders.
+target
+app/node_modules
