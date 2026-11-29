@@ -6,3 +6,7 @@ nodeLinker: hoisted
 # rebuild never runs. Electron 45 has no install script (it fetches its binary on first run).
 allowBuilds:
   fsevents: false
+# A new worktree's node_modules is cloned from the main checkout, built from the owner's store
+# (E-WTCOPY.W1). A worker installs from its own store, so pnpm must replace that folder: without a TTY it
+# asks first and aborts (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY); this lets it recreate the folder.
+confirmModulesPurge: false

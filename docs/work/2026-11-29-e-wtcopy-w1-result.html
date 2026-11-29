@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0b8c849f34851f0dfb2fc5">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-WTCOPY.W1 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-WTCOPY.W1 · Warm worktrees: result</h1>
+      <p>New worktrees now start with the Rust build and the app packages cloned.</p>
+      <div class="meta">v1 · 2026-11-29 · Keel · T3 WU result · data file 2026-11-29-e-wtcopy-w1-result.yaml beside it</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="what">What happened</h2>
+    <p>The seeding hook now clones a listed folder whole, or skips it with one line. Keel's list names the build folder and the app packages. The launcher updates the main checkout's packages and the seed store before each new worktree. It gives the worker a clone of that store, and cleans the main build folder once it passes 10,000 files.</p>
+    <p>The live check of the <code>.vscode</code> risk was not run: neither the router nor I could run it. The hook handles both answers. If the whole clone is refused, it clones again and leaves <code>.vscode</code> out. Its output line names which path ran.</p>
+    <h2 id="checks">How you'll know it worked</h2>
+    <table data-c="checks">
+      <tr><th>Check</th><th>Now</th></tr>
+      <tr><td>A new worktree has both folders; its first build compiles only Keel</td><td>Met in the end-to-end test (a scratch crate). Live check after the merge</td></tr>
+      <tr><td>App tests run with no install; an install takes seconds</td><td>Live check after the merge (needs the registry)</td></tr>
+      <tr><td>The main build folder is cleaned before it slows clones</td><td>Met in test: past 10,000 files, cleaned and rebuilt in the background</td></tr>
+      <tr><td>A folder that cannot be cloned is skipped, no half copy</td><td>Met in test</td></tr>
+      <tr><td>The end-to-end test passes</td><td>Met</td></tr>
+    </table>
+    <h2 id="example">Example, run for real</h2>
+    <ol>
+      <li>The end-to-end test builds a small crate, installs the hooks and adds a worktree.</li>
+      <li>The hook prints <code>target cloned</code> and <code>app/node_modules cloned</code>. Both folders match the main checkout, file for file, without <code>.vscode</code>.</li>
+      <li>The build on the clone succeeds. A second worktree, made where cloning is refused, gets neither folder and builds from scratch.</li>
+      <li>Separately, cloning this worktree's 674 MB build folder took 0.71 s, with no measurable disk growth.</li>
+    </ol>
+    <h2 id="diff">Differences from the plan</h2>
+    <ul>
+      <li>No live <code>.vscode</code> check. Both paths are built and tested instead (router's ruling).</li>
+      <li>The seed store is filled by a normal install in a throwaway folder, not by pnpm's experimental fetch.</li>
+      <li>The hook now prints a line on success too, so you can see which path ran.</li>
+      <li>Each launcher install is skipped while the lockfile is unchanged, and stopped after 10 minutes, so a hung pnpm never holds up a new worktree.</li>
+    </ul>
+    <p>The first review asked for three duplicated rules to be merged into one place each. All three are fixed.</p>
+    <h2 id="left">What is left</h2>
+    <ul>
+      <li>Your signature on the launcher and docs changes (one owner commit).</li>
+      <li>After the merge, the router's next worktree add shows the hook's lines and runs the live checks (epic close).</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

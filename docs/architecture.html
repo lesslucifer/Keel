@@ -91,7 +91,7 @@ flowchart LR
     <tr><td><code>commit-msg</code></td><td>By <code>HEAD</code>'s committed policy and roster: a staged <code>rule_bearing</code> path needs a <code>Reviewed-By</code> trailer naming a roster signer.</td></tr>
     <tr><td><code>pre-merge-commit</code></td><td>By the target's committed policy: into <code>epic/*</code> the WU gate, into <code>main</code> the epic gate, then <code>keel check</code>.</td></tr>
     <tr><td><code>pre-push</code></td><td><code>keel check</code> on every pushed tree; <code>verify-dod range</code> on <code>main</code> and <code>epic/*</code>; then pushes the notes.</td></tr>
-    <tr><td><code>post-checkout</code></td><td>Sets <code>merge.ff=false</code>; copies <code>.gitworktreecopy</code> entries into a new worktree.</td></tr>
+    <tr><td><code>post-checkout</code></td><td>Sets <code>merge.ff=false</code>; copies <code>.gitworktreecopy</code> files into a new worktree and clones its directories copy-on-write, without <code>.vscode</code> folders (whole, or skipped with one line where it cannot clone).</td></tr>
     <tr><td><code>verify-doc-post</code>, <code>verify-doc-stop</code></td><td>The host's doc checks, per write and at turn end.</td></tr>
   </tbody>
 </table>
