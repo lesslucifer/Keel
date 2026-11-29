@@ -722,7 +722,12 @@ impl Launcher {
         self.run_env(args, &[])
     }
 
+    /// Every run gets the fixture's own TMPDIR (E-CHECKFAST.W4, G): the caller's may hold the real
+    /// pnpm seed store, which a worktree add would clone into a home no test reclaims. A test that
+    /// passes its own TMPDIR in `env` keeps it.
     fn cmd(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
+        let tmp = self.state.join("tmp");
+        std::fs::create_dir_all(&tmp).unwrap();
         let mut c = common::cmd("sh");
         c.arg("scripts/router-worker.sh")
             .args(args)
@@ -731,6 +736,7 @@ impl Launcher {
             .env("STUB_STATE", &self.state)
             .env("HOME", self.state.join("home"))
             .env("XDG_CONFIG_HOME", self.state.join("home/.config"))
+            .env("TMPDIR", tmp)
             .envs(env.iter().copied());
         c
     }
@@ -1401,14 +1407,14 @@ fn launcher_starts_a_worker_as_a_background_session_with_the_grant_and_a_validat
 const MODELESS_POLICY: &str =
     "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\n";
 
-/// Spawn `name` with `extra`, expecting a start; stop it and return its mode as the worker's argv,
-/// the RUNNING line and the run dir all carry it.
+/// Spawn `name` with `extra`, expecting a start, and return its mode as the worker's argv, the
+/// RUNNING line and the run dir all carry it. No stop: every call takes a fresh name, and the launcher
+/// refuses only a second session under one name (E-CHECKFAST.W4, D).
 fn spawned_mode(l: &Launcher, name: &str, extra: &[&str]) -> String {
     let mut args = vec!["spawn", name, l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"];
     args.extend(extra);
     let (ok, out) = l.run(&args);
     assert!(ok, "{extra:?}: {out}");
-    l.stop(name);
     let mode = option(&worker_argv(&l.state, name), "--permission-mode");
     assert!(out.contains(&format!(" permission-mode={mode} effort=")), "{extra:?}: {out}");
     assert_eq!(std::fs::read_to_string(run_dir(l, name).join("permission-mode")).unwrap(), format!("{mode}\n"));
@@ -1441,13 +1447,16 @@ fn worker_permission_mode_comes_from_the_committed_policy() {
     l.commit_config(Some(&MODELESS_POLICY.replace("[router]\n", "[router]\nworker_permission_mode = \"plan\"\n")));
     assert_eq!(spawned_mode(&l, &next(), &[]), "plan");
 
-    // an option narrows the policy's mode, and may repeat it
-    for (policy, asked) in [("auto", vec!["plan", "acceptEdits", "auto"]), ("acceptEdits", vec!["plan", "acceptEdits"]), ("plan", vec!["plan"])] {
+    // an option narrows the policy's mode (one step and two), and may repeat it; one case per policy,
+    // one of them after another option (E-CHECKFAST.W4, D: :1468 holds the refusals)
+    for (policy, extra) in [
+        ("auto", vec!["--effort", "high", "--permission-mode", "plan"]),
+        ("acceptEdits", vec!["--permission-mode", "acceptEdits"]),
+        ("plan", vec!["--permission-mode", "plan"]),
+    ] {
         l.commit_config(Some(&format!("{MODELESS_POLICY}worker_permission_mode = \"{policy}\"\n")));
-        for m in asked {
-            assert_eq!(spawned_mode(&l, &next(), &["--permission-mode", m]), m, "{policy} asked {m}");
-            assert_eq!(spawned_mode(&l, &next(), &["--effort", "high", "--permission-mode", m]), m, "{policy} asked {m}");
-        }
+        let m = *extra.last().unwrap();
+        assert_eq!(spawned_mode(&l, &next(), &extra), m, "{policy} asked {m}");
     }
     // with no key, acceptEdits is the policy an option narrows
     l.commit_config(Some(MODELESS_POLICY));
@@ -1684,6 +1693,9 @@ fn launcher_passes_every_worker_the_file_guard_and_refuses_worktrees_it_cannot_b
         std::fs::write(dir.join(".router/briefs/b.md"), "do the thing\n").unwrap();
         let dir = dir.to_path_buf();
         let (stub, state) = (l.stub.clone(), l.state.clone());
+        // the fixture's own TMPDIR, as Launcher::cmd gives it (E-CHECKFAST.W4, G)
+        let tmp = state.join("tmp");
+        std::fs::create_dir_all(&tmp).unwrap();
         move |args: &[&str]| {
             let o = common::cmd("sh")
                 .arg("scripts/router-worker.sh")
@@ -1692,6 +1704,7 @@ fn launcher_passes_every_worker_the_file_guard_and_refuses_worktrees_it_cannot_b
                 .env("ROUTER_CLAUDE", &stub)
                 .env("STUB_STATE", &state)
                 .env("HOME", state.join("home"))
+                .env("TMPDIR", &tmp)
                 .output()
                 .unwrap();
             (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
@@ -6422,6 +6435,26 @@ fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() 
         let alive = common::cmd("kill").args(["-0", p]).output().unwrap().status.success();
         assert!(!alive, "process {p} the launcher started is still running");
     }
+}
+
+/// E-CHECKFAST.W4 (G): a launcher run reads the fixture's TMPDIR, never the caller's: a worktree add
+/// seeds the new worktree's pnpm home from the seed under the fixture's temp root, so a real seed in
+/// the caller's temp folder is never cloned by a test.
+#[test]
+fn every_launcher_run_takes_the_fixtures_own_temp_root() {
+    let l = launcher();
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(tmp.join("keel-worker-pnpm-seed")).unwrap();
+    std::fs::write(tmp.join("keel-worker-pnpm-seed/marker"), "fixture seed\n").unwrap();
+    let (ok, out) = l.run(&["worktree", "add", "wu/E-X/w1"]);
+    assert!(ok, "{out}");
+    let path = PathBuf::from(field(&out, "path="));
+    let home = pnpm_home_of(&tmp.canonicalize().unwrap(), &path);
+    assert_eq!(
+        std::fs::read_to_string(home.join("store/marker")).unwrap_or_default(),
+        "fixture seed\n",
+        "the add did not seed from the fixture's temp root: {out}"
+    );
 }
 
 /// E-WTCOPY.W1 review round 1: the launcher's cow() and the post-checkout hook's clone() are one rule
