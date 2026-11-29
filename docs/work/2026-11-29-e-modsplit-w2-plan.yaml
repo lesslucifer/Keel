@@ -1,0 +1,37 @@
+artifact: wu-plan
+status: ready
+id: E-MODSPLIT.W2
+epic: E-MODSPLIT
+title: "Split the gate's, sign-off's and CLI's tests and src/notes.rs, src/verify_doc.rs by topic"
+date: "2026-11-29"
+page: 2026-11-29-e-modsplit-w2-plan.html
+requirement: >-
+  tests/suite/verify_dod.rs, mr.rs and cli.rs become topic folders and src/notes.rs and src/verify_doc.rs become
+  flat sibling files by job, with every test listed before still listed, every function's text equal to the base
+  (a visibility word aside in src/), and keel check green.
+maps-to: "E-MODSPLIT wu-summaries E-MODSPLIT.W2; backlog B48; owner rulings 1-3 of 2026-11-29."
+expected: >-
+  `cargo test -- --list` at the tip equals the base's after the module path is stripped, plus one compiled_file
+  marker per new suite file (20); the body compare reports no differing test; each src guard refuses a planted
+  line in a new src file; keel check green.
+test-plan:
+  unit: "none: no test added; the 31 + 58 unit tests move with their code where they need only it, byte-equal, and are listed under their new paths."
+  integration: "none added: the 75 + 45 + 64 suite tests move byte-equal into tests/suite/verify_dod/, mr/, cli/ and are counted there; the list compare and body compare are the evidence."
+  e2e: "none: waived for the epic (e2e-plan), no behaviour changes."
+details:
+  base: aeb80339
+  src-layout-choice: >-
+    Flat sibling files, not folders: src/notes.rs keeps the target grammar, the binding hashes and the writers
+    (the guards the_target_grammar_is_written_once_in_notes and only_store_and_store_all_write_notes require them
+    in notes.rs by name, and help.rs's DISPATCHERS and NOT_COMMANDS name notes.rs lines), with new
+    src/notes_shapes.rs, notes_read.rs, notes_docs.rs; src/verify_doc.rs keeps the role tables, check_doc and the
+    role/combination problems (help.rs's NOT_COMMANDS names a verify_doc.rs line), with new
+    src/verify_doc_page.rs, verify_doc_data.rs, verify_doc_pair.rs. Why: every guard that reads src/ reads it flat
+    (init.rs's bare-skill test would panic on a folder; the two notes guards and the cli guard would miss a
+    folder's files), so flat files need no guard taught and each guard keeps refusing a planted line in a new file
+    unchanged. The cost: an item a sibling uses gets pub(crate); notes.rs and verify_doc.rs re-export each
+    sibling with `pub(crate) use crate::<sibling>::*;`, so no caller's text changes. help.rs's SOURCES lists the
+    new files (its own guard requires it).
+  test-layout: "verify_dod/: mod.rs, gate, walk_hooks, doc_note, waiver, schedule, back_merge, surface, short_hash, levels. mr/: mod.rs, sign_off, report, roster, waiver, checkout. cli/: mod.rs, check_cache, surface, hooks, git_env, commit_rules, worktree_copy."
+  kept-in-mod-rs: "short_hash_len, grow_past_2_14 (called as crate::verify_dod::), cp_shim, files_of (crate::cli:: from wtcopy_e2e.rs), and cli's a_test_child_runs_its_gits_own_installation_not_the_launcher (fixtures.rs runs it by its path cli::...)."
+  commits: "(a) the test move; (b) text, write, refused into tests/common; (c) the src move; then the stale-path comment fixes; then this WU's result."

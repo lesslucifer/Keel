@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0c18f39f34851f0dfb3160">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-MODSPLIT.W2 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W2: split the gate's, sign-off's and CLI's tests and two product files</h1>
+      <p>A move by topic, nothing else changes.</p>
+      <div class="meta">Ready · 2026-11-29 · Keel E-MODSPLIT</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="problem">The problem</h2>
+    <p>Five files of 1,600 to 2,800 lines each mix several topics: the gate's tests, the sign-off's tests, the CLI's tests, and in keel itself the notes code and the doc check. A reviewer pages through unrelated code to judge one change.</p>
+    <h2 id="get">What you get</h2>
+    <p>Each test file becomes a folder of topic files. Each product file becomes a few files side by side, one per job. Every test still runs, with its text unchanged, and keel behaves the same.</p>
+    <h2 id="how">How it works</h2>
+    <p>Three steps, each its own commit holding only that step: move the tests into folders; move the helpers that were copied word for word into the tests' shared module; split the two product files. The product files split into files next to each other, not folders, because every check that reads keel's source reads that folder flat; side-by-side files need no check changed, and each check still catches a bad line in a new file.</p>
+    <h2 id="decide">What you decide</h2>
+    <table data-c="open-points">
+      <tr><th>Question</th><th>Answer</th><th>Why</th></tr>
+      <tr><td>Folders or side-by-side files for the two product files?</td><td>Side by side</td><td>No guard test has to change.</td></tr>
+    </table>
+    <h2 id="know">How you'll know it worked</h2>
+    <ul>
+      <li>The test list after equals the list before, plus one marker per new test file.</li>
+      <li>A compare by name finds every moved test's text equal to before.</li>
+      <li>Each source check still refuses a planted bad line in a new file.</li>
+      <li>keel check is green.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
