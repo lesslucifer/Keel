@@ -318,6 +318,9 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
     let t = rec.lines().find_map(|x| x.strip_prefix("TMPDIR=")).unwrap_or_else(|| panic!("no TMPDIR: {rec}")).trim_end_matches('/').to_string();
     assert!(t.starts_with(&format!("{}/keel-ex.", utmp.display())), "TMPDIR is not a private dir of the run: {t}");
     assert!(!Path::new(&t).exists(), "the private temp dir outlived a run that exited 0");
+    // W2: Chromium makes its single-instance socket dir under MAC_CHROMIUM_TMPDIR (else the per-user temp dir, which
+    // the box denies), so it is the run's own temp dir
+    assert!(rec.lines().any(|x| x == format!("MAC_CHROMIUM_TMPDIR={t}")), "no MAC_CHROMIUM_TMPDIR at the run's temp dir: {rec}");
     let prof = std::fs::read_to_string(l.state.join("profile")).unwrap();
     assert!(prof.contains("(deny default)") && prof.contains(&format!("(subpath \"{}\")", l.wt.display())), "{prof}");
     assert!(
@@ -480,4 +483,18 @@ fn every_app_e2e_spec_launches_through_the_shared_boxed_helper() {
         assert!(s.contains("from './launch.ts'"), "{} does not use the shared helper", p.display());
     }
     assert!(specs >= 2, "found {specs} specs");
+}
+
+/// W2: with no seam the run's temp dir is made under /private/tmp, so Chromium's singleton socket
+/// (<tmp>/.com.github.Electron.XXXXXX/SingletonSocket) fits a unix socket path (104 bytes on macOS); under the
+/// per-user temp folder (/private/var/folders/xx/<28>/T) it would not.
+#[test]
+fn the_runs_temp_dir_is_short_enough_for_chromiums_singleton_socket() {
+    let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/router-except.sh")).unwrap();
+    assert!(src.lines().any(|x| x.trim() == "tb=/private/tmp"), "the default temp base is not /private/tmp");
+    assert!(src.contains("keel-ex.XXXXXX"), "the run's temp dir name changed");
+    let worst = "/private/tmp/keel-ex.XXXXXX/.com.github.Electron.XXXXXX/SingletonSocket";
+    assert!(worst.len() < 104, "{} bytes", worst.len());
+    let user = "/private/var/folders/fy/xdktytm16l3b3s06f3n7x5wr0000gp/T/keel-ex.XXXXXX/.com.github.Electron.XXXXXX/SingletonSocket";
+    assert!(user.len() >= 104, "the per-user temp folder would fit after all: {}", user.len());
 }
