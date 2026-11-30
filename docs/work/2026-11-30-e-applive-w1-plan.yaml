@@ -10,12 +10,15 @@ requirement: >-
   scripts/router-app.sh item put <id>, which folds it into the update log's state only when every field passes
   item/v1 (an action at one of three levels: predefined from a fixed list of eight kinds, normal or needs review),
   and removes it with item del <id>; start keeps the items; the router guard admits exactly that Write path and those
-  two plain shapes.
+  two plain shapes; a contract page, docs/app-contract.html, shows every element between the router and the app with
+  drawn examples, and a test runs each example through the real script.
 maps-to: >-
   E-APPLIVE.W1 in the epic plan (docs/work/2026-11-30-e-applive-plan.yaml, approved by the owner 2026-11-30, every
   open question on its default); the owner's ruling of 2026-11-30, point 2 (the router controls the workflow; the app
   has generic places) and his comment on the three action levels; UC-ROUTE-8 amended (the item store and its
-  writer) and UC-ROUTE-6 amended (the guard admits the draft path and the two shapes).
+  writer) and UC-ROUTE-6 amended (the guard admits the draft path and the two shapes); the owner's htmldoc comments
+  of 2026-11-30 on this plan (details.owner-comments-2026-11-30): the restart and reconnect answer, and the contract
+  page as W1's output.
 expected: >-
   keel check green. A valid item of each level, put by the real script, is in state.json's items map exactly as
   checked, with one numbered log line; every broken field, a missing or unknown level, a predefined kind not on the
@@ -23,7 +26,10 @@ expected: >-
   exit 2 and both files unchanged; del removes one; start, set, del, stage, alert and the 2,000-line restart keep the
   items; the guard admits the Write path and item put|del <id>, refuses every near miss, and gives the same verdict
   as the script on every probe of the id; the shipped app's reader folds a log holding item lines to the same values
-  and alerts as before (it skips them).
+  and alerts as before (it skips them); a fresh read of state.json alone (the app's cold start) gives every live item
+  after any mix of puts, dels and starts; docs/app-contract.html draws every element of the update log and of
+  item/v1, its field table names exactly the keys item/v1 takes, and every example item on it is taken by the real
+  script.
 test-plan:
   unit: >-
     none: W1 is shell and jq; the script is tested as a process through the suites below, as E-APPLIST.W1's
@@ -47,18 +53,66 @@ test-plan:
     item as its own parent, a cycle by re-put, a fourth level refused; del of an item with a child refused; del of a
     leaf writes {op: item-del, id} and drops it; del of an absent id writes its line; (6) the 101st distinct item
     refused, a re-put of an existing id replaces it; (7) start keeps every item with n 1; set, del, stage, alert and
-    the 2,000-line restart keep them; (8) the draft rewritten after put changes nothing in the store; (9) put from a
+    the 2,000-line restart keep them, and after any mix of puts, dels and starts state.json alone holds exactly the
+    live items (the cold start: no line is needed to rebuild them); (8) the draft rewritten after put changes nothing in the store; (9) put from a
     worktree copy of the script writes the main checkout's store. tests/suite/router/guard.rs: the Write path
     admitted and its near misses denied (state.json, log.jsonl, items/.x.json, items/A.json, items/a.json.tmp,
     items/a/b.json, items/../state.json, a 42-character id, another checkout's items folder); item put|del <id> in
     plain words admitted and quoted, separated, redirected, prefixed or extra-word forms denied; the shared-words test
     extended so the guard and the script give the same verdict on every id probe of item put and item del; the
     settings' router-app.sh allow lines are exactly the five verbs, each one the guard admits; the deny message names
-    the new shapes. tests/suite/router/rule_text.rs: UC-ROUTE-6 names the item shapes and the draft path.
+    the new shapes. tests/suite/router/rule_text.rs: UC-ROUTE-6 names the item shapes and the draft path. The
+    contract page (router_items.rs): every <pre data-example> block on docs/app-contract.html is written as a draft
+    and put by the real script (exit 0); the page's item/v1 field table (rows with data-field) names exactly the keys
+    the test's mutation sweep knows, and its kind and tone lists equal the script's; docs/local-app.html links it.
     app/test/integration/router-log.test.ts: the shipped reader folds a real log holding item and item-del lines, and
     a state with an items map, to the same values and alerts as without them, and reads the state for none of them.
   e2e: "none: the epic's e2e (app/e2e/applive.e2e.spec.ts, W4) walks items end to end once the app draws them (W3)"
 details:
+  owner-comments-2026-11-30:
+    - id: 6b0d0d6d9f34851f0dfb3264
+      section: decide
+      verbatim: "Have we considered the reconnect / cold start problem ? The router or someone need to setup the whole project state again to the app ? Reconnecting also require reading everything again.\n\nThe router can update events to the app ? But how can it persist ? How can the router knows the current state of the app / project ?"
+      answer: details.restart
+    - id: 6b0d0d8a9f34851f0dfb3267
+      section: know
+      verbatim: "The output should be a visualized doc that I can check the contract of each item / elements / anything between the app and the router"
+      answer: details.contract-page
+  restart:
+    persists: >-
+      Everything the router tells the app is on disk in <main checkout>/.router/app/state.json, replaced only by a
+      rename (router-app.sh header), so it outlives the app, the router and a reboot. Today a router start wipes the
+      values and the router writes each stage it knows again (docs/local-app.html 'Two sources', Refetch); items are
+      kept across start (this plan), so nothing has to be republished.
+    app-cold-start-and-reconnect: >-
+      The app reads git, then state.json once, then follows log.jsonl by whole lines (app/src/main/reader/log.ts:9,
+      docs/local-app.html Refetch); it asks no one. A reconnect to the router (W2) touches neither file: the items come
+      from disk, not from the router process. The read is bounded: 100 items of at most 8,192 bytes plus the values,
+      under 1 MiB, against the reader's READ_CAP of 4 MiB; the log is at most 2,000 lines of 1,024 bytes.
+    router-restart: >-
+      A router that restarts (a new session, its context gone) Reads state.json (Read is open to it; the file guard
+      denies only credential stores) to see the items it published, checks each against git (a merged unit, a moved
+      tip) and re-puts or dels the stale ones. W1 gives the kept store; the reconcile step is a recipe in W2's rule
+      text (the epic's W2 summary: one recipe per workflow step).
+    app-state: >-
+      The app keeps no project state the router needs: a press's result lands in git (a sign-off note, a merge, a
+      commit), which the router reads as today; an answer reaches the router through W2's input channel. W2's plan
+      must say what happens to an answer while no router runs.
+  contract-page:
+    file: >-
+      docs/app-contract.html, a new T1 page (htmldoc, its own id minted at build), rule-bearing (docs/*.html), so in
+      the owner's keel mr commit; docs/local-app.html 'Two sources' links it and says items survive a router start.
+    holds: >-
+      (1) a diagram of the path: router -> draft -> item put -> state.json and log.jsonl -> app, with the restart and
+      reconnect paths; (2) the update log's elements as they stand (ops, keys, the line, the state, the alerts) and
+      item/v1's, one table row each: type, limits, who writes it, who reads it, what the app does with it; (3) one
+      example item per action level and per predefined kind, drawn as a card (styled with the htmldoc tokens) beside
+      its JSON in a <pre data-example> block; (4) the guard's shapes for the router; (5) a short 'later parts' list
+      (W2's answer channel and start/reconnect, W3's floor), each to be added by its part.
+    drift: >-
+      The script is the truth (T4); the page states shapes and limits and cites the script. The test above runs every
+      example through the script and ties the field table and the kind and tone lists to the script, so the page
+      cannot drift silently. W2 and W3 extend the page and its test.
   item-v1:
     file: >-
       <main checkout>/.router/app/items/<id>.json, the router's draft, written with Write. One JSON object, at most
@@ -131,11 +185,11 @@ details:
     settings: "two allow lines, Bash(scripts/router-app.sh item put *) and Bash(scripts/router-app.sh item del *)"
     unchanged: "every other router power; Edit stays off the router's tools; the file guard (Read, Grep, Glob) is untouched"
   files:
-    rule-bearing: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json]
+    rule-bearing: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, docs/app-contract.html, docs/local-app.html]
     plain: [tests/suite/router_items.rs, tests/suite/main.rs, tests/suite/router/guard.rs, tests/suite/router/rule_text.rs, app/test/integration/router-log.test.ts, docs/use-cases/router.yaml]
     result: "docs/work/2026-11-30-e-applive-w1-result.html and .yaml"
   commits: >-
-    1. The three rule files with every test above, one commit, so each commit stays green: the worker stages it and
+    1. The five rule files (the three code files and the two pages) with every test above, one commit, so each commit stays green: the worker stages it and
     stops with cd <worktree> && keel mr commit -m $'feat(E-APPLIVE.W1): ...' --as vuluu for the owner. 2. After the
     owner's commit: UC-ROUTE-6 and UC-ROUTE-8 in docs/use-cases/router.yaml, plain. 3. The result pair, plain. Then
     test and doc notes, preflight and the WU review, as the workflow says.
@@ -148,11 +202,12 @@ details:
   distillation: >-
     In the WU: UC-ROUTE-8 (the item store, the two verbs, the draft never read, start keeps items) and UC-ROUTE-6 (the
     Write path and item put|del <id>) amended in docs/use-cases/router.yaml; its index unchanged unless a title
-    changes. At the epic close, as the epic plan says: docs/local-app.html, the decision record, the backlog. This pair
-    is archived then with keel notes write doc --distill <pair>=docs/use-cases/router.yaml.
+    changes. The contract itself lands in T1 in W1: docs/app-contract.html, linked from docs/local-app.html. At the epic close, as the epic plan says: docs/local-app.html, the decision record, the backlog. This pair
+    is archived then with keel notes write doc --distill <pair>=docs/use-cases/router.yaml,docs/app-contract.html.
   deviations-from-epic-plan:
     - "Tests in a new tests/suite/router_items.rs, not tests/suite/router_app.rs (1,153 lines): split by topic (DEC-83)."
     - "Adds tests/suite/router/rule_text.rs and app/test/integration/router-log.test.ts to W1's files: the first pins UC-ROUTE-6's words, the second proves the shipped app is unharmed."
+    - "A new T1 page docs/app-contract.html and a link in docs/local-app.html (the owner's comment 6b0d0d8a, 2026-11-30); the epic plan's distillation-plan does not name the page yet - the router may add it."
     - "The guard admits two plain shapes plus the Write path, as the epic says; the store the app reads is state.json's items, the file being the router's draft (open point 1)."
   grounding:
     - "scripts/router-app.sh: verbs start|stage|set|del|alert; jq word check; lock; the state first, then the line; 1,024-byte line cap; no rm"
@@ -170,3 +225,5 @@ details:
     - "A parent first? Yes; del refuses an item that still has children. No orphan for the app to place."
     - "Limits? 8 KiB an item, 100 items, 6 actions, 8 links, 20 text lines: the state stays far under the reader's 4 MiB; raise later."
     - "Del of an absent id? Writes its line, as del <key> does: a retried del is harmless."
+    - "Where does the contract live? Its own T1 page, docs/app-contract.html, linked from docs/local-app.html: W2 and W3 add to it, and local-app.html stays the app's design."
+    - "Who rebuilds the state after a restart? Nobody: it is on disk; the app reads it once, the router reads it and reconciles against git (details.restart)."

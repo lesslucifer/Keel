@@ -20,43 +20,50 @@
     <h2 id="get">What you get</h2>
     <ul data-c="get">
       <li>The router can publish any item, laid out by itself, and take it down.</li>
-      <li>Every button on an item says how much care it needs: <b>predefined</b> (one of eight fixed acts, such as sign off or commit a rule file), <b>normal</b> (a safe command) or <b>needs review</b> (read it first).</li>
-      <li>Nothing reaches the app unchecked. A broken item is refused, and nothing is written.</li>
-      <li>The app you use today keeps working. It ignores items until a later part draws them.</li>
+      <li>Every button says how much care it needs: <b>predefined</b> (one of eight fixed acts, such as sign off), <b>normal</b> (a safe command) or <b>needs review</b> (read it first).</li>
+      <li>A broken item is refused; nothing is written.</li>
+      <li>A contract page you can read: every element between the router and the app, drawn with examples.</li>
+      <li>Today's app keeps working: it ignores items.</li>
     </ul>
 
     <h2 id="how">How it works</h2>
     <ol data-c="how">
-      <li>A plan is ready. The router writes a draft item: title "Plan to read", status "waiting", a link to the committed page, and an answer button offering Approve or Change (a predefined act).</li>
-      <li>It runs one fixed command to publish it.</li>
-      <li>The script checks every field: lengths, allowed words, links only to a doc at a commit, a branch's changes or a web address. A command's folder must be one of the project's folders. No hidden characters.</li>
-      <li>Only then does it add the item to the record the app reads, with one log line. The draft file itself is never read by the app.</li>
-      <li>When the router restarts, the items stay.</li>
+      <li>A plan is ready. The router writes a draft item: title "Plan to read", status "waiting", a link to the committed page, and an answer button offering Approve or Change.</li>
+      <li>It runs one fixed command to publish.</li>
+      <li>The script checks every field: lengths, allowed words, links, a command's folder (one of the project's), no hidden characters.</li>
+      <li>Only then does it add the item to the record on disk the app reads. The app never reads the draft.</li>
     </ol>
-    <p>The router's guard lets it write only those draft files and run only the publish and remove commands. Nothing else is new.</p>
+    <p>The router's guard allows only those drafts and the two commands.</p>
+
+    <h3 id="restart">When the app or the router restarts</h3>
+    <ul data-c="restart">
+      <li><b>The app opens</b> (or reconnects): it reads that record once, then follows new lines. Nobody replays anything; the record stays under 1 MB.</li>
+      <li><b>The router restarts</b>: the items stay. It reads the record to see what it published, checks each item against git, and fixes or removes the stale ones.</li>
+      <li><b>Your presses</b> leave their result in git, a sign-off or a merge, where the router reads it. Answers reach it through the next part.</li>
+    </ul>
 
     <h2 id="makes">What it makes</h2>
-    <p data-c="makes">A change to the router's update script, its guard and its allowed commands. These are rule files, so you commit them with your sign-off when the worker stages it. Then a new test file, more guard tests, a check that today's app ignores items, and the router's use cases updated.</p>
+    <p data-c="makes">The router's update script, its guard, its allowed commands, and the contract page. These are rule files: you commit them with your sign-off when the worker stages it. Then tests, one running every contract-page example through the real script.</p>
 
     <h2 id="decide">What you decide</h2>
     <table data-c="open-points">
       <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
       <tbody>
-        <tr><td>What does the app read: the draft, or the checked copy?</td><td>The checked copy.</td><td>A later write cannot change what you see.</td></tr>
+        <tr><td>What does the app read?</td><td>The checked record, never the draft.</td><td>A later write cannot change what you see.</td></tr>
         <tr><td>A command: one line, or a list of words?</td><td>One line, shown exactly as it runs.</td><td>That is what you read.</td></tr>
-        <tr><td>Where may a command run?</td><td>The project's main folder or one of its worktrees.</td><td>The app checks again when you press.</td></tr>
-        <tr><td>Must an item's parent exist first?</td><td>Yes. A parent with children cannot be removed.</td><td>No stray items to place.</td></tr>
-        <tr><td>Limits?</td><td>8 KB an item, 100 items, 6 buttons, 8 links.</td><td>Far under what the app reads; raise later.</td></tr>
-        <tr><td>Removing an item already gone?</td><td>Allowed; it changes nothing.</td><td>A retry is harmless.</td></tr>
+        <tr><td>Where may a command run?</td><td>The project's folders only.</td><td>Checked again when you press.</td></tr>
+        <tr><td>Must an item's parent exist first?</td><td>Yes.</td><td>No stray items.</td></tr>
+        <tr><td>Limits?</td><td>8 KB an item, 100 items.</td><td>Raise later.</td></tr>
+        <tr><td>Where does the contract live?</td><td>Its own page beside the app's design page.</td><td>The next parts add to it.</td></tr>
       </tbody>
     </table>
 
     <h2 id="know">How you'll know it worked</h2>
     <ul data-c="know">
-      <li>A good item of each kind of button is published exactly as written; each broken field is refused and changes nothing.</li>
-      <li>A router restart keeps every item.</li>
-      <li>The guard allows the draft files and the two commands, and refuses every near miss.</li>
-      <li>Today's app shows the same screen with items present.</li>
+      <li>A good item of each button kind is published exactly as written; each broken field is refused and changes nothing.</li>
+      <li>A router restart keeps every item, and a fresh read of the record shows them all.</li>
+      <li>The guard refuses every near miss.</li>
+      <li>The contract page shows every element, and its examples pass the real script.</li>
     </ul>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
