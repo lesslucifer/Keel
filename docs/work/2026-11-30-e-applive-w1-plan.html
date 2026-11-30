@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0d01469f34851f0dfb3258">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPLIVE.W1 plan: the item format and its checked writer</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W1 plan: the router describes an item, and a script checks it</h1>
+      <p>The first part of E-APPLIVE: the format the router fills, and the one checked way it reaches the app.</p>
+      <div class="meta">Plan · 2026-11-30 · Keel · E-APPLIVE.W1 · its data file, 2026-11-30-e-applive-w1-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="problem">The problem</h2>
+    <p data-c="problem">The router can tell the app only a few fixed things: it started, a work unit moved a stage, a question is gone. It cannot describe an item: its status, badges, text, links or buttons. So every new step in the work needs an app change.</p>
+
+    <h2 id="get">What you get</h2>
+    <ul data-c="get">
+      <li>The router can publish any item, laid out by itself, and take it down.</li>
+      <li>Every button on an item says how much care it needs: <b>predefined</b> (one of eight fixed acts, such as sign off or commit a rule file), <b>normal</b> (a safe command) or <b>needs review</b> (read it first).</li>
+      <li>Nothing reaches the app unchecked. A broken item is refused, and nothing is written.</li>
+      <li>The app you use today keeps working. It ignores items until a later part draws them.</li>
+    </ul>
+
+    <h2 id="how">How it works</h2>
+    <ol data-c="how">
+      <li>A plan is ready. The router writes a draft item: title "Plan to read", status "waiting", a link to the committed page, and an answer button offering Approve or Change (a predefined act).</li>
+      <li>It runs one fixed command to publish it.</li>
+      <li>The script checks every field: lengths, allowed words, links only to a doc at a commit, a branch's changes or a web address. A command's folder must be one of the project's folders. No hidden characters.</li>
+      <li>Only then does it add the item to the record the app reads, with one log line. The draft file itself is never read by the app.</li>
+      <li>When the router restarts, the items stay.</li>
+    </ol>
+    <p>The router's guard lets it write only those draft files and run only the publish and remove commands. Nothing else is new.</p>
+
+    <h2 id="makes">What it makes</h2>
+    <p data-c="makes">A change to the router's update script, its guard and its allowed commands. These are rule files, so you commit them with your sign-off when the worker stages it. Then a new test file, more guard tests, a check that today's app ignores items, and the router's use cases updated.</p>
+
+    <h2 id="decide">What you decide</h2>
+    <table data-c="open-points">
+      <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>What does the app read: the draft, or the checked copy?</td><td>The checked copy.</td><td>A later write cannot change what you see.</td></tr>
+        <tr><td>A command: one line, or a list of words?</td><td>One line, shown exactly as it runs.</td><td>That is what you read.</td></tr>
+        <tr><td>Where may a command run?</td><td>The project's main folder or one of its worktrees.</td><td>The app checks again when you press.</td></tr>
+        <tr><td>Must an item's parent exist first?</td><td>Yes. A parent with children cannot be removed.</td><td>No stray items to place.</td></tr>
+        <tr><td>Limits?</td><td>8 KB an item, 100 items, 6 buttons, 8 links.</td><td>Far under what the app reads; raise later.</td></tr>
+        <tr><td>Removing an item already gone?</td><td>Allowed; it changes nothing.</td><td>A retry is harmless.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="know">How you'll know it worked</h2>
+    <ul data-c="know">
+      <li>A good item of each kind of button is published exactly as written; each broken field is refused and changes nothing.</li>
+      <li>A router restart keeps every item.</li>
+      <li>The guard allows the draft files and the two commands, and refuses every near miss.</li>
+      <li>Today's app shows the same screen with items present.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

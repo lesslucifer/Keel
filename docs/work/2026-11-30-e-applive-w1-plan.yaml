@@ -1,0 +1,172 @@
+artifact: wu-plan
+status: ready
+id: E-APPLIVE.W1
+epic: E-APPLIVE
+title: "E-APPLIVE.W1 plan: the item format and its checked writer"
+date: "2026-11-30"
+page: 2026-11-30-e-applive-w1-plan.html
+requirement: >-
+  The router publishes an item by writing its draft to <main checkout>/.router/app/items/<id>.json and running
+  scripts/router-app.sh item put <id>, which folds it into the update log's state only when every field passes
+  item/v1 (an action at one of three levels: predefined from a fixed list of eight kinds, normal or needs review),
+  and removes it with item del <id>; start keeps the items; the router guard admits exactly that Write path and those
+  two plain shapes.
+maps-to: >-
+  E-APPLIVE.W1 in the epic plan (docs/work/2026-11-30-e-applive-plan.yaml, approved by the owner 2026-11-30, every
+  open question on its default); the owner's ruling of 2026-11-30, point 2 (the router controls the workflow; the app
+  has generic places) and his comment on the three action levels; UC-ROUTE-8 amended (the item store and its
+  writer) and UC-ROUTE-6 amended (the guard admits the draft path and the two shapes).
+expected: >-
+  keel check green. A valid item of each level, put by the real script, is in state.json's items map exactly as
+  checked, with one numbered log line; every broken field, a missing or unknown level, a predefined kind not on the
+  list, a folder that is no worktree of the project, a symlinked or hard-linked or oversize draft is refused with
+  exit 2 and both files unchanged; del removes one; start, set, del, stage, alert and the 2,000-line restart keep the
+  items; the guard admits the Write path and item put|del <id>, refuses every near miss, and gives the same verdict
+  as the script on every probe of the id; the shipped app's reader folds a log holding item lines to the same values
+  and alerts as before (it skips them).
+test-plan:
+  unit: >-
+    none: W1 is shell and jq; the script is tested as a process through the suites below, as E-APPLIST.W1's
+    router-app.sh was (the epic plan's W1 wu-expected: "Unit: none beyond the shell suites"). No Rust or TypeScript
+    source changes.
+  integration: >-
+    tests/suite/router_items.rs (new, registered in tests/suite/main.rs), each case in its own temp git repo with a
+    linked worktree and a copy of the shipped script: (1) a valid item of each level - predefined (each of the eight
+    kinds), normal, needs review - is folded: one line {run, n, at, op: item, id}, state.items[id] = {n, at, item}
+    with the item as checked and n the line's; (2) a mutation sweep over every field of those valid items: a
+    required field dropped, an unknown key added (top, status, badge, link, action), a wrong type, a string one code
+    point over its cap, a list one entry over its cap - each refused with exit 2 and log and state byte-identical;
+    (3) named refusals: missing level, unknown level, predefined kind not on the list, a predefined action carrying a
+    line, a normal action carrying a kind or missing why, an answer with no choice and typed false, duplicate action
+    ids or tags, a tone off the list, a doc path with a .. or . segment or outside docs/ or not .html, a 39-hex tip,
+    a diff branch off keel's grammar, a web link that is not http(s) (javascript:, file:, a space), a folder that is
+    relative, missing, or not in git worktree list, schema missing or other, id not the file's name, and each refused
+    character (newline, tab, ESC, DEL, U+0085, U+200B, U+202E, U+2066, U+FEFF, and invalid UTF-8 read as U+FFFD);
+    (4) the file: a symlinked draft, a symlinked items folder, a hard-linked draft, a folder at the draft's path, an
+    empty file, two JSON values, 8,193 bytes refused and 8,192 bytes taken; (5) the tree: an unknown parent, the
+    item as its own parent, a cycle by re-put, a fourth level refused; del of an item with a child refused; del of a
+    leaf writes {op: item-del, id} and drops it; del of an absent id writes its line; (6) the 101st distinct item
+    refused, a re-put of an existing id replaces it; (7) start keeps every item with n 1; set, del, stage, alert and
+    the 2,000-line restart keep them; (8) the draft rewritten after put changes nothing in the store; (9) put from a
+    worktree copy of the script writes the main checkout's store. tests/suite/router/guard.rs: the Write path
+    admitted and its near misses denied (state.json, log.jsonl, items/.x.json, items/A.json, items/a.json.tmp,
+    items/a/b.json, items/../state.json, a 42-character id, another checkout's items folder); item put|del <id> in
+    plain words admitted and quoted, separated, redirected, prefixed or extra-word forms denied; the shared-words test
+    extended so the guard and the script give the same verdict on every id probe of item put and item del; the
+    settings' router-app.sh allow lines are exactly the five verbs, each one the guard admits; the deny message names
+    the new shapes. tests/suite/router/rule_text.rs: UC-ROUTE-6 names the item shapes and the draft path.
+    app/test/integration/router-log.test.ts: the shipped reader folds a real log holding item and item-del lines, and
+    a state with an items map, to the same values and alerts as without them, and reads the state for none of them.
+  e2e: "none: the epic's e2e (app/e2e/applive.e2e.spec.ts, W4) walks items end to end once the app draws them (W3)"
+details:
+  item-v1:
+    file: >-
+      <main checkout>/.router/app/items/<id>.json, the router's draft, written with Write. One JSON object, at most
+      8,192 bytes, no key a level below does not list. The app never reads it: it reads the store.
+    store: >-
+      state.json gains items: {<id>: {n, at, item}}, the item as checked (compact), n and at of the line that put it.
+      At most 100 items. Today's reader ignores the field (app/src/main/reader/log.ts parseState reads only values
+      and alerts) and skips the new ops (parseLine's default case), so W1 merges before W3 with no app change.
+    lines: "{run, n, at, op: \"item\", id} and {run, n, at, op: \"item-del\", id}; the reader takes the item from the state (W3)"
+    fields:
+      schema: "\"item/v1\""
+      id: "[a-z0-9][a-z0-9-]{0,40}, the file's own name"
+      parent: "optional; an item id already in the store, not its own, its chain upward never reaching it; at most three levels"
+      title: "1-120 code points"
+      status: "{word: 1-24, tone}"
+      tone: "neutral | info | good | warn | bad"
+      badges: "0-6 of {text: 1-24, tone}"
+      tags: "0-8 distinct, [a-z0-9][a-z0-9-]{0,23}"
+      text: "0-20 lines of 1-400 code points"
+      links: "0-8 of {label: 1-40, kind: doc, path, tip} | {label, kind: diff, branch} | {label, kind: web, url}"
+      link-doc: "path docs/<segments of [A-Za-z0-9._-]>.html, no . or .. segment, at most 200; tip 40 lowercase hex"
+      link-diff: "branch epic/E-<CODE> | wu/E-<CODE>/<slug> | wu/E-<CODE>/<unit>_<task> (the launcher's merge grammar)"
+      link-web: "url http:// or https:// then [A-Za-z0-9._~:/?#@!$&'()*+,;=%-], at most 400"
+      actions: "0-6, ids distinct; each {id: [a-z0-9][a-z0-9-]{0,24}, label: 1-40, level, ...}"
+      needs-you: "true | false"
+      alert: "optional {headline: 1-80, lines: 1-2 of 1-200}, as router-app.sh alert_ok without wu and link"
+    action-levels:
+      predefined: "level predefined, kind from the list, that kind's values only; no line, folder or why"
+      normal: "level normal, line (1-1,000 code points), folder, why (1-400); no kind"
+      needs-review: "level needs-review, the same three; no kind"
+    predefined-kinds:
+      sign-off: "branch wu/E-<CODE>/<slug> or epic/E-<CODE>, tip 40 hex (R1, R3)"
+      merge: "branch wu, task or epic, tip 40 hex (R2, R4, R6)"
+      rule-commit: "branch wu, task or epic (R5; the staged content read at the press)"
+      push: "no values (R7: main to its remote)"
+      open: "link: one link object without label"
+      answer: "prompt 1-200, choices 0-4 distinct of 1-24, typed true|false; at least one choice or typed true"
+      terminal: "folder"
+      attach: "worker [a-z0-9][a-z0-9-]{0,40}"
+    folder: >-
+      an absolute path equal to a worktree line of git worktree list --porcelain run in the main checkout at put
+      time: the main checkout or one of its worktrees. The app checks it again at the press (W3).
+    characters: >-
+      no string holds U+0000-U+001F, U+007F-U+009F, U+200B-U+200F, U+2028-U+202E, U+2060-U+206F, U+FEFF or
+      U+FFFD (jq reads invalid UTF-8 as U+FFFD): what the owner reads is what runs, and no line hides text.
+    nothing-runs-unpressed: >-
+      item/v1 has no field the app acts on by itself: needs-you sorts, an alert is a desk notice, a link opens and an
+      action runs only on the owner's press (DEC-87, DEC-86); the level only decides how many presses and what he
+      sees first. The epic's floor (open question 3) is the app's, in W3.
+  writer:
+    verbs: "item put <id> | item del <id>; the words checked by jq alone, as the existing verbs"
+    put-order: >-
+      words, then the draft (no symlink on .router, app, items or the file; a regular file with one link; at most
+      8,192 bytes, read once into the script and checked from that copy), then git worktree list for the folders,
+      all with no lock and nothing written (exit 2 on a refusal); under the lock the parent, the cycle, the depth and
+      the 100-item cap against the state, then the state renamed into place and the line appended, as today.
+    del: "refused while an item names it as parent; an absent id still writes its line, as del <key> does"
+    keeps: >-
+      every verb carries items through (today's fold rebuilds the state from run, n, at, values and alerts and would
+      drop it); start carries the old state's items into the new run with n 1, or none when the old state does not
+      read; the 2,000-line restart is a log rename and keeps the state.
+    output: "OK run=<run> n=<n>, as every verb; exits 0, 2 refused with nothing written, 1 lock or file error"
+    no-rm: "the draft stays after put and del (the script never removes a file); the app never reads it"
+  guard:
+    write: >-
+      router-guard.jq's Write branch admits <cwd>/.router/app/items/<rest> where rest matches
+      ^[a-z0-9][a-z0-9-]{0,40}\.json$ (built as the briefs rule: ltrimstr, then a whole-name test, so no / or ..);
+      the deny reason names the path.
+    bash: "app_shapes gains item (put|del) [a-z0-9][a-z0-9-]{0,40}; the Bash deny message lists it"
+    settings: "two allow lines, Bash(scripts/router-app.sh item put *) and Bash(scripts/router-app.sh item del *)"
+    unchanged: "every other router power; Edit stays off the router's tools; the file guard (Read, Grep, Glob) is untouched"
+  files:
+    rule-bearing: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json]
+    plain: [tests/suite/router_items.rs, tests/suite/main.rs, tests/suite/router/guard.rs, tests/suite/router/rule_text.rs, app/test/integration/router-log.test.ts, docs/use-cases/router.yaml]
+    result: "docs/work/2026-11-30-e-applive-w1-result.html and .yaml"
+  commits: >-
+    1. The three rule files with every test above, one commit, so each commit stays green: the worker stages it and
+    stops with cd <worktree> && keel mr commit -m $'feat(E-APPLIVE.W1): ...' --as vuluu for the owner. 2. After the
+    owner's commit: UC-ROUTE-6 and UC-ROUTE-8 in docs/use-cases/router.yaml, plain. 3. The result pair, plain. Then
+    test and doc notes, preflight and the WU review, as the workflow says.
+  no-gate-reviews:
+    - "Whether W3's reader will accept exactly what put accepts: W3 is unbuilt; the script header and UC-ROUTE-8 are the spec, and W3 should test its reader against items the real script put."
+    - "The router's choice of level: its judgment on text workers wrote; the app's floor (W3) is the second check."
+    - "A symlink planted at the draft path: Write would follow it. Only the owner can write the main checkout (workers' sandboxes cannot), the same exposure as .router/briefs today; put refuses it."
+    - "The live router actually publishing items: W2's mode and recipes."
+    - "The rule-bearing diff itself: the owner's read at keel mr commit; the WU review reads the code."
+  distillation: >-
+    In the WU: UC-ROUTE-8 (the item store, the two verbs, the draft never read, start keeps items) and UC-ROUTE-6 (the
+    Write path and item put|del <id>) amended in docs/use-cases/router.yaml; its index unchanged unless a title
+    changes. At the epic close, as the epic plan says: docs/local-app.html, the decision record, the backlog. This pair
+    is archived then with keel notes write doc --distill <pair>=docs/use-cases/router.yaml.
+  deviations-from-epic-plan:
+    - "Tests in a new tests/suite/router_items.rs, not tests/suite/router_app.rs (1,153 lines): split by topic (DEC-83)."
+    - "Adds tests/suite/router/rule_text.rs and app/test/integration/router-log.test.ts to W1's files: the first pins UC-ROUTE-6's words, the second proves the shipped app is unharmed."
+    - "The guard admits two plain shapes plus the Write path, as the epic says; the store the app reads is state.json's items, the file being the router's draft (open point 1)."
+  grounding:
+    - "scripts/router-app.sh: verbs start|stage|set|del|alert; jq word check; lock; the state first, then the line; 1,024-byte line cap; no rm"
+    - "scripts/router-guard.jq: app_shapes (start, stage, del question|wu stage); Write only .router/briefs/<name>.md and .router/notify/owner.md"
+    - ".claude/settings.json: router-app.sh allow lines del, stage, start"
+    - "app/src/main/reader/log.ts: parseLine skips an unknown op; parseState ignores unknown state fields; READ_CAP 4 MiB"
+    - "app/src/main/run/values.ts and docs/local-app.html 'The hand-off': R1-R7, the predefined kinds' targets"
+    - "tests/suite/router/guard.rs: the_guard_and_the_app_script_take_the_same_words, settings_allow_exactly_the_app_shapes_the_guard_admits, settings_allow_only_shapes_the_guard_admits"
+    - "tests/suite/router/rule_text.rs: UC-ROUTE-6's update-log words pinned"
+    - "DEC-78 (the router's lines reach the app first), DEC-86 (one checked run path), DEC-87 (links open after he sees them)"
+  open-points:
+    - "Where does the app read an item? From the store in state.json, the copy put checked; never the draft. A later Write cannot change what the app draws."
+    - "A command is one line or a word list? One line, shown as it runs, no hidden characters. The owner ruled any command; a line is what he reads."
+    - "Which folders? The main checkout or one of its worktrees, checked at put and again at the press (W3)."
+    - "A parent first? Yes; del refuses an item that still has children. No orphan for the app to place."
+    - "Limits? 8 KiB an item, 100 items, 6 actions, 8 links, 20 text lines: the state stays far under the reader's 4 MiB; raise later."
+    - "Del of an absent id? Writes its line, as del <key> does: a retried del is harmless."
