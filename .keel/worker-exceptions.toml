@@ -10,10 +10,5 @@
 #   pin        optional: files (space-separated) that must equal this list's HEAD, or be absent as there
 #   why, risk  what the owner approved
 
-[app-e2e]
-command = "node e2e/build-bundles.ts && node_modules/.bin/playwright test"
-dir = "app"
-worktrees = "app"
-box = "keel"
-why = "The app's end-to-end test (package.json's e2e, written out so no pnpm runs): Electron's start registers a mach port (bootstrap_check_in) and needs a pty, both refused in Claude Code's sandbox (owner, 2026-11-29)."
-risk = "Runs the worker's own build and test code inside Keel's box: writes only the worktree, a private temp dir and the worker's pnpm home; loopback only, minus every port listening at the start (the filtering proxies); reads no credential file. The app install is the owner's (no install exception in E-WEXCEPT)."
+# No entry (owner ruling 2026-11-30, option B): app-e2e was listed and failed four probe runs in the box, so
+# the app e2e stays the owner's command; making it a worker's is backlog R74. The list stays, empty, as the framework.
