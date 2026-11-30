@@ -1,0 +1,257 @@
+artifact: wu-plan
+status: ready
+id: E-APPLIVE.W3
+epic: E-APPLIVE
+title: "E-APPLIVE.W3 plan: the app draws the router's items"
+date: "2026-11-30"
+page: 2026-11-30-e-applive-w3-plan.html
+requirement: >-
+  The app reads the router's item store (state.json's items and sync mark, written only by W1's checked
+  scripts/router-app.sh item put) and, whenever the store holds an item, draws a screen "Items" in place of Waits on
+  you: each item re-checked against item/v1 (a failure is one problem line, never a half-drawn item), placed under its
+  parent, needs-you first, with its title, status, badges, tags, text, links and actions; a link opens only on a press
+  (a doc at its tip through Open, a branch's diff through Code changes, a web address after the address dialog); an
+  action runs only on the owner's press, by its level after the app's floor (a level raised, never lowered):
+  predefined through E-APPSIGN's checked run path resolved to the item git shows for that branch and tip, or an
+  answer handed to one answer function (refused while no router runs: W2 supplies the real one at the join); normal
+  on one press, typed and run in the app's terminal window in its folder, re-checked against git worktree list; needs
+  review only after a dialog that shows the line, the folder and the router's why, on its Run; while the store is
+  catching up, normal and needs-review actions wait.
+maps-to: >-
+  E-APPLIVE.W3 in the epic plan (docs/work/2026-11-30-e-applive-plan.yaml, wu-summaries[2]); the owner's ruling of
+  2026-11-30, points 2 and 3, and his comments 6b0cfe91 (three action levels, marked by the router, the app behaves by
+  the mark) and 6b0cfed9 (signing is an action); the epic's open question 3 (the floor); UC-APP-8 new, UC-APP-1 and
+  UC-APP-2 amended; W1's follow-up for W3 (docs/work/2026-11-30-e-applive-w1-result.yaml follow-ups: the reader
+  tested against items the real script put, the banner while sync is set, the floor); the owner's rulings of
+  2026-11-30 on the W2 plan (W3 beside W2; the app e2e is his command until R74; an answer while no router runs is
+  refused and the item keeps waiting; Start runs a fresh router).
+expected: >-
+  keel check green, and pnpm --dir app typecheck, lint and test:window green. Every item the real script put,
+  including every example on docs/app-contract.html, reads back field for field; an item hand-broken in state.json is
+  one problem line and the others still draw; the reader's caps, kinds and tones equal the script's (a drift test).
+  The screen draws each generic place, children under their parent, needs-you items first, and a "catching up"
+  banner while sync is set. A predefined sign-off runs Sign off... on the git item of that branch and tip, and is
+  refused with nothing run when the tip moved or git shows nothing to sign there. A normal action, on one press,
+  opens the app's terminal in its folder with its line typed and run; a folder git worktree list no longer shows
+  refuses it. A needs-review action runs nothing on its first press: a dialog shows the line, the folder and why, and
+  only its Run runs it. The floor shows a matching normal action as needs review, with its reason, and never lowers a
+  level. An answer reaches the answer function once, checked against the item's choices; with no router it is refused
+  in W2's words and the item still waits. An item's alert shows once per item and alert text.
+test-plan:
+  unit: >-
+    app/test/unit/live-items.test.ts (node --test, in keel check), pure functions only: (1) the item/v1 reader
+    (app/src/shared/live.ts readItem): each field of the three contract-page examples taken; each broken field, an
+    unknown key, a level off the list, a predefined kind off the list, a hidden character (W1's list, review M1
+    included), a cap one over refused with its reason; (2) the tree and order (buildLive): children under their
+    parent, an item whose parent is missing or broken shown as a problem line with its children, needs-you first,
+    then by status tone (bad, warn, info, good, neutral), then by the store's n; (3) the level map and the floor
+    (app/src/main/live/floor.ts effectiveLevel): each floor word (keel mr, git push, git tag, git config, git notes,
+    rm, sudo) anywhere in the line, $( and a backtick, eval, sh -c and bash -c, an absolute path outside the
+    project's folders - each raises normal to needs review with its reason; a needs-review action stays needs review
+    whatever the line; a predefined kind is never re-levelled; the floor never lowers; (4) the answer check
+    (answerWhy): a choice must be one of the action's choices, a text only when typed is true, by typedWhy and W1's
+    character rules; (5) the alert key (an item id and a hash of its alert): a re-put with the same alert is the
+    same key; (6) the link targets (linkTarget): a doc link to Open's request at its tip, a diff link to its base
+    and branch by the launcher's grammar (a unit against its epic, an epic against main, a task against its unit), a
+    web link to the address dialog.
+  integration: >-
+    app/test/integration/items-store.test.ts (node --test, in keel check, no Electron), each case in a temp main
+    checkout from app/test/support/router.ts with the real scripts/router-app.sh: (1) every contract-page example and
+    an item of each level and of each predefined kind, put by the script, read by the real reader
+    (app/src/main/reader/log.ts) into the view equal to its draft; (2) item-del and a re-put redraw; (3) start sets
+    the sync mark: the view's banner is on, normal and needs-review actions are refused with "waits while the router
+    catches up", predefined ones and links still act; sync end clears it; (4) a state.json item broken by hand
+    (written by the test, as no script would) is one problem line and the rest draw; (5) the drift test: the reader's
+    field caps, kinds and tones equal router-app.sh's (read as W1's drift test reads them); (6) the screen choice:
+    no item and no sync mark gives Waits on you, one item gives Items. app/test/integration/items-act.test.ts
+    (node --test, in keel check, the sign-world pattern: a temp repository with real keel and git and the existing
+    handlers harness, dialogs and terminal faked): (1) a predefined sign-off on a result branch at its tip reaches
+    run.sign's checks and shows its dialog with the line E-APPSIGN builds; a moved tip, or a branch git shows nothing
+    to sign on, is refused with nothing run; merge, rule-commit and push the same against their git items; (2) a
+    normal action: one live.act request, the terminal fake receives the folder, the line and run=true; a folder
+    removed from git worktree list since the put is refused; (3) a needs-review action: the first press shows the
+    confirm fake with the line, the folder, the router's why and any floor reason; declined, nothing runs; on Run,
+    the terminal fake receives it; (4) the floor: a normal action naming git push behaves as (3); (5) an answer: the
+    answer fake receives exactly {item, action, choice} or {item, action, text}; a choice off the list, a text where
+    typed is false, an action that is no answer is refused with the fake untouched; the shipped default answer
+    function refuses with "The router is not running: start it to answer." and the item stays needs-you; (6) open and
+    terminal and attach: open goes through Open, terminal opens the folder's terminal, attach types and runs claude
+    attach with the worker's session from the router's values, refused when the worker has none; (7) an item id or
+    an action id not in the store now is refused. app/test/integration/bridge.test.ts: the snapshot gains live.act
+    and live.link and their slots. app/test/integration/e2e-world.test.ts: the items world W3's e2e spec seeds is
+    built and read without Electron. app/test-window/integration/items.test.tsx (vitest, pnpm --dir app
+    test:window): each generic place in words and tones; a child under its parent; needs-you first; the three
+    buttons per level and their words (a raised level says why); a normal and a needs-review action's line and
+    folder in plain text on the row; the banner and the waiting buttons; the problem line; an answer's choice buttons
+    and its text box; the nav shows Items in place of Waits on you when the store holds an item.
+  e2e: >-
+    The owner's command, not a worker's (his ruling of 2026-11-30 on the W2 plan; DEC-88, R74): W3 writes
+    app/e2e/items.e2e.spec.ts, the epic's Playwright walk of this screen in a temp world seeded by the real script
+    (an epic with a plan under it and a result to sign; a normal and a needs-review action; a broken item; the sync
+    mark set, then cleared): every place drawn, the doc link opens the committed page, Sign off runs the checked
+    path in the temp repository, a normal action runs on one press, a needs-review action waits for its Run, the
+    answer is refused while no router runs, the problem line shows. No worker runs it; the owner runs cd <worktree>
+    && cd app && pnpm e2e -- items.e2e.spec.ts once before the sign-off, and its output goes to the result. W4's
+    epic test walks the whole flow with W2's fake router.
+details:
+  owner-rulings-2026-11-30-on-w2:
+    - "W3 runs beside W2 now, not after it: the epic plan's W3 wu-deps [W1, W2] is out of date (details.epic-plan-flags)."
+    - "The app e2e is the owner's command until R74: no worker runs Playwright or Electron; the epic's Playwright walk of the screen is his."
+    - "An answer while no router runs is refused and the item keeps waiting."
+    - "Start runs a fresh router, which catches up from disk and git: the store and its sync mark carry the app across a restart (W1 details.sync)."
+  beside-w2:
+    principle: >-
+      W3 builds only on what is merged: W1's store (state.json items and sync, the item and item-del and sync log
+      lines) and E-APPSIGN's run path. It needs from W2 exactly two things, both behind seams it names, so it merges
+      before or after W2 with no wait.
+    seam-answer: >-
+      app/src/main/live/act.ts takes an answer function in its parts: answer(item, action, choice | text):
+      Promise<Change>. W3 ships the default, which refuses with W2's words ("The router is not running: start it to
+      answer.", W2 plan details.app.answer-while-stopped) and changes nothing, so the item keeps waiting. W3 checks
+      the answer against the listed item (the action is an answer kind; the choice one of its choices, or a typed
+      text when typed is true) before the function is called.
+    seam-screen: >-
+      Which screen leads is read from the store alone: Items when it holds any item or the sync mark, else Waits on
+      you. Only an app-mode router puts items (W2's rule text), so a router run in a terminal keeps Waits on you
+      without W2's status. A stopped app router leaves its items on disk: they still draw, and an answer is refused.
+    at-the-join: >-
+      Whichever of W2 and W3 merges second into epic/E-APPLIVE takes one short join commit, after merging the epic
+      into its branch: (1) index.ts passes W2's client answer as the answer function; the integration test (5) gains
+      a case through W2's fake claude (one stream-json user line); (2) the Items screen shows W2's router state above
+      the list (a line "The router is not running: start it on Projects" when stopped or lost); (3) contract.ts's
+      request union and table hold both parts' names (a textual conflict on one line), bridge.test.ts's snapshot
+      regenerated; (4) W2's router.answer request leaves the window's table, as the window answers through live.act
+      (open point 5); (5) docs/app-contract.html's 'later parts' list loses both lines.
+    what-w3-never-does: "W3 spawns no router, reads no socket, names no W2 module, and adds no request W2 plans."
+  screen:
+    name: "Items (screen 2 when the store holds an item; Waits on you stays as the screen when it is empty)"
+    layout: >-
+      The banner while sync is set: "The router is catching up since <time>: commands wait; sign-offs and links
+      work." Then the items by tree: a top item and its children indented under it (three levels at most, as W1
+      enforces). Each row: the title; the status pill (word, tone); badges as small pills; tags as grey labels; text
+      lines; links as text buttons; actions as buttons. A normal or needs-review action shows its line and folder in
+      plain text on the row (React text, never HTML). A raised action shows "The app asks you to review this: <reason>".
+      An item whose check fails is one line: "An item could not be read: <id>: <why>"; its children draw under that
+      line. Needs-you items lead; a focus from a desk alert scrolls to its item, as Waits on you does today.
+    order: "needs-you first; then status tone bad, warn, info, good, neutral; then the store's n, newest first; children keep the same order under their parent"
+    tones: "neutral, info, good, warn, bad map to the app's existing badge tones (app/src/shared/badges.ts)"
+    nav: "app/src/window/screens/Nav.tsx: the second screen's name and component follow view.live.present"
+  reader:
+    where: >-
+      app/src/main/reader/log.ts parseState reads state.items and state.sync beside values and alerts (today it
+      ignores both); an item, item-del or sync line triggers the same bounded re-read of state.json the reader does
+      today. app/src/shared/live.ts readItem re-checks every stored item against item/v1, with the script's caps,
+      kinds, tones and character rules, before anything draws it: what put took, it takes; anything else is a problem
+      line. The draft .router/app/items/<id>.json is never read.
+    view: "View gains live: {present, catchingUp: since | null, rows: LiveRow[], problems: LiveProblem[]}; a LiveRow carries the checked item, its depth, and per action its effective level and floor reason"
+  links:
+    doc: "Open's existing path (app/src/main/open/open.ts): the page copied from the commit at the link's tip into the app folder and opened; a tip not in the repository, or a path not in it, is refused"
+    diff: "Code changes' existing path (unit.changes): base by the launcher's grammar (wu against its epic branch, epic against main, a task against its unit), the branch's tip read from git at the press"
+    web: "link.open's existing dialog, which shows the full address before the browser opens it"
+    request: "live.link {item, index}: the window names an item and a link's place, never a path or an address"
+  actions:
+    request: "live.act {item, action, choice?, text?}: the window names an item and an action id and what the owner chose or typed; the main part reads everything else from the store and git at the press"
+    predefined: >-
+      sign-off, merge, rule-commit and push resolve to the item git shows for that branch (and tip, where the action
+      names one) in today's list (app/src/shared/items.ts, built from git alone), then call the existing run.sign,
+      run.merge, run.commit or run.push with that item: the same checks, line, macOS confirm and live words as today's
+      buttons (DEC-86). No git item for that branch at that tip: refused, "nothing to <act> at that tip: the list
+      shows it as it is now", nothing run. A sign-off whose review is not a PASS opens screen 3 for that unit, where
+      the waiver steps are. rule-commit asks for the commit message in the row's text box, as Commit... does. open: a
+      link, as above. terminal: the app's terminal in that folder (re-checked against git worktree list). attach: the
+      app's terminal in the main checkout running claude attach <session>, the session read at the press from the
+      router's worker value (shQuote'd, as items.ts builds the line today); no session, refused. answer: its choices
+      as buttons and, when typed, a text box; handed to the answer function (beside-w2.seam-answer).
+    normal: >-
+      One press: the folder re-checked (an absolute path equal to a line of git worktree list --porcelain in the main
+      checkout, read now), then the app's terminal window opens there (app/src/main/terminal/host.ts) with the line
+      typed and run: TerminalHost.open gains run: true, which sends Return after the typed line. The owner sees the
+      words live and can stop it there. The line already passed W1's character rules; the terminal host checks it
+      again (TYPED_LINE_CAP, no control character).
+    needs-review: >-
+      The first press opens a macOS dialog (the run path's confirm seam): title the action's label; detail the full
+      line, the folder, the router's why and, when raised, the floor's reason; buttons Cancel (the default) and Run.
+      Only Run goes on, as a normal action does, with the folder checked again after the dialog.
+    catching-up: "while sync is set, normal and needs-review are refused with 'waits while the router catches up'; predefined actions and links act (W1 details.sync)"
+    nothing-unpressed: "No field makes the app act alone: needs-you sorts, an alert notifies, a link opens and an action runs only on a press (DEC-86, DEC-87)."
+  floor:
+    rule: >-
+      effectiveLevel(action, project folders) = the router's level, raised to needs review when a normal action's line
+      names keel mr, git push, git tag, git config or git notes, rm or sudo as a word anywhere (any segment after ;,
+      &&, || or |), holds $( or a backtick, eval, or sh -c or bash -c, or names an absolute path outside the main
+      checkout and its worktrees; never lowered. The epic's open question 3 list plus the shapes a reader cannot read
+      plainly (open point 3).
+    when: "at draw time (the row shows the raised level and its reason) and again at the press, with git worktree list read then"
+    scope: "a predefined action is never re-levelled: its line is built by the app, not read from the router"
+  alerts: >-
+    An item with an alert raises one desk alert (app/src/main/alerter/alerts.ts) per alert key, an item id and a hash
+    of its alert; the keys shown are kept in the app's folder, so a catch-up re-put or an app reopen does not alert
+    again. A click focuses the item on the Items screen.
+  files:
+    plain: [app/src/shared/live.ts, app/src/shared/contract.ts, app/src/main/reader/log.ts, app/src/main/live/floor.ts, app/src/main/live/act.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/main/terminal/host.ts, app/src/main/alerter/alerts.ts, app/src/window/screens/Items.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/screens/Nav.tsx, app/src/window/App.tsx, app/src/window/hooks.ts, app/test/unit/live-items.test.ts, app/test/integration/items-store.test.ts, app/test/integration/items-act.test.ts, app/test/integration/bridge.test.ts, app/test/integration/e2e-world.test.ts, app/test-window/integration/items.test.tsx, app/e2e/items.e2e.spec.ts, app/e2e/world.ts, docs/use-cases/app.yaml]
+    rule-bearing: [docs/app-contract.html, docs/local-app.html]
+    unchanged: "app/src/main/run/run.ts and values.ts (predefined actions call them through today's item ids); scripts/router-app.sh and the guard (W1)"
+    result: "docs/work/2026-11-30-e-applive-w3-result.html and .yaml"
+  commits: >-
+    1. The reader, the tree, the floor, the answer check and their unit tests; plain. 2. live.act and live.link, the
+    predefined resolution, the terminal's run flag, the needs-review dialog, the default answer function, the alerts,
+    and items-store and items-act tests; plain. 3. The Items screen, the nav, the window tests; plain. 4. The e2e spec
+    and its world, with e2e-world.test.ts; plain; then the worker stops and reports the owner's e2e command. 5.
+    UC-APP-8 new, UC-APP-1 and UC-APP-2 amended in docs/use-cases/app.yaml and its index; plain. 6. docs/app-contract.html
+    (W3's section: the screen's places per field, the levels and the floor, replacing W3's 'later parts' line) and
+    docs/local-app.html (screen 2) with the contract page's example test extended, staged for the owner's keel mr
+    commit. 7. The result pair. Then notes, preflight and the WU review. The join (beside-w2.at-the-join) is its own
+    commit, on whichever branch merges second.
+  testing-split:
+    worker: "keel check (cargo test; node --test app/test/**: unit and integration); pnpm --dir app typecheck, lint and test:window (vitest in jsdom, no Electron); keel verify-doc."
+    owner: "the e2e spec, by one command before the sign-off (test-plan.e2e); the keel mr commit of docs/app-contract.html and docs/local-app.html."
+  epic-plan-flags:
+    - "wu-summaries[2].wu-deps is [E-APPLIVE.W1, E-APPLIVE.W2]; by the owner's ruling W3 runs beside W2: in fact it depends on W1 only, with W2 joined through details.beside-w2. Not edited here; the router may correct it."
+    - "wu-summaries[2].wu-expected says 'E2e: a Playwright walk of the screen' as a worker's test; it is the owner's command until R74 (test-plan.e2e)."
+    - "e2e-plan and details.e-wexcept-dependency assume E-WEXCEPT's app-e2e exception, which does not exist (option B); W2's plan flagged the same lines."
+    - "details.files.W3 names app/src/main/run/run.ts (unchanged here) and not the floor, the act module or the window tests (details.files)."
+  deviations-from-epic-plan:
+    - "Predefined actions resolve to today's git items and call today's run requests, so run.ts stays unchanged; the epic implied a new path through run.ts."
+    - "A normal action runs in the app's terminal window with Return sent by the app; the terminal so far only typed a line, never Return."
+    - "The floor adds $(, backticks, eval, sh -c and bash -c to the epic's list (open point 3)."
+    - "The screen choice reads the store, not W2's router state, until the join."
+  no-gate-reviews:
+    - "That the live router marks levels well: its judgment; the floor is the second check and only raises."
+    - "That the floor catches every dangerous line: a word scan cannot; needs review whenever in doubt is the router's rule (W2), and every normal action is shown in full before the press."
+    - "The Electron screen itself: the owner's e2e run, and W4's live run."
+    - "The join with W2: reviewed in the join commit's own review."
+    - "The rule-bearing docs: the owner's read at keel mr commit."
+  open-points:
+    - q: "Which screen shows the router's items?"
+      answer: "A new screen, Items, in place of Waits on you whenever the router has published an item; otherwise Waits on you, as today."
+      why: "It needs no W2 code: only a router the app started publishes items."
+    - q: "How does a fixed act such as sign-off run?"
+      answer: "Through today's checked buttons: the app finds what git shows for that branch and tip and runs Sign off..., Merge..., Commit... or Push..., confirm dialog included."
+      why: "One checked path; a moved tip runs nothing."
+    - q: "What does the floor raise?"
+      answer: "The epic's list (keel mr, push, tag, git config or notes, rm, sudo, a path outside the project) plus what hides a command: $(, backticks, eval, sh -c."
+      why: "Those make a line say more than it shows."
+    - q: "Where does a normal command run?"
+      answer: "In the app's terminal window, in its folder, typed and run on your press."
+      why: "A line needs a shell; there you see its words and can stop it."
+    - q: "One way to answer?"
+      answer: "Yes: the item's own answer button, checked against its choices; W2's separate answer request leaves the window at the join."
+      why: "One way in, checked against the listed item."
+    - q: "The screen's browser walk, as no worker can run it?"
+      answer: "W3 writes it; you run one command before you sign."
+      why: "Your ruling: the app e2e is yours until R74."
+  grounding:
+    - "scripts/router-app.sh header and item/v1 checks: the store (state.json items {n, at, item}, sync {since}), the caps, kinds and tones W3 re-checks"
+    - "docs/app-contract.html: the three example items and the 'later parts' list W3 replaces"
+    - "app/src/main/reader/log.ts parseState: reads values and alerts only today"
+    - "app/src/shared/contract.ts: RequestName, REQUESTS, Slot kinds, View; ITEM_KINDS stay for today's list"
+    - "app/src/main/handlers.ts: run.* through runOn and the dialogs' queue; terminal.open; link.open; item.open; unit.changes"
+    - "app/src/main/run/run.ts applies(): which run kind takes which git item"
+    - "app/src/main/terminal/host.ts TerminalHost.open(folder, typed): types a checked line, never Return; folderRefusal"
+    - "app/src/shared/items.ts: git items for results, tasks and push; the worker's claude attach line from its session"
+    - "app/test/support/router.ts routerProject, routerApp, routerState: a temp main checkout with the real script"
+    - "W2 plan (87ec4cf5, docs/work/2026-11-30-e-applive-w2-plan.yaml): details.app.answer-while-stopped, details.app.w3-boundary, open points 1 and 4"
+  distillation: >-
+    In the WU: UC-APP-8 new, UC-APP-1 and UC-APP-2 amended (docs/use-cases/app.yaml and its index); W3's section of
+    docs/app-contract.html; screen 2 on docs/local-app.html. At the epic close, as the epic plan says: the decision
+    record (three levels, the floor) and DEC-86 amended (a button may run a router-proposed line on the owner's press).
