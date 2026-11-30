@@ -259,13 +259,24 @@ interface Node {
 /**
  * The store as the screen draws it (the W3 plan's details.screen): each entry checked, placed under its
  * parent (a broken item is a problem line, its children under it; an item whose parent is not in the store,
- * or whose parents loop, is a problem line at the top, its own children under it), each set of siblings in
+ * whose parents loop, or that sits deeper than LIVE_CAPS.depth, is a problem line at the top, its own children
+ * under it; past LIVE_CAPS.items, the newest drawn and the rest one problem line), each set of siblings in
  * order: anything waiting on you first (an item, or anything under it), then by status tone (bad, warn, info,
  * good, neutral; a problem line counts as bad), then the store's n, newest first, then the id.
  */
 export function buildLive(items: Readonly<Record<string, unknown>>, sync: string | null, level: Leveller = KEEP): LiveView {
   const nodes = new Map<string, Node>();
-  for (const [id, e] of Object.entries(items)) {
+  // The items cap (round 1, live.ts:266): the store holds at most LIVE_CAPS.items; a hand-broken one with
+  // more has its newest drawn and the rest as one problem line.
+  const all = Object.entries(items);
+  const nOf = (e: unknown) => entryHead(e)?.n ?? 0;
+  const kept = all.length <= LIVE_CAPS.items ? all : [...all].sort(([a, x], [b, y]) => nOf(y) - nOf(x) || (a < b ? -1 : a > b ? 1 : 0));
+  const over = kept.splice(LIVE_CAPS.items);
+  const first = over[0];
+  if (first !== undefined) {
+    nodes.set(first[0], { id: first[0], n: nOf(first[1]), at: '', item: null, problem: `the store holds ${all.length} items, over the cap of ${LIVE_CAPS.items}: the ${over.length} older ones are not drawn, this the newest of them`, parent: null });
+  }
+  for (const [id, e] of kept) {
     const head = entryHead(e);
     if (head === null) {
       nodes.set(id, { id, n: 0, at: '', item: null, problem: 'the store does not hold it as {n, at, item}', parent: null });
@@ -276,7 +287,10 @@ export function buildLive(items: Readonly<Record<string, unknown>>, sync: string
     const raw = isObject(head.item) && whole(head.item.parent, ITEM_ID) && head.item.parent !== id ? head.item.parent : null;
     nodes.set(id, r.ok ? { id, n: head.n, at: head.at, item: r.item, problem: null, parent: r.item.parent ?? null } : { id, n: head.n, at: head.at, item: null, problem: r.why, parent: raw });
   }
-  // A parent not in the store, or a chain that loops: the item is a problem line at the top.
+  // A parent not in the store, a chain that loops, or an item deeper than LIVE_CAPS.depth levels: the item
+  // is a problem line at the top. The walk up stops past the depth cap, so a hand-broken chain costs little.
+  // Each chain is read on the parents as they stand before any is moved.
+  const up = new Map<string, string | null>([...nodes.values()].map((n) => [n.id, n.parent]));
   for (const node of nodes.values()) {
     if (node.parent === null) continue;
     if (!nodes.has(node.parent)) {
@@ -292,8 +306,13 @@ export function buildLive(items: Readonly<Record<string, unknown>>, sync: string
         node.parent = null;
         break;
       }
+      if (seen.size >= LIVE_CAPS.depth) {
+        if (node.problem === null) node.problem = `it sits deeper than ${LIVE_CAPS.depth} levels`;
+        node.parent = null;
+        break;
+      }
       seen.add(at);
-      at = nodes.get(at)?.parent ?? null;
+      at = up.get(at) ?? null;
     }
   }
   const children = new Map<string | null, Node[]>();

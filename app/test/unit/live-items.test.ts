@@ -3,7 +3,7 @@
 // the alert key (alertKey) and the link targets (linkTarget).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alertKey, answerWhy, buildLive, linkTarget, readItem } from '../../src/shared/live.ts';
+import { LIVE_CAPS, alertKey, answerWhy, buildLive, linkTarget, readItem } from '../../src/shared/live.ts';
 import { effectiveLevel, floorReasons } from '../../src/main/live/floor.ts';
 import type { LiveAction, LiveItem } from '../../src/shared/contract.ts';
 import { contractExamples } from '../support/router.ts';
@@ -157,6 +157,35 @@ test('buildLive: a broken item is one problem line with its children under it; a
   assert.match(by.junk?.problem ?? '', /does not hold it/);
   assert.equal(by.good?.problem, null);
   assert.deepEqual(v.problems.map((p) => p.id).sort(), ['broken', 'junk', 'orphan']);
+});
+
+test('buildLive keeps LIVE_CAPS: the newest 100 items and one problem line for the rest; a fourth level is a problem line at the top; a 20000-deep chain does not throw (round 1, live.ts:266)', () => {
+  // Over the items cap: the newest LIVE_CAPS.items drawn, the rest one problem line.
+  const flat: Record<string, unknown> = {};
+  for (let i = 1; i <= 250; i++) flat[`i${i}`] = entry(bare(`i${i}`), i);
+  const f = buildLive(flat, null);
+  assert.equal(f.rows.filter((r) => r.problem === null).length, LIVE_CAPS.items);
+  assert.ok(f.rows.some((r) => r.id === 'i250') && !f.rows.some((r) => r.id === 'i1'));
+  assert.equal(f.problems.length, 1);
+  assert.match(f.problems[0]?.why ?? '', /250 items.*150 older ones are not drawn/);
+  // A fourth level: a problem line at the top.
+  const four = {
+    a: entry(bare('a'), 1),
+    b: entry(bare('b', { parent: 'a' }), 2),
+    c: entry(bare('c', { parent: 'b' }), 3),
+    d: entry(bare('d', { parent: 'c' }), 4),
+  };
+  const v4 = buildLive(four, null);
+  const by = Object.fromEntries(v4.rows.map((r) => [r.id, r]));
+  assert.equal(by.c?.depth, 2);
+  assert.equal(by.d?.depth, 0);
+  assert.match(by.d?.problem ?? '', /deeper than 3 levels/);
+  // A hand-broken store: a chain 20000 deep is drawn within the caps, not a thrown RangeError.
+  const deep: Record<string, unknown> = { c0: entry(bare('c0'), 1) };
+  for (let i = 1; i < 20000; i++) deep[`c${i}`] = entry(bare(`c${i}`, { parent: `c${i - 1}` }), i + 1);
+  const vd = buildLive(deep, null);
+  assert.ok(vd.rows.length <= LIVE_CAPS.items + 1);
+  assert.ok(vd.rows.every((r) => r.depth < LIVE_CAPS.depth));
 });
 
 test('buildLive: no item and no sync mark is not present; the sync mark alone is', () => {
