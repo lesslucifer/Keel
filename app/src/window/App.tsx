@@ -11,6 +11,7 @@ import { Nav, type Screen } from './screens/Nav.tsx';
 import { Projects } from './screens/Projects.tsx';
 import { UnitScreen } from './screens/UnitScreen.tsx';
 import { Waits } from './screens/Waits.tsx';
+import { Items } from './screens/Items.tsx';
 
 const TITLE: Record<Screen, string> = { waits: 'Waits on you', projects: 'Projects' };
 
@@ -21,12 +22,14 @@ export function App({ start }: { start?: Screen } = {}) {
   const project = state?.projects[0];
   const [picked, setPicked] = useState<Screen | null>(start ?? null);
   // The focus a click set, once the window has acted on it: a newer count acts again.
-  const [focus, setFocus] = useState<{ wu: string | null; seq: number } | null>(null);
+  const [focus, setFocus] = useState<{ wu: string | null; seq: number; item?: string } | null>(null);
   const acted = useRef(0);
   // E-APPSIGN.W2: the result item whose work unit screen 3 shows, opened from Waits on you; null: the list.
   const [unit, setUnit] = useState<string | null>(null);
 
   const pointed = waiting.view?.focus ?? null;
+  // E-APPLIVE.W3: Items takes Waits on you's place while the router's store holds an item or the sync mark.
+  const live = waiting.view !== null && waiting.view.project !== null && waiting.view.live.present;
   useEffect(() => {
     if (pointed === null || pointed.seq <= acted.current) return;
     acted.current = pointed.seq;
@@ -54,9 +57,9 @@ export function App({ start }: { start?: Screen } = {}) {
         <span className="text-title font-ui text-ink">Keel</span>
         {state === null ? null : <span className="text-ui-sm text-ink-secondary">{project === undefined ? 'No project' : project.name}</span>}
       </header>
-      {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} onPick={pick} />}
+      {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} items={live ? (waiting.view?.live.waiting ?? 0) : null} onPick={pick} />}
       <main className="mx-auto flex w-full max-w-column flex-1 flex-col gap-xxl px-xxl py-xxl">
-        <h1 className="m-0 font-serif text-heading font-regular text-ink">{screen === 'waits' && unit !== null ? 'Work unit' : TITLE[screen]}</h1>
+        <h1 className="m-0 font-serif text-heading font-regular text-ink">{screen === 'waits' && unit !== null ? 'Work unit' : screen === 'waits' && live ? 'Items' : TITLE[screen]}</h1>
         {state === null ? (
           error === '' ? (
             <p className="m-0 text-ink-secondary">Loading…</p>
@@ -67,6 +70,8 @@ export function App({ start }: { start?: Screen } = {}) {
           )
         ) : screen === 'waits' && unit !== null ? (
           <UnitScreen item={unit} action={action} onBack={() => setUnit(null)} />
+        ) : screen === 'waits' && live ? (
+          <Items view={waiting.view} error={waiting.error} action={action} focus={focus} onUnit={setUnit} />
         ) : screen === 'waits' ? (
           <Waits view={waiting.view} error={waiting.error} action={action} focus={focus} onRead={setUnit} />
         ) : (

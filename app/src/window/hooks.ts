@@ -64,6 +64,8 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'terminal.project': "Opened Keel's terminal in the project's main folder.",
   'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
   'link.open': 'Opened in your browser.',
+  'live.act': 'Done.',
+  'live.link': 'Opened.',
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */

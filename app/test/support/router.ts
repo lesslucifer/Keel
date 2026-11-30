@@ -1,6 +1,6 @@
 // A temp main checkout whose .router/app/ the real scripts/router-app.sh writes (copied in, as the
 // router runs it from its checkout). Needs sh, git and jq, as the Rust suite's router tests do.
-import { copyFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
+import { copyFileSync, chmodSync, readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,4 +40,28 @@ export const appDir = (dir: string): string => path.join(dir, '.router', 'app');
 /** The writer's state.json as it stands. */
 export function routerState(dir: string): { run: string; n: number; at: string; values: Record<string, unknown>; alerts: unknown[] } {
   return JSON.parse(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'));
+}
+
+/** E-APPLIVE.W3: write `item` as the router's draft (.router/app/items/<id>.json) and run item put; the script's stdout. */
+export function routerItem(dir: string, item: Record<string, unknown>): string {
+  const items = path.join(appDir(dir), 'items');
+  mkdirSync(items, { recursive: true });
+  writeFileSync(path.join(items, `${item.id as string}.json`), JSON.stringify(item));
+  return routerApp(dir, 'item', 'put', item.id as string);
+}
+
+/**
+ * The example items on docs/app-contract.html, in page order, as the Rust suite reads them; the page's
+ * folders (/Users/you/keel and /Users/you/keel-E-APPLIVE-w1) replaced by `main` and `worktree` when given.
+ */
+export function contractExamples(main?: string, worktree?: string): Array<Record<string, unknown>> {
+  const page = readFileSync(path.join(REPO, 'docs', 'app-contract.html'), 'utf8');
+  const out: Array<Record<string, unknown>> = [];
+  for (const m of page.matchAll(/<pre data-example="([a-z0-9-]+)">([\s\S]*?)<\/pre>/g)) {
+    let text = (m[2] as string).replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
+    if (worktree !== undefined) text = text.replaceAll('/Users/you/keel-E-APPLIVE-w1', worktree);
+    if (main !== undefined) text = text.replaceAll('/Users/you/keel', main);
+    out.push(JSON.parse(text) as Record<string, unknown>);
+  }
+  return out;
 }

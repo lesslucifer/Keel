@@ -1,0 +1,211 @@
+// E-APPLIVE.W3, a press on a router item at its real boundary (the sign-world pattern): a temp repository
+// with the real keel and git (e2e/sign-world.ts), its store written by the real scripts/router-app.sh, read
+// by the app's own view reader (git facts, today's list, the store, the floor), and live/act.ts's press with
+// today's run path (run/run.ts) behind the predefined actions. The macOS dialogs, the terminal and the answer
+// function are recorded fakes: nothing here opens a window, and a declined confirm runs nothing.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { ViewReader } from '../../src/main/reader/view.ts';
+import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
+import { act, NO_ROUTER, noRouter, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
+import type { LiveLinkTarget } from '../../src/shared/contract.ts';
+import { makeSignWorld, RULE_FILE, RULE_MESSAGE, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
+import { routerApp, routerItem } from '../support/router.ts';
+import { REPO } from '../support/fs.ts';
+
+const PROJECT = 'p0items01';
+
+const bare = (id: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({ schema: 'item/v1', id, title: `Item ${id}`, status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...over });
+
+/** The sign world with router-app.sh in its main checkout, a started store, the reader, the run path and the recorded seams. */
+function itemsWorld(t: { after: (fn: () => void) => void }) {
+  const w = makeSignWorld('items-act');
+  t.after(() => w.close());
+  mkdirSync(path.join(w.project, 'scripts'), { recursive: true });
+  copyFileSync(path.join(REPO, 'scripts', 'router-app.sh'), path.join(w.project, 'scripts', 'router-app.sh'));
+  chmodSync(path.join(w.project, 'scripts', 'router-app.sh'), 0o755);
+  // Untracked in the world's main checkout, as the router's own .router/ is: git status there stays clean.
+  writeFileSync(path.join(w.root, 'ignore'), '.router/\nscripts/router-app.sh\n');
+  w.gitIn(w.project, 'config', 'core.excludesFile', path.join(w.root, 'ignore'));
+  routerApp(w.project, 'start', 'keel-w3');
+  routerApp(w.project, 'sync', 'end');
+  const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
+  const reader = new ViewReader({ project: async () => ({ id: PROJECT, name: w.name, path: w.project }), git: async () => w.git, runOptions });
+  const confirms: Confirm[] = [];
+  const reviews: Review[] = [];
+  const answers: Array<[string, string, unknown]> = [];
+  const said = { confirm: false, review: false };
+  const seen = { terminal: [] as Array<[string, string | null, boolean]>, opened: [] as LiveLinkTarget[] };
+  const runs = new Runs(() => undefined);
+  const runParts: RunParts = { appDir: w.appDir, project: { id: PROJECT, path: w.project }, git: w.git, keel: w.keel, runOptions, confirm: async (c) => (confirms.push(c), said.confirm), choose: async () => 0 };
+  const recordedAnswer: AnswerFn = async (item, action, input) => (answers.push([item, action, input]), { done: true });
+  const parts = (answer: AnswerFn = recordedAnswer): ActParts => ({
+    view: () => reader.view(),
+    main: async () => w.project,
+    worktrees: (main) => readWorktrees(w.git, main, runOptions),
+    run: (kind, item, view, typed) => runs.start(kind, item, view, typed, runParts),
+    terminal: async (folder, line, run) => (seen.terminal.push([folder, line, run]), { done: true }),
+    review: async (r) => (reviews.push(r), said.review),
+    answer,
+    open: async (target) => (seen.opened.push(target), { done: true }),
+  });
+  const put = async (item: Record<string, unknown>) => {
+    routerItem(w.project, item);
+    await reader.read();
+  };
+  return { w, reader, confirms, reviews, answers, said, seen, runs, parts, put };
+}
+
+
+test('a predefined sign-off on a result branch at its tip reaches Sign off…\'s checks and dialog; merge, rule-commit and push resolve to their git items; a moved tip or nothing to sign runs nothing', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  w.review(w.folders.unit);
+  const tip = w.tip(UNIT.branch);
+  const taskTip = w.tip(TASK.branch);
+  await x.put(
+    bare('w1-result', {
+      'needs-you': true,
+      actions: [
+        { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip },
+        { id: 'merge', label: 'Merge', level: 'predefined', kind: 'merge', branch: UNIT.branch, tip },
+        { id: 'task', label: 'Merge the task', level: 'predefined', kind: 'merge', branch: TASK.branch, tip: taskTip },
+        { id: 'commit', label: 'Commit rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch },
+        { id: 'push', label: 'Push main', level: 'predefined', kind: 'push' },
+        { id: 'epic', label: 'Sign the epic', level: 'predefined', kind: 'sign-off', branch: EPIC_BRANCH, tip: w.tip(EPIC_BRANCH) },
+      ],
+    }),
+  );
+  const p = x.parts();
+  // Sign off: today's checks, then today's dialog with the line E-APPSIGN builds; declined, nothing runs.
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'sign' }), { done: false, why: 'cancelled: nothing ran' });
+  const sign = x.confirms.at(-1) as Confirm;
+  assert.equal(sign.title, 'Sign off the work unit');
+  assert.match(sign.line, new RegExp(`keel mr confirm wu ${tip} --as vu --target ${EPIC_BRANCH} --report ${UNIT.report}`));
+  assert.equal(w.hasNote('mr', UNIT.branch), false, 'a declined confirm signs nothing');
+  // Merge: the unit is not signed, so git shows no merge item at that tip.
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'merge' }), { done: false, why: 'nothing to merge at that tip: the list shows it as it is now' });
+  // A task's merge resolves to its task item and today's Merge task… dialog.
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'task' }), { done: false, why: 'cancelled: nothing ran' });
+  assert.match((x.confirms.at(-1) as Confirm).line, new RegExp(`merge --no-ff .*${TASK.branch}$`));
+  // Commit rule files: the message from the row's text box, as Commit… takes it.
+  w.stageRuleFile(w.folders.unit);
+  const bare_ = await act(p, { item: 'w1-result', action: 'commit' });
+  assert.equal(bare_.done, false);
+  assert.match((bare_ as { why: string }).why, /commit message is empty/);
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'commit', text: RULE_MESSAGE }), { done: false, why: 'cancelled: nothing ran' });
+  assert.match((x.confirms.at(-1) as Confirm).detail, new RegExp(`Rule-bearing: ${RULE_FILE.replace('.', '\\.')}`));
+  // Push: main is not ahead of its upstream, so there is nothing to push.
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'push' }), { done: false, why: 'nothing to push: the list shows main as it is now' });
+  // The epic has no review: git shows nothing to sign there.
+  const before = x.confirms.length;
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'epic' }), { done: false, why: 'nothing to sign at that tip: the list shows it as it is now' });
+  // The tip moves: the sign-off finds nothing at the tip the router named; no dialog opens.
+  w.gitIn(w.folders.unit, 'commit', '-q', '--allow-empty', '-m', 'moved');
+  await x.reader.read();
+  assert.deepEqual(await act(p, { item: 'w1-result', action: 'sign' }), { done: false, why: 'nothing to sign at that tip: the list shows it as it is now' });
+  assert.equal(x.confirms.length, before, 'no dialog for a refusal');
+  assert.equal(x.runs.list().length, 0, 'nothing ran');
+});
+
+test('a normal action runs on one press in the app\'s terminal, in its folder; needs review asks first; the floor raises a push; a folder gone is refused', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  const scratch = path.join(w.root, 'scratch');
+  w.gitIn(w.project, 'worktree', 'add', '-q', '-b', 'wu/E-A/w9-scratch', scratch, 'main');
+  await x.put(
+    bare('cmds', {
+      actions: [
+        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it once more.' },
+        { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target', folder: w.project, why: 'It deletes files; read it first.' },
+        { id: 'push', label: 'Push the branch', level: 'normal', line: `git push origin ${UNIT.branch}`, folder: w.folders.unit, why: 'Share it.' },
+        { id: 'gone', label: 'In the scratch', level: 'normal', line: 'ls', folder: scratch, why: 'Look.' },
+      ],
+    }),
+  );
+  const p = x.parts();
+  // The view draws the floor's raise and its reason.
+  const row = x.reader.view().live.rows.find((r) => r.id === 'cmds');
+  assert.deepEqual(row?.acts.map((a) => [a.id, a.level, a.raised]), [['test', 'normal', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes'], ['gone', 'normal', null]]);
+  // Normal: one press, the terminal gets the folder, the line and run.
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: true });
+  assert.deepEqual(x.seen.terminal, [[w.folders.unit, 'cargo test -q', true]]);
+  assert.equal(x.reviews.length, 0);
+  // Needs review: the dialog shows the line, the folder and why; declined, nothing runs.
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: false, why: 'cancelled: nothing ran' });
+  assert.deepEqual(x.reviews.at(-1), { title: 'Remove the scratch', line: 'git clean -fdx target', folder: w.project, why: 'It deletes files; read it first.', raised: null });
+  assert.equal(x.seen.terminal.length, 1);
+  x.said.review = true;
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: true });
+  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'git clean -fdx target', true]);
+  // The floor: the router said normal, the line pushes, so it gets the dialog with the floor's reason.
+  x.said.review = false;
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'push' }), { done: false, why: 'cancelled: nothing ran' });
+  assert.equal(x.reviews.at(-1)?.raised, 'it pushes');
+  // A folder git worktree list no longer shows: refused, nothing runs.
+  w.gitIn(w.project, 'worktree', 'remove', '--force', scratch);
+  const n = x.seen.terminal.length;
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'gone' }), { done: false, why: `${scratch} is no longer a folder of this project` });
+  assert.equal(x.seen.terminal.length, n);
+});
+
+test('an answer reaches the answer function once, checked against the item\'s choices; with no router it is refused in W2\'s words and the item still waits', async (t) => {
+  const x = itemsWorld(t);
+  await x.put(
+    bare('plan', {
+      'needs-you': true,
+      actions: [
+        { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
+        { id: 'pick', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['A', 'B'], typed: false },
+        { id: 'test', label: 'Test', level: 'normal', line: 'ls', folder: x.w.project, why: 'Look.' },
+      ],
+    }),
+  );
+  const p = x.parts();
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', text: 'Change point two' }), { done: true });
+  assert.deepEqual(x.answers, [['plan', 'answer', { choice: 'Approve' }], ['plan', 'answer', { text: 'Change point two' }]]);
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Ship it' }), { done: false, why: 'that is not one of its choices' });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'pick', text: 'C' }), { done: false, why: 'this question takes one of its choices, not a typed answer' });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'test', choice: 'A' }), { done: false, why: 'that action takes no answer' });
+  assert.equal(x.answers.length, 2, 'the fake untouched by a refusal');
+  // The shipped default: no router runs.
+  const none = x.parts(noRouter);
+  assert.deepEqual(await act(none, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
+  await x.reader.read();
+  assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-you'], true, 'the item still waits');
+});
+
+test('open goes through Open, terminal opens its folder\'s terminal, attach types and runs claude attach with the worker\'s session; an unknown item or action is refused', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  const doc = { kind: 'doc', path: UNIT.report, tip: w.tip(UNIT.branch) };
+  await x.put(
+    bare('w1', {
+      links: [{ label: 'Result', ...doc }, { label: 'Changes', kind: 'diff', branch: UNIT.branch }, { label: 'Issue', kind: 'web', url: 'https://example.com/i' }],
+      actions: [
+        { id: 'open', label: 'Open the result', level: 'predefined', kind: 'open', link: doc },
+        { id: 'term', label: 'Terminal', level: 'predefined', kind: 'terminal', folder: w.folders.unit },
+        { id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w1' },
+      ],
+    }),
+  );
+  const p = x.parts();
+  assert.deepEqual(await act(p, { item: 'w1', action: 'open' }), { done: true });
+  assert.deepEqual(x.seen.opened, [doc]);
+  for (const i of ['0', '1', '2']) assert.deepEqual(await openLink(p, { item: 'w1', index: i }), { done: true });
+  assert.deepEqual(x.seen.opened.slice(1).map((o) => o.kind), ['doc', 'diff', 'web']);
+  assert.deepEqual(await openLink(p, { item: 'w1', index: '3' }), { done: false, why: 'that item has no such link' });
+  assert.deepEqual(await act(p, { item: 'w1', action: 'term' }), { done: true });
+  assert.deepEqual(x.seen.terminal.at(-1), [w.folders.unit, null, false]);
+  // No session in the router's values yet: refused.
+  assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: false, why: 'the router names no session for e-a-w1' });
+  routerApp(w.project, 'set', 'worker/e-a-w1', '{"state":"waiting","session":"0f1e2d3c-4b5a"}');
+  await x.reader.read();
+  assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: true });
+  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'claude attach 0f1e2d3c-4b5a', true]);
+  assert.deepEqual(await act(p, { item: 'nope', action: 'open' }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
+  assert.deepEqual(await act(p, { item: 'w1', action: 'nope' }), { done: false, why: 'that action is not on w1 now' });
+});

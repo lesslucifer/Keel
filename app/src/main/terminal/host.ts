@@ -59,6 +59,8 @@ interface Session {
   win: TermWindowLike;
   folder: string;
   typed: string | null;
+  /** E-APPLIVE.W3: Return follows the typed line (a router item's command the owner pressed). */
+  run: boolean;
   pty: PtyLike | null;
   ended: boolean;
   /** Output sent to the page and not yet acknowledged as drawn. */
@@ -123,17 +125,18 @@ export class TerminalHost {
 
   /**
    * Open a terminal window in `folder` (checked here again). `typed`: a button's checked line, typed into
-   * the shell once it first speaks, never followed by Return. The shell starts when the page sends its size.
+   * the shell once it first speaks, followed by Return only with `run` (E-APPLIVE.W3: a router item's command
+   * the owner pressed; he watches it there and can stop it). The shell starts when the page sends its size.
    */
-  async open(folder: string, typed: string | null = null): Promise<Change> {
+  async open(folder: string, typed: string | null = null, run = false): Promise<Change> {
     const why = await folderRefusal(folder);
     if (why !== null) return { done: false, why };
     if (typed !== null && (typed === '' || typed.length > TYPED_LINE_CAP || CONTROL.test(typed))) return { done: false, why: 'that line cannot be typed into a terminal (empty, too long, or a control character in it)' };
     let id = -1;
     const win = this.parts.makeWindow(`Terminal — ${folder}`, () => this.closed(id));
     id = win.contentsId;
-    this.sessions.set(id, { win, folder, typed, pty: null, ended: false, unacked: 0, paused: false });
-    this.log(`terminal ${id}: window opened in ${folder}${typed === null ? '' : ', a line to type'}; the shell starts on the page's first size`);
+    this.sessions.set(id, { win, folder, typed, run: typed !== null && run, pty: null, ended: false, unacked: 0, paused: false });
+    this.log(`terminal ${id}: window opened in ${folder}${typed === null ? '' : run ? ', a line to type and run' : ', a line to type'}; the shell starts on the page's first size`);
     return { done: true };
   }
 
@@ -244,9 +247,9 @@ export class TerminalHost {
       }
       if (first) {
         first = false;
-        this.log(`terminal ${s.win.contentsId}: the shell's first output (${data.length} characters)${s.typed === null ? '' : '; typing the line, no Return'}`);
-        // Typed once the shell first speaks, so its line editor has it; no Return: the owner presses it.
-        if (s.typed !== null && !s.ended) pty.write(s.typed);
+        this.log(`terminal ${s.win.contentsId}: the shell's first output (${data.length} characters)${s.typed === null ? '' : s.run ? '; typing the line and Return' : '; typing the line, no Return'}`);
+        // Typed once the shell first speaks, so its line editor has it; Return only for a pressed router command.
+        if (s.typed !== null && !s.ended) pty.write(s.run ? `${s.typed}\r` : s.typed);
       }
     });
     pty.onExit((code) => {

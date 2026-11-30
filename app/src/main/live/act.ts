@@ -1,0 +1,202 @@
+// The owner's press on a router item (E-APPLIVE.W3; the W3 plan's details.actions and details.links). The
+// window names an item and an action id (or a link's place), and what he chose or typed; everything else is
+// read here, at the press, from the store and git: nothing a field says runs by itself (DEC-86, DEC-87).
+//
+// By level, after the app's floor (floor.ts; a level raised, never lowered):
+//  - predefined: sign-off, merge, rule-commit and push resolve to the item git shows for that branch (and
+//    tip) in today's list and call today's checked run path with it (run.ts: the same checks, line, confirm
+//    and live words as its buttons); no such item at that tip runs nothing. open is a link; terminal opens the
+//    app's terminal in a folder git worktree list names now; attach types and runs claude attach with the
+//    worker's session in the main checkout; answer goes to the one answer function, checked first.
+//  - normal: one press; the folder checked against git worktree list now, then the app's terminal opens there
+//    with the line typed and run (the owner watches it and can stop it there).
+//  - needs review: a macOS dialog first (the line, the folder, the router's why and any floor reason), Cancel
+//    the default; only Run goes on, with the folder checked again after it.
+// While the router catches up (the store's sync mark), normal and needs-review actions wait.
+
+import path from 'node:path';
+import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
+import { answerWhy, liveItem, type AnswerInput } from '../../shared/live.ts';
+import { RESULT_TITLE, shQuote } from '../../shared/items.ts';
+import { typedWhy } from '../../shared/typed.ts';
+import { effectiveLevel } from './floor.ts';
+import { ProjectRunner, type RunOptions } from '../commands.ts';
+import { parseWorktrees } from '../reader/git.ts';
+
+/** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
+export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
+  const r = await (runner ?? new ProjectRunner(main, runOptions)).run(git, 'worktrees', {});
+  if (typeof r === 'string') return { why: r };
+  if (r.startError !== null || r.timedOut || r.code !== 0 || r.cut) return { why: 'git could not list the worktrees' };
+  return parseWorktrees(r.stdout).map((w) => w.path);
+}
+
+/** W2's words for an answer while no router runs (the W2 plan's details.app.answer-while-stopped). */
+export const NO_ROUTER = 'The router is not running: start it to answer.';
+
+/** The words for a command while the store catches up (W1 details.sync). */
+export const CATCHING_UP = 'waits while the router catches up';
+
+/** The one answer function (the W3 plan's beside-w2.seam-answer): W2's client at the join; until then, refused. */
+export type AnswerFn = (item: string, action: string, input: AnswerInput) => Promise<Change>;
+
+/** The shipped default: no router runs, so the answer is refused and nothing changes; the item keeps waiting. */
+export const noRouter: AnswerFn = async () => ({ done: false, why: NO_ROUTER });
+
+/** What the review dialog shows (the Mac's own, Cancel the default). */
+export interface Review {
+  title: string;
+  line: string;
+  folder: string;
+  why: string;
+  /** The floor's reason, when it raised the level; else null. */
+  raised: string | null;
+}
+
+/** What a press needs from the app. */
+export interface ActParts {
+  /** The reader's view as it stands. */
+  view(): View;
+  /** The listed project's main checkout, or why none. */
+  main(view: View): Promise<string | { why: string }>;
+  /** The paths git worktree list --porcelain gives in the main checkout, read now; or why not. */
+  worktrees(main: string): Promise<string[] | { why: string }>;
+  /** Today's checked run path (run.ts Runs.start, through handlers' parts.run) on a listed git item. */
+  run(kind: RunKind, item: Item, view: View, typed: { message?: string }): Promise<Change>;
+  /** The app's terminal in `folder` (terminal/host.ts), `line` typed and, with `run`, Return sent after it. */
+  terminal(folder: string, line: string | null, run: boolean): Promise<Change>;
+  /** The needs-review dialog: true only on Run. */
+  review(r: Review): Promise<boolean>;
+  /** The answer function (noRouter until W2's join). */
+  answer: AnswerFn;
+  /** A link's target opened: a doc at its tip, a branch's diff, a web address after its dialog. */
+  open(target: LiveLinkTarget, view: View): Promise<Change>;
+  /** The unpackaged run's trace. */
+  log?: (line: string) => void;
+}
+
+const notDone = (why: string): Change => ({ done: false, why });
+const NOT_LISTED = "that item is not in the router's store now: the screen shows it as it is";
+const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+
+/** The git item today's list shows for `branch` at the full `tip` (a moved tip finds none), by `want`. */
+function gitItem(view: View, branch: string, tip: string | null, want: (i: Item) => boolean): Item | null {
+  const b = view.git?.branches.find((x) => x.name === branch);
+  if (b === undefined || (tip !== null && b.tip !== tip)) return null;
+  return view.items.find((i) => i.branch === branch && i.tip !== null && b.tip.startsWith(i.tip) && want(i)) ?? null;
+}
+
+const toSign = (i: Item) => i.title === RESULT_TITLE.sign || i.title === RESULT_TITLE.epicSign;
+const toMerge = (i: Item) => i.title === RESULT_TITLE.merge || i.title === RESULT_TITLE.epicMerge || i.kind === 'task';
+
+/**
+ * E-APPLIVE.W3: the git item a sign-off resolves to, when its review is not a PASS: the waiver steps are on that
+ * unit's screen 3, so the window opens it there instead of pressing (the W3 plan's details.actions.predefined).
+ */
+export function waiverUnit(view: View, action: LiveAction): string | null {
+  if (action.level !== 'predefined' || action.kind !== 'sign-off') return null;
+  const i = gitItem(view, action.branch, action.tip, toSign);
+  if (i === null || i.kind !== 'result') return null;
+  const tip = view.git?.branches.find((b) => b.name === action.branch)?.tip ?? '';
+  return view.git?.reviews[tip]?.verdict === 'PASS' ? null : i.id;
+}
+
+/** The folder, if git worktree list names it now; else why not. */
+async function folderNow(parts: ActParts, view: View, folder: string): Promise<{ main: string; folders: string[] } | string> {
+  const main = await parts.main(view);
+  if (typeof main !== 'string') return main.why;
+  const wts = await parts.worktrees(main);
+  if (!Array.isArray(wts)) return wts.why;
+  if (!path.isAbsolute(folder) || !wts.includes(folder)) return `${folder} is no longer a folder of this project`;
+  return { main, folders: wts };
+}
+
+async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extract<LiveAction, { level: 'predefined' }>, input: { choice?: string | undefined; text?: string | undefined }): Promise<Change> {
+  if (a.kind !== 'answer' && input.choice !== undefined) return notDone('that action takes no answer');
+  if (a.kind !== 'answer' && a.kind !== 'rule-commit' && input.text !== undefined) return notDone('that action takes no text');
+  switch (a.kind) {
+    case 'answer': {
+      const why = answerWhy(a, input);
+      if (why !== null) return notDone(why);
+      const answer: AnswerInput = input.choice !== undefined ? { choice: input.choice } : { text: input.text as string };
+      return parts.answer(item.id, a.id, answer);
+    }
+    case 'sign-off': {
+      const i = gitItem(view, a.branch, a.tip, toSign);
+      if (i === null) return notDone('nothing to sign at that tip: the list shows it as it is now');
+      return parts.run('sign', i, view, {});
+    }
+    case 'merge': {
+      const i = gitItem(view, a.branch, a.tip, toMerge);
+      if (i === null) return notDone('nothing to merge at that tip: the list shows it as it is now');
+      return parts.run('merge', i, view, {});
+    }
+    case 'rule-commit': {
+      const i = gitItem(view, a.branch, null, (x) => x.kind === 'result');
+      if (i === null) return notDone('nothing to commit on that branch: the list shows it as it is now');
+      const why = typedWhy(input.text, 'commit message');
+      if (why !== null) return notDone(why);
+      return parts.run('commit', i, view, { message: input.text as string });
+    }
+    case 'push': {
+      const i = view.items.find((x) => x.kind === 'push') ?? null;
+      if (i === null) return notDone('nothing to push: the list shows main as it is now');
+      return parts.run('push', i, view, {});
+    }
+    case 'open':
+      return parts.open(a.link, view);
+    case 'terminal': {
+      const f = await folderNow(parts, view, a.folder);
+      if (typeof f === 'string') return notDone(f);
+      return parts.terminal(a.folder, null, false);
+    }
+    case 'attach': {
+      const w = view.router.values[`worker/${a.worker}`];
+      const session = typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined;
+      if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${a.worker}`);
+      const main = await parts.main(view);
+      if (typeof main !== 'string') return notDone(main.why);
+      return parts.terminal(main, `claude attach ${shQuote(session)}`, true);
+    }
+  }
+}
+
+/** A press on `action` of `item` (live.act): checked against the store and git now, then run by its level. */
+export async function act(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined }): Promise<Change> {
+  const view = parts.view();
+  const item = liveItem(view.live, args.item);
+  if (item === null) return notDone(NOT_LISTED);
+  const a = item.actions.find((x) => x.id === args.action);
+  if (a === undefined) return notDone(`that action is not on ${item.id} now`);
+  const log = (line: string) => parts.log?.(`live ${item.id} ${a.id}: ${line}`);
+  if (a.level === 'predefined') {
+    log(`predefined ${a.kind}`);
+    return predefined(parts, view, item, a, args);
+  }
+  if (args.choice !== undefined || args.text !== undefined) return notDone('that action takes no answer');
+  if (view.live.catchingUp !== null) return notDone(CATCHING_UP);
+  const first = await folderNow(parts, view, a.folder);
+  if (typeof first === 'string') return notDone(first);
+  // The floor again, with git worktree list read now.
+  const level = effectiveLevel(a, first.folders);
+  if (level.level === 'needs-review') {
+    log(`needs review${level.raised === null ? '' : ` (raised: ${level.raised})`}: asking`);
+    const yes = await parts.review({ title: a.label, line: a.line, folder: a.folder, why: a.why, raised: level.raised });
+    if (!yes) return notDone('cancelled: nothing ran');
+    const again = await folderNow(parts, view, a.folder);
+    if (typeof again === 'string') return notDone(again);
+  }
+  log(`running in ${a.folder}: ${a.line}`);
+  return parts.terminal(a.folder, a.line, true);
+}
+
+/** A press on a link (live.link): the link at `index` on `item`, opened by its kind. */
+export async function openLink(parts: Pick<ActParts, 'view' | 'open'>, args: { item: string; index: string }): Promise<Change> {
+  const view = parts.view();
+  const item = liveItem(view.live, args.item);
+  if (item === null) return notDone(NOT_LISTED);
+  const l = item.links[Number(args.index)];
+  if (l === undefined) return notDone('that item has no such link');
+  const { label: _label, ...target } = l;
+  return parts.open(target as LiveLinkTarget, view);
+}

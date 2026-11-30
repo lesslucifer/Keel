@@ -48,8 +48,8 @@ function colourVariables(): string[] {
   });
 }
 
-test('the colour tokens are mx3a\'s: the grounds, the rules, the ink, the black action and its outline twin, three state badges and the problem colour', () => {
-  expect(colourVariables().sort()).toEqual(['canvas', 'card', 'edge', 'found', 'ink', 'ink-secondary', 'line', 'missing', 'on-found', 'on-missing', 'on-primary', 'on-set', 'outline', 'primary', 'problem', 'set']);
+test('the colour tokens are mx3a\'s: the grounds, the rules, the ink, the black action and its outline twin, three state badges, the warn tone (E-APPLIVE.W3) and the problem colour', () => {
+  expect(colourVariables().sort()).toEqual(['canvas', 'card', 'edge', 'found', 'ink', 'ink-secondary', 'line', 'missing', 'on-found', 'on-missing', 'on-primary', 'on-set', 'on-warn', 'outline', 'primary', 'problem', 'set', 'warn']);
 });
 
 /** mx3a's colours, as R G B triplets: light is its day world, dark its night world. */
@@ -70,6 +70,9 @@ const DESIGN: Record<string, { light: string; dark: string }> = {
   missing: { light: '214 52 36', dark: '214 52 36' },
   'on-missing': { light: '255 255 255', dark: '255 255 255' },
   problem: { light: '190 40 40', dark: '255 138 128' },
+  // E-APPLIVE.W3's one new pair: the warn tone, amber (the W3 design, open point 2).
+  warn: { light: '255 236 200', dark: '92 60 0' },
+  'on-warn': { light: '122 72 0', dark: '255 214 150' },
 };
 
 test('each colour is mx3a\'s value: day for light, night for dark', () => {

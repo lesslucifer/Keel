@@ -36,7 +36,12 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog. No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' };
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' }) & {
+  /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
+  readonly optional?: true;
+};
+
+/** E-APPLIVE.W3: a router item's id and an action's: shared/names.ts LIVE_ID_SOURCE and ACTION_ID_SOURCE (one grammar), checked by the bridge. */
 
 /** The most characters a typed slot takes (the other slots: SLOT_CAP). */
 export const TYPED_SLOT_CAP = 500;
@@ -51,11 +56,16 @@ const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['ye
 const TYPED_SLOT: Slot = Object.freeze({ kind: 'typed' });
 const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
 const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
+const LIVE_SLOT: Slot = Object.freeze({ kind: 'live-id' });
+const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
+const OPTIONAL_TYPED: Slot = Object.freeze({ kind: 'typed', optional: true });
+/** A link's place on its item: item/v1 holds at most 8. */
+const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'live.act' | 'live.link';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -107,6 +117,12 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
+  // E-APPLIVE.W3, the router's items: the window names an item and an action id, and what the owner chose or
+  // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
+  // store and git at the press, and runs the action by its level after the app's floor.
+  'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_TYPED, text: OPTIONAL_TYPED }),
+  // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
+  'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -261,6 +277,8 @@ export interface RouterView {
 export interface Focus {
   wu: string | null;
   seq: number;
+  /** E-APPLIVE.W3: the router item a click on its alert points at (the Items screen scrolls to it); absent otherwise. */
+  item?: string;
 }
 
 /** Which group an item sits in: the owner acts, a worker acts, or the owner marked it sent and waits for a sign. */
@@ -322,6 +340,79 @@ export interface View {
   /** W6: the list, yours first, then not yours, then sent. */
   items: Item[];
   counts: ItemCounts;
+  /** E-APPLIVE.W3: the router's items, as its store holds them, checked again and placed by parent. */
+  live: LiveView;
+}
+
+// ---- The router's items (E-APPLIVE.W3; docs/app-contract.html, item/v1) ----
+
+export type LiveTone = 'neutral' | 'info' | 'good' | 'warn' | 'bad';
+export type LiveLevel = 'predefined' | 'normal' | 'needs-review';
+export type LiveLinkTarget = { kind: 'doc'; path: string; tip: string } | { kind: 'diff'; branch: string } | { kind: 'web'; url: string };
+export type LiveLink = LiveLinkTarget & { label: string };
+export type LivePredefined =
+  | { kind: 'sign-off'; branch: string; tip: string }
+  | { kind: 'merge'; branch: string; tip: string }
+  | { kind: 'rule-commit'; branch: string }
+  | { kind: 'push' }
+  | { kind: 'open'; link: LiveLinkTarget }
+  | { kind: 'answer'; prompt: string; choices: string[]; typed: boolean }
+  | { kind: 'terminal'; folder: string }
+  | { kind: 'attach'; worker: string };
+export type LiveAction = ({ id: string; label: string; level: 'predefined' } & LivePredefined) | { id: string; label: string; level: 'normal' | 'needs-review'; line: string; folder: string; why: string };
+
+/** One item exactly as item/v1 has it (the router's draft, as put checked it). */
+export interface LiveItem {
+  schema: 'item/v1';
+  id: string;
+  parent?: string;
+  title: string;
+  status: { word: string; tone: LiveTone };
+  badges: Array<{ text: string; tone: LiveTone }>;
+  tags: string[];
+  text: string[];
+  links: LiveLink[];
+  actions: LiveAction[];
+  'needs-you': boolean;
+  alert?: { headline: string; lines: string[] };
+}
+
+/** An action as the app draws it: its level after the floor, and why the floor raised it (null: the router's level). */
+export interface LiveAct {
+  id: string;
+  level: LiveLevel;
+  raised: string | null;
+  /** A sign-off whose review is not a PASS: the git item whose screen 3 holds the waiver steps; the window opens it there. */
+  unit?: string;
+}
+
+/** One line of the Items screen: a checked item, or a problem line in its place; its depth under its top item. */
+export interface LiveRow {
+  id: string;
+  depth: number;
+  /** The top item this row's card belongs to (its own id at depth 0). */
+  top: string;
+  /** The store's number and time for it. */
+  n: number;
+  at: string;
+  item: LiveItem | null;
+  /** Why it could not be read ("An item could not be read: <id>: <why>"), or null. */
+  problem: string | null;
+  acts: LiveAct[];
+  /** It, or something under it, waits on the owner. */
+  waits: boolean;
+}
+
+/** waiting.get's live part: whether the Items screen leads, the catch-up mark, the rows in draw order. */
+export interface LiveView {
+  /** The store holds an item or the sync mark: Items takes the place of Waits on you. */
+  present: boolean;
+  /** Since when the router is catching up (sync's since), or null. */
+  catchingUp: string | null;
+  rows: LiveRow[];
+  problems: Array<{ id: string; why: string }>;
+  /** How many items wait on the owner (the tab's count). */
+  waiting: number;
 }
 
 export interface Replies {
@@ -350,6 +441,8 @@ export interface Replies {
   'terminal.project': Change;
   'terminal.handoff': Change;
   'link.open': Change;
+  'live.act': Change;
+  'live.link': Change;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----

@@ -70,7 +70,9 @@ test('every text, its colour inherited or its own, is drawn only on grounds the 
   // W6: screen 2 in each waiting view, the question's text shown and an alert's badge among them.
   for (const view of VIEW_NAMES) {
     render(<BrowserApp search={`?state=one-project&view=${view}`} />);
-    await screen.findByRole('heading', { level: 2, name: /^Yours/ });
+    // E-APPLIVE.W3: an items view draws the Items screen, its cards and pills, in place of Waits on you's groups.
+    if (view.startsWith('items')) await screen.findByRole('heading', { level: 1, name: 'Items' });
+    else await screen.findByRole('heading', { level: 2, name: /^Yours/ });
     for (const b of screen.queryAllByRole('button', { name: 'Show the question' })) fireEvent.click(b);
     for (const pair of pairsIn(document.body)) drawn.add(pair);
     cleanup();
