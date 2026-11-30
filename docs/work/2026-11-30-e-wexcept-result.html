@@ -44,6 +44,7 @@
     <li>A refused pnpm install shows no reason of its own; the worker's prompt names the rule.</li>
   <li>After the independent review: an exception runs only while the app's manifests, lockfile, pnpm config and test scripts match main's; the install runs no script; the box reads no credential file and cannot reach the keychain or clipboard.</li>
   <li>Your ruling (W2): the box now lets the app check in with macOS's app launcher, so Electron can start; test code can therefore ask macOS to open a link or an app outside the box. Your live re-run decides whether one more rule is needed.</li>
+  <li>W3: git failed in the box, so both app tests failed. The run now uses Xcode's own git and keeps git's cache in the run's temp folder; the box's rules did not change. Two settings the launcher gives a worker never reached its shell; the launcher sets them correctly, so this is backlog R73.</li>
   <li>After the second review: no install exception (its file check could be raced), so installs are yours; the test runs without pnpm; each run gets its own temp folder; the box cannot reach the network proxies or other programs' sockets.</li>
   <li>The two skill copies under .claude/skills are yours to copy in before your commit: the worker cannot write there.</li>
 </ul>

@@ -768,6 +768,25 @@ open:
       the loopback part may stay a deny of known ports.
     source: "E-WEXCEPT.W1 independent review round 2 (H3), 2026-11-30."
     taken-by: "the next router epic"
+  - id: R73
+    title: "Two env values the launcher sets never reach a worker's shell"
+    status: open
+    problem: >-
+      In the second E-WEXCEPT probe, worker B's shell had KEEL_EXCEPTIONS but not KEEL_EXCEPT or
+      pnpm_config_verify_deps_before_run, though scripts/router-worker.sh (the --settings env, one jq object) sets all
+      three and the launcher's tests read them there. The E-WEXCEPT.W3 worker's own shell shows the same split:
+      PNPM_HOME, pnpm_config_store_dir, pnpm_config_virtual_store_dir and pnpm_config_node_linker from that object
+      arrive, pnpm_config_verify_deps_before_run does not. So the launcher builds them and they are lost downstream,
+      in Claude Code's handling of --settings env or the Bash tool's environment; which rule drops them is not known
+      (the worker's sandbox refuses ps, so the session process's env could not be read). Effect: the prompt's
+      $KEEL_EXCEPT is empty (the worker must spell the wrapper's path), and pnpm's pre-run install check is on.
+    proposal: >-
+      Read the env of a live worker's claude process from outside the sandbox (ps eww) and of its Bash tool, then
+      try the names one by one in a fake --settings; if Claude Code drops them by name or value, rename them (for
+      example KEEL_EXCEPT_CMD) or pass pnpm's setting as app/.npmrc or a CLI flag in the listed command, and say the
+      wrapper's absolute path in the prompt.
+    source: "E-WEXCEPT second probe e2e (VERDICT B.1 not met), 2026-11-30; checked by the E-WEXCEPT.W3 worker."
+    taken-by: "the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
