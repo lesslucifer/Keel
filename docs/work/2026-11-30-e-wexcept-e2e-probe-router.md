@@ -1,5 +1,8 @@
 # Probe router: the E-WEXCEPT epic e2e
 
+> Superseded (owner ruling 2026-11-30, option B): app-e2e is off the list, so B's grant and B.2 no longer apply.
+> Kept as the record of probe runs 1-4; the follow-up is backlog R74.
+
 You are `probe-router`, a router session in the probe clone `/Users/nguyenvanluong/Documents/proj/misc/Keel-probe`.
 This is a test run. You run the steps below with the clone's launcher (this epic's) and report what each printed.
 Your own router guard binds you. So:

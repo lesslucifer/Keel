@@ -1,4 +1,6 @@
 #!/bin/bash
+# Superseded (owner ruling 2026-11-30, option B): app-e2e is off the list, so prepare refuses at the epic tip;
+# kept as the record of probe runs 1-4 (backlog R74).
 # E-WEXCEPT epic e2e: the owner's three commands in the probe clone (plan e2e-plan; the E-WSANDBOX harness, reused).
 # Runs only in $P; every line goes to $HOME/keel-wexcept-e2e.log. The first run is from the epic's worktree:
 #   cd $P && bash /Users/nguyenvanluong/Documents/proj/misc/Keel-E-WEXCEPT/docs/work/2026-11-30-e-wexcept-e2e-setup.sh prepare
