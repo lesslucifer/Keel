@@ -101,7 +101,7 @@ EOF
 (allow file-write* (subpath "$w") (subpath "$t")$phw (literal "/dev/null") (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+\$") (literal "/dev/tty"))
 (deny file-write* (literal "$w/.git") (subpath "$w/.claude"))
 (deny file-read* (subpath "$HOME/.ssh") (subpath "$HOME/.claude") (literal "$HOME/.claude.json") (subpath "$HOME/.config") (subpath "$HOME/.gnupg") (subpath "$HOME/.aws") (subpath "$HOME/.docker") (subpath "$HOME/.kube") (literal "$HOME/.netrc") (literal "$HOME/.git-credentials") (literal "$HOME/.gitconfig") (literal "$HOME/.npmrc") (literal "$HOME/.pypirc") (literal "$HOME/.cargo/credentials") (literal "$HOME/.cargo/credentials.toml") (subpath "$HOME/Library/Keychains") (subpath "$HOME/Library/Cookies") (subpath "$HOME/Library/Application Support"))
-(deny mach-lookup (global-name "com.apple.coreservices.launchservicesd") (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
+(deny mach-lookup (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
 EOF
   if [ $# -gt 0 ]; then
     printf '(deny network-outbound'; for p in "$@"; do printf ' (remote ip "localhost:%s")' "$p"; done; printf ')\n'
