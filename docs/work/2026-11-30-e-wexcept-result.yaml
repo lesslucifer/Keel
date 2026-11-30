@@ -5,7 +5,7 @@ title: "E-WEXCEPT · A worker may run the app's test, through a listed sandbox e
 date: "2026-11-30"
 page: 2026-11-30-e-wexcept-result.html
 outcome: >-
-  Delivered in one part (E-WEXCEPT.W1), the live e2e still owed. Keel commits a list of sandbox exceptions
+  Closed in four parts (W1 - W4); the epic e2e ran four times in the probe clone: every grant and refusal check met, app-e2e never green in the box, so the owner's ruling (option B) removed it. Keel commits a list of sandbox exceptions
   (.keel/worker-exceptions.toml, empty at the close: owner ruling 2026-11-30, option B removed app-e2e after four probe runs failed it; R74); spawn and resume give every worker in an app worktree, never a
   reviewer, each entry's exact wrapper call outside Claude Code's sandbox, read at the router checkout's HEAD and
   re-read on resume; the wrapper (scripts/router-except.sh) runs it only from that worker's own linked worktree, in
@@ -44,6 +44,6 @@ distillation:
   - "skills/keel-router SKILL.md (Permissions: the relay rule) and references/brief-skeleton.md (the refusal rule), and their .claude copies; .claude/skills/project-router (Workers, the rule-file line)."
   - "docs/architecture.html: the exception wrapper's row; docs/backlog/e-router-v2.yaml R21 noted as a candidate entry, R72 new (the box's allowlists)."
 follow-ups:
-  - "The epic e2e: the owner's three commands in the probe clone (router relays them; a worker judges the evidence)."
-  - "If the probe shows Electron cannot start in the keel box, the app-e2e entry falls back to box none (a list edit, the owner's commit) and a backlog row for a narrower box (router, at the close)."
-  - "First use after the merge: the owner restores E-APPSIGN.W5's app install (pnpm install --frozen-lockfile in its app/), then the router resumes that worker, which runs app-e2e."
+  - "R74: a worker runs the app's e2e through the box (probe 4 stopped at applist.e2e.spec.ts:151)."
+  - "R73: KEEL_EXCEPT and pnpm_config_verify_deps_before_run do not reach a worker's shell."
+  - "R72: the box's denylists."
