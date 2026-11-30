@@ -127,6 +127,9 @@ use-cases:
   - id: UC-ROUTE-9
     title: "after the owner's sign-off, the router merges and pushes"
     file: router.yaml
+  - id: UC-ROUTE-10
+    title: "a worker that meets a sandbox refusal asks the owner, through the router"
+    file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"
     file: app.yaml

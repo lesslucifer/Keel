@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0cf9729f34851f0dfb321a">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-WEXCEPT result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-WEXCEPT · A worker may run the app's test, through a listed sandbox exception: result</h1>
+      <p>One part, built and tested. The live run in the probe clone is next.</p>
+      <div class="meta">2026-11-30 · Keel · T3 epic and work unit result · data file: 2026-11-30-e-wexcept-result.yaml</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Keel now has a list of commands a worker may run outside its sandbox: the app's test and the app's install. Every worker in an app folder gets both when it starts or resumes; a reviewer gets none. The command runs in Keel's own tighter box and each run is logged. A worker's pnpm no longer wipes the folder's app install. When a worker meets a refusal, it judges it and asks you either to run the command or to approve a new list entry it drafts; the router only passes that on.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<table data-c="checklist">
+  <thead><tr><th>From the plan</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>A worker in an app folder runs the app's test through the list; a reviewer cannot</td><td>Yes in the tests; the live run is next</td></tr>
+    <tr><td>Every other command stays in the sandbox</td><td>Yes: only the exact wrapper call is let out</td></tr>
+    <tr><td>Only entries on main's list are given; a resume picks up a new one</td><td>Yes</td></tr>
+    <tr><td>A worker's pnpm leaves the warm install alone; installs are refused</td><td>Yes</td></tr>
+    <tr><td>The prompts and skills say how a worker judges a refusal and that the router only relays</td><td>Yes</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Example (the tests)</h2>
+<ol data-c="example">
+  <li>The list holds app-e2e. A worker starts in an app folder: it is given it, by exact call.</li>
+  <li>It runs the app-e2e call from its folder: the test runs in the box, one log line is written.</li>
+  <li>From another folder, the main checkout, or with an id it was not given: refused.</li>
+  <li>An entry is added to main; the worker is stopped and resumed: it now has three.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>The decision is DEC-88, on its own page (main had taken DEC-86 and DEC-87).</li>
+    <li>A refused pnpm install shows no reason of its own; the worker's prompt names the rule.</li>
+  <li>After the independent review: an exception runs only while the app's manifests, lockfile, pnpm config and test scripts match main's; the install runs no script; the box reads no credential file and cannot reach the browser opener, keychain or clipboard.</li>
+  <li>After the second review: no install exception (its file check could be raced), so installs are yours; the test runs without pnpm; each run gets its own temp folder; the box cannot reach the network proxies or other programs' sockets.</li>
+  <li>The two skill copies under .claude/skills are yours to copy in before your commit: the worker cannot write there.</li>
+</ul>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>The live run: your three commands in the probe clone, then a worker judges the evidence.</li>
+  <li>If Electron cannot start in Keel's box, the test's entry falls back to no box (a list edit, your commit).</li>
+  <li>After the merge, you reinstall E-APPSIGN.W5's app; then the router resumes its worker.</li>
+  <li>Open: the box still allows most system services and ports opened during a run (R72).</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

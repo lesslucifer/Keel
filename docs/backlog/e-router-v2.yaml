@@ -181,7 +181,8 @@ open:
     problem: >-
       `gh` needs the keychain and `api.github.com`, both outside the sandbox; no worker reads CI today.
     proposal: >-
-      Add a sandbox exclusion with read-only grants when one is next needed.
+      Add a sandbox exclusion with read-only grants when one is next needed. Since E-WEXCEPT (DEC-88) that is a
+      candidate entry of `.keel/worker-exceptions.toml` (one fixed read-only `gh` command per id), the owner's call.
     source: >-
       W8 point 19. Deferred by E-ROUTER3.W8 (owner, 2026-11-11; DEC-46).
     taken-by: "unowned: the next router epic (not yet proposed)"
@@ -754,6 +755,19 @@ open:
       snapshot; or register the old ids on the server.
     source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html)."
     taken-by: "the owner's next rule-file commit, or the next router epic"
+  - id: R72
+    title: "The exception box's mach-lookup is a denylist and its loopback is open to later ports"
+    status: open
+    problem: >-
+      The keel box (scripts/router-except.sh, DEC-88) allows every mach-lookup but LaunchServices, the keychain and
+      the pasteboard, and every loopback port but those listening at the run's start: a server another session opens
+      during the run is reachable from the box.
+    proposal: >-
+      Trace the mach services and loopback ports Electron and Playwright use in the E-WEXCEPT probe run (sandbox-exec
+      with a report-only profile), then make both allowlists; seatbelt cannot name a port the box itself binds, so
+      the loopback part may stay a deny of known ports.
+    source: "E-WEXCEPT.W1 independent review round 2 (H3), 2026-11-30."
+    taken-by: "the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

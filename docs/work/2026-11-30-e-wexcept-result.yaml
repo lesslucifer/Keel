@@ -1,0 +1,42 @@
+artifact: [epic-result, wu-result]
+status: ready
+id: E-WEXCEPT
+title: "E-WEXCEPT · A worker may run the app's test, through a listed sandbox exception: result"
+date: "2026-11-30"
+page: 2026-11-30-e-wexcept-result.html
+outcome: >-
+  Delivered in one part (E-WEXCEPT.W1), the live e2e still owed. Keel commits a list of sandbox exceptions
+  (.keel/worker-exceptions.toml: app-e2e); spawn and resume give every worker in an app worktree, never a
+  reviewer, each entry's exact wrapper call outside Claude Code's sandbox, read at the router checkout's HEAD and
+  re-read on resume; the wrapper (scripts/router-except.sh) runs it only from that worker's own linked worktree, in
+  Keel's seatbelt box, and logs the run. Every worker's env turns pnpm's pre-run install off, and over a warm hoisted
+  app install the install verbs are denied. The start and resume prompts and the brief skeleton carry the refusal
+  rule; keel-router's Permissions the relay rule.
+wu-rollup:
+  - "E-WEXCEPT.W1: delivered (integration and unit green); the epic e2e in the probe clone is prepared, not yet run."
+deviations:
+  - "The decision is DEC-88 in a new page docs/decisions/worker-exceptions.html, not DEC-86 in router.html: main had taken DEC-86 and DEC-87 (router, 2026-11-30), and router.html was at its 5000-word cap."
+  - "box keel-net (keel plus any outbound host) for app-install: seatbelt cannot filter by host name, so the plan's registry.npmjs.org and github.com became any outbound host; what keeps it safe is that no worker code runs (--ignore-scripts, pinned manifests, lockfile and pnpm config) and the box reads no credential store."
+  - "Independent review round 1 (fixed): app-install runs with --ignore-scripts (pnpm 11.18 runs the root project's install scripts otherwise, dist/pnpm.mjs:189379); an optional pin key makes each entry run only when the app's manifests, lockfile, pnpm config and e2e scripts equal main's, so a worker that changed package.json on its branch cannot use the exception until that change is on main; the box denies credential reads and the LaunchServices, keychain and pasteboard services (a denylist, not the plan's narrowed allowlist: Electron's needs are known only from the probe); the profile goes inline and the command gets a fixed environment; a per-run token binds a grant to its session; the box denies writes to the worktree's .claude."
+  - "Independent review round 2 (fixed; owner's plan changes): app-install is dropped from the list - the pin check could not hold against a worker swapping .npmrc, a pnpmfile or package.json after it - so an install is the owner's (the pnpm rule's refusal and the prompts say so); app-e2e is package.json's e2e written out (node e2e/build-bundles.ts && node_modules/.bin/playwright test), no pnpm in it; TMPDIR is a private owner-only dir per run, not the shared user temp folder; unix sockets only under the worktree and that dir; every TCP port listening at the run's start (the filtering proxies) is denied; ~/.git-credentials, ~/.gitconfig, ~/.npmrc, ~/.kube, ~/.pypirc and ~/Library/Application Support are read-denied. The test seams (.router/sandbox-exec, except-path, except-tmp) stay: .router/ is the router's and no worker writes it. node-pty 1.1.0 ships darwin-arm64 prebuilds."
+  - "Open after round 2 (R72): mach-lookup is still a denylist; a loopback port opened after the run starts is reachable; the scoped unix-socket and port rules are not run under a real seatbelt here (sandbox_apply is refused inside a worker's sandbox) - the probe run is their first test."
+  - "Residual (review M5): the token travels in the session's --settings env, so another process of the same user that reads the session's arguments could see it; the token's hash alone is in the run dir."
+  - "The pnpm-install refusal carries no reason of its own (a deny rule has none); the start and resume prompts name the rule and send an install to the owner instead."
+  - "The wrapper takes a worker's run as the newest run in its worktree: a reviewer spawned after a worker in the same worktree hides the worker's grants until that worker is resumed."
+  - "The tests live in a new tests/suite/router/exceptions.rs, not launcher.rs; sandbox.rs's env expectation gained the pnpm flag."
+  - "The app's e2e launches Electron with --no-sandbox when KEEL_BOXED=1 (app/e2e/applist.e2e.spec.ts), as the design said; unverified until the probe."
+  - "The .claude/skills copies (keel-router, project-router) are write-denied to the worker's sandbox: their new text is in target/wexcept/ for the owner to copy before his commit."
+evidence:
+  - "Red on the old code: 6 of the 7 new tests failed (the wrapper absent, no grants, no env flag, no rule text); green after: tests/suite/router/exceptions.rs (list reader, box profile, spawn and resume grants, the pnpm rule, the wrapper's runs and refusals) and rule_text.rs the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them."
+  - "Round 2, red on the old scripts: 5 of the 9 exceptions tests failed (profile text, port deny, private temp, the list's install and pnpm, the prompt); all 9 green after."
+  - "cargo test: 582 passed; the 8 red ones all compare the .claude/skills copies, which the owner's copy fixes."
+  - "keel verify-doc and keel lint green on the working tree."
+distillation:
+  - "docs/decisions/worker-exceptions.html DEC-88 new; router.html DEC-37 and DEC-46 point 10 link it; decisions-index.yaml (next-free DEC-89 on this branch)."
+  - "docs/use-cases/router.yaml UC-ROUTE-5 amended, UC-ROUTE-10 new; use-cases-index.yaml."
+  - "skills/keel-router SKILL.md (Permissions: the relay rule) and references/brief-skeleton.md (the refusal rule), and their .claude copies; .claude/skills/project-router (Workers, the rule-file line)."
+  - "docs/architecture.html: the exception wrapper's row; docs/backlog/e-router-v2.yaml R21 noted as a candidate entry, R72 new (the box's allowlists)."
+follow-ups:
+  - "The epic e2e: the owner's three commands in the probe clone (router relays them; a worker judges the evidence)."
+  - "If the probe shows Electron cannot start in the keel box, the app-e2e entry falls back to box none (a list edit, the owner's commit) and a backlog row for a narrower box (router, at the close)."
+  - "First use after the merge: the owner restores E-APPSIGN.W5's app install (pnpm install --frozen-lockfile in its app/), then the router resumes that worker, which runs app-e2e."

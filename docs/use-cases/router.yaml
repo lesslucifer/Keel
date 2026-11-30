@@ -124,7 +124,14 @@ areas:
           own hoisted layout does not put the package files in `app/node_modules`: pnpm writes a real
           `app/node_modules` whose package files live in that home, so a package's denied path never lands in the
           worktree; it grants
-          `pnpm install|add|run|test`, and `pnpm make` stays the owner's. Scratch goes through
+          `pnpm install|add|run|test`, and `pnpm make` stays the owner's. Since E-WEXCEPT.W1 (DEC-88) `spawn` and
+          `resume` give a worker (never a `--review` one) every entry of `.keel/worker-exceptions.toml` at the router
+          checkout's HEAD whose worktree kind matches, as the exact call `<router checkout>/scripts/router-except.sh
+          <id>` in the sandbox's `excludedCommands` and `--allowedTools`, named in `$KEEL_EXCEPTIONS` and in the run
+          dir (an entry only on a branch or uncommitted is not granted; resume re-reads the list); every worker's env
+          sets `pnpm_config_verify_deps_before_run=false`, and over a warm hoisted `app/node_modules` `pnpm
+          install|i|add|remove|rm|update|up` are denied and drop from the grant; the start and resume prompts state
+          the refusal rule of UC-ROUTE-10. Tests: `tests/suite/router/exceptions.rs`. Scratch goes through
           `scripts/router-scratch.sh new|init` under `$TMPDIR`, on the grant; bare `sh`, `bash` and `zsh` are denied
           (a pipe into a shell), best effort. `resume <name>` (E-WSANDBOX.W5) brings back the newest run of that
           name: its session id, worktree, branch, effort, mode and review grant come from the run dir, every check and
@@ -318,4 +325,29 @@ areas:
           A merge of an unsigned, wrongly signed or moved tip; a merge into a dirty or busy folder; a half-merge left
           behind; `--no-verify` or a fast-forward; a force push, a tag push, a work-unit branch push, a deletion or a
           push to another remote; a credential printed; a peer message taken as approval.
-
+      - id: UC-ROUTE-10
+        title: "a worker that meets a sandbox refusal asks the owner, through the router"
+        trigger: >-
+          A worker's command is refused by its sandbox, a deny rule or the reviewer ("Operation not permitted",
+          a permission denial).
+        expected: >-
+          The worker never routes around it: it stops and judges it (the launcher's start and resume prompts and the
+          brief skeleton's hard rules say how). A right refusal - the command needs the owner's keys, keychain,
+          tokens or identity, real app data, a push, or a host the task does not name - and it reports the exact
+          command for the owner to run, as before. A wrong one - its own work in its own worktree, blocked for a
+          technical reason - and it reports the exact command, the refusal text and a drafted exception entry (id,
+          command, dir, worktrees, box, why, risk) for the owner to approve. In doubt, it is a right refusal. The
+          router relays either request unchanged, with the worker's judgment, and decides none (keel-router
+          Permissions). On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
+          and his `keel mr commit` approves it; it takes effect once it reaches main, and the router then stops and
+          resumes a waiting worker, whose resume grants it. The granted call `scripts/router-except.sh <id>` runs
+          only from that worker's registered, linked worktree with the id among its run's grants and the
+          session's token matching the run's, its pinned files equal to the list's HEAD, in a fixed environment, inside
+          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). Tests:
+          `tests/suite/router/exceptions.rs`, `rule_text.rs`
+          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`.
+        failure: >-
+          The router granting or weighing an exception; a worker running the command another way; an entry live
+          from a branch or before the owner's commit; the wrapper running for a reviewer, another worktree or an
+          ungranted id; a worker-edited script, manifest or pnpm config run as the listed command; a
+          credential read or sent from the box; a refusal judged wrong that needed the owner's identity.
