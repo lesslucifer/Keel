@@ -22,8 +22,9 @@ files:
       the one-part sync nit (R63), the rule that a gate rule cannot judge its own epic (R64), the live check (R65);
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
-      ids (R71).
-    next-free: R72
+      ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
+      (R73), the app's e2e for workers (R74).
+    next-free: R75
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -51,10 +52,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
-  - rank: 1
-    epic: E-WEXCEPT · workers run the app's e2e, with sandbox exceptions the router decides
-    status: "planned on epic/E-WEXCEPT (f999f78c), paused for the owner's review (his ruling of 2026-11-29); it renumbers its DEC-86 after E-APPSIGN's DEC-86 and DEC-87"
-    rows: the E-APPSIGN close's finding that a worker cannot run Electron, a pty or pnpm in app/ safely
+  - rank: none
+    epic: E-WEXCEPT · sandbox exceptions for workers
+    status: "closed 2026-11-30: four parts W1 - W4; a committed exception list (empty at the close), granted by worktree kind and run by scripts/router-except.sh in Keel's box (DEC-88); app-e2e removed by the owner's ruling (option B) after four probe runs did not pass it in the box"
+    rows: "e-router-v2 R72 - R74 added (R74: a worker runs the app's e2e)"
   - rank: 2
     epic: the app connected to the router and the workers, made to work in practice
     status: proposed by the owner's ruling of 2026-11-29; the owner orders it against E-APPFLEET

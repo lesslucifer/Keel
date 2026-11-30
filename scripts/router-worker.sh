@@ -333,7 +333,8 @@ main_checkout() {
 # the worktree that has branch $b checked out, as git lists it (empty: none)
 checked_out_at() { git -C "$ROOT" worktree list --porcelain | awk -v r="branch refs/heads/$b" '/^worktree /{w=substr($0,10)} $0==r{print w}'; }
 # the run dir becomes read-only once it records the session it started (none for a refused start)
-seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; chmod 444 "$R"/*; chmod 555 "$R"; }
+# exceptions.log is the one file left writable: the wrapper appends a line per run (E-WEXCEPT.W1)
+seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; chmod 444 "$R"/*; : > "$R/exceptions.log"; chmod 644 "$R/exceptions.log"; chmod 555 "$R"; }
 # after a start: $name listed within 50 looks, 0.2s apart (status 0, row in $r), not listed (1), or
 # the list unreadable (2)
 listed() {
@@ -1277,7 +1278,45 @@ if [ -e "$wt/app" ] || [ -L "$wt/app" ]; then
   # clean). A real install is never touched.
   if [ -L "$wt/app/node_modules" ]; then rm -f -- "$wt/app/node_modules" || die "cannot clear the old app/node_modules link"; fi
 fi
-sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" '{sandbox: {enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+# E-WEXCEPT.W1 (DEC-88): the sandbox exceptions. The worktree's kind is app when it holds a real app/
+# directory (checked above). Each entry of .keel/worker-exceptions.toml at this checkout's HEAD whose kind
+# matches is granted as one exact command, "<this checkout>/scripts/router-except.sh <id>": in the session's
+# excludedCommands (it runs outside Claude Code's sandbox, in the wrapper's own box) and in --allowedTools (the
+# owner's approval of the entry is its review). A --review worker gets none. No flag and no router choice:
+# what the owner listed is what a worker of that kind gets, re-read on every resume. The run dir records the
+# granted ids and the pnpm home for the wrapper.
+kind=; [ -z "$pnpm_home" ] || kind=app
+except=$ROOT/scripts/router-except.sh
+granted= excluded='[]'
+if [ -z "$review" ] && [ -n "$kind" ] && git -C "$ROOT" cat-file -e HEAD:.keel/worker-exceptions.toml 2>/dev/null; then
+  [ -f "$except" ] || die "no exception wrapper at $except"
+  elist=$(sh "$except" list) || die "the exception list .keel/worker-exceptions.toml at HEAD of $ROOT cannot be read: the owner fixes it"
+  while IFS=$(printf '\t') read -r e_id e_kind _; do
+    [ -n "$e_id" ] && [ "$e_kind" = "$kind" ] || continue
+    granted="${granted:+$granted }$e_id"
+    excluded=$(printf '%s' "$excluded" | jq -c --arg c "$except $e_id" '. + [$c]')
+  done <<EOF
+$elist
+EOF
+fi
+printf '%s\n' "$granted" > "$R/exceptions"; printf '%s\n' "$pnpm_home" > "$R/pnpm-home"
+# the grant is bound to this run (E-WEXCEPT.W1 review M5): a fresh token in the session's env, its hash in the run
+# dir; the wrapper runs only for a session whose token hashes to the run it picks from the caller's worktree
+token=
+if [ -n "$granted" ]; then
+  token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+  expr "x$token" : 'x[0-9a-f]\{32\}$' > /dev/null || die "cannot make the exception token"
+  printf '%s' "$token" | shasum -a 256 | cut -d' ' -f1 > "$R/token.sha256"
+fi
+# E-WEXCEPT.W1, the pnpm rule: pnpm 11 reinstalls before a script runs (verify-deps-before-run), and over the
+# app's warm hoisted install (cloned from the main checkout) that install, under the session's isolated-linker
+# pin, purges it; so every worker's env turns the check off, and where app/node_modules is a real hoisted
+# install the install verbs are denied and leave the grant: a dependency change is the owner's install (E-WEXCEPT lists no
+# install exception: review round 2 found the pinned-file check racy against a worker's own edits).
+hoisted=
+if [ -n "$kind" ] && [ -d "$wt/app/node_modules" ] && [ ! -L "$wt/app/node_modules" ] && [ -f "$wt/app/node_modules/.modules.yaml" ] \
+  && grep -Eq '^[[:space:]]*"?nodeLinker"?:[[:space:]]*"?hoisted"?,?[[:space:]]*$' "$wt/app/node_modules/.modules.yaml"; then hoisted=1; fi
+sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" '{sandbox: ({enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   filesystem: {allowWrite: ([$g, "~/.cargo/registry", "~/.cargo/git", "~/.cargo/.package-cache", "~/.cargo/.package-cache-mutate",
       "~/.cargo/.global-cache", "~/.cargo/.global-cache-journal", "~/.cargo/.global-cache-wal", "~/.cargo/.global-cache-shm"]
       + (if $ph == "" then [] else [$ph] end)),
@@ -1286,16 +1325,21 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
       + [$g + "/worktrees/*/commondir", $g + "/worktrees/*/gitdir", $g + "/worktrees/*/config.worktree"]
       + [$w + "/.git", $w + "/.claude/settings.json", $w + "/.claude/settings.local.json", "~/.claude.json"]),
     denyRead: ["~/.ssh", "~/.claude/channels"]},
-  network: {allowLocalBinding: true, allowedDomains: ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}},
+  network: {allowLocalBinding: true, allowedDomains: ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}}
+    + (if $ex == [] then {} else {excludedCommands: $ex} end)),
   hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $hook, timeout: 10}]}]}}
-  + (if $ph == "" then {} else {env: {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"}} end)')
+  + {env: ({pnpm_config_verify_deps_before_run: "false"}
+    + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end)
+    + (if $ids == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok} end))}')
 set -- --bg -n "$name" --model "$model" --effort "$effort" --agent worker --setting-sources project,local --strict-mcp-config \
   --settings "$sandbox" --allowedTools
 for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "keel preflight" \
   "keel verify-doc" "keel verify-dod" "keel notes write" "keel lint" "keel check" "scripts/router-scratch.sh" \
   "pnpm install" "pnpm add" "pnpm run" "pnpm test"; do
+  case "$hoisted $c" in "1 pnpm install"|"1 pnpm add") continue;; esac
   set -- "$@" "Bash($c)" "Bash($c *)"; done
 [ -z "$review" ] || set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"
+for e_id in $granted; do set -- "$@" "Bash($except $e_id)"; done
 # The deny list states intent and refuses at once with a reason; the sandbox is the bound (a wrapper
 # passes a deny). `cargo run -- mr` is keel mr; keel init / hooks and git config write the shared git
 # dir; switch / checkout drift the worktree's branch; -C / --git-dir / --work-tree reach other checkouts.
@@ -1306,6 +1350,7 @@ for c in "keel mr" "cargo run" "keel init" "keel hooks" "cargo install" "cargo p
   "git --git-dir" "git --work-tree" "claude" "scripts/router-worker.sh" "scripts/router-app.sh"; do
   set -- "$@" "Bash($c)" "Bash($c *)"; done
 set -- "$@" "Bash(git --git-dir=*)" "Bash(git --work-tree=*)"
+if [ -n "$hoisted" ]; then for c in install i add remove rm update up; do set -- "$@" "Bash(pnpm $c)" "Bash(pnpm $c *)"; done; fi
 # a bare shell reads its script from a pipe (curl ... | sh): refused by name, best effort (E-WSANDBOX.W10,
 # owner q1); sh -c and sh <script> are not matched, and the sandbox stays the bound
 set -- "$@" "Bash(sh)" "Bash(bash)" "Bash(zsh)"
@@ -1319,9 +1364,9 @@ else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a
 # resume names its session just before the mode
 if [ "$mode" = resume ]; then
-  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait), and report a refusal or \"Operation not permitted\", never route around it."
+  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; if it is your own work in your own worktree blocked for a technical reason, report the exact command, the refusal text and a drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve; in doubt, the first. Your listed exceptions are in \$KEEL_EXCEPTIONS, each run as \$KEEL_EXCEPT <id> from your worktree; over a warm app install pnpm install, add, remove and update are refused: a dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to run."
 else
-set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait), and report a refusal or \"Operation not permitted\", never route around it."
+set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; if it is your own work in your own worktree blocked for a technical reason, report the exact command, the refusal text and a drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve; in doubt, the first. Your listed exceptions are in \$KEEL_EXCEPTIONS, each run as \$KEEL_EXCEPT <id> from your worktree; over a warm app install pnpm install, add, remove and update are refused: a dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to run."
 fi
 cd "$wt"
 rc=0; started=$("$C" "$@" 2>&1) || rc=$?

@@ -1,0 +1,14 @@
+# Sandbox exceptions for worker sessions (E-WEXCEPT.W1, DEC-88). Rule-bearing: a new entry is the owner's
+# keel mr commit, and it takes effect once it reaches main. scripts/router-worker.sh reads this file at the
+# router checkout's HEAD and grants every worker (never a reviewer) in a worktree of an entry's kind the
+# exact call "<router checkout>/scripts/router-except.sh <id>", outside Claude Code's sandbox; the wrapper
+# runs the command in dir inside the box. Read by scripts/router-except.sh list.
+#   command    the one fixed command, run by /bin/sh in dir (no quote, no backslash)
+#   dir        relative to the worktree's root ("." for the root)
+#   worktrees  the worktree kind: app (a real app/ directory)
+#   box        keel (Keel's seatbelt box: loopback only), keel-net (the same with outbound network), none
+#   pin        optional: files (space-separated) that must equal this list's HEAD, or be absent as there
+#   why, risk  what the owner approved
+
+# No entry (owner ruling 2026-11-30, option B): app-e2e was listed and failed four probe runs in the box, so
+# the app e2e stays the owner's command; making it a worker's is backlog R74. The list stays, empty, as the framework.
