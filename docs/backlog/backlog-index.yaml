@@ -22,8 +22,9 @@ files:
       the one-part sync nit (R63), the rule that a gate rule cannot judge its own epic (R64), the live check (R65);
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
-      ids (R71).
-    next-free: R72
+      ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
+      (R73).
+    next-free: R74
   - letter: A
     file: local-app.yaml
     scope: >-

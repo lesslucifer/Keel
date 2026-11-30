@@ -26,8 +26,8 @@
 # a failure. A pinned file is compared before the run; the compare cannot hold against a worker that swaps the
 # file after it (review round 2), so a pin guards against a stale or accidental edit only, and no entry may
 # hand a pinned file's meaning to a tool outside the box: the box is the boundary.
-# Test seams: files .router/sandbox-exec, .router/except-path and .router/except-tmp in this checkout name
-# another sandbox-exec, PATH and temp base. They are safe in production: .router/ is the router's, and no
+# Test seams: files .router/sandbox-exec, .router/xcode-select, .router/except-path and .router/except-tmp in this
+# checkout name another sandbox-exec, xcode-select, PATH and temp base. They are safe in production: .router/ is the router's, and no
 # worker's sandbox writes this checkout; an env switch would add nothing, since a worker sets its own env.
 set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
@@ -178,9 +178,19 @@ tb=/private/tmp
 [ -n "$tb" ] || die "no user temp folder"
 tmp=$(umask 077 && mktemp -d "${tb%/}/keel-ex.XXXXXX") && tmp=$(cd -P "$tmp" && pwd -P) && chmod 700 "$tmp" || die "cannot make a private temp dir under $tb"
 path=$HOME/Library/pnpm:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+# W3: /usr/bin/git is the xcrun shim, which the box breaks (its cache dir is the per-user temp folder and its
+# fallback is xcodebuild); so the developer dir's own git leads, resolved here outside the box, and xcrun_db below
+# keeps the shim's cache in the run's temp dir for any tool the PATH still reaches through /usr/bin
+xs=/usr/bin/xcode-select
+[ ! -f "$ROOT/.router/xcode-select" ] || xs=$(cat "$ROOT/.router/xcode-select")
+# under env -i: xcode-select honours DEVELOPER_DIR, and nothing of the caller's reaches the command (review round 1);
+# a dir holding ':' or a newline would split the PATH, so it is ignored
+dev=$(env -i PATH=/usr/bin:/bin "$xs" -p 2>/dev/null) || dev=
+case "$dev" in *:*|*"
+"*) ;; /*) path=${dev%/}/usr/bin:$path;; esac
 [ ! -f "$ROOT/.router/except-path" ] || path=$(cat "$ROOT/.router/except-path")
 ph=$(cat "$run/pnpm-home" 2>/dev/null) || ph=
-set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
+set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "xcrun_db=$tmp/xcrun_db" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
 [ -z "$ph" ] || set -- "$@" "pnpm_config_store_dir=$ph/store"
 rc=0
 if [ "$box" = none ]; then
