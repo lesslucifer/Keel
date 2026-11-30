@@ -470,6 +470,13 @@ in another skill.
   never retry it and never hand it to a worker. The preset is a session fact,
   not a per-worker choice; it is the DSH column of the transport table under
   "Workers".
+- **An exception request goes to the owner unchanged.** A worker that meets a
+  sandbox refusal judges it and asks either for the owner to run the command or
+  for him to approve a drafted entry of the project's exception list (Keel:
+  `.keel/worker-exceptions.toml`, DEC-88). Relay it unchanged, with the worker's
+  judgment; the router weighs nothing and decides none. On his yes the entry is
+  written in a WU and his `keel mr commit` approves it; it takes effect once it
+  reaches main, and then a waiting worker is stopped and resumed, which grants it.
 - Never run what the owner reserved: `keel mr confirm` / `keel mr commit`
   (sign-offs), tag, dispatch, secret uploads. Merges and pushes are yours only
   through the launcher's merge, sync and push shapes (below), never by hand. Never hand-write or

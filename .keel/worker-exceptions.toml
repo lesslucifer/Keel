@@ -1,0 +1,19 @@
+# Sandbox exceptions for worker sessions (E-WEXCEPT.W1, DEC-88). Rule-bearing: a new entry is the owner's
+# keel mr commit, and it takes effect once it reaches main. scripts/router-worker.sh reads this file at the
+# router checkout's HEAD and grants every worker (never a reviewer) in a worktree of an entry's kind the
+# exact call "<router checkout>/scripts/router-except.sh <id>", outside Claude Code's sandbox; the wrapper
+# runs the command in dir inside the box. Read by scripts/router-except.sh list.
+#   command    the one fixed command, run by /bin/sh in dir (no quote, no backslash)
+#   dir        relative to the worktree's root ("." for the root)
+#   worktrees  the worktree kind: app (a real app/ directory)
+#   box        keel (Keel's seatbelt box: loopback only), keel-net (the same with outbound network), none
+#   pin        optional: files (space-separated) that must equal this list's HEAD, or be absent as there
+#   why, risk  what the owner approved
+
+[app-e2e]
+command = "node e2e/build-bundles.ts && node_modules/.bin/playwright test"
+dir = "app"
+worktrees = "app"
+box = "keel"
+why = "The app's end-to-end test (package.json's e2e, written out so no pnpm runs): Electron's start registers a mach port (bootstrap_check_in) and needs a pty, both refused in Claude Code's sandbox (owner, 2026-11-29)."
+risk = "Runs the worker's own build and test code inside Keel's box: writes only the worktree, a private temp dir and the worker's pnpm home; loopback only, minus every port listening at the start (the filtering proxies); reads no credential file. The app install is the owner's (no install exception in E-WEXCEPT)."
