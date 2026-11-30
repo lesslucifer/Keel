@@ -5,7 +5,7 @@
 
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { psStart, type StartOf } from './run-file.ts';
+import { lstart, psStart, type StartOf } from './run-file.ts';
 
 export interface Outside {
   pid: number;
@@ -49,7 +49,7 @@ export function parsePs(out: string): Outside[] {
   const rows: Outside[] = [];
   for (const line of out.split('\n')) {
     const m = LINE.exec(line);
-    if (m !== null) rows.push({ pid: Number(m[1]), started: (m[2] as string).replace(/\s+/g, ' '), command: m[3] as string });
+    if (m !== null) rows.push({ pid: Number(m[1]), started: lstart(m[2] as string), command: m[3] as string });
   }
   return rows;
 }

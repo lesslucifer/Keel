@@ -5,7 +5,7 @@
 // (O_EXCL, its holder's pid inside) keeps two starts apart; it is stale when its pid is dead.
 
 import { execFileSync } from 'node:child_process';
-import { closeSync, openSync, readFileSync, renameSync, rmSync, writeSync, writeFileSync } from 'node:fs';
+import { linkSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 /** Where the host listens: a unix socket (the app, the probe) or loopback TCP (keel check's tests). */
 export type Endpoint = { socket: string } | { port: number };
@@ -29,16 +29,33 @@ export interface RunFile {
 /** A process's start time as ps prints it (LC_ALL=C), or null when no such process lives. */
 export type StartOf = (pid: number) => string | null;
 
-export const psStart: StartOf = (pid) => {
-  if (!Number.isInteger(pid) || pid <= 0) return null;
-  try {
-    const out = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, timeout: 5000 });
-    const s = out.trim();
-    return s === '' ? null : s;
-  } catch {
-    return null;
-  }
-};
+/**
+ * ps's lstart as one string: its blanks taken to one (ps pads a day of 1-9, "Mon Nov  2"). The one form
+ * every start time takes, from psStart and from the outside finder's listing (W2 review round 1, outside.ts:52).
+ */
+export function lstart(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
+
+/** ps -o lstart= -p <pid>'s output, or '' when it lists none. */
+export type PsLstart = (pid: number) => string;
+
+const psLstart: PsLstart = (pid) => execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, timeout: 5000 });
+
+/** A start-time reader over `run` (ps by default): lstart's form, or null when no such process lives. */
+export function psStartWith(run: PsLstart): StartOf {
+  return (pid) => {
+    if (!Number.isInteger(pid) || pid <= 0) return null;
+    try {
+      const s = lstart(run(pid));
+      return s === '' ? null : s;
+    } catch {
+      return null;
+    }
+  };
+}
+
+export const psStart: StartOf = psStartWith(psLstart);
 
 /** Whether `pid` is alive with start time `started`. */
 export function alive(startOf: StartOf, pid: number, started: string): boolean {
@@ -95,30 +112,42 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
+/** How long a lock that names no pid is taken as a start in flight before it is stale. */
+export const EMPTY_LOCK_MS = 10_000;
+
 /**
- * Take the start lock: create `file` exclusively holding this pid. A lock whose pid is dead is removed
- * and taken; a live one refuses (false).
+ * Take the start lock: `file` appears whole, holding this pid (written to a temp file, then linked to its
+ * name, which fails when the name exists: W2 review round 1, run-file.ts:105). A lock whose pid is dead is
+ * removed and taken; a live one refuses (false). A lock that names no pid (one an older app left between
+ * its create and its write) is a start in flight, refused, until it is EMPTY_LOCK_MS old.
  */
-export function takeLock(file: string, isAlive: (pid: number) => boolean = pidAlive): boolean {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const fd = openSync(file, 'wx', 0o600);
-      writeSync(fd, String(process.pid));
-      closeSync(fd);
-      return true;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+export function takeLock(file: string, isAlive: (pid: number) => boolean = pidAlive, now: () => number = Date.now): boolean {
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, String(process.pid), { mode: 0o600 });
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        linkSync(tmp, file);
+        return true;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      }
+      let text: string;
+      let mtime: number;
+      try {
+        text = readFileSync(file, 'utf8').trim();
+        mtime = statSync(file).mtimeMs;
+      } catch {
+        continue; // gone between the two calls: try again
+      }
+      const holder = /^[1-9][0-9]*$/.test(text) ? Number(text) : null;
+      if (holder !== null ? isAlive(holder) : now() - mtime < EMPTY_LOCK_MS) return false;
+      rmSync(file, { force: true });
     }
-    let holder = NaN;
-    try {
-      holder = Number(readFileSync(file, 'utf8').trim());
-    } catch {
-      // gone between the two calls: try again
-    }
-    if (Number.isInteger(holder) && isAlive(holder)) return false;
-    rmSync(file, { force: true });
+    return false;
+  } finally {
+    rmSync(tmp, { force: true });
   }
-  return false;
 }
 
 /** Release the lock when it still holds this pid. */

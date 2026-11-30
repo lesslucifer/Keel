@@ -13,7 +13,7 @@ import { emptyView } from '../../src/main/reader/view.ts';
 import { tempDir, program, realGit, sh, snapshot, mk, recorder, bounded, within, HANG } from '../support/fs.ts';
 import { noRouter, fakeClaude, onPath, routerApp } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
-import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
+import { pidAlive, psStart, psStartWith, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 
@@ -516,9 +516,13 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   const id = ((await w.call('state.get')) as { ok: true; value: { projects: Array<{ id: string }> } }).value.projects[0]?.id as string;
   const claude = fakeClaude(mk(path.join(w.dir, 'fake-bin')));
   const record = path.join(w.dir, 'record.jsonl');
-  const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
+  // ps is refused in a worker's sandbox: the outside router's start time is ps's own text, day-padded as ps
+  // prints days 1-9, read through the production parsers on both sides (psStartWith, parsePs): review round 1.
+  const RAW = 'Tue Nov  3 12:00:00 2026';
   let outsidePid = 0;
-  const outside = (): string => (outsidePid > 0 && pidAlive(outsidePid) ? `${outsidePid} Mon Nov 30 12:00:00 2026 claude /x/fake-claude.ts` : '');
+  const outsideStart = psStartWith(() => `${RAW}\n`);
+  const startOf: StartOf = (pid) => (!pidAlive(pid) ? null : pid === outsidePid ? outsideStart(pid) : (psStart(pid) ?? ''));
+  const outside = (): string => (outsidePid > 0 && pidAlive(outsidePid) ? `${outsidePid} ${RAW} claude /x/fake-claude.ts` : '');
   const asked: string[] = [];
   let yes = false;
   w.parts.router = new RouterApp({
@@ -553,7 +557,7 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   t.after(() => other.kill('SIGKILL'));
   for (let i = 0; i < 100 && !pidAlive(other.pid as number); i++) await new Promise((r) => setTimeout(r, 20));
   outsidePid = other.pid as number;
-  assert.deepEqual((await status()).outside, [{ pid: other.pid, started: 'Mon Nov 30 12:00:00 2026' }]);
+  assert.deepEqual((await status()).outside, [{ pid: other.pid, started: 'Tue Nov 3 12:00:00 2026' }]);
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: false, why: 'a router started outside the app is running: stop it first' } });
   yes = false;
   assert.deepEqual(await w.call('router.stop-outside', { project: id }), { ok: true, value: { done: false, why: 'not confirmed' } });

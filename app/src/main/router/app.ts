@@ -123,7 +123,7 @@ export class RouterApp {
       return this.#p.confirm(`Stop the router started outside the app?`, `${names}. It is ended by TERM, and killed 5 s later if it is still running. Its terminal session ends.`);
     };
     for (const o of found) {
-      const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? 5000, this.#p.ps === undefined ? psStart : startedFrom(this.#p.ps));
+      const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? 5000, this.#startOf());
       if (!r.ok) return notDone(r.why ?? 'it did not stop');
     }
     return DONE;
@@ -135,13 +135,4 @@ export class RouterApp {
     const r = await answerRouter(folder, ans, this.#startOf());
     return r.ok ? DONE : notDone(r.why);
   }
-}
-
-/** A start-time reader from an injected ps listing (tests): the pid's start time while ps lists it. */
-function startedFrom(ps: PsList): StartOf {
-  return (pid) => {
-    const line = ps().split('\n').find((l) => l.trim().startsWith(`${pid} `));
-    const m = line === undefined ? null : /^\s*\d+\s+(\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})/.exec(line);
-    return m === null ? null : (m[1] as string).replace(/\s+/g, ' ');
-  };
 }

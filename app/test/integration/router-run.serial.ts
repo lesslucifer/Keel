@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { routerArgs, routerFiles, routerFolder, APP_PROMPT } from '../../src/main/router/args.ts';
 import { answerRouter, request, routerStatus, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
 import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
-import { pidAlive, psStart, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
+import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { tempDir, mk, realGit } from '../support/fs.ts';
 import { fakeClaude, fakeRecord, onPath, routerApp, routerProject, routerState } from '../support/router.ts';
 
@@ -260,8 +260,9 @@ test('an outside router is found by ps and lsof and stopped only through the con
   const outside = spawn(w.claude, [], { cwd: path.join(w.checkout, 'scripts'), env: { PATH: '/usr/bin:/bin', FAKE_CLAUDE_MODE: 'stubborn' }, stdio: ['pipe', 'ignore', 'ignore'] });
   t.after(() => outside.kill('SIGKILL'));
   await until('the outside fake', () => startOf(outside.pid as number) !== null);
-  const STARTED = 'Mon Nov 30 12:00:00 2026';
-  const outsideStart: StartOf = (pid) => (pidAlive(pid) ? STARTED : null);
+  // ps's own text, day-padded as it prints days 1-9, through the production parsers (review round 1).
+  const STARTED = 'Tue Nov  3 12:00:00 2026';
+  const outsideStart: StartOf = psStartWith((pid) => (pidAlive(pid) ? `${STARTED}\n` : ''));
   // The ps listing as ps would print it for the processes this test knows (ps is refused here); lsof is real.
   const ps = (): string => [run.claudePid, outside.pid as number, process.pid]
     .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude /x/fake-claude.ts`).join('\n');

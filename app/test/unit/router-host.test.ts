@@ -2,12 +2,12 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { APP_PROMPT, projectKey, routerArgs, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
-import { dropLock, liveRun, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
-import { findOutside, isClaude, parseLsofCwd, parsePs } from '../../src/main/router/outside.ts';
+import { dropLock, liveRun, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
+import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
 
 test('the fixed argument list, and -n only for a name of the item grammar', () => {
@@ -138,4 +138,27 @@ test('the Router card\'s states: words, badge and buttons; a router outside the 
     assert.equal(c.line, 'A router started outside the app is running, since Mon Nov 30 08:00:00 2026, pid 7.');
   }
   assert.match(routerCard({ state: 'not-running', outside: [...out, { pid: 8, started: 'x' }] }, false).line, /\(and 1 more\)/);
+});
+
+// W2 review round 1 (outside.ts:52, app.ts:126): ps pads a day of 1-9 with a second blank ("Mon Nov  2");
+// the start time the finder lists and the one the real psStart reads must be the same string, or Stop the
+// outside router never matches. Both go through the production parsers here, psStart through its ps runner.
+test('review round 1: a day-padded lstart reads the same through parsePs and the real psStart, and stopOutside takes it', async () => {
+  const raw = 'Mon Nov  2 09:00:00 2026';
+  const listed = parsePs(`  4242 ${raw} claude -n outside\n`)[0]?.started as string;
+  const startOf = psStartWith((pid) => (pid === 4242 ? `${raw}\n` : ''));
+  assert.equal(startOf(4242), listed);
+  // Its start time matches, so the confirm is asked (refused here: nothing is signalled).
+  let asked = 0;
+  const r = await stopOutside(4242, listed, async () => (asked++, false), 10, startOf);
+  assert.deepEqual([r, asked], [{ ok: false, why: 'not confirmed' }, 1]);
+});
+
+// W2 review round 1 (run-file.ts:105): a lock read in the window between its create and its pid write is
+// empty; that is a live start, never a stale lock to delete.
+test('review round 1: an empty start lock (its holder between create and write) is refused and kept', (t) => {
+  const lock = path.join(tempDir(t, 'lock-window'), 'start.lock');
+  writeFileSync(lock, '');
+  assert.equal(takeLock(lock, () => false), false);
+  assert.equal(readFileSync(lock, 'utf8'), '', 'the live start\'s lock is still there');
 });
