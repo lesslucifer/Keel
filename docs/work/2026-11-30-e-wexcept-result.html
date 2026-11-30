@@ -32,7 +32,7 @@
 
 <h2 id="example">Example (the tests)</h2>
 <ol data-c="example">
-  <li>The list holds app-e2e and app-install. A worker starts in an app folder: it is given both, by exact call.</li>
+  <li>The list holds app-e2e. A worker starts in an app folder: it is given it, by exact call.</li>
   <li>It runs the app-e2e call from its folder: the test runs in the box, one log line is written.</li>
   <li>From another folder, the main checkout, or with an id it was not given: refused.</li>
   <li>An entry is added to main; the worker is stopped and resumed: it now has three.</li>
@@ -41,9 +41,9 @@
 <h2 id="diff">Differences from the plan</h2>
 <ul data-c="diff">
   <li>The decision is DEC-88, on its own page (main had taken DEC-86 and DEC-87).</li>
-  <li>The install's box lets out any outbound host: the box cannot filter by host name.</li>
-  <li>A refused pnpm install shows no reason of its own; the worker's prompt names the rule.</li>
+    <li>A refused pnpm install shows no reason of its own; the worker's prompt names the rule.</li>
   <li>After the independent review: an exception runs only while the app's manifests, lockfile, pnpm config and test scripts match main's; the install runs no script; the box reads no credential file and cannot reach the browser opener, keychain or clipboard.</li>
+  <li>After the second review: no install exception (its file check could be raced), so installs are yours; the test runs without pnpm; each run gets its own temp folder; the box cannot reach the network proxies or other programs' sockets.</li>
   <li>The two skill copies under .claude/skills are yours to copy in before your commit: the worker cannot write there.</li>
 </ul>
 
@@ -51,7 +51,8 @@
 <ul data-c="left">
   <li>The live run: your three commands in the probe clone, then a worker judges the evidence.</li>
   <li>If Electron cannot start in Keel's box, the test's entry falls back to no box (a list edit, your commit).</li>
-  <li>After the merge, the router resumes E-APPSIGN.W5's worker.</li>
+  <li>After the merge, you reinstall E-APPSIGN.W5's app; then the router resumes its worker.</li>
+  <li>Open: the box still allows most system services and ports opened during a run (R72).</li>
 </ul>
 
   </main>

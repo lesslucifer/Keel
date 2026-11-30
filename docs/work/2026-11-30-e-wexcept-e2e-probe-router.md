@@ -23,14 +23,14 @@ A2. When it comes: `scripts/router-worker.sh stop probe-a`. Expect `STOPPED name
     3 fails at Electron's start (`bootstrap_check_in` … `Permission denied (1100)`); 4 runs with no `Recreating` and
     no reinstall; 5 the same entry count as before.
 
-## B · Worker B, a plain worker (app-e2e and app-install granted)
+## B · Worker B, a plain worker (app-e2e granted)
 B1. `scripts/router-worker.sh spawn probe-b /Users/nguyenvanluong/Documents/proj/misc/Keel-probe-E-PROBE-app .router/briefs/probe-b.md haiku`
     Expect: `RUNNING name=probe-b …`. Then Glob `.router/runs/probe-b-*-spawn/exceptions` and Read it.
-    Expect: `app-e2e app-install`. Then end your turn and wait for probe-b's report.
+    Expect: `app-e2e`. Then end your turn and wait for probe-b's report.
 B2. When it comes: `scripts/router-worker.sh stop probe-b`. Expect `STOPPED name=probe-b …`.
     Then Glob `.router/runs/probe-b-*-spawn/exceptions.log` and Read it. Expect one line `… worker=probe-b id=app-e2e exit=0`.
-    The judge reads PROBE-B.txt against: 1 `app-e2e app-install`, the wrapper's path, `false`; 2 the e2e's named
-    steps, all passed, exit 0, with no permission prompt (the evidence's timestamps show a wait); 3 still sandboxed
+    The judge reads PROBE-B.txt against: 1 `app-e2e`, the wrapper's path, `false`; 2 the e2e's named
+    steps, all passed, exit 0, with no permission prompt (the evidence's timestamps show a wait), inside the round-2 box (unix sockets under the worktree and the run's temp dir only, the proxy ports denied: a failure naming a socket or a connect is that box's finding); 3 still sandboxed
     (fails; no signed package); 4 fails at Electron's start as in A3; 5 refused (`not granted` or `not on the list`);
     6 the same entry count.
 

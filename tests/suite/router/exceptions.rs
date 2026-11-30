@@ -69,6 +69,8 @@ impl Launcher {
         }
         std::fs::write(self.main.join(".router/sandbox-exec"), format!("{}\n", sbx.display())).unwrap();
         std::fs::write(self.main.join(".router/except-path"), format!("{}:/usr/bin:/bin\n", bin.display())).unwrap();
+        std::fs::create_dir_all(self.state.join("utmp")).unwrap();
+        std::fs::write(self.main.join(".router/except-tmp"), format!("{}\n", self.state.join("utmp").display())).unwrap();
     }
 }
 
@@ -137,17 +139,24 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
         "(allow ipc-posix* iokit-open iokit-get-properties user-preference-read)\n",
         "(allow network* (local ip \"localhost:*\"))\n",
         "(allow network* (remote ip \"localhost:*\"))\n",
-        "(allow network* (remote unix-socket))\n",
+        "(allow network* (local unix-socket (subpath \"/w t\")) (local unix-socket (subpath \"/tmp/x\")) (remote unix-socket (subpath \"/w t\")) (remote unix-socket (subpath \"/tmp/x\")))\n",
         "(allow file-write* (subpath \"/w t\") (subpath \"/tmp/x\") (subpath \"/ph\") (literal \"/dev/null\") (literal \"/dev/ptmx\") (regex #\"^/dev/ttys[0-9]+$\") (literal \"/dev/tty\"))\n",
         "(deny file-write* (literal \"/w t/.git\") (subpath \"/w t/.claude\"))\n",
-        "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (literal \"/h/.netrc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\"))\n",
+        "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (subpath \"/h/.kube\") (literal \"/h/.netrc\") (literal \"/h/.git-credentials\") (literal \"/h/.gitconfig\") (literal \"/h/.npmrc\") (literal \"/h/.pypirc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\") (subpath \"/h/Library/Application Support\"))\n",
         "(deny mach-lookup (global-name \"com.apple.coreservices.launchservicesd\") (global-name-regex #\"^com\\.apple\\.lsd\\.\") (global-name \"com.apple.coreservices.appleevents\") (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name-regex #\"^com\\.apple\\.(security|secd|trustd)\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.pboard\"))\n",
     );
     assert_eq!(profile("keel", "/ph"), (true, keel.to_string()));
     let net = profile("keel-net", "/ph");
     assert!(net.0, "{}", net.1);
     let extra: Vec<&str> = net.1.lines().filter(|x| !keel.lines().any(|k| k == *x)).collect();
-    assert_eq!(extra, ["(allow network-outbound)"]);
+    assert_eq!(extra, ["(allow network-outbound (remote ip \"*:*\"))"]);
+    // review round 2 (H3): the loopback ports listening at the run's start - the filtering proxies - are denied, last
+    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "keel", "/w t", "/tmp/x", "/ph", "52963", "7000"]).env("HOME", "/h").output().unwrap();
+    assert!(o.status.success());
+    let ported = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(ported, format!("{keel}(deny network-outbound (remote ip \"localhost:52963\") (remote ip \"localhost:7000\"))\n"));
+    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "keel", "/w t", "/tmp/x", "/ph", "1)(allow default"]).output().unwrap();
+    assert!(!o.status.success(), "a port that is not a number reached the profile");
     let nohome = profile("keel", "");
     assert!(nohome.0 && !nohome.1.contains("(subpath \"\")"), "{}", nohome.1);
     assert!(!profile("none", "/ph").0, "box none has no profile");
@@ -258,7 +267,8 @@ fn every_worker_skips_pnpms_pre_run_install_and_a_hoisted_install_denies_the_ins
         }
     }
     assert!(nm.join(".modules.yaml").exists(), "the launcher touched the warm install");
-    assert!(h.last().unwrap().contains("app-install"), "the prompt does not name the pnpm rule's exception");
+    assert!(h.last().unwrap().contains("a missing install is the owner's"), "the prompt does not send an install to the owner");
+    assert!(!h.last().unwrap().contains("app-install"), "the prompt names the dropped app-install exception");
 }
 
 /// Integration: the wrapper runs a granted entry from its worker's own app worktree - in the entry's dir, in a fixed
@@ -288,11 +298,19 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
         assert!(!rec.contains(leak), "the caller's {leak} reached the command: {rec}");
     }
     assert!(!l.state.join("evil-ran").exists(), "the caller's PATH chose pnpm");
-    let utmp = String::from_utf8(common::cmd("getconf").arg("DARWIN_USER_TEMP_DIR").output().unwrap().stdout).unwrap();
-    let utmp = std::fs::canonicalize(utmp.trim()).unwrap();
-    assert!(rec.contains(&format!("TMPDIR={}/", utmp.display())), "TMPDIR is not the user temp dir: {rec}");
+    // review round 2 (B1): TMPDIR is a private, owner-only dir made for the run under the user temp folder (here the
+    // seam's), the only temp the box writes; it is removed after a run that exits 0
+    let utmp = std::fs::canonicalize(l.state.join("utmp")).unwrap();
+    let t = rec.lines().find_map(|x| x.strip_prefix("TMPDIR=")).unwrap_or_else(|| panic!("no TMPDIR: {rec}")).trim_end_matches('/').to_string();
+    assert!(t.starts_with(&format!("{}/keel-ex.", utmp.display())), "TMPDIR is not a private dir of the run: {t}");
+    assert!(!Path::new(&t).exists(), "the private temp dir outlived a run that exited 0");
     let prof = std::fs::read_to_string(l.state.join("profile")).unwrap();
     assert!(prof.contains("(deny default)") && prof.contains(&format!("(subpath \"{}\")", l.wt.display())), "{prof}");
+    assert!(
+        prof.contains(&format!("(subpath \"{t}\")")) && !prof.contains(&format!("(subpath \"{}\")", utmp.display())),
+        "the box writes more than the run's temp dir: {prof}"
+    );
+    assert!(!prof.contains("(remote unix-socket)"), "unix sockets anywhere: {prof}");
     let log = std::fs::read_to_string(rd.join("exceptions.log")).unwrap();
     assert_eq!(log.lines().count(), 1, "{log}");
     assert!(log.contains("worker=a id=app-e2e exit=0"), "{log}");
@@ -303,6 +321,9 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
         common::cmd("sh").arg(l.wrapper()).arg("app-e2e").current_dir(&l.wt).env("KEEL_EXCEPT_TOKEN", &tok).env("HOME", l.state.join("home")).output().unwrap();
     assert_eq!(o.status.code(), Some(3), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(std::fs::read_to_string(rd.join("exceptions.log")).unwrap().contains("worker=a id=app-e2e exit=3"));
+    let kept = String::from_utf8_lossy(&o.stderr).split("temp dir is kept: ").nth(1).map(|x| x.trim().to_string()).unwrap_or_default();
+    let meta = std::fs::metadata(&kept).unwrap_or_else(|e| panic!("a failed run's temp dir is not kept ({kept}): {e}"));
+    assert_eq!(std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o777, 0o700, "the run's temp dir is not owner-only");
     std::fs::remove_file(l.state.join("pnpm-exit")).unwrap();
 
     let outside = tempfile::tempdir().unwrap();
@@ -322,7 +343,7 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
     assert!(!ok && out.contains("no app install"), "{out}");
     let (ok, out) = l.except_as(&l.wt, &["app-install"], &tok);
     assert!(ok, "the install runs without an install: {out}");
-    assert!(std::fs::read_to_string(l.state.join("profile")).unwrap().contains("(allow network-outbound)"));
+    assert!(std::fs::read_to_string(l.state.join("profile")).unwrap().contains("(allow network-outbound (remote ip \"*:*\"))"));
     let link = std::fs::read_to_string(l.wt.join(".git")).unwrap();
     std::fs::write(l.wt.join(".git"), "gitdir: /elsewhere\n").unwrap();
     let (ok, out) = l.except_as(&l.wt, &["app-install"], &tok);
@@ -393,13 +414,35 @@ fn a_pinned_file_that_differs_from_head_refuses_and_the_committed_list_pins_its_
     let row = |id: &str| {
         out.lines().find(|r| r.starts_with(&format!("{id}\t"))).unwrap_or_else(|| panic!("no {id}: {out}")).split('\t').map(String::from).collect::<Vec<_>>()
     };
-    let install = row("app-install");
-    assert!(install[4].contains("--ignore-scripts"), "app-install runs the root project's scripts: {install:?}");
-    for f in ["app/package.json", "app/pnpm-lock.yaml", "app/.npmrc", "app/pnpm-workspace.yaml", "app/.pnpmfile.cjs", ".npmrc"] {
-        assert!(install[5].split(' ').any(|p| p == f), "app-install does not pin {f}");
-    }
+    // review round 2 (B2): no install exception, and app-e2e runs its steps directly - no pnpm reads the worker's
+    // package.json, .npmrc or pnpmfile after any check
+    assert!(!out.lines().any(|r| r.starts_with("app-install\t")), "the list still holds app-install: {out}");
     let e2e = row("app-e2e");
-    for f in ["app/package.json", "app/playwright.config.ts", "app/e2e/build.ts", "app/e2e/build-bundles.ts", "app/.pnpmfile.cjs"] {
-        assert!(e2e[5].split(' ').any(|p| p == f), "app-e2e does not pin {f}");
-    }
+    assert_eq!(e2e[2], "keel", "{e2e:?}");
+    assert!(
+        !e2e[4].split(|c: char| !c.is_ascii_alphanumeric() && c != '-').any(|w| w == "pnpm" || w == "npm" || w == "npx"),
+        "app-e2e runs through a package manager: {e2e:?}"
+    );
+    let pj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join("app/package.json")).unwrap()).unwrap();
+    assert_eq!(pj["scripts"]["e2e"], "pnpm build:e2e && playwright test", "package.json's e2e changed: write app-e2e's command again");
+    assert_eq!(pj["scripts"]["build:e2e"], "node e2e/build-bundles.ts", "package.json's build:e2e changed: write app-e2e's command again");
+}
+
+/// Review round 2 (H3): every TCP port listening at the run's start - Claude Code's filtering proxies, other sessions'
+/// servers - is denied to the box, after the loopback allow.
+#[test]
+fn the_box_cannot_reach_a_loopback_port_listening_at_its_start() {
+    let l = launcher();
+    l.except_shims();
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    l.commit_list(E2E);
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    let proxy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = proxy.local_addr().unwrap().port();
+    let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &l.token("a"));
+    assert!(ok, "{out}");
+    let prof = std::fs::read_to_string(l.state.join("profile")).unwrap();
+    let last = prof.lines().last().unwrap_or_default();
+    assert!(last.starts_with("(deny network-outbound") && last.contains(&format!("(remote ip \"localhost:{port}\")")), "port {port} is reachable: {prof}");
 }
