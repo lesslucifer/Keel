@@ -6,7 +6,8 @@
 // so a drift in the router scripts or the reader fails in keel check before the slow test runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ViewReader } from '../../src/main/reader/view.ts';
@@ -156,6 +157,23 @@ test('the applist world seals the app\'s HOME and git config, and its login shel
   assert.equal(login.source, 'login-shell', login.reason ?? '');
   const chosen = await toolState('git', { version: 1, tools: {} }, login.entries, [w.project]);
   assert.equal(chosen.path, path.join(path.dirname(git), 'git'));
+});
+
+// The E-APPLIST walk's "keel was not found" (applist.e2e.spec.ts:151, red on main since E-WEXCEPT.W4): the
+// sealed PATH held git's folder only. Now appEnv's PATH and the login shell both hold a real keel.
+test('the applist world puts a real, executable keel on the app\'s PATH and in its login shell, beside git', async (t) => {
+  const w = makeWorld('e2e-keel');
+  t.after(() => w.close());
+  const env = w.appEnv(SILENCE_MS, { HOME: '/Users/someone', PATH: '/usr/bin' });
+  const dirs = (env.PATH ?? '').split(':');
+  const found = dirs.map((d) => path.join(d, 'keel')).find((f) => existsSync(f) && (statSync(f).mode & 0o111) !== 0);
+  assert.ok(found !== undefined, `no executable keel on ${env.PATH}`);
+  assert.match(execFileSync(found, ['--version'], { encoding: 'utf8' }), /keel/);
+  const login = await readLoginPath({ source: env });
+  assert.equal(login.source, 'login-shell', login.reason ?? '');
+  const chosen = await toolState('keel', { version: 1, tools: {} }, login.entries, [w.project]);
+  assert.equal(chosen.problem, null, chosen.problem ?? '');
+  assert.equal(chosen.path, found);
 });
 
 // E-APPLIVE.W3: the items world app/e2e/items.e2e.spec.ts walks, built and read as the app reads it (the real
