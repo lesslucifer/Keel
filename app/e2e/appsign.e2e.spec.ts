@@ -11,13 +11,14 @@
 // Run by hand: cd app && pnpm e2e (never in keel check, DEC-73); test/integration/sign-world.test.ts walks
 // the same world through the main part in keel check.
 
-import { test, expect, _electron as electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ROOT } from './build.ts';
+import { appArgs, launchApp } from './launch.ts';
 import { sinkLines } from './world.ts';
 import { makeSignWorld, PROMPT, EPIC_BRANCH, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, type SignWorld } from './sign-world.ts';
 import { SECOND_LAUNCH, SECOND_LAUNCH_SHOWN } from '../src/main/instance.ts';
@@ -102,7 +103,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
   };
   try {
     await step('1. Launch on a temp app folder; keel and git chosen; the project added; Waits on you: the task, under Yours', async () => {
-      app = await electron.launch({ args: [APP_ROOT], cwd: APP_ROOT, env: appEnv(w) });
+      app = await launchApp(appEnv(w));
       const watch = (p: Page) => {
         p.on('console', (m) => {
           if (REFUSAL.test(m.text())) refusals.push(`${p.url()}: ${m.text()}`);
@@ -260,7 +261,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
 
     await step('11. A second launch on the same app folder: it quits saying so on stderr, and the running window says so too', async () => {
       const electronPath = createRequire(import.meta.url)('electron') as string;
-      const second = spawn(electronPath, [APP_ROOT], { cwd: APP_ROOT, env: appEnv(w), stdio: ['ignore', 'pipe', 'pipe'] });
+      const second = spawn(electronPath, appArgs(), { cwd: APP_ROOT, env: appEnv(w), stdio: ['ignore', 'pipe', 'pipe'] });
       let stderr = '';
       second.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d));
       second.stdout.resume();
