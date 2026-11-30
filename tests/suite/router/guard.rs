@@ -94,7 +94,8 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
     // worker-only, and these shapes stay refused whether or not settings lists them.
     let mut worker_only: Vec<String> =
         ["cargo test", "cargo build", "keel notes write test", "keel preflight wu HEAD", "keel check"].map(String::from).to_vec();
-    for a in settings()["permissions"]["allow"].as_array().unwrap() {
+    // The Edit lines (the router's Write targets) are held by settings_allow_exactly_the_guards_write_targets.
+    for a in settings()["permissions"]["allow"].as_array().unwrap().iter().filter(|a| a.as_str().unwrap().starts_with("Bash(")) {
         let a = a.as_str().unwrap().strip_prefix("Bash(").unwrap().strip_suffix(')').unwrap();
         let cmd = match a.strip_suffix(" *") {
             Some(p) if p.ends_with(" stop") || p.ends_with(" resume") || p.ends_with(" status") || p.ends_with(" watchdog start") => format!("{p} n"),
@@ -851,7 +852,8 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/router-worker.sh worktree add *)", "scripts/router-worker.sh worktree add epic/E-X"),
         ("Bash(scripts/router-worker.sh worktree remove *)", "scripts/router-worker.sh worktree remove wu/E-X/w1-a"),
     ];
-    let mut allow: Vec<String> = settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+    let mut allow: Vec<String> =
+        settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).filter(|a| a.starts_with("Bash(")).collect();
     allow.sort();
     let mut want: Vec<String> = examples.iter().map(|(a, _)| a.to_string()).collect();
     want.sort();
@@ -964,4 +966,29 @@ fn the_router_file_reads_stay_off_the_credential_stores() {
     assert!(!hook("router", "Read", f("x/a")), "a plain read");
     assert!(!hook("worker", "Read", f(".ssh/id_ed25519")), "this mode judges the router only");
     assert!(!hook("router", "Write", f(".ssh/x")), "edits stay with router-guard.jq");
+}
+
+/// E-APPLIVE.W2 (owner ruling 2026-11-30, option A): a headless router (claude -p, the app's host) has no
+/// one to answer a permission prompt, so its Writes are allowed in the settings - Edit rules, which cover
+/// Write ("use Edit(docs/**) in place of Write(docs/**)", code.claude.com/docs/en/permissions; a single
+/// leading / is the project's root). Exactly the guard's three Write targets, each line's example admitted
+/// by the guard, and every near miss denied by it.
+#[test]
+fn settings_allow_exactly_the_guards_write_targets() {
+    let allow: Vec<String> =
+        settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).filter(|a| !a.starts_with("Bash(")).collect();
+    let mut sorted = allow.clone();
+    sorted.sort();
+    assert_eq!(
+        sorted,
+        ["Edit(/.router/app/items/*.json)", "Edit(/.router/briefs/*.md)", "Edit(/.router/notify/owner.md)"],
+        "the non-Bash allow lines are exactly the guard's Write targets"
+    );
+    let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": format!("/r/{p}") }));
+    for ok in [".router/app/items/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md"] {
+        assert_eq!(write(ok), None, "the guard refuses {ok}");
+    }
+    for no in [".router/app/items/a/b.json", ".router/app/state.json", ".router/notify/other.md", ".claude/settings.json", "src/main.rs"] {
+        assert!(write(no).is_some(), "the guard admits {no}");
+    }
 }
