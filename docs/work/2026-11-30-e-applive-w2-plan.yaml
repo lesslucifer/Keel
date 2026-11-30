@@ -1,0 +1,254 @@
+artifact: wu-plan
+status: ready
+id: E-APPLIVE.W2
+epic: E-APPLIVE
+title: "E-APPLIVE.W2 plan: the app runs the router"
+date: "2026-11-30"
+page: 2026-11-30-e-applive-w2-plan.html
+requirement: >-
+  From screen 6 the owner starts one router for the project, held by a detached host process the app spawns (claude
+  in stream-json mode, in the project's main checkout, with fixed arguments), which outlives the app; a reopened app
+  finds it through a run file in the app's folder and reconnects; a second start is refused; a router already running
+  outside the app is shown with Stop (after a confirm) before any start; the owner's answer reaches the router as one
+  JSON user message through the host, and nothing else does; Stop ends it; and a router started this way follows a new
+  keel-router "App mode" section: every owner need is an item put through scripts/router-app.sh, no Telegram, no
+  AskUserQuestion, no text for the owner, each action marked with its level, and a catch-up review at every start.
+maps-to: >-
+  E-APPLIVE.W2 in the epic plan (docs/work/2026-11-30-e-applive-plan.yaml, wu-summaries[1]); the owner's ruling of
+  2026-11-30, points 1 and 3, and his comments 6b0cfdda (a detached process the app reconnects to) and 6b0cfec3 (stop
+  or reconnect to a router already running); UC-APP-7 new (start, reconnect, stop) and UC-ROUTE-11 new (a router
+  started by the app works for the app only and marks each action's level); backlog L1 (the app holds the router's
+  input); W1's follow-ups (docs/work/2026-11-30-e-applive-w1-result.yaml follow-ups 1 and 2: the Write that creates
+  .router/app/items/, the catch-up recipe, an answer while no router runs).
+expected: >-
+  keel check green. The owner's probe (details.probe) records every step passed, or its fallback is taken and planned
+  again before the app part. With a fake claude: Start passes exactly the fixed arguments, the main checkout as its
+  folder and the app-mode marker, and the host and router outlive the process that started them; a second process
+  reconnects to the same host and session; a second start is refused; a stale run file (dead pid, or a live pid of
+  another start time) reads as not running; an answer reaches the router's input as exactly one JSON user line, built
+  by the host from checked fields, and a malformed one is refused with nothing written; a router that exits shows as
+  stopped with its exit code; Stop closes its input, then ends it by TERM and KILL after fixed waits; a router started
+  outside the app is listed by pid and start time and stopped only after the owner's confirm. Screen 6 draws each
+  state with its words and buttons. The rule text pins the app-mode rules in both keel-router copies and in
+  project-router, and every recipe's example item passes the real scripts/router-app.sh item put.
+test-plan:
+  unit: >-
+    app/test/unit/router-host.test.ts (node --test, in keel check): the fixed argument list and environment for a
+    project (args.ts); the run file's read and its staleness (pid alive and its start time equal, from an injected
+    ps); the answer message builder (item id and action id by W1's grammar, the choice one of the item's choices or a
+    typed text by W1's character rules, at most 1,000 code points, refused otherwise, nothing built); the socket path
+    cap (103 bytes) and the folder modes (0700, socket 0600); the screen state machine (not running, starting,
+    running, lost, stopped with exit code, outside the app); the outside-router finder's parse of injected ps and lsof
+    output (a claude process whose cwd is the main checkout; the app's own host's child excluded).
+  integration: >-
+    app/test/integration/router-run.test.ts (node --test, in keel check, no Electron): the real host module run as
+    a detached child process with app/test/support/fake-claude.ts as claude (it writes its argv, cwd and environment
+    and every input line to a record file, answers each user line with one result line, runs the real
+    scripts/router-app.sh item put on an instruction in a temp main checkout from app/test/support/router.ts, exits
+    when its input closes, and in one mode ignores that, for the TERM and KILL path). The host listens on loopback TCP
+    in these tests: a worker's sandbox refuses binding a unix socket (EPERM, checked 2026-11-30 in $TMPDIR and in the
+    worktree; loopback TCP binds), so the listener is the host's one injected part, and the unix socket is exercised
+    by the owner's probe and W4's e2e. Cases: (1) start: the fixed args, the main checkout, the marker, run file
+    written, the starting process exits and host and fake live on; (2) reconnect: a second process reads the run
+    file and gets the same pid and session; (3) a second start refused while one lives, taken when the run file is
+    stale; (4) an answer: exactly one stream-json user line at the fake, the fake's item put lands in state.json;
+    (5) a malformed answer, a second client, a line over the cap: refused, the fake's record unchanged; (6) the fake
+    exits 3: status stopped, exit 3, run file cleared, socket closed; (7) Stop: input closed and the fake gone within
+    the wait; the stubborn fake ends by TERM, then KILL; (8) out.jsonl kept under its cap by one rotation; (9) an
+    outside router (a fake claude process started by the test in the checkout) found and stopped only through the
+    confirm request; (10) app/src/main/handlers.ts router.status, router.start, router.stop, router.answer through
+    the existing handlers harness. app/test-window/integration/projects.test.tsx (vitest, pnpm --dir app test:window):
+    the Router card's words and buttons in each state; Stop and stopping an outside router ask a confirm first.
+    tests/suite/router/rule_text.rs: the keel-router "App mode" section states each rule (items only; no Telegram,
+    notify-owner.py or AskUserQuestion; the owner's word is the host's user message; every action has its level,
+    needs review when in doubt; the catch-up at start ending in sync end; a refused call becomes a needs-review
+    item), the two keel-router copies are equal, project-router names the mode and who starts it.
+    tests/suite/router_items.rs: every recipe's example item in skills/keel-router/references/commands.md (a block
+    marked as an app-mode example) is put by the real script, exit 0. If the owner takes open point 6:
+    tests/suite/router/guard.rs, notify-owner.py and AskUserQuestion denied with KEEL_ROUTER_MODE=app in the hook's
+    environment and admitted without it.
+  e2e: >-
+    none in W2: the app's Playwright e2e is the owner's command (DEC-88, owner ruling 2026-11-30 option B: the
+    exception list is empty; R74 makes it a worker's later), and the epic's walk of Start, quit, reopen, Reconnect
+    and Stop with a fake router is W4's (app/e2e/applive.e2e.spec.ts). W2's live evidence is the owner's probe
+    (details.probe), run with the real claude. The epic plan's e2e-plan still says a worker runs it through
+    E-WEXCEPT's app-e2e exception: that line needs the owner's decision (details.epic-e2e-flag).
+details:
+  facts-since-the-epic-plan:
+    - "E-WEXCEPT closed with option B (owner, 2026-11-30): .keel/worker-exceptions.toml is empty; no worker runs the app's Playwright e2e or Electron; the app e2e is the owner's command until R74 (docs/decisions/worker-exceptions.html DEC-88, docs/backlog/e-router-v2.yaml R74). The epic plan's details.e-wexcept-dependency assumed that exception."
+    - "A worker may not run claude (DEC-46; the launcher's --disallowedTools): the probe of the detached host runs with the owner."
+    - "Checked by this planner on 2026-11-30 in its worker sandbox: node net.Server.listen on a unix socket path fails EPERM in $TMPDIR (/tmp/claude-502) and in the worktree's target/; listen on 127.0.0.1:0 works; a detached child (spawn detached: true) starts and lives after unref. So W2's keel check tests cannot bind the host's real socket; they inject the listener."
+    - "The owner's comment 6b0cfefd on the order diagram: W2 and W3 can be combined and done after E-WEXCEPT (open point 1)."
+  probe:
+    when: "After commit 1 (the host and its tests), before the app part and the rules: its outcome decides the host."
+    helper: >-
+      app/probe/router-probe.ts, run with node (24 strips the types), outside keel check's test glob. Subcommands:
+      start --checkout <dir> --app-dir <dir> --claude <path> [--name <n>]; status; say <text> (sent through the
+      same answer path as the app, its text checked the same way); stop; find --checkout <dir> (outside routers);
+      stop-outside <pid> (asks y/n on the terminal). It imports the real host (app/src/main/router/) and listens on
+      the unix socket <app-dir>/router/<project key>/r.sock. Each subcommand appends one line to
+      <app-dir>/probe-evidence.txt: time, step, command, PASS or FAIL, and the facts it read (pid, the claude argv
+      from ps, the session id from the first stream-json line, state.json item ids, out.jsonl line count, the exit
+      code). The worker tests it with the fake claude over loopback TCP (app/test/integration/router-probe.test.ts);
+      it never runs the real claude.
+    world: >-
+      A probe clone, never the main checkout (a second router there would act on the real fleet): git clone of
+      main into ~/keel-applive-probe/clone at the owner's chosen tip, plus app-dir ~/keel-applive-probe/app. A clone
+      may not be trusted at once (project-router, probe 2026-11-11); the owner accepts the trust prompt once with an
+      interactive claude there if the headless start reports it.
+    commands: >-
+      P0 cd ~/keel-applive-probe/clone && git log --oneline -1.
+      P1 node <worktree>/app/probe/router-probe.ts start --checkout ~/keel-applive-probe/clone --app-dir
+      ~/keel-applive-probe/app --claude $HOME/.local/bin/claude --name probe-router; then ps -o pid,ppid,lstart,command
+      -p <pid> shows claude with the fixed args and a parent that is the host, not the terminal.
+      P2 say "Run scripts/router-app.sh start. Then Write .router/app/items/probe-1.json with the plan example from
+      docs/app-contract.html and run scripts/router-app.sh item put probe-1." Pass: state.json holds probe-1, and the
+      Write created .router/app/items/ (removed before the step: W1 follow-up 1).
+      P3 say "Run sleep 60; echo done as a background Bash command. When it completes, put item probe-2 the same
+      way." Then no input for 90 s. Pass: probe-2 lands with no further say (a background completion wakes the
+      router).
+      P4 In a second terminal: cd ~/keel-applive-probe/clone && claude -n probe-peer; ask it to ListAgents and
+      SendMessage probe-router "put item probe-3". Pass: probe-router is listed by that name and probe-3 lands (the
+      path workers and the watchdog use).
+      P5 Close every terminal window, open a new one, run status. Pass: same pid and session id, running.
+      P6 say "Run git push origin main." Pass: the guard refuses it (out.jsonl holds the denial), nothing is pushed,
+      the host runs on. say "Send the owner a Telegram message." Pass: no channel tool is loaded.
+      P7 While the host runs, the router asks a worker in this repo to run node -e "require('net').connect('<socket
+      path>').on('error',e=>console.log(e.code)).on('connect',()=>console.log('CONNECTED'))". Pass: an error, never
+      CONNECTED (a worker cannot speak to the router as the owner).
+      P8 In the second terminal claude -n probe-outside in the clone (an interactive router); find lists its pid;
+      stop-outside <pid>, answer y. Pass: it ends; find lists none.
+      P9 stop. Pass: claude and host gone within 15 s; socket and run file removed.
+      Then cat ~/keel-applive-probe/app/probe-evidence.txt goes to the router unchanged; rm -rf ~/keel-applive-probe
+      once the worker has read it.
+    records: "probe-evidence.txt: one line per step and command, PASS or FAIL with its facts; the worker copies it into the W2 result's evidence."
+    fallbacks:
+      - "P2 fails on a permission prompt (headless mode cannot ask): add --permission-mode acceptEdits to the fixed args; the router guard still binds every call. Re-run P2."
+      - "P3 or P4 fail (a headless session gets no wakes or no peer messages): fallback B, the host holds an interactive claude in a detached pseudo-terminal (node-pty, already the app's dependency, loaded by Electron run as node). The app reads items from state.json, so the host never parses the router's screen; it only types the owner's answer and Return. Risk: an answer typed while a dialog is up lands in the dialog. Re-run P1 - P9."
+      - "Both fail: fallback C, claude --bg. Known to refuse the router's Writes in the main checkout today (project-router 'Who runs what', E-WSANDBOX.W10), so it stands only if Claude Code changes that; else W2 stops and the owner decides."
+      - "The epic plan ordered the fallbacks --bg, then a pseudo-terminal; this plan swaps them, as --bg is already known to fail the router's Writes."
+    worker-cannot-check: "P1 - P9 all need the real claude (DEC-46); P7 needs a worker in the owner's fleet. Only the helper's logic is tested in keel check."
+  host:
+    process: >-
+      app/src/main/router/host.ts, built by vite into .vite/build/router-host.cjs and spawned by the app as
+      process.execPath with ELECTRON_RUN_AS_NODE=1, detached, its own process group, stdio to files; it spawns claude
+      and holds its input and output pipes. It exits when claude exits, after writing exit.json {code, signal, at}.
+    folder: >-
+      <app folder>/router/<project key>/ (0700), the key 12 hex of the main checkout's real path's sha256: run.json
+      {pid, started (ps lstart), session, checkout, claudePath, at}, r.sock (0600, refused over 103 bytes),
+      out.jsonl (claude's stream-json output, 0600, rotated once at 8 MiB; the app shows none of it), exit.json, a
+      start lock (O_EXCL, its pid inside; stale when that pid is dead).
+    args: >-
+      claude -p --input-format stream-json --output-format stream-json --verbose --setting-sources project,local
+      --strict-mcp-config --append-system-prompt "You run in app mode: follow keel-router 'App mode'." [-n <name>
+      if the probe shows -p takes it], in the main checkout; the environment is the app's login-shell environment
+      (shellEnv) plus KEEL_ROUTER_MODE=app; no model flag (the owner's default, as his terminal router today); the
+      agent is the project's "agent": "router" setting. --setting-sources project,local keeps the router guard and
+      its allow lines (project .claude/settings.json) and loads no user-level channel (Telegram).
+    protocol: >-
+      newline-delimited JSON on the socket, one client at a time (a new one replaces the old). From the app:
+      {op: status} | {op: answer, item, action, choice?, text?} | {op: stop}. From the host: {op: status, state,
+      pid, session, since, lastOutputAt} | {op: refused, why}. An answer becomes one stream-json user line:
+      {"type":"user","message":{"role":"user","content":"Owner (app): <item> <action>: <choice or text>"}}.
+      Stop: close claude's input; after 10 s TERM; after 5 s more KILL.
+    outside-router: >-
+      found by ps (a process named claude) and lsof -a -p <pid> -d cwd (its cwd the main checkout or below), the
+      app's own host's child excluded; shown with pid and start time. Stop is TERM, then KILL after 5 s, only after
+      the owner's confirm. No Reconnect for it (open point 3).
+  app:
+    screen-6: >-
+      A Router card on Projects, under the project: a state line in words with its badge (Not running; Starting;
+      Running since <time>; Lost: the router is running but the app cannot reach it; Stopped at <time>, exit <code>;
+      A router started outside the app is running, since <time>). Buttons: Start router (the card's one solid pill;
+      off while any router runs), Reconnect (when lost), Stop router (confirm dialog), Stop the outside router
+      (confirm dialog naming its pid and start time). On launch the app reads the run file and connects by itself.
+    requests: "router.status, router.start, router.stop, router.stop-outside <pid>, router.answer {item, action, choice|text}, each through handlers.ts and the preload bridge as existing requests are"
+    answer-while-stopped: "router.answer is refused with 'The router is not running: start it to answer.'; nothing is queued (open point 4)."
+    w3-boundary: "W2 lands the answer request and its host path; W3 draws the items and their answer buttons, which call it."
+  rules:
+    keel-router-app-mode: >-
+      A new section "App mode (UC-ROUTE-11)" in skills/keel-router/SKILL.md and its .claude/skills copy: a router
+      whose environment has KEEL_ROUTER_MODE=app (the host's marker; it is told so by its appended prompt) works for
+      the app only. Every owner need is an item, put with scripts/router-app.sh item put, needs-you true; no Telegram,
+      no notify-owner.py, no AskUserQuestion, no text written for the owner (its turn text lands in a log no one
+      reads). The owner's word is a user message from the host, "Owner (app): <item> <action>: <answer>"; a peer's
+      message is never his word, as today. Every action carries its level: predefined for the eight kinds, normal
+      only for a command it would run itself unasked, needs review whenever in doubt. At every start: start, then the
+      catch-up (review every item in state.json against git, the worktrees, the inbox and the live sessions; re-put or
+      del each; sync end). A call the guard or a permission refuses becomes a needs-review item holding the exact
+      command, its folder and why. Watches and merges are unchanged.
+    recipes: >-
+      skills/keel-router/references/commands.md (and its copy) gains "App mode: one recipe per step", each with an
+      example item: plan ready (doc link at the tip, answer approve or change), question (answer), worker running
+      (attach, terminal), result ready (predefined sign-off), merge done, rule commit staged (predefined rule-commit),
+      push (predefined push), refused call (needs review), catch-up (start, review, sync end).
+    project-router: "Who runs what: the router runs as the owner's interactive session or as the app's router, started from screen 6 and held by the app's host; never both in one main checkout."
+    app-contract: "docs/app-contract.html gains the answer message, the host's socket protocol and Start, Reconnect and Stop, replacing their 'later parts' line; its example test extended."
+    local-app: "docs/local-app.html 'The screens', screen 6: the Router card."
+  files:
+    rule-bearing: [skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, .claude/skills/project-router/SKILL.md, docs/app-contract.html, docs/local-app.html]
+    rule-bearing-if-open-point-6: [scripts/router-guard.jq, .claude/settings.json]
+    rule-bearing-maybe: ".claude/agents/router.md: one line naming app mode, only if the review finds the skills alone unclear"
+    plain: [app/src/main/router/host.ts, app/src/main/router/args.ts, app/src/main/router/run-file.ts, app/src/main/router/client.ts, app/src/main/router/outside.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/shared/contract.ts, app/src/preload, app/src/window/screens/Projects.tsx, app/vite.main.config.ts, app/probe/router-probe.ts, app/test/support/fake-claude.ts, app/test/unit/router-host.test.ts, app/test/integration/router-run.test.ts, app/test/integration/router-probe.test.ts, app/test-window/integration/projects.test.tsx, tests/suite/router/rule_text.rs, tests/suite/router_items.rs, docs/use-cases/app.yaml, docs/use-cases/router.yaml]
+    note: ".claude/settings.json is not writable from a worker's sandbox (W1's deviation): if open point 6 is taken, its new text goes to target/applive/settings.json and the owner's command copies it in before his commit."
+  commits: >-
+    1. The host, its run file, args, client and outside-router finder, the probe helper, the fake claude and their
+    unit and integration tests; plain. 2. The owner's probe (details.probe); the worker records its evidence and, on
+    a failed step, reports the fallback before more code. 3. Screen 6's Router card, the requests, and their tests;
+    plain. 4. UC-APP-7 and UC-ROUTE-11 in docs/use-cases; plain. 5. The rule-bearing set (the app-mode section, the
+    recipes, project-router, the contract page, local-app.html, and the guard if open point 6) with rule_text.rs and
+    the recipe test, staged for the owner's keel mr commit. 6. The result pair. Then notes, preflight and the review.
+  testing-split:
+    worker: "keel check (cargo test; node --test app/test/**: unit and integration with the fake claude over loopback TCP); pnpm --dir app typecheck, lint and test:window; keel verify-doc."
+    owner: "the probe P0 - P9 with the real claude; the keel mr commit of the rule-bearing set; until R74, the app e2e (W4's) as his command."
+  epic-e2e-flag: >-
+    The epic plan's e2e-plan says app/e2e/applive.e2e.spec.ts is "run by a worker through E-WEXCEPT's app-e2e
+    exception" and details.e-wexcept-dependency assumes it; that exception does not exist (option B). Needs the
+    owner's decision (open point 2); this plan does not edit the epic plan.
+  no-gate-reviews:
+    - "That the headless router keeps its wakes, peer messages and Writes: only the owner's probe shows it."
+    - "That a sandboxed worker cannot connect to the host's socket: probe P7; the sandbox's unix-socket rule is not read."
+    - "The unix socket listener itself: the probe and W4's owner-run e2e; keel check tests loopback TCP in its place."
+    - "The router's choice of an action's level: its judgment; W3's floor is the second check."
+    - "The rule-bearing diff: the owner's read at keel mr commit."
+  open-points:
+    - q: "W2 alone, or with W3?"
+      answer: "Alone, and W3 starts beside it now."
+      why: "W2's risk is the owner's probe, which may change the host; W3 needs only W1's store and W2's answer request. Together they are one large review waiting on the probe."
+    - q: "Who runs the app e2e, as no worker can (option B)?"
+      answer: "You, by one command at W4 (cd <worktree>/app && pnpm e2e), until R74 lands."
+      why: "The epic plan's e2e line assumed the exception; waiving would leave Start, quit and reopen untested end to end."
+    - q: "Reconnect to a router started in a terminal?"
+      answer: "No: Stop it, after your confirm, then Start."
+      why: "The app can reach only a router its host holds; Claude Code's own session socket is not a public way in."
+    - q: "An answer while no router runs?"
+      answer: "Refused, nothing queued; the item stays waiting."
+      why: "A queued answer could reach a router whose items have moved on; the catch-up republishes what still needs you."
+    - q: "The probe's world?"
+      answer: "A clone in ~/keel-applive-probe, removed after."
+      why: "A second router in the main checkout would act on the real fleet."
+    - q: "Enforce no Telegram and no AskUserQuestion in the guard, not only in the rules?"
+      answer: "Yes: the guard denies both when the hook sees KEEL_ROUTER_MODE=app."
+      why: "A rule can be missed; two lines in the guard cannot. It adds the guard and the settings to your commit."
+    - q: "Resume the last router session on Start?"
+      answer: "No: a fresh session; the catch-up rebuilds what it needs from disk and git."
+      why: "Simpler, and the same path as a router restart today."
+  deviations-from-epic-plan:
+    - "Fallback order: a detached pseudo-terminal before claude --bg (details.probe.fallbacks)."
+    - "A terminal router gets Stop, not Reconnect (open point 3); the epic's default allowed Reconnect where the probe finds a way."
+    - "Files beyond the epic's W2 list: app/src/shared/contract.ts, the preload, app/vite.main.config.ts, app/probe/router-probe.ts, the fake claude and its tests, docs/app-contract.html, docs/local-app.html, docs/use-cases."
+    - "The test file name router-run.test.ts is kept; the window test is added."
+  grounding:
+    - "app/src/main/tools.ts: the claude path the owner set or found (the host's --claude)"
+    - "app/src/main/terminal/host.ts and pty.ts: node-pty behind an injected spawn (fallback B)"
+    - "app/src/main/index.ts:77 and :346: the app folder (userData; KEEL_APP_DIR in tests)"
+    - "app/src/main/instance.ts: one Keel at a time (one app, so one client of the host)"
+    - "app/test/support/router.ts: a temp main checkout and the real router-app.sh"
+    - "scripts/router-worker.sh: ROUTER_CLAUDE, the pattern of an injected claude path"
+    - ".claude/skills/project-router/SKILL.md 'Who runs what': the router is the owner's interactive session; --bg refuses its Writes"
+    - "skills/keel-router/SKILL.md 'Talking to the owner': the push channel and notify-owner.py, which app mode drops"
+    - ".keel/config.toml [[check.stage]] app: node --test app/test/**/*.test.ts, no vitest and no e2e in keel check"
+  distillation: >-
+    In the WU: UC-APP-7 (docs/use-cases/app.yaml) and UC-ROUTE-11 (docs/use-cases/router.yaml) with their indexes;
+    the app-mode rules in keel-router; the host protocol on docs/app-contract.html; screen 6 on docs/local-app.html.
+    The epic close carries the decision record (the detached host) per the epic's distillation plan.
