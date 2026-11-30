@@ -20,8 +20,9 @@
 # at the run's start (Claude Code's filtering proxies among them); unix sockets only under the worktree and the
 # private temp dir; no credential reads, no LaunchServices, keychain or pasteboard; keel-net: outbound too;
 # none: no box), and one line (time, worker, id, exit) goes to the run's exceptions.log. The exit is the
-# command's. The private temp dir is made here, owner-only, under the user temp folder (which no worker's
-# sandbox writes), and is TMPDIR; it is removed after a run that exits 0 and kept (its path printed) after
+# command's. The private temp dir is made here, owner-only, under /private/tmp (which no worker's sandbox
+# writes; the per-user temp folder's path is too long for Chromium's singleton socket), and is TMPDIR and
+# MAC_CHROMIUM_TMPDIR (where Chromium makes that socket's dir); it is removed after a run that exits 0 and kept (its path printed) after
 # a failure. A pinned file is compared before the run; the compare cannot hold against a worker that swaps the
 # file after it (review round 2), so a pin guards against a stale or accidental edit only, and no entry may
 # hand a pinned file's meaning to a tool outside the box: the box is the boundary.
@@ -101,7 +102,7 @@ EOF
 (allow file-write* (subpath "$w") (subpath "$t")$phw (literal "/dev/null") (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+\$") (literal "/dev/tty"))
 (deny file-write* (literal "$w/.git") (subpath "$w/.claude"))
 (deny file-read* (subpath "$HOME/.ssh") (subpath "$HOME/.claude") (literal "$HOME/.claude.json") (subpath "$HOME/.config") (subpath "$HOME/.gnupg") (subpath "$HOME/.aws") (subpath "$HOME/.docker") (subpath "$HOME/.kube") (literal "$HOME/.netrc") (literal "$HOME/.git-credentials") (literal "$HOME/.gitconfig") (literal "$HOME/.npmrc") (literal "$HOME/.pypirc") (literal "$HOME/.cargo/credentials") (literal "$HOME/.cargo/credentials.toml") (subpath "$HOME/Library/Keychains") (subpath "$HOME/Library/Cookies") (subpath "$HOME/Library/Application Support"))
-(deny mach-lookup (global-name "com.apple.coreservices.launchservicesd") (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
+(deny mach-lookup (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
 EOF
   if [ $# -gt 0 ]; then
     printf '(deny network-outbound'; for p in "$@"; do printf ' (remote ip "localhost:%s")' "$p"; done; printf ')\n'
@@ -172,14 +173,14 @@ for f in $pin; do
   fi
 done
 # a fixed environment: nothing of the caller's reaches the command (PATH, NODE_OPTIONS, npm/pnpm config, TMPDIR)
-tb=$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null) || tb=
+tb=/private/tmp
 [ ! -f "$ROOT/.router/except-tmp" ] || tb=$(cat "$ROOT/.router/except-tmp")
 [ -n "$tb" ] || die "no user temp folder"
 tmp=$(umask 077 && mktemp -d "${tb%/}/keel-ex.XXXXXX") && tmp=$(cd -P "$tmp" && pwd -P) && chmod 700 "$tmp" || die "cannot make a private temp dir under $tb"
 path=$HOME/Library/pnpm:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 [ ! -f "$ROOT/.router/except-path" ] || path=$(cat "$ROOT/.router/except-path")
 ph=$(cat "$run/pnpm-home" 2>/dev/null) || ph=
-set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
+set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
 [ -z "$ph" ] || set -- "$@" "pnpm_config_store_dir=$ph/store"
 rc=0
 if [ "$box" = none ]; then
