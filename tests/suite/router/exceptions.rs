@@ -399,7 +399,7 @@ fn the_wrapper_runs_only_for_the_session_whose_token_is_the_runs() {
 
 /// Review B1 and B2: an entry's pinned files must equal the list's HEAD (or be absent as there), so neither the
 /// app's scripts, its pnpm config nor a pnpmfile a worker edits turn the one listed command into another; and the
-/// committed list installs with no script and pins what each command reads.
+/// test's own list pins what its command reads.
 #[test]
 fn a_pinned_file_that_differs_from_head_refuses_and_the_committed_list_pins_its_commands() {
     let l = launcher();
@@ -423,26 +423,26 @@ fn a_pinned_file_that_differs_from_head_refuses_and_the_committed_list_pins_its_
     std::fs::write(l.wt.join("app/.pnpmfile.cjs"), "require('child_process')\n").unwrap();
     let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &tok);
     assert!(!ok && out.contains("app/.pnpmfile.cjs exists but not at HEAD"), "{out}");
+}
 
+/// Integration (owner ruling 2026-11-30, option B): the committed list holds no entry - app-e2e stays the owner's
+/// command - and the empty list is still valid: the reader takes it with no line, and spawn in an app worktree
+/// grants nothing (no excludedCommands, no KEEL_EXCEPTIONS, an empty run-dir exceptions file).
+#[test]
+fn the_committed_list_is_empty_valid_and_grants_nothing() {
+    let l = launcher();
+    std::fs::create_dir_all(l.wt.join("app")).unwrap();
     let list = std::fs::read_to_string(root().join(".keel/worker-exceptions.toml")).unwrap();
+    assert!(!list.lines().any(|r| r.trim_start().starts_with('[')), "the committed list holds an entry: {list}");
     l.commit_list(&list);
     let (ok, out) = read_list(&l);
+    assert!(ok && out.is_empty(), "the empty list: {out}");
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
-    let row = |id: &str| {
-        out.lines().find(|r| r.starts_with(&format!("{id}\t"))).unwrap_or_else(|| panic!("no {id}: {out}")).split('\t').map(String::from).collect::<Vec<_>>()
-    };
-    // review round 2 (B2): no install exception, and app-e2e runs its steps directly - no pnpm reads the worker's
-    // package.json, .npmrc or pnpmfile after any check
-    assert!(!out.lines().any(|r| r.starts_with("app-install\t")), "the list still holds app-install: {out}");
-    let e2e = row("app-e2e");
-    assert_eq!(e2e[2], "keel", "{e2e:?}");
-    assert!(
-        !e2e[4].split(|c: char| !c.is_ascii_alphanumeric() && c != '-').any(|w| w == "pnpm" || w == "npm" || w == "npx"),
-        "app-e2e runs through a package manager: {e2e:?}"
-    );
-    let pj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join("app/package.json")).unwrap()).unwrap();
-    assert_eq!(pj["scripts"]["e2e"], "pnpm build:e2e && playwright test", "package.json's e2e changed: write app-e2e's command again");
-    assert_eq!(pj["scripts"]["build:e2e"], "node e2e/build-bundles.ts", "package.json's build:e2e changed: write app-e2e's command again");
+    let s = settings_of(&bg_argv(&l.state, "a"));
+    assert!(s["sandbox"].get("excludedCommands").is_none(), "{s}");
+    assert!(s["env"].get("KEEL_EXCEPTIONS").is_none(), "{s}");
+    assert_eq!(std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap(), "\n");
 }
 
 /// Review round 2 (H3): every TCP port listening at the run's start - Claude Code's filtering proxies, other sessions'
