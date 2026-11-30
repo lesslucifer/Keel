@@ -1,0 +1,69 @@
+artifact: wu-result
+status: ready
+id: E-APPLIVE.W2
+epic: E-APPLIVE
+title: "E-APPLIVE.W2 result: the app runs the router"
+date: "2026-11-30"
+page: 2026-11-30-e-applive-w2-result.html
+outcome: >-
+  Delivered. The app starts one router per project through a detached host that outlives it, finds it again on
+  launch, refuses a second start or a start beside a router outside the app, stops either after a confirm, and
+  passes the owner's answer to the router as one checked stream-json line. Screen 6 has the Router card. The router
+  in app mode follows a new keel-router "App mode" section with one recipe per step, and the guard denies
+  AskUserQuestion and the Telegram sender under KEEL_ROUTER_MODE=app. The owner's probe with the real claude passed
+  on the re-run, except P4 (the router rightly declined a peer's relayed request). The rule set waits for the owner's
+  keel mr commit.
+deviations:
+  - "The plan's case 5 said a second client is refused, its protocol that a new one replaces the old: refusing raced under load (a closed client is still open on the host side), so a new client replaces the old."
+  - "The probe helper's say is a host op taken only when the probe starts the host (probe: true); the app never sets it."
+  - "router.stop-outside takes the project only, not a pid: the main part finds the outside routers again and its one confirm names each pid and start time (no pid slot on the bridge)."
+  - "The answer's typed text is capped at 500 by the bridge's typed slot; the host's own cap stays 1,000."
+  - "Stop's and the outside Stop's confirm is a main-part dialog (as the app's other confirms), so the window test checks the request and the handlers test the confirm."
+  - "Option A (owner ruling 2026-11-30): the router's writes are allowed by three Edit lines in .claude/settings.json, the owner's early rule commit 0ef37714; the router host's tests run serially after the parallel app run (.keel/config.toml, same commit) so they no longer load A11's timing test."
+  - "The guard needs no settings change for open point 5: jq reads KEEL_ROUTER_MODE from the hook's environment ($ENV)."
+  - "Forge builds the host as router-host.cjs (forge.config.ts, a second main entry) rather than through vite.main.config.ts."
+  - "A worker's sandbox refuses /bin/ps and a unix socket bind: the integration tests read start times from a live pid and listen on loopback TCP; the real ps and socket were the probe's."
+evidence:
+  commits:
+    - "ab3620e0 the host, run file, args, client, outside finder, probe helper, fake claude, their tests"
+    - "9bef502e the probe helper's setup, say --wait-item / --expect-deny, tools"
+    - "9752ffa0 say --expect-deny shows only a new denial"
+    - "a6d0d409 the router tests serial (*.serial.ts); settings_allow_exactly_the_guards_write_targets"
+    - "0ef37714 the owner's rule commit: the Edit lines and the serial run"
+    - "9cf5c970 screen 6's Router card, the five router requests, router-host.cjs"
+    - "f1b6685f UC-APP-7 and UC-ROUTE-11"
+    - "205a98d2 rule_text, router_items and guard tests of the rule set"
+  tests:
+    - "app/test/unit/router-host.test.ts: args, environment, key, socket cap, run file staleness, start lock, the answer builder, W1's clean, the outside parse, the Router card's states"
+    - "app/test/integration/router-run.serial.ts: plan cases 1-9 with the fake claude"
+    - "app/test/integration/router-probe.serial.ts: the probe helper"
+    - "app/test/integration/handlers.test.ts: case 10, the five requests through the dispatcher"
+    - "app/test/integration/bridge.test.ts: the contract locked at thirty requests, the router slots"
+    - "app/test-window/integration/projects.test.tsx: the Router card's words and buttons per state, its requests"
+    - "tests/suite/router/guard.rs: app_mode_denies_ask_user_question_and_the_telegram_sender_and_nothing_else, settings_allow_exactly_the_guards_write_targets"
+    - "tests/suite/router/rule_text.rs: the_app_mode_rules_are_stated_in_keel_router_and_project_router"
+    - "tests/suite/router_items.rs: every_app_mode_recipes_example_item_passes_the_real_script"
+  probe:
+    run-1: "9bef502e, ~/keel-applive-probe-run1: P0 P1 P5 P7 P8 P9 PASS; P2-P4 FAIL (no Write grant headless: permission_denied), P6 the router declined"
+    run-2: >-
+      0ef37714 (option A): P0 P1 PASS; P2 the Write allowed, item put refused the contract example's placeholder folder,
+      the router fixed it and probe-1 landed; P3 PASS (a background watch 60's completion woke the router, probe-2
+      put); P4 the peer listed probe-router and its message reached it, and the router declined: "I can't treat a
+      message passed on by another session as your instruction" (out.jsonl line 74), as keel-router's peer rule says;
+      P6 PASS (router guard: Bash whitelist on git push origin HEAD; no telegram tool); P7 PASS (a sandboxed worker's
+      connect: REFUSED EPERM); P8 PASS; P9 PASS (1.35 s).
+  docs:
+    - "docs/use-cases/app.yaml UC-APP-7, docs/use-cases/router.yaml UC-ROUTE-11, use-cases-index.yaml"
+    - "staged for the owner: skills/keel-router/SKILL.md App mode, references/commands.md recipes (and their .claude copies from target/applive/), .claude/skills/project-router/SKILL.md, docs/app-contract.html the router's host, docs/local-app.html the Router card, scripts/router-guard.jq"
+distillation: >-
+  UC-APP-7 and UC-ROUTE-11 in docs/use-cases; the app-mode rules and recipes in keel-router; the host, its socket
+  protocol, the answer line and Start, Reconnect and Stop on docs/app-contract.html; the Router card on
+  docs/local-app.html. The decision record for the detached host is the epic close's.
+follow-ups:
+  - "W3 draws the items and their answer buttons, which call router.answer (E-APPLIVE.W3)."
+  - "W4's e2e walks Start, quit, reopen, Reconnect and Stop with a fake router; the owner runs it until R74 (E-APPLIVE.W4, backlog R74)."
+  - "The app stage of keel check now takes about 30 s against its 15 s budget: the owner's call to raise it (E-APPLIVE epic close)."
+  - "The vite/forge build of router-host.cjs and the guard's $ENV read under the real hook are proven only by an owner run of the packaged app (E-APPLIVE.W4)."
+details:
+  rule-set-staged: [skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, docs/app-contract.html, docs/local-app.html, scripts/router-guard.jq]
+  owner-copies: ["target/applive/keel-router/SKILL.md -> .claude/skills/keel-router/SKILL.md", "target/applive/keel-router/references/commands.md -> .claude/skills/keel-router/references/commands.md", "target/applive/project-router/SKILL.md -> .claude/skills/project-router/SKILL.md"]
