@@ -7,6 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ItemKind } from '../../shared/contract.ts';
 import { DOC_ROLES_BATCH, OUTPUT_CAP, type Captured } from '../commands.ts';
+import { hasHidden } from '../../shared/hidden.ts';
 
 export interface TreeEntry {
   mode: string;
@@ -146,7 +147,7 @@ export function parseDocRoles(out: string, asked: readonly string[]): Map<string
 /** The page a role and an id name: beside the data file whose head matches, a plain .html name; the newest by path when several match. */
 export function findPage(heads: ReadonlyArray<{ path: string; head: DataHead }>, role: string, id: string): string | null {
   const matches = heads
-    .filter((h) => h.head.artifact.includes(role) && h.head.id === id && h.head.page !== null && /^[^/\\\0]+\.html$/.test(h.head.page) && !h.head.page.startsWith('.'))
+    .filter((h) => h.head.artifact.includes(role) && h.head.id === id && h.head.page !== null && /^[^/\\\0]+\.html$/.test(h.head.page) && !h.head.page.startsWith('.') && !hasHidden(h.head.page) && !hasHidden(h.path))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const last = matches.at(-1);
   return last === undefined ? null : path.posix.join(path.posix.dirname(last.path), last.head.page as string);

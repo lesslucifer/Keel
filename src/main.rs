@@ -882,8 +882,12 @@ fn run() -> Result<i32, String> {
         ["verify-dod", rest @ ..] => gate::verify_dod(&repo, &load_config(&repo)?, rest),
         ["preflight", rest @ ..] => gate::preflight_cmd(&repo, &load_config(&repo)?, rest),
         ["mr", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
+        // K5: the rule files a `keel mr commit` would judge, by the same committed rules.
+        ["mr", "staged", ..] => mr::run(&repo, &load_config_committed(&repo)?, &args[1..]),
+        // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
+        ["mr", "roster", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
         ["mr", rest @ ..] => mr::run(&repo, &load_config(&repo)?, rest),
-        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
+        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
     }
 }
 

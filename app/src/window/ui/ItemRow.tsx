@@ -1,15 +1,19 @@
 // One item on screen 2 (E-APPLIST.W6): what it is, which work unit or epic, its tip and since when, why
-// it waits, who acts, a line the owner may run himself as text, and its actions: Open (a page, an epic
+// it waits, who acts, a line the owner may run himself as text, and its actions: Read the work unit
+// (a result: screen 3, E-APPSIGN.W2), Open (a page, an epic
 // result, or a question's text shown in place) and Mark sent or Not sent. Every value is React text.
 // An item a click on an alert pointed at carries a badge saying so. Buttons are outline pills: a card
 // of items holds no solid one (mx3a: one at most per card, and here each row is equal).
 import { useState } from 'react';
-import type { Item } from '../../shared/contract.ts';
+import type { Item, Run } from '../../shared/contract.ts';
+import type { Request } from '../bridge.ts';
+import { visible } from '../../shared/hidden.ts';
 import { sinceText, type ActionView } from '../hooks.ts';
 import { Badge } from './Badge.tsx';
 import { Button } from './Button.tsx';
 import { Path } from './Path.tsx';
 import { Row } from './Row.tsx';
+import { RunPanel } from './RunPanel.tsx';
 
 const OPEN_WORDS: Record<Item['kind'], string> = {
   result: 'Open the result',
@@ -28,11 +32,47 @@ function meta(item: Item): string {
   return parts.filter((p): p is string => p !== null && p !== '').join(' · ');
 }
 
-export function ItemRow({ item, action, focused }: { item: Item; action: ActionView; focused: boolean }) {
+/** E-APPSIGN.W3: the item's command button, if it has one: its words and its request. The main part checks and confirms it. */
+export function commandOf(item: Item): { words: string; request: Request } | null {
+  const args = { item: item.id };
+  switch (item.title) {
+    case 'Result to sign':
+      return { words: 'Sign off…', request: { name: 'run.sign', args } };
+    case 'Epic result to sign':
+      return { words: 'Sign off the epic…', request: { name: 'run.sign', args } };
+    case 'Result to merge':
+      return { words: 'Merge…', request: { name: 'run.merge', args } };
+    case 'Epic result to merge':
+      return { words: 'Merge into main…', request: { name: 'run.merge', args } };
+  }
+  if (item.kind === 'task') return { words: 'Merge task…', request: { name: 'run.merge', args } };
+  if (item.kind === 'push' && item.line !== null) return { words: 'Push…', request: { name: 'run.push', args } };
+  return null;
+}
+
+/** The run that belongs under an item: started from it, or on its branch. */
+export function runOf(item: Item, runs: readonly Run[]): Run | null {
+  return runs.find((r) => r.item === item.id || (r.branch !== null && r.branch === item.branch)) ?? null;
+}
+
+export function ItemRow({ item, action, focused, onRead, runs = [] }: { item: Item; action: ActionView; focused: boolean; onRead?: ((id: string) => void) | undefined; runs?: readonly Run[] }) {
   const { busy, run } = action;
+  const command = commandOf(item);
+  const going = runs.some((r) => r.state === 'running');
+  const mine = runOf(item, runs);
   const [shown, setShown] = useState(false);
   const actions = (
     <>
+      {command === null ? null : (
+        <Button disabled={busy || going} onClick={() => void run(command.request)}>
+          {command.words}
+        </Button>
+      )}
+      {item.kind === 'result' && onRead !== undefined ? (
+        <Button kind="plain" disabled={false} onClick={() => onRead(item.id)}>
+          Read the work unit
+        </Button>
+      ) : null}
       {item.open === 'page' || item.open === 'archive' ? (
         <Button disabled={busy} onClick={() => void run({ name: 'item.open', args: { item: item.id } })}>
           {OPEN_WORDS[item.kind]}
@@ -41,6 +81,11 @@ export function ItemRow({ item, action, focused }: { item: Item; action: ActionV
       {item.open === 'text' ? (
         <Button disabled={false} onClick={() => setShown((s) => !s)}>
           {shown ? 'Hide the question' : 'Show the question'}
+        </Button>
+      ) : null}
+      {item.branch !== null ? (
+        <Button disabled={busy} onClick={() => void run({ name: 'terminal.open', args: { item: item.id } })}>
+          Terminal
         </Button>
       ) : null}
       {item.markable && item.group !== 'sent' ? (
@@ -63,18 +108,24 @@ export function ItemRow({ item, action, focused }: { item: Item; action: ActionV
           <Badge tone="set">From your alert</Badge>
         </div>
       ) : null}
-      {info === '' ? null : <span className="text-ui-sm text-ink-secondary">{info}</span>}
-      <span className="text-ink">{item.why}</span>
-      {item.worker === null ? null : <span className="text-ui-sm text-ink-secondary">{`Its worker: ${item.worker}`}</span>}
-      {item.line === null ? null : <Path path={item.line} />}
+      {info === '' ? null : <span className="text-ui-sm text-ink-secondary">{visible(info)}</span>}
+      <span className="text-ink">{visible(item.why)}</span>
+      {item.worker === null ? null : <span className="text-ui-sm text-ink-secondary">{visible(`Its worker: ${item.worker}`)}</span>}
+      {item.line === null ? null : <Path path={visible(item.line)} />}
       {item.open === 'text' && shown ? (
         <ul aria-label="The question" className="m-0 flex flex-col gap-half pl-xl">
           {item.text.map((line, i) => (
             <li key={`${i}:${line}`} className="text-ink">
-              {line}
+              {visible(line)}
             </li>
           ))}
         </ul>
+      ) : null}
+      {mine === null ? null : <RunPanel run={mine} action={action} />}
+      {action.subject === item.id && action.note !== '' ? (
+        <p role="status" className="m-0 font-medium text-ink">
+          {visible(action.note)}
+        </p>
       ) : null}
     </Row>
   );

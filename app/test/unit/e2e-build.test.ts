@@ -23,17 +23,21 @@ test('pnpm build:e2e hands forge.config.ts, with its one Vite plugin (the main p
   assert.equal(forge.match(/new VitePlugin\(/g)?.length, 1);
   assert.match(forge, /\{ entry: \{ main: 'src\/main\/index\.ts' \}, config: 'vite\.main\.config\.ts', target: 'main' \}/);
   assert.match(forge, /\{ entry: \{ preload: 'src\/preload\/index\.ts' \}, config: 'vite\.preload\.config\.ts', target: 'preload' \}/);
-  assert.match(forge, /renderer: \[\{ name: 'main_window', config: 'vite\.renderer\.config\.ts' \}\]/);
+  // E-APPSIGN.W4: the terminal window's preload and page beside them.
+  assert.match(forge, /\{ entry: \{ terminal_preload: 'src\/preload\/terminal\.ts' \}, config: 'vite\.preload\.config\.ts', target: 'preload' \}/);
+  assert.match(forge, /renderer: \[\s*\{ name: 'main_window', config: 'vite\.renderer\.config\.ts' \},\s*\{ name: 'terminal_window', config: 'vite\.terminal\.config\.ts' \},\s*\]/);
 });
 
 test('the outputs it names are the ones the shell reads: package.json main, the preload index.ts loads, the window page under the renderer\'s name', () => {
-  assert.deepEqual([...OUTPUTS], ['.vite/build/main.cjs', '.vite/build/preload.cjs', '.vite/renderer/main_window/index.html']);
+  assert.deepEqual([...OUTPUTS], ['.vite/build/main.cjs', '.vite/build/preload.cjs', '.vite/renderer/main_window/index.html', '.vite/build/terminal_preload.cjs', '.vite/renderer/terminal_window/index.html']);
   assert.ok(Object.isFrozen(OUTPUTS));
   const pkg = JSON.parse(readFileSync(path.join(APP, 'package.json'), 'utf8')) as { main: string };
   assert.equal(pkg.main, OUTPUTS[0]);
   const shell = readFileSync(path.join(APP, 'src', 'main', 'index.ts'), 'utf8');
   assert.match(shell, /path\.join\(__dirname, 'preload\.cjs'\)/);
   assert.match(shell, /path\.join\(__dirname, '\.\.', 'renderer', MAIN_WINDOW_VITE_NAME\)/);
+  assert.match(shell, /path\.join\(__dirname, 'terminal_preload\.cjs'\)/);
+  assert.match(shell, /path\.join\(__dirname, '\.\.', 'renderer', TERMINAL_WINDOW_VITE_NAME\)/);
 });
 
 test('no Vite plugin, or two, is refused by name', () => {
@@ -103,7 +107,7 @@ test('a build runs only the Vite plugin\'s prePackage steps, nested lists whole 
 test('a build whose outputs are not all there fails, naming each one missing', async () => {
   const dir = '/tmp/app';
   const f = fakeForge(new Set([path.join(dir, OUTPUTS[0] as string)]));
-  await assert.rejects(buildBundles(f.config, dir, { exists: f.exists, log: () => undefined }), /the build left no \.vite\/build\/preload\.cjs, \.vite\/renderer\/main_window\/index\.html/);
+  await assert.rejects(buildBundles(f.config, dir, { exists: f.exists, log: () => undefined }), /the build left no \.vite\/build\/preload\.cjs, \.vite\/renderer\/main_window\/index\.html, \.vite\/build\/terminal_preload\.cjs, \.vite\/renderer\/terminal_window\/index\.html/);
 });
 
 test('the task stand-in runs a list in order, or at once when concurrent, runs a returned list as its subtasks, and fails on the first failing step', async () => {

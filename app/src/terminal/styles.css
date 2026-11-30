@@ -1,0 +1,29 @@
+/* The terminal window (E-APPSIGN.W4): xterm.js's own sheet, the page filled, the system's monospace font. */
+@import '@xterm/xterm/css/xterm.css';
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #1e1e1e;
+}
+
+#term {
+  position: absolute;
+  inset: 6px;
+}
+
+#status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  color: #f0f0f0;
+  font: 13px Menlo, Monaco, monospace;
+  white-space: pre-wrap;
+}
+
+#status[hidden] {
+  display: none;
+}

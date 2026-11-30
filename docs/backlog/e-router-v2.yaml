@@ -668,7 +668,7 @@ open:
     taken-by: "unowned: E-GATEFIX or the next router epic; an owner keel mr commit"
   - id: R65
     title: "The router's first real merge and push, checked live"
-    status: "open: after the owner's install of E-ROUTERMERGE"
+    status: "open, in part run: the router merged E-APPSIGN.W5 into its epic (2026-11-30); its push of epic/E-APPSIGN was refused by the pre-push check (R69) and the owner pushed"
     problem: >-
       The launcher's merge, sync and push are proven only by tests and the epic e2e in scratch repositories. No real
       signed WU has been merged and pushed by the router yet, and main's merge and push need a key line in the
@@ -679,6 +679,82 @@ open:
       (DEC-84; R14's key-only flip).
     source: "E-ROUTERMERGE result, follow-ups (the live check)."
     taken-by: "the router, on the next epic's first signed WU"
+  - id: R66
+    title: "A fix found by the owner's live check after a WU's fix-PASS needs his review waiver"
+    status: "open: the owner offered it (E-APPSIGN, 2026-11-29)"
+    problem: >-
+      A WU review allows one fix-PASS. A fix the owner's live check finds after it (or a reviewer's second small fix)
+      has no review form left but the owner's waiver. E-APPSIGN.W5 avoided it only by holding its fix-PASS until
+      after his live check.
+    proposal: >-
+      Let keel accept a fix-PASS for a fix made after the owner's live check, bound like the first (fixes, round,
+      fix_diff_hash), or a second fix-PASS by a reviewer; a case in tests/suite/verify_dod and skill keel-code-review
+      §5 (rule-bearing).
+    source: "E-APPSIGN close (W5 carry-over)."
+    taken-by: "E-GATEFIX or the next router epic"
+  - id: R67
+    title: "keel notes write writes only on HEAD: a commit no longer HEAD cannot get its notes"
+    status: open
+    problem: >-
+      `keel notes write test|doc [--target R]` writes on HEAD only. At the E-ROUTERMERGE close an owner's rule-file
+      commit got a commit on top before its notes, so the owner had to add a walk waiver for seam c8cd6f6a.
+    proposal: >-
+      `keel notes write test|doc --tip <sha>` for a commit on the branch's first-parent line, its range derived as
+      today; and keel-workflow says a rule-file commit's test note is written while it is still HEAD (rule-bearing).
+    source: "E-ROUTERMERGE close; E-APPSIGN close (router carry-over)."
+    taken-by: "the next router epic or E-GATEFIX"
+  - id: R68
+    title: "A worker cannot run a sync merge whose main side changes .claude/"
+    status: open
+    problem: >-
+      The launcher's `sync epic/E-APPSIGN` (2026-11-29) stopped on a src/gate.rs conflict and aborted, as designed,
+      but the worker could not start the conflicted merge itself: main's side changes .claude/ and the sandbox denies
+      writing .claude/skills. The owner had to start the merge by hand for the worker to resolve.
+    proposal: >-
+      The launcher starts the conflicted merge in the worker's worktree and leaves it for the worker (git writes
+      .claude/ as the launcher, outside the sandbox), or writes the .claude/ side itself and hands the rest over; a
+      case in the launcher's sync tests.
+    source: "E-APPSIGN close (router carry-over)."
+    taken-by: "the next router epic"
+  - id: R69
+    title: "The pre-push check of a tip that is not the pushing checkout's HEAD runs on stale packages"
+    status: "open: refused the router's push of epic/E-APPSIGN at b939c18f (2026-11-30)"
+    problem: >-
+      keel's pre-push (src/main.rs check_push) checks a pushed tree that is not the checkout's clean HEAD in a scratch
+      worktree (.git/keel-push-proof) with no check cache; the post-checkout hook clones its app/node_modules from the
+      main checkout. The launcher always pushes from its own checkout, the main one (scripts/router-worker.sh ROOT,
+      remote_git), so an epic whose app packages are newer than main's (node-pty, from E-APPSIGN.W4) fails "check red
+      - app" there, though green in its own worktree. The owner pushed from the epic's worktree instead.
+    proposal: >-
+      Either the launcher's push runs git push from the branch's own worktree (git worktree list), so the cached
+      in-place check applies; or the scratch check installs from the pushed app/pnpm-lock.yaml (frozen, the
+      launcher's seed store) when it differs from the main checkout's. A test with a package only the pushed tip has.
+    source: "E-APPSIGN close (the epic's push, 2026-11-30)."
+    taken-by: "the next router epic"
+  - id: R70
+    title: "A worktree's cloned app/node_modules goes stale when a WU adds packages"
+    status: open
+    problem: >-
+      A worktree's app/node_modules is cloned from the main checkout at worktree add and never refreshed. E-APPSIGN's
+      epic worktree lacked node-pty (added by W4) until a worker ran a frozen install there (2026-11-30); keel check
+      was red on app meanwhile.
+    proposal: >-
+      The launcher's merge (or keel check's app stage) compares the worktree's install with app/pnpm-lock.yaml and runs
+      a frozen install against the seed store when they differ, or says so in one line; same root as R69.
+    source: "E-APPSIGN close (the epic check, 2026-11-30)."
+    taken-by: "the next router epic, with R69"
+  - id: R71
+    title: "Two T1 pages' htmldoc ids are unknown to the htmldoc server"
+    status: open
+    problem: >-
+      docs/decisions/router.html (f47f3b4a5580a25ebfc40bfd) and docs/local-app.html (6afeaa156fe57137d756dc23) answer
+      404 "doc not found" on the htmldoc server, so no snapshot can be taken before an edit and the owner sees no
+      diff for them (seen by two workers, and at the E-APPSIGN close).
+    proposal: >-
+      Mint a new id for each (htmldoc's POST /api/docs), stamp it in the page (a rule-bearing commit), take a
+      snapshot; or register the old ids on the server.
+    source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html)."
+    taken-by: "the owner's next rule-file commit, or the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

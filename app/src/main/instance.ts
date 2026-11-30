@@ -4,6 +4,8 @@
 
 /** The line a launch that loses the lock writes to stderr. */
 export const SECOND_LAUNCH = 'Keel is already running: this launch quits; quit the other first';
+/** W5: the running Keel's window then says so too (App.tsx, from state.get's secondLaunch). */
+export const SECOND_LAUNCH_SHOWN = 'Keel was launched again at';
 
 /** Write the second launch's line through `write` (the shell hands stderr). */
 export function secondLaunch(write: (text: string) => void): void {

@@ -30,15 +30,32 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
  */
 export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}@[0-9a-f]{7,12}$`;
 
-/** An argument slot: one of a fixed list of values, a project id, or an item id. No slot takes a path, a command or free text. */
-export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' };
+/**
+ * An argument slot: one of a fixed list of values, a project id, an item id, a text the owner typed into an
+ * empty box (E-APPSIGN.W3: a commit message, a waiver's reason), or the 12 hex digits of a code keel showed
+ * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog. No slot
+ * takes a path, a command, a commit or a line.
+ */
+export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' };
+
+/** The most characters a typed slot takes (the other slots: SLOT_CAP). */
+export const TYPED_SLOT_CAP = 500;
+
+/** A waiver code's shape: keel's 12 hex digits. */
+export const CODE_SOURCE = '^[0-9a-f]{12}$';
 
 const TOOL_SLOT: Slot = Object.freeze({ kind: 'enum', values: TOOL_NAMES });
 const PROJECT_SLOT: Slot = Object.freeze({ kind: 'project-id' });
 const ITEM_SLOT: Slot = Object.freeze({ kind: 'item-id' });
 const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['yes', 'no']) });
+const TYPED_SLOT: Slot = Object.freeze({ kind: 'typed' });
+const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
+const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark';
+/** The most characters a link slot takes. */
+export const LINK_SLOT_CAP = 2048;
+
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -57,9 +74,42 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'item.open': frozenTable<Slot>({ item: ITEM_SLOT }),
   // W6: mark a plan or a question sent (yes), or back on the list (no).
   'item.mark': frozenTable<Slot>({ item: ITEM_SLOT, sent: SENT_SLOT }),
+  // E-APPSIGN.W2: open an item's page as Open does, with htmldoc's ?diff=latest (What changed).
+  'item.changed': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // W2, screen 3: one work unit read from git and keel (K1) for a result item; runs nothing that writes.
+  'unit.get': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // W2, Code changes: write the unit's base..tip diff as an escaped, script-free page in the app's folder and open it.
+  'unit.changes': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // E-APPSIGN.W3, the owner's commands. Each names an item (and what he typed), never a line: the main part
+  // re-reads every value from git, builds the line, shows it with its folder in a macOS dialog, and runs it
+  // only on his confirm. Sign off… (R1, R3) on a result to sign.
+  'run.sign': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // The waiver steps: the reason he types (--waive-review, a preview that shows keel's code), then the code he typed (--confirm-waiver).
+  'run.waive': frozenTable<Slot>({ item: ITEM_SLOT, reason: TYPED_SLOT }),
+  'run.waive-confirm': frozenTable<Slot>({ item: ITEM_SLOT, reason: TYPED_SLOT, code: CODE_SLOT }),
+  // Accept the waiver the review wrote, with the code he typed (--accept-waiver).
+  'run.accept': frozenTable<Slot>({ item: ITEM_SLOT, code: CODE_SLOT }),
+  // Merge… (R2, R4) on a signed result; Merge task… on a task.
+  'run.merge': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // Push…: main to its upstream.
+  'run.push': frozenTable<Slot>({ item: ITEM_SLOT }),
+  // Commit… (R5): the rule files staged in a work unit's folder (K5), with the message he typed.
+  'run.commit': frozenTable<Slot>({ item: ITEM_SLOT, message: TYPED_SLOT }),
+  // Stop…: asks once, then interrupts the project's run as Ctrl-C would.
+  'run.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  // The runs as they stand: each one's line, folder, words so far and state.
+  'run.get': frozenTable<Slot>({}),
+  // E-APPSIGN.W4, the app's terminal: a window of its own, in the item's folder (git worktree list), the project's
+  // main folder, or the folder of the run that needed input with its checked line typed (never run until Return).
+  // The window names the item or project only; the terminal window alone sends keystrokes, to its own shell.
+  'terminal.open': frozenTable<Slot>({ item: ITEM_SLOT }),
+  'terminal.project': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
+  'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
-export type PushEvent = 'state.changed' | 'waiting.changed';
+export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
 
 /** The push events, each with its payload's shape in words. W7 listed state.changed; W5 adds waiting.changed. */
 export const PUSH_EVENTS: Readonly<Record<PushEvent, 'none'>> = frozenTable({
@@ -67,6 +117,8 @@ export const PUSH_EVENTS: Readonly<Record<PushEvent, 'none'>> = frozenTable({
   'state.changed': 'none',
   // What git or the router says changed, an alert was shown or clicked: the window calls waiting.get again.
   'waiting.changed': 'none',
+  // E-APPSIGN.W3: a run started, said more, or ended: the window calls run.get again.
+  'run.changed': 'none',
 }) as Readonly<Record<PushEvent, 'none'>>;
 
 /** What travels on the push channel. */
@@ -103,6 +155,10 @@ export interface ProjectEntry {
 /** state.get's value. */
 export interface AppState {
   version: string;
+  /** E-APPSIGN.W5, the owner's live check: the build this window runs, its branch and commit as Vite built it ('unknown' when git was not read). */
+  build: string;
+  /** W5: when a second launch last lost the single-instance lock to this Keel (HH:MM, local), or null: the window says so, not only stderr. */
+  secondLaunch: string | null;
   /** W9: the packaged Keel.app (true), or the unpackaged app under pnpm start (false): macOS files their alerts under Keel or Electron. */
   packaged: boolean;
   path: LoginPathState;
@@ -278,4 +334,121 @@ export interface Replies {
   'waiting.get': View;
   'item.open': Change;
   'item.mark': Change;
+  'item.changed': Change;
+  'unit.get': UnitAnswer;
+  'unit.changes': Change;
+  'run.sign': Change;
+  'run.waive': Change;
+  'run.waive-confirm': Change;
+  'run.accept': Change;
+  'run.merge': Change;
+  'run.push': Change;
+  'run.commit': Change;
+  'run.stop': Change;
+  'run.get': Runs;
+  'terminal.open': Change;
+  'terminal.project': Change;
+  'terminal.handoff': Change;
+  'link.open': Change;
 }
+
+// ---- The owner's commands (E-APPSIGN.W3) ----
+
+/** What a run is: a sign-off (with its waiver step), a merge, a task's merge, a push, a rule-file commit. */
+export type RunKind = 'sign' | 'waive' | 'waive-confirm' | 'accept' | 'merge' | 'push' | 'commit';
+
+/** Where a run stands: running; ended by itself with exit 0 or not; stopped by the owner; never started. */
+export type RunState = 'running' | 'done' | 'failed' | 'stopped' | 'not-started';
+
+/** One run, as the window draws it under its item. */
+export interface Run {
+  project: string;
+  /** The item it was started from, as its id was then; and its branch. */
+  item: string;
+  branch: string | null;
+  kind: RunKind;
+  /** The full line the owner confirmed, quoted as a shell would read it, and its folder. */
+  line: string;
+  folder: string;
+  startedAt: string;
+  endedAt: string | null;
+  state: RunState;
+  code: number | null;
+  /** keel's or git's words, as they arrived: the last characters only (run.ts RUN_VIEW_CAP). */
+  output: string;
+  /** Earlier words were left out of `output`. */
+  cut: boolean;
+  /** What the run left, in one sentence: git mid-merge, a run that needs input and its line for a terminal; '' when nothing. */
+  note: string;
+  /** The run needed input a button's run cannot give: its same line is offered in a terminal (E-APPSIGN.W4). */
+  needsInput: boolean;
+}
+
+/** run.get's value: the listed project's run (its newest), if any. */
+export interface Runs {
+  runs: Run[];
+}
+
+// ---- Screen 3, one work unit (E-APPSIGN.W2) ----
+
+/** A gate check's verdict as keel's dod-checks/v1 gives it (K1). */
+export type CheckVerdict = 'green' | 'red' | 'waived' | 'exempt';
+
+/** One gate check, a badge on screen 3: keel's id and name, its verdict, each failure with keel's fix line, its waivers. */
+export interface UnitCheck {
+  id: string;
+  name: string;
+  verdict: CheckVerdict;
+  failures: Array<{ what: string; fix: string }>;
+  waivers: string[];
+}
+
+/** The gate on the unit's tip, as keel judged it (K1), or why it could not be read. */
+export interface UnitGate {
+  verdict: CheckVerdict | null;
+  checks: UnitCheck[];
+  /** Why keel's read gave no checks, or null. */
+  problem: string | null;
+}
+
+/** One commit of the unit: its short id, committer time and subject. */
+export interface UnitCommit {
+  hash: string;
+  at: string;
+  subject: string;
+}
+
+/** A review round: the commits whose subject names that round. */
+export interface UnitRound {
+  n: number;
+  commits: UnitCommit[];
+}
+
+/** One changed path: git's status letter (A, M, D, R, C, T) and the path (a rename: from -> to). */
+export interface UnitFile {
+  status: string;
+  path: string;
+}
+
+/** unit.get's value for a result item. */
+export interface Unit {
+  item: Item;
+  /** The full tip, its base (where it leaves its epic) and the epic branch. */
+  tip: string;
+  base: string;
+  target: string;
+  gate: UnitGate;
+  /** The tip's review note, as the list read it; null with none. */
+  review: Review | null;
+  /** The unit's commits outside any review round, newest first. */
+  history: UnitCommit[];
+  /** Its review rounds, newest first, each folded on the screen. */
+  rounds: UnitRound[];
+  /** The changed docs (under docs/). */
+  docs: UnitFile[];
+  /** How many paths changed in all. */
+  files: number;
+}
+
+/** unit.get's answer: the unit, or why not (an unknown or moved item, git unread). */
+export type UnitAnswer = { found: true; unit: Unit } | { found: false; why: string };

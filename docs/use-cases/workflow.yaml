@@ -70,11 +70,18 @@ areas:
           branch that holds it; no holder, or two epics, is a refusal whose fix line asks for `--target`. The gate never
           guesses `main` for a bare id. Run by hand, `keel verify-dod wu|epic <tip> --no-receipt` runs the same checks
           with the same output and exit code, its last line `no receipt written (--no-receipt)` in place of the
-          receipt's, and writes nothing. `keel verify-dod` and `keel preflight` refuse an argument they do not know, a
-          flag given twice and a flag with no value (exit 1), before anything is read or written.
+          receipt's, and writes nothing. With `--json` beside `--no-receipt` (E-APPSIGN K1) the same run prints one
+          `dod-checks/v1` document on stdout and nothing else: the level, tip, base and target, the overall verdict
+          (`green`, `red` or `exempt`), `receipt: false`, and each check of the level in order (guard D's `0·hooks`
+          first when it fails) with its verdict `green`, `red`, `waived` or `exempt` (the six evidence checks of an
+          exempt diff), its failures each with keel's fix line, and its waivers' text; the verdicts are the text gate's
+          and the exit code is the same; `--json` without `--no-receipt` is refused. `keel verify-dod` and `keel
+          preflight` refuse an argument they do not know, a flag given twice and a flag with no value (exit 1), before
+          anything is read or written.
         failure: >-
           a merge lands with missing, stale or unbound evidence, or under a policy the incoming branch rewrote; a
-          `--no-receipt` run, or a mistyped flag, writes a note.
+          `--no-receipt` or `--json` run, or a mistyped flag, writes a note; the JSON's verdicts differ from the text
+          gate's.
       - id: UC-GATE-3
         title: "the epic gate re-walks every seam"
         expected: >-
@@ -194,8 +201,12 @@ areas:
           are read from `HEAD`'s committed `.keel/config.toml` (UC-GATE-1), by the commit-msg hook and `keel mr commit`
           alike, so widening the folder's tiers lets no new signer sign. `.keel/mr-allowed` is rule-bearing
           whatever `rule_bearing` lists. `keel mr setup --as <id> [--key <path>]` writes the working roster file and
-          prints the commit that lands it; it authorises nothing until committed. Merge commits are skipped. Known gap
-          (DEC-24): the trailer is typed text, and nothing downstream re-checks trailers.
+          prints the commit that lands it; it authorises nothing until committed. Merge commits are skipped. `keel mr
+          staged` (E-APPSIGN K5) reads which staged paths need the trailer: one `rule-files/v1` document on stdout
+          with the folder's staged paths (`staged`, renames as delete and add) and the rule-bearing ones among them
+          (`rule_bearing`), judged by the same committed rules `keel mr commit` reads, never the folder's or the staged
+          config; it takes no argument, refuses any, and writes nothing. Known gap (DEC-24): the trailer is typed text,
+          and nothing downstream re-checks trailers.
   - area: UC-DOC
     title: "documentation"
     use-cases:
