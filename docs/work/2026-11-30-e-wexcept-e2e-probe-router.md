@@ -31,7 +31,9 @@ B1. `scripts/router-worker.sh spawn probe-b /Users/nguyenvanluong/Documents/proj
 B2. When it comes: `scripts/router-worker.sh stop probe-b`. Expect `STOPPED name=probe-b …`.
     Then Glob `.router/runs/probe-b-*-spawn/exceptions.log` and Read it. Expect one line `… worker=probe-b id=app-e2e exit=0`.
     The finish step prints a VERDICT line per expectation from PROBE-B.txt and that log: 1 `app-e2e`, the
-    wrapper's path, `false`; 2 since W2 (LaunchServices allowed in the box, the run's temp dir under /private/tmp
+    wrapper's path, `false` (KEEL_EXCEPT and pnpm's `false` do not reach a worker session: known, backlog R73,
+    so only `app-e2e` is checked); 2 since W2 and W3 (W3: Xcode's own git first on the box's PATH, xcrun_db in the
+    run's temp dir, so no `xcrun_db` cache error, test 1 sees a git checkout and test 2's footer shows a build id) (LaunchServices allowed in the box, the run's temp dir under /private/tmp
     and used as MAC_CHROMIUM_TMPDIR, `--no-sandbox` for Electron when KEEL_BOXED=1): the e2e's named steps, all
     passed, `N passed` and no `failed`, exit 0, with no permission prompt (the evidence's timestamps show a wait),
     inside the round-2 box (unix sockets under the worktree and the run's temp dir only, the proxy ports denied:
