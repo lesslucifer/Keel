@@ -9,7 +9,7 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-WEXCEPT · A worker may run the app's test, through a listed exception</h1>
-      <p>Let a worker run one fixed command outside its sandbox, when the router grants it from a list you approved.</p>
+      <p>Let a worker run one fixed command outside its sandbox, from a list you approved; the worker asks, the router only carries the request.</p>
       <div class="meta">T3 · epic plan, one part · 2026-11-29 · Keel · its data file, 2026-11-29-e-wexcept-plan.yaml, sits beside this page</div>
     </div>
   </header>
@@ -22,20 +22,21 @@
 <table data-c="for-you">
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>A worker needs the app's test</td><td>It fails as the app starts; you run it</td><td>The router grants the app-test exception; the worker runs it</td></tr>
-    <tr><td>A worker needs another command outside the sandbox</td><td>No way at all</td><td>A worker adds it to a list; your usual rule commit approves it</td></tr>
-    <tr><td>The router weighs a grant</td><td>Nothing to decide with</td><td>A checklist: a listed exception that fits the work, it grants alone; the rest comes to you</td></tr>
-    <tr><td>A worker runs a pnpm script in the app folder</td><td>pnpm may delete the app's install</td><td>The install stays; a new package goes through the app-install exception</td></tr>
+    <tr><td>A worker needs the app's test</td><td>It fails as the app starts; you run it</td><td>The app test is on the list; every app worker gets it at start</td></tr>
+    <tr><td>A worker's command is refused</td><td>It asks you to run it</td><td>It judges: a right refusal, it asks you to run it; a wrong one, it asks you to add the command to the list</td></tr>
+    <tr><td>You approve a new entry</td><td>No list exists</td><td>Your rule commit; once on main, workers of that kind get it</td></tr>
+    <tr><td>The router</td><td>Carries the request</td><td>Still only carries it; it decides nothing</td></tr>
+    <tr><td>A worker runs a pnpm script in the app folder</td><td>pnpm may delete the app's install</td><td>The install stays</td></tr>
   </tbody>
 </table>
 
 <h2 id="example">Example: the app-signing worker runs the app's test</h2>
 <ol data-c="example">
-  <li>The router restarts that worker with the app-test exception.</li>
-  <li>The worker runs the one fixed command its brief names.</li>
-  <li>That command leaves the sandbox, into Keel's own tighter box: its folder, temp files and this Mac's local network only.</li>
-  <li>The app starts, the test passes, and one log line records the run.</li>
-  <li>Every other command the worker runs stays in the sandbox.</li>
+  <li>The router restarts that worker, which gets the listed app test.</li>
+  <li>The worker runs the one fixed command.</li>
+  <li>It runs in Keel's own tighter box: its folder, temp files, local network.</li>
+  <li>The test passes; one log line records the run.</li>
+  <li>Every other command stays in the sandbox.</li>
 </ol>
 
 <h2 id="terms">Terms</h2>
@@ -43,7 +44,7 @@
   <tbody>
     <tr><td>Sandbox</td><td>The box a worker's shell runs in: its own folder and a few sites.</td></tr>
     <tr><td>Exception</td><td>One fixed command a worker may run outside the sandbox. Each sits in a committed list.</td></tr>
-    <tr><td>Grant</td><td>The router turning one exception on for one worker, when it starts the worker.</td></tr>
+    <tr><td>Right refusal</td><td>The command needs what you keep: keys, identity, real data, a push. A wrong one blocks the worker's own work.</td></tr>
   </tbody>
 </table>
 
@@ -51,18 +52,18 @@
 <div class="diagram" data-c="flow">
 <pre class="mermaid">
 flowchart LR
-  N["A worker needs a command"] --> L{"On the list?"}
-  L -->|"yes, fits the work"| G["Router grants it at start"]
-  L -->|"no"| A["Worker adds it; you approve the commit"]
-  A --> G
-  G --> R["Runs in Keel's box"]
+  R["A command is refused"] --> J{"Worker: a right refusal?"}
+  J -->|"yes"| U["Asks you to run it"]
+  J -->|"no"| P["Asks you to add it to the list"]
+  P --> C["Your rule commit"]
+  C --> W["Workers of that kind get it at start"]
 </pre>
-<div class="caption">How an exception reaches a worker.</div>
+<div class="caption">How a refused command reaches you. The router carries each request and decides nothing.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Listed exceptions</td><td>The list, with the app test and the app install. A fixed runner the workers cannot edit. The router's grant at a worker's start, and its checklist. pnpm no longer reinstalls the app on a script run. The records and the end-to-end run.</td><td>A worker runs the app's test. You approve only new entries.</td><td>—</td></tr>
+    <tr><td>W1 · Listed exceptions</td><td>The list, with the app test and the app install. A fixed runner the workers cannot edit. Each listed exception given to every worker of its kind at start. The worker's refusal rule. pnpm no longer reinstalls the app on a script run. The records and the end-to-end run.</td><td>A worker runs the app's test; you approve new entries.</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -70,25 +71,27 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Who approves a new exception?</td><td><b>You, once, by your rule commit of the list.</b> Then the router grants it alone. A worker must never widen its own box.</td></tr>
-    <tr><td>2</td><td>How tight is the app test's box?</td><td><b>Keel's own box.</b> If the app cannot start in it, the command runs as you, still one fixed command. You already said yes to the test.</td></tr>
-    <tr><td>3</td><td>Does a granted command skip the per-call reviewer?</td><td><b>Yes.</b> The grant is the review; a refusal would stall a background worker.</td></tr>
+    <tr><td>1</td><td>Who decides an exception?</td><td><b>Your ruling: the worker asks, you approve by your rule commit.</b> The router only carries the request.</td></tr>
+    <tr><td>2</td><td>How tight is the app test's box?</td><td><b>Keel's own box.</b> If the app cannot start in it, the command runs as you, still one fixed command.</td></tr>
+    <tr><td>3</td><td>Does a listed command skip the per-call reviewer?</td><td><b>Yes.</b> Your approval of the entry is the review; a refusal would stall a background worker.</td></tr>
     <tr><td>4</td><td>Is app packaging on the list?</td><td><b>No.</b> It signs with your identity, so it stays your step.</td></tr>
-    <tr><td>5</td><td>How is this epic proven?</td><td><b>In the test clone: your three commands, then a test worker runs the app's test.</b> Or: no steps, a recorded waiver, and the app-signing worker proves it after the merge.</td></tr>
+    <tr><td>5</td><td>How is this epic proven?</td><td><b>In the test clone: your three commands, then a test worker runs the app's test.</b> Or: a recorded waiver; the app-signing worker proves it after the merge.</td></tr>
+    <tr><td>6</td><td>When does a new entry work?</td><td><b>Once it reaches main;</b> no branch can widen a box. Until then you run it if it cannot wait. Or: live at once, with new signature checks.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>A worker with the grant runs the app's test green; one without it fails as the app starts.</li>
-  <li>Any command not granted still runs in the sandbox.</li>
+  <li>A worker runs the app's test green; a reviewer, which gets no exception, fails as the app starts.</li>
+  <li>Any command not listed still runs in the sandbox.</li>
   <li>A pnpm script in the app folder leaves the install in place.</li>
-  <li>The router's skill says what it grants alone and what comes to you.</li>
+  <li>The worker's rule names its two requests; the router only carries them.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
-  <li>GitHub's command line for workers: a later entry, your call.</li>
+  <li>The router weighing a grant.</li>
+  <li>GitHub's command line for workers: a later entry.</li>
   <li>App packaging.</li>
   <li>The sandbox's other limits: sites, ports, files.</li>
   <li>Workers on the other host, which has no such sandbox.</li>
