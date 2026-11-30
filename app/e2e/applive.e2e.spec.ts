@@ -169,9 +169,11 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       hostPid = run?.pid as number;
       claudePid = run?.claudePid as number;
       expect(claudePid).toBe(first.pid);
-      // The banner first: the catch-up holds it for the script's holdMs (6 s), past the reader's debounce.
+      // The banner first: the fake holds its catch-up until the test releases it (the owner's third run: a timed
+      // hold raced the app's file watcher and the banner was never drawn), then sync end clears it.
       await items();
       await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
+      w.releaseCatchUp();
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
       for (const title of [LIVE_TITLES.epic, LIVE_TITLES.ready]) await expect(item(win(), title)).toBeVisible();
       await expect(item(win(), LIVE_TITLES.plan)).toHaveCount(0);
@@ -219,7 +221,8 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       expect(fakeRecord(w.record).filter((r) => 'argv' in r).map((r) => r.pid)).toEqual([claudePid]);
       await expect(item(win(), LIVE_TITLES.plan).getByText('building', { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(item(win(), LIVE_TITLES.result)).toBeVisible({ timeout: 30_000 });
-      await expect(item(win(), LIVE_TITLES.epic).getByRole('group', { name: LIVE_TITLES.result, exact: true })).toBeVisible();
+      // Under the epic: its card is a section named for it (a region), each item a group inside (Items.tsx).
+      await expect(win().getByRole('region', { name: LIVE_TITLES.epic, exact: true }).getByRole('group', { name: LIVE_TITLES.result, exact: true })).toBeVisible();
       await expect(item(win(), LIVE_TITLES.ready)).toHaveCount(0);
     });
 

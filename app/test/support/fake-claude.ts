@@ -8,10 +8,10 @@
 // parent is gone, so it never outlives a failed test.
 // As the real claude -p in stream-json, it prints its init line only after its first input line (W4 review I1).
 // E-APPLIVE.W4, the script mode (FAKE_CLAUDE_SCRIPT=<json file>, a FakeScript): on the app's start signal
-// (START_TEXT, the host's first line) it runs scripts/router-app.sh start <its -n name>, writes each start item as its draft and puts it, waits holdMs
+// (START_TEXT, the host's first line) it runs scripts/router-app.sh start <its -n name>, writes each start item as its draft and puts it, waits holdMs (or, with release, until that file exists)
 // (the catch-up's banner), then sync end; on a user line whose content equals one of the script's `on` lines
 // it dels, then puts, the items that step names. Every other mode is unchanged.
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -54,6 +54,8 @@ export interface FakeScript {
   home: string;
   /** How long the catch-up's mark stays set before sync end. */
   holdMs: number;
+  /** When set, sync end waits for this file instead of holdMs: the test releases the catch-up once it has seen its banner (no race with the app's file watcher). */
+  release?: string;
   start: Array<Record<string, unknown>>;
   on: Array<{ line: string; put?: Array<Record<string, unknown>>; del?: string[] }>;
 }
@@ -82,7 +84,16 @@ const catchUp = (): void => {
   const name = at >= 0 ? (argv[at + 1] ?? 'router-unnamed') : 'router-unnamed';
   routerApp('start', name);
   for (const item of script.start) putItem(item);
-  setTimeout(() => routerApp('sync', 'end'), script.holdMs);
+  if (script.release === undefined) {
+    setTimeout(() => routerApp('sync', 'end'), script.holdMs);
+    return;
+  }
+  const release = script.release;
+  const poll = setInterval(() => {
+    if (!existsSync(release)) return;
+    clearInterval(poll);
+    routerApp('sync', 'end');
+  }, 50);
 };
 
 const rl = createInterface({ input: process.stdin });

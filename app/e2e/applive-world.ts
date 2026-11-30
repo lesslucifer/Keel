@@ -53,6 +53,8 @@ export interface LiveWorld extends ItemsWorld {
   routerFolder: string;
   /** The environment the router needs beyond the app's: the fake's record and script. */
   fakeEnv: Record<string, string>;
+  /** End the fake's catch-up (its sync end waits for this), once the test has seen the banner. */
+  releaseCatchUp(): void;
   /** The router's store's item ids as they stand. */
   storeItems(): string[];
   /** The broken item, broken by hand in state.json (as no script would), with its child; then one more log line (sync end). */
@@ -123,6 +125,7 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
       path: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
       home: w.root,
       holdMs: 6000,
+      release: path.join(w.root, 'release-catch-up'),
       start: [
         bare(IDS.epic, { title: LIVE_TITLES.epic, status: { word: 'planning', tone: 'info' }, badges: [{ text: '1 part', tone: 'neutral' }], tags: ['epic'], text: ['W1 to plan.'] }),
         readyItem(),
@@ -166,6 +169,7 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
       routerName: routerName(w.project),
       routerFolder: folder,
       fakeEnv,
+      releaseCatchUp: () => writeFileSync(path.join(w.root, 'release-catch-up'), ''),
       storeItems: () => Object.keys((JSON.parse(readFileSync(state, 'utf8')) as { items: object }).items).sort(),
       breakItem() {
         const s = JSON.parse(readFileSync(state, 'utf8')) as { items: Record<string, { item: Record<string, unknown> }> };

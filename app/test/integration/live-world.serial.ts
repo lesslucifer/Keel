@@ -105,7 +105,11 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   await until('the start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
   assert.equal(fakeRecord(w.record).find((r) => typeof r.line === 'string')?.line, START_LINE);
   await until('the catch-up\'s start', () => fakeRecord(w.record).some((r) => Array.isArray(r.script) && r.script[0] === 'start'));
+  await until('the catch-up\'s last put', () => fakeRecord(w.record).some((r) => JSON.stringify(r.script) === '["item","put","e-a-probe-child"]'));
   assert.notEqual((await live()).catchingUp, null, 'the banner while it catches up');
+  await wait(300);
+  assert.equal(fakeRecord(w.record).some((r) => JSON.stringify(r.script) === '["sync","end"]'), false, 'the catch-up waits for its release');
+  w.releaseCatchUp();
   await until('the catch-up\'s sync end', () => fakeRecord(w.record).some((r) => JSON.stringify(r.script) === '["sync","end"]'));
   assert.ok(routerState(w.project).run.startsWith(`${w.routerName}.`), 'the store\'s run names the router');
   const caught = await live();
