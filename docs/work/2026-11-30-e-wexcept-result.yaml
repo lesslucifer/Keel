@@ -1,0 +1,37 @@
+artifact: [epic-result, wu-result]
+status: ready
+id: E-WEXCEPT
+title: "E-WEXCEPT · A worker may run the app's test, through a listed sandbox exception: result"
+date: "2026-11-30"
+page: 2026-11-30-e-wexcept-result.html
+outcome: >-
+  Delivered in one part (E-WEXCEPT.W1), the live e2e still owed. Keel commits a list of sandbox exceptions
+  (.keel/worker-exceptions.toml: app-e2e, app-install); spawn and resume give every worker in an app worktree, never a
+  reviewer, each entry's exact wrapper call outside Claude Code's sandbox, read at the router checkout's HEAD and
+  re-read on resume; the wrapper (scripts/router-except.sh) runs it only from that worker's own linked worktree, in
+  Keel's seatbelt box, and logs the run. Every worker's env turns pnpm's pre-run install off, and over a warm hoisted
+  app install the install verbs are denied. The start and resume prompts and the brief skeleton carry the refusal
+  rule; keel-router's Permissions the relay rule.
+wu-rollup:
+  - "E-WEXCEPT.W1: delivered (integration and unit green); the epic e2e in the probe clone is prepared, not yet run."
+deviations:
+  - "The decision is DEC-88 in a new page docs/decisions/worker-exceptions.html, not DEC-86 in router.html: main had taken DEC-86 and DEC-87 (router, 2026-11-30), and router.html was at its 5000-word cap."
+  - "box keel-net (keel plus any outbound host) for app-install: seatbelt cannot filter by host name, so the plan's registry.npmjs.org and github.com became any outbound host."
+  - "The pnpm-install refusal carries no reason of its own (a deny rule has none); the start and resume prompts name the rule and app-install instead."
+  - "The wrapper takes a worker's run as the newest run in its worktree: a reviewer spawned after a worker in the same worktree hides the worker's grants until that worker is resumed."
+  - "The tests live in a new tests/suite/router/exceptions.rs, not launcher.rs; sandbox.rs's env expectation gained the pnpm flag."
+  - "The app's e2e launches Electron with --no-sandbox when KEEL_BOXED=1 (app/e2e/applist.e2e.spec.ts), as the design said; unverified until the probe."
+  - "The .claude/skills copies (keel-router, project-router) are write-denied to the worker's sandbox: their new text is in target/wexcept/ for the owner to copy before his commit."
+evidence:
+  - "Red on the old code: 6 of the 7 new tests failed (the wrapper absent, no grants, no env flag, no rule text); green after: tests/suite/router/exceptions.rs (list reader, box profile, spawn and resume grants, the pnpm rule, the wrapper's runs and refusals) and rule_text.rs the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them."
+  - "cargo test: 582 passed; the 8 red ones all compare the .claude/skills copies, which the owner's copy fixes."
+  - "keel verify-doc and keel lint green on the working tree."
+distillation:
+  - "docs/decisions/worker-exceptions.html DEC-88 new; router.html DEC-37 and DEC-46 point 10 link it; decisions-index.yaml (next-free DEC-89 on this branch)."
+  - "docs/use-cases/router.yaml UC-ROUTE-5 amended, UC-ROUTE-10 new; use-cases-index.yaml."
+  - "skills/keel-router SKILL.md (Permissions: the relay rule) and references/brief-skeleton.md (the refusal rule), and their .claude copies; .claude/skills/project-router (Workers, the rule-file line)."
+  - "docs/architecture.html: the exception wrapper's row; docs/backlog/e-router-v2.yaml R21 noted as a candidate entry."
+follow-ups:
+  - "The epic e2e: the owner's three commands in the probe clone (router relays them; a worker judges the evidence)."
+  - "If the probe shows Electron cannot start in the keel box, the app-e2e entry falls back to box none (a list edit, the owner's commit) and a backlog row for a narrower box (router, at the close)."
+  - "First use after the merge: the router resumes E-APPSIGN.W5's worker, which runs app-install, then app-e2e."

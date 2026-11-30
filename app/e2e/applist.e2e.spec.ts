@@ -39,7 +39,9 @@ function appEnv(w: World): Record<string, string> {
 
 /** Launch the app on the world's app folder; every window's console refusals and page errors are collected. */
 async function launch(w: World, refusals: string[]): Promise<Running> {
-  const app = await electron.launch({ args: [APP_ROOT], cwd: APP_ROOT, env: appEnv(w) });
+  // Inside Keel's exception box (KEEL_BOXED, DEC-88) Chromium's own sandbox cannot nest, so it is off there.
+  const boxed = process.env.KEEL_BOXED === '1' ? ['--no-sandbox'] : [];
+  const app = await electron.launch({ args: [...boxed, APP_ROOT], cwd: APP_ROOT, env: appEnv(w) });
   const watch = (p: Page) => {
     p.on('console', (m) => {
       if (REFUSAL.test(m.text())) refusals.push(`${p.url()}: ${m.text()}`);

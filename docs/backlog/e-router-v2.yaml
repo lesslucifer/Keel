@@ -181,7 +181,8 @@ open:
     problem: >-
       `gh` needs the keychain and `api.github.com`, both outside the sandbox; no worker reads CI today.
     proposal: >-
-      Add a sandbox exclusion with read-only grants when one is next needed.
+      Add a sandbox exclusion with read-only grants when one is next needed. Since E-WEXCEPT (DEC-88) that is a
+      candidate entry of `.keel/worker-exceptions.toml` (one fixed read-only `gh` command per id), the owner's call.
     source: >-
       W8 point 19. Deferred by E-ROUTER3.W8 (owner, 2026-11-11; DEC-46).
     taken-by: "unowned: the next router epic (not yet proposed)"

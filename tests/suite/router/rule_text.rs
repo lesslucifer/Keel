@@ -189,3 +189,35 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
         "project-router"
     );
 }
+
+/// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10): the worker's refusal rule is in the launcher's start and resume prompts
+/// and in the brief skeleton - a right refusal, the owner runs the command; a wrong one, the owner approves a
+/// drafted list entry - keel-router's Permissions has the relay rule and no grant checklist, and DEC-88 and
+/// project-router name the list and the wrapper.
+#[test]
+fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let launcher = read("scripts/router-worker.sh");
+    for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
+        let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
+        for said in ["judge it", "for the owner to run", "drafted exception entry", "for the owner to approve", "in doubt", "$KEEL_EXCEPTIONS"] {
+            assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
+        }
+    }
+    for base in ["skills/keel-router", ".claude/skills/keel-router"] {
+        let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
+        for said in ["judge it", "the owner to run", "drafted exception entry", "id, command, dir, worktrees, box, why, risk", "In doubt"] {
+            assert!(skeleton.contains(said), "{base} brief skeleton lacks {said:?}");
+        }
+        let skill = read(&format!("{base}/SKILL.md"));
+        let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
+        for said in ["exception request", "unchanged", "decides none", "worker-exceptions.toml"] {
+            assert!(perms.contains(said), "{base} Permissions lacks {said:?}");
+        }
+        assert!(!perms.to_lowercase().contains("checklist"), "{base} Permissions still has a grant checklist");
+    }
+    let dec = read("docs/decisions/worker-exceptions.html");
+    assert!(dec.contains("DEC-88") && dec.contains(".keel/worker-exceptions.toml") && dec.contains("scripts/router-except.sh"), "DEC-88");
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    assert!(pr.contains(".keel/worker-exceptions.toml") && pr.contains("scripts/router-except.sh"), "project-router");
+}

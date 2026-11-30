@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use crate::common;
 
 mod e2e;
+mod exceptions;
 mod file_guard;
 mod guard;
 mod launcher;
@@ -164,6 +165,7 @@ fn build_launcher(base: &Path) {
     std::fs::copy(root().join("scripts/router-guard.jq"), main.join("scripts/router-guard.jq")).unwrap();
     std::fs::copy(root().join("scripts/router-file-guard.sh"), main.join("scripts/router-file-guard.sh")).unwrap();
     std::fs::copy(root().join("scripts/router-app.sh"), main.join("scripts/router-app.sh")).unwrap();
+    std::fs::copy(root().join("scripts/router-except.sh"), main.join("scripts/router-except.sh")).unwrap();
     std::fs::write(main.join(".gitignore"), ".router/\n/target/\napp/node_modules\n").unwrap();
     std::fs::create_dir_all(main.join(".claude/agents")).unwrap();
     std::fs::write(main.join(".claude/agents/worker.md"), "---\nname: worker\n---\nworker\n").unwrap();
