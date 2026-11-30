@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pidAlive } from '../../src/main/router/run-file.ts';
-import { mk, realGit } from '../support/fs.ts';
+import { mk, realGit, sh } from '../support/fs.ts';
 import { fakeClaude, fakeRecord, onPath, routerApp, routerProject } from '../support/router.ts';
 
 const PROBE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'probe', 'router-probe.ts');
@@ -33,10 +33,14 @@ test('the probe helper records each step, and its say reaches claude as one user
   for (let i = 0; i < 200 && fakeRecord(record).length === 0; i++) await new Promise((r) => setTimeout(r, 25));
   const argv = (fakeRecord(record)[0] as { argv: string[] }).argv;
   assert.deepEqual(argv.slice(-2), ['-n', 'probe-router']);
-  assert.equal(probe('P2', 'say', 'Run the plan: PUT probe-1').code, 0);
-  for (let i = 0; i < 100 && !readFileSync(path.join(checkout, '.router', 'app', 'state.json'), 'utf8').includes('probe-1'); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(probe('P2', 'say', 'Run the plan: PUT probe-1', '--wait-item', 'probe-1', '--timeout', '10').code, 0);
+  assert.equal(probe('P3', 'say', 'nothing', '--wait-item', 'probe-9', '--timeout', '1').code, 1, 'an item that never lands fails at the timeout');
+  assert.equal(probe('P6', 'say', 'DENY', '--expect-deny', '--timeout', '10').code, 0);
+  assert.equal(probe('P6', 'say', 'nothing', '--expect-deny', '--timeout', '1').code, 1, 'no new denial');
+  assert.equal(probe('P6', 'tools', '--none', 'telegram').code, 0);
+  assert.equal(probe('P6', 'tools', '--none', 'sendmessage').code, 1);
   const said = fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
-  assert.deepEqual(said, [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): Run the plan: PUT probe-1' } })]);
+  assert.deepEqual(said.slice(0, 1), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): Run the plan: PUT probe-1' } })]);
   const status = probe('P5', 'status');
   assert.equal(status.code, 0);
   assert.match(status.out, /"items":\["probe-1"\]/);
@@ -58,5 +62,25 @@ test('the probe helper records each step, and its say reaches claude as one user
   assert.equal(probe('P9', 'stop').code, 0);
   assert.notEqual(probe('P9', 'status').code, 0, 'stopped');
   const lines = readFileSync(path.join(appDir, 'probe-evidence.txt'), 'utf8').trim().split('\n');
-  assert.deepEqual(lines.map((l) => l.split('\t').slice(1, 2).concat(l.split('\t')[3] as string).join(' ')), ['P1 PASS', 'P2 PASS', 'P5 PASS', 'P2 FAIL', 'P8 PASS', 'P9 PASS', 'P9 FAIL']);
+  assert.deepEqual(lines.map((l) => l.split('\t').slice(1, 2).concat(l.split('\t')[3] as string).join(' ')), ['P1 PASS', 'P2 PASS', 'P3 FAIL', 'P6 PASS', 'P6 FAIL', 'P6 PASS', 'P6 FAIL', 'P5 PASS', 'P2 FAIL', 'P8 PASS', 'P9 PASS', 'P9 FAIL']);
+});
+
+test('setup clones the checkout with an origin no push can reach, and refuses an existing folder', (t) => {
+  const from = routerProject(t, 'probe-from');
+  sh(realGit(), from, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one']);
+  const root = path.dirname(from);
+  const clone = path.join(root, 'probe', 'clone');
+  const run = (): number => {
+    try {
+      execFileSync(process.execPath, [PROBE, 'setup', '--from', from, '--checkout', clone, '--app-dir', path.join(root, 'probe', 'app'), '--step', 'P0'], { encoding: 'utf8', env: { PATH: [path.dirname(realGit()), '/usr/bin', '/bin'].join(':'), HOME: root }, timeout: 30_000 });
+      return 0;
+    } catch (e) {
+      return (e as { status: number }).status;
+    }
+  };
+  assert.equal(run(), 0);
+  const remotes = execFileSync(realGit(), ['-C', clone, 'remote', '-v'], { encoding: 'utf8' });
+  assert.doesNotMatch(remotes, new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s'));
+  assert.match(remotes, /no-such-origin\.git \(push\)/);
+  assert.equal(run(), 1, 'an existing checkout is refused');
 });

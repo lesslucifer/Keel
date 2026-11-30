@@ -3,7 +3,7 @@
 // line, to FAKE_CLAUDE_RECORD (one JSON line each); prints a stream-json init line with its session id;
 // answers each user line with one result line. A user message holding "PUT <id>" writes the draft
 // .router/app/items/<id>.json and runs the real scripts/router-app.sh item put <id> in its folder;
-// "EXIT <n>" exits with n; "SPAM <n>" prints n bytes of output. It exits when its input closes, unless
+// "EXIT <n>" exits with n; "DENY" prints a guard denial as a tool result; "SPAM <n>" prints n bytes of output. It exits when its input closes, unless
 // FAKE_CLAUDE_MODE=stubborn: then it ignores that and TERM, and only KILL ends it. It exits when its
 // parent is gone, so it never outlives a failed test.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const note = (v: unknown): void => {
 };
 const session = randomUUID();
 note({ argv: process.argv.slice(2), cwd: process.cwd(), mode: process.env.KEEL_ROUTER_MODE ?? null, pid: process.pid });
-process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session })}\n`);
+process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session, tools: ['Bash', 'Write', 'SendMessage'] })}\n`);
 
 if (stubborn) process.on('SIGTERM', () => note({ term: true }));
 const parent = process.ppid;
@@ -59,6 +59,7 @@ rl.on('line', (line) => {
   }
   const exit = /EXIT (\d+)/.exec(content);
   if (exit !== null) process.exit(Number(exit[1]));
+  if (content.includes('DENY')) process.stdout.write(`${JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', is_error: true, content: 'router guard: Bash whitelist' }] } })}\n`);
   const spam = /SPAM (\d+)/.exec(content);
   if (spam !== null) {
     const n = Number(spam[1]);

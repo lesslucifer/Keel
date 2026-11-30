@@ -5,7 +5,13 @@
 //
 //   start --claude <path> [--name <n>]   start the host and claude in the checkout
 //   status                               the host's state, session, the store's item ids, out.jsonl's lines
-//   say <text>                           a free text through the answer path's checks (the probe's own op)
+//   setup --from <main checkout>         clone it into the checkout, origin pointed at a path that does not
+//                                        exist (no push can reach a real repository), no .router/app/items/
+//   say <text> [--wait-item <id>] [--expect-deny] [--timeout <s>]
+//                                        a free text through the answer path's checks (the probe's own op);
+//                                        --wait-item polls the store until the item lands, --expect-deny polls
+//                                        out.jsonl for a new "router guard:" denial; PASS or FAIL at the timeout
+//   tools --none <word>                  PASS when claude's init line lists no tool whose name holds <word>
 //   stop                                 stop the host; PASS when gone within 15 s, socket and run file removed
 //   find                                 routers started outside the app, by pid and start time
 //   stop-outside <pid>                   asks y/n on the terminal, then TERM and KILL
@@ -13,7 +19,7 @@
 // ~/keel-applive-probe/app) and --step <P#> (the step it records). The tests add --tcp and set
 // KEEL_PROBE_PS=refused (a worker's sandbox refuses ps); the owner uses neither.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,11 +43,16 @@ interface Opts {
   name?: string;
   step: string;
   tcp: boolean;
+  from?: string;
+  waitItem?: string;
+  expectDeny: boolean;
+  none?: string;
+  timeout: number;
 }
 
 function parse(argv: string[]): Opts {
   const home = os.homedir();
-  const o: Opts = { cmd: argv[0] ?? '', rest: [], checkout: path.join(home, 'keel-applive-probe', 'clone'), appDir: path.join(home, 'keel-applive-probe', 'app'), step: '-', tcp: false };
+  const o: Opts = { cmd: argv[0] ?? '', rest: [], checkout: path.join(home, 'keel-applive-probe', 'clone'), appDir: path.join(home, 'keel-applive-probe', 'app'), step: '-', tcp: false, expectDeny: false, timeout: 120 };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i] as string;
     const next = (): string => {
@@ -55,6 +66,11 @@ function parse(argv: string[]): Opts {
     else if (a === '--name') o.name = next();
     else if (a === '--step') o.step = next();
     else if (a === '--tcp') o.tcp = true;
+    else if (a === '--from') o.from = next();
+    else if (a === '--wait-item') o.waitItem = next();
+    else if (a === '--expect-deny') o.expectDeny = true;
+    else if (a === '--none') o.none = next();
+    else if (a === '--timeout') o.timeout = Number(next());
     else o.rest.push(a);
   }
   return o;
@@ -84,6 +100,24 @@ function outLines(folder: string): number {
   let n = 0;
   for (const file of [f.outOld, f.out]) if (existsSync(file)) n += readFileSync(file, 'utf8').split('\n').filter((l) => l !== '').length;
   return n;
+}
+
+/** out.jsonl's text (the rotated part first). */
+function outText(folder: string): string {
+  const f = routerFiles(folder);
+  return [f.outOld, f.out].filter((x) => existsSync(x)).map((x) => readFileSync(x, 'utf8')).join('');
+}
+
+const DENIAL = 'router guard:';
+const countDenials = (text: string): number => text.split('\n').filter((l) => l.includes(DENIAL)).length;
+
+async function poll(seconds: number, ok: () => boolean): Promise<boolean> {
+  const deadline = Date.now() + seconds * 1000;
+  while (Date.now() < deadline) {
+    if (ok()) return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return ok();
 }
 
 const ask = (q: string): Promise<boolean> => new Promise((resolve) => {
@@ -125,16 +159,61 @@ async function main(): Promise<number> {
       if (s.state === 'stopped') Object.assign(facts, { exit: s.exit });
       return record(s.state === 'running', facts);
     }
+    case 'setup': {
+      if (o.from === undefined) return record(false, { why: 'setup takes --from <main checkout>' });
+      if (existsSync(o.checkout)) return record(false, { why: `${o.checkout} exists: remove it first` });
+      const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8', timeout: 120_000 }).trim();
+      try {
+        git('clone', '-q', o.from, o.checkout);
+        const dead = path.join(path.dirname(o.checkout), 'no-such-origin.git');
+        git('-C', o.checkout, 'remote', 'set-url', 'origin', dead);
+        git('-C', o.checkout, 'remote', 'set-url', '--push', 'origin', dead);
+        rmSync(path.join(o.checkout, '.router', 'app', 'items'), { recursive: true, force: true });
+        const remotes = git('-C', o.checkout, 'remote', '-v');
+        const ok = !existsSync(dead) && remotes.split('\n').every((l) => l.includes(dead));
+        return record(ok, { tip: git('-C', o.checkout, 'log', '--oneline', '-1'), remotes });
+      } catch (e) {
+        return record(false, { why: (e as Error).message });
+      }
+    }
     case 'say': {
       const text = o.rest.join(' ');
       const run = liveRun(routerFiles(folder).run, startOf);
       if (run === null) return record(false, { why: 'the router is not running' });
+      const denialsBefore = countDenials(outText(folder));
       try {
         const reply = await request(run.endpoint, { op: 'say', text });
-        return record(reply.op === 'status', reply.op === 'status' ? { session: reply.session, items: itemIds(checkout) } : { why: reply.why });
+        if (reply.op !== 'status') return record(false, { why: reply.why });
       } catch (e) {
         return record(false, { why: (e as Error).message });
       }
+      const facts: Record<string, unknown> = {};
+      let pass = true;
+      if (o.waitItem !== undefined) {
+        const id = o.waitItem;
+        const landed = await poll(o.timeout, () => itemIds(checkout).includes(id));
+        Object.assign(facts, { waitedFor: id, landed });
+        pass &&= landed;
+      }
+      if (o.expectDeny) {
+        const denied = await poll(o.timeout, () => countDenials(outText(folder)) > denialsBefore);
+        const line = outText(folder).split('\n').filter((l) => l.includes(DENIAL)).at(-1) ?? '';
+        const at = line.indexOf(DENIAL);
+        Object.assign(facts, { denied, denial: at < 0 ? null : line.slice(at, at + 300) });
+        pass &&= denied;
+      }
+      const after = await routerStatus(folder, startOf);
+      Object.assign(facts, { state: after.state, items: itemIds(checkout), outLines: outLines(folder) });
+      return record(pass && after.state === 'running', facts);
+    }
+    case 'tools': {
+      if (o.none === undefined) return record(false, { why: 'tools takes --none <word>' });
+      const word = o.none.toLowerCase();
+      const init = outText(folder).split('\n').map((l) => { try { return JSON.parse(l) as { type?: string; subtype?: string; tools?: unknown }; } catch { return null; } })
+        .find((v) => v?.type === 'system' && v.subtype === 'init' && Array.isArray(v.tools));
+      if (init === undefined || init === null) return record(false, { why: 'no init line with a tools list in out.jsonl yet' });
+      const hits = (init.tools as unknown[]).filter((t) => typeof t === 'string' && t.toLowerCase().includes(word));
+      return record(hits.length === 0, { word, hits, tools: (init.tools as unknown[]).length });
     }
     case 'stop': {
       const before = readRunFile(routerFiles(folder).run);
@@ -157,7 +236,7 @@ async function main(): Promise<number> {
       return record(r.ok, { pid, started, ...(r.ok ? {} : { why: r.why }) });
     }
     default:
-      console.error('usage: router-probe.ts start|status|say|stop|find|stop-outside [--checkout d] [--app-dir d] [--step P#] ...');
+      console.error('usage: router-probe.ts setup|start|status|say|tools|stop|find|stop-outside [--checkout d] [--app-dir d] [--step P#] ...');
       return 2;
   }
 }
