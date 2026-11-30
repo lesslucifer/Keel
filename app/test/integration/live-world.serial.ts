@@ -3,8 +3,11 @@
 // TCP (a worker's sandbox refuses a unix socket) with the fake claude in the world's main checkout; the real
 // scripts/router-app.sh writes the store; the app's own ViewReader reads it; live/act.ts's press sends the
 // answers through routerAnswer, with the dialogs and the terminal faked. Each step holds here the router state
-// and the items the e2e's matching step (applive.e2e.spec.ts) looks for on screen: 2-7, 12 and 13. A serial
-// test: it starts detached hosts, as router-run.serial.ts does.
+// and the items the e2e's matching step (applive.e2e.spec.ts) looks for on screen: 1 (no router, no items), 2 (the
+// outside router), 3 (the start signal, the banner while it catches up, the epic and Ready alone), 4 (the Ready
+// answer and the plan; not the plan's link, held by items-act.test.ts), 5 (the reopen), 6 (Approve, the plan and
+// the result), 7, 12 and 13 (the host gone). Steps 8-11 are held by items-act.test.ts and e2e-world.test.ts. A
+// serial test: it starts detached hosts, as router-run.serial.ts does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -17,7 +20,7 @@ import { readExit } from '../../src/main/router/client.ts';
 import { lstart, pidAlive, psStart, readRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { ViewReader } from '../../src/main/reader/view.ts';
 import { act, NO_ROUTER, routerAnswer, type ActParts } from '../../src/main/live/act.ts';
-import { fakeRecord, onPath, routerState } from '../support/router.ts';
+import { afterStart, fakeRecord, onPath, routerState, START_LINE } from '../support/router.ts';
 import { BROKEN_WHY } from '../../e2e/items-world.ts';
 import { makeLiveWorld, APPROVE_LINE, BROKEN, IDS, LIVE_TITLES, PUSH_LINE, READY_CHOICE, READY_LINE, READY_PROMPT, READY_TEXT } from '../../e2e/applive-world.ts';
 import { UNIT } from '../../e2e/sign-world.ts';
@@ -66,7 +69,7 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
     answer: routerAnswer(async () => w.project, (c, a) => r.answer(c, a)),
     open: async () => ({ done: true }),
   });
-  const lines = (): string[] => fakeRecord(w.record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  const waiting = (v: { rows: Array<{ id: string; item: { 'needs-you': boolean } | null }> }): string[] => v.rows.filter((r) => r.item?.['needs-you'] === true).map((r) => r.id).sort();
   const userLine = (content: string): string => JSON.stringify({ type: 'user', message: { role: 'user', content } });
   const live = async () => (await reader.read(), reader.view().live);
 
@@ -98,12 +101,18 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.ok(first.argv.includes(APP_PROMPT));
   assert.equal(first.cwd, w.project);
   assert.equal(first.mode, 'app');
+  // The app's start signal is claude's first input; the catch-up runs on it, its banner set until sync end.
+  await until('the start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  assert.equal(fakeRecord(w.record).find((r) => typeof r.line === 'string')?.line, START_LINE);
+  await until('the catch-up\'s start', () => fakeRecord(w.record).some((r) => Array.isArray(r.script) && r.script[0] === 'start'));
+  assert.notEqual((await live()).catchingUp, null, 'the banner while it catches up');
   await until('the catch-up\'s sync end', () => fakeRecord(w.record).some((r) => JSON.stringify(r.script) === '["sync","end"]'));
   assert.ok(routerState(w.project).run.startsWith(`${w.routerName}.`), 'the store\'s run names the router');
   const caught = await live();
   assert.equal(caught.present, true);
   assert.equal(caught.catchingUp, null);
-  for (const id of [IDS.epic, IDS.plan, IDS.ready]) assert.ok(caught.rows.some((r) => r.id === id && r.item !== null), id);
+  for (const id of [IDS.epic, IDS.ready]) assert.ok(caught.rows.some((r) => r.id === id && r.item !== null), id);
+  assert.deepEqual(waiting(caught), [IDS.ready], 'Ready alone waits on the owner');
   const ready = caught.rows.find((r) => r.id === IDS.ready)?.item;
   assert.equal(ready?.title, LIVE_TITLES.ready);
   assert.equal(ready?.['needs-you'], true);
@@ -111,21 +120,15 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   const status = await router.status(w.project);
   assert.equal(status.state, 'running');
 
-  // 4 and 5: Approve on the plan reaches the fake as exactly one user line; the plan moves to building; the
-  // result is put with its sign-off at the unit's real tip, a normal and a needs-review command, and a push raised.
-  assert.deepEqual(await act(actParts(router), { item: IDS.plan, action: 'answer', choice: 'Approve' }), { done: true });
-  await until('the result item', () => w.storeItems().includes(IDS.result));
-  assert.deepEqual(lines(), [userLine(APPROVE_LINE)]);
-  const moved = await live();
-  assert.equal(moved.rows.find((r) => r.id === IDS.plan)?.item?.status.word, 'building');
-  const result = moved.rows.find((r) => r.id === IDS.result);
-  assert.equal(result?.item?.parent, IDS.epic);
-  assert.deepEqual(result?.item?.actions.find((a) => a.id === 'sign'), { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip: w.tip(UNIT.branch) });
-  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'normal', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes']]);
-  assert.equal(result?.item?.actions.find((a) => a.id === 'push' && 'line' in a && a.line === PUSH_LINE)?.level, 'normal', 'the router said normal; the floor raised it');
+  // 4: the typed answer on Ready reaches the fake as one user line; Ready goes before the plan is put, waiting.
+  assert.deepEqual(await act(actParts(router), { item: IDS.ready, action: 'answer', text: READY_TEXT }), { done: true });
+  await until('the plan', () => w.storeItems().includes(IDS.plan));
+  assert.deepEqual(afterStart(w.record), [userLine(READY_LINE)]);
+  const planned = await live();
+  assert.deepEqual(waiting(planned), [IDS.plan], 'Ready never stands beside the plan');
+  assert.equal(planned.rows.find((r) => r.id === IDS.plan)?.item?.status.word, 'plan to read');
 
-  // 6: the reopen: a second RouterApp on the same app folder reads running with the same pid and session, and
-  // its answer reaches the same fake.
+  // 5: the reopen: a second RouterApp on the same app folder reads running with the same pid and session.
   const reopened = new RouterApp(parts);
   const again = await reopened.status(w.project);
   assert.ok(status.state === 'running' && again.state === 'running');
@@ -134,10 +137,21 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.notEqual(again.session, null);
   const run = readRunFile(routerFiles(w.routerFolder).run);
   assert.equal(run?.claudePid, first.pid);
-  assert.deepEqual(await act(actParts(reopened), { item: IDS.ready, action: 'answer', text: READY_TEXT }), { done: true });
-  await until('the Ready item taken down', () => !w.storeItems().includes(IDS.ready));
-  assert.deepEqual(lines(), [userLine(APPROVE_LINE), userLine(READY_LINE)]);
+
+  // 6: Approve through the reopened app reaches the same fake as exactly one more line; the plan moves to building;
+  // the result is put with its sign-off at the unit's real tip, a normal and a needs-review command, a push raised.
+  assert.deepEqual(await act(actParts(reopened), { item: IDS.plan, action: 'answer', choice: 'Approve' }), { done: true });
+  await until('the result item', () => w.storeItems().includes(IDS.result));
+  assert.deepEqual(afterStart(w.record), [userLine(READY_LINE), userLine(APPROVE_LINE)]);
   assert.equal(fakeRecord(w.record).filter((r) => 'argv' in r).length, 1, 'one claude, started once');
+  const moved = await live();
+  assert.equal(moved.rows.find((r) => r.id === IDS.plan)?.item?.status.word, 'building');
+  assert.deepEqual(waiting(moved), [IDS.result], 'no Ready beside the result');
+  const result = moved.rows.find((r) => r.id === IDS.result);
+  assert.equal(result?.item?.parent, IDS.epic);
+  assert.deepEqual(result?.item?.actions.find((a) => a.id === 'sign'), { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip: w.tip(UNIT.branch) });
+  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'normal', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes']]);
+  assert.equal(result?.item?.actions.find((a) => a.id === 'push' && 'line' in a && a.line === PUSH_LINE)?.level, 'normal', 'the router said normal; the floor raised it');
 
   // 7: a second start is refused while it runs.
   assert.deepEqual(await reopened.start(w.project), { done: false, why: 'a router is already running for this project' });
@@ -155,9 +169,12 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.deepEqual(await reopened.stop(w.project), { done: true });
   assert.equal(confirms.at(-1)?.[0], 'Stop the router?');
   assert.equal(readExit(w.routerFolder)?.code, 0);
+  await until('the host and claude gone', () => !pidAlive(run?.pid ?? 0) && !pidAlive(first.pid));
   assert.equal(existsSync(routerFiles(w.routerFolder).run), false);
   assert.deepEqual(w.storeItems(), before);
   const stopped = await router.status(w.project);
   assert.equal(stopped.state, 'stopped');
   assert.deepEqual(await router.answer(w.project, { item: IDS.result, action: 'answer', kind: 'text', value: 'go' }), { done: false, why: NO_ROUTER });
+  // Every router-app.sh call of the fake's script was taken.
+  assert.deepEqual(fakeRecord(w.record).filter((r) => 'scriptFailed' in r), []);
 });

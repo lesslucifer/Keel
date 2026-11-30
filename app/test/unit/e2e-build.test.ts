@@ -110,7 +110,7 @@ test('a build runs only the Vite plugin\'s prePackage steps, nested lists whole 
 test('a build whose outputs are not all there fails, naming each one missing', async () => {
   const dir = '/tmp/app';
   const f = fakeForge(new Set([path.join(dir, OUTPUTS[0] as string)]));
-  await assert.rejects(buildBundles(f.config, dir, { exists: f.exists, log: () => undefined }), /the build left no \.vite\/build\/preload\.cjs, \.vite\/renderer\/main_window\/index\.html, \.vite\/build\/terminal_preload\.cjs, \.vite\/renderer\/terminal_window\/index\.html/);
+  await assert.rejects(buildBundles(f.config, dir, { exists: f.exists, log: () => undefined }), /^Error: the build left no \.vite\/build\/preload\.cjs, \.vite\/renderer\/main_window\/index\.html, \.vite\/build\/terminal_preload\.cjs, \.vite\/renderer\/terminal_window\/index\.html, \.vite\/build\/router-host\.cjs$/);
 });
 
 test('the task stand-in runs a list in order, or at once when concurrent, runs a returned list as its subtasks, and fails on the first failing step', async () => {

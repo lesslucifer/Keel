@@ -2,8 +2,11 @@
 // the real keel and git, and the real scripts/router-app.sh in its main checkout) with a committed plan page on
 // the epic, the work unit reviewed PASS for its sign-off, and the fake claude (test/support/fake-claude.ts) in
 // a folder of its own outside the project, named claude, run in its script mode: the router the app starts
-// puts the epic, its plan and the Ready item on its catch-up, and on the plan's Approve moves the plan to
-// building and puts the result with its sign-off at the unit's real tip and its commands. The app folder is
+// catches up on the app's start signal, putting the epic and the Ready item (nothing else waits on the owner);
+// on the owner's typed answer on Ready it dels Ready and puts the plan, waiting on him; on the plan's Approve it
+// moves the plan to building and puts the result with its sign-off at the unit's real tip and its commands.
+// Ready never stands beside another item that waits on him (keel-router "Ready for work"); the walk has no idle
+// moment after the plan, so Ready is not put back. The app folder is
 // short, so the router's socket path stays under the cap. Shared by the Playwright walk (applive.e2e.spec.ts)
 // and its keel-check twin (test/integration/live-world.serial.ts). Imports only node: and the test support.
 
@@ -35,8 +38,8 @@ export const READY_PROMPT = 'What should I start? A backlog row, an epic or a qu
 export const READY_CHOICE = 'Nothing now';
 /** The one user line the plan's Approve sends, as the host builds it (answer.ts). */
 export const APPROVE_LINE = `Owner (app): ${IDS.plan} answer: Approve`;
-/** The typed answer on the Ready item the walk sends after the reopen. */
-export const READY_TEXT = 'Start backlog A8 as a one-part epic';
+/** The typed answer on the Ready item that starts the walk's work. */
+export const READY_TEXT = 'Start E-A.W1, the live walk';
 export const READY_LINE = `Owner (app): ${IDS.ready} answer: ${READY_TEXT}`;
 
 export interface LiveWorld extends ItemsWorld {
@@ -52,7 +55,7 @@ export interface LiveWorld extends ItemsWorld {
   fakeEnv: Record<string, string>;
   /** The router's store's item ids as they stand. */
   storeItems(): string[];
-  /** The broken item, broken by hand in state.json (as no script would), with its child. */
+  /** The broken item, broken by hand in state.json (as no script would), with its child; then one more log line (sync end). */
   breakItem(): void;
   /** A fake router started outside the app in the main checkout (the test's, not the app's); killed by close. */
   startOutside(): ChildProcess;
@@ -119,15 +122,19 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
     const script: FakeScript = {
       path: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
       home: w.root,
-      holdMs: 3000,
+      holdMs: 6000,
       start: [
         bare(IDS.epic, { title: LIVE_TITLES.epic, status: { word: 'planning', tone: 'info' }, badges: [{ text: '1 part', tone: 'neutral' }], tags: ['epic'], text: ['W1 to plan.'] }),
-        plan('plan to read', true),
         readyItem(),
         bare(BROKEN, { title: 'The probe' }),
         bare(IDS.probeChild, { parent: BROKEN, title: LIVE_TITLES.probeChild }),
       ],
       on: [
+        {
+          line: READY_LINE,
+          del: [IDS.ready],
+          put: [plan('plan to read', true)],
+        },
         {
           line: APPROVE_LINE,
           put: [
@@ -145,10 +152,6 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
               'needs-you': true,
             }),
           ],
-        },
-        {
-          line: READY_LINE,
-          del: [IDS.ready],
         },
       ],
     };
@@ -168,6 +171,8 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
         const s = JSON.parse(readFileSync(state, 'utf8')) as { items: Record<string, { item: Record<string, unknown> }> };
         (s.items[BROKEN] as { item: Record<string, unknown> }).item.badges = [{ text: 'x'.repeat(25), tone: 'info' }];
         writeFileSync(state, JSON.stringify(s));
+        // One more numbered line, as items-world's seed does: the reader folds the state again on a new line.
+        w.router('sync', 'end');
       },
       startOutside() {
         // The wrapper in the main checkout, as a router started in a terminal runs; no script, no record.

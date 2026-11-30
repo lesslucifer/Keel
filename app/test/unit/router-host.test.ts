@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
-import { APP_PROMPT, projectKey, routerArgs, routerName, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
+import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, pidAlive, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
@@ -34,6 +34,16 @@ test('E-APPLIVE.W4: the app\'s router is named router-<12-hex project key>, insi
   const app = readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'main', 'router', 'app.ts'), 'utf8');
   assert.equal(app.match(/startRouter\(/g)?.length, 1);
   assert.match(app, /startRouter\(\{[^}]*name: routerName\(real\)/);
+});
+
+test('E-APPLIVE.W4 review I1: the app\'s start signal is fixed, a valid answer text, and never the owner\'s word', () => {
+  assert.ok(START_TEXT.startsWith('App: '));
+  assert.ok(!START_TEXT.includes('Owner (app):'));
+  assert.ok(clean(START_TEXT) && START_TEXT.length <= TEXT_CAP);
+  // The host writes it once, right after it starts claude.
+  const host = readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'main', 'router', 'host.ts'), 'utf8');
+  assert.equal(host.match(/userLine\(START_TEXT\)/g)?.length, 1);
+  assert.ok(host.indexOf('userLine(START_TEXT)') > host.indexOf('const child: ChildProcess = spawn('));
 });
 
 test('the environment: the app\'s own, Electron\'s and npm\'s left out, the app-mode marker added', () => {

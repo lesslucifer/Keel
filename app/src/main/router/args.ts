@@ -15,6 +15,13 @@ export const MODE_APP = 'app';
 /** The prompt appended to the router's system prompt. */
 export const APP_PROMPT = "You run in app mode: follow keel-router 'App mode'.";
 
+/**
+ * The app's start signal (E-APPLIVE.W4, review): the one fixed line the host writes to claude's input right after
+ * it starts it. claude in -p stream-json mode runs no turn until a user line arrives, so without it the router
+ * never catches up. It is the app's, never the owner's word: it does not carry the "Owner (app):" prefix.
+ */
+export const START_TEXT = 'App: the router has started. Catch up from disk and git (keel-router App mode, at every start), then sync end; put Ready if nothing else waits on the owner.';
+
 /** The longest unix socket path macOS takes (sun_path is 104 bytes with its terminating NUL). */
 export const SOCKET_PATH_CAP = 103;
 

@@ -12,7 +12,7 @@ import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
 import { act, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
 import { makeSignWorld, RULE_FILE, RULE_MESSAGE, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
-import { fakeClaude, fakeRecord, onPath, routerApp, routerItem } from '../support/router.ts';
+import { afterStart, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
@@ -236,7 +236,7 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', text: 'Change point two' }), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Ship it' }), { done: false, why: 'that is not one of its choices' });
-  const lines = (): string[] => fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  const lines = (): string[] => afterStart(record);
   for (let i = 0; i < 100 && lines().length < 2; i++) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(lines().map((l) => (JSON.parse(l) as { type: string; message: { content: string } }).message.content), ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
   const unlisted = x.parts(routerAnswer(async () => ({ why: 'No project is listed.' }), (c, a) => router.answer(c, a)));

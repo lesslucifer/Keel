@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir, realGit, sh, mk } from './fs.ts';
 import type { RouterParts } from '../../src/main/handlers.ts';
+import { START_TEXT } from '../../src/main/router/args.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SCRIPT = path.join(REPO, 'scripts', 'router-app.sh');
@@ -54,6 +55,15 @@ export function fakeClaude(bin: string): string {
   writeFileSync(file, `#!/bin/bash\nexec -a claude ${JSON.stringify(process.execPath)} ${JSON.stringify(fake)} "$@"\n`);
   chmodSync(file, 0o755);
   return file;
+}
+
+/** The app's start signal as claude's input receives it: the host's first line (E-APPLIVE.W4 review I1). */
+export const START_LINE = JSON.stringify({ type: 'user', message: { role: 'user', content: START_TEXT } });
+
+/** The input lines the fake received after the start signal, raw. */
+export function afterStart(file: string): string[] {
+  const lines = fakeRecord(file).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  return lines[0] === START_LINE ? lines.slice(1) : lines;
 }
 
 /** The fake's record: one JSON value per line. */

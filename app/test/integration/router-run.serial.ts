@@ -13,7 +13,7 @@ import { answerRouter, request, routerStatus, startRouter, stopRouter, readExit,
 import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { tempDir, mk, realGit } from '../support/fs.ts';
-import { fakeClaude, fakeRecord, onPath, routerApp, routerProject, routerState } from '../support/router.ts';
+import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, routerState, START_LINE } from '../support/router.ts';
 
 const HOST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts');
 
@@ -98,6 +98,9 @@ test('start: the fixed args, the main checkout and the marker; the run file; hos
   assert.equal(first.cwd, w.checkout);
   assert.equal(first.mode, 'app');
   assert.notEqual(startOf(run.claudePid), null, 'claude lives on');
+  // The app's start signal is claude's first input, written by the host at once (W4 review I1).
+  await until('the start signal', () => fakeRecord(w.record).some((r) => typeof r.line === 'string'));
+  assert.equal(fakeRecord(w.record).find((r) => typeof r.line === 'string')?.line, START_LINE);
   // The folder is the owner's only.
   assert.equal(statSync(w.folder).mode & 0o777, 0o700);
   assert.equal(statSync(routerFiles(w.folder).run).mode & 0o777, 0o600);
@@ -140,7 +143,7 @@ test('an answer reaches claude as exactly one stream-json user line, and the fak
   assert.equal(say.op, 'refused', 'say is the probe\'s only');
   // The fake puts an item when told so; an item needs an answer action for an answer to reach claude.
   routerAppPut(w.checkout, 'probe-1');
-  const lines = (): string[] => fakeRecord(w.record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  const lines = (): string[] => afterStart(w.record);
   const r = await answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: 'go on: PUT probe-2' }, startOf);
   assert.deepEqual(r, { ok: true });
   await until('the item put by the fake', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'probe-2'));
@@ -164,7 +167,7 @@ test('a malformed answer, a line over the cap are refused, a second client repla
   assert.ok(run);
   // The host writes its run file before claude has started: the fake's own start line (its argv) may land
   // later, so wait for it, and count only input lines - what reached claude (W4: the owner's run, 2026-12-01).
-  await until('the fake\'s start line', () => fakeRecord(w.record).some((r) => 'argv' in r));
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
   const inputs = (): number => fakeRecord(w.record).filter((r) => 'line' in r).length;
   const before = inputs();
   for (const bad of [

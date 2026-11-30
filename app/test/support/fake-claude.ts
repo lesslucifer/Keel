@@ -6,15 +6,17 @@
 // "EXIT <n>" exits with n; "DENY" prints a guard denial as a tool result; "SPAM <n>" prints n bytes of output. It exits when its input closes, unless
 // FAKE_CLAUDE_MODE=stubborn: then it ignores that and TERM, and only KILL ends it. It exits when its
 // parent is gone, so it never outlives a failed test.
-// E-APPLIVE.W4, the script mode (FAKE_CLAUDE_SCRIPT=<json file>, a FakeScript): on start it runs
-// scripts/router-app.sh start <its -n name>, writes each start item as its draft and puts it, waits holdMs
+// As the real claude -p in stream-json, it prints its init line only after its first input line (W4 review I1).
+// E-APPLIVE.W4, the script mode (FAKE_CLAUDE_SCRIPT=<json file>, a FakeScript): on the app's start signal
+// (START_TEXT, the host's first line) it runs scripts/router-app.sh start <its -n name>, writes each start item as its draft and puts it, waits holdMs
 // (the catch-up's banner), then sync end; on a user line whose content equals one of the script's `on` lines
-// it puts and dels the items that step names. Every other mode is unchanged.
+// it dels, then puts, the items that step names. Every other mode is unchanged.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { START_TEXT } from '../../src/main/router/args.ts';
 
 const record = process.env.FAKE_CLAUDE_RECORD;
 const stubborn = process.env.FAKE_CLAUDE_MODE === 'stubborn';
@@ -23,7 +25,12 @@ const note = (v: unknown): void => {
 };
 const session = randomUUID();
 note({ argv: process.argv.slice(2), cwd: process.cwd(), mode: process.env.KEEL_ROUTER_MODE ?? null, pid: process.pid });
-process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session, tools: ['Bash', 'Write', 'SendMessage'] })}\n`);
+let inited = false;
+const init = (): void => {
+  if (inited) return;
+  inited = true;
+  process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session, tools: ['Bash', 'Write', 'SendMessage'] })}\n`);
+};
 
 if (stubborn) process.on('SIGTERM', () => note({ term: true }));
 const parent = process.ppid;
@@ -67,14 +74,16 @@ const putItem = (item: Record<string, unknown>): void => {
   writeFileSync(path.join('.router', 'app', 'items', `${item.id as string}.json`), JSON.stringify(item));
   routerApp('item', 'put', item.id as string);
 };
-if (script !== null) {
+/** The catch-up, run on the app's start signal only. */
+const catchUp = (): void => {
+  if (script === null) return;
   const argv = process.argv.slice(2);
   const at = argv.indexOf('-n');
   const name = at >= 0 ? (argv[at + 1] ?? 'router-unnamed') : 'router-unnamed';
   routerApp('start', name);
   for (const item of script.start) putItem(item);
   setTimeout(() => routerApp('sync', 'end'), script.holdMs);
-}
+};
 
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
@@ -86,10 +95,13 @@ rl.on('line', (line) => {
   } catch {
     // recorded as it came
   }
+  init();
+  if (content === START_TEXT) catchUp();
   for (const step of script?.on ?? []) {
     if (step.line !== content) continue;
-    for (const item of step.put ?? []) putItem(item);
+    // Dels first: Ready goes before any item that waits on the owner is put (W4 review I2).
     for (const id of step.del ?? []) routerApp('item', 'del', id);
+    for (const item of step.put ?? []) putItem(item);
   }
   const put = /PUT ([a-z0-9][a-z0-9-]{0,40})/.exec(content);
   if (put !== null) {

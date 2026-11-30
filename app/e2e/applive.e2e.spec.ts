@@ -3,11 +3,12 @@
 // app folder (KEEL_APP_DIR). The router is the fake claude in its script mode, chosen as the app's claude and
 // started by the app itself through the real host on a real unix socket. Every macOS dialog is answered inside
 // the test by Playwright's hold on the main process; the app gains no switch that confirms for it. The walk:
-// an outside router found and stopped; Start router with the fixed name; the catch-up's banner and items; the
-// plan's link and its Approve; quit and reopen with the router still running; a second start refused; Sign
+// an outside router found and stopped; Start router with the fixed name and the app's start signal; the
+// catch-up's banner, the epic and Ready; a typed answer on Ready puts the plan; the plan's link; quit and reopen
+// with the router still running; Approve reaches the same router; a second start refused; Sign
 // off…; a normal and a needs-review command typed without Return; a push raised; the broken item; Stop router.
 // The owner's command, never a worker's (DEC-88, R74): cd app && pnpm e2e (or pnpm e2e applive.e2e.spec.ts).
-// test/integration/live-world.serial.ts holds steps 2-7, 12 and 13 of the same world in keel check.
+// test/integration/live-world.serial.ts holds steps 1-3, 4 (not the link), 5-7, 12 and 13 of the same world in keel check.
 
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,7 +19,7 @@ import { sinkLines } from './world.ts';
 import { UNIT } from './sign-world.ts';
 import { BROKEN_WHY } from './items-world.ts';
 import { makeLiveWorld, APPROVE_LINE, BROKEN, IDS, LIVE_TITLES, NORMAL_PROOF, PLAN_PAGE, PUSH_LINE, READY_LINE, READY_TEXT, REVIEW_PROOF, type LiveWorld } from './applive-world.ts';
-import { fakeRecord } from '../test/support/router.ts';
+import { afterStart, fakeRecord, START_LINE } from '../test/support/router.ts';
 import { routerArgs, routerFiles } from '../src/main/router/args.ts';
 import { readRunFile } from '../src/main/router/run-file.ts';
 import { readExit } from '../src/main/router/client.ts';
@@ -77,7 +78,7 @@ const alive = (pid: number): boolean => {
     return false;
   }
 };
-const userLines = (w: LiveWorld): string[] => fakeRecord(w.record).flatMap((r) => (typeof r.line === 'string' ? [(JSON.parse(r.line) as { message: { content: string } }).message.content] : []));
+const userLines = (w: LiveWorld): string[] => afterStart(w.record).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content);
 
 test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with its name, the catch-up, Approve, quit and reopen, Sign off…, the commands, the broken item, Stop router', async () => {
   test.setTimeout(10 * 60_000);
@@ -147,7 +148,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await expect(win().getByRole('button', { name: 'Start router' })).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('3. Start router: Running since <time>; the fake holds the fixed args with -n router-<key>, the main checkout and the marker; the catch-up\'s banner, then Items with the epic, its plan and the Ready item', async () => {
+    await step('3. Start router: Running since <time>; the fake holds the fixed args with -n router-<key>, the main checkout and the marker, and the app\'s start signal as its first input; the catch-up\'s banner, then Items with the epic and Ready alone waiting', async () => {
       await win().getByRole('button', { name: 'Start router' }).click();
       await expect(win().getByText(/^Running since \d\d:\d\d\.$/)).toBeVisible({ timeout: 30_000 });
       since = (await win().getByText(/^Running since \d\d:\d\d\.$/).innerText()).trim();
@@ -157,19 +158,28 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       expect(first.argv.slice(-2)).toEqual(['-n', w.routerName]);
       expect(first.cwd).toBe(w.project);
       expect(first.mode).toBe('app');
+      await expect.poll(() => fakeRecord(w.record).find((r) => typeof r.line === 'string')?.line, { timeout: 30_000 }).toBe(START_LINE);
       const run = readRunFile(routerFiles(w.routerFolder).run);
       expect(run).not.toBeNull();
       hostPid = run?.pid as number;
       claudePid = run?.claudePid as number;
       expect(claudePid).toBe(first.pid);
+      // The banner first: the catch-up holds it for the script's holdMs (6 s), past the reader's debounce.
       await items();
       await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
-      for (const title of [LIVE_TITLES.epic, LIVE_TITLES.plan, LIVE_TITLES.ready]) await expect(item(win(), title)).toBeVisible();
+      for (const title of [LIVE_TITLES.epic, LIVE_TITLES.ready]) await expect(item(win(), title)).toBeVisible();
+      await expect(item(win(), LIVE_TITLES.plan)).toHaveCount(0);
       await expect(win().getByRole('button', { name: /^Waits on you/ })).toHaveCount(0);
     });
 
-    await step('4. The plan item shows its status, badge, tag, text and link; Open the plan opens the committed page at its tip', async () => {
+    await step('4. A typed answer on Ready reaches the fake as one user line; Ready goes and the plan appears with its status, badge, tag, text and link; Open the plan opens the committed page at its tip', async () => {
+      const ready = item(win(), LIVE_TITLES.ready);
+      await ready.getByRole('textbox', { name: 'Or type your answer' }).fill(READY_TEXT);
+      await ready.getByRole('button', { name: 'Send' }).click();
+      await expect.poll(() => userLines(w), { timeout: 30_000 }).toEqual([READY_LINE]);
+      await expect(item(win(), LIVE_TITLES.plan)).toBeVisible({ timeout: 30_000 });
+      await expect(item(win(), LIVE_TITLES.ready)).toHaveCount(0);
       const plan = item(win(), LIVE_TITLES.plan);
       for (const words of ['plan to read', 'E-A.W1', 'plan', 'The live walk, from plan to sign-off.']) await expect(plan.getByText(words, { exact: true })).toBeVisible();
       await plan.getByRole('button', { name: /^Open the plan/ }).click();
@@ -180,15 +190,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       expect(readFileSync(file, 'utf8')).toContain('The committed plan of the live walk.');
     });
 
-    await step('5. Approve on the plan: exactly one user line reaches the fake; the plan moves to building; the result item appears under the epic', async () => {
-      await item(win(), LIVE_TITLES.plan).getByRole('button', { name: 'Approve', exact: true }).click();
-      await expect.poll(() => userLines(w), { timeout: 30_000 }).toEqual([APPROVE_LINE]);
-      await expect(item(win(), LIVE_TITLES.plan).getByText('building', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(item(win(), LIVE_TITLES.result)).toBeVisible({ timeout: 30_000 });
-      await expect(item(win(), LIVE_TITLES.epic).getByRole('group', { name: LIVE_TITLES.result, exact: true })).toBeVisible();
-    });
-
-    await step('6. Quit the app; the host and the fake live on; launch again on the same app folder: Running since the same time, the same session; a typed answer on Ready reaches the same fake', async () => {
+    await step('5. Quit the app; the host and the fake live on; launch again on the same app folder: Running since the same time, the same session', async () => {
       const session = readRunFile(routerFiles(w.routerFolder).run)?.session;
       expect(session).toBeTruthy();
       await main().close();
@@ -203,13 +205,17 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await expect(win().getByText(since, { exact: true })).toBeVisible({ timeout: 30_000 });
       const run = readRunFile(routerFiles(w.routerFolder).run);
       expect([run?.pid, run?.claudePid, run?.session]).toEqual([hostPid, claudePid, session]);
+    });
+
+    await step('6. Approve on the plan after the reopen reaches the same fake as exactly one more line; the plan moves to building; the result item appears under the epic', async () => {
       await items();
-      const ready = item(win(), LIVE_TITLES.ready);
-      await ready.getByRole('textbox', { name: 'Or type your answer' }).fill(READY_TEXT);
-      await ready.getByRole('button', { name: 'Send' }).click();
-      await expect.poll(() => userLines(w), { timeout: 30_000 }).toEqual([APPROVE_LINE, READY_LINE]);
-      await expect(item(win(), LIVE_TITLES.ready)).toHaveCount(0, { timeout: 30_000 });
+      await item(win(), LIVE_TITLES.plan).getByRole('button', { name: 'Approve', exact: true }).click();
+      await expect.poll(() => userLines(w), { timeout: 30_000 }).toEqual([READY_LINE, APPROVE_LINE]);
       expect(fakeRecord(w.record).filter((r) => 'argv' in r).map((r) => r.pid)).toEqual([claudePid]);
+      await expect(item(win(), LIVE_TITLES.plan).getByText('building', { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(item(win(), LIVE_TITLES.result)).toBeVisible({ timeout: 30_000 });
+      await expect(item(win(), LIVE_TITLES.epic).getByRole('group', { name: LIVE_TITLES.result, exact: true })).toBeVisible();
+      await expect(item(win(), LIVE_TITLES.ready)).toHaveCount(0);
     });
 
     await step('7. Start router is off while it runs (a second start is refused)', async () => {
