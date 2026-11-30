@@ -85,25 +85,25 @@ flowchart LR
 <h2 id="item">An item: item/v1</h2>
 <p>The router lays out an item; the app draws it and adds nothing of its own. Every key below is checked by <code>item put</code>; any other key, anywhere, is refused. A string is counted in characters, and none may hold a control character, any format character (Unicode category Cf: zero-width, bidi, soft hyphen, tag characters, byte-order mark), a replacement character, or a blank filler or variation selector that draws as nothing. What the owner reads is what runs.</p>
 <table data-c="fields">
-  <thead><tr><th>Field</th><th>Holds</th><th>Limits</th><th>The app (later parts)</th></tr></thead>
+  <thead><tr><th>Field</th><th>Holds</th><th>Limits</th><th>On the Items screen (W3)</th></tr></thead>
   <tbody>
-    <tr data-field="schema"><td><code>schema</code></td><td>the format</td><td>exactly <code>"item/v1"</code></td><td>reads only this format</td></tr>
+    <tr data-field="schema"><td><code>schema</code></td><td>the format</td><td>exactly <code>"item/v1"</code></td><td>reads only this format; every item is checked again before it draws, and one that fails is one red line, <i>An item could not be read: &lt;id&gt;: &lt;why&gt;</i>, its children still under it</td></tr>
     <tr data-field="id"><td><code>id</code></td><td>the item's name</td><td><code>[a-z0-9][a-z0-9-]{0,40}</code>, the draft's file name</td><td>keys the item</td></tr>
-    <tr data-field="parent"><td><code>parent</code></td><td>optional: the item it sits under</td><td>an item already published; never itself or a cycle; at most three levels</td><td>draws it under its parent</td></tr>
-    <tr data-field="title"><td><code>title</code></td><td>the headline</td><td>1-120 characters</td><td>the row's text</td></tr>
-    <tr data-field="status"><td><code>status</code></td><td><code>{word, tone}</code></td><td>word 1-24 characters; tone from the list below</td><td>a pill</td></tr>
-    <tr data-field="badges"><td><code>badges</code></td><td>a list of <code>{text, tone}</code></td><td>0-6; text 1-24</td><td>small pills</td></tr>
-    <tr data-field="tags"><td><code>tags</code></td><td>a list of words</td><td>0-8 distinct, <code>[a-z0-9][a-z0-9-]{0,23}</code></td><td>grey labels, for filtering</td></tr>
-    <tr data-field="text"><td><code>text</code></td><td>lines of plain text</td><td>0-20 lines of 1-400</td><td>shown under the title</td></tr>
-    <tr data-field="links"><td><code>links</code></td><td>things to open, with a label</td><td>0-8; label 1-40; the kinds below</td><td>open only on a press</td></tr>
-    <tr data-field="actions"><td><code>actions</code></td><td>buttons</td><td>0-6, ids distinct; the levels below</td><td>run only on a press, by level</td></tr>
-    <tr data-field="needs-you"><td><code>needs-you</code></td><td>whether the owner is waited on</td><td>true or false</td><td>sorts it first</td></tr>
-    <tr data-field="alert"><td><code>alert</code></td><td>optional <code>{headline, lines}</code></td><td>headline 1-80; 1 or 2 lines of 1-200</td><td>a desk notice</td></tr>
+    <tr data-field="parent"><td><code>parent</code></td><td>optional: the item it sits under</td><td>an item already published; never itself or a cycle; at most three levels</td><td>draws it indented under its parent; each top item is a card</td></tr>
+    <tr data-field="title"><td><code>title</code></td><td>the headline</td><td>1-120 characters</td><td>the first line, medium weight</td></tr>
+    <tr data-field="status"><td><code>status</code></td><td><code>{word, tone}</code></td><td>word 1-24 characters; tone from the list below</td><td>a pill in its tone, after the title</td></tr>
+    <tr data-field="badges"><td><code>badges</code></td><td>a list of <code>{text, tone}</code></td><td>0-6; text 1-24</td><td>small pills in their tones, on the second line</td></tr>
+    <tr data-field="tags"><td><code>tags</code></td><td>a list of words</td><td>0-8 distinct, <code>[a-z0-9][a-z0-9-]{0,23}</code></td><td>quiet grey words at the end of the second line (no filter yet)</td></tr>
+    <tr data-field="text"><td><code>text</code></td><td>lines of plain text</td><td>0-20 lines of 1-400</td><td>plain text, one line each, under the title</td></tr>
+    <tr data-field="links"><td><code>links</code></td><td>things to open, with a label</td><td>0-8; label 1-40; the kinds below</td><td>underlined words; open only on a press: a doc copied from its tip, a diff by Code changes, a web address after its dialog</td></tr>
+    <tr data-field="actions"><td><code>actions</code></td><td>buttons</td><td>0-6, ids distinct; the levels below</td><td>outline buttons, run only on a press, by level; a command's line and folder in small grey type under them</td></tr>
+    <tr data-field="needs-you"><td><code>needs-you</code></td><td>whether the owner is waited on</td><td>true or false</td><td>a blue <i>Waits on you</i> pill first on the second line; it, and its card, sort first; the tab counts them</td></tr>
+    <tr data-field="alert"><td><code>alert</code></td><td>optional <code>{headline, lines}</code></td><td>headline 1-80; 1 or 2 lines of 1-200</td><td>a desk notice once per item and alert text; a click opens Items at the item</td></tr>
   </tbody>
 </table>
 
 <h3 id="tones">Tones</h3>
-<p data-c="tones"><span class="pill" data-tone="neutral">neutral</span> <span class="pill info" data-tone="info">info</span> <span class="pill good" data-tone="good">good</span> <span class="pill warn" data-tone="warn">warn</span> <span class="pill bad" data-tone="bad">bad</span> — a closed list; the app picks the colours.</p>
+<p data-c="tones"><span class="pill" data-tone="neutral">neutral</span> <span class="pill info" data-tone="info">info</span> <span class="pill good" data-tone="good">good</span> <span class="pill warn" data-tone="warn">warn</span> <span class="pill bad" data-tone="bad">bad</span> — a closed list; the app picks the colours: neutral an outline, info blue, good green, warn amber, bad red. Items sort by them after <code>needs-you</code>: bad, warn, info, good, neutral, then newest.</p>
 
 <h3 id="links">Links</h3>
 <table data-c="link-kinds">
@@ -120,9 +120,9 @@ flowchart LR
 <table data-c="levels">
   <thead><tr><th>Level</th><th>Carries</th><th>The app (W3)</th></tr></thead>
   <tbody>
-    <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; the line rebuilt and its values re-read from git (the checked run path)</td></tr>
-    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press, the full line and folder shown</td></tr>
-    <tr><td><code>needs-review</code></td><td>the same three</td><td>a dialog with the line, the folder and why; runs only on a second confirm</td></tr>
+    <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; a sign-off, merge, rule commit or push resolves to the item git shows for that branch and tip and runs today's checked button, its confirm included; no such item at that tip runs nothing</td></tr>
+    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press: the folder checked against <code>git worktree list</code> now, then the app's terminal opens there with the line typed and run; you watch it and can stop it there</td></tr>
+    <tr><td><code>needs-review</code></td><td>the same three</td><td>first the Mac's own dialog with the line, the folder, the router's why and any reason the app raised it; Cancel is the default; only Run runs it, as a normal action</td></tr>
   </tbody>
 </table>
 <p>A <code>folder</code> is the main checkout or one of its worktrees, exactly as <code>git worktree list</code> names it when the item is put; the app checks it again at the press.</p>
@@ -134,14 +134,28 @@ flowchart LR
     <tr data-kind="rule-commit"><td><code>rule-commit</code></td><td><code>branch</code></td><td><code>keel mr commit</code> of the staged rule files, with the message the owner types (R5)</td></tr>
     <tr data-kind="push"><td><code>push</code></td><td>none</td><td>main to its remote (R7)</td></tr>
     <tr data-kind="open"><td><code>open</code></td><td><code>link</code>: a link as above, without a label</td><td>opens it</td></tr>
-    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), <code>typed</code></td><td>the owner's choice or typed words go to the router (W2)</td></tr>
+    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), <code>typed</code></td><td>its choices as buttons and, when typed, a box; the answer is checked against the item and handed to one answer function: while no router runs it is refused, "The router is not running: start it to answer.", and the item keeps waiting (W2 joins the real one)</td></tr>
     <tr data-kind="terminal"><td><code>terminal</code></td><td><code>folder</code></td><td>the app's terminal window in that folder</td></tr>
-    <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>attaches to that worker's session</td></tr>
+    <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>the app's terminal in the main checkout runs <code>claude attach</code> with the session the router's worker value names; with none, refused</td></tr>
   </tbody>
 </table>
 
 <h3 id="sync">Catching up</h3>
-<p data-c="sync">While <code>state.json</code> holds <code>sync: {since}</code>, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "catching up since …", and marks each item as being checked. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open. A mark that never clears shows beside the router's silence line.</p>
+<p data-c="sync">While <code>state.json</code> holds <code>sync: {since}</code>, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open.</p>
+
+<h3 id="floor">The app's floor (W3)</h3>
+<p>The router marks each level; the app reads every normal line again and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code> or <code>|</code>. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
+<ul data-c="floor">
+  <li data-floor="keel mr"><code>keel mr</code>: it signs or commits</li>
+  <li data-floor="git push"><code>git push</code>, <span data-floor="git tag"><code>git tag</code></span>, <span data-floor="git config"><code>git config</code></span>, <span data-floor="git notes"><code>git notes</code></span></li>
+  <li data-floor="rm"><code>rm</code>, <span data-floor="sudo"><code>sudo</code></span></li>
+  <li data-floor="$("><code>$(</code>, <span data-floor="backtick">a backtick</span>, <span data-floor="eval"><code>eval</code></span>, <span data-floor="sh -c"><code>sh -c</code></span>, <span data-floor="bash -c"><code>bash -c</code></span>: a command hidden inside the line</li>
+  <li data-floor="outside">an absolute path outside the main checkout and its worktrees</li>
+</ul>
+<p>A word scan cannot catch every risky line: it is the second check, after the router's own mark, and every command is shown in full before the press.</p>
+
+<h3 id="screen">The Items screen (W3)</h3>
+<p data-c="screen">Once the store holds an item or the sync mark, <i>Items</i> takes the place of <i>Waits on you</i> in the top bar, with how many items wait on you; with neither, Waits on you shows as before. One card per top item, its items indented inside it; the card with anything waiting on you first. No field makes the app act alone: <code>needs-you</code> sorts, an alert notifies, a link opens and an action runs only on a press. The window names an item and an action id (<code>live.act</code>) or a link's place (<code>live.link</code>), never a line, a folder or an address; the main part reads everything else from the store and git at the press.</p>
 
 <h2 id="examples">Examples</h2>
 <p>Three items of one epic, drawn on the left as the app will draw them, written on the right as the router writes them. Folders read <code>/Users/you/keel</code> (the main checkout) and <code>/Users/you/keel-E-APPLIVE-w1</code> (a worktree).</p>
@@ -247,7 +261,6 @@ flowchart LR
 <h2 id="later">Later parts</h2>
 <ul data-c="later">
   <li><b>W2</b> adds the router's app mode: the app starts, reconnects to and stops the router, and an <code>answer</code> reaches the router's input. Its contract joins this page.</li>
-  <li><b>W3</b> draws items and runs actions by level, with the app's floor (a level raised, never lowered). Its reader is tested against items the real script put.</li>
 </ul>
   </main>
   <script type="module">
