@@ -251,6 +251,20 @@ open:
     source: "E-APPSIGN.W3 and W5 results, deviations."
     taken-by: "A13 or A5"
 
+  - id: A16
+    title: "A stale start lock when a dead holder meets two concurrent starts"
+    status: "open: E-APPLIVE.W2's fix-PASS"
+    problem: >-
+      The router's start lock (app/src/main/router/run-file.ts takeLock) is taken over from a dead holder. When two
+      starts meet one dead holder at once, both can see it dead and the later takeover can remove the earlier one's
+      live lock. One Keel at a time (instance.ts) makes two concurrent starts need the probe helper beside the app,
+      so the app alone does not reach it today.
+    proposal: >-
+      Take over a dead holder's lock by an atomic rename of a fresh lock over it, checked after the rename, and a
+      unit test with two takers over one dead holder.
+    source: "E-APPLIVE.W2 review, fix-PASS; E-APPLIVE.W4 plan, follow-ups-placed."
+    taken-by: "the next WU that edits the router host"
+
   - id: L1
     title: "Message the router from the app"
     status: later

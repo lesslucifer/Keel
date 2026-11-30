@@ -807,6 +807,16 @@ open:
       app-e2e boxed in the probe clone, and fix what remains; then list app-e2e again by the owner's rule commit.
     source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B."
     taken-by: "the next router epic"
+
+  - id: R75
+    title: "A stray jq parse error line once seen in preflight"
+    status: "open: not reproduced"
+    problem: >-
+      One keel preflight run during E-APPLIVE printed a jq parse error line and still passed. It was not reproduced,
+      and the command and its full output were not kept, so its source (a hook, a router script or keel) is unknown.
+    proposal: "At its next sighting record the exact command, its full output and the branch tip; then find the jq call that read the bad input."
+    source: "E-APPLIVE.W4 plan, follow-ups-placed."
+    taken-by: "unowned: its next sighting"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
