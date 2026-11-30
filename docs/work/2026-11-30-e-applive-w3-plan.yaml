@@ -94,6 +94,26 @@ test-plan:
     && cd app && pnpm e2e -- items.e2e.spec.ts once before the sign-off, and its output goes to the result. W4's
     epic test walks the whole flow with W2's fake router.
 details:
+  design:
+    page: "docs/work/2026-11-30-e-applive-w3-design.html (T3, a plain htmldoc page, no data file; htmldoc id 6b0d75c89f34851f0dfb32c2)"
+    ruling: "The owner, 2026-11-30, relayed by the router keel-bb: \"we need a design phase for w3 before the implementation\". The build waits on a design he reviews."
+    gate: >-
+      No W3 code before the owner approves the design page (its six open points, on their defaults unless he comments)
+      and this plan. His approval, and any change he asks for, is recorded here before commit 1; a design change that
+      moves a requirement or a test is made in this plan first.
+    holds: >-
+      Mockups in the app's own look (app/tailwind.config.js and app/src/window/styles.css tokens, mx3a, day world):
+      the Items screen in place of Waits on you; one item's places; each level's look and flow (predefined,
+      normal, needs review, raised by the floor); the refusals (moved tip, no router, catching up, folder gone);
+      the empty, catch-up, broken-item and alert states.
+    design-open-points:
+      - "One card per top item, with its items inside? Yes; a card with anything waiting on you comes first."
+      - "A new amber colour for the warn tone? Yes, one new colour pair (--warn, --on-warn in styles.css and tailwind.config.js), checked for contrast in day and night (test-window/unit/contrast.test.ts)."
+      - "Show a command's line and folder on the item, always? Yes, in small grey type under its buttons."
+      - "The needs-review dialog: the Mac's own, or a panel in the window? The Mac's own, with Cancel as the default."
+      - "Hide the Waits on you tab while Items shows? Yes: Items replaces it."
+      - "Tags: quiet words, or filters? Quiet words now; filters later."
+    tone-map: "neutral: an outline pill (edge border, secondary ink); info: set (blue); good: found (green); bad: missing (red); warn: the new amber pair; Waits on you: a set (blue) pill, first on the meta line"
   owner-rulings-2026-11-30-on-w2:
     - "W3 runs beside W2 now, not after it: the epic plan's W3 wu-deps [W1, W2] is out of date (details.epic-plan-flags)."
     - "The app e2e is the owner's command until R74: no worker runs Playwright or Electron; the epic's Playwright walk of the screen is his."
@@ -188,12 +208,12 @@ details:
     of its alert; the keys shown are kept in the app's folder, so a catch-up re-put or an app reopen does not alert
     again. A click focuses the item on the Items screen.
   files:
-    plain: [app/src/shared/live.ts, app/src/shared/contract.ts, app/src/main/reader/log.ts, app/src/main/live/floor.ts, app/src/main/live/act.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/main/terminal/host.ts, app/src/main/alerter/alerts.ts, app/src/window/screens/Items.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/screens/Nav.tsx, app/src/window/App.tsx, app/src/window/hooks.ts, app/test/unit/live-items.test.ts, app/test/integration/items-store.test.ts, app/test/integration/items-act.test.ts, app/test/integration/bridge.test.ts, app/test/integration/e2e-world.test.ts, app/test-window/integration/items.test.tsx, app/e2e/items.e2e.spec.ts, app/e2e/world.ts, docs/use-cases/app.yaml]
+    plain: [app/src/shared/live.ts, app/src/shared/contract.ts, app/src/main/reader/log.ts, app/src/main/live/floor.ts, app/src/main/live/act.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/main/terminal/host.ts, app/src/main/alerter/alerts.ts, app/src/window/screens/Items.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/screens/Nav.tsx, app/src/window/App.tsx, app/src/window/hooks.ts, app/src/window/styles.css, app/tailwind.config.js, app/test-window/unit/contrast.test.ts, app/test/unit/live-items.test.ts, app/test/integration/items-store.test.ts, app/test/integration/items-act.test.ts, app/test/integration/bridge.test.ts, app/test/integration/e2e-world.test.ts, app/test-window/integration/items.test.tsx, app/e2e/items.e2e.spec.ts, app/e2e/world.ts, docs/use-cases/app.yaml]
     rule-bearing: [docs/app-contract.html, docs/local-app.html]
     unchanged: "app/src/main/run/run.ts and values.ts (predefined actions call them through today's item ids); scripts/router-app.sh and the guard (W1)"
     result: "docs/work/2026-11-30-e-applive-w3-result.html and .yaml"
   commits: >-
-    1. The reader, the tree, the floor, the answer check and their unit tests; plain. 2. live.act and live.link, the
+    0. None until the owner approves details.design. 1. The reader, the tree, the floor, the answer check and their unit tests; plain. 2. live.act and live.link, the
     predefined resolution, the terminal's run flag, the needs-review dialog, the default answer function, the alerts,
     and items-store and items-act tests; plain. 3. The Items screen, the nav, the window tests; plain. 4. The e2e spec
     and its world, with e2e-world.test.ts; plain; then the worker stops and reports the owner's e2e command. 5.
@@ -224,7 +244,7 @@ details:
   open-points:
     - q: "Which screen shows the router's items?"
       answer: "A new screen, Items, in place of Waits on you whenever the router has published an item; otherwise Waits on you, as today."
-      why: "It needs no W2 code: only a router the app started publishes items."
+      why: "It needs no W2 code: only a router the app started publishes items. On the page this point is the design page's (details.design.design-open-points 5)."
     - q: "How does a fixed act such as sign-off run?"
       answer: "Through today's checked buttons: the app finds what git shows for that branch and tip and runs Sign off..., Merge..., Commit... or Push..., confirm dialog included."
       why: "One checked path; a moved tip runs nothing."

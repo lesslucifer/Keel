@@ -22,8 +22,7 @@
       <li>A screen, <b>Items</b>, that draws every item as the router wrote it. Items waiting on you come first.</li>
       <li>Buttons by care level. <b>Predefined</b>: today's checked buttons, such as Sign off. <b>Normal</b>: one press runs the command. <b>Needs review</b>: a dialog shows the command first.</li>
       <li>The app raises a level when a command looks risky. It never lowers one.</li>
-      <li>A broken item shows as one line, never half drawn.</li>
-    </ul>
+          </ul>
 
     <h2 id="how">How it works</h2>
     <ol data-c="how">
@@ -37,6 +36,9 @@
     <h3 id="beside">Beside W2</h3>
     <p data-c="beside">W2, which starts the router, is still being built. Until it lands, an answer you give is refused: "The router is not running: start it to answer." The item keeps waiting. When the second of the two merges, one small commit connects your answers to W2's router.</p>
 
+    <h2 id="approve">How you approve</h2>
+    <p data-c="approve">First the <a href="2026-11-30-e-applive-w3-design.html">design</a>: mockups of the screen and its buttons, with six choices of look, including where the items show. The build starts only after you approve it and this plan.</p>
+
     <h2 id="makes">What it makes</h2>
     <p data-c="makes">The Items screen and the code behind its buttons, with tests; a browser walk of the screen, for you to run. Two rule pages you commit: the contract page gains the screen, the app's design page its new screen.</p>
 
@@ -44,8 +46,7 @@
     <table data-c="open-points">
       <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
       <tbody>
-        <tr><td>Where do the items show?</td><td>On Items, in place of Waits on you, once the router has published one.</td><td>Only a router the app started publishes items.</td></tr>
-        <tr><td>How does a fixed act like sign-off run?</td><td>Through today's checked button, confirm included.</td><td>One checked path; a moved branch runs nothing.</td></tr>
+        <tr><td>How does a fixed act like sign-off run?</td><td>Through today's checked button.</td><td>One checked path; a moved branch runs nothing.</td></tr>
         <tr><td>What does the app raise to needs review?</td><td>The epic's list (a push, a tag, a sign-off command, rm, sudo, a folder outside the project), plus commands that hide other commands.</td><td>Those say more than they show.</td></tr>
         <tr><td>Where does a normal command run?</td><td>In the app's terminal, in its folder.</td><td>You see its words and can stop it.</td></tr>
         <tr><td>One way to answer?</td><td>Yes: the item's own buttons, checked against its choices.</td><td>One way in.</td></tr>
@@ -58,7 +59,7 @@
       <li>Every item the router's script accepts shows exactly as written.</li>
       <li>Sign off runs only at the branch's current commit.</li>
       <li>A needs-review command runs nothing until you press Run.</li>
-      <li>A risky normal command shows as needs review, with the reason.</li>
+      <li>A risky normal command asks for review, with the reason.</li>
       <li>Your browser walk of the screen passes.</li>
     </ul>
   </main>
