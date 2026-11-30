@@ -67,6 +67,16 @@ wu-summaries:
       Unit and integration: the profile test and the shared-helper test in tests/suite/router/exceptions.rs. The
       owner's live re-run of the second probe opens a window in both boxed runs.
     wu-deps: E-WEXCEPT.W1
+  - wu: E-WEXCEPT.W3
+    wu-summary: >-
+      Added after W2's merge (second probe e2e): git works in the keel box. The wrapper leads the run's PATH with the
+      developer dir's usr/bin (xcode-select -p, outside the box) and sets xcrun_db under the run's temp dir; the box
+      is unchanged. Plan: docs/work/2026-11-30-e-wexcept-w3-plan.yaml.
+    wu-maps-to: "The second probe-clone e2e of 2026-11-30 (worker B's app tests); DEC-88."
+    wu-expected: >-
+      Integration: the wrapper test in tests/suite/router/exceptions.rs. The owner's live re-run of the probe's
+      app-e2e passes both tests.
+    wu-deps: E-WEXCEPT.W2
 e2e-plan: >-
   In the probe clone Keel-probe at the epic tip, with the E-WSANDBOX harness reused (the owner's three commands:
   prepare, sign the Haiku setting and start the probe router, finish). The probe router spawns two Haiku workers in an
