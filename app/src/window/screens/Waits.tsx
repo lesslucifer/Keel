@@ -5,10 +5,12 @@
 // brought into view; with none, a line says nothing of it waits on you. Every value is React text.
 import { useEffect, useRef } from 'react';
 import type { Item, ItemGroup, View } from '../../shared/contract.ts';
-import type { ActionView } from '../hooks.ts';
-import { ItemRow } from '../ui/ItemRow.tsx';
+import { useRuns, type ActionView } from '../hooks.ts';
+import { ItemRow, runOf } from '../ui/ItemRow.tsx';
+import { RunPanel } from '../ui/RunPanel.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
+import { Button } from '../ui/Button.tsx';
 
 const GROUPS: Array<{ group: ItemGroup; title: string; empty: string }> = [
   { group: 'yours', title: 'Yours', empty: 'Nothing waits on you.' },
@@ -23,7 +25,9 @@ function routerLine(view: View): string | null {
   return 'The router is not heard: plans to read, questions, workers waiting and work in motion are hidden until it is. What git shows is listed.';
 }
 
-export function Waits({ view, error, action, focus }: { view: View | null; error: string; action: ActionView; focus: { wu: string | null; seq: number } | null }) {
+export function Waits({ view, error, action, focus, onRead }: { view: View | null; error: string; action: ActionView; focus: { wu: string | null; seq: number } | null; onRead?: (id: string) => void }) {
+  // E-APPSIGN.W3: the owner's runs, live under their items.
+  const runs = useRuns();
   const first = useRef<HTMLDivElement | null>(null);
   const focusedWu = focus?.wu ?? null;
   const firstFocused = view?.items.find((i) => focusedWu !== null && i.wu === focusedWu)?.id ?? null;
@@ -48,12 +52,30 @@ export function Waits({ view, error, action, focus }: { view: View | null; error
     const focused = focusedWu !== null && item.wu === focusedWu;
     return (
       <div key={item.id} ref={item.id === firstFocused ? first : undefined}>
-        <ItemRow item={item} action={action} focused={focused} />
+        <ItemRow item={item} action={action} focused={focused} onRead={onRead} runs={runs} />
       </div>
     );
   };
+  // A run whose item has left the list (a merge moved it on) shows on its own, so its words stay readable.
+  const mine = view.project === null ? [] : runs.filter((r) => r.project === view.project?.id);
+  const loose = mine.filter((r) => !view.items.some((i) => runOf(i, [r]) !== null));
+  const projectId = view.project.id;
   return (
     <div className="flex flex-col gap-xxl">
+      <div className="flex">
+        <Button disabled={action.busy} onClick={() => void action.run({ name: 'terminal.project', args: { project: projectId } })}>
+          Terminal in the main folder
+        </Button>
+      </div>
+      {loose.length === 0 ? null : (
+        <Section title="Your last run">
+          {loose.map((r) => (
+            <Row key={r.startedAt}>
+              <RunPanel run={r} action={action} />
+            </Row>
+          ))}
+        </Section>
+      )}
       {line === null ? null : (
         <p role="status" className="m-0 font-medium text-problem">
           {line}
@@ -80,7 +102,7 @@ export function Waits({ view, error, action, focus }: { view: View | null; error
         );
       })}
       <div className="flex flex-col gap-half px-half">
-        {action.note === '' ? null : (
+        {action.note === '' || view.items.some((i) => i.id === action.subject) ? null : (
           <p role="status" className="m-0 text-ink">
             {action.note}
           </p>

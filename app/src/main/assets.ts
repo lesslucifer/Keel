@@ -7,6 +7,9 @@ import path from 'node:path';
 
 const PREFIX = 'app://keel/';
 
+/** E-APPSIGN.W4: the terminal window's page and files, from its own renderer folder. */
+export const TERMINAL_PREFIX = 'app://terminal/';
+
 const TYPES: Readonly<Record<string, string>> = Object.freeze(
   Object.assign(Object.create(null) as Record<string, string>, {
     '.html': 'text/html; charset=utf-8',
@@ -19,11 +22,12 @@ const TYPES: Readonly<Record<string, string>> = Object.freeze(
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
-/** The file an app:// URL names under `root` (absolute) and its content type, or null when refused. */
-export function resolveAsset(url: string, root: string): { file: string; type: string } | null {
+/** The file an app:// URL names under `root` (absolute) and its content type, or null when refused. `prefix`: the host's (app://keel/ or app://terminal/). */
+export function resolveAsset(url: string, root: string, prefix: string = PREFIX): { file: string; type: string } | null {
   if (!path.isAbsolute(root)) throw new Error('the renderer folder must be an absolute path');
-  if (typeof url !== 'string' || !url.startsWith(PREFIX)) return null;
-  let rest = url.slice(PREFIX.length);
+  if (prefix !== PREFIX && prefix !== TERMINAL_PREFIX) throw new Error('not an app host');
+  if (typeof url !== 'string' || !url.startsWith(prefix)) return null;
+  let rest = url.slice(prefix.length);
   const cut = rest.search(/[?#]/);
   if (cut >= 0) rest = rest.slice(0, cut);
   if (rest === '') rest = 'index.html';

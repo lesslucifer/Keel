@@ -105,10 +105,10 @@ test('the import reader sees every import form, so the guard above cannot be dod
   assert.deepEqual(imports(text).sort(), ['../c.ts', './b.ts', './d.ts', './gh.ts', './side.ts', './star.ts', 'child_process', 'electron', 'node:fs'].sort());
 });
 
-test('only the shell (src/main/index.ts) and the preload entry import electron; the window imports no node: module, no electron and nothing from the main part', () => {
+test('only the shell (src/main/index.ts) and the two preload entries (the app window\'s, the terminal window\'s) import electron; the window imports no node: module, no electron and nothing from the main part', () => {
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
   const electron = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((s) => s === 'electron' || s.startsWith('electron/')));
-  assert.deepEqual(electron.map((f) => path.relative(SRC, f)).sort(), ['main/index.ts', 'preload/index.ts']);
+  assert.deepEqual(electron.map((f) => path.relative(SRC, f)).sort(), ['main/index.ts', 'preload/index.ts', 'preload/terminal.ts']);
   const window = sources.filter((f) => f.startsWith(path.join(SRC, 'window') + path.sep));
   assert.ok(window.length > 0, 'app/src/window holds no source');
   for (const f of window) {
@@ -300,4 +300,47 @@ test('epic review round 1 (git.ts:106, items.ts:30, items.ts:172): the id patter
   assert.match(source('main/reader/log.ts'), imports(['KEY', 'WU_ID', 'WU_SOURCE'], '../../shared/names.ts'));
   assert.match(source('shared/items.ts'), imports(['epicOfUnit', 'epicOfWu', 'routerKey', 'WU_ID'], './names.ts'));
   assert.match(source('main/reader/git.ts'), imports(['epicOfUnit', 'unitPrefix'], '../../shared/names.ts'));
+});
+
+test('E-APPSIGN.W3: only commands.ts (the reads) and run/runner.ts (the owner\'s confirmed runs) spawn anything; the window and the bridge spawn nothing', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  // W5: src/build/ is the packager's (forge.config.ts, vite.main.config.ts), run at build time and never bundled: the last test holds that no app file imports it.
+  const spawning = sources.filter((f) => !path.relative(SRC, f).startsWith('build/')).filter((f) => imports(readFileSync(f, 'utf8')).some((m) => m === 'child_process' || m === 'node:child_process')).map((f) => path.relative(SRC, f)).sort();
+  assert.deepEqual(spawning, ['main/commands.ts', 'main/run/runner.ts']);
+});
+
+test('E-APPSIGN.W4: only terminal/pty.ts loads node-pty, and only the shell imports pty.ts; no node test reaches either', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const loads = sources.filter((f) => !path.relative(SRC, f).startsWith('build/')).filter((f) => /['"`]node-pty['"`]/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(SRC, f));
+  assert.deepEqual(loads, ['main/terminal/pty.ts']);
+  const importers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /(^|\/)pty\.ts$/.test(m))).map((f) => path.relative(SRC, f));
+  assert.deepEqual(importers, ['main/index.ts']);
+  const tests = walk(path.join(APP, 'test')).filter((f) => f.endsWith('.ts'));
+  for (const f of tests) assert.ok(!imports(readFileSync(f, 'utf8')).some((m) => /pty\.ts$|^node-pty$|^electron$/.test(m)), f);
+});
+
+test('E-APPSIGN.W4: the terminal page imports only xterm.js, its fit and web-links addons, its sheet and the terminal bridge\'s type; no clipboard addon (OSC 52 stays off), no title shown', () => {
+  const files = walk(path.join(SRC, 'terminal')).filter((f) => /\.(ts|tsx)$/.test(f));
+  assert.deepEqual(files.map((f) => path.relative(SRC, f)), ['terminal/main.ts']);
+  const text = readFileSync(files[0] as string, 'utf8');
+  assert.deepEqual(imports(text).sort(), ['../preload/terminal-bridge.ts', './styles.css', '@xterm/addon-fit', '@xterm/addon-web-links', '@xterm/xterm'].sort());
+  assert.match(text, /import type \{ TermBridge \}/);
+  const code = text.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  assert.doesNotMatch(code, /clipboard|onTitleChange|document\.title/i);
+  const pkg = JSON.parse(readFileSync(path.join(APP, 'package.json'), 'utf8')) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) assert.ok(!/clipboard|addon-serialize/.test(name), name);
+});
+
+test('E-APPSIGN.W4: the app window\'s preload and bridge know no terminal channel; the terminal\'s channels are read only by its preload bridge and the shell', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const readers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /shared\/terminal\.ts$/.test(m))).map((f) => path.relative(SRC, f)).sort();
+  assert.deepEqual(readers, ['main/index.ts', 'main/terminal/host.ts', 'preload/terminal-bridge.ts']);
+  for (const f of ['preload/index.ts', 'preload/bridge.ts', 'main/bridge.ts']) assert.doesNotMatch(readFileSync(path.join(SRC, f), 'utf8'), /keel:term-|TERM_/, f);
+});
+
+test('E-APPSIGN.W5: src/build/ (the build id, node-pty\'s packaging, the package options) runs at build time only: no file of the app imports it, and it loads no node-pty', () => {
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  const app = sources.filter((f) => !path.relative(SRC, f).startsWith('build/'));
+  for (const f of app) assert.ok(!imports(readFileSync(f, 'utf8')).some((m) => /(^|\/)build\//.test(m)), f);
+  for (const f of sources.filter((x) => path.relative(SRC, x).startsWith('build/'))) assert.ok(!imports(readFileSync(f, 'utf8')).some((m) => m === 'node-pty' || m === 'electron'), f);
 });

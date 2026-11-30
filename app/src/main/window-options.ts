@@ -11,6 +11,15 @@ export const APP_PAGE = 'app://keel/index.html';
 /** The packaged CSP: the app's own script, style and images; nothing else (no font-src: the system font, DEC-72). */
 export const CSP = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
 
+/** E-APPSIGN.W4: the terminal window's page, served by the same scheme from its own folder. */
+export const TERMINAL_PAGE = 'app://terminal/index.html';
+
+/**
+ * The terminal page's CSP: the packaged one, but styles may be inline - xterm.js themes its rows with a
+ * style element. Still no script but the page's own, no fetch, no frame.
+ */
+export const TERMINAL_CSP = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
+
 /** Vite's dev server under electron-forge start: http on localhost, a port, the root path. */
 const DEV_SERVER = /^http:\/\/localhost:(\d{1,5})\/$/;
 
@@ -60,6 +69,33 @@ export function devServerOf(packaged: boolean, raw: string | undefined): string 
   }
   devPort(href);
   return href;
+}
+
+/** The terminal page's CSP for where the app runs; under Vite's dev server, its websocket too. */
+export function terminalCsp(where: Where): string {
+  if (where.packaged || where.devServer === undefined) return TERMINAL_CSP;
+  const port = devPort(where.devServer);
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self'",
+    `connect-src 'self' ws://localhost:${port}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+
+/** The pages a terminal window may show and send from: the terminal page; unpackaged under Vite, its dev server's page. */
+export function terminalPages(where: Where): string[] {
+  if (where.packaged || where.devServer === undefined) return [TERMINAL_PAGE];
+  devPort(where.devServer);
+  return [where.devServer];
+}
+
+/** A terminal window's options: its own preload (window.keelTerm only), the same locked webPreferences. */
+export function terminalWindowOptions(preload: string, title: string) {
+  return { width: 820, height: 520, minWidth: 360, minHeight: 200, title, show: true, backgroundColor: '#1e1e1e', webPreferences: webPreferences(preload) };
 }
 
 const CSP_META = /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)("\s*\/?>)/gi;

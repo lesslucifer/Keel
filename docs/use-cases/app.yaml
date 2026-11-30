@@ -3,8 +3,8 @@
 title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
-  how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-3 to UC-APP-6 stay unrecorded until A4, A5 and L1 plan
-  them (backlog local-app). What the router writes for the app is UC-ROUTE-8 (router.yaml).
+  how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
+  W3's, UC-APP-6 W4's (the app's terminal and links). What the router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
     title: "the local app"
@@ -53,3 +53,93 @@ areas:
         failure: >-
           An item that stays after its source says it left, or leaves before; Open showing a working file or a page
           outside the copy, or a page keel doc-roles does not name; a router item shown while the router is not heard; any file written inside a project.
+      - id: UC-APP-4
+        title: "you read one work unit and its code changes before you sign"
+        trigger: >-
+          A work unit's result is on Waits on you (a review note on its tip), and the owner clicks Read the work unit.
+        expected: >-
+          Screen 3 shows that work unit as git and keel see it now: first what he can do (Open the result, What changed,
+          Code changes, and the line he types himself), then one badge per gate check as keel's own verdict (keel
+          verify-dod wu <tip> --target <epic> --no-receipt --json, K1, which writes nothing), each in words - passes,
+          fails, waived, not needed - with each failure's fix line and each waiver; the tip's review; how many paths and
+          commits; its history; the docs it changed; and its review rounds (commits whose subject names "review round
+          N") folded. With no usable keel, or a keel without K1, the badges say why and the rest still reads. Code
+          changes writes git diff --no-ext-diff --no-textconv -M base tip (base: the merge-base with its epic) as one
+          page in the app's folder (changes/<project>/<tip>.html, the last 8 kept) and opens it in the browser: every
+          changed path listed, each file's patch, every byte escaped (markup as entities; control, bidi, separator and
+          zero-width characters as a red \u{..} mark), no script and a policy that runs none; a cut answer says so.
+          What changed opens the item's page as Open does, with htmldoc's ?diff=latest. Screen 3's command buttons
+          are UC-APP-3's and UC-APP-5's (E-APPSIGN.W3). An item no longer listed, not a result, or whose tip moved is refused with
+          why, and nothing is read into a page or written. Tests: app/test/unit/unit-screen.test.ts;
+          app/test/integration/unit-screen.test.ts, open.test.ts, bridge.test.ts; the window's unit.test.tsx (Vitest,
+          by hand, DEC-73).
+        failure: >-
+          A badge the app judged itself instead of keel; a worker's text rendered as markup, a script, or a hidden
+          or reordering character on the page or the screen; a page written outside the app's folder or into the
+          project; a page or a read for a moved or unlisted item.
+      - id: UC-APP-3
+        title: "you sign off and merge from the app"
+        trigger: >-
+          A result to sign or to merge (a work unit's or an epic's), or a task, is on Waits on you, and the owner clicks
+          Sign off…, Sign off the epic…, Merge…, Merge into main… or Merge task…, or on screen 3 types a waiver's
+          reason (Show the waiver…), then the code keel showed him (Confirm the waiver…, or Accept the waiver… for one
+          the review wrote).
+        expected: >-
+          The window names the item and the kind, never a line. The main part re-reads every value from git: the
+          branch's full tip (a tip that moved since the list was drawn runs nothing), keel's branch shape and git
+          check-ref-format, the folder git worktree list gives the target with nothing uncommitted, the signer in the
+          target's committed .keel/mr-allowed (he chooses when it lists several), the report: a work unit's result
+          page at the tip as keel doc-roles reads it, an epic's in its folder's docs/.archive (he chooses when there
+          are several). It builds the line (keel mr confirm wu|epic <tip> --as <id> [--target <epic>] --report <page>
+          [--waive-review <reason> [--confirm-waiver <code>] | --accept-waiver <code>], or git merge --no-ff --no-edit
+          <branch>), shows the folder and the full line in a macOS dialog, checks again after his confirm, and runs it
+          with no shell, no timeout and no input, one run per project. keel's or git's words show under the item as
+          they arrive, with the time it has run and how it ended; Stop… asks once, then interrupts it as Ctrl-C would,
+          and a merge stopped half-way says git is mid-merge. A run that needs a passphrase, a password or a PIN fails
+          at once and keeps its checked line for a terminal; a key he touches signs. The reason and the code are what
+          he typed, never read from keel's output or a worker's text. Quitting during a run asks first. Tests:
+          app/test/integration/run-buttons.test.ts (real keel and git), bridge.test.ts; app/test/unit/run-values.test.ts,
+          guards.test.ts; the window's runs.test.tsx (Vitest, by hand, DEC-73).
+        failure: >-
+          A run on a moved tip, in a dirty or unlisted folder, for a signer the target's roster does not list, or
+          without his confirm; a line, path or commit taken from the window; a reason or code filled in by the app; a
+          run that waits on a prompt; two runs at once in one project; a shell.
+      - id: UC-APP-5
+        title: "your rule-file commit and your push from the app"
+        trigger: >-
+          Rule-bearing files are staged in a work unit's folder and the owner types a message and clicks Commit… on
+          screen 3; or main is ahead of its upstream and he clicks Push….
+        expected: >-
+          Commit…: keel mr staged (K5) in the unit's folder names the rule-bearing files (none: nothing runs); the
+          dialog shows them, the folder and keel mr commit -m <message> --as <id>; the message is his, one line, never
+          starting with -, and stays one argument. Push…: git push <remote> main in main's folder, the remote as git
+          configures it (never '.', empty or an option); a remote that asks for a password fails at once with git's
+          words and keeps the line for a terminal. Both are checked, confirmed and run as UC-APP-3's runs. Tests:
+          app/test/integration/run-buttons.test.ts (a commit with his Reviewed-By trailer, a push to a local bare
+          remote, a push that would prompt), app/test/unit/run-values.test.ts.
+        failure: >-
+          A commit with no rule-bearing file staged or with a message he did not type; a staged set that changed
+          after the confirm; a push of anything but main, or one that waits for a password.
+      - id: UC-APP-6
+        title: "you run a command in the app's terminal, and open a link from the app"
+        trigger: >-
+          The owner clicks Terminal on an item with a branch (its folder as git worktree list gives it), Terminal in the
+          main folder on Waits on you (the project's main checkout), or Run it in Keel's terminal… under a run that
+          needed input (UC-APP-3, UC-APP-5); or clicks an address in a run's words or in the terminal.
+        expected: >-
+          A terminal window of its own opens (xterm.js over a pseudo-terminal the main part holds, node-pty) in that
+          folder, on his login shell (-l) and login PATH; what he types runs there, input included. A run's line is
+          typed into the shell and runs only when he presses Return. Only a terminal window's own main frame on the
+          terminal page reaches its own shell; the main window's bridge names an item or a project only and has no
+          terminal channel. Closing the window or quitting hangs up its shell. An http or https link opens in his
+          browser only after a dialog shows the full address as the browser will read it (the site in its xn-- form)
+          and the address as written when it differs; a file link opens only a page the app made in its own folder
+          (open/, changes/), by its real path; keel:// only moves the focus; any other scheme, a link holding a hidden
+          character, or one naming a user before the site stays text. Tests: app/test/integration/terminal.test.ts
+          (an injected pty: senders, folders, the typed line, the link rule on a real app folder), handlers.test.ts,
+          bridge.test.ts; app/test/unit/terminal.test.ts, guards.test.ts; the window's terminal.test.tsx (Vitest, by
+          hand, DEC-73). The real pty and xterm.js drawing are the epic test's and the owner's live check.
+        failure: >-
+          The main window, another window or a subframe writing to a shell; a typed line that runs without his Return;
+          a terminal in a folder the main part did not check; a link opening with no dialog, opening an address other
+          than the one shown, or starting another program; a file outside the app's page folders opened.

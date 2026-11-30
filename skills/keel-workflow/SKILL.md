@@ -166,6 +166,8 @@ keel verify-dod epic <tip> [--target R] [--no-receipt] # target defaults to main
 keel verify-dod commit <sha>            # standalone commit
 keel verify-dod hook                    # what pre-merge-commit runs
 keel verify-dod range <old> <new>       # what pre-push runs on main/epic updates
+keel verify-dod wu|epic <tip> --no-receipt --json  # the checks as one dod-checks/v1 answer, nothing written (the app)
+keel mr staged                          # the staged rule-bearing files by HEAD's rules, rule-files/v1 (the app)
 keel preflight <wu|epic> <tip>          # the review's first step (0·tree, checks 1-2, the review round)
 keel check                              # check.lint + check.test, cached by tree content
 keel lint                               # check.lint only

@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, RequestName, View } from '../shared/contract.ts';
+import type { AlertOutcome, Answer, AppState, Change, RequestName, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
 /** A sentence ends with one full stop. */
@@ -23,12 +23,15 @@ export function changeText(a: Answer<Change>, done = 'Done.'): string {
 }
 
 /** The test alert's outcome in words; not shown names where macOS files the app's alerts (W9): Keel when packaged, Electron under pnpm start. */
+/** E-APPSIGN.W5, backlog A4's follow-up: macOS counts an alert as shown while a Focus (Do Not Disturb, Sleep) holds its banner back, so each outcome names a Focus as a cause. */
+export const FOCUS_HINT = 'No banner? A macOS Focus (Do Not Disturb, Sleep) holds banners back: check Control Center > Focus.';
+
 function alertWords(outcome: AlertOutcome, packaged: boolean): string {
   switch (outcome) {
     case 'shown':
-      return 'The test alert was shown.';
+      return `The test alert was shown. ${FOCUS_HINT}`;
     case 'not-shown':
-      return `The test alert was not shown within 5 s. Check System Settings > Notifications > ${packaged ? 'Keel' : 'Electron'}.`;
+      return `The test alert was not shown within 5 s. Check System Settings > Notifications > ${packaged ? 'Keel' : 'Electron'}, and whether a macOS Focus (Do Not Disturb, Sleep) is on in Control Center > Focus.`;
     case 'not-supported':
       return 'This Mac does not support alerts from Keel.';
   }
@@ -40,12 +43,27 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 }
 
 /** What each change says when it was done. */
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark'>, string> = {
+const STARTED = 'Started: its words show under the item as they come.';
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get'>, string> = {
+  'run.sign': STARTED,
+  'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
+  'run.waive-confirm': STARTED,
+  'run.accept': STARTED,
+  'run.merge': STARTED,
+  'run.push': STARTED,
+  'run.commit': STARTED,
+  'run.stop': 'Stop sent: the run is interrupted as Ctrl-C would.',
   'item.open': 'Opened in your browser.',
+  'item.changed': 'Opened in your browser, showing what changed.',
+  'unit.changes': 'The code changes opened in your browser.',
   'projects.add': 'Project added.',
   'projects.remove': 'Project removed from the list. Add brings it back.',
   'settings.choose': 'Saved: Keel uses the chosen file.',
   'settings.reset': 'Saved: Keel uses the one on the PATH.',
+  'terminal.open': "Opened Keel's terminal in the item's folder.",
+  'terminal.project': "Opened Keel's terminal in the project's main folder.",
+  'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
+  'link.open': 'Opened in your browser.',
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */
@@ -53,6 +71,8 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
   switch (request.name) {
     case 'state.get':
     case 'waiting.get':
+    case 'unit.get':
+    case 'run.get':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -154,6 +174,11 @@ export interface ActionView {
   busy: boolean;
   /** The last request's outcome, a sentence; '' before the first. */
   note: string;
+  /**
+   * The item or project the last request named (its item or project argument), or null: the row that asked shows
+   * the outcome beside its buttons (the owner's live check: a note only at the page's foot went unseen).
+   */
+  subject: string | null;
   /** Send `request` unless one is running; resolves when its outcome is shown. */
   run(request: Request): Promise<void>;
 }
@@ -163,6 +188,7 @@ export function useAction(packaged = true): ActionView {
   const bridge = useBridge();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [subject, setSubject] = useState<string | null>(null);
   const running = useRef(false);
   const isPackaged = useRef(packaged);
   isPackaged.current = packaged;
@@ -172,6 +198,10 @@ export function useAction(packaged = true): ActionView {
       if (running.current) return;
       running.current = true;
       setBusy(true);
+      const args = request.args as Record<string, string>;
+      setSubject(args.item ?? args.project ?? null);
+      // Said while it waits, so a request that never answers shows as waiting, never as nothing.
+      setNote(`Waiting for Keel to answer ${request.name}…`);
       try {
         const a = (await bridge.ask(request.name, request.args as Record<string, string>)) as Answer;
         setNote(outcomeText(request, a, isPackaged.current));
@@ -185,5 +215,100 @@ export function useAction(packaged = true): ActionView {
     [bridge],
   );
 
-  return { busy, note, run };
+  return { busy, note, subject, run };
+}
+
+export interface UnitView {
+  /** The last answer for the item; null until the first. */
+  answer: UnitAnswer | null;
+  /** The ask's refusal or failure in words; '' once an ask succeeds. */
+  error: string;
+}
+
+/** Screen 3's unit (E-APPSIGN.W2): asked when `item` is set, and again on each waiting.changed (a moved tip then says so). */
+export function useUnit(item: string | null): UnitView {
+  const bridge = useBridge();
+  const [unit, setUnit] = useState<UnitView>({ answer: null, error: '' });
+  const latest = useRef(0);
+
+  useEffect(() => {
+    if (item === null) return;
+    let live = true;
+    setUnit({ answer: null, error: '' });
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<UnitAnswer>;
+      try {
+        a = await ask(bridge, 'unit.get', { item });
+      } catch (e) {
+        a = { ok: false, failed: e instanceof Error ? e.message : String(e) };
+      }
+      if (!live || mine !== latest.current) return;
+      setUnit((u) => (a.ok ? { answer: a.value, error: '' } : { answer: u.answer, error: answerText(a) }));
+    };
+    void refresh();
+    const off = onPush(bridge, 'waiting.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge, item]);
+
+  return unit;
+}
+
+/** E-APPSIGN.W3: the runs as the main part holds them, asked on mount and on each run.changed; the newest ask wins. */
+export function useRuns(): Run[] {
+  const bridge = useBridge();
+  const [runs, setRuns] = useState<Run[]>([]);
+  const latest = useRef(0);
+
+  useEffect(() => {
+    let live = true;
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<Runs>;
+      try {
+        a = await ask(bridge, 'run.get', {});
+      } catch {
+        return;
+      }
+      if (!live || mine !== latest.current || !a.ok) return;
+      setRuns(a.value.runs);
+    };
+    void refresh();
+    const off = onPush(bridge, 'run.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge]);
+
+  return runs;
+}
+
+/** How long a run has run, in words: 4 s, 2 min 5 s, 1 h 3 min. */
+export function elapsedText(fromIso: string, toIso: string | null, now: Date = new Date()): string {
+  const to = toIso === null ? now.getTime() : Date.parse(toIso);
+  const s = Math.max(0, Math.floor((to - Date.parse(fromIso)) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+}
+
+/** Where a run stands, in one sentence, with the time it has run. */
+export function runStateText(run: Run, now: Date = new Date()): string {
+  const time = elapsedText(run.startedAt, run.endedAt, now);
+  switch (run.state) {
+    case 'running':
+      return `Running for ${time}.`;
+    case 'done':
+      return `Ended after ${time}: exit 0.`;
+    case 'failed':
+      return `Ended after ${time}: exit ${run.code ?? 'by a signal'}. Read its words above.`;
+    case 'stopped':
+      return `Stopped after ${time}.`;
+    case 'not-started':
+      return 'It did not start.';
+  }
 }

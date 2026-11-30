@@ -20,6 +20,22 @@ export interface Args {
   'waiting.get': Record<string, never>;
   'item.open': { item: string };
   'item.mark': { item: string; sent: 'yes' | 'no' };
+  'item.changed': { item: string };
+  'unit.get': { item: string };
+  'unit.changes': { item: string };
+  'run.sign': { item: string };
+  'run.waive': { item: string; reason: string };
+  'run.waive-confirm': { item: string; reason: string; code: string };
+  'run.accept': { item: string; code: string };
+  'run.merge': { item: string };
+  'run.push': { item: string };
+  'run.commit': { item: string; message: string };
+  'run.stop': { project: string };
+  'run.get': Record<string, never>;
+  'terminal.open': { item: string };
+  'terminal.project': { project: string };
+  'terminal.handoff': { project: string };
+  'link.open': { link: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */
