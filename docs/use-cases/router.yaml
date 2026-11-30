@@ -341,11 +341,13 @@ areas:
           Permissions). On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
           and his `keel mr commit` approves it; it takes effect once it reaches main, and the router then stops and
           resumes a waiting worker, whose resume grants it. The granted call `scripts/router-except.sh <id>` runs
-          only from that worker's registered, linked worktree with the id among its run's grants, inside the
-          entry's box, and logs one line to the run's `exceptions.log` (DEC-88). Tests:
+          only from that worker's registered, linked worktree with the id among its run's grants and the
+          session's token matching the run's, its pinned files equal to the list's HEAD, in a fixed environment, inside
+          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). Tests:
           `tests/suite/router/exceptions.rs`, `rule_text.rs`
           `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`.
         failure: >-
           The router granting or weighing an exception; a worker running the command another way; an entry live
           from a branch or before the owner's commit; the wrapper running for a reviewer, another worktree or an
-          ungranted id; a refusal judged wrong that needed the owner's identity.
+          ungranted id; a worker-edited script, manifest or pnpm config run as the listed command; a
+          credential read or sent from the box; a refusal judged wrong that needed the owner's identity.
