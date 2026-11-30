@@ -1,0 +1,38 @@
+artifact: wu-plan
+status: ready
+id: E-WEXCEPT.W2
+epic: E-WEXCEPT
+title: "E-WEXCEPT.W2 plan: let Electron start in the keel box"
+date: "2026-11-30"
+page: 2026-11-30-e-wexcept-w2-plan.html
+requirement: >-
+  The keel box's profile (scripts/router-except.sh profile) no longer denies mach-lookup of
+  com.apple.coreservices.launchservicesd and still denies com.apple.lsd.*, com.apple.coreservices.appleevents, the
+  Security services (SecurityServer, securityd.xpc, security|secd|trustd) and the pasteboard; every app e2e spec starts
+  Electron through one shared helper, app/e2e/launch.ts, that adds --no-sandbox when KEEL_BOXED=1.
+maps-to: >-
+  E-WEXCEPT.W2 in the epic plan (docs/work/2026-11-29-e-wexcept-plan.yaml); the owner's ruling of 2026-11-30
+  (option A: allow LaunchServices in the keel box, risk accepted); DEC-88; UC-ROUTE-10 unchanged in shape.
+expected: >-
+  cargo test green: the profile test reads launchservicesd allowed and the other denies kept; the helper test finds
+  no e2e spec that launches Electron itself. The owner's live re-run of the second probe against this worktree's
+  wrapper opens a window in both boxed runs (the app and bare Electron).
+test-plan:
+  unit: >-
+    tests/suite/router/exceptions.rs the_box_profile_holds_exactly_the_keel_rules: the exact profile text without
+    launchservicesd and an explicit check that each kept deny is present.
+  integration: >-
+    tests/suite/router/exceptions.rs every_app_e2e_spec_launches_through_the_shared_boxed_helper: launch.ts adds
+    --no-sandbox on KEEL_BOXED=1 and every *.e2e.spec.ts imports it and calls no electron.launch of its own.
+  e2e: >-
+    none: Electron cannot start in the worker's sandbox; the owner's live re-run of the second probe (steps 2, 5 and
+    6) against this worktree's scripts/router-except.sh is the check, and the epic e2e in the probe clone follows.
+details:
+  decision: >-
+    Owner, 2026-11-30, option A: allow LaunchServices in the keel box so a worker's app-e2e can start Electron. He
+    accepted the opened risk: worker-edited test code can ask macOS to open a URL or launch an app outside the box.
+    Keychain/Security, Apple Events and the pasteboard stay denied; box none stays out.
+  evidence: >-
+    Second owner probe: boxed, the app and bare Electron exit 134 (SIGABRT) in HIServices _RegisterApplication under
+    -[NSApplication init] after deny mach-lookup com.apple.coreservices.launchservicesd; then deny file-issue-extension
+    on Electron.app (app-sandbox.read). That allow is not added: the live re-run decides it.

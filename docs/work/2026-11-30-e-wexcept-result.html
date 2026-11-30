@@ -42,7 +42,8 @@
 <ul data-c="diff">
   <li>The decision is DEC-88, on its own page (main had taken DEC-86 and DEC-87).</li>
     <li>A refused pnpm install shows no reason of its own; the worker's prompt names the rule.</li>
-  <li>After the independent review: an exception runs only while the app's manifests, lockfile, pnpm config and test scripts match main's; the install runs no script; the box reads no credential file and cannot reach the browser opener, keychain or clipboard.</li>
+  <li>After the independent review: an exception runs only while the app's manifests, lockfile, pnpm config and test scripts match main's; the install runs no script; the box reads no credential file and cannot reach the keychain or clipboard.</li>
+  <li>Your ruling (W2): the box now lets the app check in with macOS's app launcher, so Electron can start; test code can therefore ask macOS to open a link or an app outside the box. Your live re-run decides whether one more rule is needed.</li>
   <li>After the second review: no install exception (its file check could be raced), so installs are yours; the test runs without pnpm; each run gets its own temp folder; the box cannot reach the network proxies or other programs' sockets.</li>
   <li>The two skill copies under .claude/skills are yours to copy in before your commit: the worker cannot write there.</li>
 </ul>
