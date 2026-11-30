@@ -57,9 +57,9 @@ export function psStartWith(run: PsLstart): StartOf {
 
 export const psStart: StartOf = psStartWith(psLstart);
 
-/** Whether `pid` is alive with start time `started`. */
+/** Whether `pid` is alive with start time `started`: signal 0 first, so a dead pid costs no ps (review round 1, app.ts:65). */
 export function alive(startOf: StartOf, pid: number, started: string): boolean {
-  return startOf(pid) === started;
+  return pidAlive(pid) && startOf(pid) === started;
 }
 
 function isRunFile(v: unknown): v is RunFile {

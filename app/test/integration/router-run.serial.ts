@@ -267,13 +267,13 @@ test('an outside router is found by ps and lsof and stopped only through the con
   const ps = (): string => [run.claudePid, outside.pid as number, process.pid]
     .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude /x/fake-claude.ts`).join('\n');
   await wait(300);
-  const found = findOutside(w.checkout, [run.claudePid], ps);
+  const found = await findOutside(w.checkout, [run.claudePid], ps);
   assert.deepEqual(found.map((f) => f.pid), [outside.pid]);
   const f = found[0];
   assert.ok(f);
   assert.deepEqual(await stopOutside(f.pid, f.started, async () => false, 300, outsideStart), { ok: false, why: 'not confirmed' });
   assert.notEqual(startOf(f.pid), null, 'still running without the confirm');
   assert.deepEqual(await stopOutside(f.pid, f.started, async () => true, 300, outsideStart), { ok: true });
-  assert.deepEqual(findOutside(w.checkout, [run.claudePid], ps), []);
+  assert.deepEqual(await findOutside(w.checkout, [run.claudePid], ps), []);
   assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
 });

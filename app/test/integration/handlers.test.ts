@@ -524,14 +524,16 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   const startOf: StartOf = (pid) => (!pidAlive(pid) ? null : pid === outsidePid ? outsideStart(pid) : (psStart(pid) ?? ''));
   const outside = (): string => (outsidePid > 0 && pidAlive(outsidePid) ? `${outsidePid} ${RAW} claude /x/fake-claude.ts` : '');
   const asked: string[] = [];
+  const details: string[] = [];
   let yes = false;
   w.parts.router = new RouterApp({
     appDir: w.parts.appDir,
     claude: async () => claude,
     env: () => ({ PATH: [path.dirname(GIT), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.dir, LANG: 'C', FAKE_CLAUDE_RECORD: record }),
     hostCommand: [process.execPath, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts')],
-    confirm: async (message) => {
+    confirm: async (message, detail) => {
       asked.push(message);
+      details.push(detail);
       return yes;
     },
     listen: 'tcp', startOf, ps: outside, cwdOf: () => project, stopWaitMs: 400, killWaitMs: 300,
@@ -567,4 +569,7 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   assert.deepEqual(await w.call('router.stop-outside', { project: id }), { ok: true, value: { done: true } });
   await ended;
   assert.deepEqual(asked, ['Stop the router?', 'Stop the router?', 'Stop the router started outside the app?', 'Stop the router started outside the app?']);
+  // Review round 1 (app.ts:98): the confirms state the waits the host and the outside Stop use, here the test's.
+  assert.match(details[0] as string, /ended after 0\.4 s if it has not stopped, and killed 0\.3 s later/);
+  assert.match(details[2] as string, /killed 0\.3 s later if it is still running/);
 });

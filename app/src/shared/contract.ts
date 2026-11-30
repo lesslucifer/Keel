@@ -120,9 +120,8 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
   // E-APPLIVE.W2, the app's router (screen 6's Router card): its state (the run file read, the host asked,
   // routers started outside the app listed), Start (refused while any router runs), Stop and Stop the
-  // outside router (each after a confirm in the main part), and the owner's answer to an item's answer
-  // action: its item and action ids, a choice or a typed text. The host checks the answer again against
-  // the store and builds the one line the router reads.
+  // outside router (each after a confirm in the main part). The owner's answer to an item goes through
+  // live.act only (the join); the host checks it again against the store and builds the one line the router reads.
   'router.status': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'router.start': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'router.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),

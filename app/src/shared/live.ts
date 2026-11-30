@@ -400,6 +400,9 @@ export function linkTarget(link: LiveLinkTarget | LiveLink): LinkOpen {
   return { open: 'diff', branch: b, base };
 }
 
+/** W2's words for an answer while no router runs (the W2 plan's details.app.answer-while-stopped): the one copy the main part, the host's client and the browser mode say. */
+export const NO_ROUTER = 'The router is not running: start it to answer.';
+
 /** The item `id` in the view's rows, checked, or null. */
 export function liveItem(view: LiveView, id: string): LiveItem | null {
   return view.rows.find((r) => r.id === id)?.item ?? null;

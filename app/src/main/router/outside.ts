@@ -3,9 +3,10 @@
 // time and stopped only after the owner's confirm: TERM, then KILL after a fixed wait. No Reconnect: the
 // app can reach only a router its host holds.
 
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import path from 'node:path';
-import { lstart, psStart, type StartOf } from './run-file.ts';
+import { lstart, pidAlive, psStart, type StartOf } from './run-file.ts';
 
 export interface Outside {
   pid: number;
@@ -14,16 +15,19 @@ export interface Outside {
 }
 
 /** ps -axo pid=,lstart=,args= with LC_ALL=C (lstart is five words). */
-export type PsList = () => string;
+export type PsList = () => string | Promise<string>;
 /** A pid's cwd from lsof -a -p <pid> -d cwd -Fn, or null. */
-export type CwdOf = (pid: number) => string | null;
+export type CwdOf = (pid: number) => string | null | Promise<string | null>;
 
-export const psList: PsList = () => execFileSync('/bin/ps', ['-axo', 'pid=,lstart=,args='], { encoding: 'utf8', env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, timeout: 10_000, maxBuffer: 16 * 1024 * 1024 });
+const run = promisify(execFile);
+const C_ENV = { LC_ALL: 'C', PATH: '/usr/bin:/bin' };
 
-export const lsofCwd: CwdOf = (pid) => {
+/** ps and lsof run asynchronously: a status read never blocks the app's main thread (review round 1, app.ts:65). */
+export const psList: PsList = async () => (await run('/bin/ps', ['-axo', 'pid=,lstart=,args='], { encoding: 'utf8', env: C_ENV, timeout: 10_000, maxBuffer: 16 * 1024 * 1024 })).stdout;
+
+export const lsofCwd: CwdOf = async (pid) => {
   try {
-    const out = execFileSync('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8', env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, timeout: 10_000 });
-    return parseLsofCwd(out);
+    return parseLsofCwd((await run('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8', env: C_ENV, timeout: 10_000 })).stdout);
   } catch {
     return null;
   }
@@ -57,10 +61,11 @@ export function parsePs(out: string): Outside[] {
 const within = (dir: string, root: string): boolean => dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`);
 
 /** The claude processes running in `checkout` (or below), leaving out `exclude` (the app's own router). */
-export function findOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd): Outside[] {
-  const rows = parsePs(ps()).filter((r) => isClaude(r.command) && !exclude.includes(r.pid) && r.pid !== process.pid);
-  return rows.filter((r) => {
-    const cwd = cwdOf(r.pid);
+export async function findOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd): Promise<Outside[]> {
+  const rows = parsePs(await ps()).filter((r) => isClaude(r.command) && !exclude.includes(r.pid) && r.pid !== process.pid);
+  const cwds = await Promise.all(rows.map((r) => cwdOf(r.pid)));
+  return rows.filter((_, i) => {
+    const cwd = cwds[i] ?? null;
     return cwd !== null && within(cwd, checkout);
   });
 }
@@ -80,10 +85,11 @@ export async function stopOutside(pid: number, started: string, confirm: () => P
   } catch (e) {
     return { ok: false, why: (e as Error).message };
   }
+  // Polled by signal 0, no ps; the start time is read once at the end (review round 1, client.ts:173).
   const gone = async (ms: number): Promise<boolean> => {
     const deadline = Date.now() + ms;
     while (Date.now() < deadline) {
-      if (startOf(pid) !== started) return true;
+      if (!pidAlive(pid)) return true;
       await wait(50);
     }
     return startOf(pid) !== started;

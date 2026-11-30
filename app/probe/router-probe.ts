@@ -226,7 +226,7 @@ async function main(): Promise<number> {
     }
     case 'find': {
       const own = readRunFile(routerFiles(folder).run);
-      const found = findOutside(checkout, own === null ? [] : [own.claudePid]);
+      const found = await findOutside(checkout, own === null ? [] : [own.claudePid]);
       return record(true, { outside: found });
     }
     case 'stop-outside': {

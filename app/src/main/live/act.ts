@@ -16,7 +16,7 @@
 
 import path from 'node:path';
 import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
-import { answerWhy, liveItem, type AnswerInput } from '../../shared/live.ts';
+import { answerWhy, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
 import { RESULT_TITLE, shQuote } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { effectiveLevel } from './floor.ts';
@@ -31,8 +31,8 @@ export async function readWorktrees(git: string, main: string, runOptions: Omit<
   return parseWorktrees(r.stdout).map((w) => w.path);
 }
 
-/** W2's words for an answer while no router runs (the W2 plan's details.app.answer-while-stopped). */
-export const NO_ROUTER = 'The router is not running: start it to answer.';
+/** W2's words for an answer while no router runs: shared/live.ts's one copy. */
+export { NO_ROUTER };
 
 /** The words for a command while the store catches up (W1 details.sync). */
 export const CATCHING_UP = 'waits while the router catches up';

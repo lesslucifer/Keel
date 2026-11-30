@@ -6,7 +6,8 @@
 
 import { realpath } from 'node:fs/promises';
 import { routerFolder } from './args.ts';
-import { answerRouter, request, routerStatus, startRouter, stopRouter } from './client.ts';
+import { answerRouter, routerStatus, startRouter, stopRouter } from './client.ts';
+import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { findOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList } from './outside.ts';
 import { liveRun, psStart, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
@@ -51,18 +52,24 @@ export class RouterApp {
     return { real, folder: routerFolder(this.#p.appDir, real) };
   }
 
-  #outside(real: string, folder: string) {
+  async #outside(real: string, folder: string) {
     const own = readRunFile(routerFiles(folder).run);
     try {
-      return findOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd).map((o) => ({ pid: o.pid, started: o.started }));
+      return (await findOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd)).map((o) => ({ pid: o.pid, started: o.started }));
     } catch {
       return [];
     }
   }
 
+  /** The waits the host and the outside Stop use, in the words the confirms show (review round 1, app.ts:98). */
+  #waits(): { stop: string; kill: string } {
+    const s = (ms: number) => `${Math.round(ms / 100) / 10} s`;
+    return { stop: s(this.#p.stopWaitMs ?? STOP_WAIT_MS), kill: s(this.#p.killWaitMs ?? KILL_WAIT_MS) };
+  }
+
   async status(checkout: string): Promise<RouterInfo> {
     const { real, folder } = await this.#where(checkout);
-    const outside = this.#outside(real, folder);
+    const outside = await this.#outside(real, folder);
     const s = await routerStatus(folder, this.#startOf());
     switch (s.state) {
       case 'running':
@@ -78,7 +85,7 @@ export class RouterApp {
 
   async start(checkout: string): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
-    if (this.#outside(real, folder).length > 0) return notDone('a router started outside the app is running: stop it first');
+    if ((await this.#outside(real, folder)).length > 0) return notDone('a router started outside the app is running: stop it first');
     const claude = await this.#p.claude();
     if (typeof claude !== 'string') return notDone(claude.why);
     const r = await startRouter({
@@ -95,35 +102,25 @@ export class RouterApp {
     const { folder } = await this.#where(checkout);
     const run = liveRun(routerFiles(folder).run, this.#startOf());
     if (run === null) return notDone('the router is not running');
-    if (!(await this.#p.confirm('Stop the router?', 'Its input is closed; it is ended after 10 s if it has not stopped, and killed 5 s later. Items it put stay.'))) return notDone('cancelled');
-    try {
-      await request(run.endpoint, { op: 'status' }, 2000);
-    } catch {
-      // Lost: the host cannot be reached, so it is ended by signal; claude ends when its input closes.
-      try {
-        process.kill(run.pid, 'SIGTERM');
-      } catch (e) {
-        return notDone((e as Error).message);
-      }
-      return DONE;
-    }
-    const r = await stopRouter(folder, 16_000, this.#startOf());
+    const w = this.#waits();
+    if (!(await this.#p.confirm('Stop the router?', `Its input is closed; it is ended after ${w.stop} if it has not stopped, and killed ${w.kill} later. Items it put stay.`))) return notDone('cancelled');
+    const r = await stopRouter(folder, (this.#p.stopWaitMs ?? STOP_WAIT_MS) + (this.#p.killWaitMs ?? KILL_WAIT_MS) + 1000, this.#startOf());
     return r.ok ? DONE : notDone(r.why ?? 'the router did not stop');
   }
 
   async stopOutside(checkout: string): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
-    const found = this.#outside(real, folder);
+    const found = await this.#outside(real, folder);
     if (found.length === 0) return notDone('no router started outside the app is running');
     const names = found.map((o) => `pid ${o.pid}, started ${o.started}`).join('; ');
     let asked = false;
     const confirm = async (): Promise<boolean> => {
       if (asked) return true;
       asked = true;
-      return this.#p.confirm(`Stop the router started outside the app?`, `${names}. It is ended by TERM, and killed 5 s later if it is still running. Its terminal session ends.`);
+      return this.#p.confirm(`Stop the router started outside the app?`, `${names}. It is ended by TERM, and killed ${this.#waits().kill} later if it is still running. Its terminal session ends.`);
     };
     for (const o of found) {
-      const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? 5000, this.#startOf());
+      const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? KILL_WAIT_MS, this.#startOf());
       if (!r.ok) return notDone(r.why ?? 'it did not stop');
     }
     return DONE;

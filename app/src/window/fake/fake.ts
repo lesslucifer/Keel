@@ -12,7 +12,7 @@ import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
-import { answerWhy, liveItem } from '../../shared/live.ts';
+import { answerWhy, liveItem, NO_ROUTER } from '../../shared/live.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
@@ -114,7 +114,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       if (a === undefined) return notDone('that action is not on the item now');
       if (a.level === 'predefined' && a.kind === 'answer') {
         const why = answerWhy(a, { choice, text });
-        return notDone(why ?? 'The router is not running: start it to answer.');
+        return notDone(why ?? NO_ROUTER);
       }
       if (a.level !== 'predefined' && view.live.catchingUp !== null) return notDone('waits while the router catches up');
       return notDone(`fake: the browser mode runs nothing (${a.label})`);

@@ -4,11 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog } from '../../src/main/router/host.ts';
+import { stopRouter } from '../../src/main/router/client.ts';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
 import { APP_PROMPT, projectKey, routerArgs, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
-import { dropLock, liveRun, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
+import { dropLock, liveRun, pidAlive, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
 
@@ -34,7 +37,7 @@ test('the project key and folder; the socket path cap is 103 bytes', () => {
   assert.throws(() => socketPath(`/${'é'.repeat(50)}`), /over 103/);
 });
 
-const RUN: RunFile = { pid: 42, started: 'Mon Nov 30 10:00:00 2026', claudePid: 43, claudeStarted: 'Mon Nov 30 10:00:01 2026', session: null, checkout: '/c', claudePath: '/bin/claude', endpoint: { socket: '/s' }, at: '2026-11-30T10:00:00Z' };
+const RUN: RunFile = { pid: process.pid, started: 'Mon Nov 30 10:00:00 2026', claudePid: 43, claudeStarted: 'Mon Nov 30 10:00:01 2026', session: null, checkout: '/c', claudePath: '/bin/claude', endpoint: { socket: '/s' }, at: '2026-11-30T10:00:00Z' };
 
 test('the run file reads as live only for its pid at its start time', (t) => {
   const dir = tempDir(t, 'runfile');
@@ -42,8 +45,12 @@ test('the run file reads as live only for its pid at its start time', (t) => {
   assert.equal(readRunFile(file), null);
   writeRunFile(file, RUN);
   assert.deepEqual(readRunFile(file), RUN);
-  assert.deepEqual(liveRun(file, (p) => (p === 42 ? RUN.started : null)), RUN);
+  assert.deepEqual(liveRun(file, (p) => (p === process.pid ? RUN.started : null)), RUN);
   assert.equal(liveRun(file, () => null), null, 'a dead pid');
+  const gone = { ...RUN, pid: 999_999 };
+  writeRunFile(file, gone);
+  assert.equal(liveRun(file, () => RUN.started), null, 'a pid signal 0 finds dead is not asked of ps');
+  writeRunFile(file, RUN);
   assert.equal(liveRun(file, () => 'Tue Dec  1 09:00:00 2026'), null, 'a reused pid');
   writeFileSync(file, '{"pid": "42"}');
   assert.equal(readRunFile(file), null, 'a bad shape');
@@ -115,12 +122,12 @@ const PS = [
   '  106 Mon Nov 30 10:00:04 2026 /usr/bin/vim claude',
 ].join('\n');
 
-test('the outside finder: claude processes in the checkout or below, the app\'s own left out', () => {
+test('the outside finder: claude processes in the checkout or below, the app\'s own left out', async () => {
   assert.deepEqual(parsePs(PS).map((r) => r.pid), [101, 102, 103, 104, 105, 106]);
   assert.equal(parsePs(PS)[4]?.started, 'Mon Nov 2 09:00:00 2026');
   assert.deepEqual(parsePs(PS).filter((r) => isClaude(r.command)).map((r) => r.pid), [101, 102, 103, 105]);
   const cwd: Record<number, string> = { 101: '/c', 102: '/c', 103: '/c/sub', 105: '/c-other' };
-  assert.deepEqual(findOutside('/c', [102], () => PS, (p) => cwd[p] ?? null).map((r) => r.pid), [101, 103]);
+  assert.deepEqual((await findOutside('/c', [102], () => PS, (p) => cwd[p] ?? null)).map((r) => r.pid), [101, 103]);
   assert.equal(parseLsofCwd('p101\nfcwd\nn/Users/o/proj\n'), '/Users/o/proj');
   assert.equal(parseLsofCwd(''), null);
 });
@@ -203,4 +210,30 @@ test('review round 1: readStore reads the writer\'s state, and nothing through a
   mkdirSync(path.join(other, '.router'));
   symlinkSync(path.join(root, '.router', 'app'), path.join(other, '.router', 'app'));
   assert.equal(await readStore(other), null, '.router/app is a link');
+});
+
+// W2 review round 1 (app.ts:65): ps and lsof are asked asynchronously; the finder awaits both.
+test('review round 1: the outside finder takes an asynchronous ps and lsof', async () => {
+  const ps = async () => '  7 Tue Nov  3 12:00:00 2026 claude -n x\n  8 Tue Nov  3 12:00:00 2026 claude -n y\n';
+  const found = await findOutside('/c', [], ps, async (p) => (p === 7 ? '/c/sub' : '/elsewhere'));
+  assert.deepEqual(found, [{ pid: 7, started: 'Tue Nov 3 12:00:00 2026', command: 'claude -n x' }]);
+});
+
+// W2 review round 1 (app.ts:104): a host that lives but does not answer (lost) is client.ts's to end: TERM,
+// then the wait polls its pid by signal 0 (client.ts:173).
+test('review round 1: stopRouter ends a lost host by TERM and sees it gone', async (t) => {
+  const folder = tempDir(t, 'lost');
+  const host = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  t.after(() => host.kill('SIGKILL'));
+  const pid = host.pid as number;
+  const startOf = (p: number) => (pidAlive(p) ? 'S' : null);
+  // A port nothing listens on: the stop request is refused, so the host is lost.
+  const free = net.createServer();
+  await new Promise<void>((r) => free.listen(0, '127.0.0.1', r));
+  const port = (free.address() as net.AddressInfo).port;
+  await new Promise((r) => free.close(r));
+  writeRunFile(path.join(folder, 'run.json'), { pid, started: 'S', claudePid: 0, claudeStarted: '', session: null, checkout: folder, claudePath: '/x/claude', endpoint: { port }, at: '2026-11-30T09:00:00Z' });
+  const exited = new Promise((r) => host.on('exit', (_c, sig) => r(sig)));
+  assert.deepEqual(await stopRouter(folder, 3000, startOf), { ok: true });
+  assert.equal(await exited, 'SIGTERM');
 });

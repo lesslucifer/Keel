@@ -6,9 +6,10 @@
 import { spawn } from 'node:child_process';
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
+import { NO_ROUTER } from '../../shared/live.ts';
 import { routerArgs, routerEnv, routerFiles, socketPath } from './args.ts';
 import type { HostConfig, StatusReply } from './host.ts';
-import { dropLock, liveRun, psStart, readRunFile, takeLock, type Endpoint, type RunFile, type StartOf } from './run-file.ts';
+import { dropLock, liveRun, pidAlive, psStart, readRunFile, takeLock, type Endpoint, type RunFile, type StartOf } from './run-file.ts';
 
 export interface StartOptions {
   folder: string;
@@ -158,28 +159,37 @@ export async function routerStatus(folder: string, startOf: StartOf = psStart): 
   }
 }
 
-/** Ask the live host to stop, and wait for it to be gone (its run file cleared) up to `waitMs`. */
+/**
+ * Ask the live host to stop, and wait for it to be gone up to `waitMs`. A host that lives but does not
+ * answer (lost) is ended by TERM; claude ends when its input closes (review round 1, app.ts:104: the host's
+ * life is this module's). The wait polls the pid by signal 0, no ps, and reads its start time once at the
+ * end (review round 1, client.ts:173).
+ */
 export async function stopRouter(folder: string, waitMs = 16_000, startOf: StartOf = psStart): Promise<{ ok: boolean; why?: string }> {
   const files = routerFiles(folder);
   const run = liveRun(files.run, startOf);
   if (run === null) return { ok: false, why: 'the router is not running' };
   try {
-    await request(run.endpoint, { op: 'stop' });
-  } catch (e) {
-    return { ok: false, why: (e as Error).message };
+    await request(run.endpoint, { op: 'stop' }, 2000);
+  } catch {
+    try {
+      process.kill(run.pid, 'SIGTERM');
+    } catch (e) {
+      return { ok: false, why: (e as Error).message };
+    }
   }
   const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
-    if (startOf(run.pid) !== run.started) return { ok: true };
+    if (!pidAlive(run.pid)) return { ok: true };
     await wait(50);
   }
-  return { ok: false, why: 'the router did not stop in time' };
+  return startOf(run.pid) !== run.started ? { ok: true } : { ok: false, why: 'the router did not stop in time' };
 }
 
 /** Send the owner's answer; refused when no router runs (nothing is queued). */
 export async function answerRouter(folder: string, ans: { item: string; action: string; choice?: string; text?: string }, startOf: StartOf = psStart): Promise<{ ok: true } | { ok: false; why: string }> {
   const run = liveRun(routerFiles(folder).run, startOf);
-  if (run === null) return { ok: false, why: 'The router is not running: start it to answer.' };
+  if (run === null) return { ok: false, why: NO_ROUTER };
   try {
     const reply = await request(run.endpoint, { op: 'answer', ...ans });
     return reply.op === 'status' ? { ok: true } : { ok: false, why: reply.why };
