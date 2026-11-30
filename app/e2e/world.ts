@@ -90,8 +90,8 @@ export interface World {
   openSink: string;
   /** The worktree of each unit's branch. */
   worktrees: { plan: string; worker: string };
-  /** The app's environment: the caller's, plus the four seams. */
-  appEnv(silenceMs: number): Record<string, string>;
+  /** The app's environment: the caller's (`base`, process.env by default), sealed as sign-world's (E-WEXCEPT.W4), plus the four seams. */
+  appEnv(silenceMs: number, base?: Record<string, string | undefined>): Record<string, string>;
   /** Real git in the main checkout (no user config, no hooks, no signing). */
   git(...args: string[]): string;
   /** A ref's full commit id. */
@@ -110,6 +110,9 @@ export interface World {
   merge(branch: string, into: string): void;
   close(): void;
 }
+
+/** The caller's variables that never reach the app or its shells (as sign-world's DROPPED_ENV). */
+const DROPPED_ENV = new Set(['BASH_ENV', 'ENV', 'SSH_AUTH_SOCK']);
 
 /** Real git for setting the world up and changing it: no user or system config, no hooks, no signing. */
 function gitIn(git: string, home: string) {
@@ -151,6 +154,10 @@ function build(root: string): World {
   mkdirSync(path.join(project, '.keel'), { recursive: true });
   mkdirSync(path.join(project, 'scripts'));
   mkdirSync(appDir, { mode: 0o700 });
+  // E-WEXCEPT.W4: the app's HOME is root, and the app reads its PATH from the login shell (-ilc, HOME only), whose
+  // system PATH leads with /usr/bin - git's launcher. Each startup file puts git's own folder first, so the app
+  // chooses realGit(); and a startup file keeps macOS's zsh from its new-user menu.
+  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) writeFileSync(path.join(root, f), `export PATH='${path.dirname(git)}':"$PATH"\n`);
   for (const s of ['router-app.sh', 'router-worker.sh', 'notify-owner.py']) {
     copyFileSync(path.join(REPO, 'scripts', s), path.join(project, 'scripts', s));
     chmodSync(path.join(project, 'scripts', s), 0o755);
@@ -209,10 +216,14 @@ function build(root: string): World {
     alertSink: path.join(root, 'alerts.jsonl'),
     openSink: path.join(root, 'opened.jsonl'),
     worktrees,
-    appEnv(silenceMs) {
+    appEnv(silenceMs, base = process.env) {
       const env: Record<string, string> = {};
-      for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith('KEEL_APP_')) env[k] = v;
-      return { ...env, KEEL_APP_DIR: appDir, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_SILENCE_MS: String(silenceMs) };
+      for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith('KEEL_APP_') && !k.startsWith('GIT_') && !DROPPED_ENV.has(k)) env[k] = v;
+      // E-WEXCEPT.W4, as sign-world: in the keel box the owner's ~/.gitconfig and ~/.config are denied and git dies on
+      // that read ("not a git checkout"), so the app gets the world's HOME, ZDOTDIR and XDG_CONFIG_HOME, no system
+      // gitconfig, and a PATH with git's own folder first.
+      const sealed = { HOME: root, ZDOTDIR: root, XDG_CONFIG_HOME: root, GIT_CONFIG_NOSYSTEM: '1', PATH: [path.dirname(git), ...(env.PATH ?? '/usr/bin:/bin').split(':')].join(':') };
+      return { ...env, ...sealed, KEEL_APP_DIR: appDir, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_SILENCE_MS: String(silenceMs) };
     },
     git: (...args) => run(project, args),
     tip: (ref) => run(project, ['rev-parse', ref]).trim(),
