@@ -162,7 +162,11 @@ test('a malformed answer, a line over the cap are refused, a second client repla
   routerAppPut(w.checkout, 'probe-1');
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
-  const before = fakeRecord(w.record).length;
+  // The host writes its run file before claude has started: the fake's own start line (its argv) may land
+  // later, so wait for it, and count only input lines - what reached claude (W4: the owner's run, 2026-12-01).
+  await until('the fake\'s start line', () => fakeRecord(w.record).some((r) => 'argv' in r));
+  const inputs = (): number => fakeRecord(w.record).filter((r) => 'line' in r).length;
+  const before = inputs();
   for (const bad of [
     { item: 'probe-1', action: 'answer', choice: 'maybe' },
     { item: 'probe-1', action: 'answer', text: 'a‮b' },
@@ -191,7 +195,7 @@ test('a malformed answer, a line over the cap are refused, a second client repla
   const big = await request(run.endpoint, { op: 'status', pad: 'x'.repeat(9000) });
   assert.equal(big.op, 'refused');
   await wait(200);
-  assert.equal(fakeRecord(w.record).length, before, 'nothing reached claude');
+  assert.equal(inputs(), before, 'nothing reached claude');
   assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
 });
 
