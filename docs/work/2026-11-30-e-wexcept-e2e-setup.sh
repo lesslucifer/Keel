@@ -1,6 +1,7 @@
 #!/bin/bash
 # E-WEXCEPT epic e2e: the owner's three commands in the probe clone (plan e2e-plan; the E-WSANDBOX harness, reused).
-# Runs only in $P; every line goes to $HOME/keel-wexcept-e2e.log.
+# Runs only in $P; every line goes to $HOME/keel-wexcept-e2e.log. The first run is from the epic's worktree:
+#   cd $P && bash /Users/nguyenvanluong/Documents/proj/misc/Keel-E-WEXCEPT/docs/work/2026-11-30-e-wexcept-e2e-setup.sh prepare
 #   prepare  clean up an earlier probe run, check the clone out on the epic tip (detached), build its keel, stage
 #            worker_model = "haiku" and print the owner's one keel mr commit (never run here)
 #   start    after that commit: the epic's hooks, an app worktree of the clone with a warm hoisted app/node_modules,
@@ -18,8 +19,9 @@ C=${ROUTER_CLAUDE:-$HOME/.local/bin/claude}
 BR=epic/E-WEXCEPT
 LINE='worker_model = "haiku"'
 MSG='probe: haiku workers for the E-WEXCEPT e2e'
-SELF=$E/docs/work/2026-11-30-e-wexcept-e2e-setup.sh
-PROMPT=$E/docs/work/2026-11-30-e-wexcept-e2e-probe-router.md
+# once prepare has checked the clone out on the epic tip, the clone holds this script and the probe router's prompt
+SELF=$P/docs/work/2026-11-30-e-wexcept-e2e-setup.sh
+PROMPT=$P/docs/work/2026-11-30-e-wexcept-e2e-probe-router.md
 WT=$P-E-PROBE-app
 STATE=.router/e2e-wexcept
 
