@@ -120,23 +120,23 @@ flowchart LR
 <table data-c="levels">
   <thead><tr><th>Level</th><th>Carries</th><th>The app (W3)</th></tr></thead>
   <tbody>
-    <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; a sign-off, merge, rule commit or push resolves to the item git shows for that branch and tip and runs today's checked button, its confirm included; no such item at that tip runs nothing</td></tr>
-    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press: the folder checked against <code>git worktree list</code> now, then the app's terminal opens there with the line typed and run; you watch it and can stop it there</td></tr>
-    <tr><td><code>needs-review</code></td><td>the same three</td><td>first the Mac's own dialog with the line, the folder, the router's why and any reason the app raised it; Cancel is the default; only Run runs it, as a normal action</td></tr>
+    <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; a sign-off or merge resolves to the item git shows for that branch and tip, a rule commit to the item for that branch, a push to main's; each runs today's checked button, its confirm included; no such item runs nothing. A sign-off whose review is not a PASS signs nothing: it opens that unit's screen 3, where the waiver steps are</td></tr>
+    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press: the folder checked against <code>git worktree list</code> now, then the app's terminal opens there with the line typed, without Return: you read it and press Return to run it, and can stop it there</td></tr>
+    <tr><td><code>needs-review</code></td><td>the same three</td><td>first the Mac's own dialog with the line, the folder, the router's why and any reason the app raised it; Cancel is the default; only Run goes on, as a normal action: the line typed, without Return</td></tr>
   </tbody>
 </table>
 <p>A <code>folder</code> is the main checkout or one of its worktrees, exactly as <code>git worktree list</code> names it when the item is put; the app checks it again at the press.</p>
 <table data-c="kinds">
   <thead><tr><th>Predefined kind</th><th>Values</th><th>What runs on the press</th></tr></thead>
   <tbody>
-    <tr data-kind="sign-off"><td><code>sign-off</code></td><td><code>branch</code> (a work unit or epic), <code>tip</code></td><td><code>keel mr confirm</code> on that tip (R1, R3)</td></tr>
+    <tr data-kind="sign-off"><td><code>sign-off</code></td><td><code>branch</code> (a work unit or epic), <code>tip</code></td><td><code>keel mr confirm</code> on that tip (R1, R3); a review that is not a PASS opens the unit's screen 3 (the waiver) instead</td></tr>
     <tr data-kind="merge"><td><code>merge</code></td><td><code>branch</code> (a work unit, task or epic), <code>tip</code></td><td><code>git merge --no-ff</code> into its target (R2, R4, R6)</td></tr>
     <tr data-kind="rule-commit"><td><code>rule-commit</code></td><td><code>branch</code></td><td><code>keel mr commit</code> of the staged rule files, with the message the owner types (R5)</td></tr>
     <tr data-kind="push"><td><code>push</code></td><td>none</td><td>main to its remote (R7)</td></tr>
     <tr data-kind="open"><td><code>open</code></td><td><code>link</code>: a link as above, without a label</td><td>opens it</td></tr>
-    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), <code>typed</code></td><td>its choices as buttons and, when typed, a box; the answer is checked against the item and handed to one answer function: while no router runs it is refused, "The router is not running: start it to answer.", and the item keeps waiting (W2 joins the real one)</td></tr>
+    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), <code>typed</code></td><td>its choices as buttons and, when typed, a box; the answer is checked against the item and goes to the app's router as one line (W2); while no router runs it is refused, "The router is not running: start it to answer.", and the item keeps waiting</td></tr>
     <tr data-kind="terminal"><td><code>terminal</code></td><td><code>folder</code></td><td>the app's terminal window in that folder</td></tr>
-    <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>the app's terminal in the main checkout runs <code>claude attach</code> with the session the router's worker value names; with none, refused</td></tr>
+    <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>the app's terminal in the main checkout with <code>claude attach</code> and the session the router's worker value names typed, without Return; with none, refused</td></tr>
   </tbody>
 </table>
 
@@ -144,18 +144,18 @@ flowchart LR
 <p data-c="sync">While <code>state.json</code> holds <code>sync: {since}</code>, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open.</p>
 
 <h3 id="floor">The app's floor (W3)</h3>
-<p>The router marks each level; the app reads every normal line again and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code> or <code>|</code>. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
+<p>The router marks each level; the app reads every normal line again and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, a single <code>&amp;</code> or a newline. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
 <ul data-c="floor">
   <li data-floor="keel mr"><code>keel mr</code>: it signs or commits</li>
   <li data-floor="git push"><code>git push</code>, <span data-floor="git tag"><code>git tag</code></span>, <span data-floor="git config"><code>git config</code></span>, <span data-floor="git notes"><code>git notes</code></span></li>
-  <li data-floor="rm"><code>rm</code>, <span data-floor="sudo"><code>sudo</code></span></li>
-  <li data-floor="$("><code>$(</code>, <span data-floor="backtick">a backtick</span>, <span data-floor="eval"><code>eval</code></span>, <span data-floor="sh -c"><code>sh -c</code></span>, <span data-floor="bash -c"><code>bash -c</code></span>: a command hidden inside the line</li>
-  <li data-floor="outside">an absolute path outside the main checkout and its worktrees</li>
+  <li data-floor="rm"><code>rm</code>, <span data-floor="sudo"><code>sudo</code></span>, each as a word anywhere in a segment (by name or path, quoted or escaped)</li>
+  <li data-floor="$("><code>$(</code>, <span data-floor="backtick">a backtick</span>, <span data-floor="eval"><code>eval</code></span> as a word anywhere, <span data-floor="sh -c"><code>sh -c</code></span>, <span data-floor="bash -c"><code>bash -c</code></span> (any flag group holding <code>c</code>, such as <code>-lc</code>): a command hidden inside the line</li>
+  <li data-floor="outside">an absolute path outside the main checkout and its worktrees, and a path it cannot place: <code>~</code>, <code>$HOME</code>, a variable's path or a <code>..</code> step</li>
 </ul>
 <p>A word scan cannot catch every risky line: it is the second check, after the router's own mark, and every command is shown in full before the press.</p>
 
 <h3 id="screen">The Items screen (W3)</h3>
-<p data-c="screen">Once the store holds an item or the sync mark, <i>Items</i> takes the place of <i>Waits on you</i> in the top bar, with how many items wait on you; with neither, Waits on you shows as before. One card per top item, its items indented inside it; the card with anything waiting on you first. No field makes the app act alone: <code>needs-you</code> sorts, an alert notifies, a link opens and an action runs only on a press. The window names an item and an action id (<code>live.act</code>) or a link's place (<code>live.link</code>), never a line, a folder or an address; the main part reads everything else from the store and git at the press.</p>
+<p data-c="screen">Once the store holds an item, <i>Items</i> takes the place of <i>Waits on you</i> in the top bar, with how many items wait on you; with none (the sync mark alone included), Waits on you shows as before. Above the list, the app's router: running since a time, or "The router is not running: start it on Projects." One card per top item, its items indented inside it; the card with anything waiting on you first. No field makes the app act alone: <code>needs-you</code> sorts, an alert notifies, a link opens and an action runs only on a press. The window names an item and an action id (<code>live.act</code>) or a link's place (<code>live.link</code>), never a line, a folder or an address; the main part reads everything else from the store and git at the press.</p>
 
 <h2 id="examples">Examples</h2>
 <p>Three items of one epic, drawn on the left as the app will draw them, written on the right as the router writes them. Folders read <code>/Users/you/keel</code> (the main checkout) and <code>/Users/you/keel-E-APPLIVE-w1</code> (a worktree).</p>
@@ -293,11 +293,6 @@ flowchart LR
   <li><b>An answer while no router runs</b> is refused, "The router is not running: start it to answer."; nothing is queued, and the item stays waiting.</li>
 </ul>
 <p data-c="probe">The owner's probe of 2026-11-30 ran this with the real claude in a clone: the detached host, the write grant, a background command's completion waking the router, a peer's message delivered, the guard's denial, an outside router found and stopped, and Stop within 1.4 s. A worker cannot connect to the socket (its sandbox refuses it, <code>EPERM</code>).</p>
-<h2 id="later">Later parts</h2>
-<ul data-c="later">
-  <li><b>W3</b> draws items and runs actions by level, with the app's floor (a level raised, never lowered). Its reader is tested against items the real script put.</li>
-  <li><b>W2</b> adds the router's app mode: the app starts, reconnects to and stops the router, and an <code>answer</code> reaches the router's input. Its contract joins this page.</li>
-</ul>
   </main>
   <script type="module">
     import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
