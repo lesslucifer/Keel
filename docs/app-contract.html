@@ -282,8 +282,10 @@ flowchart LR
   </tbody>
 </table>
 <h3 id="answer">The answer the router reads</h3>
-<p>An answer is checked against the store before it is built: the item id and the action id by this page's grammar, the item in <code>state.json</code> with an <code>answer</code> action of that id, a choice one of its <code>choices</code>, a text only when it is <code>typed</code>, 1 to 1,000 characters with none of the characters an item's strings refuse. It reaches claude's input as exactly one stream-json line, and nothing else ever does:</p>
+<p>An answer is checked against the store before it is built: the item id and the action id by this page's grammar, the item in <code>state.json</code> with an <code>answer</code> action of that id, a choice one of its <code>choices</code>, a text only when it is <code>typed</code>, 1 to 1,000 characters with none of the characters an item's strings refuse. It reaches claude's input as exactly one stream-json line; besides answers, only the app's fixed start signal does (below):</p>
 <pre data-c="answer-line">{"type":"user","message":{"role":"user","content":"Owner (app): &lt;item&gt; &lt;action&gt;: &lt;choice or text&gt;"}}</pre>
+<p>The app's start signal: right after it starts claude, the host writes one fixed user line, once. claude in <code>-p</code> stream-json mode runs no turn until a line arrives, so this line starts the router's catch-up (keel-router "App mode"). It carries no <code>Owner (app):</code> prefix: it is the app's, never the owner's word.</p>
+<pre data-c="start-line">{"type":"user","message":{"role":"user","content":"App: the router has started. Catch up from disk and git (keel-router App mode, at every start), then sync end; put Ready if nothing else waits on the owner."}}</pre>
 <h3 id="start-stop">Start, Reconnect and Stop</h3>
 <ul data-c="start-stop">
   <li><b>Start</b> takes the start lock, refuses while a host lives (its pid alive at the start time run.json names) or while a claude started outside the app runs in the checkout, then spawns the host detached in its own session, its output to <code>host.log</code>, and waits for its run file.</li>

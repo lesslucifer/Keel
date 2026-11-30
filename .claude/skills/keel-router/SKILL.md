@@ -241,6 +241,9 @@ conflicts, this section wins over "Talking to the owner".
   (or none); its tips are the branch's real tips. Never copy a value from a
   doc's example, `docs/app-contract.html` or `references/commands.md`: there
   they are placeholders.
+- **The app's start signal**: the host's first user line, starting `App: the
+  router has started.`, is the app's, never his word (it has no `Owner (app):`
+  prefix); it is what starts your first turn. On it, run the start below.
 - **At every start**: `scripts/router-app.sh start <router-name>`, then the
   catch-up: review every item in `.router/app/state.json` against git, the
   worktrees, the inbox and the live sessions; re-put each that still stands

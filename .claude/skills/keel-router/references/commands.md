@@ -475,7 +475,8 @@ never stands beside a real ask); put it again when you are idle.
 
 ### Catch-up
 
-At every start, before any other step:
+At every start, before any other step. The host's first user line, starting `App: the router has started.`,
+is the app's start signal, never the owner's word: it starts this step, and nothing else follows from it.
 
 ```
 scripts/router-app.sh start <router-name>
