@@ -47,7 +47,6 @@ function recorded() {
     'router.start': h('router.start'),
     'router.stop': h('router.stop'),
     'router.stop-outside': h('router.stop-outside'),
-    'router.answer': h('router.answer'),
     'live.act': h('live.act'),
     'live.link': h('live.link'),
   };
@@ -90,8 +89,6 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['router.start', { project: 'p00c0ffee' }],
   ['router.stop', { project: 'p00c0ffee' }],
   ['router.stop-outside', { project: 'p00c0ffee' }],
-  ['router.answer', { project: 'p00c0ffee', item: 'e-applive-w2', action: 'answer', kind: 'choice', value: 'approve' }],
-  ['router.answer', { project: 'p00c0ffee', item: 'probe-1', action: 'answer', kind: 'text', value: 'add a test for the stale run file' }],
   // E-APPLIVE.W3: an item and an action id, and what the owner chose or typed (each optional); a link by its place.
   ['live.act', { item: 'e-applive-w1-result', action: 'test' }],
   ['live.act', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
@@ -100,7 +97,7 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['live.link', { item: 'e-applive', index: '7' }],
 ];
 
-test('the wire contract is locked: two channels, thirty-two request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -136,7 +133,6 @@ test('the wire contract is locked: two channels, thirty-two request names with t
       'router.start': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.stop': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.stop-outside': { project: 'project-id ^p[0-9a-f]{8}$' },
-      'router.answer': { project: 'project-id ^p[0-9a-f]{8}$', item: 'router-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'router-id ^[a-z0-9][a-z0-9-]{0,40}$', kind: 'one of choice|text', value: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
   });
@@ -191,10 +187,6 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'terminal.handoff', args: { project: 'p00c0ffee', line: 'keel mr confirm' } }, 'bad-args'],
     [own, { name: 'link.open', args: { link: 'https://example.com/\r\nx' } }, 'bad-slot:link'],
     [own, { name: 'link.open', args: { link: '' } }, 'bad-slot:link'],
-    [own, { name: 'router.answer', args: { project: 'p00c0ffee', item: 'Probe-1', action: 'answer', kind: 'choice', value: 'yes' } }, 'bad-slot:item'],
-    [own, { name: 'router.answer', args: { project: 'p00c0ffee', item: 'probe-1', action: 'answer', kind: 'line', value: 'yes' } }, 'bad-slot:kind'],
-    [own, { name: 'router.answer', args: { project: 'p00c0ffee', item: 'probe-1', action: 'answer', kind: 'text', value: 'a\nb' } }, 'bad-slot:value'],
-    [own, { name: 'router.answer', args: { project: 'p00c0ffee', item: 'probe-1', action: 'answer', kind: 'text' } }, 'bad-args'],
     [own, { name: 'router.stop-outside', args: { project: 'p00c0ffee', pid: '123' } }, 'bad-args'],
     [own, { name: 'link.open', args: { link: 'x'.repeat(2049) } }, 'bad-slot:link'],
     // E-APPLIVE.W3: a press names an item and an action, never a line, a folder or a path; a link by its place only.

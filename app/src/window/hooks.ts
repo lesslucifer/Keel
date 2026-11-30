@@ -67,7 +67,6 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'router.start': 'The router started. It runs on when Keel quits; Keel finds it again when it opens.',
   'router.stop': 'The router stopped.',
   'router.stop-outside': 'The router started outside the app stopped.',
-  'router.answer': 'Your answer went to the router.',
   'live.act': 'Done.',
   'live.link': 'Opened.',
 };

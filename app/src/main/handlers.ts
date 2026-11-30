@@ -81,7 +81,6 @@ export interface RouterParts {
   start(checkout: string): Promise<Change>;
   stop(checkout: string): Promise<Change>;
   stopOutside(checkout: string): Promise<Change>;
-  answer(checkout: string, a: { item: string; action: string; kind: string; value: string }): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -345,12 +344,6 @@ export function makeHandlers(parts: Parts): Handlers {
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),
     'router.stop-outside': (args) => onRouter(args.project as string, (c) => parts.router.stopOutside(c)),
-    // Not in the dialogs' queue: no dialog, and an answer need not wait behind an open confirm.
-    'router.answer': async (args): Promise<Change> => {
-      const c = await checkoutOf(args.project as string);
-      if (typeof c !== 'string') return c;
-      return parts.router.answer(c, { item: args.item as string, action: args.action as string, kind: args.kind as string, value: args.value as string });
-    },
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.

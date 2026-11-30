@@ -11,7 +11,7 @@ import { loadSettings } from '../../src/main/settings.ts';
 import type { AlertOutcome, Item, LoginPathState, Tool, View } from '../../src/shared/contract.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
 import { tempDir, program, realGit, sh, snapshot, mk, recorder, bounded, within, HANG } from '../support/fs.ts';
-import { noRouter, fakeClaude, fakeRecord, onPath, routerApp } from '../support/router.ts';
+import { noRouter, fakeClaude, onPath, routerApp } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
@@ -503,8 +503,8 @@ test('E-APPSIGN.W4: terminal.open opens only for an item the view lists now; ter
 });
 
 
-/** E-APPLIVE.W2 (plan case 10): the five router requests through the dispatcher, with the real host and the fake claude over loopback TCP (a worker's sandbox refuses ps and a unix socket bind: a start time is read from the pid's life, ps from a listing the test writes). */
-test('router.status, start, answer, stop and stop-outside: Start refused while one runs or one runs outside the app; Stop and the outside Stop only after a confirm; an answer only to a running router', async (t) => {
+/** E-APPLIVE.W2 (plan case 10): the four router requests (an answer goes through live.act since the join: items-act.test.ts) through the dispatcher, with the real host and the fake claude over loopback TCP (a worker's sandbox refuses ps and a unix socket bind: a start time is read from the pid's life, ps from a listing the test writes). */
+test('router.status, start, stop and stop-outside: Start refused while one runs or one runs outside the app; Stop and the outside Stop only after a confirm; the window has no router.answer', async (t) => {
   const w = world(t);
   const project = keelRepo(path.join(w.dir, 'proj'));
   mkdirSync(path.join(project, 'scripts'), { recursive: true });
@@ -538,20 +538,9 @@ test('router.status, start, answer, stop and stop-outside: Start refused while o
   });
   const status = async () => ((await w.call('router.status', { project: id })) as { ok: true; value: { state: string; outside: unknown[]; code?: number } }).value;
   assert.equal((await status()).state, 'not-running');
-  assert.deepEqual(await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { ok: true, value: { done: false, why: 'The router is not running: start it to answer.' } });
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: true } });
   assert.equal((await status()).state, 'running');
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: false, why: 'a router is already running for this project' } });
-  // An answer: refused for an item the store does not hold; one user line for a choice it offers.
-  assert.equal(((await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' })) as { ok: true; value: { done: boolean } }).value.done, false);
-  mkdirSync(path.join(project, '.router', 'app', 'items'), { recursive: true });
-  writeFileSync(path.join(project, '.router', 'app', 'items', 'probe-1.json'), JSON.stringify({ schema: 'item/v1', id: 'probe-1', title: 'p', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go?', choices: ['yes', 'no'], typed: true }], 'needs-you': true }));
-  routerApp(project, 'item', 'put', 'probe-1');
-  assert.deepEqual(await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { ok: true, value: { done: true } });
-  assert.deepEqual(await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'text', value: 'later, after W3' }), { ok: true, value: { done: true } });
-  const lines = (): string[] => fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
-  for (let i = 0; i < 100 && lines().length < 2; i++) await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual(lines().map((l) => (JSON.parse(l) as { message: { content: string } }).message.content), ['Owner (app): probe-1 answer: yes', 'Owner (app): probe-1 answer: later, after W3']);
   // Stop asks first: a No leaves it running.
   assert.deepEqual(await w.call('router.stop', { project: id }), { ok: true, value: { done: false, why: 'cancelled' } });
   assert.equal((await status()).state, 'running');

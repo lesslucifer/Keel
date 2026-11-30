@@ -34,10 +34,10 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * An argument slot: one of a fixed list of values, a project id, an item id, a text the owner typed into an
  * empty box (E-APPSIGN.W3: a commit message, a waiver's reason), or the 12 hex digits of a code keel showed
  * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog, or
- * (E-APPLIVE.W2) a router item's or action's id (router-app.sh's grammar, shared/names.ts NAME). No slot
+ * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'router-id' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -57,8 +57,6 @@ const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['ye
 const TYPED_SLOT: Slot = Object.freeze({ kind: 'typed' });
 const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
 const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
-const ROUTER_ID_SLOT: Slot = Object.freeze({ kind: 'router-id' });
-const ANSWER_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['choice', 'text']) });
 const LIVE_SLOT: Slot = Object.freeze({ kind: 'live-id' });
 const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
 const OPTIONAL_TYPED: Slot = Object.freeze({ kind: 'typed', optional: true });
@@ -68,7 +66,7 @@ const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'router.answer' | 'live.act' | 'live.link';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.link';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -129,7 +127,6 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'router.start': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'router.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'router.stop-outside': frozenTable<Slot>({ project: PROJECT_SLOT }),
-  'router.answer': frozenTable<Slot>({ project: PROJECT_SLOT, item: ROUTER_ID_SLOT, action: ROUTER_ID_SLOT, kind: ANSWER_KIND_SLOT, value: TYPED_SLOT }),
   // E-APPLIVE.W3, the router's items: the window names an item and an action id, and what the owner chose or
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
@@ -458,7 +455,6 @@ export interface Replies {
   'router.start': Change;
   'router.stop': Change;
   'router.stop-outside': Change;
-  'router.answer': Change;
   'live.act': Change;
   'live.link': Change;
 }

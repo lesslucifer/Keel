@@ -37,11 +37,24 @@ export const NO_ROUTER = 'The router is not running: start it to answer.';
 /** The words for a command while the store catches up (W1 details.sync). */
 export const CATCHING_UP = 'waits while the router catches up';
 
-/** The one answer function (the W3 plan's beside-w2.seam-answer): W2's client at the join; until then, refused. */
+/** The one answer function (the W3 plan's beside-w2.seam-answer): W2's client, joined by routerAnswer. */
 export type AnswerFn = (item: string, action: string, input: AnswerInput) => Promise<Change>;
 
 /** The shipped default: no router runs, so the answer is refused and nothing changes; the item keeps waiting. */
 export const noRouter: AnswerFn = async () => ({ done: false, why: NO_ROUTER });
+
+/**
+ * The join (the W3 plan's beside-w2.at-the-join 1): the answer function over the app's router (W2's
+ * RouterApp.answer), given the listed project's main checkout at the press. The host checks the answer again
+ * and refuses it with NO_ROUTER's words while no router runs; a project not listed is refused before it.
+ */
+export function routerAnswer(main: () => Promise<string | { why: string }>, send: (checkout: string, a: { item: string; action: string; kind: 'choice' | 'text'; value: string }) => Promise<Change>): AnswerFn {
+  return async (item, action, input) => {
+    const m = await main();
+    if (typeof m !== 'string') return { done: false, why: m.why };
+    return 'choice' in input ? send(m, { item, action, kind: 'choice', value: input.choice }) : send(m, { item, action, kind: 'text', value: input.text });
+  };
+}
 
 /** What the review dialog shows (the Mac's own, Cancel the default). */
 export interface Review {
@@ -67,7 +80,7 @@ export interface ActParts {
   terminal(folder: string, line: string | null): Promise<Change>;
   /** The needs-review dialog: true only on Run. */
   review(r: Review): Promise<boolean>;
-  /** The answer function (noRouter until W2's join). */
+  /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
   answer: AnswerFn;
   /** A link's target opened: a doc at its tip, a branch's diff, a web address after its dialog. */
   open(target: LiveLinkTarget, view: View): Promise<Change>;

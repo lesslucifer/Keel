@@ -9,10 +9,13 @@ import { copyFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ViewReader } from '../../src/main/reader/view.ts';
 import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
-import { act, NO_ROUTER, noRouter, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
+import { act, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
 import { makeSignWorld, RULE_FILE, RULE_MESSAGE, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
-import { routerApp, routerItem } from '../support/router.ts';
+import { fakeClaude, fakeRecord, onPath, routerApp, routerItem } from '../support/router.ts';
+import { RouterApp } from '../../src/main/router/app.ts';
+import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
+import { fileURLToPath } from 'node:url';
 import { REPO } from '../support/fs.ts';
 
 const PROJECT = 'p0items01';
@@ -208,4 +211,38 @@ test('open goes through Open, terminal opens its folder\'s terminal, attach type
   assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'claude attach 0f1e2d3c-4b5a']);
   assert.deepEqual(await act(p, { item: 'nope', action: 'open' }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
   assert.deepEqual(await act(p, { item: 'w1', action: 'nope' }), { done: false, why: 'that action is not on w1 now' });
+});
+
+/** The join (the W3 plan's beside-w2.at-the-join 1): live.act's answer through routerAnswer, W2's RouterApp, the real host and the fake claude over loopback TCP. */
+test('the join: an answer pressed on an item reaches the app\'s router as exactly one stream-json user line; refused in W2\'s words while none runs, and for a project not listed', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  await x.put(bare('plan', { 'needs-you': true, actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true }] }));
+  mkdirSync(path.join(w.root, 'fake-bin'));
+  const claude = fakeClaude(path.join(w.root, 'fake-bin'));
+  const record = path.join(w.root, 'record.jsonl');
+  const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
+  const router = new RouterApp({
+    appDir: w.appDir,
+    claude: async () => claude,
+    env: () => ({ PATH: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.root, LANG: 'C', FAKE_CLAUDE_RECORD: record }),
+    hostCommand: [process.execPath, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts')],
+    confirm: async () => true,
+    listen: 'tcp', startOf, ps: () => '', cwdOf: () => w.project, stopWaitMs: 400, killWaitMs: 300,
+  });
+  const p = x.parts(routerAnswer(async () => w.project, (c, a) => router.answer(c, a)));
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
+  assert.deepEqual(await router.start(w.project), { done: true });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', text: 'Change point two' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Ship it' }), { done: false, why: 'that is not one of its choices' });
+  const lines = (): string[] => fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  for (let i = 0; i < 100 && lines().length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(lines().map((l) => (JSON.parse(l) as { type: string; message: { content: string } }).message.content), ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
+  const unlisted = x.parts(routerAnswer(async () => ({ why: 'No project is listed.' }), (c, a) => router.answer(c, a)));
+  assert.deepEqual(await act(unlisted, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: 'No project is listed.' });
+  assert.equal(lines().length, 2, 'a refusal writes nothing');
+  // Stopped before the world goes (its folder is the router's checkout).
+  assert.deepEqual(await router.stop(w.project), { done: true });
+  assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
 });

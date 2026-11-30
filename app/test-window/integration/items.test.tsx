@@ -119,3 +119,33 @@ test('a broken item is one problem line, its child still drawn under it', async 
   const card = line.closest('section') as HTMLElement;
   expect(within(card).getByRole('group', { name: 'W2 probe: run it with the router waiting' })).toBeInTheDocument();
 });
+
+test('the join: the app\'s router state shows above the list, running since its time or not running with where to start it; nothing before it answers', async () => {
+  const at = '2026-11-30T09:05:00.000Z';
+  const time = new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const withRouter = (info: unknown): Stub => {
+    const stub = makeStub({ 'waiting.get': () => ok(structuredClone(VIEWS.items)), 'run.get': () => ok({ runs: [] }), 'router.status': () => ok(info) });
+    render(
+      <BridgeProvider bridge={stub.bridge}>
+        <App />
+      </BridgeProvider>,
+    );
+    return stub;
+  };
+  const running = withRouter({ state: 'running', since: at, session: 's-1', outside: [] });
+  await ready();
+  expect(await screen.findByText(`The router is running since ${time}.`)).toBeInTheDocument();
+  expect(running.asks.some((a) => a.name === 'router.status' && (a.args as { project: string }).project === VIEWS.items.project?.id)).toBe(true);
+  cleanup();
+  withRouter({ state: 'stopped', at, code: 0, signal: null, outside: [] });
+  await ready();
+  expect(await screen.findByText('The router is not running: start it on Projects.')).toBeInTheDocument();
+  cleanup();
+  withRouter({ state: 'lost', since: at, why: 'its host does not answer', outside: [] });
+  await ready();
+  expect(await screen.findByText('The router is not running: start it on Projects.')).toBeInTheDocument();
+  cleanup();
+  draw(VIEWS.items);
+  await ready();
+  expect(screen.queryByText(/^The router is (running|not running)/)).toBeNull();
+});

@@ -3,8 +3,8 @@
 // in the order the main part drew them (shared/live.ts buildLive: anything waiting on you first). A broken
 // item is one red line, its children still under it. A click on an item's alert scrolls to that item.
 import { useEffect, useRef } from 'react';
-import type { LiveRow as Row, View } from '../../shared/contract.ts';
-import { useRuns, type ActionView } from '../hooks.ts';
+import type { LiveRow as Row, RouterInfo, View } from '../../shared/contract.ts';
+import { useRouter, useRuns, type ActionView } from '../hooks.ts';
 import { Button } from '../ui/Button.tsx';
 import { LiveRow } from '../ui/LiveRow.tsx';
 
@@ -14,11 +14,22 @@ export function clockOf(iso: string): string {
   return Number.isNaN(at.getTime()) ? iso : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
+/**
+ * The app's router above the list (the W3 plan's beside-w2.at-the-join 2): running since a time, or not
+ * running with where to start it; nothing until the first status answers.
+ */
+export function routerLine(info: RouterInfo | null): string | null {
+  if (info === null) return null;
+  if (info.state === 'running') return `The router is running since ${clockOf(info.since)}.`;
+  return 'The router is not running: start it on Projects.';
+}
+
 /** Each row's indent under its top item: three levels at most (W1). */
 const DEPTH = ['', 'border-l border-edge pl-md', 'border-l border-edge pl-xxl'];
 
 export function Items({ view, error, action, focus, onUnit }: { view: View | null; error: string; action: ActionView; focus: { seq: number; item?: string } | null; onUnit?: (id: string) => void }) {
   const runs = useRuns();
+  const router = useRouter(view?.project?.id ?? null);
   const focused = useRef<HTMLDivElement | null>(null);
   const target = focus?.item ?? null;
   useEffect(() => {
@@ -51,6 +62,11 @@ export function Items({ view, error, action, focus, onUnit }: { view: View | nul
           Terminal in the main folder
         </Button>
       </div>
+      {routerLine(router.info) === null ? null : (
+        <p role="status" className="m-0 text-ink-secondary">
+          {routerLine(router.info)}
+        </p>
+      )}
       {live.catchingUp === null ? null : (
         <p role="status" className="m-0 font-medium text-ink">
           {`The router is catching up since ${clockOf(live.catchingUp)}: commands wait; sign-offs and links work.`}

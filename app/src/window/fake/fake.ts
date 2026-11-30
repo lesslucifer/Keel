@@ -14,7 +14,6 @@ import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
 import { answerWhy, liveItem } from '../../shared/live.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
-import { NAME } from '../../shared/names.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
@@ -33,7 +32,6 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
-  if (slot.kind === 'router-id') return NAME.test(v);
   if (slot.kind === 'live-id') return new RegExp(LIVE_ID_SOURCE).test(v);
   if (slot.kind === 'action-id') return new RegExp(ACTION_ID_SOURCE).test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
@@ -108,7 +106,6 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'router.start': () => notDone('fake: the browser mode runs no router'),
     'router.stop': () => notDone('fake: the browser mode runs no router'),
     'router.stop-outside': () => notDone('fake: the browser mode runs no router'),
-    'router.answer': () => notDone('The router is not running: start it to answer.'),
     // E-APPLIVE.W3: an item and an action the view lists; an answer is checked as the main part checks it, and refused as no router runs.
     'live.act': ({ item, action, choice, text }) => {
       const it = liveItem(view.live, item as string);

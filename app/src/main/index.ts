@@ -25,7 +25,7 @@ import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
 import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
-import { act, noRouter, openLink as openLiveLink, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { act, routerAnswer, openLink as openLiveLink, readWorktrees, type ActParts, type Review } from './live/act.ts';
 import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
@@ -476,7 +476,7 @@ async function start(): Promise<void> {
     const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
     return runs.start(kind, item, view, typed, runParts);
   };
-  // E-APPLIVE.W3: what a press on a router item needs; the answer function is the refusing default until W2's join.
+  // E-APPLIVE.W3: what a press on a router item needs; the answer goes to the app's router (W2), refused while none runs.
   const actParts: ActParts = {
     view: () => reader.view(),
     main: async (view) => {
@@ -491,7 +491,10 @@ async function start(): Promise<void> {
     run: runCommand,
     terminal: (folder, line) => terminals.open(folder, line),
     review: confirmReview,
-    answer: noRouter,
+    answer: routerAnswer(async () => {
+      const u = await unitParts(reader.view());
+      return typeof u === 'string' ? { why: u } : u.project.path;
+    }, (checkout, a) => router.answer(checkout, a)),
     open: async (target, view) => {
       const u = await unitParts(view);
       if (typeof u === 'string') return { done: false, why: u };

@@ -9,7 +9,6 @@ import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE,
 import { plain } from './text.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../shared/names.ts';
 import { typedWhy } from '../shared/typed.ts';
-import { NAME } from '../shared/names.ts';
 
 export const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
@@ -44,7 +43,6 @@ export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
-  if (slot.kind === 'router-id') return NAME.test(v);
   if (slot.kind === 'live-id') return LIVE_ID.test(v);
   if (slot.kind === 'action-id') return ACTION_ID.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
@@ -188,13 +186,11 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
                 ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
                 : s.kind === 'code'
                   ? `code ${CODE_SOURCE}`
-                  : s.kind === 'router-id'
-                    ? `router-id ${NAME.source}`
-                    : s.kind === 'live-id'
-                      ? `live-id ${LIVE_ID_SOURCE}`
-                      : s.kind === 'action-id'
-                        ? `action-id ${ACTION_ID_SOURCE}`
-                        : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
+                  : s.kind === 'live-id'
+                    ? `live-id ${LIVE_ID_SOURCE}`
+                    : s.kind === 'action-id'
+                      ? `action-id ${ACTION_ID_SOURCE}`
+                      : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
       if (s.optional === true) desc[k] = `optional: ${desc[k] as string}`;
     }
     requests[name] = desc;
