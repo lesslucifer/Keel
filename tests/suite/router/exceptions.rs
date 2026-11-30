@@ -498,3 +498,56 @@ fn the_runs_temp_dir_is_short_enough_for_chromiums_singleton_socket() {
     let user = "/private/var/folders/fy/xdktytm16l3b3s06f3n7x5wr0000gp/T/keel-ex.XXXXXX/.com.github.Electron.XXXXXX/SingletonSocket";
     assert!(user.len() >= 104, "the per-user temp folder would fit after all: {}", user.len());
 }
+
+/// W3: git inside the box. /usr/bin/git is the xcrun shim; libxcrun caches under the per-user temp folder (which the
+/// box denies, so the shim falls back to xcodebuild, also denied) unless xcrun_db names an absolute path. So the run's
+/// env holds xcrun_db under the run's temp dir, and its PATH leads with the developer dir's usr/bin, resolved by the
+/// wrapper outside the box (`xcode-select -p`; seam .router/xcode-select) - today's PATH when that fails; the
+/// router-only .router/except-path still replaces the whole PATH.
+#[test]
+fn the_runs_git_is_the_developer_dirs_and_xcrun_caches_in_the_runs_temp_dir() {
+    let l = launcher();
+    l.except_shims();
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    l.commit_list(E2E);
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    let tok = l.token("a");
+    let calls = l.state.join("pnpm-calls");
+    let last = |l: &Launcher| -> (String, String) {
+        let (ok, out) = l.except_as(&l.wt.join("app"), &["app-e2e"], &tok);
+        assert!(ok, "{out}");
+        let rec = std::fs::read_to_string(&calls).unwrap();
+        std::fs::remove_file(&calls).unwrap();
+        let get = |k: &str| rec.lines().find_map(|x| x.strip_prefix(k)).unwrap_or_else(|| panic!("no {k}: {rec}")).to_string();
+        (get("PATH="), format!("{}|{}", get("TMPDIR=").trim_end_matches('/'), get("xcrun_db=")))
+    };
+    // the seam's except-path wins over the developer dir
+    let fake_dev = l.state.join("Xcode.app/Contents/Developer");
+    let xs = l.state.join("bin/fake-xcode-select");
+    std::fs::write(&xs, format!("#!/bin/sh\n[ \"$1\" = -p ] || exit 9\necho '{}'\n", fake_dev.display())).unwrap();
+    std::fs::set_permissions(&xs, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::write(l.main.join(".router/xcode-select"), format!("{}\n", xs.display())).unwrap();
+    let (path, tx) = last(&l);
+    assert_eq!(path, format!("{}:/usr/bin:/bin", l.state.join("bin").display()), "except-path no longer overrides the PATH");
+    let (t, db) = tx.split_once('|').unwrap();
+    assert_eq!(db, format!("{t}/xcrun_db"), "xcrun_db is not under the run's temp dir");
+
+    // no except-path: the developer bin leads today's PATH (pnpm found in $HOME/Library/pnpm)
+    std::fs::remove_file(l.main.join(".router/except-path")).unwrap();
+    let home = l.state.join("home");
+    std::fs::create_dir_all(home.join("Library/pnpm")).unwrap();
+    std::fs::copy(l.state.join("bin/pnpm"), home.join("Library/pnpm/pnpm")).unwrap();
+    let today = format!("{}/Library/pnpm:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", home.display());
+    let (path, _) = last(&l);
+    assert_eq!(path, format!("{}/usr/bin:{today}", fake_dev.display()), "the developer bin does not lead the PATH");
+
+    // xcode-select fails: today's PATH
+    std::fs::write(&xs, "#!/bin/sh\necho 'xcode-select: error' >&2\nexit 2\n").unwrap();
+    let (path, _) = last(&l);
+    assert_eq!(path, today, "a failed xcode-select does not fall back to today's PATH");
+    // it prints nothing (or a relative path): today's PATH
+    std::fs::write(&xs, "#!/bin/sh\necho 'relative/dir'\n").unwrap();
+    let (path, _) = last(&l);
+    assert_eq!(path, today, "a non-absolute developer dir reached the PATH");
+}
