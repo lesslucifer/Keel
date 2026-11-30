@@ -1,0 +1,157 @@
+artifact: epic-plan
+status: ready
+id: E-APPLIVE
+title: The app connected to the live router, usable for real work
+date: "2026-11-30"
+page: 2026-11-30-e-applive-plan.html
+intent: >-
+  The app is installed and reads the live router's update log, but on a real day it cannot carry the work. Every ask
+  the router sends ends in "Reply: approve, or change ..." and the app can only mark it sent: the answer still goes by
+  Telegram or the router's terminal. An epic plan (this one, E-WEXCEPT's) has no stage line, because the log takes
+  only a work unit id, and a one-part epic's plan sits on its epic branch, where the app finds no page to open
+  (reproduced on the live state of 2026-11-30). The workers the watchdog reports every 5 minutes are not shown
+  unless one waits on a permission. After the owner signs, the router merges, but the app says the merge is his. And
+  the router missed whole epics' stage lines before (E-MODSPLIT, E-APPSIGN.W1 - W2) with nothing to catch it. After
+  this epic the owner answers the router from the app, sees every plan and result in the list with its page, sees
+  the router and each worker on one screen, and the router is told when a live worker's epic has no stage line. The
+  owner's goal of 2026-11-30, backlog A13 (his ruling of 2026-11-29); it builds after E-WEXCEPT, which lets a worker
+  run the app's end-to-end test.
+owner-changes:
+  - {when: "The router asks you something (a plan, a question)", today: "The app shows it; you answer in Telegram or the router's terminal, then click Mark sent", after: "You type the answer under the item and click Send; the router gets it as your word"}
+  - {when: "An epic plan waits on you", today: "Not in the list (no stage line for an epic); a one-part epic's plan has no Open", after: "A Plan to read item with Open, for an epic plan and a one-part epic alike"}
+  - {when: "You want to know who is working", today: "Ask the router, or read the watchdog's report in its terminal", after: "The fleet screen: the router and each worker, busy, idle or stuck, its branch, tip and last words, with Attach"}
+  - {when: "You signed a work unit", today: "The app says the merge is yours and offers Merge…, while the router merges it", after: "The item says the router merges it; Merge… stays for when the router is not heard"}
+  - {when: "A worker stages rule files for your commit", today: "The router sends the keel mr commit line; you type it in a terminal", after: "A Rule-file commit item in the list, with Commit…"}
+  - {when: "The router forgets a stage line", today: "Nothing notices; the app just shows less", after: "The watchdog tells the router which live worker's epic has no stage line"}
+use-cases:
+  - "UC-APP-2, amended: epic stages, a one-part epic's plan, a result found by its data file, the router's merge, the rule-file commit item (W2)"
+  - "UC-APP-7, new: you answer the router from the app (W3)"
+  - "UC-APP-8, new: the fleet screen and Attach (W4)"
+  - "UC-ROUTE-8, amended: the epic stage line and the watchdog's missing-stage line (W1)"
+  - "UC-ROUTE-6, amended: the guard admits the epic stage shapes (W1)"
+expected:
+  - "With the router running, a plan or a question in the list takes a typed answer; after Send, the router's session shows the text marked as the owner's, and the item moves to Sent."
+  - "No worker can write that channel, and nothing sent through it is accepted by keel or the router as a sign-off; the guard admits no new router command but the epic stage shapes."
+  - "An epic plan the router stages (multi-part, or one-part on epic/<E>) is a Plan to read item whose Open shows the page at the staged tip."
+  - "A result on a branch with no w<n> in its name (wu/E-APPSIGN/keel-reads) opens its page; a signed work-unit result reads 'the router merges it' while the router is heard."
+  - "The fleet screen lists the router and every worker the watchdog wrote, with state, branch, tip, quiet time and last words, and Attach opens the app's terminal on claude attach <id>."
+  - "A watchdog tick with a live worker on an epic that has no stage line prints that line to the router."
+  - "The epic test passes, and the owner runs one real work unit from plan to merge with every owner act done from the app, none in Telegram or the router's terminal."
+non-goals:
+  - "The epics screen (n5), many projects (n7), the conflict and paused-epic lines (K6, K7): they stay in backlog A5."
+  - "Alerts when away (L2): Telegram stays the router's push channel."
+  - "Any new router power: the router gains only the epic stage shapes; keel mr, tags and the release stay the owner's."
+  - "A waiver on an unreviewed tip from the app (A15) and the open ends of A11."
+  - "The router on DeepSeek Harness (L4)."
+wu-summaries:
+  - wu: E-APPLIVE.W1
+    wu-summary: >-
+      Router side. router-app.sh takes `stage <E-CODE> plan-in-work|plan-to-read|plan-approved|in-review [<tip>]`
+      for an epic (key epic/<E>/stage) and `del epic/<E>/stage`; the router guard admits exactly those shapes (rule
+      file: the owner's keel mr commit); keel-router's update-log table gets the epic rows. The watchdog's facts add
+      one line per live worker whose branch's epic has neither an epic nor a work-unit stage line in the state
+      ("no stage line for <E>: write it"), and write the worker's last words (the newest assistant text it already
+      reads, cut to fit 512 bytes) into its worker/<name> value.
+    wu-maps-to: "Backlog A13 (the log kept live, checked against the router's state); UC-ROUTE-8 and UC-ROUTE-6 amended."
+    wu-expected: >-
+      Integration: router-app.sh writes and deletes epic stage lines and refuses an epic id with a W part or a
+      building stage; the guard admits the new shapes and nothing wider (the shared-words test); a watchdog tick with
+      a fake claude list prints the missing-stage line once per epic and none when a stage exists; the worker value
+      carries a bounded last field. Unit: none beyond the shell suites (the changes are shell and jq).
+    wu-deps: none
+  - wu: E-APPLIVE.W2
+    wu-summary: >-
+      The list follows the live router. The reader takes epic/<E>/stage; an epic plan to read, and a work unit's stage
+      with no open wu branch (a one-part epic), open the plan at the staged tip on epic/<E>; a stage line and a result
+      find their page by the data file whose artifact and id match (keel doc-roles, as Open already asks), not by the
+      w<n> in the branch name (closes A14); a signed work-unit result says the router merges it while the router is
+      heard (Merge… stays, as the fallback); a worktree with staged rule-bearing files is a Rule-file commit item with
+      Commit… (K5, the existing run path).
+    wu-maps-to: "Backlog A13, A14, the hand-off's rule-file commit row (A5's item); UC-APP-2 amended."
+    wu-expected: >-
+      Integration (app/test/integration): items-flow and run-buttons cases for an epic plan, a one-part plan on
+      epic/<E>, a result on wu/E-X/keel-reads, the router-merges wording heard and not heard, a rule-file commit item
+      appearing and leaving. Unit: the epic key, the doc-roles match. E2e: the item walk in Playwright.
+    wu-deps: [E-APPLIVE.W1]
+  - wu: E-APPLIVE.W3
+    wu-summary: >-
+      The owner's channel to the router (n8, L1). First a probe, run with the owner: a local Claude Code channel the
+      router's session loads beside Telegram, fed only by a file in the app's own folder (outside every worker's
+      sandbox and the router guard's Write), each message pushed into the router's session as the owner's. Then the
+      app's answer box on a plan, a question and a worker (a note the router relays), Send with a confirm that shows
+      the text, a sent record kept; keel-router: a message on this channel is the owner's word like Telegram, never a
+      sign-off, a merge order for an unsigned tip or a grant. If the probe fails, the fallback is open question 2.
+    wu-maps-to: "Backlog L1 (n8) and A13 (message the router); UC-APP-7 new; the keel-router skill's channel rule."
+    wu-expected: >-
+      Integration: the channel server reads only the app's outbox, refuses a file not owned by the user or a symlink,
+      delivers each message once; the app writes one message per Send, nothing without a confirm. E2e: a Playwright
+      walk sends an answer to a fake router endpoint. Live: the probe's run with the owner's router session.
+    wu-deps: [E-APPLIVE.W2]
+  - wu: E-APPLIVE.W4
+    wu-summary: >-
+      The fleet screen (n4, screen 5, A5's fleet part): the router's heartbeat and every worker/<name> value (state,
+      waiting, branch, its work unit, tip, dirty, quiet, last words), grey after three silent ticks; one worker opens
+      like a work unit; Attach opens the app's terminal window with claude attach <session> typed for your Return
+      (K13, no confirm: it writes nothing); a note to the worker through W3's channel.
+    wu-maps-to: "Backlog A5 (fleet part, K8, K13) and A13; UC-APP-8 new."
+    wu-expected: >-
+      Integration: the fleet view from a real watchdog tick's lines; grey states after silence; Attach builds the
+      line only from a session id the state carries. Unit: the fleet fold. E2e: a Playwright walk of the screen.
+    wu-deps: [E-APPLIVE.W1, E-APPLIVE.W3]
+  - wu: E-APPLIVE.W5
+    wu-summary: >-
+      The epic test and the live run. A Playwright e2e over the whole flow on the unpackaged app with the real
+      router-app.sh and a fake router endpoint; then the owner rebuilds the packaged app and the real router runs one
+      real work unit (the next one on the order) with the owner acting from the app, a checklist of each act and where
+      it was done.
+    wu-maps-to: "Backlog A13 (its own live use is its e2e); the epic's expected."
+    wu-expected: >-
+      E2e: the epic test green in a worker's worktree through E-WEXCEPT's app-e2e exception. Live: the checklist
+      signed off with each owner act done from the app, or the gap it found filed.
+    wu-deps: [E-APPLIVE.W2, E-APPLIVE.W3, E-APPLIVE.W4]
+e2e-plan: >-
+  app/e2e/applive.e2e.spec.ts (Playwright, unpackaged app, temp world, no network), run by a worker through E-WEXCEPT's
+  app-e2e exception: the real router-app.sh starts a run and stages an epic plan; the item opens the committed plan;
+  the owner's answer goes through the channel to a fake router endpoint and the item moves to Sent; a watchdog-shaped
+  tick fills the fleet screen; a signed result says the router merges it; a staged rule file shows Commit…. Its twin
+  in keel check: app/test/integration/live-world.test.ts over the same world without Electron. Then the live run
+  (W5): the owner's packaged build against the real router for one real work unit. No waiver planned.
+distillation-plan:
+  - "docs/local-app.html: an 'A13 as built (E-APPLIVE)' section; the hand-off table (the router merges; the rule-file commit item); screen 5 built; K8, K13 done; the build order's A5 row narrowed."
+  - "docs/use-cases/app.yaml: UC-APP-2 amended, UC-APP-7 and UC-APP-8 new; docs/use-cases/router.yaml: UC-ROUTE-6 and UC-ROUTE-8 amended; both indexes."
+  - "docs/decisions/app.html: one record for the owner's channel (owner-only, never a sign-off) and the router-merges wording; the decision index's next-free."
+  - "skills/keel-router (and its .claude/skills copy): the epic stage rows and the channel rule; .claude/skills/project-router: the channel."
+  - "docs/backlog/local-app.yaml: A13, A14 and L1 closed; A5 narrowed to epics, many projects, K6, K7; backlog-index."
+open-questions:
+  - "Does this epic take A5's fleet screen and L1, as A13 allows? Yes, the fleet screen and L1 only: they are what a real day needs; the epics screen and many projects stay in A5."
+  - "How does an answer reach the router? A local channel the router's session loads beside Telegram, fed only by the app's own folder. If the probe shows Claude Code will not load it, the fallback is that Send copies the answer for you to paste in Telegram: no new path, nothing weaker than today."
+  - "Is an answer from the app your word? Yes, as a Telegram reply is, for plans, questions and notes. Never a sign-off: those stay keel mr, typed or clicked."
+  - "Who merges a signed work unit? The router, as today; the app says so and keeps Merge… for when the router is not heard."
+  - "Rule-file commit message: typed by you, starting empty (DEC-86), with the router's proposed text shown beside it to copy."
+  - "When does building start? W1 may start once you approve this plan (it touches no app screen); W2 - W5 start after E-WEXCEPT merges into main, since each needs a worker to run the app's end-to-end test."
+details:
+  gap-evidence:
+    - "Live update log, main checkout .router/app/ (read 2026-11-30 12:05, run keel-bb.20261130-114647.90039): n=3 and n=13 set question/wexcept-plan, each ending 'Reply: approve, or change ...'; the app's only act on a question or plan is Mark sent (app/src/window/ui/ItemRow.tsx:93; app/src/shared/items.ts:222)."
+    - "Reproduced in a temp dir (node --experimental-strip-types over app/src/shared/items.ts with the live values at n=13 and epic/E-WEXCEPT at 5bee662c): the plan item reads 'No open branch of E-WEXCEPT.W1 is here, so there is no page to open' with open none (items.ts:141 branchOf looks only at open wu/ branches; :192). At n=20 the list holds one 'Building' item with worker null."
+    - "The stage verb takes only a work unit id: scripts/router-app.sh:64 and the guard's app_shapes, scripts/router-guard.jq:36; no epic stage key exists (router-app.sh:46 key_ok). This epic's own plan has no stage line."
+    - "Workers: the watchdog writes worker/<name> each 5-minute tick (scripts/router-worker.sh app_lines, from :511); the app draws a worker only when its value has waiting (items.ts:211) or as a motion item's worker; app/src/window/screens holds Nav, Projects, UnitScreen and Waits only: no fleet screen, no Attach."
+    - "The router merges a signed WU (project-router 'Who runs what', E-ROUTERMERGE, UC-ROUTE-9); the app's signed result says 'The merge into <target> is yours, in your terminal' (items.ts:117)."
+    - "A result found by w<n> (items.ts:105, backlog A14): live branches wu/E-APPSIGN/keel-reads, unit-screen, run-buttons, app-terminal carry no w<n>."
+    - "Keys with no writer: wu/<id>/conflict, epic/<id>/paused, worker/<name>/report, facts (router-app.sh:46) - the guard admits only start, stage and del for the router; set is the watchdog's and the sender's."
+    - "Missed stages: backlog A13's problem (E-MODSPLIT and E-APPSIGN.W1 - W2, until 2026-11-29 21:15)."
+    - "/Applications/Keel.app exists (the owner's packaged build); its version against main was not read."
+  unverified:
+    - "Whether Claude Code loads a second, local channel into the router's interactive session beside the Telegram plugin, and with which flag or setting; a worker may not run claude (DEC-46's deny), so W3's probe runs with the owner."
+    - "Whether the router's session must restart to load the channel (the router's restart is routine: start wipes the log, it re-stages)."
+  e-wexcept-dependency: >-
+    W2 - W5 change the window and need the Playwright walk in a worker's worktree, which E-WEXCEPT's app-e2e exception
+    gives once it is on main. W1 is shell and jq under keel check and needs nothing from it.
+  rule-bearing: >-
+    W1 changes scripts/router-app.sh, scripts/router-guard.jq, scripts/router-worker.sh and the keel-router skills;
+    W3 the keel-router skills and .claude/skills/project-router: each is staged for the owner's keel mr commit.
+  files:
+    W1: [scripts/router-app.sh, scripts/router-guard.jq, scripts/router-worker.sh, skills/keel-router/references/commands.md, .claude/skills/keel-router/references/commands.md, tests/suite/router_app.rs, tests/suite/router/update_log.rs, tests/suite/router/guard.rs]
+    W2: [app/src/shared/names.ts, app/src/shared/items.ts, app/src/main/reader/log.ts, app/src/main/open/docs.ts, app/src/main/run/run.ts, app/test/integration/items-flow.test.ts, app/test/integration/run-buttons.test.ts]
+    W3: [app/src/main/channel, app/src/window/ui/ItemRow.tsx, app/src/shared/contract.ts, skills/keel-router/SKILL.md, .claude/skills/keel-router/SKILL.md, .claude/skills/project-router/SKILL.md]
+    W4: [app/src/window/screens/Fleet.tsx, app/src/main/handlers.ts, app/src/main/terminal/host.ts]
+    W5: [app/e2e/applive.e2e.spec.ts, app/test/integration/live-world.test.ts]
