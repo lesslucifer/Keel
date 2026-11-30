@@ -69,6 +69,10 @@ impl Launcher {
         }
         std::fs::write(self.main.join(".router/sandbox-exec"), format!("{}\n", sbx.display())).unwrap();
         std::fs::write(self.main.join(".router/except-path"), format!("{}:/usr/bin:/bin\n", bin.display())).unwrap();
+        let lsof = bin.join("fake-lsof");
+        std::fs::write(&lsof, "#!/bin/sh\nprintf 'p1\\nn127.0.0.1:1\\n'\n").unwrap();
+        std::fs::set_permissions(&lsof, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        std::fs::write(self.main.join(".router/lsof"), format!("{}\n", lsof.display())).unwrap();
         std::fs::create_dir_all(self.state.join("utmp")).unwrap();
         std::fs::write(self.main.join(".router/except-tmp"), format!("{}\n", self.state.join("utmp").display())).unwrap();
     }
@@ -358,15 +362,19 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
     std::fs::remove_dir_all(l.wt.join("app/node_modules")).unwrap();
     let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &tok);
     assert!(!ok && out.contains("no app install"), "{out}");
+    // review round 1 (I4): no entry is exempt from the install check - an install is the owner's
     let (ok, out) = l.except_as(&l.wt, &["app-install"], &tok);
-    assert!(ok, "the install runs without an install: {out}");
+    assert!(!ok && out.contains("no app install"), "an install entry ran without an install: {out}");
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    let (ok, out) = l.except_as(&l.wt, &["app-install"], &tok);
+    assert!(ok, "{out}");
     assert!(std::fs::read_to_string(l.state.join("profile")).unwrap().contains("(allow network-outbound (remote ip \"*:*\"))"));
     let link = std::fs::read_to_string(l.wt.join(".git")).unwrap();
     std::fs::write(l.wt.join(".git"), "gitdir: /elsewhere\n").unwrap();
     let (ok, out) = l.except_as(&l.wt, &["app-install"], &tok);
     assert!(!ok && out.contains("does not link"), "{out}");
     std::fs::write(l.wt.join(".git"), link).unwrap();
-    assert_eq!(std::fs::read_to_string(rd.join("exceptions.log")).unwrap().lines().count(), 3, "refusals are not runs");
+    assert_eq!(std::fs::read_to_string(rd.join("exceptions.log")).unwrap().lines().count(), 4, "refusals are not runs");
 }
 
 /// Review M5: a grant is bound to its run. No token, a malformed one, or another run's token refuses - so a worker
@@ -453,6 +461,7 @@ fn the_box_cannot_reach_a_loopback_port_listening_at_its_start() {
     l.except_shims();
     std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
     l.commit_list(E2E);
+    std::fs::write(l.main.join(".router/lsof"), "/usr/sbin/lsof\n").unwrap();
     let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
     let proxy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -462,6 +471,65 @@ fn the_box_cannot_reach_a_loopback_port_listening_at_its_start() {
     let prof = std::fs::read_to_string(l.state.join("profile")).unwrap();
     let last = prof.lines().last().unwrap_or_default();
     assert!(last.starts_with("(deny network-outbound") && last.contains(&format!("(remote ip \"localhost:{port}\")")), "port {port} is reachable: {prof}");
+}
+
+/// Review round 1 (I1): the listening-port scan fails closed. When lsof is missing, fails, or names no port, the box
+/// would reach every local listener (the filtering proxy too) through its loopback allow, so the run is refused
+/// before any command runs.
+#[test]
+fn a_port_scan_that_cannot_be_trusted_refuses_the_run() {
+    let l = launcher();
+    l.except_shims();
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    l.commit_list(E2E);
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    let tok = l.token("a");
+    let lsof = l.state.join("bin/fake-lsof");
+    for (body, why) in [
+        (None, "missing"),
+        (Some("#!/bin/sh\nexit 1\n"), "fails"),
+        (Some("#!/bin/sh\nexit 0\n"), "prints nothing"),
+        (Some("#!/bin/sh\nprintf 'p1\\nf3\\n'\n"), "names no port"),
+    ] {
+        let _ = std::fs::remove_file(&lsof);
+        if let Some(b) = body {
+            std::fs::write(&lsof, b).unwrap();
+            std::fs::set_permissions(&lsof, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        }
+        let _ = std::fs::remove_file(l.state.join("pnpm-calls"));
+        let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &tok);
+        assert!(!ok && out.contains("listening ports"), "lsof {why}: not refused: {out}");
+        assert!(!l.state.join("pnpm-calls").exists(), "lsof {why}: the command ran");
+    }
+}
+
+/// Review round 1 (I3): the wrapper checks a worktree's link exactly as the launcher's linked_ok does - an admin dir
+/// that is a symlink, or a gitdir file not naming a .git, refuses.
+#[test]
+fn the_wrapper_refuses_a_link_the_launchers_linked_ok_refuses() {
+    let l = launcher();
+    l.except_shims();
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    l.commit_list(E2E);
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    let tok = l.token("a");
+    let admin = std::path::PathBuf::from(std::fs::read_to_string(l.wt.join(".git")).unwrap().trim().trim_start_matches("gitdir: "));
+    let moved = admin.with_extension("real");
+    std::fs::rename(&admin, &moved).unwrap();
+    std::os::unix::fs::symlink(&moved, &admin).unwrap();
+    let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &tok);
+    assert!(!ok && out.contains("does not link"), "a symlinked admin dir: {out}");
+    std::fs::remove_file(&admin).unwrap();
+    std::fs::rename(&moved, &admin).unwrap();
+    let gitdir = std::fs::read_to_string(admin.join("gitdir")).unwrap();
+    std::fs::write(admin.join("gitdir"), format!("{}\n", l.wt.join("notgit").display())).unwrap();
+    let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &tok);
+    assert!(!ok && out.contains("does not link"), "a gitdir not naming .git: {out}");
+    std::fs::write(admin.join("gitdir"), gitdir).unwrap();
+    let (ok, out) = l.except_as(&l.wt, &["app-e2e"], &tok);
+    assert!(ok, "the link restored: {out}");
 }
 
 /// W2 (DEC-88): every app e2e spec starts Electron through the one shared helper, app/e2e/launch.ts, which adds
