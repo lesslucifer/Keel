@@ -235,19 +235,20 @@ async function confirmRun(c: Confirm): Promise<boolean> {
 
 /**
  * E-APPLIVE.W3, a needs-review action: the Mac's own dialog, Cancel the default; the line, its folder, the
- * router's why and, when the app raised the level, the floor's reason. True only on Run.
+ * router's why and, when the app raised the level, the floor's reason. True only on Type it: the line is then
+ * typed into the app's terminal, never run until the owner presses Return there (his ruling of 2026-11-30).
  */
 async function confirmReview(r: Review): Promise<boolean> {
   const w = liveWindow();
   const options = {
     type: 'warning' as const,
-    buttons: ['Cancel', 'Run'],
+    buttons: ['Cancel', 'Type it'],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: plain(`Review before it runs: ${r.title}`, 200),
-    message: plain(`Review before it runs: ${r.title}`, 200),
-    detail: plain(`Line:\n${r.line}\n\nIn:\n${r.folder}\n\nThe router says:\n${r.why}${r.raised === null ? '' : `\n\nThe app asks you to review this: ${r.raised}`}`, 4000),
+    title: plain(`Review before it is typed: ${r.title}`, 200),
+    message: plain(`Review before it is typed: ${r.title}`, 200),
+    detail: plain(`Type it puts this line in Keel's terminal; it runs only when you press Return there.\n\nLine:\n${r.line}\n\nIn:\n${r.folder}\n\nThe router says:\n${r.why}${r.raised === null ? '' : `\n\nThe app asks you to review this: ${r.raised}`}`, 4000),
   };
   if (w !== null) {
     if (w.isMinimized()) w.restore();
@@ -256,7 +257,7 @@ async function confirmReview(r: Review): Promise<boolean> {
   }
   log(`dialog: review "${r.title}" opened; folder ${r.folder}; line ${r.line}`);
   const answer = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
-  log(`dialog: review "${r.title}" answered ${answer.response === 1 ? 'Run' : 'Cancel'}`);
+  log(`dialog: review "${r.title}" answered ${answer.response === 1 ? 'Type it' : 'Cancel'}`);
   return answer.response === 1;
 }
 
@@ -470,7 +471,7 @@ async function start(): Promise<void> {
       return readWorktrees(git, main, parts.runOptions, reader.runnerFor(main) ?? undefined);
     },
     run: runCommand,
-    terminal: (folder, line, run) => terminals.open(folder, line, run),
+    terminal: (folder, line) => terminals.open(folder, line),
     review: confirmReview,
     answer: noRouter,
     open: async (target, view) => {

@@ -37,7 +37,7 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
   const reviews: Review[] = [];
   const answers: Array<[string, string, unknown]> = [];
   const said = { confirm: false, review: false };
-  const seen = { terminal: [] as Array<[string, string | null, boolean]>, opened: [] as LiveLinkTarget[] };
+  const seen = { terminal: [] as Array<[string, string | null]>, opened: [] as LiveLinkTarget[] };
   const runs = new Runs(() => undefined);
   const runParts: RunParts = { appDir: w.appDir, project: { id: PROJECT, path: w.project }, git: w.git, keel: w.keel, runOptions, confirm: async (c) => (confirms.push(c), said.confirm), choose: async () => 0 };
   const recordedAnswer: AnswerFn = async (item, action, input) => (answers.push([item, action, input]), { done: true });
@@ -46,7 +46,7 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
     main: async () => w.project,
     worktrees: (main) => readWorktrees(w.git, main, runOptions),
     run: (kind, item, view, typed) => runs.start(kind, item, view, typed, runParts),
-    terminal: async (folder, line, run) => (seen.terminal.push([folder, line, run]), { done: true }),
+    terminal: async (folder, line) => (seen.terminal.push([folder, line]), { done: true }),
     review: async (r) => (reviews.push(r), said.review),
     answer,
     open: async (target) => (seen.opened.push(target), { done: true }),
@@ -110,7 +110,7 @@ test('a predefined sign-off on a result branch at its tip reaches Sign off…\'s
   assert.equal(x.runs.list().length, 0, 'nothing ran');
 });
 
-test('a normal action runs on one press in the app\'s terminal, in its folder; needs review asks first; the floor raises a push; a folder gone is refused', async (t) => {
+test('a normal action is typed on one press in the app\'s terminal, never run (his Return runs it), in its folder; needs review asks first; the floor raises a push; a folder gone is refused', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
   const scratch = path.join(w.root, 'scratch');
@@ -129,9 +129,9 @@ test('a normal action runs on one press in the app\'s terminal, in its folder; n
   // The view draws the floor's raise and its reason.
   const row = x.reader.view().live.rows.find((r) => r.id === 'cmds');
   assert.deepEqual(row?.acts.map((a) => [a.id, a.level, a.raised]), [['test', 'normal', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes'], ['gone', 'normal', null]]);
-  // Normal: one press, the terminal gets the folder, the line and run.
+  // Normal: one press, the terminal gets the folder and the line, no Return.
   assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: true });
-  assert.deepEqual(x.seen.terminal, [[w.folders.unit, 'cargo test -q', true]]);
+  assert.deepEqual(x.seen.terminal, [[w.folders.unit, 'cargo test -q']]);
   assert.equal(x.reviews.length, 0);
   // Needs review: the dialog shows the line, the folder and why; declined, nothing runs.
   assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: false, why: 'cancelled: nothing ran' });
@@ -139,7 +139,7 @@ test('a normal action runs on one press in the app\'s terminal, in its folder; n
   assert.equal(x.seen.terminal.length, 1);
   x.said.review = true;
   assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: true });
-  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'git clean -fdx target', true]);
+  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'git clean -fdx target']);
   // The floor: the router said normal, the line pushes, so it gets the dialog with the floor's reason.
   x.said.review = false;
   assert.deepEqual(await act(p, { item: 'cmds', action: 'push' }), { done: false, why: 'cancelled: nothing ran' });
@@ -178,7 +178,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
   assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-you'], true, 'the item still waits');
 });
 
-test('open goes through Open, terminal opens its folder\'s terminal, attach types and runs claude attach with the worker\'s session; an unknown item or action is refused', async (t) => {
+test('open goes through Open, terminal opens its folder\'s terminal, attach types claude attach (no Return) with the worker\'s session; an unknown item or action is refused', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
   const doc = { kind: 'doc', path: UNIT.report, tip: w.tip(UNIT.branch) };
@@ -199,13 +199,13 @@ test('open goes through Open, terminal opens its folder\'s terminal, attach type
   assert.deepEqual(x.seen.opened.slice(1).map((o) => o.kind), ['doc', 'diff', 'web']);
   assert.deepEqual(await openLink(p, { item: 'w1', index: '3' }), { done: false, why: 'that item has no such link' });
   assert.deepEqual(await act(p, { item: 'w1', action: 'term' }), { done: true });
-  assert.deepEqual(x.seen.terminal.at(-1), [w.folders.unit, null, false]);
+  assert.deepEqual(x.seen.terminal.at(-1), [w.folders.unit, null]);
   // No session in the router's values yet: refused.
   assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: false, why: 'the router names no session for e-a-w1' });
   routerApp(w.project, 'set', 'worker/e-a-w1', '{"state":"waiting","session":"0f1e2d3c-4b5a"}');
   await x.reader.read();
   assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: true });
-  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'claude attach 0f1e2d3c-4b5a', true]);
+  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'claude attach 0f1e2d3c-4b5a']);
   assert.deepEqual(await act(p, { item: 'nope', action: 'open' }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
   assert.deepEqual(await act(p, { item: 'w1', action: 'nope' }), { done: false, why: 'that action is not on w1 now' });
 });

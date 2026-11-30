@@ -164,6 +164,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [] }: { row: R
           </div>
         );
       })}
+      {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">A command opens Keel's terminal with its line typed; it runs when you press Return there.</span> : null}
       {catchingUp && commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Commands wait while the router catches up.</span> : null}
       {mine === null ? null : <RunPanel run={mine} action={action} />}
       {action.subject === item.id && action.note !== '' ? (

@@ -144,31 +144,38 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       await expect(result.getByRole('button', { name: 'Run the tests' })).toBeEnabled();
     });
 
-    await step('6. A needs-review command: its dialog shows the line, the folder and why; Cancel runs nothing; Run runs it in the app\'s terminal', async () => {
+    await step('6. A needs-review command: its dialog shows the line, the folder and why; Cancel runs nothing; Type it types it in the app\'s terminal, run only on his Return', async () => {
       const result = item(win(), TITLES.result);
       const n = (await shown(main())).length;
       await answerNext(main(), 'Cancel');
       await result.getByRole('button', { name: 'Remove the scratch…' }).click();
       await expect.poll(async () => (await shown(main())).length).toBe(n + 1);
       const box = (await shown(main()))[n] as Shown;
-      expect(box.title).toBe('Review before it runs: Remove the scratch');
-      expect(box.buttons).toEqual(['Cancel', 'Run']);
+      expect(box.title).toBe('Review before it is typed: Remove the scratch');
+      expect(box.buttons).toEqual(['Cancel', 'Type it']);
       for (const part of [`touch ${REVIEW_PROOF}`, w.project, 'It writes in the main folder; read it first.']) expect(box.detail).toContain(part);
       await expect(result.getByText('Not done: cancelled: nothing ran.')).toBeVisible();
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      await answerNext(main(), 'Run');
+      await answerNext(main(), 'Type it');
       const opened = main().waitForEvent('window');
       await result.getByRole('button', { name: 'Remove the scratch…' }).click();
       const term = await opened;
+      // Typed, never run (the owner's ruling of 2026-11-30): nothing until his Return.
+      await term.waitForTimeout(2_000);
+      expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
+      await term.keyboard.press('Enter');
       await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
       await term.close();
     });
 
-    await step('7. A normal command runs on one press in the app\'s terminal, in its folder', async () => {
+    await step('7. A normal command is typed on one press in the app\'s terminal, in its folder, and runs on his Return', async () => {
       const n = (await shown(main())).length;
       const opened = main().waitForEvent('window');
       await item(win(), TITLES.result).getByRole('button', { name: 'Run the tests' }).click();
       const term = await opened;
+      await term.waitForTimeout(2_000);
+      expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
+      await term.keyboard.press('Enter');
       await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
       expect((await shown(main())).length).toBe(n);
       await term.close();

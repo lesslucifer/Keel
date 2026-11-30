@@ -100,13 +100,13 @@ test('item-del and a re-put redraw', async (t) => {
 
 /** ActParts over a view built from `log`, recording what would run. */
 function recording(view: () => View, wts: string[]) {
-  const seen = { terminal: [] as Array<[string, string | null, boolean]>, opened: [] as string[], reviews: 0 };
+  const seen = { terminal: [] as Array<[string, string | null]>, opened: [] as string[], reviews: 0 };
   const parts: ActParts = {
     view,
     main: async () => wts[0] as string,
     worktrees: async () => wts,
     run: async () => ({ done: false, why: 'no git item in this world' }),
-    terminal: async (folder, line, run) => (seen.terminal.push([folder, line, run]), { done: true }),
+    terminal: async (folder, line) => (seen.terminal.push([folder, line]), { done: true }),
     review: async () => (seen.reviews++, true),
     answer: async () => ({ done: false, why: 'no router' }),
     open: async (target) => (seen.opened.push(target.kind), { done: true }),
@@ -138,7 +138,7 @@ test('start sets the sync mark: the banner is on, normal and needs-review action
   assert.equal(live.catchingUp, null);
   const done: Change = await act(parts, { item: 'more-kinds', action: 'test' });
   assert.deepEqual(done, { done: true });
-  assert.deepEqual(seen.terminal.at(-1), [wt, 'cargo test -q', true]);
+  assert.deepEqual(seen.terminal.at(-1), [wt, 'cargo test -q']);
 });
 
 test('a state.json item broken by hand (as no script would) is one problem line; the others still draw', async (t) => {

@@ -6,10 +6,10 @@
 //  - predefined: sign-off, merge, rule-commit and push resolve to the item git shows for that branch (and
 //    tip) in today's list and call today's checked run path with it (run.ts: the same checks, line, confirm
 //    and live words as its buttons); no such item at that tip runs nothing. open is a link; terminal opens the
-//    app's terminal in a folder git worktree list names now; attach types and runs claude attach with the
-//    worker's session in the main checkout; answer goes to the one answer function, checked first.
+//    app's terminal in a folder git worktree list names now; attach types claude attach with the worker's
+//    session in the main checkout, for the owner's Return; answer goes to the one answer function, checked first.
 //  - normal: one press; the folder checked against git worktree list now, then the app's terminal opens there
-//    with the line typed and run (the owner watches it and can stop it there).
+//    with the line typed, never run: the owner reads it and presses Return (his ruling of 2026-11-30).
 //  - needs review: a macOS dialog first (the line, the folder, the router's why and any floor reason), Cancel
 //    the default; only Run goes on, with the folder checked again after it.
 // While the router catches up (the store's sync mark), normal and needs-review actions wait.
@@ -63,8 +63,8 @@ export interface ActParts {
   worktrees(main: string): Promise<string[] | { why: string }>;
   /** Today's checked run path (run.ts Runs.start, through handlers' parts.run) on a listed git item. */
   run(kind: RunKind, item: Item, view: View, typed: { message?: string }): Promise<Change>;
-  /** The app's terminal in `folder` (terminal/host.ts), `line` typed and, with `run`, Return sent after it. */
-  terminal(folder: string, line: string | null, run: boolean): Promise<Change>;
+  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return. */
+  terminal(folder: string, line: string | null): Promise<Change>;
   /** The needs-review dialog: true only on Run. */
   review(r: Review): Promise<boolean>;
   /** The answer function (noRouter until W2's join). */
@@ -148,7 +148,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
     case 'terminal': {
       const f = await folderNow(parts, view, a.folder);
       if (typeof f === 'string') return notDone(f);
-      return parts.terminal(a.folder, null, false);
+      return parts.terminal(a.folder, null);
     }
     case 'attach': {
       const w = view.router.values[`worker/${a.worker}`];
@@ -156,7 +156,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${a.worker}`);
       const main = await parts.main(view);
       if (typeof main !== 'string') return notDone(main.why);
-      return parts.terminal(main, `claude attach ${shQuote(session)}`, true);
+      return parts.terminal(main, `claude attach ${shQuote(session)}`);
     }
   }
 }
@@ -186,8 +186,8 @@ export async function act(parts: ActParts, args: { item: string; action: string;
     const again = await folderNow(parts, view, a.folder);
     if (typeof again === 'string') return notDone(again);
   }
-  log(`running in ${a.folder}: ${a.line}`);
-  return parts.terminal(a.folder, a.line, true);
+  log(`typing in ${a.folder}'s terminal, for his Return: ${a.line}`);
+  return parts.terminal(a.folder, a.line);
 }
 
 /** A press on a link (live.link): the link at `index` on `item`, opened by its kind. */

@@ -59,7 +59,6 @@ function world() {
     shell: '/bin/zsh',
     env: { PATH: '/usr/bin:/bin', TERM: 'xterm-256color' },
     pages: [PAGE],
-    settleMs: 30,
     makeWindow: (_title, closed): TermWindowLike => {
       const w = { id: next++, sent: [] as Array<[string, unknown]>, closed, destroyed: false };
       windows.push(w);
@@ -139,42 +138,27 @@ test("a button's hand-off line is typed once the shell first speaks, with no Ret
   assert.equal(w.windows.length, 1);
 });
 
-test("a pressed router command (run) is typed with Return only once the shell's output has gone quiet, not on its first output (round 1, host.ts:252)", async (t) => {
-  const dir = tempDir(t, 'term-run-settle');
+test("a router item's command is typed and never followed by Return: not after a banner, an rc file's question or a prompt (the owner's ruling of 2026-11-30; round 1, host.ts:252)", async (t) => {
+  const dir = tempDir(t, 'term-router-no-return');
   const w = world();
   const line = 'keel check';
-  assert.deepEqual(await w.host.open(dir, line, true), { done: true });
+  assert.deepEqual(await w.host.open(dir, line), { done: true });
   const win = w.windows[0];
   assert.ok(win !== undefined);
   w.host.size(w.from(win.id), { cols: 80, rows: 24 });
   const p = w.ptys[0];
   assert.ok(p !== undefined);
-  // A banner, then an rc file's question: nothing is typed while the shell is still talking.
   p.say('Last login: today\r\n');
-  assert.deepEqual(p.written, []);
-  await new Promise((r) => setTimeout(r, 15));
+  assert.deepEqual(p.written, [line], 'typed once on the first output');
+  // An rc file's question, then a long quiet (a shell blocked on read): still no Return.
   p.say('Update now? [y/N] ');
-  assert.deepEqual(p.written, []);
-  await new Promise((r) => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 600));
   p.say('% ');
-  assert.deepEqual(p.written, []);
-  // Quiet for the settle time: the line and Return, once.
-  await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(p.written, [`${line}\r`]);
-  p.say('more');
-  await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(p.written, [`${line}\r`]);
-  // A shell that ends before it settles never gets the line.
-  await w.host.open(dir, line, true);
-  const win2 = w.windows[1];
-  assert.ok(win2 !== undefined);
-  w.host.size(w.from(win2.id), { cols: 80, rows: 24 });
-  const p2 = w.ptys[1];
-  assert.ok(p2 !== undefined);
-  p2.say('% ');
-  p2.end(0);
-  await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(p2.written, []);
+  await new Promise((r) => setTimeout(r, 600));
+  assert.deepEqual(p.written, [line]);
+  assert.ok(!p.written.join('').includes('\r') && !p.written.join('').includes('\n'));
+  // The open call has no way to ask for Return.
+  assert.equal(w.host.open.length, 1);
 });
 
 test('a terminal opens only in a real folder; its shell ends with its window, and the window says when the shell ended', async (t) => {
