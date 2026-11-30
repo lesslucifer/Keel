@@ -550,4 +550,25 @@ fn the_runs_git_is_the_developer_dirs_and_xcrun_caches_in_the_runs_temp_dir() {
     std::fs::write(&xs, "#!/bin/sh\necho 'relative/dir'\n").unwrap();
     let (path, _) = last(&l);
     assert_eq!(path, today, "a non-absolute developer dir reached the PATH");
+    // review round 1 (nit 1): a dev dir holding ':' or a newline would split the PATH: today's PATH
+    for bad in ["/a:/evil", "/a\\n/evil"] {
+        std::fs::write(&xs, format!("#!/bin/sh\nprintf '{bad}\\n'\n")).unwrap();
+        let (path, _) = last(&l);
+        assert_eq!(path, today, "a developer dir with ':' or a newline reached the PATH ({bad})");
+    }
+    // review round 1 (important): the caller's DEVELOPER_DIR (which xcode-select -p honours) never reaches the PATH
+    std::fs::write(&xs, format!("#!/bin/sh\necho \"${{DEVELOPER_DIR:-{}}}\"\n", fake_dev.display())).unwrap();
+    let o = common::cmd("sh")
+        .arg(l.wrapper())
+        .arg("app-e2e")
+        .current_dir(l.wt.join("app"))
+        .env("HOME", &home)
+        .env("DEVELOPER_DIR", "/evil-dev")
+        .env("KEEL_EXCEPT_TOKEN", &tok)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let rec = std::fs::read_to_string(&calls).unwrap();
+    assert!(!rec.contains("/evil-dev"), "the caller's DEVELOPER_DIR reached the command: {rec}");
+    assert!(rec.lines().any(|x| x == format!("PATH={}/usr/bin:{today}", fake_dev.display())), "{rec}");
 }
