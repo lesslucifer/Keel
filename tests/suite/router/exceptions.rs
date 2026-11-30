@@ -120,7 +120,8 @@ fn the_list_reader_takes_valid_entries_and_refuses_the_whole_list_on_a_bad_one()
 /// Unit: the box's profile - deny by default, reads anywhere but the credential stores (~/.ssh, ~/.claude, ~/.claude.json,
 /// ~/.config, the keychains, cargo's credentials, ...), writes to the worktree (never its .git link or its .claude,
 /// review L6), the temp folder and the worker's pnpm home,
-/// loopback only, mach-register and the pty, and no LaunchServices, keychain or pasteboard lookup (review B2); keel-net adds outbound network and nothing else; none has no profile.
+/// loopback only, mach-register and the pty, launchservicesd allowed (owner, W2: AppKit aborts without its check-in) but no
+/// com.apple.lsd.*, Apple Events, keychain or pasteboard lookup (review B2); keel-net adds outbound network and nothing else; none has no profile.
 #[test]
 fn the_box_profile_holds_exactly_the_keel_rules() {
     let l = launcher();
@@ -143,9 +144,22 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
         "(allow file-write* (subpath \"/w t\") (subpath \"/tmp/x\") (subpath \"/ph\") (literal \"/dev/null\") (literal \"/dev/ptmx\") (regex #\"^/dev/ttys[0-9]+$\") (literal \"/dev/tty\"))\n",
         "(deny file-write* (literal \"/w t/.git\") (subpath \"/w t/.claude\"))\n",
         "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (subpath \"/h/.kube\") (literal \"/h/.netrc\") (literal \"/h/.git-credentials\") (literal \"/h/.gitconfig\") (literal \"/h/.npmrc\") (literal \"/h/.pypirc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\") (subpath \"/h/Library/Application Support\"))\n",
-        "(deny mach-lookup (global-name \"com.apple.coreservices.launchservicesd\") (global-name-regex #\"^com\\.apple\\.lsd\\.\") (global-name \"com.apple.coreservices.appleevents\") (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name-regex #\"^com\\.apple\\.(security|secd|trustd)\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.pboard\"))\n",
+        "(deny mach-lookup (global-name-regex #\"^com\\.apple\\.lsd\\.\") (global-name \"com.apple.coreservices.appleevents\") (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name-regex #\"^com\\.apple\\.(security|secd|trustd)\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.pboard\"))\n",
     );
     assert_eq!(profile("keel", "/ph"), (true, keel.to_string()));
+    let deny = keel.lines().find(|x| x.starts_with("(deny mach-lookup")).unwrap();
+    assert!(!deny.contains("launchservicesd"), "W2: launchservicesd must be reachable: {deny}");
+    for kept in [
+        "^com\\.apple\\.lsd\\.",
+        "com.apple.coreservices.appleevents",
+        "com.apple.SecurityServer",
+        "com.apple.securityd.xpc",
+        "(security|secd|trustd)",
+        "com.apple.pasteboard.1",
+        "com.apple.pboard",
+    ] {
+        assert!(deny.contains(kept), "{kept} no longer denied: {deny}");
+    }
     let net = profile("keel-net", "/ph");
     assert!(net.0, "{}", net.1);
     let extra: Vec<&str> = net.1.lines().filter(|x| !keel.lines().any(|k| k == *x)).collect();
@@ -445,4 +459,25 @@ fn the_box_cannot_reach_a_loopback_port_listening_at_its_start() {
     let prof = std::fs::read_to_string(l.state.join("profile")).unwrap();
     let last = prof.lines().last().unwrap_or_default();
     assert!(last.starts_with("(deny network-outbound") && last.contains(&format!("(remote ip \"localhost:{port}\")")), "port {port} is reachable: {prof}");
+}
+
+/// W2 (DEC-88): every app e2e spec starts Electron through the one shared helper, app/e2e/launch.ts, which adds
+/// --no-sandbox in Keel's box (KEEL_BOXED=1); appsign.e2e.spec.ts launched bare and aborted in the box.
+#[test]
+fn every_app_e2e_spec_launches_through_the_shared_boxed_helper() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("app/e2e");
+    let helper = std::fs::read_to_string(dir.join("launch.ts")).expect("app/e2e/launch.ts");
+    assert!(helper.contains("process.env.KEEL_BOXED === '1'") && helper.contains("'--no-sandbox'") && helper.contains("electron.launch("), "{helper}");
+    let mut specs = 0;
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        if !p.to_string_lossy().ends_with(".e2e.spec.ts") {
+            continue;
+        }
+        specs += 1;
+        let s = std::fs::read_to_string(&p).unwrap();
+        assert!(!s.contains("electron.launch(") && !s.contains("_electron"), "{} launches Electron itself", p.display());
+        assert!(s.contains("from './launch.ts'"), "{} does not use the shared helper", p.display());
+    }
+    assert!(specs >= 2, "found {specs} specs");
 }
