@@ -8,44 +8,41 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-APPLIVE · The app connected to the live router</h1>
-      <p>Make the app carry a real day's work with the router and its workers.</p>
+      <h1>E-APPLIVE · The app runs the router, and you work only in the app</h1>
+      <p>Reworked on your ruling of 30 November: the app starts the router, the router lays out the work, you use only the app.</p>
       <div class="meta">T3 · epic plan · 2026-11-30 · Keel · its data file, 2026-11-30-e-applive-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">The app reads the live router, but you still work outside it. Every ask ends in "Reply: approve…", and the app can only mark it sent. An epic plan never reaches the list, and a one-part epic's plan has no page to open. You cannot see which workers are busy. After you sign, the app says the merge is yours while the router does it.</p>
+<p data-c="problem">You start the router in a terminal and talk to it there and in Telegram. The app only reads what the router logs, through a few item kinds the app itself defines. So every new step in the work needs an app change, and every answer still goes outside the app.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>The router asks you something</td><td>You answer in Telegram, then click Mark sent</td><td>You type the answer under the item and click Send</td></tr>
-    <tr><td>An epic plan waits on you</td><td>Not listed, or no page to open</td><td>Listed, with Open</td></tr>
-    <tr><td>Who is working?</td><td>Ask the router</td><td>A fleet screen: the router and each worker, with Attach</td></tr>
-    <tr><td>You signed a work unit</td><td>The app says the merge is yours</td><td>It says the router merges it</td></tr>
-    <tr><td>Rule files wait for your commit</td><td>A line to type in a terminal</td><td>An item with Commit…</td></tr>
-    <tr><td>The router forgets to report a step</td><td>Nothing notices</td><td>Its watchdog tells it</td></tr>
+    <tr><td>You start work on a project</td><td>You start the router in a terminal</td><td>You click Start router; it runs out of sight</td></tr>
+    <tr><td>The router needs you</td><td>Telegram, terminal text, a fixed item</td><td>An item the router lays out: status, badges, text, links, buttons</td></tr>
+    <tr><td>You answer</td><td>In Telegram, then Mark sent</td><td>A button or a typed answer on the item</td></tr>
+    <tr><td>The work gains a step</td><td>The app needs a release</td><td>The router publishes a new item</td></tr>
+    <tr><td>You sign off, merge, push</td><td>The app's buttons or a terminal</td><td>The same checked buttons, on the router's items</td></tr>
   </tbody>
 </table>
 
 <h2 id="example">Example: a plan to approve</h2>
 <ol data-c="example">
-  <li>An alert says a plan is ready.</li>
-  <li>You click Open and read the plan.</li>
-  <li>You type "approve" and click Send.</li>
-  <li>The router reads it as your word and starts the build.</li>
+  <li>You click Start router on Keel.</li>
+  <li>An item appears: "E-X plan", status "to read", a link to the plan, buttons Approve and Answer.</li>
+  <li>You read the plan and click Approve.</li>
+  <li>The router gets your word, starts the build, and the item's status turns to "building".</li>
 </ol>
 
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Update log</td><td>The file the router writes and the app reads.</td></tr>
-    <tr><td>Watchdog</td><td>The router's helper that checks the workers every 5 minutes.</td></tr>
-    <tr><td>Channel</td><td>A path into the router's session that only the app can write.</td></tr>
-    <tr><td>One-part epic</td><td>An epic of one part, planned on its epic branch.</td></tr>
+    <tr><td>Item</td><td>One thing on screen: a work unit, an epic, a question. The router decides which exist and what they show.</td></tr>
+    <tr><td>Action</td><td>A button on an item. It is always one of the app's own checked kinds, never a command the router writes.</td></tr>
   </tbody>
 </table>
 
@@ -53,23 +50,23 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  X["E-WEXCEPT merged"] -.-> W2
-  W1["W1 Epic steps in the log"] --> W2["W2 The list follows the router"]
-  W2 --> W3["W3 Answer the router"]
-  W1 --> W4["W4 The fleet screen"]
+  W1["W1 The item format"] --> W2["W2 The router's app mode"]
+  W2 --> W3["W3 The app starts the router"]
+  X["E-WEXCEPT merged"] -.-> W3
+  W1 --> W4["W4 The app draws items"]
   W3 --> W4
   W4 --> W5["W5 Epic test and a live run"]
 </pre>
-<div class="caption">An arrow means "starts after". W2 to W5 need E-WEXCEPT: a worker must run the app's own test.</div>
+<div class="caption">An arrow means "starts after". W3 to W5 need E-WEXCEPT: a worker must run the app's own test.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Epic steps in the log</td><td>The router logs an epic's steps. The watchdog flags an epic with no logged step, and logs each worker's last words.</td><td>Nothing the router does goes unlogged.</td><td>—</td></tr>
-    <tr><td>W2 · The list follows the router</td><td>Every plan and result opens its page. A signed unit says the router merges it. Staged rule files become an item.</td><td>Every ask in one list, each with its page.</td><td>W1, E-WEXCEPT</td></tr>
-    <tr><td>W3 · Answer the router</td><td>A probe with you, then the channel and a Send box on each ask.</td><td>No Telegram for answers.</td><td>W2</td></tr>
-    <tr><td>W4 · The fleet screen</td><td>The router and each worker: state, branch, last words, Attach, a note.</td><td>You see who works on what.</td><td>W1, W3</td></tr>
-    <tr><td>W5 · Epic test and a live run</td><td>The end-to-end test, then one real work unit run from the app.</td><td>Proof on a real day.</td><td>W2 – W4</td></tr>
+    <tr><td>W1 · The item format</td><td>One generic item shape, and the router's one checked way to publish it.</td><td>The router can describe any step.</td><td>—</td></tr>
+    <tr><td>W2 · The router's app mode</td><td>Rules: everything for you is an item; no Telegram, no terminal talk. One recipe per step.</td><td>A router that speaks only to the app.</td><td>W1</td></tr>
+    <tr><td>W3 · The app starts the router</td><td>A probe with you first, then Start, Stop, and your answers sent to it.</td><td>No terminal for the router.</td><td>W2, E-WEXCEPT</td></tr>
+    <tr><td>W4 · The app draws items</td><td>A screen of the router's items, buttons mapped to the checked actions.</td><td>The work, laid out by the router.</td><td>W1, W3</td></tr>
+    <tr><td>W5 · Epic test and a live run</td><td>The end-to-end test, then one real work unit run in the app.</td><td>Proof on a real day.</td><td>W2, W4</td></tr>
   </tbody>
 </table>
 
@@ -77,30 +74,28 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Does this epic take the fleet screen and "message the router" from later rows?</td><td><b>Yes, those two only.</b> A real day needs them.</td></tr>
-    <tr><td>2</td><td>How does an answer reach the router?</td><td><b>A channel beside Telegram, fed only by the app.</b> If the probe fails, Send copies the answer for Telegram: nothing weaker than today.</td></tr>
-    <tr><td>3</td><td>Is an answer from the app your word?</td><td><b>Yes, like a Telegram reply. Never a sign-off.</b> Signing stays your keel command.</td></tr>
-    <tr><td>4</td><td>Who merges a signed work unit?</td><td><b>The router, as today.</b> Merge… stays for when the router is silent.</td></tr>
-    <tr><td>5</td><td>Who writes a rule-file commit message?</td><td><b>You, in an empty box.</b> The router's text shows beside it to copy.</td></tr>
-    <tr><td>6</td><td>When does building start?</td><td><b>W1 on your approval; the rest after E-WEXCEPT merges.</b></td></tr>
+    <tr><td>1</td><td>How does the app hold the router?</td><td><b>A background session on pipes, if the probe shows it still hears its workers; else a hidden terminal.</b> Only the app can write to it, so an answer is surely yours.</td></tr>
+    <tr><td>2</td><td>Can the router ask the app to run any command?</td><td><b>No.</b> A button names one of the app's own kinds (open, answer, sign off, merge, commit, push, terminal, attach), checked as today. A free command would give the router powers its guard denies.</td></tr>
+    <tr><td>3</td><td>What of a router you start in a terminal?</td><td><b>It works as today.</b> The app refuses a second router while one runs.</td></tr>
+    <tr><td>4</td><td>Is an answer from the app a sign-off?</td><td><b>No.</b> It is your word, as Telegram is now. Signing stays keel's command, run by your click.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>You approve a plan by Send, and the router acts on it.</li>
-  <li>An epic plan and a one-part plan each open from the list.</li>
-  <li>The fleet screen matches what the router reports.</li>
+  <li>Start router runs one router; you never see its terminal or Telegram.</li>
+  <li>Every item on screen is one the router wrote; a broken one shows one problem line.</li>
+  <li>Every button runs only a checked action.</li>
   <li>The end-to-end test passes.</li>
-  <li>One real work unit runs from plan to merge with every act of yours done in the app.</li>
+  <li>One real work unit runs from plan to merge in the app alone.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
-  <li>The epics screen and many projects.</li>
-  <li>Alerts when you are away: Telegram stays.</li>
-  <li>Router powers beyond logging epic steps.</li>
-  </ul>
+  <li>The fleet screen, the epics screen, many projects.</li>
+  <li>Alerts when you are away.</li>
+  <li>Any router power beyond publishing items.</li>
+</ul>
 <p>For agents: details are in the data file.</p>
 
   </main>
