@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0d154f9f34851f0dfb329b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPLIVE.W1 result: the item format and its checked writer</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>W1 result: the router describes an item, and a script checks it</h1>
+      <p>Built as planned. The rule files wait for your commit.</p>
+      <div class="meta">Result · 2026-11-30 · Keel · E-APPLIVE.W1 · its data file, 2026-11-30-e-applive-w1-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+    <h2 id="happened">What happened</h2>
+    <p data-c="happened">The router can now publish an item and take it down. The update script checks every field of the router's draft and keeps only the checked copy, which is what the app will read. A router restart keeps the items and shows "catching up" until the router says it is done. A new contract page shows every element between the router and the app, with three example items that a test runs through the real script. The five rule files are staged for your commit.</p>
+
+    <h2 id="checks">How you'll know: met or not</h2>
+    <ul data-c="checks">
+      <li><b>Met.</b> Good items publish exactly as written; each broken field is refused and changes nothing. Over 200 broken items are tried, one field at a time.</li>
+      <li><b>Met.</b> A router restart keeps every item, marked catching up until the router says it is done.</li>
+      <li><b>Met.</b> The guard refuses every near miss. The two settings tests pass only after your commit copies the new settings file in.</li>
+      <li><b>Met.</b> The contract page shows every element, and its three examples pass the real script.</li>
+    </ul>
+
+    <h2 id="example">The main case, run for real</h2>
+    <p>From the test suite, which runs the shipped script in a temp project:</p>
+    <ol data-c="example">
+      <li>The router starts a run. The record is marked catching up.</li>
+      <li>It writes a draft: "Plan to read", a link to the plan, and an Approve-or-Change answer.</li>
+      <li>It publishes the draft. The script answers OK with the run and the line number (one run printed <code>OK run=r1.20261130-140841.52109 n=2</code>), and the record holds the item exactly as written.</li>
+      <li>The same draft with a hidden right-to-left mark in its title is refused, and nothing changes.</li>
+      <li>The router restarts. The item is still there, and the catching-up mark is back until it says done.</li>
+    </ol>
+
+    <h2 id="differences">Differences from the plan</h2>
+    <ul data-c="differences">
+      <li>Starting the router does not create the drafts folder. The router's write tool is trusted to create it; the next part's live check confirms it.</li>
+      <li>The list fields are always present, possibly empty, so the app reads one shape.</li>
+      <li>Web links are a little stricter: a host must follow the scheme.</li>
+      <li>Your commit copies the new settings file in first. The worker's sandbox cannot write it.</li>
+    </ul>
+
+    <h2 id="left">What is left, and who takes it</h2>
+    <ul data-c="left">
+      <li><b>You:</b> the rule-file commit staged on this branch, then the review and your sign-off.</li>
+      <li><b>W2:</b> confirm the write tool makes the drafts folder, and the router's catch-up steps.</li>
+      <li><b>W3:</b> the app draws items, the banner, and its own level check.</li>
+      <li><b>Epic close:</b> the epic's distillation plan names the contract page.</li>
+    </ul>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
