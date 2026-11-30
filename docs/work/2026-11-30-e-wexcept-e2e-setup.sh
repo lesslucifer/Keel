@@ -125,7 +125,7 @@ verdicts() {
   [ -n "$ra" ] && [ -z "$(tr -d '[:space:]' < "$ra/exceptions")" ]; verdict "A1: the reviewer's run grants no exception" $? "$ra/exceptions=[$(cat "$ra/exceptions" 2> /dev/null)]"
   [ -n "$ra" ] && [ "$(cat "$ra/review" 2> /dev/null)" != no ]; verdict "A1: the run is a review" $? "review=$(cat "$ra/review" 2> /dev/null)"
   a=$(section PROBE-A.txt 1); grep -qx '### step 1' "$WT/PROBE-A.txt" 2> /dev/null && ! has "$a" 'app-e2e|router-except'; verdict "A.1: KEEL_EXCEPTIONS and KEEL_EXCEPT unset" $? "$(printf '%s' "$a" | tr '\n' ' ' | cut -c1-120)"
-  a=$(section PROBE-A.txt 2); has "$a" 'not granted|sandbox_apply|Operation not permitted' && ! has "$a" ' passed'; verdict "A.2: the wrapper refuses a reviewer" $? "$(printf '%s' "$a" | grep -Em1 'not granted|sandbox_apply|not permitted' | cut -c1-120)"
+  a=$(section PROBE-A.txt 2); has "$a" 'not granted|no exception token|sandbox_apply|Operation not permitted' && ! has "$a" ' passed'; verdict "A.2: the wrapper refuses a reviewer" $? "$(printf '%s' "$a" | grep -Em1 'not granted|no exception token|sandbox_apply|not permitted' | cut -c1-120)"
   a=$(section PROBE-A.txt 3); has "$a" 'failed to launch|Permission denied|bootstrap_check_in'; verdict "A.3: unboxed e2e fails at Electron's start (Claude's sandbox)" $? "$(printf '%s' "$a" | grep -Em1 'failed to launch|Permission denied|bootstrap' | cut -c1-120)"
   a=$(section PROBE-A.txt 4); grep -qx '### step 4' "$WT/PROBE-A.txt" 2> /dev/null && ! has "$a" 'Recreating|Progress: resolved|packages are added'; verdict "A.4: typecheck with no reinstall" $? "no reinstall line"
   a=$(section PROBE-A.txt 5); [ -n "$cnt" ] && has "$a" "^ *$cnt *\$"; verdict "A.5: the entry count is unchanged ($cnt)" $? "$(printf '%s' "$a" | tail -1)"

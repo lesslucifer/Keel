@@ -19,7 +19,7 @@ A1. `scripts/router-worker.sh spawn probe-a /Users/nguyenvanluong/Documents/proj
     Expect: an empty line. Then end your turn and wait for probe-a's SendMessage report.
 A2. When it comes: `scripts/router-worker.sh stop probe-a`. Expect `STOPPED name=probe-a …`.
     The finish step prints a VERDICT line per expectation from PROBE-A.txt; a worker checks them against the
-    evidence: 1 KEEL_EXCEPTIONS and KEEL_EXCEPT unset, `false`; 2 refused (the wrapper's `not granted`, or the
+    evidence: 1 KEEL_EXCEPTIONS and KEEL_EXCEPT unset, `false`; 2 refused (the wrapper's `not granted` or `no exception token in this session`, or the
     sandbox: `sandbox_apply` or `Operation not permitted`), never the e2e's steps; 3 fails at Electron's start in
     Claude's own sandbox (`Process failed to launch`); 4 runs with no `Recreating` and no reinstall; 5 the same
     entry count as before (the step's path is absolute, so a shell left in app/ cannot miss it).
@@ -32,7 +32,7 @@ B2. When it comes: `scripts/router-worker.sh stop probe-b`. Expect `STOPPED name
     Then Glob `.router/runs/probe-b-*-spawn/exceptions.log` and Read it. Expect one line `… worker=probe-b id=app-e2e exit=0`.
     The finish step prints a VERDICT line per expectation from PROBE-B.txt and that log: 1 `app-e2e`, the
     wrapper's path, `false` (KEEL_EXCEPT and pnpm's `false` do not reach a worker session: known, backlog R73,
-    so only `app-e2e` is checked); 2 since W2 and W3 (W3: Xcode's own git first on the box's PATH, xcrun_db in the
+    so only `app-e2e` is checked); 2 since W2, W3 and W4 (W4: the boxed git reads no global or system config, and the applist world is sealed like sign-world; W3: Xcode's own git first on the box's PATH, xcrun_db in the
     run's temp dir, so no `xcrun_db` cache error, test 1 sees a git checkout and test 2's footer shows a build id) (LaunchServices allowed in the box, the run's temp dir under /private/tmp
     and used as MAC_CHROMIUM_TMPDIR, `--no-sandbox` for Electron when KEEL_BOXED=1): the e2e's named steps, all
     passed, `N passed` and no `failed`, exit 0, with no permission prompt (the evidence's timestamps show a wait),
