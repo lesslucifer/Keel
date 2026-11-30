@@ -572,3 +572,36 @@ fn the_runs_git_is_the_developer_dirs_and_xcrun_caches_in_the_runs_temp_dir() {
     assert!(!rec.contains("/evil-dev"), "the caller's DEVELOPER_DIR reached the command: {rec}");
     assert!(rec.lines().any(|x| x == format!("PATH={}/usr/bin:{today}", fake_dev.display())), "{rec}");
 }
+
+/// W4: git's config inside the box. The box denies reads of ~/.gitconfig and ~/.config (DEC-88), and git dies on a
+/// denied read that is not ENOENT, so the run's env tells git to read no global or system config and puts
+/// XDG_CONFIG_HOME in the run's temp dir: GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1,
+/// XDG_CONFIG_HOME=<run tmp>/xdg - and no caller's value of the three reaches the command.
+#[test]
+fn the_runs_git_reads_no_global_or_system_config_and_xdg_sits_in_the_runs_temp_dir() {
+    let l = launcher();
+    l.except_shims();
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    l.commit_list(E2E);
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    let tok = l.token("a");
+    let o = common::cmd("sh")
+        .arg(l.wrapper())
+        .arg("app-e2e")
+        .current_dir(l.wt.join("app"))
+        .env("KEEL_EXCEPT_TOKEN", &tok)
+        .env("XDG_CONFIG_HOME", "/evil-xdg")
+        .env("GIT_CONFIG_GLOBAL", "/evil-gitconfig")
+        .env("GIT_CONFIG_NOSYSTEM", "0")
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let rec = std::fs::read_to_string(l.state.join("pnpm-calls")).unwrap();
+    let get = |k: &str| rec.lines().find_map(|x| x.strip_prefix(k)).unwrap_or_else(|| panic!("no {k}: {rec}")).to_string();
+    assert_eq!(get("GIT_CONFIG_GLOBAL="), "/dev/null");
+    assert_eq!(get("GIT_CONFIG_NOSYSTEM="), "1");
+    let t = get("TMPDIR=");
+    assert_eq!(get("XDG_CONFIG_HOME="), format!("{}/xdg", t.trim_end_matches('/')), "XDG_CONFIG_HOME is not in the run's temp dir");
+    assert!(!rec.contains("/evil-"), "the caller's git config reached the command: {rec}");
+}
