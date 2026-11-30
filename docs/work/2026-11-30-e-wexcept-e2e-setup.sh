@@ -28,7 +28,12 @@ STATE=.router/e2e-wexcept
 mode=${1:-}
 case "$mode" in prepare|start|finish|cleanup) ;; *) echo "usage: $0 prepare|start|finish|cleanup" >&2; exit 2;; esac
 [ "$(pwd -P)" = "$P" ] || { echo "FAIL: run this from $P (cd $P first); it runs nowhere else" >&2; exit 2; }
-exec > >(tee -a "$L") 2>&1
+# every line to $L too: re-run once through a tee pipe (no process substitution); pipefail keeps the exit status
+if [ -z "${KEEL_E2E_TEED:-}" ]; then
+  set -o pipefail
+  KEEL_E2E_TEED=1 bash "$0" "$@" 2>&1 | tee -a "$L"
+  exit
+fi
 echo "=== $(date '+%Y-%m-%d %H:%M:%S') e2e-setup $mode"
 die() { echo "FAIL: $*"; echo "Stop here and send $L to the router."; exit 1; }
 ok() { echo "ok: $*"; }
@@ -107,6 +112,13 @@ prepare)
   cleanup_probe
   git reset -q -- .keel/config.toml 2> /dev/null || :
   git checkout -q -- .keel/config.toml 2> /dev/null || :
+  # the E-WSANDBOX harness's red doc: removed only when it is still exactly what that harness wrote
+  RED=docs/work/probe-red.yaml
+  if [ -f "$RED" ] && ! git ls-files --error-unmatch "$RED" > /dev/null 2>&1; then
+    if [ "$(cat "$RED")" = "$(printf 'artifact: wu-plan\nstatus: ready\nid: E-PROBE.W1')" ]; then
+      rm -f "$RED"; echo "removed $RED (the E-WSANDBOX probe's untracked red doc)"
+    else die "$RED is untracked and not the earlier probe's red doc: move it away yourself, then re-run"; fi
+  fi
   [ -z "$(git status --short)" ] || die "the clone has changes: $(git status --short | tr '\n' ' ')"
   git fetch -q "$E" "$BR" || die "git fetch of $BR from $E failed"
   tip=$(git rev-parse FETCH_HEAD)
@@ -121,6 +133,9 @@ prepare)
   cargo build -q 2>&1 | tail -3
   [ -x target/debug/keel ] || die "cargo build made no target/debug/keel"
   ok "built the epic's keel"
+  echo "STAGED (git diff --cached):"
+  git diff --cached --stat | sed 's/^/  /'
+  git diff --cached -U0 | grep '^[-+][^-+]' | sed 's/^/  /'
   echo "NEXT, the owner types this one line (the keel mr commit is yours alone):"
   echo "  cd $P && keel mr commit -m \"$MSG\" --as vuluu && bash $SELF start"
   ;;
