@@ -2,7 +2,9 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cappedLog } from '../../src/main/router/host.ts';
+import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
 import { APP_PROMPT, projectKey, routerArgs, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
@@ -59,11 +61,13 @@ test('the start lock: taken once, refused while its holder lives, taken over fro
   dropLock(lock);
 });
 
-const STATE = { items: { 'plan-1': { n: 1, at: '', item: { actions: [
+/** A whole item/v1 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
+const ITEM = { schema: 'item/v1', id: 'plan-1', title: 'Plan', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], 'needs-you': true, actions: [
   { id: 'answer', kind: 'answer', label: 'A', level: 'predefined', prompt: 'Go?', choices: ['approve', 'change'], typed: true },
   { id: 'pick', kind: 'answer', label: 'P', level: 'predefined', prompt: 'Which?', choices: ['a'], typed: false },
   { id: 'push', kind: 'push', label: 'Push', level: 'predefined' },
-] } } } };
+] };
+const STATE = { items: { 'plan-1': { n: 1, at: '2026-11-30T09:00:00Z', item: ITEM } } };
 
 const line = (content: string): string => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
 
@@ -161,4 +165,42 @@ test('review round 1: an empty start lock (its holder between create and write) 
   writeFileSync(lock, '');
   assert.equal(takeLock(lock, () => false), false);
   assert.equal(readFileSync(lock, 'utf8'), '', 'the live start\'s lock is still there');
+});
+
+// W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v1 exactly as the
+// window does (shared/live.ts): a lone surrogate is refused, and an item the window would not draw is not answered.
+test('review round 1: a lone surrogate is no answer text; an item the window refuses is not answered', () => {
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', text: 'ok\ud800' }, STATE).ok, false, 'a lone surrogate');
+  assert.equal(clean('ok\udc00'), false);
+  const { title: _t, ...untitled } = ITEM;
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: untitled } } }).ok, false, 'no title: item/v1 refuses it');
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, STATE).ok, true);
+});
+
+// W2 review round 1 (host.ts:120): claude's stderr has the same cap and one rotation as its stdout.
+test('review round 1: a capped log rotates once at its cap and keeps the end of a chunk', (t) => {
+  const dir = tempDir(t, 'capped');
+  const file = path.join(dir, 'host.log');
+  const log = cappedLog(file, `${file}.1`, 10);
+  log(Buffer.from('12345678'));
+  log(Buffer.from('abcd'));
+  assert.deepEqual([readFileSync(`${file}.1`, 'utf8'), readFileSync(file, 'utf8')], ['12345678', 'abcd']);
+  log(Buffer.from('0123456789XYZ'));
+  assert.equal(readFileSync(file, 'utf8'), '3456789XYZ');
+  assert.equal(readFileSync(`${file}.1`, 'utf8'), 'abcd');
+});
+
+// W2 review round 1 (host.ts:139): the host reads the store as the reader does: a link is not read.
+test('review round 1: readStore reads the writer\'s state, and nothing through a link or of another shape', async (t) => {
+  const root = tempDir(t, 'store');
+  mkdirSync(path.join(root, '.router', 'app'), { recursive: true });
+  const file = path.join(root, '.router', 'app', 'state.json');
+  writeFileSync(file, JSON.stringify({ run: 'keel-w2.20261130-090000.1', n: 1, at: '2026-11-30T09:00:00Z', values: {}, alerts: [], items: STATE.items }));
+  assert.deepEqual(Object.keys((await readStore(root))?.items ?? {}), ['plan-1']);
+  writeFileSync(file, '{"items": {}}');
+  assert.equal(await readStore(root), null, 'not the writer\'s shape');
+  const other = tempDir(t, 'store-link');
+  mkdirSync(path.join(other, '.router'));
+  symlinkSync(path.join(root, '.router', 'app'), path.join(other, '.router', 'app'));
+  assert.equal(await readStore(other), null, '.router/app is a link');
 });

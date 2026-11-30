@@ -12,10 +12,10 @@
 // sandbox refuses binding a unix socket.
 
 import { spawn, type ChildProcess } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import path from 'node:path';
-import { buildAnswer, textOk, userLine } from './answer.ts';
+import { buildAnswer, TEXT_WHY, textOk, userLine } from './answer.ts';
+import { readStore } from '../reader/log.ts';
 import { routerFiles } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
 
@@ -61,6 +61,23 @@ export function parseConfig(arg: string | undefined): HostConfig {
   return c;
 }
 
+/**
+ * An append-only log no one reads, kept under `cap` by one rotation to `old`: of a chunk over the cap only
+ * its end is kept. claude's stdout (out.jsonl) and its stderr both go through it.
+ */
+export function cappedLog(file: string, old: string, cap: number): (whole: Buffer) => void {
+  let size = existsSync(file) ? statSync(file).size : 0;
+  return (whole) => {
+    const chunk = whole.length > cap ? whole.subarray(whole.length - cap) : whole;
+    if (size + chunk.length > cap && size > 0) {
+      renameSync(file, old);
+      size = 0;
+    }
+    appendFileSync(file, chunk, { mode: 0o600 });
+    size += chunk.length;
+  };
+}
+
 /** Run the host until claude exits; resolves with claude's exit code. */
 export function runHost(cfg: HostConfig): Promise<number | null> {
   const files = routerFiles(cfg.folder);
@@ -80,21 +97,13 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
   // A write to an input claude closed must not end the host; the exit handler reports the end.
   child.stdin?.on('error', () => {});
 
-  let outSize = existsSync(files.out) ? statSync(files.out).size : 0;
-  const out = (whole: Buffer): void => {
-    // A log no one reads: of a chunk over the cap only its end is kept.
-    const chunk = whole.length > outCap ? whole.subarray(whole.length - outCap) : whole;
-    if (outSize + chunk.length > outCap && outSize > 0) {
-      renameSync(files.out, files.outOld);
-      outSize = 0;
-    }
-    appendFileSync(files.out, chunk, { mode: 0o600 });
-    outSize += chunk.length;
-    lastOutputAt = new Date().toISOString();
-  };
+  const out = cappedLog(files.out, files.outOld, outCap);
+  // claude's stderr is kept the same way: one rotation at the cap (review round 1, host.ts:120).
+  const errLog = cappedLog(files.err, `${files.err}.1`, outCap);
   let pending = '';
   child.stdout?.on('data', (chunk: Buffer) => {
     out(chunk);
+    lastOutputAt = new Date().toISOString();
     if (session !== null) return;
     pending += chunk.toString('utf8');
     let nl: number;
@@ -117,7 +126,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
     }
     if (pending.length > LINE_CAP * 8) pending = '';
   });
-  child.stderr?.on('data', (chunk: Buffer) => appendFileSync(files.err, chunk, { mode: 0o600 }));
+  child.stderr?.on('data', (chunk: Buffer) => errLog(chunk));
 
   const status = (): StatusReply => ({ op: 'status', state, pid: process.pid, session, since, lastOutputAt });
   const send = (sock: net.Socket, v: unknown): void => {
@@ -132,14 +141,6 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
       child.kill('SIGTERM');
       timers.push(setTimeout(() => child.kill('SIGKILL'), killWait));
     }, stopWait));
-  };
-
-  const readState = (): unknown => {
-    try {
-      return JSON.parse(readFileSync(path.join(cfg.checkout, '.router', 'app', 'state.json'), 'utf8'));
-    } catch {
-      return null;
-    }
   };
 
   const handle = (sock: net.Socket, line: string): void => {
@@ -167,13 +168,20 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
           send(sock, { op: 'refused', why: 'the router is stopping' });
           return;
         }
-        const built = buildAnswer(req, readState());
-        if (!built.ok) {
-          send(sock, { op: 'refused', why: built.why });
-          return;
-        }
-        child.stdin?.write(built.line);
-        send(sock, status());
+        // The store read as the reader reads it, off the event loop's sync path (review round 1, host.ts:139).
+        void readStore(cfg.checkout).then((fold) => {
+          const built = buildAnswer(req, fold);
+          if (!built.ok) {
+            send(sock, { op: 'refused', why: built.why });
+            return;
+          }
+          if (state !== 'running') {
+            send(sock, { op: 'refused', why: 'the router is stopping' });
+            return;
+          }
+          child.stdin?.write(built.line);
+          send(sock, status());
+        });
         return;
       }
       case 'say': {
@@ -187,7 +195,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
         }
         const keys = Object.keys(req).filter((k) => k !== 'op' && k !== 'text');
         if (keys.length > 0 || !textOk(req.text)) {
-          send(sock, { op: 'refused', why: 'say takes one text of 1-1000 visible characters' });
+          send(sock, { op: 'refused', why: `say takes one text: ${TEXT_WHY}` });
           return;
         }
         child.stdin?.write(userLine(`Owner (app): ${req.text}`));

@@ -4,22 +4,15 @@
 // a text is taken only when the action takes a typed answer and follows W1's character rules, at most
 // 1,000 code points. Anything else is refused and nothing is built.
 
+import { buildLive, clean, liveItem } from '../../shared/live.ts';
 import { ACTION_ID, NAME as ITEM_ID } from '../../shared/names.ts';
 
 export const TEXT_CAP = 1000;
+/** The refusal for a text off W1's rules, built from TEXT_CAP (the host's say takes the same: review round 1, host.ts:190). */
+export const TEXT_WHY = `the text must be 1-${TEXT_CAP} visible characters, no control or format character`;
 
-/** W1's clean (router-app.sh): no format character, no control, none of the blanks that draw as nothing. */
-export function clean(s: string): boolean {
-  if (/\p{Cf}/u.test(s)) return false;
-  for (const ch of s) {
-    const c = ch.codePointAt(0) as number;
-    if (c < 32 || (c >= 127 && c <= 159)) return false;
-    if ((c >= 8203 && c <= 8207) || (c >= 8232 && c <= 8238) || (c >= 8288 && c <= 8303)) return false;
-    if (c === 65279 || c === 65533 || c === 847 || c === 4447 || c === 4448 || c === 12644 || c === 65440) return false;
-    if ((c >= 65024 && c <= 65039) || (c >= 917760 && c <= 917999)) return false;
-  }
-  return true;
-}
+/** W1's clean, the one copy (shared/live.ts): the window and the host take the same characters (review round 1, answer.ts:12). */
+export { clean };
 
 const points = (s: string): number => [...s].length;
 
@@ -35,7 +28,7 @@ export interface AnswerRequest {
   text?: string;
 }
 
-/** The answer action as state.json holds it. */
+/** The answer action as the window reads it. */
 interface AnswerAction {
   id: string;
   kind: 'answer';
@@ -43,19 +36,17 @@ interface AnswerAction {
   typed: boolean;
 }
 
-/** The item's answer action `action`, from the store's state (scripts/router-app.sh's state.json), or null. */
-export function findAnswerAction(state: unknown, item: string, action: string): AnswerAction | null {
-  const items = (state as { items?: unknown } | null)?.items;
-  if (typeof items !== 'object' || items === null || !Object.hasOwn(items, item)) return null;
-  const entry = (items as Record<string, { item?: { actions?: unknown } }>)[item];
-  const actions = entry?.item?.actions;
-  if (!Array.isArray(actions)) return null;
-  for (const a of actions as Array<Record<string, unknown>>) {
-    if (a?.id === action && a.kind === 'answer' && Array.isArray(a.choices) && a.choices.every((c) => typeof c === 'string') && typeof a.typed === 'boolean') {
-      return { id: action, kind: 'answer', choices: a.choices as string[], typed: a.typed };
-    }
-  }
-  return null;
+/**
+ * The item's answer action `action`, from the store's items ({id: {n, at, item}}, reader/log.ts readStore),
+ * read by the window's own rules (shared/live.ts buildLive: item/v1 checked whole, its parent chain too), or
+ * null: an item the window refuses is not answered (review round 1, answer.ts:47).
+ */
+export function findAnswerAction(state: { items: Readonly<Record<string, unknown>> } | null, item: string, action: string): AnswerAction | null {
+  if (state === null) return null;
+  const it = liveItem(buildLive(state.items, null), item);
+  const a = it?.actions.find((x) => x.id === action);
+  if (a === undefined || a.level !== 'predefined' || a.kind !== 'answer') return null;
+  return { id: a.id, kind: 'answer', choices: [...a.choices], typed: a.typed };
 }
 
 export type Built = { ok: true; line: string } | { ok: false; why: string };
@@ -66,7 +57,7 @@ export function userLine(content: string): string {
 }
 
 /** Check an answer request against the store's state and build its user line. */
-export function buildAnswer(req: unknown, state: unknown): Built {
+export function buildAnswer(req: unknown, state: { items: Readonly<Record<string, unknown>> } | null): Built {
   if (typeof req !== 'object' || req === null) return { ok: false, why: 'the answer is not an object' };
   const r = req as Record<string, unknown>;
   const extra = Object.keys(r).filter((k) => !['op', 'item', 'action', 'choice', 'text'].includes(k));
@@ -84,7 +75,7 @@ export function buildAnswer(req: unknown, state: unknown): Built {
     answer = r.choice;
   } else {
     if (!action.typed) return { ok: false, why: 'this action takes no typed answer' };
-    if (!textOk(r.text)) return { ok: false, why: `the text must be 1-${TEXT_CAP} visible characters, no control or format character` };
+    if (!textOk(r.text)) return { ok: false, why: TEXT_WHY };
     answer = r.text;
   }
   return { ok: true, line: userLine(`Owner (app): ${r.item} ${r.action}: ${answer}`) };
