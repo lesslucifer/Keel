@@ -6,7 +6,11 @@
 // "EXIT <n>" exits with n; "DENY" prints a guard denial as a tool result; "SPAM <n>" prints n bytes of output. It exits when its input closes, unless
 // FAKE_CLAUDE_MODE=stubborn: then it ignores that and TERM, and only KILL ends it. It exits when its
 // parent is gone, so it never outlives a failed test.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+// E-APPLIVE.W4, the script mode (FAKE_CLAUDE_SCRIPT=<json file>, a FakeScript): on start it runs
+// scripts/router-app.sh start <its -n name>, writes each start item as its draft and puts it, waits holdMs
+// (the catch-up's banner), then sync end; on a user line whose content equals one of the script's `on` lines
+// it puts and dels the items that step names. Every other mode is unchanged.
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -36,6 +40,42 @@ export function draftItem(id: string): Record<string, unknown> {
   };
 }
 
+/** The script mode's file (E-APPLIVE.W4): the world writes it with real values. */
+export interface FakeScript {
+  /** router-app.sh's PATH and HOME (jq and git on it). */
+  path: string;
+  home: string;
+  /** How long the catch-up's mark stays set before sync end. */
+  holdMs: number;
+  start: Array<Record<string, unknown>>;
+  on: Array<{ line: string; put?: Array<Record<string, unknown>>; del?: string[] }>;
+}
+
+const scriptFile = process.env.FAKE_CLAUDE_SCRIPT;
+const script: FakeScript | null = scriptFile === undefined ? null : (JSON.parse(readFileSync(scriptFile, 'utf8')) as FakeScript);
+const routerApp = (...args: string[]): void => {
+  if (script === null) return;
+  try {
+    execFileSync(path.join('scripts', 'router-app.sh'), args, { stdio: 'ignore', env: { PATH: script.path, HOME: script.home, LANG: 'C' } });
+    note({ script: args });
+  } catch (e) {
+    note({ scriptFailed: args, why: (e as Error).message });
+  }
+};
+const putItem = (item: Record<string, unknown>): void => {
+  mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
+  writeFileSync(path.join('.router', 'app', 'items', `${item.id as string}.json`), JSON.stringify(item));
+  routerApp('item', 'put', item.id as string);
+};
+if (script !== null) {
+  const argv = process.argv.slice(2);
+  const at = argv.indexOf('-n');
+  const name = at >= 0 ? (argv[at + 1] ?? 'router-unnamed') : 'router-unnamed';
+  routerApp('start', name);
+  for (const item of script.start) putItem(item);
+  setTimeout(() => routerApp('sync', 'end'), script.holdMs);
+}
+
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   note({ line });
@@ -45,6 +85,11 @@ rl.on('line', (line) => {
     if (typeof v.message?.content === 'string') content = v.message.content;
   } catch {
     // recorded as it came
+  }
+  for (const step of script?.on ?? []) {
+    if (step.line !== content) continue;
+    for (const item of step.put ?? []) putItem(item);
+    for (const id of step.del ?? []) routerApp('item', 'del', id);
   }
   const put = /PUT ([a-z0-9][a-z0-9-]{0,40})/.exec(content);
   if (put !== null) {
