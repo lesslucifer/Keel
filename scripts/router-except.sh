@@ -190,7 +190,10 @@ case "$dev" in *:*|*"
 "*) ;; /*) path=${dev%/}/usr/bin:$path;; esac
 [ ! -f "$ROOT/.router/except-path" ] || path=$(cat "$ROOT/.router/except-path")
 ph=$(cat "$run/pnpm-home" 2>/dev/null) || ph=
-set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "xcrun_db=$tmp/xcrun_db" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
+# W4: the box denies reads of ~/.gitconfig and ~/.config, and git dies on a denied read that is not ENOENT; so git
+# reads no global or system config, and XDG_CONFIG_HOME (git's ignore and attributes, any XDG reader) is the run's
+set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "xcrun_db=$tmp/xcrun_db" \
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "XDG_CONFIG_HOME=$tmp/xdg" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
 [ -z "$ph" ] || set -- "$@" "pnpm_config_store_dir=$ph/store"
 rc=0
 if [ "$box" = none ]; then
