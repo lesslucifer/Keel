@@ -26,7 +26,7 @@
 # a failure. A pinned file is compared before the run; the compare cannot hold against a worker that swaps the
 # file after it (review round 2), so a pin guards against a stale or accidental edit only, and no entry may
 # hand a pinned file's meaning to a tool outside the box: the box is the boundary.
-# Test seams: files .router/sandbox-exec, .router/xcode-select, .router/except-path and .router/except-tmp in this
+# Test seams: files .router/sandbox-exec, .router/xcode-select, .router/lsof, .router/except-path and .router/except-tmp in this
 # checkout name another sandbox-exec, xcode-select, PATH and temp base. They are safe in production: .router/ is the router's, and no
 # worker's sandbox writes this checkout; an env switch would add nothing, since a worker sets its own env.
 set -eu
@@ -130,7 +130,18 @@ EOF
 [ "$wt" != "$ROOT" ] && [ "$wt" != "$main" ] || die "an exception never runs in the router or main checkout ($wt)"
 # the link as git made it (the launcher's linked_ok): checked before anything reads the worktree's files
 gd=$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)" 2>/dev/null && pwd -P) || die "cannot resolve this repository's git dir"
-lk_l=$(cat "$wt/.git" 2>/dev/null) && [ ! -L "$wt/.git" ] || die "$wt/.git does not link to this repository as git made it"
+# the same checks as router-worker.sh's linked_ok, in the same order (review round 1, I3)
+linked_ok() {
+  [ -f "$1/.git" ] && [ ! -L "$1/.git" ] || return 1
+  lk_l=$(cat "$1/.git") || return 1
+  lk_n=${lk_l#"gitdir: $gd/worktrees/"}
+  [ "$lk_n" != "$lk_l" ] && [ "$lk_n" != . ] && [ "$lk_n" != .. ] && expr "x$lk_n" : 'x[A-Za-z0-9._-]\{1,\}$' > /dev/null || return 1
+  lk_a=$gd/worktrees/$lk_n
+  [ -d "$lk_a" ] && [ ! -L "$lk_a" ] && [ "$(cat "$lk_a/commondir" 2>/dev/null)" = ../.. ] || return 1
+  lk_g=$(cat "$lk_a/gitdir" 2>/dev/null) && [ "$(basename "$lk_g")" = .git ] || return 1
+  [ "$(cd -P "$(dirname "$lk_g")" 2>/dev/null && pwd -P)" = "$(cd -P "$1" 2>/dev/null && pwd -P)" ] || return 1
+}
+linked_ok "$wt" || die "$wt/.git does not link to this repository as git made it"
 lk_n=${lk_l#"gitdir: $gd/worktrees/"}
 [ "$lk_n" != "$lk_l" ] && expr "x$lk_n" : 'x[A-Za-z0-9._-]\{1,\}$' > /dev/null && [ "$lk_n" != . ] && [ "$lk_n" != .. ] \
   && [ "$(cat "$gd/worktrees/$lk_n/commondir" 2>/dev/null)" = ../.. ] \
@@ -158,8 +169,7 @@ $entry
 EOF
 if [ "$kind" = app ]; then
   [ -d "$wt/app" ] && [ ! -L "$wt/app" ] && [ "$(cd -P "$wt/app" && pwd -P)" = "$wt/app" ] || die "$wt has no real app directory"
-  case "$cmd" in "pnpm install"|"pnpm install "*) ;; *)
-    [ -d "$wt/app/node_modules" ] && [ ! -L "$wt/app/node_modules" ] || die "no app install in $wt/app: the owner runs the install (no worker exception installs)";; esac
+  [ -d "$wt/app/node_modules" ] && [ ! -L "$wt/app/node_modules" ] || die "no app install in $wt/app: the owner runs the install (no worker exception installs)"
 fi
 d_abs=$wt; [ "$dir" = . ] || d_abs=$wt/$dir
 cd "$d_abs" 2>/dev/null && [ "$(pwd -P)" = "$d_abs" ] || die "the entry's dir $dir is not a real directory inside $wt"
@@ -202,7 +212,13 @@ else
   sbx=/usr/bin/sandbox-exec
   [ ! -f "$ROOT/.router/sandbox-exec" ] || sbx=$(cat "$ROOT/.router/sandbox-exec")
   # every TCP port listening now (Claude Code's filtering proxies, other sessions' servers) is out of the box's reach
-  ports=$(lsof -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | sort -un | tr '\n' ' ')
+  # fail closed (review round 1, I1): with no port named the loopback allow reaches every listener, so a scan
+  # that is missing, fails or names no port (a worker always has its proxy listening) refuses the run
+  lsof=/usr/sbin/lsof
+  [ ! -f "$ROOT/.router/lsof" ] || lsof=$(cat "$ROOT/.router/lsof")
+  scan=$("$lsof" -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null) || die "cannot list the listening ports ($lsof failed): the box would reach every local listener"
+  ports=$(printf '%s\n' "$scan" | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | sort -un | tr '\n' ' ')
+  [ -n "$ports" ] || die "cannot list the listening ports ($lsof named none): the box would reach every local listener"
   # the profile goes inline: no file a worker could swap between its writing and its reading
   # shellcheck disable=SC2086
   prof=$(profile "$box" "$wt" "$tmp" "$ph" $ports)
