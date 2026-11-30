@@ -992,3 +992,33 @@ fn settings_allow_exactly_the_guards_write_targets() {
         assert!(write(no).is_some(), "the guard admits {no}");
     }
 }
+
+/// E-APPLIVE.W2 (owner ruling 2026-11-30, open point 5): with KEEL_ROUTER_MODE=app in the hook's
+/// environment (the app's host sets it), the router guard denies AskUserQuestion and the Telegram sender;
+/// without it both pass as before, and app mode changes nothing else.
+#[test]
+fn app_mode_denies_ask_user_question_and_the_telegram_sender_and_nothing_else() {
+    let ev = |tool: &str, input: serde_json::Value| serde_json::json!({"agent_type": "router", "tool_name": tool, "tool_input": input, "cwd": "/r"});
+    let ask = ev("AskUserQuestion", serde_json::json!({"questions": []}));
+    let sends = ["scripts/notify-owner.py --send", "scripts/notify-owner.py --check", "scripts/notify-owner.py --dry-run"];
+    for mode in [None, Some(""), Some("terminal")] {
+        assert_eq!(guard_event_in(ask.clone(), mode), None, "AskUserQuestion denied with mode {mode:?}");
+        for c in sends {
+            assert_eq!(guard_event_in(ev("Bash", serde_json::json!({"command": c})), mode), None, "{c} denied with mode {mode:?}");
+        }
+    }
+    assert!(guard_event_in(ask, Some("app")).is_some_and(|r| r.contains("app mode")), "AskUserQuestion admitted in app mode");
+    for c in sends {
+        assert!(
+            guard_event_in(ev("Bash", serde_json::json!({"command": c})), Some("app")).is_some_and(|r| r.contains("no Telegram")),
+            "{c} admitted in app mode"
+        );
+    }
+    for c in ["scripts/router-app.sh item put probe-1", "scripts/router-app.sh start r1", "git log --oneline -1", "scripts/router-inbox.sh watch 60"] {
+        assert_eq!(guard_event_in(ev("Bash", serde_json::json!({"command": c})), Some("app")), None, "{c} denied in app mode");
+    }
+    assert_eq!(guard_event_in(ev("Write", serde_json::json!({"file_path": "/r/.router/app/items/probe-1.json"})), Some("app")), None);
+    assert!(guard_event_in(ev("Bash", serde_json::json!({"command": "git push origin HEAD"})), Some("app")).is_some());
+    // A worker's session is never judged here, in app mode or not.
+    assert_eq!(guard_event_in(serde_json::json!({"agent_type": "worker", "tool_name": "AskUserQuestion", "tool_input": {}, "cwd": "/r"}), Some("app")), None);
+}

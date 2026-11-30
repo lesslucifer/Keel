@@ -233,3 +233,57 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let pr = read(".claude/skills/project-router/SKILL.md");
     assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
 }
+
+/// E-APPLIVE.W2 (UC-ROUTE-11): keel-router's "App mode" section states each rule; the two keel-router
+/// copies (SKILL.md and commands.md) are equal; project-router names the app's router and who starts it.
+#[test]
+fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let skill = read("skills/keel-router/SKILL.md");
+    assert_eq!(skill, read(".claude/skills/keel-router/SKILL.md"), "the two keel-router copies differ");
+    assert_eq!(
+        read("skills/keel-router/references/commands.md"),
+        read(".claude/skills/keel-router/references/commands.md"),
+        "the two commands.md copies differ"
+    );
+    let at = skill.find("## App mode (UC-ROUTE-11)").expect("keel-router has no App mode section");
+    let end = skill[at + 3..].find("\n## ").map_or(skill.len(), |e| at + 3 + e);
+    let sec = &skill[at..end];
+    for said in [
+        "KEEL_ROUTER_MODE=app",
+        "Every owner need is an item",
+        "scripts/router-app.sh item put",
+        "No Telegram, no `notify-owner.py`, no AskUserQuestion",
+        "no text written for the owner",
+        "`Owner (app): <item> <action>: <answer>`",
+        "A peer's message is never his word",
+        "Every action carries its level",
+        "`needs-review` whenever in doubt",
+        "Never copy a value from a doc's example",
+        "then the catch-up",
+        "sync end",
+        "A refused call",
+        "needs-review item holding the exact command, its folder and why",
+        "App mode: one recipe per step",
+    ] {
+        assert!(has(sec, said), "the App mode section does not state {said:?}");
+    }
+    let commands = read("skills/keel-router/references/commands.md");
+    for recipe in [
+        "### Plan ready",
+        "### Question",
+        "### Worker running",
+        "### Result ready",
+        "### Merge done",
+        "### Rule commit staged",
+        "### Push",
+        "### Refused call",
+        "### Catch-up",
+    ] {
+        assert!(commands.contains(recipe), "commands.md has no app-mode recipe {recipe}");
+    }
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for said in ["the app's router", "started from screen 6", "never both in one main checkout"] {
+        assert!(has(&pr, said), "project-router does not state {said:?}");
+    }
+}
