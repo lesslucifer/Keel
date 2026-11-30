@@ -193,6 +193,31 @@ test('the floor raises a normal action to needs review for each word on its list
   }
 });
 
+test('the floor sees through backslashes: \\rm and r\\m are rm, \\sudo and gi\\t pu\\sh are on the list (round 1, floor.ts:22)', () => {
+  const cases: Array<[string, RegExp]> = [
+    ['\\rm -rf docs', /removes files/],
+    ['r\\m -rf docs', /removes files/],
+    ['ls; \\sudo make', /another user/],
+    ['gi\\t pu\\sh origin main', /it pushes/],
+  ];
+  for (const [line, why] of cases) {
+    const e = effectiveLevel(normal(line), FOLDERS);
+    assert.equal(e.level, 'needs-review', line);
+    assert.match(e.raised ?? '', why, line);
+  }
+});
+
+test('the floor raises a path it cannot place inside the project: ~, $HOME, a variable\'s path, a redirect to ~, and .. (round 1, floor.ts:53)', () => {
+  for (const line of ['cat ~/.ssh/id_rsa', 'cp x ~', 'ls ~root/x', 'cat $HOME/.zshrc', 'cat ${HOME}/x', 'cd $HOME', 'cat $TMPDIR/x', 'echo x >~/.ssh/authorized_keys', 'echo x 2>>~/log', 'cat ../../etc/passwd', 'ls ..', 'cp x --to=~/y', 'cat docs/../../x']) {
+    const e = effectiveLevel(normal(line), FOLDERS);
+    assert.equal(e.level, 'needs-review', line);
+    assert.match(e.raised ?? '', /a path outside the project/, line);
+  }
+  for (const line of ['ls docs/work', 'echo $X', 'git log --oneline -3', 'cat ./README.md', 'ls x..y']) {
+    assert.deepEqual(effectiveLevel(normal(line), FOLDERS), { level: 'normal', raised: null }, line);
+  }
+});
+
 test('the floor leaves a plain normal action alone, and a path inside the project\'s folders', () => {
   for (const line of ['cargo test -q router_items', 'pnpm --dir app test', `ls ${W1}/target`, `cat ${MAIN}/README.md`, 'git status', 'git log --oneline -3', 'rmdir-not-a-word x', 'echo prompt']) {
     assert.deepEqual(effectiveLevel(normal(line), FOLDERS), { level: 'normal', raised: null }, line);

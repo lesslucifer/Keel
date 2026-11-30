@@ -13,13 +13,13 @@ import type { LiveAction, LiveLevel } from '../../shared/contract.ts';
 /** A program named by its word or its path (rm, /bin/rm). */
 const prog = (w: string): string => path.posix.basename(w);
 
-/** The line's words: split at blanks and the shell's operators, each word's quotes taken off. */
+/** The line's words: split at blanks and the shell's operators, each word's quotes and backslashes taken off (\rm and r\m are rm to the shell). */
 export function wordsOf(line: string): string[][] {
   const segments = line.split(/;|&&|\|\||\||&|\n/);
   return segments.map((seg) =>
     seg
       .split(/[\s()<>{}]+/)
-      .map((w) => w.replace(/["']/g, ''))
+      .map((w) => w.replace(/["'\\]/g, ''))
       .filter((w) => w !== ''),
   );
 }
