@@ -11,6 +11,8 @@ import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYP
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
+import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
+import { answerWhy, liveItem } from '../../shared/live.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
@@ -30,6 +32,8 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
+  if (slot.kind === 'live-id') return new RegExp(LIVE_ID_SOURCE).test(v);
+  if (slot.kind === 'action-id') return new RegExp(ACTION_ID_SOURCE).test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -44,8 +48,12 @@ function refusal(name: unknown, args: unknown): string | null {
   const keys = Object.keys(table);
   if (!isPlainObject(args) || Object.getOwnPropertySymbols(args).length > 0) return 'bad-args';
   const own = Object.getOwnPropertyNames(args);
-  if (own.length !== keys.length || !keys.every((k) => Object.prototype.propertyIsEnumerable.call(args, k))) return 'bad-args';
-  for (const k of keys) if (!slotAccepts(table[k] as Slot, args[k])) return `bad-slot:${k}`;
+  const optional = keys.filter((k) => table[k]?.optional === true);
+  if (!own.every((k) => keys.includes(k) && Object.prototype.propertyIsEnumerable.call(args, k)) || !keys.every((k) => optional.includes(k) || own.includes(k))) return 'bad-args';
+  for (const k of keys) {
+    if (optional.includes(k) && !own.includes(k)) continue;
+    if (!slotAccepts(table[k] as Slot, args[k])) return `bad-slot:${k}`;
+  }
   return null;
 }
 
@@ -93,6 +101,24 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'terminal.project': () => notDone('fake: the browser mode has no terminal'),
     'terminal.handoff': () => notDone('fake: the browser mode has no terminal'),
     'link.open': () => notDone('fake: the browser mode opens no link'),
+    // E-APPLIVE.W3: an item and an action the view lists; an answer is checked as the main part checks it, and refused as no router runs.
+    'live.act': ({ item, action, choice, text }) => {
+      const it = liveItem(view.live, item as string);
+      if (it === null) return notDone('that item is not in the router\'s store now');
+      const a = it.actions.find((x) => x.id === action);
+      if (a === undefined) return notDone('that action is not on the item now');
+      if (a.level === 'predefined' && a.kind === 'answer') {
+        const why = answerWhy(a, { choice, text });
+        return notDone(why ?? 'The router is not running: start it to answer.');
+      }
+      if (a.level !== 'predefined' && view.live.catchingUp !== null) return notDone('waits while the router catches up');
+      return notDone(`fake: the browser mode runs nothing (${a.label})`);
+    },
+    'live.link': ({ item, index }) => {
+      const it = liveItem(view.live, item as string);
+      if (it === null) return notDone('that item is not in the router\'s store now');
+      return it.links[Number(index)] === undefined ? notDone('that item has no such link') : notDone('fake: the browser mode opens no link');
+    },
     'state.get': () => structuredClone(state),
     'projects.add': () => {
       if (state.projects.length > 0) return notDone('Keel holds one project; remove it first');

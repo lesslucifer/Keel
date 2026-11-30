@@ -17,6 +17,14 @@ export const WU_SOURCE = `${EPIC_SOURCE}\\.W${UNIT_NUMBER}`;
 export const WU_ID = new RegExp(`^${WU_SOURCE}$`);
 /** A question's or a worker's name in a router key. */
 const KEY_NAME = '[a-z0-9][a-z0-9-]{0,40}';
+/** E-APPLIVE.W3: a router item's id (router-app.sh's def item_id) and an action's id within it (item/v1). */
+export const LIVE_ID_SOURCE = `^${KEY_NAME}$`;
+export const ACTION_ID_SOURCE = '^[a-z0-9][a-z0-9-]{0,24}$';
+/** item/v1's branches: an epic, a work unit, and a task of a work unit (def epic, def unit, def branch). */
+export const LIVE_EPIC_SOURCE = `epic/${EPIC_SOURCE}`;
+export const LIVE_UNIT_SOURCE = `wu/${EPIC_SOURCE}/${KEY_NAME}`;
+export const LIVE_TASK_SUFFIX = `_${KEY_NAME}`;
+
 /** The keys router-app.sh accepts, its key_ok. */
 export const KEY = new RegExp(`^(?:router|facts|wu/${WU_SOURCE}/(?:stage|conflict)|epic/${EPIC_SOURCE}/paused|question/${KEY_NAME}|worker/${KEY_NAME}(?:/report)?)$`);
 

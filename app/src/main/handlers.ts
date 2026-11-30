@@ -67,6 +67,10 @@ export interface Parts {
   handoff(project: string): Promise<Change>;
   /** W4: a link the owner clicked in the app's text, by the link rule (terminal/links.ts), after its dialog. */
   link(link: string): Promise<Change>;
+  /** E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press. */
+  liveAct(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
+  /** W3: a press on a router item's link (live/act.ts openLink). */
+  liveLink(args: { item: string; index: string }): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -293,6 +297,16 @@ export function makeHandlers(parts: Parts): Handlers {
     'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.
     'link.open': (args) => dialogs(() => parts.link(args.link as string)),
+    // E-APPLIVE.W3: a press on a router item, in the dialogs' queue (a confirm, the review dialog or a link's may
+    // open); a predefined action calls today's run path from inside it, never through runOn's queue again.
+    'live.act': (args) =>
+      dialogs(() => {
+        const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
+        if (args.choice !== undefined) a.choice = args.choice;
+        if (args.text !== undefined) a.text = args.text;
+        return parts.liveAct(a);
+      }),
+    'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string })),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.

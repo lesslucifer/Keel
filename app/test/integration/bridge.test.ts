@@ -43,6 +43,8 @@ function recorded() {
     'terminal.project': h('terminal.project'),
     'terminal.handoff': h('terminal.handoff'),
     'link.open': h('link.open'),
+    'live.act': h('live.act'),
+    'live.link': h('live.link'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -79,9 +81,15 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['terminal.project', { project: 'p00c0ffee' }],
   ['terminal.handoff', { project: 'p00c0ffee' }],
   ['link.open', { link: 'https://example.com/a?b=c#d' }],
+  // E-APPLIVE.W3: an item and an action id, and what the owner chose or typed (each optional); a link by its place.
+  ['live.act', { item: 'e-applive-w1-result', action: 'test' }],
+  ['live.act', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
+  ['live.act', { item: 'e-applive-w1', action: 'answer', text: 'Change the second point' }],
+  ['live.link', { item: 'e-applive', index: '0' }],
+  ['live.link', { item: 'e-applive', index: '7' }],
 ];
 
-test('the wire contract is locked: two channels, twenty-five request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, twenty-seven request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -110,6 +118,8 @@ test('the wire contract is locked: two channels, twenty-five request names with 
       'terminal.project': { project: 'project-id ^p[0-9a-f]{8}$' },
       'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
       'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
+      'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: typed by the owner, 1-500 characters, one line, no hidden character, not starting with -', text: 'optional: typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
+      'live.link': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'waiting.get': {},
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
@@ -166,6 +176,18 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'link.open', args: { link: 'https://example.com/\r\nx' } }, 'bad-slot:link'],
     [own, { name: 'link.open', args: { link: '' } }, 'bad-slot:link'],
     [own, { name: 'link.open', args: { link: 'x'.repeat(2049) } }, 'bad-slot:link'],
+    // E-APPLIVE.W3: a press names an item and an action, never a line, a folder or a path; a link by its place only.
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'test', line: 'rm -rf /' } }, 'bad-args'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'test', folder: '/' } }, 'bad-args'],
+    [own, { name: 'live.act', args: { item: 'e-applive' } }, 'bad-args'],
+    [own, { name: 'live.act', args: { item: 'E-APPLIVE', action: 'test' } }, 'bad-slot:item'],
+    [own, { name: 'live.act', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', action: 'test' } }, 'bad-slot:item'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'x'.repeat(26) } }, 'bad-slot:action'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', choice: '--yes' } }, 'bad-slot:choice'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: undefined } }, 'bad-slot:text'],
+    [own, { name: 'live.link', args: { item: 'e-applive', index: '8' } }, 'bad-slot:index'],
+    [own, { name: 'live.link', args: { item: 'e-applive', index: '0', url: 'https://x' } }, 'bad-args'],
   ];
   for (const [event, call, refused] of cases) {
     assert.deepEqual(await ask(event, structuredClone(call)), { ok: false, refused }, refused);

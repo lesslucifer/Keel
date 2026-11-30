@@ -1,0 +1,51 @@
+artifact: wu-result
+status: ready
+id: E-APPLIVE.W3
+epic: E-APPLIVE
+title: "E-APPLIVE.W3 result: the app draws the router's items"
+date: "2026-11-30"
+page: 2026-11-30-e-applive-w3-result.html
+outcome: >-
+  Delivered against the requirement. The reader takes state.json's items and sync mark; every item is checked again
+  against item/v1 (app/src/shared/live.ts, the script's caps, kinds, tones and character rules) and a broken one is one
+  problem line with its children under it. The Items screen takes Waits on you's place whenever the store holds an item
+  or the sync mark. Links and actions run only on a press (live.link, live.act): predefined sign-off, merge, rule-commit
+  and push resolve to today's git item at that branch and tip and run today's checked buttons; normal commands run in
+  the app's terminal with Return sent; needs-review commands show the Mac's dialog first; the floor
+  (app/src/main/live/floor.ts) raises, never lowers; answers go to one answer function, which refuses in W2's words
+  until the join. Item alerts show once per item and alert text. The two rule pages wait for the owner's keel mr commit.
+deviations:
+  - "Plan commits 1, 2 and 3 are one commit (65cdfad3): the contract's new View field and requests touch the reader, the handlers and the window at once, and a split left tips that do not typecheck."
+  - "The e2e world is a new file, app/e2e/items-world.ts (on top of e2e/sign-world.ts), not an addition to app/e2e/world.ts."
+  - "The bridge gains optional slots (live.act's choice and text may be left out) and two slot kinds, live-id and action-id; the id patterns live in shared/names.ts (the guard test's one-grammar rule)."
+  - "Open gains openDocAt (a doc link's page copied from its tip, no data file looked for); Code changes gains writeBranchChanges (a diff link's branch against its base). Focus gains an optional item; LiveAct an optional unit (a sign-off whose review is not a PASS opens screen 3)."
+  - "The floor's own list adds nothing beyond the plan; a path outside the project includes system paths such as /dev/null (raised: in doubt, review)."
+  - "The Rust contract-page test is extended in a plain commit (a457d0b9) that passes only with the staged rule pages."
+evidence:
+  tests:
+    - "app/test/unit/live-items.test.ts (new, 14): readItem on the three contract examples, each broken field, hidden characters, caps; buildLive tree and order; the floor; answerWhy; alertKey; linkTarget"
+    - "app/test/integration/items-store.test.ts (new, 6): the real script's items read back equal to their drafts; item-del and re-put; the sync mark; a hand-broken state; the drift test; the screen choice"
+    - "app/test/integration/items-act.test.ts (new, 4): real keel and git (sign world): sign-off, merge, rule-commit, push, moved tip; normal, needs review, floor, folder gone; answers and the no-router default; open, terminal, attach, unknown ids"
+    - "app/test/integration/bridge.test.ts, e2e-world.test.ts (items world), router-log.test.ts (live lines read the state)"
+    - "app/test-window/integration/items.test.tsx (new, 7, Vitest); grounds, tokens, contrast and fixtures tests take the warn pair and the Items views"
+    - "tests/suite/router_items.rs: the page's floor list is floor.ts's; local-app's screen 2 links the Items screen"
+    - "app/e2e/items.e2e.spec.ts: written, not run (the owner's command: cd app && pnpm e2e -- items.e2e.spec.ts)"
+  runs:
+    - "keel check green: cargo test 622 passed; node --test app/test 559 (558 passed, 1 skipped)"
+    - "pnpm --dir app typecheck clean; lint clean; test:window 252 passed"
+  commits:
+    - "65cdfad3 feat: reader, tree, floor, actions by level, the Items screen"
+    - "5bed9096 test: the e2e walk and its world"
+    - "6078bdd5 docs: UC-APP-8 new; UC-APP-1 and UC-APP-2 amended"
+    - "a457d0b9 test: the contract page's floor and screen link"
+    - "this result pair"
+    - "the owner's keel mr commit: docs/app-contract.html and docs/local-app.html"
+  docs: [docs/use-cases/app.yaml, docs/use-cases/use-cases-index.yaml, docs/app-contract.html, docs/local-app.html]
+distillation: >-
+  UC-APP-8 new, UC-APP-1 and UC-APP-2 amended (docs/use-cases/app.yaml and its index); docs/app-contract.html gains
+  the Items screen, the levels as the app runs them and the floor; docs/local-app.html's screen 2. The design, plan and
+  this result are archived at the epic close with keel notes write doc --distill.
+follow-ups:
+  - "The join (E-APPLIVE.W2 or W3, whichever merges second): W2's client as the answer function, the router's state above the list, the contract's request union, the last 'later parts' line."
+  - "The owner: run the e2e walk before the sign-off; its output goes to this result."
+  - "Epic close (E-APPLIVE): the decision record (three levels, the floor) and DEC-86 amended."

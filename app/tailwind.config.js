@@ -54,6 +54,9 @@ export default {
       'on-found': token('on-found'),
       missing: token('missing'),
       'on-missing': token('on-missing'),
+      // E-APPLIVE.W3: a router item's warn tone (amber), its fill and the words on it.
+      warn: token('warn'),
+      'on-warn': token('on-warn'),
       // A problem, a fallback or an error, always in words.
       problem: token('problem'),
     },

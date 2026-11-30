@@ -196,7 +196,7 @@ test('a state.json that is not the writer\'s shape is no run, says why, and is l
   assert.equal(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'), '{"run": 7}');
 });
 
-test('item, item-del and sync lines (E-APPLIVE.W1) and the state\'s items and sync mark leave the values and alerts as they were, with no state read for them', async (t) => {
+test('item, item-del and sync lines (E-APPLIVE.W1) and the state\'s items and sync mark leave the values and alerts as they were; (W3) each makes the reader read the state, which holds the checked items', async (t) => {
   const dir = project(t);
   busyLog(dir);
   const log = new RouterLog({ root: dir });
@@ -219,7 +219,10 @@ test('item, item-del and sync lines (E-APPLIVE.W1) and the state\'s items and sy
   assert.deepEqual(log.view().values, values);
   assert.deepEqual(log.alerts(), alerts);
   assert.equal(log.view().n, state(dir).n);
-  assert.equal(log.stats.stateReads, reads);
+  // E-APPLIVE.W3: the state holds the checked item, never the line: the reader read it, a bounded number of times.
+  assert.ok(log.stats.stateReads > reads && log.stats.stateReads <= reads + 3, `state reads ${log.stats.stateReads - reads}`);
+  assert.deepEqual(Object.keys(log.live().items), ['p1']);
+  assert.equal(log.live().sync, raw.sync.since);
   const fresh = new RouterLog({ root: dir });
   await fresh.refresh();
   assert.deepEqual(fresh.view().values, values, 'a new reader on a state with items reads the same values');

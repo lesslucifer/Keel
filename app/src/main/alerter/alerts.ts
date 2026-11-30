@@ -12,7 +12,8 @@
 
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import type { Focus as FocusPoint } from '../../shared/contract.ts';
+import type { Focus as FocusPoint, LiveItem, LiveView } from '../../shared/contract.ts';
+import { LIVE_CAPS, alertKey } from '../../shared/live.ts';
 import type { StoredAlert } from '../reader/log.ts';
 import { load, writeAtomic } from '../store.ts';
 import { plain } from '../text.ts';
@@ -127,9 +128,9 @@ export class Focus {
   /** The newest count waiting.get handed a window's page (review round 3, alerts.ts:152). */
   private seen = 0;
 
-  point(wu: string | null, project: string | null = null): void {
+  point(wu: string | null, project: string | null = null, item: string | null = null): void {
     this.seq += 1;
-    this.current = { wu, seq: this.seq };
+    this.current = item === null ? { wu, seq: this.seq } : { wu, seq: this.seq, item };
     this.project = project;
   }
 
@@ -220,6 +221,73 @@ export class Alerter {
       }
     }
     return new Set(record.runs.find((r) => r.run === run)?.shown ?? []);
+  }
+}
+
+// ---- E-APPLIVE.W3: a router item's alert ----
+
+export const LIVE_RECORD_FILE = 'live-alerts.json';
+/**
+ * The most alert keys kept for a store of at most `items` items (round 1, alerts.ts:230): each item's current
+ * alert and the one it replaced, so a catch-up re-put of either does not alert again.
+ */
+export const liveKeysKept = (items: number): number => items * 2;
+/** The keys kept, read from the store's cap (LIVE_CAPS.items), never copied by hand. */
+export const LIVE_KEYS_KEPT = liveKeysKept(LIVE_CAPS.items);
+
+export interface LiveRecord {
+  version: 1;
+  keys: string[];
+}
+
+export function parseLiveRecord(v: unknown): LiveRecord | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  if (r.version !== 1 || !Array.isArray(r.keys) || !r.keys.every((k) => typeof k === 'string')) return null;
+  return { version: 1, keys: [...(r.keys as string[])] };
+}
+
+/**
+ * One desk alert per item alert (the W3 plan's details.alerts): an item id and a hash of its alert make its
+ * key (shared/live.ts alertKey); the keys shown are kept in the app's folder, recorded before the alert shows,
+ * so a catch-up re-put or an app reopen does not alert again. A click points the window at the item.
+ */
+export class LiveAlerts {
+  private record: LiveRecord | null = null;
+  private readonly opts: { appDir: string; sink: AlertSink; onClick(item: string, project: string): void; kept?: number };
+
+  /** `kept`: the keys kept (LIVE_KEYS_KEPT when left out). */
+  constructor(opts: { appDir: string; sink: AlertSink; onClick(item: string, project: string): void; kept?: number }) {
+    this.opts = opts;
+  }
+
+  /** Show each item alert of `live` not shown before; the keys shown so far. */
+  async take(live: LiveView, project: { id: string; name: string }): Promise<Set<string>> {
+    const file = path.join(this.opts.appDir, LIVE_RECORD_FILE);
+    if (this.record === null) this.record = (await load(file, parseLiveRecord, () => ({ version: 1 as const, keys: [] }))).value;
+    const fresh: Array<{ key: string; item: string; alert: NonNullable<LiveItem['alert']> }> = [];
+    for (const row of live.rows) {
+      const key = row.item === null ? null : alertKey(row.item);
+      if (key === null || row.item?.alert === undefined || this.record.keys.includes(key) || fresh.some((f) => f.key === key)) continue;
+      fresh.push({ key, item: row.id, alert: row.item.alert });
+    }
+    if (fresh.length > 0) {
+      const record: LiveRecord = { version: 1, keys: [...this.record.keys, ...fresh.map((f) => f.key)].slice(-(this.opts.kept ?? LIVE_KEYS_KEPT)) };
+      try {
+        await writeAtomic(file, record);
+      } catch {
+        // Not recorded: still shown.
+      }
+      this.record = record;
+    }
+    for (const f of fresh) {
+      try {
+        this.opts.sink.show({ title: plain(f.alert.headline, 200), ...subtitleOf(project.name), body: f.alert.lines.map((l) => plain(l, 400)).join('\n'), wu: null }, () => this.opts.onClick(f.item, project.id));
+      } catch {
+        // A sink that fails shows nothing; the item stays on the screen.
+      }
+    }
+    return new Set(this.record.keys);
   }
 }
 
