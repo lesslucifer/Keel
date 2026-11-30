@@ -1,11 +1,11 @@
 // The app's router (E-APPLIVE.W2): what the five router requests do for the listed project. Status reads
 // the run file and, when the host lives, asks it (the app reconnects by itself this way at launch); it
 // also lists routers started outside the app. Start is refused while any router runs, ours or one
-// outside the app. Stop and Stop the outside router ask the owner first. An answer goes only to a host
+// outside the app; every start carries the router's fixed name (W4). Stop and Stop the outside router ask the owner first. An answer goes only to a host
 // that runs; nothing is queued.
 
 import { realpath } from 'node:fs/promises';
-import { routerFolder } from './args.ts';
+import { routerFolder, routerName } from './args.ts';
 import { answerRouter, routerStatus, startRouter, stopRouter } from './client.ts';
 import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { findOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList } from './outside.ts';
@@ -89,7 +89,7 @@ export class RouterApp {
     const claude = await this.#p.claude();
     if (typeof claude !== 'string') return notDone(claude.why);
     const r = await startRouter({
-      folder, checkout: real, claudePath: claude, env: this.#p.env(), hostCommand: this.#p.hostCommand,
+      folder, checkout: real, name: routerName(real), claudePath: claude, env: this.#p.env(), hostCommand: this.#p.hostCommand,
       ...(this.#p.hostEnv !== undefined ? { hostEnv: this.#p.hostEnv } : {}),
       listen: this.#p.listen ?? 'unix', startOf: this.#startOf(),
       ...(this.#p.stopWaitMs !== undefined ? { stopWaitMs: this.#p.stopWaitMs } : {}),

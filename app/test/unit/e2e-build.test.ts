@@ -29,7 +29,7 @@ test('pnpm build:e2e hands forge.config.ts, with its one Vite plugin (the main p
 });
 
 test('the outputs it names are the ones the shell reads: package.json main, the preload index.ts loads, the window page under the renderer\'s name', () => {
-  assert.deepEqual([...OUTPUTS], ['.vite/build/main.cjs', '.vite/build/preload.cjs', '.vite/renderer/main_window/index.html', '.vite/build/terminal_preload.cjs', '.vite/renderer/terminal_window/index.html']);
+  assert.deepEqual([...OUTPUTS], ['.vite/build/main.cjs', '.vite/build/preload.cjs', '.vite/renderer/main_window/index.html', '.vite/build/terminal_preload.cjs', '.vite/renderer/terminal_window/index.html', '.vite/build/router-host.cjs']);
   assert.ok(Object.isFrozen(OUTPUTS));
   const pkg = JSON.parse(readFileSync(path.join(APP, 'package.json'), 'utf8')) as { main: string };
   assert.equal(pkg.main, OUTPUTS[0]);
@@ -38,6 +38,9 @@ test('the outputs it names are the ones the shell reads: package.json main, the 
   assert.match(shell, /path\.join\(__dirname, '\.\.', 'renderer', MAIN_WINDOW_VITE_NAME\)/);
   assert.match(shell, /path\.join\(__dirname, 'terminal_preload\.cjs'\)/);
   assert.match(shell, /path\.join\(__dirname, '\.\.', 'renderer', TERMINAL_WINDOW_VITE_NAME\)/);
+  // E-APPLIVE.W4: the router's host, the second main entry, as the shell runs it.
+  assert.match(shell, /path\.join\(__dirname, 'router-host\.cjs'\)/);
+  assert.match(readFileSync(path.join(APP, 'forge.config.ts'), 'utf8'), /\{ entry: \{ 'router-host': 'src\/main\/router\/host-main\.ts' \}, config: 'vite\.main\.config\.ts', target: 'main' \}/);
 });
 
 test('no Vite plugin, or two, is refused by name', () => {

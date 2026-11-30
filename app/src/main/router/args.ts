@@ -53,6 +53,14 @@ export function projectKey(realCheckout: string): string {
   return createHash('sha256').update(realCheckout).digest('hex').slice(0, 12);
 }
 
+/**
+ * The app's router's fixed name (E-APPLIVE.W4): router- and the project's key, so -n is on every start the
+ * app makes, unique per main checkout, inside NAME, and typed by no one. Workers report to it by this name.
+ */
+export function routerName(realCheckout: string): string {
+  return `router-${projectKey(realCheckout)}`;
+}
+
 /** The router's folder for a project: <app folder>/router/<key>/. */
 export function routerFolder(appDir: string, realCheckout: string): string {
   return path.join(appDir, 'router', projectKey(realCheckout));

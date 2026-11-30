@@ -9,17 +9,31 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
-import { APP_PROMPT, projectKey, routerArgs, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
+import { APP_PROMPT, projectKey, routerArgs, routerName, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, pidAlive, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
+import { NAME } from '../../src/shared/names.ts';
 
 test('the fixed argument list, and -n only for a name of the item grammar', () => {
   assert.deepEqual(routerArgs(), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config', '--append-system-prompt', APP_PROMPT]);
   assert.deepEqual(routerArgs('probe-router').slice(-2), ['-n', 'probe-router']);
   assert.throws(() => routerArgs('--model'));
   assert.throws(() => routerArgs('a b'));
+});
+
+test('E-APPLIVE.W4: the app\'s router is named router-<12-hex project key>, inside NAME, and app.ts passes it to every start', () => {
+  const name = routerName('/Users/o/proj');
+  assert.equal(name, `router-${projectKey('/Users/o/proj')}`);
+  assert.match(name, /^router-[0-9a-f]{12}$/);
+  assert.match(name, NAME);
+  assert.notEqual(routerName('/a'), routerName('/b'));
+  assert.deepEqual(routerArgs(name).slice(-2), ['-n', name]);
+  // The one start call in app.ts names the router from the real checkout.
+  const app = readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'main', 'router', 'app.ts'), 'utf8');
+  assert.equal(app.match(/startRouter\(/g)?.length, 1);
+  assert.match(app, /startRouter\(\{[^}]*name: routerName\(real\)/);
 });
 
 test('the environment: the app\'s own, Electron\'s and npm\'s left out, the app-mode marker added', () => {
