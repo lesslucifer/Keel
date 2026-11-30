@@ -405,7 +405,7 @@ export interface LiveRow {
 
 /** waiting.get's live part: whether the Items screen leads, the catch-up mark, the rows in draw order. */
 export interface LiveView {
-  /** The store holds an item or the sync mark: Items takes the place of Waits on you. */
+  /** The store holds an item: Items takes the place of Waits on you (the sync mark alone does not: every router start sets it). */
   present: boolean;
   /** Since when the router is catching up (sync's since), or null. */
   catchingUp: string | null;

@@ -342,7 +342,7 @@ export function buildLive(items: Readonly<Record<string, unknown>>, sync: string
   };
   walk(null, 0, null);
   return {
-    present: nodes.size > 0 || sync !== null,
+    present: nodes.size > 0,
     catchingUp: sync,
     rows,
     problems: rows.filter((r) => r.problem !== null).map((r) => ({ id: r.id, why: r.problem as string })),

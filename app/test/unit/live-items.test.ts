@@ -188,10 +188,11 @@ test('buildLive keeps LIVE_CAPS: the newest 100 items and one problem line for t
   assert.ok(vd.rows.every((r) => r.depth < LIVE_CAPS.depth));
 });
 
-test('buildLive: no item and no sync mark is not present; the sync mark alone is', () => {
+test('buildLive: no item is not present, with or without the sync mark (every router start sets it); one item is', () => {
   assert.equal(buildLive({}, null).present, false);
   const v = buildLive({}, '2026-11-30T14:02:00+07:00');
-  assert.equal(v.present, true);
+  assert.equal(v.present, false);
+  assert.equal(buildLive({ a: entry(bare('a')) }, null).present, true);
   assert.equal(v.catchingUp, '2026-11-30T14:02:00+07:00');
 });
 

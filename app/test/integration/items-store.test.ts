@@ -221,3 +221,19 @@ test('the screen choice: no item and no sync mark gives Waits on you; one item g
   routerApp(dir, 'item', 'del', 'one');
   assert.equal((await drawn(log, [dir, wt])).present, false, 'Waits on you again');
 });
+
+test("a router that starts and publishes no item keeps Waits on you: start's sync mark alone is not the Items screen (the owner's E-APPLIST e2e, step 2, on 6800970d)", async (t) => {
+  const dir = routerProject(t, 'items-start-only');
+  routerApp(dir, 'start', 'keel-w3');
+  const log = new RouterLog({ root: dir });
+  const live = await drawn(log, [dir]);
+  assert.match(live.catchingUp ?? '', /^\d{4}-\d\d-\d\dT/, 'start sets the sync mark');
+  assert.equal(live.present, false, 'no item: Waits on you stays');
+  routerApp(dir, 'sync', 'end');
+  assert.equal((await drawn(log, [dir])).present, false);
+  routerItem(dir, bare('first'));
+  routerApp(dir, 'sync', 'begin');
+  const v = await drawn(log, [dir]);
+  assert.equal(v.present, true, 'one item: Items, its banner on while the router catches up');
+  assert.notEqual(v.catchingUp, null);
+});

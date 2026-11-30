@@ -28,7 +28,7 @@ export function App({ start }: { start?: Screen } = {}) {
   const [unit, setUnit] = useState<string | null>(null);
 
   const pointed = waiting.view?.focus ?? null;
-  // E-APPLIVE.W3: Items takes Waits on you's place while the router's store holds an item or the sync mark.
+  // E-APPLIVE.W3: Items takes Waits on you's place while the router's store holds an item (the sync mark alone does not: every router start sets it).
   const live = waiting.view !== null && waiting.view.project !== null && waiting.view.live.present;
   useEffect(() => {
     if (pointed === null || pointed.seq <= acted.current) return;
