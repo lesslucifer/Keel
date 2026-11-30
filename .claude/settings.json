@@ -55,7 +55,10 @@
       "Bash(scripts/router-worker.sh watchdog start *)",
       "Bash(scripts/router-worker.sh watchdog stop *)",
       "Bash(scripts/router-worker.sh worktree add *)",
-      "Bash(scripts/router-worker.sh worktree remove *)"
+      "Bash(scripts/router-worker.sh worktree remove *)",
+      "Edit(/.router/app/items/*.json)",
+      "Edit(/.router/briefs/*.md)",
+      "Edit(/.router/notify/owner.md)"
     ]
   },
   "hooks": {
