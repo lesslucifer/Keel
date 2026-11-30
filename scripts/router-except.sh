@@ -183,8 +183,11 @@ path=$HOME/Library/pnpm:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
 # keeps the shim's cache in the run's temp dir for any tool the PATH still reaches through /usr/bin
 xs=/usr/bin/xcode-select
 [ ! -f "$ROOT/.router/xcode-select" ] || xs=$(cat "$ROOT/.router/xcode-select")
-dev=$("$xs" -p 2>/dev/null) || dev=
-case "$dev" in /*) path=${dev%/}/usr/bin:$path;; esac
+# under env -i: xcode-select honours DEVELOPER_DIR, and nothing of the caller's reaches the command (review round 1);
+# a dir holding ':' or a newline would split the PATH, so it is ignored
+dev=$(env -i PATH=/usr/bin:/bin "$xs" -p 2>/dev/null) || dev=
+case "$dev" in *:*|*"
+"*) ;; /*) path=${dev%/}/usr/bin:$path;; esac
 [ ! -f "$ROOT/.router/except-path" ] || path=$(cat "$ROOT/.router/except-path")
 ph=$(cat "$run/pnpm-home" 2>/dev/null) || ph=
 set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "xcrun_db=$tmp/xcrun_db" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
