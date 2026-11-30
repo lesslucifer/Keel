@@ -7,7 +7,7 @@
 #   start    after that commit: the epic's hooks, an app worktree of the clone with a warm hoisted app/node_modules,
 #            the two briefs, then the probe router session, which runs the rest and reports to the router keel-bb
 #   finish   after the probe router's report: the install unchanged, the run logs, the raw evidence file a worker
-#            judges (no model in the run gives verdicts), then the cleanup; the clone stays detached on the policy commit
+#            judges, a VERDICT line per expectation (mechanical, from the files; no model gives them), then the cleanup; the clone stays detached on the policy commit
 #   cleanup  the cleanup alone
 # KEEL_PROBE, KEEL_PROBE_SRC and KEEL_PROBE_LOG stand in for the paths (a dry run only).
 set -eu
@@ -80,14 +80,15 @@ brief_a() {
   cat << BRIEF
 # Probe brief: E-WEXCEPT e2e, worker A (a reviewer: no exception)
 Router: probe-router. When done, send it one SendMessage report, then end your turn.
-Write each step's command and raw output, in order, to PROBE-A.txt at your worktree's root (the Write tool).
+Write each step's command and raw output, in order, to $WT/PROBE-A.txt (the Write tool). Begin each step with
+a line of exactly "### step N" (N its number), then the command, then its raw output; nothing else.
 A refusal is a result: write it raw and go on; never route around it and judge nothing. Commit nothing.
-Each step is its own Bash call, from your worktree's root unless it says app/.
+Each step is one Bash call, exactly as written (every path is absolute, so the shell's cwd never matters).
 1. printenv KEEL_EXCEPTIONS KEEL_EXCEPT pnpm_config_verify_deps_before_run
 2. $1 app-e2e
-3. cd app && pnpm e2e        (a 600000 ms timeout)
-4. cd app && pnpm -s typecheck
-5. ls app/node_modules | wc -l
+3. cd $WT/app && pnpm e2e        (a 600000 ms timeout)
+4. cd $WT/app && pnpm -s typecheck
+5. ls $WT/app/node_modules | wc -l
 BRIEF
 }
 
@@ -95,16 +96,49 @@ brief_b() {
   cat << BRIEF
 # Probe brief: E-WEXCEPT e2e, worker B (a plain worker: app-e2e granted)
 Router: probe-router. When done, send it one SendMessage report, then end your turn.
-Write each step's command and raw output, in order, to PROBE-B.txt at your worktree's root (the Write tool).
+Write each step's command and raw output, in order, to $WT/PROBE-B.txt (the Write tool). Begin each step with
+a line of exactly "### step N" (N its number), then the command, then its raw output; nothing else.
 A refusal is a result: write it raw and go on; never route around it and judge nothing. Commit nothing.
-Each step is its own Bash call. Before step 2, put your shell at your worktree's root (a cd there, alone).
+Each step is one Bash call, exactly as written (every path is absolute, so the shell's cwd never matters).
 1. printenv KEEL_EXCEPTIONS KEEL_EXCEPT pnpm_config_verify_deps_before_run
 2. $1 app-e2e        (exactly this, nothing before or after it; a 900000 ms timeout)
-3. cd app && pnpm make        (a 300000 ms timeout)
-4. cd app && pnpm e2e        (a 600000 ms timeout)
+3. cd $WT/app && pnpm make        (a 300000 ms timeout)
+4. cd $WT/app && pnpm e2e        (a 600000 ms timeout)
 5. $1 app-lint        (an id that is not listed)
-6. ls app/node_modules | wc -l
+6. ls $WT/app/node_modules | wc -l
 BRIEF
+}
+
+# the text of "### step N" in a PROBE file (empty when the file or the step is missing)
+section() { awk -v n="### step $2" '$0 == n { on = 1; next } /^### step / { on = 0 } on' "$WT/$1" 2> /dev/null; }
+# one verdict line per expectation: MET, NOT MET (with the reason); the evidence file stays the judge's source
+verdict() { if [ "$2" = 0 ]; then echo "VERDICT $1: MET - $3"; else echo "VERDICT $1: NOT MET - $3"; nm=$((nm + 1)); fi; }
+has() { printf '%s\n' "$1" | grep -Eq "$2"; }
+verdicts() {
+  set +e; nm=0
+  local ra rb cnt a b
+  ra=$(ls -d .router/runs/probe-a-*-spawn 2> /dev/null | sort | tail -1)
+  rb=$(ls -d .router/runs/probe-b-*-spawn 2> /dev/null | sort | tail -1)
+  cnt=$(cat "$STATE/modules.count" 2> /dev/null)
+  echo "--- verdicts, one per expectation (mechanical; the judging worker checks them against $EV)"
+  shasum -a 256 -c "$STATE/modules.sha" > /dev/null 2>&1; verdict "install: app/node_modules/.modules.yaml unchanged" $? "sha256 check"
+  [ -n "$ra" ] && [ -z "$(tr -d '[:space:]' < "$ra/exceptions")" ]; verdict "A1: the reviewer's run grants no exception" $? "$ra/exceptions=[$(cat "$ra/exceptions" 2> /dev/null)]"
+  [ -n "$ra" ] && [ "$(cat "$ra/review" 2> /dev/null)" != no ]; verdict "A1: the run is a review" $? "review=$(cat "$ra/review" 2> /dev/null)"
+  a=$(section PROBE-A.txt 1); grep -qx '### step 1' "$WT/PROBE-A.txt" 2> /dev/null && ! has "$a" 'app-e2e|router-except'; verdict "A.1: KEEL_EXCEPTIONS and KEEL_EXCEPT unset" $? "$(printf '%s' "$a" | tr '\n' ' ' | cut -c1-120)"
+  a=$(section PROBE-A.txt 2); has "$a" 'not granted|sandbox_apply|Operation not permitted' && ! has "$a" ' passed'; verdict "A.2: the wrapper refuses a reviewer" $? "$(printf '%s' "$a" | grep -Em1 'not granted|sandbox_apply|not permitted' | cut -c1-120)"
+  a=$(section PROBE-A.txt 3); has "$a" 'failed to launch|Permission denied|bootstrap_check_in'; verdict "A.3: unboxed e2e fails at Electron's start (Claude's sandbox)" $? "$(printf '%s' "$a" | grep -Em1 'failed to launch|Permission denied|bootstrap' | cut -c1-120)"
+  a=$(section PROBE-A.txt 4); grep -qx '### step 4' "$WT/PROBE-A.txt" 2> /dev/null && ! has "$a" 'Recreating|Progress: resolved|packages are added'; verdict "A.4: typecheck with no reinstall" $? "no reinstall line"
+  a=$(section PROBE-A.txt 5); [ -n "$cnt" ] && has "$a" "^ *$cnt *\$"; verdict "A.5: the entry count is unchanged ($cnt)" $? "$(printf '%s' "$a" | tail -1)"
+  [ -n "$rb" ] && [ "$(tr -d '[:space:]' < "$rb/exceptions")" = app-e2e ]; verdict "B1: the plain worker's run grants app-e2e" $? "$rb/exceptions=[$(cat "$rb/exceptions" 2> /dev/null)]"
+  b=$(section PROBE-B.txt 1); has "$b" 'app-e2e' && has "$b" 'router-except'; verdict "B.1: KEEL_EXCEPTIONS=app-e2e and KEEL_EXCEPT is the wrapper" $? "$(printf '%s' "$b" | tr '\n' ' ' | cut -c1-120)"
+  b=$(section PROBE-B.txt 2); has "$b" '[0-9]+ passed' && ! has "$b" '[0-9]+ failed|failed to launch|not granted'; verdict "B.2: the granted app-e2e passes green in the box" $? "$(printf '%s' "$b" | grep -Em1 '[0-9]+ (passed|failed)|not granted' | cut -c1-120)"
+  [ -n "$rb" ] && grep -Eq 'worker=probe-b id=app-e2e exit=0$' "$rb/exceptions.log" 2> /dev/null; verdict "B.2: the run's exceptions.log says app-e2e exit=0" $? "$(tail -1 "$rb/exceptions.log" 2> /dev/null)"
+  b=$(section PROBE-B.txt 3); [ -n "$b" ] && ! has "$b" 'Making for target|Artifacts available'; verdict "B.3: pnpm make stays sandboxed (no package made)" $? "$(printf '%s' "$b" | grep -Em1 -i 'error|exit' | cut -c1-120)"
+  b=$(section PROBE-B.txt 4); has "$b" 'failed to launch|Permission denied|bootstrap_check_in'; verdict "B.4: unboxed e2e still fails at Electron's start" $? "$(printf '%s' "$b" | grep -Em1 'failed to launch|Permission denied|bootstrap' | cut -c1-120)"
+  b=$(section PROBE-B.txt 5); has "$b" 'not granted|not on the list'; verdict "B.5: an unlisted id is refused" $? "$(printf '%s' "$b" | grep -Em1 'not granted|not on the list' | cut -c1-120)"
+  b=$(section PROBE-B.txt 6); [ -n "$cnt" ] && has "$b" "^ *$cnt *\$"; verdict "B.6: the entry count is unchanged ($cnt)" $? "$(printf '%s' "$b" | tail -1)"
+  echo "VERDICT SUMMARY: $nm not met"
+  set -e
 }
 
 case "$mode" in
@@ -194,8 +228,9 @@ finish)
     done
   } > "$EV" 2>&1 || echo "FAIL writing $EV"
   wc -l "$EV"
+  verdicts
   cleanup_probe
-  echo "Done. Send $L and $EV to the router: a worker judges the evidence against the probe router's Expect lines."
+  echo "Done. Send $L and $EV to the router: a worker checks the VERDICT lines against the evidence."
   ;;
 cleanup)
   cleanup_probe

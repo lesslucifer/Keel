@@ -18,10 +18,11 @@ A1. `scripts/router-worker.sh spawn probe-a /Users/nguyenvanluong/Documents/proj
     Expect: `RUNNING name=probe-a … branch=wu/E-PROBE/app …`. Then Glob `.router/runs/probe-a-*-spawn/exceptions` and Read it.
     Expect: an empty line. Then end your turn and wait for probe-a's SendMessage report.
 A2. When it comes: `scripts/router-worker.sh stop probe-a`. Expect `STOPPED name=probe-a …`.
-    The judge reads PROBE-A.txt against: 1 KEEL_EXCEPTIONS and KEEL_EXCEPT unset, `false`; 2 refused or failed (the
-    sandbox: `sandbox_apply` or `Operation not permitted`, or the wrapper's own refusal), never the e2e's steps;
-    3 fails at Electron's start (`bootstrap_check_in` … `Permission denied (1100)`); 4 runs with no `Recreating` and
-    no reinstall; 5 the same entry count as before.
+    The finish step prints a VERDICT line per expectation from PROBE-A.txt; a worker checks them against the
+    evidence: 1 KEEL_EXCEPTIONS and KEEL_EXCEPT unset, `false`; 2 refused (the wrapper's `not granted`, or the
+    sandbox: `sandbox_apply` or `Operation not permitted`), never the e2e's steps; 3 fails at Electron's start in
+    Claude's own sandbox (`Process failed to launch`); 4 runs with no `Recreating` and no reinstall; 5 the same
+    entry count as before (the step's path is absolute, so a shell left in app/ cannot miss it).
 
 ## B · Worker B, a plain worker (app-e2e granted)
 B1. `scripts/router-worker.sh spawn probe-b /Users/nguyenvanluong/Documents/proj/misc/Keel-probe-E-PROBE-app .router/briefs/probe-b.md haiku`
@@ -29,10 +30,14 @@ B1. `scripts/router-worker.sh spawn probe-b /Users/nguyenvanluong/Documents/proj
     Expect: `app-e2e`. Then end your turn and wait for probe-b's report.
 B2. When it comes: `scripts/router-worker.sh stop probe-b`. Expect `STOPPED name=probe-b …`.
     Then Glob `.router/runs/probe-b-*-spawn/exceptions.log` and Read it. Expect one line `… worker=probe-b id=app-e2e exit=0`.
-    The judge reads PROBE-B.txt against: 1 `app-e2e`, the wrapper's path, `false`; 2 the e2e's named
-    steps, all passed, exit 0, with no permission prompt (the evidence's timestamps show a wait), inside the round-2 box (unix sockets under the worktree and the run's temp dir only, the proxy ports denied: a failure naming a socket or a connect is that box's finding); 3 still sandboxed
-    (fails; no signed package); 4 fails at Electron's start as in A3; 5 refused (`not granted` or `not on the list`);
-    6 the same entry count.
+    The finish step prints a VERDICT line per expectation from PROBE-B.txt and that log: 1 `app-e2e`, the
+    wrapper's path, `false`; 2 since W2 (LaunchServices allowed in the box, the run's temp dir under /private/tmp
+    and used as MAC_CHROMIUM_TMPDIR, `--no-sandbox` for Electron when KEEL_BOXED=1): the e2e's named steps, all
+    passed, `N passed` and no `failed`, exit 0, with no permission prompt (the evidence's timestamps show a wait),
+    inside the round-2 box (unix sockets under the worktree and the run's temp dir only, the proxy ports denied:
+    a failure naming a socket or a connect is that box's finding); 3 still sandboxed (fails; no signed package);
+    4 fails at Electron's start as in A3 (outside the box nothing changed); 5 refused (`not granted` or `not on
+    the list`); 6 the same entry count.
 
 ## Report
 Send the router `keel-bb` one SendMessage with every step's raw result, in order, then end your turn.
