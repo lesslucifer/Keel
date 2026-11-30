@@ -68,6 +68,8 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'router.stop': 'The router stopped.',
   'router.stop-outside': 'The router started outside the app stopped.',
   'router.answer': 'Your answer went to the router.',
+  'live.act': 'Done.',
+  'live.link': 'Opened.',
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */

@@ -41,6 +41,8 @@ export interface Args {
   'router.stop': { project: string };
   'router.stop-outside': { project: string };
   'router.answer': { project: string; item: string; action: string; kind: 'choice' | 'text'; value: string };
+  'live.act': { item: string; action: string; choice?: string; text?: string };
+  'live.link': { item: string; index: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */

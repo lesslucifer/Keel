@@ -10,6 +10,7 @@ export const PAIRS: Array<[string, string]> = [
   ['on-set', 'set'],
   ['on-found', 'found'],
   ['on-missing', 'missing'],
+  ['on-warn', 'warn'],
   ['problem', 'canvas'],
   ['problem', 'card'],
 ];

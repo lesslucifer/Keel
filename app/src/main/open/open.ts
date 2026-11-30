@@ -139,7 +139,7 @@ async function askHeads(parts: OpenParts, base: string, read: ReadonlyArray<{ pa
  * a copy without its page is never kept. Every data file the copy takes is asked of keel, whatever its size:
  * keel judges it (epic review round 2, docs.ts:24).
  */
-async function copyOf(parts: OpenParts, tip: string, role: string, id: string): Promise<{ dir: string; page: string } | Change> {
+async function copyOf(parts: OpenParts, tip: string, role: string, id: string, wanted: string | null = null): Promise<{ dir: string; page: string } | Change> {
   const base = path.join(parts.appDir, 'open', parts.project.id);
   const final = path.join(base, tip);
   await mkdir(base, { recursive: true, mode: 0o700 });
@@ -154,7 +154,16 @@ async function copyOf(parts: OpenParts, tip: string, role: string, id: string): 
   const { files } = copyPlan(parseTree(tree.stdout));
   // A kept copy is reused when its data file and page are the tree's blobs, checked in-process against the
   // ids the tree read gave (review round 3, open.ts:124): one git call per reuse, a blob read only on a rebuild.
-  if (await exists(path.join(final, COMPLETE))) {
+  // E-APPLIVE.W3, a doc link: the page the link names, reused while it holds its blob's bytes.
+  if (wanted !== null && (await exists(path.join(final, COMPLETE)))) {
+    const entry = files.find((f) => f.path === wanted);
+    if (entry !== undefined && (await blobIdOf(path.join(final, wanted), entry.oid.length)) === entry.oid) {
+      const now = new Date();
+      await utimes(final, now, now);
+      return { dir: final, page: wanted };
+    }
+  }
+  if (wanted === null && (await exists(path.join(final, COMPLETE)))) {
     const keptFiles: string[] = [];
     for (const f of files) {
       if (!f.path.endsWith('.yaml')) continue;
@@ -186,6 +195,14 @@ async function copyOf(parts: OpenParts, tip: string, role: string, id: string): 
   const texts = new Map<string, string>();
   let held = 0;
   const heads: Array<{ path: string; head: DataHead }> = [];
+  if (wanted !== null) {
+    // A doc link names its page: no data file is looked for, and the page alone must be copied whole.
+    const entry = files.find((f) => f.path === wanted);
+    if (entry === undefined) return notDone(`${wanted} is not among the docs at ${tip.slice(0, 7)}`);
+    const t = await text(entry);
+    if (t === null) return notDone(`${wanted} could not be copied as text`);
+    return writeCopy(parts, base, final, tip, tree.stdout, new Map([[wanted, t]]), text, wanted, `${wanted} could not be copied as text`);
+  }
   for (const batch of headBatches(files)) {
     const read: Array<{ path: string; text: string }> = [];
     for (const f of batch) {
@@ -214,12 +231,34 @@ async function copyOf(parts: OpenParts, tip: string, role: string, id: string): 
   const data = dataPath;
   texts.set(data, dataText);
   texts.set(page, pageText);
-  const firsts = new Set([data, page]);
+  return writeCopy(parts, base, final, tip, tree.stdout, texts, text, page, `the ${role} page for ${id} could not be copied as text`, data);
+}
+
+/**
+ * The copy itself (copyOf): `page` (and `data`, when given) first, then the rest of the tip's docs within
+ * COPY_CAP, in a temp folder renamed over the kept one only when the page (and its data file) hold exactly
+ * the committed texts. `texts` holds the texts already read; `text` reads any other.
+ */
+async function writeCopy(
+  parts: OpenParts,
+  base: string,
+  final: string,
+  tip: string,
+  treeText: string,
+  texts: Map<string, string>,
+  text: (f: ReturnType<typeof copyPlan>['files'][number]) => Promise<string | null>,
+  page: string,
+  why: string,
+  data: string | null = null,
+): Promise<{ dir: string; page: string } | Change> {
+  const pageText = texts.get(page) as string;
+  const dataText = data === null ? null : (texts.get(data) as string);
+  const firsts = new Set(data === null ? [page] : [data, page]);
   const tmp = path.join(base, `.tmp-${process.pid}-${randomBytes(4).toString('hex')}`);
   await mkdir(tmp, { mode: 0o700 });
   let total = 0;
   try {
-    for (const f of copyPlan(parseTree(tree.stdout), [data, page]).files) {
+    for (const f of copyPlan(parseTree(treeText), [...firsts]).files) {
       const dest = path.join(tmp, f.path);
       if (await exists(dest)) continue;
       if (!firsts.has(f.path) && total + (f.size as number) > COPY_CAP) continue;
@@ -236,9 +275,9 @@ async function copyOf(parts: OpenParts, tip: string, role: string, id: string): 
       total += f.size as number;
     }
     // Never kept without its page and data file, exactly as committed.
-    if (!(await holds(path.join(tmp, page), pageText)) || !(await holds(path.join(tmp, data), dataText))) {
+    if (!(await holds(path.join(tmp, page), pageText)) || (data !== null && !(await holds(path.join(tmp, data), dataText as string)))) {
       await rm(tmp, { recursive: true, force: true });
-      return notDone(`the ${role} page for ${id} could not be copied as text`);
+      return notDone(why);
     }
     await writeFile(path.join(tmp, COMPLETE), `${tip}\n`, { mode: 0o600, flag: 'wx' });
     if (await exists(final)) await rm(final, { recursive: true, force: true });
@@ -326,6 +365,21 @@ export async function archivedResults(folder: string, epic: string, keel: string
     if (st !== null && st.isFile()) pages.add(`docs/.archive/${page}`);
   }
   return [...pages].sort();
+}
+
+/**
+ * E-APPLIVE.W3, a doc link on a router item: the page `page` (docs/...) as committed at `tip`, copied as Open
+ * copies a tip's docs into the app's folder and opened. A tip not in the repository, or a page not at it, is refused.
+ */
+export async function openDocAt(parts: OpenParts, tip: string, page: string): Promise<Change> {
+  if (!/^[0-9a-f]{40}$/.test(tip)) return notDone('a doc link names its tip by its 40 hex digits');
+  const copy = await copyOf(parts, tip, 'doc', page, page);
+  if ('done' in copy) return copy;
+  const file = path.join(copy.dir, copy.page);
+  const url = (await exists(file)) ? fileUrlInside(file, [path.join(parts.appDir, 'open')]) : null;
+  if (url === null) return notDone(`${page} could not be copied as text`);
+  await parts.openUrl(url);
+  return DONE;
 }
 
 /** htmldoc's deep link (E-APPSIGN.W2, What changed): the page opens in diff mode on its latest snapshot. */

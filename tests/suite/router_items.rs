@@ -715,6 +715,31 @@ fn the_contract_page_examples_pass_the_script_and_its_lists_are_item_v1s() {
     }
     let local = std::fs::read_to_string(root().join("docs/local-app.html")).unwrap();
     assert!(local.contains(r#"href="app-contract.html"#), "docs/local-app.html does not link the contract page");
+
+    // E-APPLIVE.W3: the floor the page lists is the one the app runs (app/src/main/live/floor.ts).
+    assert_eq!(
+        attr("data-floor"),
+        sorted(&["$(", "backtick", "bash -c", "eval", "git config", "git notes", "git push", "git tag", "keel mr", "outside", "rm", "sh -c", "sudo"]),
+        "the page's floor list"
+    );
+    let floor = std::fs::read_to_string(root().join("app/src/main/live/floor.ts")).unwrap();
+    for piece in [
+        "after('keel', 'mr')",
+        "after('git', 'push')",
+        "after('git', 'tag')",
+        "after('git', 'config')",
+        "after('git', 'notes')",
+        "progs.includes('rm')",
+        "progs.includes('sudo')",
+        "progs.includes('eval')",
+        "line.includes('$(')",
+        "line.includes('`')",
+        "['sh', 'bash']",
+        "p.startsWith('/')",
+    ] {
+        assert!(floor.contains(piece), "app/src/main/live/floor.ts no longer has {piece:?}: the page's floor drifted");
+    }
+    assert!(local.contains(r#"href="app-contract.html#screen""#), "docs/local-app.html's screen 2 does not link the Items screen");
 }
 
 /// E-APPLIVE.W2: every app-mode recipe's example item in keel-router's commands.md (a block marked

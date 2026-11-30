@@ -65,6 +65,8 @@ function world(t: { after: (fn: () => void) => void }) {
     terminalProject: async (project) => { seen.terminals.push(`project:${project}`); return { done: true }; },
     handoff: async (project) => { seen.terminals.push(`handoff:${project}`); return { done: true }; },
     link: async (link) => { seen.links.push(link); return { done: true }; },
+    liveAct: async (args) => { seen.links.push(`act:${JSON.stringify(args)}`); return { done: true }; },
+    liveLink: async (args) => { seen.links.push(`live-link:${JSON.stringify(args)}`); return { done: true }; },
   };
   const ask = dispatcher(() => ({ contentsId: 1, pages: [PAGE] }), makeHandlers(parts));
   const call = (name: string, args: Record<string, string> = {}) => ask(own, { name, args });

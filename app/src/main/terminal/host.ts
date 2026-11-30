@@ -123,7 +123,8 @@ export class TerminalHost {
 
   /**
    * Open a terminal window in `folder` (checked here again). `typed`: a button's checked line, typed into
-   * the shell once it first speaks, never followed by Return. The shell starts when the page sends its size.
+   * the shell once it first speaks, never followed by Return (a router item's command too, E-APPLIVE.W3 and
+   * the owner's ruling of 2026-11-30): it runs when he presses Return. The shell starts on the page's first size.
    */
   async open(folder: string, typed: string | null = null): Promise<Change> {
     const why = await folderRefusal(folder);
@@ -245,7 +246,8 @@ export class TerminalHost {
       if (first) {
         first = false;
         this.log(`terminal ${s.win.contentsId}: the shell's first output (${data.length} characters)${s.typed === null ? '' : '; typing the line, no Return'}`);
-        // Typed once the shell first speaks, so its line editor has it; no Return: the owner presses it.
+        // Typed once the shell first speaks, so its line editor has it. Never Return, a router item's command
+        // too (the owner's ruling of 2026-11-30, round 1 host.ts:252): the owner reads it and presses Return.
         if (s.typed !== null && !s.ended) pty.write(s.typed);
       }
     });

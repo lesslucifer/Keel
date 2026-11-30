@@ -17,6 +17,7 @@ test('the empty view has no project, no git, no router run, is not heard, holds 
     changedAt: null,
     items: [],
     counts: { yours: 0, notYours: 0, sent: 0 },
+    live: { present: false, catchingUp: null, rows: [], problems: [], waiting: 0 },
   });
   assert.deepEqual(plainDeep(v), v);
 });

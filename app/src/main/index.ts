@@ -14,7 +14,7 @@ import { mkdirSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ASK_CHANNEL, type Tool, type View } from '../shared/contract.ts';
+import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
 import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages, terminalWindowOptions } from './window-options.ts';
@@ -24,11 +24,13 @@ import { ALERT_BODY, ALERT_TITLE, testAlert } from './alert.ts';
 import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
-import { Alerter, Focus, heldSink, type AlertSink } from './alerter/alerts.ts';
+import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
+import { act, noRouter, openLink as openLiveLink, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
-import { openListed } from './open/open.ts';
-import { readUnit, writeChanges, type UnitParts } from './unit/unit.ts';
+import { openDocAt, openListed } from './open/open.ts';
+import { readUnit, writeBranchChanges, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
@@ -234,6 +236,34 @@ async function confirmRun(c: Confirm): Promise<boolean> {
   return r.response === 1;
 }
 
+/**
+ * E-APPLIVE.W3, a needs-review action: the Mac's own dialog, Cancel the default; the line, its folder, the
+ * router's why and, when the app raised the level, the floor's reason. True only on Type it: the line is then
+ * typed into the app's terminal, never run until the owner presses Return there (his ruling of 2026-11-30).
+ */
+async function confirmReview(r: Review): Promise<boolean> {
+  const w = liveWindow();
+  const options = {
+    type: 'warning' as const,
+    buttons: ['Cancel', 'Type it'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: plain(`Review before it is typed: ${r.title}`, 200),
+    message: plain(`Review before it is typed: ${r.title}`, 200),
+    detail: plain(`Type it puts this line in Keel's terminal; it runs only when you press Return there.\n\nLine:\n${r.line}\n\nIn:\n${r.folder}\n\nThe router says:\n${r.why}${r.raised === null ? '' : `\n\nThe app asks you to review this: ${r.raised}`}`, 4000),
+  };
+  if (w !== null) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  }
+  log(`dialog: review "${r.title}" opened; folder ${r.folder}; line ${r.line}`);
+  const answer = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
+  log(`dialog: review "${r.title}" answered ${answer.response === 1 ? 'Type it' : 'Cancel'}`);
+  return answer.response === 1;
+}
+
 /** W3: a choice among a few values (a signer, an archived result), each a button; null when cancelled. */
 async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
   const w = liveWindow();
@@ -361,11 +391,23 @@ async function start(): Promise<void> {
   });
   const parts = readerParts({ appDir, loginPath });
   const marks = new SentMarks(appDir);
+  // E-APPLIVE.W3: a router item's alert, once per item and alert; a click points the Items screen at the item.
+  const liveAlerts = new LiveAlerts({
+    appDir,
+    sink: alertSink(),
+    onClick: (item, project) => {
+      focus.point(null, project, item);
+      pointed();
+    },
+  });
   const reader = new ViewReader({
     ...parts,
     sent: (project) => marks.get(project),
     ...(seams.silenceMs === null ? {} : { silenceMs: seams.silenceMs }),
     alerter,
+    liveAlerts: async (live, project) => {
+      await liveAlerts.take(live, project);
+    },
     focus: (project) => focus.get(project),
     projectChanged: () => focus.clear(),
     scheme: () => schemeText(app.getApplicationNameForProtocol('keel://')),
@@ -427,6 +469,41 @@ async function start(): Promise<void> {
     hostEnv: { ELECTRON_RUN_AS_NODE: '1' },
     confirm: async (message, detail) => (await chooseOne(message.replace(/\?$/, ''), plain(`${message}\n\n${detail}`, 1000), ['Stop'])) === 0,
   });
+  // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
+  const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }) => {
+    const u = await unitParts(view);
+    if (typeof u === 'string') return { done: false, why: u };
+    const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
+    return runs.start(kind, item, view, typed, runParts);
+  };
+  // E-APPLIVE.W3: what a press on a router item needs; the answer function is the refusing default until W2's join.
+  const actParts: ActParts = {
+    view: () => reader.view(),
+    main: async (view) => {
+      const u = await unitParts(view);
+      return typeof u === 'string' ? { why: u } : u.project.path;
+    },
+    worktrees: async (main) => {
+      const git = await parts.git();
+      if (git === null) return { why: 'git was not found: choose it in the settings' };
+      return readWorktrees(git, main, parts.runOptions, reader.runnerFor(main) ?? undefined);
+    },
+    run: runCommand,
+    terminal: (folder, line) => terminals.open(folder, line),
+    review: confirmReview,
+    answer: noRouter,
+    open: async (target, view) => {
+      const u = await unitParts(view);
+      if (typeof u === 'string') return { done: false, why: u };
+      const to = linkTarget(target);
+      if (to.open === 'web') return clicked(to.url);
+      if (to.open === 'diff') return writeBranchChanges(to.branch, to.base, view.git, u);
+      if (u.keel === null) return { done: false, why: 'keel was not found: choose it in the settings' };
+      const sink = seams.openSink === null ? null : openFileSink(seams.openSink);
+      return openDocAt({ appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), openUrl: async (url) => (sink === null ? shell.openExternal(url) : sink(url)) }, to.tip, to.path);
+    },
+    log,
+  };
   const handlers = makeHandlers({
     router,
     appDir,
@@ -485,12 +562,7 @@ async function start(): Promise<void> {
       await watcher?.kick();
     },
     // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
-    run: async (kind, item, view, typed) => {
-      const u = await unitParts(view);
-      if (typeof u === 'string') return { done: false, why: u };
-      const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
-      return runs.start(kind, item, view, typed, runParts);
-    },
+    run: runCommand,
     stop: (project) => runs.stop(project, confirmRun),
     runs: () => ({ runs: runs.list(reader.view().project?.id ?? null) }),
     // E-APPSIGN.W4: the app's terminal, in a folder the main part found; the window named an item or a project.
@@ -512,6 +584,9 @@ async function start(): Promise<void> {
       return h === null ? { done: false, why: 'no run of this project needs its line typed in a terminal' } : terminals.open(h.folder, h.line);
     },
     link: (link) => clicked(link),
+    // E-APPLIVE.W3: a press on a router item, by its level after the floor (live/act.ts).
+    liveAct: (args) => act(actParts, args),
+    liveLink: (args) => openLiveLink(actParts, args),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));

@@ -48,6 +48,8 @@ function recorded() {
     'router.stop': h('router.stop'),
     'router.stop-outside': h('router.stop-outside'),
     'router.answer': h('router.answer'),
+    'live.act': h('live.act'),
+    'live.link': h('live.link'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -90,9 +92,15 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['router.stop-outside', { project: 'p00c0ffee' }],
   ['router.answer', { project: 'p00c0ffee', item: 'e-applive-w2', action: 'answer', kind: 'choice', value: 'approve' }],
   ['router.answer', { project: 'p00c0ffee', item: 'probe-1', action: 'answer', kind: 'text', value: 'add a test for the stale run file' }],
+  // E-APPLIVE.W3: an item and an action id, and what the owner chose or typed (each optional); a link by its place.
+  ['live.act', { item: 'e-applive-w1-result', action: 'test' }],
+  ['live.act', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
+  ['live.act', { item: 'e-applive-w1', action: 'answer', text: 'Change the second point' }],
+  ['live.link', { item: 'e-applive', index: '0' }],
+  ['live.link', { item: 'e-applive', index: '7' }],
 ];
 
-test('the wire contract is locked: two channels, thirty request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-two request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -121,6 +129,8 @@ test('the wire contract is locked: two channels, thirty request names with their
       'terminal.project': { project: 'project-id ^p[0-9a-f]{8}$' },
       'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
       'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
+      'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: typed by the owner, 1-500 characters, one line, no hidden character, not starting with -', text: 'optional: typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
+      'live.link': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'waiting.get': {},
       'router.status': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.start': { project: 'project-id ^p[0-9a-f]{8}$' },
@@ -187,6 +197,18 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'router.answer', args: { project: 'p00c0ffee', item: 'probe-1', action: 'answer', kind: 'text' } }, 'bad-args'],
     [own, { name: 'router.stop-outside', args: { project: 'p00c0ffee', pid: '123' } }, 'bad-args'],
     [own, { name: 'link.open', args: { link: 'x'.repeat(2049) } }, 'bad-slot:link'],
+    // E-APPLIVE.W3: a press names an item and an action, never a line, a folder or a path; a link by its place only.
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'test', line: 'rm -rf /' } }, 'bad-args'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'test', folder: '/' } }, 'bad-args'],
+    [own, { name: 'live.act', args: { item: 'e-applive' } }, 'bad-args'],
+    [own, { name: 'live.act', args: { item: 'E-APPLIVE', action: 'test' } }, 'bad-slot:item'],
+    [own, { name: 'live.act', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', action: 'test' } }, 'bad-slot:item'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'x'.repeat(26) } }, 'bad-slot:action'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', choice: '--yes' } }, 'bad-slot:choice'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
+    [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: undefined } }, 'bad-slot:text'],
+    [own, { name: 'live.link', args: { item: 'e-applive', index: '8' } }, 'bad-slot:index'],
+    [own, { name: 'live.link', args: { item: 'e-applive', index: '0', url: 'https://x' } }, 'bad-args'],
   ];
   for (const [event, call, refused] of cases) {
     assert.deepEqual(await ask(event, structuredClone(call)), { ok: false, refused }, refused);

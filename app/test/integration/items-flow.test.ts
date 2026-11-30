@@ -74,6 +74,8 @@ function world(t: { after: (fn: () => void) => void }) {
       terminalProject: async () => ({ done: false, why: 'not opened here' }),
       handoff: async () => ({ done: false, why: 'not opened here' }),
       link: async () => ({ done: false, why: 'not opened here' }),
+      liveAct: async () => ({ done: false, why: 'not here' }),
+      liveLink: async () => ({ done: false, why: 'not here' }),
     }),
   );
   /** Read the project again, then the list as waiting.get answers it. */

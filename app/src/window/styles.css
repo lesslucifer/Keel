@@ -26,6 +26,8 @@
   --on-found: 22 101 52;
   --missing: 214 52 36;
   --on-missing: 255 255 255;
+  --warn: 255 236 200;
+  --on-warn: 122 72 0;
   --problem: 190 40 40;
   --hover-alpha: 0.06;
 }
@@ -47,6 +49,8 @@
     --on-found: 186 240 204;
     --missing: 214 52 36;
     --on-missing: 255 255 255;
+    --warn: 92 60 0;
+    --on-warn: 255 214 150;
     --problem: 255 138 128;
     --hover-alpha: 0.1;
   }

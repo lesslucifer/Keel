@@ -69,6 +69,10 @@ export interface Parts {
   link(link: string): Promise<Change>;
   /** E-APPLIVE.W2: the app's router for a project's main checkout (router/app.ts RouterApp). */
   router: RouterParts;
+  /** E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press. */
+  liveAct(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
+  /** W3: a press on a router item's link (live/act.ts openLink). */
+  liveLink(args: { item: string; index: string }): Promise<Change>;
 }
 
 /** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
@@ -320,6 +324,16 @@ export function makeHandlers(parts: Parts): Handlers {
     'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.
     'link.open': (args) => dialogs(() => parts.link(args.link as string)),
+    // E-APPLIVE.W3: a press on a router item, in the dialogs' queue (a confirm, the review dialog or a link's may
+    // open); a predefined action calls today's run path from inside it, never through runOn's queue again.
+    'live.act': (args) =>
+      dialogs(() => {
+        const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
+        if (args.choice !== undefined) a.choice = args.choice;
+        if (args.text !== undefined) a.text = args.text;
+        return parts.liveAct(a);
+      }),
+    'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string })),
 
     // E-APPLIVE.W2, the app's router: not queued for a status (a read of the run file, a ps and an ask of
     // the host); each change in the dialogs' queue, so a confirm is one at a time and two starts never race.
