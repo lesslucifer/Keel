@@ -197,7 +197,8 @@ async function main(): Promise<number> {
       }
       if (o.expectDeny) {
         const denied = await poll(o.timeout, () => countDenials(outText(folder)) > denialsBefore);
-        const line = outText(folder).split('\n').filter((l) => l.includes(DENIAL)).at(-1) ?? '';
+        // Only a denial after the say counts, and only such a line is shown (a run's earlier one is not).
+        const line = outText(folder).split('\n').filter((l) => l.includes(DENIAL)).slice(denialsBefore).at(-1) ?? '';
         const at = line.indexOf(DENIAL);
         Object.assign(facts, { denied, denial: at < 0 ? null : line.slice(at, at + 300) });
         pass &&= denied;
