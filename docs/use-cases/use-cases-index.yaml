@@ -39,7 +39,7 @@ areas:
     file: app.yaml
     scope: >-
       the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); one work unit
-      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4)
+      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3)
   - area: UC-DSH
     file: dsh.yaml
     scope: >-
@@ -144,6 +144,9 @@ use-cases:
     file: app.yaml
   - id: UC-APP-5
     title: "your rule-file commit and your push from the app"
+    file: app.yaml
+  - id: UC-APP-8
+    title: "the router's items on one screen, each button by its care level"
     file: app.yaml
   - id: UC-DSH-1
     title: "init gives DSH the skills through one shared root"

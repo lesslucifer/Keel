@@ -4,7 +4,8 @@ title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
   how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
-  W3's, UC-APP-6 W4's (the app's terminal and links). What the router writes for the app is UC-ROUTE-8 (router.yaml).
+  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items). What the
+  router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
     title: "the local app"
@@ -25,6 +26,9 @@ areas:
           Telegram send still alerts. Tests: app/test/integration/alerter.test.ts, focus.test.ts, router-log.test.ts,
           e2e-world.test.ts; tests/suite/notify_owner.rs; the epic test app/e2e/applist.e2e.spec.ts (steps 3, 5, 9,
           10), run by hand. The real banner, its click and keel:// are the owner's live check on the packaged build.
+          E-APPLIVE.W3: a router item with an alert (UC-APP-8) alerts once per item and alert text, its key (the
+          item's id and a hash of the alert) kept in the app's folder, so a catch-up re-put or an app reopen does not
+          alert again; its click opens Items at that item (app/test/unit/live-items.test.ts).
         failure: >-
           A line alerting twice, or not at all because Telegram failed; a click pointing at another project's items;
           any link but `keel://wu/<id>` doing something; the unpackaged app claiming `keel://`; the packaged app
@@ -47,7 +51,9 @@ areas:
           choose one. A data file whose id or page the app cannot use (empty, or a control character), or whose path
           holds a control character, gives no role alone; every other file keeps its own. Mark sent moves a plan or a question under Sent, kept across a restart, until its source
           moves it on. While the router is not heard (15 minutes with no line) its items are hidden and a line says so;
-          a router restart drops its values. The app writes nothing into a project. Tests: app/test/unit/items.test.ts;
+          a router restart drops its values. The app writes nothing into a project. E-APPLIVE.W3: while the router's
+          store holds an item or its sync mark, Items (UC-APP-8) takes Waits on you's place in the top bar; with
+          neither, Waits on you shows as here. Tests: app/test/unit/items.test.ts;
           app/test/integration/items-flow.test.ts, open.test.ts, doc-roles.test.ts, sent.test.ts, e2e-world.test.ts; the window's
           waits.test.tsx (Vitest, by hand); the epic test (steps 2 to 11).
         failure: >-
@@ -143,3 +149,36 @@ areas:
           The main window, another window or a subframe writing to a shell; a typed line that runs without his Return;
           a terminal in a folder the main part did not check; a link opening with no dialog, opening an address other
           than the one shown, or starting another program; a file outside the app's page folders opened.
+      - id: UC-APP-8
+        title: "the router's items on one screen, each button by its care level"
+        trigger: >-
+          The router publishes an item (scripts/router-app.sh item put, E-APPLIVE.W1: item/v1 on docs/app-contract.html)
+          into the listed project's store, or takes one down, or a router start marks the store as catching up.
+        expected: >-
+          Items takes Waits on you's place: one card per top item with its items indented inside, anything waiting on
+          you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
+          against item/v1 before it draws (the script's caps, kinds, tones and character rules): a broken one is one
+          red line, "An item could not be read: <id>: <why>", its children still drawn under it. Each place shows as
+          the design says: the title, the status pill in its tone (warn a new amber pair), Waits on you, badges, tags
+          as quiet words, text, links as underlined words, actions as buttons with a command's line and folder in
+          small grey type under them. A link opens only on a press: a doc at its tip through Open's copy, a branch's
+          diff through Code changes, a web address after its dialog. An action runs only on the owner's press, by its
+          level after the app's floor, which raises a normal command that names keel mr, git push, tag, config or
+          notes, rm or sudo, or holds $(, a backtick, eval, sh -c or bash -c, or a path outside the project's folders
+          to needs review, with its reason, and never lowers a level. Predefined: sign-off, merge, rule-commit and push
+          resolve to the item git shows for that branch and tip and run today's checked buttons, confirm included (a
+          sign-off whose review is not a PASS opens its unit's screen 3); open, terminal (a folder git worktree list
+          names now) and attach (claude attach with the worker's session, in the main checkout); an answer goes to the
+          one answer function, checked against the item's choices, and is refused while no router runs ("The router is
+          not running: start it to answer."), the item still waiting. Normal: one press, the folder checked against git
+          worktree list now, then the app's terminal opens there with the line typed and run. Needs review: a macOS
+          dialog first, the line, the folder, the router's why and any floor reason, Cancel the default; only Run runs
+          it. While the store catches up a banner says so; normal and needs-review commands wait, predefined actions
+          and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
+          script and reader, the drift test), items-act.test.ts (real keel and git, today's run path), bridge.test.ts,
+          e2e-world.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.
+        failure: >-
+          A field that makes the app act alone; a half-drawn item; a predefined action that runs at a tip git no
+          longer shows; a normal command run in a folder git worktree list does not name; a needs-review command run
+          before Run; the floor lowering a level; an answer reaching the router while none runs, or one off the item's
+          choices; a command running while the store catches up.
