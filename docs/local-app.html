@@ -88,10 +88,11 @@ flowchart LR
   <thead><tr><th>Source</th><th>What</th><th>Lives</th></tr></thead>
   <tbody>
     <tr><td>Persistent</td><td>Docs, git, keel's notes, the run records under <code>.router/runs/</code>, the inbox's files, the app's own files (project list, alerts shown)</td><td>Read from disk; survives any restart</td></tr>
-    <tr><td>Router</td><td>A work unit's stage, a question, a conflict, a paused epic, a worker's last report, the live workers, the alerts</td><td>Told by the router; kept in the app's memory; gone when the router restarts</td></tr>
+    <tr><td>Router</td><td>A work unit's stage, a question, a conflict, a paused epic, a worker's last report, the live workers, the alerts</td><td>Told by the router; kept in the app's memory; gone when the router restarts, except its items (E-APPLIVE), which stay until it takes them down</td></tr>
   </tbody>
 </table>
 <ul data-c="router-data">
+  <li><b>The contract.</b> Every element between the router and the app, drawn with examples, is <a href="app-contract.html">the router and the app: the contract</a>; it holds the items (E-APPLIVE.W1) as well as the lines below.</li>
   <li><b>Where it travels.</b> Two files in the main checkout's <code>.router/app/</code>, untracked: <code>log.jsonl</code>, one numbered line per change, and <code>state.json</code>, every value as it stands with the number of the last line folded in. Only <code>scripts/router-app.sh</code> writes them (K14, K15, K10); who runs which of its verbs is <code>use-cases/router.yaml</code> UC-ROUTE-8. The app only reads them.</li>
   <li><b>One line, one change.</b> About 200 bytes, never a snapshot. <code>set</code> replaces one key; <code>del</code> removes it; <code>alert</code> carries a headline, one or two lines, an optional work unit and a link (the state keeps the last 20). Keys: <code>router</code>, <code>wu/&lt;id&gt;/stage</code>, <code>wu/&lt;id&gt;/conflict</code>, <code>epic/&lt;id&gt;/paused</code>, <code>question/&lt;id&gt;</code>, <code>worker/&lt;name&gt;</code>, <code>worker/&lt;name&gt;/report</code>, <code>facts</code>. The line's form, a contract between the router and the app:
 <pre>{"run":"keel-1c.20261118-203011","n":104,"at":"2026-11-18T20:39:53+07:00",

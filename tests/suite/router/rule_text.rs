@@ -116,6 +116,10 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         "stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]",
         "`del question/<id>`",
         "never `set` or `alert`",
+        // E-APPLIVE.W1: the item drafts and the item and sync words
+        "`item put|del <id>`",
+        "`sync begin|end`",
+        "`<cwd>/.router/app/items/<id>.json`",
     ] {
         assert!(uc.contains(shape), "UC-ROUTE-6 omits the update-log shape {shape:?}");
     }

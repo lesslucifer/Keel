@@ -30,10 +30,12 @@ def skills: ["keel-router", "project-router", "keel-workflow", "keel-plan", "kee
 # (gh reads "-label" as -l with value "abel"), a short one only as one letter, and a
 # value never starting with "-" (so it can never be read as, or hide, a flag of its own).
 def gh_args: "( ((--(json|state|limit|author|base|head|label|search)|-(L|s|A|B|H|l|S))[ =][A-Za-z0-9._,/][A-Za-z0-9._,/-]*|[A-Za-z0-9][A-Za-z0-9._/-]*))*";
-# The update log (E-APPLIST.W1, K14): the router's three shapes of scripts/router-app.sh, the words
-# that script takes (tests/suite/router/guard.rs ties the two). set and alert carry free JSON, which no
+# The update log (E-APPLIST.W1, K14): the router's shapes of scripts/router-app.sh, the words that
+# script takes (tests/suite/router/guard.rs ties the two). set and alert carry free JSON, which no
 # plain-word guard can admit (the inbox's post precedent): only the watchdog and the sender run them.
-def app_shapes: "scripts/router-app\\.sh (start [a-z0-9][a-z0-9-]{0,31}|stage E-[A-Z0-9]{1,16}\\.W[0-9]{1,3} (plan-in-work|plan-to-read|plan-approved|building|in-review)( [0-9a-f]{7,40})?|del (question/[a-z0-9][a-z0-9-]{0,40}|wu/E-[A-Z0-9]{1,16}\\.W[0-9]{1,3}/stage))";
+# E-APPLIVE.W1: item put|del <id> publishes or takes down the draft the router wrote (the Write rule
+# below), and sync begin|end marks the store as catching up; the script checks the draft itself.
+def app_shapes: "scripts/router-app\\.sh (start [a-z0-9][a-z0-9-]{0,31}|stage E-[A-Z0-9]{1,16}\\.W[0-9]{1,3} (plan-in-work|plan-to-read|plan-approved|building|in-review)( [0-9a-f]{7,40})?|del (question/[a-z0-9][a-z0-9-]{0,40}|wu/E-[A-Z0-9]{1,16}\\.W[0-9]{1,3}/stage)|item (put|del) [a-z0-9][a-z0-9-]{0,40}|sync (begin|end))";
 # E-WTCLEAN: the override of a checked refusal (the launcher's judge), an 8-hex code then one to six
 # check ids from the launcher's fixed list (ov_ids_all in scripts/router-worker.sh; tests tie the two).
 def override: "( --override [0-9a-f]{8}( (session-no-router|session-ended|dirty-not-needed|unmerged-landed|unmerged-unowned|busy-reported|busy-stuck)){1,6})?";
@@ -63,13 +65,14 @@ elif .tool_name == "Bash" then
   (.tool_input.command // "") as $c
   # length first: it bounds the regex work below (an unbounded trim once ran past the hook timeout)
   | if ($c | length) > 1000 or ($c | sub("^ +"; "") | sub(" +$"; "") | bash_ok | not)
-    then deny("Bash whitelist: git status/log/diff/show/grep/ls-tree (no grep -O), git worktree list, git branch -v/-a, git branch --list <names>, gh pr view/list/status (no -R), ps aux/-ef, scripts/router-worker.sh spawn|prune, scripts/router-worker.sh stop <name> [--override <8-hex code> <check-id>...], scripts/router-worker.sh resume <name>, scripts/router-worker.sh status [<name>], scripts/router-worker.sh worktree add|remove <epic/E or wu/E/slug> (remove: [--override <8-hex code> <check-id>...]), scripts/router-worker.sh watchdog start|stop <router-name>, scripts/router-worker.sh merge <wu/E/slug|wu/E/wu_task|epic/E> <40-hex tip>|sync epic/<E>|push main|epic/<E> (after the owner's sign-off), scripts/router-watch.sh commit|signed|merged|pushed|tagged <args not starting with -> (read-only owner-action watch), scripts/notify-owner.py --send|--dry-run|--check (the owner message body lives in .router/notify/owner.md), scripts/router-inbox.sh init|status|watch <seconds>|consume <id> (the worker report channel; the router never posts), scripts/router-app.sh start <name>|stage <wu> <stage> [<tip>]|del question/<id>|del wu/<wu>/stage (the update log); one command of plain words, no quotes/$/globs/pipes/redirects, no --output")
+    then deny("Bash whitelist: git status/log/diff/show/grep/ls-tree (no grep -O), git worktree list, git branch -v/-a, git branch --list <names>, gh pr view/list/status (no -R), ps aux/-ef, scripts/router-worker.sh spawn|prune, scripts/router-worker.sh stop <name> [--override <8-hex code> <check-id>...], scripts/router-worker.sh resume <name>, scripts/router-worker.sh status [<name>], scripts/router-worker.sh worktree add|remove <epic/E or wu/E/slug> (remove: [--override <8-hex code> <check-id>...]), scripts/router-worker.sh watchdog start|stop <router-name>, scripts/router-worker.sh merge <wu/E/slug|wu/E/wu_task|epic/E> <40-hex tip>|sync epic/<E>|push main|epic/<E> (after the owner's sign-off), scripts/router-watch.sh commit|signed|merged|pushed|tagged <args not starting with -> (read-only owner-action watch), scripts/notify-owner.py --send|--dry-run|--check (the owner message body lives in .router/notify/owner.md), scripts/router-inbox.sh init|status|watch <seconds>|consume <id> (the worker report channel; the router never posts), scripts/router-app.sh start <name>|stage <wu> <stage> [<tip>]|del question/<id>|del wu/<wu>/stage|item put|del <id>|sync begin|end (the update log); one command of plain words, no quotes/$/globs/pipes/redirects, no --output")
     else empty end
 elif .tool_name == "Write" then
   .cwd as $d | (.tool_input.file_path // "") as $p
   | if (($p | startswith($d + "/.router/briefs/")) and ($p | ltrimstr($d + "/.router/briefs/") | test("^[A-Za-z0-9_-][A-Za-z0-9._-]*\\.md$")))
       or ($p == $d + "/.router/notify/owner.md")
-    then empty else deny("Write only worker briefs <checkout>/.router/briefs/<name>.md and the owner body <checkout>/.router/notify/owner.md") end
+      or (($p | startswith($d + "/.router/app/items/")) and ($p | ltrimstr($d + "/.router/app/items/") | test("\\A[a-z0-9][a-z0-9-]{0,40}\\.json\\z")))
+    then empty else deny("Write only worker briefs <checkout>/.router/briefs/<name>.md, the owner body <checkout>/.router/notify/owner.md and item drafts <checkout>/.router/app/items/<id>.json") end
 elif .tool_name == "Skill" then
   if (.tool_input.skill // "" | IN(skills[])) then empty else deny("Skill only \(skills | join(", "))") end
 # Any message to a named worker (DEC-42): an idle subscription or content that steers a live worker.
