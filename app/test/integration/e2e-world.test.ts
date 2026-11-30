@@ -17,6 +17,8 @@ import { openListed } from '../../src/main/open/open.ts';
 import type { Item, View } from '../../src/shared/contract.ts';
 import { makeWorld, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT } from '../../e2e/world.ts';
 import { keel, realGit } from '../support/fs.ts';
+import { makeItemsWorld, BROKEN, BROKEN_WHY, TITLES as ITEM_TITLES } from '../../e2e/items-world.ts';
+import { UNIT as ITEMS_UNIT } from '../../e2e/sign-world.ts';
 import { readLoginPath } from '../../src/main/login-path.ts';
 import { toolState } from '../../src/main/tools.ts';
 
@@ -154,4 +156,40 @@ test('the applist world seals the app\'s HOME and git config, and its login shel
   assert.equal(login.source, 'login-shell', login.reason ?? '');
   const chosen = await toolState('git', { version: 1, tools: {} }, login.entries, [w.project]);
   assert.equal(chosen.path, path.join(path.dirname(git), 'git'));
+});
+
+// E-APPLIVE.W3: the items world app/e2e/items.e2e.spec.ts walks, built and read as the app reads it (the real
+// ViewReader over the real router-app.sh's store and the world's git), so a drift fails here in keel check.
+test('the items world, read as the app reads it: the epic with its plan and result, the commands and their levels, the broken item, the sync mark set and cleared', async (t) => {
+  const w = makeItemsWorld('e2e-items-world');
+  t.after(() => w.close());
+  w.seed();
+  const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
+  const reader = new ViewReader({ project: async () => ({ id: 'p0e2e0003', name: w.name, path: w.project }), git: async () => w.git, runOptions });
+  await reader.read();
+  let live = reader.view().live;
+  assert.equal(live.present, true);
+  assert.equal(live.catchingUp, null);
+  assert.deepEqual(live.rows.map((r) => [r.item?.title ?? `problem:${r.id}`, r.depth]), [
+    [ITEM_TITLES.epic, 0],
+    [ITEM_TITLES.plan, 1],
+    [ITEM_TITLES.result, 1],
+    [`problem:${BROKEN}`, 0],
+    [ITEM_TITLES.probeChild, 1],
+  ]);
+  assert.deepEqual(live.problems, [{ id: BROKEN, why: BROKEN_WHY }]);
+  const result = live.rows.find((r) => r.item?.title === ITEM_TITLES.result);
+  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'normal', null], ['clean', 'needs-review', null]]);
+  assert.equal(live.waiting, 2);
+  // The sign-off resolves to today's Result to sign at that tip.
+  assert.ok(reader.view().items.some((i) => i.title === 'Result to sign' && i.branch === ITEMS_UNIT.branch));
+  // The walk's sync step: start sets the mark, sync end clears it.
+  w.router('start', 'keel-w3');
+  await reader.read();
+  live = reader.view().live;
+  assert.match(live.catchingUp ?? '', /^\d{4}-/);
+  assert.equal(live.rows.length, 5, 'start keeps the items');
+  w.router('sync', 'end');
+  await reader.read();
+  assert.equal(reader.view().live.catchingUp, null);
 });
