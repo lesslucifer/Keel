@@ -265,6 +265,11 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "A refused call",
         "needs-review item holding the exact command, its folder and why",
         "App mode: one recipe per step",
+        // E-APPLIVE.W4 review I1: the app's start signal starts the catch-up and is never the owner's word.
+        "The app's start signal",
+        "`App: the router has started.`",
+        "never his word",
+        "it is what starts your first turn",
         // E-APPLIVE.W4: the Ready item and the router's fixed name.
         "Ready for work",
         "whenever nothing else in the store waits on the owner",

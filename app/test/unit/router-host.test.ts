@@ -44,6 +44,11 @@ test('E-APPLIVE.W4 review I1: the app\'s start signal is fixed, a valid answer t
   const host = readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'main', 'router', 'host.ts'), 'utf8');
   assert.equal(host.match(/userLine\(START_TEXT\)/g)?.length, 1);
   assert.ok(host.indexOf('userLine(START_TEXT)') > host.indexOf('const child: ChildProcess = spawn('));
+  // The contract page states the same line (docs/app-contract.html, data-c="start-line").
+  const page = readFileSync(path.join(import.meta.dirname, '..', '..', '..', 'docs', 'app-contract.html'), 'utf8');
+  const m = /<pre data-c="start-line">([^<]*)<\/pre>/.exec(page);
+  assert.ok(m, 'the contract page states the start line');
+  assert.deepEqual(JSON.parse(m[1] as string), { type: 'user', message: { role: 'user', content: START_TEXT } });
 });
 
 test('the environment: the app\'s own, Electron\'s and npm\'s left out, the app-mode marker added', () => {
