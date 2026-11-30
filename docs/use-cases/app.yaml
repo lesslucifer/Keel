@@ -52,8 +52,8 @@ areas:
           holds a control character, gives no role alone; every other file keeps its own. Mark sent moves a plan or a question under Sent, kept across a restart, until its source
           moves it on. While the router is not heard (15 minutes with no line) its items are hidden and a line says so;
           a router restart drops its values. The app writes nothing into a project. E-APPLIVE.W3: while the router's
-          store holds an item or its sync mark, Items (UC-APP-8) takes Waits on you's place in the top bar; with
-          neither, Waits on you shows as here. Tests: app/test/unit/items.test.ts;
+          store holds an item, Items (UC-APP-8) takes Waits on you's place in the top bar; with none (the sync mark
+          alone included), Waits on you shows as here. Tests: app/test/unit/items.test.ts;
           app/test/integration/items-flow.test.ts, open.test.ts, doc-roles.test.ts, sent.test.ts, e2e-world.test.ts; the window's
           waits.test.tsx (Vitest, by hand); the epic test (steps 2 to 11).
         failure: >-
@@ -180,7 +180,8 @@ areas:
           The router publishes an item (scripts/router-app.sh item put, E-APPLIVE.W1: item/v1 on docs/app-contract.html)
           into the listed project's store, or takes one down, or a router start marks the store as catching up.
         expected: >-
-          Items takes Waits on you's place: one card per top item with its items indented inside, anything waiting on
+          Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the app's
+          router above the list (running since a time, or "The router is not running: start it on Projects."): one card per top item with its items indented inside, anything waiting on
           you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
           against item/v1 before it draws (the script's caps, kinds, tones and character rules): a broken one is one
           red line, "An item could not be read: <id>: <why>", its children still drawn under it. Each place shows as
@@ -188,20 +189,23 @@ areas:
           as quiet words, text, links as underlined words, actions as buttons with a command's line and folder in
           small grey type under them. A link opens only on a press: a doc at its tip through Open's copy, a branch's
           diff through Code changes, a web address after its dialog. An action runs only on the owner's press, by its
-          level after the app's floor, which raises a normal command that names keel mr, git push, tag, config or
-          notes, rm or sudo, or holds $(, a backtick, eval, sh -c or bash -c, or a path outside the project's folders
-          to needs review, with its reason, and never lowers a level. Predefined: sign-off, merge, rule-commit and push
-          resolve to the item git shows for that branch and tip and run today's checked buttons, confirm included (a
-          sign-off whose review is not a PASS opens its unit's screen 3); open, terminal (a folder git worktree list
-          names now) and attach (claude attach with the worker's session, in the main checkout); an answer goes to the
-          one answer function, checked against the item's choices, and is refused while no router runs ("The router is
+          level after the app's floor, which raises a normal command to needs review when, in any segment split at ;, &&, ||, |, a single &
+          or a newline, it names keel mr, git push, tag, config or notes, has rm, sudo or eval as a word anywhere, runs
+          sh or bash with a flag group holding c (sh -c, bash -lc), holds $( or a backtick, or names a path outside the
+          project's folders or one it cannot place (~, $HOME, a variable's path, a .. step), with its reason, and never lowers a level. Predefined: a sign-off or merge resolves to the item git shows for that
+          branch and tip, a rule-commit to the item for that branch, a push to main's, and each runs today's checked
+          button, confirm included; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
+          the waiver screen; open, terminal (a folder git worktree list names now) and attach (claude attach with the
+          worker's session typed, without Return, in the main checkout); an answer, checked against the item's choices,
+          goes to the app's router (UC-APP-7) as one line, and is refused while no router runs ("The router is
           not running: start it to answer."), the item still waiting. Normal: one press, the folder checked against git
-          worktree list now, then the app's terminal opens there with the line typed and run. Needs review: a macOS
-          dialog first, the line, the folder, the router's why and any floor reason, Cancel the default; only Run runs
-          it. While the store catches up a banner says so; normal and needs-review commands wait, predefined actions
+          worktree list now, then the app's terminal opens there with the line typed, without Return; the owner reads it
+          and presses Return to run it (owner ruling 2026-11-30, option A). Needs review: a macOS dialog first, the
+          line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, as a normal
+          action. While the store catches up a banner says so; normal and needs-review commands wait, predefined actions
           and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
           script and reader, the drift test), items-act.test.ts (real keel and git, today's run path), bridge.test.ts,
-          e2e-world.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.
+          e2e-world.test.ts; the join through the real router host and a fake claude in items-act.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.
         failure: >-
           A field that makes the app act alone; a half-drawn item; a predefined action that runs at a tip git no
           longer shows; a normal command run in a folder git worktree list does not name; a needs-review command run
