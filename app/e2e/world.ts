@@ -17,6 +17,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sealedEnv } from './sealed-env.ts';
 import { realGit } from '../test/support/fs.ts';
 
 /** The repository this app lives in: the router scripts come from its scripts/. */
@@ -110,9 +111,6 @@ export interface World {
   merge(branch: string, into: string): void;
   close(): void;
 }
-
-/** The caller's variables that never reach the app or its shells (as sign-world's DROPPED_ENV). */
-const DROPPED_ENV = new Set(['BASH_ENV', 'ENV', 'SSH_AUTH_SOCK']);
 
 /** Real git for setting the world up and changing it: no user or system config, no hooks, no signing. */
 function gitIn(git: string, home: string) {
@@ -217,13 +215,9 @@ function build(root: string): World {
     openSink: path.join(root, 'opened.jsonl'),
     worktrees,
     appEnv(silenceMs, base = process.env) {
-      const env: Record<string, string> = {};
-      for (const [k, v] of Object.entries(base)) if (v !== undefined && !k.startsWith('KEEL_APP_') && !k.startsWith('GIT_') && !DROPPED_ENV.has(k)) env[k] = v;
-      // E-WEXCEPT.W4, as sign-world: in the keel box the owner's ~/.gitconfig and ~/.config are denied and git dies on
-      // that read ("not a git checkout"), so the app gets the world's HOME, ZDOTDIR and XDG_CONFIG_HOME, no system
-      // gitconfig, and a PATH with git's own folder first.
-      const sealed = { HOME: root, ZDOTDIR: root, XDG_CONFIG_HOME: root, GIT_CONFIG_NOSYSTEM: '1', PATH: [path.dirname(git), ...(env.PATH ?? '/usr/bin:/bin').split(':')].join(':') };
-      return { ...env, ...sealed, KEEL_APP_DIR: appDir, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_SILENCE_MS: String(silenceMs) };
+      // E-WEXCEPT.W4: sealed as sign-world (sealed-env.ts), with git's own folder first on the PATH.
+      const sealed = sealedEnv(base, root, (p) => [path.dirname(git), ...(p ?? '/usr/bin:/bin').split(':')].join(':'));
+      return { ...sealed, KEEL_APP_DIR: appDir, KEEL_APP_ALERT_SINK: world.alertSink, KEEL_APP_OPEN_SINK: world.openSink, KEEL_APP_SILENCE_MS: String(silenceMs) };
     },
     git: (...args) => run(project, args),
     tip: (ref) => run(project, ['rev-parse', ref]).trim(),
