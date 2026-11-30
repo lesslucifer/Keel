@@ -146,7 +146,9 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await answerNext(main(), 'Stop');
       await win().getByRole('button', { name: 'Stop the outside router…' }).click();
       await expect.poll(async () => (await shown(main())).length).toBe(n + 1);
-      expect(((await shown(main()))[n] as Shown).detail).toContain(`pid ${pid}`);
+      // The main part's choice dialog puts its words in the message, not the detail (the owner's run, 2026-12-01).
+      const box = (await shown(main()))[n] as Shown;
+      expect(`${box.message} ${box.detail}`).toContain(`pid ${pid}`);
       await expect.poll(() => alive(pid), { timeout: 30_000 }).toBe(false);
       await expect(win().getByRole('button', { name: 'Start router' })).toBeVisible({ timeout: 30_000 });
     });
