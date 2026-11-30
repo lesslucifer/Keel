@@ -17,7 +17,7 @@ import { makeItemsWorld, BROKEN, NORMAL_PROOF, REVIEW_PROOF, type ItemsWorld } f
 import { UNIT, EPIC_BRANCH } from './sign-world.ts';
 import { onPath } from './world.ts';
 import { fakeClaude } from '../test/support/router.ts';
-import { routerFiles, routerFolder, routerName, socketPath } from '../src/main/router/args.ts';
+import { routerFiles, routerFolder, routerName, socketPath, START_TEXT } from '../src/main/router/args.ts';
 import { readRunFile } from '../src/main/router/run-file.ts';
 import type { FakeScript } from '../test/support/fake-claude.ts';
 
@@ -122,6 +122,7 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
         'needs-you': waits,
       });
     const script: FakeScript = {
+      startText: START_TEXT,
       path: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
       home: w.root,
       holdMs: 6000,

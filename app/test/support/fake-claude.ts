@@ -16,7 +16,6 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { START_TEXT } from '../../src/main/router/args.ts';
 
 const record = process.env.FAKE_CLAUDE_RECORD;
 const stubborn = process.env.FAKE_CLAUDE_MODE === 'stubborn';
@@ -49,6 +48,8 @@ export function draftItem(id: string): Record<string, unknown> {
 
 /** The script mode's file (E-APPLIVE.W4): the world writes it with real values. */
 export interface FakeScript {
+  /** The app's start signal's text (args.ts START_TEXT), given here so the fake imports nothing of the app and boots fast. */
+  startText: string;
   /** router-app.sh's PATH and HOME (jq and git on it). */
   path: string;
   home: string;
@@ -107,7 +108,7 @@ rl.on('line', (line) => {
     // recorded as it came
   }
   init();
-  if (content === START_TEXT) catchUp();
+  if (script !== null && content === script.startText) catchUp();
   for (const step of script?.on ?? []) {
     if (step.line !== content) continue;
     // Dels first: Ready goes before any item that waits on the owner is put (W4 review I2).

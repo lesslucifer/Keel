@@ -237,7 +237,8 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', text: 'Change point two' }), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Ship it' }), { done: false, why: 'that is not one of its choices' });
   const lines = (): string[] => afterStart(record);
-  for (let i = 0; i < 100 && lines().length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+  // Until both lines are recorded, bounded generously: the fake boots slower on a loaded machine.
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && lines().length < 2; ) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(lines().map((l) => (JSON.parse(l) as { type: string; message: { content: string } }).message.content), ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
   const unlisted = x.parts(routerAnswer(async () => ({ why: 'No project is listed.' }), (c, a) => router.answer(c, a)));
   assert.deepEqual(await act(unlisted, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: 'No project is listed.' });
