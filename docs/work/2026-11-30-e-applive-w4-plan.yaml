@@ -56,7 +56,7 @@ details:
     - "No worker runs Playwright, Electron or claude (DEC-46; E-WEXCEPT option B, DEC-88; R74). W4's worker tests are node --test, tsc, eslint and vitest; the e2e and the live run are the owner's."
     - "A pressed normal or needs-review command, and attach, are typed into Keel's terminal without Return; the owner presses Return (his ruling; docs/app-contract.html levels table)."
     - "Items replaces Waits on you only when the store holds an item (docs/app-contract.html, The Items screen)."
-    - "The owner prefers to see W3's screen in W4's live run with the router the app started, not in a hand-made world; W3's items.e2e.spec.ts was written and not run."
+    - "The owner prefers to see W3's screen in W4's live run with the router the app started, not in a hand-made world. He ran W3's items.e2e.spec.ts on W3: it passed, with appsign; applist failed then on the PATH issue W2's join fixed."
     - "main (53f2d2e3) holds none of E-APPLIVE: no item put in scripts/router-app.sh, no keel-router App mode, no app-mode guard lines, no Edit lines for the item drafts (checked 2026-11-30: git show main:scripts/router-app.sh has no 'item put'; 0ef37714 is not on main). The app's router runs in the project's main checkout, which is on main. So the live run on this project can run only after E-APPLIVE is merged to main (open point 1)."
     - "The app starts its router with no -n name (app/src/main/router/app.ts start passes none; client.ts takes an optional name). Workers report to the router by name, and keel-router's catch-up runs scripts/router-app.sh start <router-name>. The probe always passed --name and P4 found the router listed by it."
     - "No app-mode recipe lets the owner start new work: the owner speaks only through an item's answer, and with an empty store after a catch-up there is no item to answer (skills/keel-router/references/commands.md 'App mode: one recipe per step': plan ready, question, worker running, result ready, merge done, rule commit staged, push, refused call, catch-up)."
@@ -100,9 +100,10 @@ details:
   e2e:
     command: "cd /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPLIVE-w4-live-run/app && pnpm e2e"
     command-why: >-
-      pnpm e2e builds the bundles and runs every walk: applist, appsign, items (W3's, never run) and applive. Items
-      now takes Waits on you's place when the store holds an item, so the older walks prove nothing else moved. A
-      few minutes. To run only the epic's: pnpm e2e -- applive.e2e.spec.ts.
+      pnpm e2e builds the bundles and runs every walk: applist, appsign, items and applive. Items now takes Waits on
+      you's place when the store holds an item, so the older walks prove nothing else moved, and applist, which failed
+      on W3 on the PATH issue, is seen green after W2's join fix. A few minutes. To run only the epic's: pnpm e2e
+      applive.e2e.spec.ts (no --: with it, Playwright runs every spec, as found on W3).
     steps:
       - "1. Launch the app on the world (KEEL_APP_DIR). Projects: the Router card reads Not running; Waits on you shows (the store is empty)."
       - "2. The test starts a fake router outside the app in the checkout. The card shows it with its pid and start time; Start router is off. Stop the outside router: the confirm names the pid; on Stop it is gone and Start is on."
