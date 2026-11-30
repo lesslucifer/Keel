@@ -143,3 +143,28 @@ areas:
           The main window, another window or a subframe writing to a shell; a typed line that runs without his Return;
           a terminal in a folder the main part did not check; a link opening with no dialog, opening an address other
           than the one shown, or starting another program; a file outside the app's page folders opened.
+      - id: UC-APP-7
+        title: "you start the project's router from the app, find it again after a quit, and stop it"
+        trigger: >-
+          On Projects (screen 6) the owner presses Start router, quits and reopens Keel, presses Stop router, or finds
+          a router he started in a terminal running in the project's main checkout.
+        expected: >-
+          Start spawns a detached host (Keel's own binary run as node on router-host.cjs) that starts claude with fixed
+          arguments (-p, stream-json in and out, --setting-sources project,local, --strict-mcp-config, an appended
+          "app mode" prompt) in the main checkout with KEEL_ROUTER_MODE=app, and outlives Keel. Its folder
+          <app folder>/router/<12 hex of the checkout's real path>/ (0700) holds run.json (the host's pid and start
+          time), r.sock (0600), out.jsonl (claude's output, rotated once at 8 MiB, never shown) and exit.json. A
+          reopened Keel reads run.json and reconnects by itself; a stale run.json (a dead pid, or a pid of another
+          start time) reads as not running. A second Start is refused while one runs; Start is refused, and its
+          Stop offered after a confirm naming its pid and start time, while a claude started outside the app runs in
+          the checkout (never reconnected). Stop asks first, closes claude's input, sends TERM after 10 s and KILL
+          5 s later. An answer from the app reaches the router as one stream-json user line the host builds from
+          checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. The owner's
+          probe (2026-11-30, real claude) showed the host, the write grant, a background command's completion waking
+          the router, peer delivery, the guard, the outside router's find and stop, and Stop. Tests:
+          app/test/integration/router-run.serial.ts, router-probe.serial.ts, handlers.test.ts, bridge.test.ts;
+          app/test/unit/router-host.test.ts; the window's projects.test.tsx (Vitest).
+        failure: >-
+          A second router started in one checkout; a router that ends when Keel quits; a stale run file read as
+          running; an answer queued while no router runs, or reaching claude as anything but one checked line; a
+          router outside the app stopped without his confirm; a worker reaching the host's socket.

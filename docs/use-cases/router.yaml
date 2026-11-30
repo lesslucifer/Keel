@@ -368,3 +368,23 @@ areas:
           from a branch or before the owner's commit; the wrapper running for a reviewer, another worktree or an
           ungranted id; a worker-edited script, manifest or pnpm config run as the listed command; a
           credential read or sent from the box; a refusal judged wrong that needed the owner's identity.
+      - id: UC-ROUTE-11
+        title: "a router started by the app works for the app only and marks each action's level"
+        trigger: >-
+          The owner starts the router from the app (UC-APP-7): claude runs headless with KEEL_ROUTER_MODE=app and is
+          told by its appended prompt to follow keel-router "App mode".
+        expected: >-
+          Every owner need is an item put with scripts/router-app.sh item put, needs-you true; no Telegram, no
+          notify-owner.py, no AskUserQuestion (the guard denies them in app mode), and no text written for the owner,
+          as its turn text lands in a log no one reads. The owner's word is the host's user line "Owner (app): <item>
+          <action>: <answer>"; a peer's message is never it. Every action carries its level: predefined for the eight
+          kinds, normal only for a command it would run unasked, needs review whenever in doubt. An item's folders
+          and parents are real ones from git and the store, never a doc's example values. At every start it runs
+          start, then the catch-up (each item reviewed against git, the worktrees, the inbox and the live sessions;
+          re-put or del; sync end). A call the guard or a permission refuses becomes a needs-review item holding the
+          exact command, its folder and why. Tests: tests/suite/router/rule_text.rs (the App mode section and its
+          copies), tests/suite/router_items.rs (each recipe's example item put by the real script), guard.rs (the
+          app-mode denials and the settings' write grant).
+        failure: >-
+          An owner need sent anywhere but an item; a peer's message taken as his word; an action without a level; an
+          item naming a folder or parent that does not exist; a refused call dropped instead of raised.
