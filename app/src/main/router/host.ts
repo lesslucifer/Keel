@@ -1,0 +1,277 @@
+// The router's host (E-APPLIVE.W2): a detached process the app spawns, which outlives the app. It starts
+// claude with the fixed arguments (args.ts) in the main checkout, holds its input and output pipes, and
+// listens for the app on one socket in the router's folder (0700; the socket 0600). The protocol is
+// newline-delimited JSON, one client at a time (a new one replaces the old):
+//   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: stop}
+//   from the host: {op: status, state, pid, session, since, lastOutputAt} | {op: refused, why}
+// An answer is checked against the store (answer.ts) and becomes exactly one stream-json user line;
+// nothing else reaches claude's input. Stop closes that input, sends TERM after a fixed wait and KILL
+// after another. claude's output goes to out.jsonl (rotated once at its cap; the app shows none of it).
+// When claude exits the host writes exit.json, removes the run file and the socket, and exits.
+// The listener is the one injected part: keel check's tests listen on loopback TCP, as a worker's
+// sandbox refuses binding a unix socket.
+
+import { spawn, type ChildProcess } from 'node:child_process';
+import { appendFileSync, chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { buildAnswer, textOk, userLine } from './answer.ts';
+import { routerFiles } from './args.ts';
+import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
+
+/** The longest request line the host reads; a longer one is refused and the client dropped. */
+export const LINE_CAP = 8192;
+
+export interface HostConfig {
+  folder: string;
+  checkout: string;
+  claudePath: string;
+  args: string[];
+  /** 'unix': r.sock in the folder; 'tcp': 127.0.0.1 on a free port (tests only). */
+  listen: 'unix' | 'tcp';
+  /** The probe's helper only: take {op: say, text}, a free text checked as an answer's text. */
+  probe?: boolean;
+  stopWaitMs?: number;
+  killWaitMs?: number;
+  outCap?: number;
+}
+
+export const STOP_WAIT_MS = 10_000;
+export const KILL_WAIT_MS = 5_000;
+export const OUT_CAP = 8 * 1024 * 1024;
+
+export type HostState = 'running' | 'stopping';
+
+export interface StatusReply {
+  op: 'status';
+  state: HostState;
+  pid: number;
+  session: string | null;
+  since: string;
+  lastOutputAt: string | null;
+}
+
+/** Parse the host's one argument (its config as JSON). */
+export function parseConfig(arg: string | undefined): HostConfig {
+  if (arg === undefined) throw new Error('usage: router-host <config json>');
+  const c = JSON.parse(arg) as HostConfig;
+  if (typeof c.folder !== 'string' || typeof c.checkout !== 'string' || typeof c.claudePath !== 'string' || !Array.isArray(c.args) || !['unix', 'tcp'].includes(c.listen)) {
+    throw new Error('router-host: a bad config');
+  }
+  return c;
+}
+
+/** Run the host until claude exits; resolves with claude's exit code. */
+export function runHost(cfg: HostConfig): Promise<number | null> {
+  const files = routerFiles(cfg.folder);
+  const stopWait = cfg.stopWaitMs ?? STOP_WAIT_MS;
+  const killWait = cfg.killWaitMs ?? KILL_WAIT_MS;
+  const outCap = cfg.outCap ?? OUT_CAP;
+  const since = new Date().toISOString();
+  let state: HostState = 'running';
+  let session: string | null = null;
+  let lastOutputAt: string | null = null;
+  let run: RunFile | null = null;
+  let client: net.Socket | null = null;
+  const timers: NodeJS.Timeout[] = [];
+
+  rmSync(files.exit, { force: true });
+  const child: ChildProcess = spawn(cfg.claudePath, cfg.args, { cwd: cfg.checkout, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  // A write to an input claude closed must not end the host; the exit handler reports the end.
+  child.stdin?.on('error', () => {});
+
+  let outSize = existsSync(files.out) ? statSync(files.out).size : 0;
+  const out = (whole: Buffer): void => {
+    // A log no one reads: of a chunk over the cap only its end is kept.
+    const chunk = whole.length > outCap ? whole.subarray(whole.length - outCap) : whole;
+    if (outSize + chunk.length > outCap && outSize > 0) {
+      renameSync(files.out, files.outOld);
+      outSize = 0;
+    }
+    appendFileSync(files.out, chunk, { mode: 0o600 });
+    outSize += chunk.length;
+    lastOutputAt = new Date().toISOString();
+  };
+  let pending = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    out(chunk);
+    if (session !== null) return;
+    pending += chunk.toString('utf8');
+    let nl: number;
+    while (session === null && (nl = pending.indexOf('\n')) >= 0) {
+      const line = pending.slice(0, nl);
+      pending = pending.slice(nl + 1);
+      try {
+        const v = JSON.parse(line) as { session_id?: unknown };
+        if (typeof v.session_id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(v.session_id)) {
+          session = v.session_id;
+          pending = '';
+          if (run !== null) {
+            run = { ...run, session };
+            writeRunFile(files.run, run);
+          }
+        }
+      } catch {
+        // not JSON: claude's output is only kept
+      }
+    }
+    if (pending.length > LINE_CAP * 8) pending = '';
+  });
+  child.stderr?.on('data', (chunk: Buffer) => appendFileSync(files.err, chunk, { mode: 0o600 }));
+
+  const status = (): StatusReply => ({ op: 'status', state, pid: process.pid, session, since, lastOutputAt });
+  const send = (sock: net.Socket, v: unknown): void => {
+    if (!sock.destroyed) sock.write(`${JSON.stringify(v)}\n`);
+  };
+
+  const stop = (): void => {
+    if (state === 'stopping') return;
+    state = 'stopping';
+    child.stdin?.end();
+    timers.push(setTimeout(() => {
+      child.kill('SIGTERM');
+      timers.push(setTimeout(() => child.kill('SIGKILL'), killWait));
+    }, stopWait));
+  };
+
+  const readState = (): unknown => {
+    try {
+      return JSON.parse(readFileSync(path.join(cfg.checkout, '.router', 'app', 'state.json'), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+
+  const handle = (sock: net.Socket, line: string): void => {
+    let req: Record<string, unknown>;
+    try {
+      req = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      send(sock, { op: 'refused', why: 'not one JSON object' });
+      return;
+    }
+    if (typeof req !== 'object' || req === null) {
+      send(sock, { op: 'refused', why: 'not one JSON object' });
+      return;
+    }
+    switch (req.op) {
+      case 'status':
+        send(sock, status());
+        return;
+      case 'stop':
+        stop();
+        send(sock, status());
+        return;
+      case 'answer': {
+        if (state !== 'running') {
+          send(sock, { op: 'refused', why: 'the router is stopping' });
+          return;
+        }
+        const built = buildAnswer(req, readState());
+        if (!built.ok) {
+          send(sock, { op: 'refused', why: built.why });
+          return;
+        }
+        child.stdin?.write(built.line);
+        send(sock, status());
+        return;
+      }
+      case 'say': {
+        if (cfg.probe !== true) {
+          send(sock, { op: 'refused', why: 'unknown op' });
+          return;
+        }
+        if (state !== 'running') {
+          send(sock, { op: 'refused', why: 'the router is stopping' });
+          return;
+        }
+        const keys = Object.keys(req).filter((k) => k !== 'op' && k !== 'text');
+        if (keys.length > 0 || !textOk(req.text)) {
+          send(sock, { op: 'refused', why: 'say takes one text of 1-1000 visible characters' });
+          return;
+        }
+        child.stdin?.write(userLine(`Owner (app): ${req.text}`));
+        send(sock, status());
+        return;
+      }
+      default:
+        send(sock, { op: 'refused', why: 'unknown op' });
+    }
+  };
+
+  const server = net.createServer((sock) => {
+    // One client at a time: a new one replaces the old (one app runs, instance.ts; a crashed one's
+    // socket may close late).
+    if (client !== null && !client.destroyed) client.destroy();
+    client = sock;
+    let buf = '';
+    sock.setEncoding('utf8');
+    sock.on('data', (data: string) => {
+      buf += data;
+      let nl: number;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 1);
+        if (Buffer.byteLength(line) > LINE_CAP) {
+          send(sock, { op: 'refused', why: `a line over ${LINE_CAP} bytes` });
+          sock.end();
+          buf = '';
+          return;
+        }
+        handle(sock, line);
+      }
+      if (Buffer.byteLength(buf) > LINE_CAP) {
+        send(sock, { op: 'refused', why: `a line over ${LINE_CAP} bytes` });
+        buf = '';
+        sock.end();
+      }
+    });
+    sock.on('error', () => {});
+    sock.on('close', () => {
+      if (client === sock) client = null;
+    });
+  });
+
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (code: number | null, signal: string | null): void => {
+      if (done) return;
+      done = true;
+      for (const t of timers) clearTimeout(t);
+      writeFileSync(files.exit, `${JSON.stringify({ code, signal, at: new Date().toISOString() })}\n`, { mode: 0o600 });
+      rmSync(files.run, { force: true });
+      if (cfg.listen === 'unix') rmSync(files.socket, { force: true });
+      if (client !== null) client.destroy();
+      server.close(() => resolve(code));
+    };
+    child.on('exit', (code, signal) => finish(code, signal));
+    child.on('error', (e) => {
+      appendFileSync(files.err, `spawn failed: ${e.message}\n`);
+      finish(null, null);
+    });
+
+    const ready = (endpoint: Endpoint): void => {
+      if (done) return;
+      const started = psStart(process.pid) ?? '';
+      const claudePid = child.pid ?? 0;
+      run = { pid: process.pid, started, claudePid, claudeStarted: psStart(claudePid) ?? '', session, checkout: cfg.checkout, claudePath: cfg.claudePath, endpoint, at: since };
+      writeRunFile(files.run, run);
+    };
+    if (cfg.listen === 'unix') {
+      rmSync(files.socket, { force: true });
+      // The socket is made under a umask that leaves it 0600, then chmod'ed to be sure.
+      const old = process.umask(0o177);
+      server.listen(files.socket, () => {
+        process.umask(old);
+        chmodSync(files.socket, 0o600);
+        ready({ socket: files.socket });
+      });
+    } else {
+      server.listen(0, '127.0.0.1', () => ready({ port: (server.address() as net.AddressInfo).port }));
+    }
+    server.on('error', (e) => {
+      appendFileSync(files.err, `listen failed: ${e.message}\n`);
+      stop();
+    });
+  });
+}

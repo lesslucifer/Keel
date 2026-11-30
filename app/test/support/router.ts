@@ -1,6 +1,6 @@
 // A temp main checkout whose .router/app/ the real scripts/router-app.sh writes (copied in, as the
 // router runs it from its checkout). Needs sh, git and jq, as the Rust suite's router tests do.
-import { copyFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
+import { copyFileSync, chmodSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,4 +40,23 @@ export const appDir = (dir: string): string => path.join(dir, '.router', 'app');
 /** The writer's state.json as it stands. */
 export function routerState(dir: string): { run: string; n: number; at: string; values: Record<string, unknown>; alerts: unknown[] } {
   return JSON.parse(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'));
+}
+
+/**
+ * A fake claude in `bin`: a wrapper named claude that runs fake-claude.ts under node with its argv[0]
+ * set to claude (so ps lists it as claude). Its record file is FAKE_CLAUDE_RECORD in the environment the
+ * host passes on.
+ */
+export function fakeClaude(bin: string): string {
+  const fake = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-claude.ts');
+  const file = path.join(bin, 'claude');
+  writeFileSync(file, `#!/bin/bash\nexec -a claude ${JSON.stringify(process.execPath)} ${JSON.stringify(fake)} "$@"\n`);
+  chmodSync(file, 0o755);
+  return file;
+}
+
+/** The fake's record: one JSON value per line. */
+export function fakeRecord(file: string): Array<Record<string, unknown>> {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as Record<string, unknown>);
 }

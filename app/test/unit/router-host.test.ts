@@ -1,0 +1,122 @@
+// The router host's pure parts (E-APPLIVE.W2): the fixed arguments and environment, the run file and its
+// staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { APP_PROMPT, projectKey, routerArgs, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
+import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
+import { dropLock, liveRun, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
+import { findOutside, isClaude, parseLsofCwd, parsePs } from '../../src/main/router/outside.ts';
+import { tempDir } from '../support/fs.ts';
+
+test('the fixed argument list, and -n only for a name of the item grammar', () => {
+  assert.deepEqual(routerArgs(), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config', '--append-system-prompt', APP_PROMPT]);
+  assert.deepEqual(routerArgs('probe-router').slice(-2), ['-n', 'probe-router']);
+  assert.throws(() => routerArgs('--model'));
+  assert.throws(() => routerArgs('a b'));
+});
+
+test('the environment: the app\'s own, Electron\'s and npm\'s left out, the app-mode marker added', () => {
+  const env = routerEnv({ PATH: '/bin', HOME: '/h', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', npm_config_x: 'y', KEEL_ROUTER_MODE: 'other', GONE: undefined });
+  assert.deepEqual(env, { PATH: '/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app' });
+});
+
+test('the project key and folder; the socket path cap is 103 bytes', () => {
+  assert.match(projectKey('/Users/o/proj'), /^[0-9a-f]{12}$/);
+  assert.notEqual(projectKey('/a'), projectKey('/b'));
+  assert.equal(routerFolder('/app', '/a'), path.join('/app', 'router', projectKey('/a')));
+  const fits = `/${'x'.repeat(SOCKET_PATH_CAP - '/r.sock'.length - 1)}`;
+  assert.equal(Buffer.byteLength(socketPath(fits)), SOCKET_PATH_CAP);
+  assert.throws(() => socketPath(`${fits}x`), /over 103/);
+  assert.throws(() => socketPath(`/${'é'.repeat(50)}`), /over 103/);
+});
+
+const RUN: RunFile = { pid: 42, started: 'Mon Nov 30 10:00:00 2026', claudePid: 43, claudeStarted: 'Mon Nov 30 10:00:01 2026', session: null, checkout: '/c', claudePath: '/bin/claude', endpoint: { socket: '/s' }, at: '2026-11-30T10:00:00Z' };
+
+test('the run file reads as live only for its pid at its start time', (t) => {
+  const dir = tempDir(t, 'runfile');
+  const file = path.join(dir, 'run.json');
+  assert.equal(readRunFile(file), null);
+  writeRunFile(file, RUN);
+  assert.deepEqual(readRunFile(file), RUN);
+  assert.deepEqual(liveRun(file, (p) => (p === 42 ? RUN.started : null)), RUN);
+  assert.equal(liveRun(file, () => null), null, 'a dead pid');
+  assert.equal(liveRun(file, () => 'Tue Dec  1 09:00:00 2026'), null, 'a reused pid');
+  writeFileSync(file, '{"pid": "42"}');
+  assert.equal(readRunFile(file), null, 'a bad shape');
+  writeFileSync(file, 'not json');
+  assert.equal(readRunFile(file), null);
+});
+
+test('the start lock: taken once, refused while its holder lives, taken over from a dead one', (t) => {
+  const lock = path.join(tempDir(t, 'lock'), 'start.lock');
+  assert.equal(takeLock(lock), true);
+  assert.equal(takeLock(lock, () => true), false);
+  assert.equal(takeLock(lock, () => false), true);
+  dropLock(lock);
+  assert.equal(takeLock(lock), true);
+  dropLock(lock);
+});
+
+const STATE = { items: { 'plan-1': { n: 1, at: '', item: { actions: [
+  { id: 'answer', kind: 'answer', label: 'A', level: 'predefined', prompt: 'Go?', choices: ['approve', 'change'], typed: true },
+  { id: 'pick', kind: 'answer', label: 'P', level: 'predefined', prompt: 'Which?', choices: ['a'], typed: false },
+  { id: 'push', kind: 'push', label: 'Push', level: 'predefined' },
+] } } } };
+
+const line = (content: string): string => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+
+test('an answer becomes one user line from checked fields only', () => {
+  assert.deepEqual(buildAnswer({ op: 'answer', item: 'plan-1', action: 'answer', choice: 'approve' }, STATE), { ok: true, line: line('Owner (app): plan-1 answer: approve') });
+  const typed = buildAnswer({ item: 'plan-1', action: 'answer', text: 'add a test\nfor X' }, STATE);
+  assert.equal(typed.ok, false, 'a newline is a control character');
+  const ok = buildAnswer({ item: 'plan-1', action: 'answer', text: 'add "a" test' }, STATE);
+  assert.ok(ok.ok);
+  assert.equal(ok.line.split('\n').length, 2, 'one line');
+  assert.ok(buildAnswer({ item: 'plan-1', action: 'answer', text: 'é'.repeat(TEXT_CAP) }, STATE).ok);
+  for (const [why, req] of [
+    ['over the cap', { item: 'plan-1', action: 'answer', text: 'é'.repeat(TEXT_CAP + 1) }],
+    ['not a choice', { item: 'plan-1', action: 'answer', choice: 'yes' }],
+    ['both', { item: 'plan-1', action: 'answer', choice: 'approve', text: 'x' }],
+    ['neither', { item: 'plan-1', action: 'answer' }],
+    ['untyped', { item: 'plan-1', action: 'pick', text: 'b' }],
+    ['not an answer action', { item: 'plan-1', action: 'push', choice: 'approve' }],
+    ['no such item', { item: 'plan-2', action: 'answer', choice: 'approve' }],
+    ['inherited key', { item: 'constructor', action: 'answer', choice: 'approve' }],
+    ['bad item id', { item: '-plan', action: 'answer', choice: 'approve' }],
+    ['bad action id', { item: 'plan-1', action: 'Answer', choice: 'approve' }],
+    ['extra field', { item: 'plan-1', action: 'answer', choice: 'approve', line: 'rm -rf /' }],
+    ['blank', { item: 'plan-1', action: 'answer', text: '   ' }],
+    ['bidi', { item: 'plan-1', action: 'answer', text: 'ok‮' }],
+    ['zero width', { item: 'plan-1', action: 'answer', text: 'o​k' }],
+    ['not an object', 'approve'],
+  ] as const) {
+    assert.equal(buildAnswer(req, STATE).ok, false, why);
+  }
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, null).ok, false, 'no store');
+});
+
+test('W1\'s clean: controls, format characters and invisible blanks refused', () => {
+  assert.equal(clean('plain words, ünïcode 好'), true);
+  for (const c of ['\t', '\u007f', '\u0085', '­', '‍', ' ', '⁦', '﻿', '�', '͏', 'ㅤ', '️', '\u{e0100}']) assert.equal(clean(`a${c}b`), false, JSON.stringify(c));
+});
+
+const PS = [
+  '  101 Mon Nov 30 10:00:00 2026 /Users/o/.local/bin/claude -n keel-bb',
+  '  102 Mon Nov 30 10:00:01 2026 claude -p --input-format stream-json',
+  '  103 Mon Nov 30 10:00:02 2026 node /usr/local/bin/claude',
+  '  104 Mon Nov 30 10:00:03 2026 /bin/zsh -c claude',
+  '  105 Mon Nov  2 09:00:00 2026 claude',
+  '  106 Mon Nov 30 10:00:04 2026 /usr/bin/vim claude',
+].join('\n');
+
+test('the outside finder: claude processes in the checkout or below, the app\'s own left out', () => {
+  assert.deepEqual(parsePs(PS).map((r) => r.pid), [101, 102, 103, 104, 105, 106]);
+  assert.equal(parsePs(PS)[4]?.started, 'Mon Nov 2 09:00:00 2026');
+  assert.deepEqual(parsePs(PS).filter((r) => isClaude(r.command)).map((r) => r.pid), [101, 102, 103, 105]);
+  const cwd: Record<number, string> = { 101: '/c', 102: '/c', 103: '/c/sub', 105: '/c-other' };
+  assert.deepEqual(findOutside('/c', [102], () => PS, (p) => cwd[p] ?? null).map((r) => r.pid), [101, 103]);
+  assert.equal(parseLsofCwd('p101\nfcwd\nn/Users/o/proj\n'), '/Users/o/proj');
+  assert.equal(parseLsofCwd(''), null);
+});

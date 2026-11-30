@@ -1,0 +1,62 @@
+// The owner's probe helper (app/probe/router-probe.ts) with the fake claude over loopback TCP
+// (E-APPLIVE.W2): start, status, say, find, stop-outside and stop each record one evidence line.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pidAlive } from '../../src/main/router/run-file.ts';
+import { mk, realGit } from '../support/fs.ts';
+import { fakeClaude, fakeRecord, onPath, routerApp, routerProject } from '../support/router.ts';
+
+const PROBE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'probe', 'router-probe.ts');
+
+test('the probe helper records each step, and its say reaches claude as one user line', async (t) => {
+  const checkout = routerProject(t, 'probe');
+  const root = path.dirname(checkout);
+  const appDir = path.join(root, 'app');
+  const claude = fakeClaude(mk(path.join(root, 'bin')));
+  const record = path.join(root, 'record.jsonl');
+  routerApp(checkout, 'start', 'probe-router');
+  const env = { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: root, LANG: 'C', FAKE_CLAUDE_RECORD: record, KEEL_PROBE_PS: 'refused' };
+  const probe = (step: string, ...args: string[]): { code: number; out: string } => {
+    try {
+      return { code: 0, out: execFileSync(process.execPath, [PROBE, ...args, '--checkout', checkout, '--app-dir', appDir, '--step', step, '--tcp'], { encoding: 'utf8', env, timeout: 30_000 }) };
+    } catch (e) {
+      const err = e as { status: number; stdout: string };
+      return { code: err.status, out: err.stdout };
+    }
+  };
+  t.after(() => probe('cleanup', 'stop'));
+  assert.equal(probe('P1', 'start', '--claude', claude, '--name', 'probe-router').code, 0);
+  for (let i = 0; i < 200 && fakeRecord(record).length === 0; i++) await new Promise((r) => setTimeout(r, 25));
+  const argv = (fakeRecord(record)[0] as { argv: string[] }).argv;
+  assert.deepEqual(argv.slice(-2), ['-n', 'probe-router']);
+  assert.equal(probe('P2', 'say', 'Run the plan: PUT probe-1').code, 0);
+  for (let i = 0; i < 100 && !readFileSync(path.join(checkout, '.router', 'app', 'state.json'), 'utf8').includes('probe-1'); i++) await new Promise((r) => setTimeout(r, 50));
+  const said = fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  assert.deepEqual(said, [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): Run the plan: PUT probe-1' } })]);
+  const status = probe('P5', 'status');
+  assert.equal(status.code, 0);
+  assert.match(status.out, /"items":\["probe-1"\]/);
+  assert.match(status.out, /"session":"[0-9a-f-]{36}"/);
+  assert.equal(probe('P2', 'say', 'bad\u0007text').code, 1, 'a control character is refused');
+  // An outside router: found, then stopped after y on the terminal.
+  const outside = spawn(claude, [], { cwd: checkout, env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => outside.kill('SIGKILL'));
+  for (let i = 0; i < 100 && !pidAlive(outside.pid as number); i++) await new Promise((r) => setTimeout(r, 20));
+  // Async, so this process reaps the fake it started once the probe ends it.
+  const yes = await new Promise<string>((resolve) => {
+    const c = spawn(process.execPath, [PROBE, 'stop-outside', String(outside.pid), '--checkout', checkout, '--app-dir', appDir, '--step', 'P8'], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+    let out = '';
+    c.stdout.on('data', (d: Buffer) => (out += d.toString()));
+    c.on('exit', () => resolve(out));
+    c.stdin.end('y\n');
+  });
+  assert.match(yes, /\tPASS\t/);
+  assert.equal(probe('P9', 'stop').code, 0);
+  assert.notEqual(probe('P9', 'status').code, 0, 'stopped');
+  const lines = readFileSync(path.join(appDir, 'probe-evidence.txt'), 'utf8').trim().split('\n');
+  assert.deepEqual(lines.map((l) => l.split('\t').slice(1, 2).concat(l.split('\t')[3] as string).join(' ')), ['P1 PASS', 'P2 PASS', 'P5 PASS', 'P2 FAIL', 'P8 PASS', 'P9 PASS', 'P9 FAIL']);
+});

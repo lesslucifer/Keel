@@ -15,8 +15,13 @@ const UNIT_NUMBER = '[0-9]{1,3}';
 export const WU_SOURCE = `${EPIC_SOURCE}\\.W${UNIT_NUMBER}`;
 /** A whole work unit id. */
 export const WU_ID = new RegExp(`^${WU_SOURCE}$`);
-/** A question's or a worker's name in a router key. */
-const KEY_NAME = '[a-z0-9][a-z0-9-]{0,40}';
+/** A question's or a worker's name in a router key; router-app.sh's item id and the router's -n name. */
+export const NAME_SOURCE = '[a-z0-9][a-z0-9-]{0,40}';
+const KEY_NAME = NAME_SOURCE;
+/** A whole name or item id. */
+export const NAME = new RegExp(`^${NAME_SOURCE}$`);
+/** An item action's id (router-app.sh's action id). */
+export const ACTION_ID = /^[a-z0-9][a-z0-9-]{0,24}$/;
 /** The keys router-app.sh accepts, its key_ok. */
 export const KEY = new RegExp(`^(?:router|facts|wu/${WU_SOURCE}/(?:stage|conflict)|epic/${EPIC_SOURCE}/paused|question/${KEY_NAME}|worker/${KEY_NAME}(?:/report)?)$`);
 
