@@ -2,7 +2,7 @@
 // each action's level, and the app may raise it, never lower it. A normal action whose line names keel mr,
 // git push, git tag, git config or git notes, rm or sudo as a word anywhere (in any segment after ;, &&, ||
 // or |), holds $( or a backtick, eval, or sh -c or bash -c, or names an absolute path outside the main
-// checkout and its worktrees, is drawn and run as needs review, with the reason. A needs-review action stays
+// checkout and its worktrees (or ~, $HOME, a variable's path or a .. step, which it cannot place inside), is drawn and run as needs review, with the reason. A needs-review action stays
 // one (its reasons still show in its dialog); a predefined action is never re-levelled: its line is built
 // by the app, not read from the router. A word scan cannot catch every dangerous line: it is the second
 // check, after the router's own judgment, and it only ever raises. Pure.
@@ -50,6 +50,12 @@ export function floorReasons(line: string, folders: readonly string[]): string[]
     for (const w of words) {
       // A path alone, or after an option's or a variable's =.
       const p = w.includes('=') ? w.slice(w.indexOf('=') + 1) : w;
+      // A path the floor cannot place (round 1, floor.ts:53): ~ or ~user, $HOME, a variable's path, or a ..
+      // step, which from an action's folder (inside the project) can only climb out.
+      if (/^~/.test(p) || /^\$\{?HOME\}?(\/|$)/.test(p) || (p.startsWith('$') && p.includes('/')) || p.split('/').includes('..')) {
+        why.add(`it names a path outside the project: ${p}`);
+        continue;
+      }
       if (!p.startsWith('/')) continue;
       const norm = path.posix.normalize(p);
       if (!folders.some((f) => norm === f || norm.startsWith(f.endsWith('/') ? f : `${f}/`))) why.add(`it names a path outside the project: ${p}`);
