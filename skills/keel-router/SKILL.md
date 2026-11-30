@@ -249,6 +249,12 @@ conflicts, this section wins over "Talking to the owner".
 - **A refused call** (the guard, a permission, a sandbox) becomes a
   needs-review item holding the exact command, its folder and why, never a
   dropped step.
+- **Ready for work**: whenever nothing in the store waits on the owner (after
+  the catch-up, after a merge or a push), keep one item `ready`: `needs-you`
+  true, status word `ready`, one predefined answer, typed, choices `["Nothing
+  now"]`. His typed answer is his word, as any answer is: `item del ready` when
+  you take the work, put it again when you are idle. Your name is the one the
+  app gave you (`-n router-<12 hex>`, from ListAgents).
 - Watches and merges are unchanged. One recipe per step, each with an example
   item: `references/commands.md` "App mode: one recipe per step".
 

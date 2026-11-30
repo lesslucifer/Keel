@@ -433,6 +433,44 @@ The guard, a permission or a sandbox refused a call: the exact command, its fold
 }
 ```
 
+### Ready for work
+
+Whenever nothing in the store waits on the owner (after the catch-up, after a merge or a push): the one
+item through which he starts new work. His typed answer (a backlog row, an epic, a question) is his word,
+as any answer is; "Nothing now" leaves it standing. `scripts/router-app.sh item del ready` when you take
+the work; put it again when you are idle.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "ready",
+  "title": "Ready for work",
+  "status": {
+    "word": "ready",
+    "tone": "info"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "answer",
+      "label": "Start work",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "What should I start? A backlog row, an epic or a question",
+      "choices": [
+        "Nothing now"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-you": true
+}
+```
+
 ### Catch-up
 
 At every start, before any other step:
