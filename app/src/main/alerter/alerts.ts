@@ -13,7 +13,7 @@
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { Focus as FocusPoint, LiveItem, LiveView } from '../../shared/contract.ts';
-import { alertKey } from '../../shared/live.ts';
+import { LIVE_CAPS, alertKey } from '../../shared/live.ts';
 import type { StoredAlert } from '../reader/log.ts';
 import { load, writeAtomic } from '../store.ts';
 import { plain } from '../text.ts';
@@ -227,8 +227,13 @@ export class Alerter {
 // ---- E-APPLIVE.W3: a router item's alert ----
 
 export const LIVE_RECORD_FILE = 'live-alerts.json';
-/** The most alert keys kept: the store holds at most 100 items, each with one alert at a time. */
-export const LIVE_KEYS_KEPT = 256;
+/**
+ * The most alert keys kept for a store of at most `items` items (round 1, alerts.ts:230): each item's current
+ * alert and the one it replaced, so a catch-up re-put of either does not alert again.
+ */
+export const liveKeysKept = (items: number): number => items * 2;
+/** The keys kept, read from the store's cap (LIVE_CAPS.items), never copied by hand. */
+export const LIVE_KEYS_KEPT = liveKeysKept(LIVE_CAPS.items);
 
 export interface LiveRecord {
   version: 1;
@@ -249,9 +254,10 @@ export function parseLiveRecord(v: unknown): LiveRecord | null {
  */
 export class LiveAlerts {
   private record: LiveRecord | null = null;
-  private readonly opts: { appDir: string; sink: AlertSink; onClick(item: string, project: string): void };
+  private readonly opts: { appDir: string; sink: AlertSink; onClick(item: string, project: string): void; kept?: number };
 
-  constructor(opts: { appDir: string; sink: AlertSink; onClick(item: string, project: string): void }) {
+  /** `kept`: the keys kept (LIVE_KEYS_KEPT when left out). */
+  constructor(opts: { appDir: string; sink: AlertSink; onClick(item: string, project: string): void; kept?: number }) {
     this.opts = opts;
   }
 
@@ -266,7 +272,7 @@ export class LiveAlerts {
       fresh.push({ key, item: row.id, alert: row.item.alert });
     }
     if (fresh.length > 0) {
-      const record: LiveRecord = { version: 1, keys: [...this.record.keys, ...fresh.map((f) => f.key)].slice(-LIVE_KEYS_KEPT) };
+      const record: LiveRecord = { version: 1, keys: [...this.record.keys, ...fresh.map((f) => f.key)].slice(-(this.opts.kept ?? LIVE_KEYS_KEPT)) };
       try {
         await writeAtomic(file, record);
       } catch {
