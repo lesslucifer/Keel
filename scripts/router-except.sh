@@ -142,11 +142,6 @@ linked_ok() {
   [ "$(cd -P "$(dirname "$lk_g")" 2>/dev/null && pwd -P)" = "$(cd -P "$1" 2>/dev/null && pwd -P)" ] || return 1
 }
 linked_ok "$wt" || die "$wt/.git does not link to this repository as git made it"
-lk_n=${lk_l#"gitdir: $gd/worktrees/"}
-[ "$lk_n" != "$lk_l" ] && expr "x$lk_n" : 'x[A-Za-z0-9._-]\{1,\}$' > /dev/null && [ "$lk_n" != . ] && [ "$lk_n" != .. ] \
-  && [ "$(cat "$gd/worktrees/$lk_n/commondir" 2>/dev/null)" = ../.. ] \
-  && [ "$(cd -P "$(dirname "$(cat "$gd/worktrees/$lk_n/gitdir" 2>/dev/null)")" 2>/dev/null && pwd -P)" = "$wt" ] \
-  || die "$wt/.git does not link to this repository as git made it"
 
 # the worktree's newest worker run (launcher run dirs are <name>-<YYYYmmddHHMMSS>-<pid>-<spawn|resume>)
 run=$(for d in "$ROOT"/.router/runs/*/; do
