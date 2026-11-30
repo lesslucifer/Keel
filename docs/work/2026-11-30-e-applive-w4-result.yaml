@@ -9,7 +9,8 @@ outcome: >-
   Delivered as planned, except the parts that are the owner's. The app starts its router with -n router-<12-hex
   project key> on every start (args.ts routerName, app.ts). pnpm build:e2e checks router-host.cjs. The fake claude
   has a script mode. app/e2e/applive-world.ts builds the epic's world. Its keel-check twin,
-  app/test/integration/live-world.serial.ts, holds steps 2-7, 12 and 13 at the main part's boundary and passes.
+  app/test/integration/live-world.serial.ts, holds steps 1-3, 4 without the plan's link, 5-7, 12 and 13 at the
+  main part's boundary and passes.
   app/e2e/applive.e2e.spec.ts walks all 13 steps on the unpackaged app; it is written and typechecked, not run (the
   owner's command). Backlog A16, B52 and R75 are written. The rule set (the Ready item, the router's name on the
   contract page, the app stage's 60 s budget) is staged for the owner's keel mr commit. The live run follows the
@@ -18,6 +19,8 @@ deviations:
   - "The Rust tests of the rule set (rule_text.rs, router_items.rs) are a plain commit (02688a3c) that passes only with the staged rule set, as W3 did (a457d0b9): the brief stages nothing but rule-bearing files."
   - "The fake's script holds one more on-line: the Ready item's typed answer dels the Ready item, as the recipe says the router does when it takes the work."
   - "The twin uses an injected ps for the outside router (a worker's sandbox refuses /bin/ps), as router-run.serial.ts does; the e2e uses the real ps and lsof."
+  - "Review of 9d7faf95 (I1): the host writes the app's start signal, one fixed user line without the Owner (app): prefix, right after it starts claude, since claude -p in stream-json runs no turn until a line arrives; the fake prints its init and catches up only on input. The rule set states the signal (keel-router App mode, commands.md Catch-up, docs/app-contract.html)."
+  - "Review of 9d7faf95 (I2): the walk now starts work through Ready (its typed answer dels Ready and puts the plan), then Approve after the reopen; Ready never stands beside another item that waits on the owner. Steps 4-6 of the plan's e2e list are reordered to match."
   - "The gathered review-nits row is not written: the plan gives it to the epic close, with the epic review's nits."
   - "Step 13's refused answer is pressed on an item the test puts after the stop: the Ready item is gone by then and the plan no longer waits."
 evidence:
@@ -32,7 +35,7 @@ evidence:
   tests:
     - "app/test/unit/router-host.test.ts: the router's name is router-<12 hex>, inside NAME, and app.ts's one start passes it"
     - "app/test/unit/e2e-build.test.ts: OUTPUTS lists .vite/build/router-host.cjs, the shell's path and forge's entry"
-    - "app/test/integration/live-world.serial.ts (new, 1 test, about 4 s): steps 2-7, 12 and 13"
+    - "app/test/integration/live-world.serial.ts (new, 1 test, about 8 s): steps 1-3 (the start signal first, the banner during the catch-up, the epic and Ready alone waiting), 4 without the plan's link (held by items-act.test.ts), 5-7, 12 and 13 (the host and claude gone, no script failure); steps 8-11 are held by items-act.test.ts and e2e-world.test.ts"
     - "tests/suite/router/rule_text.rs: the App mode section states Ready for work and the name; commands.md has the recipe"
     - "tests/suite/router_items.rs: the_ready_for_work_recipe_example_is_one_typed_answer_the_real_script_puts"
     - "app/e2e/applive.e2e.spec.ts: written, typechecked and linted, not run (the owner's command)"
