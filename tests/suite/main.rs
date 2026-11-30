@@ -36,6 +36,7 @@ mod review;
 mod router;
 mod router_app;
 mod router_inbox;
+mod router_items;
 mod seed3_e2e;
 mod verify_doc;
 mod verify_dod;

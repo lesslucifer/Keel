@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0d145d9f34851f0dfb3295">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — the router and the app: the contract</title>
+  <style>
+    .item-card { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+    .item-card .child { margin-left: 24px; }
+    .item-card h4 { margin: 0 0 6px; }
+    .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; margin-right: 4px; font-size: 0.85em; }
+    .pill.good { border-color: var(--ok); color: var(--ok); }
+    .pill.warn, .pill.bad { border-color: var(--warn); color: var(--warn); }
+    .pill.info { border-color: var(--accent); color: var(--accent); }
+    .tag { color: var(--muted); margin-right: 6px; font-size: 0.85em; }
+    .btn { display: inline-block; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 10px; margin: 4px 6px 0 0; font-size: 0.9em; }
+    .btn.normal { border-style: dashed; }
+    .btn.needs-review { border-color: var(--warn); color: var(--warn); }
+    .muted { color: var(--muted); font-size: 0.85em; }
+    .example { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .example pre { overflow-x: auto; font-size: 0.8em; margin: 12px 0; }
+    @media (max-width: 800px) { .example { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>The router and the app: the contract</h1>
+      <p>Everything the router tells the app, and the one checked way it gets there: the update log's lines and state, and the router's items. Each element, its limits, who writes it and what the app does with it, with examples drawn as the app will draw them.</p>
+      <div class="meta">T1 · E-APPLIVE.W1 · Keel · the script <code>scripts/router-app.sh</code> is the truth; a test runs every example below through it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="path">The path</h2>
+<div class="diagram" data-c="path-diagram">
+<pre class="mermaid">
+flowchart LR
+  R["Router"] -->|"Write"| D["Draft: .router/app/items/&lt;id&gt;.json"]
+  R -->|"item put &lt;id&gt;"| S["router-app.sh: checks item/v1"]
+  D --> S
+  S -->|"checked copy"| ST["state.json: values, alerts, items, sync"]
+  S -->|"one numbered line"| L["log.jsonl"]
+  ST -->|"read once at open or reconnect"| A["The app"]
+  L -->|"followed line by line"| A
+  A -->|"a press: its result lands in git"| G["git"]
+  G -->|"read at its next step"| R
+</pre>
+<div class="caption">The router only writes; the app only reads. The draft is the router's: the app never reads it. A press runs only on the owner's click, never on an item's say.</div>
+</div>
+<ul data-c="path-rules">
+  <li><b>One writer.</b> Only <code>scripts/router-app.sh</code> writes <code>state.json</code> and <code>log.jsonl</code>, under one lock; the state first, then the line, each by a rename or one append.</li>
+  <li><b>Where.</b> <code>&lt;main checkout&gt;/.router/app/</code>, untracked (<code>.router/</code> is in <code>.gitignore</code>), files 0600 in a 0700 folder. JSON, not a database: under 1 MB at the limits, replaced whole, read with no library.</li>
+  <li><b>The app opens or reconnects:</b> it reads <code>state.json</code> once, then follows <code>log.jsonl</code>. Nobody replays anything.</li>
+  <li><b>The router restarts:</b> <code>start</code> begins a new run, wipes the values and alerts, keeps the items and marks the store as catching up. The router reviews each item against git, re-puts or takes it down, then runs <code>sync end</code>.</li>
+</ul>
+
+<h2 id="router-words">What the router may run</h2>
+<p>The router guard admits these words of <code>scripts/router-app.sh</code> and nothing else; its Write tool reaches only <code>&lt;checkout&gt;/.router/app/items/&lt;id&gt;.json</code> (with briefs and the owner body, as before). <code>set</code> and <code>alert</code> carry free JSON: only fixed programs run them, the watchdog and the sender.</p>
+<p data-c="where-router-runs">The router runs in the main checkout, so <code>&lt;checkout&gt;</code> above is the main checkout and the drafts it writes are the ones the script reads; the script finds the main checkout from git wherever it is run. The project's allow lines for these words apply to every session; a worker still cannot publish, as its sandbox does not let it write the main checkout's <code>.router/app/</code>.</p>
+<table data-c="verbs">
+  <thead><tr><th>Words</th><th>Run by</th><th>Line it writes</th><th>What it changes in the state</th></tr></thead>
+  <tbody>
+    <tr><td><code>start &lt;router-name&gt;</code></td><td>router</td><td><code>op: start</code>, the log begins again</td><td>a new run; values and alerts emptied; items kept, each at line 1; <code>sync</code> set</td></tr>
+    <tr><td><code>stage &lt;wu&gt; &lt;stage&gt; [&lt;tip&gt;]</code></td><td>router</td><td><code>op: set</code>, key <code>wu/&lt;wu&gt;/stage</code></td><td>that value</td></tr>
+    <tr><td><code>del question/&lt;id&gt;</code>, <code>del wu/&lt;wu&gt;/stage</code></td><td>router</td><td><code>op: del</code></td><td>that key removed</td></tr>
+    <tr><td><code>set &lt;key&gt; &lt;json&gt;</code></td><td>watchdog, sender</td><td><code>op: set</code></td><td>one value, at most 512 bytes</td></tr>
+    <tr><td><code>alert &lt;json&gt;</code></td><td>sender</td><td><code>op: alert</code></td><td>the alert kept, the last 20</td></tr>
+    <tr><td><code>item put &lt;id&gt;</code></td><td>router</td><td><code>op: item</code>, <code>id</code></td><td>the checked item as <code>items[id] = {n, at, item}</code></td></tr>
+    <tr><td><code>item del &lt;id&gt;</code></td><td>router</td><td><code>op: item-del</code>, <code>id</code></td><td>the item removed; refused while another names it as parent</td></tr>
+    <tr><td><code>sync begin</code>, <code>sync end</code></td><td>router</td><td><code>op: sync</code>, <code>value</code></td><td><code>sync: {since}</code> set, or removed</td></tr>
+  </tbody>
+</table>
+<p>A refused call writes nothing and exits 2, with one line saying why. Keys the log takes: <code>router</code>, <code>facts</code>, <code>wu/&lt;id&gt;/stage</code>, <code>wu/&lt;id&gt;/conflict</code>, <code>epic/&lt;id&gt;/paused</code>, <code>question/&lt;id&gt;</code>, <code>worker/&lt;name&gt;</code>, <code>worker/&lt;name&gt;/report</code>.</p>
+
+<h2 id="shapes">The line and the state</h2>
+<table data-c="line-state">
+  <thead><tr><th>File</th><th>Shape</th><th>Limits</th><th>The app</th></tr></thead>
+  <tbody>
+    <tr><td><code>log.jsonl</code></td><td><code>{run, n, at, op}</code>, then <code>key</code> (set, del), <code>id</code> (item, item-del), then <code>value</code> (set, alert, sync)</td><td>one line per change, at most 1,024 bytes; past 2,000 lines it starts again from the state</td><td>applies the next number; a new run or a gap reads the state once; an op it does not know moves the number and changes nothing</td></tr>
+    <tr><td><code>state.json</code></td><td><code>{run, n, at, values, alerts, items, sync?}</code></td><td>items at most 100; <code>sync</code> only while catching up</td><td>read once at open, at a new run and at a gap</td></tr>
+  </tbody>
+</table>
+
+<h2 id="item">An item: item/v1</h2>
+<p>The router lays out an item; the app draws it and adds nothing of its own. Every key below is checked by <code>item put</code>; any other key, anywhere, is refused. A string is counted in characters, and none may hold a control character, any format character (Unicode category Cf: zero-width, bidi, soft hyphen, tag characters, byte-order mark), a replacement character, or a blank filler or variation selector that draws as nothing. What the owner reads is what runs.</p>
+<table data-c="fields">
+  <thead><tr><th>Field</th><th>Holds</th><th>Limits</th><th>The app (later parts)</th></tr></thead>
+  <tbody>
+    <tr data-field="schema"><td><code>schema</code></td><td>the format</td><td>exactly <code>"item/v1"</code></td><td>reads only this format</td></tr>
+    <tr data-field="id"><td><code>id</code></td><td>the item's name</td><td><code>[a-z0-9][a-z0-9-]{0,40}</code>, the draft's file name</td><td>keys the item</td></tr>
+    <tr data-field="parent"><td><code>parent</code></td><td>optional: the item it sits under</td><td>an item already published; never itself or a cycle; at most three levels</td><td>draws it under its parent</td></tr>
+    <tr data-field="title"><td><code>title</code></td><td>the headline</td><td>1-120 characters</td><td>the row's text</td></tr>
+    <tr data-field="status"><td><code>status</code></td><td><code>{word, tone}</code></td><td>word 1-24 characters; tone from the list below</td><td>a pill</td></tr>
+    <tr data-field="badges"><td><code>badges</code></td><td>a list of <code>{text, tone}</code></td><td>0-6; text 1-24</td><td>small pills</td></tr>
+    <tr data-field="tags"><td><code>tags</code></td><td>a list of words</td><td>0-8 distinct, <code>[a-z0-9][a-z0-9-]{0,23}</code></td><td>grey labels, for filtering</td></tr>
+    <tr data-field="text"><td><code>text</code></td><td>lines of plain text</td><td>0-20 lines of 1-400</td><td>shown under the title</td></tr>
+    <tr data-field="links"><td><code>links</code></td><td>things to open, with a label</td><td>0-8; label 1-40; the kinds below</td><td>open only on a press</td></tr>
+    <tr data-field="actions"><td><code>actions</code></td><td>buttons</td><td>0-6, ids distinct; the levels below</td><td>run only on a press, by level</td></tr>
+    <tr data-field="needs-you"><td><code>needs-you</code></td><td>whether the owner is waited on</td><td>true or false</td><td>sorts it first</td></tr>
+    <tr data-field="alert"><td><code>alert</code></td><td>optional <code>{headline, lines}</code></td><td>headline 1-80; 1 or 2 lines of 1-200</td><td>a desk notice</td></tr>
+  </tbody>
+</table>
+
+<h3 id="tones">Tones</h3>
+<p data-c="tones"><span class="pill" data-tone="neutral">neutral</span> <span class="pill info" data-tone="info">info</span> <span class="pill good" data-tone="good">good</span> <span class="pill warn" data-tone="warn">warn</span> <span class="pill bad" data-tone="bad">bad</span> — a closed list; the app picks the colours.</p>
+
+<h3 id="links">Links</h3>
+<table data-c="link-kinds">
+  <thead><tr><th>Kind</th><th>Values</th><th>Limits</th></tr></thead>
+  <tbody>
+    <tr><td><code>doc</code></td><td><code>path</code>, <code>tip</code></td><td>a page under <code>docs/</code> ending <code>.html</code>, no <code>.</code> or <code>..</code> part, at most 200; the commit as 40 lowercase hex: the page as committed there</td></tr>
+    <tr><td><code>diff</code></td><td><code>branch</code></td><td><code>epic/E-&lt;CODE&gt;</code>, <code>wu/E-&lt;CODE&gt;/&lt;slug&gt;</code> or a task <code>wu/E-&lt;CODE&gt;/&lt;unit&gt;_&lt;task&gt;</code>: its changes against its target</td></tr>
+    <tr><td><code>web</code></td><td><code>url</code></td><td><code>http://</code> or <code>https://</code>, a host, no space or quote, at most 400</td></tr>
+  </tbody>
+</table>
+
+<h3 id="levels">Actions and their three levels</h3>
+<p>Every action has an <code>id</code> (<code>[a-z0-9][a-z0-9-]{0,24}</code>), a <code>label</code> (1-40) and a <code>level</code>. The router marks the level; the app may raise it, never lower it.</p>
+<table data-c="levels">
+  <thead><tr><th>Level</th><th>Carries</th><th>The app (W3)</th></tr></thead>
+  <tbody>
+    <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; the line rebuilt and its values re-read from git (the checked run path)</td></tr>
+    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press, the full line and folder shown</td></tr>
+    <tr><td><code>needs-review</code></td><td>the same three</td><td>a dialog with the line, the folder and why; runs only on a second confirm</td></tr>
+  </tbody>
+</table>
+<p>A <code>folder</code> is the main checkout or one of its worktrees, exactly as <code>git worktree list</code> names it when the item is put; the app checks it again at the press.</p>
+<table data-c="kinds">
+  <thead><tr><th>Predefined kind</th><th>Values</th><th>What runs on the press</th></tr></thead>
+  <tbody>
+    <tr data-kind="sign-off"><td><code>sign-off</code></td><td><code>branch</code> (a work unit or epic), <code>tip</code></td><td><code>keel mr confirm</code> on that tip (R1, R3)</td></tr>
+    <tr data-kind="merge"><td><code>merge</code></td><td><code>branch</code> (a work unit, task or epic), <code>tip</code></td><td><code>git merge --no-ff</code> into its target (R2, R4, R6)</td></tr>
+    <tr data-kind="rule-commit"><td><code>rule-commit</code></td><td><code>branch</code></td><td><code>keel mr commit</code> of the staged rule files, with the message the owner types (R5)</td></tr>
+    <tr data-kind="push"><td><code>push</code></td><td>none</td><td>main to its remote (R7)</td></tr>
+    <tr data-kind="open"><td><code>open</code></td><td><code>link</code>: a link as above, without a label</td><td>opens it</td></tr>
+    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), <code>typed</code></td><td>the owner's choice or typed words go to the router (W2)</td></tr>
+    <tr data-kind="terminal"><td><code>terminal</code></td><td><code>folder</code></td><td>the app's terminal window in that folder</td></tr>
+    <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>attaches to that worker's session</td></tr>
+  </tbody>
+</table>
+
+<h3 id="sync">Catching up</h3>
+<p data-c="sync">While <code>state.json</code> holds <code>sync: {since}</code>, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "catching up since …", and marks each item as being checked. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open. A mark that never clears shows beside the router's silence line.</p>
+
+<h2 id="examples">Examples</h2>
+<p>Three items of one epic, drawn on the left as the app will draw them, written on the right as the router writes them. Folders read <code>/Users/you/keel</code> (the main checkout) and <code>/Users/you/keel-E-APPLIVE-w1</code> (a worktree).</p>
+
+<h3 id="ex-epic">An epic</h3>
+<div class="example" data-c="ex-epic">
+  <div class="item-card">
+    <h4>E-APPLIVE: the app runs the router</h4>
+    <span class="pill info">building</span> <span class="pill">4 parts</span> <span class="pill bad">rule files</span>
+    <div><span class="tag">epic</span><span class="tag">app</span></div>
+    <p class="muted">W1 in review; W2 to W4 after E-WEXCEPT.</p>
+    <div><a>Epic plan</a> · <a>Changes</a></div>
+    <div><span class="btn">Commit rule files</span><span class="btn">Push main</span></div>
+  </div>
+<pre data-example="e-applive">{
+  "schema": "item/v1",
+  "id": "e-applive",
+  "title": "E-APPLIVE: the app runs the router",
+  "status": {"word": "building", "tone": "info"},
+  "badges": [{"text": "4 parts", "tone": "neutral"}, {"text": "rule files", "tone": "bad"}],
+  "tags": ["epic", "app"],
+  "text": ["W1 in review; W2 to W4 after E-WEXCEPT."],
+  "links": [
+    {"label": "Epic plan", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-plan.html", "tip": "1c34902f6c471d47288d42499eeed909fe71be1f"},
+    {"label": "Changes", "kind": "diff", "branch": "epic/E-APPLIVE"}
+  ],
+  "actions": [
+    {"id": "commit", "label": "Commit rule files", "level": "predefined", "kind": "rule-commit", "branch": "wu/E-APPLIVE/w1-items"},
+    {"id": "push", "label": "Push main", "level": "predefined", "kind": "push"}
+  ],
+  "needs-you": false
+}</pre>
+</div>
+
+<h3 id="ex-plan">A plan to read, under it</h3>
+<div class="example" data-c="ex-plan">
+  <div class="item-card child">
+    <h4>W1 plan: the item format and its checked writer</h4>
+    <span class="pill warn">plan to read</span> <span class="pill info">W1</span>
+    <div><span class="tag">plan</span></div>
+    <p class="muted">Six open points, each on a stated default.</p>
+    <div><a>Plan</a> · <a>Issue</a></div>
+    <div><span class="btn">Approve or change</span><span class="btn">Open the plan</span><span class="btn">Terminal</span><span class="btn">Attach</span></div>
+  </div>
+<pre data-example="e-applive-w1">{
+  "schema": "item/v1",
+  "id": "e-applive-w1",
+  "parent": "e-applive",
+  "title": "W1 plan: the item format and its checked writer",
+  "status": {"word": "plan to read", "tone": "warn"},
+  "badges": [{"text": "W1", "tone": "info"}],
+  "tags": ["plan"],
+  "text": ["Six open points, each on a stated default."],
+  "links": [
+    {"label": "Plan", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-plan.html", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"},
+    {"label": "Issue", "kind": "web", "url": "https://github.com/lesslucifer/Keel/issues"}
+  ],
+  "actions": [
+    {"id": "answer", "label": "Approve or change", "level": "predefined", "kind": "answer", "prompt": "Approve the W1 plan?", "choices": ["Approve", "Change"], "typed": true},
+    {"id": "open", "label": "Open the plan", "level": "predefined", "kind": "open", "link": {"kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-plan.html", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"}},
+    {"id": "terminal", "label": "Terminal", "level": "predefined", "kind": "terminal", "folder": "/Users/you/keel-E-APPLIVE-w1"},
+    {"id": "attach", "label": "Attach", "level": "predefined", "kind": "attach", "worker": "e-applive-w1"}
+  ],
+  "needs-you": true,
+  "alert": {"headline": "A plan to read", "lines": ["E-APPLIVE.W1: the item format and its checked writer"]}
+}</pre>
+</div>
+
+<h3 id="ex-result">A result to sign, with commands</h3>
+<div class="example" data-c="ex-result">
+  <div class="item-card child">
+    <h4>W1 result: sign off, then merge</h4>
+    <span class="pill good">review passed</span> <span class="pill info">W1</span>
+    <div><span class="tag">result</span></div>
+    <p class="muted">Every check met; nothing left.</p>
+    <div><a>Result</a> · <a>Changes</a></div>
+    <div><span class="btn">Sign off</span><span class="btn">Merge</span><span class="btn normal">Run the tests</span><span class="btn needs-review">Remove the scratch</span></div>
+    <p class="muted">Remove the scratch: git clean -fdx target/applive, in /Users/you/keel. Why: it deletes files; read it first.</p>
+  </div>
+<pre data-example="e-applive-w1-result">{
+  "schema": "item/v1",
+  "id": "e-applive-w1-result",
+  "parent": "e-applive",
+  "title": "W1 result: sign off, then merge",
+  "status": {"word": "review passed", "tone": "good"},
+  "badges": [{"text": "W1", "tone": "info"}],
+  "tags": ["result"],
+  "text": ["Every check met; nothing left."],
+  "links": [
+    {"label": "Result", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-result.html", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"label": "Changes", "kind": "diff", "branch": "wu/E-APPLIVE/w1-items"}
+  ],
+  "actions": [
+    {"id": "sign", "label": "Sign off", "level": "predefined", "kind": "sign-off", "branch": "wu/E-APPLIVE/w1-items", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"id": "merge", "label": "Merge", "level": "predefined", "kind": "merge", "branch": "wu/E-APPLIVE/w1-items", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"id": "test", "label": "Run the tests", "level": "normal", "line": "cargo test -q router_items", "folder": "/Users/you/keel-E-APPLIVE-w1", "why": "Check the unit once more before it merges."},
+    {"id": "clean", "label": "Remove the scratch", "level": "needs-review", "line": "git clean -fdx target/applive", "folder": "/Users/you/keel", "why": "It deletes files; read it first."}
+  ],
+  "needs-you": true
+}</pre>
+</div>
+
+<h2 id="later">Later parts</h2>
+<ul data-c="later">
+  <li><b>W2</b> adds the router's app mode: the app starts, reconnects to and stops the router, and an <code>answer</code> reaches the router's input. Its contract joins this page.</li>
+  <li><b>W3</b> draws items and runs actions by level, with the app's floor (a level raised, never lowered). Its reader is tested against items the real script put.</li>
+</ul>
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
