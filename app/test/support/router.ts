@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir, realGit, sh, mk } from './fs.ts';
+import type { RouterParts } from '../../src/main/handlers.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SCRIPT = path.join(REPO, 'scripts', 'router-app.sh');
@@ -42,6 +43,32 @@ export function routerState(dir: string): { run: string; n: number; at: string; 
   return JSON.parse(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'));
 }
 
+/**
+ * A fake claude in `bin`: a wrapper named claude that runs fake-claude.ts under node with its argv[0]
+ * set to claude (so ps lists it as claude). Its record file is FAKE_CLAUDE_RECORD in the environment the
+ * host passes on.
+ */
+export function fakeClaude(bin: string): string {
+  const fake = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-claude.ts');
+  const file = path.join(bin, 'claude');
+  writeFileSync(file, `#!/bin/bash\nexec -a claude ${JSON.stringify(process.execPath)} ${JSON.stringify(fake)} "$@"\n`);
+  chmodSync(file, 0o755);
+  return file;
+}
+
+/** The fake's record: one JSON value per line. */
+export function fakeRecord(file: string): Array<Record<string, unknown>> {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as Record<string, unknown>);
+}
+
+/** E-APPLIVE.W2: router parts for a handlers test that runs no router. */
+export const noRouter: RouterParts = {
+  status: async () => ({ state: 'not-running', outside: [] }),
+  start: async () => ({ done: false, why: 'no router in this test' }),
+  stop: async () => ({ done: false, why: 'no router in this test' }),
+  stopOutside: async () => ({ done: false, why: 'no router in this test' }),
+};
 /** E-APPLIVE.W3: write `item` as the router's draft (.router/app/items/<id>.json) and run item put; the script's stdout. */
 export function routerItem(dir: string, item: Record<string, unknown>): string {
   const items = path.join(appDir(dir), 'items');

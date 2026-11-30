@@ -239,6 +239,23 @@ export interface RouterLogOptions {
 
 type Read = { kind: 'missing' } | { kind: 'link' } | { kind: 'ok'; bytes: Buffer; ino: number; size: number; mtimeMs: number } | { kind: 'error'; why: string };
 
+/**
+ * The store's state.json under `root` (a main checkout) as the reader takes it: .router, .router/app and
+ * the file itself not links, at most READ_CAP, the writer's shape (parseState); null otherwise. The router's
+ * host reads an item to answer through this, never by a path of its own (W2 review round 1, host.ts:139).
+ */
+export async function readStore(root: string): Promise<Fold | null> {
+  const dir = path.join(root, '.router', 'app');
+  if ((await isLink(path.dirname(dir))) || (await isLink(dir))) return null;
+  const st = await readFrom(path.join(dir, 'state.json'), 0);
+  if (st.kind !== 'ok') return null;
+  try {
+    return parseState(JSON.parse(st.bytes.toString('utf8')));
+  } catch {
+    return null;
+  }
+}
+
 /** lstat `file` and read it from `from`, at most READ_CAP; a link, or anything but a regular file, is not read. */
 async function readFrom(file: string, from: number): Promise<Read> {
   let st;

@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, RequestName, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
+import type { AlertOutcome, Answer, AppState, Change, RequestName, RouterInfo, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
 /** A sentence ends with one full stop. */
@@ -44,7 +44,7 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 
 /** What each change says when it was done. */
 const STARTED = 'Started: its words show under the item as they come.';
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status'>, string> = {
   'run.sign': STARTED,
   'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
   'run.waive-confirm': STARTED,
@@ -64,6 +64,9 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'terminal.project': "Opened Keel's terminal in the project's main folder.",
   'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
   'link.open': 'Opened in your browser.',
+  'router.start': 'The router started. It runs on when Keel quits; Keel finds it again when it opens.',
+  'router.stop': 'The router stopped.',
+  'router.stop-outside': 'The router started outside the app stopped.',
   'live.act': 'Done.',
   'live.link': 'Opened.',
 };
@@ -75,6 +78,7 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'waiting.get':
     case 'unit.get':
     case 'run.get':
+    case 'router.status':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -287,6 +291,44 @@ export function useRuns(): Run[] {
   }, [bridge]);
 
   return runs;
+}
+
+/**
+ * E-APPLIVE.W2: the listed project's router, asked on mount, on each state.changed, every `everyMs` and on
+ * refresh(); the newest ask wins. null until the first answer; a refusal or failure keeps the last one.
+ */
+export function useRouter(project: string | null, everyMs = 10_000): { info: RouterInfo | null; refresh: () => void } {
+  const bridge = useBridge();
+  const [info, setInfo] = useState<RouterInfo | null>(null);
+  const latest = useRef(0);
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((n) => n + 1), []);
+
+  useEffect(() => {
+    if (project === null) return undefined;
+    let live = true;
+    const read = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<RouterInfo>;
+      try {
+        a = await ask(bridge, 'router.status', { project });
+      } catch {
+        return;
+      }
+      if (!live || mine !== latest.current || !a.ok) return;
+      setInfo(a.value);
+    };
+    void read();
+    const off = onPush(bridge, 'state.changed', () => void read());
+    const timer = setInterval(() => void read(), everyMs);
+    return () => {
+      live = false;
+      off();
+      clearInterval(timer);
+    };
+  }, [bridge, project, everyMs, tick]);
+
+  return { info, refresh };
 }
 
 /** How long a run has run, in words: 4 s, 2 min 5 s, 1 h 3 min. */

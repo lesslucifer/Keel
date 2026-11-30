@@ -43,6 +43,10 @@ function recorded() {
     'terminal.project': h('terminal.project'),
     'terminal.handoff': h('terminal.handoff'),
     'link.open': h('link.open'),
+    'router.status': h('router.status'),
+    'router.start': h('router.start'),
+    'router.stop': h('router.stop'),
+    'router.stop-outside': h('router.stop-outside'),
     'live.act': h('live.act'),
     'live.link': h('live.link'),
   };
@@ -81,6 +85,10 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['terminal.project', { project: 'p00c0ffee' }],
   ['terminal.handoff', { project: 'p00c0ffee' }],
   ['link.open', { link: 'https://example.com/a?b=c#d' }],
+  ['router.status', { project: 'p00c0ffee' }],
+  ['router.start', { project: 'p00c0ffee' }],
+  ['router.stop', { project: 'p00c0ffee' }],
+  ['router.stop-outside', { project: 'p00c0ffee' }],
   // E-APPLIVE.W3: an item and an action id, and what the owner chose or typed (each optional); a link by its place.
   ['live.act', { item: 'e-applive-w1-result', action: 'test' }],
   ['live.act', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
@@ -89,7 +97,7 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['live.link', { item: 'e-applive', index: '7' }],
 ];
 
-test('the wire contract is locked: two channels, twenty-seven request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -121,6 +129,10 @@ test('the wire contract is locked: two channels, twenty-seven request names with
       'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: typed by the owner, 1-500 characters, one line, no hidden character, not starting with -', text: 'optional: typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
       'live.link': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'waiting.get': {},
+      'router.status': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'router.start': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'router.stop': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'router.stop-outside': { project: 'project-id ^p[0-9a-f]{8}$' },
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
   });
@@ -175,6 +187,7 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'terminal.handoff', args: { project: 'p00c0ffee', line: 'keel mr confirm' } }, 'bad-args'],
     [own, { name: 'link.open', args: { link: 'https://example.com/\r\nx' } }, 'bad-slot:link'],
     [own, { name: 'link.open', args: { link: '' } }, 'bad-slot:link'],
+    [own, { name: 'router.stop-outside', args: { project: 'p00c0ffee', pid: '123' } }, 'bad-args'],
     [own, { name: 'link.open', args: { link: 'x'.repeat(2049) } }, 'bad-slot:link'],
     // E-APPLIVE.W3: a press names an item and an action, never a line, a folder or a path; a link by its place only.
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'test', line: 'rm -rf /' } }, 'bad-args'],

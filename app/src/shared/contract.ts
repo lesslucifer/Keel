@@ -33,7 +33,8 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
 /**
  * An argument slot: one of a fixed list of values, a project id, an item id, a text the owner typed into an
  * empty box (E-APPSIGN.W3: a commit message, a waiver's reason), or the 12 hex digits of a code keel showed
- * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog. No slot
+ * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog, or
+ * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
 export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' }) & {
@@ -65,7 +66,7 @@ const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'live.act' | 'live.link';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.link';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -117,6 +118,14 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
+  // E-APPLIVE.W2, the app's router (screen 6's Router card): its state (the run file read, the host asked,
+  // routers started outside the app listed), Start (refused while any router runs), Stop and Stop the
+  // outside router (each after a confirm in the main part). The owner's answer to an item goes through
+  // live.act only (the join); the host checks it again against the store and builds the one line the router reads.
+  'router.status': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.start': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.stop-outside': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // E-APPLIVE.W3, the router's items: the window names an item and an action id, and what the owner chose or
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
@@ -441,6 +450,10 @@ export interface Replies {
   'terminal.project': Change;
   'terminal.handoff': Change;
   'link.open': Change;
+  'router.status': RouterInfo;
+  'router.start': Change;
+  'router.stop': Change;
+  'router.stop-outside': Change;
   'live.act': Change;
   'live.link': Change;
 }
@@ -545,3 +558,18 @@ export interface Unit {
 
 /** unit.get's answer: the unit, or why not (an unknown or moved item, git unread). */
 export type UnitAnswer = { found: true; unit: Unit } | { found: false; why: string };
+
+// ---- The app's router (E-APPLIVE.W2) ----
+
+/** A router started outside the app: its pid and start time as ps printed them. */
+export interface OutsideRouter {
+  pid: number;
+  started: string;
+}
+
+/** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
+export type RouterInfo =
+  | { state: 'not-running'; outside: OutsideRouter[] }
+  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[] }
+  | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[] };

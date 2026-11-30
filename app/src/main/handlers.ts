@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -67,10 +67,20 @@ export interface Parts {
   handoff(project: string): Promise<Change>;
   /** W4: a link the owner clicked in the app's text, by the link rule (terminal/links.ts), after its dialog. */
   link(link: string): Promise<Change>;
+  /** E-APPLIVE.W2: the app's router for a project's main checkout (router/app.ts RouterApp). */
+  router: RouterParts;
   /** E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press. */
   liveAct(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
   /** W3: a press on a router item's link (live/act.ts openLink). */
   liveLink(args: { item: string; index: string }): Promise<Change>;
+}
+
+/** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
+export interface RouterParts {
+  status(checkout: string): Promise<RouterInfo>;
+  start(checkout: string): Promise<Change>;
+  stop(checkout: string): Promise<Change>;
+  stopOutside(checkout: string): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -147,6 +157,22 @@ export function makeHandlers(parts: Parts): Handlers {
       if (args.code !== undefined) typed.code = args.code;
       if (args.message !== undefined) typed.message = args.message;
       return parts.run(kind, item, view, typed);
+    });
+  }
+
+  /** The listed project's main checkout, or why not. */
+  async function checkoutOf(project: string): Promise<string | Change> {
+    const p = (await loadProjects(appDir)).value.projects.find((x) => x.id === project);
+    return p === undefined ? notDone('that project is not the listed one') : p.path;
+  }
+  /** A router change on the listed project, in the dialogs' queue (Stop asks first; one at a time). */
+  function onRouter(project: string, act: (checkout: string) => Promise<Change>): Promise<Change> {
+    return dialogs(async (): Promise<Change> => {
+      const c = await checkoutOf(project);
+      if (typeof c !== 'string') return c;
+      const r = await act(c);
+      changed();
+      return r;
     });
   }
 
@@ -307,6 +333,17 @@ export function makeHandlers(parts: Parts): Handlers {
         return parts.liveAct(a);
       }),
     'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string })),
+
+    // E-APPLIVE.W2, the app's router: not queued for a status (a read of the run file, a ps and an ask of
+    // the host); each change in the dialogs' queue, so a confirm is one at a time and two starts never race.
+    'router.status': async (args): Promise<RouterInfo> => {
+      const c = await checkoutOf(args.project as string);
+      if (typeof c !== 'string') return { state: 'not-running', outside: [] };
+      return parts.router.status(c);
+    },
+    'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
+    'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),
+    'router.stop-outside': (args) => onRouter(args.project as string, (c) => parts.router.stopOutside(c)),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.

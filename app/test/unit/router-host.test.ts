@@ -1,0 +1,239 @@
+// The router host's pure parts (E-APPLIVE.W2): the fixed arguments and environment, the run file and its
+// staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cappedLog } from '../../src/main/router/host.ts';
+import { stopRouter } from '../../src/main/router/client.ts';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import { readStore } from '../../src/main/reader/log.ts';
+import path from 'node:path';
+import { APP_PROMPT, projectKey, routerArgs, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
+import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
+import { dropLock, liveRun, pidAlive, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
+import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
+import { tempDir } from '../support/fs.ts';
+
+test('the fixed argument list, and -n only for a name of the item grammar', () => {
+  assert.deepEqual(routerArgs(), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config', '--append-system-prompt', APP_PROMPT]);
+  assert.deepEqual(routerArgs('probe-router').slice(-2), ['-n', 'probe-router']);
+  assert.throws(() => routerArgs('--model'));
+  assert.throws(() => routerArgs('a b'));
+});
+
+test('the environment: the app\'s own, Electron\'s and npm\'s left out, the app-mode marker added', () => {
+  const env = routerEnv({ PATH: '/bin', HOME: '/h', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', npm_config_x: 'y', KEEL_ROUTER_MODE: 'other', GONE: undefined });
+  assert.deepEqual(env, { PATH: '/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app' });
+});
+
+test('the project key and folder; the socket path cap is 103 bytes', () => {
+  assert.match(projectKey('/Users/o/proj'), /^[0-9a-f]{12}$/);
+  assert.notEqual(projectKey('/a'), projectKey('/b'));
+  assert.equal(routerFolder('/app', '/a'), path.join('/app', 'router', projectKey('/a')));
+  const fits = `/${'x'.repeat(SOCKET_PATH_CAP - '/r.sock'.length - 1)}`;
+  assert.equal(Buffer.byteLength(socketPath(fits)), SOCKET_PATH_CAP);
+  assert.throws(() => socketPath(`${fits}x`), /over 103/);
+  assert.throws(() => socketPath(`/${'é'.repeat(50)}`), /over 103/);
+});
+
+const RUN: RunFile = { pid: process.pid, started: 'Mon Nov 30 10:00:00 2026', claudePid: 43, claudeStarted: 'Mon Nov 30 10:00:01 2026', session: null, checkout: '/c', claudePath: '/bin/claude', endpoint: { socket: '/s' }, at: '2026-11-30T10:00:00Z' };
+
+test('the run file reads as live only for its pid at its start time', (t) => {
+  const dir = tempDir(t, 'runfile');
+  const file = path.join(dir, 'run.json');
+  assert.equal(readRunFile(file), null);
+  writeRunFile(file, RUN);
+  assert.deepEqual(readRunFile(file), RUN);
+  assert.deepEqual(liveRun(file, (p) => (p === process.pid ? RUN.started : null)), RUN);
+  assert.equal(liveRun(file, () => null), null, 'a dead pid');
+  const gone = { ...RUN, pid: 999_999 };
+  writeRunFile(file, gone);
+  assert.equal(liveRun(file, () => RUN.started), null, 'a pid signal 0 finds dead is not asked of ps');
+  writeRunFile(file, RUN);
+  assert.equal(liveRun(file, () => 'Tue Dec  1 09:00:00 2026'), null, 'a reused pid');
+  writeFileSync(file, '{"pid": "42"}');
+  assert.equal(readRunFile(file), null, 'a bad shape');
+  writeFileSync(file, 'not json');
+  assert.equal(readRunFile(file), null);
+});
+
+test('the start lock: taken once, refused while its holder lives, taken over from a dead one', (t) => {
+  const lock = path.join(tempDir(t, 'lock'), 'start.lock');
+  assert.equal(takeLock(lock), true);
+  assert.equal(takeLock(lock, () => true), false);
+  assert.equal(takeLock(lock, () => false), true);
+  dropLock(lock);
+  assert.equal(takeLock(lock), true);
+  dropLock(lock);
+});
+
+/** A whole item/v1 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
+const ITEM = { schema: 'item/v1', id: 'plan-1', title: 'Plan', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], 'needs-you': true, actions: [
+  { id: 'answer', kind: 'answer', label: 'A', level: 'predefined', prompt: 'Go?', choices: ['approve', 'change'], typed: true },
+  { id: 'pick', kind: 'answer', label: 'P', level: 'predefined', prompt: 'Which?', choices: ['a'], typed: false },
+  { id: 'push', kind: 'push', label: 'Push', level: 'predefined' },
+] };
+const STATE = { items: { 'plan-1': { n: 1, at: '2026-11-30T09:00:00Z', item: ITEM } } };
+
+const line = (content: string): string => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+
+test('an answer becomes one user line from checked fields only', () => {
+  assert.deepEqual(buildAnswer({ op: 'answer', item: 'plan-1', action: 'answer', choice: 'approve' }, STATE), { ok: true, line: line('Owner (app): plan-1 answer: approve') });
+  const typed = buildAnswer({ item: 'plan-1', action: 'answer', text: 'add a test\nfor X' }, STATE);
+  assert.equal(typed.ok, false, 'a newline is a control character');
+  const ok = buildAnswer({ item: 'plan-1', action: 'answer', text: 'add "a" test' }, STATE);
+  assert.ok(ok.ok);
+  assert.equal(ok.line.split('\n').length, 2, 'one line');
+  assert.ok(buildAnswer({ item: 'plan-1', action: 'answer', text: 'é'.repeat(TEXT_CAP) }, STATE).ok);
+  for (const [why, req] of [
+    ['over the cap', { item: 'plan-1', action: 'answer', text: 'é'.repeat(TEXT_CAP + 1) }],
+    ['not a choice', { item: 'plan-1', action: 'answer', choice: 'yes' }],
+    ['both', { item: 'plan-1', action: 'answer', choice: 'approve', text: 'x' }],
+    ['neither', { item: 'plan-1', action: 'answer' }],
+    ['untyped', { item: 'plan-1', action: 'pick', text: 'b' }],
+    ['not an answer action', { item: 'plan-1', action: 'push', choice: 'approve' }],
+    ['no such item', { item: 'plan-2', action: 'answer', choice: 'approve' }],
+    ['inherited key', { item: 'constructor', action: 'answer', choice: 'approve' }],
+    ['bad item id', { item: '-plan', action: 'answer', choice: 'approve' }],
+    ['bad action id', { item: 'plan-1', action: 'Answer', choice: 'approve' }],
+    ['extra field', { item: 'plan-1', action: 'answer', choice: 'approve', line: 'rm -rf /' }],
+    ['blank', { item: 'plan-1', action: 'answer', text: '   ' }],
+    ['bidi', { item: 'plan-1', action: 'answer', text: 'ok‮' }],
+    ['zero width', { item: 'plan-1', action: 'answer', text: 'o​k' }],
+    ['not an object', 'approve'],
+  ] as const) {
+    assert.equal(buildAnswer(req, STATE).ok, false, why);
+  }
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, null).ok, false, 'no store');
+});
+
+test('W1\'s clean: controls, format characters and invisible blanks refused', () => {
+  assert.equal(clean('plain words, ünïcode 好'), true);
+  for (const c of ['\t', '\u007f', '\u0085', '­', '‍', ' ', '⁦', '﻿', '�', '͏', 'ㅤ', '️', '\u{e0100}']) assert.equal(clean(`a${c}b`), false, JSON.stringify(c));
+});
+
+const PS = [
+  '  101 Mon Nov 30 10:00:00 2026 /Users/o/.local/bin/claude -n keel-bb',
+  '  102 Mon Nov 30 10:00:01 2026 claude -p --input-format stream-json',
+  '  103 Mon Nov 30 10:00:02 2026 node /usr/local/bin/claude',
+  '  104 Mon Nov 30 10:00:03 2026 /bin/zsh -c claude',
+  '  105 Mon Nov  2 09:00:00 2026 claude',
+  '  106 Mon Nov 30 10:00:04 2026 /usr/bin/vim claude',
+].join('\n');
+
+test('the outside finder: claude processes in the checkout or below, the app\'s own left out', async () => {
+  assert.deepEqual(parsePs(PS).map((r) => r.pid), [101, 102, 103, 104, 105, 106]);
+  assert.equal(parsePs(PS)[4]?.started, 'Mon Nov 2 09:00:00 2026');
+  assert.deepEqual(parsePs(PS).filter((r) => isClaude(r.command)).map((r) => r.pid), [101, 102, 103, 105]);
+  const cwd: Record<number, string> = { 101: '/c', 102: '/c', 103: '/c/sub', 105: '/c-other' };
+  assert.deepEqual((await findOutside('/c', [102], () => PS, (p) => cwd[p] ?? null)).map((r) => r.pid), [101, 103]);
+  assert.equal(parseLsofCwd('p101\nfcwd\nn/Users/o/proj\n'), '/Users/o/proj');
+  assert.equal(parseLsofCwd(''), null);
+});
+
+test('the Router card\'s states: words, badge and buttons; a router outside the app comes first and blocks Start', async () => {
+  const { routerCard } = await import('../../src/shared/router.ts');
+  const out = [{ pid: 7, started: 'Mon Nov 30 08:00:00 2026' }];
+  assert.deepEqual(routerCard(null, false), { badge: 'Not read', tone: 'set', line: 'Reading the router…', buttons: [] });
+  assert.deepEqual(routerCard({ state: 'not-running', outside: [] }, true).buttons, [], 'starting: no button');
+  assert.deepEqual(routerCard({ state: 'not-running', outside: [] }, false), { badge: 'Not running', tone: 'set', line: 'Not running.', buttons: ['start'] });
+  assert.deepEqual(routerCard({ state: 'running', since: '2026-11-30T09:05:00Z', session: null, outside: [] }, false).buttons, ['stop']);
+  assert.deepEqual(routerCard({ state: 'lost', since: '', why: 'x', outside: [] }, false).buttons, ['reconnect', 'stop']);
+  const stopped = routerCard({ state: 'stopped', at: '2026-11-30T10:00:00Z', code: null, signal: 'SIGKILL', outside: [] }, false);
+  assert.match(stopped.line, /^Stopped at \d\d:\d\d, ended by SIGKILL\.$/);
+  assert.deepEqual(stopped.buttons, ['start']);
+  for (const state of [{ state: 'not-running', outside: out }, { state: 'stopped', at: '', code: 0, signal: null, outside: out }] as const) {
+    const c = routerCard(state, false);
+    assert.deepEqual([c.badge, c.buttons], ['Outside the app', ['stop-outside']]);
+    assert.equal(c.line, 'A router started outside the app is running, since Mon Nov 30 08:00:00 2026, pid 7.');
+  }
+  assert.match(routerCard({ state: 'not-running', outside: [...out, { pid: 8, started: 'x' }] }, false).line, /\(and 1 more\)/);
+});
+
+// W2 review round 1 (outside.ts:52, app.ts:126): ps pads a day of 1-9 with a second blank ("Mon Nov  2");
+// the start time the finder lists and the one the real psStart reads must be the same string, or Stop the
+// outside router never matches. Both go through the production parsers here, psStart through its ps runner.
+test('review round 1: a day-padded lstart reads the same through parsePs and the real psStart, and stopOutside takes it', async () => {
+  const raw = 'Mon Nov  2 09:00:00 2026';
+  const listed = parsePs(`  4242 ${raw} claude -n outside\n`)[0]?.started as string;
+  const startOf = psStartWith((pid) => (pid === 4242 ? `${raw}\n` : ''));
+  assert.equal(startOf(4242), listed);
+  // Its start time matches, so the confirm is asked (refused here: nothing is signalled).
+  let asked = 0;
+  const r = await stopOutside(4242, listed, async () => (asked++, false), 10, startOf);
+  assert.deepEqual([r, asked], [{ ok: false, why: 'not confirmed' }, 1]);
+});
+
+// W2 review round 1 (run-file.ts:105): a lock read in the window between its create and its pid write is
+// empty; that is a live start, never a stale lock to delete.
+test('review round 1: an empty start lock (its holder between create and write) is refused and kept', (t) => {
+  const lock = path.join(tempDir(t, 'lock-window'), 'start.lock');
+  writeFileSync(lock, '');
+  assert.equal(takeLock(lock, () => false), false);
+  assert.equal(readFileSync(lock, 'utf8'), '', 'the live start\'s lock is still there');
+});
+
+// W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v1 exactly as the
+// window does (shared/live.ts): a lone surrogate is refused, and an item the window would not draw is not answered.
+test('review round 1: a lone surrogate is no answer text; an item the window refuses is not answered', () => {
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', text: 'ok\ud800' }, STATE).ok, false, 'a lone surrogate');
+  assert.equal(clean('ok\udc00'), false);
+  const { title: _t, ...untitled } = ITEM;
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: untitled } } }).ok, false, 'no title: item/v1 refuses it');
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, STATE).ok, true);
+});
+
+// W2 review round 1 (host.ts:120): claude's stderr has the same cap and one rotation as its stdout.
+test('review round 1: a capped log rotates once at its cap and keeps the end of a chunk', (t) => {
+  const dir = tempDir(t, 'capped');
+  const file = path.join(dir, 'host.log');
+  const log = cappedLog(file, `${file}.1`, 10);
+  log(Buffer.from('12345678'));
+  log(Buffer.from('abcd'));
+  assert.deepEqual([readFileSync(`${file}.1`, 'utf8'), readFileSync(file, 'utf8')], ['12345678', 'abcd']);
+  log(Buffer.from('0123456789XYZ'));
+  assert.equal(readFileSync(file, 'utf8'), '3456789XYZ');
+  assert.equal(readFileSync(`${file}.1`, 'utf8'), 'abcd');
+});
+
+// W2 review round 1 (host.ts:139): the host reads the store as the reader does: a link is not read.
+test('review round 1: readStore reads the writer\'s state, and nothing through a link or of another shape', async (t) => {
+  const root = tempDir(t, 'store');
+  mkdirSync(path.join(root, '.router', 'app'), { recursive: true });
+  const file = path.join(root, '.router', 'app', 'state.json');
+  writeFileSync(file, JSON.stringify({ run: 'keel-w2.20261130-090000.1', n: 1, at: '2026-11-30T09:00:00Z', values: {}, alerts: [], items: STATE.items }));
+  assert.deepEqual(Object.keys((await readStore(root))?.items ?? {}), ['plan-1']);
+  writeFileSync(file, '{"items": {}}');
+  assert.equal(await readStore(root), null, 'not the writer\'s shape');
+  const other = tempDir(t, 'store-link');
+  mkdirSync(path.join(other, '.router'));
+  symlinkSync(path.join(root, '.router', 'app'), path.join(other, '.router', 'app'));
+  assert.equal(await readStore(other), null, '.router/app is a link');
+});
+
+// W2 review round 1 (app.ts:65): ps and lsof are asked asynchronously; the finder awaits both.
+test('review round 1: the outside finder takes an asynchronous ps and lsof', async () => {
+  const ps = async () => '  7 Tue Nov  3 12:00:00 2026 claude -n x\n  8 Tue Nov  3 12:00:00 2026 claude -n y\n';
+  const found = await findOutside('/c', [], ps, async (p) => (p === 7 ? '/c/sub' : '/elsewhere'));
+  assert.deepEqual(found, [{ pid: 7, started: 'Tue Nov 3 12:00:00 2026', command: 'claude -n x' }]);
+});
+
+// W2 review round 1 (app.ts:104): a host that lives but does not answer (lost) is client.ts's to end: TERM,
+// then the wait polls its pid by signal 0 (client.ts:173).
+test('review round 1: stopRouter ends a lost host by TERM and sees it gone', async (t) => {
+  const folder = tempDir(t, 'lost');
+  const host = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  t.after(() => host.kill('SIGKILL'));
+  const pid = host.pid as number;
+  const startOf = (p: number) => (pidAlive(p) ? 'S' : null);
+  // A port nothing listens on: the stop request is refused, so the host is lost.
+  const free = net.createServer();
+  await new Promise<void>((r) => free.listen(0, '127.0.0.1', r));
+  const port = (free.address() as net.AddressInfo).port;
+  await new Promise((r) => free.close(r));
+  writeRunFile(path.join(folder, 'run.json'), { pid, started: 'S', claudePid: 0, claudeStarted: '', session: null, checkout: folder, claudePath: '/x/claude', endpoint: { port }, at: '2026-11-30T09:00:00Z' });
+  const exited = new Promise((r) => host.on('exit', (_c, sig) => r(sig)));
+  assert.deepEqual(await stopRouter(folder, 3000, startOf), { ok: true });
+  assert.equal(await exited, 'SIGTERM');
+});

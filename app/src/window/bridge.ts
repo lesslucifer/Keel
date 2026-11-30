@@ -36,6 +36,10 @@ export interface Args {
   'terminal.project': { project: string };
   'terminal.handoff': { project: string };
   'link.open': { link: string };
+  'router.status': { project: string };
+  'router.start': { project: string };
+  'router.stop': { project: string };
+  'router.stop-outside': { project: string };
   'live.act': { item: string; action: string; choice?: string; text?: string };
   'live.link': { item: string; index: string };
 }

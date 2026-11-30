@@ -39,7 +39,7 @@ areas:
     file: app.yaml
     scope: >-
       the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); one work unit
-      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3)
+      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the project's router started, found again and stopped from the app (UC-APP-7, E-APPLIVE.W2); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3)
   - area: UC-DSH
     file: dsh.yaml
     scope: >-
@@ -130,6 +130,9 @@ use-cases:
   - id: UC-ROUTE-10
     title: "a worker that meets a sandbox refusal asks the owner, through the router"
     file: router.yaml
+  - id: UC-ROUTE-11
+    title: "a router started by the app works for the app only and marks each action's level"
+    file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"
     file: app.yaml
@@ -145,6 +148,8 @@ use-cases:
   - id: UC-APP-5
     title: "your rule-file commit and your push from the app"
     file: app.yaml
+  - id: UC-APP-7
+    title: "you start the project's router from the app, find it again after a quit, and stop it"
   - id: UC-APP-8
     title: "the router's items on one screen, each button by its care level"
     file: app.yaml

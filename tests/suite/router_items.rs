@@ -741,3 +741,35 @@ fn the_contract_page_examples_pass_the_script_and_its_lists_are_item_v1s() {
     }
     assert!(local.contains(r#"href="app-contract.html#screen""#), "docs/local-app.html's screen 2 does not link the Items screen");
 }
+
+/// E-APPLIVE.W2: every app-mode recipe's example item in keel-router's commands.md (a block marked
+/// `<!-- app-mode-example -->`) is put by the real script, exit 0, once its placeholders take a real
+/// folder and tip; the examples cover each level, and every folder in them is a placeholder (UC-ROUTE-11:
+/// an item's folders are real ones, never an example's value).
+#[test]
+fn every_app_mode_recipes_example_item_passes_the_real_script() {
+    let doc = std::fs::read_to_string(root().join("skills/keel-router/references/commands.md")).unwrap();
+    let re = regex::Regex::new(r"(?s)<!-- app-mode-example -->\n```json\n(.*?)\n```").unwrap();
+    let s = started();
+    let f = s.folders();
+    let mut n = 0;
+    let mut levels: Vec<String> = Vec::new();
+    for c in re.captures_iter(&doc) {
+        let raw: serde_json::Value = serde_json::from_str(&c[1]).unwrap_or_else(|e| panic!("an app-mode example is not JSON: {e}"));
+        for a in raw["actions"].as_array().unwrap() {
+            if let Some(folder) = a["folder"].as_str() {
+                assert!(folder.starts_with('<') && folder.ends_with('>'), "example {} names a real folder {folder}", raw["id"]);
+            }
+            levels.push(a["level"].as_str().unwrap().to_string());
+        }
+        let text = c[1].replace("<main checkout>", &f[0]).replace("<worktree>", &f[1]).replace("<40-hex tip>", TIP);
+        let item: serde_json::Value = serde_json::from_str(&text).unwrap();
+        s.put(&item);
+        n += 1;
+    }
+    assert!(n >= 8, "commands.md holds {n} app-mode examples, not one per recipe");
+    for l in ["predefined", "needs-review"] {
+        assert!(levels.iter().any(|x| x == l), "no app-mode example shows {l}");
+    }
+    assert_eq!(s.ids().len(), n, "each example is its own item");
+}

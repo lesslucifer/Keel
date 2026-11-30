@@ -25,7 +25,7 @@ import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
 import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
-import { act, noRouter, openLink as openLiveLink, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { act, routerAnswer, openLink as openLiveLink, readWorktrees, type ActParts, type Review } from './live/act.ts';
 import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
@@ -34,6 +34,9 @@ import { readUnit, writeBranchChanges, writeChanges, type UnitParts } from './un
 import { SentMarks } from './items/sent.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
+import { loadSettings } from './settings.ts';
+import { toolState } from './tools.ts';
+import { RouterApp } from './router/app.ts';
 import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts';
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
@@ -451,6 +454,21 @@ async function start(): Promise<void> {
       openUrl: async (url) => (sink === null ? shell.openExternal(url) : sink(url)),
     };
   };
+  // E-APPLIVE.W2: the app's router. Its host is this binary run as node on the built router-host.cjs,
+  // detached, so it outlives Keel; claude is the one Keel uses (set in Keel or found on the PATH).
+  const router = new RouterApp({
+    appDir,
+    claude: async () => {
+      const settings = (await loadSettings(appDir)).value;
+      const projects = (await loadProjects(appDir)).value.projects;
+      const c = await toolState('claude', settings, loginPath.entries, projects.map((p) => p.path));
+      return c.path !== null && c.problem === null ? c.path : { why: c.problem ?? 'claude was not found: choose it in the settings' };
+    },
+    env: () => shellEnv(process.env, loginPath.entries),
+    hostCommand: [process.execPath, path.join(__dirname, 'router-host.cjs')],
+    hostEnv: { ELECTRON_RUN_AS_NODE: '1' },
+    confirm: async (message, detail) => (await chooseOne(message.replace(/\?$/, ''), plain(`${message}\n\n${detail}`, 1000), ['Stop'])) === 0,
+  });
   // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
   const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }) => {
     const u = await unitParts(view);
@@ -458,7 +476,7 @@ async function start(): Promise<void> {
     const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
     return runs.start(kind, item, view, typed, runParts);
   };
-  // E-APPLIVE.W3: what a press on a router item needs; the answer function is the refusing default until W2's join.
+  // E-APPLIVE.W3: what a press on a router item needs; the answer goes to the app's router (W2), refused while none runs.
   const actParts: ActParts = {
     view: () => reader.view(),
     main: async (view) => {
@@ -473,7 +491,10 @@ async function start(): Promise<void> {
     run: runCommand,
     terminal: (folder, line) => terminals.open(folder, line),
     review: confirmReview,
-    answer: noRouter,
+    answer: routerAnswer(async () => {
+      const u = await unitParts(reader.view());
+      return typeof u === 'string' ? { why: u } : u.project.path;
+    }, (checkout, a) => router.answer(checkout, a)),
     open: async (target, view) => {
       const u = await unitParts(view);
       if (typeof u === 'string') return { done: false, why: u };
@@ -487,6 +508,7 @@ async function start(): Promise<void> {
     log,
   };
   const handlers = makeHandlers({
+    router,
     appDir,
     version: app.getVersion(),
     build: BUILD,

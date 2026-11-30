@@ -14,6 +14,11 @@ def deny($why): {hookSpecificOutput: {hookEventName: "PreToolUse", permissionDec
 # a subagent runs under its own agent_type, outside this guard, with full tools.
 def tools: ["Read", "Grep", "Glob", "Write", "Bash", "Skill", "ToolSearch", "TodoWrite", "AskUserQuestion", "SendMessage", "ListAgents"];
 
+# A router the app started (E-APPLIVE.W2, UC-ROUTE-11) has KEEL_ROUTER_MODE=app in its environment, which
+# this hook inherits: it reaches the owner only through items, so AskUserQuestion (no one answers a headless
+# prompt) and the Telegram sender are denied; every other rule is the same.
+def app_mode: ($ENV.KEEL_ROUTER_MODE // "") == "app";
+
 # Skills that run inline; a skill that forks a subagent would escape the guard like Agent.
 def skills: ["keel-router", "project-router", "keel-workflow", "keel-plan", "keel-distill"];
 
@@ -61,6 +66,8 @@ if $ARGS.named.watchdog_to != null then
       permissionDecisionReason: "watchdog guard: only CronCreate of the */5 tick and a SendMessage to \($to) are allowed"}} end
 elif .agent_type != "router" then empty
 elif (.tool_name | IN(tools[]) | not) then deny("tool \(.tool_name) is not one of the router's tools (\(tools | join(", ")))")
+elif app_mode and .tool_name == "AskUserQuestion" then deny("app mode: AskUserQuestion reaches no one; put an item with scripts/router-app.sh item put (keel-router 'App mode')")
+elif app_mode and .tool_name == "Bash" and ((.tool_input.command // "") | test("notify-owner")) then deny("app mode: no Telegram; put an item with scripts/router-app.sh item put (keel-router 'App mode')")
 elif .tool_name == "Bash" then
   (.tool_input.command // "") as $c
   # length first: it bounds the regex work below (an unbounded trim once ran past the hook timeout)
