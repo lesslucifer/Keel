@@ -11,14 +11,16 @@ requirement: >-
   item/v1 (an action at one of three levels: predefined from a fixed list of eight kinds, normal or needs review),
   and removes it with item del <id>; start keeps the items; the router guard admits exactly that Write path and those
   two plain shapes; a contract page, docs/app-contract.html, shows every element between the router and the app with
-  drawn examples, and a test runs each example through the real script.
+  drawn examples, and a test runs each example through the real script; start marks the store as catching up, and
+  the router clears the mark with sync end once it has reviewed every item (sync begin sets it again).
 maps-to: >-
   E-APPLIVE.W1 in the epic plan (docs/work/2026-11-30-e-applive-plan.yaml, approved by the owner 2026-11-30, every
   open question on its default); the owner's ruling of 2026-11-30, point 2 (the router controls the workflow; the app
   has generic places) and his comment on the three action levels; UC-ROUTE-8 amended (the item store and its
   writer) and UC-ROUTE-6 amended (the guard admits the draft path and the two shapes); the owner's htmldoc comments
   of 2026-11-30 on this plan (details.owner-comments-2026-11-30): the restart and reconnect answer, and the contract
-  page as W1's output.
+  page as W1's output; the comment of 05:55 (the store's place and form, and a loading state while a restarted router
+  catches up).
 expected: >-
   keel check green. A valid item of each level, put by the real script, is in state.json's items map exactly as
   checked, with one numbered log line; every broken field, a missing or unknown level, a predefined kind not on the
@@ -29,7 +31,7 @@ expected: >-
   and alerts as before (it skips them); a fresh read of state.json alone (the app's cold start) gives every live item
   after any mix of puts, dels and starts; docs/app-contract.html draws every element of the update log and of
   item/v1, its field table names exactly the keys item/v1 takes, and every example item on it is taken by the real
-  script.
+  script; after start state.json carries sync {since} until sync end clears it, and the guard admits sync begin|end.
 test-plan:
   unit: >-
     none: W1 is shell and jq; the script is tested as a process through the suites below, as E-APPLIST.W1's
@@ -54,14 +56,18 @@ test-plan:
     leaf writes {op: item-del, id} and drops it; del of an absent id writes its line; (6) the 101st distinct item
     refused, a re-put of an existing id replaces it; (7) start keeps every item with n 1; set, del, stage, alert and
     the 2,000-line restart keep them, and after any mix of puts, dels and starts state.json alone holds exactly the
-    live items (the cold start: no line is needed to rebuild them); (8) the draft rewritten after put changes nothing in the store; (9) put from a
+    live items (the cold start: no line is needed to rebuild them); (7b) start writes sync {since: <its at>} into the
+    state; sync end writes {op: sync, value: end} and removes it; sync begin writes {op: sync, value: begin} and sets
+    it again with a new since; sync end with no mark still writes its line; every other verb keeps the mark; (8) the draft rewritten after put changes nothing in the store; (9) put from a
     worktree copy of the script writes the main checkout's store. tests/suite/router/guard.rs: the Write path
     admitted and its near misses denied (state.json, log.jsonl, items/.x.json, items/A.json, items/a.json.tmp,
     items/a/b.json, items/../state.json, a 42-character id, another checkout's items folder); item put|del <id> in
     plain words admitted and quoted, separated, redirected, prefixed or extra-word forms denied; the shared-words test
     extended so the guard and the script give the same verdict on every id probe of item put and item del; the
     settings' router-app.sh allow lines are exactly the five verbs, each one the guard admits; the deny message names
-    the new shapes. tests/suite/router/rule_text.rs: UC-ROUTE-6 names the item shapes and the draft path. The
+    the new shapes; sync begin|end admitted in plain words, its near misses denied, an allow line Bash(scripts/
+    router-app.sh sync *) the guard admits, and the shared-words test probing sync's word too.
+    tests/suite/router/rule_text.rs: UC-ROUTE-6 names the item and sync shapes and the draft path. The
     contract page (router_items.rs): every <pre data-example> block on docs/app-contract.html is written as a draft
     and put by the real script (exit 0); the page's item/v1 field table (rows with data-field) names exactly the keys
     the test's mutation sweep knows, and its kind and tone lists equal the script's; docs/local-app.html links it.
@@ -78,6 +84,39 @@ details:
       section: know
       verbatim: "The output should be a visualized doc that I can check the contract of each item / elements / anything between the app and the router"
       answer: details.contract-page
+    - id: 6b0d0fc29f34851f0dfb3282
+      section: restart
+      quote: "The router restarts: the items stay. It reads the record to see what it published, checks each item against git, and fixes or removes the stale ones."
+      verbatim: "Where do we store the record on disk ? can it be an sqlite - or just a json / yaml file is good enough ? A router restarts need to reviews everything and update the whole state (if needed) as there can be many changes in the middle while it stops. We need a loading state or something as it may takes a long time"
+      answer: details.storage and details.sync
+  storage:
+    where: >-
+      <main checkout>/.router/app/state.json beside log.jsonl, mode 0600 in a 0700 folder, untracked (.gitignore line 1:
+      .router/); the drafts in .router/app/items/. Read 2026-11-30 in the live main checkout (sizes only): state.json
+      5,583 bytes, log.jsonl 23,832 bytes.
+    why-json: >-
+      JSON is enough: at the limits the state is under 1 MiB; there is one writer, under one lock, and every change
+      replaces the whole file by a rename, so a reader never meets a half-written one (router-app.sh header); the
+      app reads it with JSON.parse and no dependency (reader/log.ts), the script with jq. SQLite would need a native
+      module in the Electron app (app/package.json has none), its own locking and journal next to the lock the
+      script already holds, and a rewrite of E-APPLIST's tested writer and reader (DEC-78) - for a file a reader
+      takes in one read. Revisit if items outgrow the caps (a later epic).
+    yaml: "No: jq and the app's reader speak JSON; YAML would add a parser to both."
+  sync:
+    contract: >-
+      state.json gains sync: {since: <at>} while the router catches up, absent otherwise. start sets it (a new run is
+      always catching up); scripts/router-app.sh sync end removes it and logs {run, n, at, op: sync, value: end};
+      sync begin sets it again with a new since and logs value begin (a long pause, a lost worker: the router may
+      re-review without a restart). Old readers skip the op.
+    router: >-
+      after start, the router reviews every item it published against git (tips, merges, notes), the worktrees, the
+      inbox's reports and the live sessions; re-puts or dels each; then runs sync end. Each put is one line, so the
+      app sees items change one by one while the banner stays. The review recipe is W2's rule text.
+    app: >-
+      W3 draws a loading banner ("Router catching up since <time>") and a checking mark on each item while sync is
+      set; normal and needs-review actions wait until it clears; predefined actions stay, as their values are re-read
+      from git at the press; links open. A mark that never clears (a router that died mid-review) shows with the
+      router's silence line (reader/log.ts SILENCE_MS).
   restart:
     persists: >-
       Everything the router tells the app is on disk in <main checkout>/.router/app/state.json, replaced only by a
@@ -92,7 +131,8 @@ details:
     router-restart: >-
       A router that restarts (a new session, its context gone) Reads state.json (Read is open to it; the file guard
       denies only credential stores) to see the items it published, checks each against git (a merged unit, a moved
-      tip) and re-puts or dels the stale ones. W1 gives the kept store; the reconcile step is a recipe in W2's rule
+      tip) and re-puts or dels the stale ones, under the catch-up mark start sets, then runs sync end (details.sync).
+      W1 gives the kept store and the mark; the reconcile step is a recipe in W2's rule
       text (the epic's W2 summary: one recipe per workflow step).
     app-state: >-
       The app keeps no project state the router needs: a press's result lands in git (a sign-off note, a merge, a
@@ -104,7 +144,7 @@ details:
       the owner's keel mr commit; docs/local-app.html 'Two sources' links it and says items survive a router start.
     holds: >-
       (1) a diagram of the path: router -> draft -> item put -> state.json and log.jsonl -> app, with the restart and
-      reconnect paths; (2) the update log's elements as they stand (ops, keys, the line, the state, the alerts) and
+      reconnect paths; (2) the update log's elements as they stand (ops, keys, the line, the state, the alerts, the sync mark) and
       item/v1's, one table row each: type, limits, who writes it, who reads it, what the app does with it; (3) one
       example item per action level and per predefined kind, drawn as a card (styled with the htmldoc tokens) beside
       its JSON in a <pre data-example> block; (4) the guard's shapes for the router; (5) a short 'later parts' list
@@ -163,7 +203,7 @@ details:
       action runs only on the owner's press (DEC-87, DEC-86); the level only decides how many presses and what he
       sees first. The epic's floor (open question 3) is the app's, in W3.
   writer:
-    verbs: "item put <id> | item del <id>; the words checked by jq alone, as the existing verbs"
+    verbs: "item put <id> | item del <id> | sync begin | sync end; the words checked by jq alone, as the existing verbs"
     put-order: >-
       words, then the draft (no symlink on .router, app, items or the file; a regular file with one link; at most
       8,192 bytes, read once into the script and checked from that copy), then git worktree list for the folders,
@@ -181,8 +221,8 @@ details:
       router-guard.jq's Write branch admits <cwd>/.router/app/items/<rest> where rest matches
       ^[a-z0-9][a-z0-9-]{0,40}\.json$ (built as the briefs rule: ltrimstr, then a whole-name test, so no / or ..);
       the deny reason names the path.
-    bash: "app_shapes gains item (put|del) [a-z0-9][a-z0-9-]{0,40}; the Bash deny message lists it"
-    settings: "two allow lines, Bash(scripts/router-app.sh item put *) and Bash(scripts/router-app.sh item del *)"
+    bash: "app_shapes gains item (put|del) [a-z0-9][a-z0-9-]{0,40} and sync (begin|end); the Bash deny message lists them"
+    settings: "three allow lines, Bash(scripts/router-app.sh item put *), Bash(scripts/router-app.sh item del *) and Bash(scripts/router-app.sh sync *)"
     unchanged: "every other router power; Edit stays off the router's tools; the file guard (Read, Grep, Glob) is untouched"
   files:
     rule-bearing: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, docs/app-contract.html, docs/local-app.html]
@@ -227,3 +267,6 @@ details:
     - "Del of an absent id? Writes its line, as del <key> does: a retried del is harmless."
     - "Where does the contract live? Its own T1 page, docs/app-contract.html, linked from docs/local-app.html: W2 and W3 add to it, and local-app.html stays the app's design."
     - "Who rebuilds the state after a restart? Nobody: it is on disk; the app reads it once, the router reads it and reconciles against git (details.restart)."
+    - "A database or a JSON file? A JSON file in .router/app/: under 1 MiB, one writer, replaced whole by a rename; SQLite adds a native module to the app and a second lock (details.storage)."
+    - "Which actions wait while the router catches up? Normal and needs-review ones; predefined ones stay (rebuilt from git at the press) and links open (details.sync)."
+    - "Who ends the catch-up? The router, with sync end once every item is reviewed; start always begins one (details.sync)."
