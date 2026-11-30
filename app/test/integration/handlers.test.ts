@@ -11,6 +11,11 @@ import { loadSettings } from '../../src/main/settings.ts';
 import type { AlertOutcome, Item, LoginPathState, Tool, View } from '../../src/shared/contract.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
 import { tempDir, program, realGit, sh, snapshot, mk, recorder, bounded, within, HANG } from '../support/fs.ts';
+import { noRouter, fakeClaude, fakeRecord, onPath, routerApp } from '../support/router.ts';
+import { RouterApp } from '../../src/main/router/app.ts';
+import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
+import { fileURLToPath } from 'node:url';
+import { execFileSync, spawn } from 'node:child_process';
 
 const GIT = realGit();
 const PAGE = 'app://keel/index.html';
@@ -35,6 +40,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as string[], terminals: [] as string[], links: [] as string[] };
   const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
+    router: noRouter,
     appDir: path.join(dir, 'app-folder'),
     version: '0.1.0',
     build: 'wu/E-X/w1 @ 0123abcd',
@@ -492,4 +498,78 @@ test('E-APPSIGN.W4: terminal.open opens only for an item the view lists now; ter
   assert.deepEqual(await w.call('link.open', { link: 'x'.repeat(2049) }), { ok: false, refused: 'bad-slot:link' });
   assert.deepEqual(w.seen.terminals.length, 3);
   assert.deepEqual(w.seen.links, ['https://example.com/a']);
+});
+
+
+/** E-APPLIVE.W2 (plan case 10): the five router requests through the dispatcher, with the real host and the fake claude over loopback TCP (a worker's sandbox refuses ps and a unix socket bind: a start time is read from the pid's life, ps from a listing the test writes). */
+test('router.status, start, answer, stop and stop-outside: Start refused while one runs or one runs outside the app; Stop and the outside Stop only after a confirm; an answer only to a running router', async (t) => {
+  const w = world(t);
+  const project = keelRepo(path.join(w.dir, 'proj'));
+  mkdirSync(path.join(project, 'scripts'), { recursive: true });
+  writeFileSync(path.join(project, 'scripts', 'router-app.sh'), readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'scripts', 'router-app.sh')));
+  execFileSync('chmod', ['755', path.join(project, 'scripts', 'router-app.sh')]);
+  routerApp(project, 'start', 'router-test');
+  w.answers.folder = project;
+  await w.call('projects.add');
+  const id = ((await w.call('state.get')) as { ok: true; value: { projects: Array<{ id: string }> } }).value.projects[0]?.id as string;
+  const claude = fakeClaude(mk(path.join(w.dir, 'fake-bin')));
+  const record = path.join(w.dir, 'record.jsonl');
+  const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
+  let outsidePid = 0;
+  const outside = (): string => (outsidePid > 0 && pidAlive(outsidePid) ? `${outsidePid} Mon Nov 30 12:00:00 2026 claude /x/fake-claude.ts` : '');
+  const asked: string[] = [];
+  let yes = false;
+  w.parts.router = new RouterApp({
+    appDir: w.parts.appDir,
+    claude: async () => claude,
+    env: () => ({ PATH: [path.dirname(GIT), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.dir, LANG: 'C', FAKE_CLAUDE_RECORD: record }),
+    hostCommand: [process.execPath, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts')],
+    confirm: async (message) => {
+      asked.push(message);
+      return yes;
+    },
+    listen: 'tcp', startOf, ps: outside, cwdOf: () => project, stopWaitMs: 400, killWaitMs: 300,
+  });
+  t.after(async () => {
+    yes = true;
+    await w.call('router.stop', { project: id });
+  });
+  const status = async () => ((await w.call('router.status', { project: id })) as { ok: true; value: { state: string; outside: unknown[]; code?: number } }).value;
+  assert.equal((await status()).state, 'not-running');
+  assert.deepEqual(await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { ok: true, value: { done: false, why: 'The router is not running: start it to answer.' } });
+  assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: true } });
+  assert.equal((await status()).state, 'running');
+  assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: false, why: 'a router is already running for this project' } });
+  // An answer: refused for an item the store does not hold; one user line for a choice it offers.
+  assert.equal(((await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' })) as { ok: true; value: { done: boolean } }).value.done, false);
+  mkdirSync(path.join(project, '.router', 'app', 'items'), { recursive: true });
+  writeFileSync(path.join(project, '.router', 'app', 'items', 'probe-1.json'), JSON.stringify({ schema: 'item/v1', id: 'probe-1', title: 'p', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go?', choices: ['yes', 'no'], typed: true }], 'needs-you': true }));
+  routerApp(project, 'item', 'put', 'probe-1');
+  assert.deepEqual(await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('router.answer', { project: id, item: 'probe-1', action: 'answer', kind: 'text', value: 'later, after W3' }), { ok: true, value: { done: true } });
+  const lines = (): string[] => fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  for (let i = 0; i < 100 && lines().length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(lines().map((l) => (JSON.parse(l) as { message: { content: string } }).message.content), ['Owner (app): probe-1 answer: yes', 'Owner (app): probe-1 answer: later, after W3']);
+  // Stop asks first: a No leaves it running.
+  assert.deepEqual(await w.call('router.stop', { project: id }), { ok: true, value: { done: false, why: 'cancelled' } });
+  assert.equal((await status()).state, 'running');
+  yes = true;
+  assert.deepEqual(await w.call('router.stop', { project: id }), { ok: true, value: { done: true } });
+  const stopped = await status();
+  assert.deepEqual([stopped.state, stopped.code], ['stopped', 0]);
+  // A router started outside the app (a live process the test's ps lists in the checkout): Start refused, its Stop after a confirm.
+  const other = spawn(claude, [], { cwd: project, env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => other.kill('SIGKILL'));
+  for (let i = 0; i < 100 && !pidAlive(other.pid as number); i++) await new Promise((r) => setTimeout(r, 20));
+  outsidePid = other.pid as number;
+  assert.deepEqual((await status()).outside, [{ pid: other.pid, started: 'Mon Nov 30 12:00:00 2026' }]);
+  assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: false, why: 'a router started outside the app is running: stop it first' } });
+  yes = false;
+  assert.deepEqual(await w.call('router.stop-outside', { project: id }), { ok: true, value: { done: false, why: 'not confirmed' } });
+  assert.ok(pidAlive(other.pid as number));
+  yes = true;
+  const ended = new Promise((r) => other.on('exit', r));
+  assert.deepEqual(await w.call('router.stop-outside', { project: id }), { ok: true, value: { done: true } });
+  await ended;
+  assert.deepEqual(asked, ['Stop the router?', 'Stop the router?', 'Stop the router started outside the app?', 'Stop the router started outside the app?']);
 });

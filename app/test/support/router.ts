@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir, realGit, sh, mk } from './fs.ts';
+import type { RouterParts } from '../../src/main/handlers.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SCRIPT = path.join(REPO, 'scripts', 'router-app.sh');
@@ -60,3 +61,12 @@ export function fakeRecord(file: string): Array<Record<string, unknown>> {
   if (!existsSync(file)) return [];
   return readFileSync(file, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as Record<string, unknown>);
 }
+
+/** E-APPLIVE.W2: router parts for a handlers test that runs no router. */
+export const noRouter: RouterParts = {
+  status: async () => ({ state: 'not-running', outside: [] }),
+  start: async () => ({ done: false, why: 'no router in this test' }),
+  stop: async () => ({ done: false, why: 'no router in this test' }),
+  stopOutside: async () => ({ done: false, why: 'no router in this test' }),
+  answer: async () => ({ done: false, why: 'no router in this test' }),
+};

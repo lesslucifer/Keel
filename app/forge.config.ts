@@ -52,6 +52,8 @@ const config: ForgeConfig = {
     new VitePlugin({
       build: [
         { entry: { main: 'src/main/index.ts' }, config: 'vite.main.config.ts', target: 'main' },
+        // E-APPLIVE.W2: the router's host, run detached by the app as node (ELECTRON_RUN_AS_NODE) on router-host.cjs.
+        { entry: { 'router-host': 'src/main/router/host-main.ts' }, config: 'vite.main.config.ts', target: 'main' },
         { entry: { preload: 'src/preload/index.ts' }, config: 'vite.preload.config.ts', target: 'preload' },
         // E-APPSIGN.W4: the terminal window's own preload and page.
         { entry: { terminal_preload: 'src/preload/terminal.ts' }, config: 'vite.preload.config.ts', target: 'preload' },

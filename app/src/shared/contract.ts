@@ -33,10 +33,11 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
 /**
  * An argument slot: one of a fixed list of values, a project id, an item id, a text the owner typed into an
  * empty box (E-APPSIGN.W3: a commit message, a waiver's reason), or the 12 hex digits of a code keel showed
- * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog. No slot
+ * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog, or
+ * (E-APPLIVE.W2) a router item's or action's id (router-app.sh's grammar, shared/names.ts NAME). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' };
+export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'router-id' };
 
 /** The most characters a typed slot takes (the other slots: SLOT_CAP). */
 export const TYPED_SLOT_CAP = 500;
@@ -51,11 +52,13 @@ const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['ye
 const TYPED_SLOT: Slot = Object.freeze({ kind: 'typed' });
 const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
 const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
+const ROUTER_ID_SLOT: Slot = Object.freeze({ kind: 'router-id' });
+const ANSWER_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['choice', 'text']) });
 
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'router.answer';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -107,6 +110,16 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
+  // E-APPLIVE.W2, the app's router (screen 6's Router card): its state (the run file read, the host asked,
+  // routers started outside the app listed), Start (refused while any router runs), Stop and Stop the
+  // outside router (each after a confirm in the main part), and the owner's answer to an item's answer
+  // action: its item and action ids, a choice or a typed text. The host checks the answer again against
+  // the store and builds the one line the router reads.
+  'router.status': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.start': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.stop-outside': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.answer': frozenTable<Slot>({ project: PROJECT_SLOT, item: ROUTER_ID_SLOT, action: ROUTER_ID_SLOT, kind: ANSWER_KIND_SLOT, value: TYPED_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -350,6 +363,11 @@ export interface Replies {
   'terminal.project': Change;
   'terminal.handoff': Change;
   'link.open': Change;
+  'router.status': RouterInfo;
+  'router.start': Change;
+  'router.stop': Change;
+  'router.stop-outside': Change;
+  'router.answer': Change;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----
@@ -452,3 +470,18 @@ export interface Unit {
 
 /** unit.get's answer: the unit, or why not (an unknown or moved item, git unread). */
 export type UnitAnswer = { found: true; unit: Unit } | { found: false; why: string };
+
+// ---- The app's router (E-APPLIVE.W2) ----
+
+/** A router started outside the app: its pid and start time as ps printed them. */
+export interface OutsideRouter {
+  pid: number;
+  started: string;
+}
+
+/** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
+export type RouterInfo =
+  | { state: 'not-running'; outside: OutsideRouter[] }
+  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[] }
+  | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[] };

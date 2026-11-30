@@ -120,3 +120,22 @@ test('the outside finder: claude processes in the checkout or below, the app\'s 
   assert.equal(parseLsofCwd('p101\nfcwd\nn/Users/o/proj\n'), '/Users/o/proj');
   assert.equal(parseLsofCwd(''), null);
 });
+
+test('the Router card\'s states: words, badge and buttons; a router outside the app comes first and blocks Start', async () => {
+  const { routerCard } = await import('../../src/shared/router.ts');
+  const out = [{ pid: 7, started: 'Mon Nov 30 08:00:00 2026' }];
+  assert.deepEqual(routerCard(null, false), { badge: 'Not read', tone: 'set', line: 'Reading the router…', buttons: [] });
+  assert.deepEqual(routerCard({ state: 'not-running', outside: [] }, true).buttons, [], 'starting: no button');
+  assert.deepEqual(routerCard({ state: 'not-running', outside: [] }, false), { badge: 'Not running', tone: 'set', line: 'Not running.', buttons: ['start'] });
+  assert.deepEqual(routerCard({ state: 'running', since: '2026-11-30T09:05:00Z', session: null, outside: [] }, false).buttons, ['stop']);
+  assert.deepEqual(routerCard({ state: 'lost', since: '', why: 'x', outside: [] }, false).buttons, ['reconnect', 'stop']);
+  const stopped = routerCard({ state: 'stopped', at: '2026-11-30T10:00:00Z', code: null, signal: 'SIGKILL', outside: [] }, false);
+  assert.match(stopped.line, /^Stopped at \d\d:\d\d, ended by SIGKILL\.$/);
+  assert.deepEqual(stopped.buttons, ['start']);
+  for (const state of [{ state: 'not-running', outside: out }, { state: 'stopped', at: '', code: 0, signal: null, outside: out }] as const) {
+    const c = routerCard(state, false);
+    assert.deepEqual([c.badge, c.buttons], ['Outside the app', ['stop-outside']]);
+    assert.equal(c.line, 'A router started outside the app is running, since Mon Nov 30 08:00:00 2026, pid 7.');
+  }
+  assert.match(routerCard({ state: 'not-running', outside: [...out, { pid: 8, started: 'x' }] }, false).line, /\(and 1 more\)/);
+});

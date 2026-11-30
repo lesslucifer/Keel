@@ -8,6 +8,7 @@
 import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
 import { plain } from './text.ts';
 import { typedWhy } from '../shared/typed.ts';
+import { NAME } from '../shared/names.ts';
 
 export const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
@@ -40,6 +41,7 @@ export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
+  if (slot.kind === 'router-id') return NAME.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -179,7 +181,9 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
                 ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
                 : s.kind === 'code'
                   ? `code ${CODE_SOURCE}`
-                  : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
+                  : s.kind === 'router-id'
+                    ? `router-id ${NAME.source}`
+                    : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
     }
     requests[name] = desc;
   }

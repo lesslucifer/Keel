@@ -19,6 +19,7 @@ import { makeHandlers, type Parts } from '../../src/main/handlers.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
 import type { GitFacts, Item, RouterView } from '../../src/shared/contract.ts';
 import { realGit, sh, mk, snapshot, keel, copied } from '../support/fs.ts';
+import { noRouter } from '../support/router.ts';
 
 const GIT = realGit();
 const rev = (dir: string, ref: string) => sh(GIT, dir, ['rev-parse', ref]).trim();
@@ -182,6 +183,7 @@ test('through the bridge: an unknown item id is refused by the handlers and noth
     throw new Error('not used');
   };
   const parts: Parts = {
+    router: noRouter,
     appDir: w.appDir,
     version: '0.1.0',
     build: 'main @ 0123abcd',

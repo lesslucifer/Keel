@@ -36,6 +36,11 @@ export interface Args {
   'terminal.project': { project: string };
   'terminal.handoff': { project: string };
   'link.open': { link: string };
+  'router.status': { project: string };
+  'router.start': { project: string };
+  'router.stop': { project: string };
+  'router.stop-outside': { project: string };
+  'router.answer': { project: string; item: string; action: string; kind: 'choice' | 'text'; value: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */

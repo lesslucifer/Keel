@@ -12,6 +12,7 @@ import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
+import { NAME } from '../../shared/names.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
@@ -30,6 +31,7 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
+  if (slot.kind === 'router-id') return NAME.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -93,6 +95,12 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'terminal.project': () => notDone('fake: the browser mode has no terminal'),
     'terminal.handoff': () => notDone('fake: the browser mode has no terminal'),
     'link.open': () => notDone('fake: the browser mode opens no link'),
+    // E-APPLIVE.W2: the browser mode runs no router.
+    'router.status': () => ({ state: 'not-running', outside: [] }),
+    'router.start': () => notDone('fake: the browser mode runs no router'),
+    'router.stop': () => notDone('fake: the browser mode runs no router'),
+    'router.stop-outside': () => notDone('fake: the browser mode runs no router'),
+    'router.answer': () => notDone('The router is not running: start it to answer.'),
     'state.get': () => structuredClone(state),
     'projects.add': () => {
       if (state.projects.length > 0) return notDone('Keel holds one project; remove it first');

@@ -32,6 +32,9 @@ import { readUnit, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
+import { loadSettings } from './settings.ts';
+import { toolState } from './tools.ts';
+import { RouterApp } from './router/app.ts';
 import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts';
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
@@ -409,7 +412,23 @@ async function start(): Promise<void> {
       openUrl: async (url) => (sink === null ? shell.openExternal(url) : sink(url)),
     };
   };
+  // E-APPLIVE.W2: the app's router. Its host is this binary run as node on the built router-host.cjs,
+  // detached, so it outlives Keel; claude is the one Keel uses (set in Keel or found on the PATH).
+  const router = new RouterApp({
+    appDir,
+    claude: async () => {
+      const settings = (await loadSettings(appDir)).value;
+      const projects = (await loadProjects(appDir)).value.projects;
+      const c = await toolState('claude', settings, loginPath.entries, projects.map((p) => p.path));
+      return c.path !== null && c.problem === null ? c.path : { why: c.problem ?? 'claude was not found: choose it in the settings' };
+    },
+    env: () => shellEnv(process.env, loginPath.entries),
+    hostCommand: [process.execPath, path.join(__dirname, 'router-host.cjs')],
+    hostEnv: { ELECTRON_RUN_AS_NODE: '1' },
+    confirm: async (message, detail) => (await chooseOne(message.replace(/\?$/, ''), plain(`${message}\n\n${detail}`, 1000), ['Stop'])) === 0,
+  });
   const handlers = makeHandlers({
+    router,
     appDir,
     version: app.getVersion(),
     build: BUILD,

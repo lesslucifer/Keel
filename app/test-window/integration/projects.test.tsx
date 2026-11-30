@@ -21,8 +21,8 @@ function draw(handlers: Parameters<typeof makeStub>[0] = {}): Stub {
   return stub;
 }
 
-/** The asks screen 6 made: the frame's own waiting.get (W6, for the tab's count) left out. */
-const own = (stub: Stub) => stub.asks.filter((a) => a.name !== 'waiting.get');
+/** The asks screen 6 made: the frame's own waiting.get (W6, for the tab's count) and the Router card's router.status (E-APPLIVE.W2) left out. */
+const own = (stub: Stub) => stub.asks.filter((a) => a.name !== 'waiting.get' && a.name !== 'router.status');
 const names = (stub: Stub) => own(stub).map((a) => a.name);
 
 const ready = () => screen.findByRole('heading', { name: 'Project' });
@@ -286,4 +286,60 @@ test('W6: with no list read yet the project says so; with no project there is no
   draw({ 'state.get': () => ok(sampleState({ projects: [] })), 'waiting.get': () => ok(noProjectView()) });
   await ready();
   expect(screen.queryByRole('group', { name: 'The list' })).not.toBeInTheDocument();
+});
+
+
+// ---- E-APPLIVE.W2, the Router card ----
+
+const routerRow = () => screen.getByRole('group', { name: 'Router' });
+const INFO = {
+  notRunning: { state: 'not-running', outside: [] },
+  running: { state: 'running', since: '2026-11-30T09:05:00.000Z', session: 's1', outside: [] },
+  lost: { state: 'lost', since: '2026-11-30T09:05:00.000Z', why: 'ECONNREFUSED', outside: [] },
+  stopped: { state: 'stopped', at: '2026-11-30T10:00:00.000Z', code: 3, signal: null, outside: [] },
+  outside: { state: 'not-running', outside: [{ pid: 4242, started: 'Mon Nov 30 08:00:00 2026' }] },
+} as const;
+
+test('the Router card draws each state with its words and buttons; Start router is the one solid pill and off while one runs', async () => {
+  const words = async (info: unknown) => {
+    cleanup();
+    draw({ 'router.status': () => ok(info) });
+    await ready();
+    await waitFor(() => expect(within(routerRow()).queryByText('Reading the router…')).toBeNull());
+    return { text: routerRow().textContent ?? '', buttons: within(routerRow()).queryAllByRole('button').map((b) => b.textContent) };
+  };
+  expect(await words(INFO.notRunning)).toMatchObject({ buttons: ['Start router'] });
+  expect((await words(INFO.notRunning)).text).toContain('Not running.');
+  const running = await words(INFO.running);
+  expect(running.text).toMatch(/Running since \d\d:\d\d\./);
+  expect(running.buttons).toEqual(['Stop router…']);
+  const lost = await words(INFO.lost);
+  expect(lost.text).toContain('Lost: the router is running but the app cannot reach it.');
+  expect(lost.buttons).toEqual(['Reconnect', 'Stop router…']);
+  const stopped = await words(INFO.stopped);
+  expect(stopped.text).toMatch(/Stopped at \d\d:\d\d, exit 3\./);
+  expect(stopped.buttons).toEqual(['Start router']);
+  const outside = await words(INFO.outside);
+  expect(outside.text).toContain('A router started outside the app is running, since Mon Nov 30 08:00:00 2026, pid 4242.');
+  expect(outside.buttons).toEqual(['Stop the outside router…']);
+});
+
+test('the Router card\'s buttons send their requests with the project only; Start shows Starting while it runs, then the card is read again', async () => {
+  const gate = deferred<Answer>();
+  let info: unknown = INFO.notRunning;
+  const stub = draw({ 'router.status': () => ok(info), 'router.start': () => gate.promise, 'router.stop': () => ok({ done: false, why: 'cancelled' }) });
+  await ready();
+  const start = await within(routerRow()).findByRole('button', { name: 'Start router' });
+  await userEvent.click(start);
+  expect(await within(routerRow()).findByText('Starting the router…')).toBeInTheDocument();
+  const reads = stub.asks.filter((a) => a.name === 'router.status').length;
+  info = INFO.running;
+  await act(async () => gate.resolve(ok({ done: true })));
+  expect(await within(routerRow()).findByText(/Running since/)).toBeInTheDocument();
+  expect(stub.asks.filter((a) => a.name === 'router.status').length).toBeGreaterThan(reads);
+  await userEvent.click(within(routerRow()).getByRole('button', { name: 'Stop router…' }));
+  expect(await screen.findByText('Not done: cancelled.')).toBeInTheDocument();
+  const sent = stub.asks.filter((a) => a.name.startsWith('router.') && a.name !== 'router.status');
+  const id = sampleState().projects[0]?.id;
+  expect(sent).toEqual([{ name: 'router.start', args: { project: id } }, { name: 'router.stop', args: { project: id } }]);
 });

@@ -5,11 +5,14 @@
 // control sends one request through useAction; while one runs every control is off. Every value is
 // React text, never markup. The look is mx3a (the owner's choice, 2026-11-22): white cards on
 // hairlines, one solid black pill at most per card, every other action an outline pill, states in
-// words on a badge whose colour only repeats them, problems in words in the problem colour.
+// words on a badge whose colour only repeats them, problems in words in the problem colour. E-APPLIVE.W2:
+// the Router card (RouterRow), the app's router with Start, Reconnect and Stop.
 
 import type { AppState, Tool, ToolState, View } from '../../shared/contract.ts';
 import { TOOL_NAMES } from '../../shared/contract.ts';
-import { sinceText, type ActionView } from '../hooks.ts';
+import { useState } from 'react';
+import { routerCard, type RouterButton } from '../../shared/router.ts';
+import { sinceText, useRouter, type ActionView } from '../hooks.ts';
 import { Badge, type Tone } from '../ui/Badge.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Path } from '../ui/Path.tsx';
@@ -69,6 +72,55 @@ function ListField({ waiting, onShowWaits }: { waiting: View | null; onShowWaits
   );
 }
 
+const ROUTER_BUTTON: Record<RouterButton, { words: string; request: 'router.start' | 'router.status' | 'router.stop' | 'router.stop-outside' }> = {
+  start: { words: 'Start router', request: 'router.start' },
+  reconnect: { words: 'Reconnect', request: 'router.status' },
+  stop: { words: 'Stop router…', request: 'router.stop' },
+  'stop-outside': { words: 'Stop the outside router…', request: 'router.stop-outside' },
+};
+
+/**
+ * E-APPLIVE.W2, the Router card: the app's router for the listed project, its state in words on a badge,
+ * and its buttons. Start router is the card's one solid pill, off while any router runs; Stop router and
+ * Stop the outside router ask in a dialog from the main part first; Reconnect asks the host again. On
+ * launch the card reads the router by itself, so a router Keel started before is found again.
+ */
+function RouterRow({ project, action }: { project: string; action: ActionView }) {
+  const { info, refresh } = useRouter(project);
+  const [starting, setStarting] = useState(false);
+  const card = routerCard(info, starting);
+  const press = async (b: RouterButton) => {
+    if (b === 'start') setStarting(true);
+    try {
+      await action.run({ name: ROUTER_BUTTON[b].request, args: { project } });
+    } finally {
+      if (b === 'start') setStarting(false);
+      refresh();
+    }
+  };
+  return (
+    <Row
+      label="Router"
+      actions={
+        card.buttons.length === 0 ? null : (
+          <>
+            {card.buttons.map((b) => (
+              <Button key={b} kind={b === 'start' ? 'primary' : 'plain'} disabled={action.busy} onClick={() => void press(b)}>
+                {ROUTER_BUTTON[b].words}
+              </Button>
+            ))}
+          </>
+        )
+      }
+    >
+      <div className="flex flex-wrap items-center gap-xs">
+        <Badge tone={card.tone}>{card.badge}</Badge>
+        <span className="text-ink">{card.line}</span>
+      </div>
+    </Row>
+  );
+}
+
 export function Projects({ state, action, error, waiting = null, onShowWaits = () => undefined }: { state: AppState; action: ActionView; error: string; waiting?: View | null; onShowWaits?: () => void }) {
   const { busy, run, note } = action;
   const project = state.projects[0];
@@ -99,6 +151,7 @@ export function Projects({ state, action, error, waiting = null, onShowWaits = (
           </Row>
         )}
         {project === undefined ? null : <ListField waiting={waiting} onShowWaits={onShowWaits} />}
+        {project === undefined ? null : <RouterRow project={project.id} action={action} />}
       </Section>
 
       <Section title="Tools">
