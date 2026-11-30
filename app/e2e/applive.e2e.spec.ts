@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
+import { screenOnFail } from './term-screen.ts';
 import { sinkLines } from './world.ts';
 import { UNIT } from './sign-world.ts';
 import { BROKEN_WHY } from './items-world.ts';
@@ -136,7 +137,9 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
     await step('2. An outside router: the card shows its pid; Start router is off; Stop the outside router names the pid; on Stop it is gone and Start is on', async () => {
       const outside = w.startOutside();
       const pid = outside.pid as number;
+      // A reload opens Waits on you, the window's first screen: the Router card is on Projects (the owner's run, 2026-12-01).
       await win().reload();
+      await projects();
       await expect(win().getByText(new RegExp(`^A router started outside the app is running, since .+, pid ${pid}\\.$`))).toBeVisible({ timeout: 30_000 });
       await expect(win().getByRole('button', { name: 'Start router' })).toHaveCount(0);
       const n = (await shown(main())).length;
@@ -244,7 +247,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await term.waitForTimeout(2_000);
       expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
       await term.keyboard.press('Enter');
-      await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
+      await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit));
       expect((await shown(main())).length).toBe(n);
       await term.close();
     });
@@ -268,7 +271,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await term.waitForTimeout(2_000);
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
       await term.keyboard.press('Enter');
-      await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
+      await screenOnFail(term, 'after Return', () => expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true));
       await term.close();
     });
 
