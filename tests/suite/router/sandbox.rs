@@ -97,7 +97,8 @@ fn launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree() {
     let allow = &settings["sandbox"]["filesystem"]["allowWrite"];
     assert!(allow.as_array().unwrap().iter().any(|v| v.as_str() == Some(hs)), "the pnpm home is not an allowWrite root: {allow}");
     let want = serde_json::json!({"PNPM_HOME": hs, "pnpm_config_store_dir": format!("{hs}/store"),
-        "pnpm_config_virtual_store_dir": format!("{hs}/vstore"), "pnpm_config_node_linker": "isolated"});
+        "pnpm_config_virtual_store_dir": format!("{hs}/vstore"), "pnpm_config_node_linker": "isolated",
+        "pnpm_config_verify_deps_before_run": "false"});
     assert_eq!(settings["env"], want, "the session's env object");
     // a resume rebuilds the same env object
     l.stop("b");
@@ -107,11 +108,11 @@ fn launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree() {
     let resumed: serde_json::Value = serde_json::from_str(&option(&bg_argv(&l.state, "b"), "--settings")).unwrap();
     assert_eq!(resumed["env"], want, "the resumed session's env object");
     l.stop("b");
-    // a worktree without an app gets no pnpm env at all
+    // a worktree without an app gets no pnpm home, only pnpm's pre-run install turned off (E-WEXCEPT.W1)
     let (ok, out) = l.run_env(&["spawn", "c", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"], &[("TMPDIR", t.path().to_str().unwrap())]);
     assert!(ok, "{out}");
     let plain: serde_json::Value = serde_json::from_str(&option(&worker_argv(&l.state, "c"), "--settings")).unwrap();
-    assert!(plain.get("env").is_none(), "a worktree without app got a pnpm env: {plain}");
+    assert_eq!(plain["env"], serde_json::json!({"pnpm_config_verify_deps_before_run": "false"}), "a worktree without app got a pnpm home: {plain}");
 }
 
 /// E-WSANDBOX close, review round 1 findings 1 and 3: one pnpm home per worktree, named from its path.

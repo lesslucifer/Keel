@@ -19,7 +19,11 @@ No questions mid-run: decide reversible choices with a stated recommendation, or
 - Never merge into a branch the owner or the router merges, push, tag, dispatch workflows, `gh secret set`, or read
   signing keys or tokens. Read-only `gh` is fine.
 - Never amend/rebase a gated branch; never hand-write or copy a gate note (`refs/notes/*`).
-- A permission denial or "Operation not permitted" is not routed around: report the exact command for the owner.
+- A permission denial or "Operation not permitted" is never routed around: stop and judge it. A right refusal (the
+  command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not
+  name): report the exact command for the owner to run. A wrong one (your own work in your own worktree, blocked for a
+  technical reason): report the exact command, the refusal text and a drafted exception entry (id, command, dir,
+  worktrees, box, why, risk) for the owner to approve. In doubt, it is a right refusal. The router only relays.
 - Stay on your worktree's branch: never switch, check out, stash, rebase, push, or touch git config, notes or hooks.
 - Your shell runs in a sandbox: give every network command a timeout (a host outside it makes the command wait).
 - <the project's machine-safety rules from its project-router skill: temp HOME, held ports, real data dirs>

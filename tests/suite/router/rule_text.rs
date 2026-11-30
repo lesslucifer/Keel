@@ -3,6 +3,17 @@ compiled!();
 
 use super::*;
 
+/// A markdown or html doc wraps its lines anywhere: a phrase is matched with every run of whitespace, in the doc
+/// and in the phrase, collapsed to one space, so a rewrap never reads as an omission.
+fn flat(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `doc` holds `phrase`, whitespace collapsed in both.
+fn has(doc: &str, phrase: &str) -> bool {
+    flat(doc).contains(&flat(phrase))
+}
+
 /// E-WSANDBOX.W9: the skills state the policy the launcher enforces - the project-router names Keel's
 /// keys and the role, the generic keel-router names the two hosts' mapping - and no skill still calls
 /// medium the worker default.
@@ -11,18 +22,18 @@ fn one_effort_policy_is_stated_in_the_skills_as_the_launcher_enforces_it() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     let project_router = read(".claude/skills/project-router/SKILL.md");
     for line in ["worker_efforts = [\"low\", \"high\"]", "worker_default_effort = \"low\"", "planner_effort = \"high\""] {
-        assert!(project_router.contains(line), "project-router does not state {line}");
+        assert!(has(&project_router, line), "project-router does not state {line}");
     }
-    assert!(project_router.contains("--role worker|planner"), "project-router does not name the spawn role");
+    assert!(has(&project_router, "--role worker|planner"), "project-router does not name the spawn role");
 
     let keel_router = read("skills/keel-router/SKILL.md");
     assert_eq!(keel_router, read(".claude/skills/keel-router/SKILL.md"), "the two keel-router copies differ");
     for host in ["planner", "worker_spawn", "`low`", "`high`", "always"] {
-        assert!(keel_router.contains(host), "keel-router does not state {host}");
+        assert!(has(&keel_router, host), "keel-router does not state {host}");
     }
 
     for doc in [".claude/skills/project-router/SKILL.md", "skills/keel-router/SKILL.md", ".claude/skills/keel-router/SKILL.md", ".claude/agents/worker.md"] {
-        let text = read(doc).to_lowercase();
+        let text = flat(&read(doc)).to_lowercase();
         for stale in ["--effort medium", "medium by default", "effort medium", "[\"medium\", \"high\"]"] {
             assert!(!text.contains(stale), "{doc} still names medium as the worker effort ({stale})");
         }
@@ -45,9 +56,9 @@ fn project_router_states_the_w10_launcher_and_the_interactive_router() {
         "never `claude --bg`",
         "no modules dir is named",
     ] {
-        assert!(s.contains(said), "project-router does not state {said}");
+        assert!(has(&s, said), "project-router does not state {said}");
     }
-    assert!(!s.contains("pnpm_config_modules_dir"), "project-router still names the modules dir that redirects a command run outside app/");
+    assert!(!has(&s, "pnpm_config_modules_dir"), "project-router still names the modules dir that redirects a command run outside app/");
 }
 
 /// E-ROUTER3.W5: the router's rule-bearing text says what the launcher at this tip prints and holds no
@@ -66,7 +77,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         regex::Regex::new(r#"echo "([A-Z]+) (?:name|path)="#).unwrap().captures_iter(&launcher).map(|c| c[1].to_string()).collect();
     assert!(words.len() >= 6, "the launcher's outcome words were not found: {words:?}");
     for w in &words {
-        assert!(ops.contains(&format!("{w} name=")) || ops.contains(&format!("{w} path=")), "worker-ops never names {w}");
+        assert!(has(&ops, &format!("{w} name=")) || has(&ops, &format!("{w} path=")), "worker-ops never names {w}");
     }
     for (said, why) in [
         ("before any respawn", "UNLISTED's instruction to check ListAgents"),
@@ -75,7 +86,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         ("PRUNED worktrees=", "prune's outcome line (E-WSANDBOX.W7 C10)"),
         ("intent", "the deny list as intent, the sandbox as the bound"),
     ] {
-        assert!(ops.contains(said), "worker-ops omits {why}");
+        assert!(has(&ops, said), "worker-ops omits {why}");
     }
     assert!(launcher.contains("check ListAgents before any respawn") && launcher.contains("override after the checks below, or ask the owner"));
     assert!(launcher.contains("state=${status:-unknown}"), "stop no longer names a dead worker's state");
@@ -98,19 +109,19 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
     for f in &current {
         let body = read(f);
         for retired in ["router-worker.sh wait", "<launcher> wait", ".router/out", "never message", "never revived", "has no resume", "No resume"] {
-            assert!(!body.contains(retired), "{f} names the retired {retired:?}");
+            assert!(!has(&body, retired), "{f} names the retired {retired:?}");
         }
     }
 
     let agent = read(".claude/agents/router.md");
     let body = agent.splitn(3, "---\n").nth(2).unwrap();
     for t in ["SendMessage", "ListAgents"] {
-        assert!(body.contains(&format!("`{t}`")), "router.md's posture omits {t}");
+        assert!(has(body, &format!("`{t}`")), "router.md's posture omits {t}");
     }
     // E-APPLIST.W1: the router's three update-log verbs, in the words the guard admits, and never set or
     // alert. E-WSANDBOX.W7 G2 (owner, 2026-11-28): router.md lists no shapes and points to the guard and
     // UC-ROUTE-6, so the words are pinned in UC-ROUTE-6.
-    let uc = read("docs/use-cases/router.yaml").split_whitespace().collect::<Vec<_>>().join(" ");
+    let uc = flat(&read("docs/use-cases/router.yaml"));
     for shape in [
         "`scripts/router-app.sh start <router-name>`",
         "stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]",
@@ -121,13 +132,13 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         "`sync begin|end`",
         "`<cwd>/.router/app/items/<id>.json`",
     ] {
-        assert!(uc.contains(shape), "UC-ROUTE-6 omits the update-log shape {shape:?}");
+        assert!(has(&uc, shape), "UC-ROUTE-6 omits the update-log shape {shape:?}");
     }
 
     let policy: toml::Value = read(".keel/config.toml").parse().unwrap();
     let tiers: Vec<String> = policy["mr"]["tiers"].as_array().unwrap().iter().map(|t| format!("{t}")).collect();
     let tiers = format!("tiers = [{}]", tiers.join(", "));
-    assert!(read(".claude/skills/project-router/SKILL.md").contains(&tiers), "project-router does not state {tiers}");
+    assert!(has(&read(".claude/skills/project-router/SKILL.md"), &tiers), "project-router does not state {tiers}");
 }
 
 // E-WSANDBOX.W7: the abilities and fixes the owner picked on 2026-11-28 (the W7 plan pair, details.candidates
@@ -139,9 +150,9 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
 fn router_agent_file_points_to_the_guard_instead_of_listing_shapes() {
     let md = std::fs::read_to_string(root().join(".claude/agents/router.md")).unwrap();
     let body = md.splitn(3, "---").nth(2).unwrap();
-    assert!(body.contains("scripts/router-guard.jq") && body.contains("UC-ROUTE-6"), "{body}");
+    assert!(has(body, "scripts/router-guard.jq") && has(body, "UC-ROUTE-6"), "{body}");
     for listed in ["router-app.sh start", "notify-owner.py --check", "worktree add|remove", "watchdog start|stop", "router-watch.sh"] {
-        assert!(!body.contains(listed), "router.md still lists {listed:?}");
+        assert!(!has(body, listed), "router.md still lists {listed:?}");
     }
 }
 
@@ -150,7 +161,7 @@ fn router_agent_file_points_to_the_guard_instead_of_listing_shapes() {
 #[test]
 fn project_router_lets_the_router_make_worktrees_on_dsh() {
     let s = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
-    assert!(!s.contains("preset denies"), "project-router still says the DSH preset denies worktrees");
+    assert!(!has(&s, "preset denies"), "project-router still says the DSH preset denies worktrees");
 }
 
 /// E-ROUTERMERGE: both copies of the skills name the router's merge, sync and push, every launcher
@@ -170,7 +181,7 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
             "<launcher> push main",
             "key-backed",
         ] {
-            assert!(router.contains(w), "{base} keel-router lacks {w:?}");
+            assert!(has(&router, w), "{base} keel-router lacks {w:?}");
         }
         for (said, shape) in [
             ("<launcher> merge wu/$E/$W $T", format!("scripts/router-worker.sh merge wu/E-X/w1 {sha}")),
@@ -179,17 +190,46 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
             ("<launcher> push epic/$E", "scripts/router-worker.sh push epic/E-X".into()),
             ("<launcher> sync epic/$E", "scripts/router-worker.sh sync epic/E-X".into()),
         ] {
-            assert!(commands.contains(said), "{base} commands.md lacks {said:?}");
+            assert!(has(&commands, said), "{base} commands.md lacks {said:?}");
             assert_eq!(super::bash(&shape), None, "the guard refuses {shape:?}");
         }
-        assert!(workflow.contains("The router merges a task into its WU") && !workflow.contains("an agent never merges one"), "{base} keel-workflow");
+        assert!(has(&workflow, "The router merges a task into its WU") && !has(&workflow, "an agent never merges one"), "{base} keel-workflow");
         for stale in ["stage\n`git push -u origin", "**Never merge a task yourself**", "git merge --no-ff epic/$E\ncd $MAIN && git push"] {
-            assert!(!router.contains(stale) && !commands.contains(stale), "{base}: still says {stale:?}");
+            assert!(!has(&router, stale) && !has(&commands, stale), "{base}: still says {stale:?}");
         }
     }
     let pr = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
-    assert!(
-        pr.contains("router, through `scripts/router-worker.sh merge`") && !pr.contains("every `git push` (the epic branch's first push too)"),
-        "project-router"
-    );
+    assert!(has(&pr, "router, through `scripts/router-worker.sh merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
+}
+
+/// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10): the worker's refusal rule is in the launcher's start and resume prompts
+/// and in the brief skeleton - a right refusal, the owner runs the command; a wrong one, the owner approves a
+/// drafted list entry - keel-router's Permissions has the relay rule and no grant checklist, and DEC-88 and
+/// project-router name the list and the wrapper.
+#[test]
+fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let launcher = read("scripts/router-worker.sh");
+    for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
+        let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
+        for said in ["judge it", "for the owner to run", "drafted exception entry", "for the owner to approve", "in doubt", "$KEEL_EXCEPTIONS"] {
+            assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
+        }
+    }
+    for base in ["skills/keel-router", ".claude/skills/keel-router"] {
+        let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
+        for said in ["judge it", "the owner to run", "drafted exception entry", "id, command, dir, worktrees, box, why, risk", "In doubt"] {
+            assert!(has(&skeleton, said), "{base} brief skeleton lacks {said:?}");
+        }
+        let skill = read(&format!("{base}/SKILL.md"));
+        let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
+        for said in ["exception request", "unchanged", "decides none", "worker-exceptions.toml"] {
+            assert!(has(perms, said), "{base} Permissions lacks {said:?}");
+        }
+        assert!(!flat(perms).to_lowercase().contains("checklist"), "{base} Permissions still has a grant checklist");
+    }
+    let dec = read("docs/decisions/worker-exceptions.html");
+    assert!(has(&dec, "DEC-88") && has(&dec, ".keel/worker-exceptions.toml") && has(&dec, "scripts/router-except.sh"), "DEC-88");
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
 }

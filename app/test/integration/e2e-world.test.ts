@@ -17,6 +17,8 @@ import { openListed } from '../../src/main/open/open.ts';
 import type { Item, View } from '../../src/shared/contract.ts';
 import { makeWorld, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT } from '../../e2e/world.ts';
 import { keel, realGit } from '../support/fs.ts';
+import { readLoginPath } from '../../src/main/login-path.ts';
+import { toolState } from '../../src/main/tools.ts';
 
 const SILENCE_MS = 60_000;
 
@@ -133,4 +135,23 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
   assert.equal(v.router.heard, true);
   assert.deepEqual(v.router.values.router, { name: ROUTER, state: 'busy', workers: 1 });
   assert.equal(alerts().length, 2);
+});
+
+// E-WEXCEPT.W4: in the keel box the owner's ~/.gitconfig and ~/.config are denied, and git dies on that denied read
+// ("Not done: not a git checkout."). So the applist world seals the app the way sign-world does - its own HOME, ZDOTDIR
+// and XDG_CONFIG_HOME, no system gitconfig, no caller's GIT_* or shell hooks - and the app's login shell (HOME = the
+// world's root) puts git's own folder first, so the app chooses realGit(), never /usr/bin/git's launcher.
+test('the applist world seals the app\'s HOME and git config, and its login shell chooses real git', async (t) => {
+  const w = makeWorld('e2e-seal');
+  t.after(() => w.close());
+  const git = realGit();
+  const env = w.appEnv(SILENCE_MS, { HOME: '/Users/someone', ZDOTDIR: '/Users/someone', XDG_CONFIG_HOME: '/Users/someone/.config', GIT_CONFIG_NOSYSTEM: '0', GIT_DIR: '/x', BASH_ENV: '/x', ENV: '/x', SSH_AUTH_SOCK: '/x.sock', PATH: '/usr/bin' });
+  assert.deepEqual([env.HOME, env.ZDOTDIR, env.XDG_CONFIG_HOME, env.GIT_CONFIG_NOSYSTEM], [w.root, w.root, w.root, '1']);
+  for (const k of ['GIT_DIR', 'BASH_ENV', 'ENV', 'SSH_AUTH_SOCK']) assert.equal(env[k], undefined, k);
+  assert.equal(env.PATH?.split(':')[0], path.dirname(git));
+  assert.equal(env.KEEL_APP_SILENCE_MS, String(SILENCE_MS));
+  const login = await readLoginPath({ source: env });
+  assert.equal(login.source, 'login-shell', login.reason ?? '');
+  const chosen = await toolState('git', { version: 1, tools: {} }, login.entries, [w.project]);
+  assert.equal(chosen.path, path.join(path.dirname(git), 'git'));
 });

@@ -181,7 +181,8 @@ open:
     problem: >-
       `gh` needs the keychain and `api.github.com`, both outside the sandbox; no worker reads CI today.
     proposal: >-
-      Add a sandbox exclusion with read-only grants when one is next needed.
+      Add a sandbox exclusion with read-only grants when one is next needed. Since E-WEXCEPT (DEC-88) that is a
+      candidate entry of `.keel/worker-exceptions.toml` (one fixed read-only `gh` command per id), the owner's call.
     source: >-
       W8 point 19. Deferred by E-ROUTER3.W8 (owner, 2026-11-11; DEC-46).
     taken-by: "unowned: the next router epic (not yet proposed)"
@@ -754,6 +755,58 @@ open:
       snapshot; or register the old ids on the server.
     source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html)."
     taken-by: "the owner's next rule-file commit, or the next router epic"
+  - id: R72
+    title: "The exception box's mach-lookup is a denylist and its loopback is open to later ports"
+    status: open
+    problem: >-
+      The keel box (scripts/router-except.sh, DEC-88) allows every mach-lookup but LaunchServices, the keychain and
+      the pasteboard, and every loopback port but those listening at the run's start: a server another session opens
+      during the run is reachable from the box.
+    proposal: >-
+      Trace the mach services and loopback ports Electron and Playwright use in the E-WEXCEPT probe run (sandbox-exec
+      with a report-only profile), then make both allowlists; seatbelt cannot name a port the box itself binds, so
+      the loopback part may stay a deny of known ports.
+    source: "E-WEXCEPT.W1 independent review round 2 (H3), 2026-11-30."
+    taken-by: "the next router epic"
+  - id: R73
+    title: "Two env values the launcher sets never reach a worker's shell"
+    status: open
+    problem: >-
+      In the second E-WEXCEPT probe, worker B's shell had KEEL_EXCEPTIONS but not KEEL_EXCEPT or
+      pnpm_config_verify_deps_before_run, though scripts/router-worker.sh (the --settings env, one jq object) sets all
+      three and the launcher's tests read them there. The E-WEXCEPT.W3 worker's own shell shows the same split:
+      PNPM_HOME, pnpm_config_store_dir, pnpm_config_virtual_store_dir and pnpm_config_node_linker from that object
+      arrive, pnpm_config_verify_deps_before_run does not. So the launcher builds them and they are lost downstream,
+      in Claude Code's handling of --settings env or the Bash tool's environment; which rule drops them is not known
+      (the worker's sandbox refuses ps, so the session process's env could not be read). Effect: the prompt's
+      $KEEL_EXCEPT is empty (the worker must spell the wrapper's path), and pnpm's pre-run install check is on.
+    proposal: >-
+      Read the env of a live worker's claude process from outside the sandbox (ps eww) and of its Bash tool, then
+      try the names one by one in a fake --settings; if Claude Code drops them by name or value, rename them (for
+      example KEEL_EXCEPT_CMD) or pass pnpm's setting as app/.npmrc or a CLI flag in the listed command, and say the
+      wrapper's absolute path in the prompt.
+    source: "E-WEXCEPT second probe e2e (VERDICT B.1 not met), 2026-11-30; checked by the E-WEXCEPT.W3 worker."
+    taken-by: "the next router epic"
+  - id: R74
+    title: "A worker runs the app's e2e through the exception box"
+    status: open
+    problem: >-
+      E-WEXCEPT listed app-e2e and closed without it (owner ruling 2026-11-30, option B): four probe runs in the
+      clone never passed it in the keel box. Found and fixed on the way: Electron aborted in -[NSApplication init]
+      without launchservicesd (W2, allowed, risk accepted); Chromium's singleton socket dir sat in the denied
+      per-user temp folder and passed the 104-byte socket limit (W2, MAC_CHROMIUM_TMPDIR under /private/tmp); the
+      /usr/bin/git xcrun shim cached in the per-user temp folder and fell back to xcodebuild (W3, developer dir's git
+      first on PATH, xcrun_db in the run's tmp); git died on the denied ~/.gitconfig and ~/.config (W4, no global or
+      system config, the applist world sealed). Probe 4 (bb20ab24): E-APPSIGN passed in the box; E-APPLIST failed at
+      step 4, app/e2e/applist.e2e.spec.ts:151, "Opened in your browser." not shown; the window read "Not done: keel
+      was not found: choose it in the settings." Likely the W4-sealed world's login-shell PATH lacks keel's folder
+      (inferred, not checked). Unknown: whether steps 5 on pass once keel is found, and whether the Open sink works
+      in the box.
+    proposal: >-
+      Put keel's folder (or the world's chosen keel) on the sealed applist world's PATH as sign-world does, re-run
+      app-e2e boxed in the probe clone, and fix what remains; then list app-e2e again by the owner's rule commit.
+    source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B."
+    taken-by: "the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

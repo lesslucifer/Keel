@@ -8,13 +8,14 @@
 // what it looks for within expect's wait. Run by hand: cd app && pnpm e2e (never in keel check, DEC-73).
 // test/integration/e2e-world.test.ts walks the same world through the reader, with no Electron.
 
-import { test, expect, _electron as electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ROOT } from './build.ts';
+import { appArgs, launchApp } from './launch.ts';
 import { makeWorld, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT, type World } from './world.ts';
 import { SECOND_LAUNCH } from '../src/main/instance.ts';
 
@@ -39,7 +40,7 @@ function appEnv(w: World): Record<string, string> {
 
 /** Launch the app on the world's app folder; every window's console refusals and page errors are collected. */
 async function launch(w: World, refusals: string[]): Promise<Running> {
-  const app = await electron.launch({ args: [APP_ROOT], cwd: APP_ROOT, env: appEnv(w) });
+  const app = await launchApp(appEnv(w));
   const watch = (p: Page) => {
     p.on('console', (m) => {
       if (REFUSAL.test(m.text())) refusals.push(`${p.url()}: ${m.text()}`);
@@ -173,7 +174,7 @@ test('E-APPLIST: from a router line to the item on screen and out again, alerts,
 
     await step('6. A second launch on the same app folder while the first runs: it says so on stderr and quits; the first window stays', async () => {
       const electronPath = createRequire(import.meta.url)('electron') as string;
-      const second = spawn(electronPath, [APP_ROOT], { cwd: APP_ROOT, env: appEnv(w), stdio: ['ignore', 'pipe', 'pipe'] });
+      const second = spawn(electronPath, appArgs(), { cwd: APP_ROOT, env: appEnv(w), stdio: ['ignore', 'pipe', 'pipe'] });
       let stderr = '';
       second.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d));
       second.stdout.resume();
