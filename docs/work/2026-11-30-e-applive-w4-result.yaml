@@ -1,0 +1,53 @@
+artifact: wu-result
+status: ready
+id: E-APPLIVE.W4
+epic: E-APPLIVE
+title: "E-APPLIVE.W4 result: the epic test and your live run"
+date: "2026-11-30"
+page: 2026-11-30-e-applive-w4-result.html
+outcome: >-
+  Delivered as planned, except the parts that are the owner's. The app starts its router with -n router-<12-hex
+  project key> on every start (args.ts routerName, app.ts). pnpm build:e2e checks router-host.cjs. The fake claude
+  has a script mode. app/e2e/applive-world.ts builds the epic's world. Its keel-check twin,
+  app/test/integration/live-world.serial.ts, holds steps 2-7, 12 and 13 at the main part's boundary and passes.
+  app/e2e/applive.e2e.spec.ts walks all 13 steps on the unpackaged app; it is written and typechecked, not run (the
+  owner's command). Backlog A16, B52 and R75 are written. The rule set (the Ready item, the router's name on the
+  contract page, the app stage's 60 s budget) is staged for the owner's keel mr commit. The live run follows the
+  epic's merge, as planned.
+deviations:
+  - "The Rust tests of the rule set (rule_text.rs, router_items.rs) are a plain commit (02688a3c) that passes only with the staged rule set, as W3 did (a457d0b9): the brief stages nothing but rule-bearing files."
+  - "The fake's script holds one more on-line: the Ready item's typed answer dels the Ready item, as the recipe says the router does when it takes the work."
+  - "The twin uses an injected ps for the outside router (a worker's sandbox refuses /bin/ps), as router-run.serial.ts does; the e2e uses the real ps and lsof."
+  - "The gathered review-nits row is not written: the plan gives it to the epic close, with the epic review's nits."
+  - "Step 13's refused answer is pressed on an item the test puts after the stop: the Ready item is gone by then and the plan no longer waits."
+evidence:
+  commits:
+    - "4bc285c5 the router's fixed name; OUTPUTS gains router-host.cjs; their unit tests"
+    - "f8163a7c the fake's script mode, applive-world.ts, live-world.serial.ts"
+    - "a05364b9 applive.e2e.spec.ts (not run)"
+    - "2b95b633 backlog A16, B52, R75 and the index"
+    - "02688a3c rule_text.rs and router_items.rs: the Ready recipe and the name"
+    - "this result pair"
+    - "staged for the owner's keel mr commit: skills/keel-router/SKILL.md, references/commands.md (and the .claude copies from target/applive/), docs/app-contract.html, .keel/config.toml"
+  tests:
+    - "app/test/unit/router-host.test.ts: the router's name is router-<12 hex>, inside NAME, and app.ts's one start passes it"
+    - "app/test/unit/e2e-build.test.ts: OUTPUTS lists .vite/build/router-host.cjs, the shell's path and forge's entry"
+    - "app/test/integration/live-world.serial.ts (new, 1 test, about 4 s): steps 2-7, 12 and 13"
+    - "tests/suite/router/rule_text.rs: the App mode section states Ready for work and the name; commands.md has the recipe"
+    - "tests/suite/router_items.rs: the_ready_for_work_recipe_example_is_one_typed_answer_the_real_script_puts"
+    - "app/e2e/applive.e2e.spec.ts: written, typechecked and linted, not run (the owner's command)"
+  runs:
+    - "The app stage's command, three runs with the rule set in place: 38 s, 36 s, 37 s; node --test app/test 585 (584 passed, 1 skipped), the serial run 12 passed"
+    - "cargo test with the rule set in place: 620 passed, 7 failed, every one a copies-differ check (the .claude/skills copies are the owner's cp)"
+    - "pnpm --dir app typecheck clean; lint clean; test:window 255 passed"
+  e2e: "Not yet run: the owner's command, cd /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPLIVE-w4-live-run/app && pnpm e2e; its output goes here."
+  docs: [docs/backlog/local-app.yaml, docs/backlog/e-seed-v2.yaml, docs/backlog/e-router-v2.yaml, docs/backlog/backlog-index.yaml]
+distillation: >-
+  The Ready recipe and the router's name in keel-router and docs/app-contract.html, both in the owner's rule commit.
+  At the epic close, per the epic plan: the decision record, DEC-86 amended, local-app.html's 'A13 as built', the
+  backlog closes; the plan and this result archived with keel notes write doc --distill.
+follow-ups:
+  - "The owner: copy the two .claude/skills files from target/applive/, then keel mr commit the rule set (E-APPLIVE.W4)."
+  - "The owner: run pnpm e2e before W4's sign-off; its output goes to this result (E-APPLIVE.W4)."
+  - "The live run (the W4 plan's details.live-run): after E-APPLIVE merges to main, as backlog A8's one-part epic in the app."
+  - "The gathered review nits, with the epic review's, as one backlog row (E-APPLIVE epic close)."
