@@ -260,7 +260,7 @@ flowchart LR
 </div>
 
 <h2 id="router">The app's router (E-APPLIVE.W2)</h2>
-<p>From screen 6 the owner starts one router for the project. The app spawns a detached host (its own binary run as node, <code>ELECTRON_RUN_AS_NODE=1</code>, on <code>router-host.cjs</code>), which starts claude, holds its input and output and outlives the app. The router then follows keel-router "App mode": every owner need is an item (UC-ROUTE-11).</p>
+<p>From screen 6 the owner starts one router for the project. The app spawns a detached host: <code>router-host.cjs</code>, unpacked beside <code>app.asar</code>, run by the Node Keel ships in <code>Contents/Resources/node</code> (the official Node.js installer's binary, its version and sha256 pinned at build time and signed with Keel; unpackaged, <code>KEEL_APP_NODE</code> or the PATH's node). Keel's own binary never runs it: its RunAsNode fuse stays off (DEC-89). The host starts claude, holds its input and output and outlives the app. The router then follows keel-router "App mode": every owner need is an item (UC-ROUTE-11).</p>
 <table data-c="host-start">
   <thead><tr><th>Part</th><th>What it is</th></tr></thead>
   <tbody>
@@ -292,7 +292,7 @@ flowchart LR
   <li><b>Start</b> takes the start lock, refuses while a host lives (its pid alive at the start time run.json names) or while a claude started outside the app runs in the checkout, then spawns the host detached in its own session, its output to <code>host.log</code>, and waits for its run file.</li>
   <li><b>Reconnect.</b> A reopened app reads run.json and asks the host its status by itself. A run.json whose pid is dead, or now belongs to a process of another start time, reads as not running. A host that lives but does not answer reads as lost.</li>
   <li><b>Stop</b> asks first, then sends <code>stop</code>; a lost host is ended by TERM, and claude ends when its input closes. When claude exits the host writes exit.json, removes run.json and the socket, and exits.</li>
-  <li><b>A router started outside the app</b> (a claude process whose folder is the checkout or below, found by ps and lsof) is shown with its pid and start time and is never reconnected: after the owner's confirm it is ended by TERM, then KILL after 5 s.</li>
+  <li><b>A router started outside the app</b> (a claude session whose folder is the checkout or below, found by ps and lsof: not a subcommand such as the <code>claude attach</code> the attach action types, nor another agent such as <code>--agent worker</code>; the status poll skips the scan while the app's own router lives, and reads each claude's folder once) is shown with its pid and start time and is never reconnected: after the owner's confirm it is ended by TERM, then KILL after 5 s.</li>
   <li><b>An answer while no router runs</b> is refused, "The router is not running: start it to answer."; nothing is queued, and the item stays waiting.</li>
 </ul>
 <p data-c="probe">The owner's probe of 2026-11-30 ran this with the real claude in a clone: the detached host, the write grant, a background command's completion waking the router, a peer's message delivered, the guard's denial, an outside router found and stopped, and Stop within 1.4 s. A worker cannot connect to the socket (its sandbox refuses it, <code>EPERM</code>).</p>
