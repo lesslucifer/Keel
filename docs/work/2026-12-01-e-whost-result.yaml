@@ -13,6 +13,7 @@ outcome: >-
 wu-rollup:
   - "E-WHOST.W1 Worker profiles: delivered (the one part)."
 deviations:
+  - "The owner's change of 2026-12-01 (after the first rule commit): opengo lists exactly opencode-go/deepseek-v4.1-flash, replacing the plan's three models; his '1017' is open with the router, not applied."
   - "resume takes no --profile: the router guard admits only `resume <name>`, and the plan forbids a guard edit; a resumed worker keeps its recorded profile, as the expected list says."
   - "The key helper's folder is the first word of apiKeyHelper that is a path under the home (an interpreter such as /bin/sh before it is skipped); a helper with no such word is refused. The plan said only 'the key helper's folder'."
   - "Instruction text may not hold a double quote, a backslash or a #: the launcher's line reader is narrow and fail-closed, like [router]."

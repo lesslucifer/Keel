@@ -107,8 +107,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
 
     // 1 · the committed opengo profile with a listed model: the merged settings and every limit
-    let (ok, out) = spawn("oc", "opencode-go/glm-5.3 --profile opengo");
-    assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    let (ok, out) = spawn("oc", "opencode-go/deepseek-v4.1-flash --profile opengo");
+    assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
     let sid = out.split_whitespace().find_map(|w| w.strip_prefix("session=")).unwrap().to_string();
     let a = bg(&state, "oc");
     let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
@@ -133,12 +133,12 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     let starts = || calls(&state).iter().filter(|(_, a)| a[0] == "--bg").count();
     let before = starts();
     let (ok, out) = spawn("x1", "opus --profile opengo");
-    assert!(!ok && out.contains("model must be one of: opencode-go/glm-5.3"), "{out}");
-    let (ok, out) = spawn("x2", "opencode-go/glm-5.3 --profile opengo --review");
+    assert!(!ok && out.contains("model must be one of: opencode-go/deepseek-v4.1-flash"), "{out}");
+    let (ok, out) = spawn("x2", "opencode-go/deepseek-v4.1-flash --profile opengo --review");
     assert!(!ok && out.contains("profile opengo does not take the review role"), "{out}");
     std::fs::rename(&settings, home.join("real.json")).unwrap();
     std::os::unix::fs::symlink(home.join("real.json"), &settings).unwrap();
-    let (ok, out) = spawn("x3", "opencode-go/glm-5.3 --profile opengo");
+    let (ok, out) = spawn("x3", "opencode-go/deepseek-v4.1-flash --profile opengo");
     assert!(!ok && out.contains("is a symlink"), "{out}");
     std::fs::remove_file(&settings).unwrap();
     std::fs::rename(home.join("real.json"), &settings).unwrap();
@@ -151,7 +151,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     std::fs::create_dir_all(&tdir).unwrap();
     std::fs::write(tdir.join(format!("{sid}.jsonl")), "{\"type\":\"user\"}\n").unwrap();
     let (ok, out) = router("scripts/router-worker.sh resume oc");
-    assert!(ok && out.contains(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    assert!(ok && out.contains(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
     let r = bg(&state, "oc");
     assert_eq!(option(&r, "--resume"), sid);
     assert_eq!(option(&r, "--settings"), option(&a, "--settings"));

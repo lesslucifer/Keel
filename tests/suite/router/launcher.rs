@@ -263,7 +263,7 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
             "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation and review.\"",
             "[router.profile.opengo]",
             "settings = \"~/.claude/opencode-go.settings.json\"",
-            "models = [\"opencode-go/glm-5.3\", \"opencode-go/kimi-k3\", \"opencode-go/deepseek-v4-pro\"]",
+            "models = [\"opencode-go/deepseek-v4.1-flash\"]",
             "efforts = { worker = \"low\", planner = \"high\" }",
             "roles = [\"worker\", \"planner\"]",
             "instruction = \"file:.keel/profiles/opengo.md\"",

@@ -16,7 +16,7 @@
   <main>
 
 <h2 id="what">What happened</h2>
-<p data-c="what">The project config now holds a list of worker profiles: <code>default</code> (Opus, medium for a worker and a review, high for a planner) and <code>opengo</code> (your OpenCode Go settings file, three models, workers and planners only). The router passes <code>--profile</code>; the launcher checks the list and takes only the provider settings and the key helper from the file, never its hooks. Your probe passed: a background Claude session ran on OpenCode Go with only those settings.</p>
+<p data-c="what">The project config now holds a list of worker profiles: <code>default</code> (Opus, medium for a worker and a review, high for a planner) and <code>opengo</code> (your OpenCode Go settings file, one model, <code>opencode-go/deepseek-v4.1-flash</code>, workers and planners only). The router passes <code>--profile</code>; the launcher checks the list and takes only the provider settings and the key helper from the file, never its hooks. Your probe passed: a background Claude session ran on OpenCode Go with only those settings.</p>
 
 <h2 id="check">How you'll know it worked</h2>
 <table data-c="check">
@@ -29,7 +29,7 @@
 
 <h2 id="example">Example, run for real in the epic test</h2>
 <ol data-c="example">
-  <li>The router runs <code>spawn oc … opencode-go/glm-5.3 --profile opengo</code>; the guard lets it through.</li>
+  <li>The router runs <code>spawn oc … opencode-go/deepseek-v4.1-flash --profile opengo</code>; the guard lets it through.</li>
   <li>The launcher starts Claude with the OpenCode Go address and key helper, its own sandbox and file guard, and a denied read of the settings file.</li>
   <li><code>opus --profile opengo</code>, a review on <code>opengo</code> and a symlinked settings file are each refused; nothing starts.</li>
   <li>After a stop, <code>resume oc</code> comes back on <code>opengo</code> with the same settings.</li>
