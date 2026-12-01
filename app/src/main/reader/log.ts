@@ -315,7 +315,12 @@ export class RouterLog {
     this.silenceMs = opts.silenceMs ?? SILENCE_MS;
   }
 
-  /** Read what is new; whether the fold, or the problem, changed. */
+  /** Read what is new (the view's reader: it needs no answer, so nothing is compared - the epic review's nit). */
+  async update(): Promise<void> {
+    await this.read();
+  }
+
+  /** Read what is new; whether the fold, or the problem, changed (the tests' check). */
   async refresh(): Promise<boolean> {
     const before = JSON.stringify([this.fold, this.problem]);
     await this.read();

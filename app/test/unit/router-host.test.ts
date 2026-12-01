@@ -15,20 +15,23 @@ import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, rea
 import { RouterApp } from '../../src/main/router/app.ts';
 import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
-import { NAME } from '../../src/shared/names.ts';
+import { ROUTER_NAME } from '../../src/shared/names.ts';
 
 test('the fixed argument list, and -n only for a name of the item grammar', () => {
   assert.deepEqual(routerArgs(), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config', '--append-system-prompt', APP_PROMPT]);
   assert.deepEqual(routerArgs('probe-router').slice(-2), ['-n', 'probe-router']);
   assert.throws(() => routerArgs('--model'));
   assert.throws(() => routerArgs('a b'));
+  // The epic review's nit: the name takes what router-app.sh start and the guard take, at most 32 characters.
+  assert.deepEqual(routerArgs(`r${'x'.repeat(31)}`).slice(-1), [`r${'x'.repeat(31)}`]);
+  assert.throws(() => routerArgs(`r${'x'.repeat(32)}`), /\{0,31\}/);
 });
 
-test('E-APPLIVE.W4: the app\'s router is named router-<12-hex project key>, inside NAME, and app.ts passes it to every start', () => {
+test('E-APPLIVE.W4: the app\'s router is named router-<12-hex project key>, inside ROUTER_NAME, and app.ts passes it to every start', () => {
   const name = routerName('/Users/o/proj');
   assert.equal(name, `router-${projectKey('/Users/o/proj')}`);
   assert.match(name, /^router-[0-9a-f]{12}$/);
-  assert.match(name, NAME);
+  assert.match(name, ROUTER_NAME);
   assert.notEqual(routerName('/a'), routerName('/b'));
   assert.deepEqual(routerArgs(name).slice(-2), ['-n', name]);
   // The one start call in app.ts names the router from the real checkout.

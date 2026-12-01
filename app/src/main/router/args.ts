@@ -6,7 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { NAME } from '../../shared/names.ts';
+import { ROUTER_NAME } from '../../shared/names.ts';
 
 /** The environment variable that marks a router the app started. */
 export const MODE_VAR = 'KEEL_ROUTER_MODE';
@@ -38,7 +38,7 @@ export function routerArgs(name?: string): string[] {
     '--append-system-prompt', APP_PROMPT,
   ];
   if (name !== undefined) {
-    if (!NAME.test(name)) throw new Error(`the router's name must be ${NAME.source}: ${JSON.stringify(name)}`);
+    if (!ROUTER_NAME.test(name)) throw new Error(`the router's name must be ${ROUTER_NAME.source}: ${JSON.stringify(name)}`);
     args.push('-n', name);
   }
   return args;

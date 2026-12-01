@@ -20,6 +20,9 @@ export const NAME_SOURCE = '[a-z0-9][a-z0-9-]{0,40}';
 const KEY_NAME = NAME_SOURCE;
 /** A whole name or item id. */
 export const NAME = new RegExp(`^${NAME_SOURCE}$`);
+/** A router's name (claude -n): at most 32 characters, as router-app.sh start and the router guard take it (the epic review's nit). */
+export const ROUTER_NAME_SOURCE = '[a-z0-9][a-z0-9-]{0,31}';
+export const ROUTER_NAME = new RegExp(`^${ROUTER_NAME_SOURCE}$`);
 /** E-APPLIVE.W3: a router item's id (router-app.sh's def item_id) and an action's id within it (item/v1). */
 export const LIVE_ID_SOURCE = `^${KEY_NAME}$`;
 export const ACTION_ID_SOURCE = '^[a-z0-9][a-z0-9-]{0,24}$';

@@ -5,9 +5,10 @@
 // anything else (a hand-broken state) is one problem line, never a half-drawn item. buildLive places the
 // items by their parent, needs-you first. answerWhy checks an answer against the listed action;
 // alertKey names an item's alert once; linkTarget says where a link opens. Pure: no import but the
-// contract's types, the app's names and the typed-text rule, so the main part and the window share it.
+// contract's types, the app's names and items.ts's short hash, so the main part and the window share it.
 
 import type { LiveAct, LiveAction, LiveItem, LiveLevel, LiveLink, LiveLinkTarget, LiveRow, LiveTone, LiveView } from './contract.ts';
+import { shortHash } from './items.ts';
 import { ACTION_ID_SOURCE, epicOfUnit, LIVE_EPIC_SOURCE, LIVE_ID_SOURCE, LIVE_TASK_SUFFIX, LIVE_UNIT_SOURCE, unitOfTask } from './names.ts';
 
 /** item/v1's top-level keys (router-app.sh's def fields), in its order. */
@@ -383,19 +384,10 @@ export function answerWhy(action: LiveAction | undefined, input: { choice?: stri
   return answerTextOk(input.text) ? null : ANSWER_WHY;
 }
 
-/** FNV-1a over the string's UTF-16 units, as 8 hex digits (items.ts shortHash's rule). */
-function hash(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
-}
 
 /** An item's alert, named once: its id and a hash of the alert; null when it has none. A re-put with the same alert is the same key. */
 export function alertKey(item: Pick<LiveItem, 'id' | 'alert'>): string | null {
-  return item.alert === undefined ? null : `${item.id}:${hash(JSON.stringify([item.alert.headline, item.alert.lines]))}`;
+  return item.alert === undefined ? null : `${item.id}:${shortHash(JSON.stringify([item.alert.headline, item.alert.lines]))}`;
 }
 
 /** Where a link opens: a doc at its tip (Open), a branch's diff against its base by the launcher's grammar (Code changes), a web address (after the address dialog). */

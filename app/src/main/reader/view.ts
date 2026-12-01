@@ -129,7 +129,7 @@ export class ViewReader {
       }
       const git = await this.parts.git();
       const facts = git === null ? noFacts('git was not found: choose it in the settings') : await this.git.read(git);
-      await this.log.refresh();
+      await this.log.update();
       const router = this.log.view();
       const stored = this.log.alerts();
       const shown = this.parts.alerter === undefined ? new Set<number>() : await this.parts.alerter.take(router.run, stored, { id: p.id, name: p.name });
