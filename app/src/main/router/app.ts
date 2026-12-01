@@ -12,6 +12,9 @@ import { scanMemo, scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type P
 import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
 import { problemOf } from './early.ts';
+import { buildAnswerText } from './answer.ts';
+import { readStore } from '../reader/log.ts';
+import { NO_ROUTER } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
 import type { Change } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
@@ -39,6 +42,11 @@ export interface RouterAppParts {
 }
 
 const DONE: Change = Object.freeze({ done: true });
+
+/** Why an answer is not sent to a router started outside the app (A23): its pid, and how many more. */
+export function outsideWhy(pid: number, count = 1): string {
+  return `your router runs outside the app (pid ${pid}${count > 1 ? `, and ${count - 1} more` : ''})`;
+}
 
 /** A claude that ended by itself in its first 30 s: what it said, or that it said nothing (A24); else null. */
 export function earlyProblem(exit: ExitFile): string | null {
@@ -181,10 +189,27 @@ export class RouterApp {
     return DONE;
   }
 
+  /**
+   * The owner's answer, to the app's router only. With none running and a router started outside the app found
+   * (the poll's cached scan), it is refused naming that router's pid, with the exact line to type in its terminal,
+   * checked and built by the host's own checks over the store (E-APPTALK.W1, A23); a bad answer is refused with no line.
+   */
   async answer(checkout: string, a: { item: string; action: string; kind: string; value: string }): Promise<Change> {
-    const { folder } = await this.#where(checkout);
+    const { real, folder } = await this.#where(checkout);
     const ans = a.kind === 'choice' ? { item: a.item, action: a.action, choice: a.value } : { item: a.item, action: a.action, text: a.value };
     const r = await answerRouter(folder, ans, this.#startOf());
-    return r.ok ? DONE : notDone(r.why);
+    if (r.ok) return DONE;
+    if (r.why !== NO_ROUTER) return notDone(r.why);
+    const outside = await this.#outsideCached(real, folder);
+    const first = outside[0];
+    if (first === undefined) return notDone(r.why);
+    let built;
+    try {
+      built = buildAnswerText(ans, await readStore(real));
+    } catch {
+      return notDone('the store could not be read');
+    }
+    if (!built.ok) return notDone(built.why);
+    return { done: false, why: outsideWhy(first.pid, outside.length), line: built.text };
   }
 }

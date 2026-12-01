@@ -76,6 +76,7 @@ function world(t: { after: (fn: () => void) => void }) {
       link: async () => ({ done: false, why: 'not opened here' }),
       liveAct: async () => ({ done: false, why: 'not here' }),
       liveLink: async () => ({ done: false, why: 'not here' }),
+      liveCopy: async () => ({ done: false, why: 'not here' }),
     }),
   );
   /** Read the project again, then the list as waiting.get answers it. */

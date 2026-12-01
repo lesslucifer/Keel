@@ -56,10 +56,17 @@ function ToolRow({ tool, t, action }: { tool: Tool; t: ToolState; action: Action
 function ListField({ waiting, onShowWaits }: { waiting: View | null; onShowWaits: () => void }) {
   const counts = waiting === null || waiting.project === null ? null : waiting.counts;
   const last = waiting?.changedAt == null ? '' : sinceText(waiting.changedAt).replace(/^since /, '');
+  // E-APPTALK.W1, A21: while Items leads (the router's store holds an item, as App decides), the field counts the
+  // router's items that wait on you, as the top bar's Items (n) does; the git list's other two counts are not shown.
+  const live = counts !== null && waiting !== null && waiting.live.present ? waiting.live.waiting : null;
   return (
     <Row label="The list">
       {counts === null ? (
         <span className="text-ink-secondary">Not read yet.</span>
+      ) : live !== null ? (
+        <div className="flex flex-wrap gap-xs">
+          <Button disabled={false} onClick={onShowWaits}>{`${live} wait on you`}</Button>
+        </div>
       ) : (
         <div className="flex flex-wrap gap-xs">
           <Button disabled={false} onClick={onShowWaits}>{`${counts.yours} wait on you`}</Button>

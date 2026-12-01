@@ -41,6 +41,7 @@ export interface Args {
   'router.stop': { project: string };
   'router.stop-outside': { project: string };
   'live.act': { item: string; action: string; choice?: string; text?: string };
+  'live.copy': { item: string; action: string; choice?: string; text?: string };
   'live.link': { item: string; index: string };
 }
 

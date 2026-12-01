@@ -376,3 +376,23 @@ test('A24: a claude that writes to its error output and runs on silent reads as 
   info = await app.status(w.checkout);
   assert.deepEqual([info.state, info.state === 'stopped' ? info.problem : 'x'], ['stopped', null]);
 });
+
+test('A23: with no app router and a router started outside the app, an answer is refused naming its pid with the exact line the host would write; a bad answer has no line', async (t) => {
+  const w = world(t);
+  routerAppPut(w.checkout, 'probe-1');
+  const outside = spawn(w.claude, [], { cwd: w.checkout, env: { PATH: '/usr/bin:/bin', FAKE_CLAUDE_MODE: 'stubborn' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => outside.kill('SIGKILL'));
+  await until('the outside fake', () => startOf(outside.pid as number) !== null);
+  // ps as it would list the fake (ps is refused here); its folder is read by the real lsof.
+  const ps = (): string => (pidAlive(outside.pid as number) ? `${outside.pid as number} Tue Dec  1 09:15:00 2026 claude --no-warnings /x/fake-claude.ts` : '');
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps });
+  await until('the outside router listed', async () => (await app.status(w.checkout)).outside.length === 1);
+  const why = `your router runs outside the app (pid ${outside.pid as number})`;
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why, line: 'Owner (app): probe-1 answer: yes' });
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'text', value: 'go on with W2' }), { done: false, why, line: 'Owner (app): probe-1 answer: go on with W2' });
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'maybe' }), { done: false, why: 'the choice is not one of the item\'s choices' });
+  assert.deepEqual(await app.answer(w.checkout, { item: 'gone', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why: 'no answer action answer on item gone' });
+  outside.kill('SIGKILL');
+  await until('the outside fake gone', () => !pidAlive(outside.pid as number));
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why: 'The router is not running: start it to answer.' }, 'with none outside: W2\'s words, no line');
+});

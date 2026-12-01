@@ -48,6 +48,7 @@ function recorded() {
     'router.stop': h('router.stop'),
     'router.stop-outside': h('router.stop-outside'),
     'live.act': h('live.act'),
+    'live.copy': h('live.copy'),
     'live.link': h('live.link'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };

@@ -91,3 +91,40 @@ export function routerLine(info: RouterInfo | null): string | null {
   if (problem !== null) return `The router stopped as it started. claude said: ${problem}. See the Router card on Projects.`;
   return 'The router is not running: start it on Projects.';
 }
+
+/** E-APPTALK.W1, A23: one answer as the owner pressed it, for its item. */
+export interface AnswerArgs {
+  item: string;
+  action: string;
+  choice?: string;
+  text?: string;
+}
+
+/**
+ * An answer's state under its item (A23): sending; sent at a time; or not sent, with why and, for a router
+ * started outside the app, the line to type in its terminal. Kept in the window until the app quits (W1's open
+ * point 2); Read is W3's, Answered W2's.
+ */
+export type Delivery =
+  | { state: 'sending'; answer: string; args: AnswerArgs }
+  | { state: 'sent'; at: string; answer: string; args: AnswerArgs }
+  | { state: 'not-sent'; answer: string; args: AnswerArgs; why: string; line: string | null };
+
+/** The words for an answer refused while no router runs (shared/live.ts NO_ROUTER), with what to do. */
+export const NOT_SENT_NO_ROUTER = 'Not sent: the router is not running. Start it on Projects, then answer again.';
+
+const stop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+/** An answer's state in words, under its item (A23). The line itself, and Copy, are drawn below these words. */
+export function deliveryText(d: Delivery, noRouter: string): string {
+  switch (d.state) {
+    case 'sending':
+      return `Sending: ${d.answer}…`;
+    case 'sent':
+      return stop(`Sent at ${clockOf(d.at)}: ${d.answer}`);
+    case 'not-sent':
+      if (d.line !== null) return `Not sent: ${d.why.replace(/[.!?]$/, '')}. Type this line in its terminal:`;
+      if (d.why === noRouter || d.why === `Not done: ${noRouter}`) return NOT_SENT_NO_ROUTER;
+      return stop(`Not sent: ${d.why.replace(/^Not done: /, '')}`);
+  }
+}

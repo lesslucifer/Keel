@@ -643,3 +643,19 @@ test('A22: the Items line for each state, never "not running" while a router out
     }
   }
 });
+
+test('A23: an answer\'s state in words - sending, sent at a time, not sent with no router, to a router outside the app, and any other refusal', async () => {
+  const { deliveryText, clockOf, NOT_SENT_NO_ROUTER } = await import('../../src/shared/router.ts');
+  const { outsideWhy } = await import('../../src/main/router/app.ts');
+  const { NO_ROUTER } = await import('../../src/shared/live.ts');
+  const args = { item: 'plan', action: 'answer', choice: 'Approve' };
+  const at = '2026-12-01T14:02:00Z';
+  assert.equal(deliveryText({ state: 'sending', answer: 'Approve', args }, NO_ROUTER), 'Sending: Approve…');
+  assert.equal(deliveryText({ state: 'sent', at, answer: 'Approve', args }, NO_ROUTER), `Sent at ${clockOf(at)}: Approve.`);
+  assert.equal(deliveryText({ state: 'sent', at, answer: 'Change it!', args }, NO_ROUTER), `Sent at ${clockOf(at)}: Change it!`, 'one end mark');
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'Approve', args, why: NO_ROUTER, line: null }, NO_ROUTER), NOT_SENT_NO_ROUTER);
+  assert.equal(NOT_SENT_NO_ROUTER, 'Not sent: the router is not running. Start it on Projects, then answer again.');
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'Approve', args, why: outsideWhy(4242), line: 'Owner (app): plan answer: Approve' }, NO_ROUTER), 'Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:');
+  assert.equal(outsideWhy(4242, 3), 'your router runs outside the app (pid 4242, and 2 more)');
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'x', args, why: 'that is not one of its choices', line: null }, NO_ROUTER), 'Not sent: that is not one of its choices.');
+});

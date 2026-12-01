@@ -9,7 +9,7 @@
 // with its own preload and page (app://terminal/), their channels answered only for their own frame; a
 // clicked link by the link rule (terminal/links.ts) after a dialog. Checked live on the owner's Mac.
 
-import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, session, shell, type OpenDialogOptions, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, session, shell, type OpenDialogOptions, type WebContents } from 'electron';
 import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { readFile } from 'node:fs/promises';
@@ -25,7 +25,7 @@ import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
 import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
-import { act, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { act, copyAnswer, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type Review } from './live/act.ts';
 import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
@@ -509,6 +509,8 @@ async function start(): Promise<void> {
       const u = await unitParts(reader.view());
       return typeof u === 'string' ? { why: u } : u.project.path;
     }, (checkout, a) => router.answer(checkout, a)),
+    // E-APPTALK.W1, A23: the line for a router started outside the app, on the clipboard.
+    copy: (text) => clipboard.writeText(text),
     open: async (target, view) => {
       const u = await unitParts(view);
       if (typeof u === 'string') return { done: false, why: u };
@@ -606,6 +608,7 @@ async function start(): Promise<void> {
     // link's address dialog is not held in it (round 2's nit).
     liveAct: (args, inOpens) => act({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
     liveLink: (args, inOpens) => openLiveLink({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
+    liveCopy: (args) => copyAnswer(actParts, args),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));

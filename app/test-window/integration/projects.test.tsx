@@ -278,6 +278,21 @@ test('W6, fields 6.4 and 6.5: the project shows how many wait, each count a way 
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Waits on you');
 });
 
+test('E-APPTALK.W1, A21: while Items leads, the list field counts the router\'s items that wait on you, as the top bar does, and opens Items', async () => {
+  const view = structuredClone(VIEWS.items);
+  view.counts = { yours: 0, notYours: 0, sent: 0 };
+  view.items = [];
+  draw({ 'waiting.get': () => ok(view), 'run.get': () => ok({ runs: [] }) });
+  await ready();
+  const counts = await screen.findByRole('group', { name: 'The list' });
+  const waiting = view.live.waiting;
+  expect(waiting).toBeGreaterThan(0);
+  expect(within(counts).getAllByRole('button').map((b) => b.textContent)).toEqual([`${waiting} wait on you`]);
+  expect(screen.getByRole('button', { name: `Items (${waiting})` })).toBeInTheDocument();
+  await userEvent.click(within(counts).getByRole('button', { name: `${waiting} wait on you` }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Items');
+});
+
 test('W6: with no list read yet the project says so; with no project there is no list field', async () => {
   draw({ 'waiting.get': (): Answer => ({ ok: false, refused: 'fixture' }) });
   await ready();

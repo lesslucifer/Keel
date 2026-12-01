@@ -10,7 +10,8 @@ import type { View } from '../../src/shared/contract.ts';
 import { App } from '../../src/window/App.tsx';
 import { BridgeProvider } from '../../src/window/bridge.ts';
 import { VIEWS } from '../../src/window/fake/fixtures.ts';
-import { makeStub, ok, type Stub } from '../support/stub-bridge.ts';
+import { deferred, makeStub, ok, type Stub } from '../support/stub-bridge.ts';
+import type { Answer } from '../../src/shared/contract.ts';
 
 afterEach(() => cleanup());
 
@@ -86,8 +87,8 @@ test('each press sends exactly its item and action, or its link\'s place; the an
   expect(within(plan).getByText('Approve the W3 plan?')).toBeInTheDocument();
   await user.click(within(plan).getByRole('button', { name: 'Approve' }));
   await waitFor(() => expect(stub.asks.at(-1)).toEqual({ name: 'live.act', args: { item: 'e-applive-w3', action: 'answer', choice: 'Approve' } }));
-  // No router runs: the refusal shows on the item, in W2's words.
-  expect(await within(plan).findByText('Not done: The router is not running: start it to answer.')).toBeInTheDocument();
+  // No router runs: the refusal shows on the item as Not sent, with what to do (E-APPTALK.W1, A23).
+  expect(await within(plan).findByText('Not sent: the router is not running. Start it on Projects, then answer again.')).toBeInTheDocument();
   expect(within(plan).getByRole('button', { name: 'Send' })).toBeDisabled();
   await user.type(within(plan).getByLabelText('Or type your answer'), 'Change point two');
   await user.click(within(plan).getByRole('button', { name: 'Send' }));
@@ -161,4 +162,63 @@ test('the join: the app\'s router state shows above the list, running since its 
   draw(VIEWS.items);
   await ready();
   expect(screen.queryByText(/^The router is (running|not running)/)).toBeNull();
+});
+
+// ---- E-APPTALK.W1, A23: each answer's state under its item ----
+
+test('A23: an answer shows Sending while it goes, then Sent at a time; the page foot says nothing twice', async () => {
+  const gate = deferred<Answer>();
+  const stub = makeStub({ 'waiting.get': () => ok(structuredClone(VIEWS.items)), 'run.get': () => ok({ runs: [] }), 'live.act': () => gate.promise });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  await ready();
+  const plan = item("W3 plan: the app draws the router's items");
+  await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+  expect(await within(plan).findByText('Sending: Approve…')).toBeInTheDocument();
+  gate.resolve(ok({ done: true }));
+  expect(await within(plan).findByText(/^Sent at \d\d:\d\d( [AP]M)?: Approve\.$/)).toBeInTheDocument();
+  expect(screen.queryByText('Done.')).toBeNull();
+});
+
+test('A23: an answer refused for a router outside the app shows why, the line to type and Copy, which asks the main part for that item and answer', async () => {
+  const line = 'Owner (app): e-applive-w3 answer: Approve';
+  const stub = makeStub({
+    'waiting.get': () => ok(structuredClone(VIEWS.items)),
+    'run.get': () => ok({ runs: [] }),
+    'live.act': () => ok({ done: false, why: 'your router runs outside the app (pid 4242)', line }),
+    'live.copy': () => ok({ done: true }),
+  });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  await ready();
+  const plan = item("W3 plan: the app draws the router's items");
+  await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+  expect(await within(plan).findByText('Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:')).toBeInTheDocument();
+  expect(within(plan).getByText(line)).toBeInTheDocument();
+  await userEvent.click(within(plan).getByRole('button', { name: 'Copy' }));
+  await waitFor(() => expect(stub.asks.at(-1)).toEqual({ name: 'live.copy', args: { item: 'e-applive-w3', action: 'answer', choice: 'Approve' } }));
+  expect(await within(plan).findByText("Copied: paste it in your router's terminal and press Return there.")).toBeInTheDocument();
+});
+
+test('A23: any other refusal says Not sent with its why, and a failed request says so too', async () => {
+  const answers: Answer[] = [ok({ done: false, why: 'that is not one of its choices' }), { ok: false, failed: 'the bridge closed' }];
+  const stub = makeStub({ 'waiting.get': () => ok(structuredClone(VIEWS.items)), 'run.get': () => ok({ runs: [] }), 'live.act': () => answers.shift() as Answer });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  await ready();
+  const plan = item("W3 plan: the app draws the router's items");
+  await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+  expect(await within(plan).findByText('Not sent: that is not one of its choices.')).toBeInTheDocument();
+  await userEvent.click(within(plan).getByRole('button', { name: 'Change' }));
+  expect(await within(plan).findByText('Not sent: The request failed: the bridge closed.')).toBeInTheDocument();
+  expect(stub.asks.filter((a) => a.name === 'live.act')).toHaveLength(2);
 });

@@ -65,7 +65,7 @@ export function Items({ view, error, action, focus, onUnit }: { view: View | nul
         <section key={card[0]?.top} aria-label={card[0]?.item?.title ?? card[0]?.id} className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
           {card.map((r) => (
             <div key={r.id} ref={r.id === target ? focused : undefined} className={DEPTH[Math.min(r.depth, 2)]}>
-              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} />
+              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} />
             </div>
           ))}
         </section>

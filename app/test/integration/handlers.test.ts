@@ -67,6 +67,7 @@ function world(t: { after: (fn: () => void) => void }) {
     link: async (link) => { seen.links.push(link); return { done: true }; },
     liveAct: async (args) => { seen.links.push(`act:${JSON.stringify(args)}`); return { done: true }; },
     liveLink: async (args) => { seen.links.push(`live-link:${JSON.stringify(args)}`); return { done: true }; },
+    liveCopy: async (args) => { seen.links.push(`copy:${JSON.stringify(args)}`); return { done: true }; },
   };
   const ask = dispatcher(() => ({ contentsId: 1, pages: [PAGE] }), makeHandlers(parts));
   const call = (name: string, args: Record<string, string> = {}) => ask(own, { name, args });
@@ -610,4 +611,14 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   // Review round 1 (app.ts:98): the confirms state the waits the host and the outside Stop use, here the test's.
   assert.match(details[0] as string, /ended after 10 s if it has not stopped, and killed 0\.3 s later/);
   assert.match(details[2] as string, /killed 0\.3 s later if it is still running/);
+});
+
+test('E-APPTALK.W1, A23: live.copy names an item, an action and the answer only, through the bridge\'s slots; a line or a path is refused, nothing copied', async (t) => {
+  const w = world(t);
+  assert.deepEqual(await w.call('live.copy', { item: 'e-applive-w3', action: 'answer', choice: 'Approve' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('live.copy', { item: 'e-applive-w3', action: 'answer', text: 'Change point two' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.links, ['copy:{"item":"e-applive-w3","action":"answer","choice":"Approve"}', 'copy:{"item":"e-applive-w3","action":"answer","text":"Change point two"}']);
+  assert.deepEqual(await w.call('live.copy', { item: 'e-applive-w3', action: 'answer', line: 'rm -rf ~' }), { ok: false, refused: 'bad-args' });
+  assert.deepEqual(await w.call('live.copy', { item: '/Users/x', action: 'answer', choice: 'Approve' }), { ok: false, refused: 'bad-slot:item' });
+  assert.equal(w.seen.links.length, 2, 'nothing copied on a refusal');
 });
