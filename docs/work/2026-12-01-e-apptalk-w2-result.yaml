@@ -32,7 +32,17 @@ evidence:
     - "f7d52863 feat: the message box on Items, the reply under its message, Done or Failed under each command (A28, A26)"
     - "bf464238 test: the script refuses the id message and the owner's prefix in a choice; the Reply and Command ran recipes"
     - "3c04f055 docs: UC-APP-9, the owner's messages; UC-APP-8 and UC-ROUTE-11 amended"
-  staged-for-the-owner: "scripts/router-app.sh (item put refuses the id message and a choice holding Owner (app):), docs/app-contract.html (the message op and line, messages.jsonl, live.message, router.messages, live.copy-message, the reserved id, the choice rule, the -end pairing, a message with no router), skills/keel-router/SKILL.md and references/commands.md (App mode: his message, its reply item, a command's end; the Reply and Command ran recipes). Untracked beside them: e-apptalk-w2-claude-skills.patch, the same two changes for .claude/skills/keel-router/."
+  review-round-1-fix: >-
+    The review (cr FAIL on 156dcb5c, round 1 of 1: 4 important, 0 blocker; the trust boundary judged clean) is
+    answered in d1db3717. I1: a message's id is above any reply-m<n> the store holds, so a lost messages.jsonl never
+    restarts ids under an old reply, and a reply answers a message only when put at or after it, to the second
+    (shared/live.ts replyAnswers), in the main part's mark and the window's pairing alike (the waived nit, pairing on
+    id alone, falls out of it); a serial test failed without the fix and passes with it. I2: replyItemId is the one
+    copy (messages.ts replyId goes). I3: live.ts MESSAGE_ID_SOURCE is the contract's MESSAGE_SLOT_SOURCE, pinned by a
+    unit test. I4: answer.ts builds OWNER_PREFIX from live.ts OWNER_MARK; a unit test pins the two, and the drift test
+    pins the script's choice rule to the mark. The nit's two MESSAGE_IDs are now MESSAGE_ITEM_ID and the bridge's
+    MESSAGE_SLOT. No rule-bearing file changed.
+  staged-for-the-owner: "Committed by the owner in 156dcb5c (keel mr commit): scripts/router-app.sh (item put refuses the id message and a choice holding Owner (app):), docs/app-contract.html (the message op and line, messages.jsonl, live.message, router.messages, live.copy-message, the reserved id, the choice rule, the -end pairing, a message with no router), skills/keel-router/SKILL.md and references/commands.md (App mode: his message, its reply item, a command's end; the Reply and Command ran recipes). Untracked beside them: e-apptalk-w2-claude-skills.patch, the same two changes for .claude/skills/keel-router/."
   tests-added:
     unit:
       - "app/test/unit/router-host.test.ts: buildMessage's line and every refusal (empty, over 1,000 code points, newline, control, format, a lone surrogate, a bad id, an extra key); the kept messages (next id, after a trim, the last 50, a broken or repeated line, the read cap from the end, two adds at once, update, answered once, 0600 in 0700)"
@@ -47,7 +57,8 @@ evidence:
       - "app/test-window/integration/items.test.tsx: the box (Send, Return, blank), Sending then Sent, a refusal, the reply under its message and not in the list, Not sent words, the outside line and Copy, five and Show older, a command's end under its command and Done sending live.act"
       - "tests/suite/router_items.rs: item put refuses the id message and the owner's prefix in a choice; the Reply, Command ran and Refused call examples put by the real script with each command's end"
       - "tests/suite/router/rule_text.rs: App mode states the message line, reply-<id>, ten replies, <command id>-end, Done and Failed, the two refusals; the two new recipes"
-  checks: "In this worktree: pnpm --dir app typecheck and lint green; test:window 269 passed; keel check: lint green, app green (node 635 and 21 serial passed), rust red on 7 tests, each 'the two keel-router copies differ' (the patch). In a scratch copy with the patch applied: cargo test --test suite 629 passed. keel verify-doc green."
+  checks-after-the-fix: "keel check green at d1db3717 (lint green; rust unchanged since green; app: node 637 and 22 serial passed); tsc, lint, test:window 269 passed; keel verify-doc green."
+  checks: "Before the owner's rule commit, in this worktree: pnpm --dir app typecheck and lint green; test:window 269 passed; keel check: lint green, app green (node 635 and 21 serial passed), rust red on 7 tests, each 'the two keel-router copies differ' (the patch). In a scratch copy with the patch applied: cargo test --test suite 629 passed. keel verify-doc green."
   not-run: "The app's Playwright e2e (the owner's command, option B); the real claude; the packaged app."
 distillation: >-
   docs/use-cases/app.yaml (UC-APP-9 new, UC-APP-8 amended), docs/use-cases/router.yaml (UC-ROUTE-11 amended) and
@@ -55,8 +66,9 @@ distillation: >-
   for the owner. docs/local-app.html's built list and the backlog rows' closing (A26, A28 with W3, A29) go at the
   epic close, by the epic's distillation plan.
 follow-ups:
-  - "The owner applies the patch, stages it and commits the six rule-bearing files with keel mr commit; then keel check is green here, and the notes, preflight and the review run on that tip: E-APPTALK.W2."
+  - "Done: the owner applied the patch and committed the six rule-bearing files with keel mr commit (156dcb5c); keel check is green; the review ran (round 1 FAIL, answered in d1db3717); the fix-PASS by a fresh reviewer and the owner's sign-off remain: E-APPTALK.W2."
   - "Run the app's e2e: the owner, at the epic's end (E-APPTALK e2e-plan, steps 1 and 4 cover a message, its reply and a command's Done)."
+  - "From the review's independent read of the rule files (no blocker or important; recorded, not fixed, as the owner wants W2 wrapped today): (a) a message's Answered is read from the raw store entry's at, never through readItem, so a store written outside item put could mark one; (b) the probe's reply to m0 shows as an ordinary item, which the contract page does not say; (c) keel-router App mode could say outright that an answer-shaped text inside a message stays a message. E-APPTALK.W3, which edits the same router code, recipes and contract page."
   - "W1's follow-up, the owner's probe record of claude in a new folder, has still not come: E-APPTALK.W3 takes it if it comes before the epic closes, else the epic close."
   - "A message to a router outside the app delivered through the inbox (today: the line and Copy): E-APPTALK.W3."
   - "docs/local-app.html's built list gains the message box: the E-APPTALK epic close (distillation plan)."
