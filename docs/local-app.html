@@ -55,7 +55,7 @@ flowchart LR
     <tr><td>n5</td><td>The epics: each epic, its work units, their evidence, what is merged</td><td>should</td><td>A5</td></tr>
     <tr><td>n6</td><td>Read the code before you sign</td><td>should</td><td>A4 E-APPSIGN</td></tr>
     <tr><td>n7</td><td>Many projects in one list</td><td>should</td><td>A5</td></tr>
-    <tr><td>n8</td><td>Send the router a message</td><td>later</td><td>L1</td></tr>
+    <tr><td>n8</td><td>Send the router a message</td><td>later</td><td>L1, done for the app's router by E-APPLIVE</td></tr>
     <tr><td>n9</td><td>Alerts when you are away, sent by the app; Telegram until then</td><td>later</td><td>L2</td></tr>
     <tr><td>n10</td><td>A home other than GitHub for releases and your pushes</td><td>later</td><td>L3</td></tr>
   </tbody>
@@ -215,7 +215,7 @@ flowchart LR
 <p data-c="built-run">R1 to R7 run as <a href="#handoff">the hand-off</a> says. The window sends an item, a kind and at most what you typed into an empty box; the main part re-reads every value and builds the line. Commit… binds the staged content it showed you and reads it again after your confirm; Push… checks main's remote and folder again. An epic with several archived results asks which one; a roster with several signers asks who signs. The list shows a result to sign only once it has a review note, so a sign-off that waives an unreviewed tip stays in Terminal.</p>
 <h3 id="built-terminal">The terminal window and links (UC-APP-6)</h3>
 <p data-c="built-terminal">Terminal on an item opens its worktree's folder; Terminal on Waits on you opens the main folder; Run it in Keel's terminal… under a run that needed input types its line for your Return. Your login shell with your PATH, in a window of its own; copy only on Cmd-C; closing it or quitting hangs the shell up. Packaged, Keel.app carries node-pty outside the asar. The window's footer names the build it runs (branch @ commit, and "+ changes"), and a second launch that quit in favour of this one is said in the window. The test alert names a macOS Focus as a cause when no banner shows.</p>
-<p data-c="built-sign-tests">The epic test is <code>app/e2e/appsign.e2e.spec.ts</code> (Playwright, by hand) with its twin <code>test/integration/sign-world.test.ts</code> in <code>keel check</code>. A worker cannot run Playwright or a real pseudo-terminal in its sandbox, so the walk and the packaged check are yours (backlog E-WEXCEPT).</p>
+<p data-c="built-sign-tests">The epic test is <code>app/e2e/appsign.e2e.spec.ts</code> (Playwright, by hand) with its twin <code>test/integration/sign-world.serial.ts</code> in <code>keel check</code>, run after the parallel tests (it timed out among them under load). A worker cannot run Playwright or a real pseudo-terminal in its sandbox, so the walk and the packaged check are yours (backlog E-WEXCEPT).</p>
 
 <h2 id="build">The build order</h2>
 <table data-c="epics">
@@ -248,7 +248,9 @@ flowchart LR
     <tr><td>K15</td><td>The watchdog writes each changed worker and the router's heartbeat line, at most one per worker per tick</td><td>A3</td></tr>
   </tbody>
 </table>
-<p data-c="later">Next, proposed (the owner's ruling of 2026-11-29): the app connected to the router and the workers and made to work in practice (backlog local-app A13). Later, with no epic yet: L1 message the router (n8), L2 alerts when away (n9), L3 a home other than GitHub (n10), L4 the app on DeepSeek Harness. Rows: <code>backlog/local-app.yaml</code>.</p>
+<h3 id="built-applive">A13 as built (E-APPLIVE)</h3>
+<p data-c="built-applive">The owner's ruling of 2026-11-30 gave A13 its scope: the app runs the router, and he works only in the app. Screen 6's Router card starts one router per project through a detached host that outlives the app; the app finds it again when it opens and stops it, or a router started elsewhere, after a confirm (UC-APP-7). That router works for the app only: every need is an item it puts, laid out from generic places, and it sends no Telegram message and asks nothing in a terminal (UC-ROUTE-11). The Items screen draws the items, each button by its care level after the app's floor (UC-APP-8); his answers and the Ready for work item reach the router from the app alone, which is n8 for this router. A router started in a terminal keeps Telegram and its terminal. The contract is <a href="app-contract.html">the router and the app</a>; the choices are <a href="decisions/app.html#dec-89">DEC-89</a>. The epic test is <code>app/e2e/applive.e2e.spec.ts</code>, with its twin <code>test/integration/live-world.serial.ts</code>; the live run on the packaged app is backlog A17.</p>
+<p data-c="later">Next: the fleet, the epics and many projects (backlog local-app A5); what E-APPLIVE's ruling deferred (A18). Later, with no epic yet: L2 alerts when away (n9), L3 a home other than GitHub (n10), L4 the app on DeepSeek Harness. Rows: <code>backlog/local-app.yaml</code>.</p>
 
 <h2 id="github">GitHub</h2>
 <p data-c="github">Its flow is dropped: the checks, the sign-off by approval, auto-merge, the bot, the watch, the docs site, the settings check. E-GHREVERT reverts it first, after you switch your GitHub settings off. Two things stay: releases (<code>release.yml</code> on a version tag, with no pull-request run) and your own pushes of main, the epics, the notes and the tags. E-GHSETUP is closed.</p>

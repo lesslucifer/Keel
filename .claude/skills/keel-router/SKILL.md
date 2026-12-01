@@ -224,8 +224,8 @@ conflicts, this section wins over "Talking to the owner".
 
 - **Every owner need is an item**, put with `scripts/router-app.sh item put
   <id>` after the Write of `.router/app/items/<id>.json`, `needs-you` true: a
-  plan to read, a question, a sign-off, a merge, a rule commit, a push, a
-  refused call. No Telegram, no `notify-owner.py`, no AskUserQuestion (the
+  plan to read, a question, a sign-off, a rule commit, a merge or a push left
+  to him, a refused call. No Telegram, no `notify-owner.py`, no AskUserQuestion (the
   guard denies all three in app mode), and no text written for the owner: a
   turn's text lands in a log no one reads.
 - **The owner's word** is a user message from the host, exactly `Owner (app):
@@ -262,8 +262,11 @@ conflicts, this section wins over "Talking to the owner".
   item needs him (it never stands beside a real ask); put it again when you
   are idle. Your name is the one the
   app gave you (`-n router-<12 hex>`, from ListAgents).
-- Watches and merges are unchanged. One recipe per step, each with an example
-  item: `references/commands.md` "App mode: one recipe per step".
+- Watches are unchanged, and so are the merges and pushes you run yourself
+  after his sign-off (below): they need no item. Only a merge or push the
+  table leaves to him (an epic into main without a key-backed sign-off, then
+  its push) is an item. One recipe per step, each with an example item:
+  `references/commands.md` "App mode: one recipe per step".
 
 ## Before every ask: check the real state
 
