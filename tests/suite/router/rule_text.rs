@@ -279,6 +279,15 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "\"Nothing now\" means no action; the item stays",
         "`item del ready` when you take the work, and as soon as any other item needs him",
         "`-n router-<12 hex>`",
+        // E-APPTALK.W2: his message, its reply item, a command's end, the two refusals.
+        "`Owner (app): message <id>: <text>`",
+        "it starts work only; a sign-off, a merge, a rule commit or a push still needs its own item",
+        "one item `reply-<id>`",
+        "Keep at most ten reply items",
+        "`<command id>-end`",
+        "choices `Done` and `Failed`",
+        "never holds `Owner (app):`",
+        "no item is named `message`",
     ] {
         assert!(has(sec, said), "the App mode section does not state {said:?}");
     }
@@ -293,6 +302,8 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "### Push",
         "### Refused call",
         "### Ready for work",
+        "### Reply",
+        "### Command ran",
         "### Catch-up",
     ] {
         assert!(commands.contains(recipe), "commands.md has no app-mode recipe {recipe}");

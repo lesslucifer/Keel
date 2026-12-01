@@ -799,3 +799,67 @@ fn the_ready_for_work_recipe_example_is_one_typed_answer_the_real_script_puts() 
     s.put(&item);
     assert_eq!(s.ids(), vec!["ready".to_string()]);
 }
+
+/// E-APPTALK.W2 (A28, A29): item put refuses the id "message", kept for the owner's messages, so
+/// "Owner (app): message <id>: <text>" never reads as an answer; and an answer whose choice holds the
+/// owner's prefix "Owner (app):". Both refusals write nothing; a reply's id and a prompt naming the
+/// prefix are taken.
+#[test]
+fn item_put_refuses_the_id_message_and_a_choice_holding_the_owners_prefix() {
+    let s = started();
+    let out = s.put_refused(&bare("message"));
+    assert!(out.contains("the item id message is kept for the owner's messages"), "{out}");
+    let ask = |choices: serde_json::Value, prompt: &str| {
+        let mut item = bare("ask");
+        item["actions"] = serde_json::json!([{"id": "answer", "label": "Answer", "level": "predefined", "kind": "answer", "prompt": prompt, "choices": choices, "typed": false}]);
+        item
+    };
+    for c in ["Owner (app): go", "go Owner (app):", "xOwner (app):y"] {
+        let out = s.put_refused(&ask(serde_json::json!(["Yes", c]), "Which?"));
+        assert!(out.contains("action 0: a choice must not hold the owner's prefix Owner (app):"), "{c}: {out}");
+    }
+    s.put(&ask(serde_json::json!(["Owner (app) go", "Owner: go"]), "Owner (app): which?"));
+    s.put(&bare("reply-m12"));
+    s.put(&bare("messages"));
+    assert_eq!(s.ids(), vec!["ask".to_string(), "messages".to_string(), "reply-m12".to_string()]);
+}
+
+/// E-APPTALK.W2: the Reply recipe's example is one item reply-<id>, status word reply, not waiting on the
+/// owner; the Command ran recipe's example pairs each command with its <id>-end answer (Done, Failed,
+/// typed); the Refused call's command carries its end too; each is put by the real script.
+#[test]
+fn the_reply_and_command_ran_recipes_examples_are_put_by_the_real_script() {
+    let doc = std::fs::read_to_string(root().join("skills/keel-router/references/commands.md")).unwrap();
+    let re = regex::Regex::new(r"(?s)<!-- app-mode-example -->\n```json\n(.*?)\n```").unwrap();
+    let block = |title: &str| -> serde_json::Value {
+        let at = doc.find(title).unwrap_or_else(|| panic!("commands.md has no {title} recipe"));
+        let end = doc[at + 4..].find("\n### ").map_or(doc.len(), |e| at + 4 + e);
+        let blocks: Vec<_> = re.captures_iter(&doc[at..end]).collect();
+        assert_eq!(blocks.len(), 1, "{title} holds one example");
+        serde_json::from_str(&blocks[0][1]).unwrap()
+    };
+    let reply = block("### Reply");
+    let id = reply["id"].as_str().unwrap();
+    assert!(regex::Regex::new(r"^reply-m[0-9]{1,9}$").unwrap().is_match(id), "{id}");
+    assert_eq!((reply["status"]["word"].as_str(), reply["needs-you"].as_bool()), (Some("reply"), Some(false)));
+    let s = started();
+    let f = s.folders();
+    s.put(&reply);
+    for title in ["### Command ran", "### Refused call"] {
+        let item = block(title);
+        let actions = item["actions"].as_array().unwrap();
+        let commands: Vec<_> = actions.iter().filter(|a| a["level"] != "predefined").collect();
+        assert!(!commands.is_empty(), "{title} has a command");
+        for c in commands {
+            let cid = c["id"].as_str().unwrap();
+            assert!(cid.len() <= 21, "{title}: {cid} leaves no room for its end");
+            let end = actions.iter().find(|a| a["id"] == format!("{cid}-end").as_str()).unwrap_or_else(|| panic!("{title}: {cid} has no end"));
+            assert_eq!((end["level"].as_str(), end["kind"].as_str(), end["typed"].as_bool()), (Some("predefined"), Some("answer"), Some(true)));
+            assert_eq!(end["prompt"], "How did it go?");
+            assert_eq!(end["choices"], serde_json::json!(["Done", "Failed"]));
+        }
+        let text = item.to_string().replace("<main checkout>", &f[0]).replace("<worktree>", &f[1]);
+        s.put(&serde_json::from_str(&text).unwrap());
+    }
+    assert_eq!(s.ids().len(), 3);
+}
