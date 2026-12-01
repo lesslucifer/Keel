@@ -16,7 +16,7 @@
 
 import path from 'node:path';
 import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
-import { answerWhy, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
+import { answerWhy, linkTarget, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
 import { RESULT_TITLE, shQuote } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { effectiveLevel } from './floor.ts';
@@ -89,6 +89,15 @@ export interface ActParts {
 }
 
 const notDone = (why: string): Change => ({ done: false, why });
+
+/**
+ * A press's open, a doc's or a diff's in the Opens' queue (the epic review, I1: they copy and write under the app
+ * folder, as Open does). A web link's is not queued: it writes nothing, and its address dialog would hold the
+ * queue while the owner reads it (epic review round 2's nit, index.ts:607).
+ */
+export function queuedOpen(open: ActParts['open'], inOpens: <T>(f: () => Promise<T>) => Promise<T>): ActParts['open'] {
+  return (target, view) => (linkTarget(target).open === 'web' ? open(target, view) : inOpens(() => open(target, view)));
+}
 const NOT_LISTED = "that item is not in the router's store now: the screen shows it as it is";
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 

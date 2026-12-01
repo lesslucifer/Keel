@@ -25,7 +25,7 @@ import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
 import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
-import { act, routerAnswer, openLink as openLiveLink, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { act, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type Review } from './live/act.ts';
 import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
@@ -602,9 +602,10 @@ async function start(): Promise<void> {
     },
     link: (link) => clicked(link),
     // E-APPLIVE.W3: a press on a router item, by its level after the floor (live/act.ts).
-    // The epic review, I1: a doc or diff a router item opens is written in the Opens' queue, as Open's is.
-    liveAct: (args, inOpens) => act({ ...actParts, open: (target, view) => inOpens(() => actParts.open(target, view)) }, args),
-    liveLink: (args, inOpens) => openLiveLink({ ...actParts, open: (target, view) => inOpens(() => actParts.open(target, view)) }, args),
+    // The epic review, I1: a doc or diff a router item opens is written in the Opens' queue, as Open's is; a web
+    // link's address dialog is not held in it (round 2's nit).
+    liveAct: (args, inOpens) => act({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
+    liveLink: (args, inOpens) => openLiveLink({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));
