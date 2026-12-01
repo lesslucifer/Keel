@@ -76,6 +76,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     let home = base.join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
     let helper_dir = home.join(".local/share/opencode-console/cli");
+    std::fs::create_dir_all(&helper_dir).unwrap();
     let settings = home.join(".claude/opencode-go.settings.json");
     let body = serde_json::json!({
         "env": {"ANTHROPIC_BASE_URL": "https://opencode.ai/inference/anthropic", "ANTHROPIC_DEFAULT_OPUS_MODEL": "opencode-go/deepseek-v4-pro",

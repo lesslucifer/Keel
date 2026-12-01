@@ -42,6 +42,9 @@ pub(super) fn with_profiles(l: &Launcher, router: &str) -> PathBuf {
     l.commit_config(Some(&config_with_router(router)));
     let home = l.state.join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
+    std::fs::create_dir_all(home.join(".local/share/oc/cli")).unwrap();
+    std::fs::create_dir_all(home.join("bin")).unwrap();
+    std::fs::create_dir_all(home.join(".local/bin")).unwrap();
     let f = home.join(".claude/oc.settings.json");
     std::fs::write(&f, oc_settings(&home)).unwrap();
     std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
@@ -199,6 +202,68 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     git(&l.main, &["rm", "-q", ".keel/profiles/opengo.md"]);
     git(&l.main, &["commit", "-qm", "drop"]);
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "its instruction file .keel/profiles/opengo.md is not committed at HEAD");
+}
+
+/// Review round 1 of the epic (B1, B2): the key helper's folder is judged and denied as resolved - a symlinked
+/// program or folder is refused - and it may neither hold nor lie inside a path the worker needs.
+#[test]
+fn the_key_helpers_folder_is_judged_as_resolved_and_never_holds_what_the_worker_needs() {
+    let l = launcher();
+    with_profiles(&l, PROFILES_ROUTER);
+    let wt = l.wt.to_str().unwrap();
+    // a home that holds the checkouts, the git dir and the fixture's temp folder
+    let base = l.main.parent().unwrap().to_path_buf();
+    let bh = base.to_str().unwrap();
+    std::fs::create_dir_all(base.join(".claude")).unwrap();
+    let f = base.join(".claude/oc.settings.json");
+    let mut n = 0;
+    let mut try_helper = |helper: &str| -> (bool, String, String) {
+        n += 1;
+        std::fs::write(&f, serde_json::json!({"env": {}, "apiKeyHelper": helper}).to_string()).unwrap();
+        std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+        let name = format!("h{n}");
+        let (ok, out) = l.run_env(&["spawn", &name, wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"], &[("HOME", bh)]);
+        if ok {
+            l.stop(&name);
+        }
+        (ok, out, name)
+    };
+    let mut refused = |helper: &str, why: &str| {
+        let (ok, out, name) = try_helper(helper);
+        assert!(!ok && out.contains(why), "{helper}: {out}");
+        assert_eq!(l.starts(&name), 0, "{helper} started a session");
+    };
+    // B2: a folder that is, holds or lies inside a path the worker needs
+    std::fs::create_dir_all(base.join(".cargo/bin")).unwrap();
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    for (helper, why) in [
+        ("~/main/oc key", "which the worker needs"),
+        ("~/main/.git/oc key", "which the worker needs"),
+        ("~/wt/oc key", "which the worker needs"),
+        ("~/.cargo/oc key", "which the worker needs"),
+        ("~/.cargo/bin/oc key", "which the worker needs"),
+        ("~/state/oc key", "which the worker needs"),
+    ] {
+        refused(helper, why);
+    }
+    // B1: a symlinked folder or program is refused, and a missing folder
+    std::fs::create_dir_all(base.join("real/oc")).unwrap();
+    std::fs::write(base.join("real/oc/oc-console"), "#!/bin/sh\n").unwrap();
+    std::os::unix::fs::symlink(base.join("real/oc"), base.join("link")).unwrap();
+    refused("/bin/sh ~/link/oc-console key", "lies behind a symlinked folder");
+    std::fs::create_dir_all(base.join("prog")).unwrap();
+    std::os::unix::fs::symlink(base.join("real/oc/oc-console"), base.join("prog/oc-console")).unwrap();
+    refused("/bin/sh ~/prog/oc-console key", "is a symlink");
+    refused("/bin/sh ~/nowhere/oc-console key", "does not exist");
+    // the real folder, plainly named, is accepted and denied
+    let (ok, out, name) = try_helper("/bin/sh ~/real/oc/oc-console key");
+    assert!(ok, "{out}");
+    let a = last_bg(&l, &name);
+    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    let real = format!("{bh}/real/oc");
+    assert!(s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().any(|v| v == real.as_str()), "{s}");
+    assert!(a.contains(&format!("Read(/{real}/**)")), "{a:?}");
 }
 
 /// A spawn with no --profile builds the same claude call as before E-WHOST, byte for byte: under the worker

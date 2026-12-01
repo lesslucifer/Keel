@@ -818,6 +818,20 @@ open:
     source: "E-APPLIVE.W4 plan, follow-ups-placed."
     taken-by: "unowned: its next sighting"
 
+  - id: R77
+    title: "Claude Code does not know OpenCode Go models"
+    status: open
+    problem: >-
+      Claude Code has no catalog entry for an opencode-go/<name> model. It warns at start and assumes a 200k context
+      window, so auto-compact may fire at the wrong point. The profile passes no model map: DEC-91 lets only the
+      provider address and the model names reach a worker, so modelOverrides, behavesAs or a context-window key
+      never arrive.
+    proposal: >-
+      Find the right setting for each opencode-go model (modelOverrides, behavesAs or a context-window key) and
+      how a profile could carry it within DEC-91's limits: a plain value, never a hook, a header or a key.
+    source: "E-WHOST probe of 2026-12-01 (step 1) and the epic review; the owner's ruling of 2026-12-01: to the backlog."
+    taken-by: "unowned: a later router epic"
+
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

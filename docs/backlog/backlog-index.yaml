@@ -64,7 +64,7 @@ order:
   - rank: none
     epic: E-WHOST · choose the Claude settings a worker runs with
     status: "closed 2026-12-01: one part W1; a committed list of worker profiles (default, opengo); only a profile's provider address and model names reach a worker (DEC-91, DEC-39 amended); the owner's live check of an opengo worker passed"
-    rows: e-router-v2 R76 done
+    rows: e-router-v2 R76 done; R77 added
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN; E-APPLIVE's generic items may carry part of it
