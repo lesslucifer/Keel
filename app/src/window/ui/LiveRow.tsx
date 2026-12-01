@@ -3,10 +3,12 @@
 // its links as underlined words; its actions as outline buttons by their level, a command's line and folder
 // in small grey type under them. A broken item is one problem line in its place. Every value is React text,
 // never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
+// E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
+// under its command, not among the item's other answers.
 import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, LiveTone, Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
-import { ANSWER_CAP, NO_ROUTER } from '../../shared/live.ts';
+import { ANSWER_CAP, NO_ROUTER, pairEnds } from '../../shared/live.ts';
 import { deliveryText, type AnswerArgs } from '../../shared/router.ts';
 import { deliveryKey, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
@@ -63,34 +65,39 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   const going = runs.some((r) => r.state === 'running');
   const mine = runFor(item.actions, runs);
   const commands = item.actions.filter((a): a is Extract<LiveAction, { line: string }> => a.level !== 'predefined');
+  const { ends, paired } = pairEnds(item.actions);
 
-  const buttons = item.actions.map((a) => {
-    const look = act(a);
-    if (a.level === 'predefined' && a.kind === 'answer') {
-      const text = typed[a.id] ?? '';
-      return (
-        <div key={a.id} className="flex w-full flex-col gap-xs">
-          <span className="text-ink">{visible(a.prompt)}</span>
-          <div className="flex flex-wrap items-end gap-xs">
-            {a.choices.map((c) => (
-              <Button key={c} disabled={busy} onClick={() => answer(a, { choice: c })}>
-                {visible(c)}
+  const answerBox = (a: Extract<LiveAction, { kind: 'answer' }>) => {
+    const text = typed[a.id] ?? '';
+    return (
+      <div key={a.id} className="flex w-full flex-col gap-xs">
+        <span className="text-ink">{visible(a.prompt)}</span>
+        <div className="flex flex-wrap items-end gap-xs">
+          {a.choices.map((c) => (
+            <Button key={c} disabled={busy} onClick={() => answer(a, { choice: c })}>
+              {visible(c)}
+            </Button>
+          ))}
+          {a.typed ? (
+            <>
+              <div className="flex-1">
+                <TextBox label="Or type your answer" value={text} disabled={busy} maxLength={ANSWER_CAP} onChange={(v) => setTyped((t) => ({ ...t, [a.id]: v }))} />
+              </div>
+              <Button disabled={busy || text.trim() === ''} onClick={() => answer(a, { text })}>
+                Send
               </Button>
-            ))}
-            {a.typed ? (
-              <>
-                <div className="flex-1">
-                  <TextBox label="Or type your answer" value={text} disabled={busy} maxLength={ANSWER_CAP} onChange={(v) => setTyped((t) => ({ ...t, [a.id]: v }))} />
-                </div>
-                <Button disabled={busy || text.trim() === ''} onClick={() => answer(a, { text })}>
-                  Send
-                </Button>
-              </>
-            ) : null}
-          </div>
+            </>
+          ) : null}
         </div>
-      );
-    }
+      </div>
+    );
+  };
+
+  const buttons = item.actions.flatMap((a) => {
+    // A command's end answer is drawn under its command (A26).
+    if (paired.has(a.id)) return [];
+    const look = act(a);
+    if (a.level === 'predefined' && a.kind === 'answer') return [answerBox(a)];
     if (a.level === 'predefined' && a.kind === 'rule-commit') {
       const text = typed[a.id] ?? '';
       return (
@@ -169,6 +176,14 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
                 {visible(look.raised === null ? `Review first. The router says: ${a.why}` : `Review first. The app asks you to review this: ${look.raised}. The router says: ${a.why}`)}
               </span>
             ) : null}
+            {(() => {
+              const end = ends.get(a.id);
+              return end !== undefined && end.level === 'predefined' && end.kind === 'answer' ? (
+                <div aria-label={visible(`After ${a.label}`)} className="border-l border-edge pl-md">
+                  {answerBox(end)}
+                </div>
+              ) : null;
+            })()}
           </div>
         );
       })}

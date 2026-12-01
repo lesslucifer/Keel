@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -63,12 +63,17 @@ const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
 // answer rule, shared/live.ts answerTextOk (the epic review B4, I5).
 const OPTIONAL_ANSWER: Slot = Object.freeze({ kind: 'answer', optional: true });
 /** A link's place on its item: item/v1 holds at most 8. */
+// E-APPTALK.W2: a message's text (the answer rule, required) and a kept message's id (m and digits).
+const ANSWER: Slot = Object.freeze({ kind: 'answer' });
+const MESSAGE_SLOT: Slot = Object.freeze({ kind: 'message-id' });
+/** A kept message's id: m and 1-9 digits, the one copy (shared/live.ts MESSAGE_ID_SOURCE is this). */
+export const MESSAGE_SLOT_SOURCE = '^m[0-9]{1,9}$';
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -137,6 +142,12 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'live.copy': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
   // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
   'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
+  // E-APPTALK.W2 (A28), the owner's messages to the router: the kept ones (each marked answered once its reply item
+  // shows); a new one, its text by the answer rule, kept and sent as one line the host builds; and a kept one's line
+  // on the clipboard for a router started outside the app, rebuilt by the main part from the kept record.
+  'router.messages': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'live.message': frozenTable<Slot>({ project: PROJECT_SLOT, text: ANSWER }),
+  'live.copy-message': frozenTable<Slot>({ project: PROJECT_SLOT, message: MESSAGE_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -466,6 +477,9 @@ export interface Replies {
   'live.act': Change;
   'live.copy': Change;
   'live.link': Change;
+  'router.messages': OwnerMessage[];
+  'live.message': MessageAnswer;
+  'live.copy-message': Change;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----
@@ -587,3 +601,25 @@ export type RouterInfo =
   | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[]; problem?: string | null }
   | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
   | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[]; problem?: string | null };
+
+// ---- The owner's messages (E-APPTALK.W2, A28) ----
+
+/**
+ * One message the owner sent the router, as the main part keeps it (<app folder>/router/<key>/messages.jsonl, the
+ * last 50): its id (m and digits), when he sent it, his text; sent, the time the app's router took it, or null with
+ * why (and, for a router started outside the app, the exact line to type there); answered, when the app first saw
+ * the router's reply item reply-<id>, or null.
+ */
+export interface OwnerMessage {
+  id: string;
+  at: string;
+  text: string;
+  sent: string | null;
+  why: string | null;
+  /** A router started outside the app: the line to type in its terminal, "Owner (app): message <id>: <text>"; else null. */
+  line: string | null;
+  answered: string | null;
+}
+
+/** live.message's value: the kept message (sent or not), or why nothing was kept (a bad text, no listed project). */
+export type MessageAnswer = { ok: true; message: OwnerMessage } | { ok: false; why: string };

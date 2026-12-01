@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0ecff49f34851f0dfb338b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPTALK.W2 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPTALK.W2 · Tell the router new things from the app</h1>
+      <p>The second part of "Talk to the router from the app": what was built.</p>
+      <div class="meta">T3 · WU result · 2026-12-01 · Keel · its data file, 2026-12-01-e-apptalk-w2-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Items now opens with a "Tell the router" box. A message reaches the app's router as one checked line, and stays in the app with its state. The router's reply shows under it. Under each command an item offers, Done and Failed tell the router how it went. A router's button can no longer carry your mark. All of it is proven with a test router under the real host; nothing ran with the real Claude.</p>
+
+<h2 id="checks">How you'll know it worked</h2>
+<table data-c="checks">
+  <thead><tr><th>The plan's check</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>A message reaches a test router as exactly one line, and shows Sent.</td><td>Yes, also with ten status checks alongside.</td></tr>
+    <tr><td>The test router's reply shows under that message.</td><td>Yes. The message reads Answered, and stays so after the reply comes down.</td></tr>
+    <tr><td>A message that breaks the rules is refused, and nothing is sent.</td><td>Yes: eleven kinds of bad message.</td></tr>
+    <tr><td>Done under a command reaches the test router.</td><td>Yes: Done, Failed and a typed text.</td></tr>
+    <tr><td>The router's script and the app both refuse a button carrying your mark.</td><td>Yes, in the same words.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, as the test ran it</h2>
+<ol data-c="example">
+  <li>The test starts the real host with a test router, and opens the app's part twice over the same folder.</li>
+  <li>It sends "Also look at the slow test run". The router gets one line: "Owner (app): message m1: Also look at the slow test run". The message shows Sent.</li>
+  <li>It sends "and REPLY please". The test router puts its reply item, reply-m2.</li>
+  <li>A fresh app reads both messages back. m2 reads Answered, at the reply's time.</li>
+  <li>The router stops. A third message is kept as Not sent, with what to do. Nothing reaches the router.</li>
+</ol>
+
+<h2 id="differences">Differences from the plan</h2>
+<ul data-c="differences">
+  <li>Copy for a message is its own request, not part of the answer's Copy.</li>
+  <li>The router's instructions under <code>.claude/skills</code> could not be written from the worker's box. They came to you as a patch, which you applied in your rule commit; every check passes since.</li>
+  <li>The example for a refused call also gains its Done and Failed.</li>
+  <li>The review found four points to fix, none a blocker. The main one: if the app's message file were lost, a new message could reuse an old number and show the old reply as its answer. Now numbers never fall below a reply the router still holds, and a reply counts only if it came after its message.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>You: sign off, once the review's fix is checked.</li>
+  <li>You: the app's end-to-end run, at the epic's end.</li>
+  <li>The third part: delivering a message to a router you started in a terminal, and three small points the review noted in the router's instructions and the contract page.</li>
+  <li>The epic's close: the app's design page and the backlog rows.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

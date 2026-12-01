@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import type { Answer, Change, View } from '../../src/shared/contract.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
-import { alertText, answerText, changeText, deliveryKey, deliveryOf, sinceText, useAction, useAppState, useWaiting } from '../../src/window/hooks.ts';
+import { alertText, answerText, changeText, deliveryKey, deliveryOf, sinceText, useAction, useAppState, useMessages, useWaiting } from '../../src/window/hooks.ts';
 import { deferred, makeStub, ok, sampleState, type Stub } from '../support/stub-bridge.ts';
 
 const within = (stub: Stub) => ({ wrapper: ({ children }: { children: ReactNode }) => <BridgeProvider bridge={stub.bridge}>{children}</BridgeProvider> });
@@ -194,4 +194,52 @@ test('E-APPTALK.W1, A23: useAction with an answer keeps a mark per project and i
   expect(result.current.marks.get('p0a1b2c3d plan')?.state).toBe('sent');
   expect(result.current.marks.get('p11111111 plan')).toBeUndefined();
   expect(result.current.note).toBe('');
+});
+
+// ---- E-APPTALK.W2: useMessages ----
+
+const kept = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T07:00:00Z', text: `t${n}`, sent: '2026-12-01T07:00:01Z', why: null, line: null, answered: null, ...more });
+
+test('useMessages asks router.messages once per project, again on state.changed and when the replies change; none for no project', async () => {
+  const stub = makeStub({ 'router.messages': () => ok([kept(1)]) });
+  const { result, rerender } = renderHook(({ project, replies }: { project: string | null; replies: string }) => useMessages(project, replies), { ...within(stub), initialProps: { project: null as string | null, replies: '' } });
+  expect(stub.names()).not.toContain('router.messages');
+  rerender({ project: 'p0a1b2c3d', replies: '' });
+  await waitFor(() => expect(result.current.list).toEqual([kept(1)]));
+  expect(stub.asks.filter((a) => a.name === 'router.messages')).toEqual([{ name: 'router.messages', args: { project: 'p0a1b2c3d' } }]);
+  stub.answer('router.messages', () => ok([kept(1, { answered: '2026-12-01T07:05:00Z' })]));
+  rerender({ project: 'p0a1b2c3d', replies: 'reply-m1' });
+  await waitFor(() => expect(result.current.list[0]?.answered).toBe('2026-12-01T07:05:00Z'));
+  act(() => void stub.push('state.changed'));
+  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(3));
+});
+
+test('useMessages.send: Sending while it goes, then the kept message added; a refusal that kept nothing is an error and adds none; one send at a time', async () => {
+  const gate = deferred<Answer>();
+  const stub = makeStub({ 'router.messages': () => ok([]), 'live.message': () => gate.promise });
+  const { result } = renderHook(() => useMessages('p0a1b2c3d', ''), within(stub));
+  await waitFor(() => expect(stub.names()).toContain('router.messages'));
+  let first: Promise<boolean> = Promise.resolve(false);
+  act(() => {
+    first = result.current.send('hello');
+  });
+  await waitFor(() => expect(result.current.sending).toBe('hello'));
+  let second = true;
+  await act(async () => {
+    second = await result.current.send('again');
+  });
+  expect(second).toBe(false);
+  gate.resolve(ok({ ok: true, message: kept(1, { text: 'hello' }) }));
+  await act(async () => {
+    expect(await first).toBe(true);
+  });
+  expect(result.current.sending).toBeNull();
+  expect(result.current.list).toEqual([kept(1, { text: 'hello' })]);
+  stub.answer('live.message', () => ok({ ok: false, why: 'the message must be 1-1000 visible characters, no control or format character' }));
+  await act(async () => {
+    expect(await result.current.send('x')).toBe(false);
+  });
+  expect(result.current.error).toBe('Not sent: the message must be 1-1000 visible characters, no control or format character.');
+  expect(result.current.list).toHaveLength(1);
+  expect(stub.asks.filter((a) => a.name === 'live.message')).toHaveLength(2);
 });

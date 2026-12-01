@@ -9,6 +9,8 @@
 #   item put <id>                          publish the draft .router/app/items/<id>.json once it passes
 #                                          item/v1 (E-APPLIVE.W1, docs/app-contract.html)
 #   item del <id>                          take an item down (refused while another names it as parent)
+#                                          (item put refuses the id "message", kept for the owner's
+#                                          messages, and a choice holding "Owner (app):": E-APPTALK.W2)
 #   sync begin | sync end                  mark the store as catching up, or clear the mark
 # The router runs start, stage, del, item and sync in plain words (the router guard admits exactly
 # those shapes); set and alert carry free JSON, so only programs with a fixed argv run them (the
@@ -109,6 +111,7 @@ $ARGS.positional as $a
   elif $verb == "item" then
     if $n != 3 or (($a[1] == "put" or $a[1] == "del") | not) then "ERR item put|del <id>"
     elif ($a[2] | whole(id) | not) then "ERR the item id must be [a-z0-9][a-z0-9-]{0,40}"
+    elif $a[1] == "put" and $a[2] == "message" then "ERR the item id message is kept for the owner'"'"'s messages"
     elif $a[1] == "put" then {op: "item", id: $a[2]}
     else {op: "item-del", id: $a[2]} end
   elif $verb == "sync" then
@@ -172,6 +175,8 @@ def action($i; $folders):
   elif ok(.level | IN("predefined", "normal", "needs-review")) | not then "action \($i): level must be predefined|normal|needs-review"
   elif .level == "predefined" then
     if ok(.kind | IN(kinds[])) | not then "action \($i): a predefined kind must be one of \(kinds | join("|"))"
+    elif .kind == "answer" and ok(.choices | type == "array" and any(.[]; type == "string" and contains("Owner (app):"))) then
+      "action \($i): a choice must not hold the owner'"'"'s prefix Owner (app):"
     elif ok(del(.id, .label, .level) | predefined($folders)) | not then "action \($i): \(.kind) takes \(takes[.kind])"
     else null end
   elif ok(only(["id", "label", "level", "line", "folder", "why"]) and needs(["line", "folder", "why"])) | not then

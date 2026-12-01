@@ -23,7 +23,6 @@ export interface StartOptions {
   hostEnv?: Record<string, string>;
   listen?: 'unix' | 'tcp';
   name?: string;
-  probe?: boolean;
   stopWaitMs?: number;
   killWaitMs?: number;
   outCap?: number;
@@ -93,7 +92,6 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
     rmSync(files.exit, { force: true });
     const cfg: HostConfig = {
       folder: o.folder, checkout: o.checkout, claudePath: o.claudePath, args: routerArgs(o.name), listen,
-      ...(o.probe === true ? { probe: true } : {}),
       ...(o.stopWaitMs !== undefined ? { stopWaitMs: o.stopWaitMs } : {}),
       ...(o.killWaitMs !== undefined ? { killWaitMs: o.killWaitMs } : {}),
       ...(o.outCap !== undefined ? { outCap: o.outCap } : {}),
@@ -219,6 +217,18 @@ export async function answerRouter(folder: string, ans: { item: string; action: 
   if (run === null) return { ok: false, why: NO_ROUTER };
   try {
     const reply = await request(run.endpoint, { op: 'answer', ...ans });
+    return reply.op === 'status' ? { ok: true } : { ok: false, why: reply.why };
+  } catch (e) {
+    return { ok: false, why: (e as Error).message };
+  }
+}
+
+/** Send the owner's message (E-APPTALK.W2, A28); refused when no router runs (NO_ROUTER: nothing is queued). */
+export async function messageRouter(folder: string, msg: { id: string; text: string }, startOf: StartOf = psStartAsync): Promise<{ ok: true } | { ok: false; why: string }> {
+  const run = await liveRun(routerFiles(folder).run, startOf);
+  if (run === null) return { ok: false, why: NO_ROUTER };
+  try {
+    const reply = await request(run.endpoint, { op: 'message', id: msg.id, text: msg.text });
     return reply.op === 'status' ? { ok: true } : { ok: false, why: reply.why };
   } catch (e) {
     return { ok: false, why: (e as Error).message };

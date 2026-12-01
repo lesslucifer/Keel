@@ -6,17 +6,18 @@
 
 import { realpath } from 'node:fs/promises';
 import { routerFolder, routerName } from './args.ts';
-import { answerRouter, routerStatus, startRouter, stopRouter } from './client.ts';
+import { answerRouter, messageRouter, routerStatus, startRouter, stopRouter } from './client.ts';
 import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { scanMemo, scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan, type ScanMemo, type ScanTimes } from './outside.ts';
 import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
 import { problemOf } from './early.ts';
-import { buildAnswerText } from './answer.ts';
+import { buildAnswerText, buildMessageText, messageContent } from './answer.ts';
+import { MessageStore } from './messages.ts';
 import { readStore } from '../reader/log.ts';
-import { NO_ROUTER } from '../../shared/live.ts';
+import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyItemId } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
-import type { Change } from '../../shared/contract.ts';
+import type { Change, MessageAnswer, OwnerMessage } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
 
 export interface RouterAppParts {
@@ -39,6 +40,10 @@ export interface RouterAppParts {
   scanTimes?: ScanTimes;
   stopWaitMs?: number;
   killWaitMs?: number;
+  /** E-APPTALK.W2: put a message's line on the clipboard (Electron's; a test's own). */
+  copy?: (text: string) => void | Promise<void>;
+  /** Tests only: the clock a message is stamped by. */
+  now?: () => string;
 }
 
 const DONE: Change = Object.freeze({ done: true });
@@ -211,5 +216,84 @@ export class RouterApp {
     }
     if (!built.ok) return notDone(built.why);
     return { done: false, why: outsideWhy(first.pid, outside.length), line: built.text };
+  }
+
+  /**
+   * E-APPTALK.W2 (A28): the project's kept messages, oldest first, each marked answered the first time the store
+   * holds its reply item reply-<id> (at that entry's time); a store that does not read marks nothing.
+   */
+  async messages(checkout: string): Promise<OwnerMessage[]> {
+    const { real, folder } = await this.#where(checkout);
+    const store = new MessageStore(folder);
+    const replies = new Map<string, string>();
+    let fold = null;
+    try {
+      fold = await readStore(real);
+    } catch {
+      fold = null;
+    }
+    if (fold !== null) {
+      for (const m of store.list()) {
+        const e = fold.items[replyItemId(m.id)] as { at?: unknown } | undefined;
+        if (typeof e === 'object' && e !== null && typeof e.at === 'string') replies.set(m.id, e.at);
+      }
+    }
+    return store.answer(replies);
+  }
+
+  /**
+   * E-APPTALK.W2 (A28): the owner's message, kept with the next id before it goes, then sent to the app's router as
+   * one checked line. Nothing is queued: with no router it is kept as not sent; with a router started outside the
+   * app, as not sent naming its pid, with the exact line to type there (W1's answer path). A text the answer rule
+   * refuses is not kept.
+   */
+  async message(checkout: string, text: string): Promise<MessageAnswer> {
+    if (!answerTextOk(text)) return { ok: false, why: MESSAGE_WHY };
+    const { real, folder } = await this.#where(checkout);
+    const store = new MessageStore(folder);
+    const now = this.#p.now ?? (() => new Date().toISOString());
+    // The next id is above any reply the store holds (review round 1, I1): a lost messages.jsonl never restarts the
+    // count under an old reply-m<n>, which would read as this message's answer.
+    let floor = 0;
+    try {
+      const fold = await readStore(real);
+      if (fold !== null) floor = highestReply(Object.keys(fold.items));
+    } catch {
+      floor = 0;
+    }
+    let m: OwnerMessage;
+    try {
+      m = await store.add(text, now(), floor);
+    } catch (e) {
+      return { ok: false, why: `the message could not be kept: ${(e as Error).message}` };
+    }
+    const r = await messageRouter(folder, { id: m.id, text }, this.#startOf());
+    let patch: Partial<Pick<OwnerMessage, 'sent' | 'why' | 'line'>>;
+    if (r.ok) patch = { sent: now() };
+    else if (r.why !== NO_ROUTER) patch = { why: r.why };
+    else {
+      const outside = await this.#outsideCached(real, folder);
+      const first = outside[0];
+      patch = first === undefined ? { why: NO_ROUTER_MESSAGE } : { why: outsideWhy(first.pid, outside.length), line: messageContent(m.id, text) };
+    }
+    let saved: OwnerMessage | null = null;
+    try {
+      saved = await store.update(m.id, patch);
+    } catch {
+      saved = null;
+    }
+    return { ok: true, message: saved ?? { ...m, ...patch } };
+  }
+
+  /** E-APPTALK.W2: a kept message's line on the clipboard, rebuilt from the kept record by the host's checks. */
+  async copyMessage(checkout: string, id: string): Promise<Change> {
+    const { folder } = await this.#where(checkout);
+    const m = new MessageStore(folder).list().find((x) => x.id === id);
+    if (m === undefined) return notDone(`no message ${id} is kept`);
+    const built = buildMessageText({ id: m.id, text: m.text });
+    if (!built.ok) return notDone(built.why);
+    if (this.#p.copy === undefined) return notDone('the clipboard is not available');
+    await this.#p.copy(built.text);
+    return DONE;
   }
 }

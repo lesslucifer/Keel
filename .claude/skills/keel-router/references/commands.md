@@ -403,7 +403,8 @@ main is ahead of origin after the owner's own epic merge: the predefined push.
 
 ### Refused call
 
-The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review.
+The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review,
+with its end answer `run-end` beside it (Command ran, below).
 
 <!-- app-mode-example -->
 ```json
@@ -427,6 +428,18 @@ The guard, a permission or a sandbox refused a call: the exact command, its fold
       "line": "git fetch origin",
       "folder": "<main checkout>",
       "why": "The router guard denies git fetch; the watch needs origin's refs."
+    },
+    {
+      "id": "run-end",
+      "label": "How did it go?",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "How did it go?",
+      "choices": [
+        "Done",
+        "Failed"
+      ],
+      "typed": true
     }
   ],
   "needs-you": true
@@ -465,6 +478,86 @@ never stands beside a real ask); put it again when you are idle.
       "prompt": "What should I start? A backlog row, an epic or a question",
       "choices": [
         "Nothing now"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Reply
+
+The owner's message (`Owner (app): message <id>: <text>`, his word, as Ready's typed answer is: work only)
+gets one reply item, `reply-<id>`, put the turn you read it: status word `reply`, tone `info`, your answer
+as its text, `needs-you` false; `needs-you` true with an answer action when you ask him back. The app draws
+it under his message and marks the message answered. Keep at most ten reply items: `item del` the oldest.
+No item is ever named `message`.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "reply-m12",
+  "title": "Re: look at the slow test run",
+  "status": {
+    "word": "reply",
+    "tone": "info"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [
+    "Added as a backlog row; it starts after the current unit merges."
+  ],
+  "links": [],
+  "actions": [],
+  "needs-you": false
+}
+```
+
+### Command ran
+
+Every `normal` or `needs-review` action carries, beside it, its end: a predefined answer of id
+`<command id>-end`, prompt "How did it go?", choices Done and Failed, typed (what went wrong). A command's
+id is at most 21 characters, so its end fits the 25 of an action id. The app draws the end right under its
+command. His press reaches you as `Owner (app): <item> <command id>-end: Done` (or `Failed`, or his text): on
+Done go on; on Failed or a text, read it and put what comes next (a question, or a needs-review item); with
+no answer the item waits.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "run-tests-w2",
+  "title": "Run the app's tests in W2's worktree",
+  "status": {
+    "word": "waiting",
+    "tone": "info"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [
+    "The sandbox refuses the serial tests; run them, then say how it went."
+  ],
+  "links": [],
+  "actions": [
+    {
+      "id": "test",
+      "label": "Run the tests",
+      "level": "normal",
+      "line": "pnpm --dir app test",
+      "folder": "<worktree>",
+      "why": "The unit's tests, before its review."
+    },
+    {
+      "id": "test-end",
+      "label": "How did it go?",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "How did it go?",
+      "choices": [
+        "Done",
+        "Failed"
       ],
       "typed": true
     }

@@ -1,7 +1,7 @@
 // Screen 6's Router card (E-APPLIVE.W2): the router's state as the main part reads it, and the words and
 // buttons each state shows, and the Items line (E-APPTALK.W1). Pure, so the window and a node test read the same rules.
 
-import type { OutsideRouter, RouterInfo } from './contract.ts';
+import type { OwnerMessage, OutsideRouter, RouterInfo } from './contract.ts';
 
 export type { OutsideRouter, RouterInfo };
 
@@ -127,4 +127,21 @@ export function deliveryText(d: Delivery, noRouter: string): string {
       if (d.why === noRouter || d.why === `Not done: ${noRouter}`) return NOT_SENT_NO_ROUTER;
       return stop(`Not sent: ${d.why.replace(/^Not done: /, '')}`);
   }
+}
+
+/** E-APPTALK.W2: a message while no router runs, with what to do (shared/live.ts NO_ROUTER_MESSAGE's place). */
+export const MESSAGE_NOT_SENT_NO_ROUTER = 'Not sent: the router is not running. Start it on Projects, then send it again.';
+
+/**
+ * A kept message's state in words (A28): Sending while the request runs (the window's own); Sent at a time, and
+ * Answered at a time once the router's reply item showed; Not sent with why and what to do; for a router started
+ * outside the app, the line to type (drawn below these words, with Copy); a message the app never heard back on
+ * (it quit mid-send) says so.
+ */
+export function messageText(m: OwnerMessage, noRouter: string): string {
+  if (m.sent !== null) return m.answered === null ? stop(`Sent at ${clockOf(m.sent)}`) : `Sent at ${clockOf(m.sent)}. Answered at ${clockOf(m.answered)}.`;
+  if (m.why === null) return 'Not sent: Keel did not hear back from the router. Send it again.';
+  if (m.line !== null) return `Not sent: ${m.why.replace(/[.!?]$/, '')}. Type this line in its terminal:`;
+  if (m.why === noRouter) return MESSAGE_NOT_SENT_NO_ROUTER;
+  return stop(`Not sent: ${m.why}`);
 }

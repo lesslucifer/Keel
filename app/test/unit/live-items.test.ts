@@ -305,3 +305,94 @@ test('linkTarget: a doc to Open at its tip; a diff to its base by the launcher\'
   assert.deepEqual(linkTarget({ label: 'C', kind: 'diff', branch: 'wu/E-APPLIVE/w1-items_probe' }), { open: 'diff', branch: 'wu/E-APPLIVE/w1-items_probe', base: 'wu/E-APPLIVE/w1-items' });
   assert.deepEqual(linkTarget({ label: 'I', kind: 'web', url: 'https://example.com/a' }), { open: 'web', url: 'https://example.com/a' });
 });
+
+// E-APPTALK.W2: the item id kept for the owner's messages (A28) and a choice that holds his mark (A29).
+test('readItem refuses the item id message, kept for the owner\'s messages, as item put does', () => {
+  const r = readItem(bare('message'), 'message');
+  assert.deepEqual(r, { ok: false, why: "the item id message is kept for the owner's messages" });
+  // A reply to a message is an ordinary item id.
+  assert.ok(readItem(bare('reply-m12'), 'reply-m12').ok);
+  assert.ok(readItem(bare('messages'), 'messages').ok, 'only the exact id is kept');
+});
+
+test('readItem refuses an answer whose choice holds "Owner (app):", in item put\'s words; a prompt or label may name it', () => {
+  const answer = (choices: string[]) => bare('ask', { actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Which?', choices, typed: false }] });
+  for (const c of ['Owner (app): go', 'go Owner (app):', 'xOwner (app):y']) {
+    assert.deepEqual(readItem(answer(['Yes', c]), 'ask'), { ok: false, why: 'action 0: a choice must not hold the owner\'s prefix Owner (app):' }, c);
+  }
+  for (const c of ['Owner (app) go', 'owner (app): go', 'Owner: go']) assert.ok(readItem(answer([c]), 'ask').ok, c);
+  const named = bare('ask', { actions: [{ id: 'answer', label: 'Owner (app): label', level: 'predefined', kind: 'answer', prompt: 'Owner (app): prompt', choices: ['Yes'], typed: true }] });
+  assert.ok(readItem(named, 'ask').ok, 'the rule is the choices\' only');
+});
+
+test('W2, pairEnds: an answer <command>-end pairs with its normal or needs-review command wherever either sits; an -end with no such command is no end', async () => {
+  const { pairEnds } = await import('../../src/shared/live.ts');
+  const ans = (id: string): LiveAction => ({ id, label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true });
+  const cmd = (id: string, level: 'normal' | 'needs-review' = 'normal'): LiveAction => ({ id, label: id, level, line: 'cargo test', folder: MAIN, why: 'Check it.' });
+  const r = pairEnds([ans('test-end'), cmd('test'), cmd('clean', 'needs-review'), ans('clean-end'), ans('push-end'), { id: 'push', label: 'Push', level: 'predefined', kind: 'push' }, ans('gone-end')]);
+  assert.deepEqual([...r.ends.entries()].map(([k, v]) => [k, v.id]), [['test', 'test-end'], ['clean', 'clean-end']]);
+  assert.deepEqual([...r.paired].sort(), ['clean-end', 'test-end']);
+  // A command whose -end is not an answer: nothing pairs.
+  const other = pairEnds([cmd('test'), { id: 'test-end', label: 'x', level: 'predefined', kind: 'push' }, cmd('x-end')]);
+  assert.equal(other.ends.size, 0);
+  assert.equal(pairEnds([]).paired.size, 0);
+});
+
+test('W2, pairReplies: a top-level reply-<id> of a kept message, with its children, goes to that message; any other row stays in order', async () => {
+  const { pairReplies } = await import('../../src/shared/live.ts');
+  const v = buildLive({
+    'reply-m2': entry(bare('reply-m2'), 5),
+    'reply-m2-more': entry(bare('reply-m2-more', { parent: 'reply-m2' }), 6),
+    'reply-m9': entry(bare('reply-m9'), 4),
+    plan: entry(bare('plan', { parent: 'reply-m3x' }), 3),
+    other: entry(bare('other'), 2),
+    nested: entry(bare('reply-m1', { parent: 'other' }), 1),
+  }, null);
+  const before = '2026-11-30T09:00:00+07:00';
+  const { rest, replies } = pairReplies(v.rows, [{ id: 'm1', at: before }, { id: 'm2', at: before }]);
+  assert.deepEqual(replies.get('m2')?.map((r) => r.id), ['reply-m2', 'reply-m2-more']);
+  assert.equal(replies.get('m1'), undefined, 'a reply under another item stays where it is');
+  assert.deepEqual(rest.map((r) => r.id), v.rows.map((r) => r.id).filter((id) => id !== 'reply-m2' && id !== 'reply-m2-more'));
+  assert.ok(rest.some((r) => r.id === 'reply-m9'), 'a reply whose message is not kept stays in the list');
+  assert.deepEqual(pairReplies(v.rows, []).rest, v.rows);
+  // Review round 1, I1: a reply put before its message (the same id, from before the kept messages were lost) is
+  // not its reply: it stays in the list.
+  const later = pairReplies(v.rows, [{ id: 'm2', at: '2026-11-30T10:00:01+07:00' }]);
+  assert.equal(later.replies.size, 0);
+  assert.deepEqual(later.rest, v.rows);
+  // The same second answers: the store stamps whole seconds, the app's message keeps its milliseconds.
+  assert.equal(pairReplies(v.rows, [{ id: 'm2', at: '2026-11-30T03:00:00.900Z' }]).replies.size, 1);
+});
+
+test('W2, messageText: Sent, Answered, Not sent with what to do, the outside line\'s words, no answer heard', async () => {
+  const { messageText, MESSAGE_NOT_SENT_NO_ROUTER } = await import('../../src/shared/router.ts');
+  const { NO_ROUTER_MESSAGE } = await import('../../src/shared/live.ts');
+  const m = (more: Record<string, unknown> = {}) => ({ id: 'm1', at: '2026-12-01T07:00:00Z', text: 'hi', sent: null, why: null, line: null, answered: null, ...more });
+  assert.match(messageText(m({ sent: '2026-12-01T07:00:01Z' }), NO_ROUTER_MESSAGE), /^Sent at \d\d:\d\d( [AP]M)?\.$/);
+  assert.match(messageText(m({ sent: '2026-12-01T07:00:01Z', answered: '2026-12-01T07:05:00Z' }), NO_ROUTER_MESSAGE), /^Sent at \d\d:\d\d( [AP]M)?\. Answered at \d\d:\d\d( [AP]M)?\.$/);
+  assert.equal(messageText(m({ why: NO_ROUTER_MESSAGE }), NO_ROUTER_MESSAGE), MESSAGE_NOT_SENT_NO_ROUTER);
+  assert.equal(messageText(m({ why: 'your router runs outside the app (pid 4242).', line: 'Owner (app): message m1: hi' }), NO_ROUTER_MESSAGE), 'Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:');
+  assert.equal(messageText(m({ why: 'the router is stopping' }), NO_ROUTER_MESSAGE), 'Not sent: the router is stopping.');
+  assert.equal(messageText(m(), NO_ROUTER_MESSAGE), 'Not sent: Keel did not hear back from the router. Send it again.');
+});
+
+test('W2 review round 1: replyAnswers, a reply at or after its message to the second; highestReply, the floor for the next id', async () => {
+  const { highestReply, replyAnswers, replyItemId } = await import('../../src/shared/live.ts');
+  assert.equal(replyAnswers('2026-12-01T07:00:00.500Z', '2026-12-01T14:00:00+07:00'), true, 'the same second');
+  assert.equal(replyAnswers('2026-12-01T07:00:00Z', '2026-12-01T14:05:00+07:00'), true);
+  assert.equal(replyAnswers('2026-12-01T07:00:01Z', '2026-12-01T14:00:00+07:00'), false, 'a reply older than the message');
+  assert.equal(replyAnswers('not a time', '2026-12-01T14:00:00+07:00'), false);
+  assert.equal(replyAnswers('2026-12-01T07:00:00Z', ''), false);
+  assert.equal(highestReply([]), 0);
+  assert.equal(highestReply(['reply-m3', 'ready', 'reply-m12', 'reply-x9', 'reply-m', 'xreply-m99', 'reply-m7-more']), 12);
+  assert.equal(replyItemId('m12'), 'reply-m12');
+});
+
+test('W2 review round 1: each rule has one copy - the owner\'s prefix is the mark and a space; the message id grammar is the bridge slot\'s', async () => {
+  const { MESSAGE_ID_SOURCE, OWNER_MARK } = await import('../../src/shared/live.ts');
+  const { MESSAGE_SLOT_SOURCE } = await import('../../src/shared/contract.ts');
+  const { OWNER_PREFIX, answerContent, messageContent } = await import('../../src/main/router/answer.ts');
+  assert.equal(OWNER_PREFIX, `${OWNER_MARK} `);
+  assert.ok(answerContent('a', 'b', 'c').startsWith(OWNER_MARK) && messageContent('m1', 'x').startsWith(OWNER_MARK));
+  assert.equal(MESSAGE_ID_SOURCE, MESSAGE_SLOT_SOURCE);
+});

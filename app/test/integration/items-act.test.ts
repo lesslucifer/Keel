@@ -278,3 +278,38 @@ test('A23: Copy puts on the clipboard exactly the line the host would write, aft
   assert.equal(copied.length, 2, 'nothing copied on a refusal');
   assert.equal(x.answers.length, 0, 'Copy sends nothing to the router');
 });
+
+/** E-APPTALK.W2 (A26): a command's end answer, put by the real script beside its command, is today's answer: Done reaches the app's router. */
+test('W2: a command\'s -end answer, put beside its command by the real script, reaches the app\'s router as "Owner (app): <item> <command>-end: Done"; Failed with a text too', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  await x.put(bare('run-tests', {
+    'needs-you': true,
+    actions: [
+      { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.project, why: 'Check W2.' },
+      { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
+    ],
+  }));
+  mkdirSync(path.join(w.root, 'fake-bin'));
+  const claude = fakeClaude(path.join(w.root, 'fake-bin'));
+  const record = path.join(w.root, 'record.jsonl');
+  const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
+  const router = new RouterApp({
+    appDir: w.appDir,
+    claude: async () => claude,
+    env: () => ({ PATH: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.root, LANG: 'C', FAKE_CLAUDE_RECORD: record }),
+    hostCommand: [process.execPath, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts')],
+    confirm: async () => true,
+    listen: 'tcp', startOf, ps: () => '', cwdOf: () => w.project, stopWaitMs: 400, killWaitMs: 300,
+  });
+  const p = x.parts(routerAnswer(async () => w.project, (c, a) => router.answer(c, a)));
+  assert.deepEqual(await router.start(w.project), { done: true });
+  t.after(() => void router.stop(w.project));
+  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Done' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Failed' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', text: 'two tests time out' }), { done: true });
+  const lines = (): string[] => afterStart(record);
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && lines().length < 3; ) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(lines().map((l) => (JSON.parse(l) as { message: { content: string } }).message.content), ['Owner (app): run-tests test-end: Done', 'Owner (app): run-tests test-end: Failed', 'Owner (app): run-tests test-end: two tests time out']);
+  assert.deepEqual(await router.stop(w.project), { done: true });
+});

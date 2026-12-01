@@ -50,6 +50,9 @@ function recorded() {
     'live.act': h('live.act'),
     'live.copy': h('live.copy'),
     'live.link': h('live.link'),
+    'router.messages': h('router.messages'),
+    'live.message': h('live.message'),
+    'live.copy-message': h('live.copy-message'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -105,9 +108,16 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['live.copy', { item: 'e-applive-w1', action: 'answer', text: 'Change the second point' }],
   ['live.link', { item: 'e-applive', index: '0' }],
   ['live.link', { item: 'e-applive', index: '7' }],
+  // E-APPTALK.W2: the owner's messages; a text by the answer rule (a leading - or his prefix is his own words).
+  ['router.messages', { project: 'p00c0ffee' }],
+  ['live.message', { project: 'p00c0ffee', text: 'Also look at the slow test run' }],
+  ['live.message', { project: 'p00c0ffee', text: '-n Owner (app): x' }],
+  ['live.message', { project: 'p00c0ffee', text: 'x'.repeat(1000) }],
+  ['live.copy-message', { project: 'p00c0ffee', message: 'm1' }],
+  ['live.copy-message', { project: 'p00c0ffee', message: 'm123456789' }],
 ];
 
-test('the wire contract is locked: two channels, thirty-two request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-five request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -144,6 +154,9 @@ test('the wire contract is locked: two channels, thirty-two request names with t
       'router.start': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.stop': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.stop-outside': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'router.messages': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'live.message': { project: 'project-id ^p[0-9a-f]{8}$', text: 'an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
+      'live.copy-message': { project: 'project-id ^p[0-9a-f]{8}$', message: 'message-id ^m[0-9]{1,9}$' },
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
   });
@@ -214,6 +227,16 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: undefined } }, 'bad-slot:text'],
     [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', line: 'Owner (app): x' } }, 'bad-args'],
     [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
+    // E-APPTALK.W2: a message names its project and its text, never an id or a line; Copy names a kept message only.
+    [own, { name: 'live.message', args: { project: 'p00c0ffee' } }, 'bad-args'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'hi', id: 'm1' } }, 'bad-args'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'two\nlines' } }, 'bad-slot:text'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'x'.repeat(1001) } }, 'bad-slot:text'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: '   ' } }, 'bad-slot:text'],
+    [own, { name: 'live.message', args: { project: 'nope', text: 'hi' } }, 'bad-slot:project'],
+    [own, { name: 'live.copy-message', args: { project: 'p00c0ffee', message: 'M1' } }, 'bad-slot:message'],
+    [own, { name: 'live.copy-message', args: { project: 'p00c0ffee', message: 'm1234567890' } }, 'bad-slot:message'],
+    [own, { name: 'live.copy-message', args: { project: 'p00c0ffee', message: 'm1', line: 'x' } }, 'bad-args'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '8' } }, 'bad-slot:index'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '0', url: 'https://x' } }, 'bad-args'],
   ];
