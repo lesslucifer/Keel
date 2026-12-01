@@ -17,6 +17,9 @@ import { toolState, toolStates } from './tools.ts';
 import type { ViewReaderParts } from './reader/view.ts';
 
 /** What the Electron shell hands the handlers. */
+/** Runs `f` in the Opens' queue (one copy or page write under the app folder at a time). */
+export type InOpens = <T>(f: () => Promise<T>) => Promise<T>;
+
 export interface Parts {
   /** The app's own folder (Electron's userData). */
   appDir: string;
@@ -69,10 +72,14 @@ export interface Parts {
   link(link: string): Promise<Change>;
   /** E-APPLIVE.W2: the app's router for a project's main checkout (router/app.ts RouterApp). */
   router: RouterParts;
-  /** E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press. */
-  liveAct(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
-  /** W3: a press on a router item's link (live/act.ts openLink). */
-  liveLink(args: { item: string; index: string }): Promise<Change>;
+  /**
+   * E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press.
+   * `inOpens` runs a doc or diff open in the Opens' queue (the epic review, I1): it copies and writes under the
+   * app folder as Open does, so it never races item.open, unit.changes or a project's removal.
+   */
+  liveAct(args: { item: string; action: string; choice?: string; text?: string }, inOpens: InOpens): Promise<Change>;
+  /** W3: a press on a router item's link (live/act.ts openLink), its open in the Opens' queue (I1). */
+  liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
 }
 
 /** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
@@ -330,9 +337,9 @@ export function makeHandlers(parts: Parts): Handlers {
         const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
         if (args.choice !== undefined) a.choice = args.choice;
         if (args.text !== undefined) a.text = args.text;
-        return parts.liveAct(a);
+        return parts.liveAct(a, opens);
       }),
-    'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string })),
+    'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string }, opens)),
 
     // E-APPLIVE.W2, the app's router: not queued for a status (a read of the run file, a ps and an ask of
     // the host); each change in the dialogs' queue, so a confirm is one at a time and two starts never race.

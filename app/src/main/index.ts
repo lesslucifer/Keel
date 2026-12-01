@@ -588,8 +588,9 @@ async function start(): Promise<void> {
     },
     link: (link) => clicked(link),
     // E-APPLIVE.W3: a press on a router item, by its level after the floor (live/act.ts).
-    liveAct: (args) => act(actParts, args),
-    liveLink: (args) => openLiveLink(actParts, args),
+    // The epic review, I1: a doc or diff a router item opens is written in the Opens' queue, as Open's is.
+    liveAct: (args, inOpens) => act({ ...actParts, open: (target, view) => inOpens(() => actParts.open(target, view)) }, args),
+    liveLink: (args, inOpens) => openLiveLink({ ...actParts, open: (target, view) => inOpens(() => actParts.open(target, view)) }, args),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));

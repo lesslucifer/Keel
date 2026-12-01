@@ -414,6 +414,37 @@ test('W6 review round 1 (handlers.ts:167): item.open runs one at a time in the m
   assert.deepEqual(events, ['start 1', 'end 1 result/E-A.W1@0f1e2d3', 'start 2', 'end 2 result/E-A.W1@0f1e2d3']);
 });
 
+// The epic review, I1: a router item's link (a doc at its tip, a branch's diff) and a predefined open action copy
+// and write under the app folder as Open does; they run in the Opens' queue, inside the dialogs' one, so they
+// never race item.open, unit.changes or a project's removal.
+test('the epic review I1: live.link and live.act\'s open run in the Opens\' queue: an item.open waits for them, and they for it', async (t) => {
+  const w = world(t);
+  const view = emptyView();
+  view.items = [item({ id: 'result/E-A.W1@0f1e2d3', kind: 'result', open: 'page', markable: false })];
+  w.answers.view = view;
+  const events: string[] = [];
+  let release: () => void = () => undefined;
+  w.parts.liveLink = async (_args, inOpens) => inOpens(async () => {
+    events.push('link start');
+    await new Promise<void>((resolve) => (release = resolve));
+    events.push('link end');
+    return { done: true };
+  });
+  w.parts.liveAct = async (_args, inOpens) => inOpens(async () => (events.push('act open'), { done: true }));
+  w.parts.open = async () => (events.push('item.open'), { done: true });
+  const link = w.call('live.link', { item: 'e-a-plan', index: '0' });
+  await new Promise((r) => setImmediate(r));
+  const opened = w.call('item.open', { item: 'result/E-A.W1@0f1e2d3' });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(events, ['link start'], 'item.open waits for the link\'s copy');
+  release();
+  assert.deepEqual(await Promise.all([link, opened]), [{ ok: true, value: { done: true } }, { ok: true, value: { done: true } }]);
+  assert.deepEqual(events, ['link start', 'link end', 'item.open']);
+  assert.deepEqual(await w.call('live.act', { item: 'e-a-plan', action: 'open' }), { ok: true, value: { done: true } });
+  assert.deepEqual(events.at(-1), 'act open');
+});
+
 test('W6 review round 1 (open.ts:78): removing a project removes its copies of committed docs from the app folder', async (t) => {
   const w = world(t);
   const project = keelRepo(path.join(w.dir, 'proj'));
