@@ -13,7 +13,9 @@ export function screenEnd(rows: readonly string[]): string {
 /**
  * Whether the shell's line, at the end of the screen, is `prompt` then `line` and nothing else. A key from outside
  * the test, before or after the line, makes it false. The line's own echo, when it was typed while the shell still
- * started, lands before the prompt and is not read.
+ * started, lands before the prompt and is not read. One key passes unseen, by choice (E-APPLIVE close): a space
+ * after the line. The drawn rows cannot tell it from the cursor's cell and the empty cells after it, and the shell
+ * runs the same command with it, so it cannot make a step pass that should fail.
  */
 export function lineAloneIn(rows: readonly string[], prompt: string, line: string): boolean {
   return screenEnd(rows).endsWith(prompt + line);

@@ -91,7 +91,8 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.deepEqual((await router.status(w.project)).outside, []);
 
   // 3: Start: the fixed args with -n router-<key>, the main checkout and the marker; the catch-up puts the
-  // epic, its plan and the Ready item and ends sync; the view's live.present.
+  // epic, the Ready item and the probe pair (the item step 12 breaks, and its child), holds the banner until
+  // the test releases it, and ends sync; the view's live.present, with Ready alone waiting.
   assert.deepEqual(await router.start(w.project), { done: true });
   await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
   const first = fakeRecord(w.record)[0] as { argv: string[]; cwd: string; mode: string; pid: number };

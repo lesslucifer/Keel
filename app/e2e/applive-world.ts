@@ -125,7 +125,6 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
       startText: START_TEXT,
       path: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
       home: w.root,
-      holdMs: 6000,
       release: path.join(w.root, 'release-catch-up'),
       start: [
         bare(IDS.epic, { title: LIVE_TITLES.epic, status: { word: 'planning', tone: 'info' }, badges: [{ text: '1 part', tone: 'neutral' }], tags: ['epic'], text: ['W1 to plan.'] }),

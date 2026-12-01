@@ -546,9 +546,12 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   assert.equal((await status()).state, 'not-running');
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: true } });
   assert.equal((await status()).state, 'running');
-  // The fake booted (its start line recorded) before Stop: a 400 ms stop wait is shorter than a node boot on a
-  // loaded machine, and a fake still booting when its input closes is ended by TERM, not exit 0 (W4, 2026-12-01).
-  for (const deadline = Date.now() + 15_000; Date.now() < deadline && !fakeRecord(record).some((r) => 'argv' in r); ) await new Promise((r) => setTimeout(r, 20));
+  // The fake booted (its argv note, the first thing it records, written) before Stop: a 400 ms stop wait is shorter
+  // than a node boot on a loaded machine, and a fake still booting when its input closes is ended by TERM, not
+  // exit 0 (W4, 2026-12-01).
+  const booted = (): boolean => fakeRecord(record).some((r) => 'argv' in r);
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && !booted(); ) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(booted(), 'the fake booted within 15 s');
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: false, why: 'a router is already running for this project' } });
   // Stop asks first: a No leaves it running.
   assert.deepEqual(await w.call('router.stop', { project: id }), { ok: true, value: { done: false, why: 'cancelled' } });

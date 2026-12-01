@@ -27,6 +27,11 @@ test('run 2: keys before and after it ("u", "de"): not alone; nor a key after it
   assert.equal(lineAloneIn([PROMPT, ''], PROMPT, LINE), false);
 });
 
+test('a stray space after the line passes, by choice: it reads as the cursor cell and runs the same command', () => {
+  assert.equal(lineAloneIn([`${PROMPT}${LINE}  `, ''], PROMPT, LINE), true);
+  assert.equal(lineAloneIn([`${PROMPT}${LINE} x`, ''], PROMPT, LINE), false);
+});
+
 test('a line longer than a row, wrapped by the terminal, reads whole', () => {
   const line = `pwd > '/private/var/folders/fy/xdktytm16l3b3s06f3n7x5wr0000gp/T/keel-app-e2e-sign-W08liz/terminal-pwd.txt'`;
   const text = `${PROMPT}${line}`;

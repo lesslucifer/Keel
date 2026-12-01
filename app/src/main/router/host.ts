@@ -3,10 +3,12 @@
 // listens for the app on one socket in the router's folder (0700; the socket 0600). The protocol is
 // newline-delimited JSON, one client at a time (a new one replaces the old):
 //   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: stop}
+//                  ({op: say, text} too, from the owner's probe only: a host started with probe: true)
 //   from the host: {op: status, state, pid, session, since, lastOutputAt} | {op: refused, why}
-// An answer is checked against the store (answer.ts) and becomes exactly one stream-json user line;
-// nothing else reaches claude's input. Stop closes that input, sends TERM after a fixed wait and KILL
-// after another. claude's output goes to out.jsonl (rotated once at its cap; the app shows none of it).
+// claude's input gets three kinds of user line and nothing else: the app's start signal (START_TEXT), written
+// once right after claude starts; each answer, checked against the store (answer.ts), as exactly one line;
+// and, on a probe's host only, a say's checked text as "Owner (app): <text>". Stop closes that input, sends
+// TERM after a fixed wait and KILL after another. claude's output goes to out.jsonl (rotated once at its cap; the app shows none of it).
 // When claude exits the host writes exit.json, removes the run file and the socket, and exits.
 // The listener is the one injected part: keel check's tests listen on loopback TCP, as a worker's
 // sandbox refuses binding a unix socket.
