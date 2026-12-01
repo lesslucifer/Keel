@@ -308,13 +308,19 @@ test('an outside router is found by ps and lsof and stopped only through the con
   assert.ok(run);
   const outside = spawn(w.claude, [], { cwd: path.join(w.checkout, 'scripts'), env: { PATH: '/usr/bin:/bin', FAKE_CLAUDE_MODE: 'stubborn' }, stdio: ['pipe', 'ignore', 'ignore'] });
   t.after(() => outside.kill('SIGKILL'));
+  // The epic review, B3: the owner's `claude attach <session>`, typed by the app's attach action in the main
+  // checkout, is no router: it is never found, never blocks Start, never offered to Stop.
+  const attach = spawn(w.claude, ['attach', '0f3c2a1e-1111-2222-3333-444455556666'], { cwd: w.checkout, env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => attach.kill('SIGKILL'));
   await until('the outside fake', () => startOf(outside.pid as number) !== null);
+  await until('the attach fake', () => pidAlive(attach.pid as number));
   // ps's own text, day-padded as it prints days 1-9, through the production parsers (review round 1).
   const STARTED = 'Tue Nov  3 12:00:00 2026';
   const outsideStart: StartOf = psStartWith((pid) => (pidAlive(pid) ? `${STARTED}\n` : ''));
   // The ps listing as ps would print it for the processes this test knows (ps is refused here); lsof is real.
   const ps = (): string => [run.claudePid, outside.pid as number, process.pid]
-    .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude /x/fake-claude.ts`).join('\n');
+    .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude /x/fake-claude.ts`)
+    .concat(pidAlive(attach.pid as number) ? [`${attach.pid as number} ${STARTED} claude attach 0f3c2a1e-1111-2222-3333-444455556666`] : []).join('\n');
   let found: Awaited<ReturnType<typeof findOutside>> = [];
   await until('the outside router found', async () => (found = await findOutside(w.checkout, [run.claudePid], ps)).length > 0);
   assert.deepEqual(found.map((f) => f.pid), [outside.pid]);

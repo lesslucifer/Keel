@@ -2,16 +2,17 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
-import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
+import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, routerFiles, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
-import { dropLock, liveRun, pidAlive, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
+import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
+import { RouterApp } from '../../src/main/router/app.ts';
 import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
 import { NAME } from '../../src/shared/names.ts';
@@ -76,19 +77,19 @@ test('the project key and folder; the socket path cap is 103 bytes', () => {
 
 const RUN: RunFile = { pid: process.pid, started: 'Mon Nov 30 10:00:00 2026', claudePid: 43, claudeStarted: 'Mon Nov 30 10:00:01 2026', session: null, checkout: '/c', claudePath: '/bin/claude', endpoint: { socket: '/s' }, at: '2026-11-30T10:00:00Z' };
 
-test('the run file reads as live only for its pid at its start time', (t) => {
+test('the run file reads as live only for its pid at its start time', async (t) => {
   const dir = tempDir(t, 'runfile');
   const file = path.join(dir, 'run.json');
   assert.equal(readRunFile(file), null);
   writeRunFile(file, RUN);
   assert.deepEqual(readRunFile(file), RUN);
-  assert.deepEqual(liveRun(file, (p) => (p === process.pid ? RUN.started : null)), RUN);
-  assert.equal(liveRun(file, () => null), null, 'a dead pid');
+  assert.deepEqual(await liveRun(file, (p) => (p === process.pid ? RUN.started : null)), RUN);
+  assert.equal(await liveRun(file, () => null), null, 'a dead pid');
   const gone = { ...RUN, pid: 999_999 };
   writeRunFile(file, gone);
-  assert.equal(liveRun(file, () => RUN.started), null, 'a pid signal 0 finds dead is not asked of ps');
+  assert.equal(await liveRun(file, () => RUN.started), null, 'a pid signal 0 finds dead is not asked of ps');
   writeRunFile(file, RUN);
-  assert.equal(liveRun(file, () => 'Tue Dec  1 09:00:00 2026'), null, 'a reused pid');
+  assert.equal(await liveRun(file, () => 'Tue Dec  1 09:00:00 2026'), null, 'a reused pid');
   writeFileSync(file, '{"pid": "42"}');
   assert.equal(readRunFile(file), null, 'a bad shape');
   writeFileSync(file, 'not json');
@@ -167,6 +168,69 @@ test('the outside finder: claude processes in the checkout or below, the app\'s 
   assert.deepEqual((await findOutside('/c', [102], () => PS, (p) => cwd[p] ?? null)).map((r) => r.pid), [101, 103]);
   assert.equal(parseLsofCwd('p101\nfcwd\nn/Users/o/proj\n'), '/Users/o/proj');
   assert.equal(parseLsofCwd(''), null);
+});
+
+// The epic review, B3: the app's own attach action types `claude attach <session>` in the main checkout, and a
+// worker or a reviewer is another agent; neither is a router started outside the app, so neither blocks Start or
+// is offered to Stop. A claude session, named or not, with the router agent or none, is.
+test('the epic review B3: only a router counts - claude attach, a claude subcommand and another agent in the checkout are not routers', async () => {
+  const ps = [
+    '  201 Mon Nov 30 10:00:00 2026 claude',
+    '  202 Mon Nov 30 10:00:01 2026 /Users/o/.local/bin/claude attach 0f3c2a1e-1111-2222-3333-444455556666',
+    '  203 Mon Nov 30 10:00:02 2026 node /usr/local/bin/claude attach abc',
+    '  204 Mon Nov 30 10:00:03 2026 claude --agent worker',
+    '  205 Mon Nov 30 10:00:04 2026 claude --agent=reviewer -n x',
+    '  206 Mon Nov 30 10:00:05 2026 claude --agent router',
+    '  207 Mon Nov 30 10:00:06 2026 claude -n router-0123456789ab',
+    '  208 Mon Nov 30 10:00:07 2026 claude mcp serve',
+    '  209 Mon Nov 30 10:00:08 2026 claude --resume abc',
+    '  210 Mon Nov 30 10:00:09 2026 node /usr/local/bin/claude --agent=router',
+  ].join('\n');
+  assert.deepEqual((await findOutside('/c', [], () => ps, () => '/c')).map((r) => r.pid), [201, 206, 207, 209, 210]);
+});
+
+// The epic review, I3: the app's main process never blocks on ps - its start-time reader runs ps asynchronously
+// and reads the same form as the host's (sync) one.
+test('the epic review I3: the app reads a start time without blocking: a promise, in the sync reader\'s form', async () => {
+  const raw = 'Mon Nov  2 09:00:00 2026\n';
+  const sync = psStartWith((pid) => (pid === 4242 ? raw : ''));
+  const reader = psStartAsyncWith(async (pid) => (pid === 4242 ? raw : ''));
+  const p = reader(4242);
+  assert.ok(p instanceof Promise);
+  assert.equal(await p, sync(4242));
+  assert.equal(await reader(4243), null, 'no such process');
+  assert.equal(await reader(0), null, 'no pid');
+  assert.equal(await psStartAsyncWith(async () => { throw new Error('ps refused'); })(4242), null, 'ps refused');
+});
+
+// The epic review, I4: every 10 s status ran ps -axo and one lsof per claude, even while the app's own router ran.
+test('the epic review I4: status skips the outside scan while the app\'s own router lives; otherwise one ps a poll and one lsof per new claude; Start reads every folder afresh', async (t) => {
+  const appDir = tempDir(t, 'scan-app');
+  const checkout = realpathSync(tempDir(t, 'scan-checkout'));
+  let scans = 0;
+  const lsofs: number[] = [];
+  let listing = '  4242 Tue Dec  1 08:00:00 2026 claude\n';
+  const ps = (): string => (scans++, listing);
+  const cwdOf = (pid: number): string => (lsofs.push(pid), '/elsewhere');
+  const parts = { appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp' as const, ps, cwdOf };
+  const started = lstart('Tue Dec  1 09:00:00 2026');
+  let ours = false;
+  const app = new RouterApp({ ...parts, startOf: (pid) => (ours && pid === process.pid ? started : null) });
+  assert.equal((await app.status(checkout)).state, 'not-running');
+  assert.equal((await app.status(checkout)).state, 'not-running');
+  assert.deepEqual([scans, lsofs], [2, [4242]], 'two polls: two ps, one lsof for the one claude');
+  listing += '  4343 Tue Dec  1 08:30:00 2026 claude\n';
+  await app.status(checkout);
+  assert.deepEqual([scans, lsofs], [3, [4242, 4343]], 'a new claude: its lsof only');
+  assert.deepEqual(await app.start(checkout), { done: false, why: 'no claude here' });
+  assert.deepEqual([scans, lsofs.length], [4, 4], 'Start: ps and every folder afresh');
+  // The app's own router lives (a run file for this process at its start time); its host does not answer: lost.
+  ours = true;
+  const folder = routerFolder(appDir, checkout);
+  mkdirSync(folder, { recursive: true });
+  writeRunFile(routerFiles(folder).run, { pid: process.pid, started, claudePid: process.pid, claudeStarted: '', session: null, checkout, claudePath: '/x', endpoint: { port: 1 }, at: '' });
+  for (let i = 0; i < 3; i++) assert.equal((await app.status(checkout)).state, 'lost');
+  assert.deepEqual([scans, lsofs.length], [4, 4], 'no scan while the app\'s own router lives');
 });
 
 test('the Router card\'s states: words, badge and buttons; a router outside the app comes first and blocks Start', async () => {

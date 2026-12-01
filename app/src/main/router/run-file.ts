@@ -4,7 +4,10 @@
 // to a process of another start time (a reused pid): a stale file reads as not running. The start lock
 // (O_EXCL, its holder's pid inside) keeps two starts apart; it is stale when its pid is dead.
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const runAsync = promisify(execFile);
 import { linkSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 /** Where the host listens: a unix socket (the app, the probe) or loopback TCP (keel check's tests). */
@@ -26,8 +29,13 @@ export interface RunFile {
   at: string;
 }
 
-/** A process's start time as ps prints it (LC_ALL=C), or null when no such process lives. */
-export type StartOf = (pid: number) => string | null;
+/**
+ * A process's start time as ps prints it (LC_ALL=C), or null when no such process lives. The app's main process
+ * reads it asynchronously (psStartAsync: the epic review, I3); the host and the tests may answer at once.
+ */
+export type StartOf = (pid: number) => string | null | Promise<string | null>;
+/** A reader that answers at once: the host's own (it writes its run file), and the tests'. */
+export type SyncStartOf = (pid: number) => string | null;
 
 /**
  * ps's lstart as one string: its blanks taken to one (ps pads a day of 1-9, "Mon Nov  2"). The one form
@@ -43,7 +51,7 @@ export type PsLstart = (pid: number) => string;
 const psLstart: PsLstart = (pid) => execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, timeout: 5000 });
 
 /** A start-time reader over `run` (ps by default): lstart's form, or null when no such process lives. */
-export function psStartWith(run: PsLstart): StartOf {
+export function psStartWith(run: PsLstart): SyncStartOf {
   return (pid) => {
     if (!Number.isInteger(pid) || pid <= 0) return null;
     try {
@@ -55,11 +63,32 @@ export function psStartWith(run: PsLstart): StartOf {
   };
 }
 
-export const psStart: StartOf = psStartWith(psLstart);
+/** The host's reader: ps run synchronously, in the detached host only (never the app's main process). */
+export const psStart: SyncStartOf = psStartWith(psLstart);
+
+/** ps -o lstart= -p <pid>, run without blocking. */
+export type PsLstartAsync = (pid: number) => Promise<string>;
+const psLstartAsync: PsLstartAsync = async (pid) => (await runAsync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, timeout: 5000 })).stdout;
+
+/** A start-time reader over `run` that never blocks: lstart's form, or null when no such process lives (or ps fails). */
+export function psStartAsyncWith(run: PsLstartAsync): StartOf {
+  return async (pid) => {
+    if (!Number.isInteger(pid) || pid <= 0) return null;
+    try {
+      const s = lstart(await run(pid));
+      return s === '' ? null : s;
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** The app's reader (the epic review, I3): status, answers and stops never block its main process on ps. */
+export const psStartAsync: StartOf = psStartAsyncWith(psLstartAsync);
 
 /** Whether `pid` is alive with start time `started`: signal 0 first, so a dead pid costs no ps (review round 1, app.ts:65). */
-export function alive(startOf: StartOf, pid: number, started: string): boolean {
-  return pidAlive(pid) && startOf(pid) === started;
+export async function alive(startOf: StartOf, pid: number, started: string): Promise<boolean> {
+  return pidAlive(pid) && (await startOf(pid)) === started;
 }
 
 function isRunFile(v: unknown): v is RunFile {
@@ -89,9 +118,9 @@ export function readRunFile(file: string): RunFile | null {
 }
 
 /** The run file when its host lives (same pid, same start time); null when absent or stale. */
-export function liveRun(file: string, startOf: StartOf): RunFile | null {
+export async function liveRun(file: string, startOf: StartOf): Promise<RunFile | null> {
   const run = readRunFile(file);
-  return run !== null && alive(startOf, run.pid, run.started) ? run : null;
+  return run !== null && (await alive(startOf, run.pid, run.started)) ? run : null;
 }
 
 /** Write the run file whole (a temp file renamed over it), mode 0600. */

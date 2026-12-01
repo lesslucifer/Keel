@@ -9,7 +9,7 @@ import net from 'node:net';
 import { NO_ROUTER } from '../../shared/live.ts';
 import { routerArgs, routerEnv, routerFiles, socketPath } from './args.ts';
 import type { HostConfig, StatusReply } from './host.ts';
-import { dropLock, liveRun, pidAlive, psStart, readRunFile, takeLock, type Endpoint, type RunFile, type StartOf } from './run-file.ts';
+import { dropLock, liveRun, pidAlive, psStartAsync, readRunFile, takeLock, type Endpoint, type RunFile, type StartOf } from './run-file.ts';
 
 export interface StartOptions {
   folder: string;
@@ -54,7 +54,7 @@ export function readExit(folder: string): ExitFile | null {
 
 /** Start a host for the project; refused while one lives or another start runs. */
 export async function startRouter(o: StartOptions): Promise<StartResult> {
-  const startOf = o.startOf ?? psStart;
+  const startOf = o.startOf ?? psStartAsync;
   const files = routerFiles(o.folder);
   const listen = o.listen ?? 'unix';
   if (listen === 'unix') socketPath(o.folder);
@@ -62,7 +62,7 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
   chmodSync(o.folder, 0o700);
   if (!takeLock(files.lock)) return { ok: false, why: 'another start is running' };
   try {
-    if (liveRun(files.run, startOf) !== null) return { ok: false, why: 'a router is already running for this project' };
+    if ((await liveRun(files.run, startOf)) !== null) return { ok: false, why: 'a router is already running for this project' };
     rmSync(files.run, { force: true });
     rmSync(files.exit, { force: true });
     const cfg: HostConfig = {
@@ -143,9 +143,9 @@ export type RouterStatus =
   | { state: 'stopped'; exit: ExitFile };
 
 /** Read the run file, and when its host lives ask it for its status. */
-export async function routerStatus(folder: string, startOf: StartOf = psStart): Promise<RouterStatus> {
+export async function routerStatus(folder: string, startOf: StartOf = psStartAsync): Promise<RouterStatus> {
   const files = routerFiles(folder);
-  const run = liveRun(files.run, startOf);
+  const run = await liveRun(files.run, startOf);
   if (run === null) {
     const exit = readExit(folder);
     return exit !== null ? { state: 'stopped', exit } : { state: 'not-running' };
@@ -165,9 +165,9 @@ export async function routerStatus(folder: string, startOf: StartOf = psStart): 
  * life is this module's). The wait polls the pid by signal 0, no ps, and reads its start time once at the
  * end (review round 1, client.ts:173).
  */
-export async function stopRouter(folder: string, waitMs = 16_000, startOf: StartOf = psStart): Promise<{ ok: boolean; why?: string }> {
+export async function stopRouter(folder: string, waitMs = 16_000, startOf: StartOf = psStartAsync): Promise<{ ok: boolean; why?: string }> {
   const files = routerFiles(folder);
-  const run = liveRun(files.run, startOf);
+  const run = await liveRun(files.run, startOf);
   if (run === null) return { ok: false, why: 'the router is not running' };
   try {
     await request(run.endpoint, { op: 'stop' }, 2000);
@@ -183,12 +183,12 @@ export async function stopRouter(folder: string, waitMs = 16_000, startOf: Start
     if (!pidAlive(run.pid)) return { ok: true };
     await wait(50);
   }
-  return startOf(run.pid) !== run.started ? { ok: true } : { ok: false, why: 'the router did not stop in time' };
+  return (await startOf(run.pid)) !== run.started ? { ok: true } : { ok: false, why: 'the router did not stop in time' };
 }
 
 /** Send the owner's answer; refused when no router runs (nothing is queued). */
-export async function answerRouter(folder: string, ans: { item: string; action: string; choice?: string; text?: string }, startOf: StartOf = psStart): Promise<{ ok: true } | { ok: false; why: string }> {
-  const run = liveRun(routerFiles(folder).run, startOf);
+export async function answerRouter(folder: string, ans: { item: string; action: string; choice?: string; text?: string }, startOf: StartOf = psStartAsync): Promise<{ ok: true } | { ok: false; why: string }> {
+  const run = await liveRun(routerFiles(folder).run, startOf);
   if (run === null) return { ok: false, why: NO_ROUTER };
   try {
     const reply = await request(run.endpoint, { op: 'answer', ...ans });

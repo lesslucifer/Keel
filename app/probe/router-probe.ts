@@ -28,11 +28,11 @@ import { fileURLToPath } from 'node:url';
 import { routerFiles, routerFolder } from '../src/main/router/args.ts';
 import { readExit, request, routerStatus, startRouter, stopRouter } from '../src/main/router/client.ts';
 import { findOutside, stopOutside } from '../src/main/router/outside.ts';
-import { liveRun, pidAlive, psStart, readRunFile, type StartOf } from '../src/main/router/run-file.ts';
+import { liveRun, pidAlive, psStart, readRunFile, type SyncStartOf } from '../src/main/router/run-file.ts';
 
 const HOST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'main', 'router', 'host-main.ts');
 const testPs = process.env.KEEL_PROBE_PS === 'refused';
-const startOf: StartOf = testPs ? (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null) : psStart;
+const startOf: SyncStartOf = testPs ? (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null) : psStart;
 
 interface Opts {
   cmd: string;
@@ -178,7 +178,7 @@ async function main(): Promise<number> {
     }
     case 'say': {
       const text = o.rest.join(' ');
-      const run = liveRun(routerFiles(folder).run, startOf);
+      const run = await liveRun(routerFiles(folder).run, startOf);
       if (run === null) return record(false, { why: 'the router is not running' });
       const denialsBefore = countDenials(outText(folder));
       try {

@@ -9,7 +9,7 @@ import { routerFolder, routerName } from './args.ts';
 import { answerRouter, routerStatus, startRouter, stopRouter } from './client.ts';
 import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { findOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList } from './outside.ts';
-import { liveRun, psStart, readRunFile, type StartOf } from './run-file.ts';
+import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
 import type { Change } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
@@ -39,12 +39,14 @@ const notDone = (why: string): Change => ({ done: false, why });
 
 export class RouterApp {
   readonly #p: RouterAppParts;
+  /** Per checkout: each claude process's folder as lsof read it, by pid and start time (the epic review, I4). */
+  readonly #cwds = new Map<string, Map<string, string | null>>();
   constructor(parts: RouterAppParts) {
     this.#p = parts;
   }
 
   #startOf(): StartOf {
-    return this.#p.startOf ?? psStart;
+    return this.#p.startOf ?? psStartAsync;
   }
 
   async #where(checkout: string): Promise<{ real: string; folder: string }> {
@@ -52,10 +54,10 @@ export class RouterApp {
     return { real, folder: routerFolder(this.#p.appDir, real) };
   }
 
-  async #outside(real: string, folder: string) {
+  async #outside(real: string, folder: string, cwds?: Map<string, string | null>) {
     const own = readRunFile(routerFiles(folder).run);
     try {
-      return (await findOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd)).map((o) => ({ pid: o.pid, started: o.started }));
+      return (await findOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, cwds)).map((o) => ({ pid: o.pid, started: o.started }));
     } catch {
       return [];
     }
@@ -67,25 +69,40 @@ export class RouterApp {
     return { stop: s(this.#p.stopWaitMs ?? STOP_WAIT_MS), kill: s(this.#p.killWaitMs ?? KILL_WAIT_MS) };
   }
 
+  /**
+   * The outside scan for the 10 s status poll (the epic review, I4): none while the app's own router lives; else one
+   * ps, and lsof only for a claude process not seen before (a process keeps its folder by its pid and start time).
+   * Start and Stop the outside router read every folder afresh.
+   */
+  async #outsideCached(real: string, folder: string): Promise<Array<{ pid: number; started: string }>> {
+    let cwds = this.#cwds.get(real);
+    if (cwds === undefined) this.#cwds.set(real, (cwds = new Map()));
+    return this.#outside(real, folder, cwds);
+  }
+
+  async #outsideFresh(real: string, folder: string): Promise<Array<{ pid: number; started: string }>> {
+    this.#cwds.delete(real);
+    return this.#outside(real, folder);
+  }
+
   async status(checkout: string): Promise<RouterInfo> {
     const { real, folder } = await this.#where(checkout);
-    const outside = await this.#outside(real, folder);
     const s = await routerStatus(folder, this.#startOf());
     switch (s.state) {
       case 'running':
-        return { state: 'running', since: s.reply.since, session: s.reply.session, outside };
+        return { state: 'running', since: s.reply.since, session: s.reply.session, outside: [] };
       case 'lost':
-        return { state: 'lost', since: s.run.at, why: s.why, outside };
+        return { state: 'lost', since: s.run.at, why: s.why, outside: [] };
       case 'stopped':
-        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside };
+        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside: await this.#outsideCached(real, folder) };
       default:
-        return { state: 'not-running', outside };
+        return { state: 'not-running', outside: await this.#outsideCached(real, folder) };
     }
   }
 
   async start(checkout: string): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
-    if ((await this.#outside(real, folder)).length > 0) return notDone('a router started outside the app is running: stop it first');
+    if ((await this.#outsideFresh(real, folder)).length > 0) return notDone('a router started outside the app is running: stop it first');
     const claude = await this.#p.claude();
     if (typeof claude !== 'string') return notDone(claude.why);
     const r = await startRouter({
@@ -100,7 +117,7 @@ export class RouterApp {
 
   async stop(checkout: string): Promise<Change> {
     const { folder } = await this.#where(checkout);
-    const run = liveRun(routerFiles(folder).run, this.#startOf());
+    const run = await liveRun(routerFiles(folder).run, this.#startOf());
     if (run === null) return notDone('the router is not running');
     const w = this.#waits();
     if (!(await this.#p.confirm('Stop the router?', `Its input is closed; it is ended after ${w.stop} if it has not stopped, and killed ${w.kill} later. Items it put stay.`))) return notDone('cancelled');
@@ -110,7 +127,7 @@ export class RouterApp {
 
   async stopOutside(checkout: string): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
-    const found = await this.#outside(real, folder);
+    const found = await this.#outsideFresh(real, folder);
     if (found.length === 0) return notDone('no router started outside the app is running');
     const names = found.map((o) => `pid ${o.pid}, started ${o.started}`).join('; ');
     let asked = false;
@@ -123,6 +140,7 @@ export class RouterApp {
       const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? KILL_WAIT_MS, this.#startOf());
       if (!r.ok) return notDone(r.why ?? 'it did not stop');
     }
+    this.#cwds.delete(real);
     return DONE;
   }
 
