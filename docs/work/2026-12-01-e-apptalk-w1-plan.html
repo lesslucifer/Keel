@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="627215dc0e83f2bbf0b10d26">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPTALK.W1 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPTALK.W1 · The app tells the truth about the router</h1>
+      <p>The first part of "Talk to the router from the app".</p>
+      <div class="meta">T3 · WU plan · 2026-12-01 · Keel · its data file, 2026-12-01-e-apptalk-w1-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">On 1 December the app told you things that were not true. Items said the router was not running while one ran in your terminal. Projects counted 0 waiting while Items showed 1. An answer that did not go showed one grey line. A router that cannot start in a folder shows Running, and nothing comes.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>Items names a router started in your terminal, with its process number. Never "not running" while one runs.</li>
+  <li>Under each answer: Sending, then Sent at a time; or Not sent, why, and what to do.</li>
+  <li>For your terminal router, the exact line to type there, with a Copy button. Reaching it from the app comes in the third part.</li>
+  <li>Projects counts what waits on you as Items does.</li>
+  <li>A router that cannot start shows what Claude said, and what to do.</li>
+  <li>A project's first item shows within 10 seconds of its first start.</li>
+  <li>Small leftovers fixed: the terminal router scan's three nits, a rare clash of two starts, a stray line in the test run.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>Your router runs in a terminal. Items says so, with its number.</li>
+  <li>You answer an item. It shows Not sent, and the line to type in that terminal.</li>
+  <li>You press Copy and paste the line there. The router takes it as your word.</li>
+</ol>
+<p data-c="probe">One thing a worker cannot check: what Claude prints in a folder it has never run in. A short command for you, in a throwaway folder, records it (in the data file). The build does not wait for it.</p>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">Changes to Items, Projects and the router's helper, with their tests. The contract page's new words, which the worker leaves staged for your commit.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="open-points">
+  <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Wait for your command's record before building?</td><td>No.</td><td>The app shows whatever Claude says. Your record becomes a test and fixes the hint's words.</td></tr>
+    <tr><td>How long does Sent or Not sent stay?</td><td>Until the app quits.</td><td>The second and third parts keep messages and Read marks across restarts.</td></tr>
+    <tr><td>While Items leads, does Projects still show "not yours" and "sent"?</td><td>No: only "N wait on you", which opens Items.</td><td>Those count the old list, so they would disagree again.</td></tr>
+    <tr><td>A clash of two starts: move the dead lock aside and check, not the backlog's rename?</td><td>Yes.</td><td>The rename still lets both starts think they won.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>With your router in a terminal, Items names it, and an answer shows the line to type.</li>
+  <li>Projects and Items show the same count.</li>
+  <li>A test Claude that complains and quits shows its words on the Router card, not Running.</li>
+  <li>A first item shows without the minute's wait.</li>
+  <li>The test run prints no stray line.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

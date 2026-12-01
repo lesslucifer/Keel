@@ -1,0 +1,187 @@
+artifact: wu-plan
+status: ready
+id: E-APPTALK.W1
+epic: E-APPTALK
+title: "E-APPTALK.W1 plan: the app tells the truth about the router"
+date: "2026-12-01"
+page: 2026-12-01-e-apptalk-w1-plan.html
+requirement: >-
+  What the app says about the router matches what runs: the Items line names a router started outside the app with
+  its pid and never says "not running" while one runs; Projects' count of what waits on the owner equals Items' while
+  Items leads; every answer shows its state under its item (sending, sent at a time, or not sent with why and what
+  to do, and for an outside router the exact line to type with Copy); a claude that writes to its error output in
+  its first 30 s, or exits then, shows that reason on the Router card and the Items line, not Running; a router that
+  starts in a checkout with no .router/app has its first item drawn within 10 s; and the small leftovers are fixed
+  (the outside scan's three nits and its true words, a dead start lock taken by exactly one starter, no stray jq line
+  in cargo test).
+maps-to: >-
+  E-APPTALK.W1 in the epic plan (docs/work/2026-12-01-e-apptalk-plan.yaml, wu-summaries[0]); backlog A21, A22, A23,
+  A24, A25, A27, A16 (docs/backlog/local-app.yaml) and R75 (docs/backlog/e-router-v2.yaml); UC-APP-7 and UC-APP-8,
+  amended (docs/use-cases/app.yaml). The owner approved the epic plan with its recommended answers on 2026-12-01.
+expected: >-
+  keel check green; pnpm --dir app typecheck, lint and test:window green; keel verify-doc green. With a fake claude
+  under the real host: a claude that writes one line to its error output and exits at once reads as stopped with
+  that line as its problem (and a start that it ends before the run file says the line); one that writes there and
+  keeps running with no output reads as running with that problem. With a fake outside router in the checkout and no
+  app router: an answer is refused naming its pid and carries the exact "Owner (app): <item> <action>: <answer>"
+  line, and Copy puts exactly that line on the (injected) clipboard. On the window: the Items line for each router
+  state, an outside router's pid included; Sending, Sent at a time, and Not sent with what to do under the answered
+  item; Projects' field counts live.waiting with one needs-you item and an empty git list; the Router card's
+  problem words. The watcher arms .router/app at the status poll and draws its first item without the minute's read.
+  cargo test prints no "jq:" line. docs/app-contract.html's edits are staged, never committed by the worker.
+test-plan:
+  unit: >-
+    app/test/unit/router-host.test.ts (node --test, in keel check): routerLine, moved from Items.tsx to
+    shared/router.ts beside routerCard, for each state (not read, not running, running, running with a problem,
+    lost, stopped, stopped early with a problem) with no, one and two outside routers; routerCard's problem badge and
+    words; the early keeper (stderr lines in the first 30 s kept, at most 5 lines of 300 code points, control
+    characters dropped, none kept after the window; an exit inside it marked early); exit.json read with and without
+    its new problem field (an older file reads as no problem); deliveryText for sending, sent, not sent with no
+    router, not sent to an outside router, and any other refusal; scanOutside with a CwdOf that throws synchronously
+    leaves no running entry, records the failure, and reads the pid again once its backoff ends; a fresh scan (Start,
+    Stop the outside router) leaves the poll's memo as it was; lsofArgs holds -w and -b; takeLock with two takers
+    over one dead holder, interleaved at each step by an injected hook, leaves exactly one taker true and the lock
+    holding its pid. app/test/unit/watch.test.ts: rearm arms a target not yet armed and reads once; does nothing
+    when every target is armed; does nothing after stop.
+  integration: >-
+    app/test/integration/router-run.serial.ts (real host, app/test/support/fake-claude.ts as claude, loopback TCP):
+    (1) the fake writes one line to stderr and exits 1 at once: RouterApp.status is stopped with that line as its
+    problem; when it exits before the run file, Start's refusal holds the line; (2) the fake writes to stderr and runs
+    on with no stdout: status is running with that problem, and after its first stdout line within the window it is
+    cleared; (3) a fake outside router (a process named claude, options only, its folder the checkout) and no app
+    router: RouterApp.answer is refused naming its pid with the line built by buildAnswer over the store, and
+    live.copy writes exactly that line to the injected clipboard; a bad answer is refused and nothing is copied.
+    app/test/integration/handlers.test.ts: router.status rearms the watcher when a router runs (the app's or one
+    outside) and not when none does; live.copy through the handlers harness. app/test/integration/watch-view.test.ts
+    (real fs.watch): a checkout with no .router/app, the minute's read set far off; the router makes the folder and
+    puts an item; one rearm, as the status poll calls it, draws the item and pushes. app/test-window/integration/
+    items.test.tsx (vitest): the Items line names an outside router with its pid; an answer shows Sending, then Sent
+    at a time; refused with no router, it says to start it on Projects; refused for an outside router, it shows the
+    line and Copy, which sends live.copy for that item and answer. app/test-window/integration/projects.test.tsx:
+    while Items leads, one needs-you item and an empty git list show "1 wait on you", which opens Items; the Router
+    card shows the problem words for an early stop and for a running claude that wrote to its error output.
+    tests/suite/router/file_guard.rs: the helper pipes the guard's stderr and every call asserts it empty, but for the
+    case that feeds jq a non-JSON input, which asserts its words (R75).
+  e2e: >-
+    none in W1: the app's Playwright e2e is the owner's command (owner ruling 2026-11-30, option B), and the epic's
+    flow (app/e2e/apptalk.e2e.spec.ts, step 3: a failed start shows its reason) comes with the epic; W1's contract is
+    proven at its boundary by the integration tests above.
+details:
+  base: "741ee14619ad28df39c4c4bb8e6b72df2dea4d55 (epic/E-APPTALK, the approved epic plan)"
+  what-each-row-becomes:
+    A22-items-line: >-
+      routerLine moves to app/src/shared/router.ts and reads RouterInfo.outside. Words: running "The router is
+      running since 14:02."; outside (no app router) "Your router runs outside the app (pid 4242, since 09:15). The
+      app cannot reach it yet: an answer shows the line to type in its terminal."; lost "The app cannot reach the
+      router: Reconnect on Projects."; stopped early with a problem "The router stopped at once. claude said: <line>.
+      <what to do>"; not running "The router is not running: start it on Projects." Never "not running" while an
+      outside router is listed.
+    A21-projects-count: >-
+      Projects.tsx ListField: while Items leads (View.live.present, as App.tsx decides), one button
+      "<live.waiting> wait on you" that opens Items; the git list's "not yours" and "sent" buttons show only while
+      Waits on you leads (open point 3).
+    A23-delivery: >-
+      Each answer's state, under its item, by deliveryText (shared): Sending… while the request runs; "Sent at 14:02:
+      <answer>." once the app's router took it; "Not sent: the router is not running. Start it on Projects, then
+      answer again."; for an outside router "Not sent: your router runs outside the app (pid 4242). Type this line in
+      its terminal:" with the line in mono and a Copy button; any other refusal "Not sent: <why>." The marks are kept
+      in the window (an App-level hook keyed by project and item, beside useAction), until the app quits (open point
+      2); Read is W3's, Answered W2's.
+    A23-outside-refusal: >-
+      RouterApp.answer: with no app router, the cached outside scan; when one is found the answer is checked and built
+      by buildAnswer over readStore (the host's own checks) and refused with why naming the pid and line set to the
+      content "Owner (app): <item> <action>: <answer>" (not the stream-json wrapper). Change's refusal gains an
+      optional line (shared/contract.ts; the preload bridge's check follows). Copy sends a new request live.copy
+      {item, action, choice | text}: the main part rebuilds the line by the same checks and writes it with Electron's
+      clipboard (an injected part in tests); the window never puts its own text on the clipboard.
+    A24-early-problem: >-
+      host.ts keeps claude's stderr lines from its first 30 s (EARLY_MS; at most 5 lines of 300 code points, control
+      characters dropped; host.log keeps everything as now). An exit inside the window writes exit.json {code,
+      signal, at, early: true, said: [lines]}; startRouter's "exited at once" refusal adds the first line. While
+      claude runs, the status reply carries problem: the kept lines, while claude has written no stdout line; its
+      first stdout line clears it. RouterInfo's running and stopped states gain problem (string or null);
+      routerCard shows badge "Could not start" (stopped early) or "Running, with a problem" (tone missing), its line
+      "claude said: <line>" and the hint "If claude has not run in this folder before, open it once there in a
+      terminal and trust the folder, then Start again." The hint's words follow the owner's probe record (probe
+      below) when it comes.
+    A25-rearm: >-
+      watch.ts Watcher gains rearm(): arm the targets as they are, and when it armed a new one, read once. The
+      router.status handler calls it (a part handed to handlers.ts from index.ts) whenever the answer shows a router
+      running, the app's or one outside, so the 10 s status poll arms .router/app at most 10 s after the router makes
+      it; the minute's read stays as the fallback.
+    A27-scan: >-
+      outside.ts scanOutside: the read's promise is recorded in memo.running before cwdOf runs (cwdOf called after an
+      await), so a synchronous throw is a failed read with its backoff, never a stale running entry; app.ts #scan with
+      fresh reads into its own scanMemo (seen and failed its own, running shared so no second lsof per pid) and leaves
+      the poll's memo untouched; stopOutside's seen.clear() goes; lsofArgs adds -w (no warnings) beside -b. The words
+      "reads each claude's folder once" become "reads each claude's folder once per process, again after a read that
+      had no answer once its backoff ends; Start and Stop read afresh" in UC-APP-7 and docs/app-contract.html.
+    A16-lock: >-
+      run-file.ts takeLock: a dead holder's lock is moved aside by renameSync to a name of this pid, and the moved
+      file is checked to be the dead one (the inode and pid read before the move); then this taker links its own lock
+      (EEXIST: refused). A move that took a live lock (another taker's, linked after the dead one went) links it back
+      and refuses. Two takers over one dead holder leave exactly one lock. This differs from the backlog's proposal
+      (a fresh lock renamed over the dead one, checked after): there, both takers can check before the other's rename
+      and both hold. Residual: three starts at once over one dead holder can still lose one lock in the instant
+      between a move and its link back; one Keel at a time (instance.ts) leaves only the probe helper beside the app.
+    R75-jq: >-
+      tests/suite/router/file_guard.rs file_guard pipes stderr; the worker finds the case that hands jq a non-JSON
+      input (the line "jq: parse error: Invalid numeric literal at line 1, column 4" at 35e939b0), asserts its words
+      there, and asserts every other call's stderr empty. If the stray line is the guard's bug, not the test's, the fix
+      is in scripts/router-file-guard.sh, which is rule-bearing and is then left staged.
+  probe:
+    why: "What the real claude does in a folder it has not run in (prints and exits, prints and waits, or runs) was not run here: a worker may not run claude (DEC-46). The build does not wait for it (open point 1)."
+    commands: >-
+      mkdir -p ~/keel-apptalk-probe/fresh && cd ~/keel-apptalk-probe/fresh && git init -q &&
+      { printf '%s\n' '{"type":"user","message":{"role":"user","content":"Say hi."}}'; sleep 40; } |
+      claude -p --input-format stream-json --output-format stream-json --verbose --setting-sources project,local
+      --strict-mcp-config > out.jsonl 2> err.txt; echo "exit $?" >> err.txt; cat err.txt; head -c 600 out.jsonl;
+      cd ~ && rm -rf ~/keel-apptalk-probe
+    records: "The owner pastes err.txt and the head of out.jsonl to the router (if it hangs past 60 s: Ctrl-C, and say so). The worker turns the words into a named regression test with a fake claude that prints them, and tunes the hint."
+  files:
+    plain: [app/src/shared/router.ts, app/src/shared/contract.ts, app/src/window/screens/Items.tsx, app/src/window/screens/Projects.tsx, app/src/window/hooks.ts, app/src/window/ui/LiveRow.tsx, app/src/window/App.tsx, app/src/preload, app/src/main/router/host.ts, app/src/main/router/client.ts, app/src/main/router/app.ts, app/src/main/router/outside.ts, app/src/main/router/run-file.ts, app/src/main/watcher/watch.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/test/support/fake-claude.ts, app/test/unit/router-host.test.ts, app/test/unit/watch.test.ts, app/test/integration/router-run.serial.ts, app/test/integration/handlers.test.ts, app/test/integration/watch-view.test.ts, app/test-window/integration/items.test.tsx, app/test-window/integration/projects.test.tsx, tests/suite/router/file_guard.rs, docs/use-cases/app.yaml]
+    rule-bearing: [docs/app-contract.html]
+    rule-bearing-if-needed: "scripts/router-file-guard.sh, only if R75's cause is in the guard"
+    contract-edits: "docs/app-contract.html: the Items router line (the screen paragraph), the answer row's refusal for an outside router, exit.json's early and said, the status reply's problem, and the scan's true words; left staged for the owner's keel mr commit."
+    beyond-the-epic-list: "app/src/shared/contract.ts, app/src/window/App.tsx, app/src/preload and app/src/main/handlers.ts (the Change line, the marks hook, live.copy and the rearm part), and the tests above."
+    not-touched: "docs/local-app.html (rule-bearing): its Router card list gains the problem states at the epic close, by the epic's distillation plan."
+  commits: >-
+    1. A27, A16, R75 with their unit tests; plain. 2. A24 (host, client, RouterInfo, card) and A22 (routerLine)
+    with their unit and integration tests; plain. 3. A23 and A21 (marks, the outside refusal, live.copy, Projects'
+    field) with their tests; plain. 4. A25 (rearm) with its tests; plain. 5. UC-APP-7 and UC-APP-8 in
+    docs/use-cases/app.yaml; plain. docs/app-contract.html staged, not committed. 6. The result pair. Then notes,
+    preflight and the review. When the owner's probe record arrives, its regression test joins commit 2's files in
+    a later commit.
+  testing-split:
+    worker: "keel check (cargo test; node --test app/test/**), pnpm --dir app typecheck, lint and test:window, keel verify-doc."
+    owner: "the probe above with the real claude; the keel mr commit of docs/app-contract.html; the epic's e2e at the epic's end."
+  no-gate-reviews:
+    - "What the real claude prints in a new folder: only the owner's probe shows it."
+    - "That the status poll's 10 s holds on the owner's machine: the test proves one rearm draws the item; the poll's period is the window's."
+    - "The contract page's words: the owner's read at keel mr commit."
+  open-points:
+    - q: "Wait for your probe of claude in a new folder before building?"
+      answer: "No: the app shows whatever claude says in its first 30 s; your probe's words become a test and tune the hint."
+      why: "The reason shows whatever its words; only the hint depends on them."
+    - q: "How long does an answer's Sent or Not sent mark stay?"
+      answer: "Until the app quits."
+      why: "Nothing to keep yet; W2's messages and W3's Read marks are kept by the app across restarts."
+    - q: "While Items leads, does Projects still show the old list's 'not yours' and 'sent'?"
+      answer: "No: only 'N wait on you', which opens Items."
+      why: "Those two count the list Items replaced, so they would disagree again."
+    - q: "A dead start lock: move it aside and check, not rename a new lock over it?"
+      answer: "Yes."
+      why: "Renaming over still lets two starts both believe they hold it."
+  grounding:
+    - "app/src/window/screens/Items.tsx routerLine: every state but running gives the not-running line; RouterInfo.outside unread (A22)"
+    - "app/src/window/screens/Projects.tsx ListField reads View.counts; App.tsx's Nav uses live.waiting when live.present (A21)"
+    - "app/src/window/hooks.ts changeText: 'Not done: <why>' is the only feedback; LiveRow shows it when action.subject is the item (A23)"
+    - "app/src/main/router/host.ts: child.stderr goes to errLog (host.log) only (A24)"
+    - "app/src/main/watcher/watch.ts arm(): a target that cannot be watched is tried at the next 60 s read (A25)"
+    - "app/src/main/router/outside.ts scanOutside read(): a sync throw from cwdOf runs finally before running.set; app.ts #scan seen.clear() on fresh; lsofArgs -b only (A27)"
+    - "app/src/main/router/run-file.ts takeLock: rmSync of a dead holder's lock, then a retry of linkSync (A16)"
+    - "tests/suite/router/file_guard.rs file_guard pipes stdin and stdout only (R75)"
+    - "app/src/main/router/answer.ts buildAnswer, OWNER_PREFIX: the line the outside refusal and Copy reuse"
+  distillation: >-
+    In the WU: UC-APP-7 and UC-APP-8 (docs/use-cases/app.yaml); docs/app-contract.html (staged for the owner). The
+    epic close carries docs/local-app.html and the backlog rows' closing, by the epic's distillation plan.
