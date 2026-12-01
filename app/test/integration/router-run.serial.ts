@@ -287,11 +287,18 @@ test('out.jsonl is kept under its cap by one rotation (8)', async (t) => {
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
   const files = routerFiles(w.folder);
-  for (let i = 1; i <= 3; i++) {
+  const say = async (i: number): Promise<void> => {
     const said = await request(run.endpoint, { op: 'say', text: 'SPAM 15000' });
     assert.equal(said.op, 'status', `say ${i} of 3 was refused: ${JSON.stringify(said)}`);
-  }
+  };
+  const landed = (): number => [files.out, files.outOld].reduce((n, f) => n + (existsSync(f) ? statSync(f).size : 0), 0);
+  // One spam at a time until the rotation: under load the three could reach the host as one read, and a chunk at
+  // or over the cap is kept by its end with no rotation (cappedLog, by design); the second on a written first rotates.
+  await say(1);
+  await until('the first spam written', () => landed() >= 15_000);
+  await say(2);
   await until('a rotation', () => existsSync(files.outOld));
+  await say(3);
   await until('the fake took all three', () => fakeRecord(w.record).filter((r) => typeof r.line === 'string' && r.line.includes('SPAM 15000')).length === 3);
   // Stopped, the host has written all of claude's output: each file is under its cap, after one rotation.
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
