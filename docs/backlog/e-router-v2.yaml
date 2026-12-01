@@ -810,13 +810,17 @@ open:
 
   - id: R75
     title: "A stray jq parse error line once seen in preflight"
-    status: "open: not reproduced"
+    status: "open: reproduced 2026-12-01 at 35e939b0 (cargo test, every run)"
     problem: >-
-      One keel preflight run during E-APPLIVE printed a jq parse error line and still passed. It was not reproduced,
-      and the command and its full output were not kept, so its source (a hook, a router script or keel) is unknown.
-    proposal: "At its next sighting record the exact command, its full output and the branch tip; then find the jq call that read the bad input."
-    source: "E-APPLIVE.W4 plan, follow-ups-placed."
-    taken-by: "unowned: its next sighting"
+      One keel preflight run during E-APPLIVE printed a jq parse error line and still passed. Seen again on
+      2026-12-01: a plain cargo test at 35e939b0 prints "jq: parse error: Invalid numeric literal at line 1, column 4"
+      between the launcher and file_guard tests, and passes. It comes from the test
+      router::file_guard::worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither_ssh_nor_channels
+      (tests/suite/router/file_guard.rs): its helper pipes the guard script's stdin and stdout but not its stderr, so a
+      jq call in scripts/router-file-guard.sh that meets an input that is not JSON prints to the test run.
+    proposal: "Find the case that feeds the guard a non-JSON input; capture the script's stderr in the test helper and assert what it says, so the run prints nothing stray."
+    source: "E-APPLIVE.W4 plan, follow-ups-placed; reproduced by the E-APPTALK planner, 2026-12-01."
+    taken-by: "E-APPTALK.W2"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

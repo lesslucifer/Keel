@@ -23,7 +23,7 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75).
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, reproduced 2026-12-01; taken by E-APPTALK).
     next-free: R76
   - letter: A
     file: local-app.yaml
@@ -34,8 +34,11 @@ files:
       small follow-ups (A10). From the E-APPLIST close: the app's open ends (A11). From the E-WSANDBOX close: five
       node tests' timeouts on this Mac (A12, fixed by 9ecb9d35). A4 done by E-APPSIGN; from its close: the app connected
       to the router and the workers (A13, a proposed epic), the w<n> result rule (A14), the unreviewed waiver (A15); from E-APPLIVE.W2: the stale start lock (A16); A13 done
-      by E-APPLIVE, and from its close: the live run (A17), what its ruling deferred (A18), its rule-bearing nits (A19).
-    next-free: A20
+      by E-APPLIVE, and from its close: the live run (A17), what its ruling deferred (A18), its rule-bearing nits (A19). From the owner's use of the app on 2026-12-01 and his test of
+      the E-APPLIVE build: an answer to an outside router (A20), the counts (A21), the Items line (A22), an answer's
+      feedback (A23), an untrusted folder (A24), the first item's wait (A25), a command's end (A26), the scan nits (A27);
+      his ask to write to the router at any time (A28). All taken by E-APPTALK.
+    next-free: A29
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -53,6 +56,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
+  - rank: 1
+    epic: E-APPTALK · talk to the router from the app
+    status: "planned 2026-12-01 (the owner's ask): fix what his first day with the app's items found, and write to the router at any time, from the app's router and one started outside it"
+    rows: "local-app A20 - A28 added and taken, A16 taken; e-router-v2 R75 taken"
   - rank: none
     epic: E-WEXCEPT · sandbox exceptions for workers
     status: "closed 2026-11-30: four parts W1 - W4; a committed exception list (empty at the close), granted by worktree kind and run by scripts/router-except.sh in Keel's box (DEC-88); app-e2e removed by the owner's ruling (option B) after four probe runs did not pass it in the box"

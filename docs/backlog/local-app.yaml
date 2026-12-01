@@ -247,7 +247,7 @@ open:
       Take over a dead holder's lock by an atomic rename of a fresh lock over it, checked after the rename, and a
       unit test with two takers over one dead holder.
     source: "E-APPLIVE.W2 review, fix-PASS; E-APPLIVE.W4 plan, follow-ups-placed."
-    taken-by: "the next WU that edits the router host"
+    taken-by: "E-APPTALK.W2 (it edits the router host)"
 
   - id: A17
     title: "E-APPLIVE's live run: one real work unit in the packaged app with the router it starts"
@@ -301,6 +301,117 @@ open:
       (sh, bash, zsh, dash, ksh), with unit cases, and the contract page's floor list follows.
     source: "The E-APPLIVE epic review (independent) and its close."
     taken-by: "the next WU that edits the router host or the floor, or one small rule WU"
+
+  - id: A20
+    title: "An answer to a router started outside the app goes nowhere"
+    status: "open: the owner's use of the app, 2026-12-01"
+    problem: >-
+      The owner's router ran as an interactive claude session in the main checkout, started outside the app, and put
+      items with scripts/router-app.sh. The Items screen drew them, but his answer ("Nothing now" on Ready) did
+      nothing: the item read "Not done: The router is not running: start it to answer." The app sends an answer only
+      to the host it started (app/src/main/router/client.ts answerRouter reads the host's run.json); an outside router
+      has no host, so every answer is refused. DEC-89 rejected reconnecting to a terminal's router: its input is out of
+      reach.
+    proposal: >-
+      A way in that the outside router reads itself: the app writes the owner's checked line into an inbox only it and
+      the owner can write, and the router keeps a watch on it that wakes it. A new trust path: its check and a
+      decision record come with it.
+    source: "The owner's manual use of the app on 2026-12-01 (problem 1)."
+    taken-by: "E-APPTALK.W4"
+
+  - id: A21
+    title: "Projects counts 0 wait on you while Items lists one that does"
+    status: "open: the owner's use of the app, 2026-12-01"
+    problem: >-
+      The Projects screen's list field counted "0 wait on you" while the Items screen listed one item with needs-you
+      true. The field reads the old list's counts (View.counts, from git), never the router's items (View.live.waiting),
+      though the top bar's Items (n) does (app/src/window/screens/Projects.tsx ListField).
+    proposal: "While Items leads, the field counts the router's items that wait on him, and its buttons open Items."
+    source: "The owner's manual use of the app on 2026-12-01 (problem 2)."
+    taken-by: "E-APPTALK.W1"
+
+  - id: A22
+    title: "Items says the router is not running while one runs outside the app"
+    status: "open: the owner's use of the app, 2026-12-01"
+    problem: >-
+      The Items screen said "The router is not running: start it on Projects." while the Projects card showed "Outside
+      the app" with a pid. The line reads only the app's own router (app/src/window/screens/Items.tsx routerLine);
+      it ignores RouterInfo.outside.
+    proposal: "The line names a router outside the app, with its pid, and says whether answers reach it."
+    source: "The owner's manual use of the app on 2026-12-01 (problem 3)."
+    taken-by: "E-APPTALK.W1"
+
+  - id: A23
+    title: "An answer that is not delivered shows only one grey line"
+    status: "open: the owner's use of the app, 2026-12-01"
+    problem: >-
+      An answer that cannot be delivered gives no feedback beyond the "Not done: ..." sentence under the item
+      (app/src/window/hooks.ts). Nothing says whether an answer that did go arrived, when, or what to do instead.
+    proposal: >-
+      Each answer and message shows its state on the item: sent at a time, read by the router, or not sent with why
+      and what to do (start the router, or the line to type in the router's terminal).
+    source: "The owner's manual use of the app on 2026-12-01 (problem 4)."
+    taken-by: "E-APPTALK.W1"
+
+  - id: A24
+    title: "An untrusted project folder fails silently"
+    status: "open: the owner's test of the E-APPLIVE build, deferred by him to a later epic"
+    problem: >-
+      When claude will not run in the folder (not yet trusted), its stderr goes only to host.log
+      (app/src/main/router/host.ts, claude's stderr handler) and the Router card still shows Running. The owner sees
+      no reason and no items.
+    proposal: >-
+      The host keeps claude's first stderr lines and its early exit; the card and the Items line show the reason in
+      words, with what to do (open claude once in that folder and trust it).
+    source: "The owner's test of the E-APPLIVE build (problem 5)."
+    taken-by: "E-APPTALK.W2"
+
+  - id: A25
+    title: "The first item after a project's first router start takes up to 60 s to show"
+    status: "open: the owner's test of the E-APPLIVE build, deferred by him to a later epic"
+    problem: >-
+      The watcher cannot watch .router/app before it exists, so it tries again only at its next one-minute read
+      (app/src/main/watcher/watch.ts). The first items of a first start wait up to 60 s.
+    proposal: "Arm the watch again whenever a router is seen starting or running and the folder is not yet watched (the 10 s status poll), with a test."
+    source: "The owner's test of the E-APPLIVE build (problem 6)."
+    taken-by: "E-APPTALK.W2"
+
+  - id: A26
+    title: "Running an item's command does not wake the router"
+    status: "open: the owner's test of the E-APPLIVE build, deferred by him to a later epic"
+    problem: >-
+      A normal or needs-review action types its line into the app's terminal, and the owner presses Return. Nothing
+      tells the router that it ran or how it ended, so the item waits until he answers something else.
+    proposal: >-
+      Every command item carries an answer beside its command (Done or Failed, typed allowed), drawn right under the
+      command once pressed; the router's recipes say so.
+    source: "The owner's test of the E-APPLIVE build (problem 7)."
+    taken-by: "E-APPTALK.W5"
+
+  - id: A27
+    title: "E-APPLIVE's waived nits in the outside scan"
+    status: "open: waiver nits left at the E-APPLIVE close (tip 2302ee81), low"
+    problem: >-
+      In app/src/main/router/outside.ts and app.ts: (1) a CwdOf that throws synchronously runs its finally before the
+      read is recorded, so memo.running keeps a stale entry and that pid is never read again; (2) Start and Stop
+      the outside router clear the poll's shared memo (seen.clear), so one press re-reads every folder; (3) lsof runs
+      without -w; (4) UC-APP-7 and the contract page say the scan "reads each claude's folder once", which a backoff
+      and a fresh read do not match.
+    proposal: "Record the read before it can throw; a fresh read that leaves the memo shared; lsof -w; the true words in UC-APP-7 and on the contract page (a rule-bearing edit, left staged)."
+    source: "The E-APPLIVE close's waiver (tip 2302ee81)."
+    taken-by: "E-APPTALK.W2"
+
+  - id: A28
+    title: "Write to the router at any time from the app"
+    status: "open: the owner's ask, 2026-12-01"
+    problem: >-
+      The owner can speak to the router from the app only by answering one of its items. A new request, a
+      correction or a question has no place, and he cannot see whether a word arrived or what the router said back.
+    proposal: >-
+      A message box on the Items screen: each message goes as his checked word, shows sent and read, and the router
+      answers it with an item paired to it. For the router the app starts first, then for one started outside it.
+    source: "The owner's ask, 2026-12-01: \"the feature allow user to communicate to the router at anytime in the app\"."
+    taken-by: "E-APPTALK.W3 (the app's router), E-APPTALK.W4 (a router outside the app)"
 
   - id: L2
     title: "Alerts when you are away"
