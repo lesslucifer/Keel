@@ -20,7 +20,7 @@ deviations:
   - "The fake's script holds one more on-line: the Ready item's typed answer dels the Ready item, as the recipe says the router does when it takes the work."
   - "The twin uses an injected ps for the outside router (a worker's sandbox refuses /bin/ps), as router-run.serial.ts does; the e2e uses the real ps and lsof."
   - "Review of 9d7faf95 (I1): the host writes the app's start signal, one fixed user line without the Owner (app): prefix, right after it starts claude, since claude -p in stream-json runs no turn until a line arrives; the fake prints its init and catches up only on input. The rule set states the signal (keel-router App mode, commands.md Catch-up, docs/app-contract.html)."
-  - "Review of 9d7faf95 (I2): the walk now starts work through Ready (its typed answer dels Ready and puts the plan), then Approve after the reopen; Ready never stands beside another item that waits on the owner. Steps 4-6 of the plan's e2e list are reordered to match."
+  - "Review of 9d7faf95 (I2): the walk now starts work through Ready (its typed answer dels Ready and puts the plan), then Approve after the reopen; Ready never stands beside another item that waits on the owner. The plan's e2e steps 3-6 were reordered to match at the epic close (they had kept the old order)."
   - "The gathered review-nits row is not written: the plan gives it to the epic close, with the epic review's nits."
   - "Step 13's refused answer is pressed on an item the test puts after the stop: the Ready item is gone by then and the plan no longer waits."
 evidence:
@@ -44,7 +44,18 @@ evidence:
     - "The app stage's command, three runs with the rule set in place: 38 s, 36 s, 37 s; node --test app/test 585 (584 passed, 1 skipped), the serial run 12 passed"
     - "cargo test with the rule set in place: 620 passed, 7 failed, every one a copies-differ check (the .claude/skills copies are the owner's cp)"
     - "pnpm --dir app typecheck clean; lint clean; test:window 255 passed"
-  e2e: "Run four times by the owner (2026-12-01), each exit 1. Runs 1-3: applive steps 2 and 3, fixed in 3533f69f, 5e0c1c6f and 1e7b8715. Runs 1, 2 and 4: items step 6, keys typed outside the test landing in the terminal window that takes the focus; since aa54d883 a check before each terminal Return names that. Run 4: applist, applive and appsign passed. Run 5 is the owner's; its output goes here."
+  e2e: >-
+    Run four times by the owner (2026-12-01), each exit 1. Run 1: applive step 2 looked for the Router card before
+    going to Projects (3533f69f, which also prints Keel's terminal screen when a check after a terminal Return
+    fails). Run 2: applive step 2 read the outside Stop's pid in the dialog's detail, not its message (5e0c1c6f).
+    Run 3: applive step 3, a timed catch-up hold raced the app's file watcher (the fake now waits for the test's
+    release file), and step 6 looked for the result inside the epic's group, not its card (both 1e7b8715). After
+    run 3, b077e3bd made the router's integration tests load-proof (the fake imports nothing of the app; handlers
+    waits for the fake's start before its 400 ms Stop; the items-act join waits on its lines). Runs 1, 2 and 4:
+    items step 6, keys typed outside the test landing in the terminal window that takes the focus; since aa54d883
+    a check before each terminal Return names that (app/test/unit/term-text.test.ts, 5 tests, came with it, after
+    the counts under runs). Run 4: applist, applive and appsign passed. Run 5 is the owner's; its output goes to
+    the epic result.
   docs: [docs/backlog/local-app.yaml, docs/backlog/e-seed-v2.yaml, docs/backlog/e-router-v2.yaml, docs/backlog/backlog-index.yaml]
 distillation: >-
   The Ready recipe and the router's name in keel-router and docs/app-contract.html, both in the owner's rule commit.

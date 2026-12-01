@@ -40,7 +40,7 @@ expected:
   - "Every item on screen comes from the router's item store: title, status, badges, tags, text, links and actions as the router wrote them, checked against item/v1; a malformed item is shown as one problem line, never half-drawn."
   - "Every action carries the router's level. Predefined (sign off, merge, rule commit, push, open, answer, terminal, attach) runs on one press through the checked path E-APPSIGN built, values re-read from git. Normal runs on one press with its full line and folder shown. Needs review opens the line, the folder and the router's why, and runs only on a second, separate confirm. The app may raise a level by its own floor, never lower one."
   - "Nothing runs without the owner's press: the router itself still runs only what its guard admits, plus the item file and its put/del shapes; keel mr and tags run only as the owner's pressed actions."
-  - "The epic test passes, and the owner runs one real work unit from plan to merge with the router started by the app, never opening a terminal on the router or Telegram."
+  - "The epic test passes. After the merge, the owner runs one real work unit from plan to merge with the router started by the app, never opening a terminal on the router or Telegram (backlog A8)."
 non-goals:
   - "Everything the first draft had beyond this ruling: the fleet screen, epic stage lines, the watchdog's missing-stage line, a channel beside Telegram (later epics)."
   - "The epics screen and many projects (backlog A5); alerts when away (L2)."
@@ -92,34 +92,42 @@ wu-summaries:
       run in the app's terminal window in its folder with the line shown; needs review in a dialog with the line, the
       folder and why, run only on a second confirm. The app's floor raises a level, never lowers it (open question 3).
       Needs-you items lead, and an item's alert is a desk alert. With the app's router running this screen replaces
-      Waits on you; with a router run elsewhere, Waits on you stays.
+      Waits on you; with a router run elsewhere, Waits on you stays. Built beside W2, after W1 alone: answers went to
+      one answer function that refused until the join, which W2 made once W3 had merged (W2's client as that
+      function, the router's state above the list).
     wu-maps-to: "The owner's ruling of 2026-11-30, points 2 and 3, and his comments on the action levels and signing; UC-APP-8 new, UC-APP-1 and UC-APP-2 amended."
     wu-expected: >-
       Integration: the view from items put by the real script; a predefined action's line rebuilt from git and refused
       when a value moved; a normal action runs on one press; a needs-review action does nothing until its second
       confirm; the floor raises a normal action that matches it; a malformed item is one problem line. Unit: the
       item/v1 reader, the level map, the floor. E2e: a Playwright walk of the screen.
-    wu-deps: [E-APPLIVE.W1, E-APPLIVE.W2]
+    wu-deps: [E-APPLIVE.W1]
   - wu: E-APPLIVE.W4
     wu-summary: >-
-      The epic test and a live run: Playwright over the whole flow with a fake router process, then the owner's
-      packaged build starts the real router and runs one real work unit from plan to merge in the app only, quitting
-      and reopening the app once on the way.
+      The epic test: Playwright over the whole flow with a fake router the app starts (its script puts the items
+      through the real router-app.sh), and its twin in keel check without Electron; the router's fixed name
+      (-n router-<key>) and the Ready for work item. The live run, the owner's packaged build running one real work
+      unit from plan to merge in the app only, follows the epic's merge (backlog A8).
     wu-maps-to: "The owner's ruling of 2026-11-30, point 3; the epic's expected."
     wu-expected: >-
-      E2e: the epic test green in a worker's worktree through E-WEXCEPT's app-e2e exception. Live: a checklist of each
-      owner act and where it was done, or the gap it found filed.
+      E2e: the epic test, run by the owner (pnpm e2e), and its twin green in keel check. Live (after the merge,
+      backlog A8): a checklist of each owner act and where it was done, or the gap it found filed.
     wu-deps: [E-APPLIVE.W2, E-APPLIVE.W3]
 e2e-plan: >-
-  app/e2e/applive.e2e.spec.ts (Playwright, unpackaged app, temp world, no network), run by a worker through E-WEXCEPT's
-  app-e2e exception: Start router launches a fake claude that speaks stream-json and publishes items through the real
-  router-app.sh; a plan item shows its status, badges and links and opens the committed plan; Approve sends the
-  answer to the fake router's input, which moves the item on; the app quits and reopens and reconnects to the same
-  fake router; a result item's Sign off (predefined) runs the checked R1 path in the temp repository; a normal action
-  runs on one press; a needs-review action waits for its second confirm; a malformed item shows one problem line;
-  Stop router ends the process. Its twin in keel check:
-  app/test/integration/live-world.test.ts without Electron. Then the live run (W4) with the real router. No waiver
-  planned.
+  app/e2e/applive.e2e.spec.ts (Playwright, unpackaged app, temp world from app/e2e/applive-world.ts, no network),
+  run by the owner (pnpm e2e): an outside router is found and stopped after a confirm that names its pid; Start router
+  launches a fake claude (app/test/support/fake-claude.ts, script mode) with the fixed arguments and -n
+  router-<key>; the host's start signal starts its catch-up, which puts the epic and the Ready item through the real
+  router-app.sh, the banner showing until the test releases it; a typed answer on Ready reaches the fake as one user
+  line and the plan item appears with its status, badges, tags, text and a link that opens the committed plan; the
+  app quits and reopens and finds the same router; Approve reaches the same fake as one more line and the result item
+  appears; a second start is refused; the result's Sign off (predefined) runs the checked path in the temp
+  repository; a normal command is typed on one press and runs on Return; a needs-review command waits for its dialog;
+  a normal git push is raised to needs review; a hand-broken item is one problem line; Stop router ends the host and
+  the fake, the items stay and an answer is refused. Its twin in keel check:
+  app/test/integration/live-world.serial.ts without Electron (steps 1-7, 12 and 13; 8-11 are held by
+  items-act.test.ts and e2e-world.test.ts). The live run with the real router follows the merge (backlog A8). No
+  waiver.
 distillation-plan:
   - "docs/local-app.html: the shape (the app starts the router; items, not fixed kinds), 'A13 as built (E-APPLIVE)', the hand-off table mapped to the action set, the Telegram note for app mode."
   - "docs/decisions/app.html: one record for the owner's ruling (the app runs a detached router and reconnects; generic items; three action levels marked by the router, the app's floor); DEC-86 amended (a button may run a router-proposed command on the owner's press); the decision index's next-free."
@@ -182,6 +190,6 @@ details:
     shell and jq under keel check.
   files:
     W1: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, tests/suite/router_app.rs, tests/suite/router/guard.rs]
-    W2: [app/src/main/router, app/src/main/handlers.ts, app/src/window/screens/Projects.tsx, app/test/integration/router-run.test.ts, skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, .claude/skills/project-router/SKILL.md, tests/suite/router/rule_text.rs]
+    W2: [app/src/main/router, app/src/main/handlers.ts, app/src/window/screens/Projects.tsx, app/test/integration/router-run.serial.ts, skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, .claude/skills/project-router/SKILL.md, tests/suite/router/rule_text.rs]
     W3: [app/src/shared/contract.ts, app/src/main/reader/items.ts, app/src/window/screens/Items.tsx, app/src/main/run/run.ts, app/test/integration/items-store.test.ts]
-    W4: [app/e2e/applive.e2e.spec.ts, app/test/integration/live-world.test.ts]
+    W4: [app/e2e/applive.e2e.spec.ts, app/e2e/applive-world.ts, app/test/support/fake-claude.ts, app/test/integration/live-world.serial.ts]

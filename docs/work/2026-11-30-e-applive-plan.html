@@ -53,18 +53,19 @@ flowchart LR
   W1["W1 The item format"] --> W2["W2 The app runs the router"]
   X["E-WEXCEPT merged"] -.-> W2
   W1 --> W3["W3 The app draws items"]
-  W2 --> W3
+  X -.-> W3
+  W2 --> W4
   W3 --> W4["W4 Epic test and a live run"]
 </pre>
-<div class="caption">An arrow means "starts after". W2 to W4 need E-WEXCEPT: a worker must run the app's own test.</div>
+<div class="caption">An arrow means "starts after". W2 and W3 were built side by side; W2 joined them once W3 had merged. W2 to W4 need E-WEXCEPT: a worker must run the app's own test.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
     <tr><td>W1 · The item format</td><td>One generic item shape, its three action levels, and the router's one checked way to publish it.</td><td>The router can describe any step.</td><td>—</td></tr>
     <tr><td>W2 · The app runs the router</td><td>A probe with you first. Then Start, Reconnect, Stop, your answers, and the router's rules for working only with the app.</td><td>No terminal for the router.</td><td>W1, E-WEXCEPT</td></tr>
-    <tr><td>W3 · The app draws items</td><td>A screen of the router's items; each action behaves by its level.</td><td>The work, laid out by the router.</td><td>W1, W2</td></tr>
-    <tr><td>W4 · Epic test and a live run</td><td>The end-to-end test, then one real work unit run in the app.</td><td>Proof on a real day.</td><td>W2, W3</td></tr>
+    <tr><td>W3 · The app draws items</td><td>A screen of the router's items; each action behaves by its level.</td><td>The work, laid out by the router.</td><td>W1, E-WEXCEPT</td></tr>
+    <tr><td>W4 · Epic test and a live run</td><td>The end-to-end test and its twin in the checks. Your live run follows the merge.</td><td>Proof the flow holds.</td><td>W2, W3</td></tr>
   </tbody>
 </table>
 
@@ -86,7 +87,7 @@ flowchart LR
   <li>Each action level behaves as marked; nothing runs without your press.</li>
   <li>Quit and reopen the app: the router is still there.</li>
   <li>The end-to-end test passes.</li>
-  <li>One real work unit runs from plan to merge in the app alone.</li>
+  <li>After the merge: one real work unit runs from plan to merge in the app alone.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
