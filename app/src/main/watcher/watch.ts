@@ -4,8 +4,9 @@
 // most, never a stale view (it never trusts a file watch alone). Reads never overlap: a change during
 // a read makes one more read after it. The watches are armed after each read, for the targets the
 // read leaves (the project it found, or none). A folder that cannot be watched yet (no .router/app before
-// the router's first start) is armed again at the next minute. Timers and the file watch are handed
-// in, so its timing is tested without a clock.
+// the router's first start) is armed again at the next minute, or sooner by rearm(): the app's router status
+// poll calls it whenever a router runs (E-APPTALK.W1, A25), so a first start's items show within 10 s. Timers
+// and the file watch are handed in, so its timing is tested without a clock.
 
 import { watch as fsWatch } from 'node:fs';
 import path from 'node:path';
@@ -96,6 +97,17 @@ export class Watcher {
     return this.stopped ? Promise.resolve() : this.read();
   }
 
+  /**
+   * Arm the targets as they are now, and when that armed a new one, read once (E-APPTALK.W1, A25): the router's
+   * .router/app/ made after the last read is watched, and what it already holds is read, without waiting for the
+   * minute. Nothing when every target is armed already, or after stop.
+   */
+  async rearm(): Promise<void> {
+    if (this.stopped) return;
+    const added = await this.arm().catch(() => 0);
+    if (added > 0) await this.read();
+  }
+
   stop(): void {
     this.stopped = true;
     for (const w of this.armed.values()) w.close();
@@ -106,9 +118,11 @@ export class Watcher {
     this.interval = null;
   }
 
-  private async arm(): Promise<void> {
+  /** Arm what the targets name and close what they no longer name; how many it newly armed. */
+  private async arm(): Promise<number> {
     const targets = await this.opts.targets();
-    if (this.stopped) return;
+    if (this.stopped) return 0;
+    let added = 0;
     const keys = new Map(targets.map((t) => [`${t.recursive ? 'r' : 'f'}:${t.dir}`, t]));
     for (const [key, w] of this.armed) {
       if (!keys.has(key)) {
@@ -123,10 +137,12 @@ export class Watcher {
           if (t.relevant(file)) this.schedule();
         }, () => this.armed.delete(key));
         this.armed.set(key, handle);
+        added += 1;
       } catch {
-        // Not there yet (no .router/app before the router's first start): the next minute tries again.
+        // Not there yet (no .router/app before the router's first start): rearm or the next minute tries again.
       }
     }
+    return added;
   }
 
   private schedule(): void {

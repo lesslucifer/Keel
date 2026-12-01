@@ -525,6 +525,7 @@ async function start(): Promise<void> {
   };
   const handlers = makeHandlers({
     router,
+    rearm: () => void watcher?.rearm(),
     appDir,
     version: app.getVersion(),
     build: BUILD,

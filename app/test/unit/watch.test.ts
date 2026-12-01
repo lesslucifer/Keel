@@ -185,3 +185,24 @@ test('a read that throws is not the end: the next change reads again', async () 
   await t.advance(DEBOUNCE_MS);
   assert.equal(reads, 2);
 });
+
+test('E-APPTALK.W1, A25: rearm arms a folder made since the last read and reads once; nothing when all are armed, or after stop', async () => {
+  const refuse = new Set(['/p/.router/app']);
+  const x = world({ refuse });
+  await x.watcher.start();
+  assert.deepEqual([...x.w.armed.keys()], ['/p/.git'], 'no .router/app yet');
+  assert.equal(x.reads(), 1);
+  await x.watcher.rearm();
+  assert.equal(x.reads(), 1, 'still not there: no read');
+  refuse.delete('/p/.router/app');
+  await x.watcher.rearm();
+  assert.deepEqual([...x.w.armed.keys()].sort(), ['/p/.git', '/p/.router/app'], 'armed at once, not at the next minute');
+  assert.equal(x.reads(), 2, 'and what it already holds is read');
+  await x.watcher.rearm();
+  assert.equal(x.reads(), 2, 'every target armed: no read');
+  x.watcher.stop();
+  refuse.add('/p/other');
+  await x.watcher.rearm();
+  assert.equal(x.reads(), 2, 'after stop: nothing');
+  assert.equal(x.w.armed.size, 0);
+});

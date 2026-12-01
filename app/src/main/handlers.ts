@@ -72,6 +72,8 @@ export interface Parts {
   link(link: string): Promise<Change>;
   /** E-APPLIVE.W2: the app's router for a project's main checkout (router/app.ts RouterApp). */
   router: RouterParts;
+  /** E-APPTALK.W1, A25: arm the watcher's folders again (watch.ts rearm), called while a router runs. */
+  rearm?: () => void;
   /**
    * E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press.
    * `inOpens` runs a doc or diff open in the Opens' queue (the epic review, I1): it copies and writes under the
@@ -355,7 +357,11 @@ export function makeHandlers(parts: Parts): Handlers {
     'router.status': async (args): Promise<RouterInfo> => {
       const c = await checkoutOf(args.project as string);
       if (typeof c !== 'string') return { state: 'not-running', outside: [] };
-      return parts.router.status(c);
+      const info = await parts.router.status(c);
+      // A25: a router runs (the app's, or one outside it): its .router/app may have just been made, so the watcher
+      // arms it now, at the 10 s poll, not at its next minute's read.
+      if (info.state === 'running' || info.outside.length > 0) parts.rearm?.();
+      return info;
     },
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { dispatcher, type EventLike } from '../../src/main/bridge.ts';
 import { makeHandlers, prepare, readerParts, keelOf, type Parts } from '../../src/main/handlers.ts';
 import { loadSettings } from '../../src/main/settings.ts';
-import type { AlertOutcome, Item, LoginPathState, Tool, View } from '../../src/shared/contract.ts';
+import type { AlertOutcome, Item, LoginPathState, RouterInfo, Tool, View } from '../../src/shared/contract.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
 import { tempDir, program, realGit, sh, snapshot, mk, recorder, bounded, within, HANG } from '../support/fs.ts';
 import { noRouter, fakeClaude, fakeRecord, onPath, routerApp } from '../support/router.ts';
@@ -621,4 +621,28 @@ test('E-APPTALK.W1, A23: live.copy names an item, an action and the answer only,
   assert.deepEqual(await w.call('live.copy', { item: 'e-applive-w3', action: 'answer', line: 'rm -rf ~' }), { ok: false, refused: 'bad-args' });
   assert.deepEqual(await w.call('live.copy', { item: '/Users/x', action: 'answer', choice: 'Approve' }), { ok: false, refused: 'bad-slot:item' });
   assert.equal(w.seen.links.length, 2, 'nothing copied on a refusal');
+});
+
+test('E-APPTALK.W1, A25: router.status arms the watcher again while a router runs, the app\'s or one outside it, and not while none does', async (t) => {
+  const w = world(t);
+  const project = keelRepo(path.join(w.dir, 'proj'));
+  w.answers.folder = project;
+  await w.call('projects.add');
+  const id = ((await w.call('state.get')) as { ok: true; value: { projects: Array<{ id: string }> } }).value.projects[0]?.id as string;
+  let rearms = 0;
+  let info: RouterInfo = { state: 'not-running', outside: [] } as RouterInfo;
+  w.parts.rearm = () => void (rearms += 1);
+  w.parts.router = { ...noRouter, status: async () => info };
+  const status = () => w.call('router.status', { project: id });
+  assert.deepEqual(await status(), { ok: true, value: info });
+  assert.equal(rearms, 0, 'no router: nothing armed');
+  info = { state: 'running', since: '2026-12-01T10:00:00Z', session: null, outside: [] };
+  await status();
+  assert.equal(rearms, 1, 'the app\'s router');
+  info = { state: 'not-running', outside: [{ pid: 4242, started: 'Tue Dec  1 09:15:00 2026' }] };
+  await status();
+  assert.equal(rearms, 2, 'a router outside the app');
+  info = { state: 'stopped', at: '2026-12-01T10:00:00Z', code: 0, signal: null, outside: [] };
+  await status();
+  assert.equal(rearms, 2, 'a stopped router: nothing armed');
 });
