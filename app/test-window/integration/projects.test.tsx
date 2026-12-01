@@ -298,6 +298,8 @@ const INFO = {
   lost: { state: 'lost', since: '2026-11-30T09:05:00.000Z', why: 'ECONNREFUSED', outside: [] },
   stopped: { state: 'stopped', at: '2026-11-30T10:00:00.000Z', code: 3, signal: null, outside: [] },
   outside: { state: 'not-running', outside: [{ pid: 4242, started: 'Mon Nov 30 08:00:00 2026' }] },
+  couldNotStart: { state: 'stopped', at: '2026-11-30T10:00:00.000Z', code: 1, signal: null, outside: [], problem: 'Error: this folder is not trusted' },
+  runningProblem: { state: 'running', since: '2026-11-30T09:05:00.000Z', session: null, outside: [], problem: 'Waiting for the trust prompt' },
 } as const;
 
 test('the Router card draws each state with its words and buttons; Start router is the one solid pill and off while one runs', async () => {
@@ -322,6 +324,15 @@ test('the Router card draws each state with its words and buttons; Start router 
   const outside = await words(INFO.outside);
   expect(outside.text).toContain('A router started outside the app is running, since Mon Nov 30 08:00:00 2026, pid 4242.');
   expect(outside.buttons).toEqual(['Stop the outside router…']);
+  // E-APPTALK.W1, A24: what claude said as it started, in words, with what to do; never Running alone.
+  const early = await words(INFO.couldNotStart);
+  expect(early.text).toContain('Could not start');
+  expect(early.text).toMatch(/The router stopped as it started, at \d\d:\d\d \(exit 1\)\. claude said: Error: this folder is not trusted\. If claude has not run in this folder before, open it once there in a terminal and trust the folder, then start the router again\./);
+  expect(early.buttons).toEqual(['Start router']);
+  const waiting = await words(INFO.runningProblem);
+  expect(waiting.text).toContain('Running, with a problem');
+  expect(waiting.text).toMatch(/Running since \d\d:\d\d, but claude said: Waiting for the trust prompt\./);
+  expect(waiting.buttons).toEqual(['Stop router…']);
 });
 
 test('the Router card\'s buttons send their requests with the project only; Start shows Starting while it runs, then the card is read again', async () => {

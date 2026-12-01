@@ -11,6 +11,8 @@ import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { scanMemo, scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan, type ScanMemo, type ScanTimes } from './outside.ts';
 import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
+import { problemOf } from './early.ts';
+import type { ExitFile } from './client.ts';
 import type { Change } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
 
@@ -37,6 +39,12 @@ export interface RouterAppParts {
 }
 
 const DONE: Change = Object.freeze({ done: true });
+
+/** A claude that ended by itself in its first 30 s: what it said, or that it said nothing (A24); else null. */
+export function earlyProblem(exit: ExitFile): string | null {
+  if (exit.early !== true) return null;
+  return problemOf(exit.said ?? []) ?? 'claude ended as it started and wrote nothing to its error output';
+}
 const notDone = (why: string): Change => ({ done: false, why });
 
 export class RouterApp {
@@ -102,11 +110,11 @@ export class RouterApp {
     const s = await routerStatus(folder, this.#startOf());
     switch (s.state) {
       case 'running':
-        return { state: 'running', since: s.reply.since, session: s.reply.session, outside: [] };
+        return { state: 'running', since: s.reply.since, session: s.reply.session, outside: [], problem: typeof s.reply.problem === 'string' ? s.reply.problem : null };
       case 'lost':
         return { state: 'lost', since: s.run.at, why: s.why, outside: [] };
       case 'stopped':
-        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside: await this.#outsideCached(real, folder) };
+        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside: await this.#outsideCached(real, folder), problem: earlyProblem(s.exit) };
       default:
         return { state: 'not-running', outside: await this.#outsideCached(real, folder) };
     }

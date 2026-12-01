@@ -560,3 +560,86 @@ test('epic review round 3: what a scan keeps for a process, answered or failed, 
   await scanOutside('/c', [], () => '', cwdOf, memo);
   assert.deepEqual([memo.seen.size, memo.failed.size], [0, 0]);
 });
+
+// ---- E-APPTALK.W1 (A24, A22): what claude says as it starts, and the Items line ----
+
+test('A24: the early keeper keeps error lines from the first window only, at most 5 of 300 code points, escapes and invisible characters dropped', async () => {
+  const { EarlyLines, keptLine, problemOf, EARLY_LINE_CAP, EARLY_LINES } = await import('../../src/main/router/early.ts');
+  let clock = 0;
+  const e = new EarlyLines(0, () => clock, 30_000);
+  e.feed('\u001b[31mError: not trusted\u001b[0m\r\nsecond\u200b line\n');
+  e.feed(Buffer.from('par'));
+  e.feed('tial');
+  assert.deepEqual(e.lines(), ['Error: not trusted', 'second line', 'partial'], 'a last line with no end counts');
+  e.feed('\n\n   \n');
+  assert.deepEqual(e.lines().length, 3, 'blank lines are not kept');
+  for (let i = 0; i < 10; i++) e.feed(`more ${i}\n`);
+  assert.equal(e.lines().length, EARLY_LINES);
+  assert.equal(e.early(), true);
+  clock = 30_000;
+  assert.equal(e.early(), false);
+  const late = new EarlyLines(0, () => 31_000, 30_000);
+  late.feed('too late\n');
+  assert.deepEqual(late.lines(), [], 'nothing kept after the window');
+  assert.equal(Array.from(keptLine('é'.repeat(400))).length, EARLY_LINE_CAP);
+  assert.equal(keptLine('a\tb\u0007c\u202ed'), 'a bcd');
+  assert.equal(problemOf([]), null);
+  assert.equal(problemOf(['one', 'two']), 'one two');
+  assert.equal(Array.from(problemOf(['x'.repeat(250), 'y'.repeat(250)]) ?? '').length, EARLY_LINE_CAP);
+});
+
+test('A24: exit.json read with and without early and said; Start\'s refusal and the stopped state name what claude said', async () => {
+  const { parseExit, exitedWhy } = await import('../../src/main/router/client.ts');
+  const { earlyProblem } = await import('../../src/main/router/app.ts');
+  const old = parseExit('{"code":3,"signal":null,"at":"2026-12-01T10:00:00Z"}');
+  assert.deepEqual(old, { code: 3, signal: null, at: '2026-12-01T10:00:00Z' }, 'an older host\'s file: no early, no said');
+  assert.equal(earlyProblem(old as NonNullable<typeof old>), null);
+  const said = parseExit('{"code":1,"signal":null,"at":"t","early":true,"said":["not trusted","run it once"]}');
+  assert.deepEqual(said, { code: 1, signal: null, at: 't', early: true, said: ['not trusted', 'run it once'] });
+  assert.equal(exitedWhy(said as NonNullable<typeof said>), 'the router exited at once (exit 1): claude said: not trusted');
+  assert.equal(earlyProblem(said as NonNullable<typeof said>), 'not trusted run it once');
+  assert.equal(earlyProblem({ code: 0, signal: null, at: 't', early: true, said: [] }), 'claude ended as it started and wrote nothing to its error output');
+  assert.equal(exitedWhy({ code: null, signal: 'SIGKILL', at: 't' }), 'the router exited at once (exit SIGKILL)');
+  assert.deepEqual(parseExit('{"code":1,"signal":null,"at":"t","early":"yes","said":[1]}'), { code: 1, signal: null, at: 't' }, 'ill-formed early and said are dropped');
+  for (const bad of ['', 'null', '{"code":1}', '[1]']) assert.equal(parseExit(bad), null, bad);
+});
+
+test('A24: the Router card shows what claude said and the trust hint, for an early stop and for a running claude', async () => {
+  const { routerCard, TRUST_HINT } = await import('../../src/shared/router.ts');
+  const stopped = routerCard({ state: 'stopped', at: '2026-12-01T10:00:00Z', code: 1, signal: null, outside: [], problem: 'not trusted.' }, false);
+  assert.equal(stopped.badge, 'Could not start');
+  assert.equal(stopped.tone, 'missing');
+  assert.deepEqual(stopped.buttons, ['start']);
+  assert.match(stopped.line, /^The router stopped as it started, at \d\d:\d\d \(exit 1\)\. claude said: not trusted\. /);
+  assert.ok(stopped.line.includes(TRUST_HINT));
+  const running = routerCard({ state: 'running', since: '2026-12-01T10:00:00Z', session: null, outside: [], problem: 'not trusted' }, false);
+  assert.deepEqual([running.badge, running.tone, running.buttons], ['Running, with a problem', 'missing', ['stop']]);
+  assert.match(running.line, /^Running since \d\d:\d\d, but claude said: not trusted\. If claude has not run/);
+  assert.equal(routerCard({ state: 'running', since: '2026-12-01T10:00:00Z', session: null, outside: [], problem: null }, false).badge, 'Running');
+  assert.equal(routerCard({ state: 'stopped', at: '2026-12-01T10:00:00Z', code: 0, signal: null, outside: [], problem: null }, false).badge, 'Stopped');
+});
+
+test('A22: the Items line for each state, never "not running" while a router outside the app is listed', async () => {
+  const { routerLine, clockOf } = await import('../../src/shared/router.ts');
+  const at = '2026-12-01T09:15:00Z';
+  const one = [{ pid: 4242, started: 'Tue Dec  1 09:15:00 2026' }];
+  const two = [...one, { pid: 4343, started: 'Tue Dec  1 09:20:00 2026' }];
+  const notRunning = 'The router is not running: start it on Projects.';
+  assert.equal(routerLine(null), null, 'nothing before the first status');
+  assert.equal(routerLine({ state: 'not-running', outside: [] }), notRunning);
+  assert.equal(routerLine({ state: 'stopped', at, code: 0, signal: null, outside: [] }), notRunning);
+  assert.equal(routerLine({ state: 'running', since: at, session: null, outside: [] }), `The router is running since ${clockOf(at)}.`);
+  assert.equal(routerLine({ state: 'running', since: at, session: null, outside: [], problem: 'not trusted.' }), `The router is running since ${clockOf(at)}, but claude said: not trusted. See the Router card on Projects.`);
+  assert.equal(routerLine({ state: 'lost', since: at, why: 'x', outside: [] }), 'The app cannot reach the router: Reconnect on Projects.');
+  assert.equal(routerLine({ state: 'stopped', at, code: 1, signal: null, outside: [], problem: 'not trusted' }), 'The router stopped as it started. claude said: not trusted. See the Router card on Projects.');
+  const outside = `Your router runs outside the app (pid 4242, since ${clockOf('Tue Dec  1 09:15:00 2026')}). The app cannot reach it yet: an answer shows the line to type in its terminal.`;
+  assert.equal(routerLine({ state: 'not-running', outside: one }), outside);
+  assert.equal(routerLine({ state: 'stopped', at, code: 0, signal: null, outside: one, problem: 'x' }), outside, 'a running outside router comes before an old stop');
+  assert.match(routerLine({ state: 'not-running', outside: two }) ?? '', /\(pid 4242, since .+, and 1 more\)/);
+  for (const outsideList of [[], one, two]) {
+    for (const info of [{ state: 'not-running' as const, outside: outsideList }, { state: 'stopped' as const, at, code: 0, signal: null, outside: outsideList }]) {
+      const line = routerLine(info) ?? '';
+      assert.equal(line === notRunning, outsideList.length === 0, `${JSON.stringify(info)}: ${line}`);
+    }
+  }
+});

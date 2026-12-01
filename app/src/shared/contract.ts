@@ -570,8 +570,12 @@ export interface OutsideRouter {
 }
 
 /** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
+/**
+ * problem (E-APPTALK.W1, A24): what claude wrote to its error output as it started - while it runs and has written
+ * no output line yet, or when it ended by itself in its first 30 s; absent or null for none.
+ */
 export type RouterInfo =
   | { state: 'not-running'; outside: OutsideRouter[] }
-  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[] }
+  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[]; problem?: string | null }
   | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
-  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[] };
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[]; problem?: string | null };

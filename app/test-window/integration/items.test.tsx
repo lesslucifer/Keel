@@ -143,7 +143,20 @@ test('the join: the app\'s router state shows above the list, running since its 
   cleanup();
   withRouter({ state: 'lost', since: at, why: 'its host does not answer', outside: [] });
   await ready();
-  expect(await screen.findByText('The router is not running: start it on Projects.')).toBeInTheDocument();
+  expect(await screen.findByText('The app cannot reach the router: Reconnect on Projects.')).toBeInTheDocument();
+  cleanup();
+  // E-APPTALK.W1, A22: a router started outside the app is named with its pid, never "not running".
+  const started = 'Tue Dec  1 09:15:00 2026';
+  const clock = new Date(started).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  withRouter({ state: 'not-running', outside: [{ pid: 4242, started }] });
+  await ready();
+  expect(await screen.findByText(`Your router runs outside the app (pid 4242, since ${clock}). The app cannot reach it yet: an answer shows the line to type in its terminal.`)).toBeInTheDocument();
+  expect(screen.queryByText(/not running/)).toBeNull();
+  cleanup();
+  // A24: a claude that stopped as it started says what it said.
+  withRouter({ state: 'stopped', at, code: 1, signal: null, outside: [], problem: 'Error: not trusted' });
+  await ready();
+  expect(await screen.findByText('The router stopped as it started. claude said: Error: not trusted. See the Router card on Projects.')).toBeInTheDocument();
   cleanup();
   draw(VIEWS.items);
   await ready();
