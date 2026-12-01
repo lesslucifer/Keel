@@ -79,6 +79,8 @@ export class Watcher {
   private debounce: unknown = null;
   private interval: unknown = null;
   private reading: Promise<void> | null = null;
+  /** The arms in order: one at a time, each reading the targets as they are when it runs (review round 1). */
+  private arming: Promise<unknown> = Promise.resolve();
   private again = false;
   private stopped = false;
 
@@ -118,8 +120,18 @@ export class Watcher {
     this.interval = null;
   }
 
-  /** Arm what the targets name and close what they no longer name; how many it newly armed. */
-  private async arm(): Promise<number> {
+  /**
+   * Arm what the targets name and close what they no longer name; how many it newly armed. Arms run one at a time
+   * (review round 1): a rearm from the status poll and a read's arm never interleave, so one whose targets answer
+   * late cannot close a folder a newer arm opened; each reads the targets when its turn comes.
+   */
+  private arm(): Promise<number> {
+    const turn = this.arming.then(() => this.armNow());
+    this.arming = turn.catch(() => undefined);
+    return turn;
+  }
+
+  private async armNow(): Promise<number> {
     const targets = await this.opts.targets();
     if (this.stopped) return 0;
     let added = 0;

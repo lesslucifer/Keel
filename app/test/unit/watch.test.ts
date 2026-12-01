@@ -206,3 +206,30 @@ test('E-APPTALK.W1, A25: rearm arms a folder made since the last read and reads 
   assert.equal(x.reads(), 2, 'after stop: nothing');
   assert.equal(x.w.armed.size, 0);
 });
+
+test('E-APPTALK.W1 review round 1: a rearm whose targets answer late never closes a folder a newer read armed meanwhile; arms run one at a time', async () => {
+  const t = fakeTimers();
+  const w = fakeWatch();
+  // Each targets() call takes the next answer: the start's read, the rearm's (held until released: a stale list
+  // that predates the router's folder), then every read after it.
+  let release: (v: WatchTarget[]) => void = () => undefined;
+  const answers: Array<() => WatchTarget[] | Promise<WatchTarget[]>> = [
+    () => [GIT],
+    () => new Promise<WatchTarget[]>((r) => (release = r)),
+  ];
+  const targets = () => (answers.shift() ?? (() => [GIT, LOG]))();
+  let reads = 0;
+  const watcher = new Watcher({ targets, read: async () => void (reads += 1), watch: w.watch, timers: t.timers });
+  await watcher.start();
+  assert.deepEqual([...w.armed.keys()], ['/p/.git']);
+  const rearm = watcher.rearm();
+  await settle();
+  const kick = watcher.kick();
+  await settle();
+  release([GIT]);
+  await Promise.all([rearm, kick]);
+  await settle();
+  assert.deepEqual([...w.armed.keys()].sort(), ['/p/.git', '/p/.router/app'], 'the newer read\'s folder stays armed');
+  assert.deepEqual(w.closed, [], 'nothing closed by the stale rearm');
+  assert.ok(reads >= 2);
+});
