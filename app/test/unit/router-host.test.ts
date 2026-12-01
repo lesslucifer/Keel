@@ -13,7 +13,7 @@ import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, 
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
-import { findOutside, isClaude, isRouterCommand, lsofCwdWith, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
+import { findOutside, isClaude, isRouterCommand, lsofArgs, lsofCwdWith, parseLsofCwd, parsePs, scanMemo, scanOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
 import { ROUTER_NAME } from '../../src/shared/names.ts';
 
@@ -385,7 +385,8 @@ test('epic review round 2, C4: a failed lsof is never kept - the next poll reads
     if (pid === 4242 && failing) throw new Error('lsof did not answer for pid 4242: spawn EAGAIN');
     return checkout;
   };
-  const app = new RouterApp({ appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => listing, cwdOf });
+  // No backoff here: each poll tries the failed read again (round 3's backoff has its own test below).
+  const app = new RouterApp({ appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => listing, cwdOf, scanTimes: { backoffMs: 0 } });
   const pids = async () => (await app.status(checkout)).outside.map((o) => o.pid);
   assert.deepEqual(await pids(), [4343], 'the poll shows the router it could read');
   assert.deepEqual(await pids(), [4343]);
@@ -431,4 +432,60 @@ test('epic review round 2, C2: a router is claude with options only, never anoth
     ['/bin/zsh -c claude', false],
   ];
   for (const [line, router] of cases) assert.equal(isRouterCommand(line), router, line);
+});
+
+// Epic review round 3 (outside.ts:126): while lsof kept hitting its 10 s timeout (a hung mount), every status read
+// waited on it, longer than the window's 10 s re-read, so the Router card froze. lsof now runs with -b; a scan waits
+// at most a short time for a folder, the read running on (one per process); a read with no answer is kept as unread
+// for a backoff, never as "no router" (C4): the poll shows what it knows, and Start refuses with "try again".
+test('epic review round 3: lsof runs with -b, never blocking on a mount', () => {
+  assert.deepEqual(lsofArgs(7), ['-b', '-a', '-p', '7', '-d', 'cwd', '-Fn']);
+});
+
+test('epic review round 3: a hanging lsof never holds a status read; Start refuses; one lsof per process; a failed read waits out its backoff', async (t) => {
+  const appDir = tempDir(t, 'r3-app');
+  const checkout = realpathSync(tempDir(t, 'r3-checkout'));
+  const listing = '  4242 Tue Dec  1 08:00:00 2026 claude\n  4343 Tue Dec  1 08:30:00 2026 claude -n x\n';
+  const lsofs: number[] = [];
+  const pending: Array<(e: Error) => void> = [];
+  let answers = false;
+  const cwdOf = (pid: number): Promise<string | null> => {
+    lsofs.push(pid);
+    if (pid === 4343) return Promise.resolve('/elsewhere');
+    return answers ? Promise.resolve(checkout) : new Promise((_, reject) => pending.push(reject));
+  };
+  let clock = 1_000_000;
+  const app = new RouterApp({ appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => listing, cwdOf, scanTimes: { waitMs: 50, backoffMs: 30_000, now: () => clock } });
+  const reads = (pid: number): number => lsofs.filter((p) => p === pid).length;
+  const t0 = Date.now();
+  assert.deepEqual(await app.status(checkout), { state: 'not-running', outside: [] }, 'the poll answers with what it knows');
+  assert.deepEqual(await app.status(checkout), { state: 'not-running', outside: [] });
+  assert.deepEqual(await app.start(checkout), { done: false, why: 'could not tell whether a router started outside the app is running (lsof has not answered for pid 4242 yet): try again' });
+  assert.ok(Date.now() - t0 < 5_000, `three reads beside a hanging lsof took ${Date.now() - t0} ms`);
+  assert.equal(reads(4242), 1, 'the hanging read is waited on, never started again');
+  assert.equal(pending.length, 1);
+  pending[0]?.(new Error('lsof did not answer for pid 4242: timed out'));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual((await app.status(checkout)).outside, [], 'the failure is no router');
+  assert.deepEqual(await app.start(checkout), { done: false, why: 'could not tell whether a router started outside the app is running (lsof did not answer for pid 4242: timed out): try again' });
+  assert.equal(reads(4242), 1, 'no lsof again during the backoff, Start included');
+  clock += 30_001;
+  answers = true;
+  assert.deepEqual((await app.status(checkout)).outside.map((o) => o.pid), [4242], 'read again once the backoff ends, and shown once lsof answers');
+  assert.equal(reads(4242), 2);
+  assert.deepEqual(await app.start(checkout), { done: false, why: 'a router started outside the app is running: stop it first' });
+});
+
+test('epic review round 3: what a scan keeps for a process, answered or failed, goes when the process leaves ps', async () => {
+  const memo = scanMemo();
+  const both = '  7 Tue Nov  3 12:00:00 2026 claude\n  8 Tue Nov  3 12:00:00 2026 claude\n';
+  const cwdOf = async (pid: number): Promise<string> => {
+    if (pid === 8) throw new Error('lsof did not answer for pid 8: spawn EAGAIN');
+    return '/c';
+  };
+  const scan = await scanOutside('/c', [], () => both, cwdOf, memo);
+  assert.deepEqual([scan.found.map((r) => r.pid), scan.unread], [[7], [{ pid: 8, why: 'lsof did not answer for pid 8: spawn EAGAIN' }]]);
+  assert.deepEqual([[...memo.seen.keys()], [...memo.failed.keys()], memo.running.size], [['7 Tue Nov 3 12:00:00 2026'], ['8 Tue Nov 3 12:00:00 2026'], 0]);
+  await scanOutside('/c', [], () => '', cwdOf, memo);
+  assert.deepEqual([memo.seen.size, memo.failed.size], [0, 0]);
 });

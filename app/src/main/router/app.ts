@@ -8,7 +8,7 @@ import { realpath } from 'node:fs/promises';
 import { routerFolder, routerName } from './args.ts';
 import { answerRouter, routerStatus, startRouter, stopRouter } from './client.ts';
 import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
-import { scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan } from './outside.ts';
+import { scanMemo, scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan, type ScanMemo, type ScanTimes } from './outside.ts';
 import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
 import type { Change } from '../../shared/contract.ts';
@@ -30,6 +30,8 @@ export interface RouterAppParts {
   startOf?: StartOf;
   ps?: PsList;
   cwdOf?: CwdOf;
+  /** Tests only: the outside scan's wait for a folder and backoff after a read with no answer (outside.ts). */
+  scanTimes?: ScanTimes;
   stopWaitMs?: number;
   killWaitMs?: number;
 }
@@ -39,8 +41,8 @@ const notDone = (why: string): Change => ({ done: false, why });
 
 export class RouterApp {
   readonly #p: RouterAppParts;
-  /** Per checkout: each claude process's folder as lsof read it, by pid and start time (the epic review, I4). */
-  readonly #cwds = new Map<string, Map<string, string | null>>();
+  /** Per checkout: each claude process's folder as lsof read it, its failed and running reads (I4; round 3). */
+  readonly #cwds = new Map<string, ScanMemo>();
   constructor(parts: RouterAppParts) {
     this.#p = parts;
   }
@@ -54,9 +56,12 @@ export class RouterApp {
     return { real, folder: routerFolder(this.#p.appDir, real) };
   }
 
-  async #scan(real: string, folder: string, cwds: Map<string, string | null>): Promise<Scan> {
+  async #scan(real: string, folder: string, fresh: boolean): Promise<Scan> {
+    let memo = this.#cwds.get(real);
+    if (memo === undefined) this.#cwds.set(real, (memo = scanMemo()));
+    if (fresh) memo.seen.clear();
     const own = readRunFile(routerFiles(folder).run);
-    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, cwds);
+    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, memo, this.#p.scanTimes);
   }
 
   /** The waits the host and the outside Stop use, in the words the confirms show (review round 1, app.ts:98). */
@@ -68,27 +73,23 @@ export class RouterApp {
   /**
    * The outside scan for the 10 s status poll (the epic review, I4): none while the app's own router lives; else one
    * ps, and lsof only for a claude process not seen before (a process keeps its folder by its pid and start time).
-   * A folder lsof gave no answer for is read again at the next poll (round 2, C4); a failed ps shows none.
+   * A folder lsof gave no answer for is read again once its backoff ends (round 2, C4; round 3), and the poll
+   * shows what it knows meanwhile, never waiting long on lsof; a failed ps shows none.
    */
   async #outsideCached(real: string, folder: string): Promise<Array<{ pid: number; started: string }>> {
-    let cwds = this.#cwds.get(real);
-    if (cwds === undefined) this.#cwds.set(real, (cwds = new Map()));
     try {
-      return (await this.#scan(real, folder, cwds)).found.map((o) => ({ pid: o.pid, started: o.started }));
+      return (await this.#scan(real, folder, false)).found.map((o) => ({ pid: o.pid, started: o.started }));
     } catch {
       return [];
     }
   }
 
   /**
-   * Start and Stop the outside router read every folder afresh; what they read becomes the poll's cache (round 2's
-   * nit, app.ts:84), answers only. Rejects when ps fails.
+   * Start and Stop the outside router read every folder afresh, into the poll's memo (round 2's nit, app.ts:84); a
+   * read still running or in its backoff stays unread (round 3). Rejects when ps fails.
    */
   async #outsideFresh(real: string, folder: string): Promise<Scan> {
-    const cwds = new Map<string, string | null>();
-    const scan = await this.#scan(real, folder, cwds);
-    this.#cwds.set(real, cwds);
-    return scan;
+    return this.#scan(real, folder, true);
   }
 
   /** Why Start cannot tell whether a router outside the app runs: ps failed, or lsof gave no answer for a claude. */
@@ -169,7 +170,7 @@ export class RouterApp {
       const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? KILL_WAIT_MS, this.#startOf());
       if (!r.ok) return notDone(r.why ?? 'it did not stop');
     }
-    this.#cwds.delete(real);
+    this.#cwds.get(real)?.seen.clear();
     return DONE;
   }
 

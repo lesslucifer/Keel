@@ -169,8 +169,9 @@ areas:
           is (claude, -n, --resume, --agent router), so no subcommand (the claude attach the app's attach action
           types, claude stop, rm, daemon, or one a later release adds), nor another agent such as --agent worker.
           The status poll skips that scan while the app's own router lives, and otherwise reads each claude's folder
-          once; a read lsof gave no answer for (its timeout, EAGAIN) is tried again at the next poll, and Start is
-          refused while ps or lsof gives no answer. An answer in flight is never cut
+          once, by lsof -b (no blocking on a mount), waiting at most 2 s for it: a read lsof gave no answer for (its
+          timeout, EAGAIN) is tried again after 30 s, the poll showing what it knows meanwhile, and Start is refused
+          while ps or lsof gives no answer. An answer in flight is never cut
           off by the app's next status call. Stop asks first, closes claude's input, sends TERM after 10 s and KILL
           5 s later. An answer from the app reaches the router as one stream-json user line the host builds from
           checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. The owner's
@@ -182,7 +183,8 @@ areas:
           A second router started in one checkout; a router that ends when Keel quits; a stale run file read as
           running; an answer queued while no router runs, or reaching claude as anything but one checked line; an
           answer claude got reported failed; the owner's claude attach, or the launcher's claude stop or rm, taken
-          for a router; a router outside the app hidden for its life by one failed lsof; the packaged Start running
+          for a router; a router outside the app hidden for its life by one failed lsof; the Router card frozen by a
+          slow lsof; the packaged Start running
           Keel's own binary; a router outside the app stopped without his confirm; a worker reaching the host's
           socket.
       - id: UC-APP-8

@@ -51,7 +51,10 @@ export function lsofCwdWith(runLsof: LsofRun): CwdOf {
   };
 }
 
-export const lsofCwd: CwdOf = lsofCwdWith((pid) => run('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8', env: C_ENV, timeout: 10_000 }));
+/** lsof's arguments for a pid's cwd; -b: no kernel call that can block, so a hung mount does not hang it (round 3). */
+export const lsofArgs = (pid: number): string[] => ['-b', '-a', '-p', String(pid), '-d', 'cwd', '-Fn'];
+
+export const lsofCwd: CwdOf = lsofCwdWith((pid) => run('/usr/sbin/lsof', lsofArgs(pid), { encoding: 'utf8', env: C_ENV, timeout: 10_000 }));
 
 /** The cwd from lsof's -Fn output (its first n line). */
 export function parseLsofCwd(out: string): string | null {
@@ -107,43 +110,83 @@ export interface Scan {
 }
 
 /**
- * The routers running in `checkout` (or below), leaving out `exclude` (the app's own router), and the processes
- * whose folder could not be read. With `seen`, a process's folder is read by lsof once for its pid and start time
- * and kept there (the epic review, I4: one lsof per new claude, not per claude per poll); a read with no answer is
- * never kept, so the next scan reads it again (round 2, C4). Entries for processes gone are dropped. ps's failure
- * rejects.
+ * What a checkout's scans keep, each by a process's pid and start time: its folder as lsof answered (the epic
+ * review, I4: one lsof per new claude, not per claude per poll), a read lsof gave no answer for until its backoff
+ * ends, and the reads still running (round 3: one lsof at a time per process, however many scans wait on it).
  */
-export async function scanOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, seen?: Map<string, string | null>): Promise<Scan> {
+export interface ScanMemo {
+  seen: Map<string, string | null>;
+  failed: Map<string, { why: string; until: number }>;
+  running: Map<string, Promise<void>>;
+}
+
+export const scanMemo = (): ScanMemo => ({ seen: new Map(), failed: new Map(), running: new Map() });
+
+/** How long a scan waits for one folder (READ_WAIT_MS), and how long a read with no answer is kept (FAILED_BACKOFF_MS). */
+export interface ScanTimes {
+  waitMs?: number;
+  backoffMs?: number;
+  now?: () => number;
+}
+export const READ_WAIT_MS = 2000;
+export const FAILED_BACKOFF_MS = 30_000;
+
+/** p, or after `ms` nothing: the wait ends either way, p runs on. */
+async function waitAtMost(p: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([p, new Promise<void>((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
+}
+
+/**
+ * The routers running in `checkout` (or below), leaving out `exclude` (the app's own router), and the processes
+ * whose folder could not be read. A folder lsof answered is kept in `memo`; a read with no answer is kept only as
+ * unread, never as "no folder" (round 2, C4), and is not tried again until its backoff ends; a scan waits at most
+ * `waitMs` for a folder, the read running on (round 3: a slow lsof never holds a status read). Entries for
+ * processes gone are dropped. ps's failure rejects.
+ */
+export async function scanOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, memo: ScanMemo = scanMemo(), times: ScanTimes = {}): Promise<Scan> {
+  const now = times.now ?? Date.now;
   const rows = parsePs(await ps()).filter((r) => isRouterCommand(r.command) && !exclude.includes(r.pid) && r.pid !== process.pid);
   const key = (r: Outside): string => `${r.pid} ${r.started}`;
-  const reads = await Promise.all(rows.map(async (r): Promise<{ cwd: string | null } | { why: string }> => {
-    const k = key(r);
-    if (seen?.has(k) === true) return { cwd: seen.get(k) ?? null };
-    try {
-      const cwd = await cwdOf(r.pid);
-      seen?.set(k, cwd);
-      return { cwd };
-    } catch (e) {
-      return { why: (e as Error).message };
+  const read = (k: string, pid: number): Promise<void> => {
+    let p = memo.running.get(k);
+    if (p === undefined) {
+      p = (async () => {
+        try {
+          memo.seen.set(k, await cwdOf(pid));
+          memo.failed.delete(k);
+        } catch (e) {
+          memo.failed.set(k, { why: (e as Error).message, until: now() + (times.backoffMs ?? FAILED_BACKOFF_MS) });
+        } finally {
+          memo.running.delete(k);
+        }
+      })();
+      memo.running.set(k, p);
     }
+    return p;
+  };
+  await Promise.all(rows.map(async (r) => {
+    const k = key(r);
+    if (memo.seen.has(k) || (memo.failed.get(k)?.until ?? 0) > now()) return;
+    await waitAtMost(read(k, r.pid), times.waitMs ?? READ_WAIT_MS);
   }));
-  if (seen !== undefined) {
-    const now = new Set(rows.map(key));
-    for (const k of [...seen.keys()]) if (!now.has(k)) seen.delete(k);
-  }
+  const live = new Set(rows.map(key));
+  for (const m of [memo.seen, memo.failed]) for (const k of [...m.keys()]) if (!live.has(k)) m.delete(k);
   const scan: Scan = { found: [], unread: [] };
-  rows.forEach((r, i) => {
-    const read = reads[i];
-    if (read === undefined) return;
-    if ('why' in read) scan.unread.push({ pid: r.pid, why: read.why });
-    else if (read.cwd !== null && within(read.cwd, checkout)) scan.found.push(r);
-  });
+  for (const r of rows) {
+    const k = key(r);
+    const cwd = memo.seen.get(k);
+    if (memo.seen.has(k)) {
+      if (cwd !== null && cwd !== undefined && within(cwd, checkout)) scan.found.push(r);
+    } else scan.unread.push({ pid: r.pid, why: memo.failed.get(k)?.why ?? `lsof has not answered for pid ${r.pid} yet` });
+  }
   return scan;
 }
 
 /** The routers scanOutside finds; a process whose folder could not be read is left out. */
-export async function findOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, seen?: Map<string, string | null>): Promise<Outside[]> {
-  return (await scanOutside(checkout, exclude, ps, cwdOf, seen)).found;
+export async function findOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, memo?: ScanMemo, times?: ScanTimes): Promise<Outside[]> {
+  return (await scanOutside(checkout, exclude, ps, cwdOf, memo, times)).found;
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
