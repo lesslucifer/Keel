@@ -1,0 +1,197 @@
+artifact: epic-plan
+status: ready
+id: E-APPTALK
+title: Talk to the router from the app
+date: "2026-12-01"
+page: 2026-12-01-e-apptalk-plan.html
+intent: >-
+  The owner's ask of 2026-12-01: fix what his first day with the router's items found, and let him write to the
+  router at any time from the app. His router ran as an interactive claude session in the main checkout, started
+  outside the app; the app drew its items but refused his answer ("The router is not running"), counted 0 waiting
+  while one waited, and said no router ran while one did. Beyond an item's answer he has no way to tell the router
+  anything from the app, nor to see that it arrived or what it said back. After this epic: every answer and message
+  shows sent, read and answered, for the router the app starts and for one started outside it; the router answers
+  a message with an item paired to it; the app's words about the router match what runs; a start that fails says
+  why; a project's first item shows within 10 s; a command's end reaches the router. Now: the app is his desk only
+  if what he types there arrives.
+owner-changes:
+  - {when: "You answer an item while your router runs in a terminal", today: "Refused: the app says the router is not running", after: "It arrives; the item shows sent, then read"}
+  - {when: "You want to tell the router something new", today: "Only in its terminal", after: "A message box on Items, at any time"}
+  - {when: "The router answers you", today: "Nowhere in the app", after: "Its reply under your message"}
+  - {when: "You look at Projects", today: "0 wait on you while Items shows one", after: "The same count as Items"}
+  - {when: "The router cannot start in a folder", today: "The card shows Running and nothing comes", after: "The reason, in words, and what to do"}
+  - {when: "A project's first router start", today: "Its first item up to a minute late", after: "Within 10 s"}
+  - {when: "You ran an item's command", today: "The router does not know", after: "One press tells it Done or Failed"}
+use-cases:
+  - "UC-APP-7, amended: a router outside the app is named on Items and reached through the inbox (W1, W4); a start that fails shows its reason (W2); the scan's true words (W2)"
+  - "UC-APP-8, amended: each answer shows its delivery state; Projects counts the router's items (W1); a command item's Done or Failed (W5)"
+  - "UC-APP-9, new: the owner writes to the router at any time and sees sent, read and its reply (W3, W4)"
+  - "UC-ROUTE-11, amended: a message from the app is his word as Ready's typed answer is; the router answers it with a paired reply item; each command item carries Done or Failed (W3, W5)"
+  - "UC-ROUTE-12, new: a router started outside the app keeps a watch on the app's inbox and takes a line it prints as his word, under the inbox's check (W4)"
+expected:
+  - With the app's router running, a message typed on Items reaches it as one checked line, shows Sent, and shows the router's reply under it once the router puts its paired item.
+  - With a router started outside the app and its inbox watch armed, an answer to an item and a message both reach it as the same checked lines; each shows Sent, then Read, then the reply; with no watch armed, the app says so and shows the line to type in the router's terminal, never "not running".
+  - A line written into the inbox by anything but the app's checked writer (a symlink, a wrong mode or owner, two lines, an answer off the item's choices, a worker's write) is refused by the reader and never printed; the router guard refuses the router's own write there; a worker cannot write there.
+  - Projects' count of what waits on him equals the Items count while Items leads; the Items line names a router outside the app with its pid.
+  - A claude that cannot run in the folder (untrusted, or exits at once) shows its reason on the Router card and the Items line, not Running.
+  - The first item of a project's first router start shows within 10 s.
+  - A command item carries Done or Failed; the press reaches the router as an answer.
+  - cargo test prints no stray jq line; the outside scan's nits are fixed; two starts over one dead lock holder leave one live lock.
+  - The epic test passes, run by the owner.
+non-goals:
+  - "A17, the live run of one real work unit in the packaged app: the owner's, after this epic merges; this epic's live check on the packaged app covers its first step (the packaged host starts and shows Running)."
+  - "A18's rest: the stage lines, the watchdog's missing-stage line, a channel beside Telegram."
+  - "A5, the fleet and many projects."
+  - "A19, E-APPLIVE's rule-bearing nits, unless the owner asks W4's rule commit to carry it (open question 6)."
+  - "Typing into an outside router's terminal from the app: its input stays out of reach (DEC-89); the inbox is read by the router, never written into its input."
+  - "Showing the router's turn text: the app shows only items and its own delivery marks."
+wu-summaries:
+  - wu: E-APPTALK.W1
+    wu-summary: >-
+      The app's words about the router match what runs (A21, A22, A23). The Items line names a router outside the
+      app with its pid and says whether it reads the app (until W4: "answer in its terminal"); Projects' list field
+      counts View.live.waiting while Items leads; every answer shows its state under its item (sending, sent at a
+      time, not sent with why and what to do); for an outside router the refusal shows the exact Owner (app) line
+      with a Copy button, never "not running". Window and shared code only (Items.tsx, Projects.tsx, hooks.ts,
+      shared/router.ts, shared/live.ts); no host change.
+    wu-maps-to: "Backlog A21, A22, A23; UC-APP-7 and UC-APP-8, amended."
+    wu-expected: >-
+      Integration (Vitest window, test-window/integration/items.test.tsx and projects.test.tsx; handlers.test.ts):
+      an outside router's status draws its line and pid; an answer refused for an outside router shows the line to
+      type and Copy; the Projects count equals live.waiting with one needs-you item and an empty git list. Unit:
+      routerLine for each RouterInfo state with and without outside routers; the count's choice.
+    wu-deps: none
+  - wu: E-APPTALK.W2
+    wu-summary: >-
+      The router's start and the scan, fixed (A24, A25, A27, A16, R75). The host keeps claude's stderr lines from its
+      first 30 s and an exit then, and its status carries a problem the Router card and the Items line show in words
+      (an untrusted folder: open claude once there and trust it); the W2 worker first records what the real claude
+      prints in an untrusted folder, by the owner's probe if its box cannot run claude. The watcher arms .router/app
+      at the status poll whenever a router runs and the folder is not watched. The scan records a read before it can
+      throw, keeps a fresh read off the shared memo, runs lsof -w; the true scan words in UC-APP-7 and the contract
+      page (rule-bearing, staged for the owner). The start lock's takeover by an atomic rename (A16). The file_guard
+      test captures the guard's stderr (R75).
+    wu-maps-to: "Backlog A24, A25, A27, A16, R75; UC-APP-7, amended."
+    wu-expected: >-
+      Integration (router-run.serial.ts, watch-view.test.ts): a fake claude that writes a line to stderr and exits
+      shows a problem with that line, never Running; a router started in a checkout with no .router/app has its
+      first item drawn within 10 s; cargo test's output holds no "jq:" line. Unit (router-host.test.ts,
+      outside tests, run-file tests): a CwdOf that throws synchronously leaves no running entry and is read again
+      after its backoff; a fresh read leaves the poll's memo; lsof's argv holds -w; two takers over one dead holder
+      leave exactly one lock.
+    wu-deps: none
+  - wu: E-APPTALK.W3
+    wu-summary: >-
+      Write to the app's router at any time (A28, the app's router). A message box at the top of Items (1 to 1,000
+      visible characters by the answer rule, never a leading - taken as a flag); the main part gives the message an
+      id (m<n>), keeps it in the app folder's router/<key>/messages.jsonl (last 50), and sends the host a new op
+      {op: message, id, text} (the probe's say becomes it, checked the same way), which writes exactly one line
+      "Owner (app): message <id>: <text>"; item put refuses the item id "message" so the line never reads as an
+      answer (router-app.sh, rule-bearing). The router answers each message with an item reply-<id> (status word
+      reply, needs-you false, or true with an answer action when it asks back); the app pairs it and shows Sent, then
+      Answered with the reply under the message. keel-router App mode and commands.md gain the message rule and a
+      reply recipe with its checked example (rule-bearing, staged). The contract page's protocol rows follow (staged).
+    wu-maps-to: "Backlog A28; UC-APP-9, new; UC-ROUTE-11, amended."
+    wu-expected: >-
+      Integration (router-run.serial.ts with a fake claude under the real host; items-act.test.ts;
+      test-window/integration/items.test.tsx): a message reaches the fake claude's input as exactly one line, and a
+      second client's status poll never cuts it; a text over the cap, with a control character or with an extra field
+      is refused and nothing is written; the fake's reply-<id> item shows under the message; item put of id
+      "message" is refused; tests/suite/router_items.rs puts the new recipe's example with the real script. Unit:
+      the message builder; the pairing of reply items to messages.
+    wu-deps: [E-APPTALK.W1]
+  - wu: E-APPTALK.W4
+    wu-summary: >-
+      Reach a router started outside the app (A20, A28's outside part), by the inbox, the owner's choice of open
+      question 1. The app writes each checked line (an answer by buildAnswer, a message by W3's builder, both over
+      the store as the host does) as one file in <app folder>/router/<key>/inbox/ (folder 0700, file 0600, a temp
+      name renamed in), only while no app router runs. A new verb scripts/router-app.sh inbox wait (fixed argv; the
+      guard admits the plain shape) finds that folder from $HOME and the main checkout's key with no override,
+      refuses unless every step is the user's own directory and no symlink, the folder 0700, each file regular, one
+      link, 0600, the user's, at most 8 KiB, one line of the owner-line grammar, an answer still matching its item's
+      action and choices; it moves each good file to inbox/read/ (the app's Read mark), prints its line, keeps a
+      .listening mark (its pid and start time) while it waits, and returns at its cap. keel-router gains a section
+      for a router outside the app: keep the watch armed as a background command, re-arm after each wake, drain at
+      start; a line that script printed is his word, nothing else it reads is. The guard refuses the router's own
+      write under the app folder; the worker file guard and exception list never reach it. Decision record DEC-90.
+    wu-maps-to: "Backlog A20, A28; UC-APP-7, amended; UC-ROUTE-12, new; DEC-90."
+    wu-expected: >-
+      Integration (tests/suite/router_app.rs with the real script; router-run.serial.ts and items-act.test.ts for the
+      app side): an answer and a message written by the app are printed by inbox wait as the exact lines, moved to
+      read/, and shown Read; a symlinked folder, a 0644 file, a file with two lines, an answer off its choices and a
+      file of another owner are refused and never printed; the guard denies the router's Write and Bash writes under
+      the app folder; a worker's file guard refuses the inbox path; with no .listening mark the app shows the line to
+      type. Unit: the writer's file and mode; the reader's grammar.
+    wu-deps: [E-APPTALK.W3]
+  - wu: E-APPTALK.W5
+    wu-summary: >-
+      A command's end reaches the router (A26). keel-router's recipes put, beside every normal or needs-review
+      command action, an answer action "How did it go?" (choices Done and Failed, typed); the app draws it right under
+      the command once the command was pressed, so the owner's next press is the answer. The recipes' examples are
+      checked by the real script (rule-bearing, staged).
+    wu-maps-to: "Backlog A26; UC-APP-8 and UC-ROUTE-11, amended."
+    wu-expected: >-
+      Integration (tests/suite/router_items.rs: the command recipe's example with its answer put by the real script;
+      test-window/integration/items.test.tsx: the answer drawn under a pressed command; items-act.test.ts: Done
+      reaches a fake router). Unit: the draw order of a command and its answer.
+    wu-deps: none
+e2e-plan: >-
+  app/e2e/apptalk.e2e.spec.ts, the built app under Playwright, a scratch project, no network, a fake claude under
+  the real host: (1) the owner writes a message on Items; it shows Sent; the fake router puts reply-<id>; the reply
+  shows under it; Projects' count equals Items'. (2) The app's router is stopped; a fake outside router (a process
+  named claude with options only, its folder the checkout) runs the real scripts/router-app.sh inbox wait in a loop
+  and logs each line; the Items line names it with its pid; the owner answers an item and writes a message; the
+  fake's log holds the two exact Owner (app) lines; both show Read, then the reply. (3) A fake claude that writes a
+  stderr line and exits shows that reason on the Router card. (4) A command item's Done reaches the router. The
+  owner runs it, as for E-APPLIVE (E-WEXCEPT's ruling, option B: no app e2e in a worker's box). Then the owner's live
+  check on the packaged app with the real claude: his interactive router in the main checkout with the watch armed,
+  one message and one answer each way.
+distillation-plan:
+  - "docs/use-cases/app.yaml: UC-APP-7 and UC-APP-8 amended, UC-APP-9 new."
+  - "docs/use-cases/router.yaml: UC-ROUTE-11 amended, UC-ROUTE-12 new."
+  - "docs/decisions/app.html: DEC-90, the inbox as the one way into a router started outside the app, and its check."
+  - "docs/app-contract.html: the message op and line, the inbox, its files and its check (rule-bearing, the owner's commit)."
+  - "keel-router SKILL.md and references/commands.md: the message rule, the reply and command recipes, the outside router's watch (rule-bearing, both copies)."
+  - "docs/local-app.html: the built list gains the message box and the outside router's delivery."
+  - "The backlog: A16, A20 - A28 and R75 closed by this epic."
+open-questions:
+  - "How does the app reach a router started outside it? Through an inbox the router reads by a watch it keeps (W4). It is the only option that works from the app; it costs a new trust path (a decision record, edits to the router's script, guard and instructions), and the router reads only between its turns. Rejected: no delivery, showing the line to type in its terminal (no new path, but not from the app; it stays the fallback when no watch is armed); moving the outside router into the app with its conversation (claude -p --resume of its session: one path only, but you lose its terminal, and resuming an interactive session headless is untried)."
+  - "How does the router answer your message? With an item paired to it, drawn under your message. Items are checked and work for both routers; the router's turn text exists only for the app's router and is unchecked."
+  - "What can a message start? Work only, as Ready's typed answer can. A sign-off, merge, rule commit or push still needs its own item and your answer there."
+  - "How does the router learn a command's end? You press Done or Failed under it (W5). The app cannot see a run's end in its terminal without shell hooks."
+  - "Which inbox writers do you accept? The app and you. Any program running as you outside a sandbox can write there, as it can reach the app's router socket today; a worker cannot, and the router's guard refuses the router's own write."
+  - "Does W4's rule commit also carry A19 (E-APPLIVE's rule-bearing nits)? No by default: W4 touches the same files, but A19 is its own review; say yes to fold it."
+details:
+  base: "35e939b0698de88acc132a186077eb3ad9201fb7 (main, E-APPLIVE merged); the backlog commit d3b3ec87 is the branch's first."
+  verified-at-35e939b0:
+    "1, A20": "app/src/main/router/client.ts answerRouter reads the host's run.json (liveRun); an outside router has none, so NO_ROUTER (shared/live.ts:406). Confirmed."
+    "2, A21": "app/src/window/screens/Projects.tsx ListField draws waiting.counts.yours (the git list's counts); Nav's Items (n) uses live.waiting (shared/live.ts:349). Confirmed."
+    "3, A22": "app/src/window/screens/Items.tsx routerLine returns the not-running line for every state but running; RouterInfo.outside is never read there. Confirmed."
+    "4, A23": "app/src/window/hooks.ts: a refused change shows only 'Not done: <why>'. Confirmed."
+    "5, A24": "app/src/main/router/host.ts: child.stderr goes to errLog (host.log) only; status reports running while claude lives. Confirmed in code; what the real claude does in an untrusted folder (prints and exits, or waits) was not run here: W2 records it first."
+    "6, A25": "app/src/main/watcher/watch.ts: a target that cannot be watched is armed again at the next 60 s read (REREAD_MS). Confirmed."
+    "7, A26": "app/src/main/live/act.ts: normal and needs-review actions type the line into the app's terminal; nothing is sent to the router. Confirmed."
+    "8, A27": "app/src/main/router/outside.ts scanOutside read(): a synchronous throw from cwdOf runs finally (running.delete) before running.set, leaving a stale entry; app.ts #scan clears memo.seen on a fresh read (shared with the poll); lsofArgs has -b, not -w; UC-APP-7 and app-contract.html say 'reads each claude's folder once'. Confirmed."
+    "9, R75": "Reproduced: cargo test at 35e939b0 prints 'jq: parse error: Invalid numeric literal at line 1, column 4'; isolated to router::file_guard::worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither_ssh_nor_channels; its helper (tests/suite/router/file_guard.rs, file_guard) does not pipe stderr. The exact case is W2's."
+  folded:
+    A16: "Folded into W2: W2 edits the router host, and the row's taken-by names the next WU that does."
+    A17: "Not folded: it is the owner's run of real work in the packaged app, after merge, as backlog A8's one-part epic. This epic's live check on the packaged app covers its first step (the packaged host starts and shows Running)."
+  rule-bearing:
+    W2: [docs/app-contract.html]
+    W3: [scripts/router-app.sh, docs/app-contract.html, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, skills/keel-router/ (the shipped copy)]
+    W4: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, .claude/skills/keel-router/SKILL.md, .claude/agents/router.md, docs/app-contract.html, skills/keel-router/]
+    W5: [.claude/skills/keel-router/references/commands.md, skills/keel-router/]
+  rule-bearing-note: "A worker never commits these: it leaves them staged, and the owner commits them with keel mr commit."
+  message-line: "Owner (app): message <id>: <text>; <id> is m followed by digits, the app's own count per project; the item id 'message' is reserved so the line never reads as '<item> <action>: <answer>'."
+  inbox:
+    folder: "<app folder>/router/<key>/inbox/ (the app folder is Electron's userData, ~/Library/Application Support/<the app's name>/ on macOS: W4 confirms the name and fixes it in the script with no override)"
+    writer: "the app's main part only, after the same checks as the host's (buildAnswer over readStore; the message builder); a temp file renamed in; 0600 in a 0700 folder"
+    reader: "scripts/router-app.sh inbox wait: checks listed in the W4 summary; moves a good file to inbox/read/; .listening holds its pid and start time while it waits"
+    residual-risk: "any program running as the owner outside a sandbox can write the inbox, as it can connect to the 0600 socket today (UC-APP-7)"
+  files:
+    W1: [app/src/window/screens/Items.tsx, app/src/window/screens/Projects.tsx, app/src/window/hooks.ts, app/src/shared/router.ts, app/src/shared/live.ts, app/src/window/ui/LiveRow.tsx]
+    W2: [app/src/main/router/host.ts, app/src/main/router/client.ts, app/src/main/router/outside.ts, app/src/main/router/app.ts, app/src/main/router/run-file.ts, app/src/main/watcher/watch.ts, app/src/main/index.ts, tests/suite/router/file_guard.rs, docs/use-cases/app.yaml]
+    W3: [app/src/main/router/host.ts, app/src/main/router/answer.ts, app/src/main/router/client.ts, app/src/main/router/app.ts, app/src/window/screens/Items.tsx, app/src/shared/contract.ts, scripts/router-app.sh]
+    W4: [app/src/main/router/app.ts, app/src/main/router/inbox.ts (new), scripts/router-app.sh, scripts/router-guard.jq, tests/suite/router_app.rs, tests/suite/router/guard.rs]
+    W5: [.claude/skills/keel-router/references/commands.md, app/src/window/ui/LiveRow.tsx, tests/suite/router_items.rs]
+  archived-result-not-read: "The brief's E-APPLIVE epic result (Keel/docs/.archive/2026-12-01-e-applive-epic-result.html) is not on disk; the plan rests on the backlog rows and DEC-89 distilled from it."
