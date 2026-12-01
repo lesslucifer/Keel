@@ -305,3 +305,22 @@ test('linkTarget: a doc to Open at its tip; a diff to its base by the launcher\'
   assert.deepEqual(linkTarget({ label: 'C', kind: 'diff', branch: 'wu/E-APPLIVE/w1-items_probe' }), { open: 'diff', branch: 'wu/E-APPLIVE/w1-items_probe', base: 'wu/E-APPLIVE/w1-items' });
   assert.deepEqual(linkTarget({ label: 'I', kind: 'web', url: 'https://example.com/a' }), { open: 'web', url: 'https://example.com/a' });
 });
+
+// E-APPTALK.W2: the item id kept for the owner's messages (A28) and a choice that holds his mark (A29).
+test('readItem refuses the item id message, kept for the owner\'s messages, as item put does', () => {
+  const r = readItem(bare('message'), 'message');
+  assert.deepEqual(r, { ok: false, why: "the item id message is kept for the owner's messages" });
+  // A reply to a message is an ordinary item id.
+  assert.ok(readItem(bare('reply-m12'), 'reply-m12').ok);
+  assert.ok(readItem(bare('messages'), 'messages').ok, 'only the exact id is kept');
+});
+
+test('readItem refuses an answer whose choice holds "Owner (app):", in item put\'s words; a prompt or label may name it', () => {
+  const answer = (choices: string[]) => bare('ask', { actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Which?', choices, typed: false }] });
+  for (const c of ['Owner (app): go', 'go Owner (app):', 'xOwner (app):y']) {
+    assert.deepEqual(readItem(answer(['Yes', c]), 'ask'), { ok: false, why: 'action 0: a choice must not hold the owner\'s prefix Owner (app):' }, c);
+  }
+  for (const c of ['Owner (app) go', 'owner (app): go', 'Owner: go']) assert.ok(readItem(answer([c]), 'ask').ok, c);
+  const named = bare('ask', { actions: [{ id: 'answer', label: 'Owner (app): label', level: 'predefined', kind: 'answer', prompt: 'Owner (app): prompt', choices: ['Yes'], typed: true }] });
+  assert.ok(readItem(named, 'ask').ok, 'the rule is the choices\' only');
+});

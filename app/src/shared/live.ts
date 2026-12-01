@@ -157,6 +157,15 @@ function predefined(v: Record<string, unknown>): boolean {
   }
 }
 
+/**
+ * The owner's mark at the start of his line (answer.ts OWNER_PREFIX, less its space): a choice the router writes
+ * never holds it, so the line an answer makes holds it once, at its start (E-APPTALK.W2, A29).
+ */
+export const OWNER_MARK = 'Owner (app):';
+/** The item id kept for the owner's messages: "Owner (app): message <id>: <text>" never reads as an answer (E-APPTALK.W2, A28). */
+export const MESSAGE_ID = 'message';
+export const MESSAGE_ID_WHY = "the item id message is kept for the owner's messages";
+
 /** One action's problem, in router-app.sh's words, or null. */
 function actionWhy(v: unknown, i: number): string | null {
   if (!isObject(v)) return `action ${i} is not an object`;
@@ -166,6 +175,7 @@ function actionWhy(v: unknown, i: number): string | null {
   if (!(typeof v.level === 'string' && (LIVE_LEVELS as readonly string[]).includes(v.level))) return `action ${i}: level must be predefined|normal|needs-review`;
   if (v.level === 'predefined') {
     if (!(typeof v.kind === 'string' && (LIVE_KINDS as readonly string[]).includes(v.kind))) return `action ${i}: a predefined kind must be one of ${LIVE_KINDS.join('|')}`;
+    if (v.kind === 'answer' && Array.isArray(v.choices) && v.choices.some((c) => typeof c === 'string' && c.includes(OWNER_MARK))) return `action ${i}: a choice must not hold the owner's prefix ${OWNER_MARK}`;
     const { id: _id, label: _label, level: _level, ...rest } = v;
     if (!predefined(rest)) return `action ${i}: ${v.kind} takes ${TAKES[v.kind] as string}`;
     return null;
@@ -215,6 +225,7 @@ export function itemWhy(v: unknown, id: string): string | null {
 /** The checked item as a plain copy, or why not: what put took, it takes; anything else is one problem line. */
 export function readItem(v: unknown, id: string): { ok: true; item: LiveItem } | { ok: false; why: string } {
   if (!whole(id, ITEM_ID)) return { ok: false, why: 'its id is not an item id' };
+  if (id === MESSAGE_ID) return { ok: false, why: MESSAGE_ID_WHY };
   // A stored item is at most a draft's size (put refuses more): a bigger one is no checked item.
   let text: string;
   try {
