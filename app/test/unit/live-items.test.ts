@@ -272,9 +272,18 @@ test('answerWhy: a choice must be one of the action\'s choices; a text only when
   assert.match(answerWhy(answer, {}) ?? '', /one choice or one typed text/);
   assert.match(answerWhy(answer, { choice: 'Approve', text: 'x' }) ?? '', /one choice or one typed text/);
   assert.match(answerWhy({ ...answer, typed: false } as LiveAction, { text: 'x' }) ?? '', /takes one of its choices/);
-  assert.match(answerWhy(answer, { text: '--force' }) ?? '', /starts with -/);
-  assert.match(answerWhy(answer, { text: 'two\nlines' }) ?? '', /control character/);
-  assert.match(answerWhy(answer, { text: 'x​' }) ?? '', /hidden character/);
+  // The epic review (I5): an answer's text is never an argv - the stated rule, 1-1,000 visible characters by W1's
+  // character rule; a leading - and 1,000 characters are taken, a line break, a format character or 1,001 are not.
+  assert.equal(answerWhy(answer, { text: '- no, run W2 first' }), null);
+  assert.equal(answerWhy(answer, { text: '--force' }), null);
+  assert.equal(answerWhy(answer, { text: 'é'.repeat(1000) }), null);
+  assert.match(answerWhy(answer, { text: 'é'.repeat(1001) }) ?? '', /1-1000 visible characters/);
+  assert.match(answerWhy(answer, { text: 'two\nlines' }) ?? '', /1-1000 visible characters/);
+  assert.match(answerWhy(answer, { text: 'x\u200b' }) ?? '', /1-1000 visible characters/);
+  assert.match(answerWhy(answer, { text: '   ' }) ?? '', /1-1000 visible characters/);
+  // B4: a choice is matched against the item's own list, whatever it starts with.
+  const odd: LiveAction = { ...answer, choices: ['-1', '--force', 'a\u17b4b'] } as LiveAction;
+  for (const choice of ['-1', '--force', 'a\u17b4b']) assert.equal(answerWhy(odd, { choice }), null, choice);
   assert.match(answerWhy(normal('ls'), { choice: 'Approve' }) ?? '', /no answer/);
   assert.match(answerWhy(undefined, { choice: 'Approve' }) ?? '', /no answer/);
 });

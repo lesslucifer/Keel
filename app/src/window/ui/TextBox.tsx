@@ -2,7 +2,8 @@
 // it starts empty, takes one line, and is labelled; the app never fills it from a worker's text.
 import { useId } from 'react';
 
-export function TextBox({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
+/** `maxLength`: 500 for a message or a reason (the typed slot); an answer takes 1,000 (the answer rule). */
+export function TextBox({ label, value, onChange, disabled, maxLength = 500 }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean; maxLength?: number }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-half">
@@ -14,7 +15,7 @@ export function TextBox({ label, value, onChange, disabled }: { label: string; v
         type="text"
         value={value}
         disabled={disabled}
-        maxLength={500}
+        maxLength={maxLength}
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}

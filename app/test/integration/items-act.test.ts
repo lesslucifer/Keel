@@ -240,9 +240,16 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   // Until both lines are recorded, bounded generously: the fake boots slower on a loaded machine.
   for (const deadline = Date.now() + 15_000; Date.now() < deadline && lines().length < 2; ) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(lines().map((l) => (JSON.parse(l) as { type: string; message: { content: string } }).message.content), ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
+  // The epic review (B4, I5): choices the real script puts ("-1", "--force", one with a Default_Ignorable
+  // character) and a typed text with a leading - reach the router: the app and the store take one rule.
+  await x.put(bare('odd', { 'needs-you': true, actions: [{ id: 'answer', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['-1', '--force', 'a\u17b4b'], typed: true }] }));
+  for (const choice of ['-1', '--force', 'a\u17b4b']) assert.deepEqual(await act(p, { item: 'odd', action: 'answer', choice }), { done: true }, choice);
+  assert.deepEqual(await act(p, { item: 'odd', action: 'answer', text: '- no, run W2 first' }), { done: true });
+  for (const deadline = Date.now() + 30_000; Date.now() < deadline && lines().length < 6; ) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(lines().slice(2).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content), ['Owner (app): odd answer: -1', 'Owner (app): odd answer: --force', 'Owner (app): odd answer: a\u17b4b', 'Owner (app): odd answer: - no, run W2 first']);
   const unlisted = x.parts(routerAnswer(async () => ({ why: 'No project is listed.' }), (c, a) => router.answer(c, a)));
   assert.deepEqual(await act(unlisted, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: 'No project is listed.' });
-  assert.equal(lines().length, 2, 'a refusal writes nothing');
+  assert.equal(lines().length, 6, 'a refusal writes nothing');
   // Stopped before the world goes (its folder is the router's checkout).
   assert.deepEqual(await router.stop(w.project), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });

@@ -12,7 +12,7 @@ import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
-import { answerWhy, liveItem, NO_ROUTER } from '../../shared/live.ts';
+import { answerTextOk, answerWhy, liveItem, NO_ROUTER } from '../../shared/live.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
@@ -28,6 +28,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
+  if (slot.kind === 'answer') return answerTextOk(v);
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;

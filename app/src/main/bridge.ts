@@ -9,6 +9,7 @@ import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE,
 import { plain } from './text.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../shared/names.ts';
 import { typedWhy } from '../shared/typed.ts';
+import { ANSWER_CAP, answerTextOk } from '../shared/live.ts';
 
 export const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
@@ -38,6 +39,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 /** Whether `v` is a value `slot` allows: a string, not empty, within the cap, no control character, then the slot's own rule. */
 export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
+  if (slot.kind === 'answer') return answerTextOk(v);
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
   // A link: one line, no control character; whether it opens is the link rule's (terminal/links.ts), after its dialog.
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
@@ -184,6 +186,8 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
               ? `item-id ${ITEM_ID_SOURCE}`
               : s.kind === 'typed'
                 ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
+                : s.kind === 'answer'
+                  ? `an answer, 1-${ANSWER_CAP} visible characters by the item rule (no control or format character); matched against the item, never an argument`
                 : s.kind === 'code'
                   ? `code ${CODE_SOURCE}`
                   : s.kind === 'live-id'

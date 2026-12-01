@@ -9,7 +9,6 @@
 
 import type { LiveAct, LiveAction, LiveItem, LiveLevel, LiveLink, LiveLinkTarget, LiveRow, LiveTone, LiveView } from './contract.ts';
 import { ACTION_ID_SOURCE, epicOfUnit, LIVE_EPIC_SOURCE, LIVE_ID_SOURCE, LIVE_TASK_SUFFIX, LIVE_UNIT_SOURCE, unitOfTask } from './names.ts';
-import { typedWhy } from './typed.ts';
 
 /** item/v1's top-level keys (router-app.sh's def fields), in its order. */
 export const LIVE_FIELDS = Object.freeze(['schema', 'id', 'parent', 'title', 'status', 'badges', 'tags', 'text', 'links', 'actions', 'needs-you', 'alert'] as const);
@@ -357,10 +356,23 @@ export function emptyLive(): LiveView {
 
 // ---- Answers, alerts, links ----
 
+/**
+ * An answer's text and a choice, the one rule (the epic review, B4 and I5): 1-1,000 code points by W1's character
+ * rule (clean), not blank. Never a line or an argv: a choice is matched against the item's own list and a text goes
+ * into one stream-json line, so a leading - or a character the store took is no reason to refuse it.
+ */
+export const ANSWER_CAP = 1000;
+export const ANSWER_WHY = `the answer must be 1-${ANSWER_CAP} visible characters, no control or format character`;
+export function answerTextOk(s: unknown, cap = ANSWER_CAP): s is string {
+  if (typeof s !== 'string' || !clean(s) || s.trim() === '') return false;
+  const points = [...s].length;
+  return points >= 1 && points <= cap;
+}
+
 /** What the owner answered: one of the choices, or a text he typed. */
 export type AnswerInput = { choice: string } | { text: string };
 
-/** Why `input` is no answer `action` takes, or null: an answer action; a choice of its choices; a text only when it is typed, by the typed-text and W1's character rules. */
+/** Why `input` is no answer `action` takes, or null: an answer action; a choice of its choices; a text only when it is typed, by the answer rule (answerTextOk). */
 export function answerWhy(action: LiveAction | undefined, input: { choice?: string | undefined; text?: string | undefined }): string | null {
   if (action === undefined || action.level !== 'predefined' || action.kind !== 'answer') return 'that action is no answer';
   const hasChoice = input.choice !== undefined;
@@ -368,9 +380,7 @@ export function answerWhy(action: LiveAction | undefined, input: { choice?: stri
   if (hasChoice === hasText) return 'an answer is one choice or one typed text';
   if (hasChoice) return action.choices.includes(input.choice as string) ? null : 'that is not one of its choices';
   if (!action.typed) return 'this question takes one of its choices, not a typed answer';
-  const why = typedWhy(input.text, 'answer');
-  if (why !== null) return why;
-  return clean(input.text) ? null : 'the answer holds a character the router cannot take: type it again';
+  return answerTextOk(input.text) ? null : ANSWER_WHY;
 }
 
 /** FNV-1a over the string's UTF-16 units, as 8 hex digits (items.ts shortHash's rule). */

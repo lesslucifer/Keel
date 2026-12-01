@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -59,7 +59,9 @@ const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
 const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
 const LIVE_SLOT: Slot = Object.freeze({ kind: 'live-id' });
 const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
-const OPTIONAL_TYPED: Slot = Object.freeze({ kind: 'typed', optional: true });
+// An answer's choice or text, or a rule commit's message (the main part checks a message by the typed rule): the
+// answer rule, shared/live.ts answerTextOk (the epic review B4, I5).
+const OPTIONAL_ANSWER: Slot = Object.freeze({ kind: 'answer', optional: true });
 /** A link's place on its item: item/v1 holds at most 8. */
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
@@ -129,7 +131,7 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // E-APPLIVE.W3, the router's items: the window names an item and an action id, and what the owner chose or
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
-  'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_TYPED, text: OPTIONAL_TYPED }),
+  'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
   // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
   'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;

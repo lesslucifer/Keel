@@ -4,22 +4,18 @@
 // a text is taken only when the action takes a typed answer and follows W1's character rules, at most
 // 1,000 code points. Anything else is refused and nothing is built.
 
-import { buildLive, clean, liveItem } from '../../shared/live.ts';
+import { ANSWER_CAP, ANSWER_WHY, answerTextOk, buildLive, clean, liveItem } from '../../shared/live.ts';
 import { ACTION_ID, NAME as ITEM_ID } from '../../shared/names.ts';
 
-export const TEXT_CAP = 1000;
-/** The refusal for a text off W1's rules, built from TEXT_CAP (the host's say takes the same: review round 1, host.ts:190). */
-export const TEXT_WHY = `the text must be 1-${TEXT_CAP} visible characters, no control or format character`;
+/** The answer rule's cap and refusal, the one copy (shared/live.ts): the window, the bridge and the host take the same text. */
+export const TEXT_CAP = ANSWER_CAP;
+export const TEXT_WHY = ANSWER_WHY;
 
 /** W1's clean, the one copy (shared/live.ts): the window and the host take the same characters (review round 1, answer.ts:12). */
 export { clean };
 
-const points = (s: string): number => [...s].length;
-
-/** A visible text of 1..cap code points by W1's rules. */
-export function textOk(s: unknown, cap = TEXT_CAP): s is string {
-  return typeof s === 'string' && clean(s) && points(s) >= 1 && points(s) <= cap && s.trim() !== '';
-}
+/** A visible text of 1..cap code points by W1's rules (shared/live.ts answerTextOk). */
+export const textOk = answerTextOk;
 
 export interface AnswerRequest {
   item: string;

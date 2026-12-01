@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, LiveTone, Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
+import { ANSWER_CAP } from '../../shared/live.ts';
 import type { ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
 import { RunPanel } from './RunPanel.tsx';
@@ -72,7 +73,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [] }: { row: R
             {a.typed ? (
               <>
                 <div className="flex-1">
-                  <TextBox label="Or type your answer" value={text} disabled={busy} onChange={(v) => setTyped((t) => ({ ...t, [a.id]: v }))} />
+                  <TextBox label="Or type your answer" value={text} disabled={busy} maxLength={ANSWER_CAP} onChange={(v) => setTyped((t) => ({ ...t, [a.id]: v }))} />
                 </div>
                 <Button disabled={busy || text.trim() === ''} onClick={() => press(a, { text })}>
                   Send
