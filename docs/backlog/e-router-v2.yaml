@@ -828,10 +828,11 @@ open:
       another provider such as his OpenCode Go profile (~/bin/claude-oc, which needs a model name), and not a DSH
       worker from a Claude router or a Claude worker from a DSH router. Nothing says when to use which host.
     proposal: >-
-      A committed list of worker hosts the owner controls: each host's kind, how it starts, its models, the roles
-      it may take and which routers may start it; the launcher reads it at spawn and refuses a host that cannot keep
-      a worker's safety rules. A short guide says when to use which host.
-    source: "The owner's ask of 2026-12-01 (via router keel-97)."
+      Narrowed by the owner's comments of 2026-12-01: workers stay Claude. A committed list of worker profiles, each
+      a Claude settings file (none for the default), its models, efforts, roles and an instruction saying when to
+      use it; the launcher takes only a profile's provider keys and keeps every worker limit, or refuses. DSH
+      workers and the DSH router are unchanged.
+    source: "The owner's ask of 2026-12-01 (via router keel-97) and his comments on the E-WHOST plan."
     taken-by: "E-WHOST"
 closed:
   - id: R1

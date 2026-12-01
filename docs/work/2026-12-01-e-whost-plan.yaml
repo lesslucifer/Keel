@@ -1,186 +1,135 @@
-artifact: epic-plan
+artifact: [epic-plan, wu-plan]
 status: ready
 id: E-WHOST
-title: Choose what runs a worker
+title: Choose the Claude settings a worker runs with
 date: "2026-12-01"
 page: 2026-12-01-e-whost-plan.html
 intent: >-
-  The owner's ask of 2026-12-01 (backlog R76) and his comments on this plan the same day: which program runs a
-  worker is fixed by the system. A Claude Code router starts every worker through scripts/router-worker.sh as one
-  claude session on opus; a DSH router starts only DSH workers with worker_spawn. He wants runners as plug-ins: a
-  fixed interface (start a worker with arguments the system defines), one start script per runner, and a committed
-  list of runners in TOML, each with a type, its start script and an instruction (text, or a file) that says when
-  and how to use it. After this epic: the launcher keeps every check it makes today and hands the start to the
-  chosen runner's committed script; three runners ship (claude, as today; claude through the OpenCode Go profile;
-  a DSH worker in Keel's own sandbox, as a fallback); the router reads each runner's instruction before it picks;
-  and a runner that cannot keep a worker's limits is refused. Now: he wants other models and a fallback when Claude
-  cannot or should not run, without giving up the worker's limits.
+  The owner's ask of 2026-12-01 (backlog R76), narrowed by his third comment the same day: workers stay Claude,
+  but which Claude is configurable. Today a Claude Code router starts every worker through
+  scripts/router-worker.sh as one claude session on one model ([router] worker_model "opus"), with no way to
+  point it at another provider such as his OpenCode Go settings file (~/bin/claude-oc), and nothing says when
+  to use which. After this epic: a committed list of worker profiles, each a Claude settings file (none for the
+  default), its models, its effort per role, its roles and an instruction (text, or a file) saying when to use
+  it; the router reads the instructions and picks by the owner's word first; the launcher starts the profile with
+  every limit a worker has today, or refuses with the reason. DSH is untouched: a DSH router keeps worker_spawn.
+  Now: he wants cheaper or other models for plain work without giving up the worker's limits.
 owner-changes:
-  - {when: "You want a worker on another model or program", today: "Not possible: every worker is Claude on Opus", after: "You name a runner and a model; the router starts it if the list allows"}
-  - {when: "You add a new kind of worker", today: "Change the launcher", after: "Add a start script and a list entry, and commit both"}
-  - {when: "The router picks a runner", today: "Nothing to pick", after: "It reads each runner's instruction, then picks, or follows your word"}
-  - {when: "Claude cannot or should not run", today: "The work waits", after: "The DSH runner, in Keel's own sandbox"}
-  - {when: "A worker runs on another runner", today: "-", after: "The same limits and report as today, or refused with the reason"}
-  - {when: "Your DSH router wants a Claude worker", today: "Not possible", after: "It starts one; the report reaches its inbox"}
+  - {when: "You want a worker on another provider or model", today: "Not possible: every worker is Claude on Opus", after: "You name a profile and a model; the router starts it if the list allows"}
+  - {when: "You add a provider", today: "There is no list", after: "You add a profile (its settings file and models) and commit it"}
+  - {when: "The router picks", today: "Nothing to pick", after: "It reads each profile's instruction, or follows your word"}
+  - {when: "A worker runs on OpenCode Go", today: "-", after: "The same limits and report as today"}
+  - {when: "No profile is named", today: "Claude on Opus", after: "The same, unchanged"}
 use-cases:
-  - "UC-ROUTE-13, new: the owner lists runners; the router picks one by its instruction or his word; the launcher starts it through the runner's committed script under every worker rule, or refuses with the reason (W1, W2). UC-ROUTE-12 is E-APPTALK's; if its number moves, this takes the next."
-  - "UC-ROUTE-5, amended: a worker mode's recipe names its runner; a review worker stays on the claude runner by default (W1)."
+  - "UC-ROUTE-13, new: the owner lists worker profiles; the router picks one by its instruction or his word; the launcher starts it under every worker rule, or refuses with the reason. UC-ROUTE-12 is E-APPTALK's; if its number moves, this takes the next."
+  - "UC-ROUTE-5, amended: a worker mode's recipe names its profile; a review worker stays on the default profile."
 expected:
-  - "`router-worker.sh runners` prints every listed runner: id, type, models, efforts by role, roles and its instruction (a file: instruction read from HEAD)."
-  - "`router-worker.sh spawn ... --runner <id>` runs that runner's start script as committed at HEAD, with the interface's fixed arguments; RUNNING names the runner; the run dir records it."
-  - "The claude runner's start builds the same claude call as before this epic, byte for byte; a spawn with no --runner uses the list's default."
-  - "The claude-opengo runner starts claude with the profile's provider keys and key helper, never its hooks, plus every limit the claude runner sets; the worker cannot read the profile."
-  - "An unknown runner, a model, effort or role the runner does not list, a start script not committed at HEAD or outside scripts/runners/, and an instruction file outside .keel/runners/ are refused before anything starts, each with its reason."
-  - "The dsh runner runs DSH's one-task mode inside Keel's sandbox: writes only its worktree, the git dir but its config and hooks, and a private temp folder; no credential reads; network only to the hosts its entry lists. Its result is posted to the router's inbox when it ends; a push and a key-backed sign-off from inside fail."
-  - "With --report inbox, a Claude worker posts its report through the one granted inbox command; a DSH router's watch prints it."
-  - "The owner's live checks: a real OpenCode Go worker and a real DSH worker each do a small task and report; a DSH router starts a real Claude worker."
+  - "`router-worker.sh spawn <name> <wt> <brief> <model> --profile <id>` with a model the profile lists starts claude with the profile's provider keys and key helper merged into the launcher's own settings, and every limit of today; RUNNING names the profile; the run dir records it."
+  - "Nothing else in the settings file reaches the worker: no hooks, permissions, sandbox, model or plugins; the worker cannot read the file or its key helper's folder."
+  - "An unknown profile, a model, effort or role the profile does not list, a settings file that is missing, a symlink, not the user's or readable by others, and an instruction file outside .keel/profiles/ are refused before anything starts, each with its reason."
+  - "A spawn with no --profile builds the same claude call as before this epic, byte for byte."
+  - "resume rebuilds a stopped worker on its recorded profile from the list as committed now, or refuses when the list no longer allows it."
+  - "The router's skills say to read the profiles and their instructions before a spawn, the owner's word first."
+  - "The owner's live check: a real OpenCode Go worker does a small task and reports by SendMessage; its sandbox still refuses a write outside its worktree."
   - The epic test passes.
 non-goals:
-  - "The router's own program, and the watchdog's: unchanged."
-  - "opencode's own program (opencode run / serve) as a runner: no sandbox of Keel's known for it; it can be added later as a runner like any other."
-  - "Showing a worker's runner in the app (E-APPTALK and later)."
-  - "Asking a DSH worker a follow-up mid-task: the DSH runner runs one task to its end (open question 7)."
+  - "Any worker program but Claude: DSH, opencode, others (the owner's comment of 2026-12-01: auto review and router-worker messages differ per program)."
+  - "DSH: its router keeps worker_spawn and its own workers, unchanged."
+  - "The router's own program and the watchdog's: unchanged."
+  - "Showing a worker's profile in the app (E-APPTALK and later)."
 wu-summaries:
   - wu: E-WHOST.W1
     wu-summary: >-
-      The runner interface, the list, the guide, and the two claude runners. One part because the list, the
-      interface and its first two runners are one change to the launcher and one rule commit. The list: [router]
-      default_runner and one [router.runner.<id>] table each: type (claude or dsh: what the launcher expects after the
-      start - a claude session it lists and messages, or a one-task run it waits on), start (a script under
-      scripts/runners/, run from its bytes at HEAD), models, efforts (a level per role: worker, planner, review),
-      roles, report (message or inbox), instruction (text, or file:<path> under .keel/runners/), and for claude-opengo
-      profile. Today's worker_model and worker_efforts keys stay the implicit claude runner when no table exists. The
-      interface: <script> start with fixed arguments (name, worktree, the brief copy, model, effort, role, mode, review,
-      run dir, report channel) and one output line, STARTED handle=<id>; stop <handle>; status <handle> (running,
-      idle, done, dead). The launcher keeps every check it makes today (name, worktree, brief, policy, lock, snapshot)
-      and adds the runner's. scripts/runners/claude.sh takes today's flag builder unchanged; claude-opengo.sh calls it
-      with the profile's provider keys and key helper added (hooks, permissions, sandbox, model never pass; the
-      profile a regular file the user owns, not a symlink, not group- or world-readable; denyRead on it and on the
-      helper's folder). A new launcher verb, runners, prints the list for the router; keel-router and project-router
-      say to read it before a spawn and to follow the owner's word first. First step: the owner's probe that a --bg
-      session takes the provider from --settings env and apiKeyHelper without the profile's hooks. Rule files staged.
-    wu-maps-to: "Backlog R76; the owner's comments of 2026-12-01; UC-ROUTE-13 (new) and UC-ROUTE-5 (amended); DEC-91 (new)."
-    wu-expected: >-
-      Integration (tests/suite/router/runners.rs, new, fake claude behind ROUTER_CLAUDE in a scratch repo;
-      resume.rs; guard.rs): runners prints the list and a file instruction; the claude runner's argv equals today's
-      byte for byte, with and without --runner claude; claude-opengo merges only the allowed keys and denyRead holds
-      the profile; every refusal in the expected list prints its reason and starts nothing; a start script edited but
-      not committed runs as committed; resume rebuilds on the recorded runner and refuses once the list drops it; the
-      guard admits spawn with --runner and an opencode-go/<model> name, and the runners verb. Unit: the list reader (a
-      malformed table refuses the whole policy, as a malformed [router] does today) and the profile key filter.
+      The one part. .keel/config.toml gains [router] default_profile and one [router.profile.<id>] table each:
+      settings (a path under the owner's home; none for the default), models, efforts (a level per role: worker,
+      planner, review), roles, instruction (text, or file:<path> under .keel/profiles/, read at HEAD). Today's
+      worker_model, worker_efforts, worker_default_effort and planner_effort stay the implicit default profile when
+      no table exists. scripts/router-worker.sh spawn and resume take --profile <id>; the launcher reads the list at
+      HEAD as it reads [router] (DEC-39), checks model, effort and role, and from the settings file takes only the
+      env keys ANTHROPIC_BASE_URL, ANTHROPIC_DEFAULT_OPUS_MODEL, ANTHROPIC_DEFAULT_SONNET_MODEL,
+      ANTHROPIC_DEFAULT_HAIKU_MODEL, ANTHROPIC_CUSTOM_HEADERS and OPENCODE_* names, and apiKeyHelper, into its one
+      --settings object. The settings file must be a regular file the user owns, not a symlink, not group- or
+      world-readable; the worker's sandbox denyRead gains it and the key helper's folder. The run dir records the
+      profile; RUNNING and status print it. keel-router (both copies) and project-router say to read the profiles
+      and instructions before a spawn, the owner's word first; architecture.html's [router] row; DEC-91. First step:
+      the owner's probe that a --bg session takes the provider from --settings env and apiKeyHelper under
+      --setting-sources project,local, takes an opencode-go/<model> name and --effort, and works without the
+      profile's hooks. Rule files staged.
+    wu-maps-to: "Backlog R76; the owner's comments of 2026-12-01; UC-ROUTE-13 (new), UC-ROUTE-5 (amended); DEC-91 (new)."
+    wu-expected: "The epic's expected list: it is the one part."
     wu-deps: none
-  - wu: E-WHOST.W2
-    wu-summary: >-
-      Workers that report through the inbox: the DSH runner, and a Claude worker for a DSH router. One part because
-      both open the same way out of a worker's limits (an inbox post) and both need DSH checks first; its own review.
-      First steps, the owner's probes: that dsh --profile headless runs a task under sandbox-exec with Keel's box,
-      which model and effort flags it takes, which API host it needs, whether it can resume a session; and that DSH's
-      Always Auto Review lets a DSH router run the launcher's spawn. scripts/runners/dsh.sh runs the one task inside
-      a box built from router-except.sh's profile (writes: the worktree, the git dir but config and hooks, a private
-      temp; network: the entry's hosts), with the brief as its prompt; when it ends, the script posts its last
-      message to the inbox as REPORT and records the exit; stop kills its process group; status reads its pid. For a
-      Claude worker, --report inbox grants exactly "<router checkout>/scripts/router-inbox.sh post <name> REPORT" and
-      a prompt that says to post instead of SendMessage. A Claude router that starts an inbox worker arms its inbox
-      watch, as on DSH. If a probe fails, that runner is listed as refused with the reason and becomes a backlog row.
-      Rule files staged.
-    wu-maps-to: "Backlog R76 (the cross-host half); the owner's comment (dsh as a fallback); UC-ROUTE-13; DEC-91 amended; DEC-58 cited."
-    wu-expected: >-
-      Integration (tests/suite/router/runners.rs, router_inbox.rs, with a fake dsh): the dsh runner's box refuses a
-      write outside the worktree and a read of ~/.ssh, and its end posts one message the watch prints; a push from
-      inside fails; --report inbox grants exactly the one post command and the prompt names it; a post under another
-      name or kind is not granted. Unit: the box profile and the grant builder.
-    wu-deps: [E-WHOST.W1]
 e2e-plan: >-
-  tests/suite/whost_e2e.rs, a scratch repo by scripts/router-scratch.sh, no network, the real launcher, guard and
-  runner scripts with fake claude and dsh programs: (1) the router runs runners and reads three entries; (2) spawn
-  on the claude runner equals today's call; (3) spawn on claude-opengo with a listed model starts the fake with the
-  merged settings and every limit; (4) an unlisted model, a review on claude-opengo, an uncommitted start script are
-  refused; (5) spawn on dsh: the fake dsh, boxed, cannot write outside its worktree, and its end posts a report the
-  watch prints; (6) stop and resume on the recorded runner. Then the owner's live checks (expected list).
+  tests/suite/whost_e2e.rs, a scratch repo by scripts/router-scratch.sh, no network, the real launcher and guard
+  with a fake claude behind ROUTER_CLAUDE that records its argv and settings: (1) a committed list with an OpenCode
+  Go profile; the router's spawn with --profile and a listed model passes the guard and starts the fake with the
+  merged settings and every limit, and the fake cannot read the settings file through its sandbox settings;
+  (2) an off-list model, a review on that profile and a symlinked settings file are refused, nothing started;
+  (3) stop, then resume, rebuilds on the same profile; (4) a spawn with no profile matches today's argv. Then the
+  owner's live check (expected list).
 distillation-plan:
-  - "docs/decisions/router-hosts.html: DEC-91, runners as plug-ins: the interface, the list and what every runner must keep (DEC-90 is E-APPTALK's; the next free if numbers move)."
+  - "docs/decisions/router.html: DEC-91, worker profiles and what a profile may carry (DEC-90 is E-APPTALK's; the next free if numbers move)."
   - "docs/use-cases/router.yaml: UC-ROUTE-13 new, UC-ROUTE-5 amended."
-  - "docs/architecture.html: the [router] row and the runner tables; the launcher row names the runner scripts (rule-bearing)."
-  - "keel-router SKILL.md (both copies) and references/worker-ops.md: read the runners, pick, the inbox report (rule-bearing)."
-  - "project-router SKILL.md: Keel's runners (rule-bearing)."
-  - "The backlog: R76 closed; a row per runner a probe refuses."
+  - "docs/architecture.html: the [router] row gains default_profile and the profile tables (rule-bearing)."
+  - "keel-router SKILL.md (both copies) and project-router SKILL.md: read the profiles, pick (rule-bearing)."
+  - "The backlog: R76 closed."
 open-questions:
-  - "Where do runners live? The list in .keel/config.toml under [router], read at HEAD; each start script under scripts/runners/ and each instruction file under .keel/runners/, run and read as committed at HEAD; all rule-bearing (scripts/runners/ added to rule_bearing by your commit). Rejected: scripts anywhere (a branch or an uncommitted edit could run anything as a worker start)."
-  - "Does the launcher still enforce models, efforts and roles, or only the instruction? Both: the instruction guides the router, and the list bounds it. Option: instruction only (simpler, but a router could start any model at any effort). Default: both."
-  - "Your first list, as you wrote it: claude (Opus, effort high for a planner, medium for the rest), dsh (DeepSeek V4.1 Flash, high for a planner, low for the rest; the fallback), claude-opengo (models you pick). This moves a Claude worker from low to medium effort. Default: as you wrote it."
-  - "What is taken from your OpenCode Go profile? Only the provider keys and the key helper, never its hooks: they run another program on every worker step, outside the sandbox. If the probe shows the provider needs them, you decide."
-  - "Which roles may claude-opengo and dsh take? Worker and planner; never a review, whose verdict gates a merge. Your code goes to a third party on both."
-  - "Can a Claude router start a DSH worker? Yes, now, but only inside Keel's sandbox (W2), which stands in for the per-command refusals DSH cannot take: no credentials, so no push and no key-backed sign-off. If the probe shows DSH cannot run boxed, the dsh runner is refused and a backlog row takes it."
-  - "How does a DSH worker get a follow-up? A new run with a new brief; or a resumed session, if the probe shows DSH's one-task mode can resume. A Claude worker under a DSH router: the same."
-  - "What runs when no runner is named? The list's default_runner, claude: the same call as today."
+  - "Where do profiles live? In .keel/config.toml under [router], read at HEAD; instruction files under .keel/profiles/. Rule-bearing, so only your signed commit changes them. Rejected: per-machine settings (a machine could widen it unseen)."
+  - "Does the list also bound models, efforts and roles, or only the instruction? Both: the instruction guides the router, the list stops a wrong pick. Option: instruction only."
+  - "Your first list: default (Opus, high effort for a planner, medium for the rest, your first comment) and opengo (models you pick, low for a worker, high for a planner). This moves a default worker from low to medium effort. Default: as written."
+  - "What is taken from a settings file? Only the provider keys and the key helper, never its hooks: OpenCode Go's run another program on every worker step, outside the sandbox. If the probe shows the provider needs them, you decide."
+  - "May a non-default profile review? No: a review gates a merge, and your code goes to a third party there. Worker and planner work only, widened in the list if you want."
+  - "What runs when no profile is named? The default: Claude on Opus, the same call as today."
+requirement: >-
+  A router spawns a worker on any profile the committed list names, with a model, effort and role it allows, and
+  the worker runs with exactly today's limits plus that profile's provider keys; any other request is refused with
+  its reason, and a spawn with no profile is unchanged.
+maps-to: "E-WHOST (one part); backlog R76; UC-ROUTE-13 (new), UC-ROUTE-5 (amended); the owner's comments of 2026-12-01."
+test-plan:
+  unit: >-
+    The launcher's list reader (a malformed profile table refuses the whole policy, as a malformed [router] does
+    today) and the settings-file key filter, through the launcher's test seams.
+  integration: >-
+    tests/suite/router/profiles.rs (new), fake claude behind ROUTER_CLAUDE in a scratch repo: a listed profile and
+    model start claude with the merged settings; RUNNING names the profile; every refusal in the expected list
+    prints its reason and starts nothing; no --profile gives today's argv byte for byte; denyRead holds the
+    settings file and the helper's folder. tests/suite/router/resume.rs: resume on the recorded profile, refused
+    once the list drops it. tests/suite/router/guard.rs: the guard admits spawn with --profile and an
+    opencode-go/<model> name.
+  e2e: "tests/suite/whost_e2e.rs, as the e2e plan says; then the owner's live check."
 details:
   base: "35e939b0698de88acc132a186077eb3ad9201fb7 (main, E-APPLIVE merged); the backlog commit 5390a5ed is the branch's first."
   comments-2026-12-01:
-    work: "The owner: all runners configurable, plugged in through a fixed interface (a start script with arguments the system defines); a TOML list, each entry a type and an instruction (file or text); his examples: claude (opus, high for planner, medium for implementation) and dsh via a script (fallback, DeepSeek V4.1 Flash, high for planner, low for others). Done: the plan is rebuilt around runners; his list is open question 3."
-    decide: "The owner: runners like worker_runner: type claude / dsh / claude_opengo, each with a start script path. Done: one [router.runner.<id>] table each with type and start; the ids claude, dsh, claude-opengo (a TOML key and a worker name take no underscore in Keel's names; the type stays claude or dsh)."
+    round-1-work: "Runners as plug-ins with a fixed interface and a TOML list, each a type and an instruction. Built in 7b168cf9; narrowed by round 2."
+    round-1-decide: "worker_runner types claude, dsh, claude_opengo, each a start script. Built in 7b168cf9; narrowed by round 2."
+    round-2-work: "The owner: different worker programs bring many problems (auto review, router-worker messages); limit the scope: only Claude workers, configurable by settings file; DSH unaffected. Done: one part, worker profiles; the runner interface, start scripts, the DSH runner and the inbox report are dropped."
   config-sketch: |
     [router]
-    default_runner = "claude"
+    default_profile = "default"
     watchdog_model = "haiku"            # unchanged
-    [router.runner.claude]
-    type = "claude"
-    start = "scripts/runners/claude.sh"
+    [router.profile.default]
     models = ["opus"]
     efforts = { worker = "medium", planner = "high", review = "medium" }
     roles = ["worker", "planner", "review"]
-    report = "message"
     instruction = "The default. Opus: high effort for a planner, medium for implementation and review."
-    [router.runner.claude-opengo]
-    type = "claude"
-    start = "scripts/runners/claude-opengo.sh"
-    profile = "~/.claude/opencode-go.settings.json"
+    [router.profile.opengo]
+    settings = "~/.claude/opencode-go.settings.json"
     models = ["opencode-go/glm-5.3", "opencode-go/kimi-k3", "opencode-go/deepseek-v4-pro"]
     efforts = { worker = "low", planner = "high" }
     roles = ["worker", "planner"]
-    report = "message"
-    instruction = "file:.keel/runners/claude-opengo.md"
-    [router.runner.dsh]
-    type = "dsh"
-    start = "scripts/runners/dsh.sh"
-    models = ["deepseek-v4.1-flash"]
-    efforts = { worker = "low", planner = "high" }
-    roles = ["worker", "planner"]
-    report = "inbox"
-    hosts = ["<the DeepSeek API host: W2's probe>"]
-    instruction = "The fallback when Claude cannot or should not run. DeepSeek V4.1 Flash: high effort for a planner, low for the rest."
-  interface: |
-    <script> start <name> <worktree> <brief copy> <model> <effort> <role> <mode> <review yes|no> <run dir> <report message|inbox>
-      -> exit 0 and one line: STARTED handle=<id>; anything else is a failed start (the launcher prints DEAD, as today)
-    <script> stop <handle>    -> exit 0 when gone
-    <script> status <handle>  -> one word: running | idle | done | dead
-    The launcher runs the script from git show HEAD:<start> in the router checkout, never the working file, with
-    no inherited GIT_* and a fixed environment; the claude runner reads ROUTER_CLAUDE as today.
+    instruction = "file:.keel/profiles/opengo.md"
   verified-at-35e939b0:
     launcher: "scripts/router-worker.sh spawn: model must equal [router] worker_model (judge()); fixed argv --bg -n <name> --model --effort --agent worker --setting-sources project,local --strict-mcp-config --settings <one JSON: sandbox, the file-guard PreToolUse hook, env>; fixed --allowedTools and --disallowedTools lists ('claude' and the launcher among the refused); a fixed prompt naming SendMessage to the router. C is ROUTER_CLAUDE or ~/.local/bin/claude. Run dirs record name, worktree, branch, mode, effort, review, model."
-    policy: "[router] in .keel/config.toml at HEAD, read by read_policy() (awk), never by the CLI (DEC-39); the CLI's Config does not deny unknown top-level tables (src/main.rs), so [router.runner.*] is ignored by keel. templates/config.toml has no [router]."
-    guard: "scripts/router-guard.jq admits 'scripts/router-worker.sh spawn [A-Za-z0-9._/ -]+', so '--runner claude-opengo' and 'opencode-go/glm-5.3' pass it; the runners verb needs a new shape (W1)."
-    box: "scripts/router-except.sh profile <box> <worktree> <tmp> <pnpm home> builds Keel's seatbelt profile (keel: worktree, private temp and pnpm home writes, loopback only, no credential reads; keel-net: outbound too); W2's dsh box starts from it and adds the git dir minus config and hooks."
-    dsh: "DEC-55/DEC-56 and the keel-router transport table: a DSH worker started by worker_spawn in a linked worktree runs danger-full-access under Always Auto Review, user-level; it reports by inbox post (DEC-58). The DSH router runs the launcher's worktree add/remove (owner, 2026-11-28); on 2026-11-14 Auto Review denied its stop and watchdog facts."
-    dsh-cli: "/usr/local/bin/dsh -> @deepseek-ai/dsh 0.1.1-rc.2; its --help: 'dsh --profile headless \"run the tests\"' answers one task, prints the result and exits; '--resume <session>' reaches the app after the launcher flags (shown for tui). Only the profile 'desktop' is installed under ~/.dsh/profiles. 'dsh --profile headless --help' failed in this sandbox: EPERM mkdir ~/.dsh/profiles/node_modules (not routed around)."
+    policy: "[router] in .keel/config.toml at HEAD, read by read_policy() (awk), never by the CLI (DEC-39); the CLI's Config does not deny unknown top-level tables (src/main.rs), so [router.profile.*] is ignored by keel. templates/config.toml has no [router]."
+    guard: "scripts/router-guard.jq admits 'scripts/router-worker.sh spawn [A-Za-z0-9._/ -]+', so '--profile opengo' and 'opencode-go/glm-5.3' pass it unchanged (a test only; no guard edit)."
+    dsh: "Untouched: a DSH router starts DSH workers with worker_spawn (DEC-55, DEC-56)."
   opencode-go-found:
-    what: "OpenCode Go is a model subscription served by opencode.ai. On this machine it is used two ways."
-    claude-oc: "~/bin/claude-oc (sh, 2026-12-01 14:25): exec claude --settings ~/.claude/opencode-go.settings.json \"$@\". The profile (0600): env ANTHROPIC_BASE_URL=https://opencode.ai/inference/anthropic, ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL (opencode-go/deepseek-v4-pro, opencode-go/deepseek-v4.1-flash, opencode-go/claude-haiku-5-5), ANTHROPIC_CUSTOM_HEADERS, OPENCODE_CONSOLE_HARNESS; apiKeyHelper: a two-word command running ~/.local/share/opencode-console/cli/opencode-console (the key is not in the file); model opencode-go/deepseek-v4.1-flash; a modelPicker of 29 opencode-go/<name> models; hooks PreToolUse (every tool, onFailure block), UserPromptSubmit, UserPromptExpansion and SessionStart, all running opencode-console hook claude-code. The model name is the --model value opencode-go/<name>."
-    opencode-cli: "~/.opencode/bin/opencode 1.18.18: TUI by default; 'opencode run [message]' runs one message headless (-m provider/model, --format json, -s/-c continue, --attach to a server, --auto approves all, marked dangerous); 'opencode serve' a headless server. Its catalog lists provider opencode-go (https://opencode.ai/zen/go/v1, env OPENCODE_API_KEY); its auth.json holds no provider."
+    what: "OpenCode Go is a model subscription served by opencode.ai."
+    claude-oc: "~/bin/claude-oc (sh, 2026-12-01 14:25): exec claude --settings ~/.claude/opencode-go.settings.json \"$@\". The settings file (0600): env ANTHROPIC_BASE_URL=https://opencode.ai/inference/anthropic, ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL (opencode-go/deepseek-v4-pro, opencode-go/deepseek-v4.1-flash, opencode-go/claude-haiku-5-5), ANTHROPIC_CUSTOM_HEADERS, OPENCODE_CONSOLE_HARNESS; apiKeyHelper: a two-word command running ~/.local/share/opencode-console/cli/opencode-console (the key is not in the file); model opencode-go/deepseek-v4.1-flash; a modelPicker of 29 opencode-go/<name> models; hooks PreToolUse (every tool, onFailure block), UserPromptSubmit, UserPromptExpansion and SessionStart, all running opencode-console hook claude-code. The model name is the --model value opencode-go/<name>."
+    opencode-cli: "~/.opencode/bin/opencode 1.18.18 is also installed (opencode run / serve); not a worker program in this epic."
     not-confirmed:
       - "The opencode-console helper's own help and install.json: refused by the auto-mode classifier; not pursued."
-      - "claude --help: refused by the auto-mode classifier; not pursued."
-      - "Whether a --bg session honours --settings env and apiKeyHelper under --setting-sources project,local; --effort on an opencode-go model; the provider without the profile's hooks; how its models handle Keel's tool use (W1's probe)."
-      - "Whether dsh --profile headless runs under sandbox-exec, which model and effort flags it takes, which API host it needs, whether it resumes (W2's probe)."
-  safety-per-runner:
-    claude: "today's limits, unchanged: the claude client's sandbox, file guard, refused commands, review limits, SendMessage report."
-    claude-opengo: "the same limits (set by the launcher in the client, not by the model); the profile adds provider keys only; denyRead on the profile and the helper's folder."
-    dsh: "no per-command refusals (DSH's tool layer is user-level); Keel's box is the bound instead: writes only the worktree, the git dir minus config and hooks, a private temp; no credential, ssh or keychain reads, so no push and no key-backed sign-off; network only to the listed hosts; report by inbox at its end. Review role refused."
-    claude-for-a-dsh-router: "every limit but SendMessage; one exact inbox post command outside the sandbox in its place."
-  e-apptalk-overlap: "E-APPTALK edits keel-router SKILL.md and references/commands.md (W2, W3), scripts/router-guard.jq, .claude/agents/router.md and .claude/settings.json (W3). E-WHOST edits keel-router SKILL.md (the transport section), references/worker-ops.md and scripts/router-guard.jq (one new shape, the runners verb). The later epic to merge rebases its guard and skill edits; DEC and UC numbers are taken in merge order."
-  rule-bearing:
-    W1: [.keel/config.toml, .keel/runners/, scripts/router-worker.sh, scripts/runners/, scripts/router-guard.jq, .claude/skills/keel-router/SKILL.md, skills/keel-router/SKILL.md, .claude/skills/project-router/SKILL.md, docs/architecture.html]
-    W2: [.keel/config.toml, scripts/router-worker.sh, scripts/runners/, .claude/skills/keel-router/SKILL.md, skills/keel-router/SKILL.md, .claude/skills/keel-router/references/worker-ops.md, .claude/skills/project-router/SKILL.md]
-  rule-bearing-note: "A worker never commits these: it leaves them staged, and the owner commits them with keel mr commit. scripts/runners/ joins rule_bearing in W1's rule commit."
-  files:
-    W1: [scripts/router-worker.sh, scripts/runners/claude.sh (new), scripts/runners/claude-opengo.sh (new), .keel/config.toml, .keel/runners/claude-opengo.md (new), scripts/router-guard.jq, tests/suite/router/runners.rs (new), tests/suite/router/mod.rs, tests/suite/router/resume.rs, tests/suite/router/guard.rs, docs/decisions/router-hosts.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml]
-    W2: [scripts/runners/dsh.sh (new), scripts/router-worker.sh, .keel/config.toml, tests/suite/router/runners.rs, tests/suite/router_inbox.rs, tests/suite/whost_e2e.rs (new), tests/suite/main.rs]
+      - "Whether a --bg session honours --settings env and apiKeyHelper under --setting-sources project,local; --effort on an opencode-go model; the provider without the profile's hooks; how its models handle Keel's tool use (the part's first step, the owner's probe)."
+  e-apptalk-overlap: "Both edit keel-router SKILL.md (E-WHOST: the Workers section only). E-WHOST no longer edits scripts/router-guard.jq (a test only). The later epic to merge rebases its skill edit; DEC and UC numbers are taken in merge order."
+  rule-bearing: [.keel/config.toml, .keel/profiles/, scripts/router-worker.sh, .claude/skills/keel-router/SKILL.md, skills/keel-router/SKILL.md, .claude/skills/project-router/SKILL.md, docs/architecture.html]
+  rule-bearing-note: "A worker never commits these: it leaves them staged, and the owner commits them with keel mr commit."
+  files: [scripts/router-worker.sh, .keel/config.toml, .keel/profiles/opengo.md (new), tests/suite/router/profiles.rs (new), tests/suite/router/mod.rs, tests/suite/router/resume.rs, tests/suite/router/guard.rs, tests/suite/whost_e2e.rs (new), tests/suite/main.rs, docs/decisions/router.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml]
