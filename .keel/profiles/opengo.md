@@ -11,5 +11,4 @@ Do not use it for:
 - security-sensitive code, the router's own scripts, or work whose plan leaves design choices open;
 - anything that needs the owner's keys or data.
 
-Models: `opencode-go/glm-5.3` by default; `opencode-go/kimi-k3` or `opencode-go/deepseek-v4-pro` when the
-owner names one. Effort: low for a worker, high for a planner.
+Model: `opencode-go/deepseek-v4.1-flash`, the one the owner listed. Effort: low for a worker, high for a planner.
