@@ -7,11 +7,18 @@ use super::*;
 /// call go on; panics when it fails (the hook's wrapper turns a failure into a deny).
 fn file_guard(wt: &Path, home: &Path, event: &serde_json::Value) -> Option<String> {
     let mut c = common::cmd("sh");
-    c.arg(root().join("scripts/router-file-guard.sh")).arg(wt).arg(home).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped());
+    c.arg(root().join("scripts/router-file-guard.sh"))
+        .arg(wt)
+        .arg(home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
     let mut child = c.spawn().unwrap();
     std::io::Write::write_all(child.stdin.as_mut().unwrap(), event.to_string().as_bytes()).unwrap();
     let o = child.wait_with_output().unwrap();
     assert!(o.status.success(), "the guard failed on {event}: {o:?}");
+    // R75: the guard's stderr is captured, never printed to the test run, and empty on every JSON event.
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "", "the guard wrote to stderr on {event}");
     let out = String::from_utf8(o.stdout).unwrap();
     if out.trim().is_empty() {
         return None;
@@ -124,10 +131,20 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
         assert_eq!(guard(ev(tool, serde_json::json!({"command": "cat ~/.ssh/id", "file_path": o("x.txt")}))), None, "{tool}");
     }
     let mut c = common::cmd("sh");
-    c.arg(root().join("scripts/router-file-guard.sh")).arg(&wt).arg(&home).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped());
+    c.arg(root().join("scripts/router-file-guard.sh"))
+        .arg(&wt)
+        .arg(&home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
     let mut child = c.spawn().unwrap();
     std::io::Write::write_all(child.stdin.as_mut().unwrap(), b"not json").unwrap();
-    assert!(!child.wait_with_output().unwrap().status.success(), "a payload that is not JSON must fail");
+    let o = child.wait_with_output().unwrap();
+    assert!(!o.status.success(), "a payload that is not JSON must fail");
+    // R75: jq's own words for the bad payload, captured here so the run prints no stray line.
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("jq: parse error"), "jq's refusal of a payload that is not JSON: {err:?}");
+    assert!(o.stdout.is_empty(), "no decision is printed for a payload that is not JSON");
 }
 
 /// E-WMODE review round 2: every worker, normal or review, launched from the main checkout or from a

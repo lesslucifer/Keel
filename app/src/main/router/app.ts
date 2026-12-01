@@ -59,9 +59,8 @@ export class RouterApp {
   async #scan(real: string, folder: string, fresh: boolean): Promise<Scan> {
     let memo = this.#cwds.get(real);
     if (memo === undefined) this.#cwds.set(real, (memo = scanMemo()));
-    if (fresh) memo.seen.clear();
     const own = readRunFile(routerFiles(folder).run);
-    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, memo, this.#p.scanTimes);
+    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, memo, this.#p.scanTimes, fresh);
   }
 
   /** The waits the host and the outside Stop use, in the words the confirms show (review round 1, app.ts:98). */
@@ -85,8 +84,9 @@ export class RouterApp {
   }
 
   /**
-   * Start and Stop the outside router read every folder afresh, into the poll's memo (round 2's nit, app.ts:84); a
-   * read still running or in its backoff stays unread (round 3). Rejects when ps fails.
+   * Start and Stop the outside router read every folder afresh, into the poll's memo (round 2's nit, app.ts:84),
+   * which keeps what it knows meanwhile (A27: no clear); a read still running or in its backoff stays unread
+   * (round 3). Rejects when ps fails.
    */
   async #outsideFresh(real: string, folder: string): Promise<Scan> {
     return this.#scan(real, folder, true);
@@ -170,7 +170,6 @@ export class RouterApp {
       const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? KILL_WAIT_MS, this.#startOf());
       if (!r.ok) return notDone(r.why ?? 'it did not stop');
     }
-    this.#cwds.get(real)?.seen.clear();
     return DONE;
   }
 

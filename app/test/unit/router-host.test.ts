@@ -2,7 +2,7 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
@@ -107,6 +107,33 @@ test('the start lock: taken once, refused while its holder lives, taken over fro
   dropLock(lock);
   assert.equal(takeLock(lock), true);
   dropLock(lock);
+});
+
+test('A16: of two takers over one dead holder exactly one holds the lock, wherever the second slips in', (t) => {
+  const dir = tempDir(t, 'lock2');
+  const lock = path.join(dir, 'start.lock');
+  const DEAD = 999_999;
+  const dead = (pid: number): boolean => pid !== DEAD;
+  for (const step of ['beforeMove', 'afterMove'] as const) {
+    rmSync(lock, { force: true });
+    writeFileSync(lock, String(DEAD));
+    let b: boolean | null = null;
+    const a = takeLock(lock, dead, Date.now, { pid: 1001, [step]: () => { if (b === null) b = takeLock(lock, dead, Date.now, { pid: 1002 }); } });
+    assert.equal(Number(a) + Number(b), 1, `${step}: exactly one taker holds it (a ${a}, b ${b})`);
+    assert.equal(readFileSync(lock, 'utf8'), a ? '1001' : '1002', `${step}: the lock names the one that holds it`);
+    assert.deepEqual(readdirSync(dir).sort(), ['start.lock'], `${step}: no temp or moved file is left`);
+  }
+  // The second slips in on the second's own steps too: it moves the first's live lock aside, puts it back, refuses.
+  rmSync(lock, { force: true });
+  writeFileSync(lock, String(DEAD));
+  let a: boolean | null = null;
+  const b = takeLock(lock, dead, Date.now, { pid: 1002, beforeMove: () => { if (a === null) a = takeLock(lock, dead, Date.now, { pid: 1001 }); } });
+  assert.deepEqual([a, b, readFileSync(lock, 'utf8')], [true, false, '1001']);
+  // A lock another taker moved away between the read and the move: this one links its own.
+  rmSync(lock, { force: true });
+  writeFileSync(lock, String(DEAD));
+  assert.equal(takeLock(lock, dead, Date.now, { pid: 1003, beforeMove: () => rmSync(lock) }), true);
+  assert.equal(readFileSync(lock, 'utf8'), '1003');
 });
 
 /** A whole item/v1 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
@@ -438,8 +465,52 @@ test('epic review round 2, C2: a router is claude with options only, never anoth
 // waited on it, longer than the window's 10 s re-read, so the Router card froze. lsof now runs with -b; a scan waits
 // at most a short time for a folder, the read running on (one per process); a read with no answer is kept as unread
 // for a backoff, never as "no router" (C4): the poll shows what it knows, and Start refuses with "try again".
-test('epic review round 3: lsof runs with -b, never blocking on a mount', () => {
-  assert.deepEqual(lsofArgs(7), ['-b', '-a', '-p', '7', '-d', 'cwd', '-Fn']);
+test('epic review round 3 and A27: lsof runs with -b, never blocking on a mount, and -w, no warnings in its answer', () => {
+  assert.deepEqual(lsofArgs(7), ['-w', '-b', '-a', '-p', '7', '-d', 'cwd', '-Fn']);
+});
+
+test('A27: a CwdOf that throws synchronously is a failed read with its backoff, never a running entry left behind', async () => {
+  const memo = scanMemo();
+  const one = '  7 Tue Nov  3 12:00:00 2026 claude\n';
+  let calls = 0;
+  let clock = 1_000;
+  const cwdOf = (): string => {
+    calls += 1;
+    if (calls === 1) throw new Error('lsof did not answer for pid 7: spawn EMFILE');
+    return '/c';
+  };
+  const times = { waitMs: 50, backoffMs: 30_000, now: () => clock };
+  const first = await scanOutside('/c', [], () => one, cwdOf, memo, times);
+  assert.deepEqual(first, { found: [], unread: [{ pid: 7, why: 'lsof did not answer for pid 7: spawn EMFILE' }] });
+  assert.equal(memo.running.size, 0, 'no running entry stays');
+  assert.deepEqual([...memo.failed.keys()], ['7 Tue Nov 3 12:00:00 2026']);
+  await scanOutside('/c', [], () => one, cwdOf, memo, times);
+  assert.equal(calls, 1, 'not read again during its backoff');
+  clock += 30_001;
+  const again = await scanOutside('/c', [], () => one, cwdOf, memo, times);
+  assert.equal(calls, 2, 'read again once the backoff ends');
+  assert.deepEqual(again.found.map((r) => r.pid), [7]);
+});
+
+test('A27: a fresh scan reads every folder again into the shared memo, never clearing what the poll knows; it shows only what it read now', async () => {
+  const memo = scanMemo();
+  const one = '  7 Tue Nov  3 12:00:00 2026 claude\n';
+  let hang = false;
+  let calls = 0;
+  const cwdOf = (): Promise<string> => {
+    calls += 1;
+    return hang ? new Promise(() => {}) : Promise.resolve('/c');
+  };
+  const times = { waitMs: 20 };
+  assert.deepEqual((await scanOutside('/c', [], () => one, cwdOf, memo, times)).found.map((r) => r.pid), [7]);
+  assert.deepEqual((await scanOutside('/c', [], () => one, cwdOf, memo, times, true)).found.map((r) => r.pid), [7], 'a fresh read that answers');
+  assert.equal(calls, 2, 'the fresh scan read the folder again');
+  hang = true;
+  const fresh = await scanOutside('/c', [], () => one, cwdOf, memo, times, true);
+  assert.deepEqual(fresh, { found: [], unread: [{ pid: 7, why: 'lsof has not answered for pid 7 yet' }] }, 'a fresh read with no answer is unread, not the older answer');
+  assert.equal(memo.seen.get('7 Tue Nov 3 12:00:00 2026'), '/c', 'the poll\'s answer stays');
+  assert.deepEqual((await scanOutside('/c', [], () => one, cwdOf, memo, times)).found.map((r) => r.pid), [7], 'the poll still shows it, with no new lsof');
+  assert.equal(calls, 3);
 });
 
 test('epic review round 3: a hanging lsof never holds a status read; Start refuses; one lsof per process; a failed read waits out its backoff', async (t) => {
