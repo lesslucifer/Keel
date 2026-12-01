@@ -13,6 +13,7 @@ outcome: >-
 wu-rollup:
   - "E-WHOST.W1 Worker profiles: delivered (the one part)."
 deviations:
+  - "Fix round of 2026-12-01 (the independent read of ab2744da): only ANTHROPIC_BASE_URL and the DEFAULT_*_MODEL keys reach the worker (no ANTHROPIC_CUSTOM_HEADERS, no OPENCODE_*: the --settings object is the worker's env and on claude's command line); the settings file must be owner-only with no ACL; apiKeyHelper must be plain words and its folder never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share or ~/bin; the check-then-use window is recorded as a residual in DEC-91 (only the owner's user can change the file)."
   - "The owner's change of 2026-12-01 (after the first rule commit): opengo lists exactly opencode-go/deepseek-v4.1-flash, replacing the plan's three models; his '1017' is open with the router, not applied."
   - "resume takes no --profile: the router guard admits only `resume <name>`, and the plan forbids a guard edit; a resumed worker keeps its recorded profile, as the expected list says."
   - "The key helper's folder is the first word of apiKeyHelper that is a path under the home (an interpreter such as /bin/sh before it is skipped); a helper with no such word is refused. The plan said only 'the key helper's folder'."
@@ -42,6 +43,7 @@ distillation:
   - "docs/architecture.html: the [router] row (rule-bearing)."
   - "skills/keel-router/SKILL.md and its .claude copy, .claude/skills/project-router/SKILL.md: the profiles (rule-bearing)."
 follow-ups:
+  - "Owner question (E-WHOST, before close): does OpenCode Go need ANTHROPIC_CUSTOM_HEADERS or OPENCODE_CONSOLE_HARNESS? The probe passed with them; the default now drops them. The live check answers it; if it fails on auth, the owner decides whether a header may ride in the worker's env."
   - "The owner's live check (a real OpenCode Go worker, a small task, its SendMessage report, a sandbox refusal outside its worktree): E-WHOST, before its close."
   - "A model map for opencode-go models (modelOverrides or a context-window key through the profile): backlog, a new row if the owner wants it."
   - "Backlog R76 closed at the epic's merge."

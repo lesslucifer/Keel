@@ -113,7 +113,10 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     let a = bg(&state, "oc");
     let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
     assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
-    assert_eq!(s["env"]["OPENCODE_CONSOLE_HARNESS"], "claude-code");
+    assert!(
+        s["env"].get("OPENCODE_CONSOLE_HARNESS").is_none() && s["env"].get("ANTHROPIC_CUSTOM_HEADERS").is_none(),
+        "a header or OPENCODE_ value reached the worker: {s}"
+    );
     assert!(s["env"].get("ANTHROPIC_API_KEY").is_none() && s.get("model").is_none() && s.get("permissions").is_none(), "{s}");
     assert_eq!(s["apiKeyHelper"], format!("{}/opencode-console key", helper_dir.display()));
     assert_eq!(s["hooks"].as_object().unwrap().keys().collect::<Vec<_>>(), ["PreToolUse"], "only the launcher's file guard: {s}");

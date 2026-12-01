@@ -70,17 +70,10 @@ fn a_listed_profile_and_model_start_claude_with_only_the_provider_keys_and_every
     assert_eq!(keys, ["apiKeyHelper", "env", "hooks", "sandbox"], "{s}");
     assert_eq!(s["apiKeyHelper"], format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()));
     let env = s["env"].as_object().unwrap();
-    for k in [
-        "ANTHROPIC_BASE_URL",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-        "ANTHROPIC_CUSTOM_HEADERS",
-        "OPENCODE_CONSOLE_HARNESS",
-    ] {
+    for k in ["ANTHROPIC_BASE_URL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL"] {
         assert!(env.contains_key(k), "{k} missing: {s}");
     }
-    for k in ["ANTHROPIC_API_KEY", "NODE_OPTIONS", "OPENCODE_NUMBER"] {
+    for k in ["ANTHROPIC_API_KEY", "NODE_OPTIONS", "OPENCODE_NUMBER", "ANTHROPIC_CUSTOM_HEADERS", "OPENCODE_CONSOLE_HARNESS"] {
         assert!(!env.contains_key(k), "{k} leaked: {s}");
     }
     assert_eq!(env["pnpm_config_verify_deps_before_run"], "false");
@@ -162,9 +155,20 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     // the settings file: a symlink, readable by others, missing, not JSON
     let keep = std::fs::read_to_string(&f).unwrap();
     std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o640)).unwrap();
-    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is readable by others (-rw-r-----): chmod 600 it");
-    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o604)).unwrap();
-    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is readable by others");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others (-rw-r-----");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "chmod 600 it");
+    // owner-only: any group or other bit is refused, read or write (a writer could set apiKeyHelper)
+    for mode in [0o604, 0o620, 0o602, 0o622, 0o610, 0o700] {
+        std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(mode)).unwrap();
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others");
+    }
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    // an ACL grant is refused too (ls marks it +)
+    if cfg!(target_os = "macos") {
+        assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(&f).status().unwrap().success());
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others (-rw-------+");
+        assert!(common::cmd("chmod").args(["-N"]).arg(&f).status().unwrap().success());
+    }
     std::fs::rename(&f, f.with_extension("real")).unwrap();
     std::os::unix::fs::symlink(f.with_extension("real"), &f).unwrap();
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "its settings file ~/.claude/oc.settings.json is a symlink");
@@ -182,6 +186,14 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "names no program by a path under the home");
     write("{\"env\": {}, \"apiKeyHelper\": \"~/oc\"}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is too wide to deny the worker");
+    for dir in ["~/.claude", "~/.local", "~/.local/bin", "~/.local/share", "~/bin"] {
+        write(&format!("{{\"env\": {{}}, \"apiKeyHelper\": \"{dir}/oc key\"}}"));
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is too wide to deny the worker");
+    }
+    for bad in ["~/x/oc; rm -rf ~", "~/x/oc $(id)", "~/x/oc | sh", "~/x/oc `id`", "~/x/oc && id", "~/x/oc > /tmp/k"] {
+        write(&serde_json::json!({"env": {}, "apiKeyHelper": bad}).to_string());
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "holds a shell character");
+    }
     write(&keep);
     // the instruction file must be committed
     git(&l.main, &["rm", "-q", ".keel/profiles/opengo.md"]);
