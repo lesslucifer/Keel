@@ -75,15 +75,25 @@ rubric = ".keel/rubric.md"   # optional project-local rubric
 max_rounds = 1
 fix_blockers_from = 1
 
-[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39)
-worker_model = "opus"
-worker_efforts = ["low", "high"]
-worker_default_effort = "low"
-planner_effort = "high"
+[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91
+default_profile = "default"
 worker_permission_mode = "auto"
 watchdog_model = "haiku"
 reuse_max_context_cold = 200000
 reuse_max_context_warm = 400000
+
+[router.profile.default]
+models = ["opus"]
+efforts = { worker = "medium", planner = "high", review = "medium" }
+roles = ["worker", "planner", "review"]
+instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation and review."
+
+[router.profile.opengo]
+settings = "~/.claude/opencode-go.settings.json"
+models = ["opencode-go/glm-5.3", "opencode-go/kimi-k3", "opencode-go/deepseek-v4-pro"]
+efforts = { worker = "low", planner = "high" }
+roles = ["worker", "planner"]
+instruction = "file:.keel/profiles/opengo.md"
 
 [push]   # read by scripts/router-worker.sh push, not by the CLI (E-ROUTERMERGE): the one URL the router pushes to
 origin = "https://github.com/lesslucifer/Keel.git"
