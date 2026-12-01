@@ -818,22 +818,6 @@ open:
     source: "E-APPLIVE.W4 plan, follow-ups-placed."
     taken-by: "unowned: its next sighting"
 
-  - id: R76
-    title: "The worker host is fixed; the owner wants it configurable"
-    status: open
-    problem: >-
-      Which program runs a worker is fixed by the system. A Claude Code router starts every worker as one claude
-      session on one model (scripts/router-worker.sh, [router] worker_model "opus"); a DSH router starts every
-      worker with DSH's worker_spawn. The owner cannot pick another host for a worker: not a claude session on
-      another provider such as his OpenCode Go profile (~/bin/claude-oc, which needs a model name), and not a DSH
-      worker from a Claude router or a Claude worker from a DSH router. Nothing says when to use which host.
-    proposal: >-
-      Narrowed by the owner's comments of 2026-12-01: workers stay Claude. A committed list of worker profiles, each
-      a Claude settings file (none for the default), its models, efforts, roles and an instruction saying when to
-      use it; the launcher takes only a profile's provider keys and keeps every worker limit, or refuses. DSH
-      workers and the DSH router are unchanged.
-    source: "The owner's ask of 2026-12-01 (via router keel-97) and his comments on the E-WHOST plan."
-    taken-by: "E-WHOST"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
@@ -919,3 +903,6 @@ closed:
   - id: R62
     title: "After the owner's sign-off, the router merges and pushes"
     closed: "done by E-ROUTERMERGE (one part, W1): the launcher's merge, sync and push modes check the exact signed tip; an epic reaches main and main is pushed only on a key-backed sign-off (DEC-84); the one-part rule (DEC-85, UC-REV-4); follow-ups R63 - R65"
+  - id: R76
+    title: "The worker host is fixed; the owner wants it configurable"
+    closed: "done by E-WHOST (one part, W1): a committed list of Claude worker profiles; only a profile's provider address and model names reach a worker (DEC-91, UC-ROUTE-13); the owner's live check of an opengo worker passed"
