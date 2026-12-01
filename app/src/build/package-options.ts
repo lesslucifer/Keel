@@ -69,3 +69,17 @@ export function perFileSign(file: string, choice: SignChoice): { hardenedRuntime
   if (file.endsWith('.app/Contents/Resources/node')) return { hardenedRuntime: choice.hardenedRuntime, entitlements: [...NODE_ENTITLEMENTS] };
   return { hardenedRuntime: choice.hardenedRuntime };
 }
+
+/**
+ * The packager's osxSign options for a rung: the identity, its keychain lookup, the per-file options, and
+ * continueOnError off. @electron/packager defaults it to true (dist/mac.js createSignOpts), which turns a failed
+ * sign - a Developer ID build included - into a warning and packs the app anyway; off, a failed sign fails the run.
+ */
+export function osxSignOptions(choice: SignChoice): { identity: string; identityValidation: boolean; continueOnError: false; optionsForFile: (file: string) => ReturnType<typeof perFileSign> } {
+  return {
+    identity: choice.identity,
+    identityValidation: choice.identityValidation,
+    continueOnError: false,
+    optionsForFile: (file: string) => perFileSign(file, choice),
+  };
+}

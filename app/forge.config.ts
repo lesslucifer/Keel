@@ -9,7 +9,7 @@ import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion, type FuseV1Config } from '@electron/fuses';
-import { FUSES, PACKAGER, signOptions, perFileSign, type FuseName } from './src/build/package-options.ts';
+import { FUSES, PACKAGER, signOptions, osxSignOptions, type FuseName } from './src/build/package-options.ts';
 import { ASAR_UNPACK, copyNodePty } from './src/build/native.ts';
 import { NODE_RUNTIME_DIR, NODE_RUNTIME_NAME, prepareNodeRuntime } from './src/build/node-runtime.ts';
 import { createRequire } from 'node:module';
@@ -42,11 +42,8 @@ const config: ForgeConfig = {
     extraResource: [path.join(appRoot, NODE_RUNTIME_DIR, NODE_RUNTIME_NAME)],
     ...(cacheRoot ? { download: { cacheRoot } } : {}),
     // No osxNotarize: notarizing needs Apple's paid membership, rung 3, the owner's decision.
-    osxSign: {
-      identity: sign.identity,
-      identityValidation: sign.identityValidation,
-      optionsForFile: (file: string) => perFileSign(file, sign),
-    },
+    // A failed sign fails the build, never only a warning (osxSignOptions).
+    osxSign: osxSignOptions(sign),
   },
   // E-APPSIGN.W5: the Vite plugin packs .vite/ alone; node-pty's runtime files join the build here, before the asar.
   hooks: {
