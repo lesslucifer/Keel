@@ -234,27 +234,42 @@ fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
     }
 }
 
-/// DEC-39 (amended by E-WSANDBOX.W9, owner ruling 2026-11-26): one effort policy, a worker low and a
-/// planner high, held in `[router]` and enforced by the launcher.
+/// DEC-39 (amended by E-WSANDBOX.W9, then by E-WHOST, DEC-91; owner ruling 2026-12-01, the plan's Q3): the
+/// committed policy is a list of worker profiles; the default is Opus, high for a planner and medium for a
+/// worker and a review; opengo takes workers and planners only, its provider from the owner's settings file.
 /// E-WMODE.W1 (DEC-37 amended): Keel's workers start in auto mode, and project-router says so.
 #[test]
-fn committed_worker_policy_is_low_for_a_worker_and_high_for_a_planner_in_auto_mode() {
+fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() {
     let config = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
-    let section: Vec<&str> =
-        config.lines().skip_while(|l| !l.starts_with("[router]")).skip(1).take_while(|l| !l.starts_with('[')).filter(|l| !l.trim().is_empty()).collect();
+    let section: Vec<&str> = config
+        .lines()
+        .skip_while(|l| !l.starts_with("[router]"))
+        .take_while(|l| !l.starts_with('[') || l.starts_with("[router"))
+        .filter(|l| !l.trim().is_empty())
+        .collect();
     assert_eq!(
         section,
         [
-            "worker_model = \"opus\"",
-            "worker_efforts = [\"low\", \"high\"]",
-            "worker_default_effort = \"low\"",
-            "planner_effort = \"high\"",
+            "[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91",
+            "default_profile = \"default\"",
             "worker_permission_mode = \"auto\"",
             "watchdog_model = \"haiku\"",
             "reuse_max_context_cold = 200000",
-            "reuse_max_context_warm = 400000"
+            "reuse_max_context_warm = 400000",
+            "[router.profile.default]",
+            "models = [\"opus\"]",
+            "efforts = { worker = \"medium\", planner = \"high\", review = \"medium\" }",
+            "roles = [\"worker\", \"planner\", \"review\"]",
+            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation and review.\"",
+            "[router.profile.opengo]",
+            "settings = \"~/.claude/opencode-go.settings.json\"",
+            "models = [\"opencode-go/glm-5.3\", \"opencode-go/kimi-k3\", \"opencode-go/deepseek-v4-pro\"]",
+            "efforts = { worker = \"low\", planner = \"high\" }",
+            "roles = [\"worker\", \"planner\"]",
+            "instruction = \"file:.keel/profiles/opengo.md\"",
         ]
     );
+    assert!(root().join(".keel/profiles/opengo.md").is_file());
     let project_router = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     assert!(project_router.contains("`worker_permission_mode = \"auto\"`"), "project-router does not state the committed worker mode");
 }

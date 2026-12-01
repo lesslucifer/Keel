@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0ebe8b9f34851f0dfb3358">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-WHOST result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-WHOST · Worker profiles: the result</h1>
+      <p>Workers can now run on a profile you list, such as OpenCode Go, under the same limits.</p>
+      <div class="meta">T3 · epic result, one part · 2026-12-01 · Keel · its data file, 2026-12-01-e-whost-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="what">What happened</h2>
+<p data-c="what">The project config now holds a list of worker profiles: <code>default</code> (Opus, medium for a worker and a review, high for a planner) and <code>opengo</code> (your OpenCode Go settings file, three models, workers and planners only). The router passes <code>--profile</code>; the launcher checks the list and takes only the provider settings and the key helper from the file, never its hooks. Your probe passed: a background Claude session ran on OpenCode Go with only those settings.</p>
+
+<h2 id="check">How you'll know it worked</h2>
+<table data-c="check">
+  <tr><th>Check</th><th>Met?</th></tr>
+  <tr><td>An OpenCode Go worker does a small real task and reports; its sandbox still holds</td><td>Not yet: your live check, after the rule commit</td></tr>
+  <tr><td>An unlisted model, a review on OpenCode Go and an unsafe settings file are refused, each with its reason</td><td>Met (tests and the epic test)</td></tr>
+  <tr><td>A start with no profile is unchanged</td><td>Met: byte for byte against the launcher before this epic</td></tr>
+  <tr><td>The epic test passes</td><td>Met</td></tr>
+</table>
+
+<h2 id="example">Example, run for real in the epic test</h2>
+<ol data-c="example">
+  <li>The router runs <code>spawn oc … opencode-go/glm-5.3 --profile opengo</code>; the guard lets it through.</li>
+  <li>The launcher starts Claude with the OpenCode Go address and key helper, its own sandbox and file guard, and a denied read of the settings file.</li>
+  <li><code>opus --profile opengo</code>, a review on <code>opengo</code> and a symlinked settings file are each refused; nothing starts.</li>
+  <li>After a stop, <code>resume oc</code> comes back on <code>opengo</code> with the same settings.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>Resume takes no profile: it keeps the one the worker started on (the guard allows only <code>resume &lt;name&gt;</code>).</li>
+  <li>The key helper must name a program under your home; its folder is denied to the worker.</li>
+  <li>The two router skill copies under <code>.claude/skills</code> could not be written from the worker's sandbox; their change is a patch for you to apply.</li>
+  <li>OpenCode Go models are unknown to Claude, so they compact as if their window were 200k. No model map is passed yet.</li>
+</ul>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>Your rule commit, then your live check of a real OpenCode Go worker (this epic).</li>
+  <li>A model map for OpenCode Go, if you want one: a new backlog row.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

@@ -35,6 +35,12 @@ pages:
       Why Keel's router has the posture it has, how its workers are started, bounded and watched, and what risk the
       owner accepted.
     topics: ["The router", "Workers: model, messages, sessions, watchdog", "Worker limits and accepted risk"]
+  - file: worker-profiles.html
+    title: "Decisions: worker profiles"
+    scope: >-
+      Which Claude settings a worker may run with: the committed profile list, what a profile's settings file may
+      carry, and how the router picks.
+    topics: ["Worker profiles"]
   - file: router-hosts.html
     title: "Decisions: router hosts"
     scope: >-
@@ -207,7 +213,7 @@ records:
     file: distribution.html
     status: live
   - id: DEC-39
-    title: "Workers run on opus at medium or high effort; the policy lives in `.keel/config.toml` `[router]` and the launcher enforces it"
+    title: "The worker policy lives in `.keel/config.toml` `[router]`; the launcher enforces it"
     file: router.html
     status: live
   - id: DEC-40
@@ -373,4 +379,8 @@ records:
   - id: DEC-89
     title: "The app runs a detached router that works for it only; the router lays out generic items, and each action carries its level"
     file: app.html
+    status: live
+  - id: DEC-91
+    title: "Worker profiles: the committed list names each way to run a Claude worker; a profile's settings file gives only its provider"
+    file: worker-profiles.html
     status: live

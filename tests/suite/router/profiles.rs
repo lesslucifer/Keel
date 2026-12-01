@@ -1,0 +1,262 @@
+//! E-WHOST.W1 (DEC-91): worker profiles. `[router] default_profile` and one `[router.profile.<id>]` table each
+//! in .keel/config.toml at HEAD; `spawn --profile <id>` checks the profile's models, efforts and roles, takes
+//! only the provider keys and the key helper from its settings file into the launcher's one --settings
+//! object, and denies the worker that file and the helper's folder. A spawn with no profile is unchanged.
+compiled!();
+
+use super::*;
+
+/// A profile list as the owner commits it: the default (today's worker keys, as a table) and an OpenCode Go
+/// profile with a settings file under the home and an instruction file.
+pub(super) const PROFILES_ROUTER: &str = "[router]\ndefault_profile = \"default\"\nworker_permission_mode = \"auto\"\nwatchdog_model = \"haiku\"\nreuse_max_context_cold = 200000\nreuse_max_context_warm = 400000\n\n[router.profile.default]\nmodels = [\"opus\"]\nefforts = { worker = \"low\", planner = \"high\", review = \"low\" }\nroles = [\"worker\", \"planner\", \"review\"]\ninstruction = \"The default.\"\n\n[router.profile.opengo]   # the owner's\nsettings = \"~/.claude/oc.settings.json\"\nmodels = [\"opencode-go/glm-5.3\", \"opencode-go/kimi-k3\"]\nefforts = { worker = \"low\", planner = \"high\" }\nroles = [\"worker\", \"planner\"]\ninstruction = \"file:.keel/profiles/opengo.md\"\n";
+
+/// The settings file of the OpenCode Go profile, as the owner's has it: provider keys, a key helper, and much
+/// that must never reach a worker (hooks, permissions, sandbox, model, plugins, an unlisted env key).
+pub(super) fn oc_settings(home: &Path) -> String {
+    serde_json::json!({
+        "env": {
+            "ANTHROPIC_BASE_URL": "https://opencode.ai/inference/anthropic",
+            "ANTHROPIC_DEFAULT_OPUS_MODEL": "opencode-go/deepseek-v4-pro",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": "opencode-go/deepseek-v4.1-flash",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": "opencode-go/claude-haiku-5-5",
+            "ANTHROPIC_CUSTOM_HEADERS": "x-oc: 1",
+            "OPENCODE_CONSOLE_HARNESS": "claude-code",
+            "ANTHROPIC_API_KEY": "sk-never",
+            "NODE_OPTIONS": "--require=/evil",
+            "OPENCODE_NUMBER": 7
+        },
+        "apiKeyHelper": format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()),
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "permissions": {"allow": ["Bash(*)"]},
+        "sandbox": {"enabled": false},
+        "enabledPlugins": {"x@y": true},
+        "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "oc-console hook claude-code"}]}]}
+    })
+    .to_string()
+}
+
+/// Commit the profile list (`router`) with its instruction file, and write the owner's settings file 0600.
+pub(super) fn with_profiles(l: &Launcher, router: &str) -> PathBuf {
+    std::fs::create_dir_all(l.main.join(".keel/profiles")).unwrap();
+    std::fs::write(l.main.join(".keel/profiles/opengo.md"), "plain work\n").unwrap();
+    l.commit_config(Some(&config_with_router(router)));
+    let home = l.state.join("home");
+    std::fs::create_dir_all(home.join(".claude")).unwrap();
+    let f = home.join(".claude/oc.settings.json");
+    std::fs::write(&f, oc_settings(&home)).unwrap();
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    f
+}
+
+/// The latest `--bg` argv started under `name`.
+pub(super) fn last_bg(l: &Launcher, name: &str) -> Vec<String> {
+    calls(&l.state).into_iter().rfind(|(_, a)| a[0] == "--bg" && a.windows(2).any(|w| w[0] == "-n" && w[1] == name)).unwrap().1
+}
+
+#[test]
+fn a_listed_profile_and_model_start_claude_with_only_the_provider_keys_and_every_limit() {
+    let l = launcher();
+    let f = with_profiles(&l, PROFILES_ROUTER);
+    let home = l.state.join("home");
+    let wt = l.wt.to_str().unwrap();
+    let (ok, out) = l.run(&["spawn", "oc1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
+    assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    let a = last_bg(&l, "oc1");
+    assert_eq!(option(&a, "--model"), "opencode-go/glm-5.3");
+    assert_eq!(option(&a, "--effort"), "low");
+    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    let mut keys: Vec<&str> = s.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["apiKeyHelper", "env", "hooks", "sandbox"], "{s}");
+    assert_eq!(s["apiKeyHelper"], format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()));
+    let env = s["env"].as_object().unwrap();
+    for k in [
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "OPENCODE_CONSOLE_HARNESS",
+    ] {
+        assert!(env.contains_key(k), "{k} missing: {s}");
+    }
+    for k in ["ANTHROPIC_API_KEY", "NODE_OPTIONS", "OPENCODE_NUMBER"] {
+        assert!(!env.contains_key(k), "{k} leaked: {s}");
+    }
+    assert_eq!(env["pnpm_config_verify_deps_before_run"], "false");
+    // the launcher's own sandbox and its one hook, untouched but for denyRead
+    assert_eq!(s["sandbox"]["enabled"], true);
+    assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
+    assert_eq!(s["hooks"]["PreToolUse"].as_array().unwrap().len(), 1);
+    assert!(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"));
+    let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    let helper_dir = home.join(".local/share/oc/cli");
+    assert_eq!(deny, ["~/.ssh", "~/.claude/channels", f.to_str().unwrap(), helper_dir.to_str().unwrap()], "{s}");
+    assert!(a.contains(&format!("Read(/{})", f.display())) && a.contains(&format!("Read(/{}/**)", helper_dir.display())), "{a:?}");
+    // every limit of today: the same options in the same order, the same grant and deny lists but the two Read rules
+    let (ok, out) = l.run(&["spawn", "d1", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok && out.trim_end().ends_with(" profile=default model=opus"), "{out}");
+    let d = last_bg(&l, "d1");
+    let strip = |v: &[String], n: &str| -> Vec<String> {
+        let mut v: Vec<String> = v.iter().filter(|x| !x.starts_with("Read(/")).cloned().collect();
+        for i in [4, 6] {
+            v[i] = "X".into();
+        }
+        let si = v.iter().position(|x| x == "--settings").unwrap();
+        v[si + 1] = "S".into();
+        v.pop();
+        v.iter().map(|x| x.replace(n, "N")).collect()
+    };
+    let (sa, sd) = (strip(&a, "oc1"), strip(&d, "d1"));
+    assert_eq!(sa.len(), sd.len());
+    for (x, y) in sa.iter().zip(&sd) {
+        assert_eq!(x.replace(wt, "W"), y.replace(l.wt2.to_str().unwrap(), "W"));
+    }
+    // the run dir records the profile and the role; status prints the profile
+    let rd = run_dir(&l, "oc1");
+    assert_eq!(std::fs::read_to_string(rd.join("profile")).unwrap(), "opengo\n");
+    assert_eq!(std::fs::read_to_string(rd.join("role")).unwrap(), "worker\n");
+    assert!(l.run(&["status", "oc1"]).1.contains(" profile=opengo "));
+    // a planner takes the profile's planner level
+    l.stop("oc1");
+    let (ok, out) = l.run(&["spawn", "oc2", wt, ".router/briefs/b.md", "opencode-go/kimi-k3", "--profile", "opengo", "--role", "planner"]);
+    assert!(ok && out.contains(" effort=high "), "{out}");
+    assert_eq!(std::fs::read_to_string(run_dir(&l, "oc2").join("role")).unwrap(), "planner\n");
+}
+
+#[test]
+fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing() {
+    let l = launcher();
+    let f = with_profiles(&l, PROFILES_ROUTER);
+    let wt = l.wt.to_str().unwrap();
+    let mut n = 0;
+    let mut refused = |extra: &[&str], model: &str, why: &str| {
+        n += 1;
+        let name = format!("x{n}");
+        let mut args = vec!["spawn", name.as_str(), wt, ".router/briefs/b.md", model];
+        args.extend(extra);
+        let (ok, out) = l.run(&args);
+        assert!(!ok && out.contains(why), "{args:?}: {out}");
+        assert_eq!(l.starts(&name), 0, "{args:?} started a session");
+    };
+    refused(&["--profile", "nope"], "opus", "no profile nope in .keel/config.toml at HEAD; the list: default opengo");
+    refused(&["--profile", "Bad"], "opus", "profile must be a profile id");
+    refused(&["--profile", "opengo", "--profile", "opengo"], "opencode-go/glm-5.3", "[--profile <id>]");
+    refused(
+        &["--profile", "opengo"],
+        "opus",
+        "model must be one of: opencode-go/glm-5.3 opencode-go/kimi-k3 ([router.profile.opengo] models in .keel/config.toml)",
+    );
+    refused(&["--profile", "opengo"], "opencode-go/glm", "model must be one of:");
+    refused(&[], "opencode-go/glm-5.3", "model must be one of: opus ([router.profile.default] models");
+    refused(
+        &["--profile", "opengo", "--review"],
+        "opencode-go/glm-5.3",
+        "profile opengo does not take the review role; it takes: worker planner ([router.profile.opengo] roles",
+    );
+    refused(
+        &["--profile", "opengo", "--effort", "medium"],
+        "opencode-go/glm-5.3",
+        "effort must be one of: low high ([router.profile.opengo] efforts in .keel/config.toml)",
+    );
+    // the settings file: a symlink, readable by others, missing, not JSON
+    let keep = std::fs::read_to_string(&f).unwrap();
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o640)).unwrap();
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is readable by others (-rw-r-----): chmod 600 it");
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o604)).unwrap();
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is readable by others");
+    std::fs::rename(&f, f.with_extension("real")).unwrap();
+    std::os::unix::fs::symlink(f.with_extension("real"), &f).unwrap();
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "its settings file ~/.claude/oc.settings.json is a symlink");
+    std::fs::remove_file(&f).unwrap();
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "no settings file ~/.claude/oc.settings.json");
+    let write = |body: &str| {
+        std::fs::write(&f, body).unwrap();
+        std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    };
+    write("[1]");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is not a JSON object with an env object");
+    write("{\"env\": 3}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is not a JSON object with an env object");
+    write("{\"env\": {}, \"apiKeyHelper\": \"oc-console key\"}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "names no program by a path under the home");
+    write("{\"env\": {}, \"apiKeyHelper\": \"~/oc\"}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is too wide to deny the worker");
+    write(&keep);
+    // the instruction file must be committed
+    git(&l.main, &["rm", "-q", ".keel/profiles/opengo.md"]);
+    git(&l.main, &["commit", "-qm", "drop"]);
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "its instruction file .keel/profiles/opengo.md is not committed at HEAD");
+}
+
+/// A spawn with no --profile builds the same claude call as before E-WHOST, byte for byte: under the worker
+/// keys, under an explicit `--profile default`, and under a table list whose default carries the same values.
+#[test]
+fn a_spawn_with_no_profile_is_unchanged_byte_for_byte() {
+    let l = launcher();
+    let wt = l.wt.to_str().unwrap();
+    let argv = |name: &str, extra: &[&str]| {
+        let mut args = vec!["spawn", name, wt, ".router/briefs/b.md", "opus"];
+        args.extend(extra);
+        let (ok, out) = l.run(&args);
+        assert!(ok, "{out}");
+        l.stop(name);
+        let mut a = last_bg(&l, name);
+        a.pop();
+        a
+    };
+    for extra in [vec![], vec!["--role", "planner"], vec!["--review"], vec!["--effort", "high"]] {
+        let before = argv("k", &extra);
+        let mut with = extra.clone();
+        with.extend(["--profile", "default"]);
+        assert_eq!(argv("k", &with), before, "{extra:?}");
+    }
+    let keys: Vec<_> = [vec![], vec!["--role", "planner"], vec!["--review"]].into_iter().map(|e| argv("k", &e)).collect();
+    with_profiles(&l, PROFILES_ROUTER);
+    for (e, before) in [vec![], vec!["--role", "planner"], vec!["--review"]].into_iter().zip(keys) {
+        assert_eq!(argv("k", &e), before, "{e:?}");
+    }
+}
+
+/// A malformed profile table refuses the whole policy, as a malformed [router] does; so do the worker keys
+/// beside a table, a default_profile naming no table, and a default_profile with no table.
+#[test]
+fn a_malformed_profile_list_refuses_the_whole_policy() {
+    let l = launcher();
+    let base = PROFILES_ROUTER;
+    for (bad, why) in [
+        (base.replace("models = [\"opus\"]\n", ""), "a table without models"),
+        (base.replace("roles = [\"worker\", \"planner\"]\n", ""), "a table without roles"),
+        (base.replace("instruction = \"The default.\"\n", ""), "a table without an instruction"),
+        (base.replace("efforts = { worker = \"low\", planner = \"high\" }\n", ""), "a table without efforts"),
+        (base.replace("roles = [\"worker\", \"planner\"]", "roles = [\"worker\", \"planner\", \"review\"]"), "a role without its effort"),
+        (base.replace("planner = \"high\" }\nroles = [\"worker\", \"planner\"]", "planner = \"high\" }\nroles = [\"worker\"]"), "an effort without its role"),
+        (base.replace("roles = [\"worker\", \"planner\"]", "roles = [\"worker\", \"boss\"]"), "an unknown role"),
+        (base.replace("roles = [\"worker\", \"planner\"]", "roles = [\"worker\", \"worker\"]"), "a repeated role"),
+        (base.replace("worker = \"low\", planner = \"high\" }", "worker = \"ultra\", planner = \"high\" }"), "an unknown level"),
+        (base.replace("worker = \"low\", planner = \"high\" }", "worker = \"low\", worker = \"high\" }"), "a repeated effort"),
+        (base.replace("worker = \"low\", planner = \"high\" }", "worker = \"low\",planner = \"high\" }"), "an inline table without its space"),
+        (base.replace("~/.claude/oc.settings.json", "/etc/oc.json"), "a settings file outside the home"),
+        (base.replace("~/.claude/oc.settings.json", "~/../x.json"), "a settings path with .."),
+        (base.replace("~/.claude/oc.settings.json", "~/a b.json"), "a settings path with a space"),
+        (base.replace("file:.keel/profiles/opengo.md", "file:docs/x.md"), "an instruction file outside .keel/profiles/"),
+        (base.replace("file:.keel/profiles/opengo.md", "file:.keel/profiles/../x.md"), "an instruction file with .."),
+        (base.replace("instruction = \"The default.\"", "instruction = \"  \""), "an empty instruction"),
+        (base.replace("models = [\"opus\"]", "models = [\"Opus\"]"), "a model with a capital"),
+        (base.replace("models = [\"opus\"]", "models = []"), "no models"),
+        (base.replace("models = [\"opus\"]", "models = [\"opus\"]\nmodels = [\"sonnet\"]"), "repeated models"),
+        (base.replace("models = [\"opus\"]", "models = [\"opus\"]\nhooks = \"x\""), "an unknown key"),
+        (format!("{base}[router.profile.opengo]\nmodels = [\"x\"]\n"), "a repeated table"),
+        (base.replace("[router.profile.opengo]", "[router.profile.Open]"), "a table id with a capital"),
+        (base.replace("[router.profile.opengo]", "[router.profiles.opengo]"), "another router header"),
+        (base.replace("default_profile = \"default\"", "default_profile = \"nope\""), "a default naming no table"),
+        (base.replace("default_profile = \"default\"\n", ""), "no default_profile"),
+        (base.replace("default_profile = \"default\"", "default_profile = \"default\"\nworker_model = \"opus\""), "worker keys beside tables"),
+        (KEYS_ROUTER.replace("[router]\n", "[router]\ndefault_profile = \"default\"\n"), "a default_profile with no table"),
+    ] {
+        l.commit_config(Some(&config_with_router(&bad)));
+        let (ok, out) = l.run(&["spawn", "m", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+        assert!(!ok && out.contains("no worker policy"), "{why}: {out}");
+    }
+    assert_eq!(l.starts("m"), 0);
+}
