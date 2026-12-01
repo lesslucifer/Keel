@@ -4,7 +4,7 @@ title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
   how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
-  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items). What the
+  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items); UC-APP-9 is E-APPTALK.W2's (the owner's messages). What the
   router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
@@ -228,7 +228,10 @@ areas:
           the app quits (A23): Sending, Sent at a time, or Not sent with why and what to do; refused for a router
           started outside the app, it names that router's pid and shows the exact line to type in its terminal,
           built by the host's own checks over the store, with Copy, which has the main part check the answer again and
-          put that line on the clipboard (live.copy). Normal: one press, the folder checked against git
+          put that line on the clipboard (live.copy). An answer of id <command id>-end beside a normal or
+          needs-review action of that id is that command's end ("How did it go?", Done or Failed, typed), drawn right
+          under the command and pressed as any answer (E-APPTALK.W2, A26). A choice holding "Owner (app):" and the
+          item id "message" are refused by item put and by the app's reader alike (A29, A28). Normal: one press, the folder checked against git
           worktree list now, then the app's terminal opens there with the line typed, without Return; the owner reads it
           and presses Return to run it (owner ruling 2026-11-30, option A). Needs review: a macOS dialog first, the
           line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, as a normal
@@ -241,4 +244,33 @@ areas:
           longer shows; a normal command run in a folder git worktree list does not name; a needs-review command run
           before Run; the floor lowering a level; an answer reaching the router while none runs, or one off the item's
           choices; an answer with no state shown, or a line to type that the host would not have written; Projects and
-          Items counting differently; a command running while the store catches up.
+          Items counting differently; a command running while the store catches up; a command's end drawn away from
+          its command; a choice that holds the owner's prefix, or an item named message, drawn.
+      - id: UC-APP-9
+        title: "you tell the router something at any time, and see it arrive and its reply"
+        trigger: >-
+          On Items the owner types a line in "Tell the router" and presses Send or Return (E-APPTALK.W2, backlog A28).
+        expected: >-
+          The text is checked by the answer rule (1-1,000 visible characters, no control or format character; a
+          leading - or the owner's prefix is his own words). The main part keeps it in the project's router folder,
+          <app folder>/router/<key>/messages.jsonl (0600 in the 0700 folder, the last 50, one write at a time, a whole
+          file renamed in), with the next id m<n> (the highest kept number plus one, never reused), before it goes;
+          then sends the host {op: message, id, text}, which checks it again and writes exactly one stream-json line
+          "Owner (app): message <id>: <text>" into claude's input, never cut off by the status poll. Under the box his
+          messages show newest first, five and the rest behind Show older, each with its time and its state:
+          Sending; Sent at a time; Answered at a time once the store holds the router's reply item reply-<id>, that
+          item drawn under the message and not in the list (and Answered kept after the reply comes down); Not sent
+          with why and what to do. Nothing is queued: with no router the message is kept as not sent ("the router is
+          not running: start it on Projects, then send again"); with a router started outside the app, not sent
+          naming its pid, with the exact line to type in its terminal and Copy, which has the main part rebuild that
+          line from the kept message by the host's checks (live.copy-message). The router takes the line as his word,
+          as a typed answer on Ready: work only (UC-ROUTE-11). Tests: app/test/unit/router-host.test.ts (the builder,
+          the store), live-items.test.ts (the pairing, the words); app/test/integration/router-run.serial.ts (the real
+          host and a fake claude: one line, beside status polls, refusals, the kept store read back by a new app, the
+          reply, the outside router and Copy), router-probe.serial.ts, handlers.test.ts, bridge.test.ts; the window's
+          hooks.test.tsx and items.test.tsx (Vitest).
+        failure: >-
+          A message reaching claude as more than one line, as an answer, or without its check; one sent twice or cut
+          off by a status poll; a message queued for a router that is not running; an id given twice; a message lost
+          from the list on a restart; a reply drawn away from its message, or a message shown Answered with no reply;
+          a line on the clipboard the window wrote.
