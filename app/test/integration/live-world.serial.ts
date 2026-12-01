@@ -30,7 +30,8 @@ const PROJECT = 'p0live0001';
 const STARTED = 'Tue Nov  3 12:00:00 2026';
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-async function until(what: string, ok: () => boolean | Promise<boolean>, ms = 15_000): Promise<void> {
+// Waits are on conditions; 30 s only catches a hang under a loaded keel check (E-APPLIVE close).
+async function until(what: string, ok: () => boolean | Promise<boolean>, ms = 30_000): Promise<void> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     if (await ok()) return;
@@ -54,7 +55,8 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
     env: () => ({ PATH: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.root, LANG: 'C', ...w.fakeEnv }),
     hostCommand: [process.execPath, HOST],
     confirm: async (m, d) => (confirms.push([m, d]), true),
-    listen: 'tcp', startOf, ps, cwdOf: () => w.project, stopWaitMs: 400, killWaitMs: 300,
+    // Step 13 asserts exit 0: claude must end by its input closing, so TERM waits 10 s, not a loaded machine's 0.4 s.
+    listen: 'tcp', startOf, ps, cwdOf: () => w.project, stopWaitMs: 10_000, killWaitMs: 300,
   };
   const router = new RouterApp(parts);
   const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };

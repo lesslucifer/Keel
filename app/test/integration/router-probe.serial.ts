@@ -11,6 +11,17 @@ import { mk, realGit, sh } from '../support/fs.ts';
 import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject } from '../support/router.ts';
 
 const PROBE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'probe', 'router-probe.ts');
+// Waits are on conditions; 30 s only catches a hang. A loaded keel check (the rust stage beside it) made a fake
+// claude's boot take seconds, past the old 2 and 5 s loops and the probe's 10 s timeouts (E-APPLIVE close).
+const HANG_MS = 30_000;
+async function until(what: string, ok: () => boolean): Promise<void> {
+  const deadline = Date.now() + HANG_MS;
+  while (Date.now() < deadline) {
+    if (ok()) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.fail(`timed out waiting for ${what}`);
+}
 
 test('the probe helper records each step, and its say reaches claude as one user line', async (t) => {
   const checkout = routerProject(t, 'probe');
@@ -22,7 +33,7 @@ test('the probe helper records each step, and its say reaches claude as one user
   const env = { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: root, LANG: 'C', FAKE_CLAUDE_RECORD: record, KEEL_PROBE_PS: 'refused' };
   const probe = (step: string, ...args: string[]): { code: number; out: string } => {
     try {
-      return { code: 0, out: execFileSync(process.execPath, [PROBE, ...args, '--checkout', checkout, '--app-dir', appDir, '--step', step, '--tcp'], { encoding: 'utf8', env, timeout: 30_000 }) };
+      return { code: 0, out: execFileSync(process.execPath, [PROBE, ...args, '--checkout', checkout, '--app-dir', appDir, '--step', step, '--tcp'], { encoding: 'utf8', env, timeout: HANG_MS + 15_000 }) };
     } catch (e) {
       const err = e as { status: number; stdout: string };
       return { code: err.status, out: err.stdout };
@@ -30,12 +41,12 @@ test('the probe helper records each step, and its say reaches claude as one user
   };
   t.after(() => probe('cleanup', 'stop'));
   assert.equal(probe('P1', 'start', '--claude', claude, '--name', 'probe-router').code, 0);
-  for (let i = 0; i < 200 && fakeRecord(record).length === 0; i++) await new Promise((r) => setTimeout(r, 25));
+  await until('the fake\'s record', () => fakeRecord(record).length > 0);
   const argv = (fakeRecord(record)[0] as { argv: string[] }).argv;
   assert.deepEqual(argv.slice(-2), ['-n', 'probe-router']);
-  assert.equal(probe('P2', 'say', 'Run the plan: PUT probe-1', '--wait-item', 'probe-1', '--timeout', '10').code, 0);
+  assert.equal(probe('P2', 'say', 'Run the plan: PUT probe-1', '--wait-item', 'probe-1', '--timeout', '30').code, 0);
   assert.equal(probe('P3', 'say', 'nothing', '--wait-item', 'probe-9', '--timeout', '1').code, 1, 'an item that never lands fails at the timeout');
-  assert.equal(probe('P6', 'say', 'DENY', '--expect-deny', '--timeout', '10').code, 0);
+  assert.equal(probe('P6', 'say', 'DENY', '--expect-deny', '--timeout', '30').code, 0);
   const none = probe('P6', 'say', 'nothing', '--expect-deny', '--timeout', '1');
   assert.equal(none.code, 1, 'no new denial');
   assert.match(none.out, /"denied":false,"denial":null/, 'an earlier denial is not shown as this one');
@@ -51,7 +62,7 @@ test('the probe helper records each step, and its say reaches claude as one user
   // An outside router: found, then stopped after y on the terminal.
   const outside = spawn(claude, [], { cwd: checkout, env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'ignore', 'ignore'] });
   t.after(() => outside.kill('SIGKILL'));
-  for (let i = 0; i < 100 && !pidAlive(outside.pid as number); i++) await new Promise((r) => setTimeout(r, 20));
+  await until('the outside fake', () => pidAlive(outside.pid as number));
   // Async, so this process reaps the fake it started once the probe ends it.
   const yes = await new Promise<string>((resolve) => {
     const c = spawn(process.execPath, [PROBE, 'stop-outside', String(outside.pid), '--checkout', checkout, '--app-dir', appDir, '--step', 'P8'], { env, stdio: ['pipe', 'pipe', 'inherit'] });

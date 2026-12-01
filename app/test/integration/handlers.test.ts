@@ -536,7 +536,9 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
       details.push(detail);
       return yes;
     },
-    listen: 'tcp', startOf, ps: outside, cwdOf: () => project, stopWaitMs: 400, killWaitMs: 300,
+    // The test asserts exit 0 after Stop: claude ends by its input closing, so TERM waits 10 s, not 0.4 s, which a
+    // loaded machine can pass before a booted fake exits (E-APPLIVE close).
+    listen: 'tcp', startOf, ps: outside, cwdOf: () => project, stopWaitMs: 10_000, killWaitMs: 300,
   });
   t.after(async () => {
     yes = true;
@@ -546,9 +548,8 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   assert.equal((await status()).state, 'not-running');
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: true } });
   assert.equal((await status()).state, 'running');
-  // The fake booted (its argv note, the first thing it records, written) before Stop: a 400 ms stop wait is shorter
-  // than a node boot on a loaded machine, and a fake still booting when its input closes is ended by TERM, not
-  // exit 0 (W4, 2026-12-01).
+  // The fake booted (its argv note, the first thing it records, written) before Stop: a fake still booting when its
+  // input closes is ended by TERM, not exit 0 (W4, 2026-12-01).
   const booted = (): boolean => fakeRecord(record).some((r) => 'argv' in r);
   for (const deadline = Date.now() + 15_000; Date.now() < deadline && !booted(); ) await new Promise((r) => setTimeout(r, 20));
   assert.ok(booted(), 'the fake booted within 15 s');
@@ -576,6 +577,6 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   await ended;
   assert.deepEqual(asked, ['Stop the router?', 'Stop the router?', 'Stop the router started outside the app?', 'Stop the router started outside the app?']);
   // Review round 1 (app.ts:98): the confirms state the waits the host and the outside Stop use, here the test's.
-  assert.match(details[0] as string, /ended after 0\.4 s if it has not stopped, and killed 0\.3 s later/);
+  assert.match(details[0] as string, /ended after 10 s if it has not stopped, and killed 0\.3 s later/);
   assert.match(details[2] as string, /killed 0\.3 s later if it is still running/);
 });

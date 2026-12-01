@@ -18,10 +18,13 @@ import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, r
 const HOST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts');
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-async function until(what: string, ok: () => boolean, ms = 8000): Promise<void> {
+// Every wait here is on a condition; the bound only catches a hang. 30 s, not 8: the rust stage and other
+// serial files load the machine in keel check, and a fake claude's node boot alone took seconds then (E-APPLIVE close).
+const HANG_MS = 30_000;
+async function until(what: string, ok: () => boolean | Promise<boolean>, ms = HANG_MS): Promise<void> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
-    if (ok()) return;
+    if (await ok()) return;
     await wait(25);
   }
   assert.fail(`timed out waiting for ${what}`);
@@ -112,7 +115,7 @@ test('start: the fixed args, the main checkout and the marker; the run file; hos
   assert.ok(s1.state === 'running' && again.state === 'running');
   assert.equal(again.reply.pid, run.pid);
   assert.equal(again.reply.session, s1.reply.session);
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
 
 test('a second start is refused while one lives (3), and taken when the run file is stale', async (t) => {
@@ -121,7 +124,7 @@ test('a second start is refused while one lives (3), and taken when the run file
   assert.equal(a.ok, true);
   const b = await startRouter(w.opts());
   assert.deepEqual(b, { ok: false, why: 'a router is already running for this project' });
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
   // A stale run file: a dead pid, then a live pid of another start time (this test's own pid).
   const files = routerFiles(w.folder);
   const stale = { pid: 999_999, started: 'Mon Jan  1 00:00:00 2024', claudePid: 1, claudeStarted: '', session: null, checkout: w.checkout, claudePath: w.claude, endpoint: { port: 1 }, at: '' };
@@ -131,7 +134,7 @@ test('a second start is refused while one lives (3), and taken when the run file
   assert.notEqual((await routerStatus(w.folder, startOf)).state, 'running');
   const c = await startRouter(w.opts());
   assert.equal(c.ok, true, c.ok ? '' : c.why);
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
 
 test('an answer reaches claude as exactly one stream-json user line, and the fake\'s item put lands (4)', async (t) => {
@@ -148,7 +151,7 @@ test('an answer reaches claude as exactly one stream-json user line, and the fak
   assert.deepEqual(r, { ok: true });
   await until('the item put by the fake', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'probe-2'));
   assert.deepEqual(lines(), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): probe-1 answer: go on: PUT probe-2' } })]);
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
 
 /** Put item `id` (an answer action) as the router would. */
@@ -189,17 +192,23 @@ test('a malformed answer, a line over the cap are refused, a second client repla
   const first = net.connect(port, '127.0.0.1');
   const firstClosed = new Promise((r) => first.on('close', r));
   first.on('error', () => {});
+  const firstAnswered = new Promise<string>((r) => first.once('data', (d: Buffer) => r(d.toString())));
   await new Promise((r) => first.on('connect', r));
-  await wait(50);
+  // The host holds the first client once it has answered it; then the second comes.
+  first.write(`${JSON.stringify({ op: 'status' })}\n`);
+  assert.match(await firstAnswered, /"op":"status"/);
   const second = await request(run.endpoint, { op: 'status' });
   assert.equal(second.op, 'status');
   await firstClosed;
   // A line over the cap.
   const big = await request(run.endpoint, { op: 'status', pad: 'x'.repeat(9000) });
   assert.equal(big.op, 'refused');
-  await wait(200);
-  assert.equal(inputs(), before, 'nothing reached claude');
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
+  // A good answer last, as a marker: once it reaches claude, every refused one before it would have too.
+  assert.deepEqual(await answerRouter(w.folder, { item: 'probe-1', action: 'answer', choice: 'yes' }, startOf), { ok: true });
+  await until('the marker answer', () => inputs() > before);
+  const reached = fakeRecord(w.record).filter((r) => 'line' in r).slice(before).map((r) => r.line);
+  assert.deepEqual(reached, [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): probe-1 answer: yes' } })], 'nothing but the marker reached claude');
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
 
 test('claude exits 3: stopped with exit 3, run file cleared, the listener closed (6)', async (t) => {
@@ -207,7 +216,8 @@ test('claude exits 3: stopped with exit 3, run file cleared, the listener closed
   assert.equal((await startRouter(w.opts({ probe: true }))).ok, true);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
-  await request(run.endpoint, { op: 'say', text: 'EXIT 3' });
+  const said = await request(run.endpoint, { op: 'say', text: 'EXIT 3' });
+  assert.equal(said.op, 'status', `the say was refused: ${JSON.stringify(said)}`);
   await until('the exit file', () => readExit(w.folder) !== null);
   await until('the host gone', () => gone(run.pid, run.started));
   assert.equal(readExit(w.folder)?.code, 3);
@@ -221,15 +231,15 @@ test('claude exits 3: stopped with exit 3, run file cleared, the listener closed
 
 test('stop: input closed and claude gone within the wait (7)', async (t) => {
   const w = world(t);
-  assert.equal((await startRouter(w.opts({ stopWaitMs: 5000 }))).ok, true);
+  assert.equal((await startRouter(w.opts({ stopWaitMs: 10_000 }))).ok, true);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
-  const t0 = Date.now();
-  assert.deepEqual(await stopRouter(w.folder, 5000, startOf), { ok: true });
-  assert.ok(Date.now() - t0 < 4000, 'ended by its input closing, before TERM');
+  await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
+  assert.deepEqual(await stopRouter(w.folder, HANG_MS, startOf), { ok: true });
   assert.ok(gone(run.claudePid, run.claudeStarted));
   assert.ok(fakeRecord(w.record).some((r) => r.closed === true));
-  assert.equal(readExit(w.folder)?.code, 0);
+  // Ended by its input closing, before TERM: exit 0 and no signal (a TERM would show as the signal).
+  assert.deepEqual([readExit(w.folder)?.code, readExit(w.folder)?.signal], [0, null]);
 });
 
 test('stop: a stubborn claude ends by TERM, then KILL (7)', async (t) => {
@@ -238,7 +248,7 @@ test('stop: a stubborn claude ends by TERM, then KILL (7)', async (t) => {
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
   await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
-  assert.deepEqual(await stopRouter(w.folder, 5000, startOf), { ok: true });
+  assert.deepEqual(await stopRouter(w.folder, HANG_MS, startOf), { ok: true });
   assert.ok(fakeRecord(w.record).some((r) => r.term === true), 'TERM came first');
   assert.equal(readExit(w.folder)?.signal, 'SIGKILL');
 });
@@ -249,13 +259,17 @@ test('out.jsonl is kept under its cap by one rotation (8)', async (t) => {
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
   const files = routerFiles(w.folder);
-  for (let i = 0; i < 3; i++) await request(run.endpoint, { op: 'say', text: 'SPAM 15000' });
+  for (let i = 1; i <= 3; i++) {
+    const said = await request(run.endpoint, { op: 'say', text: 'SPAM 15000' });
+    assert.equal(said.op, 'status', `say ${i} of 3 was refused: ${JSON.stringify(said)}`);
+  }
   await until('a rotation', () => existsSync(files.outOld));
-  await wait(200);
+  await until('the fake took all three', () => fakeRecord(w.record).filter((r) => typeof r.line === 'string' && r.line.includes('SPAM 15000')).length === 3);
+  // Stopped, the host has written all of claude's output: each file is under its cap, after one rotation.
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
   assert.ok(statSync(files.out).size <= 20_000);
   assert.ok(statSync(files.outOld).size <= 20_000);
   assert.deepEqual(readdirSync(w.folder).filter((f) => f.startsWith('out')).sort(), ['out.1.jsonl', 'out.jsonl']);
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
   assert.ok(readFileSync(files.out, 'utf8').length > 0);
 });
 
@@ -273,8 +287,8 @@ test('an outside router is found by ps and lsof and stopped only through the con
   // The ps listing as ps would print it for the processes this test knows (ps is refused here); lsof is real.
   const ps = (): string => [run.claudePid, outside.pid as number, process.pid]
     .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude /x/fake-claude.ts`).join('\n');
-  await wait(300);
-  const found = await findOutside(w.checkout, [run.claudePid], ps);
+  let found: Awaited<ReturnType<typeof findOutside>> = [];
+  await until('the outside router found', async () => (found = await findOutside(w.checkout, [run.claudePid], ps)).length > 0);
   assert.deepEqual(found.map((f) => f.pid), [outside.pid]);
   const f = found[0];
   assert.ok(f);
@@ -282,5 +296,5 @@ test('an outside router is found by ps and lsof and stopped only through the con
   assert.notEqual(startOf(f.pid), null, 'still running without the confirm');
   assert.deepEqual(await stopOutside(f.pid, f.started, async () => true, 300, outsideStart), { ok: true });
   assert.deepEqual(await findOutside(w.checkout, [run.claudePid], ps), []);
-  assert.equal((await stopRouter(w.folder, 5000, startOf)).ok, true);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
