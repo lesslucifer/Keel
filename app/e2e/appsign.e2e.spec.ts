@@ -8,7 +8,7 @@
 // and Code changes; Commit… of a staged rule file with a typed message; Sign off… landing the sign-off (the
 // path the owner saw do nothing at W4's live check); Merge…; Sign off the epic…, Merge into main…, Push…;
 // a second launch said in the window; the build in the footer. Each item leaves on its own source.
-// Run by hand: cd app && pnpm e2e (never in keel check, DEC-73); test/integration/sign-world.test.ts walks
+// Run by hand: cd app && pnpm e2e (never in keel check, DEC-73); test/integration/sign-world.serial.ts walks
 // the same world through the main part in keel check.
 
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
