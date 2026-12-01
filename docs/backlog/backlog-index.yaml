@@ -34,8 +34,8 @@ files:
       small follow-ups (A10). From the E-APPLIST close: the app's open ends (A11). From the E-WSANDBOX close: five
       node tests' timeouts on this Mac (A12, fixed by 9ecb9d35). A4 done by E-APPSIGN; from its close: the app connected
       to the router and the workers (A13, a proposed epic), the w<n> result rule (A14), the unreviewed waiver (A15); from E-APPLIVE.W2: the stale start lock (A16); A13 done
-      by E-APPLIVE, and from its close: the live run (A17), what its ruling deferred (A18).
-    next-free: A19
+      by E-APPLIVE, and from its close: the live run (A17), what its ruling deferred (A18), its rule-bearing nits (A19).
+    next-free: A20
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -60,7 +60,7 @@ order:
   - rank: none
     epic: E-APPLIVE · the app runs the router, and you work only in the app
     status: "closed 2026-12-01: four parts W1 - W4; the router publishes generic items, the app starts it through a detached host, finds it again and stops it, and draws its items with actions by level (DEC-89, DEC-86 amended); the epic test run by the owner; the live run follows the merge (A17)"
-    rows: "local-app A13 and L1 done; A16 - A18, e-seed-v2 B52 and e-router-v2 R75 added"
+    rows: "local-app A13 and L1 done; A16 - A19, e-seed-v2 B52 and e-router-v2 R75 added"
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN; E-APPLIVE's generic items may carry part of it

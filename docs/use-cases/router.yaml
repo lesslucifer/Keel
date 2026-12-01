@@ -381,10 +381,19 @@ areas:
           kinds, normal only for a command it would run unasked, needs review whenever in doubt. An item's folders
           and parents are real ones from git and the store, never a doc's example values. At every start it runs
           start, then the catch-up (each item reviewed against git, the worktrees, the inbox and the live sessions;
-          re-put or del; sync end). A call the guard or a permission refuses becomes a needs-review item holding the
-          exact command, its folder and why. Tests: tests/suite/router/rule_text.rs (the App mode section and its
+          re-put or del; sync end). Its first turn starts on the app's start signal, the host's first user line
+          ("App: the router has started. ..."): the app's, never the owner's word, as it has no "Owner (app):" prefix.
+          Whenever nothing else in the store waits on the owner it keeps one Ready for work item (a typed answer,
+          choice "Nothing now"); his typed answer there starts work only, never a sign-off, merge, rule commit or push,
+          each of which still needs its own item and his answer; "Nothing now" does nothing; Ready comes down when it
+          takes the work or as soon as another item needs him. The merges and pushes it runs itself after his sign-off
+          need no item; only one left to him (an epic into main without a key-backed sign-off, then its push) is one.
+          A call the guard or a permission refuses becomes a needs-review item holding the exact command, its folder
+          and why. Tests: tests/suite/router/rule_text.rs (the App mode section and its
           copies), tests/suite/router_items.rs (each recipe's example item put by the real script), guard.rs (the
           app-mode denials and the settings' write grant).
         failure: >-
-          An owner need sent anywhere but an item; a peer's message taken as his word; an action without a level; an
-          item naming a folder or parent that does not exist; a refused call dropped instead of raised.
+          An owner need sent anywhere but an item; a peer's message or the start signal taken as his word; an action
+          without a level; an item naming a folder or parent that does not exist; a refused call dropped instead of
+          raised; Ready standing beside another item that waits on him, or its answer taken as a sign-off, merge, rule
+          commit or push.

@@ -4,7 +4,7 @@ title: "Backlog: the local app"
 letters: [A, L]
 about: >-
   Going back to before GitHub's flow, then building the desktop app in place of it: five epics in order (A1 - A5),
-  then later needs and one re-pointed idea (L1 - L9); from the E-APPSIGN close, A13 - A15; from E-APPLIVE, A16 - A18. E-LOCALTOOL closed on 2026-11-19 with a design and no code:
+  then later needs and one re-pointed idea (L1 - L9); from the E-APPSIGN close, A13 - A15; from E-APPLIVE, A16 - A19. E-LOCALTOOL closed on 2026-11-19 with a design and no code:
   docs/local-app.html is the app as designed, and DEC-70 records why. Each epic waits only on the ones before it and is
   useful on its own. Its parts and K-numbers (the keel or router changes the app needs) are in docs/local-app.html,
   under "The build order"; the needs n1 - n10 are listed there too. Distilled from E-LOCALTOOL (W5 result, P4 to P6,
@@ -278,6 +278,27 @@ open:
       already draws; Reconnect to an outside router only if Claude Code gives an outside program a way into its input.
     source: "E-APPLIVE plan (non-goals, open question 4) and its close."
     taken-by: "no epic yet: the owner orders it; the fleet part is A5"
+
+  - id: A19
+    title: "E-APPLIVE's rule-bearing nits: the stated bounds, the posture lists, the floor's shells"
+    status: "open: the epic review's and the close's nits on rule-bearing files, for one owner's rule commit"
+    problem: >-
+      Four small gaps in rule-bearing files, none wrong for the owner today. (1) docs/app-contract.html (the
+      where-router-runs paragraph and the router host's "Its writes" row) and the comment at scripts/router-app.sh:31
+      give a worker's sandbox as why a worker cannot use the router's allow and Edit lines; the real bounds are the
+      lines' leading-/ anchor (the project root of the session's own checkout) and the worker file guard. (2) The
+      contract's environment row says Electron's variables are left out, but not that NODE_OPTIONS and npm_* are too
+      (routerEnv, app/src/main/router/args.ts). (3) keel-router SKILL.md's posture lists (the shapes the guard admits;
+      what the router may Write) and .claude/agents/router.md's do not name item put|del, sync begin|end or the item
+      draft's Write. (4) The app's floor (app/src/main/live/floor.ts) raises sh -c and bash -c but not a pipe into a
+      shell (| sh, | bash) or zsh -c.
+    proposal: >-
+      One rule commit: the true bounds on the contract page and in the script's comment; NODE_OPTIONS and npm_* on
+      the contract's environment row; the posture lists in keel-router (both copies) and the router agent name the
+      item and sync words and the draft path; the floor raises any shell as a program fed by a pipe or given -c
+      (sh, bash, zsh, dash, ksh), with unit cases, and the contract page's floor list follows.
+    source: "The E-APPLIVE epic review (independent) and its close."
+    taken-by: "the next WU that edits the router host or the floor, or one small rule WU"
 
   - id: L2
     title: "Alerts when you are away"

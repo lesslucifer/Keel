@@ -150,6 +150,7 @@ use-cases:
     file: app.yaml
   - id: UC-APP-7
     title: "you start the project's router from the app, find it again after a quit, and stop it"
+    file: app.yaml
   - id: UC-APP-8
     title: "the router's items on one screen, each button by its care level"
     file: app.yaml
