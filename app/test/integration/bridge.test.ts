@@ -101,11 +101,13 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['live.act', { item: 'e-applive-w1', action: 'answer', choice: 'a\u17b4b' }],
   ['live.act', { item: 'e-applive-w1', action: 'answer', text: '- no, run W2 first' }],
   ['live.act', { item: 'e-applive-w1', action: 'answer', text: 'x'.repeat(1000) }],
+  ['live.copy', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
+  ['live.copy', { item: 'e-applive-w1', action: 'answer', text: 'Change the second point' }],
   ['live.link', { item: 'e-applive', index: '0' }],
   ['live.link', { item: 'e-applive', index: '7' }],
 ];
 
-test('the wire contract is locked: two channels, thirty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-two request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -135,6 +137,7 @@ test('the wire contract is locked: two channels, thirty-one request names with t
       'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
       'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
       'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
+      'live.copy': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
       'live.link': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'waiting.get': {},
       'router.status': { project: 'project-id ^p[0-9a-f]{8}$' },
@@ -209,6 +212,8 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: 'x'.repeat(1001) } }, 'bad-slot:text'],
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: undefined } }, 'bad-slot:text'],
+    [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', line: 'Owner (app): x' } }, 'bad-args'],
+    [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '8' } }, 'bad-slot:index'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '0', url: 'https://x' } }, 'bad-args'],
   ];
