@@ -237,7 +237,7 @@ open:
 
   - id: A16
     title: "A stale start lock when a dead holder meets two concurrent starts"
-    status: "open: E-APPLIVE.W2's fix-PASS"
+    status: "open: E-APPLIVE.W2's fix-PASS; the E-APPLIVE epic review judged it safe for main (one Keel at a time); the close's review fixes to host.ts and run-file.ts (6424e2e8, fbb59fff, 80f2f4e4, f02c0678) were not a WU and left it as it is"
     problem: >-
       The router's start lock (app/src/main/router/run-file.ts takeLock) is taken over from a dead holder. When two
       starts meet one dead holder at once, both can see it dead and the later takeover can remove the earlier one's
@@ -258,7 +258,9 @@ open:
       (router-host.cjs built by forge), the router guard reading KEEL_ROUTER_MODE under the real hook, the real ps
       and socket, no Telegram message, and the router's recipes and Ready item on a real day.
     proposal: >-
-      The E-APPLIVE.W4 plan's live run: on the packaged app, Start router; on Ready type "start backlog A8 as a
+      First, the packaged host (the owner's ruling of 2026-12-01, DEC-89): pnpm make with the pinned Node at
+      /usr/local/bin/node, launch the packaged Keel on a temp app folder, Start router, and see Running (the commands
+      are in the E-APPLIVE epic result). Then the E-APPLIVE.W4 plan's live run: on the packaged app, Start router; on Ready type "start backlog A8 as a
       one-part epic"; approve the plan, quit and reopen the app once, sign off and merge from the router's items, never
       opening the router's terminal or Telegram. Record each owner act and where it was done; file each gap with its
       step.
