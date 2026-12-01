@@ -45,6 +45,7 @@
   <li>A Stop in the first 30 seconds is never shown as "Could not start".</li>
   <li>The stray line came from a test, not the guard script. Only the test changed.</li>
   <li>Two of your end-to-end checks expected the old refusal words. Their words are updated, not run.</li>
+  <li>The review found one race in the new 10-second watch: a late check could close a folder just opened. Fixed, with a test that failed before.</li>
 </ul>
 
 <h2 id="left">What is left, and who takes it</h2>
@@ -53,6 +54,7 @@
   <li>You: the short command that records what Claude prints in a new folder. Its words become a test in this part, or in the second part if this one has merged.</li>
   <li>You: the app's end-to-end test, at the epic's end.</li>
   <li>The epic close: the app guide's Router card and the backlog rows.</li>
+  <li>The second part: a router's answer choice that could hold your line's prefix (backlog A29).</li>
 </ul>
 <p>For agents: everything else is in the data file.</p>
 

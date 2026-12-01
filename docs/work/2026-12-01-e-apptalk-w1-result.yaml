@@ -46,6 +46,14 @@ evidence:
       - "app/test-window/integration/items.test.tsx: A22 the outside line, the lost line, the early stop; A23 Sending then Sent, the outside refusal with its line and Copy, any other refusal"
       - "app/test-window/integration/projects.test.tsx: A21 the count from live.waiting; A24 the card's problem words"
       - "tests/suite/router/file_guard.rs: R75 stderr captured and asserted"
+  review-round-1-fix: >-
+    The review (cr FAIL on 845e22f0, one important): a rearm's arm ran outside the read's serialization, so one whose
+    targets answered late could close a folder a newer read had armed. Fixed at the root: the watcher's arms run one
+    at a time (app/src/main/watcher/watch.ts arm), each reading the targets when its turn comes; a unit test in
+    app/test/unit/watch.test.ts failed without the fix and passes with it. The router's doc read: the contract page
+    gains A25, ", and N more", the start lock's residual, the "wrote nothing" words, the running-with-a-problem line,
+    Outside before Could not start, the marks' lifetime, A21 and live.copy (staged for the owner); the choice that can
+    hold the owner's prefix is backlog A29.
   checks: "keel check green (rust 627 passed, no 'jq:' line in its output; app 624 and 17 passed); pnpm --dir app typecheck, lint, test:window (261 passed) green; keel verify-doc green."
   not-run: "The app's Playwright e2e (the owner's command, option B); the owner's probe with the real claude; the packaged app."
 distillation: >-
@@ -56,6 +64,7 @@ follow-ups:
   - "Run the app's e2e, including the two specs whose refusal words changed (items.e2e.spec.ts, applive.e2e.spec.ts): the owner, at the epic's end (E-APPTALK e2e-plan)."
   - "docs/local-app.html's Router card list gains the problem states: the E-APPTALK epic close (distillation plan)."
   - "Close backlog rows A16, A21, A22, A23, A24, A25, A27 and R75: the E-APPTALK epic close (distillation plan)."
+  - "A router-written choice holding the owner's prefix (backlog A29): E-APPTALK.W2, which edits scripts/router-app.sh and has a rule commit."
 details:
   plan: "docs/work/2026-12-01-e-apptalk-w1-plan.yaml, approved by the owner at afba84a9 with its recommended answers"
   e2e-command: "cd app && pnpm e2e (the owner's, in his own box; builds the bundles, then playwright test)"
