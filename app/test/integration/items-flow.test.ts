@@ -11,6 +11,7 @@ import { ViewReader } from '../../src/main/reader/view.ts';
 import type { Item, View } from '../../src/shared/contract.ts';
 import { realGit, sh, tempDir, snapshot } from '../support/fs.ts';
 import { routerProject, routerApp } from '../support/router.ts';
+import { noRouter } from '../support/router.ts';
 
 const GIT = realGit();
 const PAGE = 'app://keel/index.html';
@@ -50,6 +51,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const ask = dispatcher(
     () => ({ contentsId: 1, pages: [PAGE] }),
     makeHandlers({
+      router: noRouter,
       appDir: path.join(tempDir(t, 'items-flow-app'), 'Keel'),
       version: '0.1.0',
       build: 'main @ 0123abcd',
@@ -72,6 +74,8 @@ function world(t: { after: (fn: () => void) => void }) {
       terminalProject: async () => ({ done: false, why: 'not opened here' }),
       handoff: async () => ({ done: false, why: 'not opened here' }),
       link: async () => ({ done: false, why: 'not opened here' }),
+      liveAct: async () => ({ done: false, why: 'not here' }),
+      liveLink: async () => ({ done: false, why: 'not here' }),
     }),
   );
   /** Read the project again, then the list as waiting.get answers it. */

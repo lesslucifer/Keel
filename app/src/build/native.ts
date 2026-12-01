@@ -10,8 +10,11 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-/** The packager's asar option: node-pty's files stay unpacked beside app.asar. */
-export const ASAR_UNPACK = '**/node_modules/node-pty/**';
+/**
+ * The packager's asar option: node-pty's files, and the router host's bundle (B1: the Node Keel ships runs it,
+ * and a plain Node cannot read inside an asar), stay unpacked beside app.asar.
+ */
+export const ASAR_UNPACK = '{**/node_modules/node-pty/**,**/.vite/build/router-host.cjs}';
 
 /** The macOS prebuilds packaged: both Mac architectures, never Windows'. */
 export const PREBUILDS: readonly string[] = Object.freeze(['darwin-arm64', 'darwin-x64']);

@@ -10,7 +10,7 @@ import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import type { Change, CheckVerdict, GitFacts, Item, Unit, UnitAnswer, UnitCheck, UnitCommit, UnitFile, UnitGate, UnitRound } from '../../shared/contract.ts';
-import { epicOfUnit, isUnitBranch } from '../../shared/names.ts';
+import { epicOfBranch, epicOfUnit, isUnitBranch, wuOfBranch } from '../../shared/names.ts';
 import { ProjectRunner, runChecks, type Captured, type RunOptions } from '../commands.ts';
 import { fileUrlInside } from '../open/docs.ts';
 import { renderPage } from './page.ts';
@@ -205,10 +205,34 @@ async function prune(dir: string, keep: string): Promise<void> {
   for (const { n } of timed.slice(KEPT_PAGES - 1)) await rm(path.join(dir, n), { force: true });
 }
 
+/**
+ * E-APPLIVE.W3, a diff link on a router item: `branch` against `base` (the launcher's grammar, shared/live.ts
+ * linkTarget), both read from git's facts as they stand; or why not. The page is named by the branch's id.
+ */
+export function branchRange(branch: string, base: string, facts: GitFacts | null): Range | string {
+  if (facts === null) return 'git was not read';
+  const b = facts.branches.find((x) => x.name === branch);
+  if (b === undefined) return `${branch} is not a branch here`;
+  const t = facts.branches.find((x) => x.name === base);
+  if (t === undefined) return `its base ${base} is not a branch here`;
+  return { wu: wuOfBranch(branch) ?? epicOfBranch(branch) ?? branch, branch, tip: b.tip, target: base, targetTip: t.tip };
+}
+
 /** unit.changes: the unit's diff as a page in the app's folder (changes/<project>/<tip>.html), opened in the browser. */
 export async function writeChanges(item: Item, facts: GitFacts | null, parts: UnitParts): Promise<Change> {
   const r = rangeOf(item, facts);
   if (typeof r === 'string') return notDone(r);
+  return writeRange(r, parts);
+}
+
+/** E-APPLIVE.W3: a diff link's page, as Code changes writes a unit's: `branch` against `base`. */
+export async function writeBranchChanges(branch: string, base: string, facts: GitFacts | null, parts: UnitParts): Promise<Change> {
+  const r = branchRange(branch, base, facts);
+  if (typeof r === 'string') return notDone(r);
+  return writeRange(r, parts);
+}
+
+async function writeRange(r: Range, parts: UnitParts): Promise<Change> {
   const runner = parts.runner ?? new ProjectRunner(parts.project.path, parts.runOptions);
   let base: string;
   let files: UnitFile[];

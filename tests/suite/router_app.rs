@@ -338,7 +338,8 @@ fn start_wipes_both_files_and_begins_a_new_run() {
     assert!(is_at(&state["at"]), "{state}");
     let raw_state = std::fs::read_to_string(a.state_path()).unwrap();
     assert!(raw_state.starts_with(&format!(r#"{{"run":"{run}","n":1,"at":""#)), "start's state keys are not run, n, at first: {raw_state}");
-    assert_eq!(state.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "values", "alerts"]);
+    // E-APPLIVE.W1: the items the router published, and the catching-up mark every start sets
+    assert_eq!(state.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "values", "alerts", "items", "sync"]);
     // at is local time: its offset is this machine's
     let z = common::cmd("date").arg("+%z").output().unwrap();
     let z = String::from_utf8(z.stdout).unwrap();
@@ -447,7 +448,8 @@ fn a_stage_line_is_the_contract_the_app_reads() {
         )
     );
     let state = a.state();
-    assert_eq!(state.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "values", "alerts"]);
+    // E-APPLIVE.W1: the items the router published, and the catching-up mark every start sets
+    assert_eq!(state.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "values", "alerts", "items", "sync"]);
     let raw_state = std::fs::read_to_string(a.state_path()).unwrap();
     assert!(raw_state.starts_with(&format!(r#"{{"run":"{run}","n":5,"at":""#)), "the state's keys are not run, n, at first: {raw_state}");
 }

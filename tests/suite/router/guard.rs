@@ -94,7 +94,8 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
     // worker-only, and these shapes stay refused whether or not settings lists them.
     let mut worker_only: Vec<String> =
         ["cargo test", "cargo build", "keel notes write test", "keel preflight wu HEAD", "keel check"].map(String::from).to_vec();
-    for a in settings()["permissions"]["allow"].as_array().unwrap() {
+    // The Edit lines (the router's Write targets) are held by settings_allow_exactly_the_guards_write_targets.
+    for a in settings()["permissions"]["allow"].as_array().unwrap().iter().filter(|a| a.as_str().unwrap().starts_with("Bash(")) {
         let a = a.as_str().unwrap().strip_prefix("Bash(").unwrap().strip_suffix(')').unwrap();
         let cmd = match a.strip_suffix(" *") {
             Some(p) if p.ends_with(" stop") || p.ends_with(" resume") || p.ends_with(" status") || p.ends_with(" watchdog start") => format!("{p} n"),
@@ -107,6 +108,8 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
             Some(p) if p.ends_with("router-app.sh start") => format!("{p} keel-1c"),
             Some(p) if p.ends_with("router-app.sh stage") => format!("{p} E-APPLIST.W1 plan-to-read 1a2b3c4"),
             Some(p) if p.ends_with("router-app.sh del") => format!("{p} question/q1"),
+            // E-APPLIVE.W1: an item's draft published or taken down, the catching-up mark
+            Some(p) if p.ends_with("router-app.sh item put") || p.ends_with("router-app.sh item del") => format!("{p} a-1"),
             // E-ROUTERMERGE: merge, sync and push after the owner's sign-off
             Some(p) if p.ends_with("router-worker.sh merge") => format!("{p} wu/E-X/w1-a 0123456789abcdef0123456789abcdef01234567"),
             Some(p) if p.ends_with("router-worker.sh sync") => format!("{p} epic/E-X"),
@@ -389,6 +392,89 @@ fn router_guard_admits_the_update_log_in_plain_words_only() {
             .contains("router-app.sh start <name>|stage <wu> <stage> [<tip>]|del question/<id>|del wu/<wu>/stage"),
         "the deny message does not name the update log's shapes"
     );
+    assert!(
+        bash("scripts/router-app.sh item get a").unwrap().contains("|item put|del <id>|sync begin|end (the update log)"),
+        "the deny message does not name the item and sync shapes"
+    );
+}
+
+/// E-APPLIVE.W1 review L3: the guard admits the draft at <cwd>/.router/app/items/, and the script reads
+/// <main checkout>/.router/app/items/: the two meet because the router runs in the main checkout
+/// (project-router's "Router checkout" row), which the script finds from git.
+#[test]
+fn the_guards_draft_path_is_the_folder_the_script_reads_from_the_main_checkout() {
+    let script = std::fs::read_to_string(root().join("scripts/router-app.sh")).unwrap();
+    for line in ["ROOT=$(dirname \"$common\")", "APP=$ROOT/.router/app", "ITEMS=$APP/items", "DRAFT=$ITEMS/$id.json"] {
+        assert!(script.lines().any(|l| l.trim() == line), "router-app.sh no longer has {line:?}");
+    }
+    assert_eq!(guard("router", "Write", serde_json::json!({"file_path": "/r/.router/app/items/a.json"})), None);
+    let rules = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
+    assert!(
+        rules.contains("The router itself runs as the owner's interactive session in the main checkout"),
+        "project-router no longer puts the router in the main checkout"
+    );
+}
+
+/// E-APPLIVE.W1: the router publishes an item in plain words - item put|del <id> and sync begin|end -
+/// and writes its draft only at <checkout>/.router/app/items/<id>.json; every near miss is denied.
+#[test]
+fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
+    for ok in [
+        "scripts/router-app.sh item put a",
+        "scripts/router-app.sh item put e-applive-w1-plan",
+        "scripts/router-app.sh item del q-1",
+        "scripts/router-app.sh sync begin",
+        "scripts/router-app.sh sync end",
+    ] {
+        assert_eq!(bash(ok), None, "guard denied {ok:?}");
+    }
+    for denied in [
+        "scripts/router-app.sh item",
+        "scripts/router-app.sh item put",
+        "scripts/router-app.sh item put a b",
+        "scripts/router-app.sh item get a",
+        "scripts/router-app.sh item put A",
+        "scripts/router-app.sh item put -a",
+        "scripts/router-app.sh item put a.json",
+        "scripts/router-app.sh item put ../a",
+        "scripts/router-app.sh item put 'a'",
+        "scripts/router-app.sh item put a; id",
+        "scripts/router-app.sh item put a > x",
+        "scripts/router-app.sh item put $X",
+        "scripts/router-app.sh sync",
+        "scripts/router-app.sh sync start",
+        "scripts/router-app.sh sync end now",
+        "scripts/router-app.sh sync END",
+        &format!("scripts/router-app.sh item put {}", "a".repeat(42)),
+    ] {
+        assert!(bash(denied).is_some(), "guard allowed {denied:?}");
+    }
+    let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": p }));
+    for ok in ["/r/.router/app/items/a.json", "/r/.router/app/items/e-applive-w1-plan.json", &format!("/r/.router/app/items/{}.json", "a".repeat(41))] {
+        assert_eq!(write(ok), None, "the guard refuses the draft {ok}");
+    }
+    for p in [
+        "/r/.router/app/state.json",
+        "/r/.router/app/log.jsonl",
+        "/r/.router/app/items/.x.json",
+        "/r/.router/app/items/A.json",
+        "/r/.router/app/items/-a.json",
+        "/r/.router/app/items/a.json.tmp",
+        "/r/.router/app/items/a.JSON",
+        "/r/.router/app/items/a/b.json",
+        "/r/.router/app/items/../state.json",
+        "/r/.router/app/items/a.json\n",
+        "/r/.router/app/items/",
+        "/other/.router/app/items/a.json",
+        "/r/x/.router/app/items/a.json",
+        &format!("/r/.router/app/items/{}.json", "a".repeat(42)),
+    ] {
+        assert!(write(p).is_some(), "router may Write {p:?}");
+    }
+    assert!(
+        write("/r/.router/app/state.json").unwrap().contains("item drafts <checkout>/.router/app/items/<id>.json"),
+        "the Write deny message omits the drafts"
+    );
 }
 
 /// E-APPLIST.W1: the guard and `scripts/router-app.sh` each hold the router's words, so every probe of
@@ -440,8 +526,22 @@ fn the_guard_and_the_app_script_take_the_same_words() {
     for tip in ["1a2b3c4", "1a2b3c", &"f".repeat(40), &"f".repeat(41), "1A2B3C4", "1a2b3cg", "HEAD"] {
         probes.push(format!("stage E-X.W1 building {tip}"));
     }
+    let item_id = regex::Regex::new("^[a-z0-9][a-z0-9-]{0,40}$").unwrap();
     for id in ["q1", "q-1", "0", "-q", "Q1", "q_1", "q.1", "q:1", &long(41), &long(42)] {
         probes.push(format!("del question/{id}"));
+        // E-APPLIVE.W1: every id the word check takes gets a valid draft, so put judges only the word (an id
+        // it refuses never reaches a file; writing one would also overwrite q1.json on a case-folding disk)
+        if item_id.is_match(id) {
+            let item = serde_json::json!({"schema": "item/v1", "id": id, "title": "t", "status": {"word": "w", "tone": "info"},
+                "badges": [], "tags": [], "text": [], "links": [], "actions": [], "needs-you": false});
+            std::fs::create_dir_all(main.join(".router/app/items")).unwrap();
+            std::fs::write(main.join(format!(".router/app/items/{id}.json")), item.to_string()).unwrap();
+        }
+        probes.push(format!("item put {id}"));
+        probes.push(format!("item del {id}"));
+    }
+    for words in ["sync begin", "sync end", "sync", "sync start", "sync END", "sync begin x", "item get q1", "item put"] {
+        probes.push(words.to_string());
     }
     for p in &probes {
         let by_guard = bash(&format!("scripts/router-app.sh {p}")).is_none();
@@ -461,8 +561,10 @@ fn settings_allow_exactly_the_app_shapes_the_guard_admits() {
         .filter_map(|a| a.as_str().unwrap().strip_prefix("Bash(scripts/router-app.sh").map(String::from))
         .collect();
     verbs.sort();
-    assert_eq!(verbs, [" del *)", " stage *)", " start *)"], "the settings' update-log entries");
-    for (v, arg) in [("start", "keel-1c"), ("stage", "E-X.W1 building"), ("del", "question/q1")] {
+    assert_eq!(verbs, [" del *)", " item del *)", " item put *)", " stage *)", " start *)", " sync begin)", " sync end)"], "the settings' update-log entries");
+    for (v, arg) in
+        [("start", "keel-1c"), ("stage", "E-X.W1 building"), ("del", "question/q1"), ("item put", "a"), ("item del", "a"), ("sync", "begin"), ("sync", "end")]
+    {
         assert_eq!(bash(&format!("scripts/router-app.sh {v} {arg}")), None, "the guard refuses the allowed {v}");
     }
     for v in ["set worker/w1 1", "alert x"] {
@@ -723,6 +825,10 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/router-app.sh del *)", "scripts/router-app.sh del question/q1"),
         ("Bash(scripts/router-app.sh stage *)", "scripts/router-app.sh stage E-X.W1 building"),
         ("Bash(scripts/router-app.sh start *)", "scripts/router-app.sh start r1"),
+        ("Bash(scripts/router-app.sh item del *)", "scripts/router-app.sh item del a"),
+        ("Bash(scripts/router-app.sh item put *)", "scripts/router-app.sh item put a"),
+        ("Bash(scripts/router-app.sh sync begin)", "scripts/router-app.sh sync begin"),
+        ("Bash(scripts/router-app.sh sync end)", "scripts/router-app.sh sync end"),
         ("Bash(scripts/router-inbox.sh consume *)", "scripts/router-inbox.sh consume abc"),
         ("Bash(scripts/router-inbox.sh init)", "scripts/router-inbox.sh init"),
         ("Bash(scripts/router-inbox.sh status)", "scripts/router-inbox.sh status"),
@@ -746,7 +852,8 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/router-worker.sh worktree add *)", "scripts/router-worker.sh worktree add epic/E-X"),
         ("Bash(scripts/router-worker.sh worktree remove *)", "scripts/router-worker.sh worktree remove wu/E-X/w1-a"),
     ];
-    let mut allow: Vec<String> = settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+    let mut allow: Vec<String> =
+        settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).filter(|a| a.starts_with("Bash(")).collect();
     allow.sort();
     let mut want: Vec<String> = examples.iter().map(|(a, _)| a.to_string()).collect();
     want.sort();
@@ -859,4 +966,59 @@ fn the_router_file_reads_stay_off_the_credential_stores() {
     assert!(!hook("router", "Read", f("x/a")), "a plain read");
     assert!(!hook("worker", "Read", f(".ssh/id_ed25519")), "this mode judges the router only");
     assert!(!hook("router", "Write", f(".ssh/x")), "edits stay with router-guard.jq");
+}
+
+/// E-APPLIVE.W2 (owner ruling 2026-11-30, option A): a headless router (claude -p, the app's host) has no
+/// one to answer a permission prompt, so its Writes are allowed in the settings - Edit rules, which cover
+/// Write ("use Edit(docs/**) in place of Write(docs/**)", code.claude.com/docs/en/permissions; a single
+/// leading / is the project's root). Exactly the guard's three Write targets, each line's example admitted
+/// by the guard, and every near miss denied by it.
+#[test]
+fn settings_allow_exactly_the_guards_write_targets() {
+    let allow: Vec<String> =
+        settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).filter(|a| !a.starts_with("Bash(")).collect();
+    let mut sorted = allow.clone();
+    sorted.sort();
+    assert_eq!(
+        sorted,
+        ["Edit(/.router/app/items/*.json)", "Edit(/.router/briefs/*.md)", "Edit(/.router/notify/owner.md)"],
+        "the non-Bash allow lines are exactly the guard's Write targets"
+    );
+    let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": format!("/r/{p}") }));
+    for ok in [".router/app/items/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md"] {
+        assert_eq!(write(ok), None, "the guard refuses {ok}");
+    }
+    for no in [".router/app/items/a/b.json", ".router/app/state.json", ".router/notify/other.md", ".claude/settings.json", "src/main.rs"] {
+        assert!(write(no).is_some(), "the guard admits {no}");
+    }
+}
+
+/// E-APPLIVE.W2 (owner ruling 2026-11-30, open point 5): with KEEL_ROUTER_MODE=app in the hook's
+/// environment (the app's host sets it), the router guard denies AskUserQuestion and the Telegram sender;
+/// without it both pass as before, and app mode changes nothing else.
+#[test]
+fn app_mode_denies_ask_user_question_and_the_telegram_sender_and_nothing_else() {
+    let ev = |tool: &str, input: serde_json::Value| serde_json::json!({"agent_type": "router", "tool_name": tool, "tool_input": input, "cwd": "/r"});
+    let ask = ev("AskUserQuestion", serde_json::json!({"questions": []}));
+    let sends = ["scripts/notify-owner.py --send", "scripts/notify-owner.py --check", "scripts/notify-owner.py --dry-run"];
+    for mode in [None, Some(""), Some("terminal")] {
+        assert_eq!(guard_event_in(ask.clone(), mode), None, "AskUserQuestion denied with mode {mode:?}");
+        for c in sends {
+            assert_eq!(guard_event_in(ev("Bash", serde_json::json!({"command": c})), mode), None, "{c} denied with mode {mode:?}");
+        }
+    }
+    assert!(guard_event_in(ask, Some("app")).is_some_and(|r| r.contains("app mode")), "AskUserQuestion admitted in app mode");
+    for c in sends {
+        assert!(
+            guard_event_in(ev("Bash", serde_json::json!({"command": c})), Some("app")).is_some_and(|r| r.contains("no Telegram")),
+            "{c} admitted in app mode"
+        );
+    }
+    for c in ["scripts/router-app.sh item put probe-1", "scripts/router-app.sh start r1", "git log --oneline -1", "scripts/router-inbox.sh watch 60"] {
+        assert_eq!(guard_event_in(ev("Bash", serde_json::json!({"command": c})), Some("app")), None, "{c} denied in app mode");
+    }
+    assert_eq!(guard_event_in(ev("Write", serde_json::json!({"file_path": "/r/.router/app/items/probe-1.json"})), Some("app")), None);
+    assert!(guard_event_in(ev("Bash", serde_json::json!({"command": "git push origin HEAD"})), Some("app")).is_some());
+    // A worker's session is never judged here, in app mode or not.
+    assert_eq!(guard_event_in(serde_json::json!({"agent_type": "worker", "tool_name": "AskUserQuestion", "tool_input": {}, "cwd": "/r"}), Some("app")), None);
 }

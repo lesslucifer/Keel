@@ -8,7 +8,7 @@
 // and Code changes; Commit… of a staged rule file with a typed message; Sign off… landing the sign-off (the
 // path the owner saw do nothing at W4's live check); Merge…; Sign off the epic…, Merge into main…, Push…;
 // a second launch said in the window; the build in the footer. Each item leaves on its own source.
-// Run by hand: cd app && pnpm e2e (never in keel check, DEC-73); test/integration/sign-world.test.ts walks
+// Run by hand: cd app && pnpm e2e (never in keel check, DEC-73); test/integration/sign-world.serial.ts walks
 // the same world through the main part in keel check.
 
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ROOT } from './build.ts';
 import { appArgs, launchApp } from './launch.ts';
+import { lineAlone, screenOnFail } from './term-screen.ts';
 import { sinkLines } from './world.ts';
 import { makeSignWorld, PROMPT, EPIC_BRANCH, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, type SignWorld } from './sign-world.ts';
 import { SECOND_LAUNCH, SECOND_LAUNCH_SHOWN } from '../src/main/instance.ts';
@@ -185,8 +186,9 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       }
       await term.locator('.xterm').click();
       await term.keyboard.type(`pwd > '${proof}'`);
+      await lineAlone(term, PROMPT, `pwd > '${proof}'`);
       await term.keyboard.press('Enter');
-      await expect.poll(() => (existsSync(proof) ? readFileSync(proof, 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.project);
+      await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(proof) ? readFileSync(proof, 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.project));
       await term.close();
     });
 

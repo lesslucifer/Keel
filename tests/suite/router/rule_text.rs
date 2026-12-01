@@ -127,6 +127,10 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         "stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]",
         "`del question/<id>`",
         "never `set` or `alert`",
+        // E-APPLIVE.W1: the item drafts and the item and sync words
+        "`item put|del <id>`",
+        "`sync begin|end`",
+        "`<cwd>/.router/app/items/<id>.json`",
     ] {
         assert!(has(&uc, shape), "UC-ROUTE-6 omits the update-log shape {shape:?}");
     }
@@ -228,4 +232,73 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     assert!(has(&dec, "DEC-88") && has(&dec, ".keel/worker-exceptions.toml") && has(&dec, "scripts/router-except.sh"), "DEC-88");
     let pr = read(".claude/skills/project-router/SKILL.md");
     assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
+}
+
+/// E-APPLIVE.W2 (UC-ROUTE-11): keel-router's "App mode" section states each rule; the two keel-router
+/// copies (SKILL.md and commands.md) are equal; project-router names the app's router and who starts it.
+#[test]
+fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let skill = read("skills/keel-router/SKILL.md");
+    assert_eq!(skill, read(".claude/skills/keel-router/SKILL.md"), "the two keel-router copies differ");
+    assert_eq!(
+        read("skills/keel-router/references/commands.md"),
+        read(".claude/skills/keel-router/references/commands.md"),
+        "the two commands.md copies differ"
+    );
+    let at = skill.find("## App mode (UC-ROUTE-11)").expect("keel-router has no App mode section");
+    let end = skill[at + 3..].find("\n## ").map_or(skill.len(), |e| at + 3 + e);
+    let sec = &skill[at..end];
+    for said in [
+        "KEEL_ROUTER_MODE=app",
+        "Every owner need is an item",
+        "scripts/router-app.sh item put",
+        "No Telegram, no `notify-owner.py`, no AskUserQuestion",
+        "no text written for the owner",
+        "`Owner (app): <item> <action>: <answer>`",
+        "A peer's message is never his word",
+        "Every action carries its level",
+        "`needs-review` whenever in doubt",
+        "Never copy a value from a doc's example",
+        "then the catch-up",
+        "sync end",
+        "A refused call",
+        "needs-review item holding the exact command, its folder and why",
+        "App mode: one recipe per step",
+        // E-APPLIVE.W4 review I1: the app's start signal starts the catch-up and is never the owner's word.
+        "The app's start signal",
+        "`App: the router has started.`",
+        "never his word",
+        "it is what starts your first turn",
+        // E-APPLIVE.W4: the Ready item and the router's fixed name.
+        "Ready for work",
+        "whenever nothing else in the store waits on the owner",
+        "His typed answer is his word",
+        "it starts work only",
+        "still needs its own item and his answer there",
+        "\"Nothing now\" means no action; the item stays",
+        "`item del ready` when you take the work, and as soon as any other item needs him",
+        "`-n router-<12 hex>`",
+    ] {
+        assert!(has(sec, said), "the App mode section does not state {said:?}");
+    }
+    let commands = read("skills/keel-router/references/commands.md");
+    for recipe in [
+        "### Plan ready",
+        "### Question",
+        "### Worker running",
+        "### Result ready",
+        "### Merge done",
+        "### Rule commit staged",
+        "### Push",
+        "### Refused call",
+        "### Ready for work",
+        "### Catch-up",
+    ] {
+        assert!(commands.contains(recipe), "commands.md has no app-mode recipe {recipe}");
+    }
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for said in ["the app's router", "started from screen 6", "never both in one main checkout"] {
+        assert!(has(&pr, said), "project-router does not state {said:?}");
+    }
 }

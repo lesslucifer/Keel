@@ -195,3 +195,37 @@ test('a state.json that is not the writer\'s shape is no run, says why, and is l
   assert.match(log.view().problem ?? '', /state/);
   assert.equal(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'), '{"run": 7}');
 });
+
+test('item, item-del and sync lines (E-APPLIVE.W1) and the state\'s items and sync mark leave the values and alerts as they were; (W3) each makes the reader read the state, which holds the checked items', async (t) => {
+  const dir = project(t);
+  busyLog(dir);
+  const log = new RouterLog({ root: dir });
+  await log.refresh();
+  const values = log.view().values;
+  const alerts = log.alerts();
+  const reads = log.stats.stateReads;
+  mkdirSync(path.join(appDir(dir), 'items'), { recursive: true });
+  const item = { schema: 'item/v1', id: 'p1', title: 'Plan to read', status: { word: 'waiting', tone: 'warn' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': true };
+  writeFileSync(path.join(appDir(dir), 'items', 'p1.json'), JSON.stringify(item));
+  routerApp(dir, 'item', 'put', 'p1');
+  routerApp(dir, 'sync', 'end');
+  routerApp(dir, 'item', 'del', 'p1');
+  routerApp(dir, 'item', 'put', 'p1');
+  routerApp(dir, 'sync', 'begin');
+  const raw = JSON.parse(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'));
+  assert.deepEqual(Object.keys(raw.items), ['p1'], 'the writer kept the item in its state');
+  assert.ok(raw.sync, 'the writer kept the sync mark in its state');
+  await log.refresh();
+  assert.deepEqual(log.view().values, values);
+  assert.deepEqual(log.alerts(), alerts);
+  assert.equal(log.view().n, state(dir).n);
+  // E-APPLIVE.W3: the state holds the checked item, never the line: the reader read it, a bounded number of times.
+  assert.ok(log.stats.stateReads > reads && log.stats.stateReads <= reads + 3, `state reads ${log.stats.stateReads - reads}`);
+  assert.deepEqual(Object.keys(log.live().items), ['p1']);
+  assert.equal(log.live().sync, raw.sync.since);
+  const fresh = new RouterLog({ root: dir });
+  await fresh.refresh();
+  assert.deepEqual(fresh.view().values, values, 'a new reader on a state with items reads the same values');
+  assert.deepEqual(fresh.alerts(), alerts);
+  assert.equal(fresh.view().problem, null);
+});

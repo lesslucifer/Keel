@@ -15,7 +15,7 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "typecheck": "tsc --noEmit",
-    "test:main": "node --test 'test/**/*.test.ts'",
+    "test:main": "node --test 'test/**/*.test.ts' && node --test --test-concurrency=1 'test/integration/*.serial.ts'",
     "test:window": "vitest run",
     "test:window:watch": "vitest",
     "lint": "eslint -c eslint.config.js --max-warnings 0 . && node eslint-rules/check-css.js",

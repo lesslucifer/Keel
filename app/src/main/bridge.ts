@@ -7,10 +7,14 @@
 
 import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
 import { plain } from './text.ts';
+import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../shared/names.ts';
 import { typedWhy } from '../shared/typed.ts';
+import { ANSWER_CAP, answerTextOk } from '../shared/live.ts';
 
 export const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
+export const LIVE_ID = new RegExp(LIVE_ID_SOURCE);
+export const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
 
 /** A frame as Electron's WebFrameMain shows it: its URL, and its parent (null for a main frame). */
 export interface FrameLike {
@@ -35,11 +39,14 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 /** Whether `v` is a value `slot` allows: a string, not empty, within the cap, no control character, then the slot's own rule. */
 export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
+  if (slot.kind === 'answer') return answerTextOk(v);
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
   // A link: one line, no control character; whether it opens is the link rule's (terminal/links.ts), after its dialog.
   if (slot.kind === 'link') return typeof v === 'string' && v.length > 0 && v.length <= LINK_SLOT_CAP && !CONTROL.test(v);
   if (typeof v !== 'string' || v.length === 0 || v.length > SLOT_CAP || CONTROL.test(v)) return false;
   if (slot.kind === 'enum') return slot.values.includes(v);
+  if (slot.kind === 'live-id') return LIVE_ID.test(v);
+  if (slot.kind === 'action-id') return ACTION_ID.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -59,11 +66,11 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 }
 
-/** Exactly these string keys, own and enumerable, and no symbol key. */
-function hasExactly(v: Record<string, unknown>, keys: readonly string[]): boolean {
+/** Exactly these string keys, own and enumerable, and no symbol key; a key in `optional` may be left out. */
+function hasExactly(v: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   if (Object.getOwnPropertySymbols(v).length > 0) return false;
   const own = Object.getOwnPropertyNames(v);
-  return own.length === keys.length && keys.every((k) => Object.prototype.propertyIsEnumerable.call(v, k));
+  return own.every((k) => keys.includes(k) && Object.prototype.propertyIsEnumerable.call(v, k)) && keys.every((k) => optional.includes(k) || own.includes(k));
 }
 
 export type Checked = { ok: true; name: RequestName; args: Record<string, string> } | { ok: false; refused: string };
@@ -77,9 +84,11 @@ export function check(call: unknown, event: EventLike, expected: Expected | null
   if (typeof name !== 'string' || !Object.hasOwn(REQUESTS, name)) return { ok: false, refused: 'unknown-name' };
   const table = REQUESTS[name as RequestName];
   const keys = Object.keys(table);
-  if (!isPlainObject(args) || !hasExactly(args, keys)) return { ok: false, refused: 'bad-args' };
+  const optional = keys.filter((k) => table[k]?.optional === true);
+  if (!isPlainObject(args) || !hasExactly(args, keys, optional)) return { ok: false, refused: 'bad-args' };
   const clean: Record<string, string> = {};
   for (const k of keys) {
+    if (optional.includes(k) && !Object.hasOwn(args, k)) continue;
     const v = args[k];
     if (!slotAccepts(table[k] as Slot, v)) return { ok: false, refused: `bad-slot:${k}` };
     clean[k] = v as string;
@@ -177,9 +186,16 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
               ? `item-id ${ITEM_ID_SOURCE}`
               : s.kind === 'typed'
                 ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
+                : s.kind === 'answer'
+                  ? `an answer, 1-${ANSWER_CAP} visible characters by the item rule (no control or format character); matched against the item, never an argument`
                 : s.kind === 'code'
                   ? `code ${CODE_SOURCE}`
-                  : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
+                  : s.kind === 'live-id'
+                    ? `live-id ${LIVE_ID_SOURCE}`
+                    : s.kind === 'action-id'
+                      ? `action-id ${ACTION_ID_SOURCE}`
+                      : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
+      if (s.optional === true) desc[k] = `optional: ${desc[k] as string}`;
     }
     requests[name] = desc;
   }

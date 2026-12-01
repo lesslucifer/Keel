@@ -36,7 +36,17 @@ fn guard(agent: &str, tool: &str, input: serde_json::Value) -> Option<String> {
 
 /// Run the guard on one whole PreToolUse event; Some(reason) = denied, None = allowed.
 fn guard_event(event: serde_json::Value) -> Option<String> {
-    let mut p = Command::new("jq").args(["-c", "-f"]).arg(root().join("scripts/router-guard.jq")).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    guard_event_in(event, None)
+}
+
+/// Run the guard on one event with KEEL_ROUTER_MODE set to `mode` in the hook's environment, or unset.
+fn guard_event_in(event: serde_json::Value, mode: Option<&str>) -> Option<String> {
+    let mut c = Command::new("jq");
+    c.args(["-c", "-f"]).arg(root().join("scripts/router-guard.jq")).stdin(Stdio::piped()).stdout(Stdio::piped()).env_remove("KEEL_ROUTER_MODE");
+    if let Some(m) = mode {
+        c.env("KEEL_ROUTER_MODE", m);
+    }
+    let mut p = c.spawn().unwrap();
     std::io::Write::write_all(&mut p.stdin.take().unwrap(), event.to_string().as_bytes()).unwrap();
     decision(&event, p.wait_with_output().unwrap())
 }

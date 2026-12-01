@@ -1,0 +1,307 @@
+// E-APPLIVE.W3, the pure parts of the Items screen: the item/v1 reader (shared/live.ts readItem), the tree
+// and its order (buildLive), the floor (main/live/floor.ts effectiveLevel), the answer check (answerWhy),
+// the alert key (alertKey) and the link targets (linkTarget).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LIVE_CAPS, alertKey, answerWhy, buildLive, linkTarget, readItem } from '../../src/shared/live.ts';
+import { effectiveLevel, floorReasons } from '../../src/main/live/floor.ts';
+import type { LiveAction, LiveItem } from '../../src/shared/contract.ts';
+import { contractExamples } from '../support/router.ts';
+
+const MAIN = '/Users/you/keel';
+const W1 = '/Users/you/keel-E-APPLIVE-w1';
+const FOLDERS = [MAIN, W1];
+
+const bare = (id: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  schema: 'item/v1',
+  id,
+  title: `Item ${id}`,
+  status: { word: 'waiting', tone: 'neutral' },
+  badges: [],
+  tags: [],
+  text: [],
+  links: [],
+  actions: [],
+  'needs-you': false,
+  ...over,
+});
+
+const entry = (item: unknown, n = 1) => ({ n, at: '2026-11-30T10:00:00+07:00', item });
+
+test('readItem takes each of the three contract-page examples field for field', () => {
+  const examples = contractExamples();
+  assert.equal(examples.length, 3);
+  for (const ex of examples) {
+    const r = readItem(ex, ex.id as string);
+    assert.ok(r.ok, `${String(ex.id)}: ${r.ok ? '' : r.why}`);
+    assert.deepEqual(r.item, ex);
+  }
+});
+
+test('readItem refuses each broken field with its reason, in router-app.sh\'s words', () => {
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ ...bare('a'), extra: 1 }, /^unknown key: extra$/],
+    [(() => { const b = bare('a'); delete b.title; return b; })(), /^missing: title$/],
+    [bare('a', { schema: 'item/v2' }), /schema must be/],
+    [bare('a', { id: 'b' }), /id must be a, the file name/],
+    [bare('a', { parent: 'a' }), /parent must be another item id/],
+    [bare('a', { parent: 'A B' }), /parent must be another item id/],
+    [bare('a', { title: '' }), /title must be 1-120/],
+    [bare('a', { status: { word: 'x', tone: 'red' } }), /status must be/],
+    [bare('a', { status: { word: 'x', tone: 'info', more: 1 } }), /status must be/],
+    [bare('a', { badges: [{ text: 'x', tone: 'loud' }] }), /badges must be/],
+    [bare('a', { tags: ['Upper'] }), /tags must be/],
+    [bare('a', { tags: ['a', 'a'] }), /tags must be 0-8 distinct/],
+    [bare('a', { text: [''] }), /text must be/],
+    [bare('a', { links: [{ label: 'x', kind: 'doc', path: 'docs/../x.html', tip: 'a'.repeat(40) }] }), /links must be/],
+    [bare('a', { links: [{ label: 'x', kind: 'web', url: 'javascript:alert(1)' }] }), /links must be/],
+    [bare('a', { links: [{ label: 'x', kind: 'diff', branch: 'main' }] }), /links must be/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'urgent', line: 'ls', folder: MAIN, why: 'w' }] }), /level must be predefined\|normal\|needs-review/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', line: 'ls', folder: MAIN, why: 'w' }] }), /no level/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'deploy' }] }), /a predefined kind must be one of sign-off\|merge/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'sign-off', branch: 'wu/E-A/w1', tip: 'abc' }] }), /sign-off takes branch/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'answer', prompt: 'p', choices: [], typed: false }] }), /answer takes prompt/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: 'relative', why: 'w' }] }), /folder must be/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN }] }), /a normal action is \{id, label, level, line, folder, why\}/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }, { id: 'x', label: 'Y', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }] }), /action ids must be distinct/],
+    [bare('a', { 'needs-you': 'yes' }), /needs-you must be true or false/],
+    [bare('a', { alert: { headline: 'h', lines: [] } }), /alert must be/],
+  ];
+  for (const [item, why] of cases) {
+    const r = readItem(item, 'a');
+    assert.equal(r.ok, false, JSON.stringify(item));
+    if (!r.ok) assert.match(r.why, why);
+  }
+});
+
+test('readItem refuses a hidden character in any string: W1\'s list, the review M1 fillers included', () => {
+  const hidden = ['\u0007', '\u007f', '\u0085', '​', '‎', '‮', ' ', '⁠', '⁦', '﻿', '�', '͏', 'ᅟ', 'ᅠ', 'ㅤ', 'ﾠ', '️', '\u{e0001}', '\u{e0100}', '­', '؜'];
+  for (const h of hidden) {
+    for (const item of [bare('a', { title: `x${h}y` }), bare('a', { text: [`x${h}`] }), bare('a', { status: { word: `w${h}`, tone: 'info' } }), bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: `ls${h}`, folder: MAIN, why: 'w' }] })]) {
+      assert.equal(readItem(item, 'a').ok, false, `U+${(h.codePointAt(0) as number).toString(16)}`);
+    }
+  }
+  // An emoji is one character, as jq counts it: a 120-emoji title is taken.
+  assert.equal(readItem(bare('a', { title: '😀'.repeat(120) }), 'a').ok, true);
+  assert.equal(readItem(bare('a', { title: '😀'.repeat(121) }), 'a').ok, false);
+});
+
+test('readItem takes each list at its cap and refuses one over', () => {
+  const action = (i: number) => ({ id: `a${i}`, label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' });
+  const cases: Array<[string, (n: number) => unknown, number]> = [
+    ['badges', (n) => Array.from({ length: n }, (_, i) => ({ text: `b${i}`, tone: 'info' })), 6],
+    ['tags', (n) => Array.from({ length: n }, (_, i) => `t${i}`), 8],
+    ['text', (n) => Array.from({ length: n }, (_, i) => `line ${i}`), 20],
+    ['links', (n) => Array.from({ length: n }, (_, i) => ({ label: `l${i}`, kind: 'web', url: `https://example.com/${i}` })), 8],
+    ['actions', (n) => Array.from({ length: n }, (_, i) => action(i)), 6],
+  ];
+  for (const [field, make, cap] of cases) {
+    assert.equal(readItem(bare('a', { [field]: make(cap) }), 'a').ok, true, `${field} at ${cap}`);
+    assert.equal(readItem(bare('a', { [field]: make(cap + 1) }), 'a').ok, false, `${field} at ${cap + 1}`);
+  }
+  for (const [field, cap] of [['title', 120]] as const) {
+    assert.equal(readItem(bare('a', { [field]: 'x'.repeat(cap) }), 'a').ok, true);
+    assert.equal(readItem(bare('a', { [field]: 'x'.repeat(cap + 1) }), 'a').ok, false);
+  }
+  const one = (over: Record<string, unknown>) => readItem(bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w', ...over }] }), 'a').ok;
+  assert.equal(one({ line: 'x'.repeat(1000) }), true);
+  assert.equal(one({ line: 'x'.repeat(1001) }), false);
+  assert.equal(one({ why: 'x'.repeat(400) }), true);
+  assert.equal(one({ why: 'x'.repeat(401) }), false);
+});
+
+test('buildLive: children under their parent, needs-you first, then tone bad, warn, info, good, neutral, then n newest first', () => {
+  const items = {
+    calm: entry(bare('calm', { status: { word: 'ok', tone: 'good' } }), 5),
+    bad: entry(bare('bad', { status: { word: 'broken', tone: 'bad' } }), 1),
+    warn: entry(bare('warn', { status: { word: 'hm', tone: 'warn' } }), 2),
+    older: entry(bare('older', { status: { word: 'x', tone: 'neutral' } }), 3),
+    newer: entry(bare('newer', { status: { word: 'x', tone: 'neutral' } }), 4),
+    epic: entry(bare('epic', { status: { word: 'building', tone: 'info' } }), 6),
+    plan: entry(bare('plan', { parent: 'epic', 'needs-you': true }), 7),
+    deep: entry(bare('deep', { parent: 'plan' }), 8),
+  };
+  const v = buildLive(items, null);
+  assert.deepEqual(v.rows.map((r) => [r.id, r.depth, r.top]), [
+    ['epic', 0, 'epic'],
+    ['plan', 1, 'epic'],
+    ['deep', 2, 'epic'],
+    ['bad', 0, 'bad'],
+    ['warn', 0, 'warn'],
+    ['calm', 0, 'calm'],
+    ['newer', 0, 'newer'],
+    ['older', 0, 'older'],
+  ]);
+  assert.equal(v.present, true);
+  assert.equal(v.waiting, 1);
+  assert.equal(v.rows[0]?.waits, true, 'a card with anything waiting on you comes first');
+});
+
+test('buildLive: a broken item is one problem line with its children under it; a missing parent is a problem line at the top', () => {
+  const items = {
+    good: entry(bare('good')),
+    broken: entry({ ...bare('broken'), title: '' }),
+    child: entry(bare('child', { parent: 'broken' })),
+    orphan: entry(bare('orphan', { parent: 'gone' })),
+    junk: 7,
+  };
+  const v = buildLive(items, null);
+  const by = Object.fromEntries(v.rows.map((r) => [r.id, r]));
+  assert.equal(by.broken?.item, null);
+  assert.match(by.broken?.problem ?? '', /title must be 1-120/);
+  assert.equal(by.child?.depth, 1);
+  assert.equal(by.child?.top, 'broken');
+  assert.ok(by.child?.item !== null);
+  assert.match(by.orphan?.problem ?? '', /its parent gone is not in the store/);
+  assert.equal(by.orphan?.depth, 0);
+  assert.match(by.junk?.problem ?? '', /does not hold it/);
+  assert.equal(by.good?.problem, null);
+  assert.deepEqual(v.problems.map((p) => p.id).sort(), ['broken', 'junk', 'orphan']);
+});
+
+test('buildLive keeps LIVE_CAPS: the newest 100 items and one problem line for the rest; a fourth level is a problem line at the top; a 20000-deep chain does not throw (round 1, live.ts:266)', () => {
+  // Over the items cap: the newest LIVE_CAPS.items drawn, the rest one problem line.
+  const flat: Record<string, unknown> = {};
+  for (let i = 1; i <= 250; i++) flat[`i${i}`] = entry(bare(`i${i}`), i);
+  const f = buildLive(flat, null);
+  assert.equal(f.rows.filter((r) => r.problem === null).length, LIVE_CAPS.items);
+  assert.ok(f.rows.some((r) => r.id === 'i250') && !f.rows.some((r) => r.id === 'i1'));
+  assert.equal(f.problems.length, 1);
+  assert.match(f.problems[0]?.why ?? '', /250 items.*150 older ones are not drawn/);
+  // A fourth level: a problem line at the top.
+  const four = {
+    a: entry(bare('a'), 1),
+    b: entry(bare('b', { parent: 'a' }), 2),
+    c: entry(bare('c', { parent: 'b' }), 3),
+    d: entry(bare('d', { parent: 'c' }), 4),
+  };
+  const v4 = buildLive(four, null);
+  const by = Object.fromEntries(v4.rows.map((r) => [r.id, r]));
+  assert.equal(by.c?.depth, 2);
+  assert.equal(by.d?.depth, 0);
+  assert.match(by.d?.problem ?? '', /deeper than 3 levels/);
+  // A hand-broken store: a chain 20000 deep is drawn within the caps, not a thrown RangeError.
+  const deep: Record<string, unknown> = { c0: entry(bare('c0'), 1) };
+  for (let i = 1; i < 20000; i++) deep[`c${i}`] = entry(bare(`c${i}`, { parent: `c${i - 1}` }), i + 1);
+  const vd = buildLive(deep, null);
+  assert.ok(vd.rows.length <= LIVE_CAPS.items + 1);
+  assert.ok(vd.rows.every((r) => r.depth < LIVE_CAPS.depth));
+});
+
+test('buildLive: no item is not present, with or without the sync mark (every router start sets it); one item is', () => {
+  assert.equal(buildLive({}, null).present, false);
+  const v = buildLive({}, '2026-11-30T14:02:00+07:00');
+  assert.equal(v.present, false);
+  assert.equal(buildLive({ a: entry(bare('a')) }, null).present, true);
+  assert.equal(v.catchingUp, '2026-11-30T14:02:00+07:00');
+});
+
+const normal = (line: string, folder = W1): LiveAction => ({ id: 'x', label: 'X', level: 'normal', line, folder, why: 'w' });
+
+test('the floor raises a normal action to needs review for each word on its list, anywhere in the line, with its reason', () => {
+  const cases: Array<[string, RegExp]> = [
+    ['keel mr confirm wu abc --as vuluu', /keel mr/],
+    ['cargo test && git push origin main', /it pushes/],
+    ['git -C . tag v1', /it tags/],
+    ['git config user.name x', /git's settings/],
+    ['git notes add -m x', /git notes/],
+    ['ls; rm -rf target', /removes files/],
+    ['ls | /bin/rm x', /removes files/],
+    ['sudo make install', /another user/],
+    ['echo $(whoami)', /inside the line/],
+    ['echo `whoami`', /backtick/],
+    ['eval "$X"', /eval/],
+    ['sh -c "ls"', /sh -c/],
+    ['bash -lc ls', /bash -c/],
+    ['cat /etc/passwd', /outside the project: \/etc\/passwd/],
+    ['cp x --to=/tmp/y', /outside the project: \/tmp\/y/],
+  ];
+  for (const [line, why] of cases) {
+    const e = effectiveLevel(normal(line), FOLDERS);
+    assert.equal(e.level, 'needs-review', line);
+    assert.match(e.raised ?? '', why, line);
+  }
+});
+
+test('the floor sees through backslashes: \\rm and r\\m are rm, \\sudo and gi\\t pu\\sh are on the list (round 1, floor.ts:22)', () => {
+  const cases: Array<[string, RegExp]> = [
+    ['\\rm -rf docs', /removes files/],
+    ['r\\m -rf docs', /removes files/],
+    ['ls; \\sudo make', /another user/],
+    ['gi\\t pu\\sh origin main', /it pushes/],
+  ];
+  for (const [line, why] of cases) {
+    const e = effectiveLevel(normal(line), FOLDERS);
+    assert.equal(e.level, 'needs-review', line);
+    assert.match(e.raised ?? '', why, line);
+  }
+});
+
+test('the floor raises a path it cannot place inside the project: ~, $HOME, a variable\'s path, a redirect to ~, and .. (round 1, floor.ts:53)', () => {
+  for (const line of ['cat ~/.ssh/id_rsa', 'cp x ~', 'ls ~root/x', 'cat $HOME/.zshrc', 'cat ${HOME}/x', 'cd $HOME', 'cat $TMPDIR/x', 'echo x >~/.ssh/authorized_keys', 'echo x 2>>~/log', 'cat ../../etc/passwd', 'ls ..', 'cp x --to=~/y', 'cat docs/../../x']) {
+    const e = effectiveLevel(normal(line), FOLDERS);
+    assert.equal(e.level, 'needs-review', line);
+    assert.match(e.raised ?? '', /a path outside the project/, line);
+  }
+  for (const line of ['ls docs/work', 'echo $X', 'git log --oneline -3', 'cat ./README.md', 'ls x..y']) {
+    assert.deepEqual(effectiveLevel(normal(line), FOLDERS), { level: 'normal', raised: null }, line);
+  }
+});
+
+test('the floor leaves a plain normal action alone, and a path inside the project\'s folders', () => {
+  for (const line of ['cargo test -q router_items', 'pnpm --dir app test', `ls ${W1}/target`, `cat ${MAIN}/README.md`, 'git status', 'git log --oneline -3', 'rmdir-not-a-word x', 'echo prompt']) {
+    assert.deepEqual(effectiveLevel(normal(line), FOLDERS), { level: 'normal', raised: null }, line);
+  }
+  assert.deepEqual(floorReasons('ls /Users/you/keel-E-APPLIVE-w1x', FOLDERS), ['it names a path outside the project: /Users/you/keel-E-APPLIVE-w1x'], 'a sibling folder is not inside');
+});
+
+test('the floor never lowers: needs review stays needs review whatever the line, and a predefined action is never re-levelled', () => {
+  const review = (line: string): LiveAction => ({ id: 'x', label: 'X', level: 'needs-review', line, folder: W1, why: 'w' });
+  assert.deepEqual(effectiveLevel(review('ls'), FOLDERS), { level: 'needs-review', raised: null });
+  assert.equal(effectiveLevel(review('git push'), FOLDERS).level, 'needs-review');
+  const pre: LiveAction = { id: 'p', label: 'Push', level: 'predefined', kind: 'push' };
+  assert.deepEqual(effectiveLevel(pre, FOLDERS), { level: 'predefined', raised: null });
+});
+
+const answer: LiveAction = { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve?', choices: ['Approve', 'Change'], typed: true };
+
+test('answerWhy: a choice must be one of the action\'s choices; a text only when typed is true, by the typed-text and W1\'s character rules', () => {
+  assert.equal(answerWhy(answer, { choice: 'Approve' }), null);
+  assert.equal(answerWhy(answer, { text: 'Change point two' }), null);
+  assert.match(answerWhy(answer, { choice: 'Ship it' }) ?? '', /not one of its choices/);
+  assert.match(answerWhy(answer, {}) ?? '', /one choice or one typed text/);
+  assert.match(answerWhy(answer, { choice: 'Approve', text: 'x' }) ?? '', /one choice or one typed text/);
+  assert.match(answerWhy({ ...answer, typed: false } as LiveAction, { text: 'x' }) ?? '', /takes one of its choices/);
+  // The epic review (I5): an answer's text is never an argv - the stated rule, 1-1,000 visible characters by W1's
+  // character rule; a leading - and 1,000 characters are taken, a line break, a format character or 1,001 are not.
+  assert.equal(answerWhy(answer, { text: '- no, run W2 first' }), null);
+  assert.equal(answerWhy(answer, { text: '--force' }), null);
+  assert.equal(answerWhy(answer, { text: 'é'.repeat(1000) }), null);
+  assert.match(answerWhy(answer, { text: 'é'.repeat(1001) }) ?? '', /1-1000 visible characters/);
+  assert.match(answerWhy(answer, { text: 'two\nlines' }) ?? '', /1-1000 visible characters/);
+  assert.match(answerWhy(answer, { text: 'x\u200b' }) ?? '', /1-1000 visible characters/);
+  assert.match(answerWhy(answer, { text: '   ' }) ?? '', /1-1000 visible characters/);
+  // B4: a choice is matched against the item's own list, whatever it starts with.
+  const odd: LiveAction = { ...answer, choices: ['-1', '--force', 'a\u17b4b'] } as LiveAction;
+  for (const choice of ['-1', '--force', 'a\u17b4b']) assert.equal(answerWhy(odd, { choice }), null, choice);
+  assert.match(answerWhy(normal('ls'), { choice: 'Approve' }) ?? '', /no answer/);
+  assert.match(answerWhy(undefined, { choice: 'Approve' }) ?? '', /no answer/);
+});
+
+test('alertKey: an item id and a hash of its alert; a re-put with the same alert is the same key, a new alert a new one', () => {
+  const a = bare('p', { alert: { headline: 'A plan to read', lines: ['W1'] } }) as unknown as LiveItem;
+  assert.equal(alertKey(a), alertKey(structuredClone(a)));
+  assert.match(alertKey(a) ?? '', /^p:[0-9a-f]{8}$/);
+  assert.notEqual(alertKey(a), alertKey({ ...a, alert: { headline: 'A plan to read', lines: ['W2'] } }));
+  assert.notEqual(alertKey(a), alertKey({ ...a, id: 'q' }));
+  assert.equal(alertKey(bare('p') as unknown as LiveItem), null);
+});
+
+test('linkTarget: a doc to Open at its tip; a diff to its base by the launcher\'s grammar; a web link to the address dialog', () => {
+  const tip = 'a'.repeat(40);
+  assert.deepEqual(linkTarget({ label: 'Plan', kind: 'doc', path: 'docs/work/x.html', tip }), { open: 'doc', path: 'docs/work/x.html', tip });
+  assert.deepEqual(linkTarget({ label: 'C', kind: 'diff', branch: 'wu/E-APPLIVE/w1-items' }), { open: 'diff', branch: 'wu/E-APPLIVE/w1-items', base: 'epic/E-APPLIVE' });
+  assert.deepEqual(linkTarget({ label: 'C', kind: 'diff', branch: 'epic/E-APPLIVE' }), { open: 'diff', branch: 'epic/E-APPLIVE', base: 'main' });
+  assert.deepEqual(linkTarget({ label: 'C', kind: 'diff', branch: 'wu/E-APPLIVE/w1-items_probe' }), { open: 'diff', branch: 'wu/E-APPLIVE/w1-items_probe', base: 'wu/E-APPLIVE/w1-items' });
+  assert.deepEqual(linkTarget({ label: 'I', kind: 'web', url: 'https://example.com/a' }), { open: 'web', url: 'https://example.com/a' });
+});

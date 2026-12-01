@@ -302,11 +302,13 @@ test('epic review round 1 (git.ts:106, items.ts:30, items.ts:172): the id patter
   assert.match(source('main/reader/git.ts'), imports(['epicOfUnit', 'unitPrefix'], '../../shared/names.ts'));
 });
 
-test('E-APPSIGN.W3: only commands.ts (the reads) and run/runner.ts (the owner\'s confirmed runs) spawn anything; the window and the bridge spawn nothing', () => {
+test('E-APPSIGN.W3: only commands.ts (the reads), run/runner.ts (the owner\'s confirmed runs) and the router\'s host modules spawn anything; the window and the bridge spawn nothing', () => {
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
   // W5: src/build/ is the packager's (forge.config.ts, vite.main.config.ts), run at build time and never bundled: the last test holds that no app file imports it.
   const spawning = sources.filter((f) => !path.relative(SRC, f).startsWith('build/')).filter((f) => imports(readFileSync(f, 'utf8')).some((m) => m === 'child_process' || m === 'node:child_process')).map((f) => path.relative(SRC, f)).sort();
-  assert.deepEqual(spawning, ['main/commands.ts', 'main/run/runner.ts']);
+  // E-APPLIVE.W2: the router's host and its client (the host and claude), its run file (ps for a start
+  // time) and the outside-router finder (ps and lsof), each with a fixed argv.
+  assert.deepEqual(spawning, ['main/commands.ts', 'main/router/client.ts', 'main/router/host.ts', 'main/router/outside.ts', 'main/router/run-file.ts', 'main/run/runner.ts']);
 });
 
 test('E-APPSIGN.W4: only terminal/pty.ts loads node-pty, and only the shell imports pty.ts; no node test reaches either', () => {

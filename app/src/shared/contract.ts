@@ -33,10 +33,16 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
 /**
  * An argument slot: one of a fixed list of values, a project id, an item id, a text the owner typed into an
  * empty box (E-APPSIGN.W3: a commit message, a waiver's reason), or the 12 hex digits of a code keel showed
- * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog. No slot
+ * him, or (E-APPSIGN.W4) a link the owner clicked, which opens only by the link rule after its dialog, or
+ * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = { readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' };
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' }) & {
+  /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
+  readonly optional?: true;
+};
+
+/** E-APPLIVE.W3: a router item's id and an action's: shared/names.ts LIVE_ID_SOURCE and ACTION_ID_SOURCE (one grammar), checked by the bridge. */
 
 /** The most characters a typed slot takes (the other slots: SLOT_CAP). */
 export const TYPED_SLOT_CAP = 500;
@@ -51,11 +57,18 @@ const SENT_SLOT: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['ye
 const TYPED_SLOT: Slot = Object.freeze({ kind: 'typed' });
 const CODE_SLOT: Slot = Object.freeze({ kind: 'code' });
 const LINK_SLOT: Slot = Object.freeze({ kind: 'link' });
+const LIVE_SLOT: Slot = Object.freeze({ kind: 'live-id' });
+const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
+// An answer's choice or text, or a rule commit's message (the main part checks a message by the typed rule): the
+// answer rule, shared/live.ts answerTextOk (the epic review B4, I5).
+const OPTIONAL_ANSWER: Slot = Object.freeze({ kind: 'answer', optional: true });
+/** A link's place on its item: item/v1 holds at most 8. */
+const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.link';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -107,6 +120,20 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
+  // E-APPLIVE.W2, the app's router (screen 6's Router card): its state (the run file read, the host asked,
+  // routers started outside the app listed), Start (refused while any router runs), Stop and Stop the
+  // outside router (each after a confirm in the main part). The owner's answer to an item goes through
+  // live.act only (the join); the host checks it again against the store and builds the one line the router reads.
+  'router.status': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.start': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'router.stop-outside': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  // E-APPLIVE.W3, the router's items: the window names an item and an action id, and what the owner chose or
+  // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
+  // store and git at the press, and runs the action by its level after the app's floor.
+  'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
+  // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
+  'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -261,6 +288,8 @@ export interface RouterView {
 export interface Focus {
   wu: string | null;
   seq: number;
+  /** E-APPLIVE.W3: the router item a click on its alert points at (the Items screen scrolls to it); absent otherwise. */
+  item?: string;
 }
 
 /** Which group an item sits in: the owner acts, a worker acts, or the owner marked it sent and waits for a sign. */
@@ -322,6 +351,79 @@ export interface View {
   /** W6: the list, yours first, then not yours, then sent. */
   items: Item[];
   counts: ItemCounts;
+  /** E-APPLIVE.W3: the router's items, as its store holds them, checked again and placed by parent. */
+  live: LiveView;
+}
+
+// ---- The router's items (E-APPLIVE.W3; docs/app-contract.html, item/v1) ----
+
+export type LiveTone = 'neutral' | 'info' | 'good' | 'warn' | 'bad';
+export type LiveLevel = 'predefined' | 'normal' | 'needs-review';
+export type LiveLinkTarget = { kind: 'doc'; path: string; tip: string } | { kind: 'diff'; branch: string } | { kind: 'web'; url: string };
+export type LiveLink = LiveLinkTarget & { label: string };
+export type LivePredefined =
+  | { kind: 'sign-off'; branch: string; tip: string }
+  | { kind: 'merge'; branch: string; tip: string }
+  | { kind: 'rule-commit'; branch: string }
+  | { kind: 'push' }
+  | { kind: 'open'; link: LiveLinkTarget }
+  | { kind: 'answer'; prompt: string; choices: string[]; typed: boolean }
+  | { kind: 'terminal'; folder: string }
+  | { kind: 'attach'; worker: string };
+export type LiveAction = ({ id: string; label: string; level: 'predefined' } & LivePredefined) | { id: string; label: string; level: 'normal' | 'needs-review'; line: string; folder: string; why: string };
+
+/** One item exactly as item/v1 has it (the router's draft, as put checked it). */
+export interface LiveItem {
+  schema: 'item/v1';
+  id: string;
+  parent?: string;
+  title: string;
+  status: { word: string; tone: LiveTone };
+  badges: Array<{ text: string; tone: LiveTone }>;
+  tags: string[];
+  text: string[];
+  links: LiveLink[];
+  actions: LiveAction[];
+  'needs-you': boolean;
+  alert?: { headline: string; lines: string[] };
+}
+
+/** An action as the app draws it: its level after the floor, and why the floor raised it (null: the router's level). */
+export interface LiveAct {
+  id: string;
+  level: LiveLevel;
+  raised: string | null;
+  /** A sign-off whose review is not a PASS: the git item whose screen 3 holds the waiver steps; the window opens it there. */
+  unit?: string;
+}
+
+/** One line of the Items screen: a checked item, or a problem line in its place; its depth under its top item. */
+export interface LiveRow {
+  id: string;
+  depth: number;
+  /** The top item this row's card belongs to (its own id at depth 0). */
+  top: string;
+  /** The store's number and time for it. */
+  n: number;
+  at: string;
+  item: LiveItem | null;
+  /** Why it could not be read ("An item could not be read: <id>: <why>"), or null. */
+  problem: string | null;
+  acts: LiveAct[];
+  /** It, or something under it, waits on the owner. */
+  waits: boolean;
+}
+
+/** waiting.get's live part: whether the Items screen leads, the catch-up mark, the rows in draw order. */
+export interface LiveView {
+  /** The store holds an item: Items takes the place of Waits on you (the sync mark alone does not: every router start sets it). */
+  present: boolean;
+  /** Since when the router is catching up (sync's since), or null. */
+  catchingUp: string | null;
+  rows: LiveRow[];
+  problems: Array<{ id: string; why: string }>;
+  /** How many items wait on the owner (the tab's count). */
+  waiting: number;
 }
 
 export interface Replies {
@@ -350,6 +452,12 @@ export interface Replies {
   'terminal.project': Change;
   'terminal.handoff': Change;
   'link.open': Change;
+  'router.status': RouterInfo;
+  'router.start': Change;
+  'router.stop': Change;
+  'router.stop-outside': Change;
+  'live.act': Change;
+  'live.link': Change;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----
@@ -452,3 +560,18 @@ export interface Unit {
 
 /** unit.get's answer: the unit, or why not (an unknown or moved item, git unread). */
 export type UnitAnswer = { found: true; unit: Unit } | { found: false; why: string };
+
+// ---- The app's router (E-APPLIVE.W2) ----
+
+/** A router started outside the app: its pid and start time as ps printed them. */
+export interface OutsideRouter {
+  pid: number;
+  started: string;
+}
+
+/** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
+export type RouterInfo =
+  | { state: 'not-running'; outside: OutsideRouter[] }
+  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[] }
+  | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[] };

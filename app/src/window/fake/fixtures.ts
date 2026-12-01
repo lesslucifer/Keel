@@ -4,6 +4,7 @@
 
 import type { AppState, GitFacts, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
+import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
 
 export const SCENARIO_NAMES = Object.freeze(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow'] as const);
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
@@ -51,7 +52,7 @@ const with_ = (change: (s: AppState) => void): AppState => {
 
 // ---- The waiting view (waiting.get): named views the tests draw from; each scenario carries one. ----
 
-export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus'] as const);
+export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up'] as const);
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 const RUN = 'keel-1c.20261122-083000.4242';
@@ -111,6 +112,7 @@ function liveView(): View {
     changedAt: '2026-11-22T08:44:01+08:00',
     items: [],
     counts: { ...NO_COUNTS },
+    live: emptyLive(),
   });
 }
 
@@ -167,6 +169,70 @@ function everyKindView(): View {
   return withItems(v, [itemId('plan', 'E-APPLIST.W9', '3c4b5a6')]);
 }
 
+// ---- E-APPLIVE.W3: the router's items, as the design page draws them ----
+
+const W1_FOLDER = '/Users/you/code/keel-w5';
+const MAIN_FOLDER = '/Users/you/code/keel';
+const RESULT_TIP = WU_TIP;
+
+/** The store the Items views draw: an epic with a plan waiting on an answer and a result to sign under it, a pushed-by-the-floor command, and a broken item with a child. */
+export function liveStore(): Record<string, unknown> {
+  const at = '2026-11-30T14:00:00+07:00';
+  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v1', badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...item } });
+  return {
+    'e-applive': e(1, {
+      id: 'e-applive',
+      title: 'E-APPLIVE: the app runs the router',
+      status: { word: 'building', tone: 'info' },
+      badges: [{ text: '4 parts', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }],
+      tags: ['epic', 'app'],
+      text: ['W1 merged; W2 and W3 in progress.'],
+      links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-plan.html', tip: EPIC_TIP }, { label: 'Changes', kind: 'diff', branch: 'epic/E-APPLIST' }],
+      actions: [{ id: 'push', label: 'Push main', level: 'predefined', kind: 'push' }],
+    }),
+    'e-applive-w3': e(2, {
+      id: 'e-applive-w3',
+      parent: 'e-applive',
+      title: "W3 plan: the app draws the router's items",
+      status: { word: 'plan to read', tone: 'warn' },
+      badges: [{ text: 'W3', tone: 'info' }],
+      tags: ['plan'],
+      text: ['Six open points, each on a stated default.'],
+      links: [{ label: 'Plan', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w3-plan.html', tip: EPIC_TIP }, { label: 'Issue', kind: 'web', url: 'https://github.com/lesslucifer/Keel/issues' }],
+      actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the W3 plan?', choices: ['Approve', 'Change'], typed: true }],
+      'needs-you': true,
+      alert: { headline: 'A plan to read', lines: ["E-APPLIVE.W3: the app draws the router's items"] },
+    }),
+    'e-applive-w1-result': e(3, {
+      id: 'e-applive-w1-result',
+      parent: 'e-applive',
+      title: 'W1 result: sign off, then merge',
+      status: { word: 'review passed', tone: 'good' },
+      badges: [{ text: 'W1', tone: 'info' }],
+      tags: ['result'],
+      text: ['Every check met; nothing left.'],
+      links: [{ label: 'Result', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w1-result.html', tip: RESULT_TIP }],
+      actions: [
+        { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: RESULT_TIP },
+        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q router_items', folder: W1_FOLDER, why: 'Check the unit once more before it merges.' },
+        { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target/applive', folder: MAIN_FOLDER, why: 'It deletes files; read it first.' },
+      ],
+      'needs-you': true,
+    }),
+    'e-applive-w2': e(4, {
+      id: 'e-applive-w2',
+      title: 'W2: the fix is ready',
+      status: { word: 'ready', tone: 'neutral' },
+      actions: [{ id: 'push', label: 'Push the branch', level: 'normal', line: 'git push origin wu/E-APPLIVE/w2-router', folder: W1_FOLDER, why: 'Share the fix.' }],
+    }),
+    'w2-probe': e(5, { id: 'w2-probe', title: 'W2 probe', status: { word: 'x', tone: 'neutral' }, badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
+    'w2-probe-run': e(6, { id: 'w2-probe-run', parent: 'w2-probe', title: 'W2 probe: run it with the router waiting', status: { word: 'waiting', tone: 'neutral' } }),
+  };
+}
+
+/** The fixtures' floor: a normal line that pushes is raised, as main/live/floor.ts raises it. */
+const fixtureFloor: Leveller = (a) => (a.level === 'normal' && /\bgit push\b/.test(a.line) ? { level: 'needs-review', raised: 'it pushes' } : { level: a.level, raised: null });
+
 const viewWith = (change: (v: View) => void): View => {
   const v = liveView();
   change(v);
@@ -197,6 +263,8 @@ export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
     v.alerts = [];
   }),
   focus: viewWith((v) => (v.focus = { wu: 'E-APPLIST.W5', seq: 1 })),
+  items: viewWith((v) => (v.live = buildLive(liveStore(), null, fixtureFloor))),
+  'items-catching-up': viewWith((v) => (v.live = buildLive(liveStore(), '2026-11-30T14:02:00+07:00', fixtureFloor))),
 });
 
 /** The view a ?view= value names, or null for the scenario's own. */
@@ -217,6 +285,7 @@ export function noProjectView(): View {
     changedAt: null,
     items: [],
     counts: { ...NO_COUNTS },
+    live: emptyLive(),
   };
 }
 

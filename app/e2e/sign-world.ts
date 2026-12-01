@@ -1,5 +1,5 @@
 // E-APPSIGN's epic test world (W5): a temp keel project the owner signs and merges from the app. Shared by
-// the Playwright walk (appsign.e2e.spec.ts) and its keel-check twin (test/integration/sign-world.test.ts),
+// the Playwright walk (appsign.e2e.spec.ts) and its keel-check twin (test/integration/sign-world.serial.ts),
 // so a drift in keel, git or the main part's runs fails in keel check before the slow test runs.
 // Imports only node: built-ins and the test support (keel check's node tests reach it).
 //

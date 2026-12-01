@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0d145d9f34851f0dfb3295">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — the router and the app: the contract</title>
+  <style>
+    .item-card { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+    .item-card .child { margin-left: 24px; }
+    .item-card h4 { margin: 0 0 6px; }
+    .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; margin-right: 4px; font-size: 0.85em; }
+    .pill.good { border-color: var(--ok); color: var(--ok); }
+    .pill.warn, .pill.bad { border-color: var(--warn); color: var(--warn); }
+    .pill.info { border-color: var(--accent); color: var(--accent); }
+    .tag { color: var(--muted); margin-right: 6px; font-size: 0.85em; }
+    .btn { display: inline-block; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 10px; margin: 4px 6px 0 0; font-size: 0.9em; }
+    .btn.normal { border-style: dashed; }
+    .btn.needs-review { border-color: var(--warn); color: var(--warn); }
+    .muted { color: var(--muted); font-size: 0.85em; }
+    .example { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .example pre { overflow-x: auto; font-size: 0.8em; margin: 12px 0; }
+    @media (max-width: 800px) { .example { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>The router and the app: the contract</h1>
+      <p>Everything the router tells the app, and the one checked way it gets there: the update log's lines and state, and the router's items. Each element, its limits, who writes it and what the app does with it, with examples drawn as the app will draw them.</p>
+      <div class="meta">T1 · E-APPLIVE.W1 · Keel · the script <code>scripts/router-app.sh</code> is the truth; a test runs every example below through it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="path">The path</h2>
+<div class="diagram" data-c="path-diagram">
+<pre class="mermaid">
+flowchart LR
+  R["Router"] -->|"Write"| D["Draft: .router/app/items/&lt;id&gt;.json"]
+  R -->|"item put &lt;id&gt;"| S["router-app.sh: checks item/v1"]
+  D --> S
+  S -->|"checked copy"| ST["state.json: values, alerts, items, sync"]
+  S -->|"one numbered line"| L["log.jsonl"]
+  ST -->|"read once at open or reconnect"| A["The app"]
+  L -->|"followed line by line"| A
+  A -->|"a press: its result lands in git"| G["git"]
+  G -->|"read at its next step"| R
+</pre>
+<div class="caption">The router only writes; the app only reads. The draft is the router's: the app never reads it. A press runs only on the owner's click, never on an item's say.</div>
+</div>
+<ul data-c="path-rules">
+  <li><b>One writer.</b> Only <code>scripts/router-app.sh</code> writes <code>state.json</code> and <code>log.jsonl</code>, under one lock; the state first, then the line, each by a rename or one append.</li>
+  <li><b>Where.</b> <code>&lt;main checkout&gt;/.router/app/</code>, untracked (<code>.router/</code> is in <code>.gitignore</code>), files 0600 in a 0700 folder. JSON, not a database: under 1 MB at the limits, replaced whole, read with no library.</li>
+  <li><b>The app opens or reconnects:</b> it reads <code>state.json</code> once, then follows <code>log.jsonl</code>. Nobody replays anything.</li>
+  <li><b>The router restarts:</b> <code>start</code> begins a new run, wipes the values and alerts, keeps the items and marks the store as catching up. The router reviews each item against git, re-puts or takes it down, then runs <code>sync end</code>.</li>
+</ul>
+
+<h2 id="router-words">What the router may run</h2>
+<p>The router guard admits these words of <code>scripts/router-app.sh</code> and nothing else; its Write tool reaches only <code>&lt;checkout&gt;/.router/app/items/&lt;id&gt;.json</code> (with briefs and the owner body, as before). <code>set</code> and <code>alert</code> carry free JSON: only fixed programs run them, the watchdog and the sender.</p>
+<p data-c="where-router-runs">The router runs in the main checkout, so <code>&lt;checkout&gt;</code> above is the main checkout and the drafts it writes are the ones the script reads; the script finds the main checkout from git wherever it is run. The project's allow lines for these words apply to every session; a worker still cannot publish, as its sandbox does not let it write the main checkout's <code>.router/app/</code>.</p>
+<table data-c="verbs">
+  <thead><tr><th>Words</th><th>Run by</th><th>Line it writes</th><th>What it changes in the state</th></tr></thead>
+  <tbody>
+    <tr><td><code>start &lt;router-name&gt;</code></td><td>router</td><td><code>op: start</code>, the log begins again</td><td>a new run; values and alerts emptied; items kept, each at line 1; <code>sync</code> set</td></tr>
+    <tr><td><code>stage &lt;wu&gt; &lt;stage&gt; [&lt;tip&gt;]</code></td><td>router</td><td><code>op: set</code>, key <code>wu/&lt;wu&gt;/stage</code></td><td>that value</td></tr>
+    <tr><td><code>del question/&lt;id&gt;</code>, <code>del wu/&lt;wu&gt;/stage</code></td><td>router</td><td><code>op: del</code></td><td>that key removed</td></tr>
+    <tr><td><code>set &lt;key&gt; &lt;json&gt;</code></td><td>watchdog, sender</td><td><code>op: set</code></td><td>one value, at most 512 bytes</td></tr>
+    <tr><td><code>alert &lt;json&gt;</code></td><td>sender</td><td><code>op: alert</code></td><td>the alert kept, the last 20</td></tr>
+    <tr><td><code>item put &lt;id&gt;</code></td><td>router</td><td><code>op: item</code>, <code>id</code></td><td>the checked item as <code>items[id] = {n, at, item}</code></td></tr>
+    <tr><td><code>item del &lt;id&gt;</code></td><td>router</td><td><code>op: item-del</code>, <code>id</code></td><td>the item removed; refused while another names it as parent</td></tr>
+    <tr><td><code>sync begin</code>, <code>sync end</code></td><td>router</td><td><code>op: sync</code>, <code>value</code></td><td><code>sync: {since}</code> set, or removed</td></tr>
+  </tbody>
+</table>
+<p>A refused call writes nothing and exits 2, with one line saying why. Keys the log takes: <code>router</code>, <code>facts</code>, <code>wu/&lt;id&gt;/stage</code>, <code>wu/&lt;id&gt;/conflict</code>, <code>epic/&lt;id&gt;/paused</code>, <code>question/&lt;id&gt;</code>, <code>worker/&lt;name&gt;</code>, <code>worker/&lt;name&gt;/report</code>.</p>
+
+<h2 id="shapes">The line and the state</h2>
+<table data-c="line-state">
+  <thead><tr><th>File</th><th>Shape</th><th>Limits</th><th>The app</th></tr></thead>
+  <tbody>
+    <tr><td><code>log.jsonl</code></td><td><code>{run, n, at, op}</code>, then <code>key</code> (set, del), <code>id</code> (item, item-del), then <code>value</code> (set, alert, sync)</td><td>one line per change, at most 1,024 bytes; past 2,000 lines it starts again from the state</td><td>applies the next number; a new run or a gap reads the state once; an op it does not know moves the number and changes nothing</td></tr>
+    <tr><td><code>state.json</code></td><td><code>{run, n, at, values, alerts, items, sync?}</code></td><td>items at most 100; <code>sync</code> only while catching up</td><td>read once at open, at a new run and at a gap</td></tr>
+  </tbody>
+</table>
+
+<h2 id="item">An item: item/v1</h2>
+<p>The router lays out an item; the app draws it and adds nothing of its own. Every key below is checked by <code>item put</code>; any other key, anywhere, is refused. A string is counted in characters, and none may hold a control character, any format character (Unicode category Cf: zero-width, bidi, soft hyphen, tag characters, byte-order mark), a replacement character, or a blank filler or variation selector that draws as nothing. What the owner reads is what runs.</p>
+<table data-c="fields">
+  <thead><tr><th>Field</th><th>Holds</th><th>Limits</th><th>The app</th></tr></thead>
+  <tbody>
+    <tr data-field="schema"><td><code>schema</code></td><td>the format</td><td>exactly <code>"item/v1"</code></td><td>reads only this format; every item is checked again before it draws, and one that fails is one red line, <i>An item could not be read: &lt;id&gt;: &lt;why&gt;</i>, its children still under it</td></tr>
+    <tr data-field="id"><td><code>id</code></td><td>the item's name</td><td><code>[a-z0-9][a-z0-9-]{0,40}</code>, the draft's file name</td><td>keys the item</td></tr>
+    <tr data-field="parent"><td><code>parent</code></td><td>optional: the item it sits under</td><td>an item already published; never itself or a cycle; at most three levels</td><td>draws it indented under its parent; each top item is a card</td></tr>
+    <tr data-field="title"><td><code>title</code></td><td>the headline</td><td>1-120 characters</td><td>the first line, medium weight</td></tr>
+    <tr data-field="status"><td><code>status</code></td><td><code>{word, tone}</code></td><td>word 1-24 characters; tone from the list below</td><td>a pill in its tone, after the title</td></tr>
+    <tr data-field="badges"><td><code>badges</code></td><td>a list of <code>{text, tone}</code></td><td>0-6; text 1-24</td><td>small pills in their tones, on the second line</td></tr>
+    <tr data-field="tags"><td><code>tags</code></td><td>a list of words</td><td>0-8 distinct, <code>[a-z0-9][a-z0-9-]{0,23}</code></td><td>quiet grey words at the end of the second line (no filter yet)</td></tr>
+    <tr data-field="text"><td><code>text</code></td><td>lines of plain text</td><td>0-20 lines of 1-400</td><td>plain text, one line each, under the title</td></tr>
+    <tr data-field="links"><td><code>links</code></td><td>things to open, with a label</td><td>0-8; label 1-40; the kinds below</td><td>underlined words; open only on a press: a doc copied from its tip, a diff by Code changes, a web address after its dialog</td></tr>
+    <tr data-field="actions"><td><code>actions</code></td><td>buttons</td><td>0-6, ids distinct; the levels below</td><td>outline buttons, run only on a press, by level; a command's line and folder in small grey type under them</td></tr>
+    <tr data-field="needs-you"><td><code>needs-you</code></td><td>whether the owner is waited on</td><td>true or false</td><td>a blue <i>Waits on you</i> pill first on the second line; it, and its card, sort first; the tab counts them</td></tr>
+    <tr data-field="alert"><td><code>alert</code></td><td>optional <code>{headline, lines}</code></td><td>headline 1-80; 1 or 2 lines of 1-200</td><td>a desk notice once per item and alert text; a click opens Items at the item</td></tr>
+  </tbody>
+</table>
+
+<h3 id="tones">Tones</h3>
+<p data-c="tones"><span class="pill" data-tone="neutral">neutral</span> <span class="pill info" data-tone="info">info</span> <span class="pill good" data-tone="good">good</span> <span class="pill warn" data-tone="warn">warn</span> <span class="pill bad" data-tone="bad">bad</span> — a closed list; the app picks the colours: neutral an outline, info blue, good green, warn amber, bad red. Items sort by them after <code>needs-you</code>: bad, warn, info, good, neutral, then newest.</p>
+
+<h3 id="links">Links</h3>
+<table data-c="link-kinds">
+  <thead><tr><th>Kind</th><th>Values</th><th>Limits</th></tr></thead>
+  <tbody>
+    <tr><td><code>doc</code></td><td><code>path</code>, <code>tip</code></td><td>a page under <code>docs/</code> ending <code>.html</code>, no <code>.</code> or <code>..</code> part, at most 200; the commit as 40 lowercase hex: the page as committed there</td></tr>
+    <tr><td><code>diff</code></td><td><code>branch</code></td><td><code>epic/E-&lt;CODE&gt;</code>, <code>wu/E-&lt;CODE&gt;/&lt;slug&gt;</code> or a task <code>wu/E-&lt;CODE&gt;/&lt;unit&gt;_&lt;task&gt;</code>: its changes against its target</td></tr>
+    <tr><td><code>web</code></td><td><code>url</code></td><td><code>http://</code> or <code>https://</code>, a host, no space or quote, at most 400</td></tr>
+  </tbody>
+</table>
+
+<h3 id="levels">Actions and their three levels</h3>
+<p>Every action has an <code>id</code> (<code>[a-z0-9][a-z0-9-]{0,24}</code>), a <code>label</code> (1-40) and a <code>level</code>. The router marks the level; the app may raise it, never lower it.</p>
+<table data-c="levels">
+  <thead><tr><th>Level</th><th>Carries</th><th>The app (W3)</th></tr></thead>
+  <tbody>
+    <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; a sign-off or merge resolves to the item git shows for that branch and tip, a rule commit to the item for that branch, a push to main's; each runs today's checked button, its confirm included; no such item runs nothing. A sign-off whose review is not a PASS signs nothing: it opens that unit's screen 3, where the waiver steps are</td></tr>
+    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press: the folder checked against <code>git worktree list</code> now, then the app's terminal opens there with the line typed, without Return: you read it and press Return to run it, and can stop it there</td></tr>
+    <tr><td><code>needs-review</code></td><td>the same three</td><td>first the Mac's own dialog with the line, the folder, the router's why and any reason the app raised it; Cancel is the default; only Run goes on, as a normal action: the line typed, without Return</td></tr>
+  </tbody>
+</table>
+<p>A <code>folder</code> is the main checkout or one of its worktrees, exactly as <code>git worktree list</code> names it when the item is put; the app checks it again at the press.</p>
+<table data-c="kinds">
+  <thead><tr><th>Predefined kind</th><th>Values</th><th>What runs on the press</th></tr></thead>
+  <tbody>
+    <tr data-kind="sign-off"><td><code>sign-off</code></td><td><code>branch</code> (a work unit or epic), <code>tip</code></td><td><code>keel mr confirm</code> on that tip (R1, R3); a review that is not a PASS opens the unit's screen 3 (the waiver) instead</td></tr>
+    <tr data-kind="merge"><td><code>merge</code></td><td><code>branch</code> (a work unit, task or epic), <code>tip</code></td><td><code>git merge --no-ff</code> into its target (R2, R4, R6)</td></tr>
+    <tr data-kind="rule-commit"><td><code>rule-commit</code></td><td><code>branch</code></td><td><code>keel mr commit</code> of the staged rule files, with the message the owner types (R5)</td></tr>
+    <tr data-kind="push"><td><code>push</code></td><td>none</td><td>main to its remote (R7)</td></tr>
+    <tr data-kind="open"><td><code>open</code></td><td><code>link</code>: a link as above, without a label</td><td>opens it</td></tr>
+    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), <code>typed</code></td><td>its choices as buttons and, when typed, a box; the answer is checked against the item and goes to the app's router as one line (W2); while no router runs it is refused, "The router is not running: start it to answer.", and the item keeps waiting</td></tr>
+    <tr data-kind="terminal"><td><code>terminal</code></td><td><code>folder</code></td><td>the app's terminal window in that folder</td></tr>
+    <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>the app's terminal in the main checkout with <code>claude attach</code> and the session the router's worker value names typed, without Return; with none, refused</td></tr>
+  </tbody>
+</table>
+
+<h3 id="sync">Catching up</h3>
+<p data-c="sync">While <code>state.json</code> holds <code>sync: {since}</code>, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open.</p>
+
+<h3 id="floor">The app's floor (W3)</h3>
+<p>The router marks each level; the app reads every normal line again and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, a single <code>&amp;</code> or a newline. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
+<ul data-c="floor">
+  <li data-floor="keel mr"><code>keel mr</code>: it signs or commits</li>
+  <li data-floor="git push"><code>git push</code>, <span data-floor="git tag"><code>git tag</code></span>, <span data-floor="git config"><code>git config</code></span>, <span data-floor="git notes"><code>git notes</code></span></li>
+  <li data-floor="rm"><code>rm</code>, <span data-floor="sudo"><code>sudo</code></span>, each as a word anywhere in a segment (by name or path, quoted or escaped)</li>
+  <li data-floor="$("><code>$(</code>, <span data-floor="backtick">a backtick</span>, <span data-floor="eval"><code>eval</code></span> as a word anywhere, <span data-floor="sh -c"><code>sh -c</code></span>, <span data-floor="bash -c"><code>bash -c</code></span> (any flag group holding <code>c</code>, such as <code>-lc</code>): a command hidden inside the line</li>
+  <li data-floor="outside">an absolute path outside the main checkout and its worktrees, and a path it cannot place: <code>~</code>, <code>$HOME</code>, a variable's path or a <code>..</code> step</li>
+</ul>
+<p>A word scan cannot catch every risky line: it is the second check, after the router's own mark, and every command is shown in full before the press.</p>
+
+<h3 id="screen">The Items screen (W3)</h3>
+<p data-c="screen">Once the store holds an item, <i>Items</i> takes the place of <i>Waits on you</i> in the top bar, with how many items wait on you; with none (the sync mark alone included), Waits on you shows as before. Above the list, the app's router: running since a time, or "The router is not running: start it on Projects." One card per top item, its items indented inside it; the card with anything waiting on you first. No field makes the app act alone: <code>needs-you</code> sorts, an alert notifies, a link opens and an action runs only on a press. The window names an item and an action id (<code>live.act</code>) or a link's place (<code>live.link</code>), never a line, a folder or an address; the main part reads everything else from the store and git at the press.</p>
+
+<h2 id="examples">Examples</h2>
+<p>Three items of one epic, drawn on the left as the app will draw them, written on the right as the router writes them. Folders read <code>/Users/you/keel</code> (the main checkout) and <code>/Users/you/keel-E-APPLIVE-w1</code> (a worktree).</p>
+<p data-c="placeholders"><b>Every value here is a placeholder.</b> A router never copies one: an item's folders are the main checkout or a worktree <code>git worktree list</code> names, its parent an item already in the store, its tips the branch's real tips (the owner's probe of 2026-11-30 saw a copied folder refused by <code>item put</code>). keel-router's <code>references/commands.md</code> holds one example per step, its placeholders in angle brackets.</p>
+
+<h3 id="ex-epic">An epic</h3>
+<div class="example" data-c="ex-epic">
+  <div class="item-card">
+    <h4>E-APPLIVE: the app runs the router</h4>
+    <span class="pill info">building</span> <span class="pill">4 parts</span> <span class="pill bad">rule files</span>
+    <div><span class="tag">epic</span><span class="tag">app</span></div>
+    <p class="muted">W1 in review; W2 to W4 after E-WEXCEPT.</p>
+    <div><a>Epic plan</a> · <a>Changes</a></div>
+    <div><span class="btn">Commit rule files</span><span class="btn">Push main</span></div>
+  </div>
+<pre data-example="e-applive">{
+  "schema": "item/v1",
+  "id": "e-applive",
+  "title": "E-APPLIVE: the app runs the router",
+  "status": {"word": "building", "tone": "info"},
+  "badges": [{"text": "4 parts", "tone": "neutral"}, {"text": "rule files", "tone": "bad"}],
+  "tags": ["epic", "app"],
+  "text": ["W1 in review; W2 to W4 after E-WEXCEPT."],
+  "links": [
+    {"label": "Epic plan", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-plan.html", "tip": "1c34902f6c471d47288d42499eeed909fe71be1f"},
+    {"label": "Changes", "kind": "diff", "branch": "epic/E-APPLIVE"}
+  ],
+  "actions": [
+    {"id": "commit", "label": "Commit rule files", "level": "predefined", "kind": "rule-commit", "branch": "wu/E-APPLIVE/w1-items"},
+    {"id": "push", "label": "Push main", "level": "predefined", "kind": "push"}
+  ],
+  "needs-you": false
+}</pre>
+</div>
+
+<h3 id="ex-plan">A plan to read, under it</h3>
+<div class="example" data-c="ex-plan">
+  <div class="item-card child">
+    <h4>W1 plan: the item format and its checked writer</h4>
+    <span class="pill warn">plan to read</span> <span class="pill info">W1</span>
+    <div><span class="tag">plan</span></div>
+    <p class="muted">Six open points, each on a stated default.</p>
+    <div><a>Plan</a> · <a>Issue</a></div>
+    <div><span class="btn">Approve or change</span><span class="btn">Open the plan</span><span class="btn">Terminal</span><span class="btn">Attach</span></div>
+  </div>
+<pre data-example="e-applive-w1">{
+  "schema": "item/v1",
+  "id": "e-applive-w1",
+  "parent": "e-applive",
+  "title": "W1 plan: the item format and its checked writer",
+  "status": {"word": "plan to read", "tone": "warn"},
+  "badges": [{"text": "W1", "tone": "info"}],
+  "tags": ["plan"],
+  "text": ["Six open points, each on a stated default."],
+  "links": [
+    {"label": "Plan", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-plan.html", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"},
+    {"label": "Issue", "kind": "web", "url": "https://github.com/lesslucifer/Keel/issues"}
+  ],
+  "actions": [
+    {"id": "answer", "label": "Approve or change", "level": "predefined", "kind": "answer", "prompt": "Approve the W1 plan?", "choices": ["Approve", "Change"], "typed": true},
+    {"id": "open", "label": "Open the plan", "level": "predefined", "kind": "open", "link": {"kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-plan.html", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"}},
+    {"id": "terminal", "label": "Terminal", "level": "predefined", "kind": "terminal", "folder": "/Users/you/keel-E-APPLIVE-w1"},
+    {"id": "attach", "label": "Attach", "level": "predefined", "kind": "attach", "worker": "e-applive-w1"}
+  ],
+  "needs-you": true,
+  "alert": {"headline": "A plan to read", "lines": ["E-APPLIVE.W1: the item format and its checked writer"]}
+}</pre>
+</div>
+
+<h3 id="ex-result">A result to sign, with commands</h3>
+<div class="example" data-c="ex-result">
+  <div class="item-card child">
+    <h4>W1 result: sign off, then merge</h4>
+    <span class="pill good">review passed</span> <span class="pill info">W1</span>
+    <div><span class="tag">result</span></div>
+    <p class="muted">Every check met; nothing left.</p>
+    <div><a>Result</a> · <a>Changes</a></div>
+    <div><span class="btn">Sign off</span><span class="btn">Merge</span><span class="btn normal">Run the tests</span><span class="btn needs-review">Remove the scratch</span></div>
+    <p class="muted">Remove the scratch: git clean -fdx target/applive, in /Users/you/keel. Why: it deletes files; read it first.</p>
+  </div>
+<pre data-example="e-applive-w1-result">{
+  "schema": "item/v1",
+  "id": "e-applive-w1-result",
+  "parent": "e-applive",
+  "title": "W1 result: sign off, then merge",
+  "status": {"word": "review passed", "tone": "good"},
+  "badges": [{"text": "W1", "tone": "info"}],
+  "tags": ["result"],
+  "text": ["Every check met; nothing left."],
+  "links": [
+    {"label": "Result", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-result.html", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"label": "Changes", "kind": "diff", "branch": "wu/E-APPLIVE/w1-items"}
+  ],
+  "actions": [
+    {"id": "sign", "label": "Sign off", "level": "predefined", "kind": "sign-off", "branch": "wu/E-APPLIVE/w1-items", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"id": "merge", "label": "Merge", "level": "predefined", "kind": "merge", "branch": "wu/E-APPLIVE/w1-items", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"id": "test", "label": "Run the tests", "level": "normal", "line": "cargo test -q router_items", "folder": "/Users/you/keel-E-APPLIVE-w1", "why": "Check the unit once more before it merges."},
+    {"id": "clean", "label": "Remove the scratch", "level": "needs-review", "line": "git clean -fdx target/applive", "folder": "/Users/you/keel", "why": "It deletes files; read it first."}
+  ],
+  "needs-you": true
+}</pre>
+</div>
+
+<h2 id="router">The app's router (E-APPLIVE.W2)</h2>
+<p>From screen 6 the owner starts one router for the project. The app spawns a detached host: <code>router-host.cjs</code>, unpacked beside <code>app.asar</code>, run by the Node Keel ships in <code>Contents/Resources/node</code> (the official Node.js installer's binary, its version and sha256 pinned at build time and signed with Keel; unpackaged, <code>KEEL_APP_NODE</code> or the PATH's node). Keel's own binary never runs it: its RunAsNode fuse stays off (DEC-89). The host starts claude, holds its input and output and outlives the app. The router then follows keel-router "App mode": every owner need is an item (UC-ROUTE-11).</p>
+<table data-c="host-start">
+  <thead><tr><th>Part</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td>claude's arguments</td><td><code>-p --input-format stream-json --output-format stream-json --verbose --setting-sources project,local --strict-mcp-config --append-system-prompt "You run in app mode: follow keel-router 'App mode'." -n router-&lt;key&gt;</code>, in the main checkout, fixed: nothing the owner or a worker types reaches them. No model flag; the project's <code>"agent": "router"</code> setting applies. <code>&lt;key&gt;</code> is the project's key, 12 hex of the sha256 of the main checkout's real path: the router's fixed name, the one workers report to.</td></tr>
+    <tr><td>Its environment</td><td>the owner's login-shell environment, Electron's own variables left out, plus <code>KEEL_ROUTER_MODE=app</code>: the guard denies AskUserQuestion and <code>notify-owner.py</code> under it.</td></tr>
+    <tr><td>Its writes</td><td>a headless session answers no permission prompt, so <code>.claude/settings.json</code> allows the guard's three Write targets as Edit lines: <code>Edit(/.router/app/items/*.json)</code>, <code>Edit(/.router/briefs/*.md)</code>, <code>Edit(/.router/notify/owner.md)</code>. Like the allow lines above, they apply to every session in the project, not the router alone; a worker still cannot write them, as its sandbox keeps it from the main checkout's <code>.router/</code>.</td></tr>
+    <tr><td>Its folder</td><td><code>&lt;app folder&gt;/router/&lt;key&gt;/</code>, 0700, the key 12 hex of the sha256 of the main checkout's real path: <code>run.json</code> (the host's pid and start time, claude's, the session, where it listens), <code>r.sock</code> (0600; refused over 103 bytes), <code>out.jsonl</code> (claude's output, 0600, rotated once at 8 MiB; the app shows none of it), <code>exit.json</code> (<code>{code, signal, at}</code>), <code>start.lock</code>.</td></tr>
+  </tbody>
+</table>
+<h3 id="host-protocol">The host's socket</h3>
+<p>Newline-delimited JSON on <code>r.sock</code>, one client at a time (a new one replaces the old), a line at most 8,192 bytes (a longer one is refused and the client dropped).</p>
+<table data-c="host-protocol">
+  <thead><tr><th>From the app</th><th>The host's answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>{"op": "status"}</code></td><td><code>{"op": "status", "state": "running"|"stopping", "pid", "session", "since", "lastOutputAt"}</code></td></tr>
+    <tr><td><code>{"op": "answer", "item", "action", "choice"}</code> or <code>…, "text"}</code></td><td>the status, once the line is written; else <code>{"op": "refused", "why"}</code>, nothing written</td></tr>
+    <tr><td><code>{"op": "stop"}</code></td><td>the status, <code>stopping</code>: claude's input is closed, TERM follows after 10 s and KILL 5 s later</td></tr>
+    <tr><td><code>{"op": "say", "text"}</code>, the owner's probe only</td><td>on a host the probe helper started (<code>probe: true</code>): the text, checked as an answer's, written as <code>Owner (app): &lt;text&gt;</code>; the app's host never takes it and refuses it as unknown</td></tr>
+    <tr><td>anything else</td><td><code>{"op": "refused", "why"}</code></td></tr>
+  </tbody>
+</table>
+<h3 id="answer">The answer the router reads</h3>
+<p>An answer is checked against the store before it is built: the item id and the action id by this page's grammar, the item in <code>state.json</code> with an <code>answer</code> action of that id, a choice one of its <code>choices</code>, a text only when it is <code>typed</code>, 1 to 1,000 characters with none of the characters an item's strings refuse. It reaches claude's input as exactly one stream-json line; besides answers, only the app's fixed start signal does (below), and on a probe's host its say:</p>
+<pre data-c="answer-line">{"type":"user","message":{"role":"user","content":"Owner (app): &lt;item&gt; &lt;action&gt;: &lt;choice or text&gt;"}}</pre>
+<p>The app's start signal: right after it starts claude, the host writes one fixed user line, once. claude in <code>-p</code> stream-json mode runs no turn until a line arrives, so this line starts the router's catch-up (keel-router "App mode"). It carries no <code>Owner (app):</code> prefix: it is the app's, never the owner's word.</p>
+<pre data-c="start-line">{"type":"user","message":{"role":"user","content":"App: the router has started. Catch up from disk and git (keel-router App mode, at every start), then sync end; put Ready if nothing else waits on the owner."}}</pre>
+<h3 id="start-stop">Start, Reconnect and Stop</h3>
+<ul data-c="start-stop">
+  <li><b>Start</b> takes the start lock, refuses while a host lives (its pid alive at the start time run.json names) or while a claude started outside the app runs in the checkout, then spawns the host detached in its own session, its output to <code>host.log</code>, and waits for its run file.</li>
+  <li><b>Reconnect.</b> A reopened app reads run.json and asks the host its status by itself. A run.json whose pid is dead, or now belongs to a process of another start time, reads as not running. A host that lives but does not answer reads as lost.</li>
+  <li><b>Stop</b> asks first, then sends <code>stop</code>; a lost host is ended by TERM, and claude ends when its input closes. When claude exits the host writes exit.json, removes run.json and the socket, and exits.</li>
+  <li><b>A router started outside the app</b> (a claude session whose folder is the checkout or below, found by ps and lsof: not a subcommand such as the <code>claude attach</code> the attach action types, nor another agent such as <code>--agent worker</code>; the status poll skips the scan while the app's own router lives, and reads each claude's folder once) is shown with its pid and start time and is never reconnected: after the owner's confirm it is ended by TERM, then KILL after 5 s.</li>
+  <li><b>An answer while no router runs</b> is refused, "The router is not running: start it to answer."; nothing is queued, and the item stays waiting.</li>
+</ul>
+<p data-c="probe">The owner's probe of 2026-11-30 ran this with the real claude in a clone: the detached host, the write grant, a background command's completion waking the router, a peer's message delivered, the guard's denial, an outside router found and stopped, and Stop within 1.4 s. A worker cannot connect to the socket (its sandbox refuses it, <code>EPERM</code>).</p>
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

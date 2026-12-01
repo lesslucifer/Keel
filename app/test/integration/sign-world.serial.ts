@@ -6,6 +6,9 @@
 // message he typed; Sign off… landing the mr note (the path the owner saw do nothing at W4's live check);
 // Merge…; the epic signed off on the archived result he chooses, merged into main and pushed; each item
 // leaving on its own source; and a run's https address drawn as a link, another scheme as text.
+// A serial test (E-APPLIVE close): about 9 s of real keel and git alone, it passed the parallel run's 20 s limit
+// whenever keel check's rust stage and the parallel pool loaded the machine (the owner's push of e363826d), so it
+// runs after the pool, one file at a time, under the serial run's 60 s.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

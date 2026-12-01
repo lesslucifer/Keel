@@ -537,6 +537,17 @@ open:
     proposal: "Make the copies call one shared helper with the varying part as a parameter, tests byte-equal; a test-only WU."
     source: "E-MODSPLIT epic plan, non-goals; E-MODSPLIT.W2 result, deviations (archived)."
     taken-by: "unowned"
+
+  - id: B52
+    title: "The push gate ignores an epic cr note's walk_waivers"
+    status: "backlog: unowned; the next epic that owns the gate"
+    problem: >-
+      An epic's cr note can carry walk_waivers (the walk's waived seams), but the push gate does not read them, so a
+      waiver the review accepted is not seen at the push. Found at E-WEXCEPT's close. Related to B25 (the walk's
+      waivers).
+    proposal: "Have the push gate read the epic cr note's walk_waivers as the walk does, with a suite test on a waived seam."
+    source: "E-WEXCEPT close; E-APPLIVE.W4 plan, follow-ups-placed."
+    taken-by: "unowned: the next epic that owns the gate, with B25"
 closed:
   - id: B48
     title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"

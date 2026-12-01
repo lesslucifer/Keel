@@ -9,10 +9,18 @@ import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion, type FuseV1Config } from '@electron/fuses';
-import { FUSES, PACKAGER, signOptions, perFileSign, type FuseName } from './src/build/package-options.ts';
+import { FUSES, PACKAGER, signOptions, osxSignOptions, type FuseName } from './src/build/package-options.ts';
 import { ASAR_UNPACK, copyNodePty } from './src/build/native.ts';
+import { NODE_RUNTIME_DIR, NODE_RUNTIME_NAME, prepareNodeRuntime } from './src/build/node-runtime.ts';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// B1 (the owner's ruling of 2026-12-01): the router host runs on a pinned Node shipped as Resources/node. The
+// prePackage hook (packaging only, never pnpm start) copies and checks it (version, sha256) for the arch being
+// built; KEEL_NODE_RUNTIME may name another copy of the same bytes. The signer signs it with the app
+// (perFileSign: NODE_ENTITLEMENTS).
+const appRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const sign = signOptions(process.env);
 
@@ -31,16 +39,19 @@ const config: ForgeConfig = {
     // E-APPSIGN.W5: node-pty (a native module and spawn-helper) stays outside the asar (src/build/native.ts).
     asar: PACKAGER.asar ? { unpack: ASAR_UNPACK } : false,
     protocols: PACKAGER.protocols.map((p) => ({ name: p.name, schemes: [...p.schemes] })),
+    extraResource: [path.join(appRoot, NODE_RUNTIME_DIR, NODE_RUNTIME_NAME)],
     ...(cacheRoot ? { download: { cacheRoot } } : {}),
     // No osxNotarize: notarizing needs Apple's paid membership, rung 3, the owner's decision.
-    osxSign: {
-      identity: sign.identity,
-      identityValidation: sign.identityValidation,
-      optionsForFile: (file: string) => perFileSign(file, sign),
-    },
+    // A failed sign fails the build, never only a warning (osxSignOptions).
+    osxSign: osxSignOptions(sign),
   },
   // E-APPSIGN.W5: the Vite plugin packs .vite/ alone; node-pty's runtime files join the build here, before the asar.
   hooks: {
+    prePackage: async (_config, _platform, arch) => {
+      const source = process.env.KEEL_NODE_RUNTIME?.trim() || undefined;
+      const out = prepareNodeRuntime(appRoot, arch, source);
+      console.log(`the router host's Node: ${out} (${arch}, checked against the pin)`);
+    },
     packageAfterCopy: async (_config, buildPath) => {
       const from = path.dirname(createRequire(import.meta.url).resolve('node-pty/package.json'));
       const files = copyNodePty(from, buildPath);
@@ -52,6 +63,8 @@ const config: ForgeConfig = {
     new VitePlugin({
       build: [
         { entry: { main: 'src/main/index.ts' }, config: 'vite.main.config.ts', target: 'main' },
+        // E-APPLIVE.W2: the router's host, run detached by the app on router-host.cjs - packaged, by the Node it ships (B1).
+        { entry: { 'router-host': 'src/main/router/host-main.ts' }, config: 'vite.main.config.ts', target: 'main' },
         { entry: { preload: 'src/preload/index.ts' }, config: 'vite.preload.config.ts', target: 'preload' },
         // E-APPSIGN.W4: the terminal window's own preload and page.
         { entry: { terminal_preload: 'src/preload/terminal.ts' }, config: 'vite.preload.config.ts', target: 'preload' },

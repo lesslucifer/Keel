@@ -1,0 +1,341 @@
+// The router's host at its real boundary (E-APPLIVE.W2): the real host module run as a detached child
+// process with the fake claude (test/support/fake-claude.ts) in a temp main checkout holding the real
+// scripts/router-app.sh. The host listens on loopback TCP here: a worker's sandbox refuses binding a
+// unix socket, so the listener is the host's one injected part (the unix socket is the owner's probe's).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { routerArgs, routerFiles, routerFolder, APP_PROMPT } from '../../src/main/router/args.ts';
+import { answerRouter, request, routerStatus, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
+import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
+import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
+import { tempDir, mk, realGit } from '../support/fs.ts';
+import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, routerState, START_LINE } from '../support/router.ts';
+
+const HOST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts');
+
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+// Every wait here is on a condition; the bound only catches a hang. 30 s, not 8: the rust stage and other
+// serial files load the machine in keel check, and a fake claude's node boot alone took seconds then (E-APPLIVE close).
+const HANG_MS = 30_000;
+async function until(what: string, ok: () => boolean | Promise<boolean>, ms = HANG_MS): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (await ok()) return;
+    await wait(25);
+  }
+  assert.fail(`timed out waiting for ${what}`);
+}
+// A worker's sandbox refuses /bin/ps (operation not permitted), so these tests read a start time as
+// the host wrote it (ps's, or '' where ps is refused) for a live pid; the real ps is the owner's probe's.
+const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
+const gone = (pid: number, started: string): boolean => startOf(pid) !== started;
+
+interface World {
+  checkout: string;
+  appDir: string;
+  folder: string;
+  record: string;
+  claude: string;
+  opts: (more?: Partial<StartOptions>) => StartOptions;
+}
+
+function world(t: { after: (fn: () => void) => void }, mode?: string): World {
+  const checkout = routerProject(t, 'router-run');
+  const root = path.dirname(checkout);
+  const appDir = mk(path.join(root, 'app'));
+  const bin = mk(path.join(root, 'bin'));
+  const claude = fakeClaude(bin);
+  const record = path.join(root, 'record.jsonl');
+  const folder = routerFolder(appDir, checkout);
+  routerApp(checkout, 'start', 'router-test');
+  const env: Record<string, string> = {
+    PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
+    HOME: root, LANG: 'C', FAKE_CLAUDE_RECORD: record, ...(mode !== undefined ? { FAKE_CLAUDE_MODE: mode } : {}),
+  };
+  t.after(() => {
+    // Never leave a host or a fake behind.
+    const run = readRunFile(routerFiles(folder).run);
+    for (const pid of [run?.claudePid, run?.pid]) if (pid !== undefined) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
+  });
+  return {
+    checkout, appDir, folder, record, claude,
+    opts: (more = {}) => ({ folder, checkout, claudePath: claude, env, hostCommand: [process.execPath, HOST], listen: 'tcp', startOf, stopWaitMs: 400, killWaitMs: 300, ...more }),
+  };
+}
+
+/** Start the host from a separate node process that exits at once; its printed result. */
+function startFromChild(o: StartOptions): Promise<{ ok: boolean; run?: { pid: number; claudePid: number }; why?: string; parent: number }> {
+  const code = `import { startRouter } from ${JSON.stringify(path.join(path.dirname(HOST), 'client.ts'))};
+const r = await startRouter(JSON.parse(process.argv[1]));
+console.log(JSON.stringify({ ...r, parent: process.pid }));`;
+  return new Promise((resolve, reject) => {
+    const c = spawn(process.execPath, ['--input-type=module', '-e', code, JSON.stringify(o)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    c.stdout.on('data', (d: Buffer) => (out += d.toString()));
+    c.on('exit', () => {
+      try {
+        resolve(JSON.parse(out));
+      } catch (e) {
+        reject(new Error(`the starter printed ${out}: ${(e as Error).message}`));
+      }
+    });
+  });
+}
+
+test('start: the fixed args, the main checkout and the marker; the run file; host and claude outlive the starter (1), and a second process reconnects (2)', async (t) => {
+  const w = world(t);
+  // The app gives the host ELECTRON_RUN_AS_NODE=1 (index.ts); the host must not pass it on to claude.
+  const started = await startFromChild(w.opts({ hostEnv: { ELECTRON_RUN_AS_NODE: '1' } }));
+  assert.equal(started.ok, true, started.why);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  assert.equal(startOf(started.parent), null, 'the starting process has exited');
+  assert.notEqual(startOf(run.pid), null, 'the host lives on');
+  await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
+  const first = fakeRecord(w.record)[0] as { argv: string[]; cwd: string; mode: string; electron: string | null };
+  assert.deepEqual(first.argv, routerArgs());
+  assert.equal(first.electron, null, 'ELECTRON_RUN_AS_NODE reached claude');
+  assert.ok(first.argv.includes(APP_PROMPT));
+  assert.equal(first.cwd, w.checkout);
+  assert.equal(first.mode, 'app');
+  assert.notEqual(startOf(run.claudePid), null, 'claude lives on');
+  // The app's start signal is claude's first input, written by the host at once (W4 review I1).
+  await until('the start signal', () => fakeRecord(w.record).some((r) => typeof r.line === 'string'));
+  assert.equal(fakeRecord(w.record).find((r) => typeof r.line === 'string')?.line, START_LINE);
+  // The folder is the owner's only.
+  assert.equal(statSync(w.folder).mode & 0o777, 0o700);
+  assert.equal(statSync(routerFiles(w.folder).run).mode & 0o777, 0o600);
+  await until('the session id', () => readRunFile(routerFiles(w.folder).run)?.session !== null);
+  const s1 = await routerStatus(w.folder, startOf);
+  assert.equal(s1.state, 'running');
+  // A second process (here, this one) finds the same host and session.
+  const again = await routerStatus(w.folder, startOf);
+  assert.ok(s1.state === 'running' && again.state === 'running');
+  assert.equal(again.reply.pid, run.pid);
+  assert.equal(again.reply.session, s1.reply.session);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+test('a second start is refused while one lives (3), and taken when the run file is stale', async (t) => {
+  const w = world(t);
+  const a = await startRouter(w.opts());
+  assert.equal(a.ok, true);
+  const b = await startRouter(w.opts());
+  assert.deepEqual(b, { ok: false, why: 'a router is already running for this project' });
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+  // A stale run file: a dead pid, then a live pid of another start time (this test's own pid).
+  const files = routerFiles(w.folder);
+  const stale = { pid: 999_999, started: 'Mon Jan  1 00:00:00 2024', claudePid: 1, claudeStarted: '', session: null, checkout: w.checkout, claudePath: w.claude, endpoint: { port: 1 }, at: '' };
+  writeRunFile(files.run, stale);
+  assert.equal((await routerStatus(w.folder, startOf)).state, 'stopped');
+  writeRunFile(files.run, { ...stale, pid: process.pid });
+  assert.notEqual((await routerStatus(w.folder, startOf)).state, 'running');
+  const c = await startRouter(w.opts());
+  assert.equal(c.ok, true, c.ok ? '' : c.why);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+test('an answer reaches claude as exactly one stream-json user line, and the fake\'s item put lands (4)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  const say = await request(run.endpoint, { op: 'say', text: 'PUT probe-1' });
+  assert.equal(say.op, 'refused', 'say is the probe\'s only');
+  // The fake puts an item when told so; an item needs an answer action for an answer to reach claude.
+  routerAppPut(w.checkout, 'probe-1');
+  const lines = (): string[] => afterStart(w.record);
+  const r = await answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: 'go on: PUT probe-2' }, startOf);
+  assert.deepEqual(r, { ok: true });
+  await until('the item put by the fake', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'probe-2'));
+  assert.deepEqual(lines(), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): probe-1 answer: go on: PUT probe-2' } })]);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+// The epic review, B2: the app polls status every 10 s beside its answers, each its own connection; a status
+// that landed while an answer awaited the store cut the answer's connection off, so the app reported "the router
+// closed the connection" for an answer claude got, and a retry sent it twice. Each answer beside a status call is
+// reported delivered, and reaches claude exactly once.
+test('answers beside status polls: every answer is reported delivered and reaches claude once (B2)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  routerAppPut(w.checkout, 'probe-1');
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  const N = 20;
+  for (let i = 0; i < N; i++) {
+    const answering = answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: `answer ${i}` }, startOf);
+    const polling = request(run.endpoint, { op: 'status' });
+    const answered = await answering;
+    const polled = await polling;
+    assert.deepEqual(answered, { ok: true }, `answer ${i}`);
+    assert.equal(polled.op, 'status', `status ${i}`);
+  }
+  await until('every answer', () => afterStart(w.record).length >= N);
+  const got = afterStart(w.record).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content);
+  assert.deepEqual(got, Array.from({ length: N }, (_, i) => `Owner (app): probe-1 answer: answer ${i}`));
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+/** Put item `id` (an answer action) as the router would. */
+function routerAppPut(checkout: string, id: string): void {
+  const items = mk(path.join(checkout, '.router', 'app', 'items'));
+  const draft = { schema: 'item/v1', id, title: id, status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed: true }], 'needs-you': true };
+  writeFileSync(path.join(items, `${id}.json`), JSON.stringify(draft));
+  routerApp(checkout, 'item', 'put', id);
+}
+
+test('a malformed answer, a line over the cap are refused, a second client replaces the first, nothing written (5)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  routerAppPut(w.checkout, 'probe-1');
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  // The host writes its run file before claude has started: the fake's own start line (its argv) may land
+  // later, so wait for it, and count only input lines - what reached claude (W4: the owner's run, 2026-12-01).
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  const inputs = (): number => fakeRecord(w.record).filter((r) => 'line' in r).length;
+  const before = inputs();
+  for (const bad of [
+    { item: 'probe-1', action: 'answer', choice: 'maybe' },
+    { item: 'probe-1', action: 'answer', text: 'a‮b' },
+    { item: 'probe-1', action: 'answer', text: 'x'.repeat(1001) },
+    { item: 'probe-1', action: 'answer', choice: 'yes', text: 'both' },
+    { item: 'Probe-1', action: 'answer', choice: 'yes' },
+    { item: 'probe-9', action: 'answer', choice: 'yes' },
+  ]) {
+    const r = await answerRouter(w.folder, bad, startOf);
+    assert.equal(r.ok, false, JSON.stringify(bad));
+  }
+  const extra = await request(run.endpoint, { op: 'answer', item: 'probe-1', action: 'answer', choice: 'yes', line: 'x' });
+  assert.equal(extra.op, 'refused');
+  // A second client replaces the first, which is closed: one client at a time.
+  const net = await import('node:net');
+  const port = (run.endpoint as { port: number }).port;
+  const first = net.connect(port, '127.0.0.1');
+  const firstClosed = new Promise((r) => first.on('close', r));
+  first.on('error', () => {});
+  const firstAnswered = new Promise<string>((r) => first.once('data', (d: Buffer) => r(d.toString())));
+  await new Promise((r) => first.on('connect', r));
+  // The host holds the first client once it has answered it; then the second comes.
+  first.write(`${JSON.stringify({ op: 'status' })}\n`);
+  assert.match(await firstAnswered, /"op":"status"/);
+  const second = await request(run.endpoint, { op: 'status' });
+  assert.equal(second.op, 'status');
+  await firstClosed;
+  // A line over the cap.
+  const big = await request(run.endpoint, { op: 'status', pad: 'x'.repeat(9000) });
+  assert.equal(big.op, 'refused');
+  // A good answer last, as a marker: once it reaches claude, every refused one before it would have too.
+  assert.deepEqual(await answerRouter(w.folder, { item: 'probe-1', action: 'answer', choice: 'yes' }, startOf), { ok: true });
+  await until('the marker answer', () => inputs() > before);
+  const reached = fakeRecord(w.record).filter((r) => 'line' in r).slice(before).map((r) => r.line);
+  assert.deepEqual(reached, [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): probe-1 answer: yes' } })], 'nothing but the marker reached claude');
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+test('claude exits 3: stopped with exit 3, run file cleared, the listener closed (6)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts({ probe: true }))).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  const said = await request(run.endpoint, { op: 'say', text: 'EXIT 3' });
+  assert.equal(said.op, 'status', `the say was refused: ${JSON.stringify(said)}`);
+  await until('the exit file', () => readExit(w.folder) !== null);
+  await until('the host gone', () => gone(run.pid, run.started));
+  assert.equal(readExit(w.folder)?.code, 3);
+  assert.equal(existsSync(routerFiles(w.folder).run), false);
+  const s = await routerStatus(w.folder, startOf);
+  assert.equal(s.state, 'stopped');
+  await assert.rejects(request(run.endpoint, { op: 'status' }, 1000));
+  const r = await answerRouter(w.folder, { item: 'probe-1', action: 'answer', choice: 'yes' }, startOf);
+  assert.deepEqual(r, { ok: false, why: 'The router is not running: start it to answer.' });
+});
+
+test('stop: input closed and claude gone within the wait (7)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts({ stopWaitMs: 10_000 }))).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
+  assert.deepEqual(await stopRouter(w.folder, HANG_MS, startOf), { ok: true });
+  assert.ok(gone(run.claudePid, run.claudeStarted));
+  assert.ok(fakeRecord(w.record).some((r) => r.closed === true));
+  // Ended by its input closing, before TERM: exit 0 and no signal (a TERM would show as the signal).
+  assert.deepEqual([readExit(w.folder)?.code, readExit(w.folder)?.signal], [0, null]);
+});
+
+test('stop: a stubborn claude ends by TERM, then KILL (7)', async (t) => {
+  const w = world(t, 'stubborn');
+  assert.equal((await startRouter(w.opts())).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
+  assert.deepEqual(await stopRouter(w.folder, HANG_MS, startOf), { ok: true });
+  assert.ok(fakeRecord(w.record).some((r) => r.term === true), 'TERM came first');
+  assert.equal(readExit(w.folder)?.signal, 'SIGKILL');
+});
+
+test('out.jsonl is kept under its cap by one rotation (8)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts({ probe: true, outCap: 20_000 }))).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  const files = routerFiles(w.folder);
+  const say = async (i: number): Promise<void> => {
+    const said = await request(run.endpoint, { op: 'say', text: 'SPAM 15000' });
+    assert.equal(said.op, 'status', `say ${i} of 3 was refused: ${JSON.stringify(said)}`);
+  };
+  const landed = (): number => [files.out, files.outOld].reduce((n, f) => n + (existsSync(f) ? statSync(f).size : 0), 0);
+  // One spam at a time until the rotation: under load the three could reach the host as one read, and a chunk at
+  // or over the cap is kept by its end with no rotation (cappedLog, by design); the second on a written first rotates.
+  await say(1);
+  await until('the first spam written', () => landed() >= 15_000);
+  await say(2);
+  await until('a rotation', () => existsSync(files.outOld));
+  await say(3);
+  await until('the fake took all three', () => fakeRecord(w.record).filter((r) => typeof r.line === 'string' && r.line.includes('SPAM 15000')).length === 3);
+  // Stopped, the host has written all of claude's output: each file is under its cap, after one rotation.
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+  assert.ok(statSync(files.out).size <= 20_000);
+  assert.ok(statSync(files.outOld).size <= 20_000);
+  assert.deepEqual(readdirSync(w.folder).filter((f) => f.startsWith('out')).sort(), ['out.1.jsonl', 'out.jsonl']);
+  assert.ok(readFileSync(files.out, 'utf8').length > 0);
+});
+
+test('an outside router is found by ps and lsof and stopped only through the confirm (9)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  const outside = spawn(w.claude, [], { cwd: path.join(w.checkout, 'scripts'), env: { PATH: '/usr/bin:/bin', FAKE_CLAUDE_MODE: 'stubborn' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => outside.kill('SIGKILL'));
+  // The epic review, B3: the owner's `claude attach <session>`, typed by the app's attach action in the main
+  // checkout, is no router: it is never found, never blocks Start, never offered to Stop.
+  const attach = spawn(w.claude, ['attach', '0f3c2a1e-1111-2222-3333-444455556666'], { cwd: w.checkout, env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => attach.kill('SIGKILL'));
+  await until('the outside fake', () => startOf(outside.pid as number) !== null);
+  await until('the attach fake', () => pidAlive(attach.pid as number));
+  // ps's own text, day-padded as it prints days 1-9, through the production parsers (review round 1).
+  const STARTED = 'Tue Nov  3 12:00:00 2026';
+  const outsideStart: StartOf = psStartWith((pid) => (pidAlive(pid) ? `${STARTED}\n` : ''));
+  // The ps listing as ps would print it for the processes this test knows (ps is refused here); lsof is real.
+  const ps = (): string => [run.claudePid, outside.pid as number, process.pid]
+    .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude --no-warnings /x/fake-claude.ts`)
+    .concat(pidAlive(attach.pid as number) ? [`${attach.pid as number} ${STARTED} claude attach 0f3c2a1e-1111-2222-3333-444455556666`] : []).join('\n');
+  let found: Awaited<ReturnType<typeof findOutside>> = [];
+  await until('the outside router found', async () => (found = await findOutside(w.checkout, [run.claudePid], ps)).length > 0);
+  assert.deepEqual(found.map((f) => f.pid), [outside.pid]);
+  const f = found[0];
+  assert.ok(f);
+  assert.deepEqual(await stopOutside(f.pid, f.started, async () => false, 300, outsideStart), { ok: false, why: 'not confirmed' });
+  assert.notEqual(startOf(f.pid), null, 'still running without the confirm');
+  assert.deepEqual(await stopOutside(f.pid, f.started, async () => true, 300, outsideStart), { ok: true });
+  assert.deepEqual(await findOutside(w.checkout, [run.claudePid], ps), []);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});

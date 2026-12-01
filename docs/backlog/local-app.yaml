@@ -4,7 +4,7 @@ title: "Backlog: the local app"
 letters: [A, L]
 about: >-
   Going back to before GitHub's flow, then building the desktop app in place of it: five epics in order (A1 - A5),
-  then later needs and one re-pointed idea (L1 - L9); from the E-APPSIGN close, A13 - A15. E-LOCALTOOL closed on 2026-11-19 with a design and no code:
+  then later needs and one re-pointed idea (L1 - L9); from the E-APPSIGN close, A13 - A15; from E-APPLIVE, A16 - A19. E-LOCALTOOL closed on 2026-11-19 with a design and no code:
   docs/local-app.html is the app as designed, and DEC-70 records why. Each epic waits only on the ones before it and is
   useful on its own. Its parts and K-numbers (the keel or router changes the app needs) are in docs/local-app.html,
   under "The build order"; the needs n1 - n10 are listed there too. Distilled from E-LOCALTOOL (W5 result, P4 to P6,
@@ -12,7 +12,7 @@ about: >-
 open:
   - id: A5
     title: "E-APPFLEET · Fleet, epics, many projects"
-    status: after A3, A4
+    status: "after A3, A4; E-APPLIVE (2026-12-01) drew the router's items on a generic screen, so screens 4 and 5 may become router items: decide at its plan"
     problem: >-
       First use: the fleet (n4), the epics (n5) and many projects (n7).
     proposal: >-
@@ -209,25 +209,9 @@ open:
         answer), or have keel refuse an id or page past a small cap. Source: E-APPLIST.W13 review round 1, refuted
         candidate (cr note on 57f1586). Taken by: this row.
 
-  - id: A13
-    title: "The app connected to the router and the workers, made to work in practice"
-    status: "proposed epic, after E-APPSIGN (the owner's ruling of 2026-11-29: 'defer an epic to connect router / worker to the app and make it works in practice'); the owner orders it"
-    problem: >-
-      The app reads the router's update log and shows desk alerts, and since E-APPSIGN runs the owner's sign-offs,
-      merges and pushes, but it has never been used with a live router and its workers: proven by tests and walks in
-      temp worlds only. The router missed writing update-log stages for E-MODSPLIT and E-APPSIGN.W1 - W2 until
-      2026-11-29 about 21:15, so the app showed only desk alerts for them; nothing caught it.
-    proposal: >-
-      An epic that connects the app to the router and the workers and makes it work day to day: message the router
-      (L1's need, by a way only the owner can use), see and steer the workers (A5's fleet screen, K8, K11, K13), the
-      update log kept live by the router at every stage, checked against the router's own state. A message from the
-      app is never the owner's sign-off. Its own live use across one real epic is its e2e. May absorb A5 and L1; the
-      owner decides at its plan.
-    source: "The owner's ruling of 2026-11-29; the E-APPSIGN close (router carry-over)."
-    taken-by: "no epic yet: the owner names and orders it"
   - id: A14
     title: "The app finds a work unit's result page by its branch's w<n>"
-    status: "open: the close's recommendation, for the owner's ruling"
+    status: "open: the close's recommendation, for the owner's ruling; E-APPLIVE's Items screen does not use the rule, but Waits on you, shown while the router's store holds no item, still does"
     problem: >-
       app/src/shared/items.ts (resultItems) finds a work unit's result page by the w<n> in its branch name
       (wu/<epic>/w<n>-...). keel-workflow names a WU branch wu/<epic>/<slug>, with no w<n>, and keel's sign-off finds
@@ -238,7 +222,7 @@ open:
       (keel doc-roles, which Open already asks), and drops the w<n> rule. Option: keel-workflow requires
       wu/<epic>/w<n>-<slug> (rule-bearing). A unit test on a branch with no w<n>.
     source: "E-APPSIGN close (W5 carry-over; shared/items.ts:95-103)."
-    taken-by: "A13 or A5, or a small app WU"
+    taken-by: "A5, or a small app WU (A13 closed by E-APPLIVE without it)"
   - id: A15
     title: "A sign-off that waives an unreviewed tip is not reachable from the app"
     status: "open: W3's deviation"
@@ -249,19 +233,74 @@ open:
       List a result whose work is done and whose review is missing as "Unreviewed", with the waiver steps (typed
       reason, typed code) on screen 3; an integration case on an unreviewed tip.
     source: "E-APPSIGN.W3 and W5 results, deviations."
-    taken-by: "A13 or A5"
+    taken-by: "A5 (A13 closed by E-APPLIVE without it)"
 
-  - id: L1
-    title: "Message the router from the app"
-    status: later
+  - id: A16
+    title: "A stale start lock when a dead holder meets two concurrent starts"
+    status: "open: E-APPLIVE.W2's fix-PASS; the E-APPLIVE epic review judged it safe for main (one Keel at a time); the close's review fixes to host.ts and run-file.ts (6424e2e8, fbb59fff, 80f2f4e4, f02c0678) were not a WU and left it as it is"
     problem: >-
-      Need n8: a free message to the router, by a way only you can use (never the inbox, where a worker can post).
+      The router's start lock (app/src/main/router/run-file.ts takeLock) is taken over from a dead holder. When two
+      starts meet one dead holder at once, both can see it dead and the later takeover can remove the earlier one's
+      live lock. One Keel at a time (instance.ts) makes two concurrent starts need the probe helper beside the app,
+      so the app alone does not reach it today.
     proposal: >-
-      Candidates: Claude Code's channels or its per-session message socket; how an outside program posts on the
-      socket is not checked.
-    source: >-
-      E-LOCALTOOL close.
-    taken-by: "no epic yet"
+      Take over a dead holder's lock by an atomic rename of a fresh lock over it, checked after the rename, and a
+      unit test with two takers over one dead holder.
+    source: "E-APPLIVE.W2 review, fix-PASS; E-APPLIVE.W4 plan, follow-ups-placed."
+    taken-by: "the next WU that edits the router host"
+
+  - id: A17
+    title: "E-APPLIVE's live run: one real work unit in the packaged app with the router it starts"
+    status: "open: the owner's, after E-APPLIVE merges to main"
+    problem: >-
+      E-APPLIVE is proven by its epic test, with a fake router, and by W2's probe of the real claude in a clone; the
+      real router started by the packaged app has never run real work. Only that run shows the packaged host
+      (router-host.cjs built by forge), the router guard reading KEEL_ROUTER_MODE under the real hook, the real ps
+      and socket, no Telegram message, and the router's recipes and Ready item on a real day.
+    proposal: >-
+      First, the packaged host (the owner's ruling of 2026-12-01, DEC-89): pnpm make with the pinned Node at
+      /usr/local/bin/node, launch the packaged Keel on a temp app folder, Start router, and see Running (the commands
+      are in the E-APPLIVE epic result). Then the E-APPLIVE.W4 plan's live run: on the packaged app, Start router; on Ready type "start backlog A8 as a
+      one-part epic"; approve the plan, quit and reopen the app once, sign off and merge from the router's items, never
+      opening the router's terminal or Telegram. Record each owner act and where it was done; file each gap with its
+      step.
+    source: "E-APPLIVE.W4 plan (details.live-run) and result; E-APPLIVE.W2 result follow-ups (the packaged host and the guard's $ENV read)."
+    taken-by: "the owner, as backlog A8's one-part epic, run from the app"
+
+  - id: A18
+    title: "What E-APPLIVE's ruling deferred"
+    status: "later: the owner's ruling of 2026-11-30 kept E-APPLIVE to the app running the router and drawing its items"
+    problem: >-
+      The first E-APPLIVE draft held more, dropped by the ruling: epic stage lines in the update log and the
+      watchdog's missing-stage line (the router missed update-log stages until 2026-11-29 and nothing caught it), a
+      channel beside Telegram, and the fleet screen (A5). A router started in a terminal can only be stopped from the
+      app, not reconnected: its input is not reachable from outside (plan open question 4's fallback).
+    proposal: >-
+      Take each as its own WU when a real need shows: the stage lines and the watchdog check as router items the app
+      already draws; Reconnect to an outside router only if Claude Code gives an outside program a way into its input.
+    source: "E-APPLIVE plan (non-goals, open question 4) and its close."
+    taken-by: "no epic yet: the owner orders it; the fleet part is A5"
+
+  - id: A19
+    title: "E-APPLIVE's rule-bearing nits: the stated bounds, the posture lists, the floor's shells"
+    status: "open: the epic review's and the close's nits on rule-bearing files, for one owner's rule commit"
+    problem: >-
+      Four small gaps in rule-bearing files, none wrong for the owner today. (1) docs/app-contract.html (the
+      where-router-runs paragraph and the router host's "Its writes" row) and the comment at scripts/router-app.sh:31
+      give a worker's sandbox as why a worker cannot use the router's allow and Edit lines; the real bounds are the
+      lines' leading-/ anchor (the project root of the session's own checkout) and the worker file guard. (2) The
+      contract's environment row says Electron's variables are left out, but not that NODE_OPTIONS and npm_* are too
+      (routerEnv, app/src/main/router/args.ts). (3) keel-router SKILL.md's posture lists (the shapes the guard admits;
+      what the router may Write) and .claude/agents/router.md's do not name item put|del, sync begin|end or the item
+      draft's Write. (4) The app's floor (app/src/main/live/floor.ts) raises sh -c and bash -c but not a pipe into a
+      shell (| sh, | bash) or zsh -c.
+    proposal: >-
+      One rule commit: the true bounds on the contract page and in the script's comment; NODE_OPTIONS and npm_* on
+      the contract's environment row; the posture lists in keel-router (both copies) and the router agent name the
+      item and sync words and the draft path; the floor raises any shell as a program fed by a pipe or given -c
+      (sh, bash, zsh, dash, ksh), with unit cases, and the contract page's floor list follows.
+    source: "The E-APPLIVE epic review (independent) and its close."
+    taken-by: "the next WU that edits the router host or the floor, or one small rule WU"
 
   - id: L2
     title: "Alerts when you are away"
@@ -360,6 +399,21 @@ open:
 
 
 closed:
+  - id: A13
+    title: "The app connected to the router and the workers, made to work in practice"
+    closed: >-
+      done by E-APPLIVE (W1 - W4), closed 2026-12-01, in the scope the owner's ruling of 2026-11-30 gave it: the router
+      publishes generic items through router-app.sh item put (UC-ROUTE-8, UC-ROUTE-6); the app starts it through a
+      detached host, finds it again after a quit and stops it (UC-APP-7), and the router works for the app only
+      (UC-ROUTE-11); the Items screen draws its items with actions by level and the app's floor (UC-APP-8; DEC-89,
+      DEC-86 amended); the epic test app/e2e/applive.e2e.spec.ts. Left: the live run (A17), what the ruling deferred
+      (A18), the fleet (A5). Result: the E-APPLIVE epic result (archived).
+  - id: L1
+    title: "Message the router from the app"
+    closed: >-
+      done by E-APPLIVE for the router the app starts: a typed answer on any of its items, Ready for work included,
+      reaches it only from the app, as one checked line on the host's socket (0600), which no worker can reach
+      (W2's probe, P7). A router started in a terminal keeps its terminal (A18).
   - id: A4
     title: "E-APPSIGN · Sign off and merge from the app"
     closed: >-

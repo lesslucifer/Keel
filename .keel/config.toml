@@ -17,8 +17,10 @@ rule_bearing = ["AGENTS.md", "docs/*.html", "skills/", "templates/", ".keel/", "
 lint = "cargo fmt --check && cargo clippy --all-targets -- -D warnings"
 lint_budget = "2s"
 # The serial fallback for a keel built before E-APPCHECK.W2 (it ignores [[check.stage]]); this keel runs the stages.
-test = "cargo test && ls app/test/unit/*.test.ts app/test/integration/*.test.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts'"
+test = "cargo test && ls app/test/unit/*.test.ts app/test/integration/*.test.ts app/test/integration/*.serial.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts' && node --test --test-concurrency=1 --test-timeout=60000 --test-force-exit 'app/test/integration/*.serial.ts'"
 
+# The router host's tests (*.serial.ts, E-APPLIVE.W2) run after the parallel run, one file at a time: their
+# detached hosts and fake claudes would load the parallel run's timing tests (A11).
 # Stages run side by side after lint; each reruns only when its paths change (E-APPCHECK.W2).
 # rust: everything but app/ (its tests copy docs/ and the skills). app: everything but the Rust
 # test code - it runs the keel binary (src/, templates/, skills) and reads docs/ history and tests/data/.
@@ -30,8 +32,8 @@ paths = [":(exclude)app/"]
 
 [[check.stage]]
 name = "app"
-run = "cargo build -q --bin keel && ls app/test/unit/*.test.ts app/test/integration/*.test.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts'"
-budget = "15s"
+run = "cargo build -q --bin keel && ls app/test/unit/*.test.ts app/test/integration/*.test.ts app/test/integration/*.serial.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts' && node --test --test-concurrency=1 --test-timeout=60000 --test-force-exit 'app/test/integration/*.serial.ts'"
+budget = "60s"
 paths = [":(exclude)tests/suite/", ":(exclude)tests/common/"]
 
 [branches]

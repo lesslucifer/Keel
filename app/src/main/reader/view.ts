@@ -7,6 +7,9 @@
 import type { Focus, RouterAlert, View } from '../../shared/contract.ts';
 import type { ProjectRunner, RunOptions } from '../commands.ts';
 import { countsOf, itemsOf } from '../../shared/items.ts';
+import { buildLive, emptyLive } from '../../shared/live.ts';
+import { effectiveLevel } from '../live/floor.ts';
+import { waiverUnit } from '../live/act.ts';
 import { GitReader, noFacts } from './git.ts';
 import { RouterLog, type StoredAlert } from './log.ts';
 import { projectTargets, type WatchTarget } from '../watcher/watch.ts';
@@ -24,6 +27,7 @@ export function emptyView(): View {
     changedAt: null,
     items: [],
     counts: { yours: 0, notYours: 0, sent: 0 },
+    live: emptyLive(),
   };
 }
 
@@ -50,6 +54,8 @@ export interface ViewReaderParts {
   scheme?: () => string | null;
   /** W6: called when the listed project changes (another, or none), not at the first read: the shell clears the focus. */
   projectChanged?: () => void;
+  /** E-APPLIVE.W3: shows each item's alert once per alert key (alerter/alerts.ts LiveAlerts). */
+  liveAlerts?: (live: import('../../shared/contract.ts').LiveView, project: { id: string; name: string }) => Promise<void>;
   /** W6: the item ids the owner marked sent for this project (items/sent.ts); none when not given. */
   sent?: (project: string) => Promise<ReadonlySet<string>>;
 }
@@ -123,12 +129,27 @@ export class ViewReader {
       }
       const git = await this.parts.git();
       const facts = git === null ? noFacts('git was not found: choose it in the settings') : await this.git.read(git);
-      await this.log.refresh();
+      await this.log.update();
       const router = this.log.view();
       const stored = this.log.alerts();
       const shown = this.parts.alerter === undefined ? new Set<number>() : await this.parts.alerter.take(router.run, stored, { id: p.id, name: p.name });
       const sent = this.parts.sent === undefined ? new Set<string>() : await this.parts.sent(p.id);
       const items = itemsOf({ git: facts, router, sent });
+      // E-APPLIVE.W3: the router's items, checked again and placed; each action's level after the floor, the
+      // project's folders as git lists them now (the press checks them again).
+      const folders = [p.path, ...facts.worktrees.map((w) => w.path)];
+      const store = this.log.live();
+      const live = buildLive(store.items, store.sync, (a) => effectiveLevel(a, folders));
+      // A sign-off whose review is not a PASS opens its unit's screen 3, where the waiver steps are.
+      const forUnit = { git: facts, items } as View;
+      for (const row of live.rows) {
+        for (const act of row.acts) {
+          const a = row.item?.actions.find((x) => x.id === act.id);
+          const unit = a === undefined ? null : waiverUnit(forUnit, a);
+          if (unit !== null) act.unit = unit;
+        }
+      }
+      await this.parts.liveAlerts?.(live, { id: p.id, name: p.name });
       next = {
         project: { id: p.id, name: p.name },
         git: facts,
@@ -140,6 +161,7 @@ export class ViewReader {
         changedAt: this.current.changedAt,
         items,
         counts: countsOf(items),
+        live,
       };
     }
     const changed = !same(next, this.current);

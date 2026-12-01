@@ -138,6 +138,29 @@ test("a button's hand-off line is typed once the shell first speaks, with no Ret
   assert.equal(w.windows.length, 1);
 });
 
+test("a router item's command is typed and never followed by Return: not after a banner, an rc file's question or a prompt (the owner's ruling of 2026-11-30; round 1, host.ts:252)", async (t) => {
+  const dir = tempDir(t, 'term-router-no-return');
+  const w = world();
+  const line = 'keel check';
+  assert.deepEqual(await w.host.open(dir, line), { done: true });
+  const win = w.windows[0];
+  assert.ok(win !== undefined);
+  w.host.size(w.from(win.id), { cols: 80, rows: 24 });
+  const p = w.ptys[0];
+  assert.ok(p !== undefined);
+  p.say('Last login: today\r\n');
+  assert.deepEqual(p.written, [line], 'typed once on the first output');
+  // An rc file's question, then a long quiet (a shell blocked on read): still no Return.
+  p.say('Update now? [y/N] ');
+  await new Promise((r) => setTimeout(r, 600));
+  p.say('% ');
+  await new Promise((r) => setTimeout(r, 600));
+  assert.deepEqual(p.written, [line]);
+  assert.ok(!p.written.join('').includes('\r') && !p.written.join('').includes('\n'));
+  // The open call has no way to ask for Return.
+  assert.equal(w.host.open.length, 1);
+});
+
 test('a terminal opens only in a real folder; its shell ends with its window, and the window says when the shell ended', async (t) => {
   const dir = tempDir(t, 'term-folder');
   const file = path.join(dir, 'f');

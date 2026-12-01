@@ -5,3 +5,4 @@ docs/.archive/
 app/node_modules
 app/out/
 app/.vite/
+app/.node-runtime/

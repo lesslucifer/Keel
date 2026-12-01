@@ -141,6 +141,355 @@ Open the plan; one question: keep keel:// as the link?
 cd <abs worktree> && open docs/work/<date>-<epic>-w3-plan.html
 ```
 
+## App mode: one recipe per step
+
+For a router in app mode (SKILL.md "App mode"): each step's item, written with the Write tool to
+`.router/app/items/<id>.json`, then `scripts/router-app.sh item put <id>`. The fields are item/v1
+(`docs/app-contract.html`). The examples' values in angle brackets (`<main checkout>`, `<worktree>`,
+`<40-hex tip>`) and every id, branch, tip and path are placeholders: an item's folders are real ones from
+`git worktree list`, its parent one already in the store (or none), its tips the branch's real tips;
+never a value copied from here or from the contract page. Each example is checked by the real script
+(`tests/suite/router_items.rs`).
+
+### Plan ready
+
+The turn a plan is verified at its tip: its doc at that tip, an answer of approve or change.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "e-x-w1-plan",
+  "title": "W1 plan: the item format",
+  "status": {
+    "word": "plan to read",
+    "tone": "warn"
+  },
+  "badges": [
+    {
+      "text": "W1",
+      "tone": "info"
+    }
+  ],
+  "tags": [],
+  "text": [],
+  "links": [
+    {
+      "label": "W1 plan",
+      "kind": "doc",
+      "path": "docs/work/2026-11-30-e-x-w1-plan.html",
+      "tip": "<40-hex tip>"
+    }
+  ],
+  "actions": [
+    {
+      "id": "answer",
+      "label": "Approve or change",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "Approve the W1 plan, or say what to change",
+      "choices": [
+        "approve",
+        "change"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Question
+
+A decision only the owner can make: the question as the prompt, its options as choices.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "merge-order",
+  "title": "Merge W2 before W3?",
+  "status": {
+    "word": "question",
+    "tone": "warn"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "answer",
+      "label": "Answer",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "W2 and W3 both touch the contract page: merge W2 first?",
+      "choices": [
+        "W2 first",
+        "W3 first"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Worker running
+
+A worker at work: Attach and a terminal in its worktree; not the owner's.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "w1-build",
+  "title": "W1 build running",
+  "status": {
+    "word": "building",
+    "tone": "info"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "attach",
+      "label": "Attach",
+      "level": "predefined",
+      "kind": "attach",
+      "worker": "e-x-w1-build"
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "level": "predefined",
+      "kind": "terminal",
+      "folder": "<worktree>"
+    }
+  ],
+  "needs-you": false
+}
+```
+
+### Result ready
+
+A WU result verified at its tip: the predefined sign-off, its diff to open.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "e-x-w1-result",
+  "title": "W1 result: ready to sign",
+  "status": {
+    "word": "to sign",
+    "tone": "warn"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "sign",
+      "label": "Sign off",
+      "level": "predefined",
+      "kind": "sign-off",
+      "branch": "wu/E-X/w1-items",
+      "tip": "<40-hex tip>"
+    },
+    {
+      "id": "diff",
+      "label": "Open the diff",
+      "level": "predefined",
+      "kind": "open",
+      "link": {
+        "kind": "diff",
+        "branch": "wu/E-X/w1-items"
+      }
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Merge done
+
+The watch saw the merge land: say so, then `item del` the result item; not the owner's.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "e-x-w1-merged",
+  "title": "W1 merged into epic/E-X",
+  "status": {
+    "word": "merged",
+    "tone": "good"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [
+    "Merged at the signed tip; the epic's tests ran green."
+  ],
+  "links": [],
+  "actions": [],
+  "needs-you": false
+}
+```
+
+### Rule commit staged
+
+A worker left rule-bearing files staged: the predefined rule-commit on its branch.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "e-x-w1-rules",
+  "title": "W1 rule files staged",
+  "status": {
+    "word": "to commit",
+    "tone": "warn"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "commit",
+      "label": "Commit the rule files",
+      "level": "predefined",
+      "kind": "rule-commit",
+      "branch": "wu/E-X/w1-items"
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Push
+
+main is ahead of origin after the owner's own epic merge: the predefined push.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "main-push",
+  "title": "main is not pushed",
+  "status": {
+    "word": "to push",
+    "tone": "warn"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "push",
+      "label": "Push main",
+      "level": "predefined",
+      "kind": "push"
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Refused call
+
+The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "refused-git-fetch",
+  "title": "A call was refused: git fetch origin",
+  "status": {
+    "word": "refused",
+    "tone": "bad"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "run",
+      "label": "Run it yourself",
+      "level": "needs-review",
+      "line": "git fetch origin",
+      "folder": "<main checkout>",
+      "why": "The router guard denies git fetch; the watch needs origin's refs."
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Ready for work
+
+Whenever nothing else in the store waits on the owner (after the catch-up, after a merge or a push): the
+one item through which he starts new work. His typed answer (a backlog row, an epic, a question) is his
+word, as any answer is, but it starts work only: a sign-off, a merge, a rule commit or a push still needs
+its own item and his answer there. "Nothing now" means no action; the item stays.
+`scripts/router-app.sh item del ready` when you take the work, and as soon as any other item needs him (it
+never stands beside a real ask); put it again when you are idle.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "ready",
+  "title": "Ready for work",
+  "status": {
+    "word": "ready",
+    "tone": "info"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "answer",
+      "label": "Start work",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "What should I start? A backlog row, an epic or a question",
+      "choices": [
+        "Nothing now"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-you": true
+}
+```
+
+### Catch-up
+
+At every start, before any other step. The host's first user line, starting `App: the router has started.`,
+is the app's start signal, never the owner's word: it starts this step, and nothing else follows from it.
+
+```
+scripts/router-app.sh start <router-name>
+```
+
+then review each item in `.router/app/state.json` against git, the worktrees, the inbox and the live
+sessions: re-put each that still stands, as it now is (a new Write, then `item put <id>`), and
+`scripts/router-app.sh item del <id>` each that does not; then
+
+```
+scripts/router-app.sh sync end
+```
+
 ## Router: worktree for an epic or a WU
 ```sh
 <launcher> worktree add wu/$E/$W        # or epic/$E; prints WORKTREE path=… branch=… base=… tip=…

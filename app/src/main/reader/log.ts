@@ -24,6 +24,9 @@ export const SILENCE_MS = 15 * 60 * 1000;
 /** The alerts the writer keeps in its state, and so the reader. */
 export const ALERTS_KEPT = 20;
 
+/** E-APPLIVE.W3: the most extra state reads one refresh makes for live lines written while it read. */
+export const LIVE_READS = 2;
+
 /** The most of the log or the state the reader reads at once: the writer keeps 2,000 lines of at most 1,024 bytes. */
 export const READ_CAP = 4 * 1024 * 1024;
 
@@ -57,19 +60,22 @@ export type Line =
   | (Head & { op: 'set'; key: string; value: unknown })
   | (Head & { op: 'del'; key: string })
   | (Head & { op: 'alert'; value: AlertValue })
+  | (Head & { op: 'live' })
   | (Head & { op: 'skip' });
 
-/** What the reader holds: the run, the last number folded in and its time, the values, the alerts. */
+/** What the reader holds: the run, the last number folded in and its time, the values, the alerts; (E-APPLIVE.W3) the store's items as state.json has them, unchecked (shared/live.ts checks each), and the sync mark's since. */
 export interface Fold {
   run: string | null;
   n: number;
   at: string | null;
   values: Record<string, unknown>;
   alerts: StoredAlert[];
+  items: Record<string, unknown>;
+  sync: string | null;
 }
 
 export function emptyFold(): Fold {
-  return { run: null, n: 0, at: null, values: {}, alerts: [] };
+  return { run: null, n: 0, at: null, values: {}, alerts: [], items: {}, sync: null };
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -123,6 +129,12 @@ export function parseLine(text: string): Line | null {
       const value = alertValue(v.value);
       return value === null ? null : { ...h, op: 'alert', value };
     }
+    // E-APPLIVE.W3: an item put or taken down, or the sync mark set or cleared: the state holds the checked
+    // item, never the line, so the state is read for it (the same bounded read as a missing number).
+    case 'item':
+    case 'item-del':
+    case 'sync':
+      return { ...h, op: 'live' };
     default:
       return typeof v.op === 'string' ? { ...h, op: 'skip' } : null;
   }
@@ -142,7 +154,11 @@ export function parseState(v: unknown): Fold | null {
     const value = alertValue(rest);
     if (value !== null) alerts.push({ n, at, ...value });
   }
-  return { run: h.run, n: h.n, at: h.at, values, alerts: alerts.slice(-ALERTS_KEPT) };
+  // E-APPLIVE.W3: the items as stored (each checked again before it draws), and the sync mark's since.
+  const items: Record<string, unknown> = {};
+  if (isObject(v.items)) for (const [k, x] of Object.entries(v.items)) items[k] = x;
+  const sync = isObject(v.sync) && typeof v.sync.since === 'string' ? v.sync.since : null;
+  return { run: h.run, n: h.n, at: h.at, values, alerts: alerts.slice(-ALERTS_KEPT), items, sync };
 }
 
 /** Apply one line to `fold`: the new fold, and whether the state must be read (a new run, a missing number). */
@@ -150,6 +166,7 @@ export function applyLine(fold: Fold, line: Line): { fold: Fold; needState: bool
   if (line.run !== fold.run) return { fold: emptyFold(), needState: true };
   if (line.n <= fold.n) return { fold, needState: false };
   if (line.n !== fold.n + 1) return { fold, needState: true };
+  if (line.op === 'live') return { fold, needState: true };
   const next: Fold = { ...fold, n: line.n, at: line.at };
   switch (line.op) {
     case 'start':
@@ -222,6 +239,23 @@ export interface RouterLogOptions {
 
 type Read = { kind: 'missing' } | { kind: 'link' } | { kind: 'ok'; bytes: Buffer; ino: number; size: number; mtimeMs: number } | { kind: 'error'; why: string };
 
+/**
+ * The store's state.json under `root` (a main checkout) as the reader takes it: .router, .router/app and
+ * the file itself not links, at most READ_CAP, the writer's shape (parseState); null otherwise. The router's
+ * host reads an item to answer through this, never by a path of its own (W2 review round 1, host.ts:139).
+ */
+export async function readStore(root: string): Promise<Fold | null> {
+  const dir = path.join(root, '.router', 'app');
+  if ((await isLink(path.dirname(dir))) || (await isLink(dir))) return null;
+  const st = await readFrom(path.join(dir, 'state.json'), 0);
+  if (st.kind !== 'ok') return null;
+  try {
+    return parseState(JSON.parse(st.bytes.toString('utf8')));
+  } catch {
+    return null;
+  }
+}
+
 /** lstat `file` and read it from `from`, at most READ_CAP; a link, or anything but a regular file, is not read. */
 async function readFrom(file: string, from: number): Promise<Read> {
   let st;
@@ -281,7 +315,12 @@ export class RouterLog {
     this.silenceMs = opts.silenceMs ?? SILENCE_MS;
   }
 
-  /** Read what is new; whether the fold, or the problem, changed. */
+  /** Read what is new (the view's reader: it needs no answer, so nothing is compared - the epic review's nit). */
+  async update(): Promise<void> {
+    await this.read();
+  }
+
+  /** Read what is new; whether the fold, or the problem, changed (the tests' check). */
   async refresh(): Promise<boolean> {
     const before = JSON.stringify([this.fold, this.problem]);
     await this.read();
@@ -291,6 +330,9 @@ export class RouterLog {
   private async read(): Promise<void> {
     if ((await isLink(path.dirname(this.dir))) || (await isLink(this.dir))) return this.stop('.router or .router/app is a link: not read');
     let stateRead = false;
+    // E-APPLIVE.W3: a live line (item, item-del, sync) met after this refresh read the state was written after
+    // that read; the state is read again for it, at most LIVE_READS times a refresh, so one refresh never loops.
+    let liveReads = 0;
     if (this.needState) {
       if ((await this.readState()) === 'stop') return;
       stateRead = true;
@@ -315,6 +357,11 @@ export class RouterLog {
         this.offset += used;
         return;
       }
+      if (stateRead && liveReads < LIVE_READS && this.liveAt(lines)) {
+        liveReads += 1;
+        if ((await this.readState()) === 'stop') return;
+        continue;
+      }
       if (stateRead) {
         // A second gap after the state was read: left for the next refresh, which reads the state again.
         this.needState = true;
@@ -325,6 +372,12 @@ export class RouterLog {
       if ((await this.readState()) === 'stop') return;
       stateRead = true;
     }
+  }
+
+  /** Whether the line after the fold's number, among `lines`, is a live line (the gap it makes is the state's to fill). */
+  private liveAt(lines: readonly string[]): boolean {
+    const next = lines.map(parseLine).find((l) => l !== null && l.run === this.fold.run && l.n === this.fold.n + 1);
+    return next?.op === 'live';
   }
 
   /** Read state.json into the fold; 'stop' when it is a link or not the writer's shape. */
@@ -379,6 +432,11 @@ export class RouterLog {
       lastAt: f.at,
       problem: this.problem,
     };
+  }
+
+  /** E-APPLIVE.W3: the store's items as state.json holds them (unchecked) and the sync mark's since. */
+  live(): { items: Record<string, unknown>; sync: string | null } {
+    return { items: structuredClone(this.fold.items), sync: this.fold.sync };
   }
 
   /** The router's last alerts, oldest first, as its state keeps them. */

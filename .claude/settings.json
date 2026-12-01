@@ -28,8 +28,12 @@
       "Bash(scripts/notify-owner.py --dry-run)",
       "Bash(scripts/notify-owner.py --send)",
       "Bash(scripts/router-app.sh del *)",
+      "Bash(scripts/router-app.sh item del *)",
+      "Bash(scripts/router-app.sh item put *)",
       "Bash(scripts/router-app.sh stage *)",
       "Bash(scripts/router-app.sh start *)",
+      "Bash(scripts/router-app.sh sync begin)",
+      "Bash(scripts/router-app.sh sync end)",
       "Bash(scripts/router-inbox.sh consume *)",
       "Bash(scripts/router-inbox.sh init)",
       "Bash(scripts/router-inbox.sh status)",
@@ -51,7 +55,10 @@
       "Bash(scripts/router-worker.sh watchdog start *)",
       "Bash(scripts/router-worker.sh watchdog stop *)",
       "Bash(scripts/router-worker.sh worktree add *)",
-      "Bash(scripts/router-worker.sh worktree remove *)"
+      "Bash(scripts/router-worker.sh worktree remove *)",
+      "Edit(/.router/app/items/*.json)",
+      "Edit(/.router/briefs/*.md)",
+      "Edit(/.router/notify/owner.md)"
     ]
   },
   "hooks": {

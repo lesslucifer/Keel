@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -17,6 +17,9 @@ import { toolState, toolStates } from './tools.ts';
 import type { ViewReaderParts } from './reader/view.ts';
 
 /** What the Electron shell hands the handlers. */
+/** Runs `f` in the Opens' queue (one copy or page write under the app folder at a time). */
+export type InOpens = <T>(f: () => Promise<T>) => Promise<T>;
+
 export interface Parts {
   /** The app's own folder (Electron's userData). */
   appDir: string;
@@ -67,6 +70,24 @@ export interface Parts {
   handoff(project: string): Promise<Change>;
   /** W4: a link the owner clicked in the app's text, by the link rule (terminal/links.ts), after its dialog. */
   link(link: string): Promise<Change>;
+  /** E-APPLIVE.W2: the app's router for a project's main checkout (router/app.ts RouterApp). */
+  router: RouterParts;
+  /**
+   * E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press.
+   * `inOpens` runs a doc or diff open in the Opens' queue (the epic review, I1): it copies and writes under the
+   * app folder as Open does, so it never races item.open, unit.changes or a project's removal.
+   */
+  liveAct(args: { item: string; action: string; choice?: string; text?: string }, inOpens: InOpens): Promise<Change>;
+  /** W3: a press on a router item's link (live/act.ts openLink), its open in the Opens' queue (I1). */
+  liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
+}
+
+/** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
+export interface RouterParts {
+  status(checkout: string): Promise<RouterInfo>;
+  start(checkout: string): Promise<Change>;
+  stop(checkout: string): Promise<Change>;
+  stopOutside(checkout: string): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -143,6 +164,22 @@ export function makeHandlers(parts: Parts): Handlers {
       if (args.code !== undefined) typed.code = args.code;
       if (args.message !== undefined) typed.message = args.message;
       return parts.run(kind, item, view, typed);
+    });
+  }
+
+  /** The listed project's main checkout, or why not. */
+  async function checkoutOf(project: string): Promise<string | Change> {
+    const p = (await loadProjects(appDir)).value.projects.find((x) => x.id === project);
+    return p === undefined ? notDone('that project is not the listed one') : p.path;
+  }
+  /** A router change on the listed project, in the dialogs' queue (Stop asks first; one at a time). */
+  function onRouter(project: string, act: (checkout: string) => Promise<Change>): Promise<Change> {
+    return dialogs(async (): Promise<Change> => {
+      const c = await checkoutOf(project);
+      if (typeof c !== 'string') return c;
+      const r = await act(c);
+      changed();
+      return r;
     });
   }
 
@@ -293,6 +330,27 @@ export function makeHandlers(parts: Parts): Handlers {
     'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.
     'link.open': (args) => dialogs(() => parts.link(args.link as string)),
+    // E-APPLIVE.W3: a press on a router item, in the dialogs' queue (a confirm, the review dialog or a link's may
+    // open); a predefined action calls today's run path from inside it, never through runOn's queue again.
+    'live.act': (args) =>
+      dialogs(() => {
+        const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
+        if (args.choice !== undefined) a.choice = args.choice;
+        if (args.text !== undefined) a.text = args.text;
+        return parts.liveAct(a, opens);
+      }),
+    'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string }, opens)),
+
+    // E-APPLIVE.W2, the app's router: not queued for a status (a read of the run file, a ps and an ask of
+    // the host); each change in the dialogs' queue, so a confirm is one at a time and two starts never race.
+    'router.status': async (args): Promise<RouterInfo> => {
+      const c = await checkoutOf(args.project as string);
+      if (typeof c !== 'string') return { state: 'not-running', outside: [] };
+      return parts.router.status(c);
+    },
+    'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
+    'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),
+    'router.stop-outside': (args) => onRouter(args.project as string, (c) => parts.router.stopOutside(c)),
 
     // The mark is written in the queue; the read again after it waits outside the queue, which nothing slow
     // may hold (epic review round 1, index.ts:266), and the answer comes after it, with the list redrawn.
