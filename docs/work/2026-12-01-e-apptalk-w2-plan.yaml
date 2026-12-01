@@ -1,0 +1,166 @@
+artifact: wu-plan
+status: ready
+id: E-APPTALK.W2
+epic: E-APPTALK
+title: "E-APPTALK.W2 plan: tell the router new things from the app"
+date: "2026-12-01"
+page: 2026-12-01-e-apptalk-w2-plan.html
+requirement: >-
+  From Items the owner can send the app's router a message at any time (1 to 1,000 visible characters by the
+  answer rule), which reaches claude's input as exactly one checked line "Owner (app): message m<n>: <text>", is
+  kept with its state (sent at a time, or not sent with why) across restarts, and shows the router's paired reply
+  item reply-m<n> under it; every command a router item carries can be followed by a Done or Failed answer drawn
+  right under that command, which reaches the router as an answer; and an item id "message" or a choice holding
+  "Owner (app):" is refused by the router's script and by the app's reader alike.
+maps-to: >-
+  E-APPTALK.W2 in the epic plan (docs/work/2026-12-01-e-apptalk-plan.yaml, wu-summaries[1]); backlog A28 (the app's
+  router part), A26 and A29 (docs/backlog/local-app.yaml); UC-APP-9, new; UC-APP-8 and UC-ROUTE-11, amended. The
+  owner approved the epic plan with its recommended answers on 2026-12-01; A29 joins by the router's ruling from
+  W1's review (W2 edits scripts/router-app.sh and the app's item reader).
+expected: >-
+  keel check green; pnpm --dir app typecheck, lint and test:window green; keel verify-doc green. With a fake claude
+  under the real host: a message reaches claude's input as exactly one line "Owner (app): message m<n>: <text>",
+  and a second client's status call during it never cuts it off; a text over 1,000, empty, with a control or format
+  character, an id not m<digits>, or an extra field is refused and nothing is written; the message shows Sent at a
+  time and stays after the app part is made again over the same folder; the fake's reply-m<n> item draws under its
+  message, not in the list, and the message reads Answered. With no app router: Not sent, the router is not
+  running; with a router outside the app: Not sent with the exact line and Copy (W1's path). A command item's
+  Done or Failed is drawn right under its command and reaches the fake router as "Owner (app): <item>
+  <command>-end: Done". The real scripts/router-app.sh refuses item put of id "message" and a choice holding
+  "Owner (app):", and the app's reader refuses the same items (the drift test). The recipes' reply and command
+  examples are put by the real script. The rule-bearing files are staged, never committed by the worker.
+test-plan:
+  unit: >-
+    app/test/unit/router-host.test.ts (node --test, in keel check): buildMessage (shared or main/router/answer.ts
+    beside buildAnswer): a good id and text give the one stream-json line with "Owner (app): message <id>: <text>";
+    refused: no text, a text of 1,001 code points, a newline, a control or format character, an id not m<digits>
+    (m, m0x, M1, m1234567890), an extra key; the message store: the next id after the last kept (m1 on an empty
+    file, m<last+1> after a trim to 50), the 50-line trim, a broken line skipped and never reused as an id, an
+    over-long file read only to its cap. app/test/unit/live-items.test.ts: pairReplies (a reply-m<n> item goes
+    under message m<n>, a reply with no such message stays in the list as any item, a reply's children follow it);
+    pairEnds (an answer action <cmd>-end drawn right under its normal or needs-review command, wherever it sits in
+    the list; an -end with no such command, or whose command is predefined, drawn as any answer); the reader refuses an item id
+    "message" and a choice holding "Owner (app):" with their words. app/test-window/unit/hooks.test.tsx: the
+    messages hook (load once per project, a send appends Sending then the main part's record).
+  integration: >-
+    app/test/integration/router-run.serial.ts (real host, app/test/support/fake-claude.ts as claude, loopback TCP):
+    RouterApp.message reaches the fake's input as exactly one line with the next id; a status client connecting
+    while it is in flight does not cut it (the B2 rule, as for an answer); the refusals above leave the fake's input
+    unchanged and messages.jsonl without a sent mark; a message with no router is kept as not sent, the router is
+    not running; with a fake outside router (W1's) it is refused naming its pid with the exact line, and live.copy
+    of a message puts that line on the injected clipboard. app/test/integration/router-probe.serial.ts: the probe's
+    say now goes as op message, and the host refuses op say as unknown. app/test/integration/items-act.test.ts: a
+    command's -end answer pressed Done reaches a fake router as its answer line, through today's answer path.
+    app/test/integration/items-store.test.ts (the drift test, real script and reader): item id "message" and a
+    choice "Owner (app): go" refused by both, with the words each gives. app/test/integration/handlers.test.ts and
+    bridge.test.ts: live.message and router.messages through the dispatcher and the wire contract lock.
+    app/test-window/integration/items.test.tsx (Vitest): the box sends live.message; Sending, then Sent at a time,
+    then Answered with the reply item drawn under its message and not in the list; Not sent with what to do;
+    a command with its -end answer drawn right under it, Done sending live.act; a text over the cap cannot be sent.
+    tests/suite/router_items.rs (the real script): item put of id "message" refused; a choice holding "Owner
+    (app):" refused; the new Reply and Command ran recipes' examples put. tests/suite/router/rule_text.rs: App mode
+    names the message line and reply-<id>, and the two keel-router copies stay equal.
+  e2e: >-
+    none in W2: the app's Playwright e2e is the owner's command (owner ruling 2026-11-30, option B); the epic's flow
+    (app/e2e/apptalk.e2e.spec.ts steps 1 and 4: a message and its reply, a command's Done) comes with the epic, and
+    W2's contract is proven at its boundary by the integration tests above.
+details:
+  base: "c2c79e2efb2a62e5634fb49c945a4bc346d3c697 (epic/E-APPTALK, W1 merged)"
+  what-each-row-becomes:
+    A28-message-line: >-
+      The host takes a new op {op: message, id, text}: id m followed by 1 to 9 digits, text by the answer rule
+      (answerTextOk: 1-1,000 code points, no control or format character, so one line); no other key; refused while
+      stopping. It writes exactly one user line "Owner (app): message <id>: <text>" and replies with its status,
+      under the same in-flight rule as an answer (begin/settle, B2), so a status poll never cuts it. The probe's
+      say becomes this op (the probe helper sends {op: message, id: m0, text}); the host's say op and its probe
+      flag go, and say is refused as unknown. The line cannot read as an answer: an answer's item is never
+      "message" (A28-reserved below).
+    A28-reserved: >-
+      scripts/router-app.sh item put refuses the item id "message" ("the item id message is kept for the owner's
+      messages"); the app's reader (shared/live.ts itemProblem) refuses the same id, so the drift test keeps them
+      equal. A reply's id reply-m<n> fits the item grammar as it stands.
+    A28-store: >-
+      The main part keeps each project's messages in <app folder>/router/<key>/messages.jsonl (the host's 0700
+      folder; the file 0600, replaced by a rename): one JSON line per message {id, at, text, sent: <time> or null,
+      why: null or text}, the last 50 kept. The next id is m<the highest kept n + 1>, so ids
+      never repeat after a trim; only the main part writes it, one write at a time. The window reads them with a new
+      request router.messages {project} and sends with live.message {project, text}; the reply is the message's
+      record. The id is given and the record kept before the send, so a refused message still shows what happened.
+    A28-outside: >-
+      With no app router and a router outside the app running, a message is refused as an answer is (W1, A23): Not
+      sent, naming its pid, with the exact line "Owner (app): message <id>: <text>" and Copy (live.copy gains a
+      message form, rebuilt from the kept record by the same checks). W3 turns this into the inbox's delivery.
+    A28-screen: >-
+      A box at the top of Items, under the router line: "Tell the router" (one line, 1,000 characters, Send; Return
+      sends). Below it the newest five messages, newest first, "Show older" for the rest of the 50: each with its
+      text, its time and its state: Sending; Sent at 14:02; Not sent: <why and what to do>; Answered at 14:05 once
+      its reply item shows. A live item reply-m<n> whose message is kept is drawn under that message (its status,
+      text, links and actions as any item, its answer if it asks back), not in the list; one whose message is not
+      kept stays in the list. The box shows whenever Items shows a project, even before the router's first item.
+    A28-recipes: >-
+      keel-router App mode (SKILL.md, both copies) gains the message rule: "Owner (app): message <id>: <text>" is
+      his word as Ready's typed answer is (work only; a sign-off, merge, rule commit or push still needs its own item
+      and his answer there); answer each message with one item reply-<id>, status word reply, tone info, needs-you
+      false, its text the answer; needs-you true with an answer action when it asks back; keep at most ten reply
+      items, del the oldest. references/commands.md (both copies) gains the recipe "Reply" with a checked example.
+    A26-command-end: >-
+      The recipes put, beside every normal or needs-review command action, a predefined answer action of id
+      <command id>-end, prompt "How did it go?", choices Done and Failed, typed true (what went wrong). The app pairs
+      them by that id (pairEnds): the answer is drawn right under its command, not among the item's other answers;
+      an -end with no such command is drawn as any answer. The press is today's answer: "Owner (app): <item>
+      <command>-end: Done". The recipes say what the router does on Done (go on), Failed (read the typed text, put
+      a needs-review item or a question) and on no answer (nothing: the item waits). A command's id stays at most 21
+      characters so its -end fits the action id's 25. No change to item/v1: the pairing is a drawing rule the
+      contract page states.
+    A29-prefix: >-
+      scripts/router-app.sh item/v1 refuses a choice holding "Owner (app):" ("a choice must not hold the owner's
+      prefix"); shared/live.ts the same, so the drift test keeps them equal. A typed text holding it stays allowed:
+      the owner's own words, and the line starts with the one prefix the host writes.
+  files:
+    plain: [app/src/main/router/host.ts, app/src/main/router/answer.ts, app/src/main/router/messages.ts (new), app/src/main/router/client.ts, app/src/main/router/app.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/preload, app/src/shared/contract.ts, app/src/shared/live.ts, app/src/shared/router.ts, app/src/window/hooks.ts, app/src/window/screens/Items.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/ui/Messages.tsx (new), app/probe/router-probe.ts, app/test/unit/router-host.test.ts, app/test/unit/live-items.test.ts, app/test/integration/router-run.serial.ts, app/test/integration/router-probe.serial.ts, app/test/integration/items-act.test.ts, app/test/integration/items-store.test.ts, app/test/integration/handlers.test.ts, app/test/integration/bridge.test.ts, app/test-window/unit/hooks.test.tsx, app/test-window/integration/items.test.tsx, tests/suite/router_items.rs, tests/suite/router/rule_text.rs, docs/use-cases/app.yaml, docs/use-cases/router.yaml]
+    rule-bearing: [scripts/router-app.sh, docs/app-contract.html, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, skills/keel-router/SKILL.md, skills/keel-router/references/commands.md]
+    rule-bearing-note: "The worker never commits these: it leaves them staged, and the owner commits them with keel mr commit. The tests that read them (router_items.rs, rule_text.rs, items-store.test.ts) are run against the staged files before the owner's commit."
+    contract-edits: "docs/app-contract.html: the host's message op (the say row goes), the message line, messages.jsonl, live.message, router.messages, the message form of live.copy, item id message reserved, a choice without the owner's prefix, the -end pairing."
+    beyond-the-epic-list: "messages.ts and Messages.tsx (new), shared/live.ts and shared/router.ts (the reader's two refusals, pairing, words), handlers.ts, index.ts and the preload (the two requests), the probe helper, docs/use-cases/router.yaml, and the tests above."
+    not-touched: "docs/local-app.html (rule-bearing): its built list gains the message box at the epic close, by the epic's distillation plan."
+  commits: >-
+    1. A29 and the reserved id in the app's reader, with their unit tests; plain (the script's half is staged). 2.
+    The host's message op, the builder, the probe's say, messages.ts and RouterApp.message, with their unit and
+    serial tests; plain. 3. The window: the box, the list, reply pairing, the -end pairing, the two requests, with
+    their tests; plain. 4. router_items.rs and rule_text.rs for the new recipes and refusals; plain (they pass with
+    the staged rule files). 5. UC-APP-9 new, UC-APP-8 and UC-ROUTE-11 amended; plain. 6. The result pair. The
+    rule-bearing files are staged throughout, never committed by the worker. Then notes, preflight and the review
+    after the owner's rule commit.
+  testing-split:
+    worker: "keel check (cargo test; node --test app/test/**), pnpm --dir app typecheck, lint and test:window, keel verify-doc; all over the staged rule files."
+    owner: "the keel mr commit of the six rule-bearing files; the epic's e2e at the epic's end."
+  no-gate-reviews:
+    - "That the real router answers a message with reply-<id>, and puts -end beside its commands: only the recipes' words and a live run show it (the owner's live check at the epic's end)."
+    - "The recipes' and the contract page's words: the owner's read at keel mr commit."
+  open-points:
+    - q: "Hide Done and Failed until you press the command?"
+      answer: "No: they show right under the command from the start."
+      why: "The app forgets a press when it quits, so a hidden pair would vanish after a restart; pressing Done before running is your call. Say yes to hide them until the press in this run."
+    - q: "How many messages does the app keep?"
+      answer: "The last 50 per project; Items shows five, the rest behind Show older."
+      why: "Enough to scroll back a day; the file stays small."
+    - q: "A message while no router runs: keep it and send it later?"
+      answer: "No: it is kept as Not sent, and you send it again."
+      why: "Nothing is queued today for an answer either; a late message could start work you no longer want."
+    - q: "Does the router keep its replies?"
+      answer: "The last ten reply items; older ones are taken down, and their message still reads Answered."
+      why: "The store holds 100 items in all."
+  grounding:
+    - "app/src/main/router/host.ts handle(): ops status, stop, answer (begin/settle over readStore), say (probe only, 'Owner (app): <text>')"
+    - "app/src/main/router/answer.ts OWNER_PREFIX, userLine, answerContent, buildAnswerText: the line and checks the message builder reuses"
+    - "app/src/main/router/app.ts answer(): NO_ROUTER, then the cached outside scan and W1's line; the message follows it"
+    - "app/probe/router-probe.ts say <text>: sends {op: say, text}"
+    - "scripts/router-app.sh check: item id [a-z0-9][a-z0-9-]{0,40}, no reserved id; item_check answer choices str(1; 24), no prefix rule"
+    - "app/src/shared/live.ts: ITEM_ID, the answer kind's choices; ANSWER_CAP, answerTextOk"
+    - "app/src/window/ui/LiveRow.tsx: commands drawn after the answers, each with its line and folder; the delivery mark under the item"
+    - ".claude/skills/keel-router/SKILL.md App mode and references/commands.md 'App mode: one recipe per step': no message rule, no reply or command-end recipe"
+  distillation: >-
+    In the WU: UC-APP-9 new, UC-APP-8 and UC-ROUTE-11 amended (docs/use-cases/app.yaml, router.yaml);
+    docs/app-contract.html and the keel-router recipes (staged for the owner). The epic close carries
+    docs/local-app.html and the backlog rows' closing (A26, A28 with W3, A29), by the epic's distillation plan.
+  carried-from-w1: "W1's follow-up, the owner's probe record of claude in a new folder: not come back at this plan; if it comes during W2, its named regression test (a fake claude printing his exact words) and the hint's words join W2's commit 2."

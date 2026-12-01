@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0ec8ed9f34851f0dfb336a">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPTALK.W2 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPTALK.W2 · Tell the router new things from the app</h1>
+      <p>The second part of "Talk to the router from the app".</p>
+      <div class="meta">T3 · WU plan · 2026-12-01 · Keel · its data file, 2026-12-01-e-apptalk-w2-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">From the app you can only answer the router's own questions. A new request or correction has nowhere to go, and you cannot see what the router said back. When you run an item's command, the router never learns how it ended, so the item waits.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>A "Tell the router" box at the top of Items, for one line at any time.</li>
+  <li>Your last messages under it: Sending, Sent at a time, or Not sent with what to do. They stay after a restart.</li>
+  <li>The router's reply under your message, which then reads Answered.</li>
+  <li>Done and Failed under each command an item offers. One press tells the router.</li>
+  <li>A safety fix: a router's button can no longer carry your mark, "Owner (app):".</li>
+</ul>
+<p data-c="scope">This covers the router the app starts. For a router in your terminal you get the line to type, with Copy; the third part reaches it.</p>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>You type "Also look at the slow test run" and press Send.</li>
+  <li>It shows Sent at 14:02. The router takes it as your word, like Ready for work: it can start work, never a sign-off, merge or push.</li>
+  <li>Its reply shows under your message: "Added to the backlog." Your message reads Answered.</li>
+  <li>Later you run an item's "Run the tests" command.</li>
+  <li>Under it you press Failed and type "two tests time out". The router puts what comes next.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">The box and message list on Items, the new line to the router, the Done and Failed pair, with tests. New words for the router's instructions and the contract page, left staged for your commit.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="open-points">
+  <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Hide Done and Failed until you press the command?</td><td>No: they show from the start.</td><td>The app forgets a press when it quits, so they would vanish after a restart.</td></tr>
+    <tr><td>How many messages are kept?</td><td>The last 50 per project; five shown, the rest behind Show older.</td><td>Enough for a day; the file stays small.</td></tr>
+    <tr><td>Send a message later if no router runs?</td><td>No: it shows Not sent; you send it again.</td><td>Answers are not queued either. A late message could start unwanted work.</td></tr>
+    <tr><td>Does the router keep every reply?</td><td>The last ten. An older one comes down; its message still reads Answered.</td><td>The router's list holds 100 items.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>A message reaches a test router as exactly one line, and shows Sent.</li>
+  <li>The test router's reply shows under that message.</li>
+  <li>A message that breaks the rules is refused, and nothing is sent.</li>
+  <li>Done under a command reaches the test router.</li>
+  <li>The router's script and the app both refuse a button carrying your mark.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
