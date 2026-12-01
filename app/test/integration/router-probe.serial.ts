@@ -23,7 +23,7 @@ async function until(what: string, ok: () => boolean): Promise<void> {
   assert.fail(`timed out waiting for ${what}`);
 }
 
-test('the probe helper records each step, and its say reaches claude as one user line', async (t) => {
+test('the probe helper records each step, and its say reaches claude as one user line, the owner\'s message m0', async (t) => {
   const checkout = routerProject(t, 'probe');
   const root = path.dirname(checkout);
   const appDir = path.join(root, 'app');
@@ -53,7 +53,8 @@ test('the probe helper records each step, and its say reaches claude as one user
   assert.equal(probe('P6', 'tools', '--none', 'telegram').code, 0);
   assert.equal(probe('P6', 'tools', '--none', 'sendmessage').code, 1);
   const said = afterStart(record);
-  assert.deepEqual(said.slice(0, 1), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): Run the plan: PUT probe-1' } })]);
+  // E-APPTALK.W2: the probe's say is the owner's message m0, through the host's message op, the app's own path.
+  assert.deepEqual(said.slice(0, 1), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): message m0: Run the plan: PUT probe-1' } })]);
   const status = probe('P5', 'status');
   assert.equal(status.code, 0);
   assert.match(status.out, /"items":\["probe-1"\]/);

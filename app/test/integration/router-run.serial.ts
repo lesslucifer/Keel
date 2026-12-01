@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { routerArgs, routerFiles, routerFolder, APP_PROMPT } from '../../src/main/router/args.ts';
-import { answerRouter, request, routerStatus, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
+import { answerRouter, messageRouter, request, routerStatus, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
 import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
@@ -145,8 +145,8 @@ test('an answer reaches claude as exactly one stream-json user line, and the fak
   assert.equal((await startRouter(w.opts())).ok, true);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
-  const say = await request(run.endpoint, { op: 'say', text: 'PUT probe-1' });
-  assert.equal(say.op, 'refused', 'say is the probe\'s only');
+  // E-APPTALK.W2: there is no say op; the probe's say is a message (router-probe.serial.ts).
+  assert.deepEqual(await request(run.endpoint, { op: 'say', text: 'PUT probe-1' }), { op: 'refused', why: 'unknown op' });
   // The fake puts an item when told so; an item needs an answer action for an answer to reach claude.
   routerAppPut(w.checkout, 'probe-1');
   const lines = (): string[] => afterStart(w.record);
@@ -242,11 +242,11 @@ test('a malformed answer, a line over the cap are refused, a second client repla
 
 test('claude exits 3: stopped with exit 3, run file cleared, the listener closed (6)', async (t) => {
   const w = world(t);
-  assert.equal((await startRouter(w.opts({ probe: true }))).ok, true);
+  assert.equal((await startRouter(w.opts())).ok, true);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
-  const said = await request(run.endpoint, { op: 'say', text: 'EXIT 3' });
-  assert.equal(said.op, 'status', `the say was refused: ${JSON.stringify(said)}`);
+  const said = await request(run.endpoint, { op: 'message', id: 'm1', text: 'EXIT 3' });
+  assert.equal(said.op, 'status', `the message was refused: ${JSON.stringify(said)}`);
   await until('the exit file', () => readExit(w.folder) !== null);
   await until('the host gone', () => gone(run.pid, run.started));
   assert.equal(readExit(w.folder)?.code, 3);
@@ -284,13 +284,13 @@ test('stop: a stubborn claude ends by TERM, then KILL (7)', async (t) => {
 
 test('out.jsonl is kept under its cap by one rotation (8)', async (t) => {
   const w = world(t);
-  assert.equal((await startRouter(w.opts({ probe: true, outCap: 20_000 }))).ok, true);
+  assert.equal((await startRouter(w.opts({ outCap: 20_000 }))).ok, true);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
   const files = routerFiles(w.folder);
   const say = async (i: number): Promise<void> => {
-    const said = await request(run.endpoint, { op: 'say', text: 'SPAM 15000' });
-    assert.equal(said.op, 'status', `say ${i} of 3 was refused: ${JSON.stringify(said)}`);
+    const said = await request(run.endpoint, { op: 'message', id: `m${i}`, text: 'SPAM 15000' });
+    assert.equal(said.op, 'status', `message ${i} of 3 was refused: ${JSON.stringify(said)}`);
   };
   const landed = (): number => [files.out, files.outOld].reduce((n, f) => n + (existsSync(f) ? statSync(f).size : 0), 0);
   // One spam at a time until the rotation: under load the three could reach the host as one read, and a chunk at
@@ -361,13 +361,13 @@ test('A24: a claude that writes to its error output and exits at once reads as s
 
 test('A24: a claude that writes to its error output and runs on silent reads as running with that problem, cleared by its first output line', async (t) => {
   const w = world(t, 'mute', { FAKE_CLAUDE_STDERR: UNTRUSTED });
-  assert.equal((await startRouter(w.opts({ probe: true }))).ok, true);
+  assert.equal((await startRouter(w.opts())).ok, true);
   const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
   let info = await app.status(w.checkout);
   await until('the problem in the status', async () => (info = await app.status(w.checkout)).state === 'running' && info.problem === UNTRUSTED);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
-  assert.equal((await request(run.endpoint, { op: 'say', text: 'SPEAK' })).op, 'status');
+  assert.equal((await request(run.endpoint, { op: 'message', id: 'm1', text: 'SPEAK' })).op, 'status');
   await until('the problem cleared', async () => (info = await app.status(w.checkout)).state === 'running' && info.problem === null);
   // A Stop is no early end: the exit file says not early, so the card never shows "Could not start" for it.
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
@@ -395,4 +395,115 @@ test('A23: with no app router and a router started outside the app, an answer is
   outside.kill('SIGKILL');
   await until('the outside fake gone', () => !pidAlive(outside.pid as number));
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why: 'The router is not running: start it to answer.' }, 'with none outside: W2\'s words, no line');
+});
+
+// ---- E-APPTALK.W2 (A28): the owner's message ----
+
+const userContent = (l: string): string => (JSON.parse(l) as { message: { content: string } }).message.content;
+
+test('W2: a message reaches claude as exactly one line "Owner (app): message <id>: <text>"; beside status polls each is delivered once', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  assert.deepEqual(await messageRouter(w.folder, { id: 'm1', text: 'Also look at the slow test run' }, startOf), { ok: true });
+  await until('the message', () => afterStart(w.record).length >= 1);
+  assert.deepEqual(afterStart(w.record), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): message m1: Also look at the slow test run' } })]);
+  // A text that starts with - or names the prefix is the owner's own words: one line, never an argument.
+  const N = 10;
+  for (let i = 0; i < N; i++) {
+    const sending = messageRouter(w.folder, { id: `m${i + 2}`, text: `-n note ${i}` }, startOf);
+    const polling = request(run.endpoint, { op: 'status' });
+    assert.deepEqual(await sending, { ok: true }, `message ${i}`);
+    assert.equal((await polling).op, 'status', `status ${i}`);
+  }
+  await until('every message', () => afterStart(w.record).length >= N + 1);
+  assert.deepEqual(afterStart(w.record).slice(1).map(userContent), Array.from({ length: N }, (_, i) => `Owner (app): message m${i + 2}: -n note ${i}`));
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+test('W2: a message over the cap, empty, with a control, newline or format character, a bad id or an extra field is refused, and nothing reaches claude', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  const inputs = (): number => fakeRecord(w.record).filter((r) => 'line' in r).length;
+  const before = inputs();
+  for (const bad of [
+    { op: 'message', id: 'm1', text: 'x'.repeat(1001) },
+    { op: 'message', id: 'm1', text: '' },
+    { op: 'message', id: 'm1', text: '   ' },
+    { op: 'message', id: 'm1', text: 'two\nlines' },
+    { op: 'message', id: 'm1', text: 'bell\u0007' },
+    { op: 'message', id: 'm1', text: 'a‮b' },
+    { op: 'message', id: 'M1', text: 'hi' },
+    { op: 'message', id: 'm', text: 'hi' },
+    { op: 'message', id: 'm1234567890', text: 'hi' },
+    { op: 'message', id: 'm1', text: 'hi', item: 'ready' },
+    { op: 'message', text: 'hi' },
+  ]) {
+    const r = await request(run.endpoint, bad);
+    assert.equal(r.op, 'refused', JSON.stringify(bad));
+  }
+  assert.deepEqual(await messageRouter(w.folder, { id: 'm7', text: 'marker' }, startOf), { ok: true });
+  await until('the marker', () => inputs() > before);
+  const reached = fakeRecord(w.record).filter((r) => 'line' in r).slice(before).map((r) => userContent(r.line as string));
+  assert.deepEqual(reached, ['Owner (app): message m7: marker'], 'nothing but the marker reached claude');
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+test('W2: RouterApp.message keeps each message with the next id, sends it, and a new app over the folder reads it back; the reply item marks it answered', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  let clock = 0;
+  const parts = { appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp' as const, startOf, ps: () => '', now: () => `2026-12-01T14:0${clock++}:00.000Z` };
+  const app = new RouterApp(parts);
+  const first = await app.message(w.checkout, 'Also look at the slow test run');
+  assert.ok(first.ok);
+  assert.deepEqual(first.message, { id: 'm1', at: '2026-12-01T14:00:00.000Z', text: 'Also look at the slow test run', sent: '2026-12-01T14:01:00.000Z', why: null, line: null, answered: null });
+  const second = await app.message(w.checkout, 'and REPLY please');
+  assert.ok(second.ok && second.message.id === 'm2' && second.message.sent !== null);
+  const file = path.join(w.folder, 'messages.jsonl');
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  // A text the answer rule refuses is not kept and not sent.
+  assert.deepEqual(await app.message(w.checkout, 'bad\u0007'), { ok: false, why: 'the message must be 1-1000 visible characters, no control or format character' });
+  await until('the fake\'s reply item', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'reply-m2'));
+  const again = new RouterApp(parts);
+  const list = await again.messages(w.checkout);
+  assert.deepEqual(list.map((m) => [m.id, m.sent !== null, m.answered !== null]), [['m1', true, false], ['m2', true, true]]);
+  const replyAt = ((routerState(w.checkout) as unknown as { items: Record<string, { at: string }> }).items['reply-m2'] as { at: string }).at;
+  assert.equal(list[1]?.answered, replyAt, 'answered at the reply entry\'s time');
+  // Answered stays once the reply comes down (the router keeps its last ten).
+  routerApp(w.checkout, 'item', 'del', 'reply-m2');
+  assert.equal((await again.messages(w.checkout))[1]?.answered, replyAt);
+  assert.deepEqual(afterStart(w.record).map(userContent), ['Owner (app): message m1: Also look at the slow test run', 'Owner (app): message m2: and REPLY please']);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+  // No router now: kept as not sent, with what to do; nothing queued.
+  const none = await again.message(w.checkout, 'are you there?');
+  assert.ok(none.ok);
+  assert.deepEqual([none.message.id, none.message.sent, none.message.why, none.message.line], ['m3', null, 'the router is not running: start it on Projects, then send again', null]);
+  assert.equal(afterStart(w.record).length, 2, 'nothing reached claude');
+});
+
+test('W2: with no app router and a router started outside the app, a message is kept as not sent naming its pid with the exact line, and Copy puts that line on the clipboard', async (t) => {
+  const w = world(t);
+  const outside = spawn(w.claude, [], { cwd: w.checkout, env: { PATH: '/usr/bin:/bin', FAKE_CLAUDE_MODE: 'stubborn' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => outside.kill('SIGKILL'));
+  await until('the outside fake', () => startOf(outside.pid as number) !== null);
+  const ps = (): string => (pidAlive(outside.pid as number) ? `${outside.pid as number} Tue Dec  1 09:15:00 2026 claude --no-warnings /x/fake-claude.ts` : '');
+  const copied: string[] = [];
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps, copy: (text) => void copied.push(text) });
+  await until('the outside router listed', async () => (await app.status(w.checkout)).outside.length === 1);
+  const r = await app.message(w.checkout, 'go on with W2');
+  assert.ok(r.ok);
+  assert.equal(r.message.sent, null);
+  assert.equal(r.message.why, `your router runs outside the app (pid ${outside.pid as number})`);
+  assert.equal(r.message.line, 'Owner (app): message m1: go on with W2');
+  assert.deepEqual(await app.copyMessage(w.checkout, 'm1'), { done: true });
+  assert.deepEqual(copied, ['Owner (app): message m1: go on with W2']);
+  assert.deepEqual(await app.copyMessage(w.checkout, 'm9'), { done: false, why: 'no message m9 is kept' });
+  assert.deepEqual(copied.length, 1, 'nothing more copied');
 });

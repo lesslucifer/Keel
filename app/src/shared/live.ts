@@ -165,6 +165,8 @@ export const OWNER_MARK = 'Owner (app):';
 /** The item id kept for the owner's messages: "Owner (app): message <id>: <text>" never reads as an answer (E-APPTALK.W2, A28). */
 export const MESSAGE_ID = 'message';
 export const MESSAGE_ID_WHY = "the item id message is kept for the owner's messages";
+/** A message's id (E-APPTALK.W2): m and 1-9 digits, given by the main part, one count per project. */
+export const MESSAGE_ID_SOURCE = '^m[0-9]{1,9}$';
 
 /** One action's problem, in router-app.sh's words, or null. */
 function actionWhy(v: unknown, i: number): string | null {
@@ -413,10 +415,62 @@ export function linkTarget(link: LiveLinkTarget | LiveLink): LinkOpen {
   return { open: 'diff', branch: b, base };
 }
 
+/** A message's text: the answer rule (answerTextOk), in a message's words (E-APPTALK.W2). */
+export const MESSAGE_WHY = `the message must be 1-${ANSWER_CAP} visible characters, no control or format character`;
+/** A message while no router runs (E-APPTALK.W2): kept as not sent, never queued. */
+export const NO_ROUTER_MESSAGE = 'the router is not running: start it on Projects, then send again';
+
 /** W2's words for an answer while no router runs (the W2 plan's details.app.answer-while-stopped): the one copy the main part, the host's client and the browser mode say. */
 export const NO_ROUTER = 'The router is not running: start it to answer.';
 
 /** The item `id` in the view's rows, checked, or null. */
 export function liveItem(view: LiveView, id: string): LiveItem | null {
   return view.rows.find((r) => r.id === id)?.item ?? null;
+}
+
+// ---- The owner's messages and a command's end (E-APPTALK.W2) ----
+
+/** The suffix of the answer the router puts beside a command: <command id>-end, "How did it go?" (A26). */
+export const END_SUFFIX = '-end';
+
+/**
+ * A command's end answer (A26): each predefined answer action whose id is <command id>-end, for a normal or
+ * needs-review action <command id> on the same item, wherever either sits in the list. ends maps the command's id
+ * to its answer; paired holds the answers so placed, drawn under their command and not among the other answers.
+ * An -end with no such command (none, or a predefined one) is no end: drawn as any answer.
+ */
+export function pairEnds(actions: readonly LiveAction[]): { ends: Map<string, LiveAction>; paired: Set<string> } {
+  const ends = new Map<string, LiveAction>();
+  const paired = new Set<string>();
+  const byId = new Map(actions.map((a) => [a.id, a]));
+  for (const a of actions) {
+    if (a.level !== 'predefined' || a.kind !== 'answer' || !a.id.endsWith(END_SUFFIX)) continue;
+    const command = byId.get(a.id.slice(0, -END_SUFFIX.length));
+    if (command === undefined || command.level === 'predefined') continue;
+    ends.set(command.id, a);
+    paired.add(a.id);
+  }
+  return { ends, paired };
+}
+
+/** The reply item's id for message `id` (the router's recipe, keel-router App mode): reply-<id>. */
+export const replyItemId = (id: string): string => `reply-${id}`;
+
+/**
+ * The router's replies to the owner's messages (A28): each top-level row reply-<id> whose message `id` is kept is
+ * taken out of the list, with the rows under it, and given to that message; a reply whose message is not kept, or
+ * that sits under another item, stays in the list as any item.
+ */
+export function pairReplies(rows: readonly LiveRow[], kept: Iterable<string>): { rest: LiveRow[]; replies: Map<string, LiveRow[]> } {
+  const ids = new Map<string, string>();
+  for (const id of kept) ids.set(replyItemId(id), id);
+  const replies = new Map<string, LiveRow[]>();
+  const rest: LiveRow[] = [];
+  for (const r of rows) {
+    // r.top is the row's top-level item (buildLive): a reply placed under another item has that item as its top.
+    const message = ids.get(r.top);
+    if (message !== undefined) replies.set(message, [...(replies.get(message) ?? []), r]);
+    else rest.push(r);
+  }
+  return { rest, replies };
 }

@@ -43,6 +43,9 @@ export interface Args {
   'live.act': { item: string; action: string; choice?: string; text?: string };
   'live.copy': { item: string; action: string; choice?: string; text?: string };
   'live.link': { item: string; index: string };
+  'router.messages': { project: string };
+  'live.message': { project: string; text: string };
+  'live.copy-message': { project: string; message: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */

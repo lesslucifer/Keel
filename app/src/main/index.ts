@@ -482,6 +482,8 @@ async function start(): Promise<void> {
       return typeof program === 'string' ? [program, hostScript(__dirname, app.isPackaged)] : program;
     },
     confirm: async (message, detail) => (await chooseOne(message.replace(/\?$/, ''), plain(`${message}\n\n${detail}`, 1000), ['Stop'])) === 0,
+    // E-APPTALK.W2: a message's line for a router started outside the app, on the clipboard.
+    copy: (text) => clipboard.writeText(text),
   });
   // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
   const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }) => {

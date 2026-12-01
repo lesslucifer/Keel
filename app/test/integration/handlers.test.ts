@@ -3,7 +3,7 @@
 // in temp projects and fake tools in temp folders.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdirSync, readdirSync, existsSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readdirSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { dispatcher, type EventLike } from '../../src/main/bridge.ts';
 import { makeHandlers, prepare, readerParts, keelOf, type Parts } from '../../src/main/handlers.ts';
@@ -645,4 +645,32 @@ test('E-APPTALK.W1, A25: router.status arms the watcher again while a router run
   info = { state: 'stopped', at: '2026-12-01T10:00:00Z', code: 0, signal: null, outside: [] };
   await status();
   assert.equal(rearms, 2, 'a stopped router: nothing armed');
+});
+
+test('E-APPTALK.W2: router.messages, live.message and live.copy-message reach the router parts with the listed project\'s checkout; a project not listed reaches nothing', async (t) => {
+  const w = world(t);
+  const project = keelRepo(path.join(w.dir, 'proj'));
+  w.answers.folder = project;
+  await w.call('projects.add');
+  const id = ((await w.call('state.get')) as { ok: true; value: { projects: Array<{ id: string }> } }).value.projects[0]?.id as string;
+  const seen: string[] = [];
+  const kept = { id: 'm1', at: '2026-12-01T14:00:00Z', text: 'hi', sent: '2026-12-01T14:00:01Z', why: null, line: null, answered: null };
+  w.parts.router = {
+    ...noRouter,
+    messages: async (c) => (seen.push(`messages ${c}`), [kept]),
+    message: async (c, text) => (seen.push(`message ${c} ${text}`), { ok: true, message: { ...kept, text } }),
+    copyMessage: async (c, m) => (seen.push(`copy ${c} ${m}`), { done: true }),
+  };
+  assert.deepEqual(await w.call('router.messages', { project: id }), { ok: true, value: [kept] });
+  assert.deepEqual(await w.call('live.message', { project: id, text: '-n Also look at it' }), { ok: true, value: { ok: true, message: { ...kept, text: '-n Also look at it' } } });
+  assert.deepEqual(await w.call('live.copy-message', { project: id, message: 'm1' }), { ok: true, value: { done: true } });
+  const real = realpathSync(project);
+  assert.deepEqual(seen.map((s) => s.replace(real, '<p>').replace(project, '<p>')), ['messages <p>', 'message <p> -n Also look at it', 'copy <p> m1']);
+  // Another project id: nothing reaches the parts.
+  assert.deepEqual(await w.call('router.messages', { project: 'p00c0ffee' }), { ok: true, value: [] });
+  assert.deepEqual(await w.call('live.message', { project: 'p00c0ffee', text: 'hi' }), { ok: true, value: { ok: false, why: 'that project is not the listed one' } });
+  assert.deepEqual(await w.call('live.copy-message', { project: 'p00c0ffee', message: 'm1' }), { ok: true, value: { done: false, why: 'that project is not the listed one' } });
+  // A text the bridge refuses never reaches the handler.
+  assert.deepEqual(await w.call('live.message', { project: id, text: 'two\nlines' }), { ok: false, refused: 'bad-slot:text' });
+  assert.equal(seen.length, 3);
 });

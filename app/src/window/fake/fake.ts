@@ -7,12 +7,12 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, type AlertOutcome, type Answer, type AppState, type Change, type Item, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
-import { answerTextOk, answerWhy, liveItem, NO_ROUTER } from '../../shared/live.ts';
+import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
 import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
@@ -35,6 +35,7 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'enum') return slot.values.includes(v);
   if (slot.kind === 'live-id') return new RegExp(LIVE_ID_SOURCE).test(v);
   if (slot.kind === 'action-id') return new RegExp(ACTION_ID_SOURCE).test(v);
+  if (slot.kind === 'message-id') return new RegExp(MESSAGE_SLOT_SOURCE).test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -95,6 +96,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     return DONE;
   };
 
+  const messages: OwnerMessage[] = [];
   type Handlers = { [N in RequestName]: (args: Record<string, string>) => Replies[N] };
   const handlers: Handlers = {
     // E-APPSIGN.W4: the browser mode has no terminal and opens no link.
@@ -121,6 +123,15 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       return notDone(`fake: the browser mode runs nothing (${a.label})`);
     },
     'live.copy': () => notDone('fake: the browser mode has no clipboard'),
+    // E-APPTALK.W2: the browser mode keeps its messages for the page's life; none is sent, as no router runs.
+    'router.messages': () => structuredClone(messages),
+    'live.message': ({ text }) => {
+      if (!answerTextOk(text)) return { ok: false, why: MESSAGE_WHY };
+      const m = { id: `m${messages.length + 1}`, at: new Date().toISOString(), text: text as string, sent: null, why: NO_ROUTER_MESSAGE, line: null, answered: null };
+      messages.push(m);
+      return { ok: true, message: structuredClone(m) };
+    },
+    'live.copy-message': () => notDone('fake: the browser mode has no clipboard'),
     'live.link': ({ item, index }) => {
       const it = liveItem(view.live, item as string);
       if (it === null) return notDone('that item is not in the router\'s store now');

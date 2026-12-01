@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, RequestName, RouterInfo, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
+import type { AlertOutcome, Answer, AppState, Change, MessageAnswer, OwnerMessage, RequestName, RouterInfo, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
@@ -45,7 +45,7 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 
 /** What each change says when it was done. */
 const STARTED = 'Started: its words show under the item as they come.';
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message'>, string> = {
   'run.sign': STARTED,
   'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
   'run.waive-confirm': STARTED,
@@ -70,6 +70,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'router.stop-outside': 'The router started outside the app stopped.',
   'live.act': 'Done.',
   'live.copy': "Copied: paste it in your router's terminal and press Return there.",
+  'live.copy-message': "Copied: paste it in your router's terminal and press Return there.",
   'live.link': 'Opened.',
 };
 
@@ -81,6 +82,8 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'unit.get':
     case 'run.get':
     case 'router.status':
+    case 'router.messages':
+    case 'live.message':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -390,4 +393,94 @@ export function runStateText(run: Run, now: Date = new Date()): string {
     case 'not-started':
       return 'It did not start.';
   }
+}
+
+/** E-APPTALK.W2 (A28): the listed project's messages to the router, as the window draws them. */
+export interface MessagesView {
+  /** The kept messages, oldest first; [] until the first answer. */
+  list: OwnerMessage[];
+  /** The text being sent, shown as Sending until the main part answers; else null. */
+  sending: string | null;
+  /** Why the last send kept nothing (a bad text, no listed project), or ''. */
+  error: string;
+  /** Send `text`; true when the main part kept it (sent or not). One send at a time. */
+  send(text: string): Promise<boolean>;
+}
+
+/**
+ * The messages (A28): asked when the project changes, on each state.changed and whenever `replies` changes (the
+ * reply items the store holds, so a reply marks its message answered at once); the newest ask wins.
+ */
+export function useMessages(project: string | null, replies: string): MessagesView {
+  const bridge = useBridge();
+  const [list, setList] = useState<OwnerMessage[]>([]);
+  const [sending, setSending] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const latest = useRef(0);
+  const busy = useRef(false);
+
+  const read = useCallback(async () => {
+    if (project === null) return;
+    const mine = (latest.current += 1);
+    let a: Answer<OwnerMessage[]>;
+    try {
+      a = await ask(bridge, 'router.messages', { project });
+    } catch {
+      return;
+    }
+    if (mine !== latest.current || !a.ok) return;
+    setList(a.value);
+  }, [bridge, project]);
+
+  useEffect(() => {
+    setList([]);
+    setError('');
+    if (project === null) return undefined;
+    let live = true;
+    const go = () => {
+      if (live) void read();
+    };
+    go();
+    const off = onPush(bridge, 'state.changed', go);
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge, project, read]);
+
+  useEffect(() => {
+    if (replies !== '') void read();
+  }, [replies, read]);
+
+  const send = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (project === null || busy.current) return false;
+      busy.current = true;
+      setSending(text);
+      setError('');
+      let a: Answer<MessageAnswer>;
+      try {
+        a = await ask(bridge, 'live.message', { project, text });
+      } catch (e) {
+        a = { ok: false, failed: e instanceof Error ? e.message : String(e) };
+      }
+      busy.current = false;
+      setSending(null);
+      if (!a.ok) {
+        setError(answerText(a));
+        return false;
+      }
+      if (!a.value.ok) {
+        setError(sentence(`Not sent: ${a.value.why}`));
+        return false;
+      }
+      const m = a.value.message;
+      latest.current += 1;
+      setList((l) => [...l.filter((x) => x.id !== m.id), m]);
+      return true;
+    },
+    [bridge, project],
+  );
+
+  return { list, sending, error, send };
 }

@@ -659,3 +659,75 @@ test('A23: an answer\'s state in words - sending, sent at a time, not sent with 
   assert.equal(outsideWhy(4242, 3), 'your router runs outside the app (pid 4242, and 2 more)');
   assert.equal(deliveryText({ state: 'not-sent', answer: 'x', args, why: 'that is not one of its choices', line: null }, NO_ROUTER), 'Not sent: that is not one of its choices.');
 });
+
+// ---- E-APPTALK.W2 (A28): the message builder and the kept messages ----
+
+test('W2: buildMessage gives the one stream-json line "Owner (app): message <id>: <text>"; anything else is refused', async () => {
+  const { buildMessage, buildMessageText, messageContent } = await import('../../src/main/router/answer.ts');
+  assert.deepEqual(buildMessage({ op: 'message', id: 'm12', text: 'Also look at the slow test run' }), {
+    ok: true,
+    line: `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): message m12: Also look at the slow test run' } })}\n`,
+  });
+  assert.equal(messageContent('m1', '-n x'), 'Owner (app): message m1: -n x');
+  assert.deepEqual(buildMessageText({ id: 'm1', text: 'é 漢 😀 Owner (app): mine' }), { ok: true, text: 'Owner (app): message m1: é 漢 😀 Owner (app): mine' });
+  assert.ok(buildMessageText({ id: 'm1', text: 'x'.repeat(1000) }).ok, '1,000 code points');
+  assert.ok(buildMessageText({ id: 'm1', text: '😀'.repeat(1000) }).ok, '1,000 code points, not UTF-16 units');
+  const why = 'the message must be 1-1000 visible characters, no control or format character';
+  for (const text of ['', '   ', 'x'.repeat(1001), 'two\nlines', 'tab\there', 'bell\u0007', 'c1\u0085', 'bidi‮', 'zw​', '\ud800', 42, null]) {
+    assert.deepEqual(buildMessageText({ id: 'm1', text }), { ok: false, why }, JSON.stringify(text));
+  }
+  for (const id of ['m', 'm0x', 'M1', 'm1234567890', 'x1', '', 1, null]) {
+    assert.deepEqual(buildMessageText({ id, text: 'hi' }), { ok: false, why: 'the message id must be ^m[0-9]{1,9}$' }, JSON.stringify(id));
+  }
+  assert.deepEqual(buildMessageText({ id: 'm1', text: 'hi', item: 'ready' }), { ok: false, why: 'unknown field: item' });
+  assert.deepEqual(buildMessageText(null), { ok: false, why: 'the message is not an object' });
+  assert.deepEqual(buildMessageText(['m1', 'hi']), { ok: false, why: 'the message is not an object' });
+});
+
+test('W2: the kept messages: the next id, the last 50, a broken or repeated line, the read cap from the end', async (t) => {
+  const { keepLast, messagesText, MessageStore, nextMessageId, parseMessages, readMessage, readTail, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
+  const m = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T14:00:00Z', text: `t${n}`, sent: null, why: 'x', line: null, answered: null, ...more });
+  assert.equal(nextMessageId([]), 'm1');
+  assert.equal(nextMessageId([m(3), m(12), m(7)]), 'm13', 'the highest kept, never a reused one');
+  assert.equal(MESSAGES_KEPT, 50);
+  const many = Array.from({ length: 60 }, (_, i) => m(i + 1));
+  assert.deepEqual(keepLast(many).map((x) => x.id), many.slice(10).map((x) => x.id));
+  assert.equal(nextMessageId(keepLast(many)), 'm61', 'after a trim the count goes on');
+  const text = messagesText([m(1), m(2)]);
+  assert.deepEqual(parseMessages(text), [m(1), m(2)]);
+  // A broken line is skipped and never counts; a repeated id keeps its last line, in its last place.
+  const mixed = `${JSON.stringify(m(1))}\nnot json\n${JSON.stringify({ ...m(99), id: 'x99' })}\n${JSON.stringify(m(2))}\n${JSON.stringify(m(1, { sent: '2026-12-01T14:01:00Z' }))}\n\n`;
+  const read = parseMessages(mixed);
+  assert.deepEqual(read.map((x) => [x.id, x.sent]), [['m2', null], ['m1', '2026-12-01T14:01:00Z']]);
+  assert.equal(nextMessageId(read), 'm3');
+  for (const bad of [{ ...m(1), text: '' }, { ...m(1), text: 'a\nb' }, { ...m(1), at: 5 }, { ...m(1), sent: 5 }, { ...m(1), why: 5 }, { ...m(1), answered: 7 }, [1], 'm1', null]) {
+    assert.equal(readMessage(JSON.stringify(bad)), null, JSON.stringify(bad));
+  }
+  // An older line without line or answered still reads.
+  const { line: _l, answered: _a, ...old } = m(4);
+  assert.deepEqual(readMessage(JSON.stringify(old)), m(4));
+  // The read cap: the file's end, its cut first line dropped.
+  const dir = tempDir(t, 'messages');
+  const file = path.join(dir, 'messages.jsonl');
+  writeFileSync(file, messagesText(Array.from({ length: 5 }, (_, i) => m(i + 1))));
+  const tail = readTail(file, 150);
+  assert.ok(tail.length <= 150);
+  assert.ok(parseMessages(tail).length >= 1 && parseMessages(tail).every((x) => x.id !== 'm1'), 'only whole lines from the end');
+  assert.equal(readTail(path.join(dir, 'none.jsonl')), '');
+  // The store: add gives the next id, update changes one, answer marks the replied ones once; 0600 in 0700.
+  const folder = path.join(dir, 'router', 'abc');
+  const store = new MessageStore(folder);
+  const [a, b] = await Promise.all([store.add('one', 'T1'), store.add('two', 'T2')]);
+  assert.deepEqual([a.id, b.id], ['m1', 'm2'], 'two adds at once never share an id');
+  assert.deepEqual(await store.update('m2', { sent: 'T3' }), { ...b, sent: 'T3' });
+  assert.equal(await store.update('m9', { sent: 'T3' }), null);
+  const answered = await store.answer(new Map([['m2', 'T4'], ['m7', 'T4']]));
+  assert.deepEqual(answered.map((x) => [x.id, x.answered]), [['m1', null], ['m2', 'T4']]);
+  assert.equal((await store.answer(new Map([['m2', 'T9']])))[1]?.answered, 'T4', 'answered once, at its first time');
+  const { statSync } = await import('node:fs');
+  assert.equal(statSync(folder).mode & 0o777, 0o700);
+  assert.equal(statSync(path.join(folder, 'messages.jsonl')).mode & 0o777, 0o600);
+  for (let i = 0; i < 55; i++) await store.add(`n${i}`, 'T');
+  assert.equal(store.list().length, 50);
+  assert.equal(store.list().at(-1)?.id, 'm57');
+});

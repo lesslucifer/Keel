@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -92,6 +92,10 @@ export interface RouterParts {
   start(checkout: string): Promise<Change>;
   stop(checkout: string): Promise<Change>;
   stopOutside(checkout: string): Promise<Change>;
+  /** E-APPTALK.W2 (A28): the kept messages, a new one sent, a kept one's line on the clipboard (router/app.ts). */
+  messages(checkout: string): Promise<OwnerMessage[]>;
+  message(checkout: string, text: string): Promise<MessageAnswer>;
+  copyMessage(checkout: string, id: string): Promise<Change>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -362,6 +366,20 @@ export function makeHandlers(parts: Parts): Handlers {
       // arms it now, at the 10 s poll, not at its next minute's read.
       if (info.state === 'running' || info.outside.length > 0) parts.rearm?.();
       return info;
+    },
+    // E-APPTALK.W2 (A28): the owner's messages. Not in the dialogs' queue: no dialog opens; the main part keeps one
+    // write at a time per project (router/messages.ts) and the host takes each message as one line.
+    'router.messages': async (args): Promise<OwnerMessage[]> => {
+      const c = await checkoutOf(args.project as string);
+      return typeof c === 'string' ? parts.router.messages(c) : [];
+    },
+    'live.message': async (args): Promise<MessageAnswer> => {
+      const c = await checkoutOf(args.project as string);
+      return typeof c === 'string' ? parts.router.message(c, args.text as string) : { ok: false, why: c.done ? 'that project is not the listed one' : c.why };
+    },
+    'live.copy-message': async (args): Promise<Change> => {
+      const c = await checkoutOf(args.project as string);
+      return typeof c === 'string' ? parts.router.copyMessage(c, args.message as string) : c;
     },
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),

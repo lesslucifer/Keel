@@ -2,13 +2,13 @@
 // claude with the fixed arguments (args.ts) in the main checkout, holds its input and output pipes, and
 // listens for the app on one socket in the router's folder (0700; the socket 0600). The protocol is
 // newline-delimited JSON, one client at a time (a new one replaces the old):
-//   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: stop}
-//                  ({op: say, text} too, from the owner's probe only: a host started with probe: true)
+//   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: message, id, text} | {op: stop}
+//                  (E-APPTALK.W2: the owner's probe sends its say as a message too; there is no say op)
 //   from the host: {op: status, state, pid, session, since, lastOutputAt, problem} | {op: refused, why}
 // problem: what claude wrote to its error output in its first 30 s, while it has written no output line (A24).
 // claude's input gets three kinds of user line and nothing else: the app's start signal (START_TEXT), written
 // once right after claude starts; each answer, checked against the store (answer.ts), as exactly one line;
-// and, on a probe's host only, a say's checked text as "Owner (app): <text>". Stop closes that input, sends
+// and each message, checked (answer.ts buildMessage), as "Owner (app): message <id>: <text>". Stop closes that input, sends
 // TERM after a fixed wait and KILL after another. claude's output goes to out.jsonl (rotated once at its cap; the app shows none of it).
 // When claude exits the host writes exit.json ({code, signal, at, early, said}: early when it ended by itself in
 // its first 30 s, said what it wrote to its error output then), removes the run file and the socket, and exits.
@@ -18,7 +18,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { buildAnswer, OWNER_PREFIX, TEXT_WHY, textOk, userLine } from './answer.ts';
+import { buildAnswer, buildMessage, userLine } from './answer.ts';
 import { readStore } from '../reader/log.ts';
 import { routerEnv, routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
@@ -43,8 +43,6 @@ export interface HostConfig {
   args: string[];
   /** 'unix': r.sock in the folder; 'tcp': 127.0.0.1 on a free port (tests only). */
   listen: 'unix' | 'tcp';
-  /** The probe's helper only: take {op: say, text}, a free text checked as an answer's text. */
-  probe?: boolean;
   stopWaitMs?: number;
   killWaitMs?: number;
   outCap?: number;
@@ -263,21 +261,19 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
           .finally(() => settle(sock));
         return;
       }
-      case 'say': {
-        if (cfg.probe !== true) {
-          send(sock, { op: 'refused', why: 'unknown op' });
-          return;
-        }
+      case 'message': {
+        // E-APPTALK.W2 (A28): the owner's message, checked here again, as exactly one line. Written at once, so a
+        // client that replaces this one (the status poll) finds it served, never cut off mid-request (B2).
         if (state !== 'running') {
           send(sock, { op: 'refused', why: 'the router is stopping' });
           return;
         }
-        const keys = Object.keys(req).filter((k) => k !== 'op' && k !== 'text');
-        if (keys.length > 0 || !textOk(req.text)) {
-          send(sock, { op: 'refused', why: `say takes one text: ${TEXT_WHY}` });
+        const built = buildMessage(req);
+        if (!built.ok) {
+          send(sock, { op: 'refused', why: built.why });
           return;
         }
-        child.stdin?.write(userLine(`${OWNER_PREFIX}${req.text}`));
+        child.stdin?.write(built.line);
         send(sock, status());
         return;
       }

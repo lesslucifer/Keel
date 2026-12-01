@@ -15,6 +15,8 @@
 // E-APPTALK.W1 (A24): FAKE_CLAUDE_STDERR=<text> is written to its error output as it starts; with
 // FAKE_CLAUDE_MODE=die it then exits 1 at once, before any input; with FAKE_CLAUDE_MODE=mute it prints nothing
 // on its output until a user line holds SPEAK, as a claude waiting on something would.
+// E-APPTALK.W2 (A28): the owner's message "Owner (app): message <id>: ... REPLY ..." is answered as the router's
+// recipe says, with an item reply-<id> (status word reply, needs-you false) put by the real script.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -128,6 +130,18 @@ rl.on('line', (line) => {
     const id = put[1] as string;
     mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
     writeFileSync(path.join('.router', 'app', 'items', `${id}.json`), JSON.stringify(draftItem(id)));
+    try {
+      execFileSync(path.join('scripts', 'router-app.sh'), ['item', 'put', id], { stdio: 'ignore' });
+    } catch (e) {
+      note({ putFailed: (e as Error).message });
+    }
+  }
+  const reply = /^Owner \(app\): message (m[0-9]{1,9}): .*REPLY/.exec(content);
+  if (reply !== null) {
+    const id = `reply-${reply[1] as string}`;
+    const item = { schema: 'item/v1', id, title: `Reply to ${reply[1] as string}`, status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['Noted: it is on the list.'], links: [], actions: [], 'needs-you': false };
+    mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
+    writeFileSync(path.join('.router', 'app', 'items', `${id}.json`), JSON.stringify(item));
     try {
       execFileSync(path.join('scripts', 'router-app.sh'), ['item', 'put', id], { stdio: 'ignore' });
     } catch (e) {
