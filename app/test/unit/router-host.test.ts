@@ -13,7 +13,7 @@ import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, 
 import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
-import { findOutside, isClaude, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
+import { findOutside, isClaude, isRouterCommand, lsofCwdWith, parseLsofCwd, parsePs, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
 import { ROUTER_NAME } from '../../src/shared/names.ts';
 
@@ -227,13 +227,16 @@ test('the epic review I4: status skips the outside scan while the app\'s own rou
   assert.deepEqual([scans, lsofs], [3, [4242, 4343]], 'a new claude: its lsof only');
   assert.deepEqual(await app.start(checkout), { done: false, why: 'no claude here' });
   assert.deepEqual([scans, lsofs.length], [4, 4], 'Start: ps and every folder afresh');
+  // Round 2's nit (app.ts:84): what Start read is the poll's cache, not thrown away.
+  await app.status(checkout);
+  assert.deepEqual([scans, lsofs.length], [5, 4], 'the poll after Start: its ps, no lsof again');
   // The app's own router lives (a run file for this process at its start time); its host does not answer: lost.
   ours = true;
   const folder = routerFolder(appDir, checkout);
   mkdirSync(folder, { recursive: true });
   writeRunFile(routerFiles(folder).run, { pid: process.pid, started, claudePid: process.pid, claudeStarted: '', session: null, checkout, claudePath: '/x', endpoint: { port: 1 }, at: '' });
   for (let i = 0; i < 3; i++) assert.equal((await app.status(checkout)).state, 'lost');
-  assert.deepEqual([scans, lsofs.length], [4, 4], 'no scan while the app\'s own router lives');
+  assert.deepEqual([scans, lsofs.length], [5, 4], 'no scan while the app\'s own router lives');
 });
 
 test('the Router card\'s states: words, badge and buttons; a router outside the app comes first and blocks Start', async () => {
@@ -355,4 +358,77 @@ test('review round 1: stopRouter ends a lost host by TERM and sees it gone', asy
   const exited = new Promise((r) => host.on('exit', (_c, sig) => r(sig)));
   assert.deepEqual(await stopRouter(folder, 3000, startOf), { ok: true });
   assert.equal(await exited, 'SIGTERM');
+});
+
+// Epic review round 2, C4 (outside.ts:95): lsof's timeout or a spawn refusal (EAGAIN, EMFILE) read as "no folder"
+// and was kept for the process's life, so the poll never showed that router while Start's fresh read refused.
+// A run of lsof that did not finish is no answer: it rejects, and only an answer is kept.
+test('epic review round 2, C4: lsof that did not finish rejects; lsof that ran answers its folder or none', async () => {
+  const exits = (e: object) => lsofCwdWith(async () => { throw Object.assign(new Error('lsof'), e); });
+  await assert.rejects(Promise.resolve(exits({ code: 'EAGAIN' })(7)), /lsof did not answer for pid 7/);
+  await assert.rejects(Promise.resolve(exits({ code: 'EMFILE' })(7)), /lsof did not answer/);
+  await assert.rejects(Promise.resolve(exits({ code: null, killed: true, signal: 'SIGTERM' })(7)), /lsof did not answer/, 'the 10 s timeout');
+  await assert.rejects(Promise.resolve(exits({ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', stdout: '' })(7)), /lsof did not answer/);
+  assert.equal(await exits({ code: 1, stdout: '', stderr: '' })(7), null, 'lsof ran: no such process or not the user\'s');
+  assert.equal(await exits({ code: 1, stdout: 'p7\nfcwd\nn/c/sub\n' })(7), '/c/sub', 'a non-zero exit with a folder listed');
+  assert.equal(await lsofCwdWith(async () => ({ stdout: 'p7\nfcwd\nn/c\n' }))(7), '/c');
+});
+
+test('epic review round 2, C4: a failed lsof is never kept - the next poll reads it again and shows the router; Start refuses while a folder is unread', async (t) => {
+  const appDir = tempDir(t, 'c4-app');
+  const checkout = realpathSync(tempDir(t, 'c4-checkout'));
+  const listing = '  4242 Tue Dec  1 08:00:00 2026 claude\n  4343 Tue Dec  1 08:30:00 2026 claude -n x\n';
+  const lsofs: number[] = [];
+  let failing = true;
+  const cwdOf = async (pid: number): Promise<string | null> => {
+    lsofs.push(pid);
+    if (pid === 4242 && failing) throw new Error('lsof did not answer for pid 4242: spawn EAGAIN');
+    return checkout;
+  };
+  const app = new RouterApp({ appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => listing, cwdOf });
+  const pids = async () => (await app.status(checkout)).outside.map((o) => o.pid);
+  assert.deepEqual(await pids(), [4343], 'the poll shows the router it could read');
+  assert.deepEqual(await pids(), [4343]);
+  assert.deepEqual(lsofs, [4242, 4343, 4242], 'the failed read is tried again; the answered one is kept');
+  assert.deepEqual(await app.start(checkout), { done: false, why: 'a router started outside the app is running: stop it first' });
+  const fresh = new RouterApp({ appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => '  4242 Tue Dec  1 08:00:00 2026 claude\n', cwdOf });
+  assert.deepEqual(await fresh.start(checkout), { done: false, why: 'could not tell whether a router started outside the app is running (lsof did not answer for pid 4242: spawn EAGAIN): try again' });
+  failing = false;
+  assert.deepEqual(await pids(), [4242, 4343], 'once lsof answers, the poll shows it');
+  const n = lsofs.length;
+  assert.deepEqual(await pids(), [4242, 4343]);
+  assert.equal(lsofs.length, n, 'and keeps it');
+  const psDown = new RouterApp({ appDir, claude: async () => ({ why: 'no claude here' }), env: () => ({}), hostCommand: ['/bin/false'], confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => { throw new Error('ps refused'); }, cwdOf });
+  assert.deepEqual(await psDown.start(checkout), { done: false, why: 'could not tell whether a router started outside the app is running (ps refused): try again' });
+  assert.deepEqual((await psDown.status(checkout)).outside, [], 'a poll with no ps shows none');
+});
+
+// Epic review round 2, C2 (outside.ts:52): a hand-copied list of claude's subcommands drifts with each release
+// (it missed stop, rm and daemon), so `claude stop <id>` counted as a router and Stop the outside router could TERM
+// it. A router here is an interactive session started with options only (.claude/settings.json makes a plain
+// claude the router): any first argument that is not an option is a subcommand (or a prompt), never a router.
+test('epic review round 2, C2: a router is claude with options only, never another agent - no subcommand list to drift', () => {
+  const cases: Array<[string, boolean]> = [
+    ['claude', true],
+    ['/Users/o/.local/bin/claude', true],
+    ['claude --resume 0f3c2a1e-1111-2222-3333-444455556666', true],
+    ['claude -n keel-07', true],
+    ['claude --agent router', true],
+    ['node /usr/local/bin/claude --agent=router', true],
+    ['claude --no-warnings /x/fake-claude.ts', true],
+    ['claude --agent worker', false],
+    ['claude --agent=reviewer -n x', false],
+    ['claude stop 0f3c', false],
+    ['claude rm 0f3c', false],
+    ['/Users/o/.local/bin/claude daemon run --origin transient', false],
+    ['claude attach 0f3c2a1e-1111-2222-3333-444455556666', false],
+    ['node /usr/local/bin/claude attach abc', false],
+    ['claude mcp serve', false],
+    ['claude auth status', false],
+    ['claude remote-control', false],
+    ['claude some-future-subcommand --flag', false],
+    ['claude /x/fake-claude.ts', false],
+    ['/bin/zsh -c claude', false],
+  ];
+  for (const [line, router] of cases) assert.equal(isRouterCommand(line), router, line);
 });

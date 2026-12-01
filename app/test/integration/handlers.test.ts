@@ -553,7 +553,7 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   let outsidePid = 0;
   const outsideStart = psStartWith(() => `${RAW}\n`);
   const startOf: StartOf = (pid) => (!pidAlive(pid) ? null : pid === outsidePid ? outsideStart(pid) : (psStart(pid) ?? ''));
-  const outside = (): string => (outsidePid > 0 && pidAlive(outsidePid) ? `${outsidePid} ${RAW} claude /x/fake-claude.ts` : '');
+  const outside = (): string => (outsidePid > 0 && pidAlive(outsidePid) ? `${outsidePid} ${RAW} claude --no-warnings /x/fake-claude.ts` : '');
   const asked: string[] = [];
   const details: string[] = [];
   let yes = false;

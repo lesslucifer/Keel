@@ -326,7 +326,7 @@ test('an outside router is found by ps and lsof and stopped only through the con
   const outsideStart: StartOf = psStartWith((pid) => (pidAlive(pid) ? `${STARTED}\n` : ''));
   // The ps listing as ps would print it for the processes this test knows (ps is refused here); lsof is real.
   const ps = (): string => [run.claudePid, outside.pid as number, process.pid]
-    .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude /x/fake-claude.ts`)
+    .filter((p) => pidAlive(p)).map((p) => `${p} ${STARTED} claude --no-warnings /x/fake-claude.ts`)
     .concat(pidAlive(attach.pid as number) ? [`${attach.pid as number} ${STARTED} claude attach 0f3c2a1e-1111-2222-3333-444455556666`] : []).join('\n');
   let found: Awaited<ReturnType<typeof findOutside>> = [];
   await until('the outside router found', async () => (found = await findOutside(w.checkout, [run.claudePid], ps)).length > 0);

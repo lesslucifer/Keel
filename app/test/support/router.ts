@@ -46,13 +46,15 @@ export function routerState(dir: string): { run: string; n: number; at: string; 
 
 /**
  * A fake claude in `bin`: a wrapper named claude that runs fake-claude.ts under node with its argv[0]
- * set to claude (so ps lists it as claude). Its record file is FAKE_CLAUDE_RECORD in the environment the
- * host passes on.
+ * set to claude (so ps lists it as claude). Node's own option comes first, so ps lists `claude --no-warnings
+ * <script> ...`: options first, as a router's line reads (outside.ts isRouterCommand, epic review round 2, C2);
+ * node keeps it out of the script's argv. Its record file is FAKE_CLAUDE_RECORD in the environment the host
+ * passes on.
  */
 export function fakeClaude(bin: string): string {
   const fake = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-claude.ts');
   const file = path.join(bin, 'claude');
-  writeFileSync(file, `#!/bin/bash\nexec -a claude ${JSON.stringify(process.execPath)} ${JSON.stringify(fake)} "$@"\n`);
+  writeFileSync(file, `#!/bin/bash\nexec -a claude ${JSON.stringify(process.execPath)} --no-warnings ${JSON.stringify(fake)} "$@"\n`);
   chmodSync(file, 0o755);
   return file;
 }

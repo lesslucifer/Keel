@@ -1,9 +1,10 @@
 // A router started outside the app (E-APPLIVE.W2): a claude session whose folder is the main checkout or
-// below, found by ps and lsof - not a claude subcommand (the app's own attach action types `claude attach
-// <session>` there) and not another agent (a worker's or a reviewer's): the epic review, B3. The app's own
-// host's claude is left out. It is shown with its pid and start
-// time and stopped only after the owner's confirm: TERM, then KILL after a fixed wait. No Reconnect: the
-// app can reach only a router its host holds.
+// below, found by ps and lsof - claude started with options only, as the owner's router is (a plain `claude`:
+// .claude/settings.json sets the router agent), so no subcommand (the app's attach action types `claude attach
+// <session>` there; the launcher runs `claude stop` and `claude rm`), and not another agent (a worker's or a
+// reviewer's): the epic review, B3, and round 2, C2. The app's own host's claude is left out. It is shown with its
+// pid and start time and stopped only after the owner's confirm: TERM, then KILL after a fixed wait. No Reconnect:
+// the app can reach only a router its host holds.
 
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -18,7 +19,10 @@ export interface Outside {
 
 /** ps -axo pid=,lstart=,args= with LC_ALL=C (lstart is five words). */
 export type PsList = () => string | Promise<string>;
-/** A pid's cwd from lsof -a -p <pid> -d cwd -Fn, or null. */
+/**
+ * A pid's cwd from lsof -a -p <pid> -d cwd -Fn: the folder, or null when lsof ran and lists none (the process is
+ * gone, or not the user's). It throws, or rejects, when lsof gave no answer (epic review round 2, C4).
+ */
 export type CwdOf = (pid: number) => string | null | Promise<string | null>;
 
 const run = promisify(execFile);
@@ -27,13 +31,27 @@ const C_ENV = { LC_ALL: 'C', PATH: '/usr/bin:/bin' };
 /** ps and lsof run asynchronously: a status read never blocks the app's main thread (review round 1, app.ts:65). */
 export const psList: PsList = async () => (await run('/bin/ps', ['-axo', 'pid=,lstart=,args='], { encoding: 'utf8', env: C_ENV, timeout: 10_000, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
-export const lsofCwd: CwdOf = async (pid) => {
-  try {
-    return parseLsofCwd((await run('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8', env: C_ENV, timeout: 10_000 })).stdout);
-  } catch {
-    return null;
-  }
-};
+/** One run of lsof for a pid: its output, or execFile's error. */
+export type LsofRun = (pid: number) => Promise<{ stdout: string }>;
+
+/**
+ * lsof's answer, apart from no answer (epic review round 2, C4): lsof that ran to its exit answers, even with a
+ * non-zero one (it exits 1 listing nothing for a pid gone or not the user's); lsof killed by its timeout, refused
+ * a spawn (EAGAIN, EMFILE) or past its output cap did not answer, and that rejects, so it is never kept as "no folder".
+ */
+export function lsofCwdWith(runLsof: LsofRun): CwdOf {
+  return async (pid) => {
+    try {
+      return parseLsofCwd((await runLsof(pid)).stdout);
+    } catch (e) {
+      const x = e as { code?: unknown; killed?: unknown; signal?: unknown; stdout?: unknown };
+      if (typeof x.code === 'number' && x.killed !== true && (x.signal === undefined || x.signal === null)) return parseLsofCwd(typeof x.stdout === 'string' ? x.stdout : '');
+      throw new Error(`lsof did not answer for pid ${pid}: ${(e as Error).message}`);
+    }
+  };
+}
+
+export const lsofCwd: CwdOf = lsofCwdWith((pid) => run('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8', env: C_ENV, timeout: 10_000 }));
 
 /** The cwd from lsof's -Fn output (its first n line). */
 export function parseLsofCwd(out: string): string | null {
@@ -48,19 +66,18 @@ export function isClaude(args: string): boolean {
   return base(words[0]) === 'claude' || (base(words[0]) === 'node' && base(words[1]) === 'claude');
 }
 
-/** Claude Code's subcommands: each runs something other than a session (attach joins one; mcp, doctor, ... are tools). */
-const SUBCOMMANDS: ReadonlySet<string> = new Set(['agents', 'attach', 'config', 'doctor', 'install', 'mcp', 'migrate-installer', 'plugin', 'setup-token', 'update']);
-
 /**
- * Whether a command line is a router started outside the app (B3): claude (isClaude), whose first argument is no
- * subcommand, and which names no agent but the router (`--agent router`, or none: the project's "agent": "router"
- * setting applies). `claude attach <session>`, `claude mcp serve`, `claude --agent worker` are not.
+ * Whether a command line is a router started outside the app (B3; round 2, C2): claude (isClaude) started with
+ * options only - its first argument, if any, an option - and naming no agent but the router (`--agent router`, or
+ * none: the project's "agent": "router" setting applies). A first argument that is not an option is a subcommand
+ * (`claude attach <session>`, `claude stop <id>`, `claude daemon run`, or one a later release adds) or a prompt:
+ * no list of subcommands to fall behind the CLI. `claude --agent worker` is another agent.
  */
 export function isRouterCommand(args: string): boolean {
   if (!isClaude(args)) return false;
   const words = args.trim().split(/\s+/);
   const rest = path.basename(words[0] ?? '') === 'claude' ? words.slice(1) : words.slice(2);
-  if (rest[0] !== undefined && SUBCOMMANDS.has(rest[0])) return false;
+  if (rest[0] !== undefined && !rest[0].startsWith('-')) return false;
   for (let i = 0; i < rest.length; i++) {
     const w = rest[i] as string;
     const agent = w === '--agent' ? rest[i + 1] : w.startsWith('--agent=') ? w.slice('--agent='.length) : undefined;
@@ -83,28 +100,50 @@ export function parsePs(out: string): Outside[] {
 
 const within = (dir: string, root: string): boolean => dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`);
 
+/** A scan's answer: the routers found, and the claude processes whose folder lsof did not answer for. */
+export interface Scan {
+  found: Outside[];
+  unread: Array<{ pid: number; why: string }>;
+}
+
 /**
- * The routers running in `checkout` (or below), leaving out `exclude` (the app's own router). With `seen`, a
- * process's folder is read by lsof once for its pid and start time and kept there; entries for processes gone
- * are dropped (the epic review, I4: one lsof per new claude, not per claude per poll).
+ * The routers running in `checkout` (or below), leaving out `exclude` (the app's own router), and the processes
+ * whose folder could not be read. With `seen`, a process's folder is read by lsof once for its pid and start time
+ * and kept there (the epic review, I4: one lsof per new claude, not per claude per poll); a read with no answer is
+ * never kept, so the next scan reads it again (round 2, C4). Entries for processes gone are dropped. ps's failure
+ * rejects.
  */
-export async function findOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, seen?: Map<string, string | null>): Promise<Outside[]> {
+export async function scanOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, seen?: Map<string, string | null>): Promise<Scan> {
   const rows = parsePs(await ps()).filter((r) => isRouterCommand(r.command) && !exclude.includes(r.pid) && r.pid !== process.pid);
   const key = (r: Outside): string => `${r.pid} ${r.started}`;
-  const cwds = await Promise.all(rows.map(async (r) => {
-    if (seen?.has(key(r)) === true) return seen.get(key(r)) ?? null;
-    const cwd = await cwdOf(r.pid);
-    seen?.set(key(r), cwd);
-    return cwd;
+  const reads = await Promise.all(rows.map(async (r): Promise<{ cwd: string | null } | { why: string }> => {
+    const k = key(r);
+    if (seen?.has(k) === true) return { cwd: seen.get(k) ?? null };
+    try {
+      const cwd = await cwdOf(r.pid);
+      seen?.set(k, cwd);
+      return { cwd };
+    } catch (e) {
+      return { why: (e as Error).message };
+    }
   }));
   if (seen !== undefined) {
     const now = new Set(rows.map(key));
     for (const k of [...seen.keys()]) if (!now.has(k)) seen.delete(k);
   }
-  return rows.filter((_, i) => {
-    const cwd = cwds[i] ?? null;
-    return cwd !== null && within(cwd, checkout);
+  const scan: Scan = { found: [], unread: [] };
+  rows.forEach((r, i) => {
+    const read = reads[i];
+    if (read === undefined) return;
+    if ('why' in read) scan.unread.push({ pid: r.pid, why: read.why });
+    else if (read.cwd !== null && within(read.cwd, checkout)) scan.found.push(r);
   });
+  return scan;
+}
+
+/** The routers scanOutside finds; a process whose folder could not be read is left out. */
+export async function findOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, seen?: Map<string, string | null>): Promise<Outside[]> {
+  return (await scanOutside(checkout, exclude, ps, cwdOf, seen)).found;
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

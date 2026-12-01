@@ -8,7 +8,7 @@ import { realpath } from 'node:fs/promises';
 import { routerFolder, routerName } from './args.ts';
 import { answerRouter, routerStatus, startRouter, stopRouter } from './client.ts';
 import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
-import { findOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList } from './outside.ts';
+import { scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan } from './outside.ts';
 import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
 import type { Change } from '../../shared/contract.ts';
@@ -54,13 +54,9 @@ export class RouterApp {
     return { real, folder: routerFolder(this.#p.appDir, real) };
   }
 
-  async #outside(real: string, folder: string, cwds?: Map<string, string | null>) {
+  async #scan(real: string, folder: string, cwds: Map<string, string | null>): Promise<Scan> {
     const own = readRunFile(routerFiles(folder).run);
-    try {
-      return (await findOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, cwds)).map((o) => ({ pid: o.pid, started: o.started }));
-    } catch {
-      return [];
-    }
+    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, cwds);
   }
 
   /** The waits the host and the outside Stop use, in the words the confirms show (review round 1, app.ts:98). */
@@ -72,17 +68,32 @@ export class RouterApp {
   /**
    * The outside scan for the 10 s status poll (the epic review, I4): none while the app's own router lives; else one
    * ps, and lsof only for a claude process not seen before (a process keeps its folder by its pid and start time).
-   * Start and Stop the outside router read every folder afresh.
+   * A folder lsof gave no answer for is read again at the next poll (round 2, C4); a failed ps shows none.
    */
   async #outsideCached(real: string, folder: string): Promise<Array<{ pid: number; started: string }>> {
     let cwds = this.#cwds.get(real);
     if (cwds === undefined) this.#cwds.set(real, (cwds = new Map()));
-    return this.#outside(real, folder, cwds);
+    try {
+      return (await this.#scan(real, folder, cwds)).found.map((o) => ({ pid: o.pid, started: o.started }));
+    } catch {
+      return [];
+    }
   }
 
-  async #outsideFresh(real: string, folder: string): Promise<Array<{ pid: number; started: string }>> {
-    this.#cwds.delete(real);
-    return this.#outside(real, folder);
+  /**
+   * Start and Stop the outside router read every folder afresh; what they read becomes the poll's cache (round 2's
+   * nit, app.ts:84), answers only. Rejects when ps fails.
+   */
+  async #outsideFresh(real: string, folder: string): Promise<Scan> {
+    const cwds = new Map<string, string | null>();
+    const scan = await this.#scan(real, folder, cwds);
+    this.#cwds.set(real, cwds);
+    return scan;
+  }
+
+  /** Why Start cannot tell whether a router outside the app runs: ps failed, or lsof gave no answer for a claude. */
+  static #unsure(why: string): Change {
+    return notDone(`could not tell whether a router started outside the app is running (${why}): try again`);
   }
 
   async status(checkout: string): Promise<RouterInfo> {
@@ -102,7 +113,16 @@ export class RouterApp {
 
   async start(checkout: string): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
-    if ((await this.#outsideFresh(real, folder)).length > 0) return notDone('a router started outside the app is running: stop it first');
+    // Never both in one checkout: Start refuses while an outside router runs, and while it cannot tell (round 2, C4).
+    let scan: Scan;
+    try {
+      scan = await this.#outsideFresh(real, folder);
+    } catch (e) {
+      return RouterApp.#unsure((e as Error).message);
+    }
+    if (scan.found.length > 0) return notDone('a router started outside the app is running: stop it first');
+    const unread = scan.unread[0];
+    if (unread !== undefined) return RouterApp.#unsure(unread.why);
     const claude = await this.#p.claude();
     if (typeof claude !== 'string') return notDone(claude.why);
     const hostCommand = typeof this.#p.hostCommand === 'function' ? this.#p.hostCommand() : this.#p.hostCommand;
@@ -129,8 +149,15 @@ export class RouterApp {
 
   async stopOutside(checkout: string): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
-    const found = await this.#outsideFresh(real, folder);
-    if (found.length === 0) return notDone('no router started outside the app is running');
+    let scan: Scan;
+    try {
+      scan = await this.#outsideFresh(real, folder);
+    } catch (e) {
+      return notDone(`could not list the processes (${(e as Error).message}): try again`);
+    }
+    // Only a router whose folder was read is stopped; one lsof gave no answer for is never signalled (round 2, C4).
+    const found = scan.found;
+    if (found.length === 0) return notDone(scan.unread.length > 0 ? `could not read a claude's folder (${scan.unread[0]?.why}): try again` : 'no router started outside the app is running');
     const names = found.map((o) => `pid ${o.pid}, started ${o.started}`).join('; ');
     let asked = false;
     const confirm = async (): Promise<boolean> => {
