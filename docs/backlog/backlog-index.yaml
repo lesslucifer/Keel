@@ -23,8 +23,8 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75).
-    next-free: R76
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75); the owner's ask of 2026-12-01: a configurable worker host (R76, taken by E-WHOST).
+    next-free: R77
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -61,6 +61,10 @@ order:
     epic: E-APPLIVE · the app runs the router, and you work only in the app
     status: "closed 2026-12-01: four parts W1 - W4; the router publishes generic items, the app starts it through a detached host, finds it again and stops it, and draws its items with actions by level (DEC-89, DEC-86 amended); the epic test run by the owner; the live run follows the merge (A17)"
     rows: "local-app A13 and L1 done; A16 - A19, e-seed-v2 B52 and e-router-v2 R75 added"
+  - rank: 1
+    epic: E-WHOST · choose the host that runs a worker
+    status: "planning since 2026-12-01 (the owner's ask), beside E-APPTALK"
+    rows: e-router-v2 R76
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN; E-APPLIVE's generic items may carry part of it

@@ -817,6 +817,22 @@ open:
     proposal: "At its next sighting record the exact command, its full output and the branch tip; then find the jq call that read the bad input."
     source: "E-APPLIVE.W4 plan, follow-ups-placed."
     taken-by: "unowned: its next sighting"
+
+  - id: R76
+    title: "The worker host is fixed; the owner wants it configurable"
+    status: open
+    problem: >-
+      Which program runs a worker is fixed by the system. A Claude Code router starts every worker as one claude
+      session on one model (scripts/router-worker.sh, [router] worker_model "opus"); a DSH router starts every
+      worker with DSH's worker_spawn. The owner cannot pick another host for a worker: not a claude session on
+      another provider such as his OpenCode Go profile (~/bin/claude-oc, which needs a model name), and not a DSH
+      worker from a Claude router or a Claude worker from a DSH router. Nothing says when to use which host.
+    proposal: >-
+      A committed list of worker hosts the owner controls: each host's kind, how it starts, its models, the roles
+      it may take and which routers may start it; the launcher reads it at spawn and refuses a host that cannot keep
+      a worker's safety rules. A short guide says when to use which host.
+    source: "The owner's ask of 2026-12-01 (via router keel-97)."
+    taken-by: "E-WHOST"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
