@@ -169,10 +169,10 @@ test('answers beside status polls: every answer is reported delivered and reache
   await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
   const N = 20;
   for (let i = 0; i < N; i++) {
-    const [answered, polled] = await Promise.all([
-      answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: `answer ${i}` }, startOf),
-      request(run.endpoint, { op: 'status' }),
-    ]);
+    const answering = answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: `answer ${i}` }, startOf);
+    const polling = request(run.endpoint, { op: 'status' });
+    const answered = await answering;
+    const polled = await polling;
     assert.deepEqual(answered, { ok: true }, `answer ${i}`);
     assert.equal(polled.op, 'status', `status ${i}`);
   }

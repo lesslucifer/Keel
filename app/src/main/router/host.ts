@@ -16,7 +16,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { buildAnswer, TEXT_WHY, textOk, userLine } from './answer.ts';
+import { buildAnswer, OWNER_PREFIX, TEXT_WHY, textOk, userLine } from './answer.ts';
 import { readStore } from '../reader/log.ts';
 import { routerEnv, routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
@@ -78,15 +78,28 @@ export function parseConfig(arg: string | undefined): HostConfig {
  * its end is kept. claude's stdout (out.jsonl) and its stderr both go through it.
  */
 export function cappedLog(file: string, old: string, cap: number): (whole: Buffer) => void {
-  let size = existsSync(file) ? statSync(file).size : 0;
+  const sizeNow = (): number => {
+    try {
+      return existsSync(file) ? statSync(file).size : 0;
+    } catch {
+      return 0;
+    }
+  };
+  let size = sizeNow();
   return (whole) => {
     const chunk = whole.length > cap ? whole.subarray(whole.length - cap) : whole;
-    if (size + chunk.length > cap && size > 0) {
-      renameSync(file, old);
-      size = 0;
+    // The epic review, I2: a log that cannot be written (its folder gone, a full disk) loses that chunk; it never
+    // throws out of claude's output handler, which would end the host and the router with it.
+    try {
+      if (size + chunk.length > cap && size > 0) {
+        renameSync(file, old);
+        size = 0;
+      }
+      appendFileSync(file, chunk, { mode: 0o600 });
+      size += chunk.length;
+    } catch {
+      size = sizeNow();
     }
-    appendFileSync(file, chunk, { mode: 0o600 });
-    size += chunk.length;
   };
 }
 
@@ -162,6 +175,12 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
     }
     inFlight.delete(sock);
     if (retiring.delete(sock)) sock.destroySoon();
+  };
+  // A client that sent a line over the cap: its refusal is written, then it is closed and no longer read (end()
+  // alone left it half open and still read: the epic review's nit).
+  const drop = (sock: net.Socket): void => {
+    sock.removeAllListeners('data');
+    sock.destroySoon();
   };
   const retire = (sock: net.Socket): void => {
     if ((inFlight.get(sock) ?? 0) > 0) {
@@ -248,7 +267,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
           send(sock, { op: 'refused', why: `say takes one text: ${TEXT_WHY}` });
           return;
         }
-        child.stdin?.write(userLine(`Owner (app): ${req.text}`));
+        child.stdin?.write(userLine(`${OWNER_PREFIX}${req.text}`));
         send(sock, status());
         return;
       }
@@ -272,7 +291,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
         buf = buf.slice(nl + 1);
         if (Buffer.byteLength(line) > LINE_CAP) {
           send(sock, { op: 'refused', why: `a line over ${LINE_CAP} bytes` });
-          sock.end();
+          drop(sock);
           buf = '';
           return;
         }
@@ -291,7 +310,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
       if (Buffer.byteLength(buf) > LINE_CAP) {
         send(sock, { op: 'refused', why: `a line over ${LINE_CAP} bytes` });
         buf = '';
-        sock.end();
+        drop(sock);
       }
     });
     sock.on('error', () => {});

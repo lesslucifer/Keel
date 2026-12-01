@@ -14,6 +14,9 @@ export const TEXT_WHY = ANSWER_WHY;
 /** W1's clean, the one copy (shared/live.ts): the window and the host take the same characters (review round 1, answer.ts:12). */
 export { clean };
 
+/** What marks a user line as the owner's word, the one copy (the router reads it so: keel-router App mode). */
+export const OWNER_PREFIX = 'Owner (app): ';
+
 /** A visible text of 1..cap code points by W1's rules (shared/live.ts answerTextOk). */
 export const textOk = answerTextOk;
 
@@ -74,5 +77,5 @@ export function buildAnswer(req: unknown, state: { items: Readonly<Record<string
     if (!textOk(r.text)) return { ok: false, why: TEXT_WHY };
     answer = r.text;
   }
-  return { ok: true, line: userLine(`Owner (app): ${r.item} ${r.action}: ${answer}`) };
+  return { ok: true, line: userLine(`${OWNER_PREFIX}${r.item} ${r.action}: ${answer}`) };
 }

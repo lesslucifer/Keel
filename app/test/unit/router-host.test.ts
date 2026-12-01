@@ -2,7 +2,7 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
@@ -213,6 +213,21 @@ test('review round 1: an empty start lock (its holder between create and write) 
 
 // W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v1 exactly as the
 // window does (shared/live.ts): a lone surrogate is refused, and an item the window would not draw is not answered.
+test('the epic review I2: a log write that throws (its folder gone, a full disk) never throws out of the log, so the host lives on', (t) => {
+  const dir = tempDir(t, 'capped-throw');
+  const folder = path.join(dir, 'router');
+  mkdirSync(folder);
+  const file = path.join(folder, 'out.jsonl');
+  const log = cappedLog(file, `${file}.1`, 10);
+  log(Buffer.from('12345'));
+  rmSync(folder, { recursive: true });
+  assert.doesNotThrow(() => log(Buffer.from('abc')), 'the append into a gone folder');
+  assert.doesNotThrow(() => log(Buffer.from('0123456789')), 'the rotation of a gone file');
+  mkdirSync(folder);
+  log(Buffer.from('back'));
+  assert.equal(readFileSync(file, 'utf8'), 'back', 'it writes again once it can');
+});
+
 test('review round 1: a lone surrogate is no answer text; an item the window refuses is not answered', () => {
   assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', text: 'ok\ud800' }, STATE).ok, false, 'a lone surrogate');
   assert.equal(clean('ok\udc00'), false);
