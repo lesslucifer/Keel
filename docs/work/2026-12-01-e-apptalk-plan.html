@@ -54,20 +54,16 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 True words about the router"] --> W3["W3 Message the app's router"] --> W4["W4 Reach an outside router"]
-  W2["W2 Start problems and small fixes"]
-  W5["W5 A command's end"]
+  W1["W1 The app tells the truth"] --> W2["W2 New things you tell the router"] --> W3["W3 Reach an outside router"]
 </pre>
 <div class="caption">An arrow means "starts after".</div>
 </div>
 <table data-c="parts">
-  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>Why one part</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · True words about the router</td><td>Items names an outside router; Projects counts the router's items; each answer shows its state.</td><td>No "not running" while one runs.</td><td>—</td></tr>
-    <tr><td>W2 · Start problems and small fixes</td><td>A failed start's reason; the first item's wait; the last epic's small leftovers.</td><td>A failed start says why.</td><td>—</td></tr>
-    <tr><td>W3 · Message the app's router</td><td>The message box and the router's reply.</td><td>Write any time.</td><td>W1</td></tr>
-    <tr><td>W4 · Reach an outside router</td><td>The inbox, its check, the router's watch.</td><td>Your terminal router hears the app.</td><td>W3</td></tr>
-    <tr><td>W5 · A command's end</td><td>Done or Failed under each command.</td><td>The router learns how it went.</td><td>—</td></tr>
+    <tr><td>W1 · The app tells the truth</td><td>Items names an outside router; Projects counts its items; answers show their state; a failed start's reason; small leftovers.</td><td>No "not running" while one runs; a failed start says why.</td><td>Small fixes to how the app shows the router.</td><td>—</td></tr>
+    <tr><td>W2 · New things you tell the router</td><td>The message box and its reply; Done or Failed under each command.</td><td>Write any time; the router learns how a command went.</td><td>Both are new words to the router, in the same instructions.</td><td>W1</td></tr>
+    <tr><td>W3 · Reach an outside router</td><td>The inbox, its check, the router's watch.</td><td>Your terminal router hears the app.</td><td>A new way in: its own review.</td><td>W2</td></tr>
   </tbody>
 </table>
 
@@ -80,7 +76,7 @@ flowchart LR
     <tr><td>3</td><td>What can a message start?</td><td><b>Work only.</b> A sign-off, merge or push still needs its own item.</td></tr>
     <tr><td>4</td><td>Who may write the inbox?</td><td><b>The app and you.</b> Any program of yours outside a sandbox could too, as with the app's router today. Never a worker or the router.</td></tr>
     <tr><td>5</td><td>How does the router learn a command's end?</td><td><b>You press Done or Failed.</b> The app cannot see a run end.</td></tr>
-    <tr><td>6</td><td>Does W4 also carry the last epic's rule nits (backlog A19)?</td><td><b>No, unless you say so.</b> Same files, its own review.</td></tr>
+    <tr><td>6</td><td>Does W3 also carry the last epic's rule nits (backlog A19)?</td><td><b>No, unless you say so.</b> Same files, its own review.</td></tr>
   </tbody>
 </table>
 

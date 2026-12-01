@@ -820,7 +820,7 @@ open:
       jq call in scripts/router-file-guard.sh that meets an input that is not JSON prints to the test run.
     proposal: "Find the case that feeds the guard a non-JSON input; capture the script's stderr in the test helper and assert what it says, so the run prints nothing stray."
     source: "E-APPLIVE.W4 plan, follow-ups-placed; reproduced by the E-APPTALK planner, 2026-12-01."
-    taken-by: "E-APPTALK.W2"
+    taken-by: "E-APPTALK.W1"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

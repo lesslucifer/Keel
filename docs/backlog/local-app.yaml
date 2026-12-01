@@ -247,7 +247,7 @@ open:
       Take over a dead holder's lock by an atomic rename of a fresh lock over it, checked after the rename, and a
       unit test with two takers over one dead holder.
     source: "E-APPLIVE.W2 review, fix-PASS; E-APPLIVE.W4 plan, follow-ups-placed."
-    taken-by: "E-APPTALK.W2 (it edits the router host)"
+    taken-by: "E-APPTALK.W1 (it edits the router host)"
 
   - id: A17
     title: "E-APPLIVE's live run: one real work unit in the packaged app with the router it starts"
@@ -317,7 +317,7 @@ open:
       the owner can write, and the router keeps a watch on it that wakes it. A new trust path: its check and a
       decision record come with it.
     source: "The owner's manual use of the app on 2026-12-01 (problem 1)."
-    taken-by: "E-APPTALK.W4"
+    taken-by: "E-APPTALK.W3"
 
   - id: A21
     title: "Projects counts 0 wait on you while Items lists one that does"
@@ -364,7 +364,7 @@ open:
       The host keeps claude's first stderr lines and its early exit; the card and the Items line show the reason in
       words, with what to do (open claude once in that folder and trust it).
     source: "The owner's test of the E-APPLIVE build (problem 5)."
-    taken-by: "E-APPTALK.W2"
+    taken-by: "E-APPTALK.W1"
 
   - id: A25
     title: "The first item after a project's first router start takes up to 60 s to show"
@@ -374,7 +374,7 @@ open:
       (app/src/main/watcher/watch.ts). The first items of a first start wait up to 60 s.
     proposal: "Arm the watch again whenever a router is seen starting or running and the folder is not yet watched (the 10 s status poll), with a test."
     source: "The owner's test of the E-APPLIVE build (problem 6)."
-    taken-by: "E-APPTALK.W2"
+    taken-by: "E-APPTALK.W1"
 
   - id: A26
     title: "Running an item's command does not wake the router"
@@ -386,7 +386,7 @@ open:
       Every command item carries an answer beside its command (Done or Failed, typed allowed), drawn right under the
       command once pressed; the router's recipes say so.
     source: "The owner's test of the E-APPLIVE build (problem 7)."
-    taken-by: "E-APPTALK.W5"
+    taken-by: "E-APPTALK.W2"
 
   - id: A27
     title: "E-APPLIVE's waived nits in the outside scan"
@@ -399,7 +399,7 @@ open:
       and a fresh read do not match.
     proposal: "Record the read before it can throw; a fresh read that leaves the memo shared; lsof -w; the true words in UC-APP-7 and on the contract page (a rule-bearing edit, left staged)."
     source: "The E-APPLIVE close's waiver (tip 2302ee81)."
-    taken-by: "E-APPTALK.W2"
+    taken-by: "E-APPTALK.W1"
 
   - id: A28
     title: "Write to the router at any time from the app"
@@ -411,7 +411,7 @@ open:
       A message box on the Items screen: each message goes as his checked word, shows sent and read, and the router
       answers it with an item paired to it. For the router the app starts first, then for one started outside it.
     source: "The owner's ask, 2026-12-01: \"the feature allow user to communicate to the router at anytime in the app\"."
-    taken-by: "E-APPTALK.W3 (the app's router), E-APPTALK.W4 (a router outside the app)"
+    taken-by: "E-APPTALK.W2 (the app's router), E-APPTALK.W3 (a router outside the app)"
 
   - id: L2
     title: "Alerts when you are away"
