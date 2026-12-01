@@ -39,7 +39,9 @@ test('the outputs it names are the ones the shell reads: package.json main, the 
   assert.match(shell, /path\.join\(__dirname, 'terminal_preload\.cjs'\)/);
   assert.match(shell, /path\.join\(__dirname, '\.\.', 'renderer', TERMINAL_WINDOW_VITE_NAME\)/);
   // E-APPLIVE.W4: the router's host, the second main entry, as the shell runs it.
-  assert.match(shell, /path\.join\(__dirname, 'router-host\.cjs'\)/);
+  // B1: through hostScript, which names router-host.cjs beside the main part (unpacked beside app.asar when packaged).
+  assert.match(shell, /hostScript\(__dirname, app\.isPackaged\)/);
+  assert.match(readFileSync(path.join(APP, 'src', 'main', 'router', 'host-program.ts'), 'utf8'), /path\.join\(dirname, 'router-host\.cjs'\)/);
   assert.match(readFileSync(path.join(APP, 'forge.config.ts'), 'utf8'), /\{ entry: \{ 'router-host': 'src\/main\/router\/host-main\.ts' \}, config: 'vite\.main\.config\.ts', target: 'main' \}/);
 });
 
