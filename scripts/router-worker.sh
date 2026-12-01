@@ -2,7 +2,7 @@
 # Router-only launcher for worker sessions (E-ROUTER Q2/Q3 override, 2026-11-08). The router's Bash
 # hook allows ONLY this script's shapes; every argument is validated here, and the prompt is fixed
 # text, so no untrusted string ever reaches `claude`.
-#   router-worker.sh spawn  <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review]
+#   router-worker.sh spawn  <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review] [--profile <id>]
 #   router-worker.sh stop   <name> [--override <code> <check-id>...]
 #   router-worker.sh resume <name>
 #   router-worker.sh status [<name>]
@@ -130,7 +130,7 @@ snapshot() {
   cp "$f" "$R/brief.md"
   printf '%s\n' "$name" > "$R/name"; printf '%s\n' "$wt" > "$R/worktree"; printf '%s\n' "$branch" > "$R/branch"
   printf '%s\n' "$pm" > "$R/permission-mode"; printf '%s\n' "$effort" > "$R/effort"; printf '%s\n' "${review:-no}" > "$R/review"
-  printf '%s\n' "$model" > "$R/model"
+  printf '%s\n' "$model" > "$R/model"; printf '%s\n' "$prof_id" > "$R/profile"; printf '%s\n' "$prole" > "$R/role"
   sha=$(shasum -a 256 "$R/brief.md" | cut -d' ' -f1)
   echo "$sha" > "$R/sha256"
   in=$(mktemp -d "$wt/.router-brief.XXXXXX") || die "cannot create brief dir in $wt"
@@ -353,11 +353,48 @@ listed() {
 # one; only status needs them ("-" when absent).
 read_policy() {
 policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
+  function lvl(x) { return x ~ /^(low|medium|high|xhigh|max)$/ }
+  function words(v, a) { gsub(/[\[\]",]/, "", v); return split(v, a, " ") }
   /^[ \t]*\[/ {
     on = /^\[router\]([ \t]+#.*)?$/
     if (on && seen++) bad = 1
+    pf = ""
+    if (/^\[router\.profile\.[a-z][a-z0-9-]*\]([ \t]+#.*)?$/) {
+      pf = $0; sub(/^\[router\.profile\./, "", pf); sub(/\].*$/, "", pf)
+      if (length(pf) > 31 || (pf in P)) bad = 1
+      P[pf] = 1; ids[++np] = pf
+      next
+    }
     if (!on && /^[ \t]*\[+[ \t]*"?router"?[ \t]*(\]|\.)/) bad = 1
     next
+  }
+  pf != "" {
+    # one [router.profile.<id>] table: each key once, in one line; anything else refuses the whole policy
+    if (/^instruction = "[^"\\]*"[ \t]*$/ && !((pf, "i") in Q)) {
+      v = $0; sub(/^instruction = "/, "", v); sub(/"[ \t]*$/, "", v)
+      if (v ~ /^file:/) { if (v !~ /^file:\.keel\/profiles\/[A-Za-z0-9_][A-Za-z0-9._-]*\.md$/) bad = 1; Q[pf, "i"] = substr(v, 6) }
+      else { if (v !~ /[^ \t]/) bad = 1; Q[pf, "i"] = "text" }
+      next
+    }
+    sub(/[ \t]*#.*$/, ""); sub(/[ \t]+$/, "")
+    if ($0 == "") next
+    if (/^settings = "~\/[A-Za-z0-9._\/-]+"$/ && !((pf, "s") in Q)) { v = $3; gsub(/"/, "", v); if (v ~ /(^|\/)\.\.?(\/|$)/ || v ~ /\/$/) bad = 1; Q[pf, "s"] = v; next }
+    if (/^models = \["[a-z][a-z0-9.\/-]*"(, "[a-z][a-z0-9.\/-]*")*\]$/ && !((pf, "m") in Q)) { v = substr($0, 10); gsub(/[\[\]",]/, "", v); Q[pf, "m"] = v; next }
+    if (/^roles = \["[a-z]+"(, "[a-z]+")*\]$/ && !((pf, "r") in Q)) {
+      n = words(substr($0, 9), a); Q[pf, "r"] = ""
+      for (i = 1; i <= n; i++) { if (a[i] !~ /^(worker|planner|review)$/ || ((pf, "r", a[i]) in Q)) bad = 1; Q[pf, "r", a[i]] = 1; Q[pf, "r"] = Q[pf, "r"] (i > 1 ? " " : "") a[i] }
+      next
+    }
+    if (/^efforts = \{ [a-z]+ = "[a-z]+"(, [a-z]+ = "[a-z]+")* \}$/ && !((pf, "e") in Q)) {
+      v = $0; sub(/^efforts = \{ /, "", v); sub(/ \}$/, "", v); n = split(v, a, ", "); Q[pf, "e"] = 1
+      for (i = 1; i <= n; i++) {
+        split(a[i], kv, " = "); x = kv[2]; gsub(/"/, "", x)
+        if (kv[1] !~ /^(worker|planner|review)$/ || !lvl(x) || ((pf, "e", kv[1]) in Q)) bad = 1
+        Q[pf, "e", kv[1]] = x
+      }
+      next
+    }
+    bad = 1; next
   }
   !on { next }
   { sub(/[ \t]*#.*$/, ""); sub(/[ \t]+$/, "") }
@@ -370,18 +407,53 @@ policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
   /^worker_permission_mode = "[A-Za-z]+"$/ && p == "" { p = $3; next }
   /^reuse_max_context_cold = [1-9][0-9]*$/ && c == "" { c = $3; next }
   /^reuse_max_context_warm = [1-9][0-9]*$/ && h == "" { h = $3; next }
+  /^default_profile = "[a-z][a-z0-9-]*"$/ && dp == "" { dp = $3; next }
   { bad = 1 }
   END {
-    gsub(/"/, "", m); gsub(/"/, "", d); gsub(/"/, "", r); gsub(/[",]/, "", e); gsub(/"/, "", w); gsub(/"/, "", p)
-    k = split(e, l, " ")
-    for (i = 1; i <= k; i++) { if (l[i] !~ /^(low|medium|high|xhigh|max)$/) bad = 1; if (l[i] == d) hd = 1; if (l[i] == r) hr = 1 }
+    gsub(/"/, "", m); gsub(/"/, "", d); gsub(/"/, "", r); gsub(/[",]/, "", e); gsub(/"/, "", w); gsub(/"/, "", p); gsub(/"/, "", dp)
     if ((c == "") != (h == "") || (c != "" && h + 0 < c + 0)) bad = 1
-    if (bad || m == "" || !hd || !hr) exit 1
-    print m; print d; print r; print e; print (w == "" ? "-" : w); print (p == "" ? "-" : p); print (c == "" ? "-" : c); print (h == "" ? "-" : h)
-  }') || die "no worker policy: [router] worker_model / worker_efforts / worker_default_effort / planner_effort in .keel/config.toml at HEAD of $ROOT"
-{ read -r policy_model; read -r policy_default; read -r policy_planner; read -r policy_efforts; read -r policy_watchdog; read -r policy_mode; read -r policy_cold; read -r policy_warm; } <<EOF
+    print (w == "" ? "-" : w) "|" (p == "" ? "-" : p) "|" (c == "" ? "-" : c) "|" (h == "" ? "-" : h) "|" (dp == "" ? "default" : dp) "|" (np ? "table" : "keys")
+    if (!np) {
+      # no profile table: the worker keys are the one implicit profile, "default", as before E-WHOST
+      k = split(e, l, " ")
+      for (i = 1; i <= k; i++) { if (!lvl(l[i])) bad = 1; if (l[i] == d) hd = 1; if (l[i] == r) hr = 1 }
+      if (bad || dp != "" || m == "" || !hd || !hr) exit 1
+      print "default|-|" m "|" e "|" d "|" r "|" d "|worker planner review|-"
+      exit 0
+    }
+    # profile tables: the worker keys may not sit beside them, and default_profile names one of them
+    if (m != "" || d != "" || r != "" || e != "" || !(dp in P)) bad = 1
+    split("worker planner review", R, " ")
+    for (j = 1; j <= np; j++) {
+      id = ids[j]
+      if (!((id, "m") in Q) || !((id, "r") in Q) || !((id, "e") in Q) || !((id, "i") in Q)) { bad = 1; continue }
+      ef = ""
+      for (i = 1; i <= 3; i++) {
+        if (((id, "r", R[i]) in Q) != ((id, "e", R[i]) in Q)) bad = 1
+        x = Q[id, "e", R[i]]; if (x != "" && index(" " ef " ", " " x " ") == 0) ef = ef (ef == "" ? "" : " ") x
+        f[i] = (x == "" ? "-" : x)
+      }
+      print id "|" (((id, "s") in Q) ? Q[id, "s"] : "-") "|" Q[id, "m"] "|" ef "|" f[1] "|" f[2] "|" f[3] "|" Q[id, "r"] "|" Q[id, "i"]
+    }
+    if (bad) exit 1
+  }') || die "no worker policy: [router] worker_model / worker_efforts / worker_default_effort / planner_effort in .keel/config.toml at HEAD of $ROOT (or default_profile and its [router.profile.<id>] tables)"
+IFS='|' read -r policy_watchdog policy_mode policy_cold policy_warm policy_profile policy_kind <<EOF
 $policy
 EOF
+profiles=$(printf '%s\n' "$policy" | sed 1d)
+}
+# pick_profile ID: profile ID of the list read_policy read, in prof_*; the policy judge reads (policy_model,
+# policy_efforts, policy_default, policy_planner) becomes the profile's, and a refusal names where it came
+# from: [router] worker_* for the implicit default, [router.profile.ID] for a table (E-WHOST, DEC-91).
+pick_profile() {
+  row=$(printf '%s\n' "$profiles" | awk -F '|' -v i="$1" '$1 == i')
+  [ -n "$row" ] || die "no profile $1 in .keel/config.toml at HEAD; the list: $(printf '%s\n' "$profiles" | cut -d'|' -f1 | tr '\n' ' ' | sed 's/ $//')${advice:-}"
+  IFS='|' read -r prof_id prof_settings policy_model policy_efforts policy_default policy_planner prof_review prof_roles prof_instr <<EOF
+$row
+EOF
+  if [ "$policy_kind" = keys ]; then src_model="[router] worker_model" src_effort="[router] worker_efforts"
+  else src_model="[router.profile.$prof_id] models" src_effort="[router.profile.$prof_id] efforts"; fi
+  case "$prof_instr" in -|text) ;; *) git -C "$ROOT" cat-file -e "HEAD:$prof_instr" 2>/dev/null || die "profile $prof_id: its instruction file $prof_instr is not committed at HEAD of $ROOT";; esac
 }
 # One block per live worker for the watchdog's prompt hook; never fails (a hook that fails would
 # drop the tick). Live worker: a background session in a registered worktree of this repository other
@@ -1008,9 +1080,14 @@ rank() { case "$1" in plan) echo 0;; acceptEdits) echo 1;; auto) echo 2;; *) ech
 # (DEC-39, DEC-37): the policy's model; an effort in worker_efforts; an empty mode takes the policy's
 # (acceptEdits when absent), a given one may only narrow it. $advice ends a refusal.
 judge() {
-  [ "$model" = "$policy_model" ] || die "model must be $policy_model ([router] worker_model in .keel/config.toml)$advice"
-  case "$effort" in ""|*[!a-z0-9.-]*) die "effort must be one of: $policy_efforts ([router] worker_efforts in .keel/config.toml)$advice";; esac
-  case " $policy_efforts " in *" $effort "*) ;; *) die "effort must be one of: $policy_efforts ([router] worker_efforts in .keel/config.toml)$advice";; esac
+  if [ "$policy_kind" = keys ]; then
+    [ "$model" = "$policy_model" ] || die "model must be $policy_model ($src_model in .keel/config.toml)$advice"
+  else
+    case " $policy_model " in *" $model "*) ;; *) die "model must be one of: $policy_model ($src_model in .keel/config.toml)$advice";; esac
+  fi
+  case " $prof_roles " in *" $prole "*) ;; *) die "profile $prof_id does not take the $prole role; it takes: $prof_roles ([router.profile.$prof_id] roles in .keel/config.toml)$advice";; esac
+  case "$effort" in ""|*[!a-z0-9.-]*) die "effort must be one of: $policy_efforts ($src_effort in .keel/config.toml)$advice";; esac
+  case " $policy_efforts " in *" $effort "*) ;; *) die "effort must be one of: $policy_efforts ($src_effort in .keel/config.toml)$advice";; esac
   [ "$policy_mode" != - ] || policy_mode=acceptEdits
   [ "$(rank "$policy_mode")" != - ] || die "worker_permission_mode must be one of: plan acceptEdits auto ([router] in .keel/config.toml)"
   if [ -n "$pm" ]; then
@@ -1053,7 +1130,8 @@ EOF
     [ "$kind" = background ] || { sid=$(cat "$d/session") st=stopped; }
     st=${st:-unknown}
     transcript "$sid"
-    if [ -z "$t" ]; then echo "STATUS name=$name state=$st session=$sid transcript=none"; continue; fi
+    sp=$(cat "$d/profile" 2>/dev/null) || sp=default
+    if [ -z "$t" ]; then echo "STATUS name=$name state=$st session=$sid profile=$sp transcript=none"; continue; fi
     if jqout=$(jq -R -r 'fromjson? | select(type == "object" and .type == "assistant" and (.isSidechain // false) == false
         and (.isApiErrorMessage // false) == false and .message.model != "<synthetic>" and (.message.usage | type) == "object")
       | .message.usage as $u
@@ -1075,7 +1153,7 @@ EOF
       # jq's own failure (unreadable, or no transcript it can parse): never the word for a fresh worker
       facts=usage=unreadable
     fi
-    echo "STATUS name=$name state=$st session=$sid $facts"
+    echo "STATUS name=$name state=$st session=$sid profile=$sp $facts"
   done <<EOF
 $runs
 EOF
@@ -1101,9 +1179,14 @@ if [ "$mode" = resume ]; then
   [ -n "$pm" ] || die "run $last records no permission mode"
   [ "$review" = yes ] || review=
   model=$(cat "$last/model" 2>/dev/null) || model=
+  # E-WHOST: a run before it recorded no profile or role: the list's default, and a worker's or a reviewer's role
+  profile=$(cat "$last/profile" 2>/dev/null) || profile=
+  prole=$(cat "$last/role" 2>/dev/null) || prole=
+  [ -n "$prole" ] || { [ -n "$review" ] && prole=review || prole=worker; }
   read_policy
-  [ -n "$model" ] || model=$policy_model
   advice=": spawn a fresh worker"
+  pick_profile "${profile:-$policy_profile}"
+  [ -n "$model" ] || model=${policy_model%% *}
 else
 if [ "$mode" = prune ]; then
   [ $# -eq 0 ] || die "prune takes no argument"
@@ -1138,27 +1221,33 @@ EOF
   echo "PRUNED worktrees=$nw briefs=$cleaned locks=$nk"; exit 0
 fi
 [ "$mode" = spawn ] || die "spawn|stop|resume|status|prune|worktree|watchdog|merge|sync|push"
-usage="spawn <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review]"
+usage="spawn <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review] [--profile <id>]"
 [ $# -ge 4 ] || die "$usage"
 name=$1 wt=$2 file=$3 model=$4; shift 4
 worker_name "$name"
-pm= pm_set= effort= effort_set= role= role_set= review=
+pm= pm_set= effort= effort_set= role= role_set= review= profile= profile_set=
 while [ $# -gt 0 ]; do
   case "$1" in
     --permission-mode) [ -z "$pm_set" ] && [ $# -ge 2 ] || die "$usage"; pm_set=1 pm=$2; shift;;
     --effort) [ -z "$effort_set" ] && [ $# -ge 2 ] || die "$usage"; effort_set=1 effort=$2; shift;;
     --role) [ -z "$role_set" ] && [ $# -ge 2 ] || die "$usage"; role_set=1 role=$2; shift;;
     --review) [ -z "$review" ] || die "$usage"; review=yes;;
+    --profile) [ -z "$profile_set" ] && [ $# -ge 2 ] || die "$usage"; profile_set=1 profile=$2; shift;;
     *) die "$usage";;
   esac
   shift
 done
 read_policy
-# the one effort policy (E-WSANDBOX.W9): a role picks its level, --effort names one, never both
+# E-WHOST (DEC-91): the profile named, else the list's default_profile ("default" for the worker keys)
+[ -z "$profile_set" ] || expr "x$profile" : 'x[a-z][a-z0-9-]\{0,30\}$' > /dev/null || die "profile must be a profile id of .keel/config.toml"
+pick_profile "${profile:-$policy_profile}"
+# the one effort policy (E-WSANDBOX.W9): a role picks its level, --effort names one, never both; a review
+# is the profile's review role, at its review level unless a role or a level is named
 [ -z "$role_set" ] || [ -z "$effort_set" ] || die "give --role or --effort, not both"
+if [ -n "$review" ]; then prole=review; else prole=${role:-worker}; fi
 if [ -z "$effort_set" ]; then
   case "$role" in
-    "") effort=$policy_default;;
+    "") if [ -n "$review" ]; then effort=$prof_review; else effort=$policy_default; fi;;
     worker) effort=$policy_default;;
     planner) effort=$policy_planner;;
     *) die "role must be worker|planner";;
@@ -1193,6 +1282,50 @@ if [ "$mode" = resume ]; then
   [ "$branch" = "$rb" ] || die "worktree $wt is on $branch, not the run's $rb: the owner decides; spawn a fresh worker"
   f=$last/brief.md
 else brief_file "$file"; fi
+# E-WHOST (DEC-91): a profile's settings file gives the worker its provider and nothing else. The file is a
+# regular file this user owns under the home, no symlink, no symlinked folder, mode owner-only (no group or other
+# bit, no ACL: a writer could set apiKeyHelper, which Claude Code runs outside the sandbox). From it only the env
+# keys ANTHROPIC_BASE_URL and ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL (string values) and apiKeyHelper reach
+# the launcher's one --settings object: that object is the worker's session env and sits on claude's command
+# line, so a key or an auth header there is the worker's to read (the fix round of 2026-12-01: no
+# ANTHROPIC_CUSTOM_HEADERS, no OPENCODE_*; the key stays inside the helper). Never its hooks, permissions,
+# sandbox, model or plugins (OpenCode Go's hooks run another program on every step, outside the sandbox). The
+# helper is plain words (no shell character) whose program is a path under the home, in a folder the worker
+# loses read of (sandbox denyRead and Read rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share
+# or ~/bin, whose loss would break the worker. Refused before anything starts. The checks then the use are not
+# atomic: only this user can change the file between them, and that user is the owner.
+provider= sf= hd=
+if [ "$prof_settings" != - ]; then
+  sf=$HOME/${prof_settings#"~/"}
+  [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
+  [ -f "$sf" ] || die "profile $prof_id: no settings file $prof_settings (a regular file)$advice"
+  [ -O "$sf" ] || die "profile $prof_id: its settings file $prof_settings is not this user's$advice"
+  sf_mode=$(ls -ld "$sf" | cut -c1-11)
+  case "$sf_mode" in "-r--------"|"-rw-------"|"-r-------- "|"-rw------- "|"-r--------@"|"-rw-------@") ;; *) die "profile $prof_id: its settings file $prof_settings is open to others ($sf_mode; owner-only, no ACL): chmod 600 it$advice";; esac
+  sf_dir=$(cd -P "$(dirname "$sf")" 2>/dev/null && pwd -P) || die "profile $prof_id: cannot resolve the folder of $prof_settings"
+  home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P) || die "cannot resolve the home folder $HOME"
+  [ "$sf_dir/$(basename "$sf")" = "$home_real/${prof_settings#"~/"}" ] || die "profile $prof_id: its settings file $prof_settings lies behind a symlinked folder$advice"
+  provider=$(jq -c 'if type != "object" then error("not an object") else . end
+    | {env: ((.env // {}) | if type != "object" then error("env") else . end
+        | with_entries(select((.key | test("^(ANTHROPIC_BASE_URL|ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU)_MODEL)$")) and (.value | type) == "string"))),
+       apiKeyHelper: (.apiKeyHelper | if . == null or type == "string" then . else error("apiKeyHelper") end)}
+    | if .apiKeyHelper == null then del(.apiKeyHelper) else . end' "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings is not a JSON object with an env object$advice"
+  helper=$(printf '%s' "$provider" | jq -r '.apiKeyHelper // empty')
+  if [ -n "$helper" ]; then
+    case "$helper" in *[!A-Za-z0-9._/~\ -]*) die "profile $prof_id: its apiKeyHelper holds a shell character; give it as plain words (a program path and its arguments)$advice";; esac
+    # the helper's folder: the first word that is a path under the home (an interpreter such as /bin/sh before it is not)
+    hp=; set -f
+    for w in $helper; do case "$w" in "~/"*) hp=$HOME/${w#"~/"}; break;; "$HOME"/*|"$home_real"/*) hp=$w; break;; esac; done; set +f
+    [ -n "$hp" ] || die "profile $prof_id: its apiKeyHelper names no program by a path under the home, so its folder cannot be denied to the worker$advice"
+    hd=$(dirname "$hp")
+    case "$hd" in *[!A-Za-z0-9._/-]*|*/..|*/../*|*/.|*/./*) die "profile $prof_id: its apiKeyHelper's folder $hd is not a plain path$advice";; esac
+    for h in "$HOME" "$home_real"; do
+      case "$hd" in "$h"|"$h/.claude"|"$h/.local"|"$h/.local/bin"|"$h/.local/share"|"$h/bin") die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice";; esac
+    done
+    [ "$hd" != / ] || die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice"
+    case "$wt/" in "$hd"/*) die "profile $prof_id: the worktree lies inside its apiKeyHelper's folder $hd$advice";; esac
+  fi
+fi
 mkdir -p "$ROOT/.router/runs"
 lock=$ROOT/.router/runs/.lock-$name
 mkdir "$lock" 2>/dev/null || die "a launch of $name is in progress ($lock); remove that directory if no launcher runs"
@@ -1331,6 +1464,14 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
   + {env: ({pnpm_config_verify_deps_before_run: "false"}
     + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end)
     + (if $ids == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok} end))}')
+# E-WHOST: a profile with a settings file adds its provider keys to env, its key helper, and denyRead of the file
+# (as named and as resolved) and of the helper's folder; a profile without one leaves the object as it was
+if [ -n "$provider" ]; then
+  sf_real=$sf_dir/$(basename "$sf")
+  sandbox=$(printf '%s' "$sandbox" | jq -c --argjson p "$provider" --arg f "$sf" --arg r "$sf_real" --arg h "$hd" '
+    .env += $p.env | (if $p.apiKeyHelper then .apiKeyHelper = $p.apiKeyHelper else . end)
+    | .sandbox.filesystem.denyRead += ([$f, $r] + (if $h == "" then [] else [$h] end) | unique)')
+fi
 set -- --bg -n "$name" --model "$model" --effort "$effort" --agent worker --setting-sources project,local --strict-mcp-config \
   --settings "$sandbox" --allowedTools
 for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "keel preflight" \
@@ -1359,6 +1500,11 @@ set -- "$@" "Bash(sh)" "Bash(bash)" "Bash(zsh)"
 # path rule: an Edit deny rule may feed the sandbox's denyWrite, and one on the main checkout would
 # deny the shell the git dir under it (review round 2, H1).
 set -- "$@" "Read(~/.ssh/**)" "Read(~/.claude/channels/**)"
+# E-WHOST: the profile's settings file and its key helper's folder, by absolute path (//)
+if [ -n "$provider" ]; then
+  set -- "$@" "Read(/$sf)"; [ "$sf_real" = "$sf" ] || set -- "$@" "Read(/$sf_real)"
+  [ -z "$hd" ] || set -- "$@" "Read(/$hd/**)"
+fi
 if [ -n "$review" ]; then set -- "$@" "Bash(git add)" "Bash(git add *)" "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
 else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a
@@ -1386,4 +1532,4 @@ $(fields)
 EOF
 seal
 [ "$mode" = spawn ] && word=RUNNING || word=RESUMED
-echo "$word name=$name id=$id session=$sid permission-mode=$pm effort=$effort branch=$branch snapshot=$snap brief=$f sha256=$sha worktree=$wt"
+echo "$word name=$name id=$id session=$sid permission-mode=$pm effort=$effort branch=$branch snapshot=$snap brief=$f sha256=$sha worktree=$wt profile=$prof_id model=$model"

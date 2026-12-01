@@ -1,0 +1,53 @@
+artifact: [epic-result, wu-result]
+status: ready
+id: E-WHOST
+title: Worker profiles - the result
+date: "2026-12-01"
+page: 2026-12-01-e-whost-result.html
+outcome: >-
+  Delivered against the requirement: a router spawns a Claude worker on any profile the committed list names, with a
+  model, role and effort it allows; only the profile's provider keys and key helper reach the worker beside every
+  limit of today; every other request is refused with its reason; a spawn with no profile builds the same claude call
+  as before (proved against the launcher at the epic's base, 35e939b0). The owner's live check of a real OpenCode Go
+  worker is still to run.
+wu-rollup:
+  - "E-WHOST.W1 Worker profiles: delivered (the one part)."
+deviations:
+  - "Fix round of 2026-12-01 (the independent read of ab2744da): only ANTHROPIC_BASE_URL and the DEFAULT_*_MODEL keys reach the worker (no ANTHROPIC_CUSTOM_HEADERS, no OPENCODE_*: the --settings object is the worker's env and on claude's command line); the settings file must be owner-only with no ACL; apiKeyHelper must be plain words and its folder never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share or ~/bin; the check-then-use window is recorded as a residual in DEC-91 (only the owner's user can change the file)."
+  - "The owner's change of 2026-12-01 (after the first rule commit): opengo lists exactly opencode-go/deepseek-v4.1-flash, replacing the plan's three models; his '1017' is open with the router, not applied."
+  - "resume takes no --profile: the router guard admits only `resume <name>`, and the plan forbids a guard edit; a resumed worker keeps its recorded profile, as the expected list says."
+  - "The key helper's folder is the first word of apiKeyHelper that is a path under the home (an interpreter such as /bin/sh before it is skipped); a helper with no such word is refused. The plan said only 'the key helper's folder'."
+  - "Instruction text may not hold a double quote, a backslash or a #: the launcher's line reader is narrow and fail-closed, like [router]."
+  - "With profile tables, the old worker keys may not stand beside them (refused): one source per policy."
+  - "RUNNING and RESUMED gain `profile=<id> model=<model>` at the end of the line; STATUS gains `profile=<id>` after session=."
+  - ".claude/skills/keel-router/SKILL.md and .claude/skills/project-router/SKILL.md could not be written from the worker's sandbox (its denyWrite holds .claude/skills); their change is e-whost-claude-skills.patch at the worktree root for the owner to apply and stage."
+evidence:
+  tests-added:
+    - "tests/suite/router/profiles.rs: 4 tests (merged settings and limits; every refusal starts nothing; no-profile byte for byte; a malformed list refuses the whole policy, 28 cases)"
+    - "tests/suite/router/resume.rs: resume_rebuilds_on_the_recorded_profile_or_refuses_when_the_list_drops_it"
+    - "tests/suite/router/guard.rs: guard_admits_a_spawn_with_a_profile_and_an_opencode_go_model"
+    - "tests/suite/whost_e2e.rs: epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit"
+  tests-changed:
+    - "tests/suite/router/mod.rs: launcher fixtures commit the pre-epic worker keys (the implicit default profile); helpers pub(crate) for the e2e"
+    - "tests/suite/router/launcher.rs: the committed policy test reads the profile list"
+    - "tests/suite/router/resume.rs: STATUS lines carry profile=default"
+    - "tests/suite/router/rule_text.rs: the skills state the profiles"
+  probe-2026-12-01:
+    step-1: "claude 2.1.288, print mode, --setting-sources project,local, --settings with only the provider env keys and apiKeyHelper, --model opencode-go/glm-5.3 --effort low: PASS (PROBE-P-OK, exit 0). Claude warned the model is not in its catalog (map with modelOverrides or behavesAs; until then auto-compact assumes a 200k window)."
+    step-2: "claude --bg, same flags, in a trusted folder: PASS (the session wrote PROBE-BG-OK; row idle/done/background). `claude stop|rm <name>` did not resolve the name (by id it lists); the launcher stops by id, so it is not affected."
+  suite: "cargo test: all green but the tests that read the .claude/skills copies (5 in router and init), red until the owner applies e-whost-claude-skills.patch."
+distillation:
+  - "docs/decisions/worker-profiles.html (new page): DEC-91; docs/decisions/router.html: DEC-39 amended."
+  - "docs/decisions/decisions-index.yaml: DEC-91."
+  - "docs/use-cases/router.yaml: UC-ROUTE-13 new; UC-ROUTE-5 amended."
+  - "docs/architecture.html: the [router] row (rule-bearing)."
+  - "skills/keel-router/SKILL.md and its .claude copy, .claude/skills/project-router/SKILL.md: the profiles (rule-bearing)."
+follow-ups:
+  - "Owner question (E-WHOST, before close): does OpenCode Go need ANTHROPIC_CUSTOM_HEADERS or OPENCODE_CONSOLE_HARNESS? The probe passed with them; the default now drops them. The live check answers it; if it fails on auth, the owner decides whether a header may ride in the worker's env."
+  - "The owner's live check (a real OpenCode Go worker, a small task, its SendMessage report, a sandbox refusal outside its worktree): E-WHOST, before its close."
+  - "A model map for opencode-go models (modelOverrides or a context-window key through the profile): backlog, a new row if the owner wants it."
+  - "Backlog R76 closed at the epic's merge."
+details:
+  base: 5b1089982f58350f3942ce545a8efe83f896f73b
+  rule-bearing-staged: [.keel/config.toml, .keel/profiles/opengo.md, scripts/router-worker.sh, skills/keel-router/SKILL.md, docs/architecture.html]
+  owner-patch: "e-whost-claude-skills.patch: .claude/skills/keel-router/SKILL.md (equal to skills/keel-router/SKILL.md) and .claude/skills/project-router/SKILL.md"

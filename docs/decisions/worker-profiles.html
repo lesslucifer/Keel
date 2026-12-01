@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0ebee29f34851f0dfb335c">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Decisions: worker profiles</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>Decisions: worker profiles</h1>
+      <p>Which Claude settings a worker may run with, who lists them, and what a profile may carry.</p>
+      <div class="meta">T2 · decisions · current truth · 2026-12-01 · Keel · DEC-91</div>
+    </div>
+  </header>
+  <main>
+    <p data-c="how-to-read">Current truth: each record says what stands today, why, and what was rejected. Ids are never reused; git keeps the history. The worker policy it extends is <a href="router.html#dec-39">DEC-39</a>.</p>
+
+    <h2 id="profiles">Worker profiles</h2>
+    <h3 id="dec-91">DEC-91 · Worker profiles: the committed list names each way to run a Claude worker; a profile's settings file gives only its provider</h3>
+    <table data-c="dec-91">
+      <tr><th>Choice</th><td><code>[router] default_profile</code> and one <code>[router.profile.&lt;id&gt;]</code> table per profile in <code>.keel/config.toml</code>, read at HEAD by the launcher alone (<a href="router.html#dec-39">DEC-39</a>): <code>settings</code> (a <code>~/</code> path; none for Claude's own login), <code>models</code>, <code>efforts</code> (one level per role: <code>worker</code>, <code>planner</code>, <code>review</code>), <code>roles</code>, and <code>instruction</code> (text, or <code>file:</code> a committed file under <code>.keel/profiles/</code>) saying when to use it. Each role a profile takes needs its level, and each level its role. With no table, the worker keys of DEC-39 stand in as the one profile <code>default</code>; table and keys together, or any malformed line, refuse the whole policy. <code>spawn … --profile &lt;id&gt;</code> picks one (else <code>default_profile</code>); the model must be listed, the role taken (a <code>--review</code> is the review role), the effort one of its levels. From the settings file (a regular file the user owns, no symlink, no symlinked folder, mode owner-only with no ACL) only the env keys <code>ANTHROPIC_BASE_URL</code> and <code>ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL</code> (string values) and <code>apiKeyHelper</code> enter the launcher's one <code>--settings</code> object, which is the worker's env and on claude's command line, so no header or key rides there; the helper is plain words naming a program under the home, never in <code>~/.claude</code>, <code>~/.local</code>, <code>~/.local/bin</code>, <code>~/.local/share</code> or <code>~/bin</code>, and the worker's sandbox <code>denyRead</code> and Read rules gain the file and the helper's folder. The run dir records <code>profile</code> and <code>role</code>; <code>RUNNING</code>, <code>RESUMED</code> and <code>STATUS</code> print the profile; <code>resume</code> rebuilds on the recorded profile from the list as committed now, or refuses. Keel's list: <code>default</code> (Opus; medium for a worker and a review, high for a planner) and <code>opengo</code> (OpenCode Go; worker and planner only). The router reads the instructions before a spawn, the owner's word first. A DSH router keeps <code>worker_spawn</code>.</td></tr>
+      <tr><th>Why</th><td>The owner's ask of 2026-12-01 (backlog R76) and his comments that day: workers stay Claude, which Claude is configurable by settings file, DSH untouched; his approval of the plan's six answers. The list bounds the pick the instruction guides. A settings file's hooks run another program on every worker step outside the sandbox, so none is taken; a review gates a merge and would send the code to a third party, so only the default reviews. The owner's probe of 2026-12-01: a print-mode session took the provider from these keys alone with an <code>opencode-go/&lt;model&gt;</code> name and <code>--effort</code>.</td></tr>
+      <tr><th>Residual</th><td>The checks and the read of the settings file are not atomic; only the owner's own user can change the file between them. The helper runs outside the sandbox as the owner, by Claude Code's design.</td></tr>
+      <tr><th>Rejected</th><td>Worker programs other than Claude as plug-ins with start scripts (the owner's second comment: auto review and messages differ per program). Per-machine profiles (a machine could widen the list unseen). The whole settings file through <code>--settings</code> (its hooks, permissions and sandbox would reach the worker). Passing a model map (<code>modelOverrides</code>, a picker's <code>behavesAs</code>) for now: an unmapped model only compacts as if its window were 200k.</td></tr>
+    </table>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

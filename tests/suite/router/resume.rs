@@ -204,10 +204,10 @@ fn status_reads_context_and_cache_from_usage_records_at_a_fixed_clock() {
     write_transcript(&l, &l.wt, &d, &[user_line("2027-01-15T07:59:00Z")]);
 
     let want = [
-        format!("STATUS name=d state=idle session={d} usage=none"),
-        format!("STATUS name=c state=stopped session={c} transcript=none"),
-        format!("STATUS name=b state=stopped session={b} context=250000 peak=260005 idle=10m cache=cold ttl=5m cold-max=200000 warm-max=400000 fits=no"),
-        format!("STATUS name=a state=idle session={a} context=151002 peak=151002 idle=30m cache=warm ttl=1h cold-max=200000 warm-max=400000 fits=yes"),
+        format!("STATUS name=d state=idle session={d} profile=default usage=none"),
+        format!("STATUS name=c state=stopped session={c} profile=default transcript=none"),
+        format!("STATUS name=b state=stopped session={b} profile=default context=250000 peak=260005 idle=10m cache=cold ttl=5m cold-max=200000 warm-max=400000 fits=no"),
+        format!("STATUS name=a state=idle session={a} profile=default context=151002 peak=151002 idle=30m cache=warm ttl=1h cold-max=200000 warm-max=400000 fits=yes"),
     ];
     // newest run first, by the run dir's second; these four may share one, so the lines are compared as a set
     let (ok, out) = l.run_env(&["status"], &now);
@@ -376,11 +376,11 @@ fn status_skips_synthetic_api_error_records() {
     assert!(ok, "{out}");
     assert_eq!(
         out.trim_end(),
-        format!("STATUS name=f state=idle session={f} context=181002 peak=181002 idle=30m cache=warm ttl=1h cold-max=200000 warm-max=400000 fits=yes")
+        format!("STATUS name=f state=idle session={f} profile=default context=181002 peak=181002 idle=30m cache=warm ttl=1h cold-max=200000 warm-max=400000 fits=yes")
     );
     write_transcript(&l, &l.wt, &f, &[synthetic("2027-01-15T07:58:00Z")]);
     let (ok, out) = l.run_env(&["status", "f"], &now);
-    assert!(ok && out.trim_end().ends_with(&format!("session={f} usage=none")), "{out}");
+    assert!(ok && out.trim_end().ends_with(&format!("session={f} profile=default usage=none")), "{out}");
 }
 
 /// E-WSANDBOX.W5 review round 1: resume and status find a session's transcript by its id in any project
@@ -396,7 +396,7 @@ fn resume_finds_the_transcript_by_session_id_and_names_a_missing_run_file() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("{sid}.jsonl")), usage("2027-01-15T07:00:05Z", 3, 30000, 0, "1h", false) + "\n").unwrap();
     let (ok, out) = l.run_env(&["status", "s1"], &[("ROUTER_NOW", "1800000000")]);
-    assert!(ok && out.contains(&format!("session={sid} context=30003 ")), "status reads the transcript in any project dir: {out}");
+    assert!(ok && out.contains(&format!("session={sid} profile=default context=30003 ")), "status reads the transcript in any project dir: {out}");
     let (ok, out) = l.run(&["resume", "s1"]);
     assert!(ok && out.starts_with("RESUMED name=s1 "), "{out}");
     l.stop("s1");
@@ -433,3 +433,66 @@ fn an_unlisted_or_stopped_worker_goes_through_reuse_or_fresh() {
 }
 
 // ---- E-WSANDBOX.W7 review round 1 (cr FAIL: 2 blockers, 2 importants; independent review HIGH) ----
+
+/// E-WHOST.W1 (DEC-91): resume rebuilds a stopped worker on its recorded profile, model and role from the list
+/// as committed now - the provider keys and the denied settings file again - and refuses once the list no
+/// longer allows it (the profile gone, its model dropped, its role dropped). A run from before E-WHOST, which
+/// recorded no profile, comes back on the list's default.
+#[test]
+fn resume_rebuilds_on_the_recorded_profile_or_refuses_when_the_list_drops_it() {
+    use super::profiles::{last_bg, with_profiles, PROFILES_ROUTER};
+    let l = launcher();
+    let f = with_profiles(&l, PROFILES_ROUTER);
+    let spawn = |name: &str, extra: &[&str]| {
+        let mut args = vec!["spawn", name, l.wt.to_str().unwrap(), ".router/briefs/b.md", "opencode-go/kimi-k3", "--profile", "opengo"];
+        args.extend(extra);
+        let (ok, out) = l.run(&args);
+        assert!(ok, "{out}");
+        let sid = field(&out, "session=").to_string();
+        let a = last_bg(&l, name);
+        l.stop(name);
+        write_transcript(&l, &l.wt, &sid, &[user_line("2027-01-15T07:00:00Z")]);
+        a
+    };
+    let spawned = spawn("p1", &["--role", "planner"]);
+    let (ok, out) = l.run(&["resume", "p1"]);
+    assert!(ok && out.starts_with("RESUMED name=p1 ") && out.contains(" effort=high ") && out.contains(" profile=opengo model=opencode-go/kimi-k3"), "{out}");
+    let resumed = last_bg(&l, "p1");
+    assert_eq!(option(&resumed, "--model"), "opencode-go/kimi-k3");
+    assert_eq!(option(&resumed, "--settings"), option(&spawned, "--settings"));
+    assert!(option(&resumed, "--settings").contains(f.to_str().unwrap()));
+    let resume_dir = runs_of(&l, "p1", "resume")[0].clone();
+    assert_eq!(std::fs::read_to_string(resume_dir.join("role")).unwrap(), "planner\n");
+    l.stop("p1");
+
+    let refused = |name: &str, router: &str, why: &str| {
+        spawn(name, &[]);
+        l.commit_config(Some(&config_with_router(router)));
+        let before = l.starts(name);
+        let (ok, out) = l.run(&["resume", name]);
+        assert!(!ok && out.contains(why) && out.contains(": spawn a fresh worker"), "{out}");
+        assert_eq!(l.starts(name), before);
+        l.commit_config(Some(&config_with_router(PROFILES_ROUTER)));
+    };
+    refused("g1", &PROFILES_ROUTER.replace("[router.profile.opengo]", "[router.profile.other]"), "no profile opengo in .keel/config.toml at HEAD");
+    refused("g2", &PROFILES_ROUTER.replace(", \"opencode-go/kimi-k3\"]", "]"), "model must be one of: opencode-go/glm-5.3 ([router.profile.opengo] models");
+    refused(
+        "g3",
+        &PROFILES_ROUTER.replace(
+            "efforts = { worker = \"low\", planner = \"high\" }\nroles = [\"worker\", \"planner\"]",
+            "efforts = { planner = \"high\" }\nroles = [\"planner\"]",
+        ),
+        "profile opengo does not take the worker role",
+    );
+
+    // a run recorded before E-WHOST (no profile, no role file) resumes on the list's default
+    l.commit_config(Some(&keys_config()));
+    spawn_and_stop(&l, "old", &l.wt, &[]);
+    let d = runs_of(&l, "old", "spawn")[0].clone();
+    std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::remove_file(d.join("profile")).unwrap();
+    std::fs::remove_file(d.join("role")).unwrap();
+    with_profiles(&l, PROFILES_ROUTER);
+    let (ok, out) = l.run(&["resume", "old"]);
+    assert!(ok && out.contains(" profile=default model=opus"), "{out}");
+}

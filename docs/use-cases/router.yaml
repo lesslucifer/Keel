@@ -199,7 +199,7 @@ areas:
           these tools, is dated, and says to re-check the host's tool list. On every host a dispatch first writes the
           brief file `<checkout>/.router/briefs/<name>.md` and reads it back; on DSH the prompt is that same text, so a
           restart still finds what was dispatched. A Claude Code worker cannot post (its sandbox does not reach the
-          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9.
+          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review worker stays on the default profile.
         failure: >-
           A worker started in the router's checkout or main, without its persona, with the user's settings, an MCP
           server, an inherited `GIT_*` or outside the sandbox; a stopped worker revived without every launch flag,
@@ -397,3 +397,27 @@ areas:
           without a level; an item naming a folder or parent that does not exist; a refused call dropped instead of
           raised; Ready standing beside another item that waits on him, or its answer taken as a sign-off, merge, rule
           commit or push.
+      - id: UC-ROUTE-13
+        title: "the owner lists worker profiles; the router picks one, and the launcher starts it under every worker rule or refuses"
+        trigger: >-
+          The router needs a Claude Code worker, and the owner has named a profile or model, or the work fits a
+          profile's instruction.
+        expected: >-
+          `.keel/config.toml` at HEAD holds `[router] default_profile` and one `[router.profile.<id>]` table each:
+          settings (a `~/` path, none for the default), models, efforts (a level per role), roles and an instruction
+          (text, or a committed file under `.keel/profiles/`). The router reads the profiles and their instructions
+          before a spawn, the owner's word first, and passes `--profile <id>` with a model that profile lists.
+          `scripts/router-worker.sh spawn` checks the model, the role (`--review` is the review role) and the effort
+          against that profile, takes from its settings file only the provider env keys and `apiKeyHelper` into its
+          one `--settings` object, denies the worker that file and the helper's folder, and starts the worker with
+          every limit of today; RUNNING, RESUMED and STATUS name the profile, and the run dir records it and the role.
+          A spawn with no `--profile` takes `default_profile` and, under the same values, builds today's claude call
+          byte for byte; with no table the worker keys are the profile `default`. `resume` rebuilds on the recorded
+          profile from the list as committed now. DSH routers keep `worker_spawn`. Tests:
+          `tests/suite/router/profiles.rs`, `tests/suite/router/resume.rs`, `tests/suite/router/guard.rs`,
+          `tests/suite/whost_e2e.rs`; the owner's live check runs a real OpenCode Go worker.
+        failure: >-
+          A worker started on a profile, model, role or effort the list does not allow; a settings file that is a
+          symlink, not the user's or readable by others used; a hook, permission, sandbox, model or plugin from it
+          reaching the worker; the worker able to read the file or the key helper's folder; a spawn with no profile
+          that differs from before; a resume onto a profile the list dropped.

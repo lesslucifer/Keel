@@ -1,0 +1,187 @@
+//! E-WHOST's epic test (DEC-91): worker profiles end to end, in a scratch repository made by
+//! scripts/router-scratch.sh, with no network: the real launcher behind the real router guard as
+//! .claude/settings.json wires it, this repository's committed profile list, and a fake claude behind
+//! ROUTER_CLAUDE that records its argv and settings.
+compiled!();
+
+use std::path::Path;
+use std::process::Stdio;
+use tempfile::TempDir;
+
+use crate::common;
+use crate::router::{bounded, calls, decision, git, option, root, stub_claude, KEYS_ROUTER};
+
+/// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
+fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
+    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(checkout.join(".claude/settings.json")).unwrap()).unwrap();
+    let hook = s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap();
+    let event = serde_json::json!({"agent_type": "router", "tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": checkout});
+    let mut p = common::cmd("/bin/sh")
+        .args(["-c", hook])
+        .env("CLAUDE_PROJECT_DIR", checkout)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut p.stdin.take().unwrap(), event.to_string().as_bytes()).unwrap();
+    decision(&event, p.wait_with_output().unwrap())
+}
+
+/// The latest `--bg` argv the fake started under `name`.
+fn bg(state: &Path, name: &str) -> Vec<String> {
+    calls(state).into_iter().rfind(|(_, a)| a[0] == "--bg" && a.windows(2).any(|w| w[0] == "-n" && w[1] == name)).map(|c| c.1).unwrap_or_default()
+}
+
+/// This repository's committed config with its router section replaced by `router`.
+fn with_router(config: &str, router: &str) -> String {
+    let (head, rest) = config.split_once("[router]").unwrap();
+    let tail = rest.lines().skip_while(|l| !l.starts_with('[') || l.starts_with("[router.")).skip(1).collect::<Vec<_>>();
+    let next = rest.lines().find(|l| l.starts_with('[') && !l.starts_with("[router.")).unwrap();
+    format!("{head}{router}\n{next}\n{}\n", tail.join("\n"))
+}
+
+#[test]
+fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() {
+    let d = TempDir::new().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    let tmp = base.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    // the scratch repository, as a worker makes one
+    let o = common::cmd("sh").arg(root().join("scripts/router-scratch.sh")).arg("new").env("TMPDIR", &tmp).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let c = Path::new(String::from_utf8(o.stdout).unwrap().trim()).canonicalize().unwrap();
+    for f in [
+        "scripts/router-worker.sh",
+        "scripts/router-guard.jq",
+        "scripts/router-file-guard.sh",
+        "scripts/router-app.sh",
+        "scripts/router-except.sh",
+        ".claude/settings.json",
+        ".claude/agents/worker.md",
+        ".keel/config.toml",
+        ".keel/profiles/opengo.md",
+    ] {
+        std::fs::create_dir_all(c.join(f).parent().unwrap()).unwrap();
+        std::fs::copy(root().join(f), c.join(f)).unwrap();
+    }
+    std::fs::create_dir_all(c.join(".router/briefs")).unwrap();
+    std::fs::write(c.join(".router/briefs/b.md"), "do the thing\n").unwrap();
+    std::fs::write(c.join(".gitignore"), ".router/\n.keel-scratch\n").unwrap();
+    git(&c, &["checkout", "-q", "-b", "main"]);
+    git(&c, &["add", "."]);
+    git(&c, &["commit", "-qm", "base"]);
+    git(&c, &["worktree", "add", "-q", "../wt", "-b", "wu/E-X/a"]);
+    let wt = c.parent().unwrap().join("wt").canonicalize().unwrap();
+    let home = base.join("home");
+    std::fs::create_dir_all(home.join(".claude")).unwrap();
+    let helper_dir = home.join(".local/share/opencode-console/cli");
+    let settings = home.join(".claude/opencode-go.settings.json");
+    let body = serde_json::json!({
+        "env": {"ANTHROPIC_BASE_URL": "https://opencode.ai/inference/anthropic", "ANTHROPIC_DEFAULT_OPUS_MODEL": "opencode-go/deepseek-v4-pro",
+                "ANTHROPIC_CUSTOM_HEADERS": "x: 1", "OPENCODE_CONSOLE_HARNESS": "claude-code", "ANTHROPIC_API_KEY": "never"},
+        "apiKeyHelper": format!("{}/opencode-console key", helper_dir.display()),
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "opencode-console hook claude-code"}]}]},
+        "permissions": {"allow": ["Bash(*)"]}
+    });
+    std::fs::write(&settings, body.to_string()).unwrap();
+    std::fs::set_permissions(&settings, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let stub = base.join("claude");
+    stub_claude(&stub);
+    let state = base.join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let router = |cmd: &str| -> (bool, String) {
+        assert_eq!(wired_guard(&c, cmd), None, "the guard denied {cmd:?}");
+        let mut p = common::cmd("/bin/sh");
+        p.args(["-c", cmd])
+            .current_dir(&c)
+            .env("ROUTER_CLAUDE", &stub)
+            .env("STUB_STATE", &state)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("TMPDIR", &tmp);
+        bounded(p)
+    };
+    let w = wt.to_str().unwrap();
+    let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
+
+    // 1 · the committed opengo profile with a listed model: the merged settings and every limit
+    let (ok, out) = spawn("oc", "opencode-go/deepseek-v4.1-flash --profile opengo");
+    assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
+    let sid = out.split_whitespace().find_map(|w| w.strip_prefix("session=")).unwrap().to_string();
+    let a = bg(&state, "oc");
+    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
+    assert!(
+        s["env"].get("OPENCODE_CONSOLE_HARNESS").is_none() && s["env"].get("ANTHROPIC_CUSTOM_HEADERS").is_none(),
+        "a header or OPENCODE_ value reached the worker: {s}"
+    );
+    assert!(s["env"].get("ANTHROPIC_API_KEY").is_none() && s.get("model").is_none() && s.get("permissions").is_none(), "{s}");
+    assert_eq!(s["apiKeyHelper"], format!("{}/opencode-console key", helper_dir.display()));
+    assert_eq!(s["hooks"].as_object().unwrap().keys().collect::<Vec<_>>(), ["PreToolUse"], "only the launcher's file guard: {s}");
+    assert_eq!(s["sandbox"]["enabled"], true);
+    assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
+    // the fake cannot read the settings file or the helper's folder through its sandbox, nor by the Read tool
+    let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert!(deny.contains(&settings.to_str().unwrap()) && deny.contains(&helper_dir.to_str().unwrap()), "{deny:?}");
+    assert!(a.contains(&format!("Read(/{})", settings.display())), "{a:?}");
+    for limit in ["Bash(git push)", "Bash(keel mr)", "Bash(claude)", "Bash(scripts/router-worker.sh)", "Bash(keel notes write cr)"] {
+        assert!(a.iter().skip_while(|x| *x != "--disallowedTools").any(|x| x == limit), "{limit} missing: {a:?}");
+    }
+    assert_eq!(option(&a, "--setting-sources"), "project,local");
+    assert!(a.contains(&"--strict-mcp-config".to_string()));
+
+    // 2 · refused, nothing started: an off-list model, a review on opengo, a symlinked settings file
+    let starts = || calls(&state).iter().filter(|(_, a)| a[0] == "--bg").count();
+    let before = starts();
+    let (ok, out) = spawn("x1", "opus --profile opengo");
+    assert!(!ok && out.contains("model must be one of: opencode-go/deepseek-v4.1-flash"), "{out}");
+    let (ok, out) = spawn("x2", "opencode-go/deepseek-v4.1-flash --profile opengo --review");
+    assert!(!ok && out.contains("profile opengo does not take the review role"), "{out}");
+    std::fs::rename(&settings, home.join("real.json")).unwrap();
+    std::os::unix::fs::symlink(home.join("real.json"), &settings).unwrap();
+    let (ok, out) = spawn("x3", "opencode-go/deepseek-v4.1-flash --profile opengo");
+    assert!(!ok && out.contains("is a symlink"), "{out}");
+    std::fs::remove_file(&settings).unwrap();
+    std::fs::rename(home.join("real.json"), &settings).unwrap();
+    assert_eq!(starts(), before, "a refusal started a session");
+
+    // 3 · stop, then resume: rebuilt on the same profile and model, with the same settings
+    let (ok, out) = router("scripts/router-worker.sh stop oc");
+    assert!(ok, "{out}");
+    let tdir = home.join(".claude/projects/-wt");
+    std::fs::create_dir_all(&tdir).unwrap();
+    std::fs::write(tdir.join(format!("{sid}.jsonl")), "{\"type\":\"user\"}\n").unwrap();
+    let (ok, out) = router("scripts/router-worker.sh resume oc");
+    assert!(ok && out.contains(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
+    let r = bg(&state, "oc");
+    assert_eq!(option(&r, "--resume"), sid);
+    assert_eq!(option(&r, "--settings"), option(&a, "--settings"));
+    let (ok, out) = router("scripts/router-worker.sh stop oc");
+    assert!(ok, "{out}");
+
+    // 4 · no profile: the default, Opus at medium; and under the worker keys of before this epic, the argv
+    // of the launcher as it stood at the epic's base (35e939b0), byte for byte
+    let (ok, out) = spawn("d1", "opus");
+    assert!(ok && out.contains(" effort=medium ") && out.trim_end().ends_with(" profile=default model=opus"), "{out}");
+    let d1 = bg(&state, "d1");
+    assert!(option(&d1, "--settings").find("apiKeyHelper").is_none());
+    router("scripts/router-worker.sh stop d1");
+    let config = std::fs::read_to_string(c.join(".keel/config.toml")).unwrap();
+    std::fs::write(c.join(".keel/config.toml"), with_router(&config, KEYS_ROUTER)).unwrap();
+    git(&c, &["commit", "-qam", "keys"]);
+    let (ok, out) = spawn("k1", "opus");
+    assert!(ok, "{out}");
+    router("scripts/router-worker.sh stop k1");
+    let old = git(root(), &["show", "35e939b0698de88acc132a186077eb3ad9201fb7:scripts/router-worker.sh"]).stdout;
+    std::fs::write(c.join("scripts/router-worker.sh"), old).unwrap();
+    git(&c, &["commit", "-qam", "the launcher at the base"]);
+    let (ok, out) = spawn("k2", "opus");
+    assert!(ok, "{out}");
+    let strip = |mut v: Vec<String>, n: &str| {
+        v.pop(); // the prompt names the brief copy, a fresh random dir per run
+        v.into_iter().map(|x| x.replace(n, "N")).collect::<Vec<_>>()
+    };
+    assert_eq!(strip(bg(&state, "k1"), "k1"), strip(bg(&state, "k2"), "k2"), "a spawn with no profile changed");
+}
