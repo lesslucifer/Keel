@@ -1283,37 +1283,46 @@ if [ "$mode" = resume ]; then
   f=$last/brief.md
 else brief_file "$file"; fi
 # E-WHOST (DEC-91): a profile's settings file gives the worker its provider and nothing else. The file is a
-# regular file this user owns under the home, no symlink, readable by no group or other user; from it only the
-# provider keys of env (ANTHROPIC_BASE_URL, ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL, ANTHROPIC_CUSTOM_HEADERS,
-# OPENCODE_*, string values) and apiKeyHelper reach the launcher's one --settings object - never its hooks,
-# permissions, sandbox, model or plugins (OpenCode Go's hooks run another program on every step, outside the
-# sandbox). The key helper must name its program by a path under the home; the worker may read neither the
-# file nor the helper's folder (sandbox denyRead and Read rules). Refused before anything starts.
+# regular file this user owns under the home, no symlink, no symlinked folder, mode owner-only (no group or other
+# bit, no ACL: a writer could set apiKeyHelper, which Claude Code runs outside the sandbox). From it only the env
+# keys ANTHROPIC_BASE_URL and ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL (string values) and apiKeyHelper reach
+# the launcher's one --settings object: that object is the worker's session env and sits on claude's command
+# line, so a key or an auth header there is the worker's to read (the fix round of 2026-12-01: no
+# ANTHROPIC_CUSTOM_HEADERS, no OPENCODE_*; the key stays inside the helper). Never its hooks, permissions,
+# sandbox, model or plugins (OpenCode Go's hooks run another program on every step, outside the sandbox). The
+# helper is plain words (no shell character) whose program is a path under the home, in a folder the worker
+# loses read of (sandbox denyRead and Read rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share
+# or ~/bin, whose loss would break the worker. Refused before anything starts. The checks then the use are not
+# atomic: only this user can change the file between them, and that user is the owner.
 provider= sf= hd=
 if [ "$prof_settings" != - ]; then
   sf=$HOME/${prof_settings#"~/"}
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
   [ -f "$sf" ] || die "profile $prof_id: no settings file $prof_settings (a regular file)$advice"
   [ -O "$sf" ] || die "profile $prof_id: its settings file $prof_settings is not this user's$advice"
-  sf_mode=$(ls -ld "$sf" | cut -c1-10)
-  case "$sf_mode" in -???-??-??) ;; *) die "profile $prof_id: its settings file $prof_settings is readable by others ($sf_mode): chmod 600 it$advice";; esac
+  sf_mode=$(ls -ld "$sf" | cut -c1-11)
+  case "$sf_mode" in "-r--------"|"-rw-------"|"-r-------- "|"-rw------- "|"-r--------@"|"-rw-------@") ;; *) die "profile $prof_id: its settings file $prof_settings is open to others ($sf_mode; owner-only, no ACL): chmod 600 it$advice";; esac
   sf_dir=$(cd -P "$(dirname "$sf")" 2>/dev/null && pwd -P) || die "profile $prof_id: cannot resolve the folder of $prof_settings"
   home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P) || die "cannot resolve the home folder $HOME"
   [ "$sf_dir/$(basename "$sf")" = "$home_real/${prof_settings#"~/"}" ] || die "profile $prof_id: its settings file $prof_settings lies behind a symlinked folder$advice"
   provider=$(jq -c 'if type != "object" then error("not an object") else . end
     | {env: ((.env // {}) | if type != "object" then error("env") else . end
-        | with_entries(select((.key | test("^(ANTHROPIC_BASE_URL|ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU)_MODEL|ANTHROPIC_CUSTOM_HEADERS|OPENCODE_[A-Za-z0-9_]+)$")) and (.value | type) == "string"))),
+        | with_entries(select((.key | test("^(ANTHROPIC_BASE_URL|ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU)_MODEL)$")) and (.value | type) == "string"))),
        apiKeyHelper: (.apiKeyHelper | if . == null or type == "string" then . else error("apiKeyHelper") end)}
     | if .apiKeyHelper == null then del(.apiKeyHelper) else . end' "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings is not a JSON object with an env object$advice"
   helper=$(printf '%s' "$provider" | jq -r '.apiKeyHelper // empty')
   if [ -n "$helper" ]; then
+    case "$helper" in *[!A-Za-z0-9._/~\ -]*) die "profile $prof_id: its apiKeyHelper holds a shell character; give it as plain words (a program path and its arguments)$advice";; esac
     # the helper's folder: the first word that is a path under the home (an interpreter such as /bin/sh before it is not)
     hp=; set -f
     for w in $helper; do case "$w" in "~/"*) hp=$HOME/${w#"~/"}; break;; "$HOME"/*|"$home_real"/*) hp=$w; break;; esac; done; set +f
     [ -n "$hp" ] || die "profile $prof_id: its apiKeyHelper names no program by a path under the home, so its folder cannot be denied to the worker$advice"
     hd=$(dirname "$hp")
     case "$hd" in *[!A-Za-z0-9._/-]*|*/..|*/../*|*/.|*/./*) die "profile $prof_id: its apiKeyHelper's folder $hd is not a plain path$advice";; esac
-    [ "$hd" != / ] && [ "$hd" != "$HOME" ] && [ "$hd" != "$home_real" ] || die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice"
+    for h in "$HOME" "$home_real"; do
+      case "$hd" in "$h"|"$h/.claude"|"$h/.local"|"$h/.local/bin"|"$h/.local/share"|"$h/bin") die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice";; esac
+    done
+    [ "$hd" != / ] || die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice"
     case "$wt/" in "$hd"/*) die "profile $prof_id: the worktree lies inside its apiKeyHelper's folder $hd$advice";; esac
   fi
 fi
