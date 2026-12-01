@@ -27,6 +27,8 @@ export interface StartOptions {
   stopWaitMs?: number;
   killWaitMs?: number;
   outCap?: number;
+  /** How long claude's first error output is kept (early.ts); tests shorten it. */
+  earlyMs?: number;
   /** How long to wait for the host's run file. */
   readyMs?: number;
   startOf?: StartOf;
@@ -38,18 +40,42 @@ export interface ExitFile {
   code: number | null;
   signal: string | null;
   at: string;
+  /** Ended by itself in its first 30 s (A24); absent in an older host's file. */
+  early?: boolean;
+  /** What claude wrote to its error output then (A24); absent in an older host's file. */
+  said?: string[];
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-/** The exit file the host left, or null. */
-export function readExit(folder: string): ExitFile | null {
+/** An exit file's text as the app reads it: early and said only when well formed (an older host's file has neither). */
+export function parseExit(text: string): ExitFile | null {
+  let v: Record<string, unknown>;
   try {
-    const v = JSON.parse(readFileSync(routerFiles(folder).exit, 'utf8')) as ExitFile;
-    return typeof v === 'object' && v !== null && 'at' in v ? v : null;
+    v = JSON.parse(text) as Record<string, unknown>;
   } catch {
     return null;
   }
+  if (typeof v !== 'object' || v === null || typeof v.at !== 'string') return null;
+  const exit: ExitFile = { code: typeof v.code === 'number' ? v.code : null, signal: typeof v.signal === 'string' ? v.signal : null, at: v.at };
+  if (v.early === true) exit.early = true;
+  if (Array.isArray(v.said) && v.said.every((l) => typeof l === 'string')) exit.said = (v.said as string[]).slice(0, 5);
+  return exit;
+}
+
+/** The exit file the host left, or null. */
+export function readExit(folder: string): ExitFile | null {
+  try {
+    return parseExit(readFileSync(routerFiles(folder).exit, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Start's refusal for a claude that exited before its host was ready, with what it said (A24). */
+export function exitedWhy(exit: ExitFile): string {
+  const first = exit.said?.find((l) => l !== '');
+  return `the router exited at once (exit ${exit.code ?? exit.signal})${first === undefined ? '' : `: claude said: ${first}`}`;
 }
 
 /** Start a host for the project; refused while one lives or another start runs. */
@@ -71,6 +97,7 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
       ...(o.stopWaitMs !== undefined ? { stopWaitMs: o.stopWaitMs } : {}),
       ...(o.killWaitMs !== undefined ? { killWaitMs: o.killWaitMs } : {}),
       ...(o.outCap !== undefined ? { outCap: o.outCap } : {}),
+      ...(o.earlyMs !== undefined ? { earlyMs: o.earlyMs } : {}),
     };
     const [program, ...pre] = o.hostCommand;
     if (program === undefined) return { ok: false, why: 'no host command' };
@@ -92,7 +119,7 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
       const run = readRunFile(files.run);
       if (run !== null) return { ok: true, run };
       const exit = readExit(o.folder);
-      if (exit !== null) return { ok: false, why: `the router exited at once (exit ${exit.code ?? exit.signal})` };
+      if (exit !== null) return { ok: false, why: exitedWhy(exit) };
       await wait(50);
     }
     return { ok: false, why: 'the router\'s host did not start in time' };

@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AlertOutcome, Answer, AppState, Change, RequestName, RouterInfo, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
+import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
 /** A sentence ends with one full stop. */
@@ -68,6 +69,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'router.stop': 'The router stopped.',
   'router.stop-outside': 'The router started outside the app stopped.',
   'live.act': 'Done.',
+  'live.copy': "Copied: paste it in your router's terminal and press Return there.",
   'live.link': 'Opened.',
 };
 
@@ -185,8 +187,24 @@ export interface ActionView {
    * the outcome beside its buttons (the owner's live check: a note only at the page's foot went unseen).
    */
   subject: string | null;
-  /** Send `request` unless one is running; resolves when its outcome is shown. */
-  run(request: Request): Promise<void>;
+  /**
+   * Send `request` unless one is running; resolves with its answer once its outcome is shown (null when another
+   * ran). With `answer` (an item's answer, A23) the outcome is that item's delivery mark, not the note.
+   */
+  run(request: Request, opts?: { answer?: { project: string; args: AnswerArgs; words: string } }): Promise<Answer | null>;
+  /** E-APPTALK.W1, A23: each answered item's delivery, by deliveryKey(project, item); kept until the app quits. */
+  marks: ReadonlyMap<string, Delivery>;
+}
+
+/** A delivery mark's key: the project and the item. */
+export const deliveryKey = (project: string, item: string): string => `${project} ${item}`;
+
+/** An answer's outcome as its delivery mark (A23). */
+export function deliveryOf(a: Answer, args: AnswerArgs, words: string, at: string): Delivery {
+  if (!a.ok) return { state: 'not-sent', answer: words, args, why: answerText(a).replace(/\.$/, ''), line: null };
+  const c = a.value as Change;
+  if (c.done) return { state: 'sent', at, answer: words, args };
+  return { state: 'not-sent', answer: words, args, why: c.why, line: typeof c.line === 'string' && c.line !== '' ? c.line : null };
 }
 
 /** One request at a time, and its outcome as a sentence; `packaged` from the state (true until it is read). */
@@ -195,33 +213,50 @@ export function useAction(packaged = true): ActionView {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [subject, setSubject] = useState<string | null>(null);
+  const [marks, setMarks] = useState<ReadonlyMap<string, Delivery>>(() => new Map());
   const running = useRef(false);
   const isPackaged = useRef(packaged);
   isPackaged.current = packaged;
 
   const run = useCallback(
-    async (request: Request) => {
-      if (running.current) return;
+    async (request: Request, opts: { answer?: { project: string; args: AnswerArgs; words: string } } = {}): Promise<Answer | null> => {
+      if (running.current) return null;
       running.current = true;
       setBusy(true);
       const args = request.args as Record<string, string>;
-      setSubject(args.item ?? args.project ?? null);
-      // Said while it waits, so a request that never answers shows as waiting, never as nothing.
-      setNote(`Waiting for Keel to answer ${request.name}…`);
+      const answer = opts.answer;
+      const mark = (d: Delivery) => {
+        if (answer !== undefined) setMarks((m) => new Map(m).set(deliveryKey(answer.project, answer.args.item), d));
+      };
+      if (answer !== undefined) {
+        // An answer's outcome is its item's delivery mark (A23): the note is cleared, so nothing says it twice.
+        setSubject(null);
+        setNote('');
+        mark({ state: 'sending', answer: answer.words, args: answer.args });
+      } else {
+        setSubject(args.item ?? args.project ?? null);
+        // Said while it waits, so a request that never answers shows as waiting, never as nothing.
+        setNote(`Waiting for Keel to answer ${request.name}…`);
+      }
+      let a: Answer;
       try {
-        const a = (await bridge.ask(request.name, request.args as Record<string, string>)) as Answer;
-        setNote(outcomeText(request, a, isPackaged.current));
+        a = (await bridge.ask(request.name, request.args as Record<string, string>)) as Answer;
       } catch (e) {
-        setNote(answerText({ ok: false, failed: e instanceof Error ? e.message : String(e) }));
+        a = { ok: false, failed: e instanceof Error ? e.message : String(e) };
+      }
+      try {
+        if (answer !== undefined) mark(deliveryOf(a, answer.args, answer.words, new Date().toISOString()));
+        else setNote(outcomeText(request, a, isPackaged.current));
       } finally {
         running.current = false;
         setBusy(false);
       }
+      return a;
     },
     [bridge],
   );
 
-  return { busy, note, subject, run };
+  return { busy, note, subject, run, marks };
 }
 
 export interface UnitView {

@@ -11,6 +11,11 @@ import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { scanMemo, scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan, type ScanMemo, type ScanTimes } from './outside.ts';
 import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts';
 import { routerFiles } from './args.ts';
+import { problemOf } from './early.ts';
+import { buildAnswerText } from './answer.ts';
+import { readStore } from '../reader/log.ts';
+import { NO_ROUTER } from '../../shared/live.ts';
+import type { ExitFile } from './client.ts';
 import type { Change } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
 
@@ -37,6 +42,17 @@ export interface RouterAppParts {
 }
 
 const DONE: Change = Object.freeze({ done: true });
+
+/** Why an answer is not sent to a router started outside the app (A23): its pid, and how many more. */
+export function outsideWhy(pid: number, count = 1): string {
+  return `your router runs outside the app (pid ${pid}${count > 1 ? `, and ${count - 1} more` : ''})`;
+}
+
+/** A claude that ended by itself in its first 30 s: what it said, or that it said nothing (A24); else null. */
+export function earlyProblem(exit: ExitFile): string | null {
+  if (exit.early !== true) return null;
+  return problemOf(exit.said ?? []) ?? 'claude ended as it started and wrote nothing to its error output';
+}
 const notDone = (why: string): Change => ({ done: false, why });
 
 export class RouterApp {
@@ -59,9 +75,8 @@ export class RouterApp {
   async #scan(real: string, folder: string, fresh: boolean): Promise<Scan> {
     let memo = this.#cwds.get(real);
     if (memo === undefined) this.#cwds.set(real, (memo = scanMemo()));
-    if (fresh) memo.seen.clear();
     const own = readRunFile(routerFiles(folder).run);
-    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, memo, this.#p.scanTimes);
+    return scanOutside(real, own === null ? [] : [own.claudePid], this.#p.ps ?? psList, this.#p.cwdOf ?? lsofCwd, memo, this.#p.scanTimes, fresh);
   }
 
   /** The waits the host and the outside Stop use, in the words the confirms show (review round 1, app.ts:98). */
@@ -85,8 +100,9 @@ export class RouterApp {
   }
 
   /**
-   * Start and Stop the outside router read every folder afresh, into the poll's memo (round 2's nit, app.ts:84); a
-   * read still running or in its backoff stays unread (round 3). Rejects when ps fails.
+   * Start and Stop the outside router read every folder afresh, into the poll's memo (round 2's nit, app.ts:84),
+   * which keeps what it knows meanwhile (A27: no clear); a read still running or in its backoff stays unread
+   * (round 3). Rejects when ps fails.
    */
   async #outsideFresh(real: string, folder: string): Promise<Scan> {
     return this.#scan(real, folder, true);
@@ -102,11 +118,11 @@ export class RouterApp {
     const s = await routerStatus(folder, this.#startOf());
     switch (s.state) {
       case 'running':
-        return { state: 'running', since: s.reply.since, session: s.reply.session, outside: [] };
+        return { state: 'running', since: s.reply.since, session: s.reply.session, outside: [], problem: typeof s.reply.problem === 'string' ? s.reply.problem : null };
       case 'lost':
         return { state: 'lost', since: s.run.at, why: s.why, outside: [] };
       case 'stopped':
-        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside: await this.#outsideCached(real, folder) };
+        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside: await this.#outsideCached(real, folder), problem: earlyProblem(s.exit) };
       default:
         return { state: 'not-running', outside: await this.#outsideCached(real, folder) };
     }
@@ -170,14 +186,30 @@ export class RouterApp {
       const r = await stopOutside(o.pid, o.started, confirm, this.#p.killWaitMs ?? KILL_WAIT_MS, this.#startOf());
       if (!r.ok) return notDone(r.why ?? 'it did not stop');
     }
-    this.#cwds.get(real)?.seen.clear();
     return DONE;
   }
 
+  /**
+   * The owner's answer, to the app's router only. With none running and a router started outside the app found
+   * (the poll's cached scan), it is refused naming that router's pid, with the exact line to type in its terminal,
+   * checked and built by the host's own checks over the store (E-APPTALK.W1, A23); a bad answer is refused with no line.
+   */
   async answer(checkout: string, a: { item: string; action: string; kind: string; value: string }): Promise<Change> {
-    const { folder } = await this.#where(checkout);
+    const { real, folder } = await this.#where(checkout);
     const ans = a.kind === 'choice' ? { item: a.item, action: a.action, choice: a.value } : { item: a.item, action: a.action, text: a.value };
     const r = await answerRouter(folder, ans, this.#startOf());
-    return r.ok ? DONE : notDone(r.why);
+    if (r.ok) return DONE;
+    if (r.why !== NO_ROUTER) return notDone(r.why);
+    const outside = await this.#outsideCached(real, folder);
+    const first = outside[0];
+    if (first === undefined) return notDone(r.why);
+    let built;
+    try {
+      built = buildAnswerText(ans, await readStore(real));
+    } catch {
+      return notDone('the store could not be read');
+    }
+    if (!built.ok) return notDone(built.why);
+    return { done: false, why: outsideWhy(first.pid, outside.length), line: built.text };
   }
 }

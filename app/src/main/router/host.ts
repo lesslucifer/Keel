@@ -4,12 +4,14 @@
 // newline-delimited JSON, one client at a time (a new one replaces the old):
 //   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: stop}
 //                  ({op: say, text} too, from the owner's probe only: a host started with probe: true)
-//   from the host: {op: status, state, pid, session, since, lastOutputAt} | {op: refused, why}
+//   from the host: {op: status, state, pid, session, since, lastOutputAt, problem} | {op: refused, why}
+// problem: what claude wrote to its error output in its first 30 s, while it has written no output line (A24).
 // claude's input gets three kinds of user line and nothing else: the app's start signal (START_TEXT), written
 // once right after claude starts; each answer, checked against the store (answer.ts), as exactly one line;
 // and, on a probe's host only, a say's checked text as "Owner (app): <text>". Stop closes that input, sends
 // TERM after a fixed wait and KILL after another. claude's output goes to out.jsonl (rotated once at its cap; the app shows none of it).
-// When claude exits the host writes exit.json, removes the run file and the socket, and exits.
+// When claude exits the host writes exit.json ({code, signal, at, early, said}: early when it ended by itself in
+// its first 30 s, said what it wrote to its error output then), removes the run file and the socket, and exits.
 // The listener is the one injected part: keel check's tests listen on loopback TCP, as a worker's
 // sandbox refuses binding a unix socket.
 
@@ -20,6 +22,7 @@ import { buildAnswer, OWNER_PREFIX, TEXT_WHY, textOk, userLine } from './answer.
 import { readStore } from '../reader/log.ts';
 import { routerEnv, routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
+import { EarlyLines, problemOf } from './early.ts';
 
 /**
  * claude's environment: the host's own, less what routerEnv drops (ELECTRON_*, NODE_OPTIONS, npm_*), so claude,
@@ -45,6 +48,8 @@ export interface HostConfig {
   stopWaitMs?: number;
   killWaitMs?: number;
   outCap?: number;
+  /** How long claude's first error output is kept (early.ts EARLY_MS); tests shorten it. */
+  earlyMs?: number;
 }
 
 export const STOP_WAIT_MS = 10_000;
@@ -60,6 +65,8 @@ export interface StatusReply {
   session: string | null;
   since: string;
   lastOutputAt: string | null;
+  /** What claude wrote to its error output in its first 30 s, while it has written no output line; else null (A24). */
+  problem: string | null;
 }
 
 /** Parse the host's one argument (its config as JSON). */
@@ -117,6 +124,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
   const timers: NodeJS.Timeout[] = [];
 
   rmSync(files.exit, { force: true });
+  const early = new EarlyLines(Date.now(), Date.now, cfg.earlyMs);
   const child: ChildProcess = spawn(cfg.claudePath, cfg.args, { cwd: cfg.checkout, env: claudeEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'] });
   // A write to an input claude closed must not end the host; the exit handler reports the end.
   child.stdin?.on('error', () => {});
@@ -152,9 +160,12 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
     }
     if (pending.length > LINE_CAP * 8) pending = '';
   });
-  child.stderr?.on('data', (chunk: Buffer) => errLog(chunk));
+  child.stderr?.on('data', (chunk: Buffer) => {
+    errLog(chunk);
+    early.feed(chunk);
+  });
 
-  const status = (): StatusReply => ({ op: 'status', state, pid: process.pid, session, since, lastOutputAt });
+  const status = (): StatusReply => ({ op: 'status', state, pid: process.pid, session, since, lastOutputAt, problem: lastOutputAt === null ? problemOf(early.lines()) : null });
   // The epic review, B2: each request is its own connection, and an answer awaits the store before its line is
   // written. A client replaced by a newer one (the app's status poll beside an answer) is never cut off mid-request:
   // one with an answer in flight stops being read and is closed once that answer is sent; one that has sent nothing
@@ -327,7 +338,9 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
       if (done) return;
       done = true;
       for (const t of timers) clearTimeout(t);
-      writeFileSync(files.exit, `${JSON.stringify({ code, signal, at: new Date().toISOString() })}\n`, { mode: 0o600 });
+      // Early: claude ended by itself (no Stop asked) inside its first window; said: its first error lines (A24).
+      const exit = { code, signal, at: new Date().toISOString(), early: state !== 'stopping' && early.early(), said: early.lines() };
+      writeFileSync(files.exit, `${JSON.stringify(exit)}\n`, { mode: 0o600 });
       rmSync(files.run, { force: true });
       if (cfg.listen === 'unix') rmSync(files.socket, { force: true });
       if (client !== null) client.destroy();

@@ -120,6 +120,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       if (a.level !== 'predefined' && view.live.catchingUp !== null) return notDone('waits while the router catches up');
       return notDone(`fake: the browser mode runs nothing (${a.label})`);
     },
+    'live.copy': () => notDone('fake: the browser mode has no clipboard'),
     'live.link': ({ item, index }) => {
       const it = liveItem(view.live, item as string);
       if (it === null) return notDone('that item is not in the router\'s store now');

@@ -68,7 +68,7 @@ const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.link';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -132,6 +132,9 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
   'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
+  // E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app: the main part checks
+  // the answer as live.act does and builds the line itself; the window never puts its own text on the clipboard.
+  'live.copy': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
   // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
   'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
@@ -193,8 +196,12 @@ export interface AppState {
   projects: ProjectEntry[];
 }
 
-/** projects.add, projects.remove, settings.choose and settings.reset: done, or why not (nothing saved). */
-export type Change = { done: true } | { done: false; why: string };
+/**
+ * projects.add, projects.remove, settings.choose and settings.reset: done, or why not (nothing saved). line
+ * (E-APPTALK.W1, A23): an answer refused because the router runs outside the app carries the exact line to type
+ * in its terminal, "Owner (app): <item> <action>: <answer>".
+ */
+export type Change = { done: true } | { done: false; why: string; line?: string };
 
 /** alert.test's value. */
 export type AlertOutcome = 'shown' | 'not-shown' | 'not-supported';
@@ -457,6 +464,7 @@ export interface Replies {
   'router.stop': Change;
   'router.stop-outside': Change;
   'live.act': Change;
+  'live.copy': Change;
   'live.link': Change;
 }
 
@@ -570,8 +578,12 @@ export interface OutsideRouter {
 }
 
 /** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
+/**
+ * problem (E-APPTALK.W1, A24): what claude wrote to its error output as it started - while it runs and has written
+ * no output line yet, or when it ended by itself in its first 30 s; absent or null for none.
+ */
 export type RouterInfo =
   | { state: 'not-running'; outside: OutsideRouter[] }
-  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[] }
+  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[]; problem?: string | null }
   | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
-  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[] };
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[]; problem?: string | null };

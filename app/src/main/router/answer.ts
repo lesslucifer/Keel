@@ -55,8 +55,21 @@ export function userLine(content: string): string {
   return `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
 }
 
+/** The owner's line the router reads for an answer, the one copy (E-APPTALK.W1: the outside refusal and Copy show it). */
+export function answerContent(item: string, action: string, answer: string): string {
+  return `${OWNER_PREFIX}${item} ${action}: ${answer}`;
+}
+
+export type BuiltText = { ok: true; text: string } | { ok: false; why: string };
+
 /** Check an answer request against the store's state and build its user line. */
 export function buildAnswer(req: unknown, state: { items: Readonly<Record<string, unknown>> } | null): Built {
+  const t = buildAnswerText(req, state);
+  return t.ok ? { ok: true, line: userLine(t.text) } : t;
+}
+
+/** Check an answer request against the store's state and build the owner's line, by buildAnswer's checks. */
+export function buildAnswerText(req: unknown, state: { items: Readonly<Record<string, unknown>> } | null): BuiltText {
   if (typeof req !== 'object' || req === null) return { ok: false, why: 'the answer is not an object' };
   const r = req as Record<string, unknown>;
   const extra = Object.keys(r).filter((k) => !['op', 'item', 'action', 'choice', 'text'].includes(k));
@@ -77,5 +90,5 @@ export function buildAnswer(req: unknown, state: { items: Readonly<Record<string
     if (!textOk(r.text)) return { ok: false, why: TEXT_WHY };
     answer = r.text;
   }
-  return { ok: true, line: userLine(`${OWNER_PREFIX}${r.item} ${r.action}: ${answer}`) };
+  return { ok: true, text: answerContent(r.item, r.action, answer) };
 }

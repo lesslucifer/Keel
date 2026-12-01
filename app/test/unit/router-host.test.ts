@@ -2,7 +2,7 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
@@ -107,6 +107,33 @@ test('the start lock: taken once, refused while its holder lives, taken over fro
   dropLock(lock);
   assert.equal(takeLock(lock), true);
   dropLock(lock);
+});
+
+test('A16: of two takers over one dead holder exactly one holds the lock, wherever the second slips in', (t) => {
+  const dir = tempDir(t, 'lock2');
+  const lock = path.join(dir, 'start.lock');
+  const DEAD = 999_999;
+  const dead = (pid: number): boolean => pid !== DEAD;
+  for (const step of ['beforeMove', 'afterMove'] as const) {
+    rmSync(lock, { force: true });
+    writeFileSync(lock, String(DEAD));
+    let b: boolean | null = null;
+    const a = takeLock(lock, dead, Date.now, { pid: 1001, [step]: () => { if (b === null) b = takeLock(lock, dead, Date.now, { pid: 1002 }); } });
+    assert.equal(Number(a) + Number(b), 1, `${step}: exactly one taker holds it (a ${a}, b ${b})`);
+    assert.equal(readFileSync(lock, 'utf8'), a ? '1001' : '1002', `${step}: the lock names the one that holds it`);
+    assert.deepEqual(readdirSync(dir).sort(), ['start.lock'], `${step}: no temp or moved file is left`);
+  }
+  // The second slips in on the second's own steps too: it moves the first's live lock aside, puts it back, refuses.
+  rmSync(lock, { force: true });
+  writeFileSync(lock, String(DEAD));
+  let a: boolean | null = null;
+  const b = takeLock(lock, dead, Date.now, { pid: 1002, beforeMove: () => { if (a === null) a = takeLock(lock, dead, Date.now, { pid: 1001 }); } });
+  assert.deepEqual([a, b, readFileSync(lock, 'utf8')], [true, false, '1001']);
+  // A lock another taker moved away between the read and the move: this one links its own.
+  rmSync(lock, { force: true });
+  writeFileSync(lock, String(DEAD));
+  assert.equal(takeLock(lock, dead, Date.now, { pid: 1003, beforeMove: () => rmSync(lock) }), true);
+  assert.equal(readFileSync(lock, 'utf8'), '1003');
 });
 
 /** A whole item/v1 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
@@ -438,8 +465,52 @@ test('epic review round 2, C2: a router is claude with options only, never anoth
 // waited on it, longer than the window's 10 s re-read, so the Router card froze. lsof now runs with -b; a scan waits
 // at most a short time for a folder, the read running on (one per process); a read with no answer is kept as unread
 // for a backoff, never as "no router" (C4): the poll shows what it knows, and Start refuses with "try again".
-test('epic review round 3: lsof runs with -b, never blocking on a mount', () => {
-  assert.deepEqual(lsofArgs(7), ['-b', '-a', '-p', '7', '-d', 'cwd', '-Fn']);
+test('epic review round 3 and A27: lsof runs with -b, never blocking on a mount, and -w, no warnings in its answer', () => {
+  assert.deepEqual(lsofArgs(7), ['-w', '-b', '-a', '-p', '7', '-d', 'cwd', '-Fn']);
+});
+
+test('A27: a CwdOf that throws synchronously is a failed read with its backoff, never a running entry left behind', async () => {
+  const memo = scanMemo();
+  const one = '  7 Tue Nov  3 12:00:00 2026 claude\n';
+  let calls = 0;
+  let clock = 1_000;
+  const cwdOf = (): string => {
+    calls += 1;
+    if (calls === 1) throw new Error('lsof did not answer for pid 7: spawn EMFILE');
+    return '/c';
+  };
+  const times = { waitMs: 50, backoffMs: 30_000, now: () => clock };
+  const first = await scanOutside('/c', [], () => one, cwdOf, memo, times);
+  assert.deepEqual(first, { found: [], unread: [{ pid: 7, why: 'lsof did not answer for pid 7: spawn EMFILE' }] });
+  assert.equal(memo.running.size, 0, 'no running entry stays');
+  assert.deepEqual([...memo.failed.keys()], ['7 Tue Nov 3 12:00:00 2026']);
+  await scanOutside('/c', [], () => one, cwdOf, memo, times);
+  assert.equal(calls, 1, 'not read again during its backoff');
+  clock += 30_001;
+  const again = await scanOutside('/c', [], () => one, cwdOf, memo, times);
+  assert.equal(calls, 2, 'read again once the backoff ends');
+  assert.deepEqual(again.found.map((r) => r.pid), [7]);
+});
+
+test('A27: a fresh scan reads every folder again into the shared memo, never clearing what the poll knows; it shows only what it read now', async () => {
+  const memo = scanMemo();
+  const one = '  7 Tue Nov  3 12:00:00 2026 claude\n';
+  let hang = false;
+  let calls = 0;
+  const cwdOf = (): Promise<string> => {
+    calls += 1;
+    return hang ? new Promise(() => {}) : Promise.resolve('/c');
+  };
+  const times = { waitMs: 20 };
+  assert.deepEqual((await scanOutside('/c', [], () => one, cwdOf, memo, times)).found.map((r) => r.pid), [7]);
+  assert.deepEqual((await scanOutside('/c', [], () => one, cwdOf, memo, times, true)).found.map((r) => r.pid), [7], 'a fresh read that answers');
+  assert.equal(calls, 2, 'the fresh scan read the folder again');
+  hang = true;
+  const fresh = await scanOutside('/c', [], () => one, cwdOf, memo, times, true);
+  assert.deepEqual(fresh, { found: [], unread: [{ pid: 7, why: 'lsof has not answered for pid 7 yet' }] }, 'a fresh read with no answer is unread, not the older answer');
+  assert.equal(memo.seen.get('7 Tue Nov 3 12:00:00 2026'), '/c', 'the poll\'s answer stays');
+  assert.deepEqual((await scanOutside('/c', [], () => one, cwdOf, memo, times)).found.map((r) => r.pid), [7], 'the poll still shows it, with no new lsof');
+  assert.equal(calls, 3);
 });
 
 test('epic review round 3: a hanging lsof never holds a status read; Start refuses; one lsof per process; a failed read waits out its backoff', async (t) => {
@@ -488,4 +559,103 @@ test('epic review round 3: what a scan keeps for a process, answered or failed, 
   assert.deepEqual([[...memo.seen.keys()], [...memo.failed.keys()], memo.running.size], [['7 Tue Nov 3 12:00:00 2026'], ['8 Tue Nov 3 12:00:00 2026'], 0]);
   await scanOutside('/c', [], () => '', cwdOf, memo);
   assert.deepEqual([memo.seen.size, memo.failed.size], [0, 0]);
+});
+
+// ---- E-APPTALK.W1 (A24, A22): what claude says as it starts, and the Items line ----
+
+test('A24: the early keeper keeps error lines from the first window only, at most 5 of 300 code points, escapes and invisible characters dropped', async () => {
+  const { EarlyLines, keptLine, problemOf, EARLY_LINE_CAP, EARLY_LINES } = await import('../../src/main/router/early.ts');
+  let clock = 0;
+  const e = new EarlyLines(0, () => clock, 30_000);
+  e.feed('\u001b[31mError: not trusted\u001b[0m\r\nsecond\u200b line\n');
+  e.feed(Buffer.from('par'));
+  e.feed('tial');
+  assert.deepEqual(e.lines(), ['Error: not trusted', 'second line', 'partial'], 'a last line with no end counts');
+  e.feed('\n\n   \n');
+  assert.deepEqual(e.lines().length, 3, 'blank lines are not kept');
+  for (let i = 0; i < 10; i++) e.feed(`more ${i}\n`);
+  assert.equal(e.lines().length, EARLY_LINES);
+  assert.equal(e.early(), true);
+  clock = 30_000;
+  assert.equal(e.early(), false);
+  const late = new EarlyLines(0, () => 31_000, 30_000);
+  late.feed('too late\n');
+  assert.deepEqual(late.lines(), [], 'nothing kept after the window');
+  assert.equal(Array.from(keptLine('é'.repeat(400))).length, EARLY_LINE_CAP);
+  assert.equal(keptLine('a\tb\u0007c\u202ed'), 'a bcd');
+  assert.equal(problemOf([]), null);
+  assert.equal(problemOf(['one', 'two']), 'one two');
+  assert.equal(Array.from(problemOf(['x'.repeat(250), 'y'.repeat(250)]) ?? '').length, EARLY_LINE_CAP);
+});
+
+test('A24: exit.json read with and without early and said; Start\'s refusal and the stopped state name what claude said', async () => {
+  const { parseExit, exitedWhy } = await import('../../src/main/router/client.ts');
+  const { earlyProblem } = await import('../../src/main/router/app.ts');
+  const old = parseExit('{"code":3,"signal":null,"at":"2026-12-01T10:00:00Z"}');
+  assert.deepEqual(old, { code: 3, signal: null, at: '2026-12-01T10:00:00Z' }, 'an older host\'s file: no early, no said');
+  assert.equal(earlyProblem(old as NonNullable<typeof old>), null);
+  const said = parseExit('{"code":1,"signal":null,"at":"t","early":true,"said":["not trusted","run it once"]}');
+  assert.deepEqual(said, { code: 1, signal: null, at: 't', early: true, said: ['not trusted', 'run it once'] });
+  assert.equal(exitedWhy(said as NonNullable<typeof said>), 'the router exited at once (exit 1): claude said: not trusted');
+  assert.equal(earlyProblem(said as NonNullable<typeof said>), 'not trusted run it once');
+  assert.equal(earlyProblem({ code: 0, signal: null, at: 't', early: true, said: [] }), 'claude ended as it started and wrote nothing to its error output');
+  assert.equal(exitedWhy({ code: null, signal: 'SIGKILL', at: 't' }), 'the router exited at once (exit SIGKILL)');
+  assert.deepEqual(parseExit('{"code":1,"signal":null,"at":"t","early":"yes","said":[1]}'), { code: 1, signal: null, at: 't' }, 'ill-formed early and said are dropped');
+  for (const bad of ['', 'null', '{"code":1}', '[1]']) assert.equal(parseExit(bad), null, bad);
+});
+
+test('A24: the Router card shows what claude said and the trust hint, for an early stop and for a running claude', async () => {
+  const { routerCard, TRUST_HINT } = await import('../../src/shared/router.ts');
+  const stopped = routerCard({ state: 'stopped', at: '2026-12-01T10:00:00Z', code: 1, signal: null, outside: [], problem: 'not trusted.' }, false);
+  assert.equal(stopped.badge, 'Could not start');
+  assert.equal(stopped.tone, 'missing');
+  assert.deepEqual(stopped.buttons, ['start']);
+  assert.match(stopped.line, /^The router stopped as it started, at \d\d:\d\d \(exit 1\)\. claude said: not trusted\. /);
+  assert.ok(stopped.line.includes(TRUST_HINT));
+  const running = routerCard({ state: 'running', since: '2026-12-01T10:00:00Z', session: null, outside: [], problem: 'not trusted' }, false);
+  assert.deepEqual([running.badge, running.tone, running.buttons], ['Running, with a problem', 'missing', ['stop']]);
+  assert.match(running.line, /^Running since \d\d:\d\d, but claude said: not trusted\. If claude has not run/);
+  assert.equal(routerCard({ state: 'running', since: '2026-12-01T10:00:00Z', session: null, outside: [], problem: null }, false).badge, 'Running');
+  assert.equal(routerCard({ state: 'stopped', at: '2026-12-01T10:00:00Z', code: 0, signal: null, outside: [], problem: null }, false).badge, 'Stopped');
+});
+
+test('A22: the Items line for each state, never "not running" while a router outside the app is listed', async () => {
+  const { routerLine, clockOf } = await import('../../src/shared/router.ts');
+  const at = '2026-12-01T09:15:00Z';
+  const one = [{ pid: 4242, started: 'Tue Dec  1 09:15:00 2026' }];
+  const two = [...one, { pid: 4343, started: 'Tue Dec  1 09:20:00 2026' }];
+  const notRunning = 'The router is not running: start it on Projects.';
+  assert.equal(routerLine(null), null, 'nothing before the first status');
+  assert.equal(routerLine({ state: 'not-running', outside: [] }), notRunning);
+  assert.equal(routerLine({ state: 'stopped', at, code: 0, signal: null, outside: [] }), notRunning);
+  assert.equal(routerLine({ state: 'running', since: at, session: null, outside: [] }), `The router is running since ${clockOf(at)}.`);
+  assert.equal(routerLine({ state: 'running', since: at, session: null, outside: [], problem: 'not trusted.' }), `The router is running since ${clockOf(at)}, but claude said: not trusted. See the Router card on Projects.`);
+  assert.equal(routerLine({ state: 'lost', since: at, why: 'x', outside: [] }), 'The app cannot reach the router: Reconnect on Projects.');
+  assert.equal(routerLine({ state: 'stopped', at, code: 1, signal: null, outside: [], problem: 'not trusted' }), 'The router stopped as it started. claude said: not trusted. See the Router card on Projects.');
+  const outside = `Your router runs outside the app (pid 4242, since ${clockOf('Tue Dec  1 09:15:00 2026')}). The app cannot reach it yet: an answer shows the line to type in its terminal.`;
+  assert.equal(routerLine({ state: 'not-running', outside: one }), outside);
+  assert.equal(routerLine({ state: 'stopped', at, code: 0, signal: null, outside: one, problem: 'x' }), outside, 'a running outside router comes before an old stop');
+  assert.match(routerLine({ state: 'not-running', outside: two }) ?? '', /\(pid 4242, since .+, and 1 more\)/);
+  for (const outsideList of [[], one, two]) {
+    for (const info of [{ state: 'not-running' as const, outside: outsideList }, { state: 'stopped' as const, at, code: 0, signal: null, outside: outsideList }]) {
+      const line = routerLine(info) ?? '';
+      assert.equal(line === notRunning, outsideList.length === 0, `${JSON.stringify(info)}: ${line}`);
+    }
+  }
+});
+
+test('A23: an answer\'s state in words - sending, sent at a time, not sent with no router, to a router outside the app, and any other refusal', async () => {
+  const { deliveryText, clockOf, NOT_SENT_NO_ROUTER } = await import('../../src/shared/router.ts');
+  const { outsideWhy } = await import('../../src/main/router/app.ts');
+  const { NO_ROUTER } = await import('../../src/shared/live.ts');
+  const args = { item: 'plan', action: 'answer', choice: 'Approve' };
+  const at = '2026-12-01T14:02:00Z';
+  assert.equal(deliveryText({ state: 'sending', answer: 'Approve', args }, NO_ROUTER), 'Sending: Approve…');
+  assert.equal(deliveryText({ state: 'sent', at, answer: 'Approve', args }, NO_ROUTER), `Sent at ${clockOf(at)}: Approve.`);
+  assert.equal(deliveryText({ state: 'sent', at, answer: 'Change it!', args }, NO_ROUTER), `Sent at ${clockOf(at)}: Change it!`, 'one end mark');
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'Approve', args, why: NO_ROUTER, line: null }, NO_ROUTER), NOT_SENT_NO_ROUTER);
+  assert.equal(NOT_SENT_NO_ROUTER, 'Not sent: the router is not running. Start it on Projects, then answer again.');
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'Approve', args, why: outsideWhy(4242), line: 'Owner (app): plan answer: Approve' }, NO_ROUTER), 'Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:');
+  assert.equal(outsideWhy(4242, 3), 'your router runs outside the app (pid 4242, and 2 more)');
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'x', args, why: 'that is not one of its choices', line: null }, NO_ROUTER), 'Not sent: that is not one of its choices.');
 });

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { routerArgs, routerFiles, routerFolder, APP_PROMPT } from '../../src/main/router/args.ts';
 import { answerRouter, request, routerStatus, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
 import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
+import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { tempDir, mk, realGit } from '../support/fs.ts';
 import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, routerState, START_LINE } from '../support/router.ts';
@@ -43,7 +44,7 @@ interface World {
   opts: (more?: Partial<StartOptions>) => StartOptions;
 }
 
-function world(t: { after: (fn: () => void) => void }, mode?: string): World {
+function world(t: { after: (fn: () => void) => void }, mode?: string, more: Record<string, string> = {}): World {
   const checkout = routerProject(t, 'router-run');
   const root = path.dirname(checkout);
   const appDir = mk(path.join(root, 'app'));
@@ -54,7 +55,7 @@ function world(t: { after: (fn: () => void) => void }, mode?: string): World {
   routerApp(checkout, 'start', 'router-test');
   const env: Record<string, string> = {
     PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
-    HOME: root, LANG: 'C', FAKE_CLAUDE_RECORD: record, ...(mode !== undefined ? { FAKE_CLAUDE_MODE: mode } : {}),
+    HOME: root, LANG: 'C', FAKE_CLAUDE_RECORD: record, ...(mode !== undefined ? { FAKE_CLAUDE_MODE: mode } : {}), ...more,
   };
   t.after(() => {
     // Never leave a host or a fake behind.
@@ -338,4 +339,60 @@ test('an outside router is found by ps and lsof and stopped only through the con
   assert.deepEqual(await stopOutside(f.pid, f.started, async () => true, 300, outsideStart), { ok: true });
   assert.deepEqual(await findOutside(w.checkout, [run.claudePid], ps), []);
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+// E-APPTALK.W1 (A24): what claude writes to its error output as it starts reaches the Router card's state.
+const UNTRUSTED = 'Error: this folder is not trusted. Run claude here once and accept.';
+
+test('A24: a claude that writes to its error output and exits at once reads as stopped with that line as its problem', async (t) => {
+  const w = world(t, 'die', { FAKE_CLAUDE_STDERR: `\u001b[31m${UNTRUSTED}\u001b[0m` });
+  const r = await startRouter(w.opts());
+  // The host is ready before or after claude ends (a race of the two processes): Start's refusal names the
+  // line when claude ended first; either way the exit file and the status say it.
+  if (!r.ok) assert.equal(r.why, `the router exited at once (exit 1): claude said: ${UNTRUSTED}`);
+  await until('the exit file', () => readExit(w.folder) !== null);
+  const exit = readExit(w.folder);
+  assert.deepEqual([exit?.code, exit?.early, exit?.said], [1, true, [UNTRUSTED]]);
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
+  const info = await app.status(w.checkout);
+  assert.equal(info.state, 'stopped');
+  assert.equal(info.state === 'stopped' ? info.problem : null, UNTRUSTED);
+});
+
+test('A24: a claude that writes to its error output and runs on silent reads as running with that problem, cleared by its first output line', async (t) => {
+  const w = world(t, 'mute', { FAKE_CLAUDE_STDERR: UNTRUSTED });
+  assert.equal((await startRouter(w.opts({ probe: true }))).ok, true);
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
+  let info = await app.status(w.checkout);
+  await until('the problem in the status', async () => (info = await app.status(w.checkout)).state === 'running' && info.problem === UNTRUSTED);
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  assert.equal((await request(run.endpoint, { op: 'say', text: 'SPEAK' })).op, 'status');
+  await until('the problem cleared', async () => (info = await app.status(w.checkout)).state === 'running' && info.problem === null);
+  // A Stop is no early end: the exit file says not early, so the card never shows "Could not start" for it.
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+  await until('the exit file', () => readExit(w.folder) !== null);
+  assert.equal(readExit(w.folder)?.early, undefined);
+  info = await app.status(w.checkout);
+  assert.deepEqual([info.state, info.state === 'stopped' ? info.problem : 'x'], ['stopped', null]);
+});
+
+test('A23: with no app router and a router started outside the app, an answer is refused naming its pid with the exact line the host would write; a bad answer has no line', async (t) => {
+  const w = world(t);
+  routerAppPut(w.checkout, 'probe-1');
+  const outside = spawn(w.claude, [], { cwd: w.checkout, env: { PATH: '/usr/bin:/bin', FAKE_CLAUDE_MODE: 'stubborn' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => outside.kill('SIGKILL'));
+  await until('the outside fake', () => startOf(outside.pid as number) !== null);
+  // ps as it would list the fake (ps is refused here); its folder is read by the real lsof.
+  const ps = (): string => (pidAlive(outside.pid as number) ? `${outside.pid as number} Tue Dec  1 09:15:00 2026 claude --no-warnings /x/fake-claude.ts` : '');
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps });
+  await until('the outside router listed', async () => (await app.status(w.checkout)).outside.length === 1);
+  const why = `your router runs outside the app (pid ${outside.pid as number})`;
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why, line: 'Owner (app): probe-1 answer: yes' });
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'text', value: 'go on with W2' }), { done: false, why, line: 'Owner (app): probe-1 answer: go on with W2' });
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'maybe' }), { done: false, why: 'the choice is not one of the item\'s choices' });
+  assert.deepEqual(await app.answer(w.checkout, { item: 'gone', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why: 'no answer action answer on item gone' });
+  outside.kill('SIGKILL');
+  await until('the outside fake gone', () => !pidAlive(outside.pid as number));
+  assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why: 'The router is not running: start it to answer.' }, 'with none outside: W2\'s words, no line');
 });

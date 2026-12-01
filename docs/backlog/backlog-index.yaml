@@ -37,8 +37,9 @@ files:
       by E-APPLIVE, and from its close: the live run (A17), what its ruling deferred (A18), its rule-bearing nits (A19). From the owner's use of the app on 2026-12-01 and his test of
       the E-APPLIVE build: an answer to an outside router (A20), the counts (A21), the Items line (A22), an answer's
       feedback (A23), an untrusted folder (A24), the first item's wait (A25), a command's end (A26), the scan nits (A27);
-      his ask to write to the router at any time (A28). All taken by E-APPTALK.
-    next-free: A29
+      his ask to write to the router at any time (A28). All taken by E-APPTALK. From E-APPTALK.W1's review: a
+      choice holding the owner's prefix (A29, taken by E-APPTALK.W2).
+    next-free: A30
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -59,7 +60,7 @@ order:
   - rank: 1
     epic: E-APPTALK · talk to the router from the app
     status: "planned 2026-12-01 (the owner's ask): fix what his first day with the app's items found, and write to the router at any time, from the app's router and one started outside it"
-    rows: "local-app A20 - A28 added and taken, A16 taken; e-router-v2 R75 taken"
+    rows: "local-app A20 - A28 added and taken, A16 taken, A29 added (W1's review) and taken by W2; e-router-v2 R75 taken"
   - rank: none
     epic: E-WEXCEPT · sandbox exceptions for workers
     status: "closed 2026-11-30: four parts W1 - W4; a committed exception list (empty at the close), granted by worktree kind and run by scripts/router-except.sh in Keel's box (DEC-88); app-e2e removed by the owner's ruling (option B) after four probe runs did not pass it in the box"

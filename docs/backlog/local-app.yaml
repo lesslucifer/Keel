@@ -413,6 +413,20 @@ open:
     source: "The owner's ask, 2026-12-01: \"the feature allow user to communicate to the router at anytime in the app\"."
     taken-by: "E-APPTALK.W2 (the app's router), E-APPTALK.W3 (a router outside the app)"
 
+  - id: A29
+    title: "A router-written choice can carry the owner's prefix inside the line the owner copies"
+    status: "open: the E-APPTALK.W1 review round 1's doc read, low (trust)"
+    problem: >-
+      An answer action's choice is router-written (1-24 characters by item/v1). A choice such as "Owner (app): go"
+      is accepted, so the line Copy puts on the clipboard for a router outside the app reads "Owner (app): plan
+      answer: Owner (app): go": still one line, and only its start is the owner's prefix, but a second prefix inside
+      it is a confusion a reader of the router's terminal should never meet.
+    proposal: >-
+      item/v1 refuses a choice holding "Owner (app):", in scripts/router-app.sh (rule-bearing, the owner's commit) and
+      in the app's reader (shared/live.ts) together, so the drift test keeps them equal; a named test each side.
+    source: "E-APPTALK.W1 review round 1, the router's independent read (tip 845e22f0)."
+    taken-by: "E-APPTALK.W2 (it edits scripts/router-app.sh and its rule commit)"
+
   - id: L2
     title: "Alerts when you are away"
     status: later

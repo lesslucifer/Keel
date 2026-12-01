@@ -72,6 +72,8 @@ export interface Parts {
   link(link: string): Promise<Change>;
   /** E-APPLIVE.W2: the app's router for a project's main checkout (router/app.ts RouterApp). */
   router: RouterParts;
+  /** E-APPTALK.W1, A25: arm the watcher's folders again (watch.ts rearm), called while a router runs. */
+  rearm?: () => void;
   /**
    * E-APPLIVE.W3: a press on a router item's action (live/act.ts act): read from the store and git at the press.
    * `inOpens` runs a doc or diff open in the Opens' queue (the epic review, I1): it copies and writes under the
@@ -80,6 +82,8 @@ export interface Parts {
   liveAct(args: { item: string; action: string; choice?: string; text?: string }, inOpens: InOpens): Promise<Change>;
   /** W3: a press on a router item's link (live/act.ts openLink), its open in the Opens' queue (I1). */
   liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
+  /** E-APPTALK.W1, A23: an answer's line on the clipboard (live/act.ts copyAnswer), checked as live.act checks it. */
+  liveCopy(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
 }
 
 /** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
@@ -340,13 +344,24 @@ export function makeHandlers(parts: Parts): Handlers {
         return parts.liveAct(a, opens);
       }),
     'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string }, opens)),
+    // E-APPTALK.W1, A23: the line for a router started outside the app, built here and put on the clipboard; no dialog.
+    'live.copy': (args) => {
+      const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
+      if (args.choice !== undefined) a.choice = args.choice;
+      if (args.text !== undefined) a.text = args.text;
+      return parts.liveCopy(a);
+    },
 
     // E-APPLIVE.W2, the app's router: not queued for a status (a read of the run file, a ps and an ask of
     // the host); each change in the dialogs' queue, so a confirm is one at a time and two starts never race.
     'router.status': async (args): Promise<RouterInfo> => {
       const c = await checkoutOf(args.project as string);
       if (typeof c !== 'string') return { state: 'not-running', outside: [] };
-      return parts.router.status(c);
+      const info = await parts.router.status(c);
+      // A25: a router runs (the app's, or one outside it): its .router/app may have just been made, so the watcher
+      // arms it now, at the 10 s poll, not at its next minute's read.
+      if (info.state === 'running' || info.outside.length > 0) parts.rearm?.();
+      return info;
     },
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),

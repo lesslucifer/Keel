@@ -51,8 +51,11 @@ export function lsofCwdWith(runLsof: LsofRun): CwdOf {
   };
 }
 
-/** lsof's arguments for a pid's cwd; -b: no kernel call that can block, so a hung mount does not hang it (round 3). */
-export const lsofArgs = (pid: number): string[] => ['-b', '-a', '-p', String(pid), '-d', 'cwd', '-Fn'];
+/**
+ * lsof's arguments for a pid's cwd; -b: no kernel call that can block, so a hung mount does not hang it (round 3);
+ * -w: no warnings (with -b lsof warns of each call it skips), so its output is the answer alone (A27).
+ */
+export const lsofArgs = (pid: number): string[] => ['-w', '-b', '-a', '-p', String(pid), '-d', 'cwd', '-Fn'];
 
 export const lsofCwd: CwdOf = lsofCwdWith((pid) => run('/usr/sbin/lsof', lsofArgs(pid), { encoding: 'utf8', env: C_ENV, timeout: 10_000 }));
 
@@ -145,7 +148,7 @@ async function waitAtMost(p: Promise<void>, ms: number): Promise<void> {
  * `waitMs` for a folder, the read running on (round 3: a slow lsof never holds a status read). Entries for
  * processes gone are dropped. ps's failure rejects.
  */
-export async function scanOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, memo: ScanMemo = scanMemo(), times: ScanTimes = {}): Promise<Scan> {
+export async function scanOutside(checkout: string, exclude: readonly number[], ps: PsList = psList, cwdOf: CwdOf = lsofCwd, memo: ScanMemo = scanMemo(), times: ScanTimes = {}, fresh = false): Promise<Scan> {
   const now = times.now ?? Date.now;
   const rows = parsePs(await ps()).filter((r) => isRouterCommand(r.command) && !exclude.includes(r.pid) && r.pid !== process.pid);
   const key = (r: Outside): string => `${r.pid} ${r.started}`;
@@ -153,6 +156,9 @@ export async function scanOutside(checkout: string, exclude: readonly number[], 
     let p = memo.running.get(k);
     if (p === undefined) {
       p = (async () => {
+        // Recorded in memo.running before cwdOf runs: a cwdOf that throws synchronously is a failed read with its
+        // backoff, never a running entry left behind (A27).
+        await Promise.resolve();
         try {
           memo.seen.set(k, await cwdOf(pid));
           memo.failed.delete(k);
@@ -166,10 +172,15 @@ export async function scanOutside(checkout: string, exclude: readonly number[], 
     }
     return p;
   };
+  const inBackoff = (k: string): boolean => (memo.failed.get(k)?.until ?? 0) > now();
+  // A fresh scan (Start, Stop the outside router) reads every folder again, into the shared memo: what the poll
+  // knows stays meanwhile (A27, no seen.clear); a read still running, or in its backoff, is not started again.
+  const answered = new Set<string>();
   await Promise.all(rows.map(async (r) => {
     const k = key(r);
-    if (memo.seen.has(k) || (memo.failed.get(k)?.until ?? 0) > now()) return;
+    if ((!fresh && memo.seen.has(k)) || inBackoff(k)) return;
     await waitAtMost(read(k, r.pid), times.waitMs ?? READ_WAIT_MS);
+    if (!memo.running.has(k) && !inBackoff(k)) answered.add(k);
   }));
   const live = new Set(rows.map(key));
   for (const m of [memo.seen, memo.failed]) for (const k of [...m.keys()]) if (!live.has(k)) m.delete(k);
@@ -177,7 +188,8 @@ export async function scanOutside(checkout: string, exclude: readonly number[], 
   for (const r of rows) {
     const k = key(r);
     const cwd = memo.seen.get(k);
-    if (memo.seen.has(k)) {
+    // A fresh scan shows only what it read now: an older answer for a process whose read did not end is unread.
+    if (memo.seen.has(k) && (!fresh || answered.has(k))) {
       if (cwd !== null && cwd !== undefined && within(cwd, checkout)) scan.found.push(r);
     } else scan.unread.push({ pid: r.pid, why: memo.failed.get(k)?.why ?? `lsof has not answered for pid ${r.pid} yet` });
   }

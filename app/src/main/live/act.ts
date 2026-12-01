@@ -18,6 +18,7 @@ import path from 'node:path';
 import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
 import { answerWhy, linkTarget, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
 import { RESULT_TITLE, shQuote } from '../../shared/items.ts';
+import { answerContent } from '../router/answer.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { effectiveLevel } from './floor.ts';
 import { ProjectRunner, type RunOptions } from '../commands.ts';
@@ -82,6 +83,8 @@ export interface ActParts {
   review(r: Review): Promise<boolean>;
   /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
   answer: AnswerFn;
+  /** E-APPTALK.W1, A23: put a text on the clipboard (Electron's, in index.ts); absent where none is wired. */
+  copy?: (text: string) => void | Promise<void>;
   /** A link's target opened: a doc at its tip, a branch's diff, a web address after its dialog. */
   open(target: LiveLinkTarget, view: View): Promise<Change>;
   /** The unpackaged run's trace. */
@@ -181,6 +184,25 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       return parts.terminal(main, `claude attach ${shQuote(session)}`);
     }
   }
+}
+
+/**
+ * E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app (live.copy). The item
+ * and its answer action are read from the store now and the answer checked as a press checks it (answerWhy); the
+ * line is built here, "Owner (app): <item> <action>: <answer>", the one the host would write; the window never
+ * names the text.
+ */
+export async function copyAnswer(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined }): Promise<Change> {
+  const item = liveItem(parts.view().live, args.item);
+  if (item === null) return notDone(NOT_LISTED);
+  const a = item.actions.find((x) => x.id === args.action);
+  if (a === undefined || a.level !== 'predefined' || a.kind !== 'answer') return notDone(`no answer action ${args.action} on ${item.id} now`);
+  const why = answerWhy(a, args);
+  if (why !== null) return notDone(why);
+  if (parts.copy === undefined) return notDone('the clipboard is not available');
+  const answer = args.choice !== undefined ? args.choice : (args.text as string);
+  await parts.copy(answerContent(item.id, a.id, answer));
+  return { done: true };
 }
 
 /** A press on `action` of `item` (live.act): checked against the store and git now, then run by its level. */

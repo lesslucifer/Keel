@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import type { Answer, Change, View } from '../../src/shared/contract.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
-import { alertText, answerText, changeText, sinceText, useAction, useAppState, useWaiting } from '../../src/window/hooks.ts';
+import { alertText, answerText, changeText, deliveryKey, deliveryOf, sinceText, useAction, useAppState, useWaiting } from '../../src/window/hooks.ts';
 import { deferred, makeStub, ok, sampleState, type Stub } from '../support/stub-bridge.ts';
 
 const within = (stub: Stub) => ({ wrapper: ({ children }: { children: ReactNode }) => <BridgeProvider bridge={stub.bridge}>{children}</BridgeProvider> });
@@ -162,4 +162,36 @@ test('useWaiting: one waiting.get on mount, one more per waiting.changed; a fail
   await waitFor(() => expect(result.current.error).toBe('The request failed: gone.'));
   expect(result.current.view).toEqual(view);
   expect(stub.names()).toEqual(['waiting.get', 'waiting.get']);
+});
+
+test('E-APPTALK.W1, A23: deliveryOf turns an answer\'s outcome into its mark: sent with its time, not sent with why and any line, a refusal or failure in words', () => {
+  const args = { item: 'plan', action: 'answer', choice: 'Approve' };
+  const at = '2026-12-01T14:02:00Z';
+  expect(deliveryOf(ok({ done: true }), args, 'Approve', at)).toEqual({ state: 'sent', at, answer: 'Approve', args });
+  expect(deliveryOf(ok({ done: false, why: 'no' }), args, 'Approve', at)).toEqual({ state: 'not-sent', answer: 'Approve', args, why: 'no', line: null });
+  expect(deliveryOf(ok({ done: false, why: 'outside', line: 'Owner (app): plan answer: Approve' }), args, 'Approve', at)).toMatchObject({ state: 'not-sent', line: 'Owner (app): plan answer: Approve' });
+  expect(deliveryOf(ok({ done: false, why: 'outside', line: '' }), args, 'Approve', at)).toMatchObject({ line: null });
+  expect(deliveryOf({ ok: false, refused: 'bad-slot:choice' }, args, 'Approve', at)).toMatchObject({ state: 'not-sent', why: 'Keel refused the request (bad-slot:choice)' });
+  expect(deliveryOf({ ok: false, failed: 'closed' }, args, 'Approve', at)).toMatchObject({ state: 'not-sent', why: 'The request failed: closed' });
+  expect(deliveryKey('p0a1b2c3d', 'plan')).toBe('p0a1b2c3d plan');
+});
+
+test('E-APPTALK.W1, A23: useAction with an answer keeps a mark per project and item, sending then its outcome, and leaves the note empty', async () => {
+  const gate = deferred<Answer>();
+  const stub = makeStub({ 'live.act': () => gate.promise });
+  const wrapper = ({ children }: { children: ReactNode }) => <BridgeProvider bridge={stub.bridge}>{children}</BridgeProvider>;
+  const { result } = renderHook(() => useAction(), { wrapper });
+  const args = { item: 'plan', action: 'answer', choice: 'Approve' };
+  let done: Promise<Answer | null> = Promise.resolve(null);
+  act(() => {
+    done = result.current.run({ name: 'live.act', args }, { answer: { project: 'p0a1b2c3d', args, words: 'Approve' } });
+  });
+  await waitFor(() => expect(result.current.marks.get('p0a1b2c3d plan')?.state).toBe('sending'));
+  expect(result.current.note).toBe('');
+  expect(await act(async () => (await result.current.run({ name: 'live.act', args })))).toBeNull();
+  gate.resolve(ok({ done: true }));
+  expect(await act(async () => done)).toEqual(ok({ done: true }));
+  expect(result.current.marks.get('p0a1b2c3d plan')?.state).toBe('sent');
+  expect(result.current.marks.get('p11111111 plan')).toBeUndefined();
+  expect(result.current.note).toBe('');
 });

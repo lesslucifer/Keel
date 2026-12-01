@@ -169,18 +169,26 @@ areas:
           is (claude, -n, --resume, --agent router), so no subcommand (the claude attach the app's attach action
           types, claude stop, rm, daemon, or one a later release adds), nor another agent such as --agent worker.
           The status poll skips that scan while the app's own router lives, and otherwise reads each claude's folder
-          once, by lsof -b (no blocking on a mount), waiting at most 2 s for it: a read lsof gave no answer for (its
-          timeout, EAGAIN) is tried again after 30 s, the poll showing what it knows meanwhile, and Start is refused
-          while ps or lsof gives no answer. An answer in flight is never cut
+          once per process, by lsof -w -b (no blocking on a mount, no warnings), waiting at most 2 s for it: a read
+          lsof gave no answer for (its timeout, EAGAIN, a throw) is tried again once its 30 s backoff ends, the poll
+          showing what it knows meanwhile; Start and Stop the outside router read every folder afresh, keeping what
+          the poll knows, and Start is refused while ps or lsof gives no answer (E-APPTALK.W1, A27). An answer in flight is never cut
           off by the app's next status call. Stop asks first, closes claude's input, sends TERM after 10 s and KILL
           5 s later. An answer from the app reaches the router as one stream-json user line the host builds from
-          checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. The owner's
+          checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. Of two starts
+          over one dead start lock exactly one takes it (A16). A claude that writes to its error output as it starts
+          (an untrusted folder) shows what it said on the Router card, never Running alone: "Could not start" when it
+          ended by itself in its first 30 s, "Running, with a problem" while it runs and has written no output line,
+          each with the trust hint; Start's refusal names the line (E-APPTALK.W1, A24). While a router runs, the
+          status poll arms the watch on .router/app, so a first start's items show within 10 s (A25). The owner's
           probe (2026-11-30, real claude) showed the host, the write grant, a background command's completion waking
           the router, peer delivery, the guard, the outside router's find and stop, and Stop. Tests:
           app/test/integration/router-run.serial.ts, router-probe.serial.ts, handlers.test.ts, bridge.test.ts;
-          app/test/unit/router-host.test.ts; the window's projects.test.tsx (Vitest).
+          app/test/unit/router-host.test.ts, watch.test.ts, watch-view.test.ts (A25); the window's projects.test.tsx
+          and items.test.tsx (Vitest).
         failure: >-
-          A second router started in one checkout; a router that ends when Keel quits; a stale run file read as
+          A second router started in one checkout; a router that cannot start shown as Running; two starts both
+          holding the start lock; a router that ends when Keel quits; a stale run file read as
           running; an answer queued while no router runs, or reaching claude as anything but one checked line; an
           answer claude got reported failed; the owner's claude attach, or the launcher's claude stop or rm, taken
           for a router; a router outside the app hidden for its life by one failed lsof; the Router card frozen by a
@@ -193,8 +201,12 @@ areas:
           The router publishes an item (scripts/router-app.sh item put, E-APPLIVE.W1: item/v1 on docs/app-contract.html)
           into the listed project's store, or takes one down, or a router start marks the store as catching up.
         expected: >-
-          Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the app's
-          router above the list (running since a time, or "The router is not running: start it on Projects."): one card per top item with its items indented inside, anything waiting on
+          Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the
+          router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
+          its pid, "the app cannot reach it yet: an answer shows the line to type in its terminal", never "not
+          running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
+          said; else "The router is not running: start it on Projects.". Projects' list field then counts the router's
+          items that wait on the owner, as the top bar does, and opens Items (A21). One card per top item with its items indented inside, anything waiting on
           you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
           against item/v1 before it draws (the script's caps, kinds, tones and character rules): a broken one is one
           red line, "An item could not be read: <id>: <why>", its children still drawn under it. Each place shows as
@@ -212,7 +224,11 @@ areas:
           worker's session typed, without Return, in the main checkout); an answer, one of the item's choices or a typed
           text of 1-1,000 visible characters by the item rule (a leading - taken: it is never an argument),
           goes to the app's router (UC-APP-7) as one line, and is refused while no router runs ("The router is
-          not running: start it to answer."), the item still waiting. Normal: one press, the folder checked against git
+          not running: start it to answer."), the item still waiting. Each answer shows its state under its item until
+          the app quits (A23): Sending, Sent at a time, or Not sent with why and what to do; refused for a router
+          started outside the app, it names that router's pid and shows the exact line to type in its terminal,
+          built by the host's own checks over the store, with Copy, which has the main part check the answer again and
+          put that line on the clipboard (live.copy). Normal: one press, the folder checked against git
           worktree list now, then the app's terminal opens there with the line typed, without Return; the owner reads it
           and presses Return to run it (owner ruling 2026-11-30, option A). Needs review: a macOS dialog first, the
           line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, as a normal
@@ -224,4 +240,5 @@ areas:
           A field that makes the app act alone; a half-drawn item; a predefined action that runs at a tip git no
           longer shows; a normal command run in a folder git worktree list does not name; a needs-review command run
           before Run; the floor lowering a level; an answer reaching the router while none runs, or one off the item's
-          choices; a command running while the store catches up.
+          choices; an answer with no state shown, or a line to type that the host would not have written; Projects and
+          Items counting differently; a command running while the store catches up.

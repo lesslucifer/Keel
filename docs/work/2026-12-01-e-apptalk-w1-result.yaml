@@ -1,0 +1,72 @@
+artifact: wu-result
+status: ready
+id: E-APPTALK.W1
+epic: E-APPTALK
+title: "E-APPTALK.W1 result: the app tells the truth about the router"
+date: "2026-12-01"
+page: 2026-12-01-e-apptalk-w1-result.html
+outcome: >-
+  Delivered against the requirement, with the deviations below. The Items line names a router started outside the
+  app with its pid and never says "not running" while one runs (A22); Projects counts the router's items while Items
+  leads (A21); every answer shows Sending, Sent at a time, or Not sent with why and what to do, and for an outside
+  router the exact "Owner (app): <item> <action>: <answer>" line with Copy (A23); a claude that writes to its error
+  output as it starts shows that on the Router card and the Items line, "Could not start" or "Running, with a
+  problem", never Running alone (A24); the status poll arms .router/app, so a first start's item is drawn without the
+  minute's read (A25); the outside scan's three nits and its words are fixed (A27); of two starts over one dead lock
+  exactly one holds it (A16); cargo test prints no stray jq line (R75). Proven at the boundary by the integration
+  tests below; nothing was run with the real claude or the packaged app (the owner's probe and e2e).
+deviations:
+  - "The delivery marks live in useAction (ActionView.marks, keyed by project and item), not a separate hook beside it: the same app-level lifetime, one fewer prop to thread; an answer press clears the page-foot note so nothing is said twice."
+  - "A fresh outside scan (Start, Stop the outside router) reads every folder again into the shared memo instead of its own memo: the poll keeps what it knows (no clear, the nit), the backoff of a read with no answer is shared (round 3's rule: no lsof again during the backoff, Start included), and a process whose fresh read did not finish shows as unread, never by its older answer (round 2, C4)."
+  - "Start's 'exited at once' refusal holding claude's line is proven by a unit test (exitedWhy); the integration test accepts either order of the race between the host's ready and claude's exit, and asserts the exit file and the stopped status say the line in both."
+  - "Copy's clipboard is tested through an injected copy part (items-act.test.ts) and the handlers harness (handlers.test.ts), not in router-run.serial.ts as the plan said: the copy runs in the main part's act path, not the host; the outside refusal and its line are tested in router-run.serial.ts with the real host and the real lsof."
+  - "Added beyond the plan: a Stop within the first 30 s is not an early end (exit.json early is false when Stop was asked), so the card never says Could not start for it; the bridge's wire-contract lock test holds live.copy and its slots; two Playwright specs' refusal words follow A23 (app/e2e/items.e2e.spec.ts step 4, app/e2e/applive.e2e.spec.ts), edited and not run."
+  - "The owner's probe of claude in a new folder has not come back: the hint's words are the plan's, and its named regression test waits for the record (follow-ups)."
+  - "R75's cause was the test itself (its last case fed 'not json' with stderr not piped): only tests/suite/router/file_guard.rs changed; scripts/router-file-guard.sh is untouched, so the only rule-bearing file is docs/app-contract.html."
+evidence:
+  commits:
+    - "4e74a76f fix: the outside scan's nits (A27), the start lock (A16), no stray jq line (R75)"
+    - "e000e288 feat: a router that cannot start says why (A24); Items names a router outside the app (A22)"
+    - "e351fa35 feat: each answer's state, the outside line and Copy (A23); Projects counts as Items (A21)"
+    - "b9631abf feat: the status poll arms the router's folder (A25)"
+    - "b6b84cd6 docs: UC-APP-7 and UC-APP-8"
+    - "7ae4c86a test: the wire contract lock holds live.copy"
+  staged-for-the-owner: "docs/app-contract.html (rule-bearing): the Items line, the answer row's outside refusal and live.copy, exit.json's early and said, the status reply's problem, the start lock, the scan's true words, a claude that cannot start. The owner commits it with keel mr commit; the notes go on that tip."
+  tests-added:
+    unit:
+      - "app/test/unit/router-host.test.ts: A16 two takers over one dead holder at each step; A27 a synchronous CwdOf throw, a fresh scan into the shared memo, lsof -w; A24 the early keeper, parseExit and exitedWhy, earlyProblem, the card's problem states; A22 routerLine for every state with 0, 1 and 2 outside routers; A23 deliveryText and outsideWhy"
+      - "app/test/unit/watch.test.ts: A25 rearm"
+      - "app/test-window/unit/hooks.test.tsx: A23 deliveryOf, useAction's marks"
+    integration:
+      - "app/test/integration/router-run.serial.ts: A24 a fake claude that writes to stderr and exits (stopped with that problem), one that runs silent (running with it, cleared by its first output line; a Stop is not early); A23 a fake outside router found by the real lsof: the answer refused naming its pid with the exact line, a bad answer with none, no outside router: W2's words"
+      - "app/test/integration/items-act.test.ts: A23 copyAnswer puts the exact line on an injected clipboard after the answer's checks; refusals copy nothing"
+      - "app/test/integration/handlers.test.ts: A23 live.copy through the dispatcher and its slots; A25 router.status rearms only while a router runs"
+      - "app/test/integration/watch-view.test.ts: A25 a checkout with no .router/app, the router's first line drawn by one rearm, no minute's read"
+      - "app/test/integration/bridge.test.ts: the wire contract lock with live.copy"
+      - "app/test-window/integration/items.test.tsx: A22 the outside line, the lost line, the early stop; A23 Sending then Sent, the outside refusal with its line and Copy, any other refusal"
+      - "app/test-window/integration/projects.test.tsx: A21 the count from live.waiting; A24 the card's problem words"
+      - "tests/suite/router/file_guard.rs: R75 stderr captured and asserted"
+  review-round-1-fix: >-
+    The review (cr FAIL on 845e22f0, one important): a rearm's arm ran outside the read's serialization, so one whose
+    targets answered late could close a folder a newer read had armed. Fixed at the root: the watcher's arms run one
+    at a time (app/src/main/watcher/watch.ts arm), each reading the targets when its turn comes; a unit test in
+    app/test/unit/watch.test.ts failed without the fix and passes with it. The router's doc read: the contract page
+    gains A25, ", and N more", the start lock's residual, the "wrote nothing" words, the running-with-a-problem line,
+    Outside before Could not start, the marks' lifetime, A21 and live.copy (staged for the owner); the choice that can
+    hold the owner's prefix is backlog A29.
+  checks: "keel check green (rust 627 passed, no 'jq:' line in its output; app 624 and 17 passed); pnpm --dir app typecheck, lint, test:window (261 passed) green; keel verify-doc green."
+  not-run: "The app's Playwright e2e (the owner's command, option B); the owner's probe with the real claude; the packaged app."
+distillation: >-
+  docs/use-cases/app.yaml UC-APP-7 and UC-APP-8 (committed, b6b84cd6); docs/app-contract.html (staged for the
+  owner). docs/local-app.html and the backlog rows' closing go at the epic close, by the epic's distillation plan.
+follow-ups:
+  - "The owner's probe record of claude in a new folder: a named regression test (a fake claude printing his exact words) and the hint's words; taken by E-APPTALK.W1 if it comes before W1 merges, else by E-APPTALK.W2."
+  - "Run the app's e2e, including the two specs whose refusal words changed (items.e2e.spec.ts, applive.e2e.spec.ts): the owner, at the epic's end (E-APPTALK e2e-plan)."
+  - "docs/local-app.html's Router card list gains the problem states: the E-APPTALK epic close (distillation plan)."
+  - "Close backlog rows A16, A21, A22, A23, A24, A25, A27 and R75: the E-APPTALK epic close (distillation plan)."
+  - "A router-written choice holding the owner's prefix (backlog A29): E-APPTALK.W2, which edits scripts/router-app.sh and has a rule commit."
+details:
+  plan: "docs/work/2026-12-01-e-apptalk-w1-plan.yaml, approved by the owner at afba84a9 with its recommended answers"
+  e2e-command: "cd app && pnpm e2e (the owner's, in his own box; builds the bundles, then playwright test)"
+  owner-commit: "keel mr commit -m \"docs(E-APPTALK.W1): the contract page says what the app shows of the router\" --as vuluu"
+  no-independent-review: "Nothing here has had an independent review yet: the code review runs after the owner's rule commit, on the final tip (keel preflight, then keel-code-review)."

@@ -3,26 +3,14 @@
 // in the order the main part drew them (shared/live.ts buildLive: anything waiting on you first). A broken
 // item is one red line, its children still under it. A click on an item's alert scrolls to that item.
 import { useEffect, useRef } from 'react';
-import type { LiveRow as Row, RouterInfo, View } from '../../shared/contract.ts';
+import type { LiveRow as Row, View } from '../../shared/contract.ts';
 import { useRouter, useRuns, type ActionView } from '../hooks.ts';
 import { Button } from '../ui/Button.tsx';
 import { LiveRow } from '../ui/LiveRow.tsx';
+import { clockOf, routerLine } from '../../shared/router.ts';
 
-/** A time in the banner: the hour and minute, local. */
-export function clockOf(iso: string): string {
-  const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? iso : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-}
-
-/**
- * The app's router above the list (the W3 plan's beside-w2.at-the-join 2): running since a time, or not
- * running with where to start it; nothing until the first status answers.
- */
-export function routerLine(info: RouterInfo | null): string | null {
-  if (info === null) return null;
-  if (info.state === 'running') return `The router is running since ${clockOf(info.since)}.`;
-  return 'The router is not running: start it on Projects.';
-}
+/** The banner's time and the router's line come from shared/router.ts (E-APPTALK.W1, A22). */
+export { clockOf, routerLine };
 
 /** Each row's indent under its top item: three levels at most (W1). */
 const DEPTH = ['', 'border-l border-edge pl-md', 'border-l border-edge pl-xxl'];
@@ -77,7 +65,7 @@ export function Items({ view, error, action, focus, onUnit }: { view: View | nul
         <section key={card[0]?.top} aria-label={card[0]?.item?.title ?? card[0]?.id} className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
           {card.map((r) => (
             <div key={r.id} ref={r.id === target ? focused : undefined} className={DEPTH[Math.min(r.depth, 2)]}>
-              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} />
+              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} />
             </div>
           ))}
         </section>
