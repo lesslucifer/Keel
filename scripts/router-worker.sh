@@ -1294,7 +1294,7 @@ else brief_file "$file"; fi
 # loses read of (sandbox denyRead and Read rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share
 # or ~/bin, whose loss would break the worker. Refused before anything starts. The checks then the use are not
 # atomic: only this user can change the file between them, and that user is the owner.
-provider= sf= hd=
+provider= sf= hd= hd_real=
 if [ "$prof_settings" != - ]; then
   sf=$HOME/${prof_settings#"~/"}
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
@@ -1319,11 +1319,28 @@ if [ "$prof_settings" != - ]; then
     [ -n "$hp" ] || die "profile $prof_id: its apiKeyHelper names no program by a path under the home, so its folder cannot be denied to the worker$advice"
     hd=$(dirname "$hp")
     case "$hd" in *[!A-Za-z0-9._/-]*|*/..|*/../*|*/.|*/./*) die "profile $prof_id: its apiKeyHelper's folder $hd is not a plain path$advice";; esac
-    for h in "$HOME" "$home_real"; do
-      case "$hd" in "$h"|"$h/.claude"|"$h/.local"|"$h/.local/bin"|"$h/.local/share"|"$h/bin") die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice";; esac
+    # review round 1 (fix round of 2026-12-01): the helper is judged and denied as resolved, as the settings
+    # file is - the program no symlink, its folder an existing one that resolves to itself (the home's own
+    # symlink aside), so the folder the worker loses is the real one
+    [ ! -L "$hp" ] || die "profile $prof_id: its apiKeyHelper's program $hp is a symlink$advice"
+    hd_real=$(cd -P "$hd" 2>/dev/null && pwd -P) || die "profile $prof_id: its apiKeyHelper's folder $hd does not exist$advice"
+    case "$hd" in "$HOME"/*) hd_want=$home_real/${hd#"$HOME"/};; *) hd_want=$hd;; esac
+    [ "$hd_real" = "$hd_want" ] || die "profile $prof_id: its apiKeyHelper's folder $hd lies behind a symlinked folder$advice"
+    # too wide: the folder may neither be nor hold, nor lie inside, a path the worker needs (the home and its
+    # tool folders, the worktree, the router's and the main checkout, the shared git dir, ~/.cargo, the
+    # worker's pnpm home) - a denyRead there breaks the worker silently, and a helper the worker can write
+    # runs outside its sandbox
+    need_tmp=$(wt_tmp) || die "cannot resolve the temp folder ${TMPDIR:-/tmp}"
+    for d in "$hd" "$hd_real"; do
+      [ "$d" != / ] || die "profile $prof_id: its apiKeyHelper's folder $d is too wide to deny the worker$advice"
+      for h in "$HOME" "$home_real"; do
+        case "$d" in "$h"|"$h/.claude"|"$h/.local"|"$h/.local/bin"|"$h/.local/share"|"$h/bin") die "profile $prof_id: its apiKeyHelper's folder $d is too wide to deny the worker$advice";; esac
+      done
+      for n in "$wt" "$ROOT" "$main" "$gd" "$HOME/.cargo" "$home_real/.cargo" "$(pnpm_home_of "$need_tmp" "$wt")"; do
+        case "$n/" in "$d"/*) die "profile $prof_id: its apiKeyHelper's folder $d holds $n, which the worker needs$advice";; esac
+        case "$d/" in "$n"/*) die "profile $prof_id: its apiKeyHelper's folder $d lies inside $n, which the worker needs$advice";; esac
+      done
     done
-    [ "$hd" != / ] || die "profile $prof_id: its apiKeyHelper's folder $hd is too wide to deny the worker$advice"
-    case "$wt/" in "$hd"/*) die "profile $prof_id: the worktree lies inside its apiKeyHelper's folder $hd$advice";; esac
   fi
 fi
 mkdir -p "$ROOT/.router/runs"
@@ -1468,9 +1485,9 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
 # (as named and as resolved) and of the helper's folder; a profile without one leaves the object as it was
 if [ -n "$provider" ]; then
   sf_real=$sf_dir/$(basename "$sf")
-  sandbox=$(printf '%s' "$sandbox" | jq -c --argjson p "$provider" --arg f "$sf" --arg r "$sf_real" --arg h "$hd" '
+  sandbox=$(printf '%s' "$sandbox" | jq -c --argjson p "$provider" --arg f "$sf" --arg r "$sf_real" --arg h "$hd" --arg hr "$hd_real" '
     .env += $p.env | (if $p.apiKeyHelper then .apiKeyHelper = $p.apiKeyHelper else . end)
-    | .sandbox.filesystem.denyRead += ([$f, $r] + (if $h == "" then [] else [$h] end) | unique)')
+    | .sandbox.filesystem.denyRead += ([$f, $r] + (if $h == "" then [] else [$h, $hr] end) | unique)')
 fi
 set -- --bg -n "$name" --model "$model" --effort "$effort" --agent worker --setting-sources project,local --strict-mcp-config \
   --settings "$sandbox" --allowedTools
@@ -1503,7 +1520,7 @@ set -- "$@" "Read(~/.ssh/**)" "Read(~/.claude/channels/**)"
 # E-WHOST: the profile's settings file and its key helper's folder, by absolute path (//)
 if [ -n "$provider" ]; then
   set -- "$@" "Read(/$sf)"; [ "$sf_real" = "$sf" ] || set -- "$@" "Read(/$sf_real)"
-  [ -z "$hd" ] || set -- "$@" "Read(/$hd/**)"
+  [ -z "$hd" ] || set -- "$@" "Read(/$hd/**)"; [ -z "$hd" ] || [ "$hd_real" = "$hd" ] || set -- "$@" "Read(/$hd_real/**)"
 fi
 if [ -n "$review" ]; then set -- "$@" "Bash(git add)" "Bash(git add *)" "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
 else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
