@@ -156,6 +156,32 @@ test('an answer reaches claude as exactly one stream-json user line, and the fak
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
 
+// The epic review, B2: the app polls status every 10 s beside its answers, each its own connection; a status
+// that landed while an answer awaited the store cut the answer's connection off, so the app reported "the router
+// closed the connection" for an answer claude got, and a retry sent it twice. Each answer beside a status call is
+// reported delivered, and reaches claude exactly once.
+test('answers beside status polls: every answer is reported delivered and reaches claude once (B2)', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  routerAppPut(w.checkout, 'probe-1');
+  const run = readRunFile(routerFiles(w.folder).run);
+  assert.ok(run);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  const N = 20;
+  for (let i = 0; i < N; i++) {
+    const [answered, polled] = await Promise.all([
+      answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: `answer ${i}` }, startOf),
+      request(run.endpoint, { op: 'status' }),
+    ]);
+    assert.deepEqual(answered, { ok: true }, `answer ${i}`);
+    assert.equal(polled.op, 'status', `status ${i}`);
+  }
+  await until('every answer', () => afterStart(w.record).length >= N);
+  const got = afterStart(w.record).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content);
+  assert.deepEqual(got, Array.from({ length: N }, (_, i) => `Owner (app): probe-1 answer: answer ${i}`));
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
 /** Put item `id` (an answer action) as the router would. */
 function routerAppPut(checkout: string, id: string): void {
   const items = mk(path.join(checkout, '.router', 'app', 'items'));

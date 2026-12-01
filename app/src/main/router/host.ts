@@ -143,6 +143,38 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
   child.stderr?.on('data', (chunk: Buffer) => errLog(chunk));
 
   const status = (): StatusReply => ({ op: 'status', state, pid: process.pid, session, since, lastOutputAt });
+  // The epic review, B2: each request is its own connection, and an answer awaits the store before its line is
+  // written. A client replaced by a newer one (the app's status poll beside an answer) is never cut off mid-request:
+  // one with an answer in flight stops being read and is closed once that answer is sent; one that has sent nothing
+  // yet is read for its one request and closed after its reply; one already served, with nothing in flight, is
+  // closed at once. So an answer claude got is never reported failed, and never sent twice on a retry.
+  const inFlight = new Map<net.Socket, number>();
+  const retiring = new Set<net.Socket>();
+  const served = new Set<net.Socket>();
+  const begin = (sock: net.Socket): void => {
+    inFlight.set(sock, (inFlight.get(sock) ?? 0) + 1);
+  };
+  const settle = (sock: net.Socket): void => {
+    const left = (inFlight.get(sock) ?? 1) - 1;
+    if (left > 0) {
+      inFlight.set(sock, left);
+      return;
+    }
+    inFlight.delete(sock);
+    if (retiring.delete(sock)) sock.destroySoon();
+  };
+  const retire = (sock: net.Socket): void => {
+    if ((inFlight.get(sock) ?? 0) > 0) {
+      retiring.add(sock);
+      sock.removeAllListeners('data');
+      return;
+    }
+    if (served.has(sock)) {
+      sock.destroy();
+      return;
+    }
+    retiring.add(sock);
+  };
   const send = (sock: net.Socket, v: unknown): void => {
     if (!sock.destroyed) sock.write(`${JSON.stringify(v)}\n`);
   };
@@ -183,19 +215,23 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
           return;
         }
         // The store read as the reader reads it, off the event loop's sync path (review round 1, host.ts:139).
-        void readStore(cfg.checkout).then((fold) => {
-          const built = buildAnswer(req, fold);
-          if (!built.ok) {
-            send(sock, { op: 'refused', why: built.why });
-            return;
-          }
-          if (state !== 'running') {
-            send(sock, { op: 'refused', why: 'the router is stopping' });
-            return;
-          }
-          child.stdin?.write(built.line);
-          send(sock, status());
-        });
+        begin(sock);
+        void readStore(cfg.checkout)
+          .then((fold) => {
+            const built = buildAnswer(req, fold);
+            if (!built.ok) {
+              send(sock, { op: 'refused', why: built.why });
+              return;
+            }
+            if (state !== 'running') {
+              send(sock, { op: 'refused', why: 'the router is stopping' });
+              return;
+            }
+            child.stdin?.write(built.line);
+            send(sock, status());
+          })
+          .catch(() => send(sock, { op: 'refused', why: 'the store could not be read' }))
+          .finally(() => settle(sock));
         return;
       }
       case 'say': {
@@ -223,8 +259,8 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
 
   const server = net.createServer((sock) => {
     // One client at a time: a new one replaces the old (one app runs, instance.ts; a crashed one's
-    // socket may close late).
-    if (client !== null && !client.destroyed) client.destroy();
+    // socket may close late). An old one with an answer in flight is closed once that answer is sent (B2).
+    if (client !== null && !client.destroyed) retire(client);
     client = sock;
     let buf = '';
     sock.setEncoding('utf8');
@@ -240,7 +276,17 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
           buf = '';
           return;
         }
+        served.add(sock);
         handle(sock, line);
+        if (retiring.has(sock)) {
+          // Replaced while it was read: this request is its last (B2).
+          sock.removeAllListeners('data');
+          if ((inFlight.get(sock) ?? 0) === 0) {
+            retiring.delete(sock);
+            sock.destroySoon();
+          }
+          return;
+        }
       }
       if (Buffer.byteLength(buf) > LINE_CAP) {
         send(sock, { op: 'refused', why: `a line over ${LINE_CAP} bytes` });
@@ -251,6 +297,9 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
     sock.on('error', () => {});
     sock.on('close', () => {
       if (client === sock) client = null;
+      inFlight.delete(sock);
+      retiring.delete(sock);
+      served.delete(sock);
     });
   });
 
