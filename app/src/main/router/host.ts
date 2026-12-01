@@ -22,10 +22,9 @@ import { routerEnv, routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
 
 /**
- * claude's environment: the host's own, less what the host alone needs. The app runs the host as its Electron
- * binary with ELECTRON_RUN_AS_NODE=1 (index.ts); passed on, it would reach claude, every command the router runs
- * and any Electron program they start (the epic review, E-APPLIVE close). The host drops it, and everything else
- * routerEnv drops, so claude gets exactly routerEnv's environment, as docs/app-contract.html says.
+ * claude's environment: the host's own, less what routerEnv drops (ELECTRON_*, NODE_OPTIONS, npm_*), so claude,
+ * every command the router runs and any Electron program they start get exactly routerEnv's environment, as
+ * docs/app-contract.html says, whatever started the host (the epic review, E-APPLIVE close).
  */
 export function claudeEnv(hostEnv: Readonly<Record<string, string | undefined>>): Record<string, string> {
   return routerEnv(hostEnv);

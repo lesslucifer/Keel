@@ -20,8 +20,8 @@ export interface RouterAppParts {
   claude(): Promise<string | { why: string }>;
   /** The router's environment before the marker (the owner's login-shell environment). */
   env(): Record<string, string | undefined>;
-  /** How to run the host: the app runs its own binary as node on the built router-host.cjs. */
-  hostCommand: readonly string[];
+  /** How to run the host, read at each Start: a node and the built router-host.cjs (host-program.ts), or why none. */
+  hostCommand: readonly string[] | (() => readonly string[] | { why: string });
   hostEnv?: Record<string, string>;
   /** A yes/no dialog: true on yes. */
   confirm(message: string, detail: string): Promise<boolean>;
@@ -105,8 +105,10 @@ export class RouterApp {
     if ((await this.#outsideFresh(real, folder)).length > 0) return notDone('a router started outside the app is running: stop it first');
     const claude = await this.#p.claude();
     if (typeof claude !== 'string') return notDone(claude.why);
+    const hostCommand = typeof this.#p.hostCommand === 'function' ? this.#p.hostCommand() : this.#p.hostCommand;
+    if (!Array.isArray(hostCommand)) return notDone((hostCommand as { why: string }).why);
     const r = await startRouter({
-      folder, checkout: real, name: routerName(real), claudePath: claude, env: this.#p.env(), hostCommand: this.#p.hostCommand,
+      folder, checkout: real, name: routerName(real), claudePath: claude, env: this.#p.env(), hostCommand: hostCommand as readonly string[],
       ...(this.#p.hostEnv !== undefined ? { hostEnv: this.#p.hostEnv } : {}),
       listen: this.#p.listen ?? 'unix', startOf: this.#startOf(),
       ...(this.#p.stopWaitMs !== undefined ? { stopWaitMs: this.#p.stopWaitMs } : {}),

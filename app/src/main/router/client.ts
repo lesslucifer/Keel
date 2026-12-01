@@ -19,7 +19,7 @@ export interface StartOptions {
   env: Readonly<Record<string, string | undefined>>;
   /** How to run the host: [program, ...args] before the config (the app: execPath and router-host.cjs). */
   hostCommand: readonly string[];
-  /** The host command's own environment additions (the app: ELECTRON_RUN_AS_NODE=1). */
+  /** The host command's own environment additions (the app adds none since B1; a test may, to prove claude never gets them). */
   hostEnv?: Record<string, string>;
   listen?: 'unix' | 'tcp';
   name?: string;

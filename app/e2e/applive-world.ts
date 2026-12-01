@@ -186,7 +186,8 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
         return c;
       },
       liveEnv(base) {
-        return { ...w.appEnv(base), KEEL_APP_DIR: liveAppDir as string, ...fakeEnv };
+        // B1: unpackaged, the app runs its router's host on KEEL_APP_NODE (this test's own node), never on Electron.
+        return { ...w.appEnv(base), KEEL_APP_DIR: liveAppDir as string, KEEL_APP_NODE: process.execPath, ...fakeEnv };
       },
     };
     return Object.assign(w, live, {

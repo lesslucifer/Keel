@@ -51,11 +51,21 @@ export function signOptions(env: Record<string, string | undefined>): SignChoice
 export const MAIN_ENTITLEMENTS: readonly string[] = Object.freeze(['com.apple.security.cs.allow-jit']);
 
 /**
+ * The router host's Node (src/build/node-runtime.ts, B1): V8's JIT, and executable memory Node's V8 asks for.
+ * Not the official binary's get-task-allow (notarization refuses it), nor its library and dyld exceptions: the
+ * host loads no native module.
+ */
+export const NODE_ENTITLEMENTS: readonly string[] = Object.freeze(['com.apple.security.cs.allow-jit', 'com.apple.security.cs.allow-unsigned-executable-memory']);
+
+/**
  * The signer's per-file options: the hardened runtime by the rung; the app bundle itself gets only
- * MAIN_ENTITLEMENTS, and the helpers and frameworks inside it keep the signer's own per-helper set.
- * A fresh list each call: the signer may replace a list it is given.
+ * MAIN_ENTITLEMENTS, the router host's Node (Contents/Resources/node) NODE_ENTITLEMENTS, and the helpers
+ * and frameworks inside it keep the signer's own per-helper set. A fresh list each call: the signer may
+ * replace a list it is given.
  */
 export function perFileSign(file: string, choice: SignChoice): { hardenedRuntime: boolean; entitlements?: string[] } {
   const isOuterApp = file.endsWith('.app') && !file.slice(0, -'.app'.length).includes('.app/');
-  return isOuterApp ? { hardenedRuntime: choice.hardenedRuntime, entitlements: [...MAIN_ENTITLEMENTS] } : { hardenedRuntime: choice.hardenedRuntime };
+  if (isOuterApp) return { hardenedRuntime: choice.hardenedRuntime, entitlements: [...MAIN_ENTITLEMENTS] };
+  if (file.endsWith('.app/Contents/Resources/node')) return { hardenedRuntime: choice.hardenedRuntime, entitlements: [...NODE_ENTITLEMENTS] };
+  return { hardenedRuntime: choice.hardenedRuntime };
 }

@@ -10,7 +10,7 @@
 // clicked link by the link rule (terminal/links.ts) after a dialog. Checked live on the owner's Mac.
 
 import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, session, shell, type OpenDialogOptions, type WebContents } from 'electron';
-import { mkdirSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -37,12 +37,23 @@ import { loadProjects } from './projects.ts';
 import { loadSettings } from './settings.ts';
 import { toolState } from './tools.ts';
 import { RouterApp } from './router/app.ts';
+import { hostProgram } from './router/host-program.ts';
 import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts';
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
 import { openClicked, pageRoots } from './terminal/links.ts';
 import { makeLog, traceValue } from './log.ts';
 import { TERM_ACK, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
+
+/** Whether `file` is a regular file this user may run (the router host's node, B1). */
+function isExecutable(file: string): boolean {
+  try {
+    accessSync(file, constants.X_OK);
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
 
 // Set by Forge's Vite plugin: the dev server's URL under electron-forge start (undefined in a
 // build), and the renderer's name, which names its build folder.
@@ -454,8 +465,9 @@ async function start(): Promise<void> {
       openUrl: async (url) => (sink === null ? shell.openExternal(url) : sink(url)),
     };
   };
-  // E-APPLIVE.W2: the app's router. Its host is this binary run as node on the built router-host.cjs,
-  // detached, so it outlives Keel; claude is the one Keel uses (set in Keel or found on the PATH).
+  // E-APPLIVE.W2: the app's router. Its host runs detached on the built router-host.cjs, so it outlives Keel -
+  // packaged, on the Node Keel ships (Resources/node); unpackaged, on KEEL_APP_NODE or the PATH's node; never on
+  // this binary, whose RunAsNode fuse is off (B1, router/host-program.ts). claude is the one Keel uses.
   const router = new RouterApp({
     appDir,
     claude: async () => {
@@ -465,8 +477,10 @@ async function start(): Promise<void> {
       return c.path !== null && c.problem === null ? c.path : { why: c.problem ?? 'claude was not found: choose it in the settings' };
     },
     env: () => shellEnv(process.env, loginPath.entries),
-    hostCommand: [process.execPath, path.join(__dirname, 'router-host.cjs')],
-    hostEnv: { ELECTRON_RUN_AS_NODE: '1' },
+    hostCommand: () => {
+      const program = hostProgram({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env, pathEntries: loginPath.entries, executable: isExecutable });
+      return typeof program === 'string' ? [program, path.join(__dirname, 'router-host.cjs')] : program;
+    },
     confirm: async (message, detail) => (await chooseOne(message.replace(/\?$/, ''), plain(`${message}\n\n${detail}`, 1000), ['Stop'])) === 0,
   });
   // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
