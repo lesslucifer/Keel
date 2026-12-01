@@ -348,12 +348,20 @@ test('W2, pairReplies: a top-level reply-<id> of a kept message, with its childr
     other: entry(bare('other'), 2),
     nested: entry(bare('reply-m1', { parent: 'other' }), 1),
   }, null);
-  const { rest, replies } = pairReplies(v.rows, ['m1', 'm2']);
+  const before = '2026-11-30T09:00:00+07:00';
+  const { rest, replies } = pairReplies(v.rows, [{ id: 'm1', at: before }, { id: 'm2', at: before }]);
   assert.deepEqual(replies.get('m2')?.map((r) => r.id), ['reply-m2', 'reply-m2-more']);
   assert.equal(replies.get('m1'), undefined, 'a reply under another item stays where it is');
   assert.deepEqual(rest.map((r) => r.id), v.rows.map((r) => r.id).filter((id) => id !== 'reply-m2' && id !== 'reply-m2-more'));
   assert.ok(rest.some((r) => r.id === 'reply-m9'), 'a reply whose message is not kept stays in the list');
   assert.deepEqual(pairReplies(v.rows, []).rest, v.rows);
+  // Review round 1, I1: a reply put before its message (the same id, from before the kept messages were lost) is
+  // not its reply: it stays in the list.
+  const later = pairReplies(v.rows, [{ id: 'm2', at: '2026-11-30T10:00:01+07:00' }]);
+  assert.equal(later.replies.size, 0);
+  assert.deepEqual(later.rest, v.rows);
+  // The same second answers: the store stamps whole seconds, the app's message keeps its milliseconds.
+  assert.equal(pairReplies(v.rows, [{ id: 'm2', at: '2026-11-30T03:00:00.900Z' }]).replies.size, 1);
 });
 
 test('W2, messageText: Sent, Answered, Not sent with what to do, the outside line\'s words, no answer heard', async () => {
@@ -366,4 +374,25 @@ test('W2, messageText: Sent, Answered, Not sent with what to do, the outside lin
   assert.equal(messageText(m({ why: 'your router runs outside the app (pid 4242).', line: 'Owner (app): message m1: hi' }), NO_ROUTER_MESSAGE), 'Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:');
   assert.equal(messageText(m({ why: 'the router is stopping' }), NO_ROUTER_MESSAGE), 'Not sent: the router is stopping.');
   assert.equal(messageText(m(), NO_ROUTER_MESSAGE), 'Not sent: Keel did not hear back from the router. Send it again.');
+});
+
+test('W2 review round 1: replyAnswers, a reply at or after its message to the second; highestReply, the floor for the next id', async () => {
+  const { highestReply, replyAnswers, replyItemId } = await import('../../src/shared/live.ts');
+  assert.equal(replyAnswers('2026-12-01T07:00:00.500Z', '2026-12-01T14:00:00+07:00'), true, 'the same second');
+  assert.equal(replyAnswers('2026-12-01T07:00:00Z', '2026-12-01T14:05:00+07:00'), true);
+  assert.equal(replyAnswers('2026-12-01T07:00:01Z', '2026-12-01T14:00:00+07:00'), false, 'a reply older than the message');
+  assert.equal(replyAnswers('not a time', '2026-12-01T14:00:00+07:00'), false);
+  assert.equal(replyAnswers('2026-12-01T07:00:00Z', ''), false);
+  assert.equal(highestReply([]), 0);
+  assert.equal(highestReply(['reply-m3', 'ready', 'reply-m12', 'reply-x9', 'reply-m', 'xreply-m99', 'reply-m7-more']), 12);
+  assert.equal(replyItemId('m12'), 'reply-m12');
+});
+
+test('W2 review round 1: each rule has one copy - the owner\'s prefix is the mark and a space; the message id grammar is the bridge slot\'s', async () => {
+  const { MESSAGE_ID_SOURCE, OWNER_MARK } = await import('../../src/shared/live.ts');
+  const { MESSAGE_SLOT_SOURCE } = await import('../../src/shared/contract.ts');
+  const { OWNER_PREFIX, answerContent, messageContent } = await import('../../src/main/router/answer.ts');
+  assert.equal(OWNER_PREFIX, `${OWNER_MARK} `);
+  assert.ok(answerContent('a', 'b', 'c').startsWith(OWNER_MARK) && messageContent('m1', 'x').startsWith(OWNER_MARK));
+  assert.equal(MESSAGE_ID_SOURCE, MESSAGE_SLOT_SOURCE);
 });

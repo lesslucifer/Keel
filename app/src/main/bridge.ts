@@ -15,7 +15,7 @@ export const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
 export const LIVE_ID = new RegExp(LIVE_ID_SOURCE);
 export const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
-export const MESSAGE_ID = new RegExp(MESSAGE_SLOT_SOURCE);
+export const MESSAGE_SLOT = new RegExp(MESSAGE_SLOT_SOURCE);
 
 /** A frame as Electron's WebFrameMain shows it: its URL, and its parent (null for a main frame). */
 export interface FrameLike {
@@ -48,7 +48,7 @@ export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'enum') return slot.values.includes(v);
   if (slot.kind === 'live-id') return LIVE_ID.test(v);
   if (slot.kind === 'action-id') return ACTION_ID.test(v);
-  if (slot.kind === 'message-id') return MESSAGE_ID.test(v);
+  if (slot.kind === 'message-id') return MESSAGE_SLOT.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 

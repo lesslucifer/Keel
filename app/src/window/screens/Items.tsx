@@ -42,7 +42,7 @@ export function Items({ view, error, action, focus, onUnit }: { view: View | nul
   }
   if (view.project === null) return <p className="m-0 text-ink-secondary">No project is listed. Add one on the Projects screen.</p>;
   const live = view.live;
-  const { rest, replies } = pairReplies(live.rows, messages.list.map((m) => m.id));
+  const { rest, replies } = pairReplies(live.rows, messages.list);
   const cards: Row[][] = [];
   for (const r of rest) {
     const last = cards.at(-1);

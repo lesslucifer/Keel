@@ -13,9 +13,9 @@ import { liveRun, psStartAsync, readRunFile, type StartOf } from './run-file.ts'
 import { routerFiles } from './args.ts';
 import { problemOf } from './early.ts';
 import { buildAnswerText, buildMessageText, messageContent } from './answer.ts';
-import { MessageStore, replyId } from './messages.ts';
+import { MessageStore } from './messages.ts';
 import { readStore } from '../reader/log.ts';
-import { answerTextOk, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
+import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyItemId } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
 import type { Change, MessageAnswer, OwnerMessage } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
@@ -234,7 +234,7 @@ export class RouterApp {
     }
     if (fold !== null) {
       for (const m of store.list()) {
-        const e = fold.items[replyId(m.id)] as { at?: unknown } | undefined;
+        const e = fold.items[replyItemId(m.id)] as { at?: unknown } | undefined;
         if (typeof e === 'object' && e !== null && typeof e.at === 'string') replies.set(m.id, e.at);
       }
     }
@@ -252,9 +252,18 @@ export class RouterApp {
     const { real, folder } = await this.#where(checkout);
     const store = new MessageStore(folder);
     const now = this.#p.now ?? (() => new Date().toISOString());
+    // The next id is above any reply the store holds (review round 1, I1): a lost messages.jsonl never restarts the
+    // count under an old reply-m<n>, which would read as this message's answer.
+    let floor = 0;
+    try {
+      const fold = await readStore(real);
+      if (fold !== null) floor = highestReply(Object.keys(fold.items));
+    } catch {
+      floor = 0;
+    }
     let m: OwnerMessage;
     try {
-      m = await store.add(text, now());
+      m = await store.add(text, now(), floor);
     } catch (e) {
       return { ok: false, why: `the message could not be kept: ${(e as Error).message}` };
     }

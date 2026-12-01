@@ -66,7 +66,7 @@ const OPTIONAL_ANSWER: Slot = Object.freeze({ kind: 'answer', optional: true });
 // E-APPTALK.W2: a message's text (the answer rule, required) and a kept message's id (m and digits).
 const ANSWER: Slot = Object.freeze({ kind: 'answer' });
 const MESSAGE_SLOT: Slot = Object.freeze({ kind: 'message-id' });
-/** A kept message's id: m and 1-9 digits (shared/live.ts MESSAGE_ID_SOURCE, one grammar). */
+/** A kept message's id: m and 1-9 digits, the one copy (shared/live.ts MESSAGE_ID_SOURCE is this). */
 export const MESSAGE_SLOT_SOURCE = '^m[0-9]{1,9}$';
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 

@@ -1,13 +1,14 @@
 // The owner's messages (E-APPTALK.W2, backlog A28): what he sent the router from Items, kept per project in
 // <app folder>/router/<key>/messages.jsonl (the host's 0700 folder), one JSON line per message, the last 50.
 // Only the main part writes it, one write at a time per file (a queue), each a whole new file renamed in (0600).
-// The next id is m<the highest kept number + 1>, so an id is never given twice while the file stands. A line that
+// The next id is m<the highest kept number + 1>, and above any reply item reply-m<n> the store still holds (review
+// round 1, I1: a lost file must not restart ids under an old reply), so an id is never given twice. A line that
 // does not read is skipped and never counts; the file is read only to its cap, from its end.
 
 import { mkdirSync, openSync, readSync, closeSync, fstatSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import type { OwnerMessage } from '../../shared/contract.ts';
-import { answerTextOk, MESSAGE_ID_SOURCE } from '../../shared/live.ts';
+import { answerTextOk, MESSAGE_ID_SOURCE, replyAnswers } from '../../shared/live.ts';
 
 /** How many messages are kept per project (the W2 plan, open point 2). */
 export const MESSAGES_KEPT = 50;
@@ -51,9 +52,9 @@ export function parseMessages(text: string): OwnerMessage[] {
 
 const numberOf = (id: string): number => Number(id.slice(1));
 
-/** The next id: m<the highest kept number + 1>; m1 when none is kept. */
-export function nextMessageId(list: readonly OwnerMessage[]): string {
-  const top = list.reduce((n, m) => Math.max(n, numberOf(m.id)), 0);
+/** The next id: m<the highest kept number, or `floor` (the highest reply the store holds), + 1>; m1 when neither. */
+export function nextMessageId(list: readonly OwnerMessage[], floor = 0): string {
+  const top = list.reduce((n, m) => Math.max(n, numberOf(m.id)), floor);
   return `m${top + 1}`;
 }
 
@@ -129,11 +130,11 @@ export class MessageStore {
     renameSync(tmp, this.#file);
   }
 
-  /** Keep a new message with the next id, not yet sent. */
-  add(text: string, at: string): Promise<OwnerMessage> {
+  /** Keep a new message with the next id (above `floor`, the highest reply the store holds), not yet sent. */
+  add(text: string, at: string, floor = 0): Promise<OwnerMessage> {
     return inQueue(this.#file, () => {
       const list = this.list();
-      const m: OwnerMessage = { id: nextMessageId(list), at, text, sent: null, why: null, line: null, answered: null };
+      const m: OwnerMessage = { id: nextMessageId(list, floor), at, text, sent: null, why: null, line: null, answered: null };
       this.#write([...list, m]);
       return m;
     });
@@ -153,14 +154,17 @@ export class MessageStore {
     });
   }
 
-  /** Mark answered each message whose reply the store holds now ({id: at}); the list as it then stands. */
+  /**
+   * Mark answered each message whose reply the store holds now ({id: at}), only a reply put at or after the message
+   * (replyAnswers: an older reply-<id> answered another message of that id); the list as it then stands.
+   */
   answer(replies: ReadonlyMap<string, string>): Promise<OwnerMessage[]> {
     return inQueue(this.#file, () => {
       const list = this.list();
       let changed = false;
       const next = list.map((m) => {
         const at = replies.get(m.id);
-        if (m.answered !== null || at === undefined) return m;
+        if (m.answered !== null || at === undefined || !replyAnswers(m.at, at)) return m;
         changed = true;
         return { ...m, answered: at };
       });
@@ -169,6 +173,3 @@ export class MessageStore {
     });
   }
 }
-
-/** The reply item's id for message `id` (the router's recipe: reply-<id>). */
-export const replyId = (id: string): string => `reply-${id}`;

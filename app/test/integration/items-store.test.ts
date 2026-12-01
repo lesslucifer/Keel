@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RouterLog } from '../../src/main/reader/log.ts';
-import { buildLive, clean, LIVE_CAPS, LIVE_FIELDS, LIVE_KINDS, LIVE_TONES, readItem } from '../../src/shared/live.ts';
+import { buildLive, clean, LIVE_CAPS, LIVE_FIELDS, LIVE_KINDS, LIVE_TONES, OWNER_MARK, readItem } from '../../src/shared/live.ts';
 import { effectiveLevel } from '../../src/main/live/floor.ts';
 import { act, CATCHING_UP, type ActParts } from '../../src/main/live/act.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
@@ -193,6 +193,8 @@ test('the drift test: the reader\'s fields, kinds, tones, caps and character rul
     `.headline | str(1; ${c.headline})`,
     `.lines | list(${c.alertLines}; str(1; ${c.alertLine}))`,
     'def item_id: "[a-z0-9][a-z0-9-]{0,40}"',
+    // E-APPTALK.W2 review round 1, I4: the script's choice rule names the reader's one mark.
+    `contains("${OWNER_MARK}")`,
     'whole("[a-z0-9][a-z0-9-]{0,24}")',
   ]) {
     assert.ok(script.includes(piece), `router-app.sh no longer has ${piece}: the reader's cap drifted`);

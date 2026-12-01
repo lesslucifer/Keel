@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { routerArgs, routerFiles, routerFolder, APP_PROMPT } from '../../src/main/router/args.ts';
@@ -458,12 +458,15 @@ test('W2: RouterApp.message keeps each message with the next id, sends it, and a
   const w = world(t);
   assert.equal((await startRouter(w.opts())).ok, true);
   await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  // A clock an hour back, a minute a tick: the router's reply is stamped by the real clock, after every message.
   let clock = 0;
-  const parts = { appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp' as const, startOf, ps: () => '', now: () => `2026-12-01T14:0${clock++}:00.000Z` };
+  const base = Math.floor(Date.now() / 60_000) * 60_000 - 3_600_000;
+  const tick = (n: number): string => new Date(base + n * 60_000).toISOString();
+  const parts = { appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp' as const, startOf, ps: () => '', now: () => tick(clock++) };
   const app = new RouterApp(parts);
   const first = await app.message(w.checkout, 'Also look at the slow test run');
   assert.ok(first.ok);
-  assert.deepEqual(first.message, { id: 'm1', at: '2026-12-01T14:00:00.000Z', text: 'Also look at the slow test run', sent: '2026-12-01T14:01:00.000Z', why: null, line: null, answered: null });
+  assert.deepEqual(first.message, { id: 'm1', at: tick(0), text: 'Also look at the slow test run', sent: tick(1), why: null, line: null, answered: null });
   const second = await app.message(w.checkout, 'and REPLY please');
   assert.ok(second.ok && second.message.id === 'm2' && second.message.sent !== null);
   const file = path.join(w.folder, 'messages.jsonl');
@@ -506,4 +509,25 @@ test('W2: with no app router and a router started outside the app, a message is 
   assert.deepEqual(copied, ['Owner (app): message m1: go on with W2']);
   assert.deepEqual(await app.copyMessage(w.checkout, 'm9'), { done: false, why: 'no message m9 is kept' });
   assert.deepEqual(copied.length, 1, 'nothing more copied');
+});
+
+test('W2 review round 1, I1: with messages.jsonl lost, a new message never takes an id an old reply names, and never reads Answered by it', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
+  const first = await app.message(w.checkout, 'please REPLY');
+  assert.ok(first.ok && first.message.id === 'm1');
+  await until('the fake\'s reply item', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'reply-m1'));
+  assert.equal((await app.messages(w.checkout))[0]?.answered !== null, true);
+  // The kept messages are lost; the store still holds reply-m1.
+  rmSync(path.join(w.folder, 'messages.jsonl'));
+  const next = await app.message(w.checkout, 'a new question');
+  assert.ok(next.ok);
+  assert.equal(next.message.id, 'm2', 'above the reply the store holds, never m1 again');
+  assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m2', null]]);
+  // A kept message whose id an older reply names (written by hand, as a file restored from a backup would be) stays unanswered.
+  writeFileSync(path.join(w.folder, 'messages.jsonl'), `${JSON.stringify({ id: 'm1', at: new Date(Date.now() + 60_000).toISOString(), text: 'later', sent: null, why: 'x', line: null, answered: null })}\n`);
+  assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m1', null]]);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });

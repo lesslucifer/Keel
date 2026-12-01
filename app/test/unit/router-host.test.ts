@@ -721,9 +721,18 @@ test('W2: the kept messages: the next id, the last 50, a broken or repeated line
   assert.deepEqual([a.id, b.id], ['m1', 'm2'], 'two adds at once never share an id');
   assert.deepEqual(await store.update('m2', { sent: 'T3' }), { ...b, sent: 'T3' });
   assert.equal(await store.update('m9', { sent: 'T3' }), null);
-  const answered = await store.answer(new Map([['m2', 'T4'], ['m7', 'T4']]));
-  assert.deepEqual(answered.map((x) => [x.id, x.answered]), [['m1', null], ['m2', 'T4']]);
-  assert.equal((await store.answer(new Map([['m2', 'T9']])))[1]?.answered, 'T4', 'answered once, at its first time');
+  // The store's times are real ones: a reply answers only at or after its message (review round 1, I1).
+  await store.answer(new Map([['m2', 'not a time']]));
+  assert.equal(store.list()[1]?.answered, null, 'a time that does not read answers nothing');
+  const s2 = new MessageStore(path.join(dir, 'router', 'timed'));
+  const [x1, x2] = [await s2.add('one', '2026-12-01T07:00:00.250Z'), await s2.add('two', '2026-12-01T07:10:00Z')];
+  const answered = await s2.answer(new Map([[x1.id, '2026-12-01T14:00:00+07:00'], [x2.id, '2026-12-01T14:05:00+07:00'], ['m7', '2026-12-01T14:05:00+07:00']]));
+  assert.deepEqual(answered.map((x) => [x.id, x.answered]), [['m1', '2026-12-01T14:00:00+07:00'], ['m2', null]], 'm2\'s reply is older than m2: another message\'s');
+  assert.equal((await s2.answer(new Map([['m1', '2026-12-01T14:09:00+07:00']])))[0]?.answered, '2026-12-01T14:00:00+07:00', 'answered once, at its first time');
+  // The next id is above the highest reply the store holds: a lost file never restarts ids under it.
+  assert.equal(nextMessageId([], 12), 'm13');
+  assert.equal(nextMessageId([m(20)], 12), 'm21');
+  assert.equal((await s2.add('three', 'T', 40)).id, 'm41');
   const { statSync } = await import('node:fs');
   assert.equal(statSync(folder).mode & 0o777, 0o700);
   assert.equal(statSync(path.join(folder, 'messages.jsonl')).mode & 0o777, 0o600);

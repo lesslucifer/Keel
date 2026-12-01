@@ -4,9 +4,9 @@
 // a text is taken only when the action takes a typed answer and follows W1's character rules, at most
 // 1,000 code points. Anything else is refused and nothing is built.
 // E-APPTALK.W2 (A28): the owner's message, {id, text}, builds "Owner (app): message <id>: <text>" by the same text
-// rule; the item id "message" is kept (shared/live.ts MESSAGE_ID), so the line never reads as an answer.
+// rule; the item id "message" is kept (shared/live.ts MESSAGE_ITEM_ID), so the line never reads as an answer.
 
-import { ANSWER_CAP, ANSWER_WHY, answerTextOk, buildLive, clean, liveItem, MESSAGE_ID, MESSAGE_ID_SOURCE, MESSAGE_WHY } from '../../shared/live.ts';
+import { ANSWER_CAP, ANSWER_WHY, answerTextOk, buildLive, clean, liveItem, MESSAGE_ID_SOURCE, MESSAGE_ITEM_ID, MESSAGE_WHY, OWNER_MARK } from '../../shared/live.ts';
 import { ACTION_ID, NAME as ITEM_ID } from '../../shared/names.ts';
 
 /** The answer rule's cap and refusal, the one copy (shared/live.ts): the window, the bridge and the host take the same text. */
@@ -16,8 +16,8 @@ export const TEXT_WHY = ANSWER_WHY;
 /** W1's clean, the one copy (shared/live.ts): the window and the host take the same characters (review round 1, answer.ts:12). */
 export { clean };
 
-/** What marks a user line as the owner's word, the one copy (the router reads it so: keel-router App mode). */
-export const OWNER_PREFIX = 'Owner (app): ';
+/** What marks a user line as the owner's word (the router reads it so: keel-router App mode): shared/live.ts OWNER_MARK, the one copy, and a space. */
+export const OWNER_PREFIX = `${OWNER_MARK} `;
 
 /** A visible text of 1..cap code points by W1's rules (shared/live.ts answerTextOk). */
 export const textOk = answerTextOk;
@@ -100,7 +100,7 @@ export const MESSAGE_ID_RE = new RegExp(MESSAGE_ID_SOURCE);
 
 /** The owner's line the router reads for a message, the one copy (E-APPTALK.W2, A28). */
 export function messageContent(id: string, text: string): string {
-  return `${OWNER_PREFIX}${MESSAGE_ID} ${id}: ${text}`;
+  return `${OWNER_PREFIX}${MESSAGE_ITEM_ID} ${id}: ${text}`;
 }
 
 /** Check a message request ({op?, id, text}, nothing else) and build the owner's line; the text by the answer rule. */

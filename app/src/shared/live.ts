@@ -7,7 +7,7 @@
 // alertKey names an item's alert once; linkTarget says where a link opens. Pure: no import but the
 // contract's types, the app's names and items.ts's short hash, so the main part and the window share it.
 
-import type { LiveAct, LiveAction, LiveItem, LiveLevel, LiveLink, LiveLinkTarget, LiveRow, LiveTone, LiveView } from './contract.ts';
+import { MESSAGE_SLOT_SOURCE, type LiveAct, type LiveAction, type LiveItem, type LiveLevel, type LiveLink, type LiveLinkTarget, type LiveRow, type LiveTone, type LiveView } from './contract.ts';
 import { shortHash } from './items.ts';
 import { ACTION_ID_SOURCE, epicOfUnit, LIVE_EPIC_SOURCE, LIVE_ID_SOURCE, LIVE_TASK_SUFFIX, LIVE_UNIT_SOURCE, unitOfTask } from './names.ts';
 
@@ -158,15 +158,15 @@ function predefined(v: Record<string, unknown>): boolean {
 }
 
 /**
- * The owner's mark at the start of his line (answer.ts OWNER_PREFIX, less its space): a choice the router writes
- * never holds it, so the line an answer makes holds it once, at its start (E-APPTALK.W2, A29).
+ * The owner's mark at the start of his line, the one copy: answer.ts builds OWNER_PREFIX from it, and a choice the
+ * router writes never holds it, so the line an answer makes holds it once, at its start (E-APPTALK.W2, A29).
  */
 export const OWNER_MARK = 'Owner (app):';
 /** The item id kept for the owner's messages: "Owner (app): message <id>: <text>" never reads as an answer (E-APPTALK.W2, A28). */
-export const MESSAGE_ID = 'message';
+export const MESSAGE_ITEM_ID = 'message';
 export const MESSAGE_ID_WHY = "the item id message is kept for the owner's messages";
-/** A message's id (E-APPTALK.W2): m and 1-9 digits, given by the main part, one count per project. */
-export const MESSAGE_ID_SOURCE = '^m[0-9]{1,9}$';
+/** A message's id (E-APPTALK.W2): m and 1-9 digits, given by the main part, one count per project; the bridge's slot, one grammar. */
+export const MESSAGE_ID_SOURCE = MESSAGE_SLOT_SOURCE;
 
 /** One action's problem, in router-app.sh's words, or null. */
 function actionWhy(v: unknown, i: number): string | null {
@@ -227,7 +227,7 @@ export function itemWhy(v: unknown, id: string): string | null {
 /** The checked item as a plain copy, or why not: what put took, it takes; anything else is one problem line. */
 export function readItem(v: unknown, id: string): { ok: true; item: LiveItem } | { ok: false; why: string } {
   if (!whole(id, ITEM_ID)) return { ok: false, why: 'its id is not an item id' };
-  if (id === MESSAGE_ID) return { ok: false, why: MESSAGE_ID_WHY };
+  if (id === MESSAGE_ITEM_ID) return { ok: false, why: MESSAGE_ID_WHY };
   // A stored item is at most a draft's size (put refuses more): a bigger one is no checked item.
   let text: string;
   try {
@@ -453,22 +453,52 @@ export function pairEnds(actions: readonly LiveAction[]): { ends: Map<string, Li
   return { ends, paired };
 }
 
-/** The reply item's id for message `id` (the router's recipe, keel-router App mode): reply-<id>. */
+/** The reply item's id for message `id` (the router's recipe, keel-router App mode): reply-<id>. The one copy. */
 export const replyItemId = (id: string): string => `reply-${id}`;
 
+const REPLY_ID = /^reply-m([0-9]{1,9})$/;
+
+/** The highest message number a reply item among `ids` names (reply-m<n>), or 0: the next message id is above it. */
+export function highestReply(ids: Iterable<string>): number {
+  let top = 0;
+  for (const id of ids) {
+    const m = REPLY_ID.exec(id);
+    if (m !== null) top = Math.max(top, Number(m[1]));
+  }
+  return top;
+}
+
 /**
- * The router's replies to the owner's messages (A28): each top-level row reply-<id> whose message `id` is kept is
- * taken out of the list, with the rows under it, and given to that message; a reply whose message is not kept, or
- * that sits under another item, stays in the list as any item.
+ * Whether a reply put at `replyAt` answers a message kept at `messageAt` (review round 1, I1): only a reply put at or
+ * after the message, to the second (the store stamps whole seconds); a reply older than its message is another
+ * message's of the same id, from before the kept messages were lost. A time that does not read answers nothing.
  */
-export function pairReplies(rows: readonly LiveRow[], kept: Iterable<string>): { rest: LiveRow[]; replies: Map<string, LiveRow[]> } {
-  const ids = new Map<string, string>();
-  for (const id of kept) ids.set(replyItemId(id), id);
+export function replyAnswers(messageAt: string, replyAt: string): boolean {
+  const m = Date.parse(messageAt);
+  const r = Date.parse(replyAt);
+  if (Number.isNaN(m) || Number.isNaN(r)) return false;
+  return Math.floor(r / 1000) >= Math.floor(m / 1000);
+}
+
+/**
+ * The router's replies to the owner's messages (A28): each top-level row reply-<id> whose message `id` is kept, and
+ * that was put at or after the message (replyAnswers), is taken out of the list with the rows under it and given to
+ * that message; a reply whose message is not kept, an older one, or one under another item stays in the list.
+ */
+export function pairReplies(rows: readonly LiveRow[], kept: Iterable<{ id: string; at: string }>): { rest: LiveRow[]; replies: Map<string, LiveRow[]> } {
+  const ids = new Map<string, { id: string; at: string }>();
+  for (const m of kept) ids.set(replyItemId(m.id), m);
+  // A reply put before its message is not its reply (replyAnswers): it stays in the list.
+  const tops = new Map<string, string>();
+  for (const r of rows) {
+    const m = ids.get(r.id);
+    if (r.depth === 0 && m !== undefined && replyAnswers(m.at, r.at)) tops.set(r.id, m.id);
+  }
   const replies = new Map<string, LiveRow[]>();
   const rest: LiveRow[] = [];
   for (const r of rows) {
     // r.top is the row's top-level item (buildLive): a reply placed under another item has that item as its top.
-    const message = ids.get(r.top);
+    const message = tops.get(r.top);
     if (message !== undefined) replies.set(message, [...(replies.get(message) ?? []), r]);
     else rest.push(r);
   }
