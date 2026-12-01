@@ -21,6 +21,16 @@ export interface HostProgramParts {
   executable(file: string): boolean;
 }
 
+/**
+ * The host's bundle beside the main part's: packaged, the copy unpacked beside app.asar (src/build/native.ts
+ * ASAR_UNPACK), since the Node Keel ships cannot read inside an asar; unpackaged, the build's own.
+ */
+export function hostScript(dirname: string, packaged: boolean): string {
+  const file = path.join(dirname, 'router-host.cjs');
+  const asar = `${path.sep}app.asar${path.sep}`;
+  return packaged && file.includes(asar) ? file.replace(asar, `${path.sep}app.asar.unpacked${path.sep}`) : file;
+}
+
 /** The node that runs router-host.cjs, or why there is none. */
 export function hostProgram(p: HostProgramParts): string | { why: string } {
   if (p.packaged) {

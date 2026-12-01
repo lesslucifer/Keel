@@ -37,7 +37,7 @@ import { loadProjects } from './projects.ts';
 import { loadSettings } from './settings.ts';
 import { toolState } from './tools.ts';
 import { RouterApp } from './router/app.ts';
-import { hostProgram } from './router/host-program.ts';
+import { hostProgram, hostScript } from './router/host-program.ts';
 import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts';
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
@@ -479,7 +479,7 @@ async function start(): Promise<void> {
     env: () => shellEnv(process.env, loginPath.entries),
     hostCommand: () => {
       const program = hostProgram({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env, pathEntries: loginPath.entries, executable: isExecutable });
-      return typeof program === 'string' ? [program, path.join(__dirname, 'router-host.cjs')] : program;
+      return typeof program === 'string' ? [program, hostScript(__dirname, app.isPackaged)] : program;
     },
     confirm: async (message, detail) => (await chooseOne(message.replace(/\?$/, ''), plain(`${message}\n\n${detail}`, 1000), ['Stop'])) === 0,
   });

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { BUNDLED_NODE, hostProgram } from '../../src/main/router/host-program.ts';
+import { BUNDLED_NODE, hostProgram, hostScript } from '../../src/main/router/host-program.ts';
 import { NODE_PIN, NODE_RUNTIME_DIR, NODE_RUNTIME_NAME, prepareNodeRuntime } from '../../src/build/node-runtime.ts';
 import { NODE_ENTITLEMENTS, perFileSign, signOptions } from '../../src/build/package-options.ts';
 import { tempDir } from '../support/fs.ts';
@@ -73,4 +73,10 @@ test('Start with no node to run the host says why and starts nothing', async (t)
   const checkout = tempDir(t, 'no-node');
   const app = new RouterApp({ appDir: tempDir(t, 'no-node-app'), claude: async () => '/bin/claude', env: () => ({}), hostCommand: () => ({ why: 'no node on the PATH' }), confirm: async () => false, listen: 'tcp', startOf: () => null, ps: () => '', cwdOf: () => null });
   assert.deepEqual(await app.start(checkout), { done: false, why: 'no node on the PATH' });
+});
+
+test('the host\'s bundle: packaged, the copy unpacked beside app.asar (a plain Node cannot read inside an asar); unpackaged, the build\'s own', () => {
+  const asar = '/Applications/Keel.app/Contents/Resources/app.asar/.vite/build';
+  assert.equal(hostScript(asar, true), '/Applications/Keel.app/Contents/Resources/app.asar.unpacked/.vite/build/router-host.cjs');
+  assert.equal(hostScript('/w/app/.vite/build', false), '/w/app/.vite/build/router-host.cjs');
 });

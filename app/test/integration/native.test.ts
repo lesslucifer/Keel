@@ -18,7 +18,7 @@ test('shipped: package.json, LICENSE, lib/*.js but tests and maps, the macOS pre
   for (const f of ['package.json', 'LICENSE', 'lib/index.js', 'lib/shared/conout.js', 'prebuilds/darwin-arm64/pty.node', 'prebuilds/darwin-x64/spawn-helper']) assert.equal(shipped(f), true, f);
   for (const f of ['lib/index.js.map', 'lib/terminal.test.js', 'prebuilds/win32-x64/pty.node', 'src/unix/pty.cc', 'binding.gyp', 'deps/x/y.c', 'README.md', 'prebuilds/darwin-arm64/sub/x']) assert.equal(shipped(f), false, f);
   assert.deepEqual(PREBUILDS, ['darwin-arm64', 'darwin-x64']);
-  assert.equal(ASAR_UNPACK, '**/node_modules/node-pty/**');
+  assert.equal(ASAR_UNPACK, '{**/node_modules/node-pty/**,**/.vite/build/router-host.cjs}');
 });
 
 test('copyNodePty on a made install behind a link: the shipped files land, spawn-helper executable; a missing prebuild fails naming it', (t) => {
