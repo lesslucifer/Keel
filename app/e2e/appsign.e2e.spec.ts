@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ROOT } from './build.ts';
 import { appArgs, launchApp } from './launch.ts';
-import { screenOnFail } from './term-screen.ts';
+import { lineAlone, screenOnFail } from './term-screen.ts';
 import { sinkLines } from './world.ts';
 import { makeSignWorld, PROMPT, EPIC_BRANCH, LINK, OTHER_SCHEME, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, type SignWorld } from './sign-world.ts';
 import { SECOND_LAUNCH, SECOND_LAUNCH_SHOWN } from '../src/main/instance.ts';
@@ -186,6 +186,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       }
       await term.locator('.xterm').click();
       await term.keyboard.type(`pwd > '${proof}'`);
+      await lineAlone(term, PROMPT, `pwd > '${proof}'`);
       await term.keyboard.press('Enter');
       await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(proof) ? readFileSync(proof, 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.project));
       await term.close();

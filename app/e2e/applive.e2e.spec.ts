@@ -15,9 +15,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
-import { screenOnFail } from './term-screen.ts';
+import { lineAlone, screenOnFail } from './term-screen.ts';
 import { sinkLines } from './world.ts';
-import { UNIT } from './sign-world.ts';
+import { PROMPT, UNIT } from './sign-world.ts';
 import { BROKEN_WHY } from './items-world.ts';
 import { makeLiveWorld, APPROVE_LINE, BROKEN, IDS, LIVE_TITLES, NORMAL_PROOF, PLAN_PAGE, PUSH_LINE, READY_LINE, READY_TEXT, REVIEW_PROOF, type LiveWorld } from './applive-world.ts';
 import { afterStart, fakeRecord, START_LINE } from '../test/support/router.ts';
@@ -251,6 +251,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       const term = await opened;
       await term.waitForTimeout(2_000);
       expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
+      await lineAlone(term, PROMPT, `pwd > ${NORMAL_PROOF}`);
       await term.keyboard.press('Enter');
       await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit));
       expect((await shown(main())).length).toBe(n);
@@ -275,6 +276,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       const term = await opened;
       await term.waitForTimeout(2_000);
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
+      await lineAlone(term, PROMPT, `touch ${REVIEW_PROOF}`);
       await term.keyboard.press('Enter');
       await screenOnFail(term, 'after Return', () => expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true));
       await term.close();
