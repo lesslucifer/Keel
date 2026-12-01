@@ -18,8 +18,18 @@ import { appendFileSync, chmodSync, existsSync, renameSync, rmSync, statSync, wr
 import net from 'node:net';
 import { buildAnswer, TEXT_WHY, textOk, userLine } from './answer.ts';
 import { readStore } from '../reader/log.ts';
-import { routerFiles, START_TEXT } from './args.ts';
+import { routerEnv, routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
+
+/**
+ * claude's environment: the host's own, less what the host alone needs. The app runs the host as its Electron
+ * binary with ELECTRON_RUN_AS_NODE=1 (index.ts); passed on, it would reach claude, every command the router runs
+ * and any Electron program they start (the epic review, E-APPLIVE close). The host drops it, and everything else
+ * routerEnv drops, so claude gets exactly routerEnv's environment, as docs/app-contract.html says.
+ */
+export function claudeEnv(hostEnv: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  return routerEnv(hostEnv);
+}
 
 /** The longest request line the host reads; a longer one is refused and the client dropped. */
 export const LINE_CAP = 8192;
@@ -95,7 +105,7 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
   const timers: NodeJS.Timeout[] = [];
 
   rmSync(files.exit, { force: true });
-  const child: ChildProcess = spawn(cfg.claudePath, cfg.args, { cwd: cfg.checkout, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child: ChildProcess = spawn(cfg.claudePath, cfg.args, { cwd: cfg.checkout, env: claudeEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'] });
   // A write to an input claude closed must not end the host; the exit handler reports the end.
   child.stdin?.on('error', () => {});
   // The app's start signal: claude runs no turn until a user line arrives (review, E-APPLIVE.W4 I1).

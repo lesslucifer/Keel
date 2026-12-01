@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { cappedLog } from '../../src/main/router/host.ts';
+import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -54,6 +54,14 @@ test('E-APPLIVE.W4 review I1: the app\'s start signal is fixed, a valid answer t
 test('the environment: the app\'s own, Electron\'s and npm\'s left out, the app-mode marker added', () => {
   const env = routerEnv({ PATH: '/bin', HOME: '/h', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', npm_config_x: 'y', KEEL_ROUTER_MODE: 'other', GONE: undefined });
   assert.deepEqual(env, { PATH: '/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app' });
+});
+
+test('claude\'s spawn environment: the host\'s own ELECTRON_RUN_AS_NODE (the app runs the host as Electron) and what routerEnv drops never reach claude', () => {
+  const host = { PATH: '/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app', ELECTRON_RUN_AS_NODE: '1', ELECTRON_NO_ATTACH_CONSOLE: '1', NODE_OPTIONS: '--x', npm_lifecycle_event: 'e2e' };
+  const env = claudeEnv(host);
+  assert.deepEqual(env, { PATH: '/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app' });
+  assert.deepEqual(env, routerEnv(host), 'exactly the environment the app gave the host, as the contract says');
+  assert.equal(host.ELECTRON_RUN_AS_NODE, '1', 'the host\'s own environment is not changed');
 });
 
 test('the project key and folder; the socket path cap is 103 bytes', () => {

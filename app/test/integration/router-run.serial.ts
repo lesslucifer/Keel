@@ -88,15 +88,17 @@ console.log(JSON.stringify({ ...r, parent: process.pid }));`;
 
 test('start: the fixed args, the main checkout and the marker; the run file; host and claude outlive the starter (1), and a second process reconnects (2)', async (t) => {
   const w = world(t);
-  const started = await startFromChild(w.opts());
+  // The app gives the host ELECTRON_RUN_AS_NODE=1 (index.ts); the host must not pass it on to claude.
+  const started = await startFromChild(w.opts({ hostEnv: { ELECTRON_RUN_AS_NODE: '1' } }));
   assert.equal(started.ok, true, started.why);
   const run = readRunFile(routerFiles(w.folder).run);
   assert.ok(run);
   assert.equal(startOf(started.parent), null, 'the starting process has exited');
   assert.notEqual(startOf(run.pid), null, 'the host lives on');
   await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
-  const first = fakeRecord(w.record)[0] as { argv: string[]; cwd: string; mode: string };
+  const first = fakeRecord(w.record)[0] as { argv: string[]; cwd: string; mode: string; electron: string | null };
   assert.deepEqual(first.argv, routerArgs());
+  assert.equal(first.electron, null, 'ELECTRON_RUN_AS_NODE reached claude');
   assert.ok(first.argv.includes(APP_PROMPT));
   assert.equal(first.cwd, w.checkout);
   assert.equal(first.mode, 'app');
