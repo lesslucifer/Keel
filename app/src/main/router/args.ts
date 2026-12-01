@@ -15,6 +15,13 @@ export const MODE_APP = 'app';
 /** The prompt appended to the router's system prompt. */
 export const APP_PROMPT = "You run in app mode: follow keel-router 'App mode'.";
 
+/**
+ * The app's start signal (E-APPLIVE.W4, review): the one fixed line the host writes to claude's input right after
+ * it starts it. claude in -p stream-json mode runs no turn until a user line arrives, so without it the router
+ * never catches up. It is the app's, never the owner's word: it does not carry the "Owner (app):" prefix.
+ */
+export const START_TEXT = 'App: the router has started. Catch up from disk and git (keel-router App mode, at every start), then sync end; put Ready if nothing else waits on the owner.';
+
 /** The longest unix socket path macOS takes (sun_path is 104 bytes with its terminating NUL). */
 export const SOCKET_PATH_CAP = 103;
 
@@ -51,6 +58,14 @@ export function routerEnv(base: Readonly<Record<string, string | undefined>>): R
 /** A project's key: 12 hex of the sha256 of its main checkout's real path. */
 export function projectKey(realCheckout: string): string {
   return createHash('sha256').update(realCheckout).digest('hex').slice(0, 12);
+}
+
+/**
+ * The app's router's fixed name (E-APPLIVE.W4): router- and the project's key, so -n is on every start the
+ * app makes, unique per main checkout, inside NAME, and typed by no one. Workers report to it by this name.
+ */
+export function routerName(realCheckout: string): string {
+  return `router-${projectKey(realCheckout)}`;
 }
 
 /** The router's folder for a project: <app folder>/router/<key>/. */

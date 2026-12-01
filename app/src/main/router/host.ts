@@ -16,7 +16,7 @@ import { appendFileSync, chmodSync, existsSync, renameSync, rmSync, statSync, wr
 import net from 'node:net';
 import { buildAnswer, TEXT_WHY, textOk, userLine } from './answer.ts';
 import { readStore } from '../reader/log.ts';
-import { routerFiles } from './args.ts';
+import { routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
 
 /** The longest request line the host reads; a longer one is refused and the client dropped. */
@@ -96,6 +96,8 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
   const child: ChildProcess = spawn(cfg.claudePath, cfg.args, { cwd: cfg.checkout, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
   // A write to an input claude closed must not end the host; the exit handler reports the end.
   child.stdin?.on('error', () => {});
+  // The app's start signal: claude runs no turn until a user line arrives (review, E-APPLIVE.W4 I1).
+  child.stdin?.write(userLine(START_TEXT));
 
   const out = cappedLog(files.out, files.outOld, outCap);
   // claude's stderr is kept the same way: one rotation at the cap (review round 1, host.ts:120).

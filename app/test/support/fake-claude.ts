@@ -6,7 +6,12 @@
 // "EXIT <n>" exits with n; "DENY" prints a guard denial as a tool result; "SPAM <n>" prints n bytes of output. It exits when its input closes, unless
 // FAKE_CLAUDE_MODE=stubborn: then it ignores that and TERM, and only KILL ends it. It exits when its
 // parent is gone, so it never outlives a failed test.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+// As the real claude -p in stream-json, it prints its init line only after its first input line (W4 review I1).
+// E-APPLIVE.W4, the script mode (FAKE_CLAUDE_SCRIPT=<json file>, a FakeScript): on the app's start signal
+// (START_TEXT, the host's first line) it runs scripts/router-app.sh start <its -n name>, writes each start item as its draft and puts it, waits holdMs (or, with release, until that file exists)
+// (the catch-up's banner), then sync end; on a user line whose content equals one of the script's `on` lines
+// it dels, then puts, the items that step names. Every other mode is unchanged.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -19,7 +24,12 @@ const note = (v: unknown): void => {
 };
 const session = randomUUID();
 note({ argv: process.argv.slice(2), cwd: process.cwd(), mode: process.env.KEEL_ROUTER_MODE ?? null, pid: process.pid });
-process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session, tools: ['Bash', 'Write', 'SendMessage'] })}\n`);
+let inited = false;
+const init = (): void => {
+  if (inited) return;
+  inited = true;
+  process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session, tools: ['Bash', 'Write', 'SendMessage'] })}\n`);
+};
 
 if (stubborn) process.on('SIGTERM', () => note({ term: true }));
 const parent = process.ppid;
@@ -36,6 +46,57 @@ export function draftItem(id: string): Record<string, unknown> {
   };
 }
 
+/** The script mode's file (E-APPLIVE.W4): the world writes it with real values. */
+export interface FakeScript {
+  /** The app's start signal's text (args.ts START_TEXT), given here so the fake imports nothing of the app and boots fast. */
+  startText: string;
+  /** router-app.sh's PATH and HOME (jq and git on it). */
+  path: string;
+  home: string;
+  /** How long the catch-up's mark stays set before sync end. */
+  holdMs: number;
+  /** When set, sync end waits for this file instead of holdMs: the test releases the catch-up once it has seen its banner (no race with the app's file watcher). */
+  release?: string;
+  start: Array<Record<string, unknown>>;
+  on: Array<{ line: string; put?: Array<Record<string, unknown>>; del?: string[] }>;
+}
+
+const scriptFile = process.env.FAKE_CLAUDE_SCRIPT;
+const script: FakeScript | null = scriptFile === undefined ? null : (JSON.parse(readFileSync(scriptFile, 'utf8')) as FakeScript);
+const routerApp = (...args: string[]): void => {
+  if (script === null) return;
+  try {
+    execFileSync(path.join('scripts', 'router-app.sh'), args, { stdio: 'ignore', env: { PATH: script.path, HOME: script.home, LANG: 'C' } });
+    note({ script: args });
+  } catch (e) {
+    note({ scriptFailed: args, why: (e as Error).message });
+  }
+};
+const putItem = (item: Record<string, unknown>): void => {
+  mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
+  writeFileSync(path.join('.router', 'app', 'items', `${item.id as string}.json`), JSON.stringify(item));
+  routerApp('item', 'put', item.id as string);
+};
+/** The catch-up, run on the app's start signal only. */
+const catchUp = (): void => {
+  if (script === null) return;
+  const argv = process.argv.slice(2);
+  const at = argv.indexOf('-n');
+  const name = at >= 0 ? (argv[at + 1] ?? 'router-unnamed') : 'router-unnamed';
+  routerApp('start', name);
+  for (const item of script.start) putItem(item);
+  if (script.release === undefined) {
+    setTimeout(() => routerApp('sync', 'end'), script.holdMs);
+    return;
+  }
+  const release = script.release;
+  const poll = setInterval(() => {
+    if (!existsSync(release)) return;
+    clearInterval(poll);
+    routerApp('sync', 'end');
+  }, 50);
+};
+
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   note({ line });
@@ -45,6 +106,14 @@ rl.on('line', (line) => {
     if (typeof v.message?.content === 'string') content = v.message.content;
   } catch {
     // recorded as it came
+  }
+  init();
+  if (script !== null && content === script.startText) catchUp();
+  for (const step of script?.on ?? []) {
+    if (step.line !== content) continue;
+    // Dels first: Ready goes before any item that waits on the owner is put (W4 review I2).
+    for (const id of step.del ?? []) routerApp('item', 'del', id);
+    for (const item of step.put ?? []) putItem(item);
   }
   const put = /PUT ([a-z0-9][a-z0-9-]{0,40})/.exec(content);
   if (put !== null) {

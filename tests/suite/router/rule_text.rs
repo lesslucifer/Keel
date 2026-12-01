@@ -265,6 +265,20 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "A refused call",
         "needs-review item holding the exact command, its folder and why",
         "App mode: one recipe per step",
+        // E-APPLIVE.W4 review I1: the app's start signal starts the catch-up and is never the owner's word.
+        "The app's start signal",
+        "`App: the router has started.`",
+        "never his word",
+        "it is what starts your first turn",
+        // E-APPLIVE.W4: the Ready item and the router's fixed name.
+        "Ready for work",
+        "whenever nothing else in the store waits on the owner",
+        "His typed answer is his word",
+        "it starts work only",
+        "still needs its own item and his answer there",
+        "\"Nothing now\" means no action; the item stays",
+        "`item del ready` when you take the work, and as soon as any other item needs him",
+        "`-n router-<12 hex>`",
     ] {
         assert!(has(sec, said), "the App mode section does not state {said:?}");
     }
@@ -278,6 +292,7 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "### Rule commit staged",
         "### Push",
         "### Refused call",
+        "### Ready for work",
         "### Catch-up",
     ] {
         assert!(commands.contains(recipe), "commands.md has no app-mode recipe {recipe}");

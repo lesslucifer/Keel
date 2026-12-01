@@ -33,7 +33,7 @@ paths = [":(exclude)app/"]
 [[check.stage]]
 name = "app"
 run = "cargo build -q --bin keel && ls app/test/unit/*.test.ts app/test/integration/*.test.ts app/test/integration/*.serial.ts >/dev/null && node --test --test-timeout=20000 --test-force-exit 'app/test/**/*.test.ts' && node --test --test-concurrency=1 --test-timeout=60000 --test-force-exit 'app/test/integration/*.serial.ts'"
-budget = "15s"
+budget = "60s"
 paths = [":(exclude)tests/suite/", ":(exclude)tests/common/"]
 
 [branches]

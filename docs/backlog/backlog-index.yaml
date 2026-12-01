@@ -10,8 +10,8 @@ files:
       e2e, Trawler re-records, the gate fixes, the notes fetch, accepted limits of the doc check, small follow-ups; from
       the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48, done by
       E-MODSPLIT), the leftover pnpm homes (B49); from the E-MODSPLIT close: src/notes.rs's unit-test helpers (B50), the
-      copied test helpers (B51).
-    next-free: B52
+      copied test helpers (B51); from E-WEXCEPT's close: the push gate and an epic cr note's walk_waivers (B52).
+    next-free: B53
   - letter: R
     file: e-router-v2.yaml
     scope: >-
@@ -23,8 +23,8 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74).
-    next-free: R75
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75).
+    next-free: R76
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -33,8 +33,8 @@ files:
       plan-WU flow review (A6), the push hook's rules (A7, accepted), the dispatch guard (A8), the roster lock-out (A9),
       small follow-ups (A10). From the E-APPLIST close: the app's open ends (A11). From the E-WSANDBOX close: five
       node tests' timeouts on this Mac (A12, fixed by 9ecb9d35). A4 done by E-APPSIGN; from its close: the app connected
-      to the router and the workers (A13, a proposed epic), the w<n> result rule (A14), the unreviewed waiver (A15).
-    next-free: A16
+      to the router and the workers (A13, a proposed epic), the w<n> result rule (A14), the unreviewed waiver (A15); from E-APPLIVE.W2: the stale start lock (A16).
+    next-free: A17
   - letter: L
     file: local-app.yaml
     scope: >-

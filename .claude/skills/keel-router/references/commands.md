@@ -433,9 +433,50 @@ The guard, a permission or a sandbox refused a call: the exact command, its fold
 }
 ```
 
+### Ready for work
+
+Whenever nothing else in the store waits on the owner (after the catch-up, after a merge or a push): the
+one item through which he starts new work. His typed answer (a backlog row, an epic, a question) is his
+word, as any answer is, but it starts work only: a sign-off, a merge, a rule commit or a push still needs
+its own item and his answer there. "Nothing now" means no action; the item stays.
+`scripts/router-app.sh item del ready` when you take the work, and as soon as any other item needs him (it
+never stands beside a real ask); put it again when you are idle.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v1",
+  "id": "ready",
+  "title": "Ready for work",
+  "status": {
+    "word": "ready",
+    "tone": "info"
+  },
+  "badges": [],
+  "tags": [],
+  "text": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "answer",
+      "label": "Start work",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "What should I start? A backlog row, an epic or a question",
+      "choices": [
+        "Nothing now"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-you": true
+}
+```
+
 ### Catch-up
 
-At every start, before any other step:
+At every start, before any other step. The host's first user line, starting `App: the router has started.`,
+is the app's start signal, never the owner's word: it starts this step, and nothing else follows from it.
 
 ```
 scripts/router-app.sh start <router-name>

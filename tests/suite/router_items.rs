@@ -773,3 +773,29 @@ fn every_app_mode_recipes_example_item_passes_the_real_script() {
     }
     assert_eq!(s.ids().len(), n, "each example is its own item");
 }
+
+/// E-APPLIVE.W4: keel-router's "Ready for work" recipe holds one example item, id ready, waiting on the
+/// owner with one typed predefined answer whose one choice is "Nothing now"; the real script puts it.
+#[test]
+fn the_ready_for_work_recipe_example_is_one_typed_answer_the_real_script_puts() {
+    let doc = std::fs::read_to_string(root().join("skills/keel-router/references/commands.md")).unwrap();
+    let at = doc.find("### Ready for work").expect("commands.md has no Ready for work recipe");
+    let end = doc[at + 4..].find("\n### ").map_or(doc.len(), |e| at + 4 + e);
+    let re = regex::Regex::new(r"(?s)<!-- app-mode-example -->\n```json\n(.*?)\n```").unwrap();
+    let blocks: Vec<_> = re.captures_iter(&doc[at..end]).collect();
+    assert_eq!(blocks.len(), 1, "the Ready recipe holds one example");
+    let item: serde_json::Value = serde_json::from_str(&blocks[0][1]).unwrap();
+    assert_eq!(item["id"], "ready");
+    assert_eq!(item["title"], "Ready for work");
+    assert_eq!(item["status"]["word"], "ready");
+    assert_eq!(item["needs-you"], true);
+    let actions = item["actions"].as_array().unwrap();
+    assert_eq!(actions.len(), 1, "one action: the answer");
+    let a = &actions[0];
+    assert_eq!((a["level"].as_str(), a["kind"].as_str(), a["typed"].as_bool()), (Some("predefined"), Some("answer"), Some(true)));
+    assert_eq!(a["choices"], serde_json::json!(["Nothing now"]));
+    assert_eq!(a["prompt"], "What should I start? A backlog row, an epic or a question");
+    let s = started();
+    s.put(&item);
+    assert_eq!(s.ids(), vec!["ready".to_string()]);
+}

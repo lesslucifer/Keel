@@ -14,8 +14,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
+import { lineAlone, screenOnFail } from './term-screen.ts';
 import { sinkLines } from './world.ts';
-import { UNIT } from './sign-world.ts';
+import { PROMPT, UNIT } from './sign-world.ts';
 import { makeItemsWorld, BROKEN, BROKEN_WHY, NORMAL_PROOF, NO_ROUTER, REVIEW_PROOF, TITLES, type ItemsWorld } from './items-world.ts';
 
 const PAGE = /^app:\/\/keel\//;
@@ -163,8 +164,9 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       // Typed, never run (the owner's ruling of 2026-11-30): nothing until his Return.
       await term.waitForTimeout(2_000);
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
+      await lineAlone(term, PROMPT, `touch ${REVIEW_PROOF}`);
       await term.keyboard.press('Enter');
-      await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
+      await screenOnFail(term, 'after Return', () => expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true));
       await term.close();
     });
 
@@ -175,8 +177,9 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       const term = await opened;
       await term.waitForTimeout(2_000);
       expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
+      await lineAlone(term, PROMPT, `pwd > ${NORMAL_PROOF}`);
       await term.keyboard.press('Enter');
-      await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
+      await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit));
       expect((await shown(main())).length).toBe(n);
       await term.close();
     });

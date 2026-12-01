@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pidAlive } from '../../src/main/router/run-file.ts';
 import { mk, realGit, sh } from '../support/fs.ts';
-import { fakeClaude, fakeRecord, onPath, routerApp, routerProject } from '../support/router.ts';
+import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject } from '../support/router.ts';
 
 const PROBE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'probe', 'router-probe.ts');
 
@@ -41,7 +41,7 @@ test('the probe helper records each step, and its say reaches claude as one user
   assert.match(none.out, /"denied":false,"denial":null/, 'an earlier denial is not shown as this one');
   assert.equal(probe('P6', 'tools', '--none', 'telegram').code, 0);
   assert.equal(probe('P6', 'tools', '--none', 'sendmessage').code, 1);
-  const said = fakeRecord(record).flatMap((r) => (typeof r.line === 'string' ? [r.line] : []));
+  const said = afterStart(record);
   assert.deepEqual(said.slice(0, 1), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): Run the plan: PUT probe-1' } })]);
   const status = probe('P5', 'status');
   assert.equal(status.code, 0);

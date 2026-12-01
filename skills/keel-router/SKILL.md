@@ -241,6 +241,9 @@ conflicts, this section wins over "Talking to the owner".
   (or none); its tips are the branch's real tips. Never copy a value from a
   doc's example, `docs/app-contract.html` or `references/commands.md`: there
   they are placeholders.
+- **The app's start signal**: the host's first user line, starting `App: the
+  router has started.`, is the app's, never his word (it has no `Owner (app):`
+  prefix); it is what starts your first turn. On it, run the start below.
 - **At every start**: `scripts/router-app.sh start <router-name>`, then the
   catch-up: review every item in `.router/app/state.json` against git, the
   worktrees, the inbox and the live sessions; re-put each that still stands
@@ -249,6 +252,16 @@ conflicts, this section wins over "Talking to the owner".
 - **A refused call** (the guard, a permission, a sandbox) becomes a
   needs-review item holding the exact command, its folder and why, never a
   dropped step.
+- **Ready for work**: whenever nothing else in the store waits on the owner
+  (after the catch-up, after a merge or a push), keep one item `ready`:
+  `needs-you` true, status word `ready`, one predefined answer, typed, choices
+  `["Nothing now"]`. His typed answer is his word, as any answer is, but it
+  starts work only: a sign-off, a merge, a rule commit or a push still needs
+  its own item and his answer there. "Nothing now" means no action; the item
+  stays. `item del ready` when you take the work, and as soon as any other
+  item needs him (it never stands beside a real ask); put it again when you
+  are idle. Your name is the one the
+  app gave you (`-n router-<12 hex>`, from ListAgents).
 - Watches and merges are unchanged. One recipe per step, each with an example
   item: `references/commands.md` "App mode: one recipe per step".
 

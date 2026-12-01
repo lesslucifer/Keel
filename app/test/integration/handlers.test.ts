@@ -11,7 +11,7 @@ import { loadSettings } from '../../src/main/settings.ts';
 import type { AlertOutcome, Item, LoginPathState, Tool, View } from '../../src/shared/contract.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
 import { tempDir, program, realGit, sh, snapshot, mk, recorder, bounded, within, HANG } from '../support/fs.ts';
-import { noRouter, fakeClaude, onPath, routerApp } from '../support/router.ts';
+import { noRouter, fakeClaude, fakeRecord, onPath, routerApp } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, psStartWith, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
@@ -546,6 +546,9 @@ test('router.status, start, stop and stop-outside: Start refused while one runs 
   assert.equal((await status()).state, 'not-running');
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: true } });
   assert.equal((await status()).state, 'running');
+  // The fake booted (its start line recorded) before Stop: a 400 ms stop wait is shorter than a node boot on a
+  // loaded machine, and a fake still booting when its input closes is ended by TERM, not exit 0 (W4, 2026-12-01).
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && !fakeRecord(record).some((r) => 'argv' in r); ) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(await w.call('router.start', { project: id }), { ok: true, value: { done: false, why: 'a router is already running for this project' } });
   // Stop asks first: a No leaves it running.
   assert.deepEqual(await w.call('router.stop', { project: id }), { ok: true, value: { done: false, why: 'cancelled' } });
