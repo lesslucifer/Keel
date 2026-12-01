@@ -14,29 +14,30 @@ fn has(doc: &str, phrase: &str) -> bool {
     flat(doc).contains(&flat(phrase))
 }
 
-/// E-WSANDBOX.W9: the skills state the policy the launcher enforces - the project-router names Keel's
-/// keys and the role, the generic keel-router names the two hosts' mapping - and no skill still calls
-/// medium the worker default.
+/// E-WSANDBOX.W9, amended by E-WHOST (DEC-91): the skills state the policy the launcher enforces - the
+/// project-router names Keel's profile list, its levels and the spawn's role and profile; the generic
+/// keel-router names the two hosts' mapping and says to read the profiles before a spawn, the owner's word first.
 #[test]
 fn one_effort_policy_is_stated_in_the_skills_as_the_launcher_enforces_it() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     let project_router = read(".claude/skills/project-router/SKILL.md");
-    for line in ["worker_efforts = [\"low\", \"high\"]", "worker_default_effort = \"low\"", "planner_effort = \"high\""] {
+    for line in [
+        "default_profile = \"default\"",
+        "[router.profile.<id>]",
+        "`medium` for a worker and a review",
+        "`high` for a planner",
+        "--profile <id> [--role worker|planner]",
+        ".keel/profiles/opengo.md",
+        "never its hooks",
+    ] {
         assert!(has(&project_router, line), "project-router does not state {line}");
     }
     assert!(has(&project_router, "--role worker|planner"), "project-router does not name the spawn role");
 
     let keel_router = read("skills/keel-router/SKILL.md");
     assert_eq!(keel_router, read(".claude/skills/keel-router/SKILL.md"), "the two keel-router copies differ");
-    for host in ["planner", "worker_spawn", "`low`", "`high`", "always"] {
+    for host in ["planner", "worker_spawn", "`low`", "`high`", "always", "Before every spawn read the", "The owner's word picks first"] {
         assert!(has(&keel_router, host), "keel-router does not state {host}");
-    }
-
-    for doc in [".claude/skills/project-router/SKILL.md", "skills/keel-router/SKILL.md", ".claude/skills/keel-router/SKILL.md", ".claude/agents/worker.md"] {
-        let text = flat(&read(doc)).to_lowercase();
-        for stale in ["--effort medium", "medium by default", "effort medium", "[\"medium\", \"high\"]"] {
-            assert!(!text.contains(stale), "{doc} still names medium as the worker effort ({stale})");
-        }
     }
 }
 

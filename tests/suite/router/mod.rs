@@ -17,6 +17,7 @@ mod file_guard;
 mod guard;
 mod launcher;
 mod overrides;
+mod profiles;
 mod resume;
 mod rule_text;
 mod sandbox;
@@ -25,7 +26,7 @@ mod watch;
 mod watchdog;
 mod worktree;
 
-fn root() -> &'static Path {
+pub(crate) fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
@@ -52,7 +53,7 @@ fn guard_event_in(event: serde_json::Value, mode: Option<&str>) -> Option<String
 }
 
 /// The guard's verdict on `event` from its process output; Some(reason) = denied, None = allowed.
-fn decision(event: &serde_json::Value, o: Output) -> Option<String> {
+pub(crate) fn decision(event: &serde_json::Value, o: Output) -> Option<String> {
     assert!(o.status.success(), "guard errored on {event}: {}", String::from_utf8_lossy(&o.stderr));
     let out = String::from_utf8(o.stdout).unwrap();
     if out.trim().is_empty() {
@@ -73,7 +74,7 @@ fn settings() -> serde_json::Value {
 
 /// Upper bound on any wait for another process; a hung script fails the test instead of hanging it.
 const BOUND: Duration = Duration::from_secs(10);
-fn git(d: &Path, a: &[&str]) -> Output {
+pub(crate) fn git(d: &Path, a: &[&str]) -> Output {
     let o = common::as_tester(common::cmd("git").args(["-c", "core.hooksPath=/dev/null"]).args(a).current_dir(d)).output().unwrap();
     assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
     o
@@ -105,7 +106,7 @@ struct Launcher {
 /// $STUB_STATE/pnpm-env from its `--settings` env object only, never from the stub's own process env:
 /// `claude --bg` hands the session to the Claude Code daemon, which does not pass the caller's
 /// environment on (E-WSANDBOX.W10, the e2e of 2026-11-28).
-fn stub_claude(stub: &Path) {
+pub(crate) fn stub_claude(stub: &Path) {
     std::fs::write(stub, concat!(
         "#!/bin/sh\nS=$STUB_STATE\nprintf '%s ' \"$PWD\" >> \"$S/calls\"; printf '[%s]' \"$@\" >> \"$S/calls\"; echo >> \"$S/calls\"\n",
         "env | grep '^GIT_' >> \"$S/git-env\"\n",
@@ -181,7 +182,7 @@ fn build_launcher(base: &Path) {
     std::fs::write(main.join(".claude/agents/worker.md"), "---\nname: worker\n---\nworker\n").unwrap();
     std::fs::write(main.join(".router/briefs/b.md"), "do the thing\n").unwrap();
     std::fs::create_dir_all(main.join(".keel")).unwrap();
-    std::fs::copy(root().join(".keel/config.toml"), main.join(".keel/config.toml")).unwrap();
+    std::fs::write(main.join(".keel/config.toml"), keys_config()).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);
     git(&main, &["add", "."]);
     git(&main, &["commit", "-qm", "base"]);
@@ -192,6 +193,38 @@ fn build_launcher(base: &Path) {
     stub_claude(&stub);
     let state = base.join("state");
     std::fs::create_dir_all(&state).unwrap();
+}
+
+/// The worker policy as it stood before E-WHOST: `[router]`'s worker keys, which the launcher still reads as
+/// the one implicit profile, "default", when no `[router.profile.<id>]` table exists (DEC-91).
+pub(crate) const KEYS_ROUTER: &str = "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\nworker_permission_mode = \"auto\"\nwatchdog_model = \"haiku\"\nreuse_max_context_cold = 200000\nreuse_max_context_warm = 400000\n";
+
+/// This repository's committed config with its router section (the `[router]` table and every
+/// `[router.profile.<id>]` table) replaced by `router`.
+fn config_with_router(router: &str) -> String {
+    let config = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
+    let mut out = String::new();
+    let mut skip = false;
+    for l in config.lines() {
+        if l.starts_with('[') {
+            let r = l.starts_with("[router]") || l.starts_with("[router.");
+            if r && !skip && !out.contains("[router]") {
+                out.push_str(router);
+                out.push('\n');
+            }
+            skip = r;
+        }
+        if !skip {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The launcher fixtures' config: this repository's, with the worker keys of before E-WHOST as its policy.
+fn keys_config() -> String {
+    config_with_router(KEYS_ROUTER)
 }
 
 impl Launcher {
@@ -264,7 +297,7 @@ impl Launcher {
 }
 
 /// Every call the stub recorded under `state`: its working directory and its argv.
-fn calls(state: &Path) -> Vec<(String, Vec<String>)> {
+pub(crate) fn calls(state: &Path) -> Vec<(String, Vec<String>)> {
     std::fs::read_to_string(state.join("calls"))
         .unwrap_or_default()
         .lines()
@@ -433,7 +466,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
 }
 
 /// The value after `flag` in an argv.
-fn option(a: &[String], flag: &str) -> String {
+pub(crate) fn option(a: &[String], flag: &str) -> String {
     a[a.iter().position(|x| x == flag).unwrap() + 1].clone()
 }
 
@@ -522,7 +555,7 @@ fn stop_shims(dir: &Path) {
 }
 
 /// A command bounded by BOUND: a hung script fails the test instead of hanging it. Returns whether it succeeded, then stdout then stderr.
-fn bounded(mut c: Command) -> (bool, String) {
+pub(crate) fn bounded(mut c: Command) -> (bool, String) {
     let mut p = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     let t = Instant::now();
     while p.try_wait().unwrap().is_none() {
