@@ -10,8 +10,9 @@ files:
       e2e, Trawler re-records, the gate fixes, the notes fetch, accepted limits of the doc check, small follow-ups; from
       the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48, done by
       E-MODSPLIT), the leftover pnpm homes (B49); from the E-MODSPLIT close: src/notes.rs's unit-test helpers (B50), the
-      copied test helpers (B51); from E-WEXCEPT's close: the push gate and an epic cr note's walk_waivers (B52).
-    next-free: B53
+      copied test helpers (B51); from E-WEXCEPT's close: the push gate and an epic cr note's walk_waivers (B52); the
+      owner's ask of 2026-12-01: the hand work a waiver takes to reach a sign-off (B53).
+    next-free: B54
   - letter: R
     file: e-router-v2.yaml
     scope: >-
