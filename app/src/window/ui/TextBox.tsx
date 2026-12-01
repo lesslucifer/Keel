@@ -3,7 +3,8 @@
 import { useId } from 'react';
 
 /** `maxLength`: 500 for a message or a reason (the typed slot); an answer takes 1,000 (the answer rule). */
-export function TextBox({ label, value, onChange, disabled, maxLength = 500 }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean; maxLength?: number }) {
+/** `onEnter` (E-APPTALK.W2, the message box): Return sends, as the box's button does. */
+export function TextBox({ label, value, onChange, disabled, maxLength = 500, onEnter }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean; maxLength?: number; onEnter?: () => void }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-half">
@@ -19,6 +20,12 @@ export function TextBox({ label, value, onChange, disabled, maxLength = 500 }: {
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onEnter === undefined ? undefined : (e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            onEnter();
+          }
+        }}
         className="h-control w-full rounded-pill border border-outline bg-card px-md font-ui text-ui text-ink focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled"
       />
     </div>

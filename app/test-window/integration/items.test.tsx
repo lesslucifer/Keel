@@ -6,10 +6,11 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
-import type { View } from '../../src/shared/contract.ts';
+import type { OwnerMessage, View } from '../../src/shared/contract.ts';
+import { buildLive } from '../../src/shared/live.ts';
 import { App } from '../../src/window/App.tsx';
 import { BridgeProvider } from '../../src/window/bridge.ts';
-import { VIEWS } from '../../src/window/fake/fixtures.ts';
+import { liveStore, VIEWS } from '../../src/window/fake/fixtures.ts';
 import { deferred, makeStub, ok, type Stub } from '../support/stub-bridge.ts';
 import type { Answer } from '../../src/shared/contract.ts';
 
@@ -221,4 +222,141 @@ test('A23: any other refusal says Not sent with its why, and a failed request sa
   await userEvent.click(within(plan).getByRole('button', { name: 'Change' }));
   expect(await within(plan).findByText('Not sent: The request failed: the bridge closed.')).toBeInTheDocument();
   expect(stub.asks.filter((a) => a.name === 'live.act')).toHaveLength(2);
+});
+
+// ---- E-APPTALK.W2: the owner's messages (A28) and a command's end (A26) ----
+
+const AT = '2026-12-01T14:00:00+07:00';
+const entry = (n: number, item: Record<string, unknown>) => ({ n, at: AT, item: { schema: 'item/v1', badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...item } });
+/** The Items view with a reply to m2 and an item whose command carries its end answer. */
+function talkView(): View {
+  const v = structuredClone(VIEWS.items);
+  v.live = buildLive(
+    {
+      ...liveStore(),
+      'reply-m2': entry(7, { id: 'reply-m2', title: 'Reply to m2', status: { word: 'reply', tone: 'info' }, text: ['Added to the backlog.'] }),
+      'reply-m9': entry(8, { id: 'reply-m9', title: 'Reply to a message not kept', status: { word: 'reply', tone: 'info' } }),
+      'run-tests': entry(9, {
+        id: 'run-tests',
+        title: 'Run the tests on W2',
+        status: { word: 'waiting', tone: 'info' },
+        actions: [
+          { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
+          { id: 'ask', label: 'Anything else?', level: 'predefined', kind: 'answer', prompt: 'Anything else?', choices: ['No'], typed: false },
+          { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: '/Users/you/code/keel', why: 'Check W2.' },
+        ],
+        'needs-you': true,
+      }),
+    },
+    null,
+  );
+  return v;
+}
+const msg = (n: number, more: Partial<OwnerMessage> = {}): OwnerMessage => ({ id: `m${n}`, at: '2026-12-01T07:00:00Z', text: `message ${n}`, sent: '2026-12-01T07:00:01Z', why: null, line: null, answered: null, ...more });
+
+function talk(handlers: Parameters<typeof makeStub>[0] = {}): Stub {
+  const stub = makeStub({ 'waiting.get': () => ok(talkView()), 'run.get': () => ok({ runs: [] }), 'router.messages': () => ok([]), ...handlers });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  return stub;
+}
+const box = () => screen.getByRole('form', { name: 'Your messages to the router' });
+
+test('W2: the box sends live.message with the project and the text; Sending, then Sent at a time; the box empties', async () => {
+  const gate = deferred<Answer>();
+  const stub = talk({ 'live.message': () => gate.promise });
+  await ready();
+  const form = box();
+  const send = within(form).getByRole('button', { name: 'Send' });
+  expect(send).toBeDisabled();
+  await userEvent.type(within(form).getByLabelText('Tell the router'), 'Also look at the slow test run');
+  await userEvent.click(send);
+  expect(await within(form).findByText('Sending: Also look at the slow test run…')).toBeInTheDocument();
+  expect(stub.asks.filter((a) => a.name === 'live.message')).toEqual([{ name: 'live.message', args: { project: 'p0a1b2c3d', text: 'Also look at the slow test run' } }]);
+  gate.resolve(ok({ ok: true, message: msg(1, { text: 'Also look at the slow test run' }) }));
+  const kept = await within(form).findByRole('group', { name: 'Message m1' });
+  expect(within(kept).getByText('Also look at the slow test run')).toBeInTheDocument();
+  expect(within(kept).getByText(/^Sent at \d\d:\d\d( [AP]M)?\.$/)).toBeInTheDocument();
+  expect(within(form).getByLabelText('Tell the router')).toHaveValue('');
+});
+
+test('W2: Return sends too; a blank text cannot be sent; a refusal that kept nothing says why and keeps the text', async () => {
+  const stub = talk({ 'live.message': () => ok({ ok: false, why: 'that project is not the listed one' }) });
+  await ready();
+  const form = box();
+  const input = within(form).getByLabelText('Tell the router');
+  await userEvent.type(input, '   ');
+  expect(within(form).getByRole('button', { name: 'Send' })).toBeDisabled();
+  await userEvent.type(input, '{Enter}');
+  expect(stub.asks.filter((a) => a.name === 'live.message')).toHaveLength(0);
+  await userEvent.clear(input);
+  await userEvent.type(input, 'hello{Enter}');
+  expect(await within(form).findByText('Not sent: that project is not the listed one.')).toBeInTheDocument();
+  expect(input).toHaveValue('hello');
+  expect(stub.asks.filter((a) => a.name === 'live.message')).toEqual([{ name: 'live.message', args: { project: 'p0a1b2c3d', text: 'hello' } }]);
+});
+
+test('W2: a kept message\'s reply item is drawn under it, not in the list, and it reads Answered; a reply whose message is not kept stays in the list', async () => {
+  talk({ 'router.messages': () => ok([msg(1), msg(2, { answered: '2026-12-01T07:05:00Z' })]) });
+  await ready();
+  const form = box();
+  const m2 = await within(form).findByRole('group', { name: 'Message m2' });
+  expect(within(m2).getByText(/^Sent at \d\d:\d\d( [AP]M)?\. Answered at \d\d:\d\d( [AP]M)?\.$/)).toBeInTheDocument();
+  const reply = within(m2).getByRole('group', { name: 'Reply to m2' });
+  expect(within(reply).getByText('Added to the backlog.')).toBeInTheDocument();
+  expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).not.toContain('Reply to m2');
+  expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toContain('Reply to a message not kept');
+  // Newest first.
+  const groups = within(form).getAllByRole('group').filter((g) => /^Message /.test(g.getAttribute('aria-label') ?? '')).map((g) => g.getAttribute('aria-label'));
+  expect(groups).toEqual(['Message m2', 'Message m1']);
+});
+
+test('W2: Not sent with what to do; for a router outside the app, the line and Copy, which names the project and the message only', async () => {
+  const line = 'Owner (app): message m2: go on with W2';
+  const stub = talk({
+    'router.messages': () => ok([msg(1, { sent: null, why: 'the router is not running: start it on Projects, then send again' }), msg(2, { text: 'go on with W2', sent: null, why: 'your router runs outside the app (pid 4242)', line }), msg(3, { sent: null })]),
+    'live.copy-message': () => ok({ done: true }),
+  });
+  await ready();
+  const form = box();
+  const m1 = await within(form).findByRole('group', { name: 'Message m1' });
+  expect(within(m1).getByText('Not sent: the router is not running. Start it on Projects, then send it again.')).toBeInTheDocument();
+  expect(within(form).getByRole('group', { name: 'Message m3' })).toHaveTextContent('Not sent: Keel did not hear back from the router. Send it again.');
+  const m2 = within(form).getByRole('group', { name: 'Message m2' });
+  expect(within(m2).getByText('Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:')).toBeInTheDocument();
+  expect(within(m2).getByText(line)).toBeInTheDocument();
+  await userEvent.click(within(m2).getByRole('button', { name: 'Copy' }));
+  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'live.copy-message')).toEqual([{ name: 'live.copy-message', args: { project: 'p0a1b2c3d', message: 'm2' } }]));
+});
+
+test('W2: five messages show, the rest behind Show older', async () => {
+  talk({ 'router.messages': () => ok(Array.from({ length: 8 }, (_, i) => msg(i + 1))) });
+  await ready();
+  const form = box();
+  await within(form).findByRole('group', { name: 'Message m8' });
+  const shown = () => within(form).getAllByRole('group').filter((g) => /^Message /.test(g.getAttribute('aria-label') ?? '')).map((g) => g.getAttribute('aria-label'));
+  expect(shown()).toEqual(['Message m8', 'Message m7', 'Message m6', 'Message m5', 'Message m4']);
+  await userEvent.click(within(form).getByRole('button', { name: 'Show older (3)' }));
+  expect(shown()).toHaveLength(8);
+  await userEvent.click(within(form).getByRole('button', { name: 'Show fewer' }));
+  expect(shown()).toHaveLength(5);
+});
+
+test('W2: a command\'s end answer is drawn right under its command, not among the other answers; Done sends live.act for <command>-end', async () => {
+  const stub = talk({ 'live.act': () => ok({ done: true }) });
+  await ready();
+  const row = item('Run the tests on W2');
+  const under = within(row).getByLabelText('After Run the tests');
+  expect(within(under).getByText('How did it go?')).toBeInTheDocument();
+  expect(within(under).getAllByRole('button').map((b) => b.textContent)).toEqual(['Done', 'Failed', 'Send']);
+  // The other answer stays in the buttons' row; the end is drawn once.
+  expect(within(row).getAllByText('How did it go?')).toHaveLength(1);
+  expect(within(row).getByText('Anything else?')).toBeInTheDocument();
+  expect(within(row).getByText('Anything else?').closest('[aria-label="After Run the tests"]')).toBeNull();
+  await userEvent.click(within(under).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'live.act')).toEqual([{ name: 'live.act', args: { item: 'run-tests', action: 'test-end', choice: 'Done' } }]));
+  expect(await within(row).findByText(/^Sent at \d\d:\d\d( [AP]M)?: Done\.$/)).toBeInTheDocument();
 });
