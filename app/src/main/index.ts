@@ -25,7 +25,7 @@ import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
 import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
-import { act, copyAnswer, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { act, attachWorker, copyAnswer, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type Review } from './live/act.ts';
 import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
@@ -612,6 +612,7 @@ async function start(): Promise<void> {
     liveAct: (args, inOpens) => act({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
     liveLink: (args, inOpens) => openLiveLink({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
     liveCopy: (args) => copyAnswer(actParts, args),
+    attachWorker: (name) => attachWorker(actParts, actParts.view(), name),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));

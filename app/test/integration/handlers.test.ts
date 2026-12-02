@@ -68,6 +68,7 @@ function world(t: { after: (fn: () => void) => void }) {
     liveAct: async (args) => { seen.links.push(`act:${JSON.stringify(args)}`); return { done: true }; },
     liveLink: async (args) => { seen.links.push(`live-link:${JSON.stringify(args)}`); return { done: true }; },
     liveCopy: async (args) => { seen.links.push(`copy:${JSON.stringify(args)}`); return { done: true }; },
+    attachWorker: async (name) => { seen.terminals.push(`attach:${name}`); return { done: true }; },
   };
   const ask = dispatcher(() => ({ contentsId: 1, pages: [PAGE] }), makeHandlers(parts));
   const call = (name: string, args: Record<string, string> = {}) => ask(own, { name, args });
@@ -673,4 +674,21 @@ test('E-APPTALK.W2: router.messages, live.message and live.copy-message reach th
   // A text the bridge refuses never reaches the handler.
   assert.deepEqual(await w.call('live.message', { project: id, text: 'two\nlines' }), { ok: false, refused: 'bad-slot:text' });
   assert.equal(seen.length, 3);
+});
+
+test('E-APPWORK.W2: workers.attach reaches the attach part with the worker\'s name for the listed project only; a name off the grammar or an extra slot never reaches it', async (t) => {
+  const w = world(t);
+  const project = keelRepo(path.join(w.dir, 'proj'));
+  w.answers.folder = project;
+  await w.call('projects.add');
+  const id = ((await w.call('state.get')) as { ok: true; value: { projects: Array<{ id: string }> } }).value.projects[0]?.id as string;
+  assert.deepEqual(await w.call('workers.attach', { project: id, name: 'e-appwork-w2' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.terminals, ['attach:e-appwork-w2']);
+  // Another project id: refused in the words live.message uses, and nothing reaches the part.
+  assert.deepEqual(await w.call('workers.attach', { project: 'p00c0ffee', name: 'e-appwork-w2' }), { ok: true, value: { done: false, why: 'that project is not the listed one' } });
+  // The bridge refuses a session, a line or a path in the name slot, and any slot but the two.
+  assert.deepEqual(await w.call('workers.attach', { project: id, name: '0f1e2d3c-4B5a' }), { ok: false, refused: 'bad-slot:name' });
+  assert.deepEqual(await w.call('workers.attach', { project: id, name: 'x; rm -rf ~' }), { ok: false, refused: 'bad-slot:name' });
+  assert.deepEqual(await w.call('workers.attach', { project: id, name: 'e-a', session: 'abc' }), { ok: false, refused: 'bad-args' });
+  assert.deepEqual(w.seen.terminals, ['attach:e-appwork-w2']);
 });
