@@ -182,8 +182,13 @@ areas:
           each with the trust hint; Start's refusal names the line (E-APPTALK.W1, A24). While a router runs, the
           status poll arms the watch on .router/app, so a first start's items show within 10 s (A25). The owner's
           probe (2026-11-30, real claude) showed the host, the write grant, a background command's completion waking
-          the router, peer delivery, the guard, the outside router's find and stop, and Stop. Tests:
-          app/test/integration/router-run.serial.ts, router-probe.serial.ts, handlers.test.ts, bridge.test.ts;
+          the router, peer delivery, the guard, the outside router's find and stop, and Stop. A router started outside
+          the app is reached through the owner's inbox (E-APPTALK.W3, DEC-90, UC-ROUTE-12): while no app router runs
+          and that router's watch (scripts/router-app.sh inbox wait) listens, an answer the host's checks pass is written
+          as one 0600 file of one line into <app folder>/router/<key>/inbox/ and shows sent there, then read once the
+          watch took it, or not read with the check's why; with no watch, the line to type and Copy (W1's path). Tests:
+          app/test/integration/router-run.serial.ts, inbox-run.serial.ts (the real watch), router-probe.serial.ts,
+          handlers.test.ts, bridge.test.ts, app/test/unit/inbox.test.ts; tests/suite/router_app_inbox.rs;
           app/test/unit/router-host.test.ts, watch.test.ts, watch-view.test.ts (A25); the window's projects.test.tsx
           and items.test.tsx (Vitest).
         failure: >-
@@ -194,7 +199,8 @@ areas:
           for a router; a router outside the app hidden for its life by one failed lsof; the Router card frozen by a
           slow lsof; the packaged Start running
           Keel's own binary; a router outside the app stopped without his confirm; a worker reaching the host's
-          socket.
+          socket; a line in the inbox that is not one the app checked, or written while no watch listens, printed to
+          the router; a worker or the router itself writing the inbox.
       - id: UC-APP-8
         title: "the router's items on one screen, each button by its care level"
         trigger: >-
@@ -203,8 +209,9 @@ areas:
         expected: >-
           Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the
           router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
-          its pid, "the app cannot reach it yet: an answer shows the line to type in its terminal", never "not
-          running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
+          its pid, and whether its inbox watch is on: "its inbox watch is on: your answers and messages reach it
+          there", or "its inbox watch is not armed: an answer or a message shows the line to type in its terminal"
+          (E-APPTALK.W3), never "not running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
           said; else "The router is not running: start it on Projects.". Projects' list field then counts the router's
           items that wait on the owner, as the top bar does, and opens Items (A21). One card per top item with its items indented inside, anything waiting on
           you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
@@ -261,8 +268,10 @@ areas:
           Sending; Sent at a time; Answered at a time once the store holds the router's reply item reply-<id>, that
           item drawn under the message and not in the list (and Answered kept after the reply comes down); Not sent
           with why and what to do. Nothing is queued: with no router the message is kept as not sent ("the router is
-          not running: start it on Projects, then send again"); with a router started outside the app, not sent
-          naming its pid, with the exact line to type in its terminal and Copy, which has the main part rebuild that
+          not running: start it on Projects, then send again"); with a router started outside the app whose inbox
+          watch listens, it goes into that router's inbox (E-APPTALK.W3, UC-APP-7) and reads Sent there, Read at a
+          time once the watch took it, or Not read with the check's why; with no watch, not sent naming its pid, with
+          the exact line to type in its terminal and Copy, which has the main part rebuild that
           line from the kept message by the host's checks (live.copy-message). The router takes the line as his word,
           as a typed answer on Ready: work only (UC-ROUTE-11). Tests: app/test/unit/router-host.test.ts (the builder,
           the store), live-items.test.ts (the pairing, the words); app/test/integration/router-run.serial.ts (the real
