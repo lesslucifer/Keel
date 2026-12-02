@@ -13,7 +13,7 @@ const now = () => Promise.resolve();
 function validArgs(name: RequestName, projectId: string): Record<string, string> {
   const item = SCENARIOS['one-project'].view.items.find((i) => i.open === 'page')?.id ?? '';
   return Object.fromEntries(
-    Object.entries(REQUESTS[name]).map(([k, slot]: [string, Slot]) => [k, slot.kind === 'enum' ? (slot.values[0] as string) : slot.kind === 'item-id' ? item : slot.kind === 'typed' ? 'typed by the owner' : slot.kind === 'code' ? '0123456789ab' : slot.kind === 'link' ? 'https://example.com/' : slot.kind === 'message-id' ? 'm1' : slot.kind === 'inbox-file' ? '1764666000000-a-0123abcd.line' : projectId]),
+    Object.entries(REQUESTS[name]).map(([k, slot]: [string, Slot]) => [k, slot.kind === 'enum' ? (slot.values[0] as string) : slot.kind === 'item-id' ? item : slot.kind === 'typed' ? 'typed by the owner' : slot.kind === 'code' ? '0123456789ab' : slot.kind === 'link' ? 'https://example.com/' : slot.kind === 'message-id' ? 'm1' : slot.kind === 'inbox-file' ? '1764666000000-a-0123abcd.line' : slot.kind === 'worker-name' ? 'e-a-w1' : projectId]),
   );
 }
 

@@ -72,6 +72,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'live.copy': "Copied: paste it in your router's terminal and press Return there.",
   'live.copy-message': "Copied: paste it in your router's terminal and press Return there.",
   'live.link': 'Opened.',
+  'workers.attach': "Opened Keel's terminal with the attach line typed: press Return there to attach. What you type there goes to the worker.",
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */

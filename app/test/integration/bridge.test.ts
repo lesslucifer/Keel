@@ -54,6 +54,7 @@ function recorded() {
     'live.message': h('live.message'),
     'live.copy-message': h('live.copy-message'),
     'router.inbox': h('router.inbox'),
+    'workers.attach': h('workers.attach'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -119,9 +120,12 @@ const GOOD: Array<[string, Record<string, string>]> = [
   // E-APPTALK.W3: an inbox file by its name, the app's own grammar.
   ['router.inbox', { project: 'p00c0ffee', file: '1764666000000-a-0123abcd.line' }],
   ['router.inbox', { project: 'p00c0ffee', file: '1764666000000-m-ffffffff.line' }],
+  // E-APPWORK.W2: Attach names a worker by its key's name, and nothing else.
+  ['workers.attach', { project: 'p00c0ffee', name: 'e-appwork-w2' }],
+  ['workers.attach', { project: 'p00c0ffee', name: '0' }],
 ];
 
-test('the wire contract is locked: two channels, thirty-six request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-seven request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -162,6 +166,7 @@ test('the wire contract is locked: two channels, thirty-six request names with t
       'live.message': { project: 'project-id ^p[0-9a-f]{8}$', text: 'an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
       'live.copy-message': { project: 'project-id ^p[0-9a-f]{8}$', message: 'message-id ^m[0-9]{1,9}$' },
       'router.inbox': { project: 'project-id ^p[0-9a-f]{8}$', file: 'inbox-file ^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$' },
+      'workers.attach': { project: 'project-id ^p[0-9a-f]{8}$', name: 'worker-name ^[a-z0-9][a-z0-9-]{0,40}$' },
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
   });
@@ -248,6 +253,14 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'router.inbox', args: { project: 'p00c0ffee', file: '1764666000000-a-0123ABCD.line' } }, 'bad-slot:file'],
     [own, { name: 'router.inbox', args: { project: 'p00c0ffee', file: '.listening' } }, 'bad-slot:file'],
     [own, { name: 'router.inbox', args: { project: 'p00c0ffee' } }, 'bad-args'],
+    // E-APPWORK.W2: a worker by its name only: no session, no line, no path, no capital, no other slot.
+    [own, { name: 'workers.attach', args: { project: 'p00c0ffee', name: 'E-APPWORK' } }, 'bad-slot:name'],
+    [own, { name: 'workers.attach', args: { project: 'p00c0ffee', name: '-x' } }, 'bad-slot:name'],
+    [own, { name: 'workers.attach', args: { project: 'p00c0ffee', name: 'a b' } }, 'bad-slot:name'],
+    [own, { name: 'workers.attach', args: { project: 'p00c0ffee', name: '../x' } }, 'bad-slot:name'],
+    [own, { name: 'workers.attach', args: { project: 'p00c0ffee', name: `a${'b'.repeat(41)}` } }, 'bad-slot:name'],
+    [own, { name: 'workers.attach', args: { project: 'p00c0ffee', name: 'e-a', session: 'abc' } }, 'bad-args'],
+    [own, { name: 'workers.attach', args: { name: 'e-a' } }, 'bad-args'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '8' } }, 'bad-slot:index'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '0', url: 'https://x' } }, 'bad-args'],
   ];

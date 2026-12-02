@@ -11,6 +11,7 @@ import { RunPanel } from '../ui/RunPanel.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Button } from '../ui/Button.tsx';
+import { gitTied, workerRows } from '../../shared/workers.ts';
 
 const GROUPS: Array<{ group: ItemGroup; title: string; empty: string }> = [
   { group: 'yours', title: 'Yours', empty: 'Nothing waits on you.' },
@@ -48,11 +49,14 @@ export function Waits({ view, error, action, focus, onRead }: { view: View | nul
   if (view.project === null) return <p className="m-0 text-ink-secondary">No project is listed. Add one on the Projects screen.</p>;
 
   const line = routerLine(view);
+  // E-APPWORK.W2: each item's workers, while the router is heard (as the list's own worker items).
+  const workers = view.router.heard ? workerRows(view.router.values, new Date()) : [];
+  const projectOf = view.project.id;
   const row = (item: Item) => {
     const focused = focusedWu !== null && item.wu === focusedWu;
     return (
       <div key={item.id} ref={item.id === firstFocused ? first : undefined}>
-        <ItemRow item={item} action={action} focused={focused} onRead={onRead} runs={runs} />
+        <ItemRow item={item} action={action} focused={focused} onRead={onRead} runs={runs} workers={gitTied(item, workers)} project={projectOf} />
       </div>
     );
   };

@@ -26,6 +26,8 @@ export const ROUTER_NAME = new RegExp(`^${ROUTER_NAME_SOURCE}$`);
 /** E-APPLIVE.W3: a router item's id (router-app.sh's def item_id) and an action's id within it (item/v1). */
 export const LIVE_ID_SOURCE = `^${KEY_NAME}$`;
 export const ACTION_ID_SOURCE = '^[a-z0-9][a-z0-9-]{0,24}$';
+/** E-APPWORK.W2: a worker's name, as its key worker/<name> carries it (the workers.attach slot). */
+export const WORKER_NAME_SOURCE = `^${KEY_NAME}$`;
 /** An item action's id (router-app.sh's action id). */
 export const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
 /** item/v1's branches: an epic, a work unit, and a task of a work unit (def epic, def unit, def branch). */

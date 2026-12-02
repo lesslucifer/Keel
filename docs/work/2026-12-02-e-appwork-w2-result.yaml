@@ -1,0 +1,50 @@
+artifact: wu-result
+status: ready
+id: E-APPWORK.W2
+epic: E-APPWORK
+title: "E-APPWORK.W2 result: the Workers screen, Attach, and a worker line on items"
+date: "2026-12-02"
+page: 2026-12-02-e-appwork-w2-result.html
+outcome: >-
+  Delivered against the requirement. The app shows a Workers tab (between Items or Waits on you and Projects, with
+  the store's worker count) listing each worker with its state word by the watchdog's rule, work unit, branch, tip,
+  uncommitted files, quiet time, and W1's task, context and last report when present; the rows stay with an as-of
+  note when the router is silent. Router items and git items show one line per tied worker (three at most, then
+  "and N more on Workers") with Attach; "Worker waits on you" gains Attach. Attach, everywhere and for a router item's
+  attach action, is one main-part function (live/act.ts attachWorker) behind one new request, workers.attach
+  {project, name}: the session is read from the store at the press and checked, and Keel's terminal opens in the main
+  checkout with claude attach <session> typed, never Return. The owner's four defaults of 2026-12-02 hold: Attach
+  while the router is silent, three lines, the tab with no router, the epic e2e written here.
+deviations:
+  - "The bridge gained a slot kind, worker-name (shared/names.ts WORKER_NAME_SOURCE, the key grammar): the plan named the slot without saying it was a new kind. The wire lock (bridge.test.ts) now lists 37 requests."
+  - "A worker missing from the store and a session failing the check are refused with the same words, 'the router names no session for <name>' (the words today's attach action used), so items-act.test.ts passes unchanged; the plan named them as two reasons."
+  - "The test that proves live.act's attach and workers.attach build the same line sits in the new workers-attach.test.ts, not items-act.test.ts; items-act.test.ts is unchanged."
+  - "The window's new cases sit in one file, test-window/integration/workers.test.tsx (the tab order, the rows, the item lines from a diff link, a sign-off branch and a badge, the cap, the git item and the waiting item's Attach); nav.test.tsx and items.test.tsx are unchanged; waits.test.tsx changes one assertion (the worker line replaces 'Its worker: <name>')."
+  - "The plan's doc-tie cases moved to their own file, app/test/unit/workers-docs.test.ts, so the code commits with its unit tests while the doc-tie test is staged with the two rule pages."
+  - "items.ts is unchanged: workerOn stays for 'Its worker' (now the fallback when no row is read); shared/workers.ts gitTied reads the same branch rule. The tone pill moved from LiveRow.tsx to ui/Pill.tsx (re-exported), shared by the worker line."
+  - "Item worker lines show only while the router is heard, like the list's own router items; the Workers screen shows older rows with the as-of note."
+  - "DEC-95 and the decisions index's next-free moved to DEC-96 (DEC-94 is E-APPHIST's); UC-APP-11 skips UC-APP-10 (E-APPHIST's)."
+evidence:
+  tests_added:
+    - "app/test/unit/workers.test.ts (9 tests): the state words, the row fields and W1's, the caps, the rows and heartbeat, the words, the tie order, E-APPHIST's work field, the git tie."
+    - "app/test/unit/workers-docs.test.ts (1 test, staged with the rule pages): local-app.html's Workers section and app-contract.html's workers.attach block."
+    - "app/test/integration/workers-attach.test.ts (3 tests): the real router-app.sh store and reader; Attach types the line once with no Return; each refusal opens no terminal; live.act's attach and workers.attach are one path."
+    - "app/test/integration/handlers.test.ts (+1), bridge.test.ts (the lock, accepted and refused calls): workers.attach through the dispatcher and the wire."
+    - "app/test-window/integration/workers.test.tsx (9 tests, Vitest)."
+    - "app/e2e/appwork.e2e.spec.ts and app/e2e/appwork-world.ts: the epic walk, not run (the owner's command); its world was built and the real facts hook run once by hand: both workers reached the store."
+  checks: "keel check green (lint, rust, app); pnpm --dir app typecheck, lint and test:window green; keel verify-doc green."
+  docs: "docs/local-app.html (Workers section, screen 5's row) and docs/app-contract.html (Workers and Attach) staged for the owner's rule commit; docs/decisions/app.html DEC-95, decisions-index.yaml; docs/use-cases/app.yaml UC-APP-11 new, UC-APP-8 amended; use-cases-index.yaml."
+  commits: "the plan d3b3998f; the build and this report on wu/E-APPWORK/w2-workers-screen; the owner's rule commit next."
+distillation: "DEC-95 (docs/decisions/app.html), UC-APP-11 and UC-APP-8 (docs/use-cases/app.yaml), and the two rule pages carry the truth; nothing else citable."
+follow-ups:
+  - "The owner runs the epic e2e (cd app && pnpm e2e -- appwork.e2e.spec.ts) at E-APPWORK's close, after W1 lands: E-APPWORK's close."
+  - "Whichever of E-APPWORK and E-APPHIST lands second confirms E-APPHIST's work field reaches the item checker and adds one tie test, and records Attach as a press: E-APPHIST or E-APPWORK's close, whichever is second."
+  - "docs/local-app.html's htmldoc id (6afeaa156fe57137d756dc23) is not on the htmldoc server (404), so it took no snapshot before this edit: E-APPWORK's close, where the router asks the owner whether to re-register it."
+  - "The owner's live check: Workers lists today's workers and Attach reaches one on Return: E-APPWORK's close."
+details:
+  rule_bearing_staged: [docs/local-app.html, docs/app-contract.html, app/test/unit/workers-docs.test.ts]
+  owner_commit: 'keel mr commit -m "docs(E-APPWORK.W2): the Workers screen and Attach in the app''s rule pages (local-app Workers, app-contract workers.attach) with their doc-tie test" --as vuluu'
+  no_gate_reviews:
+    - "claude attach on the owner's machine (the tests use a recording terminal)."
+    - "The screen's look and words."
+    - "The rule-bearing page text, staged for the owner's keel mr commit."

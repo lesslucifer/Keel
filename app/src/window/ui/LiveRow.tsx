@@ -6,7 +6,8 @@
 // E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
 // under its command, not among the item's other answers.
 import { useState } from 'react';
-import type { LiveAct, LiveAction, LiveRow as Row, LiveTone, Run } from '../../shared/contract.ts';
+import type { LiveAct, LiveAction, LiveRow as Row, Run } from '../../shared/contract.ts';
+import type { WorkerRow } from '../../shared/workers.ts';
 import { visible } from '../../shared/hidden.ts';
 import { ANSWER_CAP, NO_ROUTER, pairEnds } from '../../shared/live.ts';
 import { deliveryText, type AnswerArgs } from '../../shared/router.ts';
@@ -14,19 +15,11 @@ import { deliveryKey, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { TextBox } from './TextBox.tsx';
+import { Pill } from './Pill.tsx';
+import { WorkerLines } from './WorkerLine.tsx';
 
-/** A tone as the app draws it (the design's tone map): an outline for neutral, the badge fills for the rest. */
-const TONE: Record<LiveTone, string> = {
-  neutral: 'border border-edge text-ink-secondary',
-  info: 'bg-set text-on-set',
-  good: 'bg-found text-on-found',
-  bad: 'bg-missing text-on-missing',
-  warn: 'bg-warn text-on-warn',
-};
-
-export function Pill({ tone, children }: { tone: LiveTone; children: string }) {
-  return <span className={`inline-flex h-badge shrink-0 items-center rounded-pill px-xs font-ui text-ui-sm ${TONE[tone]}`}>{children}</span>;
-}
+/** The tone pill lives in Pill.tsx (E-APPWORK.W2: the worker line draws it too); re-exported for the screens that read it here. */
+export { Pill };
 
 /** A predefined act that opens a confirm (today's dialog) ends its words with an ellipsis. */
 const CONFIRMS = new Set(['sign-off', 'merge', 'rule-commit', 'push']);
@@ -43,7 +36,7 @@ function runFor(actions: readonly LiveAction[], runs: readonly Run[]): Run | nul
   return runs.find((r) => r.branch !== null && branches.has(r.branch)) ?? null;
 }
 
-export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '' }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string }) {
+export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '', workers = [] }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string; workers?: readonly WorkerRow[] }) {
   const { busy, run } = action;
   const [typed, setTyped] = useState<Record<string, string>>({});
   if (row.item === null) {
@@ -154,6 +147,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
           {visible(line)}
         </span>
       ))}
+      <WorkerLines rows={workers} project={project} action={action} />
       {item.links.length > 0 ? (
         <div className="flex flex-wrap gap-md">
           {item.links.map((l, i) => (
