@@ -103,7 +103,7 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   prompt, not authored substance (owner ruling 2026-11-08; SKILL.md
   "Substance comes from workers"). It is the only file you write. It names you,
   the router, as the one to report to.
-- **Spawn**: `<launcher> spawn <name> <worktree> .router/briefs/<name>.md <model> [--role worker|planner] [--effort <level>] [--permission-mode <mode no wider than the committed one>] [--review]`
+- **Spawn**: `<launcher> spawn <name> <worktree> .router/briefs/<name>.md <model> [--role worker|planner|finder] [--effort <level>] [--permission-mode <mode no wider than the committed one>] [--review [--candidates <finder>]] [--profile <id>]`
   (`<name>` matches `[a-z0-9][a-z0-9-]{0,40}`; model, role and effort from the
   project's model policy, project-router). Pass `--role` every time (a worker
   `low`, a planner `high`), or `--effort` to name a level instead; the two are
@@ -113,7 +113,14 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   session holds (SendMessage addresses by name) or whose launch is in progress,
   a worktree without the worker persona (naming the fix) and a detached one.
   `--review` starts a review worker: the only one granted the `cr` note, with no
-  edit tool, `git add` or `git commit` (SKILL.md "Workers").
+  edit tool, `git add` or `git commit` (SKILL.md "Workers"). `--role finder`
+  starts a review's finder session: the same limits, no `cr` note, no
+  exception. `--review --candidates <finder>` copies that finder's
+  `candidates.json` (and a `finder.txt` naming its run) beside the review's
+  brief, read-only, and refuses when the finder ran elsewhere, is no finder, its
+  list is malformed or the worktree moved since it started; spawn it before you
+  stop the finder (stop removes the finder's brief folder). `RUNNING` then ends
+  `candidates=<n> candidates_sha256=<hash>`.
   Prints `RUNNING name=… id=<short id> session=<uuid> permission-mode=… effort=… branch=… snapshot=… brief=… sha256=… worktree=…`,
   or `DEAD name=… exit=<code> …` plus the CLI's own text, or
   `UNLISTED name=… exit=0 snapshot=… brief=… sha256=…` and an exit 2 when the

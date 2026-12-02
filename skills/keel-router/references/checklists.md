@@ -7,6 +7,11 @@ and "Talking to the owner" are the long form; this file never replaces them.
 
 ## START — before the first tool call of a session (restart, reboot, compaction)
 
+0. **Reload.** Load keel-router and the project's project-router skill in full,
+   and read `.keel/config.toml` `[router]`, `[review]` and each profile's
+   instruction yourself (the owner's rule of 2026-12-02), even when nobody asks
+   and even when you remember them. Cost of skipping: the owner reminds you, or
+   a spawn on a rule you no longer hold.
 1. **Enforcement.** Is a guard loaded here? Claude Code: the project's `PreToolUse`
    guard and `"agent": "router"`. A host with no hook surface (DSH): say so in your
    first message, in one line, and work through 2-7 by hand (8 closes that
@@ -16,7 +21,7 @@ and "Talking to the owner" are the long form; this file never replaces them.
    A plan or a brief is read once, for the facts a dispatch needs — WU id,
    branch, tip, base, the ruling it is bound by, its hard rules. A fact that is
    not there, or a question about the document's content, goes to the owner or to
-   a worker: it is not a reason to read on. A config, a backlog row, the launcher's
+   a worker: it is not a reason to read on. Step 0's reads are yours. Any other config, a backlog row, the launcher's
    source, a worktree, a notes list are a worker's read or command, and so is every
    command the whitelist does not name; a document a worker was just sent to read
    is not read in parallel with it. Cost: a whole turn spent doing the work

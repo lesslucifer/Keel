@@ -635,6 +635,29 @@ fn settings_run_the_guard_on_every_tool_and_fail_closed() {
     assert_eq!(run(root(), empty.path().to_str().unwrap()).status.code(), Some(2), "missing jq must block");
 }
 
+/// E-REVMODEL (the owner's ruling of 2026-12-02): the router reloads after every start and compaction - the
+/// settings run the reload hook on SessionStart for startup, resume, clear and compact, and the wired command, run as
+/// Claude Code runs it, hands a router session the order.
+#[test]
+fn settings_reload_the_router_at_every_start_and_compaction() {
+    let ss = settings()["hooks"]["SessionStart"].as_array().cloned().unwrap_or_default();
+    assert_eq!(ss.len(), 1, "one SessionStart group: {ss:?}");
+    assert_eq!(ss[0]["matcher"], "startup|resume|clear|compact");
+    let cmd = ss[0]["hooks"][0]["command"].as_str().unwrap().to_string();
+    assert!(cmd.contains("\"$CLAUDE_PROJECT_DIR/scripts/router-reload.sh\""), "{cmd}");
+    let mut p = common::cmd("/bin/sh")
+        .args(["-c", &cmd])
+        .env("CLAUDE_PROJECT_DIR", root())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut p.stdin.take().unwrap(), br#"{"agent_type":"router","source":"compact"}"#).unwrap();
+    let c = super::reload::context(&p.wait_with_output().unwrap()).expect("no reload for a compacted router");
+    assert!(c.contains(super::reload::ORDER), "{c}");
+}
+
 /// E-ROUTER3.W4 (R3, DEC-48): in a self-clone with keel's hooks a plain commit touching a router security file is refused naming it,
 /// while a trailer naming the committed roster's signer admits it.
 #[test]

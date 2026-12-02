@@ -105,6 +105,19 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/router-reload.sh\" || true",
+            "timeout": 10,
+            "statusMessage": "router reload"
+          }
+        ]
+      }
     ]
   }
 }

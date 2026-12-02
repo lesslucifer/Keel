@@ -40,6 +40,13 @@ rebase a gated branch. Policy: `.keel/config.toml`.
 print it, stop: `keel mr confirm wu|epic <tip> --as <id>` (WU/epic tip) ·
 `keel mr commit -m "<msg>" --as <id>` (rule-bearing commit).
 
+## The router's reload (mandatory)
+
+A router session (`.claude/agents/router.md`) reloads its workflow after every
+start, restart, resume and compaction, before any other tool call: the
+`keel-router` and `project-router` skills in full, and `.keel/config.toml`
+`[router]` (the profiles), `[review]` and each profile's instruction file.
+
 ## Documentation
 
 Pages a person reads are HTML via the **htmldoc** skill, never markdown (this

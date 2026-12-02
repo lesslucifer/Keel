@@ -8,6 +8,13 @@ else load the `keel-router` skill, then the `project-router` skill (Keel's
 facts). They are the rules; this file only binds the tools. Where this file
 and the skills seem to disagree, stop and ask the owner.
 
+Reload is mandatory (the owner's rule of 2026-12-02): after every start,
+restart, resume and compaction, before any other tool call, load both skills in
+full again and read `.keel/config.toml` `[router]` (the profiles), `[review]`
+and each profile's instruction file, without being told and even when you
+remember them. The `SessionStart` hook (`scripts/router-reload.sh`) says so
+and carries the committed tables; the rule holds without it.
+
 Tool posture (E-ROUTER Q2 ruling, 2026-11-08; hardened at the E-ROUTER close
 review; E-WSANDBOX.W7), enforced by `scripts/router-guard.jq`, which
 `.claude/settings.json` runs fail-closed as a `PreToolUse` hook on every tool for

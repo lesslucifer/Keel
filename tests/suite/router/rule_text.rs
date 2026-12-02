@@ -26,7 +26,7 @@ fn one_effort_policy_is_stated_in_the_skills_as_the_launcher_enforces_it() {
         "[router.profile.<id>]",
         "`medium` for a worker and a review",
         "`high` for a planner",
-        "--profile <id> [--role worker|planner]",
+        "--profile <id> [--role worker|planner|finder] [--review [--candidates <finder>]]",
         ".keel/profiles/opengo.md",
         "never its hooks",
     ] {
@@ -301,5 +301,76 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
     let pr = read(".claude/skills/project-router/SKILL.md");
     for said in ["the app's router", "started from screen 6", "never both in one main checkout"] {
         assert!(has(&pr, said), "project-router does not state {said:?}");
+    }
+}
+
+/// E-REVMODEL (the owner's rulings of 2026-12-02): every text the router and a reviewer read says a review round is
+/// two sessions - finders on opengo, the review session on sonnet, the list carried by the launcher - and that the
+/// router reloads its workflow at every start and compaction; the two copies of each shipped skill agree.
+#[test]
+fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    for f in [
+        "keel-code-review/SKILL.md",
+        "keel-router/SKILL.md",
+        "keel-router/references/checklists.md",
+        "keel-router/references/brief-skeleton.md",
+        "keel-router/references/worker-ops.md",
+        "keel-router/references/commands.md",
+    ] {
+        assert_eq!(read(&format!("skills/{f}")), read(&format!(".claude/skills/{f}")), "the two copies of {f} differ");
+    }
+    let review = read("skills/keel-code-review/SKILL.md");
+    for said in [
+        "## 0 · One session or two",
+        "`{location, claim, severity, dimension}`",
+        "`candidates.json` in the folder that holds its brief",
+        "It runs no finder",
+        "`finder_model` and `finder_session`",
+        "Handed no list, it runs no round",
+        "No subagent names a model",
+        "naming no model (§0)",
+    ] {
+        assert!(has(&review, said), "keel-code-review does not state {said}");
+    }
+    assert!(!has(&review, "each on an explicitly named model"), "keel-code-review still asks for a named model");
+    let keel_router = read("skills/keel-router/SKILL.md");
+    for said in [
+        "`<launcher> spawn … --role finder`",
+        "`<launcher> spawn … --review --candidates <finder>`",
+        "gets that list from the launcher, never from you",
+        "**Reload first, every time** (the owner's rule of 2026-12-02)",
+        "load this skill in full, then project-router in full",
+    ] {
+        assert!(has(&keel_router, said), "keel-router does not state {said}");
+    }
+    assert!(!has(&keel_router, "never pick a profile for a review unless it lists the review role"), "keel-router keeps the old review rule");
+    assert!(has(&read("skills/keel-router/references/checklists.md"), "0. **Reload.** Load keel-router and the project's project-router skill in full"));
+    let skeleton = read("skills/keel-router/references/brief-skeleton.md");
+    assert!(has(&skeleton, "| Finder session (`spawn … --role finder`) |") && has(&skeleton, "| Review session (`spawn … --review --candidates <finder>`) |"));
+    assert!(has(&read("skills/keel-router/references/worker-ops.md"), "[--review [--candidates <finder>]]"));
+    let project_router = read(".claude/skills/project-router/SKILL.md");
+    for said in [
+        "opencode-go/deepseek-v4.1-flash --profile opengo --role finder",
+        "sonnet --profile sonnet --review --candidates <finder>",
+        "`sonnet` (E-REVMODEL): Claude on `sonnet`, `medium`, the review role only",
+        "`scripts/router-reload.sh` as a `SessionStart` hook on `startup|resume|clear|compact`",
+    ] {
+        assert!(has(&project_router, said), "project-router does not state {said}");
+    }
+    assert!(!has(&project_router, "no review; its instruction"), "project-router still bars opengo from reviews");
+    let persona = read(".claude/agents/router.md");
+    assert!(has(&persona, "Reload is mandatory (the owner's rule of 2026-12-02)") && has(&persona, "`scripts/router-reload.sh`"), "{persona}");
+    let agents = read("AGENTS.md");
+    assert!(has(&agents, "## The router's reload (mandatory)") && has(&agents, "the `keel-router` and `project-router` skills in full"), "{agents}");
+    let opengo = read(".keel/profiles/opengo.md");
+    assert!(has(&opengo, "for every review's finders") && !has(&opengo, "the profile takes no review role"), "{opengo}");
+    assert!(has(&read(".keel/profiles/sonnet.md"), "Use it for every review session"));
+    let config = read(".keel/config.toml");
+    for said in [
+        "[router.profile.sonnet]\nmodels = [\"sonnet\"]\nefforts = { review = \"medium\" }\nroles = [\"review\"]",
+        "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\" }\nroles = [\"worker\", \"planner\", \"finder\"]",
+    ] {
+        assert!(config.contains(said), "the config does not hold {said}");
     }
 }
