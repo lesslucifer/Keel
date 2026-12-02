@@ -225,7 +225,8 @@ areas:
           or a newline, it names keel mr, git push, tag, config or notes, has rm, sudo or eval as a word anywhere, runs
           sh or bash with a flag group holding c (sh -c, bash -lc), holds $( or a backtick, or names a path outside the
           project's folders or one it cannot place (~, $HOME, a variable's path, a .. step), with its reason, and never lowers a level. Predefined: a sign-off or merge resolves to the item git shows for that
-          branch and tip, a rule-commit to the item for that branch, a push to main's, and each runs today's checked
+          branch and tip, a rule-commit to the work unit branch git lists now (no review needed: the commit comes before it; its
+          folder by git worktree list, its staged files read there), a push to main's, and each runs today's checked
           button, confirm included; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
           the waiver screen; open, terminal (a folder git worktree list names now) and attach (claude attach with the
           worker's session typed, without Return, in the main checkout); an answer, one of the item's choices or a typed

@@ -23,6 +23,7 @@ import { typedWhy } from '../../shared/typed.ts';
 import { effectiveLevel } from './floor.ts';
 import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
+import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -111,6 +112,17 @@ function gitItem(view: View, branch: string, tip: string | null, want: (i: Item)
   return view.items.find((i) => i.branch === branch && i.tip !== null && b.tip.startsWith(i.tip) && want(i)) ?? null;
 }
 
+/**
+ * The owner's bug of 2026-12-02 (epic review round 1): a rule commit comes before its unit's review, so the list has no
+ * result item for the branch yet. The work unit branch git lists now, at its tip, stands in for it; the run path
+ * (run.ts commitPlan) then finds its folder by git worktree list and reads the staged files there, as Commit… does.
+ */
+function unitBranchItem(view: View, branch: string): Item | null {
+  const b = view.git?.branches.find((x) => x.name === branch);
+  if (b === undefined || !isUnitBranch(branch)) return null;
+  return { id: `rule-commit ${branch}`, kind: 'motion', group: 'yours', wu: wuOfBranch(branch), epic: null, title: 'Rule files to commit', branch, tip: b.tip.slice(0, 7), since: null, why: 'Its staged rule files wait for your commit.', open: 'none', markable: false, worker: null, line: null, text: [] };
+}
+
 const toSign = (i: Item) => i.title === RESULT_TITLE.sign || i.title === RESULT_TITLE.epicSign;
 const toMerge = (i: Item) => i.title === RESULT_TITLE.merge || i.title === RESULT_TITLE.epicMerge || i.kind === 'task';
 
@@ -157,7 +169,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       return parts.run('merge', i, view, {});
     }
     case 'rule-commit': {
-      const i = gitItem(view, a.branch, null, (x) => x.kind === 'result');
+      const i = gitItem(view, a.branch, null, (x) => x.kind === 'result') ?? unitBranchItem(view, a.branch);
       if (i === null) return notDone('nothing to commit on that branch: the list shows it as it is now');
       const why = typedWhy(input.text, 'commit message');
       if (why !== null) return notDone(why);

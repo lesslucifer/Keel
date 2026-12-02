@@ -157,6 +157,12 @@ test('epic review round 1 nit (run.ts:176): the run path and the list share one 
   assert.equal(applies('merge', it(RESULT_TITLE.epicMerge, 'epic-result')), null);
   assert.notEqual(applies('sign', it(RESULT_TITLE.merge)), null);
   assert.notEqual(applies('merge', it(RESULT_TITLE.sign)), null);
+  // The owner's bug of 2026-12-02: a rule commit needs a work unit's branch, not a reviewed result.
+  const on = (branch: string | null, kind = 'motion') => ({ title: 'Rule files to commit', kind, branch }) as Parameters<typeof applies>[1];
+  assert.equal(applies('commit', on('wu/E-A/w1-sign')), null);
+  assert.equal(applies('commit', on('wu/E-A/w1-sign', 'result')), null);
+  assert.notEqual(applies('commit', on('epic/E-A')), null);
+  assert.notEqual(applies('commit', on(null)), null);
 });
 
 test('epic review round 1 nit (values.ts:80): a report path with a hidden character is refused', () => {

@@ -186,7 +186,9 @@ export function applies(kind: RunKind, item: Item): string | null {
   if (kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept') return toSign ? null : 'only a result to sign is signed off';
   if (kind === 'merge') return toMerge || item.kind === 'task' ? null : 'only a signed result or a task is merged';
   if (kind === 'push') return item.kind === 'push' ? null : 'only main not pushed is pushed';
-  return item.kind === 'result' ? null : "a rule-file commit is made in a work unit's folder, from its result";
+  // A rule commit comes before the unit's review (the owner's bug, 2026-12-02): a work unit's branch is enough, its
+  // folder and staged files are checked by commitPlan; a result item (screen 3's Commit…) is one such item.
+  return item.branch !== null && isUnitBranch(item.branch) ? null : "a rule-file commit is made in a work unit's folder";
 }
 
 async function signPlan(kind: RunKind, item: Item, typed: Typed, parts: RunParts, c: Checks, branch: string, tip: string): Promise<Plan | string> {
