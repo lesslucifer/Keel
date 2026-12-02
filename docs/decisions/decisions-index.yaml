@@ -39,8 +39,8 @@ pages:
     title: "Decisions: worker profiles"
     scope: >-
       Which Claude settings a worker may run with: the committed profile list, what a profile's settings file may
-      carry, and how the router picks.
-    topics: ["Worker profiles"]
+      carry, and how the router picks; which profiles run a review's finders and verdict; the router's reload.
+    topics: ["Worker profiles", "A review on two providers", "The router's reload"]
   - file: router-hosts.html
     title: "Decisions: router hosts"
     scope: >-
@@ -386,5 +386,13 @@ records:
     status: live
   - id: DEC-91
     title: "Worker profiles: the committed list names each way to run a Claude worker; a profile's settings file gives only its provider"
+    file: worker-profiles.html
+    status: live
+  - id: DEC-92
+    title: "A review round is two sessions: finders on a finder profile, the verdict on a review profile; the launcher carries the list"
+    file: worker-profiles.html
+    status: live
+  - id: DEC-93
+    title: "The router reloads its workflow at every start and compaction, told three ways"
     file: worker-profiles.html
     status: live

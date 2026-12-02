@@ -445,7 +445,8 @@ areas:
           settings (a `~/` path, none for the default), models, efforts (a level per role), roles and an instruction
           (text, or a committed file under `.keel/profiles/`). The router reads the profiles and their instructions
           before a spawn, the owner's word first, and passes `--profile <id>` with a model that profile lists.
-          `scripts/router-worker.sh spawn` checks the model, the role (`--review` is the review role) and the effort
+          `scripts/router-worker.sh spawn` checks the model, the role (`--review` is the review role; `--role finder` the
+          finder role, E-REVMODEL, DEC-92) and the effort
           against that profile, takes from its settings file only the provider env keys and `apiKeyHelper` into its
           one `--settings` object, denies the worker that file and the helper's folder, and starts the worker with
           every limit of today; RUNNING, RESUMED and STATUS name the profile, and the run dir records it and the role.
@@ -453,9 +454,32 @@ areas:
           byte for byte; with no table the worker keys are the profile `default`. `resume` rebuilds on the recorded
           profile from the list as committed now. DSH routers keep `worker_spawn`. Tests:
           `tests/suite/router/profiles.rs`, `tests/suite/router/resume.rs`, `tests/suite/router/guard.rs`,
-          `tests/suite/whost_e2e.rs`; the owner's live check runs a real OpenCode Go worker.
+          `tests/suite/whost_e2e.rs`; the owner's live check runs a real OpenCode Go worker. A finder gets no edit tool,
+          no `git add` or `commit`, no `cr` note and no exception; `--review --candidates <finder>` copies that finder's
+          `candidates.json` read-only beside the review's brief with `finder.txt`, records its sha256, prints
+          `candidates=<n>`, and refuses a finder of another worktree, branch or role, a malformed list and a moved
+          `HEAD`; a finder or review session's subagents are pinned to its model and level
+          (`CLAUDE_CODE_SUBAGENT_MODEL`, `_FORCE`, `CLAUDE_CODE_SUBAGENT_EFFORT`). Tests: `tests/suite/router/profiles.rs`,
+          `tests/suite/router/resume.rs`, `tests/suite/revmodel_e2e.rs`.
         failure: >-
           A worker started on a profile, model, role or effort the list does not allow; a settings file that is a
           symlink, not the user's or readable by others used; a hook, permission, sandbox, model or plugin from it
           reaching the worker; the worker able to read the file or the key helper's folder; a spawn with no profile
           that differs from before; a resume onto a profile the list dropped.
+      - id: UC-ROUTE-14
+        title: "the router reloads its workflow at every start and compaction without being told"
+        trigger: >-
+          A router session starts, restarts, resumes, is cleared or compacts.
+        expected: >-
+          Before any other tool call the router loads keel-router and project-router in full and reads
+          `.keel/config.toml` `[router]`, `[review]` and each profile's instruction itself (keel-router's START step 0;
+          DEC-93). Its persona and `AGENTS.md` say so, and `.claude/settings.json` runs `scripts/router-reload.sh` as a
+          `SessionStart` hook on `startup|resume|clear|compact`: for `agent_type` router or none it adds the order and
+          the committed `[router]` and `[review]` tables with each profile's instruction file as context; any other
+          session gets nothing; it always exits 0, and an unreadable config still gives the order. Tests:
+          `tests/suite/router/reload.rs`, `tests/suite/router/guard.rs`
+          (`settings_reload_the_router_at_every_start_and_compaction`), `tests/suite/router/rule_text.rs`,
+          `tests/suite/revmodel_e2e.rs`; the owner's live check compacts the router.
+        failure: >-
+          The owner has to remind the router to reload; a worker session handed the router's order; a start blocked by
+          the hook.

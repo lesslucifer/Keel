@@ -33,6 +33,7 @@ mod mr;
 mod notify_owner;
 mod release;
 mod review;
+mod revmodel_e2e;
 mod router;
 mod router_app;
 mod router_app_inbox;

@@ -24,8 +24,8 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77).
-    next-free: R78
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78).
+    next-free: R79
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -58,6 +58,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
+  - rank: none
+    epic: E-REVMODEL · a review's finders on OpenCode Go, its verifiers on Sonnet; the router reloads its rules
+    status: "closed 2026-12-02: one part W1; a review round is two launched sessions, the launcher carrying the finder's list to the review session (DEC-92, DEC-91 amended, UC-REV-5); a router session reloads its rules at every start and compaction (DEC-93, UC-ROUTE-13 amended, UC-ROUTE-14); the owner's live check follows the merge (R78)"
+    rows: e-router-v2 R78 added
   - rank: none
     epic: E-APPTALK · talk to the router from the app
     status: "closed 2026-12-02: three parts W1 - W3; the app tells the truth about the router, the owner writes to it at any time from Items, and reaches a router started outside the app through its inbox watch (DEC-90, UC-APP-7 - 9, UC-ROUTE-11, UC-ROUTE-12); the epic e2e and live check are the owner's at sign-off"

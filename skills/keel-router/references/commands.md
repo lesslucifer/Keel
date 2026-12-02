@@ -103,7 +103,7 @@ never the router's.
 | The turn the plan is verified at its tip and the read-and-approve ask is sent | `scripts/router-app.sh stage <wu> plan-to-read <tip>` |
 | The turn the owner approves the plan (his word, or his sign-off of it) | `scripts/router-app.sh stage <wu> plan-approved <tip>` |
 | The turn the build worker is dispatched | `scripts/router-app.sh stage <wu> building` |
-| The turn the cr review worker (`<launcher> spawn … --review`) is spawned on the WU's tip, every round; a fix round sends `stage <wu> building` | `scripts/router-app.sh stage <wu> in-review <tip>` |
+| The turn a review round's first review worker, its finder (`<launcher> spawn … --role finder`), is spawned on the WU's tip, every round; a fix round sends `stage <wu> building` | `scripts/router-app.sh stage <wu> in-review <tip>` |
 | The turn the watch reports the WU merged into its epic (git then proves its state) | `scripts/router-app.sh del wu/<wu>/stage` |
 | The turn the owner's answer to that question is read, or the turn you proceed on its default | `scripts/router-app.sh del question/<id>` |
 

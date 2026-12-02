@@ -2,7 +2,7 @@
 # Router-only launcher for worker sessions (E-ROUTER Q2/Q3 override, 2026-11-08). The router's Bash
 # hook allows ONLY this script's shapes; every argument is validated here, and the prompt is fixed
 # text, so no untrusted string ever reaches `claude`.
-#   router-worker.sh spawn  <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review] [--profile <id>]
+#   router-worker.sh spawn  <name> <worktree> <brief.md> <model> [--role worker|planner|finder] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review [--candidates <finder>]] [--profile <id>]
 #   router-worker.sh stop   <name> [--override <code> <check-id>...]
 #   router-worker.sh resume <name>
 #   router-worker.sh status [<name>]
@@ -56,6 +56,14 @@
 # cargo/keel/pnpm grant below and the fixed deny list, which never reach the router. Only a --review
 # worker may write the cr note, and it gets no edit tool. `--agent worker` is always passed: this
 # repo's settings make every other session a router.
+# A review round runs in two sessions (E-REVMODEL, the owner's ruling of 2026-12-02): a finder (--role
+# finder; no edit tool, no git add or commit, no keel notes write, no exception; its shell can still write the
+# worktree) writes candidates.json in its own git-ignored brief folder, and stop keeps that list in its run dir;
+# a --review --candidates <finder> session gets it copied read-only beside its brief, with finder.txt naming the
+# finder's run and its sha256, only once the finder is stopped and while the worktree is clean at the tip the
+# finder was started on, so the router never carries the list. A provider is a whole session's, so the two
+# sessions may run on two providers. Both get Claude Code's subagent pins (CLAUDE_CODE_SUBAGENT_MODEL with
+# _FORCE, CLAUDE_CODE_SUBAGENT_EFFORT) set to their own model and level: a subagent stays on its session's.
 # brief must be a regular (non-symlink) .md file under <repo>/.router/briefs/; worktree must be a
 # registered git worktree OTHER than the router's own checkout, on a branch, holding the worker
 # persona, neither inside the router's or the main checkout nor holding the router's checkout, whose
@@ -136,6 +144,23 @@ snapshot() {
   in=$(mktemp -d "$wt/.router-brief.XXXXXX") || die "cannot create brief dir in $wt"
   printf '%s\n' "$in" > "$R/brief-copy"
   echo '*' > "$in/.gitignore"; cp "$R/brief.md" "$in/brief.md"; chmod 444 "$in/brief.md"
+  printf '%s\n' "$tip" > "$R/tip"
+  cand_line=
+  if [ -n "$cand" ]; then
+    cp "$cand" "$R/candidates.json" && cp "$R/candidates.json" "$in/candidates.json" || die "cannot copy the candidates list"
+    printf '%s\n' "$ftip" > "$R/finder-tip"
+    if [ "$mode" = resume ]; then cp "$cand_run/finder.txt" "$R/finder.txt" || die "run $cand_run lacks its finder.txt"
+    else
+      printf 'finder=%s profile=%s model=%s effort=%s tip=%s session=%s\n' "$cand_from" "$(cat "$cand_run/profile")" "$(cat "$cand_run/model")" \
+        "$(cat "$cand_run/effort")" "$(cat "$cand_run/tip")" "$(cat "$cand_run/session")" > "$R/finder.txt"
+    fi
+    csha=$(shasum -a 256 "$R/candidates.json" | cut -d' ' -f1); printf '%s\n' "$csha" > "$R/candidates.sha256"
+    [ "$(shasum -a 256 "$cand" | cut -d' ' -f1)" = "$csha" ] && [ "$(shasum -a 256 "$in/candidates.json" | cut -d' ' -f1)" = "$csha" ] \
+      || die "the candidates list changed while it was copied"
+    cp "$R/finder.txt" "$in/finder.txt"; cp "$R/candidates.sha256" "$in/candidates.sha256"
+    chmod 444 "$in/candidates.json" "$in/finder.txt" "$in/candidates.sha256"
+    cand_line=" candidates=$(jq length "$R/candidates.json") candidates_sha256=$csha"
+  fi
   snap="$R/brief.md" f="$in/brief.md"
 }
 # The brief copies of the stopped session $sid are removed (only a real .router-brief.XXXXXX dir
@@ -146,6 +171,11 @@ snapshot() {
 drop_brief() {
   w=$(cat "$1/worktree") p=$(cat "$1/brief-copy" 2>/dev/null) || p=
   case "$p" in "$w"/.router-brief.*) expr "x${p#"$w"/.router-brief.}" : 'x[A-Za-z0-9]\{6\}$' > /dev/null || p=;; *) p=;; esac
+  # E-REVMODEL (DEC-92): a finder's list outlives its brief folder, in its read-only run dir, for --candidates
+  if [ -n "$p" ] && [ "$(cat "$1/role" 2>/dev/null)" = finder ] && [ -f "$p/candidates.json" ] && [ ! -L "$p/candidates.json" ] \
+    && [ ! -e "$1/kept-candidates.json" ] && chmod u+w "$1" 2>/dev/null; then
+    cp "$p/candidates.json" "$1/kept-candidates.json" 2>/dev/null && chmod 444 "$1/kept-candidates.json"; chmod 555 "$1"
+  fi
   if [ -n "$p" ] && [ -d "$p" ] && [ ! -L "$p" ]; then rm -rf -- "$p" && cleaned=$((${cleaned:-0} + 1)) || :; fi
 }
 cleanup() {
@@ -382,14 +412,14 @@ policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
     if (/^models = \["[a-z][a-z0-9.\/-]*"(, "[a-z][a-z0-9.\/-]*")*\]$/ && !((pf, "m") in Q)) { v = substr($0, 10); gsub(/[\[\]",]/, "", v); Q[pf, "m"] = v; next }
     if (/^roles = \["[a-z]+"(, "[a-z]+")*\]$/ && !((pf, "r") in Q)) {
       n = words(substr($0, 9), a); Q[pf, "r"] = ""
-      for (i = 1; i <= n; i++) { if (a[i] !~ /^(worker|planner|review)$/ || ((pf, "r", a[i]) in Q)) bad = 1; Q[pf, "r", a[i]] = 1; Q[pf, "r"] = Q[pf, "r"] (i > 1 ? " " : "") a[i] }
+      for (i = 1; i <= n; i++) { if (a[i] !~ /^(worker|planner|review|finder)$/ || ((pf, "r", a[i]) in Q)) bad = 1; Q[pf, "r", a[i]] = 1; Q[pf, "r"] = Q[pf, "r"] (i > 1 ? " " : "") a[i] }
       next
     }
     if (/^efforts = \{ [a-z]+ = "[a-z]+"(, [a-z]+ = "[a-z]+")* \}$/ && !((pf, "e") in Q)) {
       v = $0; sub(/^efforts = \{ /, "", v); sub(/ \}$/, "", v); n = split(v, a, ", "); Q[pf, "e"] = 1
       for (i = 1; i <= n; i++) {
         split(a[i], kv, " = "); x = kv[2]; gsub(/"/, "", x)
-        if (kv[1] !~ /^(worker|planner|review)$/ || !lvl(x) || ((pf, "e", kv[1]) in Q)) bad = 1
+        if (kv[1] !~ /^(worker|planner|review|finder)$/ || !lvl(x) || ((pf, "e", kv[1]) in Q)) bad = 1
         Q[pf, "e", kv[1]] = x
       }
       next
@@ -418,22 +448,22 @@ policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
       k = split(e, l, " ")
       for (i = 1; i <= k; i++) { if (!lvl(l[i])) bad = 1; if (l[i] == d) hd = 1; if (l[i] == r) hr = 1 }
       if (bad || dp != "" || m == "" || !hd || !hr) exit 1
-      print "default|-|" m "|" e "|" d "|" r "|" d "|worker planner review|-"
+      print "default|-|" m "|" e "|" d "|" r "|" d "|-|worker planner review|-"
       exit 0
     }
     # profile tables: the worker keys may not sit beside them, and default_profile names one of them
     if (m != "" || d != "" || r != "" || e != "" || !(dp in P)) bad = 1
-    split("worker planner review", R, " ")
+    split("worker planner review finder", R, " ")
     for (j = 1; j <= np; j++) {
       id = ids[j]
       if (!((id, "m") in Q) || !((id, "r") in Q) || !((id, "e") in Q) || !((id, "i") in Q)) { bad = 1; continue }
       ef = ""
-      for (i = 1; i <= 3; i++) {
+      for (i = 1; i <= 4; i++) {
         if (((id, "r", R[i]) in Q) != ((id, "e", R[i]) in Q)) bad = 1
         x = Q[id, "e", R[i]]; if (x != "" && index(" " ef " ", " " x " ") == 0) ef = ef (ef == "" ? "" : " ") x
         f[i] = (x == "" ? "-" : x)
       }
-      print id "|" (((id, "s") in Q) ? Q[id, "s"] : "-") "|" Q[id, "m"] "|" ef "|" f[1] "|" f[2] "|" f[3] "|" Q[id, "r"] "|" Q[id, "i"]
+      print id "|" (((id, "s") in Q) ? Q[id, "s"] : "-") "|" Q[id, "m"] "|" ef "|" f[1] "|" f[2] "|" f[3] "|" f[4] "|" Q[id, "r"] "|" Q[id, "i"]
     }
     if (bad) exit 1
   }') || die "no worker policy: [router] worker_model / worker_efforts / worker_default_effort / planner_effort in .keel/config.toml at HEAD of $ROOT (or default_profile and its [router.profile.<id>] tables)"
@@ -448,7 +478,7 @@ profiles=$(printf '%s\n' "$policy" | sed 1d)
 pick_profile() {
   row=$(printf '%s\n' "$profiles" | awk -F '|' -v i="$1" '$1 == i')
   [ -n "$row" ] || die "no profile $1 in .keel/config.toml at HEAD; the list: $(printf '%s\n' "$profiles" | cut -d'|' -f1 | tr '\n' ' ' | sed 's/ $//')${advice:-}"
-  IFS='|' read -r prof_id prof_settings policy_model policy_efforts policy_default policy_planner prof_review prof_roles prof_instr <<EOF
+  IFS='|' read -r prof_id prof_settings policy_model policy_efforts policy_default policy_planner prof_review prof_finder prof_roles prof_instr <<EOF
 $row
 EOF
   if [ "$policy_kind" = keys ]; then src_model="[router] worker_model" src_effort="[router] worker_efforts"
@@ -1221,11 +1251,11 @@ EOF
   echo "PRUNED worktrees=$nw briefs=$cleaned locks=$nk"; exit 0
 fi
 [ "$mode" = spawn ] || die "spawn|stop|resume|status|prune|worktree|watchdog|merge|sync|push"
-usage="spawn <name> <worktree> <brief.md> <model> [--role worker|planner] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review] [--profile <id>]"
+usage="spawn <name> <worktree> <brief.md> <model> [--role worker|planner|finder] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review [--candidates <finder>]] [--profile <id>]"
 [ $# -ge 4 ] || die "$usage"
 name=$1 wt=$2 file=$3 model=$4; shift 4
 worker_name "$name"
-pm= pm_set= effort= effort_set= role= role_set= review= profile= profile_set=
+pm= pm_set= effort= effort_set= role= role_set= review= profile= profile_set= cand_from= cand_set=
 while [ $# -gt 0 ]; do
   case "$1" in
     --permission-mode) [ -z "$pm_set" ] && [ $# -ge 2 ] || die "$usage"; pm_set=1 pm=$2; shift;;
@@ -1233,6 +1263,7 @@ while [ $# -gt 0 ]; do
     --role) [ -z "$role_set" ] && [ $# -ge 2 ] || die "$usage"; role_set=1 role=$2; shift;;
     --review) [ -z "$review" ] || die "$usage"; review=yes;;
     --profile) [ -z "$profile_set" ] && [ $# -ge 2 ] || die "$usage"; profile_set=1 profile=$2; shift;;
+    --candidates) [ -z "$cand_set" ] && [ $# -ge 2 ] || die "$usage"; cand_set=1 cand_from=$2; shift;;
     *) die "$usage";;
   esac
   shift
@@ -1244,13 +1275,18 @@ pick_profile "${profile:-$policy_profile}"
 # the one effort policy (E-WSANDBOX.W9): a role picks its level, --effort names one, never both; a review
 # is the profile's review role, at its review level unless a role or a level is named
 [ -z "$role_set" ] || [ -z "$effort_set" ] || die "give --role or --effort, not both"
+# E-REVMODEL: a finder is never the review session, and only a review session takes a finder's list
+[ -z "$review" ] || [ "$role" != finder ] || die "--review and --role finder: a finder session and the review session are two sessions"
+[ -z "$cand_set" ] || [ -n "$review" ] || die "--candidates <finder> belongs to a --review session"
+[ -z "$cand_set" ] || worker_name "$cand_from"
 if [ -n "$review" ]; then prole=review; else prole=${role:-worker}; fi
 if [ -z "$effort_set" ]; then
   case "$role" in
     "") if [ -n "$review" ]; then effort=$prof_review; else effort=$policy_default; fi;;
     worker) effort=$policy_default;;
     planner) effort=$policy_planner;;
-    *) die "role must be worker|planner";;
+    finder) effort=$prof_finder; [ "$effort" != - ] || effort=;;
+    *) die "role must be worker|planner|finder";;
   esac
 fi
 # a given mode may not be empty: only an absent one takes the policy's
@@ -1354,6 +1390,41 @@ if [ "$mode" = resume ]; then
   transcript "$rsid"
   [ -n "$t" ] || die "no transcript of session $rsid (~/.claude/projects/*/$rsid.jsonl): spawn a fresh worker"
 fi
+# E-REVMODEL: the tip the session starts on, and a review's finder list (DEC-92). The finder must be stopped first:
+# stop keeps the candidates.json it wrote in its brief folder as kept-candidates.json in its run dir, so the finder
+# cannot write once the review runs. The list is taken only from the finder's newest run (role finder, this worktree
+# and branch), only while the worktree's HEAD is the tip the finder started on and the tree is clean (the finder's
+# shell could write the worktree the verifiers read; .router-brief.* folders ignore themselves). A resume takes the
+# list its run recorded, after the same tip and clean-tree checks and a check of the copy against its sha256.
+tip=$(git -c core.fsmonitor=false -C "$wt" rev-parse HEAD) || die "cannot read the tip of $wt"
+cand= cand_run= ftip=
+if [ "$mode" = resume ]; then
+  if [ -f "$last/candidates.json" ]; then
+    cand=$last/candidates.json cand_run=$last
+    ftip=$(cat "$last/finder-tip" 2>/dev/null) || ftip=$(sed -n 's/.* tip=\([0-9a-f]*\) .*/\1/p' "$last/finder.txt" 2>/dev/null)
+    [ "$(shasum -a 256 "$cand" | cut -d' ' -f1)" = "$(cat "$last/candidates.sha256" 2>/dev/null)" ] \
+      || die "the recorded candidates list $cand no longer matches its sha256: spawn a fresh review session"
+  fi
+elif [ -n "$cand_set" ]; then
+  cand_run=$(last_run "$cand_from")
+  [ -n "$cand_run" ] || die "no run of the finder $cand_from (no run dir of it records a session)"
+  [ "$(cat "$cand_run/role" 2>/dev/null)" = finder ] || die "$cand_from is not a finder: its run's role is $(cat "$cand_run/role" 2>/dev/null || echo none)"
+  [ "$(cat "$cand_run/worktree" 2>/dev/null)" = "$wt" ] || die "the finder $cand_from ran in another worktree"
+  [ "$(cat "$cand_run/branch" 2>/dev/null)" = "$branch" ] || die "the finder $cand_from ran on another branch"
+  ftip=$(cat "$cand_run/tip" 2>/dev/null) || ftip=none
+  cand=$cand_run/kept-candidates.json
+  [ -f "$cand" ] && [ ! -L "$cand" ] || die "the finder $cand_from kept no candidates list: stop it first (stop keeps the candidates.json it wrote beside its brief); a finder that wrote none has nothing to verify"
+fi
+if [ -n "$cand" ]; then
+  [ "$ftip" = "$tip" ] || die "the worktree moved since the finder started (its tip ${ftip:-none}, now $tip): run the finders again"
+  dirty=$(git -c core.fsmonitor=false -C "$wt" status --porcelain --untracked-files=all) || die "cannot read the status of $wt"
+  [ -z "$dirty" ] || die "the worktree $wt has changes since the finder's tip (the verifiers would read them): $(printf '%s' "$dirty" | head -3 | tr '\n' ';')"
+  [ ! -L "$cand" ] || die "the candidates list $cand is a symlink"
+  [ "$(wc -c < "$cand")" -le 262144 ] || die "the candidates list $cand is over 256 KB"
+  jq -e 'type == "array" and length <= 500 and all(.[]; type == "object" and (.location | type) == "string" and (.claim | type) == "string"
+    and (.dimension | type) == "string" and (.severity | IN("blocker", "important", "nit")))' "$cand" > /dev/null 2>&1 \
+    || die "the candidates list $cand is not a JSON array of at most 500 {location, claim, severity, dimension} (severity blocker, important or nit)"
+fi
 sid=
 snapshot
 # Claude Code's Bash sandbox (DEC-46): shell writes reach the worktree (the working directory) but its
@@ -1438,7 +1509,7 @@ fi
 kind=; [ -z "$pnpm_home" ] || kind=app
 except=$ROOT/scripts/router-except.sh
 granted= excluded='[]'
-if [ -z "$review" ] && [ -n "$kind" ] && git -C "$ROOT" cat-file -e HEAD:.keel/worker-exceptions.toml 2>/dev/null; then
+if [ -z "$review" ] && [ "$prole" != finder ] && [ -n "$kind" ] && git -C "$ROOT" cat-file -e HEAD:.keel/worker-exceptions.toml 2>/dev/null; then
   [ -f "$except" ] || die "no exception wrapper at $except"
   elist=$(sh "$except" list) || die "the exception list .keel/worker-exceptions.toml at HEAD of $ROOT cannot be read: the owner fixes it"
   while IFS=$(printf '\t') read -r e_id e_kind _; do
@@ -1489,6 +1560,11 @@ if [ -n "$provider" ]; then
     .env += $p.env | (if $p.apiKeyHelper then .apiKeyHelper = $p.apiKeyHelper else . end)
     | .sandbox.filesystem.denyRead += ([$f, $r] + (if $h == "" then [] else [$h, $hr] end) | unique)')
 fi
+# E-REVMODEL: a finder or review session keeps its subagents on its own model and level (Claude Code's subagent env)
+if [ -n "$review" ] || [ "$prole" = finder ]; then
+  sandbox=$(printf '%s' "$sandbox" | jq -c --arg m "$model" --arg e "$effort" \
+    '.env += {CLAUDE_CODE_SUBAGENT_MODEL: $m, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1", CLAUDE_CODE_SUBAGENT_EFFORT: $e}')
+fi
 set -- --bg -n "$name" --model "$model" --effort "$effort" --agent worker --setting-sources project,local --strict-mcp-config \
   --settings "$sandbox" --allowedTools
 for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "keel preflight" \
@@ -1523,6 +1599,8 @@ if [ -n "$provider" ]; then
   [ -z "$hd" ] || set -- "$@" "Read(/$hd/**)"; [ -z "$hd" ] || [ "$hd_real" = "$hd" ] || set -- "$@" "Read(/$hd_real/**)"
 fi
 if [ -n "$review" ]; then set -- "$@" "Bash(git add)" "Bash(git add *)" "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
+elif [ "$prole" = finder ]; then set -- "$@" "Bash(keel notes write)" "Bash(keel notes write *)" "Bash(git add)" "Bash(git add *)" \
+  "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
 else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a
 # resume names its session just before the mode
@@ -1549,4 +1627,4 @@ $(fields)
 EOF
 seal
 [ "$mode" = spawn ] && word=RUNNING || word=RESUMED
-echo "$word name=$name id=$id session=$sid permission-mode=$pm effort=$effort branch=$branch snapshot=$snap brief=$f sha256=$sha worktree=$wt profile=$prof_id model=$model"
+echo "$word name=$name id=$id session=$sid permission-mode=$pm effort=$effort branch=$branch snapshot=$snap brief=$f sha256=$sha worktree=$wt profile=$prof_id model=$model$cand_line"

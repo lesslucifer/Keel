@@ -11,7 +11,7 @@ code_paths = ["src/", "tests/", "app/", "scripts/"]
 
 # Commits touching these need a Reviewed-By trailer (`keel mr commit`).
 # A trailing / is a prefix; otherwise a glob (* and ? within a segment, ** across).
-rule_bearing = ["AGENTS.md", "docs/*.html", "skills/", "templates/", ".keel/", ".claude/skills/", ".claude/settings.json", "scripts/router-guard.jq", "scripts/router-inbox.sh", "scripts/router-scratch.sh", "scripts/router-worker.sh", "scripts/router-file-guard.sh", "scripts/router-watch.sh", "scripts/router-app.sh", "scripts/router-except.sh", "scripts/notify-owner.py", ".claude/agents/"]
+rule_bearing = ["AGENTS.md", "docs/*.html", "skills/", "templates/", ".keel/", ".claude/skills/", ".claude/settings.json", "scripts/router-guard.jq", "scripts/router-inbox.sh", "scripts/router-scratch.sh", "scripts/router-worker.sh", "scripts/router-file-guard.sh", "scripts/router-watch.sh", "scripts/router-app.sh", "scripts/router-except.sh", "scripts/router-reload.sh", "scripts/notify-owner.py", ".claude/agents/"]
 
 [check]
 lint = "cargo fmt --check && cargo clippy --all-targets -- -D warnings"
@@ -75,7 +75,7 @@ rubric = ".keel/rubric.md"   # optional project-local rubric
 max_rounds = 1
 fix_blockers_from = 1
 
-[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91
+[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91; the finder role and the sonnet profile: E-REVMODEL
 default_profile = "default"
 worker_permission_mode = "auto"
 watchdog_model = "haiku"
@@ -84,16 +84,22 @@ reuse_max_context_warm = 400000
 
 [router.profile.default]
 models = ["opus"]
-efforts = { worker = "medium", planner = "high", review = "medium" }
-roles = ["worker", "planner", "review"]
-instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation and review."
+efforts = { worker = "medium", planner = "high", review = "medium", finder = "medium" }
+roles = ["worker", "planner", "review", "finder"]
+instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word."
 
 [router.profile.opengo]
 settings = "~/.claude/opencode-go.settings.json"
 models = ["opencode-go/deepseek-v4.1-flash"]
-efforts = { worker = "low", planner = "high" }
-roles = ["worker", "planner"]
+efforts = { worker = "low", planner = "high", finder = "medium" }
+roles = ["worker", "planner", "finder"]
 instruction = "file:.keel/profiles/opengo.md"
+
+[router.profile.sonnet]
+models = ["sonnet"]
+efforts = { review = "medium" }
+roles = ["review"]
+instruction = "file:.keel/profiles/sonnet.md"
 
 [push]   # read by scripts/router-worker.sh push, not by the CLI (E-ROUTERMERGE): the one URL the router pushes to
 origin = "https://github.com/lesslucifer/Keel.git"

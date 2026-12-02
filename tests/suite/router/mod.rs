@@ -18,6 +18,7 @@ mod guard;
 mod launcher;
 mod overrides;
 mod profiles;
+mod reload;
 mod resume;
 mod rule_text;
 mod sandbox;
