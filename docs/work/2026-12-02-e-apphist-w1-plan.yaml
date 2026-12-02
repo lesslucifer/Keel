@@ -18,14 +18,17 @@ maps-to: >-
   its defaults on 2026-12-02 (from the app): the work field and parent lives in W1, history kept forever, no
   sqlite3 means refuse and say so. His rulings of 2026-12-02 on the plan: drop state.json and log.jsonl (store.db is
   the only copy, every reader moves in W1) and import nothing from before (the old files stay on disk, never read).
+  His comment of 2026-12-02 on this plan: an item has a type (an epic, a work unit, or a standalone step such as
+  planning or closing an epic), a work unit or step belongs to a parent epic, and a work unit can depend on other
+  work units (details.work_key).
 expected: >-
   keel check green; pnpm --dir app typecheck, lint, test:main and test:window green; keel verify-doc green. With the
   real script in a scratch main checkout: item put, a changed put, an unchanged put, start and item del leave in
   store.db every change row (its line as the log would have held it), two versions of the item (none for the
   unchanged put), both runs, the item's life ended by the del, and no state.json or log.jsonl; a refused call adds no
   row and, on a missing store.db, makes no file; no sqlite3 on PATH exits 1 with one line; a symlinked store.db or
-  store.db-journal is refused; an old state.json and log.jsonl are left byte for byte and never read; the work key
-  is checked; an id put, deleted and put again makes two lives, and a child's parent life stays the old one after
+  store.db-journal is refused; an old state.json and log.jsonl are left byte for byte and never read; the work object
+  (type epic, wu or step; its epic; a wu's id and deps; a step's word) is checked and kept on each version; an id put, deleted and put again makes two lives, and a child's parent life stays the old one after
   the parent id is reused; show items prints the items as they stand and changes nothing. The app's Items, the
   inbox wait, the watchdog's worker lines and the router's host answers work from store.db as before (the moved
   tests pass), and store.db is never changed by a reader. The router's guard refuses sqlite3 and its Write on
@@ -39,7 +42,10 @@ test-plan:
     the integration file's pure cases): the change-row parser over seq and line (a row past the last seq applied, a
     seen seq skipped, a jump in n read as a gap, an unknown op moving n and changing nothing, a row whose line does
     not parse skipped); parseState over the state row's body as before. app/test/unit/live.test.ts (or the file
-    holding live.ts's cases): an item with work E-X and E-X.W1 passes; work e-x, E-X.W, E-X.W1000, 7 and "" fail.
+    holding live.ts's cases): an item with work {type: epic, epic: E-X}, {type: wu, epic: E-X, wu: E-X.W2, deps:
+    [E-X.W1]} and {type: step, epic: E-X, step: close} passes; each refusal in details.work_key.checks fails (an
+    unknown type or key, a wu of another epic, a dep on itself or another epic, repeated deps, nine deps, a step word
+    off its grammar, a string in place of the object).
   integration: >-
     Rust, the real script in a scratch repo (scripts/router-scratch.sh's helpers as the suites use them), rows read
     back with the sqlite3 CLI: tests/suite/router_app.rs and tests/suite/router/update_log.rs - each verb (start,
@@ -52,8 +58,9 @@ test-plan:
     "sqlite3 is not on PATH" and writes nothing; a symlinked store.db, store.db-journal, .router or .router/app is
     refused (exit 2); a store.db of another schema is refused (exit 1) and left as it was; an old state.json and
     log.jsonl beside it are byte for byte unchanged after start and a put; store.db is 0600 and no store.db-wal is
-    made; the lock still serialises two writers (both rows land, n in order). tests/suite/router_items.rs: work
-    E-X and E-X.W1 accepted and kept on the version row, a bad work refused; an id put, deleted and put again makes
+    made; the lock still serialises two writers (both rows land, n in order). tests/suite/router_items.rs: the
+    three work types accepted and kept on the version row (type, epic, wu, step, deps), each refusal in
+    details.work_key.checks refused with its line and no row; an id put, deleted and put again makes
     two lives; a child put under e-x keeps parent_life of the first e-x after e-x is deleted and an unrelated e-x is
     put; an item without work still passes; show items prints one line per stored item ({id, n, at, item}, in put
     order), prints nothing on an empty or missing store, creates no file, and the file's bytes and mtime are
@@ -66,14 +73,15 @@ test-plan:
     <checkout>/.router/app/store.db and store.db-journal, denied; the settings allow line and the guard shape tied.
     tests/suite/router/file_guard.rs: a worker's Write and Edit of the main checkout's store.db refused.
     tests/suite/router/rule_text.rs: keel-router's catch-up names show items and not state.json, says to set work
-    on every item about an epic or a part, its examples carry work and pass item/v1, the two copies stay equal.
+    on every item about an epic, a part or a step of an epic (its type, its epic, a part's deps as the epic plan's
+    wu-deps list them), its examples carry work and pass item/v1, the two copies stay equal.
     tests/suite/init.rs: commands.md's table row for show items, with its moment, matches the guard's shapes.
     tests/suite/router/mod.rs: the fixture's log reader (today log.jsonl) reads the change rows' lines.
     App (node --test, the real script through app/test/support/router.ts): app/test/integration/router-log.test.ts,
     today's reader cases against store.db - a new run, the next change, a seen one, a gap, an unknown op, silence,
     an item and a sync line, a symlinked store.db or folder (a problem, nothing read), a store of another schema (a
     problem) - with store.db's bytes unchanged by the reader and opened read-only; readStore returns the state row's
-    fold. app/test/integration/items-store.test.ts: the drift corpus gains work (good and bad), judged the same by
+    fold. app/test/integration/items-store.test.ts: the drift corpus gains the work cases (good and bad), judged the same by
     the script and live.ts; a hand-broken item (an UPDATE of the state row's body, as no script would) is one problem
     line, the others still draw. app/test/integration/watch-view.test.ts: a write to store.db wakes the view.
     app/test/unit/router-host.test.ts and watch.test.ts: their fixtures move from state.json and log.jsonl to
@@ -96,11 +104,12 @@ details:
       lives(life INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT NOT NULL, ended INTEGER REFERENCES changes(seq))
               -- life: the seq of the put that began it; ended: the seq of its item del, set once
       item_versions(seq INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT NOT NULL, life INTEGER NOT NULL
-                    REFERENCES lives(life), parent TEXT, parent_life INTEGER REFERENCES lives(life), work TEXT,
-                    body TEXT NOT NULL)                          -- body: the checked item, compact JSON
+                    REFERENCES lives(life), parent TEXT, parent_life INTEGER REFERENCES lives(life), type TEXT,
+                    epic TEXT, wu TEXT, step TEXT, deps TEXT, body TEXT NOT NULL)
+              -- type, epic, wu, step: the item's work, copied out (NULL when absent); deps: its JSON list, or NULL
       state(one INTEGER PRIMARY KEY CHECK (one = 1), seq INTEGER NOT NULL, run TEXT NOT NULL, n INTEGER NOT NULL,
             body TEXT NOT NULL)                                  -- body: what state.json held; seq: the last change in it
-      indexes: changes(item), changes(run), item_versions(item), item_versions(work), lives(item)
+      indexes: changes(item), changes(run), item_versions(item), item_versions(epic), item_versions(wu), lives(item)
       -- no row is ever deleted; only the state row is replaced and a life's ended set once
     refinement_of_epic_schema: "state gains seq (the last change folded in), so a reader that reads the state row and the change rows in one read transaction knows where the rows go on; NOT NULL and indexes added. W2 reads the same tables."
   writer:
@@ -125,10 +134,22 @@ details:
     schema_guard: "meta schema other than 1, or a file sqlite3 cannot open as a database: exit 1 naming it, nothing written; the owner moves the file aside (no rm in the script)."
     old_files: "Never opened: no import (owner ruling 2026-12-02). The tests check their bytes after a start and a put."
   work_key:
-    contract: "item/v1 gains one optional key, work: E-[A-Z0-9]{1,16} or E-[A-Z0-9]{1,16}.W[0-9]{1,3} (an epic or a part), the epic or part the item is about."
-    script: "router-app.sh item_check: work in fields; refused with \"work must be E-<CODE> or E-<CODE>.W<m>\"."
-    app: "app/src/shared/live.ts, item_check's twin: accepts and keeps work (an item with work is no longer an unknown key); W1 draws nothing new for it (the History link is W2's)."
-    stored: "item_versions.work, so W2 groups a part's plan, build, result and merged items, and a part's items belong to its epic too."
+    source: "The owner's comment of 2026-12-02 on this plan (section What you decide): \"each item can have a type. Epic or WU or just standalone step (eg: closing epic, planning epic). Each WU / standalone step belongs to a parent epic. Each WU can depend on other WU. So we know the relationship\". It replaces the first draft's one string (E-<CODE> or E-<CODE>.W<m>)."
+    contract: >-
+      item/v1 gains one optional key, work, an object of one of three types. {type: "epic", epic: E-<CODE>}: the item
+      is about the epic as a whole. {type: "wu", epic: E-<CODE>, wu: <epic>.W<m>, deps: [<epic>.W<m>, ...]}: about a
+      work unit of that epic; deps lists the work units it depends on (0-8, distinct, of the same epic, never
+      itself), as the epic plan's wu-deps does. {type: "step", epic: E-<CODE>, step: <word>}: a standalone step that
+      belongs to that epic and to no work unit (planning it, closing it, its review); the word is
+      [a-z0-9][a-z0-9-]{0,23}, free, and the router's instructions name the usual ones (plan, close, review, merge).
+      An item with no work is about no epic (ready, reply-m<n>, a question).
+    checks: "work not an object; type not epic|wu|step; a key the type does not take; epic not E-[A-Z0-9]{1,16}; wu not <epic>.W[0-9]{1,3} of that same epic; deps not a list of 0-8 distinct <epic>.W<m> of that epic, or holding wu itself; step not the word grammar. Each refusal is one line naming the rule, as item_check's others."
+    not_checked: "Whether the epic or a dep has an item in the store: a dep may be a part merged long ago; the store keeps what the router said. W2 draws the ties."
+    parent: "parent stays as it is (the Items tree, an item in the store at put time); work is the tie that survives a del and a new id. The router's instructions hang a part's items under the epic's item as today, so both agree."
+    script: "router-app.sh item_check: work in fields, checked as above."
+    app: "app/src/shared/live.ts, item_check's twin: accepts and keeps work (an item with it is no longer an unknown key); W1 draws nothing new for it (the History link is W2's)."
+    stored: "item_versions: type, epic, wu, step and deps (JSON text) copied out of the checked item, so W2 groups an epic's items, a part's plan, build, result and merged items, a step's items, and draws a part's dependencies."
+    epic_plan_note: "The epic plan (docs/work/2026-12-02-e-apphist-plan.yaml) describes work as one string E-<CODE> or E-<CODE>.W<m>; this object replaces it by the owner's comment. W2's plan reads work.epic and work.wu where the epic plan says work; the epic result records the change."
   readers:
     app_live_reader: >-
       app/src/main/reader/log.ts: RouterLog opens store.db with node:sqlite (DatabaseSync, readOnly, timeout 5000)
@@ -174,7 +195,7 @@ details:
     - "docs/local-app.html Two sources: the store is store.db, read read-only (rule-bearing)."
     - "docs/architecture.html: store.db in the layout (rule-bearing)."
     - "docs/decisions/app.html and decisions-index.yaml: DEC-94, the router's store in SQLite, one writer, no JSON copy, no import, read-only readers (next-free moves to DEC-95)."
-    - "docs/use-cases/router.yaml: UC-ROUTE-8 (store.db, every change kept), UC-ROUTE-11 (work on items about an epic or a part; the catch-up reads show items), UC-ROUTE-12 (the inbox wait reads the state row read-only); use-cases-index.yaml if titles change."
+    - "docs/use-cases/router.yaml: UC-ROUTE-8 (store.db, every change kept), UC-ROUTE-11 (work on items about an epic, a part or a step: type, epic, deps; the catch-up reads show items), UC-ROUTE-12 (the inbox wait reads the state row read-only); use-cases-index.yaml if titles change."
     - "docs/backlog/e-router-v2.yaml names state.json in closed rows: history, left as it is."
   files: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, scripts/router-worker.sh, app/src/main/reader/log.ts, app/src/main/reader/view.ts, app/src/main/watcher/watch.ts, app/src/main/router/answer.ts, app/src/shared/live.ts, app/test/support/router.ts, app/test/integration/router-log.test.ts, app/test/integration/items-store.test.ts, app/test/integration/watch-view.test.ts, app/test/unit/router-host.test.ts, app/test/unit/watch.test.ts, app/e2e/applist.e2e.spec.ts, app/e2e/applive-world.ts, app/e2e/items-world.ts, tests/suite/router_app.rs, tests/suite/router_app_inbox.rs, tests/suite/router_items.rs, tests/suite/notify_owner.rs, tests/suite/router/mod.rs, tests/suite/router/update_log.rs, tests/suite/router/guard.rs, tests/suite/router/file_guard.rs, tests/suite/router/watchdog.rs, tests/suite/router/rule_text.rs, tests/suite/init.rs, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, docs/app-contract.html, docs/local-app.html, docs/architecture.html, docs/decisions/app.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml]
   no_gate_reviews:
@@ -182,15 +203,24 @@ details:
     - "The owner's real router checkout: the first start makes an empty store.db; the old state.json and log.jsonl stay there for him to delete."
     - "The rule-bearing text: staged for the owner's keel mr commit."
   open_points:
-    - q: "Must every item name its work?"
-      a: "No: work is optional in the contract; the router's instructions set it on every item about an epic or a part."
-      why: "Items such as ready and reply-m<n> are about no part; a required key would refuse them."
+    - q: "What does an item say about its work (your comment)?"
+      a: "Its type: an epic, a part (work unit), or a step of an epic such as planning or closing it. A part or a step names its epic; a part lists the parts it depends on."
+      why: "So History can tie an old item to its epic, its part and the parts around it, whatever its id."
+    - q: "Is the step's name a fixed list?"
+      a: "No: a short word the router picks; its instructions name the usual ones (plan, close, review, merge)."
+      why: "A new kind of step then needs no change to the item rules."
+    - q: "Can a part depend on a part of another epic?"
+      a: "No: only on parts of its own epic, as the epic plan lists them."
+      why: "That is how plans state dependencies today; a cross-epic tie can come later."
+    - q: "Must every item have a type?"
+      a: "No: it is optional; the router's instructions set it on every item about an epic, a part or a step."
+      why: "Items like Ready and replies are about no epic; a required field would refuse them."
     - q: "What do you see between the update and your router's next start?"
-      a: "Items empty with No run, as for a new project; the router lays the items out again at its start."
+      a: "Items empty, with No run, as for a new project; the router lays the items out again at its start."
       why: "Nothing is imported (your ruling); the old files are never read."
     - q: "How does the router read the store?"
       a: "Only through the new show items command; its guard still refuses sqlite3 and any write."
       why: "One writer; the router keeps plain-word commands."
-    - q: "Where does this part meet the parallel worker-lines epic (E-APPWORK)?"
+    - q: "Where does this part meet the parallel worker-lines epic (E-APPWORK)? (router-facing, off the page)"
       a: "At one read in the watchdog's worker lines; whichever merges second keeps both."
       why: "W1 changes only where those values are read, not what they hold."

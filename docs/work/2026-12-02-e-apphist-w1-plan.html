@@ -16,36 +16,37 @@
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">The router's store keeps only the present. A changed item loses its old version. A removed item is gone. A router restart empties the log. And nothing ties a part's plan, build and result items together.</p>
+<p data-c="problem">The router's store keeps only the present. A changed item loses its old version. A removed item is gone. A restart empties the log. Nothing ties a part's plan, build and result items together.</p>
 
 <h2 id="get">What you get</h2>
 <ul data-c="get">
   <li>One database file holds the store. Every change, every item version and every run stays, across restarts.</li>
-  <li>Each item can name the epic or part it is about. The store also keeps its parent as it was then.</li>
+  <li>Each item can say what it is: an epic, a part, or a step of an epic, such as closing it. The store keeps its parent as it was then.</li>
   <li>Items, answers and the router work as before, now from the database.</li>
-  <li>The two old files are no longer written or read. They stay on disk for you to delete.</li>
+  <li>The two old files are no longer used. They stay on disk for you to delete.</li>
 </ul>
 
 <h2 id="how">How it works</h2>
 <ol data-c="how">
-  <li>The router puts a plan item for part W1. The script checks it as today, then writes the change, the version and the store in one step.</li>
+  <li>The router puts the plan item of part W2, which depends on W1. The script checks it, then writes the change, the version and the store in one step.</li>
   <li>The router changes the plan's status. A second version is kept. Putting it again unchanged adds no version.</li>
   <li>The router takes the item down and restarts. Both versions stay, and when it left.</li>
-  <li>The app, your answers' check and the watchdog only read the file. They never change it.</li>
-  <li>To catch up after a restart, the router runs one new read-only command that lists the items.</li>
+  <li>The app, your answers' check and the watchdog only read the file.</li>
+  <li>After a restart, the router lists the items with one new read-only command.</li>
 </ol>
 
 <h2 id="makes">What it makes</h2>
-<p data-c="makes">The store's script on the database, and the list command. Every reader moved to the database. The new "about" field in the item rules and the app's check. The router's instructions, the docs and a decision record. Rule files stay staged for your commit, with their tests.</p>
+<p data-c="makes">The script on the database, and its list command. Every reader moved. The new type in the item rules and the app's check. The router's instructions, the docs and a decision record. Rule files stay staged for your commit.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="open-points">
   <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
   <tbody>
-    <tr><td>Must every item name its epic or part?</td><td>No. It is optional; the router's instructions set it on every item about an epic or a part.</td><td>Items like Ready and replies are about no part. A required field would refuse them.</td></tr>
-    <tr><td>What do you see between the update and your router's next start?</td><td>Items empty, with "No run", as for a new project. The router lays them out again at its start.</td><td>Nothing is brought in (your ruling). The old files are never read.</td></tr>
-    <tr><td>How does the router read the store?</td><td>Only through the new list command. Its guard refuses the database tool and any write.</td><td>One writer. The router keeps plain-word commands.</td></tr>
-    <tr><td>Where does this part meet the parallel worker-lines epic?</td><td>At one read in the watchdog's worker lines. Whichever merges second keeps both changes.</td><td>This part changes only where those values are read, not what they hold.</td></tr>
+    <tr><td>What does an item say about its work (your comment)?</td><td>Its type: an epic, a part, or a step of an epic. A part or step names its epic; a part lists the parts it depends on.</td><td>History can then tie an old item to its epic and part, whatever its name.</td></tr>
+    <tr><td>Is the step's name a fixed list?</td><td>No: a short word, such as plan or close.</td><td>A new kind of step needs no rule change.</td></tr>
+    <tr><td>Can a part depend on another epic's part?</td><td>No: only on its own epic's parts.</td><td>Plans list dependencies that way today.</td></tr>
+    <tr><td>Must every item have a type?</td><td>No. The router sets it on every item about an epic.</td><td>Ready and replies are about no epic.</td></tr>
+    <tr><td>What do you see between the update and your router's next start?</td><td>Items empty, with "No run". The router lays them out again at its start.</td><td>Nothing is brought in (your ruling).</td></tr>
   </tbody>
 </table>
 
