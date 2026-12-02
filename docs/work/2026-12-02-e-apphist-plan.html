@@ -28,6 +28,7 @@
     <tr><td>The router restarts</td><td>Its log starts empty</td><td>History goes on across runs</td></tr>
     <tr><td>You look back</td><td>Git and the docs only</td><td>A History screen with filters</td></tr>
     <tr><td>Your messages</td><td>The last 50</td><td>All kept</td></tr>
+    <tr><td>The first run after this epic</td><td>—</td><td>Items and your messages start empty; the router lays out today's items again</td></tr>
     <tr><td>You open an old item</td><td>—</td><td>You see its parent then, the items before and after it for the same work, and the active one now</td></tr>
   </tbody>
 </table>
@@ -61,8 +62,8 @@ flowchart LR
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · The router's store in SQLite</td><td>The router's script also writes every change, item version and run into a database, never wiped. Each item names its epic or part, and keeps its parent as it was then. The files the app reads today stay identical. Today's store comes in on first use.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
-    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. Your old messages come in. A History screen: past items, each item's timeline and related items, filters by time, kind and text. An active item links to its history.</td><td>You see the work history.</td><td>W1</td></tr>
+    <tr><td>W1 · The router's store in SQLite</td><td>The router's store moves into a database: every change, item version and run, never wiped. The old files go. The app and the router read the database. Each item names its epic or part, and keeps its parent as it was then.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
+    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. A History screen: past items, each item's timeline and related items, filters by time, kind and text. An active item links to its history.</td><td>You see the work history.</td><td>W1</td></tr>
   </tbody>
 </table>
 
@@ -71,27 +72,26 @@ flowchart LR
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
     <tr><td>1</td><td>How does an old item relate to the active ones?</td><td><b>Each item names the epic or part it is about, and keeps its parent as it was then.</b> History follows that up to the active item. Other options: guess ties from today's fields (weak), or a review part first.</td></tr>
-    <tr><td>2</td><td>Do the router's JSON files go, leaving SQLite the only copy?</td><td><b>Not now.</b> They are written in the same step, so they never disagree. Four tested programs read them. Moving them changes nothing you see.</td></tr>
-    <tr><td>3</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small.</td></tr>
-    <tr><td>4</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
-    <tr><td>5</td><td>Can you press an old item's action from History?</td><td><b>No:</b> an old action may no longer be safe. Links still open.</td></tr>
-    <tr><td>6</td><td>What about work before this epic?</td><td><b>Only what stands at the first run comes in.</b> Earlier versions were never kept.</td></tr>
-    <tr><td>7</td><td>SQLite missing on a machine?</td><td><b>The router's script refuses and says so.</b> macOS ships it.</td></tr>
+    <tr><td>2</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small.</td></tr>
+    <tr><td>3</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
+    <tr><td>4</td><td>Can you press an old item's action from History?</td><td><b>No:</b> an old action may no longer be safe. Links still open.</td></tr>
+    <tr><td>5</td><td>SQLite missing on a machine?</td><td><b>The router's script refuses and says so.</b> macOS ships it.</td></tr>
   </tbody>
 </table>
+<p data-c="decided">You decided: the old files go, and nothing from before comes in.</p>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
   <li>An item changed, answered, taken down, then a router restart: History shows both versions, your answer and when it left.</li>
-  <li>Your old messages and today's items are there after the first run.</li>
+  <li>After the first start, the router lays out today's items again, and everything from then on is kept.</li>
   <li>The router and workers still cannot write either database.</li>
-  <li>Items and the router behave exactly as before.</li>
+  <li>Items and the router behave as before, now from the database.</li>
   <li>The epic test passes.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
-  <li>Moving the live files off JSON (question 1).</li>
+  <li>Bringing in the old files: they stay on disk for you to delete.</li>
   <li>The app's settings and project list.</li>
   <li>Git's own history of merges and pushes.</li>
   <li>Editing or deleting history.</li>
