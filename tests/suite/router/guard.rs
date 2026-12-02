@@ -109,7 +109,11 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
             Some(p) if p.ends_with("router-app.sh stage") => format!("{p} E-APPLIST.W1 plan-to-read 1a2b3c4"),
             Some(p) if p.ends_with("router-app.sh del") => format!("{p} question/q1"),
             // E-APPLIVE.W1: an item's draft published or taken down, the catching-up mark
-            Some(p) if p.ends_with("router-app.sh item put") || p.ends_with("router-app.sh item del") => format!("{p} a-1"),
+            Some(p) if p.ends_with("router-app.sh item put") || p.ends_with("router-app.sh item del") || p.ends_with("router-app.sh item note") => {
+                format!("{p} a-1")
+            }
+            // E-APPHIST.W1: a worker tied to an item
+            Some(p) if p.ends_with("router-app.sh item worker") => format!("{p} a-1 w-1"),
             // E-ROUTERMERGE: merge, sync and push after the owner's sign-off
             Some(p) if p.ends_with("router-worker.sh merge") => format!("{p} wu/E-X/w1-a 0123456789abcdef0123456789abcdef01234567"),
             Some(p) if p.ends_with("router-worker.sh sync") => format!("{p} epic/E-X"),
@@ -395,8 +399,8 @@ fn router_guard_admits_the_update_log_in_plain_words_only() {
     assert!(
         bash("scripts/router-app.sh item get a")
             .unwrap()
-            .contains("|item put|del <id>|sync begin|end|inbox wait (the update log; inbox wait is the watch on the owner's inbox outside app mode)"),
-        "the deny message does not name the item, sync and inbox shapes"
+            .contains("|item put|del|note <code>|item worker <code> <worker-name>|show items|sync begin|end|inbox wait (the store's script; item note reads the draft .router/app/notes/<code>.json, show items reads the items, inbox wait is the watch on the owner's inbox outside app mode)"),
+        "the deny message does not name the item, note, worker, show, sync and inbox shapes"
     );
 }
 
@@ -406,10 +410,13 @@ fn router_guard_admits_the_update_log_in_plain_words_only() {
 #[test]
 fn the_guards_draft_path_is_the_folder_the_script_reads_from_the_main_checkout() {
     let script = std::fs::read_to_string(root().join("scripts/router-app.sh")).unwrap();
-    for line in ["ROOT=$(dirname \"$common\")", "APP=$ROOT/.router/app", "ITEMS=$APP/items", "DRAFT=$ITEMS/$id.json"] {
+    for line in
+        ["ROOT=$(dirname \"$common\")", "APP=$ROOT/.router/app", "DRAFTS=$APP/$1", "DRAFT=$DRAFTS/$id.json", "open_draft items 8192", "open_draft notes 2048"]
+    {
         assert!(script.lines().any(|l| l.trim() == line), "router-app.sh no longer has {line:?}");
     }
     assert_eq!(guard("router", "Write", serde_json::json!({"file_path": "/r/.router/app/items/a.json"})), None);
+    assert_eq!(guard("router", "Write", serde_json::json!({"file_path": "/r/.router/app/notes/a.json"})), None);
     let rules = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     assert!(
         rules.contains("The router itself runs as the owner's interactive session in the main checkout"),
@@ -418,7 +425,9 @@ fn the_guards_draft_path_is_the_folder_the_script_reads_from_the_main_checkout()
 }
 
 /// E-APPLIVE.W1: the router publishes an item in plain words - item put|del <id> and sync begin|end -
-/// and writes its draft only at <checkout>/.router/app/items/<id>.json; every near miss is denied.
+/// and writes its draft only at <checkout>/.router/app/items/<id>.json; every near miss is denied. E-APPHIST.W1 adds
+/// item note <code>, item worker <code> <worker-name> and show items, and the note draft at
+/// <checkout>/.router/app/notes/<code>.json; the store itself is never the router's to write or to open.
 #[test]
 fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
     for ok in [
@@ -427,6 +436,13 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
         "scripts/router-app.sh item del q-1",
         "scripts/router-app.sh sync begin",
         "scripts/router-app.sh sync end",
+        "scripts/router-app.sh item note a",
+        "scripts/router-app.sh item note e-apphist-w1",
+        &format!("scripts/router-app.sh item note {}", "a".repeat(41)),
+        "scripts/router-app.sh item worker a w1",
+        "scripts/router-app.sh item worker e-apphist-w1 e-apphist-w1-build",
+        &format!("scripts/router-app.sh item worker {} {}", "a".repeat(41), "b".repeat(41)),
+        "scripts/router-app.sh show items",
     ] {
         assert_eq!(bash(ok), None, "guard denied {ok:?}");
     }
@@ -448,16 +464,73 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
         "scripts/router-app.sh sync end now",
         "scripts/router-app.sh sync END",
         &format!("scripts/router-app.sh item put {}", "a".repeat(42)),
+        // item note: a code, nothing else; the text is a draft's, never an argument
+        "scripts/router-app.sh item note",
+        "scripts/router-app.sh item note a b",
+        "scripts/router-app.sh item note A",
+        "scripts/router-app.sh item note -a",
+        "scripts/router-app.sh item note a.json",
+        "scripts/router-app.sh item note ../a",
+        "scripts/router-app.sh item note a; id",
+        "scripts/router-app.sh item note a > x",
+        "scripts/router-app.sh item note $X",
+        &format!("scripts/router-app.sh item note {}", "a".repeat(42)),
+        // item worker: a code and a worker name, in plain words
+        "scripts/router-app.sh item worker",
+        "scripts/router-app.sh item worker a",
+        "scripts/router-app.sh item worker a b c",
+        "scripts/router-app.sh item worker A b",
+        "scripts/router-app.sh item worker a B",
+        "scripts/router-app.sh item worker a -b",
+        "scripts/router-app.sh item worker a b; id",
+        "scripts/router-app.sh item worker a $X",
+        "scripts/router-app.sh item worker a ../b",
+        &format!("scripts/router-app.sh item worker {} b", "a".repeat(42)),
+        &format!("scripts/router-app.sh item worker a {}", "b".repeat(42)),
+        // show items: bare
+        "scripts/router-app.sh show",
+        "scripts/router-app.sh show item",
+        "scripts/router-app.sh show items extra",
+        "scripts/router-app.sh show items > x",
+        "scripts/router-app.sh show items; id",
+        "scripts/router-app.sh show Items",
+        // note <code> <by> <text> carries free text: only the watchdog's fixed argv runs it
+        "scripts/router-app.sh note e-x watchdog text",
+        "scripts/router-app.sh note e-x watchdog",
+        "scripts/router-app.sh note e-x worker:w1 text",
+        "scripts/router-app.sh note",
     ] {
         assert!(bash(denied).is_some(), "guard allowed {denied:?}");
     }
     let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": p }));
-    for ok in ["/r/.router/app/items/a.json", "/r/.router/app/items/e-applive-w1-plan.json", &format!("/r/.router/app/items/{}.json", "a".repeat(41))] {
+    for ok in [
+        "/r/.router/app/items/a.json",
+        "/r/.router/app/items/e-applive-w1-plan.json",
+        &format!("/r/.router/app/items/{}.json", "a".repeat(41)),
+        "/r/.router/app/notes/a.json",
+        "/r/.router/app/notes/e-apphist-w1.json",
+        &format!("/r/.router/app/notes/{}.json", "a".repeat(41)),
+    ] {
         assert_eq!(write(ok), None, "the guard refuses the draft {ok}");
     }
     for p in [
         "/r/.router/app/state.json",
         "/r/.router/app/log.jsonl",
+        "/r/.router/app/store.db",
+        "/r/.router/app/store.db-journal",
+        "/r/.router/app/store.db-wal",
+        "/r/.router/app/store.db-shm",
+        "/r/.router/app/notes/.x.json",
+        "/r/.router/app/notes/A.json",
+        "/r/.router/app/notes/-a.json",
+        "/r/.router/app/notes/a.json.tmp",
+        "/r/.router/app/notes/a/b.json",
+        "/r/.router/app/notes/../store.db",
+        "/r/.router/app/notes/a.json\n",
+        "/r/.router/app/notes/",
+        "/other/.router/app/notes/a.json",
+        "/r/x/.router/app/notes/a.json",
+        &format!("/r/.router/app/notes/{}.json", "a".repeat(42)),
         "/r/.router/app/items/.x.json",
         "/r/.router/app/items/A.json",
         "/r/.router/app/items/-a.json",
@@ -474,9 +547,44 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
         assert!(write(p).is_some(), "router may Write {p:?}");
     }
     assert!(
-        write("/r/.router/app/state.json").unwrap().contains("item drafts <checkout>/.router/app/items/<id>.json"),
+        write("/r/.router/app/state.json")
+            .unwrap()
+            .contains("item drafts <checkout>/.router/app/items/<code>.json and note drafts <checkout>/.router/app/notes/<code>.json"),
         "the Write deny message omits the drafts"
     );
+}
+
+/// E-APPHIST.W1: sqlite3 stays outside the whitelist in any shape - the router reads the store only through
+/// `show items` and writes it only through the script - and Edit and Write of the store or of anything beside it are
+/// denied, as are the other tools that could reach it (Read stays: its path is no write).
+#[test]
+fn sqlite3_is_outside_the_whitelist_in_any_shape_and_the_store_is_never_written() {
+    for denied in [
+        "sqlite3",
+        "sqlite3 .router/app/store.db",
+        "sqlite3 .router/app/store.db .dump",
+        "sqlite3 -readonly .router/app/store.db select",
+        "sqlite3 -json .router/app/store.db",
+        "sqlite3 -safe -readonly /r/.router/app/store.db",
+        "sqlite3 :memory:",
+        "scripts/sqlite3 x",
+        "/usr/bin/sqlite3 .router/app/store.db",
+        "env sqlite3 .router/app/store.db",
+        "scripts/router-app.sh sqlite3",
+        "scripts/router-app.sh sqlite3 .router/app/store.db",
+        "scripts/router-app.sh show items | sqlite3 x",
+        "git status; sqlite3 x",
+        "cat .router/app/store.db",
+        "rm .router/app/store.db",
+        "mv .router/app/store.db x",
+    ] {
+        assert!(bash(denied).is_some(), "guard allowed {denied:?}");
+    }
+    for p in [".router/app/store.db", ".router/app/store.db-journal", ".router/app/store.db-wal", ".router/app/store.db-shm", ".router/app/.lock"] {
+        for tool in ["Write", "Edit", "NotebookEdit"] {
+            assert!(guard("router", tool, serde_json::json!({"file_path": format!("/r/{p}")})).is_some(), "{tool} of {p} was admitted");
+        }
+    }
 }
 
 /// E-APPLIST.W1: the guard and `scripts/router-app.sh` each hold the router's words, so every probe of
@@ -534,15 +642,40 @@ fn the_guard_and_the_app_script_take_the_same_words() {
         // E-APPLIVE.W1: every id the word check takes gets a valid draft, so put judges only the word (an id
         // it refuses never reaches a file; writing one would also overwrite q1.json on a case-folding disk)
         if item_id.is_match(id) {
-            let item = serde_json::json!({"schema": "item/v1", "id": id, "title": "t", "status": {"word": "w", "tone": "info"},
-                "badges": [], "tags": [], "text": [], "links": [], "actions": [], "needs-you": false});
+            let item = serde_json::json!({"schema": "item/v2", "code": id, "type": "notice", "name": "t", "description": [], "status": "waiting",
+                "badges": [], "links": [], "actions": [], "needs-user": false});
             std::fs::create_dir_all(main.join(".router/app/items")).unwrap();
             std::fs::write(main.join(format!(".router/app/items/{id}.json")), item.to_string()).unwrap();
+            // E-APPHIST.W1: a note draft for each code too
+            std::fs::create_dir_all(main.join(".router/app/notes")).unwrap();
+            std::fs::write(main.join(format!(".router/app/notes/{id}.json")), r#"{"schema":"note/v1","text":"t"}"#).unwrap();
         }
         probes.push(format!("item put {id}"));
+        // the item is in the store by now, so note and worker judge only their words
+        probes.push(format!("item note {id}"));
+        probes.push(format!("item worker {id} {id}"));
+        probes.push(format!("item worker q1 {id}"));
         probes.push(format!("item del {id}"));
     }
-    for words in ["sync begin", "sync end", "sync", "sync start", "sync END", "sync begin x", "item get q1", "item put"] {
+    for words in [
+        "sync begin",
+        "sync end",
+        "sync",
+        "sync start",
+        "sync END",
+        "sync begin x",
+        "item get q1",
+        "item put",
+        "item note",
+        "item note q1 q2",
+        "item worker",
+        "item worker q1",
+        "item worker q1 w1 w2",
+        "show items",
+        "show",
+        "show item",
+        "show items x",
+    ] {
         probes.push(words.to_string());
     }
     for p in &probes {
@@ -565,7 +698,19 @@ fn settings_allow_exactly_the_app_shapes_the_guard_admits() {
     verbs.sort();
     assert_eq!(
         verbs,
-        [" del *)", " inbox wait)", " item del *)", " item put *)", " stage *)", " start *)", " sync begin)", " sync end)"],
+        [
+            " del *)",
+            " inbox wait)",
+            " item del *)",
+            " item note *)",
+            " item put *)",
+            " item worker *)",
+            " show items)",
+            " stage *)",
+            " start *)",
+            " sync begin)",
+            " sync end)"
+        ],
         "the settings' update-log entries"
     );
     for (v, arg) in [
@@ -574,13 +719,16 @@ fn settings_allow_exactly_the_app_shapes_the_guard_admits() {
         ("del", "question/q1"),
         ("item put", "a"),
         ("item del", "a"),
+        ("item note", "a"),
+        ("item worker", "a w1"),
         ("sync", "begin"),
         ("sync", "end"),
         ("inbox", "wait"),
     ] {
         assert_eq!(bash(&format!("scripts/router-app.sh {v} {arg}")), None, "the guard refuses the allowed {v}");
     }
-    for v in ["set worker/w1 1", "alert x"] {
+    assert_eq!(bash("scripts/router-app.sh show items"), None, "the guard refuses the allowed show items");
+    for v in ["set worker/w1 1", "alert x", "note e-x watchdog text"] {
         assert!(bash(&format!("scripts/router-app.sh {v}")).is_some(), "the guard admits {v}");
     }
 }
@@ -931,7 +1079,10 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/router-app.sh stage *)", "scripts/router-app.sh stage E-X.W1 building"),
         ("Bash(scripts/router-app.sh start *)", "scripts/router-app.sh start r1"),
         ("Bash(scripts/router-app.sh item del *)", "scripts/router-app.sh item del a"),
+        ("Bash(scripts/router-app.sh item note *)", "scripts/router-app.sh item note a"),
         ("Bash(scripts/router-app.sh item put *)", "scripts/router-app.sh item put a"),
+        ("Bash(scripts/router-app.sh item worker *)", "scripts/router-app.sh item worker a w1"),
+        ("Bash(scripts/router-app.sh show items)", "scripts/router-app.sh show items"),
         ("Bash(scripts/router-app.sh sync begin)", "scripts/router-app.sh sync begin"),
         ("Bash(scripts/router-app.sh sync end)", "scripts/router-app.sh sync end"),
         ("Bash(scripts/router-inbox.sh consume *)", "scripts/router-inbox.sh consume abc"),
@@ -1076,7 +1227,7 @@ fn the_router_file_reads_stay_off_the_credential_stores() {
 /// E-APPLIVE.W2 (owner ruling 2026-11-30, option A): a headless router (claude -p, the app's host) has no
 /// one to answer a permission prompt, so its Writes are allowed in the settings - Edit rules, which cover
 /// Write ("use Edit(docs/**) in place of Write(docs/**)", code.claude.com/docs/en/permissions; a single
-/// leading / is the project's root). Exactly the guard's three Write targets, each line's example admitted
+/// leading / is the project's root). Exactly the guard's four Write targets, each line's example admitted
 /// by the guard, and every near miss denied by it.
 #[test]
 fn settings_allow_exactly_the_guards_write_targets() {
@@ -1086,14 +1237,23 @@ fn settings_allow_exactly_the_guards_write_targets() {
     sorted.sort();
     assert_eq!(
         sorted,
-        ["Edit(/.router/app/items/*.json)", "Edit(/.router/briefs/*.md)", "Edit(/.router/notify/owner.md)"],
+        ["Edit(/.router/app/items/*.json)", "Edit(/.router/app/notes/*.json)", "Edit(/.router/briefs/*.md)", "Edit(/.router/notify/owner.md)"],
         "the non-Bash allow lines are exactly the guard's Write targets"
     );
     let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": format!("/r/{p}") }));
-    for ok in [".router/app/items/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md"] {
+    for ok in [".router/app/items/probe-1.json", ".router/app/notes/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md"] {
         assert_eq!(write(ok), None, "the guard refuses {ok}");
     }
-    for no in [".router/app/items/a/b.json", ".router/app/state.json", ".router/notify/other.md", ".claude/settings.json", "src/main.rs"] {
+    for no in [
+        ".router/app/items/a/b.json",
+        ".router/app/notes/a/b.json",
+        ".router/app/state.json",
+        ".router/app/store.db",
+        ".router/app/store.db-journal",
+        ".router/notify/other.md",
+        ".claude/settings.json",
+        "src/main.rs",
+    ] {
         assert!(write(no).is_some(), "the guard admits {no}");
     }
 }

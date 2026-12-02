@@ -554,6 +554,7 @@ facts() {
          elif $s == "busy" then (if $q != "" and ($q | tonumber) >= 15 then "STUCK (quiet \($q)m)" else "busy" end)
          else "STUCK (\(if $wf != "" then $wf elif $s != "" then $s else "unknown" end | clean(60)))" end) as $state
       | {rank: (if $state == "busy" then 1 else 0 end),
+         tip: ($tip | clean(120)),
          text: (["\($name | clean(60)): \($state) · quiet \(if $q == "" then "?" else $q + "m" end) · \($br | clean(80)) · \($tip | clean(120)) · dirty \($dirty)"]
            + ($items | map("  - " + clean(200)))
            | until((join("\n") | utf8bytelength) <= 2000; .[:1] + .[2:]) | join("\n")),
@@ -619,24 +620,36 @@ close_lines() {
 app_lines() {
   [ -n "$gd" ] && [ -z "$w_bad" ] || return 0
   ad=$(dirname "$gd")/.router/app
-  [ ! -L "${ad%/app}" ] && [ ! -L "$ad" ] && [ ! -L "$ad/state.json" ] && [ -f "$ad/state.json" ] || return 0
-  old=$(jq -c '.values | if type == "object" then with_entries(select(.key | test("^worker/[a-z0-9][a-z0-9-]{0,40}$")))
-    else error("no values") end' "$ad/state.json" 2>/dev/null) || return 0
+  [ ! -L "${ad%/app}" ] && [ ! -L "$ad" ] && [ ! -L "$ad/store.db" ] && [ ! -L "$ad/store.db-journal" ] && [ -f "$ad/store.db" ] || return 0
+  # one read-only read of store.db: s = the router's values, t = a worker and the code of its item (an open tie)
+  rows=$(printf '%s\n' "SELECT 's' AS k, \"values\" AS a, '' AS b FROM router_state WHERE one = 1
+    UNION ALL SELECT 't', w.worker, i.code FROM item_workers w JOIN items i ON i.id = w.item_id WHERE w.to_seq IS NULL;" |
+    sqlite3 -readonly -batch -safe -init /dev/null -cmd '.timeout 5000' -json "$ad/store.db" 2>/dev/null) || return 0
+  old=$(printf '%s\n' "$rows" | jq -c 'first(.[] | select(.k == "s") | .a | fromjson | if type == "object" then
+    with_entries(select(.key | test("^worker/[a-z0-9][a-z0-9-]{0,40}$"))) else error("no values") end)' 2>/dev/null) || return 0
+  [ -n "$old" ] || return 0
+  ties=$(printf '%s\n' "$rows" | jq -c '[.[] | select(.k == "t") | {(.a): .b}] | add // {}' 2>/dev/null) || return 0
   rs=$(printf '%s\n' "$list" | jq -r --arg n "$rn" 'first(.[] | select(.name == $n) | (.status // .state)) // "" | tostring' 2>/dev/null) || rs=
   norm_state "$rs"; rs=$st
-  plan=$(printf '%s\n' "$w_rows" | jq -r -s --argjson old "$old" --arg rn "$rn" --arg rs "$rs" '
+  plan=$(printf '%s\n' "$w_rows" | jq -r -s --argjson old "$old" --argjson ties "$ties" --arg rn "$rn" --arg rs "$rs" '
     def clean($n): tostring | gsub("[[:cntrl:]]"; " ") | .[0:$n];
     length as $count
     | (reduce (.[] | select(.name != null)) as $r ({}; if has($r.name) then . else .[$r.name] = $r.value end)) as $live
     | ($live | to_entries[] | select($old["worker/" + .key] != .value) | ["set", "worker/" + .key, (.value | tojson)]),
       ($old | keys_unsorted[] | select(ltrimstr("worker/") as $k | $live | has($k) | not) | ["del", ., ""]),
       ["set", "router", ({name: $rn, state: ($rs | if . == "" then "unknown" else . end
-        | clean(20)), workers: $count} | tojson)]
+        | clean(20)), workers: $count} | tojson)],
+      # a worker note on the item the worker is tied to, for each one whose state, branch or tip changed
+      (reduce (.[] | select(.name != null)) as $r ({}; if has($r.name) then . else .[$r.name] = $r end) | to_entries[]
+        | select($ties[.key] != null) | .key as $n | .value as $r | ($old["worker/" + $n] // {}) as $o
+        | select($o.state != $r.value.state or $o.branch != $r.value.branch or $o.tip != $r.value.tip)
+        | ["note", $ties[$n], $n, ("\($n): \($r.value.state) · \($r.value.branch // "-") · \($r.tip | if . == "" then "-" else . end)" | clean(400))])
     | join("\u001f")' 2>/dev/null) || return 0
   printf '%s\n' "$plan" | while IFS=$US read -r op key val; do
     case "$op" in
       set) "$ROOT/scripts/router-app.sh" set "$key" "$val" < /dev/null > /dev/null 2>&1 ;;
       del) "$ROOT/scripts/router-app.sh" del "$key" < /dev/null > /dev/null 2>&1 ;;
+      note) "$ROOT/scripts/router-app.sh" note "$key" "worker:${val%%"$US"*}" "${val#*"$US"}" < /dev/null > /dev/null 2>&1 ;;
       *) continue ;;
     esac
     rc=$?
