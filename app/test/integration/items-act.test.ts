@@ -9,9 +9,9 @@ import { copyFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ViewReader } from '../../src/main/reader/view.ts';
 import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
-import { act, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
+import { act, copyAnswer, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
-import { makeSignWorld, RULE_FILE, RULE_MESSAGE, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
+import { makeSignWorld, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
 import { afterStart, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
@@ -111,6 +111,39 @@ test('a predefined sign-off on a result branch at its tip reaches Sign off…\'s
   assert.deepEqual(await act(p, { item: 'w1-result', action: 'sign' }), { done: false, why: 'nothing to sign at that tip: the list shows it as it is now' });
   assert.equal(x.confirms.length, before, 'no dialog for a refusal');
   assert.equal(x.runs.list().length, 0, 'nothing ran');
+});
+
+test('epic review round 1, the owner\'s bug: a rule-commit on a work unit branch with no review yet, checked out in a linked worktree with rule files staged there, commits there with his Reviewed-By trailer', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  // No review note on the tip: the list holds no result item for the branch (the rule commit comes before the review).
+  const before = w.tip(UNIT.branch);
+  await x.put(bare('w1-rules', { 'needs-you': true, actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch }] }));
+  assert.equal(x.reader.view().items.some((i) => i.branch === UNIT.branch && i.kind === 'result'), false);
+  w.stageRuleFile(w.folders.unit);
+  x.said.confirm = true;
+  const p = x.parts();
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE }), { done: true });
+  const c = x.confirms.at(-1) as Confirm;
+  assert.equal(c.title, 'Commit the rule files');
+  assert.equal(c.folder, w.folders.unit, 'the folder git worktree list gives the branch, not the main checkout');
+  assert.match(c.detail, new RegExp(`Rule-bearing: ${RULE_FILE.replace('.', '\\.')}`));
+  const ok = await new Promise<boolean>((resolve) => {
+    const end = Date.now() + 15_000;
+    const poll = () => (x.runs.list().some((r) => r.state !== 'running') ? resolve(true) : Date.now() > end ? resolve(false) : setTimeout(poll, 50));
+    poll();
+  });
+  assert.ok(ok, 'the run never ended');
+  const run = x.runs.list()[0];
+  assert.equal(run?.state, 'done', run?.output);
+  assert.notEqual(w.tip(UNIT.branch), before, 'the branch tip moved');
+  const body = w.gitIn(w.project, 'log', '-1', '--format=%B', UNIT.branch);
+  assert.ok(body.startsWith(RULE_MESSAGE), body);
+  assert.match(body, new RegExp(`Reviewed-By: username ${SIGNER}`));
+  // A branch the list does not hold is refused, and nothing runs.
+  await x.put(bare('w9-rules', { actions: [{ id: 'commit', label: 'Commit', level: 'predefined', kind: 'rule-commit', branch: 'wu/E-A/w9-none' }] }));
+  assert.deepEqual(await act(p, { item: 'w9-rules', action: 'commit', text: RULE_MESSAGE }), { done: false, why: 'nothing to commit on that branch: the list shows it as it is now' });
+  assert.equal(x.runs.list().length, 1);
 });
 
 test('a normal action is typed on one press in the app\'s terminal, never run (his Return runs it), in its folder; needs review asks first; the floor raises a push; a folder gone is refused', async (t) => {
@@ -253,4 +286,66 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   // Stopped before the world goes (its folder is the router's checkout).
   assert.deepEqual(await router.stop(w.project), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
+});
+
+test('A23: Copy puts on the clipboard exactly the line the host would write, after the answer\'s own checks; a bad answer, another action or no clipboard copies nothing', async (t) => {
+  const x = itemsWorld(t);
+  await x.put(
+    bare('plan', {
+      'needs-you': true,
+      actions: [
+        { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
+        { id: 'test', label: 'Test', level: 'normal', line: 'ls', folder: x.w.project, why: 'Look.' },
+      ],
+    }),
+  );
+  const copied: string[] = [];
+  const p: ActParts = { ...x.parts(), copy: (text) => void copied.push(text) };
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: true });
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'answer', text: 'Change point two' }), { done: true });
+  assert.deepEqual(copied, ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'answer', choice: 'Ship it' }), { done: false, why: 'that is not one of its choices' });
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'test' }), { done: false, why: 'no answer action test on plan now' });
+  assert.deepEqual(await copyAnswer(p, { item: 'gone', action: 'answer', choice: 'Approve' }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
+  assert.deepEqual(await copyAnswer(x.parts(), { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: 'the clipboard is not available' });
+  assert.equal(copied.length, 2, 'nothing copied on a refusal');
+  assert.equal(x.answers.length, 0, 'Copy sends nothing to the router');
+});
+
+/** E-APPTALK.W2 (A26): a command's end answer, put by the real script beside its command, is today's answer: Done reaches the app's router. */
+test('W2: a command\'s -end answer, put beside its command by the real script, reaches the app\'s router as "Owner (app): <item> <command>-end: Done"; Failed with a text too', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  await x.put(bare('run-tests', {
+    'needs-you': true,
+    actions: [
+      { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.project, why: 'Check W2.' },
+      { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
+    ],
+  }));
+  mkdirSync(path.join(w.root, 'fake-bin'));
+  const claude = fakeClaude(path.join(w.root, 'fake-bin'));
+  const record = path.join(w.root, 'record.jsonl');
+  const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
+  const router = new RouterApp({
+    appDir: w.appDir,
+    claude: async () => claude,
+    env: () => ({ PATH: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.root, LANG: 'C', FAKE_CLAUDE_RECORD: record }),
+    hostCommand: [process.execPath, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts')],
+    confirm: async () => true,
+    listen: 'tcp', startOf, ps: () => '', cwdOf: () => w.project, stopWaitMs: 400, killWaitMs: 300,
+  });
+  const p = x.parts(routerAnswer(async () => w.project, (c, a) => router.answer(c, a)));
+  assert.deepEqual(await router.start(w.project), { done: true });
+  // Awaited, its failure caught: the world's folder may be gone by then (a stop left running rejected after the test ended).
+  t.after(async () => {
+    await router.stop(w.project).catch(() => undefined);
+  });
+  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Done' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Failed' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', text: 'two tests time out' }), { done: true });
+  const lines = (): string[] => afterStart(record);
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && lines().length < 3; ) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(lines().map((l) => (JSON.parse(l) as { message: { content: string } }).message.content), ['Owner (app): run-tests test-end: Done', 'Owner (app): run-tests test-end: Failed', 'Owner (app): run-tests test-end: two tests time out']);
+  assert.deepEqual(await router.stop(w.project), { done: true });
 });

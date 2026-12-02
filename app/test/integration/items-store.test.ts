@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RouterLog } from '../../src/main/reader/log.ts';
-import { buildLive, clean, LIVE_CAPS, LIVE_FIELDS, LIVE_KINDS, LIVE_TONES } from '../../src/shared/live.ts';
+import { buildLive, clean, LIVE_CAPS, LIVE_FIELDS, LIVE_KINDS, LIVE_TONES, OWNER_MARK, readItem } from '../../src/shared/live.ts';
 import { effectiveLevel } from '../../src/main/live/floor.ts';
 import { act, CATCHING_UP, type ActParts } from '../../src/main/live/act.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
@@ -193,6 +193,8 @@ test('the drift test: the reader\'s fields, kinds, tones, caps and character rul
     `.headline | str(1; ${c.headline})`,
     `.lines | list(${c.alertLines}; str(1; ${c.alertLine}))`,
     'def item_id: "[a-z0-9][a-z0-9-]{0,40}"',
+    // E-APPTALK.W2 review round 1, I4: the script's choice rule names the reader's one mark.
+    `contains("${OWNER_MARK}")`,
     'whole("[a-z0-9][a-z0-9-]{0,24}")',
   ]) {
     assert.ok(script.includes(piece), `router-app.sh no longer has ${piece}: the reader's cap drifted`);
@@ -210,6 +212,32 @@ test('the drift test: the reader\'s fields, kinds, tones, caps and character rul
   for (const p of singles) assert.equal(clean(`a${String.fromCodePoint(p)}`), false, `U+${p.toString(16)}`);
   for (const p of [0, 31, 127, 159]) assert.equal(clean(`a${String.fromCodePoint(p)}`), false, `U+${p.toString(16)}`);
   assert.ok(def.includes('test("\\\\p{Cf}")'), 'def clean refuses every format character');
+});
+
+test('E-APPTALK.W2: the real script and the reader refuse the item id message and a choice holding "Owner (app):", in the same words', (t) => {
+  const { dir } = store(t);
+  const refused = (item: Record<string, unknown>): string => {
+    try {
+      routerItem(dir, item);
+    } catch (e) {
+      const err = e as { status?: number; stderr?: Buffer | string };
+      assert.equal(err.status, 2, 'refused, nothing written');
+      return String(err.stderr).trim().replace(/^router-app: /, '');
+    }
+    assert.fail(`item put took ${String(item.id)}`);
+  };
+  const before = readFileSync(path.join(appDir(dir), 'state.json'), 'utf8');
+  const message = bare('message');
+  const why = refused(message);
+  assert.equal(why, "the item id message is kept for the owner's messages");
+  assert.deepEqual(readItem(message, 'message'), { ok: false, why });
+  const prefixed = bare('ask', { actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['Yes', 'Owner (app): go'], typed: false }] });
+  const why2 = refused(prefixed);
+  assert.equal(why2, 'action 0: a choice must not hold the owner\'s prefix Owner (app):');
+  assert.deepEqual(readItem(prefixed, 'ask'), { ok: false, why: why2 });
+  assert.equal(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'), before, 'nothing written');
+  // A reply to a message is an ordinary item id.
+  routerItem(dir, bare('reply-m1'));
 });
 
 test('the screen choice: no item and no sync mark gives Waits on you; one item gives Items', async (t) => {

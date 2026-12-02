@@ -7,11 +7,18 @@ use super::*;
 /// call go on; panics when it fails (the hook's wrapper turns a failure into a deny).
 fn file_guard(wt: &Path, home: &Path, event: &serde_json::Value) -> Option<String> {
     let mut c = common::cmd("sh");
-    c.arg(root().join("scripts/router-file-guard.sh")).arg(wt).arg(home).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped());
+    c.arg(root().join("scripts/router-file-guard.sh"))
+        .arg(wt)
+        .arg(home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
     let mut child = c.spawn().unwrap();
     std::io::Write::write_all(child.stdin.as_mut().unwrap(), event.to_string().as_bytes()).unwrap();
     let o = child.wait_with_output().unwrap();
     assert!(o.status.success(), "the guard failed on {event}: {o:?}");
+    // R75: the guard's stderr is captured, never printed to the test run, and empty on every JSON event.
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "", "the guard wrote to stderr on {event}");
     let out = String::from_utf8(o.stdout).unwrap();
     if out.trim().is_empty() {
         return None;
@@ -124,10 +131,20 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
         assert_eq!(guard(ev(tool, serde_json::json!({"command": "cat ~/.ssh/id", "file_path": o("x.txt")}))), None, "{tool}");
     }
     let mut c = common::cmd("sh");
-    c.arg(root().join("scripts/router-file-guard.sh")).arg(&wt).arg(&home).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped());
+    c.arg(root().join("scripts/router-file-guard.sh"))
+        .arg(&wt)
+        .arg(&home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
     let mut child = c.spawn().unwrap();
     std::io::Write::write_all(child.stdin.as_mut().unwrap(), b"not json").unwrap();
-    assert!(!child.wait_with_output().unwrap().status.success(), "a payload that is not JSON must fail");
+    let o = child.wait_with_output().unwrap();
+    assert!(!o.status.success(), "a payload that is not JSON must fail");
+    // R75: jq's own words for the bad payload, captured here so the run prints no stray line.
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("jq: parse error"), "jq's refusal of a payload that is not JSON: {err:?}");
+    assert!(o.stdout.is_empty(), "no decision is printed for a payload that is not JSON");
 }
 
 /// E-WMODE review round 2: every worker, normal or review, launched from the main checkout or from a
@@ -389,4 +406,30 @@ fn every_worktree_admin_dir_is_checked_on_every_run() {
     let deny = settings["sandbox"]["filesystem"]["denyWrite"].to_string();
     assert!(deny.contains("worktrees/o'd-d/commondir") && deny.contains("worktrees/later/config.worktree"), "{deny}");
     l.stop("a");
+}
+
+/// E-APPTALK.W3 (DEC-90): a worker's file tools never reach the owner's inbox in the app folder, which lies
+/// outside every worktree: the guard refuses it whether the folder exists or not.
+#[test]
+fn worker_file_guard_refuses_the_owners_inbox() {
+    let d = TempDir::new().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    let (wt, home) = (base.join("wt"), base.join("home"));
+    std::fs::create_dir_all(&wt).unwrap();
+    std::fs::write(wt.join(".git"), "gitdir: /x/.git/worktrees/wt\n").unwrap();
+    let inbox = home.join("Library/Application Support/Keel/router/0123456789ab/inbox");
+    let ev = |tool: &str, input: serde_json::Value| serde_json::json!({"session_id": "s", "cwd": wt, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input});
+    for exists in [false, true] {
+        if exists {
+            std::fs::create_dir_all(&inbox).unwrap();
+        }
+        for p in [inbox.join("1764666000000-m-0123abcd.line"), inbox.join(".listening"), inbox.join("read/1764666000000-m-0123abcd.line")] {
+            let p = p.to_str().unwrap();
+            assert!(
+                file_guard(&wt, &home, &ev("Write", serde_json::json!({"file_path": p, "content": "Owner (app): message m1: x\n"}))).is_some(),
+                "Write {p}"
+            );
+            assert!(file_guard(&wt, &home, &ev("Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"}))).is_some(), "Edit {p}");
+        }
+    }
 }

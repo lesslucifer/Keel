@@ -235,20 +235,6 @@ open:
     source: "E-APPSIGN.W3 and W5 results, deviations."
     taken-by: "A5 (A13 closed by E-APPLIVE without it)"
 
-  - id: A16
-    title: "A stale start lock when a dead holder meets two concurrent starts"
-    status: "open: E-APPLIVE.W2's fix-PASS; the E-APPLIVE epic review judged it safe for main (one Keel at a time); the close's review fixes to host.ts and run-file.ts (6424e2e8, fbb59fff, 80f2f4e4, f02c0678) were not a WU and left it as it is"
-    problem: >-
-      The router's start lock (app/src/main/router/run-file.ts takeLock) is taken over from a dead holder. When two
-      starts meet one dead holder at once, both can see it dead and the later takeover can remove the earlier one's
-      live lock. One Keel at a time (instance.ts) makes two concurrent starts need the probe helper beside the app,
-      so the app alone does not reach it today.
-    proposal: >-
-      Take over a dead holder's lock by an atomic rename of a fresh lock over it, checked after the rename, and a
-      unit test with two takers over one dead holder.
-    source: "E-APPLIVE.W2 review, fix-PASS; E-APPLIVE.W4 plan, follow-ups-placed."
-    taken-by: "the next WU that edits the router host"
-
   - id: A17
     title: "E-APPLIVE's live run: one real work unit in the packaged app with the router it starts"
     status: "open: the owner's, after E-APPLIVE merges to main"
@@ -302,6 +288,19 @@ open:
     source: "The E-APPLIVE epic review (independent) and its close."
     taken-by: "the next WU that edits the router host or the floor, or one small rule WU"
 
+  - id: A30
+    title: "The owner's probe record of claude started in a new folder never came"
+    status: "open: E-APPTALK.W1's follow-up, carried by W2 and W3 and still missing at the epic close"
+    problem: >-
+      E-APPTALK.W1 (A24) shows a claude that writes to its error output as it starts as Could not start or Running,
+      with a problem. Its hint's words are the plan's, not a real run's: the owner's record of what claude prints when
+      started in a folder it does not yet trust was asked for and never came, so the named regression test (a fake
+      claude printing his exact words) was not written.
+    proposal: >-
+      The owner starts claude in a new folder and records the exact output; then a regression test with a fake claude
+      printing those words, and the hint's words fixed to match.
+    source: "E-APPTALK.W1 result, deviations and follow-ups; W2 and W3 follow-ups; the epic close, 2026-12-02."
+    taken-by: "unowned: waits on the owner's record"
   - id: L2
     title: "Alerts when you are away"
     status: later
@@ -399,6 +398,39 @@ open:
 
 
 closed:
+  - id: A28
+    title: "Write to the router at any time from the app"
+    closed: "done by E-APPTALK (W2, W3): a message box on Items; each message kept with its state, shown sent, read and answered, the router's reply-m<n> drawn under it; to a router outside the app through its inbox watch (DEC-90, UC-APP-9, UC-ROUTE-11, UC-ROUTE-12)"
+  - id: A20
+    title: "An answer to a router started outside the app goes nowhere"
+    closed: "done by E-APPTALK (W1, W3): with the outside router's inbox watch armed, an answer is written to its inbox and shows Sent, then Read or Not read with why; with no watch, the exact line to type and Copy (DEC-90, UC-APP-7, UC-ROUTE-12)"
+  - id: A21
+    title: "Projects counts 0 wait on you while Items lists one that does"
+    closed: "done by E-APPTALK.W1: Projects counts the router's items while Items leads (UC-APP-8)"
+  - id: A22
+    title: "Items says the router is not running while one runs outside the app"
+    closed: "done by E-APPTALK.W1: the Items line names a router started outside the app with its pid, and from W3 whether its inbox watch is on (UC-APP-7)"
+  - id: A23
+    title: "An answer that is not delivered shows only one grey line"
+    closed: "done by E-APPTALK.W1: every answer shows Sending, Sent at a time, or Not sent with why and what to do (UC-APP-7)"
+  - id: A24
+    title: "An untrusted project folder fails silently"
+    closed: "done by E-APPTALK.W1: a claude that writes to its error output as it starts shows it on the Router card and the Items line, Could not start or Running, with a problem; the owner's probe record of claude in a new folder never came (A30)"
+  - id: A25
+    title: "The first item after a project's first router start takes up to 60 s to show"
+    closed: "done by E-APPTALK.W1: the status poll arms .router/app, so a first start's item is drawn without the minute's read"
+  - id: A26
+    title: "Running an item's command does not wake the router"
+    closed: "done by E-APPTALK.W2: a command's end answer <command id>-end is drawn under its command and reaches the router as an answer (UC-ROUTE-11)"
+  - id: A27
+    title: "E-APPLIVE's waived nits in the outside scan"
+    closed: "done by E-APPTALK.W1: the outside scan's three nits and its words fixed; a fresh scan shares the poll's memo and backoff"
+  - id: A29
+    title: "A router-written choice can carry the owner's prefix inside the line the owner copies"
+    closed: "done by E-APPTALK.W2: the item id message and a choice holding Owner (app): are refused by scripts/router-app.sh and the app's reader alike"
+  - id: A16
+    title: "A stale start lock when a dead holder meets two concurrent starts"
+    closed: "done by E-APPTALK.W1: of two starts over one dead lock exactly one holds it"
   - id: A13
     title: "The app connected to the router and the workers, made to work in practice"
     closed: >-

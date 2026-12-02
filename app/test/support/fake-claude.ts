@@ -12,6 +12,11 @@
 // as its draft and puts it, waits until the release file exists (the catch-up's banner: the test writes it once
 // it has seen the banner), then sync end; on a user line whose content equals one of the script's `on` lines
 // it dels, then puts, the items that step names. Every other mode is unchanged.
+// E-APPTALK.W1 (A24): FAKE_CLAUDE_STDERR=<text> is written to its error output as it starts; with
+// FAKE_CLAUDE_MODE=die it then exits 1 at once, before any input; with FAKE_CLAUDE_MODE=mute it prints nothing
+// on its output until a user line holds SPEAK, as a claude waiting on something would.
+// E-APPTALK.W2 (A28): the owner's message "Owner (app): message <id>: ... REPLY ..." is answered as the router's
+// recipe says, with an item reply-<id> (status word reply, needs-you false) put by the real script.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -20,6 +25,7 @@ import { createInterface } from 'node:readline';
 
 const record = process.env.FAKE_CLAUDE_RECORD;
 const stubborn = process.env.FAKE_CLAUDE_MODE === 'stubborn';
+let mute = process.env.FAKE_CLAUDE_MODE === 'mute';
 const note = (v: unknown): void => {
   if (record !== undefined) appendFileSync(record, `${JSON.stringify(v)}\n`);
 };
@@ -33,6 +39,13 @@ const init = (): void => {
 };
 
 if (stubborn) process.on('SIGTERM', () => note({ term: true }));
+const said = process.env.FAKE_CLAUDE_STDERR;
+if (said !== undefined) {
+  // The write ends before the exit: a pipe is written asynchronously on macOS.
+  process.stderr.write(`${said}\n`, () => {
+    if (process.env.FAKE_CLAUDE_MODE === 'die') process.exit(1);
+  });
+}
 const parent = process.ppid;
 setInterval(() => {
   if (process.ppid !== parent) process.exit(0);
@@ -102,6 +115,8 @@ rl.on('line', (line) => {
   } catch {
     // recorded as it came
   }
+  if (mute && content.includes('SPEAK')) mute = false;
+  if (mute) return;
   init();
   if (script !== null && content === script.startText) catchUp();
   for (const step of script?.on ?? []) {
@@ -115,6 +130,18 @@ rl.on('line', (line) => {
     const id = put[1] as string;
     mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
     writeFileSync(path.join('.router', 'app', 'items', `${id}.json`), JSON.stringify(draftItem(id)));
+    try {
+      execFileSync(path.join('scripts', 'router-app.sh'), ['item', 'put', id], { stdio: 'ignore' });
+    } catch (e) {
+      note({ putFailed: (e as Error).message });
+    }
+  }
+  const reply = /^Owner \(app\): message (m[0-9]{1,9}): .*REPLY/.exec(content);
+  if (reply !== null) {
+    const id = `reply-${reply[1] as string}`;
+    const item = { schema: 'item/v1', id, title: `Reply to ${reply[1] as string}`, status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['Noted: it is on the list.'], links: [], actions: [], 'needs-you': false };
+    mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
+    writeFileSync(path.join('.router', 'app', 'items', `${id}.json`), JSON.stringify(item));
     try {
       execFileSync(path.join('scripts', 'router-app.sh'), ['item', 'put', id], { stdio: 'ignore' });
     } catch (e) {

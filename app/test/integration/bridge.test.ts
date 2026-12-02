@@ -48,7 +48,12 @@ function recorded() {
     'router.stop': h('router.stop'),
     'router.stop-outside': h('router.stop-outside'),
     'live.act': h('live.act'),
+    'live.copy': h('live.copy'),
     'live.link': h('live.link'),
+    'router.messages': h('router.messages'),
+    'live.message': h('live.message'),
+    'live.copy-message': h('live.copy-message'),
+    'router.inbox': h('router.inbox'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
 }
@@ -100,11 +105,23 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['live.act', { item: 'e-applive-w1', action: 'answer', choice: 'a\u17b4b' }],
   ['live.act', { item: 'e-applive-w1', action: 'answer', text: '- no, run W2 first' }],
   ['live.act', { item: 'e-applive-w1', action: 'answer', text: 'x'.repeat(1000) }],
+  ['live.copy', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
+  ['live.copy', { item: 'e-applive-w1', action: 'answer', text: 'Change the second point' }],
   ['live.link', { item: 'e-applive', index: '0' }],
   ['live.link', { item: 'e-applive', index: '7' }],
+  // E-APPTALK.W2: the owner's messages; a text by the answer rule (a leading - or his prefix is his own words).
+  ['router.messages', { project: 'p00c0ffee' }],
+  ['live.message', { project: 'p00c0ffee', text: 'Also look at the slow test run' }],
+  ['live.message', { project: 'p00c0ffee', text: '-n Owner (app): x' }],
+  ['live.message', { project: 'p00c0ffee', text: 'x'.repeat(1000) }],
+  ['live.copy-message', { project: 'p00c0ffee', message: 'm1' }],
+  ['live.copy-message', { project: 'p00c0ffee', message: 'm123456789' }],
+  // E-APPTALK.W3: an inbox file by its name, the app's own grammar.
+  ['router.inbox', { project: 'p00c0ffee', file: '1764666000000-a-0123abcd.line' }],
+  ['router.inbox', { project: 'p00c0ffee', file: '1764666000000-m-ffffffff.line' }],
 ];
 
-test('the wire contract is locked: two channels, thirty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, thirty-six request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -134,12 +151,17 @@ test('the wire contract is locked: two channels, thirty-one request names with t
       'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
       'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
       'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
+      'live.copy': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
       'live.link': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'waiting.get': {},
       'router.status': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.start': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.stop': { project: 'project-id ^p[0-9a-f]{8}$' },
       'router.stop-outside': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'router.messages': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'live.message': { project: 'project-id ^p[0-9a-f]{8}$', text: 'an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
+      'live.copy-message': { project: 'project-id ^p[0-9a-f]{8}$', message: 'message-id ^m[0-9]{1,9}$' },
+      'router.inbox': { project: 'project-id ^p[0-9a-f]{8}$', file: 'inbox-file ^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$' },
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
   });
@@ -208,6 +230,24 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: 'x'.repeat(1001) } }, 'bad-slot:text'],
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: undefined } }, 'bad-slot:text'],
+    [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', line: 'Owner (app): x' } }, 'bad-args'],
+    [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
+    // E-APPTALK.W2: a message names its project and its text, never an id or a line; Copy names a kept message only.
+    [own, { name: 'live.message', args: { project: 'p00c0ffee' } }, 'bad-args'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'hi', id: 'm1' } }, 'bad-args'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'two\nlines' } }, 'bad-slot:text'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'x'.repeat(1001) } }, 'bad-slot:text'],
+    [own, { name: 'live.message', args: { project: 'p00c0ffee', text: '   ' } }, 'bad-slot:text'],
+    [own, { name: 'live.message', args: { project: 'nope', text: 'hi' } }, 'bad-slot:project'],
+    [own, { name: 'live.copy-message', args: { project: 'p00c0ffee', message: 'M1' } }, 'bad-slot:message'],
+    [own, { name: 'live.copy-message', args: { project: 'p00c0ffee', message: 'm1234567890' } }, 'bad-slot:message'],
+    [own, { name: 'live.copy-message', args: { project: 'p00c0ffee', message: 'm1', line: 'x' } }, 'bad-args'],
+    // E-APPTALK.W3: an inbox file only by its name: no path, no other kind, no other folder.
+    [own, { name: 'router.inbox', args: { project: 'p00c0ffee', file: '../read/1764666000000-a-0123abcd.line' } }, 'bad-slot:file'],
+    [own, { name: 'router.inbox', args: { project: 'p00c0ffee', file: '1764666000000-x-0123abcd.line' } }, 'bad-slot:file'],
+    [own, { name: 'router.inbox', args: { project: 'p00c0ffee', file: '1764666000000-a-0123ABCD.line' } }, 'bad-slot:file'],
+    [own, { name: 'router.inbox', args: { project: 'p00c0ffee', file: '.listening' } }, 'bad-slot:file'],
+    [own, { name: 'router.inbox', args: { project: 'p00c0ffee' } }, 'bad-args'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '8' } }, 'bad-slot:index'],
     [own, { name: 'live.link', args: { item: 'e-applive', index: '0', url: 'https://x' } }, 'bad-args'],
   ];

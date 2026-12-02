@@ -41,7 +41,12 @@ export interface Args {
   'router.stop': { project: string };
   'router.stop-outside': { project: string };
   'live.act': { item: string; action: string; choice?: string; text?: string };
+  'live.copy': { item: string; action: string; choice?: string; text?: string };
   'live.link': { item: string; index: string };
+  'router.messages': { project: string };
+  'live.message': { project: string; text: string };
+  'live.copy-message': { project: string; message: string };
+  'router.inbox': { project: string; file: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */
