@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0fd4ab9f34851f0dfb3452">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPHIST epic plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPHIST · Keep the work history in SQLite</h1>
+      <p>Your ask of 2 December: record every old item and what was done on it, and let you look back.</p>
+      <div class="meta">T3 · epic plan · 2026-12-02 · Keel · its data file, 2026-12-02-e-apphist-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Nothing keeps the past. The router's store holds each item only as it stands now. A change overwrites the old version. A removed item is gone for good. A router restart empties its log. The app keeps your last 50 messages, and your answers and presses nowhere you can see.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>An item leaves Items</td><td>Gone for good</td><td>History keeps it, with when it came and left</td></tr>
+    <tr><td>The router changes an item</td><td>The old version is lost</td><td>Each version is kept</td></tr>
+    <tr><td>You answer or press on an item</td><td>Not kept</td><td>Kept beside the item: what, when, how it ended</td></tr>
+    <tr><td>The router restarts</td><td>Its log starts empty</td><td>History goes on across runs</td></tr>
+    <tr><td>You look back</td><td>Git and the docs only</td><td>A History screen with filters</td></tr>
+    <tr><td>Your messages</td><td>The last 50</td><td>All kept</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Example: a plan's life</h2>
+<ol data-c="example">
+  <li>The router lists "Plan to read". Later it changes the plan's status.</li>
+  <li>You answer "Approve" in the app.</li>
+  <li>The router takes the item down, and restarts that evening.</li>
+  <li>Next day, on History, you filter "items, 7 days" and open it: both versions, your answer, when it left.</li>
+</ol>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Store</td><td>What the router tells the app: items, stages, alerts. One script writes it.</td></tr>
+    <tr><td>Record</td><td>What the app keeps itself: your messages, answers, presses.</td></tr>
+    <tr><td>SQLite</td><td>A small database in one file. Each side gets one, with one writer.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 The router's store in SQLite"] --> W2["W2 The app's record and History"]
+</pre>
+<div class="caption">An arrow means "starts after".</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · The router's store in SQLite</td><td>The router's script also writes every change, item version and run into a database, never wiped. The files the app reads today stay identical. Today's store comes in on first use.</td><td>Nothing on screen yet; from then on, nothing the router says is lost.</td><td>—</td></tr>
+    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. Your old messages come in. A History screen: past items, each item's timeline, filters by time, kind and text.</td><td>You see the work history.</td><td>W1</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Do the router's JSON files go, leaving SQLite the only copy?</td><td><b>Not now.</b> They are written from the same state in the same step, so they never disagree. Four programs read them and are well tested. Moving them changes nothing you see; a backlog row keeps it.</td></tr>
+    <tr><td>2</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small. A "clear before a date" can come later.</td></tr>
+    <tr><td>3</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
+    <tr><td>4</td><td>Can you press an old item's action from History?</td><td><b>No.</b> An old action may no longer be safe. Links that only open still open.</td></tr>
+    <tr><td>5</td><td>What about work before this epic?</td><td><b>Only what stands at the first run comes in.</b> Earlier versions were never kept.</td></tr>
+    <tr><td>6</td><td>SQLite missing on a machine?</td><td><b>The router's script refuses and says so.</b> macOS ships it.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>An item changed, answered, taken down, then a router restart: History shows both versions, your answer and when it left.</li>
+  <li>Your old messages and today's items are there after the first run.</li>
+  <li>The router and workers still cannot write either database.</li>
+  <li>Items and the router behave exactly as before.</li>
+  <li>The epic test passes.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>Moving the live files off JSON (question 1).</li>
+  <li>The app's settings and project list.</li>
+  <li>Git's own history of merges and pushes.</li>
+  <li>Editing or deleting history.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
