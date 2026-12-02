@@ -5,7 +5,7 @@
 // Push: the main part sends only an event name in the contract's list, only to the app's window,
 // with every string passed through plain(). Pure: the shell (index.ts) hands Electron's objects in.
 
-import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
+import { REQUESTS, PUSH_EVENTS, PUSH_CHANNEL, PROJECT_ID_SOURCE, ITEM_ID_SOURCE, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type Answer, type RequestName, type Slot, type PushEvent, type PushMessage } from '../shared/contract.ts';
 import { plain } from './text.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../shared/names.ts';
 import { typedWhy } from '../shared/typed.ts';
@@ -16,6 +16,7 @@ export const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
 export const LIVE_ID = new RegExp(LIVE_ID_SOURCE);
 export const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
 export const MESSAGE_SLOT = new RegExp(MESSAGE_SLOT_SOURCE);
+export const INBOX_FILE_SLOT = new RegExp(INBOX_FILE_SOURCE);
 
 /** A frame as Electron's WebFrameMain shows it: its URL, and its parent (null for a main frame). */
 export interface FrameLike {
@@ -49,6 +50,7 @@ export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'live-id') return LIVE_ID.test(v);
   if (slot.kind === 'action-id') return ACTION_ID.test(v);
   if (slot.kind === 'message-id') return MESSAGE_SLOT.test(v);
+  if (slot.kind === 'inbox-file') return INBOX_FILE_SLOT.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -198,6 +200,8 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
                       ? `action-id ${ACTION_ID_SOURCE}`
                       : s.kind === 'message-id'
                         ? `message-id ${MESSAGE_SLOT_SOURCE}`
+                        : s.kind === 'inbox-file'
+                          ? `inbox-file ${INBOX_FILE_SOURCE}`
                         : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
       if (s.optional === true) desc[k] = `optional: ${desc[k] as string}`;
     }

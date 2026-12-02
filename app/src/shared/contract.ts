@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -68,12 +68,15 @@ const ANSWER: Slot = Object.freeze({ kind: 'answer' });
 const MESSAGE_SLOT: Slot = Object.freeze({ kind: 'message-id' });
 /** A kept message's id: m and 1-9 digits, the one copy (shared/live.ts MESSAGE_ID_SOURCE is this). */
 export const MESSAGE_SLOT_SOURCE = '^m[0-9]{1,9}$';
+/** E-APPTALK.W3: a file the app wrote into a router's inbox, <13-digit ms>-<a|m>-<8 hex>.line, the one copy. */
+export const INBOX_FILE_SOURCE = '^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$';
+const INBOX_FILE_SLOT: Slot = Object.freeze({ kind: 'inbox-file' });
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -148,6 +151,9 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'router.messages': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'live.message': frozenTable<Slot>({ project: PROJECT_SLOT, text: ANSWER }),
   'live.copy-message': frozenTable<Slot>({ project: PROJECT_SLOT, message: MESSAGE_SLOT }),
+  // E-APPTALK.W3 (DEC-90): where an answer the app wrote into the inbox of a router started outside it stands
+  // (waiting, read, refused with the wait's why, or gone), by the file's name; the main part reads only that file.
+  'router.inbox': frozenTable<Slot>({ project: PROJECT_SLOT, file: INBOX_FILE_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -212,7 +218,7 @@ export interface AppState {
  * (E-APPTALK.W1, A23): an answer refused because the router runs outside the app carries the exact line to type
  * in its terminal, "Owner (app): <item> <action>: <answer>".
  */
-export type Change = { done: true } | { done: false; why: string; line?: string };
+export type Change = { done: true; inbox?: string } | { done: false; why: string; line?: string };
 
 /** alert.test's value. */
 export type AlertOutcome = 'shown' | 'not-shown' | 'not-supported';
@@ -480,6 +486,7 @@ export interface Replies {
   'router.messages': OwnerMessage[];
   'live.message': MessageAnswer;
   'live.copy-message': Change;
+  'router.inbox': InboxMark;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----
@@ -594,13 +601,14 @@ export interface OutsideRouter {
 /** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
 /**
  * problem (E-APPTALK.W1, A24): what claude wrote to its error output as it started - while it runs and has written
- * no output line yet, or when it ended by itself in its first 30 s; absent or null for none.
+ * no output line yet, or when it ended by itself in its first 30 s; absent or null for none. inbox (E-APPTALK.W3):
+ * with a router outside the app listed, whether its inbox watch listens (router/inbox.ts inboxArmed); absent: no.
  */
 export type RouterInfo =
-  | { state: 'not-running'; outside: OutsideRouter[] }
+  | { state: 'not-running'; outside: OutsideRouter[]; inbox?: boolean }
   | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[]; problem?: string | null }
   | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
-  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[]; problem?: string | null };
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[]; problem?: string | null; inbox?: boolean };
 
 // ---- The owner's messages (E-APPTALK.W2, A28) ----
 
@@ -619,6 +627,23 @@ export interface OwnerMessage {
   /** A router started outside the app: the line to type in its terminal, "Owner (app): message <id>: <text>"; else null. */
   line: string | null;
   answered: string | null;
+  /** E-APPTALK.W3: the file the app wrote into the inbox of a router started outside it, or null (absent in a file W2 wrote). */
+  inbox?: string | null;
+  /** E-APPTALK.W3: when that router's inbox watch took it (the file's move to read/), or null. */
+  read?: string | null;
+  /** E-APPTALK.W3: why that router's inbox check refused it, or null. */
+  refused?: string | null;
+}
+
+/**
+ * E-APPTALK.W3 (DEC-90): where a file the app wrote into a router's inbox stands: waiting for the router's watch,
+ * read (at its move to read/), refused (with the wait's why), or gone (trimmed, or never there).
+ */
+export interface InboxMark {
+  file: string;
+  state: 'waiting' | 'read' | 'refused' | 'gone';
+  at: string | null;
+  why: string | null;
 }
 
 /** live.message's value: the kept message (sent or not), or why nothing was kept (a bad text, no listed project). */

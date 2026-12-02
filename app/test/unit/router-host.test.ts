@@ -632,8 +632,13 @@ test('A22: the Items line for each state, never "not running" while a router out
   assert.equal(routerLine({ state: 'running', since: at, session: null, outside: [], problem: 'not trusted.' }), `The router is running since ${clockOf(at)}, but claude said: not trusted. See the Router card on Projects.`);
   assert.equal(routerLine({ state: 'lost', since: at, why: 'x', outside: [] }), 'The app cannot reach the router: Reconnect on Projects.');
   assert.equal(routerLine({ state: 'stopped', at, code: 1, signal: null, outside: [], problem: 'not trusted' }), 'The router stopped as it started. claude said: not trusted. See the Router card on Projects.');
-  const outside = `Your router runs outside the app (pid 4242, since ${clockOf('Tue Dec  1 09:15:00 2026')}). The app cannot reach it yet: an answer shows the line to type in its terminal.`;
+  const outside = `Your router runs outside the app (pid 4242, since ${clockOf('Tue Dec  1 09:15:00 2026')}). Its inbox watch is not armed: an answer or a message shows the line to type in its terminal.`;
   assert.equal(routerLine({ state: 'not-running', outside: one }), outside);
+  assert.equal(routerLine({ state: 'not-running', outside: one, inbox: false }), outside);
+  // E-APPTALK.W3: while its inbox watch listens, answers and messages reach it.
+  const armed = `Your router runs outside the app (pid 4242, since ${clockOf('Tue Dec  1 09:15:00 2026')}). Its inbox watch is on: your answers and messages reach it there.`;
+  assert.equal(routerLine({ state: 'not-running', outside: one, inbox: true }), armed);
+  assert.equal(routerLine({ state: 'stopped', at, code: 0, signal: null, outside: one, inbox: true }), armed);
   assert.equal(routerLine({ state: 'stopped', at, code: 0, signal: null, outside: one, problem: 'x' }), outside, 'a running outside router comes before an old stop');
   assert.match(routerLine({ state: 'not-running', outside: two }) ?? '', /\(pid 4242, since .+, and 1 more\)/);
   for (const outsideList of [[], one, two]) {
@@ -658,6 +663,12 @@ test('A23: an answer\'s state in words - sending, sent at a time, not sent with 
   assert.equal(deliveryText({ state: 'not-sent', answer: 'Approve', args, why: outsideWhy(4242), line: 'Owner (app): plan answer: Approve' }, NO_ROUTER), 'Not sent: your router runs outside the app (pid 4242). Type this line in its terminal:');
   assert.equal(outsideWhy(4242, 3), 'your router runs outside the app (pid 4242, and 2 more)');
   assert.equal(deliveryText({ state: 'not-sent', answer: 'x', args, why: 'that is not one of its choices', line: null }, NO_ROUTER), 'Not sent: that is not one of its choices.');
+  // E-APPTALK.W3: through the inbox of a router outside the app: sent there, read by its watch, or refused by it.
+  const { notArmedWhy } = await import('../../src/main/router/app.ts');
+  assert.equal(deliveryText({ state: 'sent', at, answer: 'Approve', args, inbox: '1764666000000-a-0123abcd.line' }, NO_ROUTER), `Sent at ${clockOf(at)} to your router's inbox: Approve.`);
+  assert.equal(deliveryText({ state: 'read', at, answer: 'Approve', args }, NO_ROUTER), `Read by your router at ${clockOf(at)}: Approve.`);
+  assert.equal(deliveryText({ state: 'refused', answer: 'Approve', args, why: 'it was written more than 30 minutes ago: send it again' }, NO_ROUTER), "Not read: your router's inbox refused it (it was written more than 30 minutes ago: send it again). Answer again.");
+  assert.equal(deliveryText({ state: 'not-sent', answer: 'Approve', args, why: notArmedWhy(4242), line: 'Owner (app): plan answer: Approve' }, NO_ROUTER), 'Not sent: your router runs outside the app (pid 4242) and its inbox watch is not armed. Type this line in its terminal:');
 });
 
 // ---- E-APPTALK.W2 (A28): the message builder and the kept messages ----
@@ -686,7 +697,7 @@ test('W2: buildMessage gives the one stream-json line "Owner (app): message <id>
 
 test('W2: the kept messages: the next id, the last 50, a broken or repeated line, the read cap from the end', async (t) => {
   const { keepLast, messagesText, MessageStore, nextMessageId, parseMessages, readMessage, readTail, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
-  const m = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T14:00:00Z', text: `t${n}`, sent: null, why: 'x', line: null, answered: null, ...more });
+  const m = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T14:00:00Z', text: `t${n}`, sent: null, why: 'x', line: null, answered: null, inbox: null, read: null, refused: null, ...more });
   assert.equal(nextMessageId([]), 'm1');
   assert.equal(nextMessageId([m(3), m(12), m(7)]), 'm13', 'the highest kept, never a reused one');
   assert.equal(MESSAGES_KEPT, 50);

@@ -7,7 +7,7 @@
 
 import { mkdirSync, openSync, readSync, closeSync, fstatSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import path from 'node:path';
-import type { OwnerMessage } from '../../shared/contract.ts';
+import { INBOX_FILE_SOURCE, type OwnerMessage } from '../../shared/contract.ts';
 import { answerTextOk, MESSAGE_ID_SOURCE, replyAnswers } from '../../shared/live.ts';
 
 /** How many messages are kept per project (the W2 plan, open point 2). */
@@ -17,6 +17,7 @@ export const MESSAGES_READ_CAP = 1024 * 1024;
 export const MESSAGES_FILE = 'messages.jsonl';
 
 const ID = new RegExp(MESSAGE_ID_SOURCE);
+const INBOX = new RegExp(INBOX_FILE_SOURCE);
 const timeOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && v.length > 0 && v.length <= 40);
 const textOrNull = (v: unknown, cap: number): v is string | null => v === null || (typeof v === 'string' && v.length <= cap);
 
@@ -34,7 +35,13 @@ export function readMessage(line: string): OwnerMessage | null {
   if (typeof m.at !== 'string' || m.at.length === 0 || m.at.length > 40) return null;
   if (!answerTextOk(m.text)) return null;
   if (!timeOrNull(m.sent) || !textOrNull(m.why, 2000) || !textOrNull(m.line ?? null, 5000) || !timeOrNull(m.answered ?? null)) return null;
-  return { id: m.id, at: m.at, text: m.text, sent: m.sent, why: m.why, line: (m.line ?? null) as string | null, answered: (m.answered ?? null) as string | null };
+  // E-APPTALK.W3: the inbox file a router outside the app was sent it by, when its watch took it, or why it refused it.
+  const inbox = m.inbox ?? null;
+  if (!(inbox === null || (typeof inbox === 'string' && INBOX.test(inbox))) || !timeOrNull(m.read ?? null) || !textOrNull(m.refused ?? null, 2000)) return null;
+  return {
+    id: m.id, at: m.at, text: m.text, sent: m.sent, why: m.why, line: (m.line ?? null) as string | null, answered: (m.answered ?? null) as string | null,
+    inbox: inbox as string | null, read: (m.read ?? null) as string | null, refused: (m.refused ?? null) as string | null,
+  };
 }
 
 /** The file's text as messages, oldest first: broken lines skipped, a repeated id kept once (its last line). */
@@ -65,7 +72,7 @@ export function keepLast(list: readonly OwnerMessage[]): OwnerMessage[] {
 
 /** The file's text for `list`: one compact line each, keys in a fixed order. */
 export function messagesText(list: readonly OwnerMessage[]): string {
-  return list.map((m) => `${JSON.stringify({ id: m.id, at: m.at, text: m.text, sent: m.sent, why: m.why, line: m.line, answered: m.answered })}\n`).join('');
+  return list.map((m) => `${JSON.stringify({ id: m.id, at: m.at, text: m.text, sent: m.sent, why: m.why, line: m.line, answered: m.answered, inbox: m.inbox ?? null, read: m.read ?? null, refused: m.refused ?? null })}\n`).join('');
 }
 
 /** The file's last `cap` bytes as text, a cut first line dropped; '' when there is no file. */
@@ -134,14 +141,14 @@ export class MessageStore {
   add(text: string, at: string, floor = 0): Promise<OwnerMessage> {
     return inQueue(this.#file, () => {
       const list = this.list();
-      const m: OwnerMessage = { id: nextMessageId(list, floor), at, text, sent: null, why: null, line: null, answered: null };
+      const m: OwnerMessage = { id: nextMessageId(list, floor), at, text, sent: null, why: null, line: null, answered: null, inbox: null, read: null, refused: null };
       this.#write([...list, m]);
       return m;
     });
   }
 
   /** Change the kept message `id` by `patch`; null when it is no longer kept. */
-  update(id: string, patch: Partial<Pick<OwnerMessage, 'sent' | 'why' | 'line' | 'answered'>>): Promise<OwnerMessage | null> {
+  update(id: string, patch: Partial<Pick<OwnerMessage, 'sent' | 'why' | 'line' | 'answered' | 'inbox' | 'read' | 'refused'>>): Promise<OwnerMessage | null> {
     return inQueue(this.#file, () => {
       const list = this.list();
       const at = list.findIndex((m) => m.id === id);

@@ -376,6 +376,20 @@ test('W2, messageText: Sent, Answered, Not sent with what to do, the outside lin
   assert.equal(messageText(m(), NO_ROUTER_MESSAGE), 'Not sent: Keel did not hear back from the router. Send it again.');
 });
 
+test('W3, messageText: through the inbox of a router outside the app - sent there, Read once its watch took it, Not read when it refused it', async () => {
+  const { messageText, clockOf } = await import('../../src/shared/router.ts');
+  const { NO_ROUTER_MESSAGE } = await import('../../src/shared/live.ts');
+  const sent = '2026-12-01T07:00:01Z';
+  const read = '2026-12-01T07:00:30Z';
+  const m = (more: Record<string, unknown> = {}) => ({ id: 'm1', at: '2026-12-01T07:00:00Z', text: 'hi', sent, why: null, line: null, answered: null, inbox: '1764572401000-m-0123abcd.line', read: null, refused: null, ...more });
+  assert.equal(messageText(m(), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)} to your router's inbox.`);
+  assert.equal(messageText(m({ read }), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}. Read at ${clockOf(read)}.`);
+  assert.equal(messageText(m({ read, answered: '2026-12-01T07:05:00Z' }), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}. Read at ${clockOf(read)}. Answered at ${clockOf('2026-12-01T07:05:00Z')}.`);
+  assert.equal(messageText(m({ refused: 'it was written more than 30 minutes ago: send it again' }), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}. Not read: your router's inbox refused it (it was written more than 30 minutes ago: send it again). Send it again.`);
+  // A message W2 kept (no inbox fields) reads as before.
+  assert.equal(messageText({ id: 'm1', at: sent, text: 'hi', sent, why: null, line: null, answered: null }, NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}.`);
+});
+
 test('W2 review round 1: replyAnswers, a reply at or after its message to the second; highestReply, the floor for the next id', async () => {
   const { highestReply, replyAnswers, replyItemId } = await import('../../src/shared/live.ts');
   assert.equal(replyAnswers('2026-12-01T07:00:00.500Z', '2026-12-01T14:00:00+07:00'), true, 'the same second');

@@ -387,7 +387,8 @@ test('A23: with no app router and a router started outside the app, an answer is
   const ps = (): string => (pidAlive(outside.pid as number) ? `${outside.pid as number} Tue Dec  1 09:15:00 2026 claude --no-warnings /x/fake-claude.ts` : '');
   const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps });
   await until('the outside router listed', async () => (await app.status(w.checkout)).outside.length === 1);
-  const why = `your router runs outside the app (pid ${outside.pid as number})`;
+  // No inbox watch listens (E-APPTALK.W3): W1's path, the line to type, with why.
+  const why = `your router runs outside the app (pid ${outside.pid as number}) and its inbox watch is not armed`;
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why, line: 'Owner (app): probe-1 answer: yes' });
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'text', value: 'go on with W2' }), { done: false, why, line: 'Owner (app): probe-1 answer: go on with W2' });
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'maybe' }), { done: false, why: 'the choice is not one of the item\'s choices' });
@@ -466,7 +467,7 @@ test('W2: RouterApp.message keeps each message with the next id, sends it, and a
   const app = new RouterApp(parts);
   const first = await app.message(w.checkout, 'Also look at the slow test run');
   assert.ok(first.ok);
-  assert.deepEqual(first.message, { id: 'm1', at: tick(0), text: 'Also look at the slow test run', sent: tick(1), why: null, line: null, answered: null });
+  assert.deepEqual(first.message, { id: 'm1', at: tick(0), text: 'Also look at the slow test run', sent: tick(1), why: null, line: null, answered: null, inbox: null, read: null, refused: null });
   const second = await app.message(w.checkout, 'and REPLY please');
   assert.ok(second.ok && second.message.id === 'm2' && second.message.sent !== null);
   const file = path.join(w.folder, 'messages.jsonl');
@@ -503,7 +504,7 @@ test('W2: with no app router and a router started outside the app, a message is 
   const r = await app.message(w.checkout, 'go on with W2');
   assert.ok(r.ok);
   assert.equal(r.message.sent, null);
-  assert.equal(r.message.why, `your router runs outside the app (pid ${outside.pid as number})`);
+  assert.equal(r.message.why, `your router runs outside the app (pid ${outside.pid as number}) and its inbox watch is not armed`);
   assert.equal(r.message.line, 'Owner (app): message m1: go on with W2');
   assert.deepEqual(await app.copyMessage(w.checkout, 'm1'), { done: true });
   assert.deepEqual(copied, ['Owner (app): message m1: go on with W2']);

@@ -73,7 +73,9 @@ export function routerCard(info: RouterInfo | null, starting: boolean): RouterCa
 }
 
 /** The Items line's words for a router no one can reach from the app (A22): the owner's terminal router. */
-export const OUTSIDE_LINE_TAIL = 'The app cannot reach it yet: an answer shows the line to type in its terminal.';
+export const OUTSIDE_LINE_TAIL = 'Its inbox watch is not armed: an answer or a message shows the line to type in its terminal.';
+/** E-APPTALK.W3: the same line while that router's inbox watch listens. */
+export const OUTSIDE_LINE_ARMED = 'Its inbox watch is on: your answers and messages reach it there.';
 
 /**
  * The router above the Items list (E-APPTALK.W1, A22): what runs, in words; nothing until the first status
@@ -87,7 +89,7 @@ export function routerLine(info: RouterInfo | null): string | null {
     return problem === null ? `The router is running since ${clockOf(info.since)}.` : `The router is running since ${clockOf(info.since)}, but claude said: ${problem}. See the Router card on Projects.`;
   }
   if (info.state === 'lost') return 'The app cannot reach the router: Reconnect on Projects.';
-  if (info.outside.length > 0) return `Your router runs outside the app (${outsideWords(info.outside, clockOf)}). ${OUTSIDE_LINE_TAIL}`;
+  if (info.outside.length > 0) return `Your router runs outside the app (${outsideWords(info.outside, clockOf)}). ${'inbox' in info && info.inbox === true ? OUTSIDE_LINE_ARMED : OUTSIDE_LINE_TAIL}`;
   if (problem !== null) return `The router stopped as it started. claude said: ${problem}. See the Router card on Projects.`;
   return 'The router is not running: start it on Projects.';
 }
@@ -103,11 +105,14 @@ export interface AnswerArgs {
 /**
  * An answer's state under its item (A23): sending; sent at a time; or not sent, with why and, for a router
  * started outside the app, the line to type in its terminal. Kept in the window until the app quits (W1's open
- * point 2); Read is W3's, Answered W2's.
+ * point 2); Answered is W2's. E-APPTALK.W3: one written into the inbox of a router outside the app carries its
+ * file (inbox), then reads Read once that router's watch took it, or Refused with the watch's why.
  */
 export type Delivery =
   | { state: 'sending'; answer: string; args: AnswerArgs }
-  | { state: 'sent'; at: string; answer: string; args: AnswerArgs }
+  | { state: 'sent'; at: string; answer: string; args: AnswerArgs; inbox?: string }
+  | { state: 'read'; at: string; answer: string; args: AnswerArgs }
+  | { state: 'refused'; answer: string; args: AnswerArgs; why: string }
   | { state: 'not-sent'; answer: string; args: AnswerArgs; why: string; line: string | null };
 
 /** The words for an answer refused while no router runs (shared/live.ts NO_ROUTER), with what to do. */
@@ -121,7 +126,11 @@ export function deliveryText(d: Delivery, noRouter: string): string {
     case 'sending':
       return `Sending: ${d.answer}…`;
     case 'sent':
-      return stop(`Sent at ${clockOf(d.at)}: ${d.answer}`);
+      return d.inbox === undefined ? stop(`Sent at ${clockOf(d.at)}: ${d.answer}`) : stop(`Sent at ${clockOf(d.at)} to your router's inbox: ${d.answer}`);
+    case 'read':
+      return stop(`Read by your router at ${clockOf(d.at)}: ${d.answer}`);
+    case 'refused':
+      return `Not read: your router's inbox refused it (${d.why.replace(/[.!?]$/, '')}). Answer again.`;
     case 'not-sent':
       if (d.line !== null) return `Not sent: ${d.why.replace(/[.!?]$/, '')}. Type this line in its terminal:`;
       if (d.why === noRouter || d.why === `Not done: ${noRouter}`) return NOT_SENT_NO_ROUTER;
@@ -139,7 +148,11 @@ export const MESSAGE_NOT_SENT_NO_ROUTER = 'Not sent: the router is not running. 
  * (it quit mid-send) says so.
  */
 export function messageText(m: OwnerMessage, noRouter: string): string {
-  if (m.sent !== null) return m.answered === null ? stop(`Sent at ${clockOf(m.sent)}`) : `Sent at ${clockOf(m.sent)}. Answered at ${clockOf(m.answered)}.`;
+  // E-APPTALK.W3: one written into the inbox of a router outside the app: Read once its watch took it, or refused.
+  if (m.sent !== null && typeof m.refused === 'string') return `Sent at ${clockOf(m.sent)}. Not read: your router's inbox refused it (${m.refused.replace(/[.!?]$/, '')}). Send it again.`;
+  const read = typeof m.read === 'string' ? ` Read at ${clockOf(m.read)}.` : '';
+  if (m.sent !== null && typeof m.inbox === 'string' && read === '' && m.answered === null) return `Sent at ${clockOf(m.sent)} to your router's inbox.`;
+  if (m.sent !== null) return m.answered === null ? `${stop(`Sent at ${clockOf(m.sent)}`)}${read}` : `Sent at ${clockOf(m.sent)}.${read} Answered at ${clockOf(m.answered)}.`;
   if (m.why === null) return 'Not sent: Keel did not hear back from the router. Send it again.';
   if (m.line !== null) return `Not sent: ${m.why.replace(/[.!?]$/, '')}. Type this line in its terminal:`;
   if (m.why === noRouter) return MESSAGE_NOT_SENT_NO_ROUTER;

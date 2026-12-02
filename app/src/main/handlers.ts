@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -96,6 +96,8 @@ export interface RouterParts {
   messages(checkout: string): Promise<OwnerMessage[]>;
   message(checkout: string, text: string): Promise<MessageAnswer>;
   copyMessage(checkout: string, id: string): Promise<Change>;
+  /** E-APPTALK.W3 (DEC-90): where a file the app wrote into a router's inbox stands (router/inbox.ts). */
+  inboxMark(checkout: string, file: string): Promise<InboxMark>;
 }
 
 /** A queue: each job starts once the one before it has settled, passed or failed. */
@@ -380,6 +382,10 @@ export function makeHandlers(parts: Parts): Handlers {
     'live.copy-message': async (args): Promise<Change> => {
       const c = await checkoutOf(args.project as string);
       return typeof c === 'string' ? parts.router.copyMessage(c, args.message as string) : c;
+    },
+    'router.inbox': async (args): Promise<InboxMark> => {
+      const c = await checkoutOf(args.project as string);
+      return typeof c === 'string' ? parts.router.inboxMark(c, args.file as string) : { file: args.file as string, state: 'gone', at: null, why: null };
     },
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),

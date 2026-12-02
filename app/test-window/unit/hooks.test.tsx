@@ -168,6 +168,8 @@ test('E-APPTALK.W1, A23: deliveryOf turns an answer\'s outcome into its mark: se
   const args = { item: 'plan', action: 'answer', choice: 'Approve' };
   const at = '2026-12-01T14:02:00Z';
   expect(deliveryOf(ok({ done: true }), args, 'Approve', at)).toEqual({ state: 'sent', at, answer: 'Approve', args });
+  // E-APPTALK.W3: written into the inbox of a router outside the app, the mark keeps the file the window asks about.
+  expect(deliveryOf(ok({ done: true, inbox: '1764666000000-a-0123abcd.line' }), args, 'Approve', at)).toEqual({ state: 'sent', at, answer: 'Approve', args, inbox: '1764666000000-a-0123abcd.line' });
   expect(deliveryOf(ok({ done: false, why: 'no' }), args, 'Approve', at)).toEqual({ state: 'not-sent', answer: 'Approve', args, why: 'no', line: null });
   expect(deliveryOf(ok({ done: false, why: 'outside', line: 'Owner (app): plan answer: Approve' }), args, 'Approve', at)).toMatchObject({ state: 'not-sent', line: 'Owner (app): plan answer: Approve' });
   expect(deliveryOf(ok({ done: false, why: 'outside', line: '' }), args, 'Approve', at)).toMatchObject({ line: null });

@@ -83,6 +83,7 @@ export const noRouter: RouterParts = {
   messages: async () => [],
   message: async () => ({ ok: false, why: 'no router in this test' }),
   copyMessage: async () => ({ done: false, why: 'no router in this test' }),
+  inboxMark: async (_c, file) => ({ file, state: 'gone', at: null, why: null }),
 };
 /** E-APPLIVE.W3: write `item` as the router's draft (.router/app/items/<id>.json) and run item put; the script's stdout. */
 export function routerItem(dir: string, item: Record<string, unknown>): string {

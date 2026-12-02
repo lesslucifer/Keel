@@ -46,6 +46,7 @@ export interface Args {
   'router.messages': { project: string };
   'live.message': { project: string; text: string };
   'live.copy-message': { project: string; message: string };
+  'router.inbox': { project: string; file: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */
