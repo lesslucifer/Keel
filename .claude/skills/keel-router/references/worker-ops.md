@@ -114,12 +114,15 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   a worktree without the worker persona (naming the fix) and a detached one.
   `--review` starts a review worker: the only one granted the `cr` note, with no
   edit tool, `git add` or `git commit` (SKILL.md "Workers"). `--role finder`
-  starts a review's finder session: the same limits, no `cr` note, no
-  exception. `--review --candidates <finder>` copies that finder's
-  `candidates.json` (and a `finder.txt` naming its run) beside the review's
-  brief, read-only, and refuses when the finder ran elsewhere, is no finder, its
-  list is malformed or the worktree moved since it started; spawn it before you
-  stop the finder (stop removes the finder's brief folder). `RUNNING` then ends
+  starts a review's finder session: the same limits, no `keel notes write` at
+  all, no exception (its shell can still write the worktree). Stop the finder
+  once it reports: stop keeps the `candidates.json` it wrote in its run dir.
+  Then `--review --candidates <finder>` copies that list (with `finder.txt`
+  naming the finder's run and `candidates.sha256`) beside the review's brief,
+  read-only, and refuses a finder still running or that kept no list, one of
+  another worktree, branch or role, a list that is malformed (`{location, claim,
+  severity, dimension}`, at most 500 entries and 256 KB), a worktree that moved
+  since the finder started or holds changes. `RUNNING` then ends
   `candidates=<n> candidates_sha256=<hash>`.
   Prints `RUNNING name=… id=<short id> session=<uuid> permission-mode=… effort=… branch=… snapshot=… brief=… sha256=… worktree=…`,
   or `DEAD name=… exit=<code> …` plus the CLI's own text, or

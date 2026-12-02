@@ -363,8 +363,8 @@ profiles and their instructions. The owner's word picks first (a profile, a mode
 profile whose instruction fits the work, else the default. Pass the profile and a model it lists to
 the launcher; never pick a profile for a role it does not list. A review round is two sessions
 (keel-code-review §0): a finder (`--role finder`) on a profile that takes the finder role, then the
-review session (`--review --candidates <finder>`) on one that takes the review role, spawned while
-the finder is idle and before you stop it; the instructions name which. The launcher holds
+review session (`--review --candidates <finder>`) on one that takes the review role, spawned after
+you stop the finder (stop keeps its list); the instructions name which. The launcher holds
 the list: an unlisted profile, model, effort or role is refused with the reason - relay it, never
 retry around it. A resumed worker keeps the profile it was started on. DSH workers have no profiles.
 
@@ -468,8 +468,9 @@ in another skill.
   list beside its brief, then the review session (`<launcher> spawn … --review
   --candidates <finder>`), which gets that list from the launcher, never from
   you, runs the verifiers and writes the `cr` note, which no other worker may.
-  Neither gets an edit tool. Stop the finder once the review session runs and the
-  review session after its verdict; a FAIL goes to the live author as a
+  Neither gets an edit tool. Stop the finder once it reports (stop keeps its
+  list), before the review session starts, and the review session after its
+  verdict; a FAIL goes to the live author as a
   message, and the next round gets two fresh sessions. A fix-PASS or the cap's
   step needs no finder: `--review` alone. Find a way yourself before handing the owner
   mechanics.

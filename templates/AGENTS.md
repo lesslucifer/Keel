@@ -42,10 +42,11 @@ print it, stop: `keel mr confirm wu|epic <tip> --as <id>` (WU/epic tip) ·
 
 ## The router's reload (mandatory)
 
-A router session (`.claude/agents/router.md`) reloads its workflow after every
-start, restart, resume and compaction, before any other tool call: the
-`keel-router` and `project-router` skills in full, and `.keel/config.toml`
-`[router]` (the profiles), `[review]` and each profile's instruction file.
+A router session (`.claude/agents/router.md`, when the project has one)
+reloads its workflow after every start, restart, resume and compaction, before
+any other tool call: the `keel-router` skill and the project's `project-router`
+skill in full, and `.keel/config.toml` `[router]` (the profiles, when present),
+`[review]` and each profile's instruction file.
 
 ## Documentation
 

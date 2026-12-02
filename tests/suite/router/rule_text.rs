@@ -327,7 +327,9 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
         "`candidates.json` in the folder that holds its brief",
         "It runs no finder",
         "`finder_model` and `finder_session`",
-        "Handed no list, it runs no round",
+        "**A review session handed no list** (a split review's fix-PASS or cap step) runs no round and no finder",
+        "It first checks the list against that sha256",
+        "Everything it reads goes to its provider",
         "No subagent names a model",
         "naming no model (§0)",
     ] {
@@ -362,9 +364,15 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     let persona = read(".claude/agents/router.md");
     assert!(has(&persona, "Reload is mandatory (the owner's rule of 2026-12-02)") && has(&persona, "`scripts/router-reload.sh`"), "{persona}");
     let agents = read("AGENTS.md");
-    assert!(has(&agents, "## The router's reload (mandatory)") && has(&agents, "the `keel-router` and `project-router` skills in full"), "{agents}");
+    assert!(
+        has(&agents, "## The router's reload (mandatory)") && has(&agents, "the `keel-router` skill and the project's `project-router` skill in full"),
+        "{agents}"
+    );
     let opengo = read(".keel/profiles/opengo.md");
     assert!(has(&opengo, "for every review's finders") && !has(&opengo, "the profile takes no review role"), "{opengo}");
+    assert!(has(&opengo, "Everything a finder reads goes to OpenCode Go"), "{opengo}");
+    assert!(has(&skeleton, "| Review session with no list: fix-PASS or cap step (`spawn … --review`, no `--candidates`, no finder) |"));
+    assert!(has(&read("skills/keel-router/references/worker-ops.md"), "stop keeps the `candidates.json` it wrote in its run dir"));
     assert!(has(&read(".keel/profiles/sonnet.md"), "Use it for every review session"));
     let config = read(".keel/config.toml");
     for said in [

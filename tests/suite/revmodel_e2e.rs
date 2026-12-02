@@ -106,7 +106,7 @@ fn epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_th
     assert_eq!(f["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
     assert_eq!(f["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/deepseek-v4.1-flash");
     assert_eq!(f["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");
-    for t in ["Bash(keel notes write cr)", "Bash(git commit)", "Edit", "Write"] {
+    for t in ["Bash(keel notes write)", "Bash(keel notes write *)", "Bash(git commit)", "Edit", "Write"] {
         assert!(denied("find1", t), "the finder may {t}");
     }
 
@@ -119,6 +119,10 @@ fn epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_th
     let folder = std::fs::read_to_string(run.join("brief-copy")).unwrap();
     let list = r#"[{"location": "src/a.rs:3", "claim": "x overflows", "severity": "important", "dimension": "correctness"}]"#;
     std::fs::write(Path::new(folder.trim()).join("candidates.json"), list).unwrap();
+    // the finder is stopped before the review session starts: stop keeps its list in its run dir
+    let (ok, out) = router("scripts/router-worker.sh stop find1");
+    assert!(ok, "{out}");
+    assert_eq!(std::fs::read_to_string(run.join("kept-candidates.json")).unwrap(), list);
 
     // 3 · the review session on the committed sonnet profile: Claude's login, medium, the cr grant, the list copied in
     let (ok, out) = spawn("rev1", "sonnet --profile sonnet --review --candidates find1");
@@ -150,10 +154,8 @@ fn epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_th
     assert!(!ok && out.contains("profile sonnet does not take the finder role"), "{out}");
     git(&wt, &["commit", "-q", "--allow-empty", "-m", "a fix after the finders ran"]);
     let (ok, out) = spawn("x3", "sonnet --profile sonnet --review --candidates find1");
-    assert!(!ok && out.contains("the worktree moved since the finder find1 started"), "{out}");
+    assert!(!ok && out.contains("the worktree moved since the finder started"), "{out}");
     assert_eq!(starts(), before, "a refusal started a session");
-    let (ok, out) = router("scripts/router-worker.sh stop find1");
-    assert!(ok, "{out}");
 
     // 5 · the router's reload: the wired SessionStart hook tells a compacted router, and no worker
     let ss = wired(&c, "SessionStart", r#"{"agent_type":"router","source":"compact"}"#);

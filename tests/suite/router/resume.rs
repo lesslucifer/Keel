@@ -498,24 +498,21 @@ fn resume_rebuilds_on_the_recorded_profile_or_refuses_when_the_list_drops_it() {
 }
 
 /// E-REVMODEL: a finder resumes as a finder (its read-only limits and its subagent pin rebuilt), and a review session
-/// resumes with the list its run recorded, even after the finder that wrote it is stopped and its folder gone.
+/// resumes with the list its run recorded - but (review fix round, important 4 and low 10) only while the worktree is
+/// still clean at the finder's tip and the recorded copy still matches its sha256.
 #[test]
-fn a_finder_resumes_as_a_finder_and_a_review_with_its_recorded_list() {
-    use super::profiles::{brief_dir, last_bg, list_after, with_profiles, CANDIDATES, REVIEW_ROUTER};
+fn a_finder_resumes_as_a_finder_and_a_review_with_its_recorded_list_at_the_same_tip() {
+    use super::profiles::{brief_dir, finder, last_bg, list_after, with_profiles, CANDIDATES, REVIEW_ROUTER};
     let l = launcher();
     with_profiles(&l, REVIEW_ROUTER);
     let wt = l.wt.to_str().unwrap();
-    let (ok, out) = l.run(&["spawn", "f1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
-    assert!(ok, "{out}");
-    let fsid = field(&out, "session=").to_string();
+    let fsid = finder(&l, "f1", &l.wt, Some(CANDIDATES), false);
     let spawned = last_bg(&l, "f1");
-    std::fs::write(brief_dir(&l, "f1").join("candidates.json"), CANDIDATES).unwrap();
     let (ok, out) = l.run(&["spawn", "v1", wt, ".router/briefs/b.md", "sonnet", "--profile", "sonnet", "--review", "--candidates", "f1"]);
     assert!(ok, "{out}");
     let vsid = field(&out, "session=").to_string();
     let sha = field(&out, "candidates_sha256=").to_string();
     let finder_txt = std::fs::read_to_string(brief_dir(&l, "v1").join("finder.txt")).unwrap();
-    l.stop("f1");
     l.stop("v1");
     write_transcript(&l, &l.wt, &fsid, &[user_line("2027-01-15T07:00:00Z")]);
     write_transcript(&l, &l.wt, &vsid, &[user_line("2027-01-15T07:00:00Z")]);
@@ -528,7 +525,23 @@ fn a_finder_resumes_as_a_finder_and_a_review_with_its_recorded_list() {
     l.stop("f1");
     let (ok, out) = l.run(&["resume", "v1"]);
     assert!(ok && out.contains(&format!(" candidates=2 candidates_sha256={sha}")), "{out}");
-    let d = PathBuf::from(std::fs::read_to_string(runs_of(&l, "v1", "resume")[0].join("brief-copy")).unwrap().trim());
+    let rd = runs_of(&l, "v1", "resume")[0].clone();
+    let d = PathBuf::from(std::fs::read_to_string(rd.join("brief-copy")).unwrap().trim());
     assert_eq!(std::fs::read_to_string(d.join("candidates.json")).unwrap(), CANDIDATES);
     assert_eq!(std::fs::read_to_string(d.join("finder.txt")).unwrap(), finder_txt);
+    l.stop("v1");
+    // the worktree moved since the finder's tip: the resume is refused, nothing started
+    let before = l.starts("v1");
+    git(&l.wt, &["commit", "-q", "--allow-empty", "-m", "a fix after the finders ran"]);
+    let (ok, out) = l.run(&["resume", "v1"]);
+    assert!(!ok && out.contains("the worktree moved since the finder started"), "{out}");
+    assert_eq!(l.starts("v1"), before);
+    // the recorded copy no longer matches its sha256: refused
+    let rec = rd.join("candidates.json");
+    std::fs::set_permissions(&rd, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::set_permissions(&rec, std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    std::fs::write(&rec, "[]").unwrap();
+    let (ok, out) = l.run(&["resume", "v1"]);
+    assert!(!ok && out.contains("no longer matches its sha256"), "{out}");
+    assert_eq!(l.starts("v1"), before);
 }

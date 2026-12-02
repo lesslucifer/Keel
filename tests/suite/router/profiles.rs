@@ -371,7 +371,8 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     let allow = list_after(&a, "--allowedTools");
     let deny = list_after(&a, "--disallowedTools");
     assert!(!allow.iter().any(|x| x.contains("keel notes write cr")), "{allow:?}");
-    for d in ["Bash(keel notes write cr)", "Bash(keel notes write cr *)", "Bash(git add)", "Bash(git add *)", "Bash(git commit)", "Bash(git commit *)"] {
+    // review fix round, important 3: no note at all, not only the cr note
+    for d in ["Bash(keel notes write)", "Bash(keel notes write *)", "Bash(git add)", "Bash(git add *)", "Bash(git commit)", "Bash(git commit *)"] {
         assert!(deny.iter().any(|x| x == d), "{d} not denied: {deny:?}");
     }
     for t in ["Edit", "Write", "NotebookEdit"] {
@@ -396,18 +397,32 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     assert!(!last_bg(&l, "b1").iter().any(|x| x == "Edit"));
 }
 
-/// E-REVMODEL: the review session gets the finder's list from the launcher - copied read-only beside its brief with
-/// finder.txt, hashed in its run dir and named on RUNNING - on Claude's login with the cr grant and its subagents
-/// pinned to sonnet at medium; the router never carries the list.
+/// A finder `name` in `wt` that wrote `body` as its list (None: no list) and, unless `live`, was stopped: stop keeps
+/// the list in its run dir (review fix round, important 2).
+pub(super) fn finder(l: &Launcher, name: &str, wt: &Path, body: Option<&str>, live: bool) -> String {
+    let (ok, out) = l.run(&["spawn", name, wt.to_str().unwrap(), ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
+    assert!(ok, "{out}");
+    if let Some(b) = body {
+        std::fs::write(brief_dir(l, name).join("candidates.json"), b).unwrap();
+    }
+    if !live {
+        l.stop(name);
+    }
+    field(&out, "session=").to_string()
+}
+
+/// E-REVMODEL: the review session gets the stopped finder's list from the launcher - kept in the finder's run dir at
+/// stop, copied read-only beside the review's brief with finder.txt and candidates.sha256, hashed in its run dir and
+/// named on RUNNING - on Claude's login with the cr grant and its subagents pinned to sonnet at medium.
 #[test]
-fn a_review_session_takes_the_finders_list_from_the_launcher() {
+fn a_review_session_takes_the_stopped_finders_list_from_the_launcher() {
     let l = launcher();
     with_profiles(&l, REVIEW_ROUTER);
     let wt = l.wt.to_str().unwrap();
-    let (ok, out) = l.run(&["spawn", "f1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
-    assert!(ok, "{out}");
-    let fsid = field(&out, "session=").to_string();
-    std::fs::write(brief_dir(&l, "f1").join("candidates.json"), CANDIDATES).unwrap();
+    let fsid = finder(&l, "f1", &l.wt, Some(CANDIDATES), false);
+    let kept = run_dir(&l, "f1").join("kept-candidates.json");
+    assert_eq!(std::fs::read_to_string(&kept).unwrap(), CANDIDATES, "stop did not keep the finder's list");
+    assert!(std::fs::metadata(&kept).unwrap().permissions().readonly());
     let (ok, out) = l.run(&["spawn", "v1", wt, ".router/briefs/b.md", "sonnet", "--profile", "sonnet", "--review", "--candidates", "f1"]);
     assert!(ok && out.contains(" effort=medium ") && out.contains(" profile=sonnet model=sonnet candidates=2 candidates_sha256="), "{out}");
     let sha = field(&out, "candidates_sha256=").to_string();
@@ -420,6 +435,7 @@ fn a_review_session_takes_the_finders_list_from_the_launcher() {
     let vd = brief_dir(&l, "v1");
     assert_eq!(std::fs::read_to_string(vd.join("candidates.json")).unwrap(), CANDIDATES);
     assert!(std::fs::metadata(vd.join("candidates.json")).unwrap().permissions().readonly());
+    assert_eq!(std::fs::read_to_string(vd.join("candidates.sha256")).unwrap().trim(), sha, "the review session cannot check its copy");
     let head = String::from_utf8(git(&l.wt, &["rev-parse", "HEAD"]).stdout).unwrap();
     assert_eq!(
         std::fs::read_to_string(vd.join("finder.txt")).unwrap(),
@@ -428,6 +444,7 @@ fn a_review_session_takes_the_finders_list_from_the_launcher() {
     let rd = run_dir(&l, "v1");
     assert_eq!(std::fs::read_to_string(rd.join("candidates.sha256")).unwrap().trim(), sha);
     assert_eq!(std::fs::read_to_string(rd.join("candidates.json")).unwrap(), CANDIDATES);
+    assert_eq!(std::fs::read_to_string(rd.join("finder-tip")).unwrap(), head);
     assert_eq!(std::fs::read_to_string(rd.join("role")).unwrap(), "review\n");
     // a review with no list (a fix-PASS, the cap's step) still starts, and names no candidates
     let (ok, out) = l.run(&["spawn", "v2", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "sonnet", "--profile", "sonnet", "--review"]);
@@ -435,19 +452,18 @@ fn a_review_session_takes_the_finders_list_from_the_launcher() {
 }
 
 /// E-REVMODEL: a list the launcher cannot vouch for is refused before anything starts - no --review, a finder that is
-/// no finder, ran in another worktree, never ran, wrote no list or a malformed one, or a worktree that moved since.
+/// no finder, ran in another worktree, never ran, is still running, kept no list or a malformed or oversized one, and
+/// (review fix round, important 2) a worktree that moved since or holds changes the verifiers would read.
 #[test]
 fn a_review_refuses_a_finders_list_it_cannot_vouch_for_and_starts_nothing() {
     let l = launcher();
     with_profiles(&l, REVIEW_ROUTER);
-    let (wt, wt2) = (l.wt.to_str().unwrap(), l.wt2.to_str().unwrap());
-    let ok = |args: &[&str]| {
-        let (ok, out) = l.run(args);
-        assert!(ok, "{args:?}: {out}");
-    };
-    ok(&["spawn", "f1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
-    ok(&["spawn", "f2", wt2, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
-    ok(&["spawn", "w1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
+    let wt = l.wt.to_str().unwrap();
+    let (ok, out) = l.run(&["spawn", "w1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
+    assert!(ok, "{out}");
+    finder(&l, "f2", &l.wt2, Some(CANDIDATES), false);
+    finder(&l, "live", &l.wt, Some(CANDIDATES), true);
+    finder(&l, "none", &l.wt, None, false);
     let mut n = 0;
     let mut refused = |extra: &[&str], model: &str, why: &str| {
         n += 1;
@@ -462,28 +478,51 @@ fn a_review_refuses_a_finders_list_it_cannot_vouch_for_and_starts_nothing() {
     fn with<'a>(review: &[&'a str], f: &'a str) -> Vec<&'a str> {
         [review, &[f]].concat()
     }
-    refused(&["--profile", "sonnet", "--candidates", "f1"], "sonnet", "--candidates <finder> belongs to a --review session");
+    refused(&["--profile", "sonnet", "--candidates", "f2"], "sonnet", "--candidates <finder> belongs to a --review session");
     refused(&["--profile", "opengo", "--review", "--role", "finder"], "opencode-go/glm-5.3", "a finder session and the review session are two sessions");
     refused(&["--profile", "sonnet", "--role", "finder"], "sonnet", "profile sonnet does not take the finder role");
     refused(&with(&review, "Bad"), "sonnet", "bad name");
     refused(&with(&review, "nobody"), "sonnet", "no run of the finder nobody");
     refused(&with(&review, "w1"), "sonnet", "w1 is not a finder: its run's role is worker");
     refused(&with(&review, "f2"), "sonnet", "the finder f2 ran in another worktree");
-    refused(&with(&review, "f1"), "sonnet", "the finder f1 wrote no candidates.json");
-    let f = brief_dir(&l, "f1").join("candidates.json");
-    for bad in ["{}", "[1]", "[{\"location\": \"a:1\", \"claim\": \"c\"}]", "[{\"location\": \"a:1\", \"claim\": \"c\", \"severity\": \"major\"}]", "not json"]
+    refused(&with(&review, "live"), "sonnet", "the finder live kept no candidates list: stop it first");
+    refused(&with(&review, "none"), "sonnet", "the finder none kept no candidates list");
+    let big = format!("[{}]", vec![r#"{"location": "a:1", "claim": "c", "severity": "nit", "dimension": "d"}"#; 501].join(","));
+    let huge = format!(r#"[{{"location": "a:1", "claim": "{}", "severity": "nit", "dimension": "d"}}]"#, "x".repeat(270_000));
+    for (i, bad) in [
+        "{}".to_string(),
+        "[1]".to_string(),
+        r#"[{"location": "a:1", "claim": "c", "severity": "nit"}]"#.to_string(),
+        r#"[{"location": "a:1", "claim": "c", "severity": "major", "dimension": "d"}]"#.to_string(),
+        "not json".to_string(),
+        big,
+    ]
+    .iter()
+    .enumerate()
     {
-        std::fs::write(&f, bad).unwrap();
-        refused(&with(&review, "f1"), "sonnet", "is not a JSON array of {location, claim, severity}");
+        let f = format!("bad{i}");
+        finder(&l, &f, &l.wt, Some(bad), false);
+        refused(&with(&review, &f), "sonnet", "is not a JSON array of at most 500 {location, claim, severity, dimension}");
     }
-    std::fs::write(brief_dir(&l, "f1").join("real.json"), CANDIDATES).unwrap();
-    std::fs::remove_file(&f).unwrap();
-    std::os::unix::fs::symlink(brief_dir(&l, "f1").join("real.json"), &f).unwrap();
-    refused(&with(&review, "f1"), "sonnet", "the finder f1 wrote no candidates.json (a regular file)");
-    std::fs::remove_file(&f).unwrap();
-    std::fs::write(&f, CANDIDATES).unwrap();
+    finder(&l, "huge", &l.wt, Some(&huge), false);
+    refused(&with(&review, "huge"), "sonnet", "is over 256 KB");
+    // a symlinked list is not kept at stop
+    let (ok, out) = l.run(&["spawn", "sym", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
+    assert!(ok, "{out}");
+    std::fs::write(brief_dir(&l, "sym").join("real.json"), CANDIDATES).unwrap();
+    std::os::unix::fs::symlink(brief_dir(&l, "sym").join("real.json"), brief_dir(&l, "sym").join("candidates.json")).unwrap();
+    l.stop("sym");
+    refused(&with(&review, "sym"), "sonnet", "the finder sym kept no candidates list");
+    // a good list, then a changed tree: an untracked file, a tracked edit; then a moved HEAD
+    finder(&l, "f1", &l.wt, Some(CANDIDATES), false);
+    std::fs::write(l.wt.join("planted.rs"), "fn x() {}\n").unwrap();
+    refused(&with(&review, "f1"), "sonnet", "has changes since the finder's tip");
+    std::fs::remove_file(l.wt.join("planted.rs")).unwrap();
+    std::fs::write(l.wt.join(".gitignore"), "changed\n").unwrap();
+    refused(&with(&review, "f1"), "sonnet", "has changes since the finder's tip");
+    git(&l.wt, &["checkout", "-q", "--", ".gitignore"]);
     git(&l.wt, &["commit", "-q", "--allow-empty", "-m", "moved"]);
-    refused(&with(&review, "f1"), "sonnet", "the worktree moved since the finder f1 started");
+    refused(&with(&review, "f1"), "sonnet", "the worktree moved since the finder started");
 }
 
 /// E-REVMODEL: finder is a role like the others - it needs its level and its level needs it, in any table.

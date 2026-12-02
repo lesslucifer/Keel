@@ -6,7 +6,8 @@ The owner's OpenCode Go subscription, served through Claude Code with the provid
 Use it when the owner names it; for plain, well-specified implementation work, a WU whose plan
 fixes the files, the tests and the expected output, where a cheaper model is enough; and for every
 review's finders (the owner's ruling of 2026-12-02): the finder session, `--role finder`, at medium.
-The reviewed diff goes to OpenCode Go; the owner accepted that for the finders.
+Everything a finder reads goes to OpenCode Go: the diff, whole files around it, the rubrics, the test
+note, AGENTS.md and preflight's output; the owner accepted that for the finders.
 
 Do not use it for:
 - a review's verifiers, verdict and cr note: those run in the review session on the sonnet profile;

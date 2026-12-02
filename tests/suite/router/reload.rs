@@ -86,3 +86,30 @@ fn the_reload_hook_is_rule_bearing() {
     let line = config.lines().find(|l| l.starts_with("rule_bearing = ")).unwrap();
     assert!(line.contains("\"scripts/router-reload.sh\""), "{line}");
 }
+
+/// Review fix round of E-REVMODEL, low 5: with no jq on PATH a router session still gets the order (without the
+/// tables, and told to read them itself), from shell builtins alone; a worker still gets nothing.
+#[test]
+fn with_no_jq_a_router_still_gets_the_order() {
+    let bare = TempDir::new().unwrap();
+    let no_tools = bare.path().to_str().unwrap().to_string();
+    let run = |stdin: &str| {
+        let mut p = common::cmd("/bin/sh")
+            .arg(root().join("scripts/router-reload.sh"))
+            .env("PATH", &no_tools)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut p.stdin.take().unwrap(), stdin.as_bytes()).unwrap();
+        p.wait_with_output().unwrap()
+    };
+    for stdin in [r#"{"agent_type":"router","source":"compact"}"#, r#"{"agent_type": "router"}"#, r#"{"source":"startup"}"#] {
+        let c = context(&run(stdin)).unwrap_or_else(|| panic!("no order for {stdin}"));
+        assert!(c.contains(ORDER) && c.contains("jq is missing, so the committed tables are not attached"), "{c}");
+    }
+    for stdin in [r#"{"agent_type":"worker","source":"compact"}"#, ""] {
+        assert_eq!(context(&run(stdin)), None, "{stdin:?}");
+    }
+}

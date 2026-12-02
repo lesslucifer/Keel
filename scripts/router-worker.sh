@@ -57,9 +57,10 @@
 # worker may write the cr note, and it gets no edit tool. `--agent worker` is always passed: this
 # repo's settings make every other session a router.
 # A review round runs in two sessions (E-REVMODEL, the owner's ruling of 2026-12-02): a finder (--role
-# finder; no edit tool, no git add or commit, no cr note, no exception) writes candidates.json in its own
-# git-ignored brief folder; a --review --candidates <finder> session gets that file copied read-only beside
-# its brief, with finder.txt naming the finder's run, only while the worktree's HEAD is still the tip the
+# finder; no edit tool, no git add or commit, no keel notes write, no exception; its shell can still write the
+# worktree) writes candidates.json in its own git-ignored brief folder, and stop keeps that list in its run dir;
+# a --review --candidates <finder> session gets it copied read-only beside its brief, with finder.txt naming the
+# finder's run and its sha256, only once the finder is stopped and while the worktree is clean at the tip the
 # finder was started on, so the router never carries the list. A provider is a whole session's, so the two
 # sessions may run on two providers. Both get Claude Code's subagent pins (CLAUDE_CODE_SUBAGENT_MODEL with
 # _FORCE, CLAUDE_CODE_SUBAGENT_EFFORT) set to their own model and level: a subagent stays on its session's.
@@ -147,13 +148,17 @@ snapshot() {
   cand_line=
   if [ -n "$cand" ]; then
     cp "$cand" "$R/candidates.json" && cp "$R/candidates.json" "$in/candidates.json" || die "cannot copy the candidates list"
+    printf '%s\n' "$ftip" > "$R/finder-tip"
     if [ "$mode" = resume ]; then cp "$cand_run/finder.txt" "$R/finder.txt" || die "run $cand_run lacks its finder.txt"
     else
       printf 'finder=%s profile=%s model=%s effort=%s tip=%s session=%s\n' "$cand_from" "$(cat "$cand_run/profile")" "$(cat "$cand_run/model")" \
         "$(cat "$cand_run/effort")" "$(cat "$cand_run/tip")" "$(cat "$cand_run/session")" > "$R/finder.txt"
     fi
-    cp "$R/finder.txt" "$in/finder.txt"; chmod 444 "$in/candidates.json" "$in/finder.txt"
     csha=$(shasum -a 256 "$R/candidates.json" | cut -d' ' -f1); printf '%s\n' "$csha" > "$R/candidates.sha256"
+    [ "$(shasum -a 256 "$cand" | cut -d' ' -f1)" = "$csha" ] && [ "$(shasum -a 256 "$in/candidates.json" | cut -d' ' -f1)" = "$csha" ] \
+      || die "the candidates list changed while it was copied"
+    cp "$R/finder.txt" "$in/finder.txt"; cp "$R/candidates.sha256" "$in/candidates.sha256"
+    chmod 444 "$in/candidates.json" "$in/finder.txt" "$in/candidates.sha256"
     cand_line=" candidates=$(jq length "$R/candidates.json") candidates_sha256=$csha"
   fi
   snap="$R/brief.md" f="$in/brief.md"
@@ -166,6 +171,11 @@ snapshot() {
 drop_brief() {
   w=$(cat "$1/worktree") p=$(cat "$1/brief-copy" 2>/dev/null) || p=
   case "$p" in "$w"/.router-brief.*) expr "x${p#"$w"/.router-brief.}" : 'x[A-Za-z0-9]\{6\}$' > /dev/null || p=;; *) p=;; esac
+  # E-REVMODEL (DEC-92): a finder's list outlives its brief folder, in its read-only run dir, for --candidates
+  if [ -n "$p" ] && [ "$(cat "$1/role" 2>/dev/null)" = finder ] && [ -f "$p/candidates.json" ] && [ ! -L "$p/candidates.json" ] \
+    && [ ! -e "$1/kept-candidates.json" ] && chmod u+w "$1" 2>/dev/null; then
+    cp "$p/candidates.json" "$1/kept-candidates.json" 2>/dev/null && chmod 444 "$1/kept-candidates.json"; chmod 555 "$1"
+  fi
   if [ -n "$p" ] && [ -d "$p" ] && [ ! -L "$p" ]; then rm -rf -- "$p" && cleaned=$((${cleaned:-0} + 1)) || :; fi
 }
 cleanup() {
@@ -1380,13 +1390,21 @@ if [ "$mode" = resume ]; then
   transcript "$rsid"
   [ -n "$t" ] || die "no transcript of session $rsid (~/.claude/projects/*/$rsid.jsonl): spawn a fresh worker"
 fi
-# E-REVMODEL: the tip the session starts on, and a review's finder list: the finder's newest run (role finder, this
-# worktree and branch, started on this tip) and the candidates.json it wrote in its brief folder, a regular file holding
-# a JSON array of {location, claim, severity}. A resume takes the list its run recorded.
+# E-REVMODEL: the tip the session starts on, and a review's finder list (DEC-92). The finder must be stopped first:
+# stop keeps the candidates.json it wrote in its brief folder as kept-candidates.json in its run dir, so the finder
+# cannot write once the review runs. The list is taken only from the finder's newest run (role finder, this worktree
+# and branch), only while the worktree's HEAD is the tip the finder started on and the tree is clean (the finder's
+# shell could write the worktree the verifiers read; .router-brief.* folders ignore themselves). A resume takes the
+# list its run recorded, after the same tip and clean-tree checks and a check of the copy against its sha256.
 tip=$(git -c core.fsmonitor=false -C "$wt" rev-parse HEAD) || die "cannot read the tip of $wt"
-cand= cand_run=
+cand= cand_run= ftip=
 if [ "$mode" = resume ]; then
-  [ ! -f "$last/candidates.json" ] || { cand=$last/candidates.json; cand_run=$last; }
+  if [ -f "$last/candidates.json" ]; then
+    cand=$last/candidates.json cand_run=$last
+    ftip=$(cat "$last/finder-tip" 2>/dev/null) || ftip=$(sed -n 's/.* tip=\([0-9a-f]*\) .*/\1/p' "$last/finder.txt" 2>/dev/null)
+    [ "$(shasum -a 256 "$cand" | cut -d' ' -f1)" = "$(cat "$last/candidates.sha256" 2>/dev/null)" ] \
+      || die "the recorded candidates list $cand no longer matches its sha256: spawn a fresh review session"
+  fi
 elif [ -n "$cand_set" ]; then
   cand_run=$(last_run "$cand_from")
   [ -n "$cand_run" ] || die "no run of the finder $cand_from (no run dir of it records a session)"
@@ -1394,17 +1412,18 @@ elif [ -n "$cand_set" ]; then
   [ "$(cat "$cand_run/worktree" 2>/dev/null)" = "$wt" ] || die "the finder $cand_from ran in another worktree"
   [ "$(cat "$cand_run/branch" 2>/dev/null)" = "$branch" ] || die "the finder $cand_from ran on another branch"
   ftip=$(cat "$cand_run/tip" 2>/dev/null) || ftip=none
-  [ "$ftip" = "$tip" ] || die "the worktree moved since the finder $cand_from started (its tip $ftip, now $tip): run the finders again"
-  fdir=$(cat "$cand_run/brief-copy" 2>/dev/null) || fdir=
-  case "$fdir" in "$wt"/.router-brief.*) ;; *) die "the finder $cand_from records no brief folder in $wt";; esac
-  cand=$fdir/candidates.json
-  [ -f "$cand" ] && [ ! -L "$cand" ] || die "the finder $cand_from wrote no candidates.json (a regular file) in its brief folder $fdir"
+  cand=$cand_run/kept-candidates.json
+  [ -f "$cand" ] && [ ! -L "$cand" ] || die "the finder $cand_from kept no candidates list: stop it first (stop keeps the candidates.json it wrote beside its brief); a finder that wrote none has nothing to verify"
 fi
 if [ -n "$cand" ]; then
+  [ "$ftip" = "$tip" ] || die "the worktree moved since the finder started (its tip ${ftip:-none}, now $tip): run the finders again"
+  dirty=$(git -c core.fsmonitor=false -C "$wt" status --porcelain --untracked-files=all) || die "cannot read the status of $wt"
+  [ -z "$dirty" ] || die "the worktree $wt has changes since the finder's tip (the verifiers would read them): $(printf '%s' "$dirty" | head -3 | tr '\n' ';')"
   [ ! -L "$cand" ] || die "the candidates list $cand is a symlink"
-  jq -e 'type == "array" and all(.[]; type == "object" and (.location | type) == "string" and (.claim | type) == "string"
-    and (.severity | IN("blocker", "important", "nit")))' "$cand" > /dev/null 2>&1 \
-    || die "the candidates list $cand is not a JSON array of {location, claim, severity} (severity blocker, important or nit)"
+  [ "$(wc -c < "$cand")" -le 262144 ] || die "the candidates list $cand is over 256 KB"
+  jq -e 'type == "array" and length <= 500 and all(.[]; type == "object" and (.location | type) == "string" and (.claim | type) == "string"
+    and (.dimension | type) == "string" and (.severity | IN("blocker", "important", "nit")))' "$cand" > /dev/null 2>&1 \
+    || die "the candidates list $cand is not a JSON array of at most 500 {location, claim, severity, dimension} (severity blocker, important or nit)"
 fi
 sid=
 snapshot
@@ -1580,7 +1599,7 @@ if [ -n "$provider" ]; then
   [ -z "$hd" ] || set -- "$@" "Read(/$hd/**)"; [ -z "$hd" ] || [ "$hd_real" = "$hd" ] || set -- "$@" "Read(/$hd_real/**)"
 fi
 if [ -n "$review" ]; then set -- "$@" "Bash(git add)" "Bash(git add *)" "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
-elif [ "$prole" = finder ]; then set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)" "Bash(git add)" "Bash(git add *)" \
+elif [ "$prole" = finder ]; then set -- "$@" "Bash(keel notes write)" "Bash(keel notes write *)" "Bash(git add)" "Bash(git add *)" \
   "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
 else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a

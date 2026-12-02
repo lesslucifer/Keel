@@ -8,8 +8,18 @@
 # every profile instruction file as committed at HEAD of the checkout that holds this script, the policy the
 # launcher enforces. Any other session gets nothing. It always exits 0: a start hook cannot block, and an
 # unreadable config still leaves the order.
-in=$(cat) || in=
+in=
+while IFS= read -r l || [ -n "$l" ]; do in="$in$l"; done
 [ -n "$in" ] || exit 0
+# no jq (review fix round, low 5): judge the agent by its plain text and still give the order, without the tables;
+# shell builtins only, so a bare PATH still prints it
+if ! command -v jq > /dev/null 2>&1; then
+  case "$in" in
+    *'"agent_type"'*) case "$in" in *'"agent_type":"router"'* | *'"agent_type": "router"'*) ;; *) exit 0;; esac;;
+  esac
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Router reload (SessionStart). Mandatory, the owner\u0027s rule of 2026-12-02, after every start and every compaction: before any other tool call, load the keel-router skill in full, then the project-router skill in full (Skill tool), then run keel-router\u0027s START checklist. jq is missing, so the committed tables are not attached: read .keel/config.toml [router] and [review] and each profile\u0027s instruction file yourself before any spawn."}}'
+  exit 0
+fi
 agent=$(printf '%s' "$in" | jq -r 'if type == "object" then (.agent_type // "") | tostring else "?" end' 2>/dev/null) || agent="?"
 case "$agent" in router|"") ;; *) exit 0;; esac
 source=$(printf '%s' "$in" | jq -r '(.source // "start") | tostring | gsub("[^a-z]"; "")' 2>/dev/null) || source=start
