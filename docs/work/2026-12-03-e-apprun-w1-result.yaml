@@ -1,0 +1,45 @@
+artifact: wu-result
+status: ready
+id: E-APPRUN.W1
+epic: E-APPRUN
+title: Attach types the worker's short id - result
+date: "2026-12-03"
+page: 2026-12-03-e-apprun-w1-result.html
+outcome: >-
+  Delivered. Attach - on the Workers screen, on an item's worker line and as a router item's attach action - types
+  claude attach followed by the first 8 hex of the worker's stored session, without Return; a session that does not
+  start with 8 hex opens nothing and says why ("the router names no session claude attach takes for <name>"). The
+  owner's live check (Attach on a live worker, then Return) is his, with the e2e run.
+deviations: >-
+  Two small ones. (1) app/src/window/fake/fixtures.ts needed no change: its worker session was already a full UUID,
+  so the fake shows the short line as it is. (2) The window test test-window/integration/workers.test.tsx (Vitest)
+  used made-up sessions (S-w5-2, S-plan-1) that are now not attachable; they became full UUIDs and one row with a
+  non-hex session checks no Attach. Beyond the plan, shortSession also requires the store check (SESSION) first, so a
+  session like "d4b28810 x" gives null; and the worker item's id keeps the stored session (only its line changed), so
+  no item id moves.
+evidence: >-
+  Commit 5fde0086 (app code, tests, UC-APP-11, DEC-95) with test/v1 (unit, integration) and doc/v1 notes; this result
+  commit with its notes; the two rule pages and their doc-tie test staged for the owner's commit, which gets notes on
+  its tip after. Suites run green: tsc, eslint, node --test app/test/unit (404), workers-attach, items-act,
+  items-flow, Vitest (285). Not run: the e2e (the owner's) and the full keel check (the owner's).
+distillation: >-
+  docs/use-cases/app.yaml UC-APP-11 and docs/decisions/app.html DEC-95, one sentence each (in 5fde0086);
+  docs/app-contract.html (attach row, workers-attach paragraph) and docs/local-app.html (K13, the Attach paragraph)
+  in the owner's rule commit.
+follow-ups: >-
+  The owner's live check and the e2e run (backlog R74, his commands). Storing the CLI's own short id in the watchdog
+  stays an open question of the epic (E-APPRUN plan); none taken here.
+details:
+  functions:
+    - "app/src/shared/workers.ts shortSession(session: unknown): string | null; WorkerRow.attachable = shortSession(...) !== null"
+    - "app/src/main/live/act.ts attachWorker: types claude attach <short id>; log line names it"
+    - "app/src/shared/items.ts: the worker item's line uses shortSession; its private SESSION regex is now workers.ts's"
+  tests:
+    unit: "app/test/unit/workers.test.ts (shortSession cases; generated sessions: attachable iff an id), app/test/unit/items.test.ts (the worker line)"
+    integration: "app/test/integration/workers-attach.test.ts, items-act.test.ts, items-flow.test.ts"
+    window: "app/test-window/integration/workers.test.tsx"
+    e2e: "app/e2e/appwork.e2e.spec.ts step 4 expects claude attach <first 8 of WAITING.session> (not run here)"
+  staged-for-owner:
+    - docs/app-contract.html
+    - docs/local-app.html
+    - app/test/unit/workers-docs.test.ts
