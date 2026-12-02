@@ -396,3 +396,18 @@ test('W2 review round 1: each rule has one copy - the owner\'s prefix is the mar
   assert.ok(answerContent('a', 'b', 'c').startsWith(OWNER_MARK) && messageContent('m1', 'x').startsWith(OWNER_MARK));
   assert.equal(MESSAGE_ID_SOURCE, MESSAGE_SLOT_SOURCE);
 });
+
+test("W3, W2's review point (a): replyEntryAt marks a message answered only by a stored entry whose item passes the item reader", async () => {
+  const { replyEntryAt } = await import('../../src/shared/live.ts');
+  const item = { schema: 'item/v1', id: 'reply-m1', title: 'Reply', status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['Added to the backlog.'], links: [], actions: [], 'needs-you': false };
+  const at = '2026-12-02T10:00:00+07:00';
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item } }, 'm1'), at);
+  assert.equal(replyEntryAt({}, 'm1'), null, 'no reply');
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item } }, 'm2'), null, 'another message');
+  // An entry written outside item put: a bare time, an item put would refuse, a wrong id, a missing n.
+  assert.equal(replyEntryAt({ 'reply-m1': { at } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, status: { word: 'reply', tone: 'loud' } } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, id: 'reply-m2' } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { at, item } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, title: 'x\u0007' } } }, 'm1'), null);
+});

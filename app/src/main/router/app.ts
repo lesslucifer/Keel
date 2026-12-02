@@ -15,7 +15,7 @@ import { problemOf } from './early.ts';
 import { buildAnswerText, buildMessageText, messageContent } from './answer.ts';
 import { MessageStore } from './messages.ts';
 import { readStore } from '../reader/log.ts';
-import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyItemId } from '../../shared/live.ts';
+import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyEntryAt } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
 import type { Change, MessageAnswer, OwnerMessage } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
@@ -220,7 +220,8 @@ export class RouterApp {
 
   /**
    * E-APPTALK.W2 (A28): the project's kept messages, oldest first, each marked answered the first time the store
-   * holds its reply item reply-<id> (at that entry's time); a store that does not read marks nothing.
+   * holds its reply item reply-<id> (at that entry's time) and that item passes the item reader (W3, W2's review point
+   * (a)); a store that does not read marks nothing.
    */
   async messages(checkout: string): Promise<OwnerMessage[]> {
     const { real, folder } = await this.#where(checkout);
@@ -234,8 +235,8 @@ export class RouterApp {
     }
     if (fold !== null) {
       for (const m of store.list()) {
-        const e = fold.items[replyItemId(m.id)] as { at?: unknown } | undefined;
-        if (typeof e === 'object' && e !== null && typeof e.at === 'string') replies.set(m.id, e.at);
+        const at = replyEntryAt(fold.items, m.id);
+        if (at !== null) replies.set(m.id, at);
       }
     }
     return store.answer(replies);
