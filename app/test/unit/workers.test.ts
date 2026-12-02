@@ -11,9 +11,14 @@ const ago = (min: number) => new Date(NOW.getTime() - min * 60000).toISOString()
 const rows = (values: Record<string, unknown>) => workerRows(values, NOW);
 const one = (v: unknown, extra: Record<string, unknown> = {}) => rows({ 'worker/w': v, ...extra })[0] as WorkerRow;
 
-test('the state word follows the watchdog\'s rule: waiting first, busy until 15 quiet minutes, idle, and any other state stuck', () => {
+test('the state word follows the watchdog\'s rule, on the state alone: waiting, busy until 15 quiet minutes, idle, and any other state stuck', () => {
   const cases: Array<[Record<string, unknown>, string, string, string]> = [
-    [{ state: 'busy', waiting: 'a permission prompt', active: ago(2) }, 'waits', 'Waits on you', 'warn'],
+    // The waiting text describes a waiting state and is shown as written; it never makes another state wait (epic review round 1: the watchdog's line reads these busy and done).
+    [{ state: 'busy', waiting: 'a permission prompt', active: ago(2) }, 'busy', 'Busy', 'info'],
+    [{ state: 'busy', waiting: 'a permission prompt', active: ago(20) }, 'stuck', 'Stuck? quiet 20m', 'bad'],
+    [{ state: 'idle', waiting: 'a permission prompt' }, 'idle', 'Idle', 'neutral'],
+    [{ state: 'weird', waiting: 'a permission prompt' }, 'stuck', 'Stuck: weird', 'bad'],
+    [{ state: 'waiting', waiting: 'a permission prompt' }, 'waits', 'Waits on you', 'warn'],
     [{ state: 'waiting' }, 'waits', 'Waits on you', 'warn'],
     [{ state: 'busy', active: ago(3) }, 'busy', 'Busy', 'info'],
     [{ state: 'busy', active: ago(14) }, 'busy', 'Busy', 'info'],
@@ -29,6 +34,7 @@ test('the state word follows the watchdog\'s rule: waiting first, busy until 15 
     const r = one(v);
     assert.deepEqual([r.state, r.word, r.tone], [state, word, tone], JSON.stringify(v));
   }
+  assert.equal(one({ state: 'busy', waiting: 'a permission prompt' }).waiting, 'a permission prompt', 'the waiting text is still shown');
   assert.equal(one({ state: 'busy' }).quiet, null, 'no active: quiet unknown');
   assert.equal(one({ state: 'busy', active: ago(7) }).quiet, 7);
   assert.equal(one({ state: 'idle', active: new Date(NOW.getTime() + 60000).toISOString() }).quiet, 0, 'a clock ahead is never negative');

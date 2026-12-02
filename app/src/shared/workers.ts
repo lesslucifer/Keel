@@ -1,8 +1,8 @@
 // The router's workers as the app shows them (E-APPWORK.W2; docs/local-app.html 'Workers'; DEC-95). The router's
 // watchdog writes worker/<name> (its state, waiting, session, branch, tip, dirty, active and, from E-APPWORK.W1,
 // context and task) and worker/<name>/report (its last report) every 5 minutes; nothing else writes them. Here they
-// become rows: the state word by the watchdog's own rule (scripts/router-worker.sh facts: busy and quiet 15 minutes
-// or more is stuck; a state but busy, idle or waiting is stuck), the work unit or epic from the branch, and the facts
+// become rows: the state word by the watchdog's own rule, on the state alone (scripts/router-worker.sh state_jq: busy
+// and quiet 15 minutes or more is stuck; a state but busy, idle or waiting is stuck), the work unit or epic from the branch, and the facts
 // as of the router's last line. And an item is tied to its workers by what it already names. Pure: no import but
 // the contract's types and names.ts, so the main part and the window read the store the same way. Every text here is
 // drawn as React text through visible(): never markup, a link, a button's action or a typed line.
@@ -121,9 +121,14 @@ export function reportOf(v: unknown): WorkerReport | null {
   return { at, to: line(v.to, 64), text };
 }
 
-/** The state, its word and tone, by the watchdog's rule. */
-function stateOf(state: string | null, waiting: string | null, quiet: number | null): { state: WorkerState; word: string; tone: LiveTone } {
-  if (waiting !== null || state === 'waiting') return { state: 'waits', word: 'Waits on you', tone: 'warn' };
+/**
+ * The state, its word and tone, by the watchdog's rule (scripts/router-worker.sh state_jq, docs/app-contract.html
+ * 'Workers and Attach'), on the state alone: waiting waits on you; busy is stuck from QUIET_LIMIT_MIN quiet minutes;
+ * idle; any other state, or none, is stuck. The waiting text is shown as written, never read as a state (epic review
+ * round 1). test/integration/workers-drift.test.ts runs the script's own rule against this one.
+ */
+function stateOf(state: string | null, quiet: number | null): { state: WorkerState; word: string; tone: LiveTone } {
+  if (state === 'waiting') return { state: 'waits', word: 'Waits on you', tone: 'warn' };
   if (state === 'busy') return quiet !== null && quiet >= QUIET_LIMIT_MIN ? { state: 'stuck', word: `Stuck? quiet ${quiet}m`, tone: 'bad' } : { state: 'busy', word: 'Busy', tone: 'info' };
   if (state === 'idle') return { state: 'idle', word: 'Idle', tone: 'neutral' };
   return { state: 'stuck', word: `Stuck: ${state ?? 'unknown'}`, tone: 'bad' };
@@ -146,7 +151,7 @@ export function workerRows(values: Record<string, unknown>, now: Date): WorkerRo
     const waiting = line(v.waiting, WAITING_CAP);
     const branch = branchOf(v.branch);
     const tip = typeof v.tip === 'string' && HEX.test(v.tip) ? v.tip.slice(0, 7) : null;
-    const s = stateOf(line(v.state, STATE_CAP), waiting, quiet);
+    const s = stateOf(line(v.state, STATE_CAP), quiet);
     return {
       name,
       ...s,

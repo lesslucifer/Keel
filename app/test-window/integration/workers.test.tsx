@@ -25,7 +25,7 @@ function workerValues(): Record<string, unknown> {
     router: { name: 'keel-b9', state: 'busy', workers: 2 },
     'worker/e-applist-plan': { state: 'busy', session: 'S-plan-1', branch: 'epic/E-APPLIST', tip: 'a1b2c3d4', dirty: 2, active: ago(3), context: 184321, task: 'Brief: e-applist plan (planner)' },
     'worker/e-applist-plan/report': { at: ago(4), to: 'keel-b9', text: HOSTILE },
-    'worker/e-applist-w5': { state: 'busy', waiting: 'a permission prompt', session: 'S-w5-2', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: '0f1e2d3', dirty: 0, active: ago(1) },
+    'worker/e-applist-w5': { state: 'waiting', waiting: 'a permission prompt', session: 'S-w5-2', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: '0f1e2d3', dirty: 0, active: ago(1) },
   };
 }
 
