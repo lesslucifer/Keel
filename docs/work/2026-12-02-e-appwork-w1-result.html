@@ -46,6 +46,7 @@
   <li>The brief lookup is a small new helper. Reusing the old one would read every past run, every tick.</li>
   <li>Hidden characters at either end of a title or report are dropped, not left as spaces.</li>
   <li>One contract page has no id on the comment server, so its edit has no snapshot to diff against.</li>
+  <li>The review found two faults, both fixed with a test each. A new session that took an old worker's name inherited the old report: it is now deleted. One badly formed line in a transcript lost the size and the report: that line is now skipped.</li>
 </ul>
 
 <h2 id="left">What is left, and who takes it</h2>
