@@ -821,6 +821,21 @@ open:
     proposal: "Find the case that feeds the guard a non-JSON input; capture the script's stderr in the test helper and assert what it says, so the run prints nothing stray."
     source: "E-APPLIVE.W4 plan, follow-ups-placed; reproduced by the E-APPTALK planner, 2026-12-01."
     taken-by: "E-APPTALK.W1"
+
+  - id: R77
+    title: "Claude Code does not know OpenCode Go models"
+    status: open
+    problem: >-
+      Claude Code has no catalog entry for an opencode-go/<name> model. It warns at start and assumes a 200k context
+      window, so auto-compact may fire at the wrong point. The profile passes no model map: DEC-91 lets only the
+      provider address and the model names reach a worker, so modelOverrides, behavesAs or a context-window key
+      never arrive.
+    proposal: >-
+      Find the right setting for each opencode-go model (modelOverrides, behavesAs or a context-window key) and
+      how a profile could carry it within DEC-91's limits: a plain value, never a hook, a header or a key.
+    source: "E-WHOST probe of 2026-12-01 (step 1) and the epic review; the owner's ruling of 2026-12-01: to the backlog."
+    taken-by: "unowned: a later router epic"
+
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
@@ -906,3 +921,6 @@ closed:
   - id: R62
     title: "After the owner's sign-off, the router merges and pushes"
     closed: "done by E-ROUTERMERGE (one part, W1): the launcher's merge, sync and push modes check the exact signed tip; an epic reaches main and main is pushed only on a key-backed sign-off (DEC-84); the one-part rule (DEC-85, UC-REV-4); follow-ups R63 - R65"
+  - id: R76
+    title: "The worker host is fixed; the owner wants it configurable"
+    closed: "done by E-WHOST (one part, W1): a committed list of Claude worker profiles; only a profile's provider address and model names reach a worker (DEC-91, UC-ROUTE-13); the owner's live check of an opengo worker passed"

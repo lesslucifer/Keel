@@ -393,6 +393,15 @@ then for short one-shot read-only checks, reviews and watches. On DSH neither
 mode applies: a worker is a host session in a worktree, dispatched by the table
 below. Say which mode you used and why when it is not the standard.
 
+Worker profiles (Claude Code workers; a project that lists them, project-router names where): each
+profile is one way to run a Claude worker - a settings file for its provider, its models, a level
+per role, the roles it takes and an instruction saying when to use it. Before every spawn read the
+profiles and their instructions. The owner's word picks first (a profile, a model); else take the
+profile whose instruction fits the work, else the default. Pass the profile and a model it lists to
+the launcher; never pick a profile for a review unless it lists the review role. The launcher holds
+the list: an unlisted profile, model, effort or role is refused with the reason - relay it, never
+retry around it. A resumed worker keeps the profile it was started on. DSH workers have no profiles.
+
 A worker's environment is ruled (E-WSANDBOX, owner 2026-11-26; DEC-37 and DEC-46 take the
 Amended rows at the epic's close): local ports on any address (it binds every interface and
 reaches every local listener), packages by pnpm or cargo with pnpm's store outside its

@@ -41,4 +41,5 @@ mod router_items;
 mod seed3_e2e;
 mod verify_doc;
 mod verify_dod;
+mod whost_e2e;
 mod wtcopy_e2e;

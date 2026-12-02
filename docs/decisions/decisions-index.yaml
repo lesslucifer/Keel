@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-90
+next-free: DEC-94
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -35,6 +35,12 @@ pages:
       Why Keel's router has the posture it has, how its workers are started, bounded and watched, and what risk the
       owner accepted.
     topics: ["The router", "Workers: model, messages, sessions, watchdog", "Worker limits and accepted risk"]
+  - file: worker-profiles.html
+    title: "Decisions: worker profiles"
+    scope: >-
+      Which Claude settings a worker may run with: the committed profile list, what a profile's settings file may
+      carry, and how the router picks.
+    topics: ["Worker profiles"]
   - file: router-hosts.html
     title: "Decisions: router hosts"
     scope: >-
@@ -207,7 +213,7 @@ records:
     file: distribution.html
     status: live
   - id: DEC-39
-    title: "Workers run on opus at medium or high effort; the policy lives in `.keel/config.toml` `[router]` and the launcher enforces it"
+    title: "The worker policy lives in `.keel/config.toml` `[router]`; the launcher enforces it"
     file: router.html
     status: live
   - id: DEC-40
@@ -377,4 +383,8 @@ records:
   - id: DEC-90
     title: "The app reaches a router started outside it only through an inbox the router reads by a watch, under a check"
     file: app.html
+    status: live
+  - id: DEC-91
+    title: "Worker profiles: the committed list names each way to run a Claude worker; a profile's settings file gives only its provider"
+    file: worker-profiles.html
     status: live

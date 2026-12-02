@@ -1068,3 +1068,19 @@ fn the_router_runs_only_inbox_wait_and_writes_nothing_into_the_owners_inbox() {
         assert!(guard("router", "Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"})).is_some(), "Edit {p}");
     }
 }
+
+/// E-WHOST.W1 (DEC-91): the router's spawn shape admits `--profile <id>` and an `opencode-go/<model>` name as
+/// they are (no guard edit); resume stays `resume <name>` alone - a resumed worker keeps its recorded profile.
+#[test]
+fn guard_admits_a_spawn_with_a_profile_and_an_opencode_go_model() {
+    for cmd in [
+        "scripts/router-worker.sh spawn w1 /x/wt .router/briefs/b.md opencode-go/glm-5.3 --profile opengo",
+        "scripts/router-worker.sh spawn w1 /x/wt .router/briefs/b.md opencode-go/kimi-k3 --profile opengo --role planner",
+        "scripts/router-worker.sh spawn w1 /x/wt .router/briefs/b.md opus --profile default --review",
+    ] {
+        assert_eq!(bash(cmd), None, "{cmd}");
+    }
+    for cmd in ["scripts/router-worker.sh resume w1 --profile opengo", "scripts/router-worker.sh spawn w1 /x/wt b.md m --profile \"o\""] {
+        assert!(bash(cmd).is_some(), "{cmd}");
+    }
+}
