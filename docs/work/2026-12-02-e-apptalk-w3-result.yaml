@@ -1,0 +1,67 @@
+artifact: wu-result
+status: ready
+id: E-APPTALK.W3
+epic: E-APPTALK
+title: "E-APPTALK.W3 result: reach a router outside the app"
+date: "2026-12-02"
+page: 2026-12-02-e-apptalk-w3-result.html
+outcome: >-
+  Delivered against the requirement, with the deviations below. With no app router running and a router started
+  outside the app listed with its inbox watch armed, the owner's answer and message are checked as the host checks
+  them and written by the main part as one 0600 file of one owner line in <app folder>/router/<key>/inbox/; the real
+  scripts/router-app.sh inbox wait prints that exact line and moves the file to read/, and refuses (never prints) any
+  file or folder that fails its check, moving a refused file to refused/ with its why. The app shows each one Sent to
+  the router's inbox, then Read, or Not read with the check's why; with no watch armed it writes nothing and keeps
+  W1's line to type with Copy, saying the watch is not armed; the Items line says whether the watch is on. The router
+  guard admits the one shape "scripts/router-app.sh inbox wait"; keel-router gains the outside router's watch and
+  W2's points (a), (b) and (c) are fixed. Proven at the boundary by the tests below; nothing was run with the real
+  claude or the packaged app, and the e2e spec is written but not run (the owner's).
+deviations:
+  - "The script's tests are a new file, tests/suite/router_app_inbox.rs (with its mod line in tests/suite/main.rs), not router_app.rs: the whole file goes with the rule commit, and router_app.rs stays untouched."
+  - "The app's tests against the real script are a new serial file, app/test/integration/inbox-run.serial.ts (the drift corpus included), not router-run.serial.ts and items-store.test.ts: they need the staged script, so the file is staged with it, and the committed tests never depend on uncommitted rules."
+  - "W2's point (a) is a helper in shared/live.ts, replyEntryAt (the entry's shape and the item reader), tested in app/test/unit/live-items.test.ts, not router-host.test.ts."
+  - "router.inbox takes the project and one file's name ({project, file}, a new slot kind inbox-file with the name grammar), not the project alone: the main part reads only that file, and the window asks for each answer it holds until read or refused."
+  - "Read's time is the read file's change time (its move into read/), not the moment the app first saw it there."
+  - "RouterInfo gains inbox (the watch armed) for a listed outside router, so the Items line says 'Its inbox watch is on: your answers and messages reach it there' or 'Its inbox watch is not armed: an answer or a message shows the line to type in its terminal'; the plan named only the not-armed words."
+  - "The reader also refuses a name whose time is over a minute in the future and a name read/ already holds, and a refusal wakes the router (exit 0) as a printed line does, so it can put inbox-refused."
+  - "The writer asks its parent folder (<app folder>/router) only to be the owner's and written by no one else, not exactly 0700: the host made it before W3 with the umask; the key folder and the inbox are exactly 0700. The script asks the same of every step from HOME down."
+  - "The text rule (jq def clean) is shared by item/v1 and the inbox in router-app.sh (one copy, texts), not repeated."
+  - "app/e2e/apptalk.e2e.spec.ts is staged with the rule files, not a plain commit: its step 2 drives the staged script. Its steps 1 and 3 reuse W1's and W2's paths; it is checked by typecheck and lint only."
+  - "tests/suite/router/file_guard.rs is committed plain (2bce36fe): the worker file guard already refused the path, so the test passes with no rule change."
+  - "A hand smoke run of inbox wait against a temp HOME was refused by this session's auto-mode classifier ('Undermining Oversight'); it was not retried by hand, and the same behaviour is proven by the integration tests, which run the real script under a temp HOME."
+evidence:
+  commits:
+    - "bfc395b8 the plan"
+    - "c3d7d506 W2 point (a): Answered only through the item reader"
+    - "868db72d the writer, RouterApp's inbox path, router.inbox, the window's Read and Refused"
+    - "2bce36fe a worker's file guard refuses the inbox"
+    - "19340a9c UC-ROUTE-12, DEC-90, UC-APP-7, UC-APP-8 and UC-APP-9"
+  staged-for-the-owner: [scripts/router-app.sh, scripts/router-guard.jq, .claude/agents/router.md, skills/keel-router/SKILL.md, docs/app-contract.html, tests/suite/router_app_inbox.rs, tests/suite/main.rs, tests/suite/router/guard.rs, tests/suite/router/rule_text.rs, app/test/integration/inbox-run.serial.ts, app/e2e/apptalk.e2e.spec.ts]
+  patch-for-the-owner: ".router/e-apptalk-w3-claude.patch (git-ignored): .claude/settings.json (the allow line Bash(scripts/router-app.sh inbox wait)) and .claude/skills/keel-router/SKILL.md (equal to skills/keel-router/SKILL.md); this session's sandbox refuses writes there"
+  tests-added:
+    unit: "app/test/unit/inbox.test.ts (name grammar, the write and its modes, refusals, marks, trim, the armed rule); live-items.test.ts (replyEntryAt; messageText's inbox states); router-host.test.ts (the Items line armed and not, deliveryText's sent-to-inbox, read, refused and not-armed words); test-window/unit/hooks.test.tsx (deliveryOf keeps the inbox file)"
+    integration: "tests/suite/router_app_inbox.rs (18: the lines in order, read/, .listening, TIMEOUT, two waits, the folder made 0700, each refusal); tests/suite/router/guard.rs (only inbox wait; no Write, Edit or Bash write there; the settings line); file_guard.rs (a worker refused there); rule_text.rs (the keel-router section, W2 point (c), router.md); app/test/integration/inbox-run.serial.ts (4: Sent then Read for an answer and a message through the real watch, not armed three ways, Refused end to end, the drift corpus of 25 cases); bridge.test.ts (router.inbox in the wire lock); router-run.serial.ts (the not-armed words); test-window/integration/items.test.tsx and fake.test.ts (Read, Refused, not armed, the armed line, a message's Read and Not read)"
+    e2e: "app/e2e/apptalk.e2e.spec.ts, written, not run: the owner's (cd app && pnpm e2e apptalk.e2e.spec.ts)"
+  runs:
+    - "cargo test (worktree, rule files staged, no patch): 640 passed, 10 failed; the 10 are the copy-equality and settings checks the patch supplies (init x4, guard settings x2, resume x1, rule_text x3)"
+    - "cargo test on a temp copy with the patch applied: 648 passed, 2 failed (init self-hosting: the clone is built from this worktree's index, which holds no patch until the owner stages it)"
+    - "node --test app/test/**/*.test.ts: 646 passed; app/test/integration/*.serial.ts: 26 passed"
+    - "pnpm --dir app typecheck, lint, test:window (273 passed): green"
+    - "keel verify-doc on the contract page, use cases, DEC page and this pair: green"
+  docs: [docs/use-cases/app.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml, docs/decisions/app.html, docs/decisions/decisions-index.yaml, docs/app-contract.html (staged)]
+distillation: >-
+  In the WU: UC-ROUTE-12 new and UC-APP-7, UC-APP-8 and UC-APP-9 amended (docs/use-cases/), DEC-90 (docs/decisions/app.html
+  and its index); docs/app-contract.html's inbox section and keel-router's "The owner's inbox, outside the app"
+  (staged for the owner's commit). The epic close carries docs/local-app.html and closing backlog rows A20 and A28.
+follow-ups:
+  - "The owner applies .router/e-apptalk-w3-claude.patch, stages it, runs keel check and commits the rule files with keel mr commit (details.owner-commands); then the WU's notes are written again on the new tip, preflight, and the review: E-APPTALK.W3."
+  - "Run the epic's e2e, app/e2e/apptalk.e2e.spec.ts, and the live check on the packaged app with his own router in a terminal, its watch armed, one answer and one message each way: the owner, at the epic's end."
+  - "That a real interactive router arms the watch and re-arms after each wake, and that the background command's end wakes it: only the live check shows it (no gate reviews it): the owner, at the epic's end."
+  - "W1's follow-up, the owner's probe record of claude in a new folder, has still not come: the epic close."
+  - "docs/local-app.html's built list gains the outside router's delivery, and backlog rows A20 and A28 close: the E-APPTALK epic close (distillation plan)."
+details:
+  plan: "docs/work/2026-12-02-e-apptalk-w3-plan.yaml, approved by the owner at bfc395b8 with its recommended answers to open points 1-4 (2026-12-02, via keel-b9)"
+  owner-commands: "cd /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPTALK-w3-inbox && git apply .router/e-apptalk-w3-claude.patch && git add .claude/settings.json .claude/skills/keel-router/SKILL.md && keel check && keel mr commit -m \"docs(E-APPTALK.W3): the owner's inbox - inbox wait and its check, the guard's one shape, keel-router's outside watch, the contract page, W2's points b and c\" --as vuluu"
+  residual-risk: "Any program running as the owner outside a sandbox can write the inbox, as it can reach the app's socket (DEC-90). A file swapped for a FIFO between the check and the open can stall one wait (the item put pattern's same window). A file of another owner is refused by the owner predicate every step and file share; a test proves it on a folder (HOME at /usr), as a non-root test cannot make another owner's file."
+  e2e-command: "cd app && pnpm e2e apptalk.e2e.spec.ts (the owner's, in his own box)"
+  no-independent-review: "Nothing here has had an independent review yet: the code review runs after the owner's rule commit, on the final tip (keel preflight, then keel-code-review)."

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0f9a039f34851f0dfb33a4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPTALK.W3 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPTALK.W3 result · Reach a router outside the app</h1>
+      <p>The third and last part of "Talk to the router from the app".</p>
+      <div class="meta">T3 · WU result · 2026-12-02 · Keel · its data file, 2026-12-02-e-apptalk-w3-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Your answers and messages now reach a router running in your terminal, through its inbox, while its watch is on. Each shows Sent, then Read, or Not read with why. With no watch on, you get the line to type and Copy, as before. The router's script, guard and instructions and the contract page are staged for your commit. Two files under <code>.claude/</code> come as a patch for you to apply: this session cannot write there.</p>
+
+<h2 id="checks">How you'll know it worked</h2>
+<table data-c="checks">
+  <thead><tr><th>Check</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>The real watch prints the app's answer and message exactly; both show Read.</td><td>Met, by tests on the real script.</td></tr>
+    <tr><td>Each refusal has its own test; none prints the line.</td><td>Met. "Not yours" is proven on a folder: a test cannot make a file of another owner.</td></tr>
+    <tr><td>The router's and a worker's guards refuse a write there.</td><td>Met.</td></tr>
+    <tr><td>With no watch on, you get the line and Copy.</td><td>Met.</td></tr>
+    <tr><td>Your live check: one answer and one message to your terminal router.</td><td>Not yet: yours, at the epic's end.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, run for real</h2>
+<p>Run by the integration test with the app's real router code and the real script, a fake router in the checkout:</p>
+<ol data-c="example">
+  <li>The watch starts. The app's status says its watch is on.</li>
+  <li>You answer "go on with W3: the inbox". The app writes one file into the inbox.</li>
+  <li>The watch prints <code>Owner (app): probe-1 answer: go on with W3: the inbox</code> and moves the file aside. The answer reads Read.</li>
+  <li>The router re-arms. Your message goes the same way and reads Read.</li>
+  <li>An answer whose question came down first is refused there. It shows Not read, with why.</li>
+</ol>
+
+<h2 id="differences">Differences from the plan</h2>
+<ul data-c="differences">
+  <li>The Items line also says when the watch is on, not only when it is off.</li>
+  <li>Tests that need the staged script sit in new files, staged with it, so nothing committed depends on rules you have not committed.</li>
+  <li>The end-to-end test is staged too: it drives the staged script.</li>
+  <li>The router also wakes on a refusal, so it can tell you.</li>
+  <li>My own hand run of the watch was refused by this session's safety check. The tests cover the same run.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>You: apply the patch, stage it, run the check, and commit the rule files. The commands are in the data file.</li>
+  <li>Then this part: notes again on the new tip, and the review.</li>
+  <li>You, at the epic's end: the end-to-end test and the live check.</li>
+  <li>The epic close: the design page and closing the backlog rows.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
