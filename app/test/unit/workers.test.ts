@@ -56,6 +56,11 @@ test('a row carries the work unit or epic from its branch, its short tip, dirty 
 
 test('a long task or report is cut, never refused; a text with a control character is left out; a report needs a time and text', () => {
   assert.equal(Array.from(one({ task: 'x'.repeat(200) }).task as string).length, 120);
+  // Code points, not units: 120 emoji (240 units) stay whole; 121 are cut to 119 and the ellipsis, no half pair left.
+  assert.equal(one({ task: '😀'.repeat(120) }).task, '😀'.repeat(120));
+  assert.equal(one({ task: '😀'.repeat(121) }).task, `${'😀'.repeat(119)}…`);
+  assert.equal(one({ task: 'x'.repeat(120) }).task, 'x'.repeat(120));
+  assert.equal(one({ task: `${'x'.repeat(119)}😀😀` }).task, `${'x'.repeat(119)}…`);
   assert.equal(one({ task: 'a\u001bb' }).task, null);
   assert.equal(Array.from(reportOf({ at: ago(1), text: 'y'.repeat(600) })?.text as string).length, 300);
   assert.equal(reportOf({ at: 'yesterday', text: 'x' }), null);
@@ -94,6 +99,23 @@ test('the Workers view: rows and the router\'s heartbeat whether heard or not, w
 
 test('context and quiet time in words', () => {
   assert.deepEqual([contextText(900), contextText(184_321), contextText(1_200_000), contextText(2_000_000)], ['900 tokens', '184k tokens', '1.2M tokens', '2M tokens']);
+  // The review's important (round 1, workers.ts:180): a size that rounds to 1000k reads as 1M, never "1000k tokens".
+  const edges: Array<[number, string]> = [
+    [0, '0 tokens'],
+    [999, '999 tokens'],
+    [1000, '1k tokens'],
+    [1499, '1k tokens'],
+    [1500, '2k tokens'],
+    [999_499, '999k tokens'],
+    [999_500, '1M tokens'],
+    [999_950, '1M tokens'],
+    [999_999, '1M tokens'],
+    [1_000_000, '1M tokens'],
+    [1_049_999, '1M tokens'],
+    [1_050_000, '1.1M tokens'],
+  ];
+  for (const [n, words] of edges) assert.equal(contextText(n), words, String(n));
+  for (let n = 0; n <= 2_000_000; n += 499) assert.doesNotMatch(contextText(n), /^1000k/, String(n));
   assert.deepEqual([quietText(null), quietText(0), quietText(7), quietText(125)], ['', 'active now', 'quiet 7m', 'quiet 2h 5m']);
 });
 

@@ -34,7 +34,13 @@ evidence:
     - "app/e2e/appwork.e2e.spec.ts and app/e2e/appwork-world.ts: the epic walk, not run (the owner's command); its world was built and the real facts hook run once by hand: both workers reached the store."
   checks: "keel check green (lint, rust, app); pnpm --dir app typecheck, lint and test:window green; keel verify-doc green."
   docs: "docs/local-app.html (Workers section, screen 5's row) and docs/app-contract.html (Workers and Attach) staged for the owner's rule commit; docs/decisions/app.html DEC-95, decisions-index.yaml; docs/use-cases/app.yaml UC-APP-11 new, UC-APP-8 amended; use-cases-index.yaml."
-  commits: "the plan d3b3998f; the build and this report on wu/E-APPWORK/w2-workers-screen; the owner's rule commit next."
+  commits: "the plan d3b3998f; the build and this report e0c7a002; the owner's rule commit eb76485f; the review fix next."
+  review_fix: >-
+    Round 1 of 1 on eb76485f: FAIL, 1 important, no blockers. Fixed: contextText (app/src/shared/workers.ts) picks its
+    unit after rounding, so 999,500 to 999,999 tokens read "1M tokens", not "1000k tokens"; its test
+    (app/test/unit/workers.test.ts, the edges 0 to 1,050,000 and a sweep to 2,000,000) failed before the fix. The
+    waived nit taken: line() counts code points on a bounded head only, with emoji edge cases tested. The refuted
+    points left as they are.
 distillation: "DEC-95 (docs/decisions/app.html), UC-APP-11 and UC-APP-8 (docs/use-cases/app.yaml), and the two rule pages carry the truth; nothing else citable."
 follow-ups:
   - "The owner runs the epic e2e (cd app && pnpm e2e -- appwork.e2e.spec.ts) at E-APPWORK's close, after W1 lands: E-APPWORK's close."

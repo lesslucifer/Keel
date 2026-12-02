@@ -93,8 +93,11 @@ function line(v: unknown, cap: number): string | null {
   if (typeof v !== 'string' || CONTROL.test(v)) return null;
   const t = v.trim();
   if (t === '') return null;
-  const cps = Array.from(t);
-  return cps.length <= cap ? t : `${cps.slice(0, cap - 1).join('')}…`;
+  // Code points, counted on a bounded head only (review round 1's nit, workers.ts:96): cap code points are at most 2*cap units.
+  if (t.length <= cap) return t;
+  const head = Array.from(t.slice(0, cap * 2));
+  if (t.length <= cap * 2 && head.length <= cap) return t;
+  return `${head.slice(0, cap - 1).join('')}…`;
 }
 
 const iso = (v: unknown): string | null => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
@@ -174,11 +177,15 @@ export function workersView(router: RouterView, now: Date): WorkersView {
   return { run: router.run !== null, rows: router.run === null ? [] : workerRows(router.values, now), beat: router.run === null ? null : routerBeat(router.values), heard: router.heard, lastAt: router.lastAt };
 }
 
-/** A context size in words: 184k tokens, 1.2M tokens, 900 tokens. */
+/**
+ * A context size in words: 184k tokens, 1.2M tokens, 900 tokens. The unit is chosen after rounding (review round 1,
+ * workers.ts:180): a size that rounds to 1000k (999,500 and up) reads as 1M, never "1000k tokens".
+ */
 export function contextText(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M tokens`;
-  if (n >= 1000) return `${Math.round(n / 1000)}k tokens`;
-  return `${n} tokens`;
+  if (n < 1000) return `${n} tokens`;
+  const k = Math.round(n / 1000);
+  if (k < 1000) return `${k}k tokens`;
+  return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M tokens`;
 }
 
 /** How long a worker has been quiet, in words: 'active now', 'quiet 7m', 'quiet 2h 5m'; '' when unknown. */
