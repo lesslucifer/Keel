@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1045929f34851f0dfb36ef">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPRUN.W2 run rule checklist</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPRUN.W2 · What the app may run for the router: your checklist</h1>
+      <p>One idea per row. You confirm, change or drop each; only confirmed rows are built.</p>
+      <div class="meta">Ready for your answers · 2026-12-03 · Keel</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Today you run each check, test or merge line yourself, then press Done or Failed. That costs three presses per run. A shorter path must not hand the router, which is fenced in, a shell it can type into unread.</p>
+
+<h2 id="answer">How you answer</h2>
+<p data-c="answer">Select a row's text and comment: confirm, change (say how) or drop. Presses are per run, today → after.</p>
+
+<h2 id="rows">The checklist</h2>
+<table data-c="rows">
+  <thead><tr><th>#</th><th>Idea</th><th>Presses</th><th>What it opens</th><th>I advise</th><th>You</th></tr></thead>
+  <tbody>
+    <tr><th colspan="6">What the router may ask for</th></tr>
+    <tr><td>1</td><td>Yours alone: decisions, reading, sign-off, waivers, rule commits, merges and pushes left to you, any line the router writes.</td><td>same</td><td>—</td><td>Confirm</td><td></td></tr>
+    <tr><td>2</td><td>Keel's checks as a button: a branch and its commit, never a line; refused if the commit moved.</td><td>3 → 1</td><td>Branch tests run as you, unsandboxed, as today.</td><td>Confirm</td><td></td></tr>
+    <tr><td>3</td><td>A committed list of commands on main; a button names an entry.</td><td>3 → 1</td><td>Only what you committed.</td><td>Confirm</td><td></td></tr>
+    <tr><td>4</td><td>First entries: the app's e2e and its package install.</td><td>3 → 1; install 2</td><td>Install reaches the network and runs package scripts.</td><td>Confirm; install keeps a dialog</td><td></td></tr>
+    <tr><td>5</td><td>The list read from main only; no arguments.</td><td>—</td><td>— (as GitHub's manual runs)</td><td>Confirm</td><td></td></tr>
+    <tr><td>6</td><td>Any other line: one Run in the item; a risky one gets a dialog, Cancel focused.</td><td>3 → 1 or 2</td><td>The boundary: the router's text runs as you. Your reading is the check.</td><td>Confirm, with 7 and 8</td><td></td></tr>
+    <tr><td>7</td><td><strong>New:</strong> every such line needs review; the router cannot mark its own line safe.</td><td>rare +1</td><td>Closes self-approval. Past: 1 of 15 marked safe.</td><td>Confirm</td><td></td></tr>
+    <tr><td>8</td><td>No router-written scripts; a repeated command becomes an entry. Running a file from the router's folder is refused.</td><td>—</td><td>Closes a gap: the router writes there.</td><td>Confirm</td><td></td></tr>
+    <tr><th colspan="6">How the end comes back</th></tr>
+    <tr><td>9</td><td>Output kept: 5 MB each, newest 100 runs.</td><td>—</td><td>The router reads it as data.</td><td>Confirm</td><td></td></tr>
+    <tr><td>10</td><td>The end line: how it ended, exit code, time, file, last 10 lines as data; queued.</td><td>1 → 0</td><td>Branch text, never your word.</td><td>Confirm</td><td></td></tr>
+    <tr><td>11</td><td>App quits mid-run: stopped. Crashes: lost, sent at next start.</td><td>—</td><td>—</td><td>Confirm</td><td></td></tr>
+    <tr><td>12</td><td>No Done or Failed, for any kind.</td><td>1 → 0</td><td>—</td><td>Confirm</td><td></td></tr>
+    <tr><td>13</td><td>Every run sends its end: sign-off, rule commit, merge, push too.</td><td>—</td><td>—</td><td>Confirm</td><td></td></tr>
+    <tr><td>14</td><td>Today's stopgap: each line ends by running <code>keel-end</code>.</td><td>1 → 0</td><td>The router may rewrite it. It sends “Done” as your word.</td><td>Replace now with your own copy; drop after W3</td><td></td></tr>
+    <tr><th colspan="6">Other ideas</th></tr>
+    <tr><td>15</td><td>Run checks in a sandbox, like workers.</td><td>—</td><td>Would keep branch code from your keys.</td><td>Backlog: the e2e's browser makes it costly</td><td></td></tr>
+    <tr><td>16</td><td>Trust a branch once, as VS Code trusts a folder.</td><td>+1</td><td>Little: you don't read branch code before a check.</td><td>Drop</td><td></td></tr>
+    <tr><td>17</td><td>Check with no press after each report, as CI does.</td><td>1 → 0</td><td>Branch code runs unwatched.</td><td>Drop</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2 id="checked">What I checked</h2>
+<p data-c="checked">Your past items, outputs and reports; the router's fence; the app's rules; Claude Code, VS Code, GitHub Actions. Not checked: the new store (not on main), just and make. Details: the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
