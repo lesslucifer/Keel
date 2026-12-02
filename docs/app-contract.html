@@ -26,8 +26,8 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>The router and the app: the contract</h1>
-      <p>Everything the router tells the app, and the one checked way it gets there: the update log's lines and state, and the router's items. Each element, its limits, who writes it and what the app does with it, with examples drawn as the app will draw them.</p>
-      <div class="meta">T1 · E-APPLIVE.W1 · Keel · the script <code>scripts/router-app.sh</code> is the truth; a test runs every example below through it</div>
+      <p>Everything the router tells the app, and the one checked way it gets there: the store (SQLite) with its change lines and state, and the router's items. Each element, its limits, who writes it and what the app does with it, with examples drawn as the app will draw them.</p>
+      <div class="meta">T1 · E-APPLIVE.W1, E-APPHIST.W1 · Keel · the script <code>scripts/router-app.sh</code> is the truth; a test runs every example below through it</div>
     </div>
   </header>
   <main>
@@ -36,75 +36,112 @@
 <div class="diagram" data-c="path-diagram">
 <pre class="mermaid">
 flowchart LR
-  R["Router"] -->|"Write"| D["Draft: .router/app/items/&lt;id&gt;.json"]
-  R -->|"item put &lt;id&gt;"| S["router-app.sh: checks item/v1"]
+  R["Router"] -->|"Write"| D["Draft: .router/app/items/&lt;code&gt;.json"]
+  R -->|"item put &lt;code&gt;"| S["router-app.sh: checks item/v2"]
   D --> S
-  S -->|"checked copy"| ST["state.json: values, alerts, items, sync"]
-  S -->|"one numbered line"| L["log.jsonl"]
-  ST -->|"read once at open or reconnect"| A["The app"]
-  L -->|"followed line by line"| A
+  S -->|"one transaction per change"| ST["store.db: changes, items, history, changelog, router state"]
+  ST -->|"read-only: the router state and the items, then each change by its number"| A["The app"]
+  ST -->|"show items"| R
   A -->|"a press: its result lands in git"| G["git"]
   G -->|"read at its next step"| R
 </pre>
 <div class="caption">The router only writes; the app only reads. The draft is the router's: the app never reads it. A press runs only on the owner's click, never on an item's say.</div>
 </div>
 <ul data-c="path-rules">
-  <li><b>One writer.</b> Only <code>scripts/router-app.sh</code> writes <code>state.json</code> and <code>log.jsonl</code>, under one lock; the state first, then the line, each by a rename or one append.</li>
-  <li><b>Where.</b> <code>&lt;main checkout&gt;/.router/app/</code>, untracked (<code>.router/</code> is in <code>.gitignore</code>), files 0600 in a 0700 folder. JSON, not a database: under 1 MB at the limits, replaced whole, read with no library.</li>
-  <li><b>The app opens or reconnects:</b> it reads <code>state.json</code> once, then follows <code>log.jsonl</code>. Nobody replays anything.</li>
-  <li><b>The router restarts:</b> <code>start</code> begins a new run, wipes the values and alerts, keeps the items and marks the store as catching up. The router reviews each item against git, re-puts or takes it down, then runs <code>sync end</code>.</li>
+  <li><b>One writer.</b> Only <code>scripts/router-app.sh</code> writes <code>store.db</code>, under one lock, one SQLite transaction per change: a change lands whole or not at all. No JSON copy is kept: <code>state.json</code> and <code>log.jsonl</code> are never written or read, and an old one is left as it is (nothing is imported). No row is ever deleted.</li>
+  <li><b>Where.</b> <code>&lt;main checkout&gt;/.router/app/store.db</code>, untracked (<code>.router/</code> is in <code>.gitignore</code>), file 0600 in a 0700 folder; SQLite's rollback journal, no WAL, so a read-only reader writes nothing. The script needs <code>sqlite3</code> on the PATH: without it, it exits 1, <i>router-app: sqlite3 is not on PATH</i>, and writes nothing. It refuses a link at <code>.router</code>, <code>.router/app</code> or <code>store.db</code> and its journal.</li>
+  <li><b>Who reads it.</b> Everyone else reads it read-only, never writes: the app (<code>node:sqlite</code>, opened read-only), the inbox wait, the watchdog (the worker lines), and the router through <code>show items</code>. The router's guard refuses <code>sqlite3</code> and any Write of <code>store.db</code>; a worker's file guard refuses it too.</li>
+  <li><b>The app opens or reconnects:</b> it reads the router state and the items on Items once, then follows the <code>changes</code> table by its number. Nobody replays anything.</li>
+  <li><b>The router restarts:</b> <code>start</code> adds a run, replaces the values and alerts, ends every worker tie, keeps every row (the items, their history and the change lines) and marks the store as catching up. The router reads <code>show items</code>, reviews each item against git, re-puts or takes it down, then runs <code>sync end</code>.</li>
 </ul>
 
 <h2 id="router-words">What the router may run</h2>
-<p>The router guard admits these words of <code>scripts/router-app.sh</code> and nothing else; its Write tool reaches only <code>&lt;checkout&gt;/.router/app/items/&lt;id&gt;.json</code> (with briefs and the owner body, as before). <code>set</code> and <code>alert</code> carry free JSON: only fixed programs run them, the watchdog and the sender.</p>
+<p>The router guard admits these words of <code>scripts/router-app.sh</code> and nothing else; its Write tool reaches only <code>&lt;checkout&gt;/.router/app/items/&lt;code&gt;.json</code> and <code>&lt;checkout&gt;/.router/app/notes/&lt;code&gt;.json</code> (with briefs and the owner body, as before). <code>set</code>, <code>alert</code> and <code>note</code> carry free JSON or free text: only fixed programs run them, the watchdog and the sender.</p>
 <p data-c="where-router-runs">The router runs in the main checkout, so <code>&lt;checkout&gt;</code> above is the main checkout and the drafts it writes are the ones the script reads; the script finds the main checkout from git wherever it is run. The project's allow lines for these words apply to every session; a worker still cannot publish, as its sandbox does not let it write the main checkout's <code>.router/app/</code>.</p>
 <table data-c="verbs">
-  <thead><tr><th>Words</th><th>Run by</th><th>Line it writes</th><th>What it changes in the state</th></tr></thead>
+  <thead><tr><th>Words</th><th>Run by</th><th>Line it writes</th><th>What it changes in the store</th></tr></thead>
   <tbody>
-    <tr><td><code>start &lt;router-name&gt;</code></td><td>router</td><td><code>op: start</code>, the log begins again</td><td>a new run; values and alerts emptied; items kept, each at line 1; <code>sync</code> set</td></tr>
+    <tr><td><code>start &lt;router-name&gt;</code></td><td>router</td><td><code>op: start</code>, a new run</td><td>a <code>runs</code> row; the router state's values and alerts emptied; every open worker tie ended (the router ties each live worker again as it reviews the items); <code>sync_since</code> set; every item, history row and change line kept</td></tr>
     <tr><td><code>stage &lt;wu&gt; &lt;stage&gt; [&lt;tip&gt;]</code></td><td>router</td><td><code>op: set</code>, key <code>wu/&lt;wu&gt;/stage</code></td><td>that value</td></tr>
-    <tr><td><code>del question/&lt;id&gt;</code>, <code>del wu/&lt;wu&gt;/stage</code></td><td>router</td><td><code>op: del</code></td><td>that key removed</td></tr>
+    <tr><td><code>del question/&lt;id&gt;</code>, <code>del wu/&lt;wu&gt;/stage</code></td><td>router</td><td><code>op: del</code></td><td>that key removed (and, for <code>del worker/&lt;name&gt;</code>, that worker's open tie ended)</td></tr>
     <tr><td><code>set &lt;key&gt; &lt;json&gt;</code></td><td>watchdog, sender</td><td><code>op: set</code></td><td>one value, at most 512 bytes</td></tr>
     <tr><td><code>alert &lt;json&gt;</code></td><td>sender</td><td><code>op: alert</code></td><td>the alert kept, the last 20</td></tr>
-    <tr><td><code>item put &lt;id&gt;</code></td><td>router</td><td><code>op: item</code>, <code>id</code></td><td>the checked item as <code>items[id] = {n, at, item}</code></td></tr>
-    <tr><td><code>item del &lt;id&gt;</code></td><td>router</td><td><code>op: item-del</code>, <code>id</code></td><td>the item removed; refused while another names it as parent</td></tr>
-    <tr><td><code>sync begin</code>, <code>sync end</code></td><td>router</td><td><code>op: sync</code>, <code>value</code></td><td><code>sync: {since}</code> set, or removed</td></tr>
+    <tr><td><code>item put &lt;code&gt;</code></td><td>router</td><td><code>op: item</code>, <code>id</code></td><td>the checked item as its <code>items</code> row (inserted, or updated in place; its path and its descendants' paths worked out), its badges, one <code>item_changelog</code> row when a field changed, and its alert, if any, as one <code>item_history</code> row</td></tr>
+    <tr><td><code>item del &lt;code&gt;</code></td><td>router</td><td><code>op: item-del</code>, <code>id</code></td><td><code>removed_at</code> set and a changelog row; the row and its history stay; refused while another item on Items names it as parent</td></tr>
+    <tr><td><code>item note &lt;code&gt;</code></td><td>router</td><td><code>op: item-note</code>, <code>id</code>, <code>value</code> <code>{by: router}</code></td><td>one history row of kind <code>note</code>, by <code>router</code>, from the draft <code>.router/app/notes/&lt;code&gt;.json</code> (<a href="#notes">below</a>)</td></tr>
+    <tr><td><code>note &lt;code&gt; &lt;by&gt; &lt;text&gt;</code></td><td>watchdog</td><td><code>op: note</code>, <code>id</code>, <code>value</code> <code>{by}</code></td><td>one history row of kind <code>note</code>, by <code>watchdog</code> or <code>worker:&lt;name&gt;</code>; each character the item's string rule refuses is written as <code>?</code>, so a note made from a branch name or a commit subject is never refused for its text</td></tr>
+    <tr><td><code>item worker &lt;code&gt; &lt;worker-name&gt;</code></td><td>router</td><td><code>op: item-worker</code>, <code>id</code>, <code>value</code> (the worker)</td><td>an <code>item_workers</code> row tying the worker to the item, and that worker's earlier tie ended</td></tr>
+    <tr><td><code>show items</code></td><td>router</td><td>none</td><td>nothing: it prints one compact JSON line per item on Items, its item/v2 body with <code>id</code>, <code>created_at</code> and <code>updated_at</code>, in creation order; no store or no run, nothing printed; it takes no lock and creates no file</td></tr>
+    <tr><td><code>sync begin</code>, <code>sync end</code></td><td>router</td><td><code>op: sync</code>, <code>value</code></td><td><code>sync_since</code> set, or emptied</td></tr>
     <tr><td><code>inbox wait</code></td><td>a router outside the app</td><td>none</td><td>nothing: it prints the owner's lines from his inbox (<a href="#inbox">below</a>, E-APPTALK.W3)</td></tr>
   </tbody>
 </table>
-<p>A refused call writes nothing and exits 2, with one line saying why. Keys the log takes: <code>router</code>, <code>facts</code>, <code>wu/&lt;id&gt;/stage</code>, <code>wu/&lt;id&gt;/conflict</code>, <code>epic/&lt;id&gt;/paused</code>, <code>question/&lt;id&gt;</code>, <code>worker/&lt;name&gt;</code>, <code>worker/&lt;name&gt;/report</code>.</p>
+<p>A refused call writes nothing and exits 2, with one line saying why (a store of another schema, or one <code>sqlite3</code> cannot open, exits 1 and is left as it was). A write cut off midway leaves <code>store.db-journal</code>: the next change rolls it back (the writer opens the store read-write under its lock), and until then <code>show items</code> exits 1 saying so. Keys the store takes: <code>router</code>, <code>facts</code>, <code>wu/&lt;id&gt;/stage</code>, <code>wu/&lt;id&gt;/conflict</code>, <code>epic/&lt;id&gt;/paused</code>, <code>question/&lt;id&gt;</code>, <code>worker/&lt;name&gt;</code>, <code>worker/&lt;name&gt;/report</code>.</p>
+<p data-c="notes" id="notes">A note draft, <code>.router/app/notes/&lt;code&gt;.json</code>, at most 2,048 bytes: <code>{"schema": "note/v1", "text": "..."}</code>, the text 1-400 characters by the item's string rule. A note on a code not in the store is refused. The router writes one at each step of an item; the watchdog writes one for each worker tied to an item whose state or last commit changed (<code>&lt;name&gt;: &lt;state&gt; · &lt;branch&gt; · &lt;last commit subject&gt;</code>, by <code>worker:&lt;name&gt;</code>), because a worker never writes the store.</p>
 
-<h2 id="shapes">The line and the state</h2>
+<h2 id="shapes">The change and the state</h2>
+<p data-c="store-schema">The tables of <code>store.db</code> (schema 1, held in <code>meta</code>). A reader checks <code>meta</code> first: any other schema is a problem line, and nothing is read.</p>
 <table data-c="line-state">
-  <thead><tr><th>File</th><th>Shape</th><th>Limits</th><th>The app</th></tr></thead>
+  <thead><tr><th>Table</th><th>Holds</th><th>Limits</th><th>The app</th></tr></thead>
   <tbody>
-    <tr><td><code>log.jsonl</code></td><td><code>{run, n, at, op}</code>, then <code>key</code> (set, del), <code>id</code> (item, item-del), then <code>value</code> (set, alert, sync)</td><td>one line per change, at most 1,024 bytes; past 2,000 lines it starts again from the state</td><td>applies the next number; a new run or a gap reads the state once; an op it does not know moves the number and changes nothing</td></tr>
-    <tr><td><code>state.json</code></td><td><code>{run, n, at, values, alerts, items, sync?}</code></td><td>items at most 100; <code>sync</code> only while catching up</td><td>read once at open, at a new run and at a gap</td></tr>
+    <tr><td><code>meta</code></td><td><code>key, value</code>: <code>schema</code> = <code>1</code></td><td>one row</td><td>refuses another schema</td></tr>
+    <tr><td><code>runs</code></td><td><code>run, router, started</code>: one router session each</td><td>never deleted</td><td>a row for a new run</td></tr>
+    <tr><td><code>changes</code></td><td><code>seq, run, n, at, op, code, key, line</code>: every change, in order; <code>line</code> is the change's JSON line, <code>{run, n, at, op}</code>, then <code>key</code> (set, del) or <code>id</code>, the item's code (item, item-del, item-note, note, item-worker), then <code>value</code> (set, alert, sync; <code>{by}</code> for item-note and note; the worker for item-worker)</td><td>at most 1,024 bytes a line; none is ever dropped</td><td>reads the rows past its last <code>seq</code>, at most 2,000 at a time; applies the next <code>n</code>; a new run or a jump in <code>n</code> reads the router state once; an op it does not know moves <code>n</code> and changes nothing; an item op reads the items table</td></tr>
+    <tr><td><code>router_state</code></td><td>one row: <code>seq, run, n, values, alerts, sync_since</code> (the router's values, the alerts, and the catch-up mark)</td><td>values as <code>set</code> limits; the last 20 alerts</td><td>read at open, at a new run and at a gap</td></tr>
+    <tr><td><code>items</code></td><td>the item as it stands: <code>id, code</code> (unique for good), <code>type, parent_id, path, name, description, status, needs_user, links, actions, deps, created_at, updated_at, removed_at</code>, and the <code>seq</code> of the change that made and last changed it</td><td>items on Items (<code>removed_at</code> empty) at most 100</td><td>reads them, checks each as item/v2 again, draws them</td></tr>
+    <tr><td><code>item_badges</code></td><td><code>item_id, text, tone, pos</code>: the item's current badges</td><td>at most 8, texts distinct</td><td>draws them</td></tr>
+    <tr><td><code>item_history</code></td><td><code>item_id, seq, at, kind, by, text</code>: what is being done on the item (<code>note</code>) and its past alerts (<code>alert</code>); <code>by</code> is <code>router</code>, <code>watchdog</code> or <code>worker:&lt;name&gt;</code></td><td>a note 1-400 characters; never deleted</td><td>raises a desk notice for an alert row past its last <code>seq</code>, once; the History screen is E-APPHIST.W2's</td></tr>
+    <tr><td><code>item_changelog</code></td><td><code>item_id, seq, at, changes</code>: one row per change, <code>changes</code> a JSON object <code>{field: [old, new], ...}</code> of exactly the fields that changed</td><td>none written when nothing changed</td><td>not read in W1</td></tr>
+    <tr><td><code>item_workers</code></td><td><code>item_id, worker, from_seq, to_seq</code>: which worker works on which item; <code>to_seq</code> set once, when the tie ends</td><td>one open tie a worker; <code>start</code> ends every open tie</td><td>not read</td></tr>
   </tbody>
 </table>
+<p>No row is ever deleted: an <code>items</code> row and the router state are updated in place, a tie's end is set once, and every past value of an item is in its changelog. The owner's comments on an item live in the app's own file (E-APPHIST.W2), never here.</p>
 
-<h2 id="item">An item: item/v1</h2>
-<p>The router lays out an item; the app draws it and adds nothing of its own. Every key below is checked by <code>item put</code>; any other key, anywhere, is refused. A string is counted in characters, and none may hold a control character, any format character (Unicode category Cf: zero-width, bidi, soft hyphen, tag characters, byte-order mark), a replacement character, or a blank filler or variation selector that draws as nothing. What the owner reads is what runs.</p>
+<h2 id="item">An item: item/v2</h2>
+<p>The router lays out an item; the app draws it and adds nothing of its own. One item lasts as long as its work: an epic, each part of it and each step of it is one item, put again with its next status, never one item per stage. Every key below is checked by <code>item put</code>; any other key, anywhere, is refused, and so is an <code>item/v1</code> draft, naming <code>item/v2</code>. A string is counted in characters, and none may hold a control character, any format character (Unicode category Cf: zero-width, bidi, soft hyphen, tag characters, byte-order mark), a replacement character, or a blank filler or variation selector that draws as nothing. What the owner reads is what runs.</p>
 <table data-c="fields">
   <thead><tr><th>Field</th><th>Holds</th><th>Limits</th><th>The app</th></tr></thead>
   <tbody>
-    <tr data-field="schema"><td><code>schema</code></td><td>the format</td><td>exactly <code>"item/v1"</code></td><td>reads only this format; every item is checked again before it draws, and one that fails is one red line, <i>An item could not be read: &lt;id&gt;: &lt;why&gt;</i>, its children still under it</td></tr>
-    <tr data-field="id"><td><code>id</code></td><td>the item's name</td><td><code>[a-z0-9][a-z0-9-]{0,40}</code>, the draft's file name; never <code>message</code>, kept for the owner's messages (E-APPTALK.W2)</td><td>keys the item; an item <code>reply-&lt;message id&gt;</code> is the router's reply to that message, drawn under it</td></tr>
-    <tr data-field="parent"><td><code>parent</code></td><td>optional: the item it sits under</td><td>an item already published; never itself or a cycle; at most three levels</td><td>draws it indented under its parent; each top item is a card</td></tr>
-    <tr data-field="title"><td><code>title</code></td><td>the headline</td><td>1-120 characters</td><td>the first line, medium weight</td></tr>
-    <tr data-field="status"><td><code>status</code></td><td><code>{word, tone}</code></td><td>word 1-24 characters; tone from the list below</td><td>a pill in its tone, after the title</td></tr>
-    <tr data-field="badges"><td><code>badges</code></td><td>a list of <code>{text, tone}</code></td><td>0-6; text 1-24</td><td>small pills in their tones, on the second line</td></tr>
-    <tr data-field="tags"><td><code>tags</code></td><td>a list of words</td><td>0-8 distinct, <code>[a-z0-9][a-z0-9-]{0,23}</code></td><td>quiet grey words at the end of the second line (no filter yet)</td></tr>
-    <tr data-field="text"><td><code>text</code></td><td>lines of plain text</td><td>0-20 lines of 1-400</td><td>plain text, one line each, under the title</td></tr>
+    <tr data-field="schema"><td><code>schema</code></td><td>the format</td><td>exactly <code>"item/v2"</code></td><td>reads only this format; every item is checked again before it draws, and one that fails is one red line, <i>An item could not be read: &lt;code&gt;: &lt;why&gt;</i>, its children still under it</td></tr>
+    <tr data-field="code"><td><code>code</code></td><td>the item's name, unique for good: never reused for other work</td><td><code>[a-z0-9][a-z0-9-]{0,40}</code>, the draft's file name; never <code>message</code>, kept for the owner's messages (E-APPTALK.W2)</td><td>keys the item; an item <code>reply-&lt;message id&gt;</code> is the router's reply to that message, drawn under it</td></tr>
+    <tr data-field="type"><td><code>type</code></td><td><code>epic</code> (an epic as a whole), <code>wu</code> (one part, through all its stages), <code>step</code> (an epic's work that is no part's: <code>&lt;epic&gt;-plan</code>, <code>&lt;epic&gt;-close</code>), <code>notice</code> (about no epic: ready, a reply, a free question)</td><td>one of the four; an <code>epic</code> has no parent; a <code>wu</code> or <code>step</code>'s parent is an epic item on Items</td><td>not drawn; the checks and History use it</td></tr>
+    <tr data-field="parent"><td><code>parent</code></td><td>optional: the code of the item it sits under</td><td>an item on Items; never itself or a cycle; at most three levels</td><td>draws it indented under its parent; each top item is a card</td></tr>
+    <tr data-field="name"><td><code>name</code></td><td>the headline</td><td>1-120 characters</td><td>the first line, medium weight</td></tr>
+    <tr data-field="description"><td><code>description</code></td><td>lines of plain text</td><td>0-20 lines of 1-400 (stored joined by a newline)</td><td>plain text, one line each, under the name</td></tr>
+    <tr data-field="status"><td><code>status</code></td><td>one word of the fixed list <a href="#statuses">below</a></td><td>a word off the list is refused</td><td>a pill in the status's colour, after the name</td></tr>
+    <tr data-field="badges"><td><code>badges</code></td><td>a list of <code>{text, tone}</code> (the former tags are neutral badges)</td><td>0-8, texts distinct; text 1-24</td><td>small pills in their tones, on the second line</td></tr>
     <tr data-field="links"><td><code>links</code></td><td>things to open, with a label</td><td>0-8; label 1-40; the kinds below</td><td>underlined words; open only on a press: a doc copied from its tip, a diff by Code changes, a web address after its dialog</td></tr>
     <tr data-field="actions"><td><code>actions</code></td><td>buttons</td><td>0-6, ids distinct; the levels below</td><td>outline buttons, run only on a press, by level; a command's line and folder in small grey type under them</td></tr>
-    <tr data-field="needs-you"><td><code>needs-you</code></td><td>whether the owner is waited on</td><td>true or false</td><td>a blue <i>Waits on you</i> pill first on the second line; it, and its card, sort first; the tab counts them</td></tr>
-    <tr data-field="alert"><td><code>alert</code></td><td>optional <code>{headline, lines}</code></td><td>headline 1-80; 1 or 2 lines of 1-200</td><td>a desk notice once per item and alert text; a click opens Items at the item</td></tr>
+    <tr data-field="needs-user"><td><code>needs-user</code></td><td>whether the owner is waited on</td><td>true or false</td><td>a blue <i>Waits on you</i> pill first on the second line; it, and its card, sort first; the tab counts them</td></tr>
+    <tr data-field="deps"><td><code>deps</code></td><td>a <code>wu</code> only: the codes of the parts it depends on, stored as a JSON list (<code>[]</code> for any other type); its past values are in the changelog</td><td>0-8 distinct codes, each a <code>wu</code> under the same epic item, never itself; a dependency on another epic's part is refused for now</td><td>not drawn in E-APPHIST.W1; W2 reads it</td></tr>
+    <tr data-field="alert"><td><code>alert</code></td><td>optional <code>{headline, lines}</code>: an event, not part of the item; <code>item put</code> writes it as one history row (kind <code>alert</code>) and never on the item</td><td>headline 1-80; 1 or 2 lines of 1-200</td><td>a desk notice once, when it reads that history row past its last number; a click opens Items at the item; History shows it as a past event</td></tr>
   </tbody>
 </table>
+<p data-c="stamps"><code>created_at</code> and <code>updated_at</code> are the store's, never the draft's: the time the code was first put, and the time a field last changed. <code>removed_at</code> is set by <code>item del</code> (the item leaves Items, its rows stay) and emptied by a later <code>item put</code> of the same code.</p>
+
+<h3 id="statuses">Statuses</h3>
+<p data-c="statuses">One list for every type, its colour fixed by this contract and drawn by the app; a new status is a change to this page. The stage verb's values (<code>wu/&lt;wu&gt;/stage</code>) are unchanged.</p>
+<table data-c="status-list">
+  <thead><tr><th>Status</th><th>Means</th><th>Colour</th></tr></thead>
+  <tbody>
+    <tr data-status="planning"><td><code>planning</code></td><td>its plan is being written</td><td>neutral</td></tr>
+    <tr data-status="to-read"><td><code>to-read</code></td><td>a plan or doc waits for the owner to read it</td><td>info</td></tr>
+    <tr data-status="approved"><td><code>approved</code></td><td>the owner approved its plan</td><td>good</td></tr>
+    <tr data-status="building"><td><code>building</code></td><td>a worker builds it</td><td>info</td></tr>
+    <tr data-status="in-review"><td><code>in-review</code></td><td>its code review runs</td><td>info</td></tr>
+    <tr data-status="to-sign"><td><code>to-sign</code></td><td>its result waits for the owner's sign-off</td><td>warn</td></tr>
+    <tr data-status="merged"><td><code>merged</code></td><td>merged into its epic, or the epic into main</td><td>good</td></tr>
+    <tr data-status="waiting"><td><code>waiting</code></td><td>the router waits on the owner's answer</td><td>warn</td></tr>
+    <tr data-status="blocked"><td><code>blocked</code></td><td>it waits on something else: another part, a fix, a tool</td><td>warn</td></tr>
+    <tr data-status="failed"><td><code>failed</code></td><td>a step failed; the history says why</td><td>bad</td></tr>
+    <tr data-status="done"><td><code>done</code></td><td>finished (a step or a notice)</td><td>good</td></tr>
+    <tr data-status="closed"><td><code>closed</code></td><td>ended without being done: dropped or replaced</td><td>neutral</td></tr>
+  </tbody>
+</table>
+<p data-c="changelog">A put compares the checked item with the stored one (type, parent, name, description, status, badges and deps as sets, links, actions, needs-user) and writes one <code>item_changelog</code> row, <code>{field: [old, new], ...}</code>, of exactly the fields that changed: the first put is <code>{created: [null, item]}</code>, <code>item del</code> is <code>{removed: [null, at]}</code>, and a put after it adds <code>restored</code>. A put that changes nothing writes the change line and no changelog row.</p>
 
 <h3 id="tones">Tones</h3>
-<p data-c="tones"><span class="pill" data-tone="neutral">neutral</span> <span class="pill info" data-tone="info">info</span> <span class="pill good" data-tone="good">good</span> <span class="pill warn" data-tone="warn">warn</span> <span class="pill bad" data-tone="bad">bad</span> — a closed list; the app picks the colours: neutral an outline, info blue, good green, warn amber, bad red. Items sort by them after <code>needs-you</code>: bad, warn, info, good, neutral, then newest.</p>
+<p data-c="tones"><span class="pill" data-tone="neutral">neutral</span> <span class="pill info" data-tone="info">info</span> <span class="pill good" data-tone="good">good</span> <span class="pill warn" data-tone="warn">warn</span> <span class="pill bad" data-tone="bad">bad</span> — a closed list for badges and for the statuses' colours; the app picks them: neutral an outline, info blue, good green, warn amber, bad red. Items sort by their status's tone after <code>needs-user</code>: bad, warn, info, good, neutral, then newest.</p>
 
 <h3 id="links">Links</h3>
 <table data-c="link-kinds">
@@ -142,7 +179,7 @@ flowchart LR
 </table>
 
 <h3 id="sync">Catching up</h3>
-<p data-c="sync">While <code>state.json</code> holds <code>sync: {since}</code>, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open.</p>
+<p data-c="sync">While the router state's <code>sync_since</code> is set, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open.</p>
 
 <h3 id="floor">The app's floor (W3)</h3>
 <p>The router marks each level; the app reads every normal line again and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, a single <code>&amp;</code> or a newline. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
@@ -156,7 +193,7 @@ flowchart LR
 <p>A word scan cannot catch every risky line: it is the second check, after the router's own mark, and every command is shown in full before the press.</p>
 
 <h3 id="screen">The Items screen (W3)</h3>
-<p data-c="screen">Once the store holds an item, <i>Items</i> takes the place of <i>Waits on you</i> in the top bar, with how many items wait on you; with none (the sync mark alone included), Waits on you shows as before. Above the list, the router: running since a time, or "running since a time, but claude said: …" while claude has written only to its error output; a router started outside the app, with its pid and start time (", and N more" for several), and whether its inbox watch is on (E-APPTALK.W3; never "not running" while one runs); lost, with Reconnect; a claude that stopped as it started, with what it said; or "The router is not running: start it on Projects." (E-APPTALK.W1). While Items leads, Projects' list field counts the items that wait on you, as the top bar does, and opens Items. One card per top item, its items indented inside it; the card with anything waiting on you first. No field makes the app act alone: <code>needs-you</code> sorts, an alert notifies, a link opens and an action runs only on a press. The window names an item and an action id (<code>live.act</code>, and <code>live.copy</code> for an answer's line), or a link's place (<code>live.link</code>), never a line, a folder or an address; the main part reads everything else from the store and git at the press. Each answer's state shows under its item until the app quits: sending, sent at a time, or not sent with why and what to do; one sent into the inbox of a router outside the app then reads read by it at a time, or not read with the check's why, or with why when no watch took it within 30 minutes or it left the inbox unread (<code>router.inbox</code>, the project and the file's name, asked every 3 s until then; E-APPTALK.W3). At the top, under the router line, the owner's box, "Tell the router" (one line of 1-1,000 characters by the answer rule; Send or Return), and his messages, newest first, five shown and the rest of the kept 50 behind Show older: each with its time and its state (sending; sent at a time; answered at a time once its reply item shows, that item drawn under the message and not in the list; not sent with why and what to do, and for a router outside the app with no inbox watch the line with Copy; sent into its inbox, then read at a time, or not read with the check's why, E-APPTALK.W3). The window sends <code>live.message</code> (the project and the text), reads <code>router.messages</code>, and asks <code>live.copy-message</code> (the project and a kept message's id) for the line; the main part builds every line (E-APPTALK.W2).</p>
+<p data-c="screen">Once the store holds an item, <i>Items</i> takes the place of <i>Waits on you</i> in the top bar, with how many items wait on you; with none (the sync mark alone included), Waits on you shows as before. Above the list, the router: running since a time, or "running since a time, but claude said: …" while claude has written only to its error output; a router started outside the app, with its pid and start time (", and N more" for several), and whether its inbox watch is on (E-APPTALK.W3; never "not running" while one runs); lost, with Reconnect; a claude that stopped as it started, with what it said; or "The router is not running: start it on Projects." (E-APPTALK.W1). While Items leads, Projects' list field counts the items that wait on you, as the top bar does, and opens Items. One card per top item, its items indented inside it; the card with anything waiting on you first. No field makes the app act alone: <code>needs-user</code> sorts, an alert notifies, a link opens and an action runs only on a press. The window names an item and an action id (<code>live.act</code>, and <code>live.copy</code> for an answer's line), or a link's place (<code>live.link</code>), never a line, a folder or an address; the main part reads everything else from the store and git at the press. Each answer's state shows under its item until the app quits: sending, sent at a time, or not sent with why and what to do; one sent into the inbox of a router outside the app then reads read by it at a time, or not read with the check's why, or with why when no watch took it within 30 minutes or it left the inbox unread (<code>router.inbox</code>, the project and the file's name, asked every 3 s until then; E-APPTALK.W3). At the top, under the router line, the owner's box, "Tell the router" (one line of 1-1,000 characters by the answer rule; Send or Return), and his messages, newest first, five shown and the rest of the kept 50 behind Show older: each with its time and its state (sending; sent at a time; answered at a time once its reply item shows, that item drawn under the message and not in the list; not sent with why and what to do, and for a router outside the app with no inbox watch the line with Copy; sent into its inbox, then read at a time, or not read with the check's why, E-APPTALK.W3). The window sends <code>live.message</code> (the project and the text), reads <code>router.messages</code>, and asks <code>live.copy-message</code> (the project and a kept message's id) for the line; the main part builds every line (E-APPTALK.W2).</p>
 
 <h2 id="examples">Examples</h2>
 <p>Three items of one epic, drawn on the left as the app will draw them, written on the right as the router writes them. Folders read <code>/Users/you/keel</code> (the main checkout) and <code>/Users/you/keel-E-APPLIVE-w1</code> (a worktree).</p>
@@ -166,20 +203,24 @@ flowchart LR
 <div class="example" data-c="ex-epic">
   <div class="item-card">
     <h4>E-APPLIVE: the app runs the router</h4>
-    <span class="pill info">building</span> <span class="pill">4 parts</span> <span class="pill bad">rule files</span>
-    <div><span class="tag">epic</span><span class="tag">app</span></div>
+    <span class="pill info">building</span> <span class="pill">4 parts</span> <span class="pill bad">rule files</span> <span class="pill">epic</span> <span class="pill">app</span>
     <p class="muted">W1 in review; W2 to W4 after E-WEXCEPT.</p>
     <div><a>Epic plan</a> · <a>Changes</a></div>
     <div><span class="btn">Commit rule files</span><span class="btn">Push main</span></div>
   </div>
 <pre data-example="e-applive">{
-  "schema": "item/v1",
-  "id": "e-applive",
-  "title": "E-APPLIVE: the app runs the router",
-  "status": {"word": "building", "tone": "info"},
-  "badges": [{"text": "4 parts", "tone": "neutral"}, {"text": "rule files", "tone": "bad"}],
-  "tags": ["epic", "app"],
-  "text": ["W1 in review; W2 to W4 after E-WEXCEPT."],
+  "schema": "item/v2",
+  "code": "e-applive",
+  "type": "epic",
+  "name": "E-APPLIVE: the app runs the router",
+  "description": ["W1 in review; W2 to W4 after E-WEXCEPT."],
+  "status": "building",
+  "badges": [
+    {"text": "4 parts", "tone": "neutral"},
+    {"text": "rule files", "tone": "bad"},
+    {"text": "epic", "tone": "neutral"},
+    {"text": "app", "tone": "neutral"}
+  ],
   "links": [
     {"label": "Epic plan", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-plan.html", "tip": "1c34902f6c471d47288d42499eeed909fe71be1f"},
     {"label": "Changes", "kind": "diff", "branch": "epic/E-APPLIVE"}
@@ -188,29 +229,28 @@ flowchart LR
     {"id": "commit", "label": "Commit rule files", "level": "predefined", "kind": "rule-commit", "branch": "wu/E-APPLIVE/w1-items"},
     {"id": "push", "label": "Push main", "level": "predefined", "kind": "push"}
   ],
-  "needs-you": false
+  "needs-user": false
 }</pre>
 </div>
 
-<h3 id="ex-plan">A plan to read, under it</h3>
+<h3 id="ex-plan">A part, its plan to read</h3>
 <div class="example" data-c="ex-plan">
   <div class="item-card child">
     <h4>W1 plan: the item format and its checked writer</h4>
-    <span class="pill warn">plan to read</span> <span class="pill info">W1</span>
-    <div><span class="tag">plan</span></div>
+    <span class="pill info">to-read</span> <span class="pill info">W1</span> <span class="pill info">Waits on you</span>
     <p class="muted">Six open points, each on a stated default.</p>
     <div><a>Plan</a> · <a>Issue</a></div>
     <div><span class="btn">Approve or change</span><span class="btn">Open the plan</span><span class="btn">Terminal</span><span class="btn">Attach</span></div>
   </div>
 <pre data-example="e-applive-w1">{
-  "schema": "item/v1",
-  "id": "e-applive-w1",
+  "schema": "item/v2",
+  "code": "e-applive-w1",
+  "type": "wu",
   "parent": "e-applive",
-  "title": "W1 plan: the item format and its checked writer",
-  "status": {"word": "plan to read", "tone": "warn"},
+  "name": "W1 plan: the item format and its checked writer",
+  "description": ["Six open points, each on a stated default."],
+  "status": "to-read",
   "badges": [{"text": "W1", "tone": "info"}],
-  "tags": ["plan"],
-  "text": ["Six open points, each on a stated default."],
   "links": [
     {"label": "Plan", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-plan.html", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"},
     {"label": "Issue", "kind": "web", "url": "https://github.com/lesslucifer/Keel/issues"}
@@ -221,42 +261,43 @@ flowchart LR
     {"id": "terminal", "label": "Terminal", "level": "predefined", "kind": "terminal", "folder": "/Users/you/keel-E-APPLIVE-w1"},
     {"id": "attach", "label": "Attach", "level": "predefined", "kind": "attach", "worker": "e-applive-w1"}
   ],
-  "needs-you": true,
+  "needs-user": true,
+  "deps": [],
   "alert": {"headline": "A plan to read", "lines": ["E-APPLIVE.W1: the item format and its checked writer"]}
 }</pre>
 </div>
 
-<h3 id="ex-result">A result to sign, with commands</h3>
+<h3 id="ex-result">A part that depends on it, its result to sign, with commands</h3>
 <div class="example" data-c="ex-result">
   <div class="item-card child">
-    <h4>W1 result: sign off, then merge</h4>
-    <span class="pill good">review passed</span> <span class="pill info">W1</span>
-    <div><span class="tag">result</span></div>
-    <p class="muted">Every check met; nothing left.</p>
+    <h4>W2 result: sign off, then merge</h4>
+    <span class="pill warn">to-sign</span> <span class="pill info">W2</span> <span class="pill good">review passed</span>
+    <p class="muted">Every check met; nothing left. After W1 (its <code>deps</code>).</p>
     <div><a>Result</a> · <a>Changes</a></div>
     <div><span class="btn">Sign off</span><span class="btn">Merge</span><span class="btn normal">Run the tests</span><span class="btn needs-review">Remove the scratch</span></div>
     <p class="muted">Remove the scratch: git clean -fdx target/applive, in /Users/you/keel. Why: it deletes files; read it first.</p>
   </div>
-<pre data-example="e-applive-w1-result">{
-  "schema": "item/v1",
-  "id": "e-applive-w1-result",
+<pre data-example="e-applive-w2">{
+  "schema": "item/v2",
+  "code": "e-applive-w2",
+  "type": "wu",
   "parent": "e-applive",
-  "title": "W1 result: sign off, then merge",
-  "status": {"word": "review passed", "tone": "good"},
-  "badges": [{"text": "W1", "tone": "info"}],
-  "tags": ["result"],
-  "text": ["Every check met; nothing left."],
+  "name": "W2 result: sign off, then merge",
+  "description": ["Every check met; nothing left."],
+  "status": "to-sign",
+  "badges": [{"text": "W2", "tone": "info"}, {"text": "review passed", "tone": "good"}],
   "links": [
-    {"label": "Result", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-result.html", "tip": "0123456789abcdef0123456789abcdef01234567"},
-    {"label": "Changes", "kind": "diff", "branch": "wu/E-APPLIVE/w1-items"}
+    {"label": "Result", "kind": "doc", "path": "docs/work/2026-11-30-e-applive-w2-result.html", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"label": "Changes", "kind": "diff", "branch": "wu/E-APPLIVE/w2-router"}
   ],
   "actions": [
-    {"id": "sign", "label": "Sign off", "level": "predefined", "kind": "sign-off", "branch": "wu/E-APPLIVE/w1-items", "tip": "0123456789abcdef0123456789abcdef01234567"},
-    {"id": "merge", "label": "Merge", "level": "predefined", "kind": "merge", "branch": "wu/E-APPLIVE/w1-items", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"id": "sign", "label": "Sign off", "level": "predefined", "kind": "sign-off", "branch": "wu/E-APPLIVE/w2-router", "tip": "0123456789abcdef0123456789abcdef01234567"},
+    {"id": "merge", "label": "Merge", "level": "predefined", "kind": "merge", "branch": "wu/E-APPLIVE/w2-router", "tip": "0123456789abcdef0123456789abcdef01234567"},
     {"id": "test", "label": "Run the tests", "level": "normal", "line": "cargo test -q router_items", "folder": "/Users/you/keel-E-APPLIVE-w1", "why": "Check the unit once more before it merges."},
     {"id": "clean", "label": "Remove the scratch", "level": "needs-review", "line": "git clean -fdx target/applive", "folder": "/Users/you/keel", "why": "It deletes files; read it first."}
   ],
-  "needs-you": true
+  "needs-user": true,
+  "deps": ["e-applive-w1"]
 }</pre>
 </div>
 
@@ -267,7 +308,7 @@ flowchart LR
   <tbody>
     <tr><td>claude's arguments</td><td><code>-p --input-format stream-json --output-format stream-json --verbose --setting-sources project,local --strict-mcp-config --append-system-prompt "You run in app mode: follow keel-router 'App mode'." -n router-&lt;key&gt;</code>, in the main checkout, fixed: nothing the owner or a worker types reaches them. No model flag; the project's <code>"agent": "router"</code> setting applies. <code>&lt;key&gt;</code> is the project's key, 12 hex of the sha256 of the main checkout's real path: the router's fixed name, the one workers report to.</td></tr>
     <tr><td>Its environment</td><td>the owner's login-shell environment, Electron's own variables left out, plus <code>KEEL_ROUTER_MODE=app</code>: the guard denies AskUserQuestion and <code>notify-owner.py</code> under it.</td></tr>
-    <tr><td>Its writes</td><td>a headless session answers no permission prompt, so <code>.claude/settings.json</code> allows the guard's three Write targets as Edit lines: <code>Edit(/.router/app/items/*.json)</code>, <code>Edit(/.router/briefs/*.md)</code>, <code>Edit(/.router/notify/owner.md)</code>. Like the allow lines above, they apply to every session in the project, not the router alone; a worker still cannot write them, as its sandbox keeps it from the main checkout's <code>.router/</code>.</td></tr>
+    <tr><td>Its writes</td><td>a headless session answers no permission prompt, so <code>.claude/settings.json</code> allows the guard's four Write targets as Edit lines: <code>Edit(/.router/app/items/*.json)</code>, <code>Edit(/.router/app/notes/*.json)</code>, <code>Edit(/.router/briefs/*.md)</code>, <code>Edit(/.router/notify/owner.md)</code>. Like the allow lines above, they apply to every session in the project, not the router alone; a worker still cannot write them, as its sandbox keeps it from the main checkout's <code>.router/</code>.</td></tr>
     <tr><td>Its folder</td><td><code>&lt;app folder&gt;/router/&lt;key&gt;/</code>, 0700, the key 12 hex of the sha256 of the main checkout's real path: <code>run.json</code> (the host's pid and start time, claude's, the session, where it listens), <code>r.sock</code> (0600; refused over 103 bytes), <code>out.jsonl</code> (claude's output, 0600, rotated once at 8 MiB; the app shows none of it), <code>messages.jsonl</code> (the owner's messages, 0600, one JSON line each, <code>{id, at, text, sent, why, line, answered, inbox, read, refused}</code> (the last three E-APPTALK.W3's: the inbox file, when the router's watch took it, why its check refused it), the last 50; written only by the main part, one write at a time, a whole new file renamed in; the next id is <code>m</code> and the highest kept number plus one; E-APPTALK.W2), <code>exit.json</code> (<code>{code, signal, at, early, said}</code>: <code>early</code> when claude ended by itself in its first 30 s, <code>said</code> the lines it wrote to its error output then, at most 5 of 300 characters), <code>inbox/</code> (the owner's inbox, 0700, <a href="#inbox">below</a>; E-APPTALK.W3), <code>start.lock</code> (a dead holder's lock is moved aside and checked before it is taken, so of two starts one holds it; a third start in the instant between a mistaken move and its link back can still lose one, and one Keel at a time leaves only the probe helper beside the app).</td></tr>
   </tbody>
 </table>
@@ -284,7 +325,7 @@ flowchart LR
   </tbody>
 </table>
 <h3 id="answer">The answer the router reads</h3>
-<p>An answer is checked against the store before it is built: the item id and the action id by this page's grammar, the item in <code>state.json</code> with an <code>answer</code> action of that id, a choice one of its <code>choices</code>, a text only when it is <code>typed</code>, 1 to 1,000 characters with none of the characters an item's strings refuse. It reaches claude's input as exactly one stream-json line; besides answers, only the owner's messages and the app's fixed start signal do (below):</p>
+<p>An answer is checked against the store before it is built: the item code and the action id by this page's grammar, the item, by its code, in <code>store.db</code>'s items (read read-only) with an <code>answer</code> action of that id, a choice one of its <code>choices</code>, a text only when it is <code>typed</code>, 1 to 1,000 characters with none of the characters an item's strings refuse. It reaches claude's input as exactly one stream-json line; besides answers, only the owner's messages and the app's fixed start signal do (below):</p>
 <pre data-c="answer-line">{"type":"user","message":{"role":"user","content":"Owner (app): &lt;item&gt; &lt;action&gt;: &lt;choice or text&gt;"}}</pre>
 <p>The owner's message (E-APPTALK.W2), checked as above, reaches claude as one line too. No item is named <code>message</code>, so it never reads as an answer; the router takes it as his word, as a typed answer on Ready: work only, never a sign-off, merge, rule commit or push. It answers with the item <code>reply-&lt;id&gt;</code> (keel-router "App mode").</p>
 <pre data-c="message-line">{"type":"user","message":{"role":"user","content":"Owner (app): message &lt;id&gt;: &lt;text&gt;"}}</pre>

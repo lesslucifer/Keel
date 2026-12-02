@@ -14,41 +14,43 @@ intent: >-
   presses (sign-off, merge, push, a typed command) are written nowhere but the app's log file. After this epic, two
   SQLite files keep state and history, each with one writer, and no JSON copy (the owner's ruling of 2026-12-02 on
   the plan: "Drop json"): the router's store (.router/app/store.db, written only by router-app.sh) replaces state.json
-  and log.jsonl and keeps every change, every item version, every run, and the store as it stands; every reader of
+  and log.jsonl and keeps every change, every item with each change to its fields, every run, and the store as it stands; every reader of
   the old files (the app's live reader, the inbox wait, the watchdog, the router's catch-up) reads store.db. Nothing
   from before comes in (his ruling: "They're gone as we dropped the json"); the old files are left untouched and
   never read again. The app's record
   (<app folder>/router/<key>/app.db, written only by the app's main part) keeps every message, answer and press.
   Nothing in either is wiped by a router start or an item del. Items are tied together, so an old item shows how it
-  relates to the active ones (the owner's comment of 2026-12-02 on the plan): each item names the epic or part it is
-  about, and the store keeps each version's parent as it was then. A new History screen in the app shows past items with
-  their versions and what was done on them, with filters. Now: the owner asked for it next, and every day of work
+  relates to the active ones (the owner's comment of 2026-12-02 on the plan): on the owner's item design (his entity
+  draft of 2026-12-02, worked out on the item model page), one item per epic, part and step, kept for good, with its
+  type, parent path, dependencies, history notes and field changelog. A new History screen in the app shows past items
+  with their history, changelog and the owner's answers, presses and comments, with filters. Now: the owner asked for it next, and every day of work
   without it is lost.
 owner-changes:
   - {when: "An item leaves Items", today: "It is gone for good", after: "History keeps it, with when it came and when it left"}
-  - {when: "The router changes an item", today: "The earlier version is lost", after: "Each version is kept, in order"}
+  - {when: "The router changes an item", today: "The earlier version is lost", after: "Every field change is kept, with when, for audit"}
   - {when: "You answer or press on an item", today: "Recorded nowhere you can see", after: "Kept beside the item: what you chose, when, and how it ended"}
   - {when: "The router restarts", today: "Its log starts empty", after: "The history goes on across runs"}
   - {when: "You look back at past work", today: "Git and the docs only", after: "A History screen: filter by time, kind and text, open an item's timeline"}
   - {when: "Your messages to the router", today: "The last 50 kept", after: "All kept; Items still shows the recent ones"}
-  - {when: "You look at an old item", today: "-", after: "You see its parent then, the items before and after it for the same work, and the active one now"}
+  - {when: "You look at an old item", today: "-", after: "You see what was done on it and by whom, every field change, your comments, its epic, its parts and its dependencies"}
+  - {when: "A part moves through its stages", today: "A new card at each stage", after: "One item for the part, its status moving from plan to merged"}
   - {when: "The first run after this epic", today: "-", after: "Items and your messages start empty; the router lays out today's items again from git at its start"}
 use-cases:
   - "UC-APP-10, new: the owner views the work history - past items, their versions, his answers, presses and messages - filtered, read-only (W2)."
-  - "UC-ROUTE-8, amended: router-app.sh keeps the store in store.db only - every change, item version and run, and the store as it stands; no state.json or log.jsonl; start and item del change what stands, never the history (W1)."
+  - "UC-ROUTE-8, amended: router-app.sh keeps the store in store.db only - every change, every item with its field changelog and history notes, every run, and the store as it stands; no state.json or log.jsonl; start and item del change what stands, never the history (W1)."
   - "UC-APP-9, amended: the owner's messages are kept in the app's record, all of them; Items shows the last 50 (W2)."
-  - "UC-ROUTE-11, amended: every item about an epic or a part names it in its new optional work field; the catch-up reads the items with scripts/router-app.sh show items (W1)."
+  - "UC-ROUTE-11, amended: the router keeps one item per epic, part and step (item/v2: typed, with parent and dependencies), notes what it does on each, ties each worker to its item, and reads the items with scripts/router-app.sh show items (W1)."
   - "UC-ROUTE-12, amended: the inbox wait reads the answer action from store.db, read-only, by the same check (W1)."
 expected:
-  - "After item put, put again with a change, start, and item del of one item, store.db holds both versions of the item, every change line (the line the log would have got), both runs, and the del; no state.json or log.jsonl is written."
+  - "After item put, put again with a change, start, and item del of one item, store.db holds the item (hidden, not deleted), one changelog row per change, every change line (the line the log would have got) and both runs; no state.json or log.jsonl is written."
   - "The app's Items screen, the inbox wait, the watchdog's worker lines and the router's catch-up work from store.db as they did from the JSON files: the existing behaviour tests pass, moved to the database."
-  - "An unchanged re-put records a change but no new version."
-  - "An item with work E-X.W1 and parent e-x is kept with its life and its parent's life at that moment; after e-x is deleted and an unrelated e-x is put, the old item still points to the old parent."
-  - "History, opened on an old plan item of E-X.W1, lists the part's later items (build, result, merged) and the one active now; an active item on Items opens its work's history."
+  - "An unchanged re-put records a change but no changelog row."
+  - "An epic item, a part item under it depending on another part, and a step item are kept with their badges, deps, history notes and one changelog row per change; removing the part hides it and a later put of its code brings it back with its history."
+  - "History, opened on a part merged long ago, shows its history, changelog, the owner's answers, presses and comments, its epic and its dependencies; an active item on Items opens its history."
   - "A refused call writes nothing to store.db; a missing sqlite3 refuses every write with one line saying so; a symlinked store.db or journal is refused."
   - "The router cannot write store.db: its guard refuses sqlite3 and its Write tool cannot reach the file; a worker's sandbox and file guard refuse it too."
   - "Nothing is imported: with an old state.json, log.jsonl, messages.jsonl or sent.json present, store.db and app.db start empty and the old files are left byte for byte as they were."
-  - "The History screen lists an item that left, opens its timeline (versions, the owner's answer and its end), and filters by time, kind and text; nothing on it runs an action."
+  - "The History screen lists an item that left, opens its timeline (its history notes, its changelog, the owner's answer and its end, his comments), and filters by time, kind and text; nothing on it runs an action."
   - "The router reads the items with one new plain-words verb, show items, which the guard admits and which writes nothing."
   - The epic test passes.
 non-goals:
@@ -60,64 +62,52 @@ non-goals:
 wu-summaries:
   - wu: E-APPHIST.W1
     wu-summary: >-
-      The store moves to SQLite, with every reader, one part because the writer and its readers switch together or the
-      app's Items breaks. scripts/router-app.sh keeps <main checkout>/.router/app/store.db (0600, rollback journal,
-      schema in details.store_schema) and writes no state.json or log.jsonl: under today's mkdir lock it reads the
-      state row, runs today's jq checks and fold unchanged, and writes one sqlite3 transaction (the change row with
-      its line, the item version on a changed put, the life, the run row on start, the new state row). The SQL is
-      built by jq with every value a quoted literal (single quotes doubled) of tojson text; sqlite3 runs with -bail
-      -batch and a 5 s busy timeout, from stdin. start and item del never delete a row; the 2,000-line restart goes.
-      No import: a missing store.db is made empty, and the old files are never read. Readers: the app's live reader
-      (app/src/main/reader/log.ts) opens store.db read-only with node:sqlite, reads the state row at open, a new run
-      or a gap, and on each change of the file applies the change rows past the last seq through today's line
-      rules; the inbox wait reads the state row with sqlite3 -readonly for its answer check; router-worker.sh
-      app_lines reads the worker values the same way; the router's catch-up runs a new verb, scripts/router-app.sh
-      show items, which prints the items as they stand, one checked JSON line each, and writes nothing (the guard's
-      app_shapes and the settings' allow list gain that one shape). Relations (details.relationship_review): item/v1
-      gains one optional key, work, the epic or part the item is about (E-<CODE> or E-<CODE>.W<m>), checked by the
-      script and accepted by the app's live check (app/src/shared/live.ts, its twin). The store keeps lives: a life
-      runs from an id's put to its del (kept across start), so an id put again after a del is a new life; each
-      version records its life, its parent, the parent's life at that moment, and its work. The keel-router skill
-      (both copies, its examples) reads the items with show items and sets work on every item about an epic or a
-      part. Docs: app-contract.html (the store, its schema, who writes and reads, show items, item/v1's work key; the
-      line "JSON, not a database" replaced), local-app.html Two sources, architecture.html; UC-ROUTE-8, -11, -12; a
-      decision record. The rule files are staged for the owner.
-    wu-maps-to: "The owner's ask of 2026-12-02 (the router half), his comment on items' relations and his rulings on the plan (drop the JSON, no import); UC-ROUTE-8, UC-ROUTE-11 and UC-ROUTE-12 amended; DEC-94 (new)."
+      The store moves to SQLite on the owner's item design, with every reader, one part because the item format, the
+      writer and its readers switch together or the app's Items breaks. scripts/router-app.sh keeps <main
+      checkout>/.router/app/store.db (0600, rollback journal) and writes no state.json or log.jsonl: tables items
+      (id, unique code, type epic|wu|step|notice, parent and path, name, description, a status from a fixed list,
+      needs-user, links, actions, deps as JSON, created, updated, removed), item_badges (tags folded in), item_history
+      (notes by router, watchdog or worker:<name>, and past alerts: an alert is an event, never stored on the item),
+      item_changelog (one JSON row per change, every field it touched with old and new), item_workers (which worker on which item), changes, runs and router_state; one sqlite3 transaction per
+      change under today's mkdir lock, values built by jq as quoted literals; no row ever deleted (item del hides an
+      item, a later put of its code brings it back). The draft format becomes item/v2; the app's live check and the
+      Items screen move to it. New plain-word verbs: show items (the router's catch-up read), item note <code> (from a
+      note draft) and item worker <code> <name>; note <code> <by> <text> for the watchdog, which writes each tied
+      worker's changes on its item. Readers: the app's live reader opens store.db read-only with node:sqlite; the
+      inbox wait, app_lines and readStore read it read-only. No import. The keel-router skill (both copies) keeps one
+      item per epic, part and step. Docs: app-contract.html (item/v2, the store), local-app.html, architecture.html;
+      UC-ROUTE-8, -11, -12; DEC-94. The rule files are staged. The W1 plan
+      (docs/work/2026-12-02-e-apphist-w1-plan.yaml) has the exact schema and rules.
+    wu-maps-to: "The owner's ask of 2026-12-02 (the router half), his comments on items' relations and types, his item entity draft, and his rulings on the plan (drop the JSON, no import); UC-ROUTE-8, UC-ROUTE-11 and UC-ROUTE-12 amended; DEC-94 (new)."
     wu-expected: >-
-      Integration (tests/suite/router_app.rs, router_items.rs, router/update_log.rs, notify_owner.rs, the real script
-      in a scratch repo, rows read back with the sqlite3 CLI): each verb writes its change row and the state row and
-      no JSON file; a changed put adds a version, an unchanged one does not; start adds a run and keeps every row;
-      item del keeps the versions; a refused call adds no row; no sqlite3 on PATH exits 1 with its line; a symlinked
-      store.db or store.db-journal is refused; an old state.json and log.jsonl are left as they were and not read; a
-      work key that is not E-<CODE> or E-<CODE>.W<m> is refused; an id put, deleted and put again makes two lives; a
-      version's parent life stays the old one after its parent id is reused; an item without work still passes; show
-      items prints the stored items and changes nothing. tests/suite/router_app_inbox.rs: every answer check and
-      refusal, now against store.db. The watchdog suite: worker lines from the stored values. tests/suite/router/
-      guard.rs: show items admitted; sqlite3 and Write on store.db denied; file_guard.rs: a worker's file tools refused
-      there. App (app/test/integration/router-log.test.ts, items-store.test.ts, watch-view.test.ts, with
-      test/support/router.ts): today's reader cases (a new run, the next change, a seen one, a gap, an unknown op,
-      silence) against store.db written by the real script, the file opened read-only and never changed, plus an item
-      with work. rule_text.rs keeps the skill copies and their examples equal and valid. Unit: the jq SQL-literal
-      filter over generated strings (quotes, backslashes, astral and combining characters) round-trips through sqlite3
-      to the same text; the reader's change-row parser.
+      Integration (the real script in a scratch repo, rows read back with the sqlite3 CLI; tests/suite/router_app.rs,
+      router_items.rs, router/update_log.rs, router_app_inbox.rs, notify_owner.rs, router/watchdog.rs, router/guard.rs,
+      router/file_guard.rs, rule_text.rs, init.rs): each verb writes its change row and no JSON file; item put of each
+      type writes its row, path, badges and deps, and each refusal of item/v2 writes nothing; a changed put
+      writes one changelog row of the changed fields, an unchanged one none; an alert lands as a history event; item del hides and a put restores; notes and
+      worker ties land; show items prints and changes nothing; no sqlite3 exits 1; symlinks refused; the old files
+      untouched; the guards refuse sqlite3 and writes to store.db. App (router-log.test.ts, items-store.test.ts,
+      watch-view.test.ts, window tests): today's reader cases against store.db, opened read-only and never changed;
+      Items draws item/v2. Unit: the jq SQL-literal filter round-trips through sqlite3; the changelog diff; the
+      reader's change-row parser; the item/v2 check.
     wu-deps: none
   - wu: E-APPHIST.W2
     wu-summary: >-
       The app's record and the History screen, one part because the screen is the only reader of the record and the
       record's shape is set by what the screen shows. The main part keeps <app folder>/router/<key>/app.db with
       node:sqlite (built into the app's Electron 45, Node 24.22, SQLite 3.54: no new dependency): messages (in place of
-      messages.jsonl, no cap; Items still shows the last 50), answers (item, its version, the action, choice or text,
+      messages.jsonl, no cap; Items still shows the last 50), answers (item code and id, the change seq it answered, the action, choice or text,
       host or inbox, sent, read, refused and why), presses (an item action or a screen button: kind, branch, tip,
       folder, level, the line, exit and when), and sent marks (in place of sent.json). Only the main part writes it,
-      one connection, one write at a time. It opens store.db read-only (busy timeout) and re-checks every item version
-      with the live item check before showing it; a row that fails is left out. Nothing is imported: messages.jsonl and
+      one connection, one write at a time; it also keeps the owner's comments on items (item_comments: code, id, when, text,
+      when sent), each sent to the router as a message naming the item. It opens store.db read-only (busy timeout) and
+      re-checks every item with the live item check before showing it; a row that fails is left out. Nothing is imported: messages.jsonl and
       sent.json are left as they were and never read. The bridge gains one read: history(project, filters). The
-      window gains a History screen in the nav: a list newest first (an item's lives: from a put to its del, an id
-      put again starts a new life), filters (time: today, 7 days, 30 days, all; kind: items, answers, presses,
-      messages; text), and an item's timeline (each version's status, title and text, the actions it offered, and the
-      owner's answer or press with its end), with a Related list: its parent then, its children then, the items
-      before and after it for the same work, the work's active item now, and for a reply-<m> item the message it
-      answers. On Items, an active item with work gains a History link to its work's timeline. Links that only open (a doc at its tip, a diff, a web address) open as on
+      window gains a History screen in the nav: a list of items newest first, removed ones included, filters (time: today, 7 days, 30 days, all; kind: items, answers, presses,
+      messages; text), and an item's timeline (its history notes, its changelog, the actions it offered, the owner's answers
+      and presses with their ends, and his comments, with a box to add one), with a Related list: its parent path,
+      its children, the parts it depends on and those that depend on it (its deps, and json_each over others' deps), and for a reply-<m> item the message it
+      answers. On Items, an active item gains a History link to its timeline. Links that only open (a doc at its tip, a diff, a web address) open as on
       Items; no action is pressable. Docs: local-app.html (the screen, Two sources), app-contract.html (app.db);
       UC-APP-10 new, UC-APP-9 amended. The rule files are staged.
     wu-maps-to: "The owner's ask of 2026-12-02 (the app half) and his comment on items' relations; UC-APP-10 new; UC-APP-9 amended."
@@ -125,18 +115,17 @@ wu-summaries:
       Integration (app/test/integration/history-store.test.ts and history-flow.test.ts, a temp app folder and a temp
       checkout written by the real router-app.sh through test/support/router.ts): an answer, a press and a message are
       recorded with their ends; an old messages.jsonl and sent.json are not read and stay as they were; store.db is opened
-      read-only and never changed; an item put, changed, deleted and put again shows as two lives; a version failing
-      the live check is left out; each filter narrows the list; Related lists an old plan's later items of the same
-      work and the active one, and an old item's parent life after its id was reused. Window (vitest): the History screen's list, filters,
-      timeline, and no action button. Unit: the record's row parsers, the lives builder and the filter query builder.
+      read-only and never changed; an item put, changed, removed and put again shows as one item with its changelog; a comment is kept and sent; an item failing
+      the live check is left out; each filter narrows the list; Related lists an item's parent path, children and dependencies both ways. Window (vitest): the History screen's list, filters,
+      timeline, and no action button. Unit: the record's row parsers, the timeline builder and the filter query builder.
     wu-deps: [E-APPHIST.W1]
 e2e-plan: >-
   app/e2e/apphist.e2e.spec.ts, Playwright on the unpackaged build with a sealed temp world (as applive and apptalk):
-  the real router-app.sh in a temp checkout puts an epic item and, under it, a part's plan item (work E-X.W1),
-  re-puts the plan changed, the owner answers it through the app,
-  the script runs item del and then start; the History screen shows the item with two versions, his answer and when
-  it left; the script then puts the part's result item (same work), and the old plan's Related list shows it as the
-  active item, and the result's History link on Items opens the same timeline; a message sent before the app's restart shows, and an old messages.jsonl in the app folder is not read; the time and
+  the real router-app.sh in a temp checkout puts an epic item and, under it, a part's item e-x-w1 (status "plan to read"), moves its status,
+  notes a step, the owner answers it and comments on it through the app, the script runs item del and then start;
+  the History screen shows the item with its notes, the status change in its changelog, his answer and comment, and
+  when it left; the script puts e-x-w2 depending on e-x-w1, and e-x-w1's Related list shows it; e-x-w2's History
+  link on Items opens its timeline; a message sent before the app's restart shows, and an old messages.jsonl in the app folder is not read; the time and
   kind filters narrow the list; the app restarts and the history is still there. Then the owner's live check: on his real router checkout the first start makes an
   empty store, the router lays out today's items, and History shows the day's work from then on.
 distillation-plan:
@@ -146,9 +135,9 @@ distillation-plan:
   - "docs/decisions/app.html: DEC-94, state and history in two SQLite files, one writer each, no JSON copy, no import (the next free number if it moves)."
   - "scripts/router-guard.jq and .claude/settings.json: the show items shape (rule-bearing)."
   - "docs/use-cases/router.yaml: UC-ROUTE-8 and UC-ROUTE-11 amended; docs/use-cases/app.yaml: UC-APP-10 new, UC-APP-9 amended."
-  - "The keel-router skill, both copies, and references/commands.md: the catch-up reads show items; set work on every item about an epic or a part (rule-bearing)."
+  - "The keel-router skill, both copies, and references/commands.md: the catch-up reads show items; set work on every item about an epic, a part or a step of an epic (rule-bearing)."
 open-questions:
-  - "How does an old item relate to the active ones (your comment of 2026-12-02)? Each item names the epic or part it is about in a new optional field, set by the router, and the store keeps each version's parent as it was then; History groups by that and shows the chain up to the active item. Today the only ties are an optional parent and the router's id habits: one part's plan, build, result and merged items share no key (details.relationship_review). Options: (a) the new field, in W1 (recommended; the default); (b) no contract change, ties guessed from parent, branches and ids (weak: a plan item names no branch); (c) a review part of its own first, before any build."
+  - "How does an old item relate to the active ones (your comment of 2026-12-02)? By your item design: one item per epic, part and step for good, typed, under its epic by its parent path, with its dependencies, history notes and field changelog (the item model page). Settled by your comments on the W1 plan; its open points (comments in the app's record, the watchdog writing for workers, codes never reused) carry defaults there."
   - "How long is history kept? Forever: rows are small and nothing trims them. A clear-before-a-date command can come later if the files grow."
   - "Where does the app's record live? One file per project in the app's folder, beside today's messages: removing a project's folder clears its record. Option: one file for all projects."
   - "Can you press an old item's action from History? No: an old action may no longer be safe; only a live item acts. Links that only open still open."
@@ -163,22 +152,13 @@ details:
     - "/usr/bin/sqlite3 3.51.0 on the owner's macOS; Electron 45.4.1 under ELECTRON_RUN_AS_NODE loads node:sqlite (Node 24.22.3, SQLite 3.54.1). W2 confirms it loads in the main process and in the packaged build."
     - "The router guard's Bash whitelist (scripts/router-guard.jq app_shapes) admits router-app.sh's plain words and no sqlite3; the router's Write reaches only .router/app/items/<id>.json."
     - "Readers of state.json and log.jsonl today, all moved in W1: app/src/main/reader/log.ts, scripts/router-app.sh inbox wait, scripts/router-worker.sh app_lines, keel-router's catch-up (Read of state.json, SKILL.md and references/commands.md in both copies); tests that read them: tests/suite/router_app.rs, router_app_inbox.rs, router_items.rs, notify_owner.rs, router/update_log.rs, router/mod.rs, router/guard.rs, app/test/integration/router-log.test.ts, items-store.test.ts, app/test/unit/router-host.test.ts, watch.test.ts, app/e2e applist, applive-world, items-world."
-  store_schema: |
-    meta(key TEXT PRIMARY KEY, value TEXT)                       -- schema 1
-    runs(run TEXT PRIMARY KEY, router TEXT, started TEXT)
-    changes(seq INTEGER PRIMARY KEY AUTOINCREMENT, run TEXT, n INTEGER, at TEXT, op TEXT,
-            key TEXT, item TEXT, line TEXT NOT NULL)              -- line: the contract's line, as the log held it
-    lives(life INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT, ended INTEGER REFERENCES changes(seq))
-                                                                  -- life: the seq of the put that began it
-    item_versions(seq INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT, life INTEGER, parent TEXT,
-                  parent_life INTEGER, work TEXT, body TEXT NOT NULL)
-    state(one INTEGER PRIMARY KEY CHECK (one = 1), run TEXT, n INTEGER, body TEXT NOT NULL)
-    -- no row is ever deleted; only state is replaced and a life's ended set once
+  store_schema: "The W1 plan (docs/work/2026-12-02-e-apphist-w1-plan.yaml, details.store.schema) holds the final schema, worked out from the owner's item entity draft of 2026-12-02; the item model page (docs/work/2026-12-02-e-apphist-item-model.html) draws it. The first version here (lives and item_versions) is replaced: one items row per code, its past in item_changelog."
   app_schema: |
     meta(key, value); messages(id PRIMARY KEY, at, text, sent, why, line, answered, inbox, read, refused)
     answers(seq PK, at, item, item_seq, action, choice, text, route, sent, read, refused, why)
     presses(seq PK, at, item, item_seq, action, kind, level, branch, tip, folder, line, exit, ended)
     marks(project, item, PRIMARY KEY(project, item))
+    item_comments(id PK, item_code, item_id, at, text, sent)      -- the owner's comments (his entity draft), W2
   files:
     W1: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, scripts/router-worker.sh, app/src/main/reader/log.ts, app/src/main/reader/view.ts, app/src/main/watcher/watch.ts, app/test/support/router.ts, app/test/integration/router-log.test.ts, app/test/integration/watch-view.test.ts, app/e2e/applist.e2e.spec.ts, app/e2e/applive-world.ts, app/e2e/items-world.ts, tests/suite/router_app_inbox.rs, tests/suite/notify_owner.rs, app/src/shared/live.ts, app/test/integration/items-store.test.ts, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, tests/suite/rule_text.rs, tests/suite/router_app.rs, tests/suite/router_items.rs, tests/suite/router/update_log.rs, tests/suite/router/guard.rs, tests/suite/router/file_guard.rs, docs/app-contract.html, docs/local-app.html, docs/architecture.html, docs/decisions/app.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml]
     W2: [app/src/main/history/ (new), app/src/main/router/messages.ts, app/src/main/items/sent.ts, app/src/main/live/act.ts, app/src/main/run/run.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/preload/bridge.ts, app/src/shared/contract.ts, app/src/window/screens/History.tsx (new), app/src/window/screens/Nav.tsx, app/test/integration/, app/e2e/apphist.e2e.spec.ts, docs/local-app.html, docs/app-contract.html, docs/use-cases/app.yaml]
@@ -197,5 +177,6 @@ details:
       - "branches and tips: only in sign-off, merge, rule-commit actions and diff links; a plan item links a doc path, no branch."
       - "tags and badges: free words (a badge W1), no grammar the app can trust as a tie."
     gaps: "Across ids, lives and runs nothing says which old items belong with an active one; a parent id can later name another item."
-    plan: "work key (E-<CODE> or E-<CODE>.W<m>) set by the router; lives and parent_life in the store; Related in History; a History link on Items. A part's items with work E-X.W1 also belong to the epic E-X."
+    plan: "The owner's item design (2026-12-02): one item per epic, part and step, a unique code, type epic|wu|step|notice, parent path, a fixed status list, deps as JSON, history notes and past alerts, and a JSON changelog row per change in the store; comments in the app's record; Related and a History link in W2."
+    owner_comment_w1: "2026-12-02, on the W1 plan (htmldoc 6b0fde439f34851f0dfb34b9): \"The structure of item is shared, but each item can have a type. Epic or WU or just standalone step (eg: closing epic, planning epic). Each WU / standalone step belongs to a parent epic. Each WU can depend on other WU. So we know the relationship\". The work string of this plan's first version became the typed object."
   one_part_rule: "Two parts, so UC-REV-4's one-part shape does not apply; the plan sits on epic/E-APPHIST all the same."

@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-94
+next-free: DEC-95
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -53,7 +53,7 @@ pages:
       and the router's update log were built, how its buttons and its terminal run the owner's commands, and how the
       app runs the router and draws its items. Why the app exists and what it may do stays DEC-70, in
       workflow-gates.html.
-    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs"]
+    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs", "E-APPHIST: the router's store"]
   - file: worktrees.html
     title: "Decisions: worktrees"
     scope: >-
@@ -395,4 +395,8 @@ records:
   - id: DEC-93
     title: "The router reloads its workflow at every start and compaction, told three ways"
     file: worker-profiles.html
+    status: live
+  - id: DEC-94
+    title: "The router's state and history live in one SQLite store only the script writes; every reader reads it read-only"
+    file: app.html
     status: live

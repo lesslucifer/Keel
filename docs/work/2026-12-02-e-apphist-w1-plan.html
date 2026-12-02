@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0fde439f34851f0dfb34b9">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPHIST.W1 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPHIST.W1 · The router's store in SQLite</h1>
+      <p>The first of two parts of "Keep the work history in SQLite".</p>
+      <div class="meta">T3 · WU plan · 2026-12-02 · Keel · its data file, 2026-12-02-e-apphist-w1-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The router's store keeps only the present: old versions, removed items and the log before a restart are lost. Nothing ties a part's items together, and nothing says what was done on an item.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>One database file holds the store, on your item design. Nothing in it is ever deleted.</li>
+  <li>One item per epic, part and step, kept for good. Its status moves through the stages.</li>
+  <li>Each item keeps its history (what the router, the watchdog or a worker did on it) and a changelog of every change.</li>
+  <li>Items and the router work as before, on the new item. The two old files stay on disk, unused.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<p data-c="model">The design, every field described, and what each type is for: <a href="2026-12-02-e-apphist-item-model.html">The item: its database design</a>.</p>
+<ol data-c="how">
+  <li>The router puts item e-x-w2, a part under the epic's item, depending on e-x-w1. One step writes the item, its badges, its dependency and the change.</li>
+  <li>It moves the status to "building" and starts a worker on it. The changelog keeps the old status. The watchdog notes what the worker does.</li>
+  <li>Removing the item hides it; nothing is deleted. A restart keeps everything.</li>
+  <li>The app and the watchdog only read the file. The router reads it through one new list command.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">The script on the database, with list, note and worker commands. The new item format in the script and the app's check. Items drawn from it. Every reader moved. The router's instructions, the docs and a decision record. Rule files stay staged for your commit.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="open-points">
+  <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Do Items and the router switch to your design in this part?</td><td>Yes, with every reader.</td><td>Your ruling: writer and readers move together.</td></tr>
+    <tr><td>One item per piece of work, its status changing?</td><td>Yes, not one per stage.</td><td>History and changelog need the item to last.</td></tr>
+    <tr><td>Is a code ever reused for other work?</td><td>No. Putting it again brings the item back.</td><td>Your "unique".</td></tr>
+    <tr><td>Can a worker write its item's history itself?</td><td>No: the watchdog writes it for the worker.</td><td>One writer; a worker cannot reach the file.</td></tr>
+    <tr><td>Where do your comments live?</td><td>In the app's file (part W2); each also goes to the router.</td><td>Only the app writes that file.</td></tr>
+    <tr><td>Is the status list right?</td><td>Yes: twelve statuses, each with a fixed colour (on the design page).</td><td>Your comment.</td></tr>
+    <tr><td>What do you see before your router's next start after the update?</td><td>Items empty, with "No run".</td><td>Nothing is brought in (your ruling).</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>After puts, a change, a note, a removal and a restart, the tests read back each item's rows, history and changelog.</li>
+  <li>A refused command writes nothing.</li>
+  <li>Items, the inbox check and the watchdog pass their tests on the new item.</li>
+  <li>The router and workers still cannot write the file.</li>
+  <li>Your check: start the router after the update. Items come back.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

@@ -175,58 +175,58 @@ const W1_FOLDER = '/Users/you/code/keel-w5';
 const MAIN_FOLDER = '/Users/you/code/keel';
 const RESULT_TIP = WU_TIP;
 
-/** The store the Items views draw: an epic with a plan waiting on an answer and a result to sign under it, a pushed-by-the-floor command, and a broken item with a child. */
+/** The store the Items views draw (item/v2): an epic with a plan waiting on an answer and a result to sign under it, a pushed-by-the-floor command, and a broken item with a child. */
 export function liveStore(): Record<string, unknown> {
   const at = '2026-11-30T14:00:00+07:00';
-  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v1', badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...item } });
+  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
   return {
     'e-applive': e(1, {
-      id: 'e-applive',
-      title: 'E-APPLIVE: the app runs the router',
-      status: { word: 'building', tone: 'info' },
-      badges: [{ text: '4 parts', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }],
-      tags: ['epic', 'app'],
-      text: ['W1 merged; W2 and W3 in progress.'],
+      code: 'e-applive',
+      type: 'epic',
+      name: 'E-APPLIVE: the app runs the router',
+      status: 'building',
+      badges: [{ text: '4 parts', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: 'epic', tone: 'neutral' }, { text: 'app', tone: 'neutral' }],
+      description: ['W1 merged; W2 and W3 in progress.'],
       links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-plan.html', tip: EPIC_TIP }, { label: 'Changes', kind: 'diff', branch: 'epic/E-APPLIST' }],
       actions: [{ id: 'push', label: 'Push main', level: 'predefined', kind: 'push' }],
     }),
     'e-applive-w3': e(2, {
-      id: 'e-applive-w3',
+      code: 'e-applive-w3',
+      type: 'wu',
       parent: 'e-applive',
-      title: "W3 plan: the app draws the router's items",
-      status: { word: 'plan to read', tone: 'warn' },
-      badges: [{ text: 'W3', tone: 'info' }],
-      tags: ['plan'],
-      text: ['Six open points, each on a stated default.'],
+      name: "W3 plan: the app draws the router's items",
+      status: 'to-read',
+      badges: [{ text: 'W3', tone: 'info' }, { text: 'plan', tone: 'neutral' }],
+      description: ['Six open points, each on a stated default.'],
       links: [{ label: 'Plan', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w3-plan.html', tip: EPIC_TIP }, { label: 'Issue', kind: 'web', url: 'https://github.com/lesslucifer/Keel/issues' }],
       actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the W3 plan?', choices: ['Approve', 'Change'], typed: true }],
-      'needs-you': true,
-      alert: { headline: 'A plan to read', lines: ["E-APPLIVE.W3: the app draws the router's items"] },
+      'needs-user': true,
+      deps: ['e-applive-w1-result'],
     }),
     'e-applive-w1-result': e(3, {
-      id: 'e-applive-w1-result',
+      code: 'e-applive-w1-result',
+      type: 'wu',
       parent: 'e-applive',
-      title: 'W1 result: sign off, then merge',
-      status: { word: 'review passed', tone: 'good' },
-      badges: [{ text: 'W1', tone: 'info' }],
-      tags: ['result'],
-      text: ['Every check met; nothing left.'],
+      name: 'W1 result: sign off, then merge',
+      status: 'to-sign',
+      badges: [{ text: 'W1', tone: 'info' }, { text: 'result', tone: 'neutral' }],
+      description: ['Every check met; nothing left.'],
       links: [{ label: 'Result', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w1-result.html', tip: RESULT_TIP }],
       actions: [
         { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: RESULT_TIP },
         { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q router_items', folder: W1_FOLDER, why: 'Check the unit once more before it merges.' },
         { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target/applive', folder: MAIN_FOLDER, why: 'It deletes files; read it first.' },
       ],
-      'needs-you': true,
+      'needs-user': true,
     }),
     'e-applive-w2': e(4, {
-      id: 'e-applive-w2',
-      title: 'W2: the fix is ready',
-      status: { word: 'ready', tone: 'neutral' },
+      code: 'e-applive-w2',
+      name: 'W2: the fix is ready',
+      status: 'done',
       actions: [{ id: 'push', label: 'Push the branch', level: 'normal', line: 'git push origin wu/E-APPLIVE/w2-router', folder: W1_FOLDER, why: 'Share the fix.' }],
     }),
-    'w2-probe': e(5, { id: 'w2-probe', title: 'W2 probe', status: { word: 'x', tone: 'neutral' }, badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
-    'w2-probe-run': e(6, { id: 'w2-probe-run', parent: 'w2-probe', title: 'W2 probe: run it with the router waiting', status: { word: 'waiting', tone: 'neutral' } }),
+    'w2-probe': e(5, { code: 'w2-probe', name: 'W2 probe', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
+    'w2-probe-run': e(6, { code: 'w2-probe-run', parent: 'w2-probe', name: 'W2 probe: run it with the router waiting', status: 'waiting' }),
   };
 }
 

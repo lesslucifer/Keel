@@ -402,7 +402,7 @@ async function start(): Promise<void> {
   });
   const parts = readerParts({ appDir, loginPath });
   const marks = new SentMarks(appDir);
-  // E-APPLIVE.W3: a router item's alert, once per item and alert; a click points the Items screen at the item.
+  // E-APPHIST.W1: an alert from an item's history, once per alert; a click points the Items screen at the item.
   const liveAlerts = new LiveAlerts({
     appDir,
     sink: alertSink(),
@@ -416,8 +416,8 @@ async function start(): Promise<void> {
     sent: (project) => marks.get(project),
     ...(seams.silenceMs === null ? {} : { silenceMs: seams.silenceMs }),
     alerter,
-    liveAlerts: async (live, project) => {
-      await liveAlerts.take(live, project);
+    liveAlerts: async (alerts, project) => {
+      await liveAlerts.take(alerts, project);
     },
     focus: (project) => focus.get(project),
     projectChanged: () => focus.clear(),

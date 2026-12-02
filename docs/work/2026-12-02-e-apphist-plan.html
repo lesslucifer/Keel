@@ -23,23 +23,23 @@
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
     <tr><td>An item leaves Items</td><td>Gone for good</td><td>History keeps it, with when it came and left</td></tr>
-    <tr><td>The router changes an item</td><td>The old version is lost</td><td>Each version is kept</td></tr>
+    <tr><td>The router changes an item</td><td>The old version is lost</td><td>Every field change is kept</td></tr>
     <tr><td>You answer or press on an item</td><td>Not kept</td><td>Kept beside the item: what, when, how it ended</td></tr>
     <tr><td>The router restarts</td><td>Its log starts empty</td><td>History goes on across runs</td></tr>
     <tr><td>You look back</td><td>Git and the docs only</td><td>A History screen with filters</td></tr>
     <tr><td>Your messages</td><td>The last 50</td><td>All kept</td></tr>
     <tr><td>The first run after this epic</td><td>—</td><td>Items and your messages start empty; the router lays out today's items again</td></tr>
-    <tr><td>You open an old item</td><td>—</td><td>You see its parent then, the items before and after it for the same work, and the active one now</td></tr>
+    <tr><td>You open an old item</td><td>—</td><td>You see what was done on it, every change, your comments, its epic and dependencies</td></tr>
   </tbody>
 </table>
 
-<h2 id="example">Example: a plan's life</h2>
+<h2 id="example">Example: a part's life</h2>
 <ol data-c="example">
-  <li>The router lists "Plan to read". Later it changes the plan's status.</li>
-  <li>You answer "Approve" in the app.</li>
-  <li>The router takes the item down, and restarts that evening.</li>
-  <li>Next day, on History, you filter "items, 7 days" and open it: both versions, your answer, when it left.</li>
-  <li>Its related list shows the part's result item, active now.</li>
+  <li>The router lists part W1, "plan to read".</li>
+  <li>You answer "Approve" and add a comment.</li>
+  <li>Its status moves to "building". The watchdog notes what its worker does.</li>
+  <li>Merged, it leaves Items. The router restarts.</li>
+  <li>Later, on History, you open it: every note, every change, your answer and comment.</li>
 </ol>
 
 <h2 id="terms">Terms</h2>
@@ -62,8 +62,8 @@ flowchart LR
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · The router's store in SQLite</td><td>The router's store moves into a database: every change, item version and run, never wiped. The old files go. The app and the router read the database. Each item names its epic or part, and keeps its parent as it was then.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
-    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. A History screen: past items, each item's timeline and related items, filters by time, kind and text. An active item links to its history.</td><td>You see the work history.</td><td>W1</td></tr>
+    <tr><td>W1 · The router's store in SQLite</td><td>The router's store moves into a database, on your item design: one item per epic, part and step, with its history and changelog, never deleted. The old files go. The app and the router read the database.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
+    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers, presses and your comments in its own database. A History screen: past items, each item's timeline and related items, filters by time, kind and text. An active item links to its history.</td><td>You see the work history.</td><td>W1</td></tr>
   </tbody>
 </table>
 
@@ -71,7 +71,7 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>How does an old item relate to the active ones?</td><td><b>Each item names the epic or part it is about, and keeps its parent as it was then.</b> History follows that up to the active item. Other options: guess ties from today's fields (weak), or a review part first.</td></tr>
+    <tr><td>1</td><td>How does an old item relate to the active ones?</td><td><b>By your item design: one item per epic, part and step, under its epic, with its dependencies, history and changelog.</b> See <a href="2026-12-02-e-apphist-item-model.html">the item's design</a>.</td></tr>
     <tr><td>2</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small.</td></tr>
     <tr><td>3</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
     <tr><td>4</td><td>Can you press an old item's action from History?</td><td><b>No:</b> an old action may no longer be safe. Links still open.</td></tr>
@@ -82,7 +82,7 @@ flowchart LR
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>An item changed, answered, taken down, then a router restart: History shows both versions, your answer and when it left.</li>
+  <li>An item changed, answered, taken down, then a router restart: History shows its notes, its changes, your answer and when it left.</li>
   <li>After the first start, the router lays out today's items again, and everything from then on is kept.</li>
   <li>The router and workers still cannot write either database.</li>
   <li>Items and the router behave as before, now from the database.</li>

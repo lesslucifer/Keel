@@ -204,8 +204,9 @@ areas:
       - id: UC-APP-8
         title: "the router's items on one screen, each button by its care level"
         trigger: >-
-          The router publishes an item (scripts/router-app.sh item put, E-APPLIVE.W1: item/v1 on docs/app-contract.html)
-          into the listed project's store, or takes one down, or a router start marks the store as catching up.
+          The router publishes an item (scripts/router-app.sh item put: item/v2 on docs/app-contract.html, E-APPHIST.W1;
+          item/v1 before it) into the listed project's store, or takes one down, or a router start marks the store as
+          catching up.
         expected: >-
           Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the
           router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
@@ -214,11 +215,11 @@ areas:
           (E-APPTALK.W3), never "not running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
           said; else "The router is not running: start it on Projects.". Projects' list field then counts the router's
           items that wait on the owner, as the top bar does, and opens Items (A21). One card per top item with its items indented inside, anything waiting on
-          you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
-          against item/v1 before it draws (the script's caps, kinds, tones and character rules): a broken one is one
-          red line, "An item could not be read: <id>: <why>", its children still drawn under it. Each place shows as
-          the design says: the title, the status pill in its tone (warn a new amber pair), Waits on you, badges, tags
-          as quiet words, text, links as underlined words, actions as buttons with a command's line and folder in
+          you first, then by the status's colour (bad, warn, info, good, neutral), then newest. Each item is checked
+          again against item/v2 before it draws (the script's caps, types, statuses, kinds, tones and character rules;
+          a wu or step under an epic): a broken one is one red line, "An item could not be read: <id>: <why>", its
+          children still drawn under it. Each place shows as the design says: the name, the status in its fixed
+          colour (warn a new amber pair), Waits on you (needs-user), badges, the description, links as underlined words, actions as buttons with a command's line and folder in
           small grey type under them. A link opens only on a press: a doc at its tip through Open's copy, a branch's
           diff through Code changes, a web address after its dialog. An action runs only on the owner's press, by its
           level after the app's floor, which raises a normal command to needs review when, in any segment split at ;, &&, ||, |, a single &

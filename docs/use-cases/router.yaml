@@ -234,10 +234,12 @@ areas:
           --send|--dry-run|--check`), the inbox's `init|status|watch <seconds>|consume <id>`, never `post`
           (DEC-58), and the update log's plain shapes (UC-ROUTE-8: `scripts/router-app.sh start <router-name>`,
           `stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]`, `del question/<id>`, `del
-          wu/<wu>/stage`, never `set` or `alert`; since E-APPLIVE.W1 also `item put|del <id>` and `sync begin|end`), each
+          wu/<wu>/stage`, never `set` or `alert` (nor `note`); since E-APPLIVE.W1 also `item put|del <id>` and `sync begin|end`; since
+          E-APPHIST.W1 also `show items`, `item note <code>` and `item worker <code> <worker-name>`), each
           word validated so none starts with `-`); `Write` also to the owner body `<cwd>/.router/notify/owner.md` and,
-          since E-APPLIVE.W1, to an item's draft `<cwd>/.router/app/items/<id>.json` (id `[a-z0-9][a-z0-9-]{0,40}`,
-          nothing else under `.router/app/`). A guard error denies. Other agent types pass untouched. Run with `--arg
+          since E-APPLIVE.W1, to an item's draft `<cwd>/.router/app/items/<id>.json` (id `[a-z0-9][a-z0-9-]{0,40}`)
+          and, since E-APPHIST.W1, to a note's draft `<cwd>/.router/app/notes/<code>.json` (nothing else under
+          `.router/app/`; never `sqlite3`, never `store.db`). A guard error denies. Other agent types pass untouched. Run with `--arg
           watchdog_to <router-name>` (the watchdog session's only tool hook, DEC-45) it allows only `CronCreate` and
           a `SendMessage` to that router, for any agent type. Watch probes it stages fire only on the real event
           (PUSHED = the tip is in `origin/<b>`). Tests: `tests/suite/router/guard.rs` (and `rule_text.rs`), among them
@@ -277,40 +279,53 @@ areas:
       - id: UC-ROUTE-8
         title: "the router tells the app what only it knows"
         trigger: >-
-          The router starts, stages a work unit, deletes a question, publishes or takes down an item, or marks the
-          store as catching up; its watchdog ticks; its sender sends the owner a message.
+          The router starts, stages a work unit, deletes a question, publishes, notes or takes down an item, ties a
+          worker to an item, or marks the store as catching up; its watchdog ticks; its sender sends the owner a
+          message.
         expected: >-
-          Each change is one numbered JSON line in `<main checkout>/.router/app/log.jsonl`, folded into `state.json`
-          beside it, written only by `scripts/router-app.sh` under one lock (verbs `start`, `stage`, `set`, `del`,
-          `alert`, `item`, `sync`; the state first, then the line, so a reader never meets a repeated number). `start`
-          wipes the values and alerts and begins a new run; past 2,000 lines the log restarts from the state. Items
-          (E-APPLIVE.W1, the contract and its examples: docs/app-contract.html): the router writes a draft
-          `.router/app/items/<id>.json` and runs `item put <id>`, which checks it from one bounded read (at most 8,192
-          bytes, a regular file with one link, no symlink) against item/v1 - every key known; strings bounded and free
-          of control and invisible format characters; links to a doc at a tip, a branch's diff or an http(s) address;
+          Each change is one numbered JSON line, kept as a row of the `changes` table of `<main checkout>/.router/app/store.db`
+          (SQLite, 0600, one transaction per change), with the router's values as they stand in `router_state`; only
+          `scripts/router-app.sh` writes it, under one lock (verbs `start`, `stage`, `set`, `del`, `alert`, `item`,
+          `note`, `sync`; the change and the state land together, so a reader never meets a repeated number). No
+          `state.json` or `log.jsonl` is written or read, nothing is imported from an old one, and no row is ever
+          deleted: `start` adds a run, replaces the values and alerts, keeps every item, history row and change line,
+          and no line is dropped at 2,000. Without `sqlite3` on the PATH the script exits 1 and writes nothing. Items
+          (E-APPLIVE.W1, E-APPHIST.W1; the contract and its examples: docs/app-contract.html): the router writes a draft
+          `.router/app/items/<code>.json` and runs `item put <code>`, which checks it from one bounded read (at most 8,192
+          bytes, a regular file with one link, no symlink) against item/v2 - every key known; a type (`epic`, `wu`,
+          `step`, `notice`), a status from the contract's fixed list; strings bounded and free
+          of control and invisible format characters; badges (tags are badges); links to a doc at a tip, a branch's diff or an http(s) address;
           actions at three levels, predefined (one of `sign-off`, `merge`, `rule-commit`, `push`, `open`, `answer`,
           `terminal`, `attach`, with that kind's values), normal and needs-review (a line, a folder `git worktree
-          list` names, and why) - and folds the checked copy, never the draft, into the state's `items` as `{n, at,
-          item}` with one line `{op: item, id}`; a parent must already be an item, with no cycle and at most three
-          levels; at most 100 items. `item del <id>` writes `{op: item-del, id}`, refused while another item names
-          it as parent. `start` keeps the items (each at line 1) and sets `sync: {since}`, the catching-up mark,
+          list` names, and why) - and stores the checked copy, never the draft, as the code's `items` row with its
+          badges, with one line `{op: item, code}`; a `wu` or `step` sits under an `epic` item, a `wu`'s `deps` are `wu` items
+          of the same epic; no cycle, at most three levels; at most 100 items on Items. A put that changes a field
+          writes one `item_changelog` row of exactly the changed fields; an alert in the draft is written as one
+          history row, never kept on the item. `item del <code>` sets `removed_at` and keeps every row (`{op: item-del,
+          code}`), refused while another item on Items names it as parent; a later put of the code brings it back.
+          `item note <code>` (router, from the draft `.router/app/notes/<code>.json`), `note <code> <by> <text>` (the
+          watchdog) and `item worker <code> <worker-name>` (router) write a history note, or tie a worker, in the same
+          way. `show items` prints the items on Items, read-only. `start` sets
+          `sync_since`, the catching-up mark,
           until the router has reviewed every item and runs `sync end` (`sync begin` sets it again); every other
-          verb keeps both. The router runs only `start`, `stage`, `del`, `item` and `sync`, in the plain shapes
-          UC-ROUTE-6 admits; `set` and `alert` carry free JSON and only fixed
+          verb keeps both. The router runs only `start`, `stage`, `del`, `item`, `show items` and `sync`, in the plain shapes
+          UC-ROUTE-6 admits; `set`, `alert` and `note` carry free JSON or text and only fixed
           programs run them: each watchdog tick writes a `set` per worker whose facts changed, a `del` per worker gone,
-          then the router's heartbeat, and never drops its facts block for a failed write; `notify-owner.py --send`
+          a `note` on the item of each tied worker whose state or last commit changed, then the router's heartbeat, and
+          never drops its facts block for a failed write; `notify-owner.py --send`
           writes the question line and the alert line (with `keel://wu/<id>` when the body names a work unit) before
-          it sends. A refused call writes nothing and exits 2. The local app reads the two files (UC-APP-1, UC-APP-2).
-          Tests: `tests/suite/router_app.rs` and `tests/suite/router_items.rs`; in `tests/suite/router/update_log.rs` and `guard.rs`
+          it sends. A refused call writes nothing and exits 2. The local app, the inbox wait and the watchdog read
+          the store read-only (UC-APP-1, UC-APP-2).
+          Tests: `tests/suite/router_app.rs`, `tests/suite/router_items.rs` and `tests/suite/router/update_log.rs`; in `tests/suite/router/guard.rs`
           `watchdog_tick_writes_each_live_worker_and_then_the_heartbeat`,
           `a_failing_log_write_never_drops_the_facts_block` and `the_guard_and_the_app_script_take_the_same_words`;
           `tests/suite/notify_owner.rs` (`a_send_writes_one_alert_line_before_the_message`,
           `a_failed_send_still_leaves_the_alert_line`); app/test/integration/router-log.test.ts and e2e-world.test.ts
-          read lines the real script wrote.
+          read rows the real script wrote.
         failure: >-
           Two writers interleaving or repeating a number; a symlinked or hardlinked file followed out of
-          `.router/app/`; a half-written line read as whole; the router writing free text into the log through its own
-          command; an item reaching the state unchecked, or the app drawing the draft instead of the checked copy; a watchdog tick that loses its facts block, or deletes a live worker's line, because a write failed.
+          `.router/app/`; a change half written; a reader that writes the store; the router writing free text into the store through its own
+          command; an item reaching the store unchecked, or the app drawing the draft instead of the checked copy; a code reused for other work; a row deleted; a watchdog tick that loses its facts block, or deletes a live worker's line, because a write failed.
       - id: UC-ROUTE-9
         title: "after the owner's sign-off, the router merges and pushes"
         trigger: >-
@@ -374,18 +389,22 @@ areas:
           The owner starts the router from the app (UC-APP-7): claude runs headless with KEEL_ROUTER_MODE=app and is
           told by its appended prompt to follow keel-router "App mode".
         expected: >-
-          Every owner need is an item put with scripts/router-app.sh item put, needs-you true; no Telegram, no
+          Every owner need is an item put with scripts/router-app.sh item put, needs-user true; no Telegram, no
           notify-owner.py, no AskUserQuestion (the guard denies them in app mode), and no text written for the owner,
           as its turn text lands in a log no one reads. The owner's word is the host's user line "Owner (app): <item>
           <action>: <answer>"; a peer's message is never it. Every action carries its level: predefined for the eight
           kinds, normal only for a command it would run unasked, needs review whenever in doubt. An item's folders
           and parents are real ones from git and the store, never a doc's example values. At every start it runs
-          start, then the catch-up (each item reviewed against git, the worktrees, the inbox and the live sessions;
-          re-put or del; sync end). Its first turn starts on the app's start signal, the host's first user line
+          start, then the catch-up (scripts/router-app.sh show items, then each item reviewed against git, the worktrees, the inbox and the live sessions;
+          re-put or del; sync end). Its items follow item/v2 (E-APPHIST.W1): one item per epic (type epic), per part (type wu,
+          parent the epic's item, deps from the epic plan's wu-deps) and per step (type step: <epic>-plan, <epic>-close), each
+          put again with its next status instead of a new item per stage; ready, reply-<id> and a free question are
+          notices. At each step it Writes a note draft and runs item note <code>, and when it starts a worker for an
+          item it runs item worker <code> <worker-name>. Its first turn starts on the app's start signal, the host's first user line
           ("App: the router has started. ..."): the app's, never the owner's word, as it has no "Owner (app):" prefix.
           His message from the app's box, "Owner (app): message <id>: <text>" (E-APPTALK.W2, UC-APP-9), is his word as
-          Ready's typed answer is: work only; it answers each with one item reply-<id> (status word reply, needs-you
-          false, or true with an answer when it asks back) and keeps at most ten. Beside every normal or needs-review
+          Ready's typed answer is: work only; it answers each with one notice reply-<id> (status done, needs-user
+          false, or waiting and true with an answer when it asks back) and keeps at most ten. Beside every normal or needs-review
           action it puts that command's end, an answer <command id>-end ("How did it go?", Done and Failed, typed),
           and acts on the press (A26). A choice it writes never holds "Owner (app):" and no item is named message: the
           script refuses both (A29).
@@ -396,14 +415,15 @@ areas:
           need no item; only one left to him (an epic into main without a key-backed sign-off, then its push) is one.
           A call the guard or a permission refuses becomes a needs-review item holding the exact command, its folder
           and why. Tests: tests/suite/router/rule_text.rs (the App mode section and its
-          copies), tests/suite/router_items.rs (each recipe's example item put by the real script; the Reply and
+          copies; the one item per epic, part and step, its notes and worker ties, and commands.md's rows for the new verbs, tests/suite/init.rs), tests/suite/router_items.rs (each recipe's example item put by the real script; the Reply and
           Command ran recipes; the id message and the owner's prefix in a choice refused), guard.rs (the
           app-mode denials and the settings' write grant).
         failure: >-
           An owner need sent anywhere but an item; a peer's message or the start signal taken as his word; an action
           without a level; an item naming a folder or parent that does not exist; a refused call dropped instead of
           raised; Ready standing beside another item that waits on him, or its answer taken as a sign-off, merge, rule
-          commit or push; a message taken as one; a message left with no reply item; a command with no end.
+          commit or push; a message taken as one; a message left with no reply item; a command with no end; a new item
+          for each stage of a part; a step with no note; a worker started with no tie to its item.
       - id: UC-ROUTE-12
         title: "a router started outside the app keeps a watch on the owner's inbox and takes only what it prints as his word"
         trigger: >-
@@ -417,13 +437,13 @@ areas:
           written by others, or a folder is not 0700. While it waits, .listening names its pid and start time, so the
           app writes there; each file the app wrote is opened once and checked (a regular 0600 file of one link and
           the owner's, at most 8 KiB, its name the app's and under 30 minutes old, one line in the item text rule, an
-          answer to an answer action the store's entry holds by its choices or typed rule (the action as the entry
-          holds it; the whole item read is the app's, before it writes), or a message m<n> of 1-1,000 visible
+          answer to an answer action the store's item holds by its choices or typed rule (the action as the item's
+          row holds it, read from store.db read-only once per poll, never written; the whole item read is the app's, before it writes), or a message m<n> of 1-1,000 visible
           characters), moved to read/ and its line printed; any other is moved to refused/ with its why, and
           only "REFUSED <name>: <why>" is printed. A printed "Owner (app): " line is his word, read by App mode's rules
           (an answer answers that action; a message starts work only, answered with reply-<id>); nothing else is: not
           a file it reads in that folder, not a REFUSED line, not a peer. On a REFUSED line it acts on nothing and puts
-          one needs-review item inbox-refused. It never writes the inbox: the guard gives Write no path there and Bash
+          one needs-review item inbox-refused (a notice). It never writes the inbox: the guard gives Write no path there and Bash
           no redirect. For 10 minutes after a wait ends the app still counts the watch on and writes there; whichever
           router next runs inbox wait in that checkout takes those lines, the same router re-armed or one started in
           that time, as his word to the project's router; a line no wait takes within 30 minutes reads Not read in

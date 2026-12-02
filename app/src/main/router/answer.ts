@@ -38,8 +38,8 @@ interface AnswerAction {
 }
 
 /**
- * The item's answer action `action`, from the store's items ({id: {n, at, item}}, reader/log.ts readStore),
- * read by the window's own rules (shared/live.ts buildLive: item/v1 checked whole, its parent chain too), or
+ * The item's answer action `action`, from the store's items ({code: {n, at, item}}, reader/log.ts readStore: the items table),
+ * read by the window's own rules (shared/live.ts buildLive: item/v2 checked whole, its parent chain too), or
  * null: an item the window refuses is not answered (review round 1, answer.ts:47).
  */
 export function findAnswerAction(state: { items: Readonly<Record<string, unknown>> } | null, item: string, action: string): AnswerAction | null {

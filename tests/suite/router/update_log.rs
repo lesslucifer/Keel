@@ -1,4 +1,6 @@
-//! The watchdog's update-log ticks through `scripts/router-app.sh`.
+//! The watchdog's update-log ticks through `scripts/router-app.sh`, which writes the router's store, `.router/app/store.db`
+//! (E-APPHIST.W1): each tick's change rows are read back with the sqlite3 CLI. Also the script's two jq defs that every
+//! SQL statement rests on: the SQL literal and the changelog diff.
 compiled!();
 
 use super::*;
@@ -9,10 +11,10 @@ fn start_run(l: &Launcher) {
     assert!(o.status.success(), "{o:?}");
 }
 
-/// The update log's state: every value as it stands.
+/// The store's router state: every value as it stands.
 fn app_values(l: &Launcher) -> serde_json::Map<String, serde_json::Value> {
-    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(l.main.join(".router/app/state.json")).unwrap()).unwrap();
-    s["values"].as_object().unwrap().clone()
+    let rows = common::sqlite_rows(&store_db(l), "SELECT \"values\" FROM router_state WHERE one = 1");
+    serde_json::from_str::<serde_json::Value>(rows[0]["values"].as_str().unwrap()).unwrap().as_object().unwrap().clone()
 }
 
 /// w1 (waiting on a permission, transcript 5 minutes old) in wt and w2 (busy, 1 minute) in wt2.
@@ -258,7 +260,7 @@ fn a_failing_log_write_never_drops_the_facts_block() {
     assert_eq!(ops(&tick(&l, h).1), ["set worker/w1", "set worker/w2", "set router"]);
     l.set_sessions(&fleet("idle"));
     let app = l.main.join(".router/app");
-    let log = std::fs::read(app.join("log.jsonl")).unwrap();
+    let log = std::fs::read(app.join("store.db")).unwrap();
 
     // a held lock: one writer waits it out (an instant, counting sleep), and the tick calls no other
     let shim = l.state.join("countsleep");
@@ -280,7 +282,7 @@ fn a_failing_log_write_never_drops_the_facts_block() {
     std::os::unix::fs::symlink(&real, &app).unwrap();
     let (ok, out) = l.run_env(&["watchdog", "facts", "r1"], &[("HOME", h.to_str().unwrap())]);
     assert!(ok && out == block, "symlinked app dir: {out}");
-    assert_eq!(std::fs::read(real.join("log.jsonl")).unwrap(), log, "written through the link");
+    assert_eq!(std::fs::read(real.join("store.db")).unwrap(), log, "written through the link");
     std::fs::remove_file(&app).unwrap();
     std::fs::rename(&real, &app).unwrap();
 
@@ -344,9 +346,9 @@ fn worker_text_reaches_the_log_as_one_escaped_line() {
     assert_eq!(lines[0]["value"]["waiting"], want.as_str());
     assert_eq!(lines[0]["value"]["branch"], "odd\"quote'x");
     assert_eq!(lines[1]["value"]["workers"], 2);
-    let raw = std::fs::read_to_string(l.main.join(".router/app/log.jsonl")).unwrap();
-    assert_eq!(raw.lines().count(), 3, "{raw}");
-    assert!(!raw.chars().any(|c| c.is_control() && c != '\n'), "{raw:?}");
+    let raw = log_raw(&l);
+    assert_eq!(raw.len(), 3, "{raw:?}");
+    assert!(!raw.iter().any(|x| x.chars().any(|c| c.is_control())), "{raw:?}");
 }
 
 /// Review L1: a session list that is JSON but not wholly readable (a row that is not an object)
@@ -496,4 +498,156 @@ fn a_worker_line_holds_only_what_the_step_read() {
         assert_eq!(ops(&lines), ["set router"], "{lines:?}");
         assert_eq!(lines[0]["value"]["state"], want);
     }
+}
+
+/// A jq def of router-app.sh, as the script holds it between `<name>='` and the next quote.
+fn script_def(name: &str) -> String {
+    let script = std::fs::read_to_string(root().join("scripts/router-app.sh")).unwrap();
+    let start = format!("\n{name}='");
+    let at = script.find(&start).unwrap_or_else(|| panic!("router-app.sh has no {name}")) + start.len();
+    script[at..at + script[at..].find('\'').unwrap()].to_string()
+}
+
+/// jq's text for `program` over `args` (`--arg`/`--argjson` pairs); the test fails on a jq error.
+fn jq_out(args: &[&str], program: &str) -> String {
+    let o = common::cmd("jq").args(["-n", "-r"]).args(args).arg(program).output().unwrap();
+    assert!(o.status.success(), "jq {program}: {}", String::from_utf8_lossy(&o.stderr));
+    String::from_utf8(o.stdout).unwrap()
+}
+
+/// The SQL literal jq makes (router-app.sh's `sql` def), judged by sqlite3 itself: over generated texts (single
+/// quotes, backslashes, percent, astral and combining characters, an escaped NUL and newline as tojson writes them),
+/// `SELECT <literal>` run through `sqlite3 -safe` gives back the same text, on one line, with no raw control character.
+#[test]
+fn a_sql_literal_made_by_jq_reads_back_as_the_same_text() {
+    let def = script_def("sql_def");
+    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    let mut texts = vec![
+        "it's".to_string(),
+        "''".to_string(),
+        "'; DROP TABLE items; --".to_string(),
+        "\\".to_string(),
+        "100%_done".to_string(),
+        "\n.shell echo hi".to_string(),
+        ".open /tmp/x".to_string(),
+        "\u{1f600} e\u{301} \u{6f22}".to_string(),
+        String::new(),
+    ];
+    texts.extend((0..300).map(|_| rng.sql_text(60)));
+    let mut seen_nul = false;
+    let mut seen_nl = false;
+    for t in texts {
+        seen_nul |= t.contains('\0');
+        seen_nl |= t.contains('\n');
+        // jq's tojson writes the NUL and the newline as escapes; the literal holds that text
+        let json = serde_json::to_string(&t).unwrap();
+        let literal = jq_out(&["--arg", "t", &json], &format!("{def} $t | sql"));
+        let literal = literal.strip_suffix('\n').unwrap();
+        assert!(!literal.contains('\n') && !literal.contains('\0'), "a literal spans a line: {literal:?}");
+        let o = common::cmd("sqlite3").args(["-batch", "-safe", "-init", "/dev/null", ":memory:"]).arg(format!("SELECT {literal};")).output().unwrap();
+        assert!(o.status.success(), "sqlite3 refused {literal:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(String::from_utf8(o.stdout).unwrap(), format!("{json}\n"), "{literal:?} does not read back");
+        // and the raw text itself, when it is one line without a NUL, as the script's checked words are
+        if !t.contains('\n') && !t.contains('\0') {
+            let raw = jq_out(&["--arg", "t", &t], &format!("{def} $t | sql"));
+            let o = common::cmd("sqlite3")
+                .args(["-batch", "-safe", "-init", "/dev/null", ":memory:"])
+                .arg(format!("SELECT {};", raw.trim_end_matches('\n')))
+                .output()
+                .unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+            assert_eq!(String::from_utf8(o.stdout).unwrap(), format!("{t}\n"), "{raw:?}");
+        }
+    }
+    assert!(seen_nul && seen_nl, "the generator never made a NUL or a newline");
+}
+
+/// The changelog diff (router-app.sh's `changed` def): over generated item/v2 bodies, the result holds exactly the
+/// fields that differ, each as [old, new]; badges and deps are sets (their order alone is no change), an absent deps
+/// and parent read as [] and null, and two equal bodies give {}.
+#[test]
+fn the_changelog_diff_holds_exactly_the_changed_fields() {
+    let defs = format!("{}{}", script_def("sql_def"), script_def("changelog_def"));
+    let diff = |old: &serde_json::Value, new: &serde_json::Value| -> serde_json::Value {
+        let out = jq_out(&["--argjson", "o", &old.to_string(), "--argjson", "n", &new.to_string()], &format!("{defs} changed($o; $n) | tojson"));
+        serde_json::from_str(out.trim()).unwrap()
+    };
+    let mut rng = Rng(0x1234_5678_9abc_def1);
+    fn word(rng: &mut Rng) -> String {
+        format!("w{}", rng.next() % 5)
+    }
+    fn body(rng: &mut Rng) -> serde_json::Value {
+        let wu = rng.next().is_multiple_of(2);
+        let description: Vec<String> = (0..rng.next() % 3).map(|_| word(rng)).collect();
+        let status = ["planning", "building", "done"][(rng.next() % 3) as usize];
+        let badges: Vec<serde_json::Value> = (0..rng.next() % 4)
+            .map(|i| {
+                let tone = ["info", "good"][(rng.next() % 2) as usize];
+                serde_json::json!({"text": format!("b{i}"), "tone": tone})
+            })
+            .collect();
+        let needs_user = rng.next().is_multiple_of(2);
+        let name = word(rng);
+        let mut b = serde_json::json!({
+            "schema": "item/v2", "code": "c", "type": if wu { "wu" } else { "step" }, "name": name, "description": description,
+            "status": status, "badges": badges, "links": [], "actions": [], "needs-user": needs_user,
+        });
+        if rng.next().is_multiple_of(2) {
+            b["parent"] = word(rng).into();
+        }
+        if wu {
+            b["deps"] = (0..rng.next() % 4).map(|i| format!("d{i}")).collect::<Vec<_>>().into();
+        }
+        b
+    }
+    let norm = |b: &serde_json::Value, k: &str| -> serde_json::Value {
+        match (k, b.get(k)) {
+            ("parent", None) => serde_json::Value::Null,
+            ("deps", None) => serde_json::json!([]),
+            (_, v) => v.cloned().unwrap(),
+        }
+    };
+    let as_set = |v: &serde_json::Value| -> Vec<String> {
+        let mut x: Vec<String> = v.as_array().unwrap().iter().map(|e| e.to_string()).collect();
+        x.sort();
+        x
+    };
+    let mut changed_any = 0;
+    for _ in 0..120 {
+        let old = body(&mut rng);
+        // no change, and an order-only change
+        assert_eq!(diff(&old, &old), serde_json::json!({}), "{old}");
+        let mut shuffled = old.clone();
+        shuffled["badges"].as_array_mut().unwrap().reverse();
+        if let Some(d) = shuffled.get_mut("deps") {
+            d.as_array_mut().unwrap().reverse();
+        }
+        assert_eq!(diff(&old, &shuffled), serde_json::json!({}), "an order alone is a change: {old}");
+        let new = body(&mut rng);
+        let got = diff(&old, &new);
+        let mut want = serde_json::Map::new();
+        for k in ["type", "parent", "name", "description", "status", "badges", "links", "actions", "needs-user", "deps"] {
+            let (o, n) = (norm(&old, k), norm(&new, k));
+            let same = if k == "badges" || k == "deps" { as_set(&o) == as_set(&n) } else { o == n };
+            if !same {
+                want.insert(k.to_string(), serde_json::json!([o, n]));
+            }
+        }
+        changed_any += usize::from(!want.is_empty());
+        assert_eq!(got, serde_json::Value::Object(want), "old {old}\nnew {new}");
+        // the schema and the code are never fields of the diff
+        let mut renamed = old.clone();
+        renamed["code"] = "other".into();
+        assert_eq!(diff(&old, &renamed), serde_json::json!({}));
+    }
+    assert!(changed_any > 60, "the generator made too few changes: {changed_any}");
+    // a deps list that is absent is the empty list; an absent parent is null
+    let a =
+        serde_json::json!({"type": "step", "name": "n", "description": [], "status": "done", "badges": [], "links": [], "actions": [], "needs-user": false});
+    let mut b = a.clone();
+    b["deps"] = serde_json::json!([]);
+    b["parent"] = serde_json::Value::Null;
+    assert_eq!(diff(&a, &b), serde_json::json!({}));
+    b["parent"] = "e-x".into();
+    assert_eq!(diff(&a, &b), serde_json::json!({"parent": [null, "e-x"]}));
 }

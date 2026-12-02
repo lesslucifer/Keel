@@ -89,7 +89,7 @@ test('start reads once, then arms both folders; a burst of changes is one read, 
   assert.equal(x.reads(), 1, 'still within the debounce of the last event');
   await x.t.advance(DEBOUNCE_MS);
   assert.equal(x.reads(), 2);
-  x.w.fire('/p/.router/app', 'log.jsonl');
+  x.w.fire('/p/.router/app', 'store.db');
   await x.t.advance(DEBOUNCE_MS);
   assert.equal(x.reads(), 3);
 });

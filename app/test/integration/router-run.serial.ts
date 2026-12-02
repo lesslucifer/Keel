@@ -14,7 +14,7 @@ import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { tempDir, mk, realGit } from '../support/fs.ts';
-import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, routerState, START_LINE } from '../support/router.ts';
+import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, storeItem, START_LINE } from '../support/router.ts';
 
 const HOST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts');
 
@@ -152,7 +152,7 @@ test('an answer reaches claude as exactly one stream-json user line, and the fak
   const lines = (): string[] => afterStart(w.record);
   const r = await answerRouter(w.folder, { item: 'probe-1', action: 'answer', text: 'go on: PUT probe-2' }, startOf);
   assert.deepEqual(r, { ok: true });
-  await until('the item put by the fake', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'probe-2'));
+  await until('the item put by the fake', () => storeItem(w.checkout, 'probe-2') !== undefined);
   assert.deepEqual(lines(), [JSON.stringify({ type: 'user', message: { role: 'user', content: 'Owner (app): probe-1 answer: go on: PUT probe-2' } })]);
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
@@ -186,7 +186,7 @@ test('answers beside status polls: every answer is reported delivered and reache
 /** Put item `id` (an answer action) as the router would. */
 function routerAppPut(checkout: string, id: string): void {
   const items = mk(path.join(checkout, '.router', 'app', 'items'));
-  const draft = { schema: 'item/v1', id, title: id, status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed: true }], 'needs-you': true };
+  const draft = { schema: 'item/v2', code: id, type: 'notice', name: id, description: [], status: 'waiting', badges: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed: true }], 'needs-user': true };
   writeFileSync(path.join(items, `${id}.json`), JSON.stringify(draft));
   routerApp(checkout, 'item', 'put', id);
 }
@@ -474,11 +474,11 @@ test('W2: RouterApp.message keeps each message with the next id, sends it, and a
   assert.equal(statSync(file).mode & 0o777, 0o600);
   // A text the answer rule refuses is not kept and not sent.
   assert.deepEqual(await app.message(w.checkout, 'bad\u0007'), { ok: false, why: 'the message must be 1-1000 visible characters, no control or format character' });
-  await until('the fake\'s reply item', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'reply-m2'));
+  await until('the fake\'s reply item', () => storeItem(w.checkout, 'reply-m2') !== undefined);
   const again = new RouterApp(parts);
   const list = await again.messages(w.checkout);
   assert.deepEqual(list.map((m) => [m.id, m.sent !== null, m.answered !== null]), [['m1', true, false], ['m2', true, true]]);
-  const replyAt = ((routerState(w.checkout) as unknown as { items: Record<string, { at: string }> }).items['reply-m2'] as { at: string }).at;
+  const replyAt = (storeItem(w.checkout, 'reply-m2') as { updated_at: string }).updated_at;
   assert.equal(list[1]?.answered, replyAt, 'answered at the reply entry\'s time');
   // Answered stays once the reply comes down (the router keeps its last ten).
   routerApp(w.checkout, 'item', 'del', 'reply-m2');
@@ -519,7 +519,7 @@ test('W2 review round 1, I1: with messages.jsonl lost, a new message never takes
   const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
   const first = await app.message(w.checkout, 'please REPLY');
   assert.ok(first.ok && first.message.id === 'm1');
-  await until('the fake\'s reply item', () => Object.hasOwn((routerState(w.checkout) as unknown as { items: object }).items, 'reply-m1'));
+  await until('the fake\'s reply item', () => storeItem(w.checkout, 'reply-m1') !== undefined);
   assert.equal((await app.messages(w.checkout))[0]?.answered !== null, true);
   // The kept messages are lost; the store still holds reply-m1.
   rmSync(path.join(w.folder, 'messages.jsonl'));

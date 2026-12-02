@@ -204,7 +204,7 @@ function build(root: string): World {
   writeFileSync(access, JSON.stringify({ allowFrom: ['4242'] }), { mode: 0o600 });
 
   // git's folder first: jq's may be /usr/bin, whose git is the launcher.
-  const scriptPath = [path.dirname(git), path.dirname(jq), path.dirname(python), '/usr/bin', '/bin'].join(':');
+  const scriptPath = [path.dirname(git), path.dirname(jq), path.dirname(python), path.dirname(onPath('sqlite3')), '/usr/bin', '/bin'].join(':');
   const scriptEnv = { PATH: scriptPath, HOME: root, LANG: 'C' };
   const script = (file: string, args: string[], extra: Record<string, string> = {}) =>
     spawnSync(file, args, { cwd: project, encoding: 'utf8', env: { ...scriptEnv, ...extra }, timeout: 60_000 });

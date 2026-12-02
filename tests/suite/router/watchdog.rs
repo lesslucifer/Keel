@@ -665,3 +665,175 @@ fn watchdog_close_ignores_a_fresh_branch_a_sibling_back_merged() {
     );
     assert!(!out.contains("wu/E-X/fresh:") && !out.contains("stop e-x-fresh"), "a fresh branch read as merged: {out}");
 }
+
+/// The router's item `code` put in the store (a draft the router would write, then `item put`).
+fn put_item(l: &Launcher, code: &str) {
+    let dir = l.main.join(".router/app/items");
+    std::fs::create_dir_all(&dir).unwrap();
+    let item = serde_json::json!({"schema": "item/v2", "code": code, "type": "epic", "name": "An item", "description": [], "status": "building",
+        "badges": [], "links": [], "actions": [], "needs-user": false});
+    std::fs::write(dir.join(format!("{code}.json")), item.to_string()).unwrap();
+    let o = app(l, &["item", "put", code]);
+    assert!(o.status.success(), "{o:?}");
+}
+
+/// w1 (waiting on a permission) in wt and w2 (busy) in wt2, besides the router.
+fn w1_and_w2(l: &Launcher, h: &Path) {
+    let rows = vec![
+        router_row(l),
+        worker_row(l, h, "w1", &sid(1), serde_json::json!({"status": "waiting", "waitingFor": "permission prompt"}), Some(5), &[]),
+        at(worker_row(l, h, "w2", &sid(2), serde_json::json!({"status": "busy"}), Some(1), &[]), &l.wt2),
+    ];
+    l.set_sessions(&rows);
+}
+
+/// Every history row of kind note by a worker, as (item code, by, text), oldest first.
+fn worker_notes(l: &Launcher) -> Vec<(String, String, String)> {
+    let db = store_db(l);
+    if !db.exists() {
+        return Vec::new();
+    }
+    common::sqlite_rows(
+        &db,
+        "SELECT i.code AS code, h.by AS by, h.text AS text FROM item_history h JOIN items i ON i.id = h.item_id WHERE h.kind = 'note' AND h.by LIKE 'worker:%' ORDER BY h.id",
+    )
+    .iter()
+    .map(|r| (r["code"].as_str().unwrap().into(), r["by"].as_str().unwrap().into(), r["text"].as_str().unwrap().into()))
+    .collect()
+}
+
+#[test]
+fn a_tied_worker_whose_state_or_last_commit_changed_gets_one_history_note_on_its_item() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    w1_and_w2(&l, h);
+    let o = app(&l, &["start", "r1"]);
+    assert!(o.status.success(), "{o:?}");
+    put_item(&l, "e-w1");
+    put_item(&l, "e-w2");
+    let o = app(&l, &["item", "worker", "e-w1", "w1"]);
+    assert!(o.status.success(), "{o:?}");
+    // w1 is tied, w2 is not: the first tick (a new worker) notes w1 on its item and w2 nowhere
+    let (out, _) = tick(&l, h);
+    assert!(!out.contains("OK run="), "router-app.sh's output reached the facts: {out}");
+    let tip = |wt: &Path| String::from_utf8(git(wt, &["log", "-1", "--format=%h %s"]).stdout).unwrap().trim().to_string();
+    let first = format!("w1: waiting · w · {}", tip(&l.wt));
+    assert_eq!(worker_notes(&l), [("e-w1".to_string(), "worker:w1".to_string(), first.clone())]);
+    // nothing changed: no note
+    tick(&l, h);
+    assert_eq!(worker_notes(&l).len(), 1);
+    // the state changed: one more
+    edit_row(&l, "w1", |r| r["status"] = "busy".into());
+    tick(&l, h);
+    let notes = worker_notes(&l);
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert_eq!(notes[1], ("e-w1".to_string(), "worker:w1".to_string(), format!("w1: busy · w · {}", tip(&l.wt))));
+    // a new commit: one more, with its subject
+    git(&l.wt, &["commit", "-q", "--allow-empty", "-m", "next step"]);
+    tick(&l, h);
+    let notes = worker_notes(&l);
+    assert_eq!(notes.len(), 3, "{notes:?}");
+    assert_eq!(notes[2].2, format!("w1: busy · w · {}", tip(&l.wt)));
+    assert!(notes[2].2.ends_with(" next step"), "{notes:?}");
+    // only the state, branch, tip and tied-ness count: a changed session or dirty file adds none
+    std::fs::write(l.wt.join("new.txt"), "x\n").unwrap();
+    tick(&l, h);
+    assert_eq!(worker_notes(&l).len(), 3);
+    // the untied worker's changes write no note anywhere
+    edit_row(&l, "w2", |r| r["status"] = "idle".into());
+    git(&l.wt2, &["commit", "-q", "--allow-empty", "-m", "other"]);
+    tick(&l, h);
+    assert!(worker_notes(&l).iter().all(|n| n.1 == "worker:w1" && n.0 == "e-w1"), "{:?}", worker_notes(&l));
+    assert_eq!(worker_notes(&l).len(), 3);
+    // every note has its change row (op note) and the item's id, nothing on the other item
+    let rows = common::sqlite_rows(&store_db(&l), "SELECT count(*) AS n FROM changes WHERE op = 'note' AND code = 'e-w1'");
+    assert_eq!(rows[0]["n"], 3);
+    let rows = common::sqlite_rows(&store_db(&l), "SELECT count(*) AS n FROM item_history h JOIN items i ON i.id = h.item_id WHERE i.code = 'e-w2'");
+    assert_eq!(rows[0]["n"], 0);
+}
+
+#[test]
+fn a_worker_whose_tie_ended_or_that_is_gone_gets_no_note_and_nothing_is_written_with_no_run() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    w1_and_w2(&l, h);
+    // no store at all: no run, nothing written, no store made
+    let (_, lines) = tick(&l, h);
+    assert!(lines.is_empty() && !store_db(&l).exists());
+    let o = app(&l, &["start", "r1"]);
+    assert!(o.status.success(), "{o:?}");
+    put_item(&l, "e-w1");
+    let o = app(&l, &["item", "worker", "e-w1", "w1"]);
+    assert!(o.status.success(), "{o:?}");
+    tick(&l, h);
+    assert_eq!(worker_notes(&l).len(), 1);
+    // w1 moves to another item: the old tie ends, the next change notes the new item only
+    put_item(&l, "e-w3");
+    let o = app(&l, &["item", "worker", "e-w3", "w1"]);
+    assert!(o.status.success(), "{o:?}");
+    edit_row(&l, "w1", |r| r["status"] = "busy".into());
+    tick(&l, h);
+    let notes = worker_notes(&l);
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert_eq!(notes[1].0, "e-w3");
+    // w1 gone: its line is deleted, its tie ends, no note
+    let rows = vec![router_row(&l), at(worker_row(&l, h, "w2", &sid(2), serde_json::json!({"status": "busy"}), Some(1), &[]), &l.wt2)];
+    l.set_sessions(&rows);
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w2", "del worker/w1", "set router"], "{lines:?}");
+    assert_eq!(worker_notes(&l).len(), 2);
+    let open = common::sqlite_rows(&store_db(&l), "SELECT count(*) AS n FROM item_workers WHERE to_seq IS NULL");
+    assert_eq!(open[0]["n"], 0);
+}
+
+/// Review round 1 of E-APPHIST.W1, B1: a worker on a branch whose name holds a format character (U+200B) still gets its
+/// note: router-app.sh's note keeps the text with each character the visible rule refuses written as "?", so a note
+/// built from a branch or a commit subject is never refused and lost.
+#[test]
+fn a_worker_on_a_branch_with_an_invisible_character_still_gets_its_note() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    git(&l.wt, &["checkout", "-q", "-b", "w\u{200b}z"]);
+    w1_and_w2(&l, h);
+    let o = app(&l, &["start", "r1"]);
+    assert!(o.status.success(), "{o:?}");
+    put_item(&l, "e-w1");
+    let o = app(&l, &["item", "worker", "e-w1", "w1"]);
+    assert!(o.status.success(), "{o:?}");
+    tick(&l, h);
+    let notes = worker_notes(&l);
+    assert_eq!(notes.len(), 1, "the note was lost: {notes:?}");
+    assert!(notes[0].2.starts_with("w1: waiting · w?z · "), "{notes:?}");
+}
+
+/// Review round 1 of E-APPHIST.W1, I10 and I11: the watchdog reads store.db only as the store it knows - a link at
+/// store.db-wal or store.db-shm, or a meta schema other than 1, and it runs router-app.sh for nothing.
+#[test]
+fn the_watchdog_runs_no_write_past_a_wal_or_shm_link_or_another_schema() {
+    for case in ["none", "wal", "shm", "schema"] {
+        let l = watchdog_launcher();
+        let home = TempDir::new().unwrap();
+        let h = home.path();
+        w1_and_w2(&l, h);
+        let o = app(&l, &["start", "r1"]);
+        assert!(o.status.success(), "{o:?}");
+        // a stub in the script's place records each call the watchdog makes
+        let calls = l.state.join("app-calls");
+        std::fs::write(l.main.join("scripts/router-app.sh"), format!("#!/bin/sh\necho \"$*\" >> '{}'\n", calls.display())).unwrap();
+        let db = store_db(&l);
+        match case {
+            "wal" | "shm" => std::os::unix::fs::symlink(l.state.join("elsewhere"), format!("{}-{case}", db.display())).unwrap(),
+            "schema" => common::sqlite_exec(&db, "UPDATE meta SET value = '2' WHERE key = 'schema'"),
+            _ => {}
+        }
+        tick(&l, h);
+        if case == "none" {
+            assert!(calls.exists(), "the control case ran no write");
+        } else {
+            assert!(!calls.exists(), "{case}: the watchdog wrote: {:?}", std::fs::read_to_string(&calls));
+        }
+    }
+}
