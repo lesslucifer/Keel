@@ -16,7 +16,7 @@
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">Nothing keeps the past. The router's store holds each item only as it stands now. A change overwrites the old version. A removed item is gone for good. A router restart empties its log. The app keeps your last 50 messages, and your answers and presses nowhere you can see.</p>
+<p data-c="problem">Nothing keeps the past. The router's store holds each item only as it stands now. A change overwrites the old version. A removed item is gone for good. A router restart empties its log. The app keeps your last 50 messages, and your answers and presses nowhere you can see. And items are barely tied: one part's plan, build and result share only an optional parent.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
@@ -28,6 +28,7 @@
     <tr><td>The router restarts</td><td>Its log starts empty</td><td>History goes on across runs</td></tr>
     <tr><td>You look back</td><td>Git and the docs only</td><td>A History screen with filters</td></tr>
     <tr><td>Your messages</td><td>The last 50</td><td>All kept</td></tr>
+    <tr><td>You open an old item</td><td>—</td><td>You see its parent then, the items before and after it for the same work, and the active one now</td></tr>
   </tbody>
 </table>
 
@@ -37,12 +38,13 @@
   <li>You answer "Approve" in the app.</li>
   <li>The router takes the item down, and restarts that evening.</li>
   <li>Next day, on History, you filter "items, 7 days" and open it: both versions, your answer, when it left.</li>
+  <li>Its related list shows the part's result item, active now.</li>
 </ol>
 
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Store</td><td>What the router tells the app: items, stages, alerts. One script writes it.</td></tr>
+    <tr><td>Store</td><td>What the router tells the app. One script writes it.</td></tr>
     <tr><td>Record</td><td>What the app keeps itself: your messages, answers, presses.</td></tr>
     <tr><td>SQLite</td><td>A small database in one file. Each side gets one, with one writer.</td></tr>
   </tbody>
@@ -59,8 +61,8 @@ flowchart LR
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · The router's store in SQLite</td><td>The router's script also writes every change, item version and run into a database, never wiped. The files the app reads today stay identical. Today's store comes in on first use.</td><td>Nothing on screen yet; from then on, nothing the router says is lost.</td><td>—</td></tr>
-    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. Your old messages come in. A History screen: past items, each item's timeline, filters by time, kind and text.</td><td>You see the work history.</td><td>W1</td></tr>
+    <tr><td>W1 · The router's store in SQLite</td><td>The router's script also writes every change, item version and run into a database, never wiped. Each item names its epic or part, and keeps its parent as it was then. The files the app reads today stay identical. Today's store comes in on first use.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
+    <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. Your old messages come in. A History screen: past items, each item's timeline and related items, filters by time, kind and text. An active item links to its history.</td><td>You see the work history.</td><td>W1</td></tr>
   </tbody>
 </table>
 
@@ -68,12 +70,13 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Do the router's JSON files go, leaving SQLite the only copy?</td><td><b>Not now.</b> They are written from the same state in the same step, so they never disagree. Four programs read them and are well tested. Moving them changes nothing you see; a backlog row keeps it.</td></tr>
-    <tr><td>2</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small. A "clear before a date" can come later.</td></tr>
-    <tr><td>3</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
-    <tr><td>4</td><td>Can you press an old item's action from History?</td><td><b>No.</b> An old action may no longer be safe. Links that only open still open.</td></tr>
-    <tr><td>5</td><td>What about work before this epic?</td><td><b>Only what stands at the first run comes in.</b> Earlier versions were never kept.</td></tr>
-    <tr><td>6</td><td>SQLite missing on a machine?</td><td><b>The router's script refuses and says so.</b> macOS ships it.</td></tr>
+    <tr><td>1</td><td>How does an old item relate to the active ones?</td><td><b>Each item names the epic or part it is about, and keeps its parent as it was then.</b> History follows that up to the active item. Other options: guess ties from today's fields (weak), or a review part first.</td></tr>
+    <tr><td>2</td><td>Do the router's JSON files go, leaving SQLite the only copy?</td><td><b>Not now.</b> They are written in the same step, so they never disagree. Four tested programs read them. Moving them changes nothing you see.</td></tr>
+    <tr><td>3</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small.</td></tr>
+    <tr><td>4</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
+    <tr><td>5</td><td>Can you press an old item's action from History?</td><td><b>No:</b> an old action may no longer be safe. Links still open.</td></tr>
+    <tr><td>6</td><td>What about work before this epic?</td><td><b>Only what stands at the first run comes in.</b> Earlier versions were never kept.</td></tr>
+    <tr><td>7</td><td>SQLite missing on a machine?</td><td><b>The router's script refuses and says so.</b> macOS ships it.</td></tr>
   </tbody>
 </table>
 
