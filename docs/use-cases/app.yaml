@@ -295,8 +295,10 @@ areas:
           While a project is listed the Workers tab sits between Items (or Waits on you) and Projects with how many
           workers the store lists (0 with no router run, and the screen says no router runs). Each worker is a row from
           worker/<name> and worker/<name>/report, which the watchdog alone writes (UC-ROUTE-8): its state by the
-          watchdog's rule (waiting: Waits on you, amber; busy and active within 15 minutes: Busy; busy and quiet 15
-          minutes or more: Stuck? quiet N m, red; idle: Idle; any other state: Stuck: <state>), its work unit or epic
+          watchdog's rule, on the state alone, the one rule the facts block and the app read (router-worker.sh
+          state_jq) (waiting: Waits on you, amber; busy and active within 15 minutes: Busy; busy and quiet 15
+          minutes or more: Stuck? quiet N m, red; idle: Idle; any other state: Stuck: <state>; a waiting text is
+          shown and never changes the state), its work unit or epic
           from its branch, its branch, short tip, uncommitted files and quiet time, and, once E-APPWORK.W1 writes them,
           its task, context size and last report (time, recipient, text); a field it lacks is left out, the row kept.
           Under them the router's heartbeat line. With no line from the router for 15 minutes the rows stay and the
@@ -310,7 +312,8 @@ areas:
           Keel's terminal in the main checkout with claude attach <session> typed, never Return; a router item's
           attach action takes the same function. Every worker string is drawn as text. Tests:
           app/test/unit/workers.test.ts; app/test/integration/workers-attach.test.ts (the real router-app.sh store
-          and reader), handlers.test.ts, bridge.test.ts; the window's workers.test.tsx and waits.test.tsx (Vitest);
+          and reader), workers-drift.test.ts (the script's state_jq run by jq against the app's rule),
+          handlers.test.ts, bridge.test.ts; the window's workers.test.tsx and waits.test.tsx (Vitest);
           the owner's Playwright walk app/e2e/appwork.e2e.spec.ts.
         failure: >-
           A state word other than the watchdog's rule; old facts shown as current; an Attach that sends Return, takes

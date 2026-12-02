@@ -22,8 +22,8 @@
 # its two hook commands (a background session has no launcher environment). It is never resumed (a
 # resume of a running session starts a copy): it auto-compacts, and facts stops it once the router
 # is gone. Each facts run also writes the update log the local app reads (E-APPLIST.W2, K15): one line
-# per live worker that changed (its context and task included, and its last report to the router as its own
-# key, E-APPWORK.W1), a del per worker gone and the router's heartbeat, only through
+# per live worker that changed (its context and task included, and its last report - its last SendMessage, to
+# any recipient - as its own key, E-APPWORK.W1), a del per worker gone and the router's heartbeat, only through
 # scripts/router-app.sh; its block and the router's message stay as they are whatever those writes do.
 # A worker is a native background session (E-ROUTER3.W10, DEC-44): `claude --bg -n <name> --agent
 # worker`, run in its worktree, listed by `claude agents --json` while it lives. It reports to the
@@ -493,6 +493,15 @@ usage_jq='def usage_rec: select(type == "object" and .type == "assistant" and (.
     and (.isApiErrorMessage // false) == false and (.message | type) == "object" and .message.model != "<synthetic>"
     and (.message.usage | type) == "object");
   def context_of: .message.usage as $u | (($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0) + ($u.cache_read_input_tokens // 0));'
+# The one worker-state rule (E-APPWORK epic review round 1): the facts block's word for a worker, and the
+# rule the app's Workers tab follows (app/src/shared/workers.ts stateOf; docs/app-contract.html, Workers and
+# Attach), on the state alone - idle is DONE; busy is busy, and STUCK once quiet 15 minutes or more (the app's
+# QUIET_LIMIT_MIN); any other state, waiting included, is STUCK named by what it waits on, else its state.
+# The waiting text never changes a busy or idle word. app/test/integration/workers-drift.test.ts runs this
+# definition, as written here, against the app's rule; keep it one quoted line group with no single quote.
+state_jq='def state_word($s; $wf; $q): if $s == "idle" then "DONE"
+    elif $s == "busy" then (if $q != "" and ($q | tonumber) >= 15 then "STUCK (quiet \($q)m)" else "busy" end)
+    else "STUCK (\(if $wf != "" then $wf elif $s != "" then $s else "unknown" end | tostring | gsub("[[:cntrl:]]"; " ") | .[0:60]))" end;'
 # E-APPWORK.W1: the newest run dir (spawn or resume, a real dir, by its second, then its pid) of worker $1
 # that recorded session $2 - a reused name's older run is another session's, never this one's; empty
 # when none. The name is one name_ok admits, so the glob reads only that worker's dirs.
@@ -592,7 +601,7 @@ facts() {
     # when the value is over the cap. The block's text is not touched by any of it.
     jq -n -c --arg name "$w_name" --arg st "$w_state" --arg wf "$w_wait" --arg q "$quiet" --arg br "${br:-detached}" \
       --arg tip "$tip" --arg dirty "$dirty" --argjson items "${items:-[]}" --arg sid "$w_sid" --arg lbr "$lbr" --arg act "$newest" \
-      --argjson more "$more" --arg task "$task" '
+      --argjson more "$more" --arg task "$task" "$state_jq"'
       def clean($n): tostring | gsub("[[:cntrl:]]"; " ") | .[0:$n];
       def visible($n): tostring | gsub("\\p{Cf}"; " ") | explode
         | map(if . < 32 or (. >= 127 and . <= 159) or (. >= 8203 and . <= 8207) or (. >= 8232 and . <= 8238)
@@ -613,9 +622,7 @@ facts() {
       | ($tip | split(" ") | .[0] // "") as $h
       | ($task | visible(120)) as $tk
       | (($rp.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z")) as $at
-      | (if $s == "idle" then "DONE"
-         elif $s == "busy" then (if $q != "" and ($q | tonumber) >= 15 then "STUCK (quiet \($q)m)" else "busy" end)
-         else "STUCK (\(if $wf != "" then $wf elif $s != "" then $s else "unknown" end | clean(60)))" end) as $state
+      | state_word($s; $wf; $q) as $state
       | {rank: (if $state == "busy" then 1 else 0 end),
          text: (["\($name | clean(60)): \($state) · quiet \(if $q == "" then "?" else $q + "m" end) · \($br | clean(80)) · \($tip | clean(120)) · dirty \($dirty)"]
            + ($items | map("  - " + clean(200)))
