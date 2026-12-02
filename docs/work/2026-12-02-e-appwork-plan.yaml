@@ -1,0 +1,170 @@
+artifact: epic-plan
+status: ready
+id: E-APPWORK
+title: See the router's workers in the app, and attach to one
+date: "2026-12-02"
+page: 2026-12-02-e-appwork-plan.html
+intent: >-
+  The owner's ask of 2026-12-02 (message m3 from the app): "another task is the workers status in the app, users can
+  easily see & attach active workers from the router session to understand the work. The status of the worker
+  related to the item are also attached". Today the app holds each live worker's facts (worker/<name> in the
+  router's store: state, waiting, session, branch, short tip, dirty count, last activity), written every 5 minutes
+  by the router's watchdog, but draws them in only two places: a "Worker waits on you" item when a worker waits on
+  a prompt (its claude attach line shown as text to copy), and "Its worker: <name>" under a git item of the
+  worker's branch. There is no list of the workers, no state word, nothing on the router's own items, no context
+  or last report, and no Attach button outside a router item's attach action. After this epic, a Workers screen
+  lists every live worker the router runs - its state (busy, idle, waits on you, stuck), its work unit, branch,
+  tip and uncommitted files, its task (the brief's title), its context size and its last report - each with an
+  Attach button that types `claude attach <session>` in Keel's terminal for the owner's Return; and every item on
+  Items tied to a worker (by the work unit, branch, folder or attach action it names) carries a one-line worker
+  status with the same Attach. Now: the owner runs several workers at once and today must ask the router, or
+  open a terminal and guess a session id, to see what each is doing.
+owner-changes:
+  - {when: "You want to know what the workers are doing", today: "Ask the router, or read its messages", after: "A Workers screen: each worker's state, work unit, task, context and last report"}
+  - {when: "You look at an item about a work unit", today: "At most \"Its worker: <name>\" on a git item", after: "Its worker's state on the item, router items included, with Attach"}
+  - {when: "You want to watch or talk to a worker", today: "Copy a claude attach line, or find the session id yourself", after: "Press Attach: the line is typed in Keel's terminal; you press Return"}
+  - {when: "A worker is quiet for 15 minutes or waits on a prompt", today: "Only the router hears it, from the watchdog", after: "Its row says stuck, or waits on you, in red or amber"}
+  - {when: "The watchdog stops", today: "Old worker facts look current", after: "The screen says how old the facts are"}
+use-cases:
+  - "UC-APP-11, new: the owner sees the router's live workers and attaches to one from the app; an item tied to a worker shows its status (W2). The next free number after E-APPHIST's UC-APP-10, renumbered if that moves."
+  - "UC-ROUTE-8, amended: the watchdog's worker lines in the update log also carry the worker's context size and task, and a second key worker/<name>/report carries its last report (W1)."
+  - "UC-APP-8, amended: a router item's attach action and the Workers screen's Attach share one checked path (W2)."
+  - "UC-ROUTE-11 and UC-APP-6: unchanged; the trust path is kept and re-tested: the app never sends a worker anything, and a typed line runs only on the owner's Return."
+expected:
+  - "With two live workers in a scratch repo (a fake claude listing them, real transcripts), one watchdog tick writes worker/<name> with state, session, branch, tip, dirty, active, context and task, and worker/<name>/report with the last report's time, recipient and text; a worker gone leaves neither key."
+  - "A value over 512 bytes is trimmed, never refused; worker text with control or format characters reaches the store cleaned."
+  - "The Workers screen lists both workers with their state words (busy, idle, waits on you, stuck after 15 quiet minutes, stuck with an unknown state), work unit, branch, tip, dirty, task, context and report; with no line from the router for 15 minutes it says the facts are as of a time."
+  - "Attach on a row opens Keel's terminal in the main checkout with claude attach and the worker's session typed and not run; a worker with no session, or no longer in the store, refuses with a reason and opens nothing."
+  - "A router item naming a worker's branch, folder, work unit or attach action, and a git item on a worker's branch, each show that worker's status line with Attach."
+  - "No worker text is ever a link, a button or a typed line; nothing in the app sends a worker a message, stops or starts one."
+  - "Items, Waits on you and the router's live screens behave as before: the existing tests pass unchanged."
+  - The epic test passes.
+non-goals:
+  - "Sending a worker a message, stopping, resuming or starting one from the app: the router's and the owner's terminal's work."
+  - "Reading worker transcripts in the app: the watchdog alone reads them, as today."
+  - "Showing or attaching to the router itself: the Workers screen shows the router's heartbeat line only."
+  - "A worker's history (past workers, old reports): E-APPHIST's store keeps every change line, these included; a History view of workers is a later ask."
+  - "Fresher facts than the watchdog's 5-minute tick (open question 1)."
+  - "A worker field in item/v1 (open question 5)."
+wu-summaries:
+  - wu: E-APPWORK.W1
+    wu-summary: >-
+      The watchdog writes the worker facts the app shows. In scripts/router-worker.sh facts, from the same reads it
+      already makes (the transcript's last 64 KB, the run dir, git in the worktree): context, the tokens of the last
+      main-thread assistant record (input + cache write + cache read, as status counts them; no subagent, no
+      synthetic record); task, the brief snapshot's first heading line in the worker's newest run dir (at most 120
+      characters); and the last report, the last SendMessage the worker sent in that tail (its time, its recipient,
+      its summary or else its text, at most 300 characters, control and format characters blanked). app_lines
+      writes context and task inside worker/<name>, and the report as worker/<name>/report (a key router-app.sh and
+      the app's reader already take, written by nothing today), only when it changed; no report in the tail leaves
+      the last one; a worker gone deletes both keys. fit trims task, then report text, then branch, waiting and
+      state, so no line is refused. Still only through router-app.sh set and del, never a new verb; the block the
+      router reads is unchanged. Docs: app-contract.html (the two value shapes, who writes them), local-app.html
+      (the keys); UC-ROUTE-8 amended. Rule files staged for the owner.
+    wu-maps-to: "The owner's ask of 2026-12-02 (the facts half); UC-ROUTE-8 amended."
+    wu-expected: >-
+      Integration (tests/suite/router/watchdog.rs and update_log.rs, the real script, a fake claude listing workers,
+      fixture transcripts in a scratch repo): a tick writes context, task and the report from a transcript ending in
+      a SendMessage; an unchanged tick writes no worker line; a later tick with no SendMessage in the tail keeps the
+      report; a gone worker deletes worker/<name> and worker/<name>/report; a sidechain or synthetic record is not
+      counted; a 600-byte report and a 200-character brief title are trimmed to fit; control, bidi and zero-width
+      characters in a report are blanked; a held store lock or a refused set still prints the whole block and exits
+      0; the router's block text is byte for byte today's. Unit: none - the jq filters are shell, proven through the
+      script.
+    wu-deps: none
+  - wu: E-APPWORK.W2
+    wu-summary: >-
+      The app shows the workers and attaches. One shared module (app/src/shared/workers.ts) turns the store's
+      worker values into rows: the state word by the watchdog's own rule (waiting -> waits on you; busy and active
+      within 15 minutes -> busy; busy and quiet 15 minutes or more -> stuck, quiet N minutes; idle -> idle; any other
+      -> stuck, with that state), the work unit or epic from the branch, and the facts as of the router's last line.
+      It also ties an item to its workers: a router item's attach action, then the branches its sign-off, merge,
+      rule-commit and diff link name, then its folders through git worktree list, then a work-unit id in its
+      badges; a git item by its branch (today's workerOn, moved here). The window gains a Workers tab (with the
+      count), its screen listing each worker (state pill, name, work unit, branch, tip, dirty, task, context,
+      quiet since, last report with its time) and the router's heartbeat line; LiveRow and ItemRow gain one worker
+      line per tied worker (at most three) with Attach; the "Worker waits on you" item gains Attach beside its
+      line. Attach is one bridge call, workers.attach(project, name): the main part checks the project is the
+      listed one, reads worker/<name> from the store now, checks its session, finds the main checkout, and opens
+      Keel's terminal there with claude attach <session> typed, never Return - the same function a router item's
+      attach action now calls. Every worker string is React text through visible(); none is a link or a typed line.
+      Docs: local-app.html (the screen, the worker line, Attach), app-contract.html (the bridge call); UC-APP-11
+      new, UC-APP-8 amended; a decision record. Rule files staged for the owner.
+    wu-maps-to: "The owner's ask of 2026-12-02 (the app half); UC-APP-11 new; UC-APP-8 amended; DEC-95 (new; the next free number after E-APPHIST's DEC-94)."
+    wu-expected: >-
+      Unit (app/test/unit/workers.test.ts): each state word from each state, quiet time and missing field; the tie
+      rules in order, a WU badge, a folder of a worktree, no tie; a value of the wrong shape is no row. Integration
+      (app/test/integration/workers-attach.test.ts with a fake terminal; items-act.test.ts kept): Attach types the
+      line in the main checkout and nothing more; a worker missing from the store, a session failing the check, or a
+      project not listed refuses with its reason and opens no terminal; the router item's attach action takes the
+      same path. Window (Vitest, app/test-window/integration/workers.test.tsx, nav.test.tsx, waits.test.tsx): the
+      Workers tab and its count, the rows, the not-fresh note, the worker line on a router item and a git item,
+      Attach naming only the worker; a report holding a URL, markup or a shell line draws as plain text.
+    wu-deps: none
+e2e-plan: >-
+  app/e2e/appwork.e2e.spec.ts, Playwright on the unpackaged build with a sealed temp world (as applive and apptalk):
+  the real router-app.sh in a temp checkout with two worktrees; the real router-worker.sh facts run once with a fake
+  claude listing two workers and fixture transcripts (one busy with a report, one waiting on a prompt); the
+  Workers tab shows both with their states, work units, tasks, context and report; a router item put with a diff
+  link on one worker's branch shows that worker's line; Attach opens Keel's terminal with claude attach and that
+  session typed, and the e2e reads the terminal's text to see no Return was sent (the fake shell ran nothing).
+  Then the owner's live check: on his real router, Workers lists today's workers, and Attach on one reaches its
+  session when he presses Return.
+distillation-plan:
+  - "docs/app-contract.html: worker/<name> and worker/<name>/report, their fields and limits, the watchdog as their one writer; the workers.attach bridge call (rule-bearing)."
+  - "docs/local-app.html: the Workers screen, the worker line on items, Attach and what it never does (rule-bearing)."
+  - "docs/decisions/app.html and decisions-index.yaml: DEC-95, worker status from the watchdog's store lines only; Attach types the line and never sends input (the next free number if E-APPHIST moves)."
+  - "docs/use-cases/app.yaml: UC-APP-11 new, UC-APP-8 amended; docs/use-cases/router.yaml: UC-ROUTE-8 amended; use-cases-index.yaml."
+  - "The backlog: a row for open question 1 (fresher facts) and one for question 5 (a worker field in item/v1), if the owner keeps the defaults."
+open-questions:
+  - "How fresh is a worker's status? From the watchdog's 5-minute tick, shown with its time; the app reads only the store. Option: the app runs claude agents --json itself every 30 seconds - a second reader of the session list, a new process the app spawns, and still no transcript facts. Recommended: keep the tick."
+  - "Where do the workers show? A Workers tab with every worker, and one line on each item tied to one. Option: only on items, no tab - then a worker with no item (a planner, a finder) is never seen."
+  - "How much of a report shows? Its summary, or its first 300 characters, as text, with its time; the full report stays in the router's session (Attach to the worker to read its own). Option: a longer cut, at most what fits in 512 bytes."
+  - "May you attach to a busy worker? Yes: Attach shows the session as it runs; the screen says what you type there goes to the worker. Option: Attach only on an idle or waiting worker."
+  - "How does a router item name its worker? Derived from what the item already names: its attach action, its branches, its folders, a work-unit badge. Option: a worker field in item/v1 - a contract change to router-app.sh's item check and the router skill, for items the derivation misses."
+  - "Does the screen show the router? Its heartbeat line only (name, state, worker count, time). No Attach: an app-started router is the app's own host session, and its answers go through Items."
+details:
+  facts_checked:
+    - "scripts/router-worker.sh facts (the watchdog's prompt hook, every 5 minutes) builds each live worker's row from claude agents --json, the transcript's last 64 KB and git in the worktree, and app_lines writes worker/<name> {state, waiting?, session?, branch?, tip (short)?, dirty?, active?} through scripts/router-app.sh set, a del per gone worker, and the router heartbeat {name, state, workers}; a value is fit to 512 bytes."
+    - "worker/<name>/report is a key router-app.sh's key_ok and app/src/shared/names.ts KEY accept; nothing writes it today. The router's guard admits no router-app.sh set: only the watchdog and the sender write values."
+    - "status (router-worker.sh status) counts context as input + cache write + cache read of the last main-thread assistant usage record, skipping sidechain and synthetic records; reuse ceilings come from [router] reuse_max_context_cold/warm."
+    - "app/src/shared/items.ts: workers(values) reads worker/<name>; a 'Worker waits on you' item when waiting is set, its line claude attach <session> shown as text; workerOn(branch) names the worker on result and motion items (ItemRow 'Its worker: <name>')."
+    - "app/src/main/live/act.ts: a router item's predefined attach {worker} reads worker/<name>.session now, checks SESSION, and calls parts.terminal(main checkout, `claude attach <session>`); terminal/host.ts types a hand-off line and never sends Return, and only a terminal window's own frame sends keystrokes."
+    - "RouterView carries values, heard (a line within 15 minutes) and lastAt; GitFacts carries worktrees {path, branch, tip}."
+    - "Nav.tsx has two tabs today (Items or Waits on you, Projects)."
+  value_shapes: |
+    worker/<name>   {state, waiting?, session?, branch?, tip?, dirty?, active?,   -- today
+                     context?: integer tokens, task?: text <= 120 chars}         -- W1
+    worker/<name>/report  {at: ISO 8601, to?: name, text: <= 300 chars}         -- W1
+    Each value <= 512 bytes (router-app.sh); fit trims task, then report text, then branch, waiting, state.
+  state_words:
+    waiting: "Waits on you: <waiting> (amber)"
+    busy_fresh: "Busy (blue), active within 15 minutes"
+    busy_quiet: "Stuck? quiet <n>m (red), the watchdog's own 15-minute rule"
+    idle: "Idle (outline): its turn ended; its report, if any, below"
+    other: "Stuck: <state> (red)"
+    not_heard: "every row: 'as of <lastAt>' and a note that the watchdog is not heard"
+  tie_order: [attach action worker, "sign-off/merge/rule-commit branch and diff link branch", "action folder -> branch by git worktree list", "a WU id in a badge -> that WU's open branch", "git items: their own branch"]
+  attach_trust:
+    - "The window sends only {project, name}; the main part builds the line from the store's session (SESSION-checked, shQuote'd)."
+    - "The line is typed in Keel's terminal in the main checkout, never followed by Return; after that the terminal is the owner's and the app writes nothing to it."
+    - "The app never sends a worker a message, never stops, resumes or starts one, never runs claude agents and never reads a transcript."
+    - "Worker text (task, report, waiting) is drawn as React text through visible(): never markup, a link, a button or a typed line."
+  files:
+    W1: [scripts/router-worker.sh, tests/suite/router/watchdog.rs, tests/suite/router/update_log.rs, docs/app-contract.html, docs/local-app.html, docs/use-cases/router.yaml]
+    W2: [app/src/shared/workers.ts (new), app/src/shared/items.ts, app/src/shared/contract.ts, app/src/main/live/act.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/preload/bridge.ts, app/src/window/bridge.ts, app/src/window/hooks.ts, app/src/window/App.tsx, app/src/window/screens/Nav.tsx, app/src/window/screens/Workers.tsx (new), app/src/window/ui/WorkerLine.tsx (new), app/src/window/ui/LiveRow.tsx, app/src/window/ui/ItemRow.tsx, app/src/window/fake/fixtures.ts, app/test/unit/workers.test.ts, app/test/integration/workers-attach.test.ts, app/test-window/integration/workers.test.tsx, app/e2e/appwork.e2e.spec.ts, docs/local-app.html, docs/app-contract.html, docs/decisions/app.html, docs/decisions/decisions-index.yaml, docs/use-cases/app.yaml, docs/use-cases/use-cases-index.yaml]
+  rule_bearing: [scripts/router-worker.sh, docs/app-contract.html, docs/local-app.html, docs/decisions/app.html]
+  rule_bearing_not_expected: "scripts/router-app.sh (no new key, verb or limit), scripts/router-guard.jq, .claude/settings.json and the keel-router skill copies stay as they are under the defaults; question 5's option would touch router-app.sh and the skill."
+  e_apphist:
+    plan: "b5c53064 on epic/E-APPHIST, not yet approved; this epic depends on none of its code."
+    store: "W1 writes only through router-app.sh set and del, which E-APPHIST.W1 keeps; under it every worker line becomes a change row in store.db (a busy worker's active time changes most ticks: a few small rows per worker per 5 minutes). No schema change either way."
+    files_shared: "app/src/main/live/act.ts (E-APPHIST.W2 records presses there; the attach path moves into one function here), app/src/main/handlers.ts, app/src/main/index.ts, app/src/preload/bridge.ts, app/src/shared/contract.ts, app/src/window/screens/Nav.tsx (each adds a tab: History, Workers), docs/local-app.html, docs/app-contract.html, docs/use-cases/app.yaml (UC-APP-10 theirs, UC-APP-11 ours), docs/decisions (DEC-94 theirs, DEC-95 ours)."
+    presses: "An Attach is a press: whichever epic lands second records it in E-APPHIST's presses table (kind attach, the worker) - one line in its summary."
+    order: "Either may land first; the second merges main and resolves the tab list and the shared docs by hand."
+  no_gate_reviews:
+    - "claude attach itself on the owner's machine: how it detaches, and attaching to a busy worker; the tests use a fake shell."
+    - "The watchdog's real ticks on his fleet: the tests run facts once on fixtures."
+    - "The brief titles the router writes (the task line shows whatever the brief's first heading says)."
+    - "The Workers screen's look and wording."
+    - "The rule-bearing doc text and router-worker.sh: staged for the owner's keel mr commit."
+  one_part_rule: "Two parts, so UC-REV-4's one-part shape does not apply; the plan sits on epic/E-APPWORK all the same."
