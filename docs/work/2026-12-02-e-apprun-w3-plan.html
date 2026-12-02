@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b103d349f34851f0dfb367e">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPRUN.W3 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPRUN.W3 · The app runs the router's commands and tells it how they ended</h1>
+      <p>One press, no terminal window, no Return, no Done.</p>
+      <div class="meta">Draft v1 · 2026-12-02 · Keel</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">A command button types a line into Keel's terminal window. You switch to it, press Return, wait, come back, and press Done or Failed. Only then does the router read the result.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>Keel's checks and listed commands run on one press, inside the app.</li>
+  <li>A line the router wrote shows under its item with Run and Cancel. One press of Run runs it there.</li>
+  <li>The output streams under the item and is kept in a file.</li>
+  <li>When it ends, the router is told: how it ended, the exit code, the file and the last lines.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>You press <i>Run the checks</i> on a part's item.</li>
+  <li>The app finds that part's folder and checks it is still at the named commit, with nothing uncommitted. If not, nothing runs, and the router is told why.</li>
+  <li>It runs the checks there. You watch the output under the item, or not; Stop works as today.</li>
+  <li>It ends. The router gets one line and reads the file. If the router is not running, the line waits and is sent when it starts.</li>
+</ol>
+<p data-c="how-free">A line the router wrote: you read it under the item and press Run. If the router changed the line after you saw it, nothing runs. A risky line is marked in amber, with Cancel as the default.</p>
+
+<h2 id="makes">What it makes</h2>
+<ul data-c="makes">
+  <li>The press for the two new kinds, and the Run under a free line.</li>
+  <li>The output file and the end line, for every run the app makes, sign-offs and merges included.</li>
+  <li>The end line's two roads: to the app's router directly, to a router outside the app through your inbox.</li>
+  <li>"How did it go?" and the typed line in the terminal are removed. Terminal and Attach keep the terminal window.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>One run at a time per project?</td><td><b>Yes, as today.</b> Two runs in one folder can clash. A second press says what is running.</td></tr>
+    <tr><td>2</td><td>Does a free line run in your login shell?</td><td><b>Yes.</b> It is the shell your typed line ran in, so the same tools are found.</td></tr>
+    <tr><td>3</td><td>Does a risky line keep the Mac dialog?</td><td><b>No.</b> Run under the item, Cancel the default, the reason in amber. No switch.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>Run the checks: one press, no window opens, the output shows under the item.</li>
+  <li>The router acts on the end within seconds, without a word from you.</li>
+  <li>A part whose commit moved: nothing runs, and the router hears why.</li>
+  <li>A free line runs only after your Run.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

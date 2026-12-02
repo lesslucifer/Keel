@@ -1,0 +1,73 @@
+artifact: wu-plan
+status: ready
+id: E-APPRUN.W3
+epic: E-APPRUN
+title: The app runs the router's commands inline and tells the router how they ended
+date: "2026-12-02"
+page: 2026-12-02-e-apprun-w3-plan.html
+requirement: >-
+  A keel or run action runs on one press with no dialog, after the app re-checks its branch, folder, tip and clean
+  tree; a normal or needs-review action runs after one inline Run; every run the app makes (sign-off, merge, rule
+  commit and push included) streams under its item, is kept in the main checkout's .router/out/, and its end line
+  reaches the router - the host's user line in app mode, an inbox file outside it, queued while none listens.
+maps-to: "E-APPRUN, the owner's ask (b) of 2026-12-02; UC-APP-6, UC-APP-8 (amended); DEC-96; the rule W2 wrote."
+expected: >-
+  In a scratch project, a press on Run the checks runs keel check in the work unit's worktree with no dialog and no
+  terminal window; its words stream under the item; .router/out/ holds the file; the fake router host's input has
+  "App: run <item> <action> ended: done exit 0 ..." within 2 seconds of the end. A moved tip or a dirty tree runs
+  nothing and posts not-started with why. A free line shows Run and Cancel under the item and runs only on Run. No
+  -end answer is drawn, and no command action types into the terminal window.
+test-plan:
+  unit: >-
+    app/test/unit/run-values.test.ts: the argv of keel check, keel preflight wu and epic (tip, --target) and
+    verify-dod; a run entry's argv and folder (dir under the worktree, no .. part). app/test/unit/run-end.test.ts
+    (new): the end line's form for done, failed, stopped and not-started; the tail cut to 10 lines of 200 characters,
+    control characters blanked, a line starting Owner (app): kept behind "| "; the output file's 5 MB bound and its
+    cut mark; the 100-file keep. app/test/unit/inbox.test.ts: an -r- file's name and content. app/test/unit/live-items.test.ts:
+    keel and run actions parsed, bad values refused, no -end answer drawn beside a command.
+  integration: >-
+    app/test/integration/run.test.ts and items-act.test.ts: a keel check press in a scratch repo's worktree runs
+    with no confirm, writes the file, ends done; a failing listed command ends failed with its exit code; a moved
+    tip, uncommitted files, an id main's list lacks, and a worktree of the wrong kind run nothing and post
+    not-started; a free line's Run with a stale line hash runs nothing; a second press while a run goes is refused.
+    app/test/integration/router-run.serial.ts: the end line reaches the fake router host as one user line.
+    app/test/integration/inbox-run.serial.ts: outside the app, the end line is an inbox file while the wait listens,
+    and is queued then written once it listens again.
+  e2e: "app/e2e/apprun.e2e.spec.ts, the epic's test (the epic plan's e2e-plan)."
+details:
+  starts-after: "W2 (the kinds and the list in the store and the contract), so after E-APPHIST.W1 is on main and synced."
+  press:
+    keel-run: "act.ts predefined: resolve the branch in today's git view at its tip (a moved tip finds nothing); its folder by git worktree list with exactly that branch and nothing uncommitted (run.ts's sign check); for run, read git show <main>:.keel/runs.json now and take the entry (id, worktrees kind); build the argv (values.ts) and start it through runner.ts with no shell, no input, no timeout."
+    free-line: "normal and needs-review: the window draws the line, folder, why and any floor reason under the item with Run and Cancel (normal focuses Run; needs-review and a raised line focus Cancel); Run sends the item, the action and the sha256 of the line it showed; the main part re-reads the action from the store, refuses a changed line or folder, checks the folder again, and runs it through the owner's login shell in that folder, input closed."
+    one-at-a-time: "One run per project, as run.ts has it: a press while a run goes is refused, 'a run is going: <its label>'."
+    needs-input: "A run that stops on input ends failed and offers its line in Keel's terminal (E-APPSIGN.W4's handoff), as today."
+    gone: "The typed-line path for normal and needs-review (parts.terminal with a line), the Mac review dialog for them, and the -end answer drawing in LiveRow.tsx (END_SUFFIX). Terminal and Attach keep the terminal."
+  output:
+    place: "<main checkout>/.router/out/<item>-<action>-<UTC yyyymmddThhmmssZ>.log, mode 0600, the folder made 0700 when missing"
+    bound: "the last 5 MB; a cut file's first line says how much was left out; the newest 100 files kept per project"
+    window: "today's run view: the last 16,000 characters streamed under the item (RUN_VIEW_CAP), Stop… as today"
+  end-line:
+    form: "the W2 form: App: run <item> <action> ended: <state> exit <n|none> after <s>s; output <path>; then up to 10 '| ' lines"
+    app-mode: "sent by the app's router client as one user line, a new kind the host accepts beside answers and messages (host-program.ts, client.ts)"
+    outside: "an inbox file <13 digits>-r-<8 hex>.line while the wait listens (inbox.ts; INBOX_FILE_SOURCE takes a, m or r)"
+    no-router: "kept in the app folder (the newest 20) and sent after the router's start line, or when the wait listens again; the item shows 'the router has not been told yet', then 'told at <time>'"
+    every-run: "sign-off, waiver, merge, rule commit and push runs post their end too"
+  files:
+    - app/src/shared/contract.ts
+    - app/src/shared/live.ts
+    - app/src/main/live/act.ts
+    - app/src/main/run/run.ts
+    - app/src/main/run/values.ts
+    - app/src/main/run/runner.ts
+    - app/src/main/run/end.ts (new)
+    - app/src/main/router/client.ts
+    - app/src/main/router/host-program.ts
+    - app/src/main/router/inbox.ts
+    - app/src/main/handlers.ts
+    - app/src/window/ui/LiveRow.tsx
+    - app/src/window/fake/fixtures.ts
+    - app/e2e/apprun.e2e.spec.ts (new) and its world
+  open-points:
+    - "One run at a time per project? Yes, as today: two runs in one worktree can clash; a second press says what is running."
+    - "Does a free line run through your login shell? Yes: it is the shell your typed line ran in, so PATH and tools match."
+    - "Should a needs-review line keep the Mac dialog? No: the same Run under the item, with Cancel focused and the reason in amber; no switch."

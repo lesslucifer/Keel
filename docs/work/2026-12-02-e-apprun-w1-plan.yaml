@@ -1,0 +1,51 @@
+artifact: wu-plan
+status: ready
+id: E-APPRUN.W1
+epic: E-APPRUN
+title: Attach types the worker's short id
+date: "2026-12-02"
+page: 2026-12-02-e-apprun-w1-plan.html
+requirement: >-
+  Attach - on the Workers screen, on an item's worker line and as a router item's attach action - types
+  claude attach followed by the first 8 hex of the worker's stored session, without Return, and refuses with why a
+  session that does not start with 8 hex.
+maps-to: "E-APPRUN, the owner's ask (a) of 2026-12-02; UC-APP-11 (amended); DEC-95 (amended)."
+expected: >-
+  For a worker whose stored session is d4b28810-xxxx-xxxx-xxxx-xxxxxxxxxxxx, each of the three Attach presses opens
+  Keel's terminal in the main checkout with "claude attach d4b28810" typed and no Return; on a live worker the
+  owner's Return attaches. A session of fewer than 8 hex, or with another character in its first 8, opens nothing
+  and shows why.
+test-plan:
+  unit: >-
+    app/test/unit/workers.test.ts: shortSession() gives the first 8 hex of a full session, lower case as stored;
+    gives null for a session shorter than 8, one with a non-hex character in its first 8, and an empty one; the
+    Workers row is attachable exactly when shortSession() is not null.
+  integration: >-
+    app/test/integration/workers-attach.test.ts: workers.attach on a worker whose store value holds a full UUID types
+    "claude attach d4b28810" in the main checkout (the fake terminal's typed line), no Return; the same through a
+    router item's attach action (items-act) and through a worker item's line; a short or non-hex session is refused
+    with why and opens nothing.
+  e2e: >-
+    app/e2e/appwork.e2e.spec.ts: its Attach step expects the 8-hex line; the epic's apprun.e2e.spec.ts repeats it. The
+    owner's live check: Attach on a live worker attaches (his command, backlog R74).
+details:
+  cause: >-
+    The watchdog stores claude agents' sessionId (a full UUID) as worker/<name>.session (scripts/router-worker.sh,
+    the w_list jq and the value's session field). claude attach takes the job's short id (the agents list's .id, the
+    launcher's id=), the session's first 8 hex; the full UUID answers "No job matching" (the owner's try with
+    d4b28810 on 2026-12-02).
+  fix:
+    - "app/src/shared/workers.ts: export shortSession(session): the first 8 characters when they are 8 hex [0-9a-f], else null; SESSION stays the store check; attachable uses shortSession."
+    - "app/src/main/live/act.ts attachWorker: types claude attach <shortSession> (shQuote kept); a null short id is refused: 'the router names no session claude attach takes for <name>'; the log line names the short id."
+    - "app/src/shared/items.ts (the worker item, line 215): its line is claude attach <shortSession>, or null when there is none."
+    - "app/src/window/fake/fake.ts and fixtures: full UUID sessions, so the fake shows the short line."
+  rule-bearing-staged:
+    - "docs/app-contract.html: the attach row and the workers-attach paragraph say the session's first 8 hex (the id claude attach takes)."
+    - "docs/local-app.html: K13 and the Attach paragraph."
+    - "Staged for the owner's keel mr commit, as E-APPWORK's were; the rest of the WU is plain commits."
+  t2-docs: "docs/use-cases/app.yaml UC-APP-11 and docs/decisions/app.html DEC-95: one sentence each (DEC-95 in docs/decisions/*.html is not rule-bearing: the rule matches docs/*.html only)."
+  not-changed: "The watchdog and router-worker.sh: the stored session stays the full UUID (open question)."
+  meets-e-apphist: "E-APPHIST.W1 changes act.ts (item.id to item.code in other functions) and the e2e worlds; this WU's hunks are attachWorker, workers.ts and items.ts. Whichever reaches main second takes main by the router's sync; a worker resolves any conflict."
+  open-points:
+    - "Short id from the session's first 8 hex, or the CLI's own id stored by the watchdog? First 8 hex, app only: the owner's check shows it is the id attach takes; a watchdog field needs a rule commit and a watchdog restart."
+    - "Reach main alone? Yes, if the owner wants Attach before the rest: the router merges it as a one-part epic once signed."

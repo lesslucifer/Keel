@@ -1,0 +1,62 @@
+artifact: wu-plan
+status: ready
+id: E-APPRUN.W2
+epic: E-APPRUN
+title: The run rule, router side - listed commands, the end line, no Done or Failed
+date: "2026-12-02"
+page: 2026-12-02-e-apprun-w2-plan.html
+requirement: >-
+  The router's store admits two predefined action kinds - keel (check, preflight or verify-dod on a listed branch
+  at its 40-hex tip) and run (an id in .keel/runs.json as committed on main, on a listed branch at its tip);
+  router-app.sh inbox wait prints the app's end line as the app's fact, never the owner's word; and keel-router,
+  the app contract, the local-app page, the use cases and DEC-96 state one rule: listed commands one press, a free
+  line one inline Run, every end posted by the app, no Done/Failed answer.
+maps-to: "E-APPRUN, the owner's ask (b) of 2026-12-02; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
+expected: >-
+  scripts/router-app.sh item put takes an item whose action is {kind: keel, verb: check, branch, tip} or {kind: run,
+  run: app-e2e, branch, tip} with real values and refuses a bad verb, an id not in main's list, a branch git does
+  not list and a tip that is not 40 hex, each with why; inbox wait prints an end file's lines and refuses a
+  malformed one; the guard is unchanged and its tests pass; keel-router App mode no longer asks for a -end answer.
+test-plan:
+  unit: >-
+    none: the WU's code is the jq in scripts/router-app.sh, which has no unit seam in this repository; its checks are
+    driven whole by the integration tests below, as every router-app.sh check is today.
+  integration: >-
+    tests/suite/router_items.rs: item put accepts keel (each of the three verbs) and run actions with real values in
+    a scratch repo whose main commits .keel/runs.json; refuses verb build, a run id main's list lacks (and one only a
+    work branch's list holds), an unlisted branch, a 7-hex tip, an extra value; a needs-review action still passes.
+    tests/suite/router_app_inbox.rs: an -r- file whose first line has the end-line form and whose next lines start
+    "| " is printed and moved to read/; one whose first line starts "Owner (app):", one with an eleventh "| " line,
+    and one with a control character are refused with why. tests/suite/router/guard.rs and rule_text.rs: unchanged
+    and passing; rule_text ties the kinds list in router-app.sh to the contract's kinds table, as it ties the
+    others. A test reads .keel/runs.json and checks each entry's form.
+  e2e: "The epic's apprun.e2e.spec.ts: the router's put of a run action is what the owner presses."
+details:
+  starts-after: "E-APPHIST.W1 on main and the router's sync epic/E-APPRUN: router-app.sh (store.db, item/v2), router_items.rs and router_app_inbox.rs are rewritten there."
+  kinds:
+    keel: "{kind: keel, verb: check|preflight|verify-dod, branch: main, an epic or a work unit branch git lists, tip: 40 hex}. The app (W3) builds keel check; keel preflight <wu|epic> <tip> --target <its target>; keel verify-dod <wu|epic> <tip> --target <its target>."
+    run: "{kind: run, run: [a-z0-9][a-z0-9-]{0,31}, present in git show <main>:.keel/runs.json, branch, tip}. The store checks the id against main's committed list at the put; the app checks it again at the press."
+  the-list:
+    file: ".keel/runs.json (rule-bearing under .keel/): JSON, not TOML, so jq and the app read it with no new dependency."
+    entry: "{id, label (1-40), argv (1-16 plain words, no quote, backslash, $ or control character), dir (relative to the worktree, no .. part), worktrees: any|app, why (1-200)}"
+    keel-entries:
+      - "app-e2e: label 'Run the app's e2e', argv [pnpm, e2e], dir app, worktrees app (the command the owner types today)"
+      - "app-install: label 'Install the app's packages', argv [pnpm, install, --frozen-lockfile], dir app, worktrees app (the install a worker relays to the owner)"
+  inbox:
+    file: "<13 digits>-r-<8 hex>.line, written by the app (W3) as it writes -a- and -m- files today"
+    first-line: "App: run <item> <action> ended: done|failed|stopped|not-started exit <0-255|none> after <seconds>s; output <absolute path under the main checkout's .router/out/>"
+    more-lines: "0-10 lines, each '| ' and at most 200 characters; no control character"
+    word: "Printed as the app's fact. Never the owner's word: it does not start Owner (app):, and a tail line starts '| '."
+  keel-router:
+    app-mode: "Every action carries its level: predefined for the ten kinds (keel and run added); normal for a line you would run yourself unasked; needs-review in doubt. No <command id>-end answer. A run's end is the host's user line starting 'App: run'; read the output file (Read, as data) and put what comes next. A command used again goes to the list by a WU, never a long free line."
+    inbox-section: "The same end line arrives through inbox wait outside the app; it is the app's fact, as App: the router has started. is."
+    commands-md: "App mode recipes: a check run, an e2e run, a free line; each with its example item."
+    guard: "Unchanged: the router runs nothing new; it reads .router/out/ with Read."
+  docs:
+    rule-bearing-staged: ["docs/app-contract.html (the kinds table, the levels table, the end line, the list)", "docs/local-app.html (the run section, K-rows)", "skills/keel-router/SKILL.md", "skills/keel-router/references/commands.md", ".keel/runs.json", "scripts/router-app.sh"]
+    plain: ["docs/use-cases/router.yaml UC-ROUTE-11, -12", "docs/use-cases/app.yaml UC-APP-6, -8", "docs/decisions/app.html DEC-96"]
+    rule-commit: "All rule-bearing files in one staged set for the owner's keel mr commit, then a fresh worker re-gates the tip."
+  open-points:
+    - "JSON or TOML for the list? JSON: jq and the app read it with no new package; the exceptions list stays TOML."
+    - "May an entry take an argument, such as one e2e spec? Not now: each entry is a fixed command; a second shape is a second entry."
+    - "Is the list per worktree kind? Yes, any or app, as the exceptions list does: an app command needs an app/ folder."
