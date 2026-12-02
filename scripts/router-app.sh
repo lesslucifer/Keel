@@ -275,9 +275,10 @@ def answer_of($items; $item; $action):
 inbox_uid=
 # Refuse the wait: nothing printed, nothing moved (exit 2).
 inbox_no() { die "inbox refused: $*"; }
-# <uid> <mode, last three octal digits> <links> <size> <inode> of the path itself, never followed.
+# <uid> <mode, last three octal digits> <links> <size> <inode> of the path itself, never followed;
+# with -L as $2, of what it names (an open descriptor's /dev/fd/<n>).
 inbox_st() {
-  st_out=$(stat -c '%u %a %h %s %i' "$1" 2>/dev/null || stat -f '%u %Lp %l %z %i' "$1") || inbox_no "cannot stat $1"
+  st_out=$(stat ${2:-} -c '%u %a %h %s %i' "$1" 2>/dev/null || stat ${2:-} -f '%u %Lp %l %z %i' "$1") || inbox_no "cannot stat $1"
   set -- $st_out
   st_uid=$1 st_links=$3 st_size=$4 st_ino=$5
   st_mode=$2
@@ -330,8 +331,10 @@ inbox_take() {
   if [ -L "$f" ]; then inbox_refuse "$f" "$name" "it is a symlink"; return; fi
   if [ ! -f "$f" ]; then inbox_refuse "$f" "$name" "it is not a regular file"; return; fi
   inbox_name_ok "$name" || { inbox_refuse "$f" "$name" "its name is not <ms>-<a|m>-<8 hex>.line"; return; }
-  ms=${name%%-*}
-  age=$(( $(date +%s) - ${ms%???} ))
+  # The name's seconds in base 10: a leading 0 would read as octal in $(( )) (review round 1, I1).
+  secs=${name%%-*} secs=${secs%???}
+  while [ "${secs#0}" != "$secs" ]; do secs=${secs#0}; done
+  age=$(( $(date +%s) - ${secs:-0} ))
   if [ "$age" -gt 1800 ]; then inbox_refuse "$f" "$name" "it was written more than 30 minutes ago: send it again"; return; fi
   if [ "$age" -lt -60 ]; then inbox_refuse "$f" "$name" "its time is in the future"; return; fi
   inbox_st "$f"
@@ -340,12 +343,22 @@ inbox_take() {
   [ "$st_links" = 1 ] || { inbox_refuse "$f" "$name" "it has more than one link"; return; }
   [ "$st_size" -le 8192 ] || { inbox_refuse "$f" "$name" "it is over 8192 bytes"; return; }
   ino=$st_ino
-  exec 4< "$f" || { inbox_refuse "$f" "$name" "it cannot be opened"; return; }
-  fd=$(stat -L -c '%i' /dev/fd/4 2>/dev/null || stat -L -f '%i' /dev/fd/4) || fd=
-  if [ -L "$f" ] || [ "$fd" != "$ino" ]; then exec 4<&-; inbox_refuse "$f" "$name" "it changed while it was opened"; return; fi
+  # Opened read-write: a FIFO swapped in after the checks above opens at once instead of blocking the wait
+  # forever, and the descriptor's own inode below refuses it (review round 1, I2). A name gone by then is made
+  # as an empty file, and refused the same way.
+  exec 4<> "$f" || { inbox_refuse "$f" "$name" "it cannot be opened"; return; }
+  inbox_st /dev/fd/4 -L
+  if [ -L "$f" ] || [ "$st_ino" != "$ino" ]; then exec 4<&-; inbox_refuse "$f" "$name" "it changed while it was opened"; return; fi
   kind=${name#*-} kind=${kind%%-*}
+  inbox_store_now
   out=$(head -c 8193 <&4 | jq -R -s -r --arg kind "$kind" --slurpfile store "$inbox_store" "$texts$inbox_line") || out="ERR it could not be read"
+  # The open file itself, after the read: still the one checked, of one link, 0600 and the user's.
+  inbox_st /dev/fd/4 -L
   exec 4<&-
+  [ "$st_ino" = "$ino" ] || { inbox_refuse "$f" "$name" "it changed while it was read"; return; }
+  [ "$st_uid" = "$inbox_uid" ] || { inbox_refuse "$f" "$name" "it is not yours"; return; }
+  [ "$st_mode" = 600 ] || { inbox_refuse "$f" "$name" "it is not 0600"; return; }
+  [ "$st_links" = 1 ] || { inbox_refuse "$f" "$name" "it has more than one link"; return; }
   case "$out" in
     "OK Owner (app): "*) ;;
     ERR\ *) inbox_refuse "$f" "$name" "${out#ERR }"; return ;;
@@ -359,6 +372,15 @@ inbox_take() {
   if [ "$st_ino" != "$ino" ]; then inbox_refuse "$INBOX/read/$name" "$name" "it changed while it was read"; return; fi
   printf '%s\n' "${out#OK }"
   taken=$((taken + 1))
+}
+# The store as it stands at this poll, read once and only when a file reaches the line check (review round 1,
+# I3: an empty inbox reads no store); one that does not read holds no item, so no answer passes.
+inbox_store_now() {
+  [ -z "$inbox_store" ] || return 0
+  inbox_store=/dev/null
+  if [ -f "$STATE_FILE" ] && [ ! -L "$STATE_FILE" ] && jq -e 'type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
+    inbox_store=$STATE_FILE
+  fi
 }
 inbox_end() {
   [ -f "$INBOX/.listening" ] && [ ! -L "$INBOX/.listening" ] || return 0
@@ -401,11 +423,7 @@ inbox_wait() {
   t0=$(date +%s)
   while :; do
     inbox_folder
-    # The store as it stands at this poll; one that does not read holds no item, so no answer passes.
-    inbox_store=/dev/null
-    if [ -f "$STATE_FILE" ] && [ ! -L "$STATE_FILE" ] && jq -e 'type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
-      inbox_store=$STATE_FILE
-    fi
+    inbox_store=
     taken=0
     for f in "$INBOX"/*; do
       [ -e "$f" ] || [ -L "$f" ] || continue

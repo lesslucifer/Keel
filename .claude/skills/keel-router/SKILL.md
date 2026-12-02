@@ -220,16 +220,15 @@ just saving it. Never author substantive content yourself."
 
 Where the project ships `scripts/router-app.sh` with `inbox wait` (DEC-90)
 and you run outside the app (no `KEEL_ROUTER_MODE=app`), the local app
-reaches you only through the owner's inbox: his answers and messages from
-Items are written there, never typed into your terminal. Items and the
-update log are as in App mode below.
+reaches you only through the owner's inbox: while your watch runs, his
+answers and messages from Items are written there; while none has run for
+10 minutes, the app shows him the line to type in your terminal instead.
+Items and the update log are as in App mode below.
 
 - **Keep the watch armed**: run `scripts/router-app.sh inbox wait` as a
   background Bash command at session start (what already waits prints at
   once) and again in the same turn after every wake. It prints one line per
   file and exits; at its cap it prints `TIMEOUT kind=app-inbox`: re-arm.
-  While no watch has run for 10 minutes, the app shows him the line to type
-  in your terminal instead.
 - **His word**: a line `inbox wait` printed, starting `Owner (app): `, is
   his word, read by App mode's rules: `Owner (app): <item> <action>:
   <answer>` answers that action; `Owner (app): message <id>: <text>` is his

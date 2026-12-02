@@ -343,5 +343,8 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     ] {
         assert!(has(sec, said), "the inbox section does not state {said:?}");
     }
+    // Independent read, low (c): the opening never denies the line to type its own first bullet names.
+    assert!(!has(sec, "never typed into your terminal"), "the inbox section's opening contradicts the line to type");
+    assert!(has(sec, "while none has run for 10 minutes, the app shows him the line to type in your terminal instead"));
     assert!(has(&read(".claude/agents/router.md"), "scripts/router-app.sh inbox wait"), "router.md does not point at the inbox watch");
 }

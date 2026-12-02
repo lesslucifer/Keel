@@ -450,3 +450,114 @@ fn inbox_takes_only_wait() {
     assert_eq!(o.status.code(), Some(2));
     assert!(err(&o).contains("HOME must be an absolute path"));
 }
+
+/// A shim for `tool` in the test's PATH: `body` runs with REAL set to the real tool's path.
+fn shim(i: &Inbox, tool: &str, body: &str) {
+    let real = String::from_utf8(common::cmd("sh").args(["-c", &format!("command -v {tool}")]).output().unwrap().stdout).unwrap();
+    let p = i.d.path().join("shim").join(tool);
+    std::fs::write(&p, format!("#!/bin/sh\nREAL={}\n{body}", common::sh_quote(real.trim()))).unwrap();
+    mode(&p, 0o755);
+}
+
+/// A `stat` that, the first time it reports a waiting .line file itself (the checks before the open), runs `act`
+/// on it ($f): the swap the checks cannot see.
+fn swap_after_check(i: &Inbox, act: &str) {
+    let mark = i.d.path().join("swapped");
+    shim(
+        i,
+        "stat",
+        &format!(
+            "\"$REAL\" \"$@\" || exit $?\nfor f; do :; done\ncase \"$f\" in */read/*|*/refused/*) exit 0;; */inbox/*.line) ;; *) exit 0;; esac\n\
+             [ ! -e {m} ] || exit 0\n: > {m}\n{act}\n",
+            m = common::sh_quote(mark.to_str().unwrap())
+        ),
+    );
+}
+
+/// The wait run once, killed if it has not ended in 20 s: (ended by itself, its output).
+fn once_bounded(i: &Inbox) -> (bool, Output) {
+    let mut c = i
+        .cmd(&["inbox", "wait"])
+        .env("ROUTER_APP_INBOX_MAX", "0")
+        .env("ROUTER_APP_INBOX_POLL", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while c.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            let _ = c.kill();
+            return (false, c.wait_with_output().unwrap());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    (true, c.wait_with_output().unwrap())
+}
+
+#[test]
+fn a_name_whose_time_starts_with_0_and_holds_8_or_9_is_refused_as_old_not_a_dead_wait() {
+    // Review round 1, I1: $(( )) read 0000000009 as octal and the wait died with no line, leaving the file.
+    let i = Inbox::new();
+    let n = "0000000009123-m-0123abcd.line";
+    i.put(n, b"Owner (app): message m1: SECRET\n");
+    refused(&i, n, "it was written more than 30 minutes ago: send it again");
+    let n = "0000000089999-a-0123abcd.line";
+    i.put(n, b"Owner (app): plan go: Yes SECRET\n");
+    refused(&i, n, "it was written more than 30 minutes ago: send it again");
+}
+
+#[test]
+fn a_fifo_swapped_in_after_the_checks_is_refused_and_never_stalls_the_wait() {
+    // Review round 1, I2: the open of a FIFO swapped in between the checks and the open blocked forever.
+    let i = Inbox::new();
+    let n = Inbox::name_at('m', 1, 0);
+    i.put(&n, b"Owner (app): message m1: SECRET\n");
+    swap_after_check(&i, "rm -f \"$f\" && mkfifo -m 600 \"$f\"");
+    let (ended, o) = once_bounded(&i);
+    assert!(ended, "the wait stalled on the FIFO: {}{}", out(&o), err(&o));
+    assert_eq!(out(&o), format!("REFUSED {n}: it changed while it was opened\n"), "{}", err(&o));
+    assert!(std::fs::symlink_metadata(i.inbox().join("refused").join(&n)).is_ok());
+    assert_eq!(names(&i.inbox().join("read")), Vec::<String>::new());
+}
+
+#[test]
+fn a_link_or_a_mode_change_made_after_the_checks_is_refused_on_the_open_file() {
+    // Independent read, low (a): links and mode were checked by lstat before the open only, never on the open file.
+    let i = Inbox::new();
+    let n = Inbox::name_at('m', 1, 0);
+    i.put(&n, b"Owner (app): message m1: SECRET\n");
+    let other = i.d.path().join("other-link");
+    swap_after_check(&i, &format!("ln \"$f\" {}", common::sh_quote(other.to_str().unwrap())));
+    let (ended, o) = once_bounded(&i);
+    assert!(ended);
+    assert_eq!(out(&o), format!("REFUSED {n}: it has more than one link\n"), "{}", err(&o));
+    std::fs::remove_file(i.d.path().join("swapped")).unwrap();
+    let n = Inbox::name_at('m', 2, 0);
+    i.put(&n, b"Owner (app): message m2: SECRET\n");
+    swap_after_check(&i, "chmod 644 \"$f\"");
+    let (ended, o) = once_bounded(&i);
+    assert!(ended);
+    assert_eq!(out(&o), format!("REFUSED {n}: it is not 0600\n"), "{}", err(&o));
+    assert_eq!(names(&i.inbox().join("read")), Vec::<String>::new());
+}
+
+#[test]
+fn an_empty_inbox_never_reads_the_store_and_a_file_reads_it_once() {
+    // Review round 1, I3: every poll parsed the whole state.json, even with nothing to take.
+    let i = Inbox::new();
+    i.make();
+    let log = i.d.path().join("jq.log");
+    shim(&i, "jq", &format!("printf '%s\\n' \"$*\" >> {}\nexec \"$REAL\" \"$@\"\n", common::sh_quote(log.to_str().unwrap())));
+    let o = i.cmd(&["inbox", "wait"]).env("ROUTER_APP_INBOX_MAX", "2").env("ROUTER_APP_INBOX_POLL", "1").output().unwrap();
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    let calls = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(!calls.contains("state.json"), "an empty poll read the store: {calls}");
+    std::fs::remove_file(&log).unwrap();
+    i.put(&Inbox::name_at('a', 1, 2000), b"Owner (app): plan go: Yes\n");
+    i.put(&Inbox::name_at('m', 2, 1000), b"Owner (app): message m1: hi\n");
+    let o = i.once();
+    assert_eq!(out(&o), "Owner (app): plan go: Yes\nOwner (app): message m1: hi\n", "{}", err(&o));
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(calls.lines().filter(|l| l.starts_with("-e type == \"object\"") && l.contains("state.json")).count(), 1, "{calls}");
+}
