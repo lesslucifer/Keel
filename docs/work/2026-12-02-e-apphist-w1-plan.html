@@ -16,51 +16,71 @@
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">The router's store keeps only the present. A changed item loses its old version. A removed item is gone. A restart empties the log. Nothing ties a part's plan, build and result items together.</p>
+<p data-c="problem">The router's store keeps only the present: old versions, removed items and the log before a restart are lost. Nothing ties a part's items together.</p>
 
 <h2 id="get">What you get</h2>
 <ul data-c="get">
   <li>One database file holds the store. Every change, every item version and every run stays, across restarts.</li>
   <li>Each item can say what it is: an epic, a part, or a step of an epic, such as closing it. The store keeps its parent as it was then.</li>
-  <li>Items, answers and the router work as before, now from the database.</li>
-  <li>The two old files are no longer used. They stay on disk for you to delete.</li>
+  <li>Items, answers and the router work as before. The two old files stay on disk, unused.</li>
 </ul>
 
 <h2 id="how">How it works</h2>
+<div class="diagram" data-c="erd"><pre class="mermaid">
+erDiagram
+  RUN ||--|{ CHANGE : "holds"
+  CHANGE ||--o| VERSION : "makes"
+  ITEM ||--|{ LIFE : "put to removal"
+  LIFE ||--|{ VERSION : "keeps"
+  VERSION }o--o| LIFE : "parent then"
+  VERSION }o--o| EPIC : "about"
+  VERSION }o--o| WU : "about"
+  VERSION }o--o| STEP : "about"
+  WU }|--|| EPIC : "belongs to"
+  STEP }|--|| EPIC : "belongs to"
+  WU }o--o{ WU : "depends on"
+</pre><div class="caption">The item. A life runs from its put to its removal; a reused name starts a new one. Epic, WU (a part) and step are names in the item.</div></div>
 <ol data-c="how">
-  <li>The router puts the plan item of part W2, which depends on W1. The script checks it, then writes the change, the version and the store in one step.</li>
-  <li>The router changes the plan's status. A second version is kept. Putting it again unchanged adds no version.</li>
-  <li>The router takes the item down and restarts. Both versions stay, and when it left.</li>
-  <li>The app, your answers' check and the watchdog only read the file.</li>
-  <li>After a restart, the router lists the items with one new read-only command.</li>
+  <li>The router puts the plan of part W2, which depends on W1. One step writes the change, the version and the store.</li>
+  <li>A changed put keeps a new version; an unchanged one does not. A removal or restart deletes nothing.</li>
+  <li>The app and the watchdog only read the file. The router reads it through one new list command.</li>
 </ol>
 
 <h2 id="makes">What it makes</h2>
-<p data-c="makes">The script on the database, and its list command. Every reader moved. The new type in the item rules and the app's check. The router's instructions, the docs and a decision record. Rule files stay staged for your commit.</p>
+<p data-c="makes">The script on the database, its list command, every reader moved, the type in the item rules, the router's instructions, docs and a decision record. Rule files stay staged for your commit.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="open-points">
   <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
   <tbody>
-    <tr><td>What does an item say about its work (your comment)?</td><td>Its type: an epic, a part, or a step of an epic. A part or step names its epic; a part lists the parts it depends on.</td><td>History can then tie an old item to its epic and part, whatever its name.</td></tr>
+    <tr><td>What does an item say about its work (your comment)?</td><td>Its type: an epic, a part or a step, as the diagram shows.</td><td>History can tie an old item to its epic and part.</td></tr>
     <tr><td>Is the step's name a fixed list?</td><td>No: a short word, such as plan or close.</td><td>A new kind of step needs no rule change.</td></tr>
-    <tr><td>Can a part depend on another epic's part?</td><td>No: only on its own epic's parts.</td><td>Plans list dependencies that way today.</td></tr>
+    <tr><td>Can a part depend on another epic's part?</td><td>Not now: only its own epic's parts. Later it can (your ruling).</td><td>A dependency names the part in full, so that needs no new field.</td></tr>
     <tr><td>Must every item have a type?</td><td>No. The router sets it on every item about an epic.</td><td>Ready and replies are about no epic.</td></tr>
-    <tr><td>What do you see between the update and your router's next start?</td><td>Items empty, with "No run". The router lays them out again at its start.</td><td>Nothing is brought in (your ruling).</td></tr>
+    <tr><td>What do you see before your router's next start after the update?</td><td>Items empty, with "No run". The router lays them out again at its start.</td><td>Nothing is brought in (your ruling).</td></tr>
   </tbody>
 </table>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
-  <li>A put, a change, a restart and a removal: the tests read back both versions, every change and both runs.</li>
+  <li>After a put, a change, a restart and a removal, the tests read back both versions and every change.</li>
   <li>A refused command writes nothing. A missing database tool is one clear refusal.</li>
-  <li>Items, the inbox check and the watchdog's lines pass their old tests, moved to the database.</li>
+  <li>Items, the inbox check and the watchdog pass their old tests.</li>
   <li>The router and workers still cannot write the file.</li>
-  <li>Your check: after the update, start the router once. Items come back, and the old files are untouched.</li>
+  <li>Your check: start the router once after the update. Items come back.</li>
 </ul>
 <p>For agents: everything else is in the data file.</p>
 
   </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
 </html>

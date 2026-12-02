@@ -144,12 +144,38 @@ details:
       [a-z0-9][a-z0-9-]{0,23}, free, and the router's instructions name the usual ones (plan, close, review, merge).
       An item with no work is about no epic (ready, reply-m<n>, a question).
     checks: "work not an object; type not epic|wu|step; a key the type does not take; epic not E-[A-Z0-9]{1,16}; wu not <epic>.W[0-9]{1,3} of that same epic; deps not a list of 0-8 distinct <epic>.W<m> of that epic, or holding wu itself; step not the word grammar. Each refusal is one line naming the rule, as item_check's others."
+    deps_other_epics: "Owner ruling 2026-12-02 on this plan: \"it can in the future but no for now\". W1 refuses a dep of another epic; lifting it later is a change to item_check and live.ts only (deps already hold full ids). No backlog row is opened by W1: the owner names when."
     not_checked: "Whether the epic or a dep has an item in the store: a dep may be a part merged long ago; the store keeps what the router said. W2 draws the ties."
     parent: "parent stays as it is (the Items tree, an item in the store at put time); work is the tie that survives a del and a new id. The router's instructions hang a part's items under the epic's item as today, so both agree."
     script: "router-app.sh item_check: work in fields, checked as above."
     app: "app/src/shared/live.ts, item_check's twin: accepts and keeps work (an item with it is no longer an unknown key); W1 draws nothing new for it (the History link is W2's)."
     stored: "item_versions: type, epic, wu, step and deps (JSON text) copied out of the checked item, so W2 groups an epic's items, a part's plan, build, result and merged items, a step's items, and draws a part's dependencies."
     epic_plan_note: "The epic plan (docs/work/2026-12-02-e-apphist-plan.yaml and .html) was updated on this WU branch to the typed work object, W2's summary included (the router's ruling of 2026-12-02)."
+  erd:
+    asked: "The owner's comment of 2026-12-02 on this plan (open points, the work question): \"I need the ERD for item\". The page shows the logical ERD (run, change, item, life, version, and the epic, WU and step a version is about); this is the stored one, the tables of details.store.schema."
+    stored: |
+      erDiagram
+        runs ||--|{ changes : "run"
+        changes ||--o| item_versions : "seq"
+        changes ||--o| lives : "life = the put's seq"
+        changes ||--o| lives : "ended = the del's seq"
+        lives ||--|{ item_versions : "life"
+        lives |o--o{ item_versions : "parent_life"
+        state |o--|| changes : "seq, the last change folded in"
+        item_versions {
+          int seq PK
+          text item
+          int life FK
+          text parent
+          int parent_life FK
+          text type "epic | wu | step"
+          text epic "E-CODE"
+          text wu "E-CODE.Wm, type wu"
+          text step "a word, type step"
+          text deps "JSON list of E-CODE.Wm, type wu"
+          text body "the checked item/v1"
+        }
+    logical: "epic, WU and step are not tables: they are the names inside a version's work, copied into its columns; W2 groups by them. A WU belongs to one epic and depends on 0-8 WUs of the same epic; a step belongs to one epic."
   readers:
     app_live_reader: >-
       app/src/main/reader/log.ts: RouterLog opens store.db with node:sqlite (DatabaseSync, readOnly, timeout 5000)
@@ -204,14 +230,14 @@ details:
     - "The rule-bearing text: staged for the owner's keel mr commit."
   open_points:
     - q: "What does an item say about its work (your comment)?"
-      a: "Its type: an epic, a part (work unit), or a step of an epic such as planning or closing it. A part or a step names its epic; a part lists the parts it depends on."
+      a: "Its type: an epic, a part (work unit), or a step of an epic such as planning or closing it. A part or a step names its epic; a part lists the parts it depends on. The page's diagram (the ERD the owner asked for) shows it; details.erd has the tables."
       why: "So History can tie an old item to its epic, its part and the parts around it, whatever its id."
     - q: "Is the step's name a fixed list?"
       a: "No: a short word the router picks; its instructions name the usual ones (plan, close, review, merge)."
       why: "A new kind of step then needs no change to the item rules."
     - q: "Can a part depend on a part of another epic?"
-      a: "No: only on parts of its own epic, as the epic plan lists them."
-      why: "That is how plans state dependencies today; a cross-epic tie can come later."
+      a: "Not now: only on parts of its own epic. It can later (the owner's ruling of 2026-12-02 on this plan: \"it can in the future but no for now\")."
+      why: "A dep is a full work unit id (E-<CODE>.W<m>), so allowing another epic later changes one check, not the field or the store."
     - q: "Must every item have a type?"
       a: "No: it is optional; the router's instructions set it on every item about an epic, a part or a step."
       why: "Items like Ready and replies are about no epic; a required field would refuse them."
