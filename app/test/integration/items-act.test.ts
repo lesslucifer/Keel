@@ -12,15 +12,13 @@ import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
 import { act, copyAnswer, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
 import { makeSignWorld, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
-import { afterStart, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
+import { afterStart, bareItem as bare, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
 import { REPO } from '../support/fs.ts';
 
 const PROJECT = 'p0items01';
-
-const bare = (id: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({ schema: 'item/v1', id, title: `Item ${id}`, status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...over });
 
 /** The sign world with router-app.sh in its main checkout, a started store, the reader, the run path and the recorded seams. */
 function itemsWorld(t: { after: (fn: () => void) => void }) {
@@ -70,7 +68,7 @@ test('a predefined sign-off on a result branch at its tip reaches Sign off…\'s
   const taskTip = w.tip(TASK.branch);
   await x.put(
     bare('w1-result', {
-      'needs-you': true,
+      'needs-user': true,
       actions: [
         { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip },
         { id: 'merge', label: 'Merge', level: 'predefined', kind: 'merge', branch: UNIT.branch, tip },
@@ -118,7 +116,7 @@ test('epic review round 1, the owner\'s bug: a rule-commit on a work unit branch
   const { w } = x;
   // No review note on the tip: the list holds no result item for the branch (the rule commit comes before the review).
   const before = w.tip(UNIT.branch);
-  await x.put(bare('w1-rules', { 'needs-you': true, actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch }] }));
+  await x.put(bare('w1-rules', { 'needs-user': true, actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch }] }));
   assert.equal(x.reader.view().items.some((i) => i.branch === UNIT.branch && i.kind === 'result'), false);
   w.stageRuleFile(w.folders.unit);
   x.said.confirm = true;
@@ -191,7 +189,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
   const x = itemsWorld(t);
   await x.put(
     bare('plan', {
-      'needs-you': true,
+      'needs-user': true,
       actions: [
         { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
         { id: 'pick', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['A', 'B'], typed: false },
@@ -211,7 +209,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
   const none = x.parts(noRouter);
   assert.deepEqual(await act(none, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
   await x.reader.read();
-  assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-you'], true, 'the item still waits');
+  assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-user'], true, 'the item still waits');
 });
 
 test('open goes through Open, terminal opens its folder\'s terminal, attach types claude attach (no Return) with the worker\'s session; an unknown item or action is refused', async (t) => {
@@ -250,7 +248,7 @@ test('open goes through Open, terminal opens its folder\'s terminal, attach type
 test('the join: an answer pressed on an item reaches the app\'s router as exactly one stream-json user line; refused in W2\'s words while none runs, and for a project not listed', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
-  await x.put(bare('plan', { 'needs-you': true, actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true }] }));
+  await x.put(bare('plan', { 'needs-user': true, actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true }] }));
   mkdirSync(path.join(w.root, 'fake-bin'));
   const claude = fakeClaude(path.join(w.root, 'fake-bin'));
   const record = path.join(w.root, 'record.jsonl');
@@ -275,7 +273,7 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   assert.deepEqual(lines().map((l) => (JSON.parse(l) as { type: string; message: { content: string } }).message.content), ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
   // The epic review (B4, I5): choices the real script puts ("-1", "--force", one with a Default_Ignorable
   // character) and a typed text with a leading - reach the router: the app and the store take one rule.
-  await x.put(bare('odd', { 'needs-you': true, actions: [{ id: 'answer', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['-1', '--force', 'a\u17b4b'], typed: true }] }));
+  await x.put(bare('odd', { 'needs-user': true, actions: [{ id: 'answer', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['-1', '--force', 'a\u17b4b'], typed: true }] }));
   for (const choice of ['-1', '--force', 'a\u17b4b']) assert.deepEqual(await act(p, { item: 'odd', action: 'answer', choice }), { done: true }, choice);
   assert.deepEqual(await act(p, { item: 'odd', action: 'answer', text: '- no, run W2 first' }), { done: true });
   for (const deadline = Date.now() + 30_000; Date.now() < deadline && lines().length < 6; ) await new Promise((r) => setTimeout(r, 20));
@@ -292,7 +290,7 @@ test('A23: Copy puts on the clipboard exactly the line the host would write, aft
   const x = itemsWorld(t);
   await x.put(
     bare('plan', {
-      'needs-you': true,
+      'needs-user': true,
       actions: [
         { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
         { id: 'test', label: 'Test', level: 'normal', line: 'ls', folder: x.w.project, why: 'Look.' },
@@ -317,7 +315,7 @@ test('W2: a command\'s -end answer, put beside its command by the real script, r
   const x = itemsWorld(t);
   const { w } = x;
   await x.put(bare('run-tests', {
-    'needs-you': true,
+    'needs-user': true,
     actions: [
       { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.project, why: 'Check W2.' },
       { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },

@@ -1,7 +1,9 @@
 // A temp main checkout whose .router/app/ the real scripts/router-app.sh writes (copied in, as the
-// router runs it from its checkout). Needs sh, git and jq, as the Rust suite's router tests do.
+// router runs it from its checkout). Needs sh, git, jq and sqlite3, as the Rust suite's router tests do; the store
+// it writes is .router/app/store.db (E-APPHIST.W1), read back here with node:sqlite.
 import { copyFileSync, chmodSync, readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir, realGit, sh, mk } from './fs.ts';
@@ -33,15 +35,51 @@ export function routerProject(t: { after: (fn: () => void) => void }, tag = 'rou
 export function routerApp(dir: string, ...args: string[]): string {
   return execFileSync(path.join(dir, 'scripts', 'router-app.sh'), args, {
     encoding: 'utf8',
-    env: { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: dir, LANG: 'C' },
+    env: { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), path.dirname(onPath('sqlite3')), '/usr/bin', '/bin'].join(':'), HOME: dir, LANG: 'C' },
   });
 }
 
 export const appDir = (dir: string): string => path.join(dir, '.router', 'app');
 
-/** The writer's state.json as it stands. */
-export function routerState(dir: string): { run: string; n: number; at: string; values: Record<string, unknown>; alerts: unknown[] } {
-  return JSON.parse(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'));
+/** The store the writer keeps: <main checkout>/.router/app/store.db. */
+export const storeFile = (dir: string): string => path.join(appDir(dir), 'store.db');
+
+/** Run `f` on store.db opened `readOnly` (the default) or not, and close it: the tests read the writer's rows back, and break one by hand. */
+export function withStore<T>(dir: string, f: (db: DatabaseSync) => T, opts: { write?: boolean } = {}): T {
+  const db = new DatabaseSync(storeFile(dir), { readOnly: opts.write !== true, timeout: 5000 });
+  try {
+    return f(db);
+  } finally {
+    db.close();
+  }
+}
+
+/** The store's router_state row as it stands, with the time of the change it holds (what state.json held before E-APPHIST.W1). */
+export function routerState(dir: string): { run: string; n: number; at: string; seq: number; values: Record<string, unknown>; alerts: unknown[]; sync_since: string | null } {
+  return withStore(dir, (db) => {
+    const r = db.prepare('SELECT seq, run, n, "values", alerts, sync_since FROM router_state WHERE one = 1').get() as { seq: number; run: string; n: number; values: string; alerts: string; sync_since: string | null };
+    const at = (db.prepare('SELECT at FROM changes WHERE seq = ?').get(r.seq) as { at: string }).at;
+    return { run: r.run, n: r.n, at, seq: r.seq, values: JSON.parse(r.values) as Record<string, unknown>, alerts: JSON.parse(r.alerts) as unknown[], sync_since: r.sync_since };
+  });
+}
+
+/** The items row of `code` (on Items or taken off it), or undefined when the store holds none: for a test waiting on what a fake router put. */
+export function storeItem(dir: string, code: string): { code: string; status: string; created_at: string; updated_at: string; removed_at: string | null } | undefined {
+  try {
+    return withStore(dir, (db) => db.prepare('SELECT code, status, created_at, updated_at, removed_at FROM items WHERE code = ?').get(code) as never);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every change row, oldest first. */
+export function routerChanges(dir: string): Array<{ seq: number; run: string; n: number; at: string; op: string; code: string | null; key: string | null; line: string }> {
+  return withStore(dir, (db) => db.prepare('SELECT seq, run, n, at, op, code, key, line FROM changes ORDER BY seq').all() as never);
+}
+
+/** The history rows of the item `code` (kind note or alert), oldest first. */
+export function itemHistory(dir: string, code: string): Array<{ seq: number; at: string; kind: string; by: string; text: string }> {
+  return withStore(dir, (db) => db.prepare('SELECT h.seq, h.at, h.kind, h.by, h.text FROM item_history h JOIN items i ON i.id = h.item_id WHERE i.code = ? ORDER BY h.id').all(code) as never);
 }
 
 /**
@@ -85,12 +123,17 @@ export const noRouter: RouterParts = {
   copyMessage: async () => ({ done: false, why: 'no router in this test' }),
   inboxMark: async (_c, file) => ({ file, state: 'gone', at: null, why: null }),
 };
-/** E-APPLIVE.W3: write `item` as the router's draft (.router/app/items/<id>.json) and run item put; the script's stdout. */
+/** E-APPLIVE.W3: write `item` (an item/v2 draft) as the router's draft (.router/app/items/<code>.json) and run item put; the script's stdout. */
 export function routerItem(dir: string, item: Record<string, unknown>): string {
   const items = path.join(appDir(dir), 'items');
   mkdirSync(items, { recursive: true });
-  writeFileSync(path.join(items, `${item.id as string}.json`), JSON.stringify(item));
-  return routerApp(dir, 'item', 'put', item.id as string);
+  writeFileSync(path.join(items, `${item.code as string}.json`), JSON.stringify(item));
+  return routerApp(dir, 'item', 'put', item.code as string);
+}
+
+/** An item/v2 draft with every field at its smallest: a notice (no epic) named after its code, planning, nothing else; `over` replaces fields. */
+export function bareItem(code: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+  return { schema: 'item/v2', code, type: 'notice', name: `Item ${code}`, description: [], status: 'planning', badges: [], links: [], actions: [], 'needs-user': false, ...over };
 }
 
 /**

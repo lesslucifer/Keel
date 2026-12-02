@@ -1,58 +1,101 @@
-// E-APPLIVE.W3, the pure parts of the Items screen: the item/v1 reader (shared/live.ts readItem), the tree
-// and its order (buildLive), the floor (main/live/floor.ts effectiveLevel), the answer check (answerWhy),
-// the alert key (alertKey) and the link targets (linkTarget).
+// E-APPLIVE.W3, the pure parts of the Items screen (item/v2 since E-APPHIST.W1): the item reader
+// (shared/live.ts readItem), the tree and its order (buildLive), the floor (main/live/floor.ts effectiveLevel),
+// the answer check (answerWhy), the alert key (alertKey) and the link targets (linkTarget).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_CAPS, alertKey, answerWhy, buildLive, linkTarget, readItem } from '../../src/shared/live.ts';
+import { LIVE_CAPS, LIVE_STATUS_TONES, LIVE_STATUSES, alertKey, answerWhy, buildLive, itemWhy, linkTarget, readItem } from '../../src/shared/live.ts';
 import { effectiveLevel, floorReasons } from '../../src/main/live/floor.ts';
-import type { LiveAction, LiveItem } from '../../src/shared/contract.ts';
+import type { LiveAction } from '../../src/shared/contract.ts';
 import { contractExamples } from '../support/router.ts';
 
 const MAIN = '/Users/you/keel';
 const W1 = '/Users/you/keel-E-APPLIVE-w1';
 const FOLDERS = [MAIN, W1];
 
-const bare = (id: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
-  schema: 'item/v1',
-  id,
-  title: `Item ${id}`,
-  status: { word: 'waiting', tone: 'neutral' },
+const bare = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  schema: 'item/v2',
+  code,
+  type: 'notice',
+  name: `Item ${code}`,
+  description: [],
+  status: 'planning',
   badges: [],
-  tags: [],
-  text: [],
   links: [],
   actions: [],
-  'needs-you': false,
+  'needs-user': false,
   ...over,
 });
 
 const entry = (item: unknown, n = 1) => ({ n, at: '2026-11-30T10:00:00+07:00', item });
 
-test('readItem takes each of the three contract-page examples field for field', () => {
+test('readItem takes each of the contract-page examples field for field (an alert, a history event, is not part of the item)', () => {
   const examples = contractExamples();
-  assert.equal(examples.length, 3);
+  assert.ok(examples.length >= 3);
   for (const ex of examples) {
-    const r = readItem(ex, ex.id as string);
-    assert.ok(r.ok, `${String(ex.id)}: ${r.ok ? '' : r.why}`);
-    assert.deepEqual(r.item, ex);
+    const r = readItem(ex, ex.code as string);
+    assert.ok(r.ok, `${String(ex.code)}: ${r.ok ? '' : r.why}`);
+    const { alert: _alert, ...item } = ex;
+    assert.deepEqual(r.item, item);
   }
+});
+
+test('readItem takes each type with its rules: an epic on top; a wu with deps and a step under an epic; a notice anywhere', () => {
+  for (const ok of [
+    bare('e', { type: 'epic' }),
+    bare('w', { type: 'wu', parent: 'e', deps: ['x', 'y'] }),
+    bare('w', { type: 'wu', parent: 'e', deps: [] }),
+    bare('w', { type: 'wu', parent: 'e' }),
+    bare('w', { type: 'step', parent: 'e' }),
+    bare('w', { type: 'notice' }),
+    bare('w', { type: 'notice', parent: 'e' }),
+    bare('w', { type: 'step', parent: 'e', deps: [] }),
+    bare('w', { type: 'notice', deps: [] }),
+    bare('w', { alert: { headline: 'h', lines: ['l'] } }),
+  ]) {
+    const r = readItem(ok, ok.code as string);
+    assert.ok(r.ok, `${JSON.stringify(ok)}: ${r.ok ? '' : r.why}`);
+  }
+  assert.equal(readItem(bare('w', { alert: { headline: 'h', lines: ['l'] } }), 'w').ok && 'alert' in (readItem(bare('w', { alert: { headline: 'h', lines: ['l'] } }), 'w') as { item: object }).item, false, 'a draft\'s alert is never on the item');
+});
+
+test('the status list: twelve statuses, each with its colour, the contract\'s; one off the list, or an object, is refused', () => {
+  assert.deepEqual({ ...LIVE_STATUS_TONES }, { planning: 'neutral', 'to-read': 'info', approved: 'good', building: 'info', 'in-review': 'info', 'to-sign': 'warn', merged: 'good', waiting: 'warn', blocked: 'warn', failed: 'bad', done: 'good', closed: 'neutral' });
+  assert.equal(LIVE_STATUSES.length, 12);
+  for (const status of LIVE_STATUSES) assert.ok(readItem(bare('a', { status }), 'a').ok, status);
+  for (const status of ['', 'Building', 'to read', 'ready', { word: 'x', tone: 'info' }, null, 7]) assert.equal(readItem(bare('a', { status }), 'a').ok, false, JSON.stringify(status));
+});
+
+test('an item/v1 draft fails, naming item/v2', () => {
+  const v1 = { schema: 'item/v1', id: 'a', title: 'T', status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false };
+  const r = readItem(v1, 'a');
+  assert.equal(r.ok, false);
+  assert.match(itemWhy(v1, 'a') ?? '', /^schema must be "item\/v2" \(an item\/v1 draft is refused: write item\/v2\)$/, 'the schema is judged first');
+  assert.match(itemWhy({ ...bare('a'), schema: 'item/v1' }, 'a') ?? '', /schema must be "item\/v2"/);
 });
 
 test('readItem refuses each broken field with its reason, in router-app.sh\'s words', () => {
   const cases: Array<[Record<string, unknown>, RegExp]> = [
     [{ ...bare('a'), extra: 1 }, /^unknown key: extra$/],
-    [(() => { const b = bare('a'); delete b.title; return b; })(), /^missing: title$/],
-    [bare('a', { schema: 'item/v2' }), /schema must be/],
-    [bare('a', { id: 'b' }), /id must be a, the file name/],
-    [bare('a', { parent: 'a' }), /parent must be another item id/],
-    [bare('a', { parent: 'A B' }), /parent must be another item id/],
-    [bare('a', { title: '' }), /title must be 1-120/],
-    [bare('a', { status: { word: 'x', tone: 'red' } }), /status must be/],
-    [bare('a', { status: { word: 'x', tone: 'info', more: 1 } }), /status must be/],
+    [(() => { const b = bare('a'); delete b.name; return b; })(), /^missing: name$/],
+    [bare('a', { schema: 'item/v1' }), /^schema must be "item\/v2" \(an item\/v1 draft is refused: write item\/v2\)$/],
+    [bare('a', { code: 'b' }), /code must be a, the file name/],
+    [bare('a', { type: 'part' }), /type must be epic\|wu\|step\|notice/],
+    [bare('a', { type: 'epic', parent: 'b' }), /^an epic has no parent$/],
+    [bare('a', { parent: 'a' }), /parent must be another item code/],
+    [bare('a', { parent: 'A B' }), /parent must be another item code/],
+    [bare('a', { type: 'wu' }), /^a wu needs its epic item as parent$/],
+    [bare('a', { type: 'step' }), /^a step needs its epic item as parent$/],
+    [bare('a', { type: 'step', parent: 'e', deps: ['b'] }), /^deps are for a wu only$/],
+    [bare('a', { type: 'wu', parent: 'e', deps: ['a'] }), /deps must be 0-8 distinct item codes, never the item itself/],
+    [bare('a', { type: 'wu', parent: 'e', deps: ['b', 'b'] }), /deps must be 0-8 distinct item codes/],
+    [bare('a', { type: 'wu', parent: 'e', deps: ['B'] }), /deps must be 0-8 distinct item codes/],
+    [bare('a', { name: '' }), /name must be 1-120/],
+    [bare('a', { status: 'ready' }), /status must be one of planning\|to-read/],
+    [bare('a', { status: { word: 'x', tone: 'info' } }), /status must be one of/],
     [bare('a', { badges: [{ text: 'x', tone: 'loud' }] }), /badges must be/],
-    [bare('a', { tags: ['Upper'] }), /tags must be/],
-    [bare('a', { tags: ['a', 'a'] }), /tags must be 0-8 distinct/],
-    [bare('a', { text: [''] }), /text must be/],
+    [bare('a', { badges: [{ text: 'x', tone: 'info' }, { text: 'x', tone: 'good' }] }), /badges must be 0-8 of .*texts distinct/],
+    [bare('a', { description: [''] }), /description must be 0-20 lines of 1-400/],
+    [bare('a', { description: 'one line' }), /description must be/],
     [bare('a', { links: [{ label: 'x', kind: 'doc', path: 'docs/../x.html', tip: 'a'.repeat(40) }] }), /links must be/],
     [bare('a', { links: [{ label: 'x', kind: 'web', url: 'javascript:alert(1)' }] }), /links must be/],
     [bare('a', { links: [{ label: 'x', kind: 'diff', branch: 'main' }] }), /links must be/],
@@ -64,7 +107,7 @@ test('readItem refuses each broken field with its reason, in router-app.sh\'s wo
     [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: 'relative', why: 'w' }] }), /folder must be/],
     [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN }] }), /a normal action is \{id, label, level, line, folder, why\}/],
     [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }, { id: 'x', label: 'Y', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }] }), /action ids must be distinct/],
-    [bare('a', { 'needs-you': 'yes' }), /needs-you must be true or false/],
+    [bare('a', { 'needs-user': 'yes' }), /needs-user must be true or false/],
     [bare('a', { alert: { headline: 'h', lines: [] } }), /alert must be/],
   ];
   for (const [item, why] of cases) {
@@ -77,21 +120,20 @@ test('readItem refuses each broken field with its reason, in router-app.sh\'s wo
 test('readItem refuses a hidden character in any string: W1\'s list, the review M1 fillers included', () => {
   const hidden = ['\u0007', '\u007f', '\u0085', '​', '‎', '‮', ' ', '⁠', '⁦', '﻿', '�', '͏', 'ᅟ', 'ᅠ', 'ㅤ', 'ﾠ', '️', '\u{e0001}', '\u{e0100}', '­', '؜'];
   for (const h of hidden) {
-    for (const item of [bare('a', { title: `x${h}y` }), bare('a', { text: [`x${h}`] }), bare('a', { status: { word: `w${h}`, tone: 'info' } }), bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: `ls${h}`, folder: MAIN, why: 'w' }] })]) {
+    for (const item of [bare('a', { name: `x${h}y` }), bare('a', { description: [`x${h}`] }), bare('a', { badges: [{ text: `w${h}`, tone: 'info' }] }), bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: `ls${h}`, folder: MAIN, why: 'w' }] })]) {
       assert.equal(readItem(item, 'a').ok, false, `U+${(h.codePointAt(0) as number).toString(16)}`);
     }
   }
-  // An emoji is one character, as jq counts it: a 120-emoji title is taken.
-  assert.equal(readItem(bare('a', { title: '😀'.repeat(120) }), 'a').ok, true);
-  assert.equal(readItem(bare('a', { title: '😀'.repeat(121) }), 'a').ok, false);
+  // An emoji is one character, as jq counts it: a 120-emoji name is taken.
+  assert.equal(readItem(bare('a', { name: '😀'.repeat(120) }), 'a').ok, true);
+  assert.equal(readItem(bare('a', { name: '😀'.repeat(121) }), 'a').ok, false);
 });
 
 test('readItem takes each list at its cap and refuses one over', () => {
   const action = (i: number) => ({ id: `a${i}`, label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' });
   const cases: Array<[string, (n: number) => unknown, number]> = [
-    ['badges', (n) => Array.from({ length: n }, (_, i) => ({ text: `b${i}`, tone: 'info' })), 6],
-    ['tags', (n) => Array.from({ length: n }, (_, i) => `t${i}`), 8],
-    ['text', (n) => Array.from({ length: n }, (_, i) => `line ${i}`), 20],
+    ['badges', (n) => Array.from({ length: n }, (_, i) => ({ text: `b${i}`, tone: 'info' })), 8],
+    ['description', (n) => Array.from({ length: n }, (_, i) => `line ${i}`), 20],
     ['links', (n) => Array.from({ length: n }, (_, i) => ({ label: `l${i}`, kind: 'web', url: `https://example.com/${i}` })), 8],
     ['actions', (n) => Array.from({ length: n }, (_, i) => action(i)), 6],
   ];
@@ -99,10 +141,14 @@ test('readItem takes each list at its cap and refuses one over', () => {
     assert.equal(readItem(bare('a', { [field]: make(cap) }), 'a').ok, true, `${field} at ${cap}`);
     assert.equal(readItem(bare('a', { [field]: make(cap + 1) }), 'a').ok, false, `${field} at ${cap + 1}`);
   }
-  for (const [field, cap] of [['title', 120]] as const) {
+  for (const [field, cap] of [['name', 120]] as const) {
     assert.equal(readItem(bare('a', { [field]: 'x'.repeat(cap) }), 'a').ok, true);
     assert.equal(readItem(bare('a', { [field]: 'x'.repeat(cap + 1) }), 'a').ok, false);
   }
+  assert.equal(readItem(bare('a', { description: ['x'.repeat(400)] }), 'a').ok, true);
+  assert.equal(readItem(bare('a', { description: ['x'.repeat(401)] }), 'a').ok, false);
+  assert.equal(readItem(bare('a', { type: 'wu', parent: 'e', deps: Array.from({ length: 8 }, (_, i) => `d${i}`) }), 'a').ok, true);
+  assert.equal(readItem(bare('a', { type: 'wu', parent: 'e', deps: Array.from({ length: 9 }, (_, i) => `d${i}`) }), 'a').ok, false);
   const one = (over: Record<string, unknown>) => readItem(bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w', ...over }] }), 'a').ok;
   assert.equal(one({ line: 'x'.repeat(1000) }), true);
   assert.equal(one({ line: 'x'.repeat(1001) }), false);
@@ -110,15 +156,15 @@ test('readItem takes each list at its cap and refuses one over', () => {
   assert.equal(one({ why: 'x'.repeat(401) }), false);
 });
 
-test('buildLive: children under their parent, needs-you first, then tone bad, warn, info, good, neutral, then n newest first', () => {
+test('buildLive: children under their parent, needs-user first, then the status colour bad, warn, info, good, neutral, then n newest first', () => {
   const items = {
-    calm: entry(bare('calm', { status: { word: 'ok', tone: 'good' } }), 5),
-    bad: entry(bare('bad', { status: { word: 'broken', tone: 'bad' } }), 1),
-    warn: entry(bare('warn', { status: { word: 'hm', tone: 'warn' } }), 2),
-    older: entry(bare('older', { status: { word: 'x', tone: 'neutral' } }), 3),
-    newer: entry(bare('newer', { status: { word: 'x', tone: 'neutral' } }), 4),
-    epic: entry(bare('epic', { status: { word: 'building', tone: 'info' } }), 6),
-    plan: entry(bare('plan', { parent: 'epic', 'needs-you': true }), 7),
+    calm: entry(bare('calm', { status: 'done' }), 5),
+    bad: entry(bare('bad', { status: 'failed' }), 1),
+    warn: entry(bare('warn', { status: 'blocked' }), 2),
+    older: entry(bare('older', { status: 'planning' }), 3),
+    newer: entry(bare('newer', { status: 'closed' }), 4),
+    epic: entry(bare('epic', { type: 'epic', status: 'building' }), 6),
+    plan: entry(bare('plan', { type: 'step', parent: 'epic', 'needs-user': true }), 7),
     deep: entry(bare('deep', { parent: 'plan' }), 8),
   };
   const v = buildLive(items, null);
@@ -134,13 +180,13 @@ test('buildLive: children under their parent, needs-you first, then tone bad, wa
   ]);
   assert.equal(v.present, true);
   assert.equal(v.waiting, 1);
-  assert.equal(v.rows[0]?.waits, true, 'a card with anything waiting on you comes first');
+  assert.equal(v.rows[0]?.waits, true, 'a card with anything waiting on the owner comes first');
 });
 
 test('buildLive: a broken item is one problem line with its children under it; a missing parent is a problem line at the top', () => {
   const items = {
     good: entry(bare('good')),
-    broken: entry({ ...bare('broken'), title: '' }),
+    broken: entry({ ...bare('broken'), name: '' }),
     child: entry(bare('child', { parent: 'broken' })),
     orphan: entry(bare('orphan', { parent: 'gone' })),
     junk: 7,
@@ -148,7 +194,7 @@ test('buildLive: a broken item is one problem line with its children under it; a
   const v = buildLive(items, null);
   const by = Object.fromEntries(v.rows.map((r) => [r.id, r]));
   assert.equal(by.broken?.item, null);
-  assert.match(by.broken?.problem ?? '', /title must be 1-120/);
+  assert.match(by.broken?.problem ?? '', /name must be 1-120/);
   assert.equal(by.child?.depth, 1);
   assert.equal(by.child?.top, 'broken');
   assert.ok(by.child?.item !== null);
@@ -194,6 +240,32 @@ test('buildLive: no item is not present, with or without the sync mark (every ro
   assert.equal(v.present, false);
   assert.equal(buildLive({ a: entry(bare('a')) }, null).present, true);
   assert.equal(v.catchingUp, '2026-11-30T14:02:00+07:00');
+});
+
+test('buildLive: a wu or a step under anything but an epic is a problem line; under a broken parent or an epic it is not; a notice sits under anything', () => {
+  const v = buildLive(
+    {
+      e: entry(bare('e', { type: 'epic' }), 1),
+      w: entry(bare('w', { type: 'wu', parent: 'e' }), 2),
+      s: entry(bare('s', { type: 'step', parent: 'e' }), 3),
+      n: entry(bare('n'), 4),
+      under: entry(bare('under', { parent: 'w' }), 9),
+      bad: entry(bare('bad', { type: 'wu', parent: 'n' }), 5),
+      worse: entry(bare('worse', { type: 'step', parent: 'w' }), 6),
+      broken: entry({ ...bare('broken'), name: '' }, 7),
+      kid: entry(bare('kid', { type: 'wu', parent: 'broken' }), 8),
+    },
+    null,
+  );
+  const by = Object.fromEntries(v.rows.map((r) => [r.id, r]));
+  assert.equal(by.w?.problem, null);
+  assert.equal(by.s?.problem, null);
+  assert.equal(by.n?.problem, null);
+  assert.equal(by.under?.problem, null, 'a notice under a wu');
+  assert.match(by.bad?.problem ?? '', /its parent n is not an epic/);
+  assert.match(by.worse?.problem ?? '', /its parent w is not an epic/);
+  assert.equal(by.kid?.problem, null, 'a broken parent is its own line');
+  assert.deepEqual(v.problems.map((p) => p.id).sort(), ['bad', 'broken', 'worse']);
 });
 
 const normal = (line: string, folder = W1): LiveAction => ({ id: 'x', label: 'X', level: 'normal', line, folder, why: 'w' });
@@ -288,13 +360,12 @@ test('answerWhy: a choice must be one of the action\'s choices; a text only when
   assert.match(answerWhy(undefined, { choice: 'Approve' }) ?? '', /no answer/);
 });
 
-test('alertKey: an item id and a hash of its alert; a re-put with the same alert is the same key, a new alert a new one', () => {
-  const a = bare('p', { alert: { headline: 'A plan to read', lines: ['W1'] } }) as unknown as LiveItem;
-  assert.equal(alertKey(a), alertKey(structuredClone(a)));
-  assert.match(alertKey(a) ?? '', /^p:[0-9a-f]{8}$/);
-  assert.notEqual(alertKey(a), alertKey({ ...a, alert: { headline: 'A plan to read', lines: ['W2'] } }));
-  assert.notEqual(alertKey(a), alertKey({ ...a, id: 'q' }));
-  assert.equal(alertKey(bare('p') as unknown as LiveItem), null);
+test('alertKey: the item code and the number of the change that wrote the alert; one alert is one key', () => {
+  const a = { seq: 12, code: 'p' };
+  assert.equal(alertKey(a), 'p:12');
+  assert.equal(alertKey(a), alertKey({ ...a }));
+  assert.notEqual(alertKey(a), alertKey({ seq: 13, code: 'p' }), 'a new alert is a new key');
+  assert.notEqual(alertKey(a), alertKey({ seq: 12, code: 'q' }));
 });
 
 test('linkTarget: a doc to Open at its tip; a diff to its base by the launcher\'s grammar; a web link to the address dialog', () => {
@@ -307,12 +378,12 @@ test('linkTarget: a doc to Open at its tip; a diff to its base by the launcher\'
 });
 
 // E-APPTALK.W2: the item id kept for the owner's messages (A28) and a choice that holds his mark (A29).
-test('readItem refuses the item id message, kept for the owner\'s messages, as item put does', () => {
+test('readItem refuses the item code message, kept for the owner\'s messages, as item put does', () => {
   const r = readItem(bare('message'), 'message');
-  assert.deepEqual(r, { ok: false, why: "the item id message is kept for the owner's messages" });
-  // A reply to a message is an ordinary item id.
+  assert.deepEqual(r, { ok: false, why: "the item code message is kept for the owner's messages" });
+  // A reply to a message is an ordinary item code.
   assert.ok(readItem(bare('reply-m12'), 'reply-m12').ok);
-  assert.ok(readItem(bare('messages'), 'messages').ok, 'only the exact id is kept');
+  assert.ok(readItem(bare('messages'), 'messages').ok, 'only the exact code is kept');
 });
 
 test('readItem refuses an answer whose choice holds "Owner (app):", in item put\'s words; a prompt or label may name it', () => {
@@ -425,15 +496,15 @@ test('W2 review round 1: each rule has one copy - the owner\'s prefix is the mar
 
 test("W3, W2's review point (a): replyEntryAt marks a message answered only by a stored entry whose item passes the item reader", async () => {
   const { replyEntryAt } = await import('../../src/shared/live.ts');
-  const item = { schema: 'item/v1', id: 'reply-m1', title: 'Reply', status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['Added to the backlog.'], links: [], actions: [], 'needs-you': false };
+  const item = bare('reply-m1', { name: 'Reply', status: 'done', description: ['Added to the backlog.'] });
   const at = '2026-12-02T10:00:00+07:00';
   assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item } }, 'm1'), at);
   assert.equal(replyEntryAt({}, 'm1'), null, 'no reply');
   assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item } }, 'm2'), null, 'another message');
   // An entry written outside item put: a bare time, an item put would refuse, a wrong id, a missing n.
   assert.equal(replyEntryAt({ 'reply-m1': { at } }, 'm1'), null);
-  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, status: { word: 'reply', tone: 'loud' } } } }, 'm1'), null);
-  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, id: 'reply-m2' } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, status: 'loud' } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, code: 'reply-m2' } } }, 'm1'), null);
   assert.equal(replyEntryAt({ 'reply-m1': { at, item } }, 'm1'), null);
-  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, title: 'x\u0007' } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, name: 'x\u0007' } } }, 'm1'), null);
 });

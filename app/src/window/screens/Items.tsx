@@ -1,4 +1,4 @@
-// Screen 2 while the router publishes items (E-APPLIVE.W3; the W3 design): Items, in place of Waits on you.
+// Screen 2 while the router publishes items (E-APPLIVE.W3, item/v2 since E-APPHIST.W1; the W3 design): Items, in place of Waits on you.
 // The banner while the store catches up; then one card per top item with the items under it indented inside,
 // in the order the main part drew them (shared/live.ts buildLive: anything waiting on you first). A broken
 // item is one red line, its children still under it. A click on an item's alert scrolls to that item.
@@ -71,7 +71,7 @@ export function Items({ view, error, action, focus, onUnit }: { view: View | nul
       )}
       {cards.length === 0 ? <p className="m-0 text-ink-secondary">{live.rows.length === 0 ? 'The router has published no item yet.' : 'Nothing else from the router: its replies are under your messages.'}</p> : null}
       {cards.map((card) => (
-        <section key={card[0]?.top} aria-label={card[0]?.item?.title ?? card[0]?.id} className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
+        <section key={card[0]?.top} aria-label={card[0]?.item?.name ?? card[0]?.id} className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
           {card.map((r) => (
             <div key={r.id} ref={r.id === target ? focused : undefined} className={DEPTH[Math.min(r.depth, 2)]}>
               <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} />

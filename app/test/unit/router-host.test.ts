@@ -10,11 +10,12 @@ import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
 import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, routerFiles, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
-import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
+import { buildAnswer, clean, findAnswerAction, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { findOutside, isClaude, isRouterCommand, lsofArgs, lsofCwdWith, parseLsofCwd, parsePs, scanMemo, scanOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
+import { HandStore } from '../support/store-db.ts';
 import { ROUTER_NAME } from '../../src/shared/names.ts';
 
 test('the fixed argument list, and -n only for a name of the item grammar', () => {
@@ -136,8 +137,8 @@ test('A16: of two takers over one dead holder exactly one holds the lock, wherev
   assert.equal(readFileSync(lock, 'utf8'), '1003');
 });
 
-/** A whole item/v1 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
-const ITEM = { schema: 'item/v1', id: 'plan-1', title: 'Plan', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], 'needs-you': true, actions: [
+/** A whole item/v2 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
+const ITEM = { schema: 'item/v2', code: 'plan-1', type: 'notice', name: 'Plan', description: [], status: 'waiting', badges: [], links: [], 'needs-user': true, actions: [
   { id: 'answer', kind: 'answer', label: 'A', level: 'predefined', prompt: 'Go?', choices: ['approve', 'change'], typed: true },
   { id: 'pick', kind: 'answer', label: 'P', level: 'predefined', prompt: 'Which?', choices: ['a'], typed: false },
   { id: 'push', kind: 'push', label: 'Push', level: 'predefined' },
@@ -308,7 +309,7 @@ test('review round 1: an empty start lock (its holder between create and write) 
   assert.equal(readFileSync(lock, 'utf8'), '', 'the live start\'s lock is still there');
 });
 
-// W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v1 exactly as the
+// W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v2 exactly as the
 // window does (shared/live.ts): a lone surrogate is refused, and an item the window would not draw is not answered.
 test('the epic review I2: a log write that throws (its folder gone, a full disk) never throws out of the log, so the host lives on', (t) => {
   const dir = tempDir(t, 'capped-throw');
@@ -328,8 +329,9 @@ test('the epic review I2: a log write that throws (its folder gone, a full disk)
 test('review round 1: a lone surrogate is no answer text; an item the window refuses is not answered', () => {
   assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', text: 'ok\ud800' }, STATE).ok, false, 'a lone surrogate');
   assert.equal(clean('ok\udc00'), false);
-  const { title: _t, ...untitled } = ITEM;
-  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: untitled } } }).ok, false, 'no title: item/v1 refuses it');
+  const { name: _n, ...unnamed } = ITEM;
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: unnamed } } }).ok, false, 'no name: item/v2 refuses it');
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: { ...ITEM, status: 'ready' } } } }).ok, false, 'a status off the list: refused');
   assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, STATE).ok, true);
 });
 
@@ -347,18 +349,29 @@ test('review round 1: a capped log rotates once at its cap and keeps the end of 
 });
 
 // W2 review round 1 (host.ts:139): the host reads the store as the reader does: a link is not read.
-test('review round 1: readStore reads the writer\'s state, and nothing through a link or of another shape', async (t) => {
+test('review round 1: readStore reads the writer\'s store.db, and nothing through a link or of another shape', async (t) => {
   const root = tempDir(t, 'store');
-  mkdirSync(path.join(root, '.router', 'app'), { recursive: true });
-  const file = path.join(root, '.router', 'app', 'state.json');
-  writeFileSync(file, JSON.stringify({ run: 'keel-w2.20261130-090000.1', n: 1, at: '2026-11-30T09:00:00Z', values: {}, alerts: [], items: STATE.items }));
+  const s = new HandStore(root);
+  t.after(() => s.close());
+  s.start('keel-w2.20261130-090000.1');
+  s.put(ITEM as unknown as Record<string, unknown>);
   assert.deepEqual(Object.keys((await readStore(root))?.items ?? {}), ['plan-1']);
-  writeFileSync(file, '{"items": {}}');
-  assert.equal(await readStore(root), null, 'not the writer\'s shape');
+  const found = findAnswerAction(await readStore(root), 'plan-1', 'answer');
+  assert.deepEqual(found, { id: 'answer', kind: 'answer', choices: ['approve', 'change'], typed: true });
+  assert.equal(findAnswerAction(await readStore(root), 'plan-1', 'push'), null, 'no answer action by that id');
+  assert.equal(findAnswerAction(await readStore(root), 'nope', 'answer'), null);
+  s.db.exec("UPDATE meta SET value = '2'");
+  assert.equal(await readStore(root), null, 'another schema');
   const other = tempDir(t, 'store-link');
   mkdirSync(path.join(other, '.router'));
   symlinkSync(path.join(root, '.router', 'app'), path.join(other, '.router', 'app'));
   assert.equal(await readStore(other), null, '.router/app is a link');
+  const third = tempDir(t, 'store-file-link');
+  mkdirSync(path.join(third, '.router', 'app'), { recursive: true });
+  symlinkSync(path.join(root, '.router', 'app', 'store.db'), path.join(third, '.router', 'app', 'store.db'));
+  assert.equal(await readStore(third), null, 'store.db is a link');
+  s.db.exec("UPDATE meta SET value = '1'; UPDATE items SET status = 'bogus'");
+  assert.equal(findAnswerAction(await readStore(root), 'plan-1', 'answer'), null, 'an item the window refuses is not answered');
 });
 
 // W2 review round 1 (app.ts:65): ps and lsof are asked asynchronously; the finder awaits both.

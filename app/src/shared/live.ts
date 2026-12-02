@@ -1,18 +1,36 @@
-// The router's items (E-APPLIVE.W3; docs/app-contract.html, item/v1): what the app takes from the store
-// router-app.sh keeps in state.json (items {id: {n, at, item}} and sync {since}), checked again here
-// before anything draws it. readItem is item/v1 as router-app.sh's item_check has it - the same keys, caps,
-// kinds, tones and character rules, the same words for a refusal - so what put took, it takes, and
-// anything else (a hand-broken state) is one problem line, never a half-drawn item. buildLive places the
-// items by their parent, needs-you first. answerWhy checks an answer against the listed action;
-// alertKey names an item's alert once; linkTarget says where a link opens. Pure: no import but the
+// The router's items (E-APPLIVE.W3, E-APPHIST.W1; docs/app-contract.html, item/v2): what the app takes from the
+// store router-app.sh keeps in store.db (the items on Items, each as {n, at, item}, and the sync mark's since),
+// checked again here before anything draws it. readItem is item/v2 as router-app.sh's item_check has it - the same
+// keys, caps, types, statuses, kinds, tones and character rules, the same words for a refusal - so what put took,
+// it takes, and anything else (a hand-broken row) is one problem line, never a half-drawn item. buildLive places
+// the items by their parent, needs-user first. answerWhy checks an answer against the listed action;
+// alertKey names an alert from an item's history once; linkTarget says where a link opens. Pure: no import but the
 // contract's types, the app's names and items.ts's short hash, so the main part and the window share it.
 
-import { MESSAGE_SLOT_SOURCE, type LiveAct, type LiveAction, type LiveItem, type LiveLevel, type LiveLink, type LiveLinkTarget, type LiveRow, type LiveTone, type LiveView } from './contract.ts';
-import { shortHash } from './items.ts';
+import { MESSAGE_SLOT_SOURCE, type LiveAct, type LiveAction, type LiveAlert, type LiveItem, type LiveLevel, type LiveLink, type LiveLinkTarget, type LiveRow, type LiveStatus, type LiveTone, type LiveType, type LiveView } from './contract.ts';
 import { ACTION_ID_SOURCE, epicOfUnit, LIVE_EPIC_SOURCE, LIVE_ID_SOURCE, LIVE_TASK_SUFFIX, LIVE_UNIT_SOURCE, unitOfTask } from './names.ts';
 
-/** item/v1's top-level keys (router-app.sh's def fields), in its order. */
-export const LIVE_FIELDS = Object.freeze(['schema', 'id', 'parent', 'title', 'status', 'badges', 'tags', 'text', 'links', 'actions', 'needs-you', 'alert'] as const);
+/** item/v2's top-level keys (router-app.sh's def fields), in its order. */
+export const LIVE_FIELDS = Object.freeze(['schema', 'code', 'type', 'parent', 'name', 'description', 'status', 'badges', 'links', 'actions', 'needs-user', 'deps', 'alert'] as const);
+/** The types (def types). */
+export const LIVE_TYPES = Object.freeze(['epic', 'wu', 'step', 'notice'] as const);
+/** The fixed status list of item/v2, each with its colour (details.item_v2.statuses): the app draws the pill in it; a new status is a contract change. */
+export const LIVE_STATUS_TONES: Readonly<Record<LiveStatus, LiveTone>> = Object.freeze({
+  planning: 'neutral',
+  'to-read': 'info',
+  approved: 'good',
+  building: 'info',
+  'in-review': 'info',
+  'to-sign': 'warn',
+  merged: 'good',
+  waiting: 'warn',
+  blocked: 'warn',
+  failed: 'bad',
+  done: 'good',
+  closed: 'neutral',
+});
+/** The statuses, in the list's order. */
+export const LIVE_STATUSES = Object.freeze(Object.keys(LIVE_STATUS_TONES) as LiveStatus[]);
 /** The predefined kinds (def kinds). */
 export const LIVE_KINDS = Object.freeze(['sign-off', 'merge', 'rule-commit', 'push', 'open', 'answer', 'terminal', 'attach'] as const);
 /** The tones (def tone), and the order the screen sorts by: bad first. */
@@ -26,13 +44,12 @@ export const LIVE_CAPS = Object.freeze({
   draft: 8192,
   items: 100,
   depth: 3,
-  title: 120,
-  word: 24,
-  badges: 6,
+  name: 120,
+  badges: 8,
   badge: 24,
-  tags: 8,
-  textLines: 20,
-  textLine: 400,
+  deps: 8,
+  descLines: 20,
+  descLine: 400,
   links: 8,
   label: 40,
   docPath: 200,
@@ -51,7 +68,6 @@ export const LIVE_CAPS = Object.freeze({
 export { ACTION_ID_SOURCE, LIVE_ID_SOURCE };
 const ITEM_ID = new RegExp(LIVE_ID_SOURCE);
 const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
-const TAG = /^[a-z0-9][a-z0-9-]{0,23}$/;
 const TIP = /^[0-9a-f]{40}$/;
 const SIGN_BRANCH = new RegExp(`^(?:${LIVE_EPIC_SOURCE}|${LIVE_UNIT_SOURCE})$`);
 const BRANCH = new RegExp(`^(?:${LIVE_EPIC_SOURCE}|${LIVE_UNIT_SOURCE}(?:${LIVE_TASK_SUFFIX})?)$`);
@@ -162,9 +178,9 @@ function predefined(v: Record<string, unknown>): boolean {
  * router writes never holds it, so the line an answer makes holds it once, at its start (E-APPTALK.W2, A29).
  */
 export const OWNER_MARK = 'Owner (app):';
-/** The item id kept for the owner's messages: "Owner (app): message <id>: <text>" never reads as an answer (E-APPTALK.W2, A28). */
+/** The item code kept for the owner's messages: "Owner (app): message <id>: <text>" never reads as an answer (E-APPTALK.W2, A28). */
 export const MESSAGE_ITEM_ID = 'message';
-export const MESSAGE_ID_WHY = "the item id message is kept for the owner's messages";
+export const MESSAGE_ID_WHY = "the item code message is kept for the owner's messages";
 /** A message's id (E-APPTALK.W2): m and 1-9 digits, given by the main part, one count per project; the bridge's slot, one grammar. */
 export const MESSAGE_ID_SOURCE = MESSAGE_SLOT_SOURCE;
 
@@ -189,23 +205,31 @@ function actionWhy(v: unknown, i: number): string | null {
   return null;
 }
 
-/** Why `v` is not an item/v1 named `id`, in router-app.sh's words; null when it is one. */
-export function itemWhy(v: unknown, id: string): string | null {
+const isType = (v: unknown): v is LiveType => typeof v === 'string' && (LIVE_TYPES as readonly string[]).includes(v);
+const isStatus = (v: unknown): v is LiveStatus => typeof v === 'string' && Object.hasOwn(LIVE_STATUS_TONES, v);
+
+/** Why `v` is not an item/v2 whose code is `code`, in router-app.sh's words; null when it is one (what the draft alone says: the items beside it are put's to judge). */
+export function itemWhy(v: unknown, code: string): string | null {
   if (!isObject(v)) return 'the draft is not one JSON object';
+  if (v.schema !== 'item/v2') return 'schema must be "item/v2" (an item/v1 draft is refused: write item/v2)';
   const unknown = keysOf(v).filter((k) => !(LIVE_FIELDS as readonly string[]).includes(k));
   if (unknown.length > 0) return `unknown key: ${unknown.join(', ')}`;
-  const required = LIVE_FIELDS.filter((f) => f !== 'parent' && f !== 'alert');
+  const required = LIVE_FIELDS.filter((f) => f !== 'parent' && f !== 'deps' && f !== 'alert');
   const missing = required.filter((k) => !Object.hasOwn(v, k));
   if (missing.length > 0) return `missing: ${missing.join(', ')}`;
-  if (v.schema !== 'item/v1') return 'schema must be "item/v1"';
-  if (v.id !== id) return `id must be ${id}, the file name`;
-  if (Object.hasOwn(v, 'parent') && !(whole(v.parent, ITEM_ID) && v.parent !== id)) return 'parent must be another item id';
-  if (!str(v.title, 1, LIVE_CAPS.title)) return 'title must be 1-120 visible characters';
-  const s = v.status;
-  if (!(only(s, ['word', 'tone']) && needs(s, ['word', 'tone']) && str(s.word, 1, LIVE_CAPS.word) && tone(s.tone))) return 'status must be {word: 1-24 visible characters, tone: neutral|info|good|warn|bad}';
-  if (!list(v.badges, LIVE_CAPS.badges, (b) => only(b, ['text', 'tone']) && needs(b, ['text', 'tone']) && str(b.text, 1, LIVE_CAPS.badge) && tone(b.tone))) return 'badges must be 0-6 of {text: 1-24 visible characters, tone}';
-  if (!(list(v.tags, LIVE_CAPS.tags, (t) => whole(t, TAG)) && distinct(v.tags))) return 'tags must be 0-8 distinct [a-z0-9][a-z0-9-]{0,23}';
-  if (!list(v.text, LIVE_CAPS.textLines, (l) => str(l, 1, LIVE_CAPS.textLine))) return 'text must be 0-20 lines of 1-400 visible characters';
+  if (v.code !== code) return `code must be ${code}, the file name`;
+  if (!isType(v.type)) return `type must be ${LIVE_TYPES.join('|')}`;
+  if (Object.hasOwn(v, 'parent') && !(whole(v.parent, ITEM_ID) && v.parent !== code)) return 'parent must be another item code';
+  if (v.type === 'epic' && Object.hasOwn(v, 'parent')) return 'an epic has no parent';
+  if ((v.type === 'wu' || v.type === 'step') && !Object.hasOwn(v, 'parent')) return `a ${v.type} needs its epic item as parent`;
+  if (Object.hasOwn(v, 'deps') && !(list(v.deps, LIVE_CAPS.deps, (d) => whole(d, ITEM_ID)) && distinct(v.deps) && v.deps.every((d) => d !== code))) return 'deps must be 0-8 distinct item codes, never the item itself';
+  if (Object.hasOwn(v, 'deps') && v.type !== 'wu' && (v.deps as unknown[]).length > 0) return 'deps are for a wu only';
+  if (!isStatus(v.status)) return `status must be one of ${LIVE_STATUSES.join('|')}`;
+  if (!str(v.name, 1, LIVE_CAPS.name)) return 'name must be 1-120 visible characters';
+  if (!list(v.description, LIVE_CAPS.descLines, (l) => str(l, 1, LIVE_CAPS.descLine))) return 'description must be 0-20 lines of 1-400 visible characters';
+  if (!(list(v.badges, LIVE_CAPS.badges, (b) => only(b, ['text', 'tone']) && needs(b, ['text', 'tone']) && str(b.text, 1, LIVE_CAPS.badge) && tone(b.tone)) && distinct(v.badges.map((b) => (isObject(b) ? b.text : null))))) {
+    return 'badges must be 0-8 of {text: 1-24 visible characters, tone: neutral|info|good|warn|bad}, texts distinct';
+  }
   if (!list(v.links, LIVE_CAPS.links, link)) return 'links must be 0-8 of {label, kind: doc, path, tip} | {label, kind: diff, branch} | {label, kind: web, url}';
   if (!(Array.isArray(v.actions) && v.actions.length <= LIVE_CAPS.actions)) return 'actions must be a list of at most 6';
   // jq's map(.id) fails on anything but an object or null: put says the ids are not distinct then.
@@ -214,7 +238,7 @@ export function itemWhy(v: unknown, id: string): string | null {
     const why = actionWhy(a, i);
     if (why !== null) return why;
   }
-  if (typeof v['needs-you'] !== 'boolean') return 'needs-you must be true or false';
+  if (typeof v['needs-user'] !== 'boolean') return 'needs-user must be true or false';
   if (Object.hasOwn(v, 'alert')) {
     const a = v.alert;
     if (!(only(a, ['headline', 'lines']) && needs(a, ['headline', 'lines']) && str(a.headline, 1, LIVE_CAPS.headline) && list(a.lines, LIVE_CAPS.alertLines, (l) => str(l, 1, LIVE_CAPS.alertLine)) && a.lines.length >= 1)) {
@@ -224,10 +248,10 @@ export function itemWhy(v: unknown, id: string): string | null {
   return null;
 }
 
-/** The checked item as a plain copy, or why not: what put took, it takes; anything else is one problem line. */
-export function readItem(v: unknown, id: string): { ok: true; item: LiveItem } | { ok: false; why: string } {
-  if (!whole(id, ITEM_ID)) return { ok: false, why: 'its id is not an item id' };
-  if (id === MESSAGE_ITEM_ID) return { ok: false, why: MESSAGE_ID_WHY };
+/** The checked item as a plain copy, or why not: what put took, it takes; anything else is one problem line. A draft's alert is a history event, never part of the item. */
+export function readItem(v: unknown, code: string): { ok: true; item: LiveItem } | { ok: false; why: string } {
+  if (!whole(code, ITEM_ID)) return { ok: false, why: 'its code is not an item code' };
+  if (code === MESSAGE_ITEM_ID) return { ok: false, why: MESSAGE_ID_WHY };
   // A stored item is at most a draft's size (put refuses more): a bigger one is no checked item.
   let text: string;
   try {
@@ -236,13 +260,16 @@ export function readItem(v: unknown, id: string): { ok: true; item: LiveItem } |
     return { ok: false, why: 'the item is not plain JSON' };
   }
   if (text === undefined || new TextEncoder().encode(text).length > LIVE_CAPS.draft) return { ok: false, why: `the item is over ${LIVE_CAPS.draft} bytes` };
-  const why = itemWhy(v, id);
-  return why === null ? { ok: true, item: JSON.parse(text) as LiveItem } : { ok: false, why };
+  const why = itemWhy(v, code);
+  if (why !== null) return { ok: false, why };
+  const item = JSON.parse(text) as LiveItem & { alert?: unknown };
+  delete item.alert;
+  return { ok: true, item };
 }
 
 // ---- The tree ----
 
-/** One stored entry as state.json holds it: {n, at, item}. */
+/** One stored entry as the reader hands it over: {n, at, item} - the row's last change number and time, and the item as the row holds it (unchecked). */
 export interface StoredEntry {
   n: number;
   at: string;
@@ -273,9 +300,10 @@ interface Node {
  * The store as the screen draws it (the W3 plan's details.screen): each entry checked, placed under its
  * parent (a broken item is a problem line, its children under it; an item whose parent is not in the store,
  * whose parents loop, or that sits deeper than LIVE_CAPS.depth, is a problem line at the top, its own children
- * under it; past LIVE_CAPS.items, the newest drawn and the rest one problem line), each set of siblings in
- * order: anything waiting on you first (an item, or anything under it), then by status tone (bad, warn, info,
- * good, neutral; a problem line counts as bad), then the store's n, newest first, then the id.
+ * under it; past LIVE_CAPS.items, the newest drawn and the rest one problem line; a wu or step whose parent is
+ * not an epic is a problem line too), each set of siblings in order: anything waiting on the owner first (an item,
+ * or anything under it), then by the status's colour (bad, warn, info, good, neutral; a problem line counts as
+ * bad), then the store's n, newest first, then the code.
  */
 export function buildLive(items: Readonly<Record<string, unknown>>, sync: string | null, level: Leveller = KEEP): LiveView {
   const nodes = new Map<string, Node>();
@@ -328,6 +356,16 @@ export function buildLive(items: Readonly<Record<string, unknown>>, sync: string
       at = up.get(at) ?? null;
     }
   }
+  // A wu or a step belongs to an epic (item/v2): its parent, when it is a checked item, must be an epic. A broken parent leaves its child as it is.
+  const types = new Map<string, LiveType | null>([...nodes.values()].map((n) => [n.id, n.item?.type ?? null]));
+  for (const node of nodes.values()) {
+    if (node.parent === null || node.item === null || (node.item.type !== 'wu' && node.item.type !== 'step')) continue;
+    const parentType = types.get(node.parent) ?? null;
+    if (parentType !== null && parentType !== 'epic') {
+      node.problem = `its parent ${node.parent} is not an epic`;
+      node.item = null;
+    }
+  }
   const children = new Map<string | null, Node[]>();
   for (const node of nodes.values()) children.set(node.parent, [...(children.get(node.parent) ?? []), node]);
   const waits = new Map<string, boolean>();
@@ -336,11 +374,11 @@ export function buildLive(items: Readonly<Record<string, unknown>>, sync: string
     if (known !== undefined) return known;
     if (seen.has(node.id)) return false;
     seen.add(node.id);
-    const w = node.item?.['needs-you'] === true || (children.get(node.id) ?? []).some((c) => waiting(c, seen));
+    const w = node.item?.['needs-user'] === true || (children.get(node.id) ?? []).some((c) => waiting(c, seen));
     waits.set(node.id, w);
     return w;
   };
-  const rank = (node: Node) => TONE_ORDER.indexOf(node.item === null ? 'bad' : node.item.status.tone);
+  const rank = (node: Node) => TONE_ORDER.indexOf(node.item === null ? 'bad' : LIVE_STATUS_TONES[node.item.status]);
   const order = (a: Node, b: Node) => Number(waiting(b)) - Number(waiting(a)) || rank(a) - rank(b) || b.n - a.n || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const rows: LiveRow[] = [];
   const placed = new Set<string>();
@@ -359,7 +397,7 @@ export function buildLive(items: Readonly<Record<string, unknown>>, sync: string
     catchingUp: sync,
     rows,
     problems: rows.filter((r) => r.problem !== null).map((r) => ({ id: r.id, why: r.problem as string })),
-    waiting: rows.filter((r) => r.item?.['needs-you'] === true).length,
+    waiting: rows.filter((r) => r.item?.['needs-user'] === true).length,
   };
 }
 
@@ -398,9 +436,9 @@ export function answerWhy(action: LiveAction | undefined, input: { choice?: stri
 }
 
 
-/** An item's alert, named once: its id and a hash of the alert; null when it has none. A re-put with the same alert is the same key. */
-export function alertKey(item: Pick<LiveItem, 'id' | 'alert'>): string | null {
-  return item.alert === undefined ? null : `${item.id}:${shortHash(JSON.stringify([item.alert.headline, item.alert.lines]))}`;
+/** An alert from an item's history, named once: its code and the number of the change that wrote it. The history is kept for good and a change number is never reused, so one alert is one key for good. */
+export function alertKey(alert: Pick<LiveAlert, 'code' | 'seq'>): string {
+  return `${alert.code}:${alert.seq}`;
 }
 
 /** Where a link opens: a doc at its tip (Open), a branch's diff against its base by the launcher's grammar (Code changes), a web address (after the address dialog). */

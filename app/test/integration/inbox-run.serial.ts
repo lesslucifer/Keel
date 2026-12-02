@@ -42,7 +42,7 @@ interface World {
 
 function putItem(checkout: string, id: string, typed: boolean): void {
   const items = mk(path.join(checkout, '.router', 'app', 'items'));
-  const draft = { schema: 'item/v1', id, title: id, status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed }], 'needs-you': true };
+  const draft = { schema: 'item/v2', code: id, type: 'notice', name: id, description: [], status: 'waiting', badges: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed }], 'needs-user': true };
   writeFileSync(path.join(items, `${id}.json`), JSON.stringify(draft));
   routerApp(checkout, 'item', 'put', id);
 }

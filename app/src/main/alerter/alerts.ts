@@ -12,7 +12,7 @@
 
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import type { Focus as FocusPoint, LiveItem, LiveView } from '../../shared/contract.ts';
+import type { Focus as FocusPoint, LiveAlert } from '../../shared/contract.ts';
 import { LIVE_CAPS, alertKey } from '../../shared/live.ts';
 import type { StoredAlert } from '../reader/log.ts';
 import { load, writeAtomic } from '../store.ts';
@@ -248,9 +248,10 @@ export function parseLiveRecord(v: unknown): LiveRecord | null {
 }
 
 /**
- * One desk alert per item alert (the W3 plan's details.alerts): an item id and a hash of its alert make its
- * key (shared/live.ts alertKey); the keys shown are kept in the app's folder, recorded before the alert shows,
- * so a catch-up re-put or an app reopen does not alert again. A click points the window at the item.
+ * One desk alert per alert in an item's history (E-APPHIST.W1, details.item_v2.alerts): the alert is an event, not
+ * part of the item. The reader holds the newest alert rows it read; an item code and the number of the change that
+ * wrote the alert make its key (shared/live.ts alertKey); the keys shown are kept in the app's folder, recorded
+ * before the alert shows, so a second read or an app reopen does not alert again. A click points the window at the item.
  */
 export class LiveAlerts {
   private record: LiveRecord | null = null;
@@ -261,15 +262,15 @@ export class LiveAlerts {
     this.opts = opts;
   }
 
-  /** Show each item alert of `live` not shown before; the keys shown so far. */
-  async take(live: LiveView, project: { id: string; name: string }): Promise<Set<string>> {
+  /** Show each of `alerts` not shown before; the keys shown so far. */
+  async take(alerts: readonly LiveAlert[], project: { id: string; name: string }): Promise<Set<string>> {
     const file = path.join(this.opts.appDir, LIVE_RECORD_FILE);
     if (this.record === null) this.record = (await load(file, parseLiveRecord, () => ({ version: 1 as const, keys: [] }))).value;
-    const fresh: Array<{ key: string; item: string; alert: NonNullable<LiveItem['alert']> }> = [];
-    for (const row of live.rows) {
-      const key = row.item === null ? null : alertKey(row.item);
-      if (key === null || row.item?.alert === undefined || this.record.keys.includes(key) || fresh.some((f) => f.key === key)) continue;
-      fresh.push({ key, item: row.id, alert: row.item.alert });
+    const fresh: Array<{ key: string; alert: LiveAlert }> = [];
+    for (const alert of alerts) {
+      const key = alertKey(alert);
+      if (this.record.keys.includes(key) || fresh.some((f) => f.key === key)) continue;
+      fresh.push({ key, alert });
     }
     if (fresh.length > 0) {
       const record: LiveRecord = { version: 1, keys: [...this.record.keys, ...fresh.map((f) => f.key)].slice(-(this.opts.kept ?? LIVE_KEYS_KEPT)) };
@@ -282,9 +283,9 @@ export class LiveAlerts {
     }
     for (const f of fresh) {
       try {
-        this.opts.sink.show({ title: plain(f.alert.headline, 200), ...subtitleOf(project.name), body: f.alert.lines.map((l) => plain(l, 400)).join('\n'), wu: null }, () => this.opts.onClick(f.item, project.id));
+        this.opts.sink.show({ title: plain(f.alert.headline, 200), ...subtitleOf(project.name), body: f.alert.lines.map((l) => plain(l, 400)).join('\n'), wu: null }, () => this.opts.onClick(f.alert.code, project.id));
       } catch {
-        // A sink that fails shows nothing; the item stays on the screen.
+        // A sink that fails shows nothing; the alert stays in the item's history.
       }
     }
     return new Set(this.record.keys);

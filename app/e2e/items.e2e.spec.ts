@@ -107,7 +107,7 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       await expect(win().getByRole('button', { name: /^Waits on you/ })).toHaveCount(0);
     });
 
-    await step('2. Every place drawn: the epic card with its plan and result inside, their statuses, badges, tags, text and links; the broken item\'s line with its child', async () => {
+    await step('2. Every place drawn: the epic card with its plan and result inside, their statuses, badges (the former tags among them), description and links; the broken item\'s line with its child', async () => {
       for (const title of [TITLES.epic, TITLES.plan, TITLES.result, TITLES.probeChild]) await expect(item(win(), title)).toBeVisible();
       const epic = item(win(), TITLES.epic);
       for (const words of ['building', '1 part', 'epic', 'W1 to sign.']) await expect(epic.getByText(words, { exact: true })).toBeVisible();

@@ -62,7 +62,7 @@ const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
 // An answer's choice or text, or a rule commit's message (the main part checks a message by the typed rule): the
 // answer rule, shared/live.ts answerTextOk (the epic review B4, I5).
 const OPTIONAL_ANSWER: Slot = Object.freeze({ kind: 'answer', optional: true });
-/** A link's place on its item: item/v1 holds at most 8. */
+/** A link's place on its item: item/v2 holds at most 8. */
 // E-APPTALK.W2: a message's text (the answer rule, required) and a kept message's id (m and digits).
 const ANSWER: Slot = Object.freeze({ kind: 'answer' });
 const MESSAGE_SLOT: Slot = Object.freeze({ kind: 'message-id' });
@@ -379,7 +379,7 @@ export interface View {
   live: LiveView;
 }
 
-// ---- The router's items (E-APPLIVE.W3; docs/app-contract.html, item/v1) ----
+// ---- The router's items (E-APPLIVE.W3, E-APPHIST.W1; docs/app-contract.html, item/v2) ----
 
 export type LiveTone = 'neutral' | 'info' | 'good' | 'warn' | 'bad';
 export type LiveLevel = 'predefined' | 'normal' | 'needs-review';
@@ -396,20 +396,35 @@ export type LivePredefined =
   | { kind: 'attach'; worker: string };
 export type LiveAction = ({ id: string; label: string; level: 'predefined' } & LivePredefined) | { id: string; label: string; level: 'normal' | 'needs-review'; line: string; folder: string; why: string };
 
-/** One item exactly as item/v1 has it (the router's draft, as put checked it). */
+/** The four types of an item (item/v2): an epic, a work unit (wu), a step of an epic, a notice about no epic. */
+export type LiveType = 'epic' | 'wu' | 'step' | 'notice';
+
+/** The fixed status list of item/v2, each with its colour (shared/live.ts LIVE_STATUS_TONES); a new status is a contract change. */
+export type LiveStatus = 'planning' | 'to-read' | 'approved' | 'building' | 'in-review' | 'to-sign' | 'merged' | 'waiting' | 'blocked' | 'failed' | 'done' | 'closed';
+
+/** One item as item/v2 has it, as the store holds it (the router's draft without its alert, which is a history event). */
 export interface LiveItem {
-  schema: 'item/v1';
-  id: string;
+  schema: 'item/v2';
+  code: string;
+  type: LiveType;
   parent?: string;
-  title: string;
-  status: { word: string; tone: LiveTone };
+  name: string;
+  description: string[];
+  status: LiveStatus;
   badges: Array<{ text: string; tone: LiveTone }>;
-  tags: string[];
-  text: string[];
   links: LiveLink[];
   actions: LiveAction[];
-  'needs-you': boolean;
-  alert?: { headline: string; lines: string[] };
+  'needs-user': boolean;
+  deps?: string[];
+}
+
+/** An alert the router sent with an item put, as the store keeps it in the item's history (kind alert); seq is its change's number. */
+export interface LiveAlert {
+  seq: number;
+  at: string;
+  code: string;
+  headline: string;
+  lines: string[];
 }
 
 /** An action as the app draws it: its level after the floor, and why the floor raised it (null: the router's level). */

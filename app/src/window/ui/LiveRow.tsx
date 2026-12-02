@@ -1,5 +1,6 @@
-// One router item on the Items screen (E-APPLIVE.W3; the W3 design's places): its title and status pill;
-// a meta line with Waits on you first, then its badges and its tags as quiet words; its text, one line each;
+// One router item on the Items screen (E-APPLIVE.W3; the W3 design's places; E-APPHIST.W1, item/v2): its name and
+// status pill, the pill in the status's list colour; a meta line with Waits on you (needs-user) first, then its
+// badges (a former tag is a neutral badge); its description, one line each;
 // its links as underlined words; its actions as outline buttons by their level, a command's line and folder
 // in small grey type under them. A broken item is one problem line in its place. Every value is React text,
 // never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
@@ -8,7 +9,7 @@
 import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, LiveTone, Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
-import { ANSWER_CAP, NO_ROUTER, pairEnds } from '../../shared/live.ts';
+import { ANSWER_CAP, LIVE_STATUS_TONES, NO_ROUTER, pairEnds } from '../../shared/live.ts';
 import { deliveryText, type AnswerArgs } from '../../shared/router.ts';
 import { deliveryKey, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
@@ -55,13 +56,13 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   }
   const item = row.item;
   const act = (a: LiveAction): LiveAct => row.acts.find((x) => x.id === a.id) ?? { id: a.id, level: a.level, raised: null };
-  const press = (a: LiveAction, extra: { choice?: string; text?: string } = {}) => void run({ name: 'live.act', args: { item: item.id, action: a.id, ...extra } });
+  const press = (a: LiveAction, extra: { choice?: string; text?: string } = {}) => void run({ name: 'live.act', args: { item: item.code, action: a.id, ...extra } });
   // E-APPTALK.W1, A23: an answer's outcome is its delivery mark under the item: sending, sent at a time, or not sent.
   const answer = (a: LiveAction, extra: { choice: string } | { text: string }) => {
-    const args: AnswerArgs = { item: item.id, action: a.id, ...extra };
+    const args: AnswerArgs = { item: item.code, action: a.id, ...extra };
     void run({ name: 'live.act', args }, { answer: { project, args, words: 'choice' in extra ? extra.choice : extra.text } });
   };
-  const mark = action.marks.get(deliveryKey(project, item.id));
+  const mark = action.marks.get(deliveryKey(project, item.code));
   const going = runs.some((r) => r.state === 'running');
   const mine = runFor(item.actions, runs);
   const commands = item.actions.filter((a): a is Extract<LiveAction, { line: string }> => a.level !== 'predefined');
@@ -130,26 +131,25 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   });
 
   return (
-    <div role="group" aria-labelledby={`live-${item.id}`} className="flex flex-col gap-half py-row">
+    <div role="group" aria-labelledby={`live-${item.code}`} className="flex flex-col gap-half py-row">
       <div className="flex flex-wrap items-center gap-xs">
-        <span id={`live-${item.id}`} className="text-body-lg font-ui text-ink">
-          {visible(item.title)}
+        <span id={`live-${item.code}`} className="text-body-lg font-ui text-ink">
+          {visible(item.name)}
         </span>
-        <Pill tone={item.status.tone}>{visible(item.status.word)}</Pill>
+        <Pill tone={LIVE_STATUS_TONES[item.status]}>{visible(item.status)}</Pill>
         {catchingUp ? <Pill tone="neutral">checking</Pill> : null}
       </div>
-      {item['needs-you'] || item.badges.length > 0 || item.tags.length > 0 ? (
+      {item['needs-user'] || item.badges.length > 0 ? (
         <div className="flex flex-wrap items-center gap-xs">
-          {item['needs-you'] ? <Pill tone="info">Waits on you</Pill> : null}
+          {item['needs-user'] ? <Pill tone="info">Waits on you</Pill> : null}
           {item.badges.map((b, i) => (
             <Pill key={`${i}:${b.text}`} tone={b.tone}>
               {visible(b.text)}
             </Pill>
           ))}
-          {item.tags.length > 0 ? <span className="text-ui-sm text-ink-secondary">{item.tags.join(' ')}</span> : null}
         </div>
       ) : null}
-      {item.text.map((line, i) => (
+      {item.description.map((line, i) => (
         <span key={`${i}:${line}`} className="text-ink">
           {visible(line)}
         </span>
@@ -157,7 +157,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
       {item.links.length > 0 ? (
         <div className="flex flex-wrap gap-md">
           {item.links.map((l, i) => (
-            <button key={`${i}:${l.label}`} type="button" className="cursor-pointer text-ink underline" disabled={busy} onClick={() => void run({ name: 'live.link', args: { item: item.id, index: String(i) } })}>
+            <button key={`${i}:${l.label}`} type="button" className="cursor-pointer text-ink underline" disabled={busy} onClick={() => void run({ name: 'live.link', args: { item: item.code, index: String(i) } })}>
               {visible(l.label)}
             </button>
           ))}
@@ -205,7 +205,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
           ) : null}
         </div>
       )}
-      {action.subject === item.id && action.note !== '' ? (
+      {action.subject === item.code && action.note !== '' ? (
         <p role="status" className="m-0 font-medium text-ink">
           {visible(action.note)}
         </p>

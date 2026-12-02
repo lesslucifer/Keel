@@ -178,7 +178,7 @@ test('the applist world puts a real, executable keel on the app\'s PATH and in i
 
 // E-APPLIVE.W3: the items world app/e2e/items.e2e.spec.ts walks, built and read as the app reads it (the real
 // ViewReader over the real router-app.sh's store and the world's git), so a drift fails here in keel check.
-test('the items world, read as the app reads it: the epic with its plan and result, the commands and their levels, the broken item, the sync mark set and cleared', async (t) => {
+test('the items world, read as the app reads it: the epic with its result to sign (a warn, first) and its plan to read (an info), the commands and their levels, the broken item, the sync mark set and cleared', async (t) => {
   const w = makeItemsWorld('e2e-items-world');
   t.after(() => w.close());
   w.seed();
@@ -188,15 +188,15 @@ test('the items world, read as the app reads it: the epic with its plan and resu
   let live = reader.view().live;
   assert.equal(live.present, true);
   assert.equal(live.catchingUp, null);
-  assert.deepEqual(live.rows.map((r) => [r.item?.title ?? `problem:${r.id}`, r.depth]), [
+  assert.deepEqual(live.rows.map((r) => [r.item?.name ?? `problem:${r.id}`, r.depth]), [
     [ITEM_TITLES.epic, 0],
-    [ITEM_TITLES.plan, 1],
     [ITEM_TITLES.result, 1],
+    [ITEM_TITLES.plan, 1],
     [`problem:${BROKEN}`, 0],
     [ITEM_TITLES.probeChild, 1],
   ]);
   assert.deepEqual(live.problems, [{ id: BROKEN, why: BROKEN_WHY }]);
-  const result = live.rows.find((r) => r.item?.title === ITEM_TITLES.result);
+  const result = live.rows.find((r) => r.item?.name === ITEM_TITLES.result);
   assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'normal', null], ['clean', 'needs-review', null]]);
   assert.equal(live.waiting, 2);
   // The sign-off resolves to today's Result to sign at that tip.

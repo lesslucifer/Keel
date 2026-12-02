@@ -11,12 +11,12 @@
 // and its keel-check twin (test/integration/live-world.serial.ts). Imports only node: and the test support.
 
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeItemsWorld, BROKEN, NORMAL_PROOF, REVIEW_PROOF, type ItemsWorld } from './items-world.ts';
 import { UNIT, EPIC_BRANCH } from './sign-world.ts';
 import { onPath } from './world.ts';
-import { fakeClaude } from '../test/support/router.ts';
+import { bareItem, fakeClaude, withStore } from '../test/support/router.ts';
 import { routerFiles, routerFolder, routerName, socketPath, START_TEXT } from '../src/main/router/args.ts';
 import { readRunFile } from '../src/main/router/run-file.ts';
 import type { FakeScript } from '../test/support/fake-claude.ts';
@@ -57,7 +57,7 @@ export interface LiveWorld extends ItemsWorld {
   releaseCatchUp(): void;
   /** The router's store's item ids as they stand. */
   storeItems(): string[];
-  /** The broken item, broken by hand in state.json (as no script would), with its child; then one more log line (sync end). */
+  /** The broken item, broken by hand in store.db (as no script would), with its child; then one more change row (sync end). */
   breakItem(): void;
   /** A fake router started outside the app in the main checkout (the test's, not the app's); killed by close. */
   startOutside(): ChildProcess;
@@ -65,15 +65,16 @@ export interface LiveWorld extends ItemsWorld {
   liveEnv(base: Record<string, string | undefined>): Record<string, string>;
 }
 
-const bare = (id: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({ schema: 'item/v1', id, title: id, status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...over });
+/** An item/v2 draft named after its code. */
+const bare = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => bareItem(code, { name: code, ...over });
 
 /** The Ready item the keel-router recipe keeps while nothing waits on the owner. */
 export function readyItem(): Record<string, unknown> {
   return bare(IDS.ready, {
-    title: LIVE_TITLES.ready,
-    status: { word: 'ready', tone: 'info' },
+    name: LIVE_TITLES.ready,
+    status: 'waiting',
     actions: [{ id: 'answer', label: 'Start work', level: 'predefined', kind: 'answer', prompt: READY_PROMPT, choices: [READY_CHOICE], typed: true }],
-    'needs-you': true,
+    'needs-user': true,
   });
 }
 
@@ -104,14 +105,14 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
     const claude = fakeClaude(bin);
     const record = path.join(w.root, 'record.jsonl');
     const planLink = { label: 'The plan', kind: 'doc', path: PLAN_PAGE, tip: planTip };
-    const plan = (word: string, waits: boolean): Record<string, unknown> =>
+    const plan = (status: string, waits: boolean): Record<string, unknown> =>
       bare(IDS.plan, {
+        type: 'wu',
         parent: IDS.epic,
-        title: LIVE_TITLES.plan,
-        status: { word, tone: waits ? 'warn' : 'info' },
-        badges: [{ text: 'E-A.W1', tone: 'neutral' }],
-        tags: ['plan'],
-        text: ['The live walk, from plan to sign-off.'],
+        name: LIVE_TITLES.plan,
+        status,
+        badges: [{ text: 'E-A.W1', tone: 'neutral' }, { text: 'plan', tone: 'neutral' }],
+        description: ['The live walk, from plan to sign-off.'],
         links: [planLink],
         actions: waits
           ? [
@@ -119,40 +120,41 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
               { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the W1 plan?', choices: ['Approve', 'Change'], typed: true },
             ]
           : [],
-        'needs-you': waits,
+        'needs-user': waits,
       });
     const script: FakeScript = {
       startText: START_TEXT,
-      path: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'),
+      path: [path.dirname(w.git), path.dirname(onPath('jq')), path.dirname(onPath('sqlite3')), '/usr/bin', '/bin'].join(':'),
       home: w.root,
       release: path.join(w.root, 'release-catch-up'),
       start: [
-        bare(IDS.epic, { title: LIVE_TITLES.epic, status: { word: 'planning', tone: 'info' }, badges: [{ text: '1 part', tone: 'neutral' }], tags: ['epic'], text: ['W1 to plan.'] }),
+        bare(IDS.epic, { type: 'epic', name: LIVE_TITLES.epic, status: 'planning', badges: [{ text: '1 part', tone: 'neutral' }, { text: 'epic', tone: 'neutral' }], description: ['W1 to plan.'] }),
         readyItem(),
-        bare(BROKEN, { title: 'The probe' }),
-        bare(IDS.probeChild, { parent: BROKEN, title: LIVE_TITLES.probeChild }),
+        bare(BROKEN, { name: 'The probe' }),
+        bare(IDS.probeChild, { parent: BROKEN, name: LIVE_TITLES.probeChild }),
       ],
       on: [
         {
           line: READY_LINE,
           del: [IDS.ready],
-          put: [plan('plan to read', true)],
+          put: [plan('to-read', true)],
         },
         {
           line: APPROVE_LINE,
           put: [
             plan('building', false),
             bare(IDS.result, {
+              type: 'wu',
               parent: IDS.epic,
-              title: LIVE_TITLES.result,
-              status: { word: 'review passed', tone: 'good' },
+              name: LIVE_TITLES.result,
+              status: 'to-sign',
               actions: [
                 { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip },
                 { id: 'test', label: 'Run the tests', level: 'normal', line: `pwd > ${NORMAL_PROOF}`, folder: w.folders.unit, why: 'Check it once more.' },
                 { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: `touch ${REVIEW_PROOF}`, folder: w.project, why: 'It writes in the main folder; read it first.' },
                 { id: 'push', label: 'Push the branch', level: 'normal', line: PUSH_LINE, folder: w.folders.unit, why: 'Share it.' },
               ],
-              'needs-you': true,
+              'needs-user': true,
             }),
           ],
         },
@@ -161,7 +163,6 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
     const scriptFile = path.join(w.root, 'script.json');
     writeFileSync(scriptFile, JSON.stringify(script));
     const fakeEnv = { FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_SCRIPT: scriptFile };
-    const state = path.join(w.project, '.router', 'app', 'state.json');
     const live: Omit<LiveWorld, keyof ItemsWorld> = {
       liveAppDir,
       claude,
@@ -170,12 +171,10 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
       routerFolder: folder,
       fakeEnv,
       releaseCatchUp: () => writeFileSync(path.join(w.root, 'release-catch-up'), ''),
-      storeItems: () => Object.keys((JSON.parse(readFileSync(state, 'utf8')) as { items: object }).items).sort(),
+      storeItems: () => withStore(w.project, (db) => (db.prepare('SELECT code FROM items WHERE removed_at IS NULL ORDER BY code').all() as Array<{ code: string }>).map((r) => r.code)),
       breakItem() {
-        const s = JSON.parse(readFileSync(state, 'utf8')) as { items: Record<string, { item: Record<string, unknown> }> };
-        (s.items[BROKEN] as { item: Record<string, unknown> }).item.badges = [{ text: 'x'.repeat(25), tone: 'info' }];
-        writeFileSync(state, JSON.stringify(s));
-        // One more numbered line, as items-world's seed does: the reader folds the state again on a new line.
+        // One badge over its cap, inserted into the store's own table; then one more change row, as items-world's seed does: the reader reads the items again on an item op or sync.
+        withStore(w.project, (db) => db.prepare("INSERT INTO item_badges(item_id, text, tone, pos) SELECT id, ?, 'info', 0 FROM items WHERE code = ?").run('x'.repeat(25), BROKEN), { write: true });
         w.router('sync', 'end');
       },
       startOutside() {

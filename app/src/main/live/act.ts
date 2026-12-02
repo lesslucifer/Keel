@@ -156,7 +156,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       const why = answerWhy(a, input);
       if (why !== null) return notDone(why);
       const answer: AnswerInput = input.choice !== undefined ? { choice: input.choice } : { text: input.text as string };
-      return parts.answer(item.id, a.id, answer);
+      return parts.answer(item.code, a.id, answer);
     }
     case 'sign-off': {
       const i = gitItem(view, a.branch, a.tip, toSign);
@@ -208,12 +208,12 @@ export async function copyAnswer(parts: ActParts, args: { item: string; action: 
   const item = liveItem(parts.view().live, args.item);
   if (item === null) return notDone(NOT_LISTED);
   const a = item.actions.find((x) => x.id === args.action);
-  if (a === undefined || a.level !== 'predefined' || a.kind !== 'answer') return notDone(`no answer action ${args.action} on ${item.id} now`);
+  if (a === undefined || a.level !== 'predefined' || a.kind !== 'answer') return notDone(`no answer action ${args.action} on ${item.code} now`);
   const why = answerWhy(a, args);
   if (why !== null) return notDone(why);
   if (parts.copy === undefined) return notDone('the clipboard is not available');
   const answer = args.choice !== undefined ? args.choice : (args.text as string);
-  await parts.copy(answerContent(item.id, a.id, answer));
+  await parts.copy(answerContent(item.code, a.id, answer));
   return { done: true };
 }
 
@@ -223,8 +223,8 @@ export async function act(parts: ActParts, args: { item: string; action: string;
   const item = liveItem(view.live, args.item);
   if (item === null) return notDone(NOT_LISTED);
   const a = item.actions.find((x) => x.id === args.action);
-  if (a === undefined) return notDone(`that action is not on ${item.id} now`);
-  const log = (line: string) => parts.log?.(`live ${item.id} ${a.id}: ${line}`);
+  if (a === undefined) return notDone(`that action is not on ${item.code} now`);
+  const log = (line: string) => parts.log?.(`live ${item.code} ${a.id}: ${line}`);
   if (a.level === 'predefined') {
     log(`predefined ${a.kind}`);
     return predefined(parts, view, item, a, args);

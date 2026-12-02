@@ -1,20 +1,21 @@
-// The router's update log, read (local-app.html 'Two sources'; the writer is scripts/router-app.sh,
-// E-APPLIST.W1). Two files in the project's main checkout, .router/app/: log.jsonl, one numbered
-// JSON line per change, and state.json, every value as it stands with the number of the last line
-// folded in. The app only reads them, and never follows a link there (the writer refuses links too).
+// The router's store, read (local-app.html 'Two sources'; the writer is scripts/router-app.sh, E-APPHIST.W1).
+// One file in the project's main checkout, .router/app/store.db (SQLite, rollback journal): changes, one numbered
+// row per change holding the contract's line, and router_state, every router value as it stands with the number
+// of the last change folded in, and items, the items on Items. The app only reads it, read-only, opened for each
+// read and closed after, and never follows a link there (the writer refuses links too).
 //
-// Applying a line: a new run drops every router value and reads the state; the next number is
-// applied; a number seen is skipped; a missing number reads the state once; a half-written line
-// waits for its end; a line with an unknown key moves the number and changes nothing; anything that
-// is not a line is skipped. On start the state is read once, then the log is followed by whole lines
-// from its start (every line the state already holds is a number seen). A log shorter than what was
-// read, or a new file (the writer replaces it by a rename past 2,000 lines and at start), is read
-// from its start. Heard: the newest line's own time is under SILENCE_MS old on the app's clock (the
-// watchdog writes a heartbeat each tick, every 5 minutes, so 15 minutes is three silent ticks).
+// Applying a change row: a new run drops every router value and reads the state; the next number is applied; a
+// number seen is skipped; a missing number reads the state once; a line with an unknown op moves the number and
+// changes nothing; an item op or the sync mark reads the state and the items; anything that is not a line is
+// skipped. One read is one transaction, so the rows, the state, the items and the alert rows it holds are one
+// snapshot: at most CHANGES_CAP change rows past the last seq are read at a time, and a full batch is followed by
+// another read. Heard: the newest change's own time is under SILENCE_MS old on the app's clock (the watchdog
+// writes a heartbeat each tick, every 5 minutes, so 15 minutes is three silent ticks).
 
-import { lstat, open, readFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
-import type { RouterView } from '../../shared/contract.ts';
+import type { LiveAlert, RouterView } from '../../shared/contract.ts';
 import { codePoints } from '../text.ts';
 import { KEY, WU_ID, WU_SOURCE } from '../../shared/names.ts';
 
@@ -24,11 +25,14 @@ export const SILENCE_MS = 15 * 60 * 1000;
 /** The alerts the writer keeps in its state, and so the reader. */
 export const ALERTS_KEPT = 20;
 
-/** E-APPLIVE.W3: the most extra state reads one refresh makes for live lines written while it read. */
-export const LIVE_READS = 2;
+/** The most change rows one read takes; a full batch is followed by another read. */
+export const CHANGES_CAP = 2000;
 
-/** The most of the log or the state the reader reads at once: the writer keeps 2,000 lines of at most 1,024 bytes. */
-export const READ_CAP = 4 * 1024 * 1024;
+/** The most item alerts the reader holds (the history rows past its last seq, newest kept), and the most it takes on a first read. */
+export const ITEM_ALERTS_KEPT = 100;
+
+/** The most rows of the items table one read takes: the store holds at most 100 on Items, so more is a hand-made store, which the screen caps. */
+export const ITEM_ROWS_CAP = 500;
 
 // The work unit id and router-app.sh's keys (its key_ok): one grammar, shared/names.ts (epic review round 1, items.ts:172).
 export { KEY, WU_ID, WU_SOURCE };
@@ -63,7 +67,7 @@ export type Line =
   | (Head & { op: 'live' })
   | (Head & { op: 'skip' });
 
-/** What the reader holds: the run, the last number folded in and its time, the values, the alerts; (E-APPLIVE.W3) the store's items as state.json has them, unchecked (shared/live.ts checks each), and the sync mark's since. */
+/** What the reader holds: the run, the last number folded in and its time, the values, the alerts; the items on Items as {n, at, item} by code, the item as its row holds it, unchecked (shared/live.ts checks each), and the sync mark's since. */
 export interface Fold {
   run: string | null;
   n: number;
@@ -129,10 +133,12 @@ export function parseLine(text: string): Line | null {
       const value = alertValue(v.value);
       return value === null ? null : { ...h, op: 'alert', value };
     }
-    // E-APPLIVE.W3: an item put or taken down, or the sync mark set or cleared: the state holds the checked
-    // item, never the line, so the state is read for it (the same bounded read as a missing number).
+    // An item op (put, taken down, noted, tied to a worker) or the sync mark set or cleared: the items table holds
+    // the item, never the line, so the state and the items are read for it (the same read as a missing number).
     case 'item':
     case 'item-del':
+    case 'item-note':
+    case 'item-worker':
     case 'sync':
       return { ...h, op: 'live' };
     default:
@@ -140,25 +146,95 @@ export function parseLine(text: string): Line | null {
   }
 }
 
-/** state.json as the writer folds it, unknown keys and bad alerts dropped; null for any other shape. */
-export function parseState(v: unknown): Fold | null {
-  if (!isObject(v)) return null;
-  const h = head(v);
-  if (h === null || !isObject(v.values) || !Array.isArray(v.alerts)) return null;
-  const values: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(v.values)) if (KEY.test(k) && x !== null) values[k] = x;
-  const alerts: StoredAlert[] = [];
-  for (const a of v.alerts) {
-    if (!isObject(a) || !count(a.n) || typeof a.at !== 'string') continue;
-    const { n, at, ...rest } = a;
-    const value = alertValue(rest);
-    if (value !== null) alerts.push({ n, at, ...value });
+/** One router_state row as sqlite hands it over. */
+export interface StateRow {
+  seq: number;
+  run: string;
+  n: number;
+  values: string;
+  alerts: string;
+  sync_since: string | null;
+}
+
+/** One items row as sqlite hands it over (the parent as its code), and its badges in order. */
+export interface ItemRow {
+  code: string;
+  type: unknown;
+  parent: string | null;
+  name: unknown;
+  description: unknown;
+  status: unknown;
+  needs_user: unknown;
+  links: unknown;
+  actions: unknown;
+  deps: unknown;
+  updated_at: string;
+  updated_seq: number;
+}
+
+/** A JSON column as its value; the text itself when it is not JSON, which no item check takes (a hand-broken row is one problem line). */
+function jsonOr(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return v;
   }
-  // E-APPLIVE.W3: the items as stored (each checked again before it draws), and the sync mark's since.
-  const items: Record<string, unknown> = {};
-  if (isObject(v.items)) for (const [k, x] of Object.entries(v.items)) items[k] = x;
-  const sync = isObject(v.sync) && typeof v.sync.since === 'string' ? v.sync.since : null;
-  return { run: h.run, n: h.n, at: h.at, values, alerts: alerts.slice(-ALERTS_KEPT), items, sync };
+}
+
+/**
+ * An items row as the item/v2 body it holds, unchecked (shared/live.ts readItem checks it): the description's lines
+ * split on the newline they are joined with, the badges in their order, the parent as its code, needs_user as a
+ * boolean, links, actions and deps as their JSON; deps for a wu always (its list, empty or not), for any other type only when it holds codes.
+ */
+export function itemOfRow(row: ItemRow, badges: ReadonlyArray<{ text: string; tone: string }>): Record<string, unknown> {
+  const deps = jsonOr(row.deps);
+  const item: Record<string, unknown> = { schema: 'item/v2', code: row.code, type: row.type };
+  if (row.parent !== null) item.parent = row.parent;
+  item.name = row.name;
+  item.description = typeof row.description === 'string' ? (row.description === '' ? [] : row.description.split('\n')) : row.description;
+  item.status = row.status;
+  item.badges = badges.map((b) => ({ text: b.text, tone: b.tone }));
+  item.links = jsonOr(row.links);
+  item.actions = jsonOr(row.actions);
+  item['needs-user'] = row.needs_user === 1 ? true : row.needs_user === 0 ? false : row.needs_user;
+  if (row.type === 'wu' || !(Array.isArray(deps) && deps.length === 0)) item.deps = deps;
+  return item;
+}
+
+/** An item's alert as the store keeps it in its history: {headline, lines}, or null when the text is anything else. */
+export function historyAlert(text: unknown): { headline: string; lines: string[] } | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(String(text));
+  } catch {
+    return null;
+  }
+  if (!isObject(v) || Object.keys(v).some((k) => k !== 'headline' && k !== 'lines')) return null;
+  if (!str(v.headline, 1, 80)) return null;
+  if (!Array.isArray(v.lines) || v.lines.length < 1 || v.lines.length > 2 || !v.lines.every((l) => str(l, 1, 200))) return null;
+  return { headline: v.headline, lines: [...(v.lines as string[])] };
+}
+
+/**
+ * The fold the store's tables hold: router_state's row (its values and alerts as the writer keeps them, unknown keys
+ * and bad alerts dropped), the items on Items by code, the sync mark's since, and the time of the last change folded in.
+ */
+export function foldOfStore(state: StateRow, at: string | null, items: Record<string, unknown>): Fold {
+  const values: Record<string, unknown> = {};
+  const raw = jsonOr(state.values);
+  if (isObject(raw)) for (const [k, x] of Object.entries(raw)) if (KEY.test(k) && x !== null) values[k] = x;
+  const alerts: StoredAlert[] = [];
+  const list = jsonOr(state.alerts);
+  if (Array.isArray(list)) {
+    for (const a of list) {
+      if (!isObject(a) || !count(a.n) || typeof a.at !== 'string') continue;
+      const { n, at: when, ...rest } = a;
+      const value = alertValue(rest);
+      if (value !== null) alerts.push({ n, at: when, ...value });
+    }
+  }
+  return { run: state.run, n: state.n, at, values, alerts: alerts.slice(-ALERTS_KEPT), items, sync: state.sync_since };
 }
 
 /** Apply one line to `fold`: the new fold, and whether the state must be read (a new run, a missing number). */
@@ -202,26 +278,6 @@ export function followLines(fold: Fold, lines: readonly Line[]): { fold: Fold; g
   return { fold: f, gap: false };
 }
 
-/**
- * Apply `lines` in order from `start`. On the first need for the state, `readState` is called once
- * (null: no state, every value at its default) and the lines are followed again on it from the
- * start, every line it holds a number seen, as the reader reads the log again from its start; a
- * second need is left for the next read (needState true), so one read never loops.
- */
-export function foldLines(start: Fold, lines: readonly Line[], readState: () => Fold | null): { fold: Fold; needState: boolean; stateRead: boolean } {
-  const first = followLines(start, lines);
-  if (!first.gap) return { fold: first.fold, needState: false, stateRead: false };
-  const again = followLines(readState() ?? emptyFold(), lines);
-  return { fold: again.fold, needState: again.gap, stateRead: true };
-}
-
-/** The whole lines at the start of `buf` and the bytes they take; a trailing half line is left. */
-export function wholeLines(buf: Buffer): { lines: string[]; used: number } {
-  const end = buf.lastIndexOf(0x0a);
-  if (end < 0) return { lines: [], used: 0 };
-  return { lines: buf.subarray(0, end).toString('utf8').split('\n'), used: end + 1 };
-}
-
 /** Whether a line at `at` (else, when it does not parse, at the file time `fileMs`) is under `silenceMs` old at `now`. */
 export function heardAt(at: string | null, now: number, fileMs: number | null, silenceMs: number = SILENCE_MS): boolean {
   if (at === null) return false;
@@ -237,55 +293,7 @@ export interface RouterLogOptions {
   silenceMs?: number;
 }
 
-type Read = { kind: 'missing' } | { kind: 'link' } | { kind: 'ok'; bytes: Buffer; ino: number; size: number; mtimeMs: number } | { kind: 'error'; why: string };
-
-/**
- * The store's state.json under `root` (a main checkout) as the reader takes it: .router, .router/app and
- * the file itself not links, at most READ_CAP, the writer's shape (parseState); null otherwise. The router's
- * host reads an item to answer through this, never by a path of its own (W2 review round 1, host.ts:139).
- */
-export async function readStore(root: string): Promise<Fold | null> {
-  const dir = path.join(root, '.router', 'app');
-  if ((await isLink(path.dirname(dir))) || (await isLink(dir))) return null;
-  const st = await readFrom(path.join(dir, 'state.json'), 0);
-  if (st.kind !== 'ok') return null;
-  try {
-    return parseState(JSON.parse(st.bytes.toString('utf8')));
-  } catch {
-    return null;
-  }
-}
-
-/** lstat `file` and read it from `from`, at most READ_CAP; a link, or anything but a regular file, is not read. */
-async function readFrom(file: string, from: number): Promise<Read> {
-  let st;
-  try {
-    st = await lstat(file);
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'error', why: `${path.basename(file)} unreadable` };
-  }
-  if (st.isSymbolicLink()) return { kind: 'link' };
-  if (!st.isFile()) return { kind: 'error', why: `${path.basename(file)} is not a file` };
-  const start = Math.min(from, st.size);
-  const length = Math.min(st.size - start, READ_CAP);
-  const bytes = Buffer.alloc(length);
-  try {
-    const fh = await open(file, 'r');
-    try {
-      let got = 0;
-      while (got < length) {
-        const { bytesRead } = await fh.read(bytes, got, length - got, start + got);
-        if (bytesRead === 0) break;
-        got += bytesRead;
-      }
-      return { kind: 'ok', bytes: bytes.subarray(0, got), ino: st.ino, size: st.size, mtimeMs: st.mtimeMs };
-    } finally {
-      await fh.close();
-    }
-  } catch {
-    return { kind: 'error', why: `${path.basename(file)} unreadable` };
-  }
-}
+type Opened = { kind: 'missing' } | { kind: 'problem'; why: string } | { kind: 'ok'; db: DatabaseSync; mtimeMs: number };
 
 /** Whether `p` is a link (a missing path is not). */
 async function isLink(p: string): Promise<boolean> {
@@ -296,21 +304,126 @@ async function isLink(p: string): Promise<boolean> {
   }
 }
 
-/** The reader of one project's update log: refresh() reads what is new, view() and alerts() show the fold. */
+/**
+ * store.db under `root` (a main checkout) opened read-only with a 5 s busy timeout, never following a link: .router,
+ * .router/app, store.db and store.db-journal are lstat-checked first. Missing (or empty, as the writer's first
+ * transaction makes it) is no run; a link, a file that is no file, or one sqlite cannot open is a problem. The
+ * caller closes the database.
+ */
+async function openStore(root: string): Promise<Opened> {
+  const dir = path.join(root, '.router', 'app');
+  if ((await isLink(path.dirname(dir))) || (await isLink(dir))) return { kind: 'problem', why: '.router or .router/app is a link: not read' };
+  const file = path.join(dir, 'store.db');
+  if (await isLink(`${file}-journal`)) return { kind: 'problem', why: 'store.db-journal is a link: not read' };
+  let st;
+  try {
+    st = await lstat(file);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' || (e as NodeJS.ErrnoException).code === 'ENOTDIR' ? { kind: 'missing' } : { kind: 'problem', why: 'store.db unreadable' };
+  }
+  if (st.isSymbolicLink()) return { kind: 'problem', why: 'store.db is a link: not read' };
+  if (!st.isFile()) return { kind: 'problem', why: 'store.db is not a file' };
+  if (st.size === 0) return { kind: 'missing' };
+  try {
+    return { kind: 'ok', db: new DatabaseSync(file, { readOnly: true, timeout: 5000 }), mtimeMs: st.mtimeMs };
+  } catch {
+    return { kind: 'problem', why: 'store.db unreadable' };
+  }
+}
+
+/** Thrown inside a read for a store that is not the router's: the schema's number, or why. */
+class NotTheStore extends Error {}
+
+/** The schema number in meta, or throws NotTheStore. */
+function checkSchema(db: DatabaseSync): void {
+  let row: { value?: unknown } | undefined;
+  try {
+    row = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get() as { value?: unknown } | undefined;
+  } catch {
+    throw new NotTheStore('store.db is not the router\'s store');
+  }
+  if (row?.value !== '1') throw new NotTheStore(`store.db is of schema ${row === undefined ? 'none' : String(row.value)}, not 1: not read`);
+}
+
+/** The router_state row, the time of the change it holds, and the items on Items by code, in the open read transaction. */
+function readFold(db: DatabaseSync): Fold | null {
+  const state = db.prepare('SELECT seq, run, n, "values", alerts, sync_since FROM router_state WHERE one = 1').get() as StateRow | undefined;
+  if (state === undefined) return null;
+  const at = (db.prepare('SELECT at FROM changes WHERE seq = ?').get(state.seq) as { at?: unknown } | undefined)?.at;
+  const rows = db
+    .prepare(
+      `SELECT i.id AS id, i.code AS code, i.type AS type, p.code AS parent, i.name AS name, i.description AS description, i.status AS status, i.needs_user AS needs_user,
+              i.links AS links, i.actions AS actions, i.deps AS deps, i.updated_at AS updated_at, i.updated_seq AS updated_seq
+         FROM items i LEFT JOIN items p ON p.id = i.parent_id WHERE i.removed_at IS NULL ORDER BY i.id LIMIT ?`,
+    )
+    .all(ITEM_ROWS_CAP) as unknown as Array<ItemRow & { id: number }>;
+  const badges = new Map<number, Array<{ text: string; tone: string }>>();
+  for (const b of db.prepare('SELECT item_id, text, tone FROM item_badges WHERE item_id IN (SELECT id FROM items WHERE removed_at IS NULL) ORDER BY item_id, pos').all() as unknown as Array<{ item_id: number; text: string; tone: string }>) {
+    badges.set(b.item_id, [...(badges.get(b.item_id) ?? []), { text: b.text, tone: b.tone }]);
+  }
+  const items: Record<string, unknown> = {};
+  for (const r of rows) items[r.code] = { n: r.updated_seq, at: r.updated_at, item: itemOfRow(r, badges.get(r.id) ?? []) };
+  return foldOfStore(state, typeof at === 'string' ? at : null, items);
+}
+
+/**
+ * The router's store as the reader takes it: the router state and the items on Items, read once in one read
+ * transaction with no link followed; null for no store, no router state, a link, or a store that is not the
+ * router's. The router's host reads an item to answer through this, never by a path of its own.
+ */
+export async function readStore(root: string): Promise<Fold | null> {
+  const opened = await openStore(root);
+  if (opened.kind !== 'ok') return null;
+  const { db } = opened;
+  try {
+    db.exec('BEGIN');
+    try {
+      checkSchema(db);
+      return readFold(db);
+    } finally {
+      db.exec('COMMIT');
+    }
+  } catch {
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
+/** What one read transaction found. */
+interface Found {
+  /** The change rows past the reader's last seq, oldest first, at most CHANGES_CAP: each seq with its line, parsed (a row that is no line is left out). */
+  rows: Array<{ seq: number; line: Line }>;
+  /** The seq of the last row read, or null when none. */
+  last: number | null;
+  /** The fold needed the state and the items (a first read, a new run, a gap, an item op or the sync mark): read, and what it held (null: no router_state row). */
+  stateRead: boolean;
+  state: Fold | null;
+  /** The seq router_state holds, when read. */
+  stateSeq: number | null;
+  /** The alert history rows in the batch's span, oldest first. */
+  alerts: LiveAlert[];
+  /** The batch was full: more rows wait. */
+  more: boolean;
+}
+
+/** The reader of one project's store: refresh() reads what is new, view() and alerts() show the fold. */
 export class RouterLog {
+  /** stateReads: the reads that took router_state and the items (a first read, a new run, a gap, an item op or the sync mark). */
   readonly stats = { stateReads: 0 };
   private fold: Fold = emptyFold();
   private problem: string | null = null;
   private needState = true;
-  private offset = 0;
-  private ino: number | null = null;
+  /** The seq of the last change row folded in. */
+  private seq = 0;
   private fileMs: number | null = null;
-  private readonly dir: string;
+  private itemAlerts: LiveAlert[] = [];
+  private readonly root: string;
   private readonly now: () => number;
   private readonly silenceMs: number;
 
   constructor(opts: RouterLogOptions) {
-    this.dir = path.join(opts.root, '.router', 'app');
+    this.root = opts.root;
     this.now = opts.now ?? Date.now;
     this.silenceMs = opts.silenceMs ?? SILENCE_MS;
   }
@@ -322,103 +435,111 @@ export class RouterLog {
 
   /** Read what is new; whether the fold, or the problem, changed (the tests' check). */
   async refresh(): Promise<boolean> {
-    const before = JSON.stringify([this.fold, this.problem]);
+    const before = JSON.stringify([this.fold, this.problem, this.itemAlerts]);
     await this.read();
-    return JSON.stringify([this.fold, this.problem]) !== before;
+    return JSON.stringify([this.fold, this.problem, this.itemAlerts]) !== before;
   }
 
   private async read(): Promise<void> {
-    if ((await isLink(path.dirname(this.dir))) || (await isLink(this.dir))) return this.stop('.router or .router/app is a link: not read');
-    let stateRead = false;
-    // E-APPLIVE.W3: a live line (item, item-del, sync) met after this refresh read the state was written after
-    // that read; the state is read again for it, at most LIVE_READS times a refresh, so one refresh never loops.
-    let liveReads = 0;
-    if (this.needState) {
-      if ((await this.readState()) === 'stop') return;
-      stateRead = true;
-    }
-    for (;;) {
-      const log = await readFrom(path.join(this.dir, 'log.jsonl'), this.offset);
-      if (log.kind === 'missing') return;
-      if (log.kind === 'link') return this.stop('log.jsonl is a link: not read');
-      if (log.kind === 'error') return this.stop(log.why);
-      if (log.size < this.offset || (this.offset !== 0 && log.ino !== this.ino)) {
-        // A shorter file, or a new one: read it again from its start.
-        this.ino = log.ino;
-        this.offset = 0;
-        continue;
+    // A full batch is followed by another read; a store that outruns this many is read on at the next refresh.
+    for (let i = 0; i < 50; i++) {
+      const opened = await openStore(this.root);
+      if (opened.kind === 'missing') return this.reset();
+      if (opened.kind === 'problem') return this.stop(opened.why);
+      this.fileMs = opened.mtimeMs;
+      let found: Found;
+      try {
+        found = this.snapshot(opened.db);
+      } catch (e) {
+        return this.stop(e instanceof NotTheStore ? e.message : 'store.db unreadable');
+      } finally {
+        try {
+          opened.db.close();
+        } catch {
+          // Closed already.
+        }
       }
-      this.ino = log.ino;
-      this.fileMs = log.mtimeMs;
-      const { lines, used } = wholeLines(log.bytes);
-      const { fold, gap } = followLines(this.fold, lines.map(parseLine).filter((l): l is Line => l !== null));
-      this.fold = fold;
-      if (!gap) {
-        this.offset += used;
-        return;
-      }
-      if (stateRead && liveReads < LIVE_READS && this.liveAt(lines)) {
-        liveReads += 1;
-        if ((await this.readState()) === 'stop') return;
-        continue;
-      }
-      if (stateRead) {
-        // A second gap after the state was read: left for the next refresh, which reads the state again.
-        this.needState = true;
-        this.offset = 0;
-        return;
-      }
-      // A new run or a missing number: read the state once, then follow the log again from its start.
-      if ((await this.readState()) === 'stop') return;
-      stateRead = true;
+      this.apply(found);
+      if (!found.more) return;
     }
   }
 
-  /** Whether the line after the fold's number, among `lines`, is a live line (the gap it makes is the state's to fill). */
-  private liveAt(lines: readonly string[]): boolean {
-    const next = lines.map(parseLine).find((l) => l !== null && l.run === this.fold.run && l.n === this.fold.n + 1);
-    return next?.op === 'live';
-  }
-
-  /** Read state.json into the fold; 'stop' when it is a link or not the writer's shape. */
-  private async readState(): Promise<'ok' | 'stop'> {
-    this.stats.stateReads += 1;
-    const file = path.join(this.dir, 'state.json');
-    const st = await readFrom(file, 0);
-    this.needState = false;
-    this.offset = 0;
-    if (st.kind === 'missing') {
-      this.fold = emptyFold();
-      this.problem = null;
-      return 'ok';
-    }
-    if (st.kind === 'link') return this.stopped('state.json is a link: not read');
-    if (st.kind === 'error') return this.stopped(st.why);
-    let parsed: Fold | null = null;
+  /** One read transaction: the rows past the last seq, then, when the fold needs them, the state and the items, then the alert rows of the span. */
+  private snapshot(db: DatabaseSync): Found {
+    db.exec('BEGIN');
     try {
-      parsed = parseState(JSON.parse(st.bytes.toString('utf8')));
-    } catch {
-      parsed = null;
+      checkSchema(db);
+      // A store with fewer changes than the last seq read is another store (moved aside, made again): read it whole.
+      const top = (db.prepare('SELECT max(seq) AS top FROM changes').get() as { top: number | null }).top ?? 0;
+      if (top < this.seq) {
+        this.seq = 0;
+        this.needState = true;
+      }
+      const from = this.seq;
+      const rows = db.prepare('SELECT seq, line FROM changes WHERE seq > ? ORDER BY seq LIMIT ?').all(from, CHANGES_CAP) as unknown as Array<{ seq: number; line: string }>;
+      const parsed = rows.flatMap((r) => {
+        const line = parseLine(r.line);
+        return line === null ? [] : [{ seq: r.seq, line }];
+      });
+      const last = rows.length === 0 ? null : (rows[rows.length - 1] as { seq: number }).seq;
+      const gap = this.needState || followLines(this.fold, parsed.map((r) => r.line)).gap;
+      let state: Fold | null = null;
+      let stateSeq: number | null = null;
+      if (gap) {
+        state = readFold(db);
+        stateSeq = state === null ? null : (db.prepare('SELECT seq FROM router_state WHERE one = 1').get() as { seq: number }).seq;
+      }
+      const upper = Math.max(last ?? from, stateSeq ?? 0);
+      const alerts: LiveAlert[] = [];
+      if (upper > from) {
+        const found = db
+          .prepare(
+            `SELECT h.seq AS seq, h.at AS at, i.code AS code, h.text AS text FROM item_history h JOIN items i ON i.id = h.item_id
+              WHERE h.kind = 'alert' AND h.seq > ? AND h.seq <= ? ORDER BY h.seq DESC LIMIT ?`,
+          )
+          .all(from, upper, from === 0 ? ALERTS_KEPT : ITEM_ALERTS_KEPT) as unknown as Array<{ seq: number; at: string; code: string; text: string }>;
+        for (const r of found.reverse()) {
+          const a = historyAlert(r.text);
+          if (a !== null) alerts.push({ seq: r.seq, at: r.at, code: r.code, headline: a.headline, lines: a.lines });
+        }
+      }
+      return { rows: parsed, last, stateRead: gap, state, stateSeq, alerts, more: !gap && rows.length === CHANGES_CAP };
+    } finally {
+      db.exec('COMMIT');
     }
-    if (parsed === null) return this.stopped('state.json is not the update log\'s state');
-    this.fold = parsed;
-    this.problem = null;
-    this.fileMs = st.mtimeMs;
-    return 'ok';
   }
 
-  private stopped(why: string): 'stop' {
-    this.stop(why);
-    return 'stop';
+  private apply(f: Found): void {
+    this.problem = null;
+    if (f.stateRead) {
+      this.stats.stateReads += 1;
+      // The state and the items are the snapshot's: change rows at or under the state's seq are folded in already; any past it are followed on it.
+      const stateSeq = f.stateSeq ?? 0;
+      const again = followLines(f.state ?? emptyFold(), f.rows.filter((r) => r.seq > stateSeq).map((r) => r.line));
+      this.fold = again.fold;
+      // No state row, or a row past it that does not follow: the state is read again at the next refresh.
+      this.needState = again.gap || f.state === null;
+      this.seq = again.gap ? stateSeq : Math.max(stateSeq, f.last ?? 0);
+    } else {
+      this.fold = followLines(this.fold, f.rows.map((r) => r.line)).fold;
+      if (f.last !== null) this.seq = f.last;
+    }
+    if (f.alerts.length > 0) this.itemAlerts = [...this.itemAlerts, ...f.alerts].slice(-ITEM_ALERTS_KEPT);
+  }
+
+  /** No store: no run, nothing read (not a problem: the router has not started). */
+  private reset(): void {
+    this.fold = emptyFold();
+    this.problem = null;
+    this.needState = true;
+    this.seq = 0;
+    this.itemAlerts = [];
   }
 
   /** Nothing is read: every router field at its default, and why. The next refresh starts again from the state. */
   private stop(why: string): void {
-    this.fold = emptyFold();
+    this.reset();
     this.problem = why;
-    this.needState = true;
-    this.offset = 0;
-    this.ino = null;
   }
 
   /** The router's part of the view, heard judged at this moment. */
@@ -434,7 +555,7 @@ export class RouterLog {
     };
   }
 
-  /** E-APPLIVE.W3: the store's items as state.json holds them (unchecked) and the sync mark's since. */
+  /** The items on Items as the store holds them (unchecked) and the sync mark's since. */
   live(): { items: Record<string, unknown>; sync: string | null } {
     return { items: structuredClone(this.fold.items), sync: this.fold.sync };
   }
@@ -442,5 +563,10 @@ export class RouterLog {
   /** The router's last alerts, oldest first, as its state keeps them. */
   alerts(): StoredAlert[] {
     return structuredClone(this.fold.alerts);
+  }
+
+  /** The alerts the router sent with item puts, as the items' histories hold them: the newest ones read, oldest first. */
+  itemAlertRows(): LiveAlert[] {
+    return structuredClone(this.itemAlerts);
   }
 }
