@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0fd9cf9f34851f0dfb347a">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPWORK.W1 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPWORK.W1 · The watchdog writes more worker facts</h1>
+      <p>The first part of "see the workers in the app": the facts the Workers screen will show.</p>
+      <div class="meta">T3 · WU plan · 2026-12-02 · Keel · its data file, 2026-12-02-e-appwork-w1-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Every 5 minutes the router's watchdog writes each worker's state, branch and tip for the app. It does not write what the worker is doing, how full its mind is, or what it last told the router. So the Workers screen of the second part would have nothing to show beyond "busy".</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>For each worker, the app's store also holds its <b>task</b> (its brief's title), its <b>context</b> (its size in tokens, the number the router's status prints) and its <b>last report</b> (when, to whom, and its first 300 characters).</li>
+  <li>A worker that ends leaves none of them behind.</li>
+  <li>Nothing changes on screen yet. The second part draws them.</li>
+  <li>The router's own watchdog message stays word for word as it is.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>The watchdog already reads the end of each worker's transcript. From that same read it takes the last size and the last message the worker sent the router.</li>
+  <li>It reads the title of the brief the worker was started with.</li>
+  <li>It writes only what changed, through the router's one store script. A worker with no new report keeps its last one.</li>
+  <li>Long text is cut to fit, never refused. Hidden characters become spaces.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">A change to the router's helper script, its tests, and the contract pages' new lines. The script and the two pages are rule files: the worker leaves them staged with their tests for your commit.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="open-points">
+  <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Which brief names a worker's task?</td><td>The one its live session started with; else none.</td><td>Names are reused. The newest brief by name could be another session's.</td></tr>
+    <tr><td>A report the router refused: shown?</td><td>Yes, as the worker wrote it.</td><td>Checking each result costs a pass for a rare case. The router's session holds the truth.</td></tr>
+    <tr><td>No size in the end of the transcript: what then?</td><td>None shown that tick.</td><td>An old number would look current.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>On a test fleet, one tick stores each worker's task, size and last report.</li>
+  <li>A quiet second tick stores nothing new but the router's heartbeat.</li>
+  <li>A gone worker's lines are deleted.</li>
+  <li>A 600-byte report is cut and stored, never refused.</li>
+  <li>The watchdog's message to the router is unchanged.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

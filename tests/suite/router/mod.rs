@@ -974,6 +974,34 @@ fn user_line(ts: &str) -> String {
     serde_json::json!({"type": "user", "isSidechain": false, "timestamp": ts, "message": {"role": "user", "content": "go"}}).to_string()
 }
 
+/// E-APPWORK.W1: a main-thread assistant record at `ts` holding `content`, its usage summing to `ctx`
+/// (input + cache write + cache read, as status counts it).
+fn said(ts: &str, ctx: u64, content: serde_json::Value) -> String {
+    serde_json::json!({"type": "assistant", "isSidechain": false, "timestamp": ts, "message": {"role": "assistant", "model": "claude-opus",
+        "content": content, "usage": {"input_tokens": 1, "cache_creation_input_tokens": 2, "cache_read_input_tokens": ctx - 3, "output_tokens": 9}}})
+    .to_string()
+}
+
+/// E-APPWORK.W1: a SendMessage the worker sent at `ts`, in the captured shape (to, summary, message).
+fn sent(ts: &str, ctx: u64, to: &str, summary: Option<&str>, message: &str) -> String {
+    let mut input = serde_json::json!({"to": to, "message": message});
+    if let Some(s) = summary {
+        input["summary"] = s.into();
+    }
+    said(ts, ctx, serde_json::json!([{"type": "tool_use", "id": "toolu_1", "name": "SendMessage", "input": input}]))
+}
+
+/// E-APPWORK.W1: a run dir of worker `name` as spawn and resume seal it - its name, its session and its
+/// brief - at `stamp` (14 digits) and `pid`, `mode` spawn or resume.
+fn run_record(l: &Launcher, name: &str, sid: &str, stamp: &str, pid: u32, mode: &str, brief: &str) -> PathBuf {
+    let d = l.main.join(format!(".router/runs/{name}-{stamp}-{pid}-{mode}"));
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("name"), format!("{name}\n")).unwrap();
+    std::fs::write(d.join("session"), format!("{sid}\n")).unwrap();
+    std::fs::write(d.join("brief.md"), brief).unwrap();
+    d
+}
+
 /// The argv of the latest background session started under `name`.
 fn bg_argv(state: &Path, name: &str) -> Vec<String> {
     calls(state)

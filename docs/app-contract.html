@@ -83,6 +83,26 @@ flowchart LR
   </tbody>
 </table>
 
+<h3 id="worker-values">A worker's values</h3>
+<p data-c="worker-values-who">The watchdog is their one writer (<code>scripts/router-worker.sh</code>, its facts step, every 5 minutes). Each tick it sets a worker's line when it changed, and its report when the end of its transcript holds a new one. A tail with no message to the router leaves the last report as it is, while the session that sent it still holds the name. A new session under the name has its report deleted until it sends one. A gone worker loses both keys in that tick. A value over 512 bytes is cut, never refused: the task first, then the branch, the waiting text and the state. A report is cut in its text, then in its recipient. The task, the report text and the recipient have every character an item's string may not hold turned into a space (E-APPWORK.W1).</p>
+<table data-c="worker-values">
+  <thead><tr><th>Key</th><th>Field</th><th>Holds</th><th>Limits</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="9"><code>worker/&lt;name&gt;</code></td><td><code>state</code></td><td>busy, idle, waiting or the state Claude Code lists</td><td>20 characters</td></tr>
+    <tr><td><code>waiting</code></td><td>optional: what it waits on</td><td>60 characters</td></tr>
+    <tr><td><code>session</code></td><td>optional: its session id</td><td>hex and dashes, 64</td></tr>
+    <tr><td><code>branch</code></td><td>optional: its worktree's branch</td><td>120 characters</td></tr>
+    <tr><td><code>tip</code></td><td>optional: the short hash of its tip</td><td>4-40 hex digits</td></tr>
+    <tr><td><code>dirty</code></td><td>optional: its uncommitted files</td><td>a count</td></tr>
+    <tr><td><code>active</code></td><td>optional: its transcript's last change</td><td>ISO 8601, seconds</td></tr>
+    <tr><td><code>context</code></td><td>optional: the tokens of its last main-thread usage record, counted as <code>status</code> counts them; none in the tail, none that tick</td><td>a count</td></tr>
+    <tr><td><code>task</code></td><td>optional: the first heading of the brief its live session started with (its run's own copy), the hashes stripped</td><td>120 characters</td></tr>
+    <tr><td rowspan="3"><code>worker/&lt;name&gt;/report</code></td><td><code>at</code></td><td>when it sent its last message to the router</td><td>ISO 8601, seconds</td></tr>
+    <tr><td><code>to</code></td><td>optional: whom it sent it to</td><td>60 characters</td></tr>
+    <tr><td><code>text</code></td><td>the message's summary, else its text</td><td>300 characters</td></tr>
+  </tbody>
+</table>
+
 <h2 id="item">An item: item/v1</h2>
 <p>The router lays out an item; the app draws it and adds nothing of its own. Every key below is checked by <code>item put</code>; any other key, anywhere, is refused. A string is counted in characters, and none may hold a control character, any format character (Unicode category Cf: zero-width, bidi, soft hyphen, tag characters, byte-order mark), a replacement character, or a blank filler or variation selector that draws as nothing. What the owner reads is what runs.</p>
 <table data-c="fields">

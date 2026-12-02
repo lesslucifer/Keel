@@ -1,0 +1,107 @@
+artifact: wu-plan
+status: ready
+id: E-APPWORK.W1
+epic: E-APPWORK
+title: "E-APPWORK.W1 plan: the watchdog writes more worker facts"
+date: "2026-12-02"
+page: 2026-12-02-e-appwork-w1-plan.html
+requirement: >-
+  Each watchdog tick (scripts/router-worker.sh watchdog facts) writes, for every live worker, its context size and
+  its task inside worker/<name>, and its last report as worker/<name>/report ({at, to?, text}), each only when it
+  changed, both deleted when the worker is gone, every value within router-app.sh's 512 bytes and free of control and
+  format characters, through router-app.sh set and del only, while the facts block the router reads stays byte for
+  byte as it is today.
+maps-to: >-
+  E-APPWORK.W1 in the epic plan (docs/work/2026-12-02-e-appwork-plan.yaml, wu-summaries[0]): the owner's ask of
+  2026-12-02 (the facts half); UC-ROUTE-8 amended (docs/use-cases/router.yaml). The owner approved the epic plan
+  (0ebdf046) with its defaults on 2026-12-02.
+expected: >-
+  keel check green; keel verify-doc green. With the real script, a fake claude listing two workers and fixture
+  transcripts and run dirs in a scratch repo, one tick writes worker/w1 with context (the last main-thread usage
+  record's input + cache write + cache read, the number status prints) and task (the run dir's brief title), and
+  worker/w1/report with the last SendMessage's time, recipient and summary; a second tick with nothing new writes
+  only the heartbeat; a tick whose tail holds no SendMessage keeps the report; a worker gone loses both keys in one
+  tick. A 600-byte report and a 200-character title are trimmed so every value is at most 512 bytes and is written.
+  Control, bidi and zero-width characters in a report or a title reach the store as spaces. A held lock or a refused
+  set still prints the whole block and exits 0. The block's text equals today's for the same fleet. The edits to
+  scripts/router-worker.sh, docs/app-contract.html and docs/local-app.html are staged with their tests, never
+  committed by the worker.
+test-plan:
+  unit: >-
+    none: the new reads are jq filters inside the shell script, with no unit seam; each is proven through the real
+    script by the integration tests below (the epic plan's W1 summary says the same).
+  integration: >-
+    tests/suite/router/update_log.rs (the real script, the launcher fixture's fake claude, fixture transcripts and run
+    dirs under a temp HOME and checkout): (1) a_tick_writes_context_task_and_the_last_report - worker/w1 holds
+    context and task, worker/w1/report holds at (the record's timestamp), to and the summary; a SendMessage with no
+    summary gives its message; (2) context_counts_the_last_main_thread_record_only - a later sidechain record, a
+    synthetic record (model <synthetic>, zero usage) and an API-error record are skipped, and the number equals
+    router-worker.sh status's context= for the same transcript; a tail with no usage record leaves context out;
+    (3) the_task_is_the_live_sessions_run_brief_title - the run dir whose session file is the live session gives
+    the first heading of its brief.md, hashes stripped; an older run of the same name (another session), a run dir
+    that is a symlink and a brief with no heading give no task; (4) an_unchanged_tick_writes_only_the_heartbeat,
+    extended with a transcript holding a report and a run dir: the second tick writes no worker or report line;
+    (5) a_tick_without_a_send_in_the_tail_keeps_the_report - the transcript grows past 64 KB with no SendMessage in
+    the tail: worker/w1/report stays and no del is written; a newer SendMessage replaces it; (6) a_gone_worker_is_
+    deleted_once, extended: del worker/w1 and del worker/w1/report in that tick, nothing the next; a report key left
+    with no worker line is deleted too; (7) a_long_report_and_title_are_trimmed_to_fit - a 600-byte report (wide
+    characters) and a 200-character title: task at most 120 characters, text at most 300, every value 509 to 512
+    bytes when it would have been over, the task trimmed before branch, waiting and state; written, never refused,
+    and the same on the next tick; (8) report_and_task_text_reach_the_store_cleaned - C0, C1, DEL, bidi
+    (U+202A-U+202E, U+2066-U+2069), zero-width (U+200B-U+200F, U+2060, U+FEFF) and the other characters
+    router-app.sh's item text rule refuses become spaces, over generated text (the suite's Rng), and every string
+    written passes that rule; (9) a_failing_log_write_never_drops_the_facts_block, extended: with a held lock and with
+    a refused set, the block is whole and the exit is 0 with report lines in the plan; (10) every_tick_writes_each_
+    key_at_most_once_and_the_heartbeat_last, extended: generated fleets with and without SendMessage records and run
+    dirs; each key, the report keys included, at most once, the heartbeat last, and the state's worker and report keys
+    equal to the live workers'. tests/suite/router/watchdog.rs: (11) the_facts_block_is_unchanged_by_the_new_facts -
+    for one fleet (a busy worker with a report, a waiting one), the block with run dirs and SendMessage records equals,
+    byte for byte, the block printed with neither, and a pinned text; (12) the status tests stay green over the
+    shared usage filter.
+  e2e: >-
+    none in W1: the epic's flow (app/e2e/appwork.e2e.spec.ts runs this facts step once on fixtures and shows the
+    result on the Workers screen) comes with the epic and is the owner's command (owner ruling 2026-11-30, option B);
+    W1's contract is proven at its boundary, the store, by the integration tests above.
+details:
+  base: "0ebdf046aecc1ad1f7404709da1b561c061d1055 (epic/E-APPWORK, the approved epic plan)"
+  value_shapes: |
+    worker/<name>         {state, waiting?, session?, branch?, tip?, dirty?, active?,   -- today, unchanged
+                           context?: integer tokens, task?: text <= 120 chars}         -- new
+    worker/<name>/report  {at: ISO 8601 UTC (the record's timestamp, seconds), to?: text <= 60 chars,
+                           text: <= 300 chars}                                          -- new key value
+    Each value <= 512 bytes (router-app.sh set). The shapes are the epic plan's (W2 reads them).
+  how:
+    tail: "The transcript's last 64 KB is read once into a variable (today it is piped straight into the items filter); the block's items, the context and the report are three jq passes over it. A first line the window cut is dropped, as today."
+    context: "One jq definition, usage_rec, holds the record filter router-worker.sh status uses today (type assistant, isSidechain false, isApiErrorMessage false, model not <synthetic>, usage an object) and the sum input_tokens + cache_creation_input_tokens + cache_read_input_tokens; status and facts both call it, so the two numbers cannot drift. facts takes the last such record in the tail; none gives no context field."
+    task: "The run dirs .router/runs/<name>-*-spawn and -resume (real dirs, no symlink, their session file equal to the live sessionId); the newest by its timestamp and pid, as newest_runs orders them. Its brief.md (a regular file, no symlink), first 4 KB, first line starting with 1 to 6 '#' and a space: the hashes and the space stripped, the words 'Brief:' kept, cleaned, cut to 120 characters. No match, no task field. newest_runs and last_run move above facts, since watchdog facts exits before the script reaches their definitions today."
+    report: "The last assistant record in the tail holding a tool_use named SendMessage whose input.to is a string; text = input.summary when it is a non-empty string, else input.message when it is a string, else no report; at = the record's timestamp (fractional seconds dropped); to = input.to. Cleaned, text cut to 300 characters, to to 60."
+    clean: "A new jq def, visible($n), blanks (to a space) every character router-app.sh's texts clean rule refuses - C0, DEL, C1, \\p{Cf}, U+200B-U+200F, U+2028-U+202E, U+2060-U+206F, U+FEFF, U+FFFD, U+034F, U+115F, U+1160, U+3164, U+FFA0, U+FE00-U+FE0F, U+E0100-U+E01EF - then cuts to $n characters. Used for task, report text and to only; the existing clean($n) for state, waiting and branch, and the block's text, are unchanged (expected: the block byte for byte)."
+    fit: "worker/<name>: fit first trims task a character at a time, then, as today, the longest of branch, waiting and state. worker/<name>/report: text, then to. Until the value is at most 512 bytes."
+    app_lines: "old (from state.json) now takes worker/<name> and worker/<name>/report keys. The plan sets each live worker's value and, when the tail gave a report, its report value, each only when it differs from old; dels worker/<name> for each gone worker and worker/<name>/report for each report key whose worker is not live; then the heartbeat, as today. Still router-app.sh set and del only, each value one argv word built by jq; a refused line is skipped, any other failure ends the tick's writes."
+    no_report_this_tick: "The tail holds no SendMessage: no set and no del for the report key; the last one stays."
+  cost: "Per worker per tick: two more jq passes over a string already in memory, one glob of its run dirs and at most 4 KB of one brief. No new process kind, no git call, no network; the hook keeps its 60-second timeout."
+  files:
+    code: [scripts/router-worker.sh]
+    tests: [tests/suite/router/update_log.rs, tests/suite/router/watchdog.rs, tests/suite/router/mod.rs]
+    docs: [docs/app-contract.html, docs/local-app.html, docs/use-cases/router.yaml]
+  docs_changes:
+    app-contract.html: "A 'Worker values' table after 'The line and the state': worker/<name> and worker/<name>/report, each field, its limit, the watchdog as their one writer, when each is written and deleted."
+    local-app.html: "K15's row: the watchdog also writes each worker's context, task and last report."
+    use-cases/router.yaml: "UC-ROUTE-8 amended: the tick's set per worker also carries context and task, and a set of worker/<name>/report on a new report; a del of both when the worker is gone; tests named."
+  rule_bearing_staged: [scripts/router-worker.sh, docs/app-contract.html, docs/local-app.html]
+  rule_bearing_untouched: "scripts/router-app.sh (the key and the 512-byte cap exist), scripts/router-guard.jq, .claude/settings.json, the skills."
+  commits: "The worker commits the plan pair, then the tests and docs/use-cases/router.yaml only together with the rule files' commit, which is the owner's keel mr commit: tests and rule files are left staged together (no tests-only commit before the rule commit: a walk seam). The result report follows that commit."
+  open_points:
+    - q: "Which run names a worker's task?"
+      answer: "The run whose recorded session is the live one; none matching, no task."
+      why: "A name can be reused: the newest run by name alone could show an older brief."
+    - q: "A report the worker tried to send but was refused: shown?"
+      answer: "Yes: the last SendMessage call as written, whatever its result."
+      why: "Reading results adds a pass for a rare case; the router's own session holds the truth."
+    - q: "No usage record in the tail (one huge tool output): context?"
+      answer: "Left out that tick; the app shows none."
+      why: "Carrying the old number forward would show a stale figure as current."
+  no_gate_reviews:
+    - "The real transcripts' SendMessage shape on the owner's Claude Code version: the fixtures follow the captured shape in tests/suite/router/mod.rs (CAPTURED_WATCHDOG_SEND: to, summary, message)."
+    - "The brief titles the router writes."
+    - "The rule-bearing edits: staged for the owner's keel mr commit."
