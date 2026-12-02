@@ -110,7 +110,7 @@ flowchart LR
     <tr><td>2</td><td>Waits on you, or Items</td><td>One list across projects: yours (each with Open and its button), then not yours (naming the worker who acts), then sent, waiting for a sign. While the router's store holds an item (E-APPLIVE.W3), <i>Items</i> takes its place: one card per top item with its items inside, anything waiting on you first, each place as the router wrote it and each button by its care level after the app's floor (predefined: today's checked buttons; normal: one press, typed in the app's terminal without Return, and your Return runs it; needs review: the Mac's dialog first), and above the list whether the app's router runs. The fields, the levels and the floor are on <a href="app-contract.html#screen">the contract page</a>; the contract is <code>docs/use-cases/app.yaml</code> UC-APP-8.</td></tr>
     <tr><td>3</td><td>One work unit</td><td>What you can do now (read, code changes, sign off then merge, Attach, a note to the worker); a badge row for the gate, tests and review; the work; who works on it; its history; its docs; review rounds folded.</td></tr>
     <tr><td>4</td><td>Epics, and one epic</td><td>Each open epic and its work units; one epic opens like a work unit, with "Sign off the epic…" then "Merge into main…".</td></tr>
-    <tr><td>5</td><td>Fleet, and one worker</td><td>The router and each worker: state, work unit, tip, Attach; the watchdog's last facts. One worker opens like a work unit.</td></tr>
+    <tr><td>5</td><td>Fleet, and one worker</td><td>The router and each worker: state, work unit, tip, Attach; the watchdog's last facts. One worker opens like a work unit. Built so far: <a href="#workers">the Workers tab</a> (E-APPWORK).</td></tr>
     <tr><td>6</td><td>Projects</td><td>Your project list and the switch at the top of every screen, and the project's Router card: start, find again and stop its router. A project has no detail view.</td></tr>
   </tbody>
 </table>
@@ -253,6 +253,25 @@ flowchart LR
 <h3 id="built-apptalk">Talk to the router (E-APPTALK)</h3>
 <p data-c="built-apptalk">The app tells the truth about the router: the Items line names a router started outside the app with its pid and whether its inbox watch is on, Projects counts what Items lists, and a project's first item no longer waits for the minute's read (UC-APP-7, UC-APP-8). Every answer shows Sending, then Sent at a time, or Not sent with why and what to do; one sent to a router's inbox then shows Read, or Not read with why. The message box on Items writes to the router at any time: each message is kept with its state, and the router's reply is drawn under it, which then reads Answered; a command's end is drawn under its command and reaches the router as an answer (UC-APP-9, UC-ROUTE-11). A router started outside the app takes your answers and messages through its inbox watch, <code>scripts/router-app.sh inbox wait</code>, which prints a line as your word only after its check; with no watch armed the app shows the exact line to type in its terminal, with Copy (UC-ROUTE-12, <a href="decisions/app.html#dec-90">DEC-90</a>). The epic test is <code>app/e2e/apptalk.e2e.spec.ts</code>, yours to run, with <code>test/integration/inbox-run.serial.ts</code> against the real watch in <code>keel check</code>; the record of claude in a new folder is backlog A30.</p>
 <p data-c="later">Next: the fleet, the epics and many projects (backlog local-app A5); what E-APPLIVE's ruling deferred (A18). Later, with no epic yet: L2 alerts when away (n9), L3 a home other than GitHub (n10), L4 the app on DeepSeek Harness. Rows: <code>backlog/local-app.yaml</code>.</p>
+
+<h2 id="workers">Workers (E-APPWORK)</h2>
+<p data-c="workers">Your ask of 2 December: see the router's workers and attach to one. The <i>Workers</i> tab, between Items (or Waits on you) and Projects while a project is listed, counts the workers the router's store lists and shows each one: its state, its work unit, branch, tip and uncommitted files, how long it has been quiet, and its task, context size and last report once the watchdog writes them (E-APPWORK.W1). Under them, the router's own line. With no router run the tab says so.</p>
+<table data-c="workers-states">
+  <thead><tr><th>State</th><th>When</th></tr></thead>
+  <tbody>
+    <tr><td>Busy (blue)</td><td>The router lists it busy and its transcript moved in the last 15 minutes.</td></tr>
+    <tr><td>Idle (outline)</td><td>Its turn ended; its last report, if any, is in its row.</td></tr>
+    <tr><td>Waits on you (amber)</td><td>It waits on a prompt; what it waits on is in its row.</td></tr>
+    <tr><td>Stuck (red)</td><td>Busy and quiet 15 minutes or more, the watchdog's own rule; or a state the app does not know, named.</td></tr>
+  </tbody>
+</table>
+<ul data-c="workers-rules">
+  <li><b>How fresh.</b> The facts are the watchdog's, every 5 minutes. When the router has written nothing for 15 minutes, the rows stay and the screen says they are as of its last line.</li>
+  <li><b>On items.</b> A router item or a git item tied to a worker shows one line per worker, its state and Attach: three at most, then how many more are on Workers. The tie is what the item already names: its attach button, a branch, a folder, a work unit. Not while the router is unheard.</li>
+  <li><b>Attach.</b> It opens Keel's terminal in the main checkout with <code>claude attach</code> and the worker's session typed; the app never presses Return. What you type there goes to the worker. A worker gone, or with no session the app can check, is refused with why. Allowed on a busy worker and while the router is silent (your answers of 2 December).</li>
+  <li><b>Never.</b> The app sends a worker nothing, never stops or starts one, and draws every worker's words as plain text: never a link, a button or a typed line.</li>
+</ul>
+<p data-c="workers-built">The contract is <a href="app-contract.html#workers">the router and the app</a>, UC-APP-11; the choice is <a href="decisions/app.html#dec-95">DEC-95</a>. The epic test is <code>app/e2e/appwork.e2e.spec.ts</code>, yours to run.</p>
 
 <h2 id="github">GitHub</h2>
 <p data-c="github">Its flow is dropped: the checks, the sign-off by approval, auto-merge, the bot, the watch, the docs site, the settings check. E-GHREVERT reverts it first, after you switch your GitHub settings off. Two things stay: releases (<code>release.yml</code> on a version tag, with no pull-request run) and your own pushes of main, the epics, the notes and the tags. E-GHSETUP is closed.</p>
