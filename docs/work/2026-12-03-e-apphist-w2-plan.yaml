@@ -1,0 +1,133 @@
+artifact: wu-plan
+status: ready
+id: E-APPHIST.W2
+epic: E-APPHIST
+title: "E-APPHIST.W2 plan: the app's record (app.db) and the History screen"
+date: "2026-12-03"
+page: 2026-12-03-e-apphist-w2-plan.html
+requirement: >-
+  The app's main part keeps <app folder>/router/<key>/app.db (SQLite through node:sqlite, 0600 in the 0700 key
+  folder, written only by the main part, no row deleted, nothing imported) holding every owner message, answer,
+  press and comment on an item with its end, and the sent marks; and the window gains a History screen that lists
+  the store's items, removed ones included, and the record's events, newest first, filtered by time, kind and text,
+  and opens an item's timeline (history notes and alerts, changelog, came/left/worker rows, the owner's answers,
+  presses and comments, with a box to add one) with a Related list (parent path, children, its deps, the items that
+  depend on it, and for reply-m<n> the message it answers), reached from the nav and from a History link on each
+  active item on Items; nothing on History runs an action, and store.db is only ever opened read-only.
+maps-to: >-
+  E-APPHIST.W2 in the epic plan (docs/work/2026-12-02-e-apphist-plan.yaml, wu-summaries[1]); UC-APP-10 new (the owner
+  views the work history), UC-APP-9 amended (every message kept in app.db; Items shows the last 50). The owner's ask of
+  2026-12-02 ("record the history & actions of all old items, so we can view the work history"), his comment on items'
+  relations, his item entity draft (item_comments in the app's file, each also sent to the router as a message naming
+  the item), and his rulings (drop the JSON, import nothing). Builds on W1 as merged at 343f42cd.
+expected: >-
+  keel check green; pnpm --dir app typecheck, lint, test:main and test:window green; keel verify-doc green. With a
+  temp app folder and a temp main checkout written by the real scripts/router-app.sh: a message, an answer (host and
+  inbox), a press with its end and a comment are rows in app.db with their ends; the comment reached the router as an
+  ordinary message line naming the item; message ids go on past the highest reply-m<n> the store holds; an old
+  messages.jsonl and sent.json are never read and stay byte for byte; store.db's bytes and mtime are unchanged by every
+  History read. An epic item, a part e-x-w1 under it changed, noted, answered, removed and then a router start, then
+  e-x-w2 put depending on e-x-w1: History lists e-x-w1 as left, its timeline holds its notes, the status change, the
+  answer, the comment and when it left; its Related lists the epic, e-x-w2 as depending on it; e-x-w2's History link
+  on Items opens its timeline; each filter narrows the list; no History row draws an action button. The epic's e2e
+  (app/e2e/apphist.e2e.spec.ts) passes. The rule-bearing docs are staged, never committed by the worker.
+test-plan:
+  unit: >-
+    app/test/unit/history-record.test.ts (new): each app.db row parser (messages, answers, presses, comments, marks)
+    takes a good row and refuses each bad column (type, length, an id off its grammar), a refused row being left out,
+    never thrown. app/test/unit/history-timeline.test.ts (new): the timeline builder merges store rows (item_history,
+    item_changelog, changes rows of op item, item-del and item-worker by code) and record rows (answers, presses,
+    comments) in time order, ties broken by the store's seq then the record's seq; a put after an item-del reads
+    "came back"; a changelog row becomes one line per field with old and new as cleaned text cut to 200 code points;
+    an unknown change op is one plain line. app/test/unit/history-filter.test.ts (new): the filter query builder -
+    each time range (today on the app's local clock, 7 days, 30 days, all), each kind, a text with %, _ and \ escaped
+    for LIKE ... ESCAPE, a page bound of 100 rows and a before-cursor; values always bound, never spliced.
+    app/test/unit/history-related.test.ts (new): parent path ids to codes, children, deps, dependents, a reply-m<n>
+    to its message; an id the store lacks is one plain line.
+  integration: >-
+    app/test/integration/history-store.test.ts (new; a temp app folder and a temp main checkout): app.db made 0600 in
+    a 0700 folder; a link at the folder, app.db or its -journal refused with why and nothing written; another schema
+    number refused for writes, History saying why; a message, an answer (to the host and, outside the app, to the
+    inbox, with read and refused later), a press (a run button with its exit, a typed line with no end) and a comment
+    recorded with their ends; the comment's line is the message form naming the item and is refused like any message
+    while no router runs (kept, not sent, with why); a mark set and cleared; messages and marks read back across an
+    app restart; old messages.jsonl and sent.json not read, byte for byte. app/test/integration/history-flow.test.ts
+    (new; the real router-app.sh through app/test/support/router.ts): the epic plan's case (epic, e-x-w1 changed,
+    noted, answered, commented, item del, start, e-x-w2 depending on e-x-w1) read through history.list and
+    history.item; Related both ways; a store row that fails the live check shown as text with why, never left out
+    nor linked; each filter narrows; store.db bytes and mtime unchanged. Existing app/test/integration/items-flow,
+    items-act, sent and router-run tests move to the record and pass. app/test-window/integration (vitest):
+    history.test.tsx (new) - the list, the filters, the timeline, Related, the comment box, no action button;
+    LiveRow's History link opens the item's timeline; Nav gains History.
+  e2e: >-
+    app/e2e/apphist.e2e.spec.ts (new), the epic's e2e per its e2e-plan, written in this part (the epic's last):
+    Playwright on the unpackaged build with a sealed temp world (as applive and apptalk), the real router-app.sh in a
+    temp checkout; the steps and checks are the epic plan's e2e-plan, including the app restart keeping the history
+    and an old messages.jsonl not read.
+details:
+  base: "343f42cdd23b979e38e41ac2a9cfb0cff8d49d22 (epic/E-APPHIST with W1 merged, signed by the owner)"
+  record:
+    place: "<app folder>/router/<key>/app.db, the router host's per-project folder (key: 12 hex of sha256 of the main checkout's real path; app/src/main/router/app.ts). The folder is made 0700 when missing, under the same checks the host uses today; app.db 0600; rollback journal (no WAL: the folder holds one writer and no other reader)."
+    writer: "Only the main part, through one module (app/src/main/history/record.ts), one DatabaseSync per project kept open while the app runs, closed at quit. Writes are synchronous in the main process, so one at a time; each write is one transaction. No row is ever deleted; an update only fills an end (sent, read, refused, exit, ended)."
+    links: "Before opening: lstat of the key folder, app.db, app.db-journal, -wal and -shm; any link is refused with why, as openStore does for store.db (log.ts)."
+    schema_version: "meta(key, value) with schema = 1, written at creation; another number: no write, every write refused with 'app.db is of schema <n>, not 1', and History says so."
+    tables: |
+      meta(key TEXT PRIMARY KEY, value TEXT)
+      messages(id TEXT PRIMARY KEY CHECK m<n>, at, text, sent, why, line, answered, inbox, read, refused)  -- messages.jsonl's fields, no cap
+      answers(seq INTEGER PRIMARY KEY, at, store, item, item_seq, action, choice, text, route CHECK host|inbox, line, sent, read, refused, why)
+      presses(seq INTEGER PRIMARY KEY, at, store, item, item_seq, action, kind, level, branch, tip, folder, line, state CHECK started|typed|ended|refused|stopped, exit, ended, why)
+      item_comments(id TEXT PRIMARY KEY CHECK c<n>, at, store, item_code, item_id, text, message REFERENCES messages(id))
+      marks(project, item, at, PRIMARY KEY(project, item))  -- in place of sent.json, per project
+      indexes: answers(store, item), presses(store, item), item_comments(store, item_code), answers(at), presses(at), messages(at)
+    store_key: "store is the store's name, its first run (SELECT run FROM runs ORDER BY rowid LIMIT 1), the same key W1's alerts use (review round 1, I2): a store made again restarts seq and item ids, so a record row names store, code, the store's item id and the item's updated_seq at the press."
+    messages: "router.messages returns the last 50 (MESSAGES_KEPT stays as the screen's count); the next id is m<max(highest kept number, highest reply-m<n> on Items) + 1>, as messages.ts computes today. messages.jsonl is never read again, never deleted."
+    marks: "app/src/main/items/sent.ts moves to the marks table of the project's app.db; the rule (a mark dropped once its item is no longer listed, at most 200 per project) stays; it is state, not history, so a dropped mark is deleted - the one delete, named here. sent.json is never read again."
+    answers_and_presses: "Recorded at the one answer function (router/answer.ts and its callers in handlers.ts) and at the press paths (live/act.ts act and openLink are opens only and not recorded; run/run.ts sign, waive, accept, merge, push, commit; terminal and attach). A press row is written before its run starts (state started) and its end filled when known: run.ts's exit, or typed for a line typed in a terminal for the owner's Return (its end unknown until E-APPRUN.W3)."
+    comments: "history.comment {project, item, text}: the text by the answer rule (1-1,000 visible characters); a comment id c<n>; sent through the message path as message m<n> whose text is 'On <code>: <text>' (the existing form 'Owner (app): message m<n>: On <code>: <text>'), so the router's host, the inbox wait and the keel-router skill take it unchanged; item_comments.message names that message, whose row holds sent, why, read and refused. While no router runs it is kept and not sent, with why, as a message is."
+  history_reads:
+    requests: "Three new bridge requests in app/src/shared/contract.ts REQUESTS: history.list {project, range: today|7d|30d|all, kind: items|answers|presses|messages|all, text?, before?} (a read), history.item {project, code} (a read: the timeline and Related), history.comment {project, item, text} (the one write). The epic summary's 'one read' becomes two reads and the comment write; named as a deviation in the result."
+    store: "app/src/main/history/store-read.ts (new): store.db opened by log.ts's openStore (exported, not copied) read-only with a 5 s busy timeout, checkSchema, one read transaction per request, closed after. Queries bound: the list 100 rows a page; an item's timeline at most 1,000 rows of each kind, a cap line beyond."
+    check: "Each items row goes through shared/live.ts readItem. A row that passes is drawn as Items draws it, its open-only links (doc at its tip, diff, web) opening through live.link's checks. A row that fails is shown by its code with its name and status as cleaned text and the why, no link: History never hides an old item (the epic summary said a failing row is left out; changed here, open point 4)."
+    related: "parent path: items.path (JSON ids, top first) to codes; children: parent_id = id; deps: the row's deps; dependents: SELECT code FROM items, json_each(items.deps) WHERE json_each.value = ? (a scan: the store's size is hundreds of rows, and an index would be a writer change); reply-m<n>: the record's message m<n>. Removed ones included, marked left."
+    text_filter: "LIKE with ESCAPE over the item's code, name and description, its history note text, and the record's answer, message and comment text; two connections merged in the main part (app.db is never attached to store.db's connection)."
+  window:
+    screen: "app/src/window/screens/History.tsx (new): the list (one row per item or event: when, what, the item's code, name and status, left or on Items), the filters (time, kind, text), the item's timeline and Related list, the comment box; Nav.tsx gains History beside Items and Projects. No action button anywhere on it."
+    link: "app/src/window/ui/LiveRow.tsx: each active item gains a History link opening its timeline."
+  store_needs:
+    summary: "W2 needs nothing new from store.db: every read it makes uses W1's tables and indexes as merged. No rule-bearing script, guard, settings or skill file changes under the defaults."
+    reads_added: "Removed items (removed_at not null), their item_history, item_changelog, item_workers, changes rows by code (index changes_code), the store's first run; all in W1's schema 1."
+    not_indexed: "items has no index on updated_seq or updated_at, and deps has no reverse index: the list and the dependents scan. Fine at the store's size; an index later is one CREATE INDEX IF NOT EXISTS in scripts/router-app.sh (rule-bearing), not in W2."
+    if_owner_picks_comment_form: "Open point 2's other answer (a comment line form of its own) changes scripts/router-app.sh's inbox wait check, the keel-router skill's His word and His message sections in both copies, and app-contract.html: all rule-bearing."
+  where_e_apprun_meets: >-
+    E-APPRUN (parallel; W1 on its branch, W2 the run-rule checklist, W3 planned) and W2 both change
+    app/src/shared/contract.ts (RequestName and REQUESTS: W2 adds history.list, history.item, history.comment; W3 its run
+    terminal requests), app/src/main/handlers.ts (new handlers), app/src/main/live/act.ts and app/src/main/run/run.ts
+    (W2 records each press and its end; W3 drops the typed-line path, the review dialog and the -end answer, and posts
+    every run's end), app/src/window/ui/LiveRow.tsx and screens/Items.tsx (W2's History link; E-APPRUN.W1's attach line
+    and W3's Run and terminal list). The seam: W2 puts every press behind two calls in history/record.ts,
+    pressStarted(row) -> seq and pressEnded(seq, end); whichever epic reaches main second wires E-APPRUN's run end
+    (its app/src/main/run/end.ts) into pressEnded, and its typed-line press rows become ended rows. E-APPRUN's run
+    record (<main checkout>/.router/out/<file>.json) stays its crash record; app.db is the owner's history: two jobs,
+    no merge of the files. E-APPRUN.W2's new action kinds (keel, run) reach History as text: History draws actions
+    read-only, so an unknown kind is one plain line. Neither touches the other's store or script: E-APPRUN changes
+    router-app.sh (item put kinds, the inbox wait's end line); W2 does not touch it. Conflicts at the second merge are
+    textual (one union line, handler lists, LiveRow's row footer).
+  rule_bearing:
+    staged: [docs/app-contract.html, docs/local-app.html, docs/architecture.html]
+    note: "Left staged with their tests for the owner's keel mr commit; the worker commits only files that are not rule-bearing. Under the defaults no script, guard, settings or skill file changes. docs/use-cases/app.yaml and use-cases-index.yaml are not rule-bearing."
+  docs:
+    - "docs/app-contract.html: the router/<key>/ folder lists app.db in place of messages.jsonl (and sent.json's place); app.db's tables, one writer, nothing imported; the comment's message form (rule-bearing)."
+    - "docs/local-app.html: the History screen; Two sources gains the record; Items' History link (rule-bearing)."
+    - "docs/architecture.html: app.db in the layout beside store.db (rule-bearing)."
+    - "docs/use-cases/app.yaml: UC-APP-10 new (the owner views the work history, read-only), UC-APP-9 amended (every message kept; Items shows the last 50); use-cases-index.yaml."
+  files: [app/src/main/history/record.ts, app/src/main/history/store-read.ts, app/src/main/history/timeline.ts, app/src/main/history/filter.ts, app/src/main/reader/log.ts, app/src/main/router/messages.ts, app/src/main/router/answer.ts, app/src/main/router/app.ts, app/src/main/items/sent.ts, app/src/main/live/act.ts, app/src/main/run/run.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/shared/contract.ts, app/src/shared/history.ts, app/src/window/screens/History.tsx, app/src/window/screens/Nav.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/fake/fixtures.ts, app/test/unit/history-record.test.ts, app/test/unit/history-timeline.test.ts, app/test/unit/history-filter.test.ts, app/test/unit/history-related.test.ts, app/test/integration/history-store.test.ts, app/test/integration/history-flow.test.ts, app/test-window/integration/history.test.tsx, app/test-window/integration/items.test.tsx, app/test-window/integration/nav.test.tsx, app/e2e/apphist.e2e.spec.ts, docs/app-contract.html, docs/local-app.html, docs/architecture.html, docs/use-cases/app.yaml, docs/use-cases/use-cases-index.yaml]
+  no_gate_reviews:
+    - "node:sqlite in the packaged build: the e2e runs the unpackaged build; the owner's live check opens History in the installed app."
+    - "The History screen's look and wording."
+    - "The rule-bearing doc text: staged for the owner's keel mr commit."
+  open_points:
+    - "How long is History kept? Forever; nothing trims app.db (the epic's default)."
+    - "How does a comment reach the router? As an ordinary message, 'On <code>: <text>', so no router rule changes; the router answers with reply-m<n> as for any message, shown under the comment. Option: a comment form of its own, which changes the script, the router's skill and the contract (all rule-bearing)."
+    - "If app.db cannot be written, does a message still go? No: it is refused with why; its id comes from the record, and nothing sent goes unkept."
+    - "An old item the app's check no longer reads (a newer field, a kind it does not know)? Shown by its code, name and status as plain text with why, no link: History never hides one. Changes the epic summary's 'left out'."
+    - "Does History show the router's own changes not tied to an item (runs, values)? Only the runs, as 'router started' rows in the list; values stay off it."
