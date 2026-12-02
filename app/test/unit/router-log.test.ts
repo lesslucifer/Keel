@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ALERTS_KEPT, applyLine, CHANGES_CAP, emptyFold, foldOfStore, followLines, historyAlert, itemOfRow, parseLine, readStore, RouterLog, SILENCE_MS, type Fold, type ItemRow, type Line } from '../../src/main/reader/log.ts';
-import { buildLive, readItem } from '../../src/shared/live.ts';
+import { ALERTS_KEPT, applyLine, BADGES_SQL, CHANGES_CAP, emptyFold, ITEM_ROWS_CAP, foldOfStore, followLines, historyAlert, itemOfRow, parseLine, readStore, RouterLog, SILENCE_MS, type Fold, type ItemRow, type Line } from '../../src/main/reader/log.ts';
+import { buildLive, LIVE_CAPS, readItem } from '../../src/shared/live.ts';
 import { alertKey } from '../../src/shared/live.ts';
 import { mk, snapshot, tempDir } from '../support/fs.ts';
 import { HandStore, RUN } from '../support/store-db.ts';
@@ -90,7 +90,7 @@ test('historyAlert takes the alert text the script writes ({headline, lines}) an
 test('foldOfStore: the router_state row as the fold - unknown keys and bad alerts dropped, the items and the sync mark carried', () => {
   const state = { seq: 5, run: RUN, n: 3, values: JSON.stringify({ router: { a: 1 }, 'newthing/x': 1, facts: null }), alerts: JSON.stringify([{ n: 2, at: AT, headline: 'h', lines: ['l'] }, { n: 3, at: AT, headline: '' }]), sync_since: AT };
   const f = foldOfStore(state, AT, { a: { n: 1, at: AT, item: {} } });
-  assert.deepEqual(f, { run: RUN, n: 3, at: AT, values: { router: { a: 1 } }, alerts: [{ n: 2, at: AT, headline: 'h', lines: ['l'] }], items: { a: { n: 1, at: AT, item: {} } }, sync: AT });
+  assert.deepEqual(f, { run: RUN, n: 3, at: AT, values: { router: { a: 1 } }, alerts: [{ n: 2, at: AT, headline: 'h', lines: ['l'] }], items: { a: { n: 1, at: AT, item: {} } }, total: 1, sync: AT });
   assert.deepEqual(foldOfStore({ ...state, values: 'x', alerts: 'y', sync_since: null }, null, {}).values, {});
 });
 
@@ -225,7 +225,9 @@ test('an alert history row past the last seq is one item alert, a seen one none;
   const first = log.itemAlertRows();
   assert.equal(first.length, ALERTS_KEPT, 'the newest ones');
   assert.equal(first.at(-1)?.code, `a${ALERTS_KEPT + 4}`);
-  assert.deepEqual(Object.keys(first[0] as object).sort(), ['at', 'code', 'headline', 'lines', 'seq']);
+  assert.deepEqual(Object.keys(first[0] as object).sort(), ['at', 'code', 'headline', 'lines', 'seq', 'store']);
+  // review round 1, I2: each alert names its store by the store's first run, so a store made again is another store
+  assert.equal(first[0]?.store, RUN);
   await log.refresh();
   assert.deepEqual(log.itemAlertRows(), first, 'a seen one is not raised again');
   s.put(draft('late', { alert: { headline: 'Late', lines: ['one', 'two'] } }));
@@ -234,7 +236,7 @@ test('an alert history row past the last seq is one item alert, a seen one none;
   assert.equal(rows.length, ALERTS_KEPT + 1);
   const last = rows.at(-1);
   assert.deepEqual([last?.code, last?.headline, last?.lines], ['late', 'Late', ['one', 'two']]);
-  assert.equal(new Set(rows.map(alertKey)).size, rows.length, 'one key each');
+  assert.equal(new Set(rows.map((r) => alertKey(r, 'p'))).size, rows.length, 'one key each');
   const stored = log.live().items.late as { item: Record<string, unknown> };
   assert.equal('alert' in stored.item, false);
   // A put with no alert, or the same item put again, adds none.
@@ -291,6 +293,15 @@ test('a store of another schema, a file that is no database, a link at .router/a
   s.close();
   symlinkSync(path.join(elsewhere, 'nothing'), path.join(dir, '.router', 'app', 'store.db-journal'));
   assert.match((await reads(dir)).problem ?? '', /store\.db-journal is a link/);
+  // review round 1's nit (log.ts:317): store.db-wal and store.db-shm too, as the writer refuses them
+  for (const end of ['wal', 'shm']) {
+    dir = project(t);
+    s = new HandStore(dir);
+    s.start();
+    s.close();
+    symlinkSync(path.join(elsewhere, 'nothing'), path.join(dir, '.router', 'app', `store.db-${end}`));
+    assert.match((await reads(dir)).problem ?? '', new RegExp(`store\\.db-${end} is a link`));
+  }
   dir = project(t);
   symlinkSync(elsewhere, path.join(dir, '.router'));
   assert.match((await reads(dir)).problem ?? '', /is a link/);
@@ -359,4 +370,28 @@ test('readStore returns the router state and the items on Items, read once; null
   s.remove('two');
   const fold = await readStore(dir);
   assert.deepEqual([fold?.run, fold?.n, fold?.values, Object.keys(fold?.items ?? {})], [RUN, 5, { router: { a: 1 } }, ['one']]);
+});
+
+test('past ITEM_ROWS_CAP items on Items (a hand-made store), the newest are read with only their badges, and the screen says how many the store holds (review round 1, I3, I4)', async (t) => {
+  const dir = project(t);
+  const s = new HandStore(dir);
+  t.after(() => s.close());
+  s.start();
+  const count = ITEM_ROWS_CAP + 20;
+  for (let i = 0; i < count; i++) s.put(draft(`i${i}`, { badges: [{ text: 'b', tone: 'info' }] }));
+  const log = new RouterLog({ root: dir });
+  await log.refresh();
+  const live = log.live();
+  const codes = Object.keys(live.items);
+  assert.equal(codes.length, ITEM_ROWS_CAP);
+  assert.ok(codes.includes(`i${count - 1}`) && !codes.includes('i0'), 'the oldest were kept');
+  assert.equal(live.total, count);
+  assert.deepEqual(((live.items[`i${count - 1}`] as { item: { badges: unknown } }).item.badges), [{ text: 'b', tone: 'info' }]);
+  const view = buildLive(live.items, live.sync, undefined, live.total);
+  assert.match(view.problems[0]?.why ?? '', new RegExp(`holds ${count} items, over the cap of ${LIVE_CAPS.items}: the ${count - LIVE_CAPS.items} older`));
+  // the badge read is bounded to the rows read
+  const badges = s.db.prepare(BADGES_SQL).all(ITEM_ROWS_CAP, ITEM_ROWS_CAP * LIVE_CAPS.badges) as Array<{ item_id: number }>;
+  assert.equal(badges.length, ITEM_ROWS_CAP);
+  const first = (s.db.prepare("SELECT id FROM items WHERE code = 'i0'").get() as { id: number }).id;
+  assert.ok(badges.every((b) => b.item_id !== first), 'the badges of an item not read were read');
 });

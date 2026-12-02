@@ -420,6 +420,8 @@ export interface LiveItem {
 
 /** An alert the router sent with an item put, as the store keeps it in the item's history (kind alert); seq is its change's number. */
 export interface LiveAlert {
+  /** The store that holds it, named by its first run: a store made again starts its seq over (review round 1, I2). */
+  store: string;
   seq: number;
   at: string;
   code: string;

@@ -360,12 +360,14 @@ test('answerWhy: a choice must be one of the action\'s choices; a text only when
   assert.match(answerWhy(undefined, { choice: 'Approve' }) ?? '', /no answer/);
 });
 
-test('alertKey: the item code and the number of the change that wrote the alert; one alert is one key', () => {
-  const a = { seq: 12, code: 'p' };
-  assert.equal(alertKey(a), 'p:12');
-  assert.equal(alertKey(a), alertKey({ ...a }));
-  assert.notEqual(alertKey(a), alertKey({ seq: 13, code: 'p' }), 'a new alert is a new key');
-  assert.notEqual(alertKey(a), alertKey({ seq: 12, code: 'q' }));
+test('alertKey: the project, the store (its first run), the item code and the number of the change that wrote the alert; one alert is one key (review round 1, I2)', () => {
+  const a = { store: 'r.20261202-100000.1', seq: 12, code: 'p' };
+  assert.equal(alertKey(a, 'proj'), 'proj/r.20261202-100000.1/p:12');
+  assert.equal(alertKey(a, 'proj'), alertKey({ ...a }, 'proj'));
+  assert.notEqual(alertKey(a, 'proj'), alertKey({ ...a, seq: 13 }, 'proj'), 'a new alert is a new key');
+  assert.notEqual(alertKey(a, 'proj'), alertKey({ ...a, code: 'q' }, 'proj'));
+  assert.notEqual(alertKey(a, 'proj'), alertKey(a, 'other'), 'another project');
+  assert.notEqual(alertKey(a, 'proj'), alertKey({ ...a, store: 'r.20261203-090000.2' }, 'proj'), 'a store made again');
 });
 
 test('linkTarget: a doc to Open at its tip; a diff to its base by the launcher\'s grammar; a web link to the address dialog', () => {

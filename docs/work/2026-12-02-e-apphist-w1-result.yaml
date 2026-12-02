@@ -27,6 +27,11 @@ deviations:
   - "App: ItemRow.tsx and UnitScreen.tsx are unchanged (they draw git-derived units, not router items); alerter/alerts.ts, reader/view.ts, index.ts and live/act.ts changed because an alert is now a history event and a live item has a code, not an id. Siblings sort by the status colour, so a to-sign item sorts before a to-read one (two expected orders updated). The app's first read takes only the newest 20 alert rows."
   - "router-worker.sh facts: one added line carries each worker's tip subject into its row for the watchdog's note text; worker values are unchanged."
   - "UC-ROUTE-6 (the router's allowed shapes) amended too, for the three new shapes and the notes path."
+  - "Fix round 1: the writer reads store.db read-write under its lock, not -readonly as the plan's writer order says, so a hot journal left by a killed write is rolled back (I1); readers with no lock stay read-only."
+  - "Fix round 1: note (the watchdog's verb) writes each character the visible rule refuses as ? instead of refusing the note (B1); a note draft (item note) is still refused."
+  - "Fix round 1: a store's name, for alert keys, is its first run (runs' oldest row): no schema change (I2)."
+  - "Fix round 1: start ends every open worker tie (M2); the catch-up ties each live worker again."
+  - "Fix round 1: index item_history_kind_seq added to the schema (CREATE INDEX IF NOT EXISTS, so a store made before it gets it on its next write; schema stays 1) (I5)."
 evidence:
   commits:
     - "685a833c feat(E-APPHIST.W1): the app reads store.db and draws item/v2"
@@ -39,6 +44,35 @@ evidence:
     new: "SQL-literal round trip over the suite's seeded Rng; the changelog diff; item/v2 per type and each refusal; notes and worker ties; show items read-only; the watchdog's worker notes; a 65-draft drift corpus judged equal by the script and live.ts; the app's change-row parser and store reader."
   run_for_real: "A scratch repo (scripts/router-scratch.sh new), the new script: start, item put e-x (epic), item put e-x-w1 (wu under it, to-read), the same put with status building, the same put again unchanged, item note e-x-w1, item del e-x-w1, start. store.db (0600) held 8 change rows and 2 runs; changelog rows at seq 2 and 3 (created), 4 ({status: [to-read, building], needs-user: [true, false]}) and 7 (removed), none for the unchanged put at seq 5; one history note by router; e-x-w1 kept with removed set; no state.json or log.jsonl in .router/app."
   docs: "docs/app-contract.html (store.db and its tables, item/v2, statuses, the new verbs), docs/local-app.html (Two sources), docs/architecture.html, docs/decisions/app.html (DEC-94), docs/decisions/decisions-index.yaml (next-free DEC-95), docs/use-cases/router.yaml (UC-ROUTE-6, -8, -11, -12); keel verify-doc green."
+  fix_round_1: >-
+    Review round 1 (FAIL on 2dfbf1c8: B1, I1-I12) and the independent read of the rule files (M1, M2, L1-L3), fixed
+    under a fix-PASS (cap 1 round). B1: router-app.sh note writes each character its visible rule refuses as "?"
+    (one rule, no copy in the watchdog). I1: the writer reads store.db read-write under its lock, so a hot journal is
+    rolled back; show items (read-only, no lock) exits 1 naming store.db-journal until then. I2: an alert carries its
+    store (the store's first run) and alertKey is project/store/code:seq. I3, I4: the app reads the newest
+    ITEM_ROWS_CAP items (ORDER BY updated_seq DESC) and only their badges (LIMIT), and passes the store's count to
+    buildLive's cap line. I5: index item_history_kind_seq (kind, seq); the alert read is a SEARCH. I6: historyAlert
+    takes LIVE_CAPS. I7, I8: the writer and show items read in one BEGIN ... COMMIT, rows tagged; a verb reads only
+    the router state and the rows it judges by (the named item; for item put and del its parents, deps, descendants
+    and the count on Items). I9: store_link and store_schema own the link list and the meta read. I10, I11: app_lines
+    refuses links at store.db-wal and -shm and reads meta schema 1 first. I12: a drift test of the parent rule
+    (script and buildLive). M1: the contract's change line names id and the value of item-note, note and
+    item-worker. M2: start ends every open worker tie; the skill and contract say so and the catch-up re-ties live
+    workers. L1: architecture's update-log row adds sync and inbox wait. L2: commands.md notes on change, not each
+    tick. L3: UC-APP-8 teaches item/v2. Nits taken: openStore refuses -wal/-shm links; the ITEM_ALERTS_KEPT comment;
+    the hand schema's drift test.
+  fix_round_1_tests: >-
+    Each correctness fix's test failed before and passes after: router_items note_writes_each_invisible_character
+    (B1), start_ends_every_open_worker_tie (M2), a_write_killed_mid_transaction (I1),
+    the_reads_are_one_transaction_and_take_only_the_rows_a_verb_needs (I7, I8); watchdog
+    a_worker_on_a_branch_with_an_invisible_character (B1), the_watchdog_runs_no_write_past_a_wal_or_shm_link_or_another_schema
+    (I10, I11, each case alone); app alertKey and live-alerts one key per project and store (I2), router-log
+    newest rows and total (I3, I4), the -wal/-shm link case (nit), items-store's alert-read index plan (I5) and hand
+    schema (nit). I12's drift test and I6, I9 are refactors with no behaviour to fail. Suites: cargo test router*,
+    init, notify_owner (379 pass; 9 fail only until the fix patch is applied, and all 57 of those filtered tests pass
+    in a scratch copy with it; 1 resume test flaky under load, passes alone); app node --test 682 (676 pass, 1
+    skipped, 4 timing tests under load that pass alone), serial 27, vitest 279, typecheck, lint, cargo fmt and clippy
+    clean.
 distillation: >-
   The plan's truth went into T1/T2 in this part: docs/app-contract.html (the store, item/v2), docs/local-app.html,
   docs/architecture.html, DEC-94, UC-ROUTE-6/8/11/12. The item model page (docs/work/2026-12-02-e-apphist-item-model.html)

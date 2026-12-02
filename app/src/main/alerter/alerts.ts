@@ -249,8 +249,8 @@ export function parseLiveRecord(v: unknown): LiveRecord | null {
 
 /**
  * One desk alert per alert in an item's history (E-APPHIST.W1, details.item_v2.alerts): the alert is an event, not
- * part of the item. The reader holds the newest alert rows it read; an item code and the number of the change that
- * wrote the alert make its key (shared/live.ts alertKey); the keys shown are kept in the app's folder, recorded
+ * part of the item. The reader holds the newest alert rows it read; the project, the store, an item code and the number
+ * of the change that wrote the alert make its key (shared/live.ts alertKey); the keys shown are kept in the app's folder, recorded
  * before the alert shows, so a second read or an app reopen does not alert again. A click points the window at the item.
  */
 export class LiveAlerts {
@@ -268,7 +268,7 @@ export class LiveAlerts {
     if (this.record === null) this.record = (await load(file, parseLiveRecord, () => ({ version: 1 as const, keys: [] }))).value;
     const fresh: Array<{ key: string; alert: LiveAlert }> = [];
     for (const alert of alerts) {
-      const key = alertKey(alert);
+      const key = alertKey(alert, project.id);
       if (this.record.keys.includes(key) || fresh.some((f) => f.key === key)) continue;
       fresh.push({ key, alert });
     }

@@ -300,22 +300,24 @@ interface Node {
  * The store as the screen draws it (the W3 plan's details.screen): each entry checked, placed under its
  * parent (a broken item is a problem line, its children under it; an item whose parent is not in the store,
  * whose parents loop, or that sits deeper than LIVE_CAPS.depth, is a problem line at the top, its own children
- * under it; past LIVE_CAPS.items, the newest drawn and the rest one problem line; a wu or step whose parent is
+ * under it; past LIVE_CAPS.items, the newest drawn and the rest one problem line (naming `total`, the store's count); a wu or step whose parent is
  * not an epic is a problem line too), each set of siblings in order: anything waiting on the owner first (an item,
  * or anything under it), then by the status's colour (bad, warn, info, good, neutral; a problem line counts as
  * bad), then the store's n, newest first, then the code.
  */
-export function buildLive(items: Readonly<Record<string, unknown>>, sync: string | null, level: Leveller = KEEP): LiveView {
+export function buildLive(items: Readonly<Record<string, unknown>>, sync: string | null, level: Leveller = KEEP, total: number = Object.keys(items).length): LiveView {
   const nodes = new Map<string, Node>();
   // The items cap (round 1, live.ts:266): the store holds at most LIVE_CAPS.items; a hand-broken one with
-  // more has its newest drawn and the rest as one problem line.
+  // more has its newest drawn and the rest as one problem line. `total` is the store's own count: its reader
+  // takes at most its rows cap, so more items than it hands here can be in the store (review round 1, I4).
   const all = Object.entries(items);
+  const held = Math.max(total, all.length);
   const nOf = (e: unknown) => entryHead(e)?.n ?? 0;
   const kept = all.length <= LIVE_CAPS.items ? all : [...all].sort(([a, x], [b, y]) => nOf(y) - nOf(x) || (a < b ? -1 : a > b ? 1 : 0));
   const over = kept.splice(LIVE_CAPS.items);
   const first = over[0];
   if (first !== undefined) {
-    nodes.set(first[0], { id: first[0], n: nOf(first[1]), at: '', item: null, problem: `the store holds ${all.length} items, over the cap of ${LIVE_CAPS.items}: the ${over.length} older ones are not drawn, this the newest of them`, parent: null });
+    nodes.set(first[0], { id: first[0], n: nOf(first[1]), at: '', item: null, problem: `the store holds ${held} items, over the cap of ${LIVE_CAPS.items}: the ${held - kept.length} older ones are not drawn, this the newest of them`, parent: null });
   }
   for (const [id, e] of kept) {
     const head = entryHead(e);
@@ -436,9 +438,14 @@ export function answerWhy(action: LiveAction | undefined, input: { choice?: stri
 }
 
 
-/** An alert from an item's history, named once: its code and the number of the change that wrote it. The history is kept for good and a change number is never reused, so one alert is one key for good. */
-export function alertKey(alert: Pick<LiveAlert, 'code' | 'seq'>): string {
-  return `${alert.code}:${alert.seq}`;
+/**
+ * An alert from an item's history, named once: the project, the store (its first run), its item code and the number of
+ * the change that wrote it. The history is kept for good and a change number is never reused within a store, but the
+ * app's record of shown alerts is one for every project and a store made again starts its numbers over (review round
+ * 1, I2), so the project and the store are part of the key.
+ */
+export function alertKey(alert: Pick<LiveAlert, 'store' | 'code' | 'seq'>, project: string): string {
+  return `${project}/${alert.store}/${alert.code}:${alert.seq}`;
 }
 
 /** Where a link opens: a doc at its tip (Open), a branch's diff against its base by the launcher's grammar (Code changes), a web address (after the address dialog). */

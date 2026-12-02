@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 
-/** The store's tables, as details.store.schema has them. */
+/** The store's tables and indexes, as the script's DDL has them (test/integration/items-store.test.ts compares the two). */
 export const SCHEMA = `
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE runs(run TEXT PRIMARY KEY, router TEXT NOT NULL, started TEXT NOT NULL);
@@ -26,6 +26,14 @@ CREATE TABLE item_workers(item_id INTEGER NOT NULL REFERENCES items(id), worker 
   to_seq INTEGER REFERENCES changes(seq), PRIMARY KEY (item_id, worker, from_seq));
 CREATE TABLE router_state(one INTEGER PRIMARY KEY CHECK (one = 1), seq INTEGER NOT NULL REFERENCES changes(seq), run TEXT NOT NULL,
   n INTEGER NOT NULL, "values" TEXT NOT NULL, alerts TEXT NOT NULL, sync_since TEXT);
+CREATE INDEX changes_code ON changes(code);
+CREATE INDEX changes_run ON changes(run);
+CREATE INDEX items_parent ON items(parent_id);
+CREATE INDEX items_removed ON items(removed_at);
+CREATE INDEX item_history_item ON item_history(item_id);
+CREATE INDEX item_history_kind_seq ON item_history(kind, seq);
+CREATE INDEX item_changelog_item ON item_changelog(item_id);
+CREATE INDEX item_workers_worker ON item_workers(worker);
 INSERT INTO meta VALUES ('schema', '1');
 `;
 

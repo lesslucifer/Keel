@@ -11,7 +11,7 @@ import type { LiveAlert } from '../../src/shared/contract.ts';
 import { tempDir } from '../support/fs.ts';
 
 /** `count` alerts, one per item, from the changes after `from`. */
-const alerts = (count: number, round: number, from: number): LiveAlert[] => Array.from({ length: count }, (_, i) => ({ seq: from + i + 1, at: '', code: `i${i}`, headline: `round ${round}`, lines: ['x'] }));
+const alerts = (count: number, round: number, from: number): LiveAlert[] => Array.from({ length: count }, (_, i) => ({ store: 'r.20261202-100000.1', seq: from + i + 1, at: '', code: `i${i}`, headline: `round ${round}`, lines: ['x'] }));
 
 test('the alert keys kept are derived from LIVE_CAPS.items: every item\'s alert and the one after it stay known (round 1, alerts.ts:230)', async (t) => {
   assert.equal(LIVE_KEYS_KEPT, liveKeysKept(LIVE_CAPS.items));
@@ -36,7 +36,7 @@ test('an alert shows once (its click names the item); a second take, or an app r
   const clicked: string[] = [];
   const make = () => new LiveAlerts({ appDir: dir, sink: { show: (a: { title: string; body: string }, click: () => void) => (shown.push(a), click()) } as never, onClick: (item) => void clicked.push(item) });
   const p = { id: 'p', name: 'P' };
-  const first: LiveAlert = { seq: 7, at: '', code: 'plan', headline: 'A plan to read', lines: ['one', 'two'] };
+  const first: LiveAlert = { store: 'r.20261202-100000.1', seq: 7, at: '', code: 'plan', headline: 'A plan to read', lines: ['one', 'two'] };
   const taker = make();
   await taker.take([first], p);
   await taker.take([first], p);
@@ -46,4 +46,15 @@ test('an alert shows once (its click names the item); a second take, or an app r
   assert.equal(shown.length, 1, 'recorded in the app folder');
   await make().take([first, { ...first, seq: 12 }], p);
   assert.equal(shown.length, 2, 'a new alert on the same item is a new event');
+});
+
+test('one alert is one key per project and store (review round 1, I2): the same code and seq in another project, or in a store made again, shows; read again in the same store, none', async (t) => {
+  const shown: string[] = [];
+  const taker = new LiveAlerts({ appDir: tempDir(t, 'live-alerts-keys'), sink: { show: (a: { title: string }) => void shown.push(a.title) } as never, onClick: () => undefined });
+  const a: LiveAlert = { store: 'r.20261202-100000.1', seq: 3, at: '', code: 'plan', headline: 'h', lines: ['x'] };
+  await taker.take([a], { id: 'p', name: 'P' });
+  await taker.take([a], { id: 'q', name: 'Q' });
+  await taker.take([{ ...a, store: 'r.20261203-090000.2' }], { id: 'p', name: 'P' });
+  await taker.take([a], { id: 'p', name: 'P' });
+  assert.equal(shown.length, 3);
 });

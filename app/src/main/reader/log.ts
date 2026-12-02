@@ -17,6 +17,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import type { LiveAlert, RouterView } from '../../shared/contract.ts';
 import { codePoints } from '../text.ts';
+import { LIVE_CAPS } from '../../shared/live.ts';
 import { KEY, WU_ID, WU_SOURCE } from '../../shared/names.ts';
 
 /** Three silent watchdog ticks. */
@@ -28,11 +29,24 @@ export const ALERTS_KEPT = 20;
 /** The most change rows one read takes; a full batch is followed by another read. */
 export const CHANGES_CAP = 2000;
 
-/** The most item alerts the reader holds (the history rows past its last seq, newest kept), and the most it takes on a first read. */
+/** The most item alerts the reader holds (the history rows past its last seq, newest kept) and the most one later read takes; a first read takes ALERTS_KEPT. */
 export const ITEM_ALERTS_KEPT = 100;
 
-/** The most rows of the items table one read takes: the store holds at most 100 on Items, so more is a hand-made store, which the screen caps. */
+/** The most rows of the items table one read takes, the newest: the store holds at most 100 on Items, so more is a hand-made store, which the screen caps (it is told the store's own count). */
 export const ITEM_ROWS_CAP = 500;
+
+/** The items on Items one read takes: the newest ITEM_ROWS_CAP (by the change that last wrote them), each with its parent's code. Bound: the cap. */
+export const ITEMS_SQL = `SELECT i.id AS id, i.code AS code, i.type AS type, p.code AS parent, i.name AS name, i.description AS description, i.status AS status, i.needs_user AS needs_user,
+        i.links AS links, i.actions AS actions, i.deps AS deps, i.updated_at AS updated_at, i.updated_seq AS updated_seq
+   FROM items i LEFT JOIN items p ON p.id = i.parent_id WHERE i.removed_at IS NULL ORDER BY i.updated_seq DESC, i.id DESC LIMIT ?`;
+
+/** The badges of the items ITEMS_SQL reads, and no other (review round 1, I3). Bound: the rows cap, then the rows cap times the badges an item holds. */
+export const BADGES_SQL = `SELECT item_id, text, tone FROM item_badges
+  WHERE item_id IN (SELECT id FROM items WHERE removed_at IS NULL ORDER BY updated_seq DESC, id DESC LIMIT ?) ORDER BY item_id, pos LIMIT ?`;
+
+/** The alert history rows in a span of changes, newest first (index item_history_kind_seq: review round 1, I5). Bound: its last argument. */
+export const ALERTS_SQL = `SELECT h.seq AS seq, h.at AS at, i.code AS code, h.text AS text FROM item_history h JOIN items i ON i.id = h.item_id
+  WHERE h.kind = 'alert' AND h.seq > ? AND h.seq <= ? ORDER BY h.seq DESC LIMIT ?`;
 
 // The work unit id and router-app.sh's keys (its key_ok): one grammar, shared/names.ts (epic review round 1, items.ts:172).
 export { KEY, WU_ID, WU_SOURCE };
@@ -67,7 +81,7 @@ export type Line =
   | (Head & { op: 'live' })
   | (Head & { op: 'skip' });
 
-/** What the reader holds: the run, the last number folded in and its time, the values, the alerts; the items on Items as {n, at, item} by code, the item as its row holds it, unchecked (shared/live.ts checks each), and the sync mark's since. */
+/** What the reader holds: the run, the last number folded in and its time, the values, the alerts; the items on Items as {n, at, item} by code, the item as its row holds it, unchecked (shared/live.ts checks each), how many the store holds on Items (more than the items read only in a hand-made store), and the sync mark's since. */
 export interface Fold {
   run: string | null;
   n: number;
@@ -75,11 +89,12 @@ export interface Fold {
   values: Record<string, unknown>;
   alerts: StoredAlert[];
   items: Record<string, unknown>;
+  total: number;
   sync: string | null;
 }
 
 export function emptyFold(): Fold {
-  return { run: null, n: 0, at: null, values: {}, alerts: [], items: {}, sync: null };
+  return { run: null, n: 0, at: null, values: {}, alerts: [], items: {}, total: 0, sync: null };
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -211,8 +226,9 @@ export function historyAlert(text: unknown): { headline: string; lines: string[]
     return null;
   }
   if (!isObject(v) || Object.keys(v).some((k) => k !== 'headline' && k !== 'lines')) return null;
-  if (!str(v.headline, 1, 80)) return null;
-  if (!Array.isArray(v.lines) || v.lines.length < 1 || v.lines.length > 2 || !v.lines.every((l) => str(l, 1, 200))) return null;
+  // An item's alert is item/v2's alert field: its caps are LIVE_CAPS's (review round 1, I6), never copied here.
+  if (!str(v.headline, 1, LIVE_CAPS.headline)) return null;
+  if (!Array.isArray(v.lines) || v.lines.length < 1 || v.lines.length > LIVE_CAPS.alertLines || !v.lines.every((l) => str(l, 1, LIVE_CAPS.alertLine))) return null;
   return { headline: v.headline, lines: [...(v.lines as string[])] };
 }
 
@@ -220,7 +236,7 @@ export function historyAlert(text: unknown): { headline: string; lines: string[]
  * The fold the store's tables hold: router_state's row (its values and alerts as the writer keeps them, unknown keys
  * and bad alerts dropped), the items on Items by code, the sync mark's since, and the time of the last change folded in.
  */
-export function foldOfStore(state: StateRow, at: string | null, items: Record<string, unknown>): Fold {
+export function foldOfStore(state: StateRow, at: string | null, items: Record<string, unknown>, total: number = Object.keys(items).length): Fold {
   const values: Record<string, unknown> = {};
   const raw = jsonOr(state.values);
   if (isObject(raw)) for (const [k, x] of Object.entries(raw)) if (KEY.test(k) && x !== null) values[k] = x;
@@ -234,7 +250,7 @@ export function foldOfStore(state: StateRow, at: string | null, items: Record<st
       if (value !== null) alerts.push({ n, at: when, ...value });
     }
   }
-  return { run: state.run, n: state.n, at, values, alerts: alerts.slice(-ALERTS_KEPT), items, sync: state.sync_since };
+  return { run: state.run, n: state.n, at, values, alerts: alerts.slice(-ALERTS_KEPT), items, total, sync: state.sync_since };
 }
 
 /** Apply one line to `fold`: the new fold, and whether the state must be read (a new run, a missing number). */
@@ -306,7 +322,7 @@ async function isLink(p: string): Promise<boolean> {
 
 /**
  * store.db under `root` (a main checkout) opened read-only with a 5 s busy timeout, never following a link: .router,
- * .router/app, store.db and store.db-journal are lstat-checked first. Missing (or empty, as the writer's first
+ * .router/app, store.db, store.db-journal, store.db-wal and store.db-shm are lstat-checked first (the writer's list). Missing (or empty, as the writer's first
  * transaction makes it) is no run; a link, a file that is no file, or one sqlite cannot open is a problem. The
  * caller closes the database.
  */
@@ -314,7 +330,7 @@ async function openStore(root: string): Promise<Opened> {
   const dir = path.join(root, '.router', 'app');
   if ((await isLink(path.dirname(dir))) || (await isLink(dir))) return { kind: 'problem', why: '.router or .router/app is a link: not read' };
   const file = path.join(dir, 'store.db');
-  if (await isLink(`${file}-journal`)) return { kind: 'problem', why: 'store.db-journal is a link: not read' };
+  for (const end of ['journal', 'wal', 'shm']) if (await isLink(`${file}-${end}`)) return { kind: 'problem', why: `store.db-${end} is a link: not read` };
   let st;
   try {
     st = await lstat(file);
@@ -350,20 +366,16 @@ function readFold(db: DatabaseSync): Fold | null {
   const state = db.prepare('SELECT seq, run, n, "values", alerts, sync_since FROM router_state WHERE one = 1').get() as StateRow | undefined;
   if (state === undefined) return null;
   const at = (db.prepare('SELECT at FROM changes WHERE seq = ?').get(state.seq) as { at?: unknown } | undefined)?.at;
-  const rows = db
-    .prepare(
-      `SELECT i.id AS id, i.code AS code, i.type AS type, p.code AS parent, i.name AS name, i.description AS description, i.status AS status, i.needs_user AS needs_user,
-              i.links AS links, i.actions AS actions, i.deps AS deps, i.updated_at AS updated_at, i.updated_seq AS updated_seq
-         FROM items i LEFT JOIN items p ON p.id = i.parent_id WHERE i.removed_at IS NULL ORDER BY i.id LIMIT ?`,
-    )
-    .all(ITEM_ROWS_CAP) as unknown as Array<ItemRow & { id: number }>;
+  // The newest ITEM_ROWS_CAP and only their badges (review round 1, I3, I4); the count is the store's, so the screen's cap line says it.
+  const rows = db.prepare(ITEMS_SQL).all(ITEM_ROWS_CAP) as unknown as Array<ItemRow & { id: number }>;
+  const total = (db.prepare('SELECT count(*) AS n FROM items WHERE removed_at IS NULL').get() as { n: number }).n;
   const badges = new Map<number, Array<{ text: string; tone: string }>>();
-  for (const b of db.prepare('SELECT item_id, text, tone FROM item_badges WHERE item_id IN (SELECT id FROM items WHERE removed_at IS NULL) ORDER BY item_id, pos').all() as unknown as Array<{ item_id: number; text: string; tone: string }>) {
+  for (const b of db.prepare(BADGES_SQL).all(ITEM_ROWS_CAP, ITEM_ROWS_CAP * LIVE_CAPS.badges) as unknown as Array<{ item_id: number; text: string; tone: string }>) {
     badges.set(b.item_id, [...(badges.get(b.item_id) ?? []), { text: b.text, tone: b.tone }]);
   }
   const items: Record<string, unknown> = {};
-  for (const r of rows) items[r.code] = { n: r.updated_seq, at: r.updated_at, item: itemOfRow(r, badges.get(r.id) ?? []) };
-  return foldOfStore(state, typeof at === 'string' ? at : null, items);
+  for (const r of [...rows].reverse()) items[r.code] = { n: r.updated_seq, at: r.updated_at, item: itemOfRow(r, badges.get(r.id) ?? []) };
+  return foldOfStore(state, typeof at === 'string' ? at : null, items, total);
 }
 
 /**
@@ -492,15 +504,12 @@ export class RouterLog {
       const upper = Math.max(last ?? from, stateSeq ?? 0);
       const alerts: LiveAlert[] = [];
       if (upper > from) {
-        const found = db
-          .prepare(
-            `SELECT h.seq AS seq, h.at AS at, i.code AS code, h.text AS text FROM item_history h JOIN items i ON i.id = h.item_id
-              WHERE h.kind = 'alert' AND h.seq > ? AND h.seq <= ? ORDER BY h.seq DESC LIMIT ?`,
-          )
-          .all(from, upper, from === 0 ? ALERTS_KEPT : ITEM_ALERTS_KEPT) as unknown as Array<{ seq: number; at: string; code: string; text: string }>;
+        // The store's name: its first run, which a store made again does not share (review round 1, I2: seq restarts there).
+        const store = (db.prepare('SELECT run FROM runs ORDER BY rowid LIMIT 1').get() as { run?: unknown } | undefined)?.run;
+        const found = db.prepare(ALERTS_SQL).all(from, upper, from === 0 ? ALERTS_KEPT : ITEM_ALERTS_KEPT) as unknown as Array<{ seq: number; at: string; code: string; text: string }>;
         for (const r of found.reverse()) {
           const a = historyAlert(r.text);
-          if (a !== null) alerts.push({ seq: r.seq, at: r.at, code: r.code, headline: a.headline, lines: a.lines });
+          if (a !== null) alerts.push({ store: typeof store === 'string' ? store : '', seq: r.seq, at: r.at, code: r.code, headline: a.headline, lines: a.lines });
         }
       }
       return { rows: parsed, last, stateRead: gap, state, stateSeq, alerts, more: !gap && rows.length === CHANGES_CAP };
@@ -555,9 +564,9 @@ export class RouterLog {
     };
   }
 
-  /** The items on Items as the store holds them (unchecked) and the sync mark's since. */
-  live(): { items: Record<string, unknown>; sync: string | null } {
-    return { items: structuredClone(this.fold.items), sync: this.fold.sync };
+  /** The items on Items as the store holds them (unchecked; the newest ITEM_ROWS_CAP), how many it holds, and the sync mark's since. */
+  live(): { items: Record<string, unknown>; total: number; sync: string | null } {
+    return { items: structuredClone(this.fold.items), total: this.fold.total, sync: this.fold.sync };
   }
 
   /** The router's last alerts, oldest first, as its state keeps them. */

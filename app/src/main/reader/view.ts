@@ -139,7 +139,7 @@ export class ViewReader {
       // project's folders as git lists them now (the press checks them again).
       const folders = [p.path, ...facts.worktrees.map((w) => w.path)];
       const store = this.log.live();
-      const live = buildLive(store.items, store.sync, (a) => effectiveLevel(a, folders));
+      const live = buildLive(store.items, store.sync, (a) => effectiveLevel(a, folders), store.total);
       // A sign-off whose review is not a PASS opens its unit's screen 3, where the waiver steps are.
       const forUnit = { git: facts, items } as View;
       for (const row of live.rows) {

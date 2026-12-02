@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { RouterLog } from '../../src/main/reader/log.ts';
+import { ALERTS_SQL, RouterLog } from '../../src/main/reader/log.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { SCHEMA } from '../support/store-db.ts';
 import { LiveAlerts } from '../../src/main/alerter/alerts.ts';
 import { buildLive, clean, itemWhy, LIVE_CAPS, LIVE_FIELDS, LIVE_KINDS, LIVE_STATUSES, LIVE_TONES, LIVE_TYPES, OWNER_MARK, readItem } from '../../src/shared/live.ts';
 import { effectiveLevel } from '../../src/main/live/floor.ts';
@@ -228,7 +230,7 @@ test('the drift test: the reader\'s fields, types, statuses, kinds, tones, caps 
   const c = LIVE_CAPS;
   for (const piece of [
     `utf8bytelength > ${c.draft}`,
-    `(vis | length) >= ${c.items}`,
+    `$count >= ${c.items}`,
     `> ${c.depth} then "ERR an item tree`,
     `.name | str(1; ${c.name})`,
     `.badges | list(${c.badges};`,
@@ -442,4 +444,65 @@ test("a router that starts and publishes no item keeps Waits on you: start's syn
   const v = await drawn(log, [dir]);
   assert.equal(v.present, true, 'one item: Items, its banner on while the router catches up');
   assert.notEqual(v.catchingUp, null);
+});
+
+test('the parent rule (review round 1, I12): a wu or step under a wu, a step or a notice is refused by the real script and drawn as a problem by buildLive; under an epic both take it', async (t) => {
+  const { dir } = store(t);
+  routerItem(dir, bare('e', { type: 'epic' }));
+  routerItem(dir, bare('w', { type: 'wu', parent: 'e' }));
+  routerItem(dir, bare('s', { type: 'step', parent: 'e' }));
+  routerItem(dir, bare('n'));
+  const log = new RouterLog({ root: dir });
+  await log.refresh();
+  const items = log.live().items;
+  const cases: Array<[string, string, boolean]> = [];
+  for (const type of ['wu', 'step']) for (const parent of ['e', 'w', 's', 'n']) cases.push([type, parent, parent === 'e']);
+  const drafts = cases.map(([type, parent], i) => bare(`k${i}`, { type, parent }));
+  const results = await judged(dir, drafts.map((d) => ({ ...d, __code: d.code })));
+  for (const [i, [type, parent, ok]] of cases.entries()) {
+    const code = `k${i}`;
+    const [status, said] = results[i] as [number, string];
+    const row = buildLive({ ...items, [code]: { n: 999, at: '', item: drafts[i] } }, null).rows.find((r) => r.id === code);
+    if (ok) {
+      assert.equal(status, 0, `${type} under ${parent}: the script refused: ${said}`);
+      assert.equal(row?.problem, null, `${type} under ${parent}: buildLive refused`);
+    } else {
+      assert.equal(status, 2, `${type} under ${parent}: the script took it: ${said}`);
+      assert.match(said, new RegExp(`a ${type} goes under an epic item: ${parent} is a`));
+      assert.equal(row?.problem, `its parent ${parent} is not an epic`, `${type} under ${parent}: buildLive took it`);
+    }
+  }
+});
+
+/** Each table's columns and each index's columns, as sqlite reports them: the schema compared, whatever its text. */
+function shape(db: DatabaseSync): unknown {
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{ name: string }>).map((r) => r.name);
+  return tables.map((name) => ({
+    name,
+    columns: db.prepare(`PRAGMA table_info("${name}")`).all(),
+    indexes: (db.prepare(`PRAGMA index_list("${name}")`).all() as Array<{ name: string; unique: number; origin: string }>)
+      .filter((x) => x.origin === 'c')
+      .map((x) => ({ unique: x.unique, columns: (db.prepare(`PRAGMA index_info("${x.name}")`).all() as Array<{ name: string }>).map((c) => c.name) }))
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+  }));
+}
+
+test("the hand store's schema (test/support/store-db.ts) is the real script's: tables, columns and indexes (review round 1's nit, store-db.ts:11)", (t) => {
+  const { dir } = store(t);
+  const real = withStore(dir, shape);
+  const hand = new DatabaseSync(':memory:');
+  hand.exec(SCHEMA);
+  try {
+    assert.deepEqual(shape(hand), real);
+  } finally {
+    hand.close();
+  }
+});
+
+test('the alert read uses an index: no scan of item_history and no temp b-tree for its order (review round 1, I5)', (t) => {
+  const { dir } = store(t);
+  routerItem(dir, bare('one', { alert: { headline: 'h', lines: ['a'] } }));
+  const plan = withStore(dir, (db) => db.prepare(`EXPLAIN QUERY PLAN ${ALERTS_SQL}`).all(0, 10, 20) as Array<{ detail: string }>).map((r) => r.detail);
+  assert.ok(plan.some((d) => /SEARCH h USING (COVERING )?INDEX item_history_kind_seq/.test(d)), plan.join('; '));
+  assert.ok(!plan.some((d) => /SCAN h\b|TEMP B-TREE/.test(d)), plan.join('; '));
 });

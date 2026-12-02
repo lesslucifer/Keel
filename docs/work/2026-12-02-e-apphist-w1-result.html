@@ -44,9 +44,18 @@
   <li>The rest are small rule choices, listed in the data file.</li>
 </ul>
 
+<h2 id="fixes">The review's fixes</h2>
+<ul data-c="fixes">
+  <li>A worker's note is no longer lost when its branch name holds an invisible character: that character is kept as "?".</li>
+  <li>A write cut off midway no longer blocks the store: the next change rolls it back.</li>
+  <li>A router restart ends every worker's tie to its item, so a later worker of the same name never notes onto an old item.</li>
+  <li>An alert shows once per project and store, even when a store is made again.</li>
+  <li>Each read takes only the rows it needs, in one consistent read; the watchdog skips a store it does not know.</li>
+</ul>
+
 <h2 id="left">What is left, and who takes it</h2>
 <ul data-c="left">
-  <li><b>You:</b> apply the patch for the router's settings and skill copy, and commit the staged rule files. The commands are in the report.</li>
+  <li><b>You:</b> apply the patch for the router's settings and skill copy, and commit the staged rule files. The commands are in the report. The fix round adds one more patch and its own staged rule files, for one more commit.</li>
   <li><b>The router:</b> the parallel worker-lines epic meets this part in the watchdog's worker lines; whichever merges second keeps both.</li>
   <li><b>You, at the epic's end:</b> the app's first run on the database, and the end-to-end test.</li>
 </ul>
