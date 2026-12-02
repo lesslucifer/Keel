@@ -301,6 +301,53 @@ open:
       printing those words, and the hint's words fixed to match.
     source: "E-APPTALK.W1 result, deviations and follow-ups; W2 and W3 follow-ups; the epic close, 2026-12-02."
     taken-by: "unowned: waits on the owner's record"
+  - id: A31
+    title: "The owner's live check of the Workers tab and Attach"
+    status: "open: still the owner's, at E-APPWORK's sign-off"
+    problem: >-
+      E-APPWORK's Workers tab, the worker line on items and Attach are proven by tests and by the epic test
+      (app/e2e/appwork.e2e.spec.ts, a fake claude in a sealed world). No real router's workers have been listed in the
+      app, and no real claude attach has been typed and run on the owner's Return.
+    proposal: >-
+      On his real router: the Workers tab lists today's workers, and Attach on one reaches its session when he presses
+      Return. Record the outcome here.
+    source: "E-APPWORK plan (e2e-plan), W1 and W2 results (follow-ups); the epic close, 2026-12-02."
+    taken-by: "the owner, at E-APPWORK's sign-off"
+  - id: A32
+    title: "Fresher worker facts than the watchdog's 5-minute tick"
+    status: later
+    problem: >-
+      The app shows a worker's state, context and last report as of the watchdog's last tick, at most 5 minutes old
+      (E-APPWORK open question 1, kept at its default; DEC-95).
+    proposal: >-
+      The rejected option, if the tick proves too slow in use: the app runs claude agents --json itself every 30
+      seconds. A second reader of the session list, a process the app spawns, and still no transcript facts.
+    source: "E-APPWORK plan, open question 1 and distillation plan; DEC-95 (rejected)."
+    taken-by: "unowned: only on the owner's ask"
+  - id: A33
+    title: "A worker field in item/v1, for items the derivation misses"
+    status: later
+    problem: >-
+      An item is tied to its workers by what it already names: its attach action, a branch, a folder, a work unit
+      badge (E-APPWORK open question 5, kept at its default; DEC-95). An item that names none of these shows no worker
+      line.
+    proposal: >-
+      The rejected option, if such items show up: a worker field in item/v1. A contract change to router-app.sh's item
+      check and the keel-router skill.
+    source: "E-APPWORK plan, open question 5 and distillation plan; DEC-95 (rejected)."
+    taken-by: "unowned: only on the owner's ask"
+  - id: A34
+    title: "E-APPHIST's work field and E-APPWORK's worker ties, joined"
+    status: "open: E-APPWORK closes first"
+    problem: >-
+      E-APPWORK.W2 ties an item to a worker with E-APPHIST's work field first, when it lands (DEC-95), but E-APPHIST
+      was not on main at E-APPWORK's close, so nothing proves that field reaches the item checker, and Attach is not
+      recorded as a press in E-APPHIST's history.
+    proposal: >-
+      In E-APPHIST, after E-APPWORK reaches main: confirm its work field reaches the item checker, add one tie test,
+      and record Attach as a press.
+    source: "E-APPWORK.W2 result, follow-ups (whichever of E-APPWORK and E-APPHIST lands second)."
+    taken-by: "E-APPHIST"
   - id: L2
     title: "Alerts when you are away"
     status: later

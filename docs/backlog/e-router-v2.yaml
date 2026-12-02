@@ -753,7 +753,7 @@ open:
     proposal: >-
       Mint a new id for each (htmldoc's POST /api/docs), stamp it in the page (a rule-bearing commit), take a
       snapshot; or register the old ids on the server.
-    source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html)."
+    source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html); seen again by E-APPWORK.W1 and W2, whose local-app.html edits took no snapshot."
     taken-by: "the owner's next rule-file commit, or the next router epic"
   - id: R72
     title: "The exception box's mach-lookup is a denylist and its loopback is open to later ports"
@@ -839,6 +839,16 @@ open:
       Claude-side finder check.
     source: "E-REVMODEL result, follow-ups (the owner's live check)."
     taken-by: "the owner, with the router, on the first review after E-REVMODEL merges"
+  - id: R79
+    title: "The review session cannot read cr notes"
+    status: open
+    problem: >-
+      In E-APPWORK's reviews the review session could not read the cr notes (git notes was denied in its sandbox), so
+      it had to rely on the router for them.
+    proposal: >-
+      Let the review session read refs/notes/cr itself, or have the launcher hand it the notes it needs.
+    source: "E-APPWORK's reviews, as reported to the router; the epic close, 2026-12-02."
+    taken-by: "unowned: the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
