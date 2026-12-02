@@ -29,7 +29,7 @@
     <tr><td>You look back</td><td>Git and the docs only</td><td>A History screen with filters</td></tr>
     <tr><td>Your messages</td><td>The last 50</td><td>All kept</td></tr>
     <tr><td>The first run after this epic</td><td>—</td><td>Items and your messages start empty; the router lays out today's items again</td></tr>
-    <tr><td>You open an old item</td><td>—</td><td>You see its parent then, the items before and after it for the same work, and the active one now</td></tr>
+    <tr><td>You open an old item</td><td>—</td><td>You see its epic, its part or step, the parts it depends on, and the active item now</td></tr>
   </tbody>
 </table>
 
@@ -62,7 +62,7 @@ flowchart LR
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · The router's store in SQLite</td><td>The router's store moves into a database: every change, item version and run, never wiped. The old files go. The app and the router read the database. Each item names its epic or part, and keeps its parent as it was then.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
+    <tr><td>W1 · The router's store in SQLite</td><td>The router's store moves into a database: every change, item version and run, never wiped. The old files go. The app and the router read the database. Each item says what it is: an epic, a part (with the parts it depends on) or a step of an epic. It keeps its parent as it was then.</td><td>Nothing the router says is lost.</td><td>—</td></tr>
     <tr><td>W2 · The app's record and History</td><td>The app keeps messages, answers and presses in its own database. A History screen: past items, each item's timeline and related items, filters by time, kind and text. An active item links to its history.</td><td>You see the work history.</td><td>W1</td></tr>
   </tbody>
 </table>
@@ -71,7 +71,7 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>How does an old item relate to the active ones?</td><td><b>Each item names the epic or part it is about, and keeps its parent as it was then.</b> History follows that up to the active item. Other options: guess ties from today's fields (weak), or a review part first.</td></tr>
+    <tr><td>1</td><td>How does an old item relate to the active ones?</td><td><b>Each item says what it is: an epic, a part or a step of an epic. A part or step names its epic; a part lists the parts it depends on (your comment on W1).</b> History follows that up to the active item. Other options: guess ties from today's fields (weak), or a review part first.</td></tr>
     <tr><td>2</td><td>How long is history kept?</td><td><b>Forever.</b> Rows are small.</td></tr>
     <tr><td>3</td><td>Where does the app's record live?</td><td><b>One file per project</b>, beside today's messages.</td></tr>
     <tr><td>4</td><td>Can you press an old item's action from History?</td><td><b>No:</b> an old action may no longer be safe. Links still open.</td></tr>

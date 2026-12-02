@@ -31,20 +31,20 @@ owner-changes:
   - {when: "The router restarts", today: "Its log starts empty", after: "The history goes on across runs"}
   - {when: "You look back at past work", today: "Git and the docs only", after: "A History screen: filter by time, kind and text, open an item's timeline"}
   - {when: "Your messages to the router", today: "The last 50 kept", after: "All kept; Items still shows the recent ones"}
-  - {when: "You look at an old item", today: "-", after: "You see its parent then, the items before and after it for the same work, and the active one now"}
+  - {when: "You look at an old item", today: "-", after: "You see its parent then, its epic, its part and the parts that part depends on, the items before and after it for the same part or step, and the active one now"}
   - {when: "The first run after this epic", today: "-", after: "Items and your messages start empty; the router lays out today's items again from git at its start"}
 use-cases:
   - "UC-APP-10, new: the owner views the work history - past items, their versions, his answers, presses and messages - filtered, read-only (W2)."
   - "UC-ROUTE-8, amended: router-app.sh keeps the store in store.db only - every change, item version and run, and the store as it stands; no state.json or log.jsonl; start and item del change what stands, never the history (W1)."
   - "UC-APP-9, amended: the owner's messages are kept in the app's record, all of them; Items shows the last 50 (W2)."
-  - "UC-ROUTE-11, amended: every item about an epic or a part names it in its new optional work field; the catch-up reads the items with scripts/router-app.sh show items (W1)."
+  - "UC-ROUTE-11, amended: every item about an epic, a part or a step of an epic says so in its new optional work object (its type, its epic, and a part's id and dependencies or a step's word); the catch-up reads the items with scripts/router-app.sh show items (W1)."
   - "UC-ROUTE-12, amended: the inbox wait reads the answer action from store.db, read-only, by the same check (W1)."
 expected:
   - "After item put, put again with a change, start, and item del of one item, store.db holds both versions of the item, every change line (the line the log would have got), both runs, and the del; no state.json or log.jsonl is written."
   - "The app's Items screen, the inbox wait, the watchdog's worker lines and the router's catch-up work from store.db as they did from the JSON files: the existing behaviour tests pass, moved to the database."
   - "An unchanged re-put records a change but no new version."
-  - "An item with work E-X.W1 and parent e-x is kept with its life and its parent's life at that moment; after e-x is deleted and an unrelated e-x is put, the old item still points to the old parent."
-  - "History, opened on an old plan item of E-X.W1, lists the part's later items (build, result, merged) and the one active now; an active item on Items opens its work's history."
+  - "An item with work {type: wu, epic: E-X, wu: E-X.W1} and parent e-x is kept with its life and its parent's life at that moment; after e-x is deleted and an unrelated e-x is put, the old item still points to the old parent."
+  - "History, opened on an old plan item of part E-X.W1, lists the part's later items (build, result, merged) and the one active now, its epic's items, and the parts it depends on; an active item on Items opens its work's history."
   - "A refused call writes nothing to store.db; a missing sqlite3 refuses every write with one line saying so; a symlinked store.db or journal is refused."
   - "The router cannot write store.db: its guard refuses sqlite3 and its Write tool cannot reach the file; a worker's sandbox and file guard refuse it too."
   - "Nothing is imported: with an old state.json, log.jsonl, messages.jsonl or sent.json present, store.db and app.db start empty and the old files are left byte for byte as they were."
@@ -74,12 +74,14 @@ wu-summaries:
       app_lines reads the worker values the same way; the router's catch-up runs a new verb, scripts/router-app.sh
       show items, which prints the items as they stand, one checked JSON line each, and writes nothing (the guard's
       app_shapes and the settings' allow list gain that one shape). Relations (details.relationship_review): item/v1
-      gains one optional key, work, the epic or part the item is about (E-<CODE> or E-<CODE>.W<m>), checked by the
-      script and accepted by the app's live check (app/src/shared/live.ts, its twin). The store keeps lives: a life
+      gains one optional key, work, an object typed by the owner's comment on the W1 plan: {type: epic, epic},
+      {type: wu, epic, wu, deps} (deps: 0-8 distinct work units of the same epic, never itself) or {type: step, epic,
+      step} (a free word such as plan or close: a standalone step of the epic), checked by the script and accepted by
+      the app's live check (app/src/shared/live.ts, its twin). The store keeps lives: a life
       runs from an id's put to its del (kept across start), so an id put again after a del is a new life; each
-      version records its life, its parent, the parent's life at that moment, and its work. The keel-router skill
-      (both copies, its examples) reads the items with show items and sets work on every item about an epic or a
-      part. Docs: app-contract.html (the store, its schema, who writes and reads, show items, item/v1's work key; the
+      version records its life, its parent, the parent's life at that moment, and its work (type, epic, wu, step and
+      deps copied out). The keel-router skill (both copies, its examples) reads the items with show items and sets
+      work on every item about an epic, a part or a step of an epic. Docs: app-contract.html (the store, its schema, who writes and reads, show items, item/v1's work key; the
       line "JSON, not a database" replaced), local-app.html Two sources, architecture.html; UC-ROUTE-8, -11, -12; a
       decision record. The rule files are staged for the owner.
     wu-maps-to: "The owner's ask of 2026-12-02 (the router half), his comment on items' relations and his rulings on the plan (drop the JSON, no import); UC-ROUTE-8, UC-ROUTE-11 and UC-ROUTE-12 amended; DEC-94 (new)."
@@ -89,7 +91,8 @@ wu-summaries:
       no JSON file; a changed put adds a version, an unchanged one does not; start adds a run and keeps every row;
       item del keeps the versions; a refused call adds no row; no sqlite3 on PATH exits 1 with its line; a symlinked
       store.db or store.db-journal is refused; an old state.json and log.jsonl are left as they were and not read; a
-      work key that is not E-<CODE> or E-<CODE>.W<m> is refused; an id put, deleted and put again makes two lives; a
+      work object off its rules (an unknown type or key, a wu of another epic, a dep on itself or another epic, a
+      step word off its grammar) is refused; an id put, deleted and put again makes two lives; a
       version's parent life stays the old one after its parent id is reused; an item without work still passes; show
       items prints the stored items and changes nothing. tests/suite/router_app_inbox.rs: every answer check and
       refusal, now against store.db. The watchdog suite: worker lines from the stored values. tests/suite/router/
@@ -97,7 +100,7 @@ wu-summaries:
       there. App (app/test/integration/router-log.test.ts, items-store.test.ts, watch-view.test.ts, with
       test/support/router.ts): today's reader cases (a new run, the next change, a seen one, a gap, an unknown op,
       silence) against store.db written by the real script, the file opened read-only and never changed, plus an item
-      with work. rule_text.rs keeps the skill copies and their examples equal and valid. Unit: the jq SQL-literal
+      with each work type. rule_text.rs keeps the skill copies and their examples equal and valid. Unit: the jq SQL-literal
       filter over generated strings (quotes, backslashes, astral and combining characters) round-trips through sqlite3
       to the same text; the reader's change-row parser.
     wu-deps: none
@@ -116,8 +119,9 @@ wu-summaries:
       put again starts a new life), filters (time: today, 7 days, 30 days, all; kind: items, answers, presses,
       messages; text), and an item's timeline (each version's status, title and text, the actions it offered, and the
       owner's answer or press with its end), with a Related list: its parent then, its children then, the items
-      before and after it for the same work, the work's active item now, and for a reply-<m> item the message it
-      answers. On Items, an active item with work gains a History link to its work's timeline. Links that only open (a doc at its tip, a diff, a web address) open as on
+      before and after it for the same part or step (work.wu, or work.epic and work.step), the part's or step's active
+      item now, its epic's items, the parts it depends on and the parts that depend on it (work.deps), and for a reply-<m> item the message it
+      answers. On Items, an active item with work gains a History link to its part's, step's or epic's timeline. Links that only open (a doc at its tip, a diff, a web address) open as on
       Items; no action is pressable. Docs: local-app.html (the screen, Two sources), app-contract.html (app.db);
       UC-APP-10 new, UC-APP-9 amended. The rule files are staged.
     wu-maps-to: "The owner's ask of 2026-12-02 (the app half) and his comment on items' relations; UC-APP-10 new; UC-APP-9 amended."
@@ -127,15 +131,15 @@ wu-summaries:
       recorded with their ends; an old messages.jsonl and sent.json are not read and stay as they were; store.db is opened
       read-only and never changed; an item put, changed, deleted and put again shows as two lives; a version failing
       the live check is left out; each filter narrows the list; Related lists an old plan's later items of the same
-      work and the active one, and an old item's parent life after its id was reused. Window (vitest): the History screen's list, filters,
+      part and the active one, its epic's items and its dependencies, and an old item's parent life after its id was reused. Window (vitest): the History screen's list, filters,
       timeline, and no action button. Unit: the record's row parsers, the lives builder and the filter query builder.
     wu-deps: [E-APPHIST.W1]
 e2e-plan: >-
   app/e2e/apphist.e2e.spec.ts, Playwright on the unpackaged build with a sealed temp world (as applive and apptalk):
-  the real router-app.sh in a temp checkout puts an epic item and, under it, a part's plan item (work E-X.W1),
+  the real router-app.sh in a temp checkout puts an epic item and, under it, a part's plan item (work {type: wu, epic: E-X, wu: E-X.W1}),
   re-puts the plan changed, the owner answers it through the app,
   the script runs item del and then start; the History screen shows the item with two versions, his answer and when
-  it left; the script then puts the part's result item (same work), and the old plan's Related list shows it as the
+  it left; the script then puts the part's result item (the same work), and the old plan's Related list shows it as the
   active item, and the result's History link on Items opens the same timeline; a message sent before the app's restart shows, and an old messages.jsonl in the app folder is not read; the time and
   kind filters narrow the list; the app restarts and the history is still there. Then the owner's live check: on his real router checkout the first start makes an
   empty store, the router lays out today's items, and History shows the day's work from then on.
@@ -146,9 +150,9 @@ distillation-plan:
   - "docs/decisions/app.html: DEC-94, state and history in two SQLite files, one writer each, no JSON copy, no import (the next free number if it moves)."
   - "scripts/router-guard.jq and .claude/settings.json: the show items shape (rule-bearing)."
   - "docs/use-cases/router.yaml: UC-ROUTE-8 and UC-ROUTE-11 amended; docs/use-cases/app.yaml: UC-APP-10 new, UC-APP-9 amended."
-  - "The keel-router skill, both copies, and references/commands.md: the catch-up reads show items; set work on every item about an epic or a part (rule-bearing)."
+  - "The keel-router skill, both copies, and references/commands.md: the catch-up reads show items; set work on every item about an epic, a part or a step of an epic (rule-bearing)."
 open-questions:
-  - "How does an old item relate to the active ones (your comment of 2026-12-02)? Each item names the epic or part it is about in a new optional field, set by the router, and the store keeps each version's parent as it was then; History groups by that and shows the chain up to the active item. Today the only ties are an optional parent and the router's id habits: one part's plan, build, result and merged items share no key (details.relationship_review). Options: (a) the new field, in W1 (recommended; the default); (b) no contract change, ties guessed from parent, branches and ids (weak: a plan item names no branch); (c) a review part of its own first, before any build."
+  - "How does an old item relate to the active ones (your comment of 2026-12-02)? Each item says what it is in a new optional field, set by the router - an epic, a work unit (its epic and the work units it depends on) or a standalone step of an epic, by your comment on the W1 plan - and the store keeps each version's parent as it was then; History groups by that and shows the chain up to the active item. Today the only ties are an optional parent and the router's id habits: one part's plan, build, result and merged items share no key (details.relationship_review). Options: (a) the new field, in W1 (recommended; the default); (b) no contract change, ties guessed from parent, branches and ids (weak: a plan item names no branch); (c) a review part of its own first, before any build."
   - "How long is history kept? Forever: rows are small and nothing trims them. A clear-before-a-date command can come later if the files grow."
   - "Where does the app's record live? One file per project in the app's folder, beside today's messages: removing a project's folder clears its record. Option: one file for all projects."
   - "Can you press an old item's action from History? No: an old action may no longer be safe; only a live item acts. Links that only open still open."
@@ -171,7 +175,8 @@ details:
     lives(life INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT, ended INTEGER REFERENCES changes(seq))
                                                                   -- life: the seq of the put that began it
     item_versions(seq INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT, life INTEGER, parent TEXT,
-                  parent_life INTEGER, work TEXT, body TEXT NOT NULL)
+                  parent_life INTEGER, type TEXT, epic TEXT, wu TEXT, step TEXT, deps TEXT, body TEXT NOT NULL)
+                                                                  -- the item's work copied out; the W1 plan has the final schema
     state(one INTEGER PRIMARY KEY CHECK (one = 1), run TEXT, n INTEGER, body TEXT NOT NULL)
     -- no row is ever deleted; only state is replaced and a life's ended set once
   app_schema: |
@@ -197,5 +202,6 @@ details:
       - "branches and tips: only in sign-off, merge, rule-commit actions and diff links; a plan item links a doc path, no branch."
       - "tags and badges: free words (a badge W1), no grammar the app can trust as a tie."
     gaps: "Across ids, lives and runs nothing says which old items belong with an active one; a parent id can later name another item."
-    plan: "work key (E-<CODE> or E-<CODE>.W<m>) set by the router; lives and parent_life in the store; Related in History; a History link on Items. A part's items with work E-X.W1 also belong to the epic E-X."
+    plan: "work object set by the router, typed by the owner's comment on the W1 plan (2026-12-02): an epic, a work unit (its epic and the work units it depends on) or a standalone step of an epic (its epic and a word such as plan or close); lives and parent_life in the store; Related in History; a History link on Items. A part's or step's items also belong to their epic."
+    owner_comment_w1: "2026-12-02, on the W1 plan (htmldoc 6b0fde439f34851f0dfb34b9): \"The structure of item is shared, but each item can have a type. Epic or WU or just standalone step (eg: closing epic, planning epic). Each WU / standalone step belongs to a parent epic. Each WU can depend on other WU. So we know the relationship\". The work string of this plan's first version became the typed object."
   one_part_rule: "Two parts, so UC-REV-4's one-part shape does not apply; the plan sits on epic/E-APPHIST all the same."

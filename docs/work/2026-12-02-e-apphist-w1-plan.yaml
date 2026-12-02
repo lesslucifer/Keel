@@ -149,7 +149,7 @@ details:
     script: "router-app.sh item_check: work in fields, checked as above."
     app: "app/src/shared/live.ts, item_check's twin: accepts and keeps work (an item with it is no longer an unknown key); W1 draws nothing new for it (the History link is W2's)."
     stored: "item_versions: type, epic, wu, step and deps (JSON text) copied out of the checked item, so W2 groups an epic's items, a part's plan, build, result and merged items, a step's items, and draws a part's dependencies."
-    epic_plan_note: "The epic plan (docs/work/2026-12-02-e-apphist-plan.yaml) describes work as one string E-<CODE> or E-<CODE>.W<m>; this object replaces it by the owner's comment. W2's plan reads work.epic and work.wu where the epic plan says work; the epic result records the change."
+    epic_plan_note: "The epic plan (docs/work/2026-12-02-e-apphist-plan.yaml and .html) was updated on this WU branch to the typed work object, W2's summary included (the router's ruling of 2026-12-02)."
   readers:
     app_live_reader: >-
       app/src/main/reader/log.ts: RouterLog opens store.db with node:sqlite (DatabaseSync, readOnly, timeout 5000)
