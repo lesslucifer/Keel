@@ -84,7 +84,7 @@ flowchart LR
 </table>
 
 <h3 id="worker-values">A worker's values</h3>
-<p data-c="worker-values-who">The watchdog is their one writer (<code>scripts/router-worker.sh</code>, its facts step, every 5 minutes). Each tick it sets a worker's line when it changed, and its report when the end of its transcript holds a new one. A tail with no message to the router leaves the last report as it is. A gone worker loses both keys in that tick. A value over 512 bytes is cut, never refused: the task first, then the branch, the waiting text and the state. A report is cut in its text, then in its recipient. The task, the report text and the recipient have every character an item's string may not hold turned into a space (E-APPWORK.W1).</p>
+<p data-c="worker-values-who">The watchdog is their one writer (<code>scripts/router-worker.sh</code>, its facts step, every 5 minutes). Each tick it sets a worker's line when it changed, and its report when the end of its transcript holds a new one. A tail with no message to the router leaves the last report as it is, while the session that sent it still holds the name. A new session under the name has its report deleted until it sends one. A gone worker loses both keys in that tick. A value over 512 bytes is cut, never refused: the task first, then the branch, the waiting text and the state. A report is cut in its text, then in its recipient. The task, the report text and the recipient have every character an item's string may not hold turned into a space (E-APPWORK.W1).</p>
 <table data-c="worker-values">
   <thead><tr><th>Key</th><th>Field</th><th>Holds</th><th>Limits</th></tr></thead>
   <tbody>

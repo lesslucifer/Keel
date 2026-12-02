@@ -490,7 +490,8 @@ EOF
 # from it, so the two numbers never drift - the main thread's assistant records with a usage object, never
 # a sidechain's or a synthetic API-error record's; the context is input + cache write + cache read.
 usage_jq='def usage_rec: select(type == "object" and .type == "assistant" and (.isSidechain // false) == false
-    and (.isApiErrorMessage // false) == false and .message.model != "<synthetic>" and (.message.usage | type) == "object");
+    and (.isApiErrorMessage // false) == false and (.message | type) == "object" and .message.model != "<synthetic>"
+    and (.message.usage | type) == "object");
   def context_of: .message.usage as $u | (($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0) + ($u.cache_read_input_tokens // 0));'
 # E-APPWORK.W1: the newest run dir (spawn or resume, a real dir, by its second, then its pid) of worker $1
 # that recorded session $2 - a reused name's older run is another session's, never this one's; empty
@@ -552,12 +553,16 @@ facts() {
         jq -s -c '.[-6:]') || items='[]'
       # E-APPWORK.W1, for the app only: from the same tail, the context of the last main-thread usage record
       # (none: no context) and the last SendMessage the worker sent (its time, recipient, and its summary or
-      # else its message; none: the last report stays), raw here, cleaned and cut below
+      # else its message; none: the last report stays), raw here, cleaned and cut below. A record of another
+      # shape (a message that is no object, content that is no array, an input that is no object) is skipped,
+      # never the whole tail (review round 1)
       more=$(printf '%s\n' "$tail_t" | jq -n -R -c "$usage_jq"'
         [inputs | fromjson? | select(type == "object")] as $r
         | {context: ([$r[] | usage_rec | try context_of catch empty | select(type == "number" and . >= 0) | floor] | last),
-           report: ([$r[] | select(.type == "assistant" and (.isSidechain // false) == false) | . as $x
-             | .message.content[]? | select(type == "object" and .type == "tool_use" and .name == "SendMessage" and (.input.to | type) == "string")
+           report: ([$r[] | select(.type == "assistant" and (.isSidechain // false) == false
+               and (.message | type) == "object" and (.message.content | type) == "array") | . as $x
+             | .message.content[] | select(type == "object" and .type == "tool_use" and .name == "SendMessage"
+               and (.input | type) == "object" and (.input.to | type) == "string")
              | {at: $x.timestamp, to: .input.to,
                 text: (if (.input.summary | type) == "string" and .input.summary != "" then .input.summary
                        elif (.input.message | type) == "string" then .input.message else "" end)}
@@ -675,8 +680,10 @@ close_lines() {
 # The update log's lines for this tick (E-APPLIST.W2, K15), after the block is printed: compared with
 # the log's own state (a router restart empties it, so the next tick writes every worker), a set per
 # live worker whose value changed and, after it, a set of its worker/<name>/report when the tail gave a
-# report that changed (none in the tail: the last one stays; E-APPWORK.W1), a del per worker line and per
-# report whose worker is gone, then the router's heartbeat, at most one line per key. Only through router-app.sh, each value one argv word built by
+# report that changed (none in the tail: the last one stays while the session that sent it is the one the
+# store's line names, and a del when a new session took the name: a report is its session's, E-APPWORK.W1
+# review round 1), a del per worker line and per report whose worker is gone, then the router's heartbeat,
+# at most one line per key. Only through router-app.sh, each value one argv word built by
 # jq, its output discarded; nothing with no run (a run is the router's), a state it cannot read or a
 # session list facts could not read to its end.
 # A refused line (exit 2) is skipped; any other failure (a held lock, no script) ends the tick's
@@ -695,7 +702,9 @@ app_lines() {
     | (reduce (.[] | select(.name != null)) as $r ({}; if has($r.name) then . else .[$r.name] = {value: $r.value, report: $r.report} end)) as $live
     | ($live | to_entries[] | ("worker/" + .key) as $k
         | (select($old[$k] != .value.value) | ["set", $k, (.value.value | tojson)]),
-          (select(.value.report != null and $old[$k + "/report"] != .value.report) | ["set", $k + "/report", (.value.report | tojson)])),
+          (select(.value.report != null and $old[$k + "/report"] != .value.report) | ["set", $k + "/report", (.value.report | tojson)]),
+          (select(.value.report == null and $old[$k + "/report"] != null and ($old[$k].session? // null) != (.value.value.session? // null))
+            | ["del", $k + "/report", ""])),
       ($old | keys_unsorted[] | select(ltrimstr("worker/") | rtrimstr("/report") as $k | $live | has($k) | not) | ["del", ., ""]),
       ["set", "router", ({name: $rn, state: ($rs | if . == "" then "unknown" else . end
         | clean(20)), workers: $count} | tojson)]

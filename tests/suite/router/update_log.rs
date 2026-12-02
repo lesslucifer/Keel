@@ -823,3 +823,62 @@ fn a_refused_report_line_or_a_held_lock_never_drops_the_block() {
     std::fs::remove_dir_all(app.join(".lock")).unwrap();
     assert_eq!(ops(&tick(&l, h).1), ["set worker/w1/report", "set router"]);
 }
+
+/// Review round 1 blocker (E-APPWORK.W1): the report is the session's, not the name's. A name taken by a
+/// new session between two ticks drops the stopped session's report when the new tail holds none, and a
+/// new session's own report replaces it.
+#[test]
+fn a_name_reused_by_a_new_session_drops_the_old_report() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    one_worker(&l, h, &[sent("2026-12-02T08:05:00Z", 52000, "r1", Some("old session's report"), "m")]);
+    start_run(&l);
+    assert_eq!(ops(&tick(&l, h).1), ["set worker/w1", "set worker/w1/report", "set router"]);
+    // the same session with no new report keeps it (a_tick_without_a_send_in_the_tail_keeps_the_report)
+    l.set_sessions(&[
+        router_row(&l),
+        worker_row(&l, h, "w1", &sid(2), serde_json::json!({"status": "busy"}), Some(1), &[text_at("2026-12-02T09:00:00Z", 800)]),
+    ]);
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w1", "del worker/w1/report", "set router"], "{lines:?}");
+    assert_eq!(lines[0]["value"]["session"], sid(2));
+    assert!(!app_values(&l).contains_key("worker/w1/report"), "the old session's report outlived it");
+    assert_eq!(ops(&tick(&l, h).1), ["set router"], "the drop is once");
+    // a third session with a report of its own: set, and kept while that session lives
+    l.set_sessions(&[
+        router_row(&l),
+        worker_row(&l, h, "w1", &sid(3), serde_json::json!({"status": "busy"}), Some(1), &[sent("2026-12-02T10:00:00Z", 900, "r1", Some("new"), "m")]),
+    ]);
+    assert_eq!(ops(&tick(&l, h).1), ["set worker/w1", "set worker/w1/report", "set router"]);
+    l.set_sessions(&[
+        router_row(&l),
+        worker_row(&l, h, "w1", &sid(3), serde_json::json!({"status": "busy"}), Some(1), &[text_at("2026-12-02T10:05:00Z", 950)]),
+    ]);
+    assert_eq!(ops(&tick(&l, h).1), ["set worker/w1", "set router"]);
+    assert_eq!(app_values(&l)["worker/w1/report"]["text"], "new");
+}
+
+/// Review round 1 important (E-APPWORK.W1): one malformed assistant record in the tail - a message that
+/// is a string, content that is a string, a SendMessage input that is not an object - costs only that
+/// record: the context and the report still come from the rest of the tail.
+#[test]
+fn a_tail_with_a_malformed_record_still_gives_context_and_report() {
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let bad = [
+        serde_json::json!({"type": "assistant", "timestamp": "2026-12-02T08:06:00Z", "message": "a string"}),
+        serde_json::json!({"type": "assistant", "timestamp": "2026-12-02T08:07:00Z", "message": {"content": "a string"}}),
+        serde_json::json!({"type": "assistant", "timestamp": "2026-12-02T08:08:00Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": "x"}]}}),
+        serde_json::json!({"type": "assistant", "timestamp": "2026-12-02T08:09:00Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": 5}}]}}),
+    ];
+    for (i, b) in bad.iter().enumerate() {
+        let l = watchdog_launcher();
+        one_worker(&l, h, &[text_at("2026-12-02T08:00:00Z", 5000), sent("2026-12-02T08:05:00Z", 7000, "r1", Some("the report"), "m"), b.to_string()]);
+        start_run(&l);
+        let (_, lines) = tick(&l, h);
+        assert_eq!(ops(&lines), ["set worker/w1", "set worker/w1/report", "set router"], "record {i}: {lines:?}");
+        assert_eq!(lines[0]["value"]["context"], 7000, "record {i}");
+        assert_eq!(lines[1]["value"]["text"], "the report", "record {i}");
+    }
+}
