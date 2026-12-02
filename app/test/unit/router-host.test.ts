@@ -740,6 +740,19 @@ test('W2: the kept messages: the next id, the last 50, a broken or repeated line
   const answered = await s2.answer(new Map([[x1.id, '2026-12-01T14:00:00+07:00'], [x2.id, '2026-12-01T14:05:00+07:00'], ['m7', '2026-12-01T14:05:00+07:00']]));
   assert.deepEqual(answered.map((x) => [x.id, x.answered]), [['m1', '2026-12-01T14:00:00+07:00'], ['m2', null]], 'm2\'s reply is older than m2: another message\'s');
   assert.equal((await s2.answer(new Map([['m1', '2026-12-01T14:09:00+07:00']])))[0]?.answered, '2026-12-01T14:00:00+07:00', 'answered once, at its first time');
+  // Epic review round 1 (nit): answer takes a lookup asked per kept message inside its one read, under the same rules.
+  const s3 = new MessageStore(path.join(dir, 'router', 'lookup'));
+  const [y1, y2] = [await s3.add('one', '2026-12-01T07:00:00Z'), await s3.add('two', '2026-12-01T07:10:00Z')];
+  const asked: string[] = [];
+  const byLookup = await s3.answer((id) => {
+    asked.push(id);
+    return id === y1.id ? '2026-12-01T14:01:00+07:00' : id === y2.id ? '2026-12-01T14:05:00+07:00' : null;
+  });
+  assert.deepEqual(byLookup.map((x) => [x.id, x.answered]), [['m1', '2026-12-01T14:01:00+07:00'], ['m2', null]]);
+  assert.deepEqual(asked, ['m1', 'm2']);
+  asked.length = 0;
+  await s3.answer((id) => (asked.push(id), null));
+  assert.deepEqual(asked, ['m2'], 'an answered message is never asked again');
   // The next id is above the highest reply the store holds: a lost file never restarts ids under it.
   assert.equal(nextMessageId([], 12), 'm13');
   assert.equal(nextMessageId([m(20)], 12), 'm21');

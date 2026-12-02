@@ -147,12 +147,20 @@ export const MESSAGE_NOT_SENT_NO_ROUTER = 'Not sent: the router is not running. 
  * outside the app, the line to type (drawn below these words, with Copy); a message the app never heard back on
  * (it quit mid-send) says so.
  */
+/** A message still waiting on the owner to deliver it: the app never sent it and no reply answered it (B1). */
+export function messageUnsent(m: OwnerMessage): boolean {
+  return m.sent === null && m.answered === null;
+}
+
 export function messageText(m: OwnerMessage, noRouter: string): string {
   // E-APPTALK.W3: one written into the inbox of a router outside the app: Read once its watch took it, or refused.
   if (m.sent !== null && typeof m.refused === 'string') return `Sent at ${clockOf(m.sent)}. Not read: your router's inbox refused it (${m.refused.replace(/[.!?]$/, '')}). Send it again.`;
   const read = typeof m.read === 'string' ? ` Read at ${clockOf(m.read)}.` : '';
   if (m.sent !== null && typeof m.inbox === 'string' && read === '' && m.answered === null) return `Sent at ${clockOf(m.sent)} to your router's inbox.`;
   if (m.sent !== null) return m.answered === null ? `${stop(`Sent at ${clockOf(m.sent)}`)}${read}` : `Sent at ${clockOf(m.sent)}.${read} Answered at ${clockOf(m.answered)}.`;
+  // Epic review round 1, B1: the store answers a message the app never sent (MessageStore.answer marks every kept
+  // message whose reply-<id> shows): the owner typed its line in the outside router's terminal. Its reply ends it.
+  if (m.answered !== null) return `Answered at ${clockOf(m.answered)}.`;
   if (m.why === null) return 'Not sent: Keel did not hear back from the router. Send it again.';
   if (m.line !== null) return `Not sent: ${m.why.replace(/[.!?]$/, '')}. Type this line in its terminal:`;
   if (m.why === noRouter) return MESSAGE_NOT_SENT_NO_ROUTER;

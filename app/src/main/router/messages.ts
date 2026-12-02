@@ -165,13 +165,15 @@ export class MessageStore {
    * Mark answered each message whose reply the store holds now ({id: at}), only a reply put at or after the message
    * (replyAnswers: an older reply-<id> answered another message of that id); the list as it then stands.
    */
-  answer(replies: ReadonlyMap<string, string>): Promise<OwnerMessage[]> {
+  answer(replies: ReadonlyMap<string, string> | ((id: string) => string | null)): Promise<OwnerMessage[]> {
+    // Epic review round 1 (nit): a function is asked per kept message inside the one read, so a caller lists nothing first.
+    const replyOf = typeof replies === 'function' ? replies : (id: string) => replies.get(id) ?? null;
     return inQueue(this.#file, () => {
       const list = this.list();
       let changed = false;
       const next = list.map((m) => {
-        const at = replies.get(m.id);
-        if (m.answered !== null || at === undefined || !replyAnswers(m.at, at)) return m;
+        const at = m.answered === null ? replyOf(m.id) : null;
+        if (m.answered !== null || at === null || !replyAnswers(m.at, at)) return m;
         changed = true;
         return { ...m, answered: at };
       });

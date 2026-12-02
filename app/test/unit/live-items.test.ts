@@ -390,6 +390,18 @@ test('W3, messageText: through the inbox of a router outside the app - sent ther
   assert.equal(messageText({ id: 'm1', at: sent, text: 'hi', sent, why: null, line: null, answered: null }, NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}.`);
 });
 
+test('epic review round 1, B1: a message never sent by the app but answered (the owner typed its line) reads Answered, and asks for no Copy', async () => {
+  const { messageText, messageUnsent, clockOf } = await import('../../src/shared/router.ts');
+  const { NO_ROUTER_MESSAGE } = await import('../../src/shared/live.ts');
+  const answered = '2026-12-01T07:05:00Z';
+  const m = (more: Record<string, unknown> = {}) => ({ id: 'm1', at: '2026-12-01T07:00:00Z', text: 'hi', sent: null, why: 'your router runs outside the app (pid 4242).', line: 'Owner (app): message m1: hi', answered: null, ...more });
+  assert.equal(messageText(m({ answered }), NO_ROUTER_MESSAGE), `Answered at ${clockOf(answered)}.`);
+  assert.equal(messageText(m({ why: NO_ROUTER_MESSAGE, line: null, answered }), NO_ROUTER_MESSAGE), `Answered at ${clockOf(answered)}.`);
+  assert.equal(messageUnsent(m({ answered })), false);
+  assert.equal(messageUnsent(m()), true);
+  assert.equal(messageUnsent(m({ sent: '2026-12-01T07:00:01Z' })), false);
+});
+
 test('W2 review round 1: replyAnswers, a reply at or after its message to the second; highestReply, the floor for the next id', async () => {
   const { highestReply, replyAnswers, replyItemId } = await import('../../src/shared/live.ts');
   assert.equal(replyAnswers('2026-12-01T07:00:00.500Z', '2026-12-01T14:00:00+07:00'), true, 'the same second');

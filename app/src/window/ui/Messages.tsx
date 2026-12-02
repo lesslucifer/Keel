@@ -8,7 +8,7 @@ import { useState } from 'react';
 import type { LiveRow as Row, OwnerMessage, Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
 import { ANSWER_CAP, answerTextOk, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
-import { clockOf, messageText } from '../../shared/router.ts';
+import { clockOf, messageText, messageUnsent } from '../../shared/router.ts';
 import type { ActionView, MessagesView } from '../hooks.ts';
 import { Button } from './Button.tsx';
 import { LiveRow } from './LiveRow.tsx';
@@ -59,7 +59,7 @@ export function Messages({ project, messages, replies, action, catchingUp, runs,
       )}
       {shown.map((m) => {
         const reply = replies.get(m.id) ?? [];
-        const notSent = m.sent === null;
+        const notSent = messageUnsent(m);
         const refused = typeof m.refused === 'string';
         return (
           <div key={m.id} role="group" aria-label={`Message ${m.id}`} className="flex flex-col gap-half border-t border-line pt-half">

@@ -422,6 +422,19 @@ test('W2: Not sent with what to do; for a router outside the app, the line and C
   await waitFor(() => expect(stub.asks.filter((a) => a.name === 'live.copy-message')).toEqual([{ name: 'live.copy-message', args: { project: 'p0a1b2c3d', message: 'm2' } }]));
 });
 
+test('epic review round 1, B1: a message the owner typed in the outside router\'s terminal reads Answered once its reply shows, with no line and no Copy', async () => {
+  const line = 'Owner (app): message m2: go on with W2';
+  talk({ 'router.messages': () => ok([msg(2, { text: 'go on with W2', sent: null, why: 'your router runs outside the app (pid 4242)', line, answered: '2026-12-01T07:05:00Z' })]) });
+  await ready();
+  const form = box();
+  const m2 = await within(form).findByRole('group', { name: 'Message m2' });
+  expect(within(m2).getByText(/^Answered at \d\d:\d\d( [AP]M)?\.$/)).toBeInTheDocument();
+  expect(m2).not.toHaveTextContent('Not sent');
+  expect(within(m2).queryByText(line)).toBeNull();
+  expect(within(m2).queryByRole('button', { name: 'Copy' })).toBeNull();
+  expect(within(m2).getByRole('group', { name: 'Reply to m2' })).toBeInTheDocument();
+});
+
 test('W3: a message sent to the inbox of a router outside the app reads Sent there, then Read, or Not read with why', async () => {
   const inbox = '1764666000000-m-0123abcd.line';
   talk({

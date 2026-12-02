@@ -263,20 +263,15 @@ export class RouterApp {
   async messages(checkout: string): Promise<OwnerMessage[]> {
     const { real, folder } = await this.#where(checkout);
     const store = new MessageStore(folder);
-    const replies = new Map<string, string>();
     let fold = null;
     try {
       fold = await readStore(real);
     } catch {
       fold = null;
     }
-    if (fold !== null) {
-      for (const m of store.list()) {
-        const at = replyEntryAt(fold.items, m.id);
-        if (at !== null) replies.set(m.id, at);
-      }
-    }
-    const list = await store.answer(replies);
+    const items = fold?.items ?? null;
+    // One read of messages.jsonl (epic review round 1, nit): the reply of each kept message is looked up inside it.
+    const list = await store.answer((id) => (items === null ? null : replyEntryAt(items, id)));
     // E-APPTALK.W3: a message written into a router's inbox reads Read once its watch took it, or Not read with why.
     const marked: OwnerMessage[] = [];
     for (const m of list) {

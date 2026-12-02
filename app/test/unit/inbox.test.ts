@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
-import { ARMED_GRACE_MS, INBOX_KEPT, INBOX_NAME, inboxArmed, inboxMark, inboxName, inboxOf, trimInbox, writeInbox } from '../../src/main/router/inbox.ts';
+import { ARMED_GRACE_MS, INBOX_KEPT, INBOX_MAX_AGE_MS, INBOX_NAME, inboxArmed, inboxMark, inboxName, inboxOf, trimInbox, writeInbox } from '../../src/main/router/inbox.ts';
 import { tempDir } from '../support/fs.ts';
 
 /** A router folder as the app makes it: <app>/router/<key>, both 0700. */
@@ -158,4 +158,13 @@ test('inboxArmed: a live pid with its start time, or a wait that ended under 10 
   renameSync(mark, `${mark}.old`);
   symlinkSync(real, mark);
   assert.equal(await inboxArmed(f, startOf, now), false, 'a symlink');
+});
+
+test('epic review round 1, I1: the app\'s age limit (INBOX_MAX_AGE_MS) is the one scripts/router-app.sh inbox wait refuses past, and its words name the same minutes', () => {
+  const script = readFileSync(path.join(import.meta.dirname, '..', '..', '..', 'scripts', 'router-app.sh'), 'utf8');
+  const limits = [...script.matchAll(/if \[ "\$age" -gt (\d+) \]; then inbox_refuse "\$f" "\$name" "it was written more than (\d+) minutes ago/g)];
+  assert.equal(limits.length, 1, 'inbox_take holds exactly one age refusal');
+  const [, secs, minutes] = limits[0] as RegExpExecArray;
+  assert.equal(Number(secs) * 1000, INBOX_MAX_AGE_MS, 'the script\'s seconds and the app\'s INBOX_MAX_AGE_MS differ');
+  assert.equal(Number(minutes) * 60_000, INBOX_MAX_AGE_MS, 'the refusal\'s words and the app\'s INBOX_MAX_AGE_MS differ');
 });

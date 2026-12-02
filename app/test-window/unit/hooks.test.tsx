@@ -216,6 +216,33 @@ test('useMessages asks router.messages once per project, again on state.changed 
   await waitFor(() => expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(3));
 });
 
+test('epic review round 1, I2: while a message waits in an outside router\'s inbox, each tick asks router.inbox for its file only, and router.messages again only once the mark is final', async () => {
+  const file = '1764666000000-m-0123abcd.line';
+  let marks = 0;
+  let final = false;
+  const stub = makeStub({
+    'router.messages': () => ok([kept(1, { inbox: file, read: null, refused: null })]),
+    'router.inbox': () => {
+      marks += 1;
+      return ok(final ? { file, state: 'read', at: '2026-12-01T07:00:30Z', why: null } : { file, state: 'waiting', at: null, why: null });
+    },
+  });
+  const { result } = renderHook(() => useMessages('p0a1b2c3d', '', 10), within(stub));
+  await waitFor(() => expect(result.current.list).toHaveLength(1));
+  await waitFor(() => expect(marks).toBeGreaterThanOrEqual(3));
+  // Three waiting ticks: no full read beside the first.
+  expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(1);
+  expect(stub.asks.filter((a) => a.name === 'router.inbox')[0]).toEqual({ name: 'router.inbox', args: { project: 'p0a1b2c3d', file } });
+  stub.answer('router.messages', () => ok([kept(1, { inbox: file, read: '2026-12-01T07:00:30Z', refused: null })]));
+  final = true;
+  await waitFor(() => expect(result.current.list[0]?.read).toBe('2026-12-01T07:00:30Z'));
+  expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(2);
+  // Read is final: the asking stops.
+  const asked = marks;
+  await new Promise((r) => setTimeout(r, 60));
+  expect(marks).toBe(asked);
+});
+
 test('useMessages.send: Sending while it goes, then the kept message added; a refusal that kept nothing is an error and adds none; one send at a time', async () => {
   const gate = deferred<Answer>();
   const stub = makeStub({ 'router.messages': () => ok([]), 'live.message': () => gate.promise });

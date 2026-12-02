@@ -502,14 +502,43 @@ export function useMessages(project: string | null, replies: string, inboxEveryM
     if (replies !== '') void read();
   }, [replies, read]);
 
-  // E-APPTALK.W3: while a message sits in the inbox of a router outside the app, asked again every inboxEveryMs until
-  // that router's watch reads or refuses it.
-  const waiting = list.some((m) => typeof m.inbox === 'string' && (m.read ?? null) === null && (m.refused ?? null) === null);
+  // E-APPTALK.W3: while a message sits in the inbox of a router outside the app, its file is asked about every
+  // inboxEveryMs until that router's watch reads or refuses it. Epic review round 1, I2: a tick asks router.inbox
+  // (one look at the file) and reads the whole list again only once a mark is final, never the store each tick.
+  const waiting = list
+    .filter((m) => typeof m.inbox === 'string' && (m.read ?? null) === null && (m.refused ?? null) === null)
+    .map((m) => m.inbox as string)
+    .join(' ');
   useEffect(() => {
-    if (!waiting) return undefined;
-    const timer = setInterval(() => void read(), inboxEveryMs);
-    return () => clearInterval(timer);
-  }, [waiting, read, inboxEveryMs]);
+    if (waiting === '' || project === null) return undefined;
+    let live = true;
+    let asking = false;
+    const tick = async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        for (const file of waiting.split(' ')) {
+          let a: Answer<InboxMark>;
+          try {
+            a = await ask(bridge, 'router.inbox', { project, file });
+          } catch {
+            continue;
+          }
+          if (live && a.ok && a.value.state !== 'waiting') {
+            await read();
+            return;
+          }
+        }
+      } finally {
+        asking = false;
+      }
+    };
+    const timer = setInterval(() => void tick(), inboxEveryMs);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [bridge, project, waiting, read, inboxEveryMs]);
 
   const send = useCallback(
     async (text: string): Promise<boolean> => {
