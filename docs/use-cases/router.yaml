@@ -417,13 +417,17 @@ areas:
           written by others, or a folder is not 0700. While it waits, .listening names its pid and start time, so the
           app writes there; each file the app wrote is opened once and checked (a regular 0600 file of one link and
           the owner's, at most 8 KiB, its name the app's and under 30 minutes old, one line in the item text rule, an
-          answer to an answer action the store holds by its choices or typed rule, or a message m<n> of 1-1,000
-          visible characters), moved to read/ and its line printed; any other is moved to refused/ with its why, and
+          answer to an answer action the store's entry holds by its choices or typed rule (the action as the entry
+          holds it; the whole item read is the app's, before it writes), or a message m<n> of 1-1,000 visible
+          characters), moved to read/ and its line printed; any other is moved to refused/ with its why, and
           only "REFUSED <name>: <why>" is printed. A printed "Owner (app): " line is his word, read by App mode's rules
           (an answer answers that action; a message starts work only, answered with reply-<id>); nothing else is: not
           a file it reads in that folder, not a REFUSED line, not a peer. On a REFUSED line it acts on nothing and puts
           one needs-review item inbox-refused. It never writes the inbox: the guard gives Write no path there and Bash
-          no redirect. Tests: tests/suite/router_app_inbox.rs (the real script: the lines, read/, .listening, two
+          no redirect. For 10 minutes after a wait ends the app still counts the watch on and writes there; whichever
+          router next runs inbox wait in that checkout takes those lines, the same router re-armed or one started in
+          that time, as his word to the project's router; a line no wait takes within 30 minutes reads Not read in
+          the app and is refused when a wait meets it. Tests: tests/suite/router_app_inbox.rs (the real script: the lines, read/, .listening, two
           waits, each refusal), tests/suite/router/guard.rs (only inbox wait; no write there), file_guard.rs (a
           worker's file tools refused there), rule_text.rs (the keel-router section and its copies);
           app/test/integration/inbox-run.serial.ts (the app's writer against the real watch, and the drift corpus).
