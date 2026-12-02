@@ -44,6 +44,7 @@
   <li>Both new decisions sit on the worker profiles page: the router page is full.</li>
   <li>The hook also speaks when a session names no agent: here, such a session is a router.</li>
   <li>The full suite was proved in a throwaway copy with your patch applied, since my worktree cannot hold those files.</li>
+  <li>An independent read of the rules found four important points and six small ones; all are fixed. The main one: a worker could have changed a hook script that runs outside its sandbox. Hooks now run the main checkout's copy. Also, the finder is stopped before the review starts, and the review refuses changed files.</li>
 </ul>
 
 <h2 id="left">What is left, and who takes it</h2>
