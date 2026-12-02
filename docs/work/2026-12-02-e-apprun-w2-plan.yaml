@@ -2,21 +2,23 @@ artifact: wu-plan
 status: ready
 id: E-APPRUN.W2
 epic: E-APPRUN
-title: The run rule, router side - listed commands, the end line, no Done or Failed
-date: "2026-12-02"
+title: "The run rule: researched, confirmed by the owner, then written - router side"
+date: "2026-12-03"
 page: 2026-12-02-e-apprun-w2-plan.html
 requirement: >-
-  The router's store admits two predefined action kinds - keel (check, preflight or verify-dod on a listed branch
-  at its 40-hex tip) and run (an id in .keel/runs.json as committed on main, on a listed branch at its tip);
-  router-app.sh inbox wait prints the app's end line as the app's fact, never the owner's word; and keel-router,
-  the app contract, the local-app page, the use cases and DEC-96 state one rule: listed commands one press, a free
-  line one inline Run, every end posted by the app, no Done/Failed answer.
-maps-to: "E-APPRUN, the owner's ask (b) of 2026-12-02; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
+  A worker's research gives the owner a checklist of rule ideas (each with its presses, what it opens and a
+  recommendation); after his confirmations, and only for the rows he confirmed, the router's store admits the
+  confirmed predefined kinds (first ideas: keel and run), main's committed list holds the confirmed commands,
+  router-app.sh inbox wait prints the app's end line as the app's fact, and keel-router, the app contract, the
+  local-app page, the use cases and DEC-96 state the confirmed rule.
+maps-to: "E-APPRUN, the owner's ask (b) of 2026-12-02 and his W2 comment of 2026-12-03; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
 expected: >-
-  scripts/router-app.sh item put takes an item whose action is {kind: keel, verb: check, branch, tip} or {kind: run,
-  run: app-e2e, branch, tip} with real values and refuses a bad verb, an id not in main's list, a branch git does
-  not list and a tip that is not 40 hex, each with why; inbox wait prints an end file's lines and refuses a
-  malformed one; the guard is unchanged and its tests pass; keel-router App mode no longer asks for a -end answer.
+  The checklist page is committed and carries the owner's answer on every row before any rule file changes; the
+  result maps each row to what was written, changed or dropped. With the first ideas confirmed: item put takes
+  {kind: keel, verb: check, branch, tip} and {kind: run, run: app-e2e, branch, tip} with real values and refuses a
+  bad verb, an id not in main's list, a branch git does not list and a tip that is not 40 hex, each with why;
+  inbox wait prints an end file's lines and refuses a malformed one; the guard is unchanged and its tests pass;
+  keel-router App mode no longer asks for a -end answer.
 test-plan:
   unit: >-
     none: the WU's code is the jq in scripts/router-app.sh, which has no unit seam in this repository; its checks are
@@ -31,9 +33,19 @@ test-plan:
     and passing; rule_text ties the kinds list in router-app.sh to the contract's kinds table, as it ties the
     others. A test reads .keel/runs.json and checks each entry's form.
   e2e: "The epic's apprun.e2e.spec.ts: the router's put of a run action is what the owner presses."
+  checklist: "none: a research doc; its check is the owner's answer on every row, recorded in the result."
 details:
+  research:
+    the-owner: "His comment of 2026-12-03: 'I need worker to research and give a checklist of ideas for the rules, I will review and confirm before applying.'"
+    step-1: "A planner worker (no code, no rule file) researches and writes docs/work/2026-12-03-e-apprun-w2-rules.html with its data beside it (status ready, verify-doc green), an htmldoc page with a minted id and a snapshot; committed on the W2 branch."
+    sources: ["the commands the owner was asked to run in past epics: commands.md recipes, the result reports and their e2e runs, the rulings log the router names in its brief, items' normal and needs-review lines kept in the router's store history", "how other tools decide what runs without a review: Claude Code's allow, ask and deny lists and its sandbox; VS Code tasks and workspace trust; GitHub Actions workflow_dispatch and environment approvals; just or make recipes as a committed list; CI re-runs by a fixed id", "this repository's trust rules: router-guard.jq, the floor (docs/app-contract.html), DEC-86, DEC-87, DEC-88 (worker exceptions), DEC-90 (inbox)"]
+    row: "one idea per row: the idea in one sentence; the commands it covers, from the history; presses for the owner, today and after; what it opens and to whom (the router, a worker, a branch's code); its recommendation; the owner's answer (confirm, change, drop), left empty for him"
+    seed-rows: ["what stays the owner's (decisions, reading, sign-off, rule commit, the merges and pushes left to him, a router-written line)", "keel check, preflight, verify-dod on a branch at its tip: one press, no confirm", "a committed list on main of project commands (.keel/runs.json): one press; which entries (app-e2e, app-install)", "a free line: one inline Run; the floor raises, Cancel focused", "no router-written scripts; a long or repeated command becomes a list entry", "the list read from main only; entries without arguments", "the output file's place and bounds (.router/out/, 5 MB, 100 runs)", "the end line: fields, the 10-line tail as data, the two roads, the queue", "the end when the app quits (stopped) or crashes (lost, at its next start)", "no Done or Failed answer, for any kind", "every run posts its end, sign-off, rule commit, merge and push included"]
+    step-2: "The router relays the page; the owner comments on each row. The router sends the confirmed rows to the building worker; a row without an answer is not built (the router asks again)."
+    step-3: "The build writes only the confirmed rows; the result's deviations list each changed or dropped row and its effect on W3."
+    timing: "Step 1 needs no code and may start before E-APPHIST.W1 reaches main; steps 3 on start after it lands and the router runs sync epic/E-APPRUN."
   starts-after: "E-APPHIST.W1 on main and the router's sync epic/E-APPRUN: router-app.sh (store.db, item/v2), router_items.rs and router_app_inbox.rs are rewritten there."
-  kinds:
+  kinds:   # first ideas (seed rows), pending the owner's checklist answers
     keel: "{kind: keel, verb: check|preflight|verify-dod, branch: main, an epic or a work unit branch git lists, tip: 40 hex}. The app (W3) builds keel check; keel preflight <wu|epic> <tip> --target <its target>; keel verify-dod <wu|epic> <tip> --target <its target>."
     run: "{kind: run, run: [a-z0-9][a-z0-9-]{0,31}, present in git show <main>:.keel/runs.json, branch, tip}. The store checks the id against main's committed list at the put; the app checks it again at the press."
   the-list:
@@ -44,7 +56,9 @@ details:
       - "app-install: label 'Install the app's packages', argv [pnpm, install, --frozen-lockfile], dir app, worktrees app (the install a worker relays to the owner)"
   inbox:
     file: "<13 digits>-r-<8 hex>.line, written by the app (W3) as it writes -a- and -m- files today"
-    first-line: "App: run <item> <action> ended: done|failed|stopped|not-started exit <0-255|none> after <seconds>s; output <absolute path under the main checkout's .router/out/>"
+    first-line: "App: run <item> <action> ended: done|failed|stopped|not-started|lost exit <0-255|none> after <seconds>s; output <absolute path under the main checkout's .router/out/>"
+    every-kind: "One end line for every run the app makes, no exception: keel, run, a free line's Run, sign-off, waiver, rule commit, merge, push. The owner's word of 2026-12-03: 'the app should know when and how the command end then inbox to the router, don't even need the user to press done or failed to notify.'"
+    app-gone: "stopped when the app quit during the run (it stops the run and posts before it exits); lost when the app stopped without a quit (a crash): posted at its next start for each run record with no end. The router treats lost as failed with no exit code: it reads the file kept so far and puts what comes next."
     more-lines: "0-10 lines, each '| ' and at most 200 characters; no control character"
     word: "Printed as the app's fact. Never the owner's word: it does not start Owner (app):, and a tail line starts '| '."
   keel-router:
@@ -57,6 +71,7 @@ details:
     plain: ["docs/use-cases/router.yaml UC-ROUTE-11, -12", "docs/use-cases/app.yaml UC-APP-6, -8", "docs/decisions/app.html DEC-96"]
     rule-commit: "All rule-bearing files in one staged set for the owner's keel mr commit, then a fresh worker re-gates the tip."
   open-points:
-    - "JSON or TOML for the list? JSON: jq and the app read it with no new package; the exceptions list stays TOML."
-    - "May an entry take an argument, such as one e2e spec? Not now: each entry is a fixed command; a second shape is a second entry."
-    - "Is the list per worktree kind? Yes, any or app, as the exceptions list does: an app command needs an app/ folder."
+    - "Can the research start before E-APPHIST lands? Yes: it reads history and changes nothing; only the writing waits."
+    - "Where does the owner confirm? By htmldoc comments on the checklist page, one per row."
+    - "Does W3 wait for his answers? Yes: it builds the confirmed rule, not the first ideas."
+    - "JSON or TOML for the list (a seed row's detail)? JSON: jq and the app read it with no new package."

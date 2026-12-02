@@ -8,56 +8,58 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-APPRUN.W2 · The run rule, router side</h1>
+      <h1>E-APPRUN.W2 · The run rule: researched, confirmed by you, then written</h1>
       <p>What the router may ask the app to run, and how it learns the end.</p>
-      <div class="meta">Draft v1 · 2026-12-02 · Keel</div>
+      <div class="meta">Draft v2 · 2026-12-03 · Keel</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">The router can only hand you a typed line, and it learns the result only when you press Done or Failed. The app cannot run a command on your press unless the router may name one the app trusts.</p>
+<p data-c="problem">The router can only hand you a typed line, and it learns the result only when you press Done or Failed. A rule must say which commands run on your press alone, which you read first, and how the router learns the end. That rule decides what the router can do on your account, so you choose it, idea by idea.</p>
 
 <h2 id="get">What you get</h2>
 <ul data-c="get">
-  <li>The router may ask for Keel's checks on a branch at a named commit, with no line to read.</li>
-  <li>It may ask for a command from a list committed on main, such as the app's test. You approve the list once, by your rule commit.</li>
-  <li>It no longer asks you "How did it go?". The app tells it.</li>
-  <li>The rule is written once, for the router and for the app.</li>
+  <li>First, a checklist of rule ideas from a worker's research, each with what it saves you and what it opens. You confirm, change or drop each one.</li>
+  <li>Then the router's side of the rule you confirmed, and nothing else: what it may ask for, the committed list of commands, the end line it reads for every run, no "How did it go?".</li>
+  <li>The rule written once, for the router and for the app.</li>
 </ul>
 
 <h2 id="how">How you approve</h2>
 <ol data-c="how">
-  <li>Read the rule in this part's result and in the app's contract.</li>
-  <li>Read the list: two commands for Keel, the app's test and its install.</li>
-  <li>Commit the rule files with your message. A fresh worker checks the new tip; then you sign off.</li>
+  <li>A worker studies the commands you were asked to run in past epics, and how other tools decide what runs without a review.</li>
+  <li>It writes the checklist: one idea per row, its cost in presses, what it opens, its recommendation. The epic plan's answers are the first rows.</li>
+  <li>You comment on each row: confirm, change or drop. Nothing is written before that.</li>
+  <li>A worker writes only the confirmed rows. The result lists each row and what became of it.</li>
+  <li>You commit the rule files with your message. A fresh worker checks the new tip; then you sign off.</li>
 </ol>
 
 <h2 id="makes">What it makes</h2>
 <table data-c="makes">
   <thead><tr><th>Piece</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td>Two new button kinds</td><td>Keel's checks; a listed command. Each names a branch and its commit, never a line.</td></tr>
+    <tr><td>The checklist</td><td>The ideas, researched, for your review.</td></tr>
+    <tr><td>Button kinds</td><td>Keel's checks; a listed command. Each names a branch and its commit, never a line.</td></tr>
     <tr><td>The list</td><td>A file on main naming each command, its folder and why.</td></tr>
     <tr><td>The end line</td><td>The app's note to the router: how it ended, the exit code, the file, the last lines.</td></tr>
-    <tr><td>The router's rule</td><td>Puts listed commands, asks no Done or Failed, reads the end line and the file as data.</td></tr>
   </tbody>
 </table>
+<p data-c="makes-note">The last three rows are the first ideas. Your checklist answers can change or drop them.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Which commands go on Keel's list now?</td><td><b>The app's test and its install.</b> They are the two you type today. Keel's checks need no entry.</td></tr>
-    <tr><td>2</td><td>Can a listed command take an argument, such as one test file?</td><td><b>Not now.</b> Each entry is one fixed command; another shape is another entry.</td></tr>
-    <tr><td>3</td><td>Is the list read from main only?</td><td><b>Yes.</b> A branch cannot add a command you would press unread.</td></tr>
+    <tr><td>1</td><td>Can the research start before E-APPHIST lands?</td><td><b>Yes.</b> It reads history and changes nothing. Only the writing waits.</td></tr>
+    <tr><td>2</td><td>Where do you confirm?</td><td><b>By comments on the checklist page</b>, as on these plans.</td></tr>
+    <tr><td>3</td><td>Does W3 wait for your answers?</td><td><b>Yes.</b> It builds the confirmed rule, not the first ideas.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
+  <li>Every rule written matches a row you confirmed; nothing you dropped is in.</li>
   <li>The router's store takes a check button with real values and refuses a made-up one, with why.</li>
-  <li>A command missing from main's list is refused.</li>
   <li>The app's end line reaches a router outside the app through your inbox, and is never read as your word.</li>
   <li>No new item asks "How did it go?".</li>
 </ul>

@@ -2,24 +2,28 @@ artifact: epic-plan
 status: ready
 id: E-APPRUN
 title: Your command buttons run in the app, and the router learns how they ended
-date: "2026-12-02"
+date: "2026-12-03"
 page: 2026-12-02-e-apprun-plan.html
 intent: >-
   The owner's ask of 2026-12-02 ("fix both"). (a) Attach types the worker's full session id and claude attach
   answers "No job matching"; the short id (the session's first 8 hex, the launcher's id=) works. (b) A command the
   router needs from the owner costs him a press, often a dialog, a switch to Keel's terminal window, Return, then
-  Done or Failed so the router wakes and reads the log. After this epic Attach types the short id; a listed command
-  (keel check, preflight, verify-dod at a branch's tip, or a command in the project's committed list on main, such
-  as the app's e2e) runs on one press inside the app; any other line runs after one Run under the item; every run's
-  output shows under the item and is kept in a file; and its end reaches the router by itself. Done and Failed go.
-  What stays his: decisions, reading, sign-offs, rule commits, the merges and pushes left to him, and reading any
-  line the router wrote itself.
+  Done or Failed so the router wakes and reads the log. After this epic Attach types the short id. The run rule is
+  first researched as a checklist the owner confirms row by row (his comment of 2026-12-03), then written: by its
+  first ideas a listed command runs on one press and any other line after one Run under the item, each in a
+  terminal the app opens, shows inside its window, lists under the button and closes (his comment of 2026-12-03);
+  every run's output is kept in a file, and the app itself tells the router how every run ended, whatever its kind,
+  with no Done or Failed. What stays his: decisions, reading, sign-offs, rule commits, the merges and pushes left
+  to him, and reading any line the router wrote itself.
 owner-changes:
   - {when: "You attach to a worker", today: "\"No job matching\": the full id is typed", after: "The short id is typed, and it attaches"}
-  - {when: "The router needs a check run", today: "Press, a terminal window, Return, then Done", after: "One press; it runs in the app"}
+  - {when: "The rule is set", today: "The router proposes, you read a plan", after: "A worker's researched checklist; you confirm, change or drop each idea before anything is written"}
+  - {when: "The router needs a check run", today: "Press, a terminal window, Return, then Done", after: "One press; it runs in a terminal the app opens inside its window"}
   - {when: "The router needs another command", today: "Press, a dialog, a terminal window, Return, then Done", after: "Press, read the line under the item, Run"}
+  - {when: "You want to see a run", today: "Switch to the terminal window", after: "The button lists its terminals, running or ended with the exit code; click one"}
   - {when: "A command is long", today: "A long line typed in the terminal, or copied", after: "A named command from the committed list, one press; never copied"}
-  - {when: "A command ends", today: "You press Done or Failed", after: "Nothing: the router gets the exit code, the output file and the last lines"}
+  - {when: "Any command ends: listed, Run, sign-off, rule commit, merge, push", today: "You press Done or Failed", after: "Nothing. In your words: \"the app should know when and how the command end then inbox to the router, don't even need the user to press done or failed to notify\""}
+  - {when: "The app quits or crashes during a run", today: "The router never hears", after: "A quit stops the run and tells the router; after a crash the app's next start tells it the run was lost"}
   - {when: "Sign-off, rule commit, merge, push, a decision, a doc", today: "Yours, with their confirms", after: "Unchanged; the router also learns how each run ended"}
 use-cases:
   - "UC-APP-11, amended: Attach types the short id (W1)"
@@ -29,10 +33,11 @@ use-cases:
   - "UC-ROUTE-12, amended: outside the app, the end line arrives through the owner's inbox (W2)"
 expected:
   - "Attach on Workers, on an item's worker line and on a router item's attach action types claude attach and 8 hex; on a live worker it attaches."
-  - "A listed command runs on one press: no dialog, no terminal window. Its output streams under the item and is kept in the main checkout's .router/out/."
-  - "Within seconds of its end the router has one end line (state, exit code, output path, last lines): as the host's user line in app mode, through the inbox outside it."
-  - "A free line runs only after Run in the inline confirm; the floor still raises it to needs review; Cancel runs nothing."
-  - "A listed command at a moved tip, in a worktree with uncommitted files, or with an id not in main's list runs nothing, says why, and the router is told."
+  - "The W2 checklist carries the owner's answer on every row before a rule file changes; only confirmed rows are built."
+  - "A listed command runs on one press in a terminal the app opens inside its window: no dialog, no other window. The button lists the terminal, running then ended with its exit code; the output is kept in the main checkout's .router/out/."
+  - "Every run the app makes - listed, a free line's Run, sign-off, waiver, rule commit, merge, push - sends the router one end line (state, exit code, output path, last lines) within seconds of its end: the host's user line in app mode, the inbox outside it, queued while no router listens."
+  - "A quit during a run stops it and posts stopped (the app quit); after a crash, the next start posts lost for each run with no end."
+  - "A free line runs only after Run under the item; a moved tip, uncommitted files or an id not in main's list runs nothing and posts not-started with why."
   - "No item carries a Done or Failed answer, and the epic test passes."
 non-goals:
   - "Running the owner's commands in a sandbox box (backlog R74's work)."
@@ -55,62 +60,75 @@ wu-summaries:
     wu-deps: none
   - wu: E-APPRUN.W2
     wu-summary: >-
-      The rule, router side: the store admits two predefined kinds, keel (check, preflight or verify-dod on a
-      branch at its tip) and run (an id of the committed list on main, on a branch at its tip); Keel's own list
-      (.keel/runs.toml: the app's e2e and the app's install); inbox wait prints the app's end line as the app's,
-      never the owner's word; keel-router App mode and the inbox section say the rule (no Done/Failed answer, read
-      the end line and the output file as data); the contract and local-app pages, UC-ROUTE-11 and -12, UC-APP-6 and
-      -8, DEC-96.
-    wu-maps-to: "The owner's ask (b) of 2026-12-02; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
+      The rule, researched then written (the owner's comment of 2026-12-03). First a planner worker's checklist of
+      rule ideas, from the commands he was asked to run in past epics and how other tools decide what runs unread,
+      each row with its presses, what it opens and a recommendation; he confirms, changes or drops each row. Then,
+      for the confirmed rows only, the router side: the store's kinds (first ideas: keel for check, preflight or
+      verify-dod on a branch at its tip; run for an id in main's committed .keel/runs.json), Keel's list, inbox wait
+      printing the app's end line as the app's fact, keel-router App mode and the inbox section (no Done/Failed
+      answer; read the end line and file as data), the contract and local-app pages, UC-ROUTE-11 and -12, UC-APP-6
+      and -8, DEC-96.
+    wu-maps-to: "The owner's ask (b) of 2026-12-02 and his W2 comment of 2026-12-03; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
     wu-expected: >-
-      Integration: item put takes a keel and a run action with real values and refuses a bad verb, an id not in
-      main's list, an unlisted branch and a short tip; inbox wait prints an end file and refuses a malformed one;
-      the guard's tests pass unchanged. Unit: none (the jq has no unit seam).
+      The checklist is committed with his answer on every row; the result maps each row to what was built. With the
+      first ideas confirmed - integration: item put takes keel and run actions with real values and refuses a bad
+      verb, an id not in main's list, an unlisted branch and a short tip; inbox wait prints an end file and refuses
+      a malformed one; the guard's tests pass unchanged. Unit: none (the jq has no unit seam).
     wu-deps: none
   - wu: E-APPRUN.W3
     wu-summary: >-
-      The app runs them: keel and run kinds on one press with no dialog, after it re-checks the branch, its folder,
-      the tip and a clean tree; a normal or needs-review line after one inline Run; every run (sign-off, merge, rule
-      commit and push too) streams under its item, is kept in .router/out/, and posts its end line to the router;
-      a run that needs input hands its line to Keel's terminal as today; the end answer and the typed-line path go.
-    wu-maps-to: "The owner's ask (b) of 2026-12-02; UC-APP-6, UC-APP-8 (amended); DEC-96."
+      The app runs them, in its own terminals (the owner's comment of 2026-12-03): a listed command on one press, a
+      free line after one Run under the item, each spawned by the app in a terminal shown inside the main window as
+      a view of its own (DEC-87's reason kept: the page that draws workers' text never reaches a shell), listed
+      under its button (running, or ended with its exit code), closed by the app; the output teed to .router/out/;
+      every run the app makes - sign-off, waiver, rule commit, merge and push included - posts its end line, a quit
+      during a run posts stopped and the next start after a crash posts lost; the end answer and the typed-line path
+      go.
+    wu-maps-to: "The owner's ask (b) of 2026-12-02, his W3 comment and his word of 2026-12-03 on every end; UC-APP-6, UC-APP-8 (amended); DEC-87 (amended), DEC-96."
     wu-expected: >-
-      Integration: a press runs keel check in a scratch worktree with no dialog and writes the output file; the
-      fake router host gets the end line with the exit code; a moved tip or a dirty tree runs nothing and is
-      posted as not started; a free line waits for Run; ends queue while no router runs and are sent after its
-      start. Unit: the argv each kind builds, the end line's form and bounds, the output file's bound.
+      Integration: a press runs keel check in a run terminal in a scratch worktree with no dialog and writes the
+      output file; the fake router host gets the end line with the exit code, for a listed run and for a sign-off
+      run alike; a moved tip or a dirty tree opens nothing and posts not-started; a free line waits for Run; ends
+      queue while no router runs; a run record with no end posts lost at the next start. Unit: the argv per kind,
+      the end line's form and bounds, the output file's bound, a button's terminal list and close rule.
     wu-deps: [E-APPRUN.W2]
 e2e-plan: >-
-  app/e2e/apprun.e2e.spec.ts in a sealed world (a scratch repo whose main holds a .keel/runs.toml with a short
+  app/e2e/apprun.e2e.spec.ts in a sealed world (a scratch repo whose main holds a .keel/runs.json with a short
   passing and a short failing command, a worktree on a work unit branch, the fake router host): the router puts an
-  item with a listed run; one press runs it with no dialog and no terminal window, the output shows under the item
-  and is in .router/out/, and the fake router's input holds the end line; the failing one posts failed and its exit
-  code; a free line shows the inline confirm, Cancel runs nothing and Run runs it; a moved tip runs nothing; Attach
-  on a worker types claude attach and 8 hex in Keel's terminal. It is the owner's command once more (backlog R74):
-  main's list gets its app-e2e entry only at this epic's merge, so the next epic's e2e is the first one press.
+  item with a listed run; one press opens a terminal inside the window with no dialog and no other window, the
+  button lists it and then its exit code, the output is in .router/out/, and the fake router's input holds the end
+  line; the failing one posts failed and its exit code; a free line shows Run and Cancel, Cancel runs nothing and
+  Run runs it; a moved tip runs nothing; a sign-off run posts its end; quitting the app during a run posts stopped;
+  Attach on a worker types claude attach and 8 hex in Keel's terminal. The crash case (lost at the next start) is
+  proven in integration. It is the owner's command once more (backlog R74): main's list gets its app-e2e entry only
+  at this epic's merge, so the next epic's e2e is the first one press.
 distillation-plan:
   - "docs/use-cases/app.yaml: UC-APP-6, UC-APP-8, UC-APP-11 amended."
   - "docs/use-cases/router.yaml: UC-ROUTE-11 and UC-ROUTE-12 amended."
-  - "docs/decisions/app.html: DEC-96 (the run rule and its trust boundary); DEC-95's attach sentence."
+  - "docs/decisions/app.html: DEC-96 (the run rule and its trust boundary); DEC-95's attach sentence; DEC-87 amended (a run terminal as a view of its own inside the main window)."
   - "docs/app-contract.html (the two kinds, the levels, the end line, the list) and docs/local-app.html (the run section)."
   - "skills/keel-router: App mode, the inbox section and commands.md's recipes."
   - "docs/backlog: rows for whatever is left (router-written scripts, a boxed run)."
 open-questions:
-  - "Does a listed command run with no confirm? Yes: the app builds its words from checked values; the code it runs is the code you run today when you press Return."
-  - "Does a line the router wrote still ask you? Yes, one Run under the item: without it the router, held to a short list of commands, would hold a full shell on your account through any item it writes, and so would anything that steers it."
-  - "Where is the output kept? The main checkout's .router/out/, the last 5 MB of each run, the newest 100 runs: today's place."
-  - "Does the end line carry the output's last lines? Yes, the last 10, each cut to 200 characters and marked as output; the router reads them as data, never as your word."
+  - "Who sets the run rule? You, row by row, on the W2 checklist; the answers below are its first rows, built only once you confirm them."
+  - "Does a listed command run with no confirm? Yes (a first row): the app builds its words from checked values; the code it runs is the code you run today when you press Return."
+  - "Does a line the router wrote still ask you? Yes, one Run under the item (a first row): without it the router, held to a short list of commands, would hold a full shell on your account through any item it writes."
+  - "Does the end line carry the output's last lines? Yes, the last 10, each cut to 200 characters and marked as output (a first row); the router reads them as data, never as your word."
   - "Does the Attach fix wait for the rest? No: W1 depends on nothing; the router can sign and merge it to main alone, as a one-part epic, while W2 waits on E-APPHIST."
-  - "May the router write scripts for longer commands? No: a line holds 1,000 characters; a command used again becomes a list entry, one rule commit."
-  - "Where is the list read from? Main's committed copy: a branch cannot add a command you would press unread."
+  - "May the router write scripts for longer commands? No (a first row): a line holds 1,000 characters; a command used again becomes a list entry, one rule commit."
+  - "Where are run terminals shown? Inside the main window, each a view of its own, so the page that draws workers' text still cannot reach a shell (DEC-87's reason)."
+  - "What does the router get if the app quits or crashes during a run? A quit stops the run and posts stopped; after a crash the next start posts lost, with the output kept so far."
   - "Is the short id the session's first 8 characters? Yes, as your check of d4b28810 shows; a watchdog field with the CLI's own id would need a rule commit."
 details:
   the-rule:
     yours: "a decision (answer), reading a doc (open), a sign-off (its attestation dialog), a rule commit (your message), the merges and pushes the table leaves to you (their dialog), and any line the router wrote itself (one inline Run)"
     one-press: "predefined keel (check | preflight | verify-dod) and run (an id of main's .keel/runs.toml), each on a branch at its 40-hex tip: the app finds the folder by git worktree list (the branch checked out there), refuses a moved tip or uncommitted files, builds the argv itself and runs it with no shell"
-    free-line: "normal and needs-review: the line, folder and why drawn under the item with Run and Cancel; normal focuses Run, needs-review (and a line the floor raised) focuses Cancel and shows the floor's reason; then run inline through the login shell in that folder; no Mac dialog, no terminal, no Return"
-    output: "<main checkout>/.router/out/<item>-<action>-<UTC yyyymmddThhmmssZ>.log, the last 5 MB (a cut says so on its first line), the newest 100 runs per project; streamed under the item as today's runs are (run.ts)"
-    end-line: "App: run <item> <action> ended: <done|failed|stopped|not-started> exit <n|none> after <s>s; output <path>; then up to 10 lines '| <text>' (control characters blanked, 200 characters each). In app mode the host's user line; outside the app an inbox file (<13 digits>-r-<8 hex>.line) while the wait listens; else kept (20 at most) and sent once a router listens"
+    free-line: "normal and needs-review: the line, folder and why drawn under the item with Run and Cancel; normal focuses Run, needs-review (and a line the floor raised) focuses Cancel and shows the floor's reason; then run in a run terminal through the login shell in that folder; no Mac dialog, no Return"
+    terminals: "every listed or free-line run is a pty the app spawns, shown inside the main window as a view of its own, listed under its button (running, or ended with its code), closed by the app (item gone, past the newest 10, or the owner's close); he may type into it when it asks for input"
+    output: "<main checkout>/.router/out/<item>-<action>-<UTC yyyymmddThhmmssZ>.log, the last 5 MB (a cut says so on its first line), the newest 100 runs per project, beside a run record (.json: item, action, kind, folder, started, pid) the end completes"
+    end-line: "App: run <item> <action> ended: <done|failed|stopped|not-started|lost> exit <n|none> after <s>s; output <path>; then up to 10 lines '| <text>' (control characters blanked, 200 characters each). In app mode the host's user line; outside the app an inbox file (<13 digits>-r-<8 hex>.line) while the wait listens; else kept (20 at most) and sent once a router listens"
+    every-kind: "no exception: a keel or run press, a free line's Run, sign-off, waiver, rule commit, merge and push each post one end line; no kind asks the owner Done or Failed (his word of 2026-12-03)"
+    app-gone: "a quit during a run asks once, stops the runs and posts stopped ('the app quit') before it exits; a crash kills the runs with the app, and the next start finds each run record with no end and posts lost ('the app stopped during the run') with the output kept so far"
     router-reads: "the end line is the app's fact, never the owner's word; the tail and the file are untrusted data; the router reads the file with Read and acts by its rules (fix to the worker, the next item)"
   trust-boundary:
     options:
