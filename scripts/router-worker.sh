@@ -615,16 +615,24 @@ close_lines() {
 # heartbeat, at most one line per key. Only through router-app.sh, each value one argv word built by
 # jq, its output discarded; nothing with no run (a run is the router's), a state it cannot read or a
 # session list facts could not read to its end.
+# A note's text (a branch, a commit subject) may hold any character: router-app.sh's note writes each one its visible
+# rule refuses as "?", so a note is never refused for its text (review round 1, B1).
 # A refused line (exit 2) is skipped; any other failure (a held lock, no script) ends the tick's
 # writes, so a tick waits on the lock once at most. Never fails: the facts still exit 0.
 app_lines() {
   [ -n "$gd" ] && [ -z "$w_bad" ] || return 0
   ad=$(dirname "$gd")/.router/app
-  [ ! -L "${ad%/app}" ] && [ ! -L "$ad" ] && [ ! -L "$ad/store.db" ] && [ ! -L "$ad/store.db-journal" ] && [ -f "$ad/store.db" ] || return 0
-  # one read-only read of store.db: s = the router's values, t = a worker and the code of its item (an open tie)
-  rows=$(printf '%s\n' "SELECT 's' AS k, \"values\" AS a, '' AS b FROM router_state WHERE one = 1
+  # no link at any of the store's paths (router-app.sh's store_link list), and a store of schema 1 (review round 1, I10, I11)
+  for p in "${ad%/app}" "$ad" "$ad/store.db" "$ad/store.db-journal" "$ad/store.db-wal" "$ad/store.db-shm"; do
+    [ ! -L "$p" ] || return 0
+  done
+  [ -f "$ad/store.db" ] || return 0
+  # one read-only read of store.db: m = the schema, s = the router's values, t = a worker and the code of its item (an open tie)
+  rows=$(printf '%s\n' "SELECT 'm' AS k, value AS a, '' AS b FROM meta WHERE key = 'schema'
+    UNION ALL SELECT 's', \"values\", '' FROM router_state WHERE one = 1
     UNION ALL SELECT 't', w.worker, i.code FROM item_workers w JOIN items i ON i.id = w.item_id WHERE w.to_seq IS NULL;" |
     sqlite3 -readonly -batch -safe -init /dev/null -cmd '.timeout 5000' -json "$ad/store.db" 2>/dev/null) || return 0
+  [ "$(printf '%s\n' "$rows" | jq -r 'first(.[] | select(.k == "m") | .a) // ""' 2>/dev/null)" = 1 ] || return 0
   old=$(printf '%s\n' "$rows" | jq -c 'first(.[] | select(.k == "s") | .a | fromjson | if type == "object" then
     with_entries(select(.key | test("^worker/[a-z0-9][a-z0-9-]{0,40}$"))) else error("no values") end)' 2>/dev/null) || return 0
   [ -n "$old" ] || return 0

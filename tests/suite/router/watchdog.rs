@@ -787,3 +787,53 @@ fn a_worker_whose_tie_ended_or_that_is_gone_gets_no_note_and_nothing_is_written_
     let open = common::sqlite_rows(&store_db(&l), "SELECT count(*) AS n FROM item_workers WHERE to_seq IS NULL");
     assert_eq!(open[0]["n"], 0);
 }
+
+/// Review round 1 of E-APPHIST.W1, B1: a worker on a branch whose name holds a format character (U+200B) still gets its
+/// note: router-app.sh's note keeps the text with each character the visible rule refuses written as "?", so a note
+/// built from a branch or a commit subject is never refused and lost.
+#[test]
+fn a_worker_on_a_branch_with_an_invisible_character_still_gets_its_note() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    git(&l.wt, &["checkout", "-q", "-b", "w\u{200b}z"]);
+    w1_and_w2(&l, h);
+    let o = app(&l, &["start", "r1"]);
+    assert!(o.status.success(), "{o:?}");
+    put_item(&l, "e-w1");
+    let o = app(&l, &["item", "worker", "e-w1", "w1"]);
+    assert!(o.status.success(), "{o:?}");
+    tick(&l, h);
+    let notes = worker_notes(&l);
+    assert_eq!(notes.len(), 1, "the note was lost: {notes:?}");
+    assert!(notes[0].2.starts_with("w1: waiting · w?z · "), "{notes:?}");
+}
+
+/// Review round 1 of E-APPHIST.W1, I10 and I11: the watchdog reads store.db only as the store it knows - a link at
+/// store.db-wal or store.db-shm, or a meta schema other than 1, and it runs router-app.sh for nothing.
+#[test]
+fn the_watchdog_runs_no_write_past_a_wal_or_shm_link_or_another_schema() {
+    for case in ["none", "wal", "shm", "schema"] {
+        let l = watchdog_launcher();
+        let home = TempDir::new().unwrap();
+        let h = home.path();
+        w1_and_w2(&l, h);
+        let o = app(&l, &["start", "r1"]);
+        assert!(o.status.success(), "{o:?}");
+        // a stub in the script's place records each call the watchdog makes
+        let calls = l.state.join("app-calls");
+        std::fs::write(l.main.join("scripts/router-app.sh"), format!("#!/bin/sh\necho \"$*\" >> '{}'\n", calls.display())).unwrap();
+        let db = store_db(&l);
+        match case {
+            "wal" | "shm" => std::os::unix::fs::symlink(l.state.join("elsewhere"), format!("{}-{case}", db.display())).unwrap(),
+            "schema" => common::sqlite_exec(&db, "UPDATE meta SET value = '2' WHERE key = 'schema'"),
+            _ => {}
+        }
+        tick(&l, h);
+        if case == "none" {
+            assert!(calls.exists(), "the control case ran no write");
+        } else {
+            assert!(!calls.exists(), "{case}: the watchdog wrote: {:?}", std::fs::read_to_string(&calls));
+        }
+    }
+}

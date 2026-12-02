@@ -98,7 +98,7 @@ watchdog's and the sender's, never the router's.
 
 | When | Command |
 |---|---|
-| Once per router session (its first start, or after a restart or reboot), before any stage; then every live WU's stage again (start empties the stages and the workers). Never after a compaction, even one that renamed you: the store survives it | `scripts/router-app.sh start <router-name>` |
+| Once per router session (its first start, or after a restart or reboot), before any stage; then every live WU's stage again (start empties the stages and the workers and ends every worker tie). Never after a compaction, even one that renamed you: the store survives it | `scripts/router-app.sh start <router-name>` |
 | The catch-up after `start`, and whenever you need the items as the app draws them: the items in the store, one JSON line each, read only | `scripts/router-app.sh show items` |
 | The turn the planning worker is dispatched | `scripts/router-app.sh stage <wu> plan-in-work` |
 | The turn the plan is verified at its tip and the read-and-approve ask is sent | `scripts/router-app.sh stage <wu> plan-to-read <tip>` |
@@ -701,8 +701,9 @@ scripts/router-app.sh item worker e-x-w1 e-x-w1-build
 ```
 
 `item worker` ties a worker to the item it works on (and ends that worker's earlier tie): run it in the turn
-you start the worker. The watchdog then notes the worker's state and last commit on the item each tick, and
-ends the tie when the worker is gone. The workers' own notes come only that way: no worker writes the store.
+you start the worker. The watchdog then notes the worker's state, branch and last commit on the item whenever
+one of them changes, and ends the tie when the worker is gone. `start` ends every tie, so the catch-up ties each
+live worker again. The workers' own notes come only that way: no worker writes the store.
 
 ### Catch-up
 
@@ -721,7 +722,7 @@ scripts/router-app.sh show items
 
 and review each against git, the worktrees, the inbox and the live sessions: re-put each that still stands,
 as it now is (a new Write, then `item put <code>`), and `scripts/router-app.sh item del <code>` each that
-does not; then
+does not; tie each live worker to its item again (`item worker <code> <worker-name>`: start ended every tie); then
 
 ```
 scripts/router-app.sh sync end

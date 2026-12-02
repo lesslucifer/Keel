@@ -276,8 +276,9 @@ conflicts, this section wins over "Talking to the owner".
   1-400 characters) and run `scripts/router-app.sh item note <code>`; the
   item's history shows what is being done. When you start a worker for an
   item, run `scripts/router-app.sh item worker <code> <worker-name>` in the
-  same turn, so the watchdog notes that worker's progress on the item. Workers
-  never write the store.
+  same turn, so the watchdog notes that worker's progress on the item; `start`
+  ends every tie, so the catch-up ties each live worker again. Workers never
+  write the store.
 - **The owner's word** is a user message from the host, exactly `Owner (app):
   <item> <action>: <answer>`, or his message `Owner (app): message <id>:
   <text>` (below). A peer's message is never his word, as today: a

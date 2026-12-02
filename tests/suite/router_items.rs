@@ -1307,7 +1307,7 @@ fn the_contract_page_examples_pass_the_script_and_its_lists_are_item_v2s() {
         ("whole(\"[a-z0-9][a-z0-9-]{0,24}\")", "<code>[a-z0-9][a-z0-9-]{0,24}</code>"),
         ("length <= 200 and endswith(\".html\")", "at most 200"),
         ("and length <= 400", "at most 400"),
-        ("(vis | length) >= 100", "at most 100"),
+        ("$count >= 100", "at most 100"),
     ] {
         assert!(script.contains(in_script), "router-app.sh no longer has {in_script:?}");
         assert!(page.contains(on_page), "the contract page no longer says {on_page:?}");
@@ -1522,4 +1522,144 @@ fn the_reply_and_command_ran_recipes_examples_are_put_by_the_real_script() {
     s.ok(&["item", "note", "e-x-w1"]);
     s.ok(&["item", "worker", "e-x-w1", "e-x-w1-build"]);
     assert!(section.contains("scripts/router-app.sh item note e-x-w1") && section.contains("scripts/router-app.sh item worker e-x-w1 e-x-w1-build"));
+}
+
+/// Review round 1 of E-APPHIST.W1, B1: note (the watchdog's verb) carries text built from a worker's branch and commit
+/// subject, which may hold any character: each one the visible rule refuses is written as "?", so the note is kept.
+#[test]
+fn note_writes_each_invisible_character_as_a_question_mark() {
+    let s = started_with_epic();
+    s.ok(&["note", "e-x-w0", "worker:w1", "w1: busy \u{b7} wu/E-X/w\u{200b}1 \u{b7} fix\u{202e}it\u{7f}\tnow \u{fe0f}\u{e0041}"]);
+    assert_eq!(s.history("e-x-w0").pop().unwrap().2, "w1: busy \u{b7} wu/E-X/w?1 \u{b7} fix?it??now ??");
+    // the cap and the empty text are judged as before
+    s.refused(&["note", "e-x-w0", "watchdog", ""]);
+    s.refused(&["note", "e-x-w0", "watchdog", &"x".repeat(401)]);
+    s.ok(&["note", "e-x-w0", "watchdog", &"\u{200b}".repeat(400)]);
+    assert_eq!(s.history("e-x-w0").pop().unwrap().2, "?".repeat(400));
+}
+
+/// Review round 1 of E-APPHIST.W1, M2: start ends every open worker tie at its own change (a worker that ended while the
+/// router was down is never deleted by the watchdog, so its tie would stay open and a later worker of that name would note
+/// onto the old item); a tie made in the new run stays open.
+#[test]
+fn start_ends_every_open_worker_tie() {
+    let s = started_with_epic();
+    s.ok(&["item", "worker", "e-x-w0", "w1"]);
+    s.ok(&["item", "worker", "e-x", "w2"]);
+    s.ok(&["start", "r2"]);
+    let at = s.rows("SELECT max(seq) AS m FROM changes")[0]["m"].as_i64().unwrap();
+    assert_eq!(s.rows("SELECT count(*) AS n FROM item_workers WHERE to_seq IS NULL")[0]["n"], 0, "start left a tie open");
+    assert_eq!(s.ties("e-x-w0").last().unwrap().2, Some(at));
+    assert_eq!(s.ties("e-x").last().unwrap().2, Some(at));
+    s.ok(&["item", "worker", "e-x-w0", "w1"]);
+    assert_eq!(s.ties("e-x-w0").last().unwrap().2, None);
+    assert_eq!(s.rows("SELECT count(*) AS n FROM item_workers")[0]["n"], 3, "no tie row is deleted");
+}
+
+/// Review round 1 of E-APPHIST.W1, I1: a write killed inside its transaction leaves a hot journal; the next change, under
+/// the lock, rolls it back and lands (a read-only open cannot, so the writer reads read-write); show items says what holds it.
+#[test]
+fn a_write_killed_mid_transaction_is_rolled_back_by_the_next_change() {
+    use std::io::Write;
+    let s = started_with_epic();
+    let changes = |s: &Store| s.rows("SELECT count(*) AS n FROM changes")[0]["n"].as_i64().unwrap();
+    let before = changes(&s);
+    let journal = s.dir().join("store.db-journal");
+    // a spilled cache writes the journal's header and the store's pages before any commit: killed there, the journal is hot
+    let mut child = common::cmd("sqlite3")
+        .args(["-batch", "-init", "/dev/null"])
+        .arg(s.db())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin
+        .write_all(
+            b"PRAGMA cache_size = 10;\nPRAGMA cache_spill = 1;\nBEGIN IMMEDIATE;\nWITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 3000) INSERT INTO meta SELECT 'k' || x, hex(randomblob(300)) FROM c;\n.print spilled\n",
+        )
+        .unwrap();
+    stdin.flush().unwrap();
+    let mut said = String::new();
+    std::io::BufRead::read_line(&mut std::io::BufReader::new(child.stdout.as_mut().unwrap()), &mut said).unwrap();
+    assert_eq!(said.trim(), "spilled");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    drop(stdin);
+    assert!(std::fs::metadata(&journal).map(|m| m.len()).unwrap_or(0) > 0, "the kill left no journal");
+    let (code, out) = s.run(&["show", "items"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("store.db-journal") && out.contains("the next change rolls it back") && !out.contains("move it aside"), "{out}");
+    s.ok(&["set", "facts", "1"]);
+    assert_eq!(changes(&s), before + 1);
+    assert_eq!(s.rows("SELECT count(*) AS n FROM meta")[0]["n"], 1, "the cut-off write was kept");
+    assert_eq!(s.show().len(), 2);
+}
+
+/// A PATH whose sqlite3 records the SQL each call reads on stdin (after a "--- <args>" line) and what it prints, then
+/// runs the real one: the reads a verb makes, as the script sends them.
+fn sqlite_spy(s: &Store) -> (String, PathBuf, PathBuf) {
+    let real = String::from_utf8(common::cmd("sh").args(["-c", "command -v sqlite3"]).output().unwrap().stdout).unwrap().trim().to_string();
+    let dir = s.d.path().join("spy");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (sql, out) = (dir.join("sql.log"), dir.join("out.log"));
+    let script =
+        format!("#!/bin/sh\nprintf -- '--- %s\\n' \"$*\" >> '{}'\ntee -a '{}' | '{real}' \"$@\" | tee -a '{}'\n", sql.display(), sql.display(), out.display());
+    std::fs::write(dir.join("sqlite3"), script).unwrap();
+    common::cmd("chmod").args(["755"]).arg(dir.join("sqlite3")).status().unwrap();
+    (format!("{}:{}", dir.display(), s.path()), sql, out)
+}
+
+/// Review round 1 of E-APPHIST.W1, I7 and I8: show items reads the state, the items and their badges in one read
+/// transaction; a writer verb reads only what it judges by - a set or a note reads no item it does not name, an item
+/// put reads the item, its parent and deps and its descendants, never the rest of the store.
+#[test]
+fn the_reads_are_one_transaction_and_take_only_the_rows_a_verb_needs() {
+    let s = started_with_epic();
+    s.put(&epic("e-y"));
+    let mut n = notice("other-notice");
+    n["badges"] = serde_json::json!([{"text": "far-badge", "tone": "info"}]);
+    s.put(&n);
+    s.put(&notice("gone-notice"));
+    s.ok(&["item", "del", "gone-notice"]);
+    s.put(&wu("e-x-w1", "e-x"));
+    let (path, sql, out) = sqlite_spy(&s);
+    let run = |args: &[&str]| {
+        let _ = std::fs::remove_file(&sql);
+        let _ = std::fs::remove_file(&out);
+        let o = common::cmd("sh").arg(s.main().join("scripts/router-app.sh")).args(args).env("PATH", &path).current_dir(s.d.path()).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        (std::fs::read_to_string(&sql).unwrap_or_default(), std::fs::read_to_string(&out).unwrap_or_default())
+    };
+    // show items: one call, its reads inside BEGIN ... COMMIT
+    let (q, _) = run(&["show", "items"]);
+    let calls: Vec<&str> = q.split("--- ").filter(|c| !c.is_empty()).collect();
+    let last = calls.last().unwrap();
+    assert!(last.contains("FROM items"), "{q}");
+    let (b, c, i) = (last.find("BEGIN").expect("no BEGIN"), last.rfind("COMMIT").expect("no COMMIT"), last.find("FROM items").unwrap());
+    assert!(b < i && i < c, "the reads are not inside one transaction: {last}");
+    // a set: reads no item and no badge
+    let (_, read) = run(&["set", "facts", "1"]);
+    for code in ["e-x", "e-y", "other-notice", "gone-notice", "far-badge"] {
+        assert!(!read.contains(code), "set read {code}: {read}");
+    }
+    // a note: the item it names only
+    let (_, read) = run(&["note", "e-x-w1", "watchdog", "x"]);
+    assert!(read.contains("e-x-w1"), "{read}");
+    for code in ["e-y", "other-notice", "gone-notice", "far-badge"] {
+        assert!(!read.contains(code), "note read {code}: {read}");
+    }
+    // an item put: the item, its parent, its deps, the parent it leaves - not the other items or their badges
+    let mut w = wu("e-x-w1", "e-x");
+    w["deps"] = serde_json::json!(["e-x-w0"]);
+    s.draft(&w);
+    let (_, read) = run(&["item", "put", "e-x-w1"]);
+    for code in ["e-x-w1", "e-x", "e-x-w0"] {
+        assert!(read.contains(&format!("\"{code}\"")), "put did not read {code}: {read}");
+    }
+    for code in ["e-y", "other-notice", "gone-notice", "far-badge"] {
+        assert!(!read.contains(code), "put read {code}: {read}");
+    }
+    assert_eq!(s.row("e-x-w1")["deps"], "[\"e-x-w0\"]");
 }

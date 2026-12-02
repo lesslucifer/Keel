@@ -2,7 +2,8 @@
 # The router's store (E-APPHIST.W1, DEC-94): the one writer of <main checkout>/.router/app/store.db, the
 # SQLite file the local app and the router's readers read (docs/local-app.html "Two sources", the tables in
 # docs/app-contract.html). No state.json and no log.jsonl is written or read; an old pair is never touched.
-#   start <router-name>                    begin a new run (a runs row; the router state restarts, the items stay)
+#   start <router-name>                    begin a new run (a runs row; the router state restarts, every open
+#                                          worker tie ends, the items stay)
 #   stage <wu-id> <stage-word> [<tip>]     the router's shape of set wu/<wu-id>/stage
 #   set <key> <json>                       one key's value (any JSON but null, at most 512 bytes)
 #   del <key>                              remove one key (an absent key still writes its line); del worker/<name>
@@ -14,7 +15,8 @@
 #                                          a choice holding "Owner (app):": E-APPTALK.W2)
 #   item note <code>                       one history note by router, from the draft .router/app/notes/<code>.json
 #   item worker <code> <worker-name>       tie a worker to an item (ends that worker's previous open tie)
-#   note <code> <by> <text>                one history note by watchdog | worker:<name> (run by the watchdog only)
+#   note <code> <by> <text>                one history note by watchdog | worker:<name> (run by the watchdog only;
+#                                          each character the visible rule refuses is written as ?)
 #   show items                             read-only: one compact JSON line per item on Items
 #   sync begin | sync end                  mark the store as catching up, or clear the mark
 #   inbox wait                             a router started outside the app (E-APPTALK.W3, DEC-90): wait for
@@ -33,7 +35,7 @@
 # updated in place, an item taken down gets removed_at, and every past value is in item_changelog.
 # Every value is a single-quoted SQL literal built by jq (def sql) from a checked word or JSON text, so
 # no value can end its literal or start a dot-command; sqlite3 runs as sqlite3 -bail -batch -safe
-# -init /dev/null -cmd '.timeout 5000', its SQL on stdin (reads add -readonly -json). A store of another
+# -init /dev/null -cmd '.timeout 5000', its SQL on stdin (reads add -json; a read with no lock adds -readonly). A store of another
 # schema, or a file sqlite3 cannot open as a database, is a file error (exit 1) and is left as it was; the
 # owner moves it aside (no rm here). No sqlite3 on PATH: exit 1, "sqlite3 is not on PATH".
 #
@@ -63,8 +65,10 @@
 # (set, del) or id (item, item-del, item-note, note, item-worker; the item's code), then value (set,
 # alert, sync; {by} for item-note and note; the worker for item-worker). Order: the words and a draft
 # are checked with no lock and nothing written (a refusal exits 2); then, under one lock, no link at
-# .router, .router/app, store.db, store.db-journal, store.db-wal or store.db-shm, the router state and
-# the items read with sqlite3 -readonly, the checks and the fold done by jq, which prints the line and one
+# .router, .router/app, store.db, store.db-journal, store.db-wal or store.db-shm, the schema read
+# read-write (so a hot journal a killed write left is rolled back), then in one read transaction only the
+# rows the verb judges by (the router state; the item it names; for item put and del its parents, deps,
+# descendants and the count on Items), the checks and the fold done by jq, which prints the line and one
 # SQL transaction, and that transaction run by one sqlite3 (BEGIN IMMEDIATE ... COMMIT: a change lands
 # whole or not at all), and the lock is released.
 #
@@ -108,6 +112,16 @@ command -v sqlite3 >/dev/null 2>&1 || fail "sqlite3 is not on PATH"
 # sqlite3 as the script runs it: stops at the first error (and its exit rolls an open transaction back),
 # reads no ~/.sqliterc, refuses .shell, ATTACH, load_extension and file writes, waits up to 5 s for a lock.
 sq() { sqlite3 -bail -batch -safe -init /dev/null -cmd '.timeout 5000' "$@"; }
+# The store's paths under the main checkout $1 that must never be links (the writer, show items and the inbox's read
+# share this one list): prints the first link and succeeds, or fails when there is none.
+store_link() {
+  for p in "$1/.router" "$1/.router/app" "$1/.router/app/store.db" "$1/.router/app/store.db-journal" "$1/.router/app/store.db-wal" "$1/.router/app/store.db-shm"; do
+    [ ! -L "$p" ] || { printf '%s\n' "$p"; return 0; }
+  done
+  return 1
+}
+# The schema meta holds, as sqlite3 prints it (or its error, and a failure): $1 the open flags (-readonly, or none), $2 the store.
+store_schema() { printf '%s\n' "SELECT value FROM meta WHERE key = 'schema';" | sq $1 "$2" 2>&1; }
 
 # Jq text shared by the writer and the readers. sql_def makes a SQL literal of a text; a text jq made from
 # JSON (tojson) or from a checked word has no raw newline or control character, so no literal spans a line.
@@ -142,6 +156,7 @@ def clean: type == "string" and (test("\\p{Cf}") | not) and (explode | all(.[]; 
   and (. < 8203 or . > 8207) and (. < 8232 or . > 8238) and (. < 8288 or . > 8303) and . != 65279 and . != 65533
   and . != 847 and . != 4447 and . != 4448 and . != 12644 and . != 65440
   and (. < 65024 or . > 65039) and (. < 917760 or . > 917999)));
+def visible: explode | map(if ([.] | implode | clean) then . else 63 end) | implode;
 '
 # The words, checked by jq alone (no shell pattern reads a newline as an end): prints the change
 # as one compact JSON object {op, key|id?, value?, text?}, or "ERR <why>".
@@ -205,8 +220,8 @@ $ARGS.positional as $a
     if $n != 4 then "ERR note <code> <by> <text>"
     elif ($a[1] | whole(id) | not) then "ERR the item code must be [a-z0-9][a-z0-9-]{0,40}"
     elif ($a[2] | whole("watchdog|worker:" + id) | not) then "ERR by must be watchdog or worker:<name>"
-    elif ($a[3] | clean and length >= 1 and length <= 400 | not) then "ERR the note must be 1-400 visible characters"
-    else {op: "note", id: $a[1], value: {by: $a[2]}, text: $a[3]} end
+    elif ($a[3] | visible | length >= 1 and length <= 400 | not) then "ERR the note must be 1-400 characters"
+    else {op: "note", id: $a[1], value: {by: $a[2]}, text: ($a[3] | visible)} end
   elif $verb == "sync" then
     if $n == 2 and ($a[1] | whole("begin|end")) then {op: "sync", value: $a[1]}
     else "ERR sync begin|end" end
@@ -465,11 +480,9 @@ STORE
 inbox_store_now() {
   [ -z "$inbox_store" ] || return 0
   inbox_store='{}'
-  for p in "$root/.router" "$root/.router/app" "$DB" "$DB-journal" "$DB-wal" "$DB-shm"; do
-    [ ! -L "$p" ] || return 0
-  done
+  ! store_link "$root" >/dev/null || return 0
   [ -f "$DB" ] && [ -s "$DB" ] || return 0
-  g=$(printf '%s\n' "SELECT value FROM meta WHERE key = 'schema';" | sq -readonly "$DB" 2>/dev/null) || return 0
+  g=$(store_schema -readonly "$DB") || return 0
   [ "$g" = 1 ] || return 0
   rows=$(printf '%s\n' "SELECT code, actions FROM items WHERE removed_at IS NULL ORDER BY id;" | sq -readonly -json "$DB" 2>/dev/null) || return 0
   inbox_store=$(printf '%s' "$rows" | jq -c -s '{items: ((.[0] // []) | map({key: .code, value: {item: {actions: (try (.actions | fromjson) catch [])}}}) | from_entries)}' 2>/dev/null) || inbox_store='{}'
@@ -547,45 +560,48 @@ store_place() {
   LOCK=$APP/.lock
 }
 no_links() {
-  for p in "$ROOT/.router" "$APP" "$DB" "$DB-journal" "$DB-wal" "$DB-shm"; do
-    [ ! -L "$p" ] || die "$p is a symlink; refused"
-  done
-  [ -d "$APP" ] || fail "$APP is not a directory"
-  [ ! -e "$DB" ] || [ -f "$DB" ] || fail "$DB is not a regular file"
+  ! l=$(store_link "$ROOT") || die "$l is a symlink; refused"
 }
-# The schema, read-only: store.db must hold meta schema 1, or be absent or empty. Anything else is left as it is.
+# store.db must hold meta schema 1, or be absent or empty; anything else is left as it is. $1: -readonly for show
+# items (no lock); the writer, under the lock, opens it read-write, so a hot journal a killed write left is rolled
+# back by this first read (a read-only open cannot roll it back and fails: review round 1, I1).
 store_guard() {
   [ -s "$DB" ] || return 0
-  g=$(printf '%s\n' "SELECT value FROM meta WHERE key = 'schema';" | sq -readonly "$DB" 2>&1) \
-    || fail "$DB is not a store this script reads ($g); move it aside"
-  [ "$g" = 1 ] || fail "$DB holds schema '${g:-none}', not 1; move it aside"
+  if g=$(store_schema "${1:-}" "$DB"); then
+    [ "$g" = 1 ] || fail "$DB holds schema '${g:-none}', not 1; move it aside"
+  elif [ -n "${1:-}" ] && [ -s "$DB-journal" ]; then
+    fail "$DB-journal holds a write that was cut off; the next change rolls it back ($g)"
+  else
+    fail "$DB is not a store this script reads ($g); move it aside"
+  fi
 }
-# The router state, the items and their badges as sqlite3 -json prints them (an empty result prints nothing:
-# no state means no items either, and no items no badges, so the arrays that follow are the next ones).
+# One read transaction ($1 the open flags, the SQL on stdin, BEGIN ... COMMIT), its rows as one JSON array: each
+# SELECT tags its rows with t, since sqlite3 -json prints nothing for an empty result.
 store_read() {
-  printf '%s\n' \
-    'SELECT run, n, "values", alerts, sync_since FROM router_state WHERE one = 1;' \
-    'SELECT id, code, type, parent_id, path, name, description, status, needs_user, links, actions, deps, created_at, updated_at, removed_at FROM items ORDER BY id;' \
-    'SELECT item_id, text, tone, pos FROM item_badges ORDER BY item_id, pos;' \
-    | sq -readonly -json "$DB" 2>&1
+  sq $1 -json "$DB" 2>&1
 }
+# The columns of an items row as the readers take it.
+item_cols='id, code, type, parent_id, path, name, description, status, needs_user, links, actions, deps, created_at, updated_at, removed_at'
 
 # show items: read-only, no lock, nothing made. One compact JSON line per item on Items: its item/v2 body
 # plus id, created_at and updated_at, in creation order. No store or no run: nothing printed, exit 0.
 show_items() {
   store_place
-  for p in "$ROOT/.router" "$APP" "$DB" "$DB-journal" "$DB-wal" "$DB-shm"; do
-    [ ! -L "$p" ] || die "$p is a symlink; refused"
-  done
+  no_links
   [ -e "$DB" ] || exit 0
   [ -f "$DB" ] || fail "$DB is not a regular file"
   [ -s "$DB" ] || exit 0
-  store_guard
-  raw=$(store_read) || fail "cannot read $DB: $raw"
+  store_guard -readonly
+  # one read transaction (review round 1, I7): the state, the items on Items with their parents, and their badges
+  raw=$(printf '%s\n' 'BEGIN;' \
+    "SELECT 's' AS t, run FROM router_state WHERE one = 1;" \
+    "SELECT 'r' AS t, $item_cols FROM items WHERE removed_at IS NULL OR id IN (SELECT parent_id FROM items WHERE removed_at IS NULL) ORDER BY id;" \
+    "SELECT 'b' AS t, item_id, text, tone, pos FROM item_badges WHERE item_id IN (SELECT id FROM items WHERE removed_at IS NULL) ORDER BY item_id, pos;" \
+    'COMMIT;' | store_read -readonly) || fail "cannot read $DB: $raw"
   printf '%s' "$raw" | jq -c -s "$wire_def"'
-    (.[0] // [] | first) as $s
-    | if ($s | type) != "object" or ($s | has("run") | not) then empty
-      else (.[1] // []) as $rows | (.[2] // []) as $badges
+    [.[][]] as $all
+    | if ([$all[] | select(.t == "s")] | length) == 0 then empty
+      else [$all[] | select(.t == "r")] as $rows | [$all[] | select(.t == "b")] as $badges
         | $rows[] | select(.removed_at == null) | body($rows; $badges; .) + {id, created_at, updated_at}
       end' || fail "cannot read $DB"
   exit 0
@@ -616,6 +632,8 @@ for p in "$ROOT/.router" "$APP"; do
 done
 mkdir -p "$APP" || fail "cannot create $APP"
 no_links
+[ -d "$APP" ] || fail "$APP is not a directory"
+[ ! -e "$DB" ] || [ -f "$DB" ] || fail "$DB is not a regular file"
 
 # A draft (item put, item note): opened once, through one descriptor, on fd 3. The path must be a regular file,
 # no symlink on the way, the open file the same inode with one link, at most $2 bytes; head bounds what jq reads,
@@ -682,6 +700,7 @@ mkdir "$LOCK/$$" || { rmdir "$LOCK" 2>/dev/null; fail "cannot mark $LOCK"; }
 trap 'rmdir "$LOCK/$$" 2>/dev/null && rmdir "$LOCK" 2>/dev/null; :' EXIT
 trap 'exit 1' INT TERM HUP
 no_links
+[ ! -e "$DB" ] || [ -f "$DB" ] || fail "$DB is not a regular file"
 
 at=$(date +%Y-%m-%dT%H:%M:%S%z | sed 's/\(..\)$/:\1/')
 run=
@@ -689,11 +708,27 @@ case "$change" in
   '{"op":"start",'*) run=$(printf '%s' "$change" | jq -r .name).$(date +%Y%m%d-%H%M%S).$$ ;;
 esac
 
-# The store as it stands: its schema judged, then the router state and the items read.
+# The store as it stands: its schema judged (read-write: a hot journal is rolled back), then, in one read
+# transaction, only what the verb judges by (review round 1, I8): the router state; for a verb on an item code, that
+# item's row; for item put and item del also its parent (the one it has), the new parent and the deps the draft
+# names, its descendants (removed ones too: their paths move with it), its badges and the count on Items.
 store_guard
 raw=
 if [ -s "$DB" ]; then
-  raw=$(store_read) || fail "cannot read $DB: $raw"
+  reads=$(jq -nr --argjson c "$change" --argjson item "$item" --arg cols "$item_cols" "$sql_def"'
+    def ofcode($x): "(SELECT id FROM items WHERE code = \($x | sql))";
+    ($c.id // null) as $code
+    | ["BEGIN;", "SELECT \u0027s\u0027 AS t, run, n, \"values\", alerts, sync_since FROM router_state WHERE one = 1;"]
+      + (if $code == null then []
+         elif $c.op == "item" or $c.op == "item-del" then
+           ([$code] + (if $item == null then [] else [($item.parent // empty)] + ($item.deps // []) end) | map(sql) | join(", ")) as $codes
+           | ["SELECT \u0027r\u0027 AS t, \($cols) FROM items WHERE code IN (\($codes)) OR id = (SELECT parent_id FROM items WHERE code = \($code | sql)) OR EXISTS (SELECT 1 FROM json_each(items.path) WHERE json_each.value = \(ofcode($code))) ORDER BY id;",
+              "SELECT \u0027b\u0027 AS t, item_id, text, tone, pos FROM item_badges WHERE item_id = \(ofcode($code)) ORDER BY pos;",
+              "SELECT \u0027c\u0027 AS t, count(*) AS n FROM items WHERE removed_at IS NULL;"]
+         else ["SELECT \u0027r\u0027 AS t, \($cols) FROM items WHERE code = \($code | sql);"] end)
+      + ["COMMIT;"]
+    | join("\n")') || fail "jq could not build the read"
+  raw=$(printf '%s\n' "$reads" | store_read "") || fail "cannot read $DB: $raw"
 fi
 
 # The checks and the fold, by jq: it prints "ERR <why>", or "OK <run> <n>", the change's line and the SQL
@@ -705,11 +740,12 @@ def opt: if . == null then "NULL" else sql end;
 def lit: tojson | sql;
 def lines_sql: if length == 0 then "\u0027\u0027" else map(sql) | join(" || char(10) || ") end;
 def worker_key: test("\\Aworker/[a-z0-9][a-z0-9-]*\\z");
-. as $raw
-| (($raw[0] // []) | first) as $s0
+[.[][]] as $raw
+| ([$raw[] | select(.t == "s")] | first) as $s0
 | (if ($s0 | type) == "object" and ($s0 | has("run")) and ($s0 | has("n")) then $s0 else null end) as $s
-| (if $s == null then [] else ($raw[1] // []) end) as $rows
-| (if $s == null then [] else ($raw[2] // []) end) as $badges
+| (if $s == null then [] else [$raw[] | select(.t == "r")] end) as $rows
+| (if $s == null then [] else [$raw[] | select(.t == "b")] end) as $badges
+| ([$raw[] | select(.t == "c") | .n] | first // 0) as $count
 | def rowof($code): $rows | map(select(.code == $code)) | first;
   def vis: $rows | map(select(.removed_at == null));
   def put_x:
@@ -726,7 +762,7 @@ def worker_key: test("\\Aworker/[a-z0-9][a-z0-9-]*\\z");
       elif $old != null and $pr != null and ($pr.id == $old.id or (($pr.path | fromjson) | index($old.id)) != null) then "ERR parent \($pc) would make a cycle"
       elif ($newpath | length) + 1 + $height > 3 then "ERR an item tree is at most three levels deep"
       elif $old != null and $it.type != "epic" and ([vis[] | select(.parent_id == $old.id and (.type == "wu" or .type == "step"))] | length) > 0 then "ERR \($it.code) holds wu or step items; its type must stay epic"
-      elif ($old == null or $old.removed_at != null) and (vis | length) >= 100 then "ERR Items holds 100 items; del one first"
+      elif ($old == null or $old.removed_at != null) and $count >= 100 then "ERR Items holds 100 items; del one first"
       elif $bad_dep != null then "ERR dep \($bad_dep) must be a wu under the same epic item"
       else
         (if $old == null then {created: [null, ($it | del(.alert))]}
@@ -765,7 +801,8 @@ def worker_key: test("\\Aworker/[a-z0-9][a-z0-9-]*\\z");
     if rowof($c.id) == null then "ERR no item \($c.id) in the store"
     else {pre: [], post: ["INSERT INTO item_history(item_id, seq, at, kind, by, text) VALUES (\(ofcode($c.id)), \(S), \($at | sql), \($kind | sql), \($by | sql), \($text | sql));"]} end;
   def extras:
-    if $c.op == "start" then {pre: ["INSERT INTO runs(run, router, started) VALUES (\($run | sql), \($c.name | sql), \($at | sql));"], post: []}
+    if $c.op == "start" then {pre: ["INSERT INTO runs(run, router, started) VALUES (\($run | sql), \($c.name | sql), \($at | sql));"],
+      post: ["UPDATE item_workers SET to_seq = \(S) WHERE to_seq IS NULL;"]}
     elif $c.op == "item" then put_x
     elif $c.op == "item-del" then del_x
     elif $c.op == "item-note" then history_x("router"; $note.text; "note")
@@ -821,6 +858,7 @@ CREATE INDEX IF NOT EXISTS changes_run ON changes(run);
 CREATE INDEX IF NOT EXISTS items_parent ON items(parent_id);
 CREATE INDEX IF NOT EXISTS items_removed ON items(removed_at);
 CREATE INDEX IF NOT EXISTS item_history_item ON item_history(item_id);
+CREATE INDEX IF NOT EXISTS item_history_kind_seq ON item_history(kind, seq);
 CREATE INDEX IF NOT EXISTS item_changelog_item ON item_changelog(item_id);
 CREATE INDEX IF NOT EXISTS item_workers_worker ON item_workers(worker);
 '

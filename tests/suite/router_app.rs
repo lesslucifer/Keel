@@ -1078,7 +1078,7 @@ fn an_inherited_git_dir_never_moves_the_store() {
 /// One transaction per change: a statement that fails after the change row and the state were written leaves neither -
 /// the change lands whole or not at all. A sqlite3 shim hands every read on and, for the write, turns the closing
 /// COMMIT into a statement that fails; -bail stops there and the exit rolls the open transaction back. The writer exits
-/// 1 naming the error and releases its lock, and the next writer takes the number the failed one would have had.
+/// 1 naming the error and releases its lock (the writer's own read, a BEGIN ... COMMIT under the lock, is handed on), and the next writer takes the number the failed one would have had.
 #[test]
 fn a_statement_that_fails_rolls_the_whole_change_back() {
     let a = App::new();
@@ -1089,7 +1089,7 @@ fn a_statement_that_fails_rolls_the_whole_change_back() {
         &shims,
         "sqlite3",
         &format!(
-            "case \" $* \" in *\" -readonly \"*) exec {} \"$@\";; esac\nsed 's/^COMMIT;$/SELECT * FROM no_such_table;/' | exec {} \"$@\"",
+            "case \" $* \" in *\" -readonly \"*) exec {} \"$@\";; esac\nsed '/^BEGIN IMMEDIATE;$/,$ s/^COMMIT;$/SELECT * FROM no_such_table;/' | exec {} \"$@\"",
             common::sh_quote(&real("sqlite3")),
             common::sh_quote(&real("sqlite3"))
         ),
