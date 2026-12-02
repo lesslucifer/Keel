@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0ff3ee9f34851f0dfb3555">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPHIST: the item data model</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>The item: its data model</h1>
+      <p>What an item holds, what each field is for, its three types, and what the store keeps around it. Asked for on the W1 plan.</p>
+      <div class="meta">T3 · beside the E-APPHIST.W1 plan · 2026-12-02 · Keel · distilled into the app contract when the epic closes</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="what">What an item is</h2>
+<p data-c="what">An item is one card on the app's Items screen. Only the router puts one, with the command <code>item put</code>; the app draws it and adds nothing. Today an item has 12 fields. W1 adds one, <b>work</b>: what the item is about. W1 also makes the store keep every version of every item, for good.</p>
+
+<h2 id="erd">The model</h2>
+<div class="diagram" data-c="erd"><pre class="mermaid">
+erDiagram
+  EPIC ||--o{ WU : "has parts"
+  EPIC ||--o{ STEP : "has steps"
+  WU }o--o{ WU : "depends on"
+  ITEM ||--|{ LIFE : "put to removal"
+  LIFE ||--|{ VERSION : "keeps"
+  VERSION }o--o| LIFE : "parent then"
+  VERSION }o--o| EPIC : "work: about"
+  VERSION }o--o| WU : "work: about"
+  VERSION }o--o| STEP : "work: about"
+  RUN ||--|{ CHANGE : "holds"
+  CHANGE ||--o| VERSION : "makes"
+</pre><div class="caption">An item's name has lives; each life keeps its versions; each version holds the item's fields, its parent as it was then, and what it is about. Epic, WU and step are names inside the item, not records of their own.</div></div>
+
+<h2 id="fields">The item's fields</h2>
+<table data-c="fields">
+  <thead><tr><th>Field</th><th>What it is for</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>schema</td><td>The format, so the app reads only items it knows.</td><td><code>item/v1</code></td></tr>
+    <tr><td>id</td><td>The item's name. Putting the same name again replaces the card.</td><td><code>e-apphist-w1-plan</code></td></tr>
+    <tr><td>parent</td><td>Optional. The card it sits under on Items, at most three levels.</td><td><code>e-apphist</code></td></tr>
+    <tr><td>title</td><td>The headline you read first.</td><td>"W1 plan to read"</td></tr>
+    <tr><td>status</td><td>One word and a colour for where it stands.</td><td>"to read", info</td></tr>
+    <tr><td>badges</td><td>Up to 6 small coloured labels.</td><td>"W1", neutral</td></tr>
+    <tr><td>tags</td><td>Up to 8 quiet words.</td><td><code>plan</code></td></tr>
+    <tr><td>text</td><td>Up to 20 lines of plain text under the title.</td><td>"Four open points."</td></tr>
+    <tr><td>links</td><td>Up to 8 things to open: a doc at a commit, a branch's changes, a web address.</td><td>"Plan" → the plan page</td></tr>
+    <tr><td>actions</td><td>Up to 6 buttons: a fixed kind (sign-off, merge, answer…) or a command you read before it runs.</td><td>"Approve", "Comment"</td></tr>
+    <tr><td>needs-you</td><td>Whether the router waits on you. Such cards sort first.</td><td>true</td></tr>
+    <tr><td>alert</td><td>Optional. A desktop notice, once.</td><td>"A plan to read"</td></tr>
+    <tr><td><b>work</b> (new)</td><td>Optional. What the item is about: its type and names, below. It ties items together across names, removals and restarts.</td><td>type wu, epic E-APPHIST, wu E-APPHIST.W1</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">Inside work</h2>
+<table data-c="work-fields">
+  <thead><tr><th>Field</th><th>What it is for</th><th>Which types</th></tr></thead>
+  <tbody>
+    <tr><td>type</td><td>What kind of work the item is about: epic, wu or step.</td><td>all</td></tr>
+    <tr><td>epic</td><td>The epic it belongs to.</td><td>all</td></tr>
+    <tr><td>wu</td><td>The part (work unit) it is about, inside that epic.</td><td>wu</td></tr>
+    <tr><td>deps</td><td>The parts this part waits on, as the epic plan lists them; its own epic only for now.</td><td>wu</td></tr>
+    <tr><td>step</td><td>A short word naming a step of the epic that belongs to no part.</td><td>step</td></tr>
+  </tbody>
+</table>
+
+<h2 id="types">The three types: what for, and when</h2>
+<table data-c="types">
+  <thead><tr><th>Type</th><th>What it is for</th><th>When the router puts one</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>epic</td><td>The epic as a whole: the card its parts and steps sit under.</td><td>When the epic starts, until it is merged into main.</td><td>"E-APPHIST · history in SQLite", status "building"</td></tr>
+    <tr><td>wu</td><td>One part of the epic, through its stages.</td><td>At each stage of the part: its plan to read, building, its result to sign, its merge into the epic.</td><td>"W2 plan to read", deps [W1]</td></tr>
+    <tr><td>step</td><td>Work on the epic that is no part's.</td><td>Planning the epic (<code>plan</code>: the epic plan to read). Closing it (<code>close</code>: result, review, sign-off, merge into main).</td><td>"Epic plan to read", step plan</td></tr>
+    <tr><td>none</td><td>Items about no epic.</td><td>Ready, the router's replies to your messages, a free question.</td><td>"Ready"</td></tr>
+  </tbody>
+</table>
+<p data-c="when">You have them once W1 is merged: from its next start the router sets work on every item about an epic. Items put before that have none. History (W2) groups by them.</p>
+
+<h2 id="story">One epic, item by item</h2>
+<ol data-c="story">
+  <li>Epic E-X starts: an <b>epic</b> card, "E-X".</li>
+  <li>Its plan goes to you: a <b>step</b> <code>plan</code> under it. You approve; it comes down.</li>
+  <li>Part W1's plan, then its build, then its result: <b>wu</b> W1 items, each under the epic card.</li>
+  <li>Part W2 waits on W1: its items say <b>wu</b> W2, deps W1.</li>
+  <li>The close: a <b>step</b> <code>close</code> with the sign-off and the merge into main.</li>
+  <li>Later, History opens any of them and shows the rest: same epic, same part, before and after.</li>
+</ol>
+
+<h2 id="store">What the store keeps around an item</h2>
+<table data-c="store">
+  <thead><tr><th>Record</th><th>What it is for</th><th>Its fields</th></tr></thead>
+  <tbody>
+    <tr><td>Life</td><td>One stretch of a name, from its put to its removal. A name reused later starts a new life.</td><td>life (the put that began it), item (the name), ended (the removal, once)</td></tr>
+    <tr><td>Version</td><td>The item as it was after a put that changed it.</td><td>seq, item, life, parent and its life then, type, epic, wu, step, deps, body (all the item's fields)</td></tr>
+    <tr><td>Change</td><td>Every write by the router or its helpers, in order.</td><td>seq (its number for good), run, n, at (when), op (what), key or item, line (as the app reads it)</td></tr>
+    <tr><td>Run</td><td>One router session, from its start.</td><td>run, router (its name), started</td></tr>
+    <tr><td>State</td><td>The store as it stands now: what Items shows.</td><td>seq, run, n, body</td></tr>
+  </tbody>
+</table>
+<p>Exact rules for each field: the W1 plan's data file, <a href="2026-12-02-e-apphist-w1-plan.yaml">2026-12-02-e-apphist-w1-plan.yaml</a> (work_key, store, erd); today's fields in full: <a href="../app-contract.html#item">the app contract</a>.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

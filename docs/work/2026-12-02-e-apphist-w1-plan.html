@@ -26,20 +26,7 @@
 </ul>
 
 <h2 id="how">How it works</h2>
-<div class="diagram" data-c="erd"><pre class="mermaid">
-erDiagram
-  RUN ||--|{ CHANGE : "holds"
-  CHANGE ||--o| VERSION : "makes"
-  ITEM ||--|{ LIFE : "put to removal"
-  LIFE ||--|{ VERSION : "keeps"
-  VERSION }o--o| LIFE : "parent then"
-  VERSION }o--o| EPIC : "about"
-  VERSION }o--o| WU : "about"
-  VERSION }o--o| STEP : "about"
-  WU }|--|| EPIC : "belongs to"
-  STEP }|--|| EPIC : "belongs to"
-  WU }o--o{ WU : "depends on"
-</pre><div class="caption">The item. A life runs from its put to its removal; a reused name starts a new one. Epic, WU (a part) and step are names in the item.</div></div>
+<p data-c="model">The item's data model, each field described, and what each type is for and when it appears: <a href="2026-12-02-e-apphist-item-model.html">The item: its data model</a>.</p>
 <ol data-c="how">
   <li>The router puts the plan of part W2, which depends on W1. One step writes the change, the version and the store.</li>
   <li>A changed put keeps a new version; an unchanged one does not. A removal or restart deletes nothing.</li>
@@ -53,7 +40,7 @@ erDiagram
 <table data-c="open-points">
   <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
   <tbody>
-    <tr><td>What does an item say about its work (your comment)?</td><td>Its type: an epic, a part or a step, as the diagram shows.</td><td>History can tie an old item to its epic and part.</td></tr>
+    <tr><td>What does an item say about its work (your comment)?</td><td>Its type: an epic, a part or a step, as the data model page shows.</td><td>History can tie an old item to its epic and part.</td></tr>
     <tr><td>Is the step's name a fixed list?</td><td>No: a short word, such as plan or close.</td><td>A new kind of step needs no rule change.</td></tr>
     <tr><td>Can a part depend on another epic's part?</td><td>Not now: only its own epic's parts. Later it can (your ruling).</td><td>A dependency names the part in full, so that needs no new field.</td></tr>
     <tr><td>Must every item have a type?</td><td>No. The router sets it on every item about an epic.</td><td>Ready and replies are about no epic.</td></tr>
@@ -72,15 +59,6 @@ erDiagram
 <p>For agents: everything else is in the data file.</p>
 
   </main>
-  <script type="module">
-    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
-    document.querySelectorAll('.diagram').forEach((d) => {
-      const pre = d.querySelector('pre.mermaid');
-      if (pre) d.dataset.mermaidSrc = pre.textContent;
-    });
-    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
-  </script>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
 </html>

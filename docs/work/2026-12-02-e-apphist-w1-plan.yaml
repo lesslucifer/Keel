@@ -141,8 +141,16 @@ details:
       work unit of that epic; deps lists the work units it depends on (0-8, distinct, of the same epic, never
       itself), as the epic plan's wu-deps does. {type: "step", epic: E-<CODE>, step: <word>}: a standalone step that
       belongs to that epic and to no work unit (planning it, closing it, its review); the word is
-      [a-z0-9][a-z0-9-]{0,23}, free, and the router's instructions name the usual ones (plan, close, review, merge).
+      [a-z0-9][a-z0-9-]{0,23}, free, and the router's instructions name the usual two: plan (the epic plan to read) and close (the epic's result, review, sign-off, merge into main).
       An item with no work is about no epic (ready, reply-m<n>, a question).
+    types: >-
+      What each is for and when the router puts one (the owner's comment of 2026-12-02 on the W1 page, How it works:
+      "add description to each type so I can understand what they are for and when will we have them"): epic, the
+      epic as a whole, the card its parts and steps sit under, from the epic's start until its merge into main; wu,
+      one part through its stages (its plan to read, building, its result to sign, its merge into the epic), deps
+      from the epic plan's wu-deps; step, the epic's work that is no part's (plan, close); none, items about no epic
+      (ready, reply-m<n>, a free question). The router sets work from its first start after W1 merges; items put
+      before have none; W2's History groups by it.
     checks: "work not an object; type not epic|wu|step; a key the type does not take; epic not E-[A-Z0-9]{1,16}; wu not <epic>.W[0-9]{1,3} of that same epic; deps not a list of 0-8 distinct <epic>.W<m> of that epic, or holding wu itself; step not the word grammar. Each refusal is one line naming the rule, as item_check's others."
     deps_other_epics: "Owner ruling 2026-12-02 on this plan: \"it can in the future but no for now\". W1 refuses a dep of another epic; lifting it later is a change to item_check and live.ts only (deps already hold full ids). No backlog row is opened by W1: the owner names when."
     not_checked: "Whether the epic or a dep has an item in the store: a dep may be a part merged long ago; the store keeps what the router said. W2 draws the ties."
@@ -151,8 +159,12 @@ details:
     app: "app/src/shared/live.ts, item_check's twin: accepts and keeps work (an item with it is no longer an unknown key); W1 draws nothing new for it (the History link is W2's)."
     stored: "item_versions: type, epic, wu, step and deps (JSON text) copied out of the checked item, so W2 groups an epic's items, a part's plan, build, result and merged items, a step's items, and draws a part's dependencies."
     epic_plan_note: "The epic plan (docs/work/2026-12-02-e-apphist-plan.yaml and .html) was updated on this WU branch to the typed work object, W2's summary included (the router's ruling of 2026-12-02)."
+  item_model_page:
+    page: "docs/work/2026-12-02-e-apphist-item-model.html (htmldoc 6b0ff3ee9f34851f0dfb3555), a plain T3 page with no data file, linked from this plan's How it works: the item's fields, each described with an example; work's fields; the three types, what each is for and when it appears; one epic's items in order; the store's records (life, version, change, run, state) and their fields; the logical ERD."
+    why_a_page: "The owner's comment of 2026-12-02 (How it works): \"What I asked actually is the data model of the items, its fields and description of each field\". The model runs past this page's 500-word cap, so it sits beside it; the logical ERD moved there from this page."
+    distill: "At the epic's close its truth goes into docs/app-contract.html (item/v1's work key, the store's records), written there by W1 already; the page is then archived with the plans."
   erd:
-    asked: "The owner's comment of 2026-12-02 on this plan (open points, the work question): \"I need the ERD for item\". The page shows the logical ERD (run, change, item, life, version, and the epic, WU and step a version is about); this is the stored one, the tables of details.store.schema."
+    asked: "The owner's comment of 2026-12-02 on this plan (open points, the work question): \"I need the ERD for item\". The logical ERD (run, change, item, life, version, and the epic, WU and step a version is about) is on the item model page; this is the stored one, the tables of details.store.schema."
     stored: |
       erDiagram
         runs ||--|{ changes : "run"
