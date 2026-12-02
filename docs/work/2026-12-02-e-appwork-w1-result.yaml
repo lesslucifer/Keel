@@ -1,0 +1,45 @@
+artifact: wu-result
+status: ready
+id: E-APPWORK.W1
+epic: E-APPWORK
+title: "E-APPWORK.W1 result: the watchdog writes more worker facts"
+date: "2026-12-02"
+page: 2026-12-02-e-appwork-w1-result.html
+outcome: >-
+  Delivered against the requirement. Each watchdog tick now writes context and task inside worker/<name>, and
+  worker/<name>/report {at, to?, text} from the last SendMessage in the transcript tail, each only when it changed.
+  Both keys are deleted when the worker is gone. Every value is at most 512 bytes, the task trimmed first. The task,
+  the report text and the recipient are blanked of every character router-app.sh's item text rule refuses. Writes
+  go only through router-app.sh set and del. The facts block the router reads is byte for byte the base script's
+  (tested against 0ebdf046's own script). The owner approved the plan with its three defaults (2026-12-02), and all
+  three are built: the task from the live session's run only, a refused report still shown, no usage record no
+  context that tick.
+deviations:
+  - "The run lookup is a new helper, run_of <name> <session>, that globs only <name>-*-spawn|resume and keeps the newest run dir whose name and session files match; the plan said to move newest_runs and last_run above facts. Why: newest_runs reads every run dir and keeps one per name, so a per-worker, per-tick call would read them all, and its pick is the newest by name, not by session."
+  - "the_facts_block_is_unchanged_by_the_new_facts compares the block with the one printed by the base commit's script (git show 0ebdf046:scripts/router-worker.sh), with no run and with a run, instead of with a pinned text and a fleet without run dirs and SendMessage records. Why: a SendMessage already shows in the block's items today, so 'the same fleet without them' is another block; the base script's own output on the same fleet is the exact claim. The test needs that commit in the repository's history (not a shallow clone)."
+  - "Test names: the plan's extensions of an_unchanged_tick_writes_only_the_heartbeat and a_failing_log_write_never_drops_the_facts_block became two new tests (an_unchanged_tick_with_a_report_and_a_task_writes_only_the_heartbeat, a_refused_report_line_or_a_held_lock_never_drops_the_block); the two old tests are unchanged. a_gone_worker_is_deleted_once's old assertion that a worker's report is never the watchdog's to delete is flipped, as the epic plan says: a gone worker's report goes with its line."
+  - "visible() also trims leading and trailing spaces, so a title or report whose first or last characters were blanked does not begin or end with spaces; a report with an empty text after cleaning is no report."
+  - "docs/local-app.html's htmldoc id (6afeaa156fe57137d756dc23) is unknown to the htmldoc server (404 on the snapshot), so no snapshot was taken before its one-row edit; docs/app-contract.html was snapshotted (2026-12-02T09-00-59-566Z)."
+evidence:
+  tests_added:
+    - "tests/suite/router/update_log.rs: a_tick_writes_context_task_and_the_last_report, context_counts_the_last_main_thread_record_only (equals status's context=), the_task_is_the_live_sessions_run_brief_title, an_unchanged_tick_with_a_report_and_a_task_writes_only_the_heartbeat, a_tick_without_a_send_in_the_tail_keeps_the_report, a_long_report_and_title_are_trimmed_to_fit, report_and_task_text_reach_the_store_cleaned (generated text, checked by router-app.sh's own text rule), a_refused_report_line_or_a_held_lock_never_drops_the_block"
+    - "tests/suite/router/update_log.rs, changed: a_gone_worker_is_deleted_once (both keys, and an orphan report, deleted), every_tick_writes_each_key_at_most_once_and_the_heartbeat_last (generated fleets with reports; a report only for a live worker)"
+    - "tests/suite/router/watchdog.rs: the_facts_block_is_unchanged_by_the_new_facts"
+    - "tests/suite/router/mod.rs: helpers said, sent, run_record"
+  runs:
+    - "cargo test --test suite router:: - 208 passed, 0 failed"
+    - "keel check - green: cargo fmt --check, clippy -D warnings, the whole suite (689 passed)"
+    - "keel verify-doc - green"
+  docs_touched:
+    - "docs/app-contract.html: 'A worker's values' (id worker-values) - both keys, every field, limits, the watchdog as their one writer (rule-bearing, staged)"
+    - "docs/local-app.html: K15's row (rule-bearing, staged)"
+    - "docs/use-cases/router.yaml: UC-ROUTE-8 amended, its tests named (committed)"
+  commits: "The plan pair 923d2ad6; the use case and this report, committed by the worker; scripts/router-worker.sh, docs/app-contract.html, docs/local-app.html and the three test files staged for the owner's keel mr commit, which carries the code."
+distillation: >-
+  The WU's durable truth is already in T1 and T2 docs in its own diff: docs/app-contract.html (A worker's values),
+  docs/local-app.html (K15) and docs/use-cases/router.yaml (UC-ROUTE-8). The plan and this report are archived at
+  the epic's close.
+follow-ups:
+  - "E-APPWORK.W2 reads and draws these values (the Workers screen, the worker line on items); the shapes are the epic plan's and are unchanged."
+  - "E-APPWORK's e2e (app/e2e/appwork.e2e.spec.ts, the owner's command) runs this facts step once on fixtures; the owner's live check on his real router follows the epic's merge."
+  - "docs/local-app.html's htmldoc id is not on the server: for the router to record at E-APPWORK's close (re-minting a doc's id is the owner's call)."
