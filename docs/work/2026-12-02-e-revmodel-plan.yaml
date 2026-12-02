@@ -1,0 +1,151 @@
+artifact: [epic-plan, wu-plan]
+status: ready
+id: E-REVMODEL
+title: A review's finders run on OpenCode Go and its verifiers on Sonnet; the router reloads its rules by itself
+date: "2026-12-02"
+page: 2026-12-02-e-revmodel-plan.html
+intent: >-
+  The owner's two asks of 2026-12-02. First: "we will use opengo deepseek for all worker of reviewer / finder (not
+  verifier - verifier should use sonnet medium); apply that rules to this router session as well", with "we can
+  research of how to spawn verifier in that epic as well" and his ruling that the router decides how to spawn (the
+  profiles list runner types with an instruction; the router makes the final choice). Today a review round is one
+  Claude session on Opus at medium whose finders and verifiers are its own subagents; one session has one provider,
+  so it cannot hold OpenCode Go finders and Anthropic verifiers. After this epic a round is two launched sessions: a
+  finder session on the opengo profile (read-only, no cr grant) writes its candidate list; the launcher hands that
+  list, untouched by the router, to a review session on a new sonnet profile at medium, whose verifiers judge it and
+  which writes the cr note. Second: "the context to be load by the router after compaction ... the CLAUDE.md should
+  clearly state when and what to load as mandatory even after compaction". After this epic the router persona and
+  AGENTS.md (which Claude Code reads here in place of a CLAUDE.md) state the reload, and a SessionStart hook (startup, resume, clear, compact) tells a router session to load keel-router and
+  project-router in full and gives it the committed [router] and [review] tables, so the owner never has to remind
+  it. Now, because the owner set both rules today.
+owner-changes:
+  - {when: "A review round runs", today: "One Claude session on Opus finds and verifies", after: "Finders on OpenCode Go (DeepSeek); verifiers and the verdict on Claude Sonnet at medium"}
+  - {when: "The finders' list reaches the verifiers", today: "Inside one session", after: "The launcher copies it from the finder session to the review session; the router never holds it"}
+  - {when: "Which runner a review uses", today: "Opus, the only profile that may review", after: "The router picks, guided by the profile instructions; the launcher refuses only what your list does not allow"}
+  - {when: "Your code during a review", today: "Stays with Anthropic", after: "The diff also goes to OpenCode Go, for the finders (your ruling)"}
+  - {when: "The router starts or compacts", today: "You remind it to reload its skills and the config", after: "A start hook tells it; it loads both skills and the review settings before any other step"}
+use-cases:
+  - "UC-REV-5, new: a review round runs in two sessions - finders in a finder session, verifiers and the verdict in a review session handed the finders' list by the launcher; each subagent names no model and runs on its session's"
+  - "UC-ROUTE-13, amended: the finder role; the sonnet profile; opengo takes the finder role; spawn --review --candidates <finder> copies the list"
+  - "UC-ROUTE-14, new: the router reloads keel-router, project-router and the committed [router] and [review] at every start and compaction, told by a SessionStart hook"
+expected:
+  - "spawn <name> <wt> <brief> opencode-go/deepseek-v4.1-flash --profile opengo --role finder starts a session on OpenCode Go at the finder level with the provider keys, no edit tool, no git add or commit, no cr note, no exception; RUNNING prints profile=opengo role=finder."
+  - "spawn <name> <wt> <brief> sonnet --profile sonnet --review --candidates <finder> starts a Claude session on sonnet at medium with the cr grant and the finder's candidates.json (read-only) and finder facts in its brief folder; the run dir records the list's sha256; it is refused when the finder run is missing, of another worktree, branch or role, its tip moved since, or its list is not a JSON array of {location, claim, severity}."
+  - "keel-code-review says how a review splits: the finder session runs preflight and the finders and writes candidates.json; the review session runs preflight, the verifiers on that list and the verdict; no subagent names a model; FLEET records finder_model and verifier_model."
+  - "A router session at startup, resume, clear and compact gets the reload order and the committed [router] and [review] tables from the hook; a worker session gets nothing. The router persona and AGENTS.md state the same rule."
+  - "The epic test passes, and the owner's live check: the first real round after the merge runs its finders on OpenCode Go and its verifiers on sonnet, and a compacted router reloads unprompted."
+non-goals:
+  - "What finders and verifiers look for (the rubric) and the review schedule."
+  - "Builders, planners and independent reads: they keep their profiles."
+  - "A launcher pin of which profile a review uses: the router chooses within the list (the owner's ruling)."
+  - "DSH routers: no profiles, no launcher."
+  - "Loading the skills' text into the hook's output: the hook orders the load; the skills stay the one copy."
+wu-summaries:
+  - wu: E-REVMODEL.W1
+    wu-summary: >-
+      The finder role (launcher, config, opengo); the sonnet profile; spawn --review --candidates <finder>; the
+      keel-code-review split and FLEET's two models; the router's rule (keel-router, project-router, brief skeleton,
+      worker-ops, opengo and sonnet instructions); the reload hook, the router persona, one AGENTS.md line and the START checklist;
+      DEC-91 amended, a new DEC for the reload; UC-REV-5, UC-ROUTE-13 and UC-ROUTE-14.
+    wu-maps-to: "The owner's rulings of 2026-12-02; UC-REV-5 (new), UC-ROUTE-13 (amended), UC-ROUTE-14 (new)."
+    wu-expected: >-
+      Integration: the launcher with a fake claude (finder spawn, review spawn with candidates, every refusal,
+      resume); the reload hook on router and worker inputs; the committed settings wire it. Unit: the policy
+      reader's finder role, the candidates shape check. E2e: tests/suite/revmodel_e2e.rs.
+    wu-deps: none
+e2e-plan: >-
+  tests/suite/revmodel_e2e.rs, hermetic, a scratch repo from scripts/router-scratch.sh with a fake claude behind the
+  launcher and this repository's committed profile list: the router spawns a finder on opengo, the fake finder writes
+  candidates.json, the router spawns the review on sonnet with --candidates; the test asserts both claude command
+  lines (provider env only on the finder, cr grant only on the review, models and efforts), the copied list and its
+  hash; a moved tip or a hand-edited list is refused. The reload hook fires for a router's compact input and not for
+  a worker's. Then the owner's live check after the merge: the next real review round (finders on OpenCode Go,
+  verifiers on sonnet, FLEET names both models) and one /compact of the router session.
+distillation-plan:
+  - "docs/decisions/worker-profiles.html: DEC-91 amended (the finder role, the sonnet profile, opengo takes the finder role: the owner accepts the diff going to OpenCode Go; the router chooses, the list bounds)."
+  - "docs/decisions/router.html: a new record (next-free at distill time) for the reload at start and compaction; the index's next-free."
+  - "docs/use-cases/workflow.yaml UC-REV-5; docs/use-cases/router.yaml UC-ROUTE-13 amended, UC-ROUTE-14; the use-case index."
+  - "docs/architecture.html: a review round is two sessions."
+  - "docs/backlog/e-router-v2.yaml: a row for a Claude-side finder check if OpenCode Go's recall proves weak (only if the owner's live check shows it)."
+open-questions:
+  - "Can one session hold OpenCode Go finders and Sonnet verifiers? No. A session has one provider, set in its env at start, and every subagent uses it; no worker may start another claude. So a round is two sessions."
+  - "How do the finders' candidates reach the verifiers? The launcher copies them (default). The finder session writes candidates.json in its git-ignored brief folder; spawn --review --candidates <finder> copies it read-only beside the review's brief with the finder's profile, model and tip, and refuses a moved tip. The router can neither drop nor edit a candidate. Alternative: the router pastes the list into the review's brief; less code, but a candidate could be lost unseen."
+  - "Does the launcher pin which profile a review uses? No (your ruling): the router chooses, guided by the instructions; the launcher refuses only a profile, model, role or effort your list does not allow, as today. It does pin each subagent to its own session's model and level, so a choice the router made holds inside the session."
+  - "At what level do the finders run? Medium, as today's review. Low would save more and miss more."
+  - "Can Claude stand in when OpenCode Go is down? Yes, on your word only: default keeps the review role and also takes the finder role; the instructions name opengo and sonnet."
+  - "Where does the reload rule live? Three places: the router persona (its prompt, kept through compaction); one line in AGENTS.md, which Claude Code reads here in place of a CLAUDE.md and re-reads after compaction (your rule commit); and a start hook at startup, resume, clear and compact that tells a router session and hands it the committed [router] and [review]. The hook wiring is your settings patch."
+  - "Until the merge, how do reviews run? As today: the launcher reads the list on main. This epic's own review is the old shape."
+  - "One part or two? One: both are rule changes the same router follows, and neither needs the other's code."
+requirement: >-
+  A review round runs its finders in a finder session on a profile that takes the finder role and its verifiers and
+  verdict in a review session handed, by the launcher, exactly the finder session's candidate list at the same tip; and
+  a router session is told at every start and compaction to reload keel-router, project-router and the committed
+  [router] and [review] before any other step.
+maps-to: "E-REVMODEL (one part); the owner's rulings of 2026-12-02; UC-REV-5 (new), UC-ROUTE-13 (amended), UC-ROUTE-14 (new)."
+test-plan:
+  unit: >-
+    In tests/suite/router/profiles.rs, the policy reader: finder is a known role and needs its level; a malformed
+    finder line refuses the whole policy. The candidates check: a JSON array of {location, claim, severity} with
+    severity blocker|important|nit passes; an object, a missing field, another severity, a symlink or a non-regular
+    file is refused.
+  integration: >-
+    tests/suite/router/profiles.rs with a fake claude: --role finder on opengo starts with the provider keys, the
+    finder level, Edit/Write/NotebookEdit, git add/commit and keel notes write cr denied, no exception granted;
+    --role finder on a profile without the role is refused; --review on sonnet starts at medium with the cr grant and
+    no provider keys; --candidates copies the list read-only with finder.txt, records its sha256, prints
+    candidates=<n>; it is refused without --review, for an unknown finder, a run of another worktree, branch or role,
+    a moved tip and a bad list. tests/suite/router/resume.rs: a finder resumes as a finder; a review resumes with its
+    recorded list. tests/suite/router/guard.rs: settings_reload_the_router_at_every_start_and_compaction (the
+    committed .claude/settings.json wires SessionStart startup|resume|clear|compact to scripts/router-reload.sh) and
+    the new script is rule-bearing. tests/suite/router/reload.rs: a router input for each source prints
+    additionalContext naming both skills and the committed [router] and [review]; a worker or unnamed input prints
+    nothing, exit 0; an unreadable config still prints the order. Rule text: keel-code-review names the split and no
+    subagent model; keel-router, project-router, the brief skeleton and worker-ops name --role finder then --review
+    --candidates; .keel/profiles/opengo.md no longer bars review finders; router.md states the reload; the two skill
+    copies match.
+  e2e: >-
+    tests/suite/revmodel_e2e.rs (e2e-plan), then the owner's live check after the merge.
+details:
+  owner-rulings:
+    - "2026-12-02: opengo deepseek for every review finder; verifiers on sonnet at medium; the router follows the rule too."
+    - "2026-12-02: research how to spawn the verifier in this epic; the router decides how to spawn: profiles list runner types with an instruction, the router makes the final choice."
+    - "2026-12-02: the router must reload its skills and .keel/config.toml after compaction without being told; the rule must say when and what to load."
+  verified-from-the-code:
+    - "scripts/router-worker.sh spawn puts a profile's provider keys (ANTHROPIC_BASE_URL, ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL) and apiKeyHelper into the one --settings object's env (lines 1484-1490): the provider is the whole session's."
+    - "Every worker is denied claude and the launcher (--disallowedTools, line 1513): no session can start another session on another provider."
+    - "The policy reader knows only roles worker|planner|review (lines 385, 392); --review is the review role, at the profile's review level; opengo takes no review role, default takes it at medium on opus."
+    - "keel-code-review section 3 asks for finders 'each on an explicitly named model' and names none; FLEET records only verifier_model."
+    - "keel-router 'Workers' says never pick a profile for a review unless it lists the review role; project-router's table names one --review worker per round."
+    - "A brief folder (.router-brief.XXXXXX) ignores itself in git (snapshot(), line 140): a file the finder writes there leaves the tree clean for preflight's 0-tree."
+    - "The router's Write is limited to briefs and the owner's message body (router-guard.jq), so it cannot edit a candidates.json in a worktree."
+    - "No CLAUDE.md in the repository; the router's prompt is .claude/agents/router.md (settings agent router); .claude/settings.json has PreToolUse, PostToolUse and Stop hooks, no SessionStart."
+    - "keel-router START step 2 calls a config a worker's read, while project-router says read the profiles before every spawn: the build resolves it (the router reads [router], [review] and the profile instructions itself)."
+  from-the-claude-code-docs:
+    - "Read for this plan by a research subagent at code.claude.com/docs (sub-agents, hooks, memory, context-window); the build re-checks the two the design rests on (marked *) in the owner's live check."
+    - "* Sub-agents: subagents respect the main conversation's ANTHROPIC_BASE_URL and connect through the same endpoint; no frontmatter or --agents field sets a provider; model: sonnet resolves through the session's ANTHROPIC_DEFAULT_SONNET_MODEL."
+    - "Sub-agents: an omitted model is inherit; frontmatter and --agents take effort; CLAUDE_CODE_SUBAGENT_MODEL is the default for subagents that name no model, and with CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 it overrides their model fields; a subagent's effort falls back to CLAUDE_CODE_SUBAGENT_EFFORT, then the main conversation's."
+    - "* Hooks: SessionStart matchers startup, resume, clear, compact, fork; on compact it fires again and hookSpecificOutput.additionalContext is added; its input carries source and, for a session started with an agent, agent_type."
+    - "Memory: with no CLAUDE.md or CLAUDE.local.md in the folder or above, Claude Code reads AGENTS.md in its place (v2.1.277 on). Context window: the project-root memory file is re-injected from disk after compaction, and the system prompt still applies."
+  inferred:
+    - "A review cannot be one session: the provider is the session's (code: the env object; docs: subagents use the parent's base URL), and no worker may start another claude. So the round splits into a finder session and a review session."
+    - "The router persona (.claude/agents/router.md, the session's system prompt) survives compaction; the docs say the system prompt still applies but do not name a custom agent's prompt."
+    - "Without a pin, a subagent that names a model leaves its session's model; the launcher's subagent env (CLAUDE_CODE_SUBAGENT_MODEL and _FORCE set to the session's model, CLAUDE_CODE_SUBAGENT_EFFORT to its level) closes that for finder and review sessions, if the live check confirms it covers the Agent tool's model argument."
+  files:
+    code: [scripts/router-worker.sh, scripts/router-reload.sh]
+    tests: [tests/suite/router/profiles.rs, tests/suite/router/resume.rs, tests/suite/router/guard.rs, tests/suite/router/reload.rs, tests/suite/revmodel_e2e.rs, tests/suite/main.rs]
+    rule-bearing-staged: [AGENTS.md, .keel/config.toml, .keel/profiles/opengo.md, .keel/profiles/sonnet.md, skills/keel-code-review/SKILL.md, skills/keel-router/SKILL.md, skills/keel-router/references/checklists.md, skills/keel-router/references/brief-skeleton.md, skills/keel-router/references/worker-ops.md, skills/keel-router/references/commands.md, .claude/agents/router.md, scripts/router-worker.sh]
+    owner-patch: [.claude/settings.json, .claude/skills/keel-code-review/SKILL.md, .claude/skills/keel-router/, .claude/skills/project-router/SKILL.md]
+    docs: [docs/decisions/worker-profiles.html, docs/decisions/router.html, docs/decisions/decisions-index.yaml, docs/use-cases/workflow.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml, docs/architecture.html]
+  config-after:
+    opengo: 'roles = ["worker", "planner", "finder"]; efforts = { worker = "low", planner = "high", finder = "medium" }'
+    sonnet: 'models = ["sonnet"]; efforts = { review = "medium" }; roles = ["review"]; instruction = "file:.keel/profiles/sonnet.md"'
+    default: 'roles = ["worker", "planner", "review", "finder"]; efforts gain finder = "medium" (fallback on the owner''s word)'
+    rule_bearing: "gains scripts/router-reload.sh"
+  launcher-after:
+    - "--role finder: like --review's denials (Edit, Write, NotebookEdit, git add, git commit) and keel notes write cr denied, no exception; the run dir records role finder and the tip (git rev-parse HEAD in the worktree at spawn)."
+    - "--review --candidates <finder>: the finder's newest run dir (role finder, same worktree and branch, its recorded tip equal to the worktree's HEAD now); its brief folder's candidates.json, a regular file, no symlink, a JSON array of {location, claim, severity}; copied read-only into the review's brief folder with finder.txt (profile, model, effort, tip, session); sha256 and count in the run dir and on the RUNNING line; resume reuses the recorded copy."
+    - "finder and review sessions get CLAUDE_CODE_SUBAGENT_MODEL and CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 set to the session's model, and CLAUDE_CODE_SUBAGENT_EFFORT to its level, in the --settings env."
+  reload-hook:
+    - "scripts/router-reload.sh reads the SessionStart input; when agent_type is router it prints {hookSpecificOutput: {hookEventName: SessionStart, additionalContext}}: the order (load keel-router, then project-router, in full; then run START), and the [router] and [review] tables and each profile's instruction file from git show HEAD in the router's checkout; any other input prints nothing; it exits 0 always (a start hook cannot block)."
+    - ".claude/settings.json: hooks.SessionStart, matcher startup|resume|clear|compact, sh $CLAUDE_PROJECT_DIR/scripts/router-reload.sh."
+    - "keel-router SKILL.md Session start and checklists.md START gain step 0 (the reload) and step 2's exception (the router reads [router], [review] and the profile instructions itself); the line 'After a compaction re-read ...' is replaced by the full reload."
