@@ -133,6 +133,9 @@ use-cases:
   - id: UC-ROUTE-11
     title: "a router started by the app works for the app only and marks each action's level"
     file: router.yaml
+  - id: UC-ROUTE-12
+    title: "a router started outside the app keeps a watch on the owner's inbox and takes only what it prints as his word"
+    file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"
     file: app.yaml

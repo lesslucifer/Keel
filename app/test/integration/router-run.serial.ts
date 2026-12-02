@@ -387,7 +387,8 @@ test('A23: with no app router and a router started outside the app, an answer is
   const ps = (): string => (pidAlive(outside.pid as number) ? `${outside.pid as number} Tue Dec  1 09:15:00 2026 claude --no-warnings /x/fake-claude.ts` : '');
   const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps });
   await until('the outside router listed', async () => (await app.status(w.checkout)).outside.length === 1);
-  const why = `your router runs outside the app (pid ${outside.pid as number})`;
+  // No inbox watch listens (E-APPTALK.W3): W1's path, the line to type, with why.
+  const why = `your router runs outside the app (pid ${outside.pid as number}) and its inbox watch is not armed`;
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'yes' }), { done: false, why, line: 'Owner (app): probe-1 answer: yes' });
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'text', value: 'go on with W2' }), { done: false, why, line: 'Owner (app): probe-1 answer: go on with W2' });
   assert.deepEqual(await app.answer(w.checkout, { item: 'probe-1', action: 'answer', kind: 'choice', value: 'maybe' }), { done: false, why: 'the choice is not one of the item\'s choices' });
@@ -466,7 +467,7 @@ test('W2: RouterApp.message keeps each message with the next id, sends it, and a
   const app = new RouterApp(parts);
   const first = await app.message(w.checkout, 'Also look at the slow test run');
   assert.ok(first.ok);
-  assert.deepEqual(first.message, { id: 'm1', at: tick(0), text: 'Also look at the slow test run', sent: tick(1), why: null, line: null, answered: null });
+  assert.deepEqual(first.message, { id: 'm1', at: tick(0), text: 'Also look at the slow test run', sent: tick(1), why: null, line: null, answered: null, inbox: null, read: null, refused: null });
   const second = await app.message(w.checkout, 'and REPLY please');
   assert.ok(second.ok && second.message.id === 'm2' && second.message.sent !== null);
   const file = path.join(w.folder, 'messages.jsonl');
@@ -503,7 +504,7 @@ test('W2: with no app router and a router started outside the app, a message is 
   const r = await app.message(w.checkout, 'go on with W2');
   assert.ok(r.ok);
   assert.equal(r.message.sent, null);
-  assert.equal(r.message.why, `your router runs outside the app (pid ${outside.pid as number})`);
+  assert.equal(r.message.why, `your router runs outside the app (pid ${outside.pid as number}) and its inbox watch is not armed`);
   assert.equal(r.message.line, 'Owner (app): message m1: go on with W2');
   assert.deepEqual(await app.copyMessage(w.checkout, 'm1'), { done: true });
   assert.deepEqual(copied, ['Owner (app): message m1: go on with W2']);
@@ -530,4 +531,26 @@ test('W2 review round 1, I1: with messages.jsonl lost, a new message never takes
   writeFileSync(path.join(w.folder, 'messages.jsonl'), `${JSON.stringify({ id: 'm1', at: new Date(Date.now() + 60_000).toISOString(), text: 'later', sent: null, why: 'x', line: null, answered: null })}\n`);
   assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m1', null]]);
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
+test('W3 review round 1, I4: a message whose inbox file no watch took in 30 minutes, or that left the inbox unread, reads Not read, so the window stops asking', async (t) => {
+  const w = world(t);
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
+  const inbox = path.join(w.folder, 'inbox');
+  mk(inbox);
+  const stale = `${String(Date.now() - 32 * 60_000).padStart(13, '0')}-m-0000000a.line`;
+  const fresh = `${String(Date.now()).padStart(13, '0')}-m-0000000b.line`;
+  const gone = `${String(Date.now()).padStart(13, '0')}-m-0000000c.line`;
+  for (const f of [stale, fresh]) writeFileSync(path.join(inbox, f), 'Owner (app): message m1: x\n', { mode: 0o600 });
+  const kept = (id: string, inboxFile: string) => JSON.stringify({ id, at: new Date().toISOString(), text: 'x', sent: new Date().toISOString(), why: null, line: null, answered: null, inbox: inboxFile, read: null, refused: null });
+  writeFileSync(path.join(w.folder, 'messages.jsonl'), `${kept('m1', stale)}\n${kept('m2', fresh)}\n${kept('m3', gone)}\n`, { mode: 0o600 });
+  const list = await app.messages(w.checkout);
+  assert.deepEqual(list.map((m) => [m.id, m.read, m.refused]), [
+    ['m1', null, 'no inbox watch read it within 30 minutes: send it again'],
+    ['m2', null, null],
+    ['m3', null, "it left your router's inbox unread: send it again"],
+  ]);
+  // Kept: a new app over the folder reads the same final marks.
+  const again = await new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' }).messages(w.checkout);
+  assert.deepEqual(again.map((m) => m.refused !== null), [true, false, true]);
 });

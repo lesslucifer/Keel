@@ -192,7 +192,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
       {mine === null ? null : <RunPanel run={mine} action={action} />}
       {mark === undefined ? null : (
         <div className="flex flex-col gap-half">
-          <p role="status" className={`m-0 font-medium ${mark.state === 'not-sent' ? 'text-problem' : 'text-ink'}`}>
+          <p role="status" className={`m-0 font-medium ${mark.state === 'not-sent' || mark.state === 'refused' ? 'text-problem' : 'text-ink'}`}>
             {visible(deliveryText(mark, NO_ROUTER))}
           </p>
           {mark.state === 'not-sent' && mark.line !== null ? (

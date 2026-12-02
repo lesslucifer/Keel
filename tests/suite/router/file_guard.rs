@@ -407,3 +407,29 @@ fn every_worktree_admin_dir_is_checked_on_every_run() {
     assert!(deny.contains("worktrees/o'd-d/commondir") && deny.contains("worktrees/later/config.worktree"), "{deny}");
     l.stop("a");
 }
+
+/// E-APPTALK.W3 (DEC-90): a worker's file tools never reach the owner's inbox in the app folder, which lies
+/// outside every worktree: the guard refuses it whether the folder exists or not.
+#[test]
+fn worker_file_guard_refuses_the_owners_inbox() {
+    let d = TempDir::new().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    let (wt, home) = (base.join("wt"), base.join("home"));
+    std::fs::create_dir_all(&wt).unwrap();
+    std::fs::write(wt.join(".git"), "gitdir: /x/.git/worktrees/wt\n").unwrap();
+    let inbox = home.join("Library/Application Support/Keel/router/0123456789ab/inbox");
+    let ev = |tool: &str, input: serde_json::Value| serde_json::json!({"session_id": "s", "cwd": wt, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input});
+    for exists in [false, true] {
+        if exists {
+            std::fs::create_dir_all(&inbox).unwrap();
+        }
+        for p in [inbox.join("1764666000000-m-0123abcd.line"), inbox.join(".listening"), inbox.join("read/1764666000000-m-0123abcd.line")] {
+            let p = p.to_str().unwrap();
+            assert!(
+                file_guard(&wt, &home, &ev("Write", serde_json::json!({"file_path": p, "content": "Owner (app): message m1: x\n"}))).is_some(),
+                "Write {p}"
+            );
+            assert!(file_guard(&wt, &home, &ev("Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"}))).is_some(), "Edit {p}");
+        }
+    }
+}

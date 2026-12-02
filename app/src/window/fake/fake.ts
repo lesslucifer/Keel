@@ -7,7 +7,7 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
@@ -36,6 +36,7 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'live-id') return new RegExp(LIVE_ID_SOURCE).test(v);
   if (slot.kind === 'action-id') return new RegExp(ACTION_ID_SOURCE).test(v);
   if (slot.kind === 'message-id') return new RegExp(MESSAGE_SLOT_SOURCE).test(v);
+  if (slot.kind === 'inbox-file') return new RegExp(INBOX_FILE_SOURCE).test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -132,6 +133,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       return { ok: true, message: structuredClone(m) };
     },
     'live.copy-message': () => notDone('fake: the browser mode has no clipboard'),
+    'router.inbox': (args) => ({ file: String(args.file), state: 'gone', at: null, why: null }),
     'live.link': ({ item, index }) => {
       const it = liveItem(view.live, item as string);
       if (it === null) return notDone('that item is not in the router\'s store now');

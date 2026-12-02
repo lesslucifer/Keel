@@ -60,11 +60,12 @@ export function Messages({ project, messages, replies, action, catchingUp, runs,
       {shown.map((m) => {
         const reply = replies.get(m.id) ?? [];
         const notSent = m.sent === null;
+        const refused = typeof m.refused === 'string';
         return (
           <div key={m.id} role="group" aria-label={`Message ${m.id}`} className="flex flex-col gap-half border-t border-line pt-half">
             <span className="text-ink">{visible(m.text)}</span>
             <span className="text-ui-sm text-ink-secondary">{visible(`You, at ${clockOf(m.at)}`)}</span>
-            <p role="status" className={`m-0 font-medium ${notSent ? 'text-problem' : 'text-ink'}`}>
+            <p role="status" className={`m-0 font-medium ${notSent || refused ? 'text-problem' : 'text-ink'}`}>
               {visible(messageText(m, NO_ROUTER_MESSAGE))}
             </p>
             {notSent && m.line !== null ? (

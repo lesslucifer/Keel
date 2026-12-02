@@ -304,7 +304,10 @@ test('W2: a command\'s -end answer, put beside its command by the real script, r
   });
   const p = x.parts(routerAnswer(async () => w.project, (c, a) => router.answer(c, a)));
   assert.deepEqual(await router.start(w.project), { done: true });
-  t.after(() => void router.stop(w.project));
+  // Awaited, its failure caught: the world's folder may be gone by then (a stop left running rejected after the test ended).
+  t.after(async () => {
+    await router.stop(w.project).catch(() => undefined);
+  });
   assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Done' }), { done: true });
   assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Failed' }), { done: true });
   assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', text: 'two tests time out' }), { done: true });

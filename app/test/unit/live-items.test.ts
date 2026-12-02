@@ -376,6 +376,20 @@ test('W2, messageText: Sent, Answered, Not sent with what to do, the outside lin
   assert.equal(messageText(m(), NO_ROUTER_MESSAGE), 'Not sent: Keel did not hear back from the router. Send it again.');
 });
 
+test('W3, messageText: through the inbox of a router outside the app - sent there, Read once its watch took it, Not read when it refused it', async () => {
+  const { messageText, clockOf } = await import('../../src/shared/router.ts');
+  const { NO_ROUTER_MESSAGE } = await import('../../src/shared/live.ts');
+  const sent = '2026-12-01T07:00:01Z';
+  const read = '2026-12-01T07:00:30Z';
+  const m = (more: Record<string, unknown> = {}) => ({ id: 'm1', at: '2026-12-01T07:00:00Z', text: 'hi', sent, why: null, line: null, answered: null, inbox: '1764572401000-m-0123abcd.line', read: null, refused: null, ...more });
+  assert.equal(messageText(m(), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)} to your router's inbox.`);
+  assert.equal(messageText(m({ read }), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}. Read at ${clockOf(read)}.`);
+  assert.equal(messageText(m({ read, answered: '2026-12-01T07:05:00Z' }), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}. Read at ${clockOf(read)}. Answered at ${clockOf('2026-12-01T07:05:00Z')}.`);
+  assert.equal(messageText(m({ refused: 'it was written more than 30 minutes ago: send it again' }), NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}. Not read: your router's inbox refused it (it was written more than 30 minutes ago: send it again). Send it again.`);
+  // A message W2 kept (no inbox fields) reads as before.
+  assert.equal(messageText({ id: 'm1', at: sent, text: 'hi', sent, why: null, line: null, answered: null }, NO_ROUTER_MESSAGE), `Sent at ${clockOf(sent)}.`);
+});
+
 test('W2 review round 1: replyAnswers, a reply at or after its message to the second; highestReply, the floor for the next id', async () => {
   const { highestReply, replyAnswers, replyItemId } = await import('../../src/shared/live.ts');
   assert.equal(replyAnswers('2026-12-01T07:00:00.500Z', '2026-12-01T14:00:00+07:00'), true, 'the same second');
@@ -395,4 +409,19 @@ test('W2 review round 1: each rule has one copy - the owner\'s prefix is the mar
   assert.equal(OWNER_PREFIX, `${OWNER_MARK} `);
   assert.ok(answerContent('a', 'b', 'c').startsWith(OWNER_MARK) && messageContent('m1', 'x').startsWith(OWNER_MARK));
   assert.equal(MESSAGE_ID_SOURCE, MESSAGE_SLOT_SOURCE);
+});
+
+test("W3, W2's review point (a): replyEntryAt marks a message answered only by a stored entry whose item passes the item reader", async () => {
+  const { replyEntryAt } = await import('../../src/shared/live.ts');
+  const item = { schema: 'item/v1', id: 'reply-m1', title: 'Reply', status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['Added to the backlog.'], links: [], actions: [], 'needs-you': false };
+  const at = '2026-12-02T10:00:00+07:00';
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item } }, 'm1'), at);
+  assert.equal(replyEntryAt({}, 'm1'), null, 'no reply');
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item } }, 'm2'), null, 'another message');
+  // An entry written outside item put: a bare time, an item put would refuse, a wrong id, a missing n.
+  assert.equal(replyEntryAt({ 'reply-m1': { at } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, status: { word: 'reply', tone: 'loud' } } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, id: 'reply-m2' } } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { at, item } }, 'm1'), null);
+  assert.equal(replyEntryAt({ 'reply-m1': { n: 3, at, item: { ...item, title: 'x\u0007' } } }, 'm1'), null);
 });

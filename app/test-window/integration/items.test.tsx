@@ -152,8 +152,13 @@ test('the join: the app\'s router state shows above the list, running since its 
   const clock = new Date(started).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   withRouter({ state: 'not-running', outside: [{ pid: 4242, started }] });
   await ready();
-  expect(await screen.findByText(`Your router runs outside the app (pid 4242, since ${clock}). The app cannot reach it yet: an answer shows the line to type in its terminal.`)).toBeInTheDocument();
+  expect(await screen.findByText(`Your router runs outside the app (pid 4242, since ${clock}). Its inbox watch is not armed: an answer or a message shows the line to type in its terminal.`)).toBeInTheDocument();
   expect(screen.queryByText(/not running/)).toBeNull();
+  cleanup();
+  // E-APPTALK.W3: while its inbox watch listens, the line says answers and messages reach it.
+  withRouter({ state: 'not-running', outside: [{ pid: 4242, started }], inbox: true });
+  await ready();
+  expect(await screen.findByText(`Your router runs outside the app (pid 4242, since ${clock}). Its inbox watch is on: your answers and messages reach it there.`)).toBeInTheDocument();
   cleanup();
   // A24: a claude that stopped as it started says what it said.
   withRouter({ state: 'stopped', at, code: 1, signal: null, outside: [], problem: 'Error: not trusted' });
@@ -205,6 +210,91 @@ test('A23: an answer refused for a router outside the app shows why, the line to
   await userEvent.click(within(plan).getByRole('button', { name: 'Copy' }));
   await waitFor(() => expect(stub.asks.at(-1)).toEqual({ name: 'live.copy', args: { item: 'e-applive-w3', action: 'answer', choice: 'Approve' } }));
   expect(await within(plan).findByText("Copied: paste it in your router's terminal and press Return there.")).toBeInTheDocument();
+});
+
+test('W3: an answer written into the inbox of a router outside the app reads Sent there, then Read once router.inbox says its watch took it', async () => {
+  const file = '1764666000000-a-0123abcd.line';
+  const read = '2026-12-01T07:00:30Z';
+  const stub = makeStub({
+    'waiting.get': () => ok(structuredClone(VIEWS.items)),
+    'run.get': () => ok({ runs: [] }),
+    'live.act': () => ok({ done: true, inbox: file }),
+    'router.inbox': () => ok({ file, state: 'read', at: read, why: null }),
+  });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  await ready();
+  const plan = item("W3 plan: the app draws the router's items");
+  await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+  const clock = new Date(read).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  expect(await within(plan).findByText(`Read by your router at ${clock}: Approve.`)).toBeInTheDocument();
+  expect(stub.asks.filter((a) => a.name === 'router.inbox')[0]).toEqual({ name: 'router.inbox', args: { project: VIEWS.items.project?.id, file } });
+});
+
+test('W3: an answer the router\'s inbox check refused reads Not read with its why and what to do', async () => {
+  const file = '1764666000000-a-0123abcd.line';
+  const stub = makeStub({
+    'waiting.get': () => ok(structuredClone(VIEWS.items)),
+    'run.get': () => ok({ runs: [] }),
+    'live.act': () => ok({ done: true, inbox: file }),
+    'router.inbox': () => ok({ file, state: 'refused', at: '2026-12-01T07:00:30Z', why: 'no answer action answer on item e-applive-w3 in the store' }),
+  });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  await ready();
+  const plan = item("W3 plan: the app draws the router's items");
+  await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+  expect(await within(plan).findByText("Not read: your router's inbox refused it (no answer action answer on item e-applive-w3 in the store). Answer again.")).toBeInTheDocument();
+});
+
+test('W3 review round 1, I5: an answer whose inbox file left the inbox unread, or no watch took in 30 minutes, reads Not read and is asked about no more', async () => {
+  for (const [state, why] of [['gone', "it left your router's inbox unread: send it again"], ['refused', 'no inbox watch read it within 30 minutes: send it again']] as const) {
+    const file = '1764666000000-a-0123abcd.line';
+    const stub = makeStub({
+      'waiting.get': () => ok(structuredClone(VIEWS.items)),
+      'run.get': () => ok({ runs: [] }),
+      'live.act': () => ok({ done: true, inbox: file }),
+      'router.inbox': () => ok({ file, state, at: null, why }),
+    });
+    render(
+      <BridgeProvider bridge={stub.bridge}>
+        <App />
+      </BridgeProvider>,
+    );
+    await ready();
+    const plan = item("W3 plan: the app draws the router's items");
+    await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+    expect(await within(plan).findByText(`Not read: your router's inbox refused it (${why}). Answer again.`)).toBeInTheDocument();
+    expect(stub.asks.filter((a) => a.name === 'router.inbox')).toHaveLength(1);
+    cleanup();
+  }
+});
+
+test('W3: with no inbox watch, an answer shows why with the line to type and Copy', async () => {
+  const line = 'Owner (app): e-applive-w3 answer: Approve';
+  const stub = makeStub({
+    'waiting.get': () => ok(structuredClone(VIEWS.items)),
+    'run.get': () => ok({ runs: [] }),
+    'live.act': () => ok({ done: false, why: 'your router runs outside the app (pid 4242) and its inbox watch is not armed', line }),
+  });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App />
+    </BridgeProvider>,
+  );
+  await ready();
+  const plan = item("W3 plan: the app draws the router's items");
+  await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+  expect(await within(plan).findByText('Not sent: your router runs outside the app (pid 4242) and its inbox watch is not armed. Type this line in its terminal:')).toBeInTheDocument();
+  expect(within(plan).getByText(line)).toBeInTheDocument();
+  expect(within(plan).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+  expect(stub.asks.some((a) => a.name === 'router.inbox')).toBe(false);
 });
 
 test('A23: any other refusal says Not sent with its why, and a failed request says so too', async () => {
@@ -330,6 +420,23 @@ test('W2: Not sent with what to do; for a router outside the app, the line and C
   expect(within(m2).getByText(line)).toBeInTheDocument();
   await userEvent.click(within(m2).getByRole('button', { name: 'Copy' }));
   await waitFor(() => expect(stub.asks.filter((a) => a.name === 'live.copy-message')).toEqual([{ name: 'live.copy-message', args: { project: 'p0a1b2c3d', message: 'm2' } }]));
+});
+
+test('W3: a message sent to the inbox of a router outside the app reads Sent there, then Read, or Not read with why', async () => {
+  const inbox = '1764666000000-m-0123abcd.line';
+  talk({
+    'router.messages': () => ok([
+      msg(1, { inbox, read: null, refused: null }),
+      msg(2, { inbox: '1764666000001-m-0123abcd.line', read: '2026-12-01T07:00:30Z', refused: null }),
+      msg(3, { inbox: '1764666000002-m-0123abcd.line', read: null, refused: 'it was written more than 30 minutes ago: send it again' }),
+    ]),
+  });
+  await ready();
+  const form = box();
+  const m1 = await within(form).findByRole('group', { name: 'Message m1' });
+  expect(within(m1).getByText(/^Sent at \d\d:\d\d( [AP]M)? to your router's inbox\.$/)).toBeInTheDocument();
+  expect(within(form).getByRole('group', { name: 'Message m2' })).toHaveTextContent(/Sent at \d\d:\d\d( [AP]M)?\. Read at \d\d:\d\d( [AP]M)?\./);
+  expect(within(form).getByRole('group', { name: 'Message m3' })).toHaveTextContent("Not read: your router's inbox refused it (it was written more than 30 minutes ago: send it again). Send it again.");
 });
 
 test('W2: five messages show, the rest behind Show older', async () => {

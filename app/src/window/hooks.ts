@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, MessageAnswer, OwnerMessage, RequestName, RouterInfo, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
+import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
@@ -45,7 +45,7 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 
 /** What each change says when it was done. */
 const STARTED = 'Started: its words show under the item as they come.';
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox'>, string> = {
   'run.sign': STARTED,
   'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
   'run.waive-confirm': STARTED,
@@ -84,6 +84,7 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'router.status':
     case 'router.messages':
     case 'live.message':
+    case 'router.inbox':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -206,12 +207,16 @@ export const deliveryKey = (project: string, item: string): string => `${project
 export function deliveryOf(a: Answer, args: AnswerArgs, words: string, at: string): Delivery {
   if (!a.ok) return { state: 'not-sent', answer: words, args, why: answerText(a).replace(/\.$/, ''), line: null };
   const c = a.value as Change;
-  if (c.done) return { state: 'sent', at, answer: words, args };
+  if (c.done) return typeof c.inbox === 'string' ? { state: 'sent', at, answer: words, args, inbox: c.inbox } : { state: 'sent', at, answer: words, args };
   return { state: 'not-sent', answer: words, args, why: c.why, line: typeof c.line === 'string' && c.line !== '' ? c.line : null };
 }
 
-/** One request at a time, and its outcome as a sentence; `packaged` from the state (true until it is read). */
-export function useAction(packaged = true): ActionView {
+/**
+ * One request at a time, and its outcome as a sentence; `packaged` from the state (true until it is read). E-APPTALK.W3:
+ * while an answer sits in the inbox of a router outside the app, its file is asked about every `inboxEveryMs`
+ * (router.inbox) until that router's watch reads or refuses it.
+ */
+export function useAction(packaged = true, inboxEveryMs = 3000): ActionView {
   const bridge = useBridge();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -258,6 +263,51 @@ export function useAction(packaged = true): ActionView {
     },
     [bridge],
   );
+
+  const marksNow = useRef(marks);
+  marksNow.current = marks;
+  const waiting = [...marks.values()].some((d) => d.state === 'sent' && d.inbox !== undefined);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    let live = true;
+    let asking = false;
+    const tick = async () => {
+      // One round at a time: a slow answer never stacks a second round on the first.
+      if (asking) return;
+      asking = true;
+      try {
+        for (const [key, d] of marksNow.current) {
+          if (d.state !== 'sent' || d.inbox === undefined) continue;
+          const file = d.inbox;
+          let a: Answer<InboxMark>;
+          try {
+            a = await ask(bridge, 'router.inbox', { project: key.slice(0, key.indexOf(' ')), file });
+          } catch {
+            continue;
+          }
+          // Every mark but waiting is final (review round 1, I5): read; refused by the watch or unread past its 30
+          // minutes; gone from the inbox unread. Each one ends the asking for this answer.
+          if (!live || !a.ok || a.value.state === 'waiting') continue;
+          const m = a.value;
+          const next: Delivery = m.state === 'read'
+            ? { state: 'read', at: m.at ?? new Date().toISOString(), answer: d.answer, args: d.args }
+            : { state: 'refused', answer: d.answer, args: d.args, why: m.why ?? INBOX_GONE_WHY };
+          setMarks((all) => {
+            const cur = all.get(key);
+            return cur?.state === 'sent' && cur.inbox === file ? new Map(all).set(key, next) : all;
+          });
+        }
+      } finally {
+        asking = false;
+      }
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), inboxEveryMs);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [bridge, waiting, inboxEveryMs]);
 
   return { busy, note, subject, run, marks };
 }
@@ -411,7 +461,7 @@ export interface MessagesView {
  * The messages (A28): asked when the project changes, on each state.changed and whenever `replies` changes (the
  * reply items the store holds, so a reply marks its message answered at once); the newest ask wins.
  */
-export function useMessages(project: string | null, replies: string): MessagesView {
+export function useMessages(project: string | null, replies: string, inboxEveryMs = 3000): MessagesView {
   const bridge = useBridge();
   const [list, setList] = useState<OwnerMessage[]>([]);
   const [sending, setSending] = useState<string | null>(null);
@@ -451,6 +501,15 @@ export function useMessages(project: string | null, replies: string): MessagesVi
   useEffect(() => {
     if (replies !== '') void read();
   }, [replies, read]);
+
+  // E-APPTALK.W3: while a message sits in the inbox of a router outside the app, asked again every inboxEveryMs until
+  // that router's watch reads or refuses it.
+  const waiting = list.some((m) => typeof m.inbox === 'string' && (m.read ?? null) === null && (m.refused ?? null) === null);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setInterval(() => void read(), inboxEveryMs);
+    return () => clearInterval(timer);
+  }, [waiting, read, inboxEveryMs]);
 
   const send = useCallback(
     async (text: string): Promise<boolean> => {

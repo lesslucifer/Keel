@@ -469,6 +469,19 @@ export function highestReply(ids: Iterable<string>): number {
 }
 
 /**
+ * The time the store put message `id`'s reply item, or null (E-APPTALK.W3, W2's review point (a)): only an entry that
+ * is {n, at, item} and whose item passes the item reader, as the window draws it; an entry written outside item put
+ * marks nothing.
+ */
+export function replyEntryAt(items: Readonly<Record<string, unknown>>, id: string): string | null {
+  const rid = replyItemId(id);
+  if (!Object.hasOwn(items, rid)) return null;
+  const head = entryHead(items[rid]);
+  if (head === null || !readItem(head.item, rid).ok) return null;
+  return head.at;
+}
+
+/**
  * Whether a reply put at `replyAt` answers a message kept at `messageAt` (review round 1, I1): only a reply put at or
  * after the message, to the second (the store stamps whole seconds); a reply older than its message is another
  * message's of the same id, from before the kept messages were lost. A time that does not read answers nothing.

@@ -14,10 +14,11 @@ import { routerFiles } from './args.ts';
 import { problemOf } from './early.ts';
 import { buildAnswerText, buildMessageText, messageContent } from './answer.ts';
 import { MessageStore } from './messages.ts';
+import { inboxArmed, inboxMark, writeInbox } from './inbox.ts';
 import { readStore } from '../reader/log.ts';
-import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyItemId } from '../../shared/live.ts';
+import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyEntryAt } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
-import type { Change, MessageAnswer, OwnerMessage } from '../../shared/contract.ts';
+import { INBOX_GONE_WHY, type Change, type InboxMark, type MessageAnswer, type OwnerMessage } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
 
 export interface RouterAppParts {
@@ -51,6 +52,11 @@ const DONE: Change = Object.freeze({ done: true });
 /** Why an answer is not sent to a router started outside the app (A23): its pid, and how many more. */
 export function outsideWhy(pid: number, count = 1): string {
   return `your router runs outside the app (pid ${pid}${count > 1 ? `, and ${count - 1} more` : ''})`;
+}
+
+/** E-APPTALK.W3: why a line for a router outside the app is not written into its inbox: no watch listens there. */
+export function notArmedWhy(pid: number, count = 1): string {
+  return `${outsideWhy(pid, count)} and its inbox watch is not armed`;
 }
 
 /** A claude that ended by itself in its first 30 s: what it said, or that it said nothing (A24); else null. */
@@ -126,11 +132,41 @@ export class RouterApp {
         return { state: 'running', since: s.reply.since, session: s.reply.session, outside: [], problem: typeof s.reply.problem === 'string' ? s.reply.problem : null };
       case 'lost':
         return { state: 'lost', since: s.run.at, why: s.why, outside: [] };
-      case 'stopped':
-        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside: await this.#outsideCached(real, folder), problem: earlyProblem(s.exit) };
-      default:
-        return { state: 'not-running', outside: await this.#outsideCached(real, folder) };
+      case 'stopped': {
+        const outside = await this.#outsideCached(real, folder);
+        return { state: 'stopped', at: s.exit.at, code: s.exit.code, signal: s.exit.signal, outside, problem: earlyProblem(s.exit), ...(await this.#armed(folder, outside.length)) };
+      }
+      default: {
+        const outside = await this.#outsideCached(real, folder);
+        return { state: 'not-running', outside, ...(await this.#armed(folder, outside.length)) };
+      }
     }
+  }
+
+  /** E-APPTALK.W3: with a router outside the app listed, whether its inbox watch listens; nothing when none is listed. */
+  async #armed(folder: string, outside: number): Promise<{ inbox?: boolean }> {
+    return outside > 0 ? { inbox: await inboxArmed(folder, this.#startOf()) } : {};
+  }
+
+  /**
+   * E-APPTALK.W3 (DEC-90): a checked owner line for a router started outside the app: written into its inbox while
+   * its watch listens (the file's name back), else refused with the line to type in its terminal (W1's path).
+   */
+  async #toInbox(folder: string, kind: 'a' | 'm', line: string, outside: ReadonlyArray<{ pid: number }>): Promise<{ file: string } | { why: string; line: string }> {
+    const first = outside[0] as { pid: number };
+    // The wall clock, never a test's: the wait refuses a file whose name's time is over 30 minutes old.
+    if (!(await inboxArmed(folder, this.#startOf()))) return { why: notArmedWhy(first.pid, outside.length), line };
+    try {
+      return { file: writeInbox(folder, kind, line) };
+    } catch (e) {
+      return { why: `${outsideWhy(first.pid, outside.length)} and its inbox could not be written (${(e as Error).message})`, line };
+    }
+  }
+
+  /** E-APPTALK.W3: where the file `file` the app wrote into the project's inbox stands. */
+  async inboxMark(checkout: string, file: string): Promise<InboxMark> {
+    const { folder } = await this.#where(checkout);
+    return inboxMark(folder, file);
   }
 
   async start(checkout: string): Promise<Change> {
@@ -215,12 +251,14 @@ export class RouterApp {
       return notDone('the store could not be read');
     }
     if (!built.ok) return notDone(built.why);
-    return { done: false, why: outsideWhy(first.pid, outside.length), line: built.text };
+    const w = await this.#toInbox(folder, 'a', built.text, outside);
+    return 'file' in w ? { done: true, inbox: w.file } : { done: false, why: w.why, line: w.line };
   }
 
   /**
    * E-APPTALK.W2 (A28): the project's kept messages, oldest first, each marked answered the first time the store
-   * holds its reply item reply-<id> (at that entry's time); a store that does not read marks nothing.
+   * holds its reply item reply-<id> (at that entry's time) and that item passes the item reader (W3, W2's review point
+   * (a)); a store that does not read marks nothing.
    */
   async messages(checkout: string): Promise<OwnerMessage[]> {
     const { real, folder } = await this.#where(checkout);
@@ -234,11 +272,36 @@ export class RouterApp {
     }
     if (fold !== null) {
       for (const m of store.list()) {
-        const e = fold.items[replyItemId(m.id)] as { at?: unknown } | undefined;
-        if (typeof e === 'object' && e !== null && typeof e.at === 'string') replies.set(m.id, e.at);
+        const at = replyEntryAt(fold.items, m.id);
+        if (at !== null) replies.set(m.id, at);
       }
     }
-    return store.answer(replies);
+    const list = await store.answer(replies);
+    // E-APPTALK.W3: a message written into a router's inbox reads Read once its watch took it, or Not read with why.
+    const marked: OwnerMessage[] = [];
+    for (const m of list) {
+      const file = m.inbox ?? null;
+      if (file === null || (m.read ?? null) !== null || (m.refused ?? null) !== null) {
+        marked.push(m);
+        continue;
+      }
+      const mark = inboxMark(folder, file);
+      // Read, or Not read with why: refused by the watch, unread past its 30 minutes, or gone from the inbox unread
+      // (review round 1, I4: a mark that never ends kept the window asking forever).
+      const patch = mark.state === 'read' ? { read: mark.at } : mark.state === 'waiting' ? null : { refused: mark.why ?? INBOX_GONE_WHY };
+      if (patch === null) {
+        marked.push(m);
+        continue;
+      }
+      let saved: OwnerMessage | null = null;
+      try {
+        saved = await store.update(m.id, patch);
+      } catch {
+        saved = null;
+      }
+      marked.push(saved ?? { ...m, ...patch });
+    }
+    return marked;
   }
 
   /**
@@ -268,13 +331,17 @@ export class RouterApp {
       return { ok: false, why: `the message could not be kept: ${(e as Error).message}` };
     }
     const r = await messageRouter(folder, { id: m.id, text }, this.#startOf());
-    let patch: Partial<Pick<OwnerMessage, 'sent' | 'why' | 'line'>>;
+    let patch: Partial<Pick<OwnerMessage, 'sent' | 'why' | 'line' | 'inbox'>>;
     if (r.ok) patch = { sent: now() };
     else if (r.why !== NO_ROUTER) patch = { why: r.why };
     else {
       const outside = await this.#outsideCached(real, folder);
       const first = outside[0];
-      patch = first === undefined ? { why: NO_ROUTER_MESSAGE } : { why: outsideWhy(first.pid, outside.length), line: messageContent(m.id, text) };
+      if (first === undefined) patch = { why: NO_ROUTER_MESSAGE };
+      else {
+        const w = await this.#toInbox(folder, 'm', messageContent(m.id, text), outside);
+        patch = 'file' in w ? { sent: now(), inbox: w.file } : { why: w.why, line: w.line };
+      }
     }
     let saved: OwnerMessage | null = null;
     try {

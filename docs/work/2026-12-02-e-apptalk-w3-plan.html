@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0f91949f34851f0dfb3393">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPTALK.W3 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPTALK.W3 · Reach a router outside the app</h1>
+      <p>The third and last part of "Talk to the router from the app".</p>
+      <div class="meta">T3 · WU plan · 2026-12-02 · Keel · its data file, 2026-12-02-e-apptalk-w3-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The app cannot reach a router running in your terminal. Your answers and messages stop at "not sent", with a line to type there yourself.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>Answers and messages reach that router from the app.</li>
+  <li>Each shows Sent, then Read, then the reply; or Refused, with why.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>Your router runs in a terminal. It keeps a watch on a folder only you can write: the inbox.</li>
+  <li>You answer "Nothing now" on Ready. The app checks it as it does for its own router, then writes it there as one file.</li>
+  <li>The watch checks the file, prints your line to the router and moves the file aside. The app shows Read.</li>
+  <li>With no watch on, the app writes nothing and shows the line to type, with Copy, as today.</li>
+</ol>
+
+<h2 id="trust">Who can reach the router this way</h2>
+<table data-c="trust">
+  <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td>Who can write the inbox?</td><td>The app, and any program you run outside a sandbox, as for the app's own router today. Not a worker, nor the router itself: their guards refuse it.</td></tr>
+    <tr><td>What does the watch refuse?</td><td>A folder or file linked elsewhere, not yours or open to others; more than one line; anything but your answer or message; an answer off its question's choices, or to a question now gone; a line over 30 minutes old. It is never printed.</td></tr>
+    <tr><td>What can an accepted line make the router do?</td><td>The same as through the app's own router. A message starts work only. A sign-off, merge, rule commit or push still needs its own item and your answer there.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">The app's inbox writer and marks; the router's watch command and its check; its instructions; a decision record; the epic's end-to-end test; W2's three small review points. Rule files are left staged for your commit.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="open-points">
+  <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>How old may your line be when the router reads it?</td><td>30 minutes. Older is refused: send it again.</td><td>Nothing is queued today. A late answer could start work you no longer want.</td></tr>
+    <tr><td>When does the app write into the inbox?</td><td>Only when it finds your router and its watch is on, or was in the last 10 minutes.</td><td>Otherwise the line would sit unread.</td></tr>
+    <tr><td>What does Read mean?</td><td>The router's watch took the line. Its reply shows it acted.</td><td>The app cannot see the router's turn.</td></tr>
+    <tr><td>Does this part write the epic's end-to-end test?</td><td>Yes, all four steps. You run it.</td><td>Every flow exists after this part. No worker may run it.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>The real watch prints the app's answer and message exactly; both show Read.</li>
+  <li>Each refusal has its own test; none prints the line.</li>
+  <li>The router's and a worker's guards refuse a write there.</li>
+  <li>With no watch on, you get the line and Copy.</li>
+  <li>Your live check: one answer and one message to your terminal router.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
