@@ -22,7 +22,7 @@
 <ul data-c="get">
   <li>One database file holds the store, on your item design. Nothing in it is ever deleted.</li>
   <li>One item per epic, part and step, kept for good. Its status moves through the stages.</li>
-  <li>Each item keeps its history (what the router, the watchdog or a worker did on it) and a changelog of every field.</li>
+  <li>Each item keeps its history (what the router, the watchdog or a worker did on it) and a changelog of every change.</li>
   <li>Items and the router work as before, on the new item. The two old files stay on disk, unused.</li>
 </ul>
 
@@ -47,7 +47,7 @@
     <tr><td>Is a code ever reused for other work?</td><td>No. Putting it again brings the item back.</td><td>Your "unique".</td></tr>
     <tr><td>Can a worker write its item's history itself?</td><td>No: the watchdog writes it for the worker.</td><td>One writer; a worker cannot reach the file.</td></tr>
     <tr><td>Where do your comments live?</td><td>In the app's file (part W2); each also goes to the router.</td><td>Only the app writes that file.</td></tr>
-    <tr><td>Can a part depend on another epic's part?</td><td>Not now; later it can (your ruling).</td><td>One check refuses it.</td></tr>
+    <tr><td>Is the status list right?</td><td>Yes: twelve statuses, each with a fixed colour (on the design page).</td><td>Your comment.</td></tr>
     <tr><td>What do you see before your router's next start after the update?</td><td>Items empty, with "No run".</td><td>Nothing is brought in (your ruling).</td></tr>
   </tbody>
 </table>

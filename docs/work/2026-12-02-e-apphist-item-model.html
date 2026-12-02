@@ -20,9 +20,9 @@
 
 <h2 id="idea">What changes in how items are used</h2>
 <ul data-c="idea">
-  <li><b>One item per piece of work, for good.</b> Today the router puts a new card for each stage of a part (its plan, its build, its result). With your design, part W1 is one item. Its status moves from "plan to read" to "building" to "result to sign" to "merged". Its history says what happened, its changelog what changed.</li>
+  <li><b>One item per piece of work, for good.</b> Today the router puts a new card for each stage of a part (its plan, its build, its result). With your design, part W1 is one item. Its status moves from to-read to building to to-sign to merged. Its history says what happened, its changelog what changed.</li>
   <li><b>A code is never reused for something else.</b> Taking an item off Items hides it; it stays in the store. Putting its code again brings it back, with its history.</li>
-  <li><b>Belonging is the parent.</b> A part's or a step's parent is its epic's item. Dependencies are relationships between items.</li>
+  <li><b>Belonging is the parent.</b> A part's or a step's parent is its epic's item. A part lists its dependencies in the item.</li>
 </ul>
 
 <h2 id="erd">The database design</h2>
@@ -30,8 +30,7 @@
 erDiagram
   items ||--o{ items : "parent of"
   items ||--o{ item_badges : "has"
-  items ||--o{ item_relations : "depends on (from)"
-  items ||--o{ item_relations : "is needed by (to)"
+  items }o--o{ items : "depends on (deps, JSON)"
   items ||--o{ item_history : "has"
   items ||--o{ item_changelog : "has"
   items ||--o{ item_workers : "worked on by"
@@ -39,7 +38,6 @@ erDiagram
   runs ||--|{ changes : "holds"
   changes ||--o{ item_changelog : "made in"
   changes ||--o{ item_history : "written in"
-  changes ||--o{ item_relations : "added or ended in"
   changes ||--|| router_state : "last folded in"
   items {
     integer id PK
@@ -49,12 +47,11 @@ erDiagram
     text path
     text name
     text description
-    text status_word
-    text status_tone
+    text status
     integer needs_user
     text links
     text actions
-    text alert
+    text deps
     text created_at
     text updated_at
     text removed_at
@@ -64,19 +61,12 @@ erDiagram
     text text PK
     text tone
   }
-  item_relations {
-    integer id PK
-    integer from_id FK
-    integer to_id FK
-    text kind
-    integer added_seq FK
-    integer ended_seq FK
-  }
   item_history {
     integer id PK
     integer item_id FK
     integer seq FK
     text at
+    text kind
     text by
     text text
   }
@@ -85,9 +75,7 @@ erDiagram
     integer item_id FK
     integer seq FK
     text at
-    text field
-    text old
-    text new
+    text changes
   }
   item_workers {
     integer item_id PK
@@ -140,11 +128,11 @@ erDiagram
     <tr><td>path</td><td>Its parents' ids, top first: the whole line up, read without a search. At most three levels, as today.</td><td>[12]</td></tr>
     <tr><td>name</td><td>The headline. 1-120 characters.</td><td>W1 · the store in SQLite</td></tr>
     <tr><td>description</td><td>Plain text under the name, up to 20 lines.</td><td>Four open points.</td></tr>
-    <tr><td>status_word, status_tone</td><td>Where it stands: one word or two, and a colour (neutral, info, good, warn, bad).</td><td>plan to read, info</td></tr>
+    <tr><td>status</td><td>Where it stands: one of a fixed list (below). The app gives each its colour.</td><td>to-read</td></tr>
     <tr><td>needs_user</td><td>1 when the router waits on you. Such items sort first.</td><td>1</td></tr>
     <tr><td>links</td><td>JSON: up to 8 things to open (a doc at a commit, a branch's changes, a web address).</td><td>[{"label": "Plan", …}]</td></tr>
     <tr><td>actions</td><td>JSON: up to 6 buttons (sign-off, merge, answer…, or a command you read first).</td><td>[{"id": "approve", …}]</td></tr>
-    <tr><td>alert</td><td>JSON, optional: a desktop notice, once. Kept from today; not in your draft.</td><td>{"headline": …}</td></tr>
+    <tr><td>deps</td><td>JSON: the codes of the parts this part depends on (a part only). Its past values are in the changelog.</td><td>["e-apphist-w1"]</td></tr>
     <tr><td>created_at</td><td>When the code was first put.</td><td>2026-12-02T09:00</td></tr>
     <tr><td>updated_at</td><td>When a field last changed.</td><td>2026-12-02T11:00</td></tr>
     <tr><td>removed_at</td><td>When it was taken off Items; empty while it shows. A new put empties it again.</td><td>—</td></tr>
@@ -162,40 +150,49 @@ erDiagram
 </table>
 <p data-c="badges-note">A table, not JSON, so History can filter by a badge. Up to 8 per item.</p>
 
-<h2 id="relations">item_relations: dependencies, kept over time</h2>
-<table data-c="t-relations">
-  <thead><tr><th>Field</th><th>What it is</th><th>Example</th></tr></thead>
+<h2 id="statuses">The statuses</h2>
+<table data-c="statuses">
+  <thead><tr><th>Status</th><th>Means</th><th>Colour</th></tr></thead>
   <tbody>
-    <tr><td>from_id, to_id</td><td>The item that waits, and the item it waits on.</td><td>W2's id, W1's id</td></tr>
-    <tr><td>kind</td><td>depends-on: the one kind for now.</td><td>depends-on</td></tr>
-    <tr><td>added_seq, ended_seq</td><td>The change that added it, and the one that dropped it (empty while it holds).</td><td>40, —</td></tr>
+    <tr><td>planning</td><td>Its plan is being written.</td><td>neutral</td></tr>
+    <tr><td>to-read</td><td>A plan or doc waits for you to read it.</td><td>info</td></tr>
+    <tr><td>approved</td><td>You approved its plan.</td><td>good</td></tr>
+    <tr><td>building</td><td>A worker builds it.</td><td>info</td></tr>
+    <tr><td>in-review</td><td>Its code review runs.</td><td>info</td></tr>
+    <tr><td>to-sign</td><td>Its result waits for your sign-off.</td><td>warn</td></tr>
+    <tr><td>merged</td><td>Merged into its epic, or the epic into main.</td><td>good</td></tr>
+    <tr><td>waiting</td><td>The router waits on your answer.</td><td>warn</td></tr>
+    <tr><td>blocked</td><td>It waits on something else: another part, a fix, a tool.</td><td>warn</td></tr>
+    <tr><td>failed</td><td>A step failed; the router says why in its history.</td><td>bad</td></tr>
+    <tr><td>done</td><td>Finished (a step or a notice).</td><td>good</td></tr>
+    <tr><td>closed</td><td>Ended without being done: dropped or replaced.</td><td>neutral</td></tr>
   </tbody>
 </table>
-<p data-c="relations-note">For now a part depends only on parts of its own epic (your ruling); later another epic's part can be allowed by one check.</p>
+<p data-c="statuses-note">One list for every type; a new status is a change to the item rules. A dependency on another epic's part is refused for now (your ruling); later one check can allow it.</p>
 
-<h2 id="history">item_history: what is being done on the item</h2>
+<h2 id="history">item_history: what is being done on the item, and its alerts</h2>
 <table data-c="t-history">
   <thead><tr><th>Field</th><th>What it is</th><th>Example</th></tr></thead>
   <tbody>
     <tr><td>item_id</td><td>The item.</td><td>17</td></tr>
     <tr><td>seq, at</td><td>The change that wrote it, and when.</td><td>52, 10:40</td></tr>
+    <tr><td>kind</td><td>note: what is being done. alert: a desktop notice that was shown.</td><td>note</td></tr>
     <tr><td>by</td><td>Who said it: router, watchdog, or worker:&lt;name&gt;.</td><td>worker:e-apphist-w1</td></tr>
     <tr><td>text</td><td>What is being done, 1-400 characters.</td><td>Tests pass; staging the rule files.</td></tr>
   </tbody>
 </table>
-<p data-c="history-note">Only the router's script writes the store. The router writes a line at each step. The watchdog writes one for each worker on the item that worker is tied to, when its state or last commit changes. A worker reaches its item that way: its sandbox cannot write the store.</p>
+<p data-c="history-note">An alert is not part of the item. The router sends it with a change; the app shows it once, as it happens; the store keeps it here as a past event. Only the router's script writes the store. The router writes a line at each step. The watchdog writes one for each worker on the item that worker is tied to, when its state or last commit changes. A worker reaches its item that way: its sandbox cannot write the store.</p>
 
-<h2 id="changelog">item_changelog: every field change, for audit</h2>
+<h2 id="changelog">item_changelog: every change, for audit</h2>
 <table data-c="t-changelog">
   <thead><tr><th>Field</th><th>What it is</th><th>Example</th></tr></thead>
   <tbody>
     <tr><td>item_id</td><td>The item.</td><td>17</td></tr>
     <tr><td>seq, at</td><td>The change that made it, and when.</td><td>44, 10:12</td></tr>
-    <tr><td>field</td><td>The field that changed: any field of items, badges, deps, or created and removed.</td><td>status</td></tr>
-    <tr><td>old, new</td><td>Its value before and after, as JSON.</td><td>"plan to read" → "building"</td></tr>
+    <tr><td>changes</td><td>JSON: every field the change touched, each with its old and new value. Created, removed and restored are fields too.</td><td>{"status": ["to-read", "building"], "deps": [[], ["e-apphist-w1"]]}</td></tr>
   </tbody>
 </table>
-<p data-c="changelog-note">Written in the same step as the change, so the item and its changelog never disagree. A put that changes nothing writes no changelog row.</p>
+<p data-c="changelog-note">One row per change, not per field: the router changes an item in one step. Written with the change, so the two never disagree. A put that changes nothing writes no row.</p>
 
 <h2 id="workers">item_workers: which worker works on which item</h2>
 <table data-c="t-workers">
@@ -230,7 +227,7 @@ erDiagram
 <table data-c="types">
   <thead><tr><th>Type</th><th>What it is for</th><th>When it appears</th><th>Example</th></tr></thead>
   <tbody>
-    <tr><td>epic</td><td>An epic as a whole; its parts and steps sit under it.</td><td>When the epic starts. It stays, status changing, until merged into main.</td><td>e-apphist, "building"</td></tr>
+    <tr><td>epic</td><td>An epic as a whole; its parts and steps sit under it.</td><td>When the epic starts. It stays, status changing, until merged into main.</td><td>e-apphist, building</td></tr>
     <tr><td>wu</td><td>One part, through all its stages.</td><td>When its plan is written; it ends "merged".</td><td>e-apphist-w2, depends on e-apphist-w1</td></tr>
     <tr><td>step</td><td>An epic's work that is no part's.</td><td>Planning the epic (its plan to read); closing it (result, review, sign-off, merge).</td><td>e-apphist-plan, e-apphist-close</td></tr>
     <tr><td>notice</td><td>Anything about no epic.</td><td>Ready; a reply to your message; a free question.</td><td>ready</td></tr>
@@ -240,9 +237,9 @@ erDiagram
 
 <h2 id="story">One epic, item by item</h2>
 <ol data-c="story">
-  <li>The epic starts: item e-x (epic). Its plan: item e-x-plan (step), status "to read". You approve: it reads "approved" and leaves Items.</li>
-  <li>Part W1: item e-x-w1 (wu). Its status goes "plan to read", "building", "result to sign", "merged". Its worker writes what it does there, through the watchdog.</li>
-  <li>Part W2 depends on W1: item e-x-w2 holds that relationship.</li>
+  <li>The epic starts: item e-x (epic). Its plan: item e-x-plan (step), status to-read. You approve: it reads approved, then done, and leaves Items.</li>
+  <li>Part W1: item e-x-w1 (wu). Its status goes to-read, approved, building, in-review, to-sign, merged. Its worker writes what it does there, through the watchdog.</li>
+  <li>Part W2 depends on W1: item e-x-w2 lists e-x-w1 in its deps.</li>
   <li>The close: item e-x-close (step), with the sign-off and the merge into main.</li>
   <li>Later, any of them shows its history, its changelog, your comments, its parent and its dependencies.</li>
 </ol>
@@ -251,6 +248,7 @@ erDiagram
 <table data-c="questions">
   <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
   <tbody>
+    <tr><td>Is the status list above right?</td><td>Yes, as the default: twelve statuses, one list for every type.</td><td>It covers each stage of a part, a step and a notice.</td></tr>
     <tr><td>Can a worker write its item's history itself?</td><td>No: the watchdog writes it for the worker, from what it sees each tick.</td><td>One writer; a worker's sandbox cannot reach the store.</td></tr>
     <tr><td>Where do your comments live?</td><td>In the app's file (W2), and each one goes to the router.</td><td>Only the app writes that file; the router must still see it.</td></tr>
     <tr><td>One item per part, its status changing, instead of one per stage?</td><td>Yes.</td><td>That is what history and changelog per item need.</td></tr>

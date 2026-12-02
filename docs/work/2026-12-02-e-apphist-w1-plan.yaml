@@ -8,8 +8,9 @@ page: 2026-12-02-e-apphist-w1-plan.html
 requirement: >-
   scripts/router-app.sh keeps the router's store in <main checkout>/.router/app/store.db only (0600, SQLite, one
   transaction per change, no row ever deleted), on the owner's item design (details.item_v2): items of type epic,
-  wu, step or notice, each with a unique code, its parent and path, name, description, status, badges, links,
-  actions, needs-user, dependencies, created and updated times, its history notes and its field changelog, plus
+  wu, step or notice, each with a unique code, its parent and path, name, description, a status from a fixed list, badges,
+  links, actions, needs-user, dependencies (JSON), created and updated times, its history (notes and past alerts) and
+  its changelog (one JSON row per change), plus
   every change and every run; it writes no state.json or log.jsonl; and every reader - the app's live reader and
   Items screen, readStore, the inbox wait, the watchdog's worker lines and history notes, and the router's catch-up
   through the new verb show items - reads store.db read-only and works as it did from the JSON files.
@@ -27,12 +28,13 @@ expected: >-
   real script in a scratch main checkout: an epic item, a part item under it that depends on another part, and a
   step item are put; the part is changed, put again unchanged, noted, tied to a worker, removed and put again; the
   router restarts. store.db then holds one items row per code (the part's removed_at set, then cleared), its
-  badges, its dependency, a history row per note (by router or watchdog), a changelog row per changed field and
-  none for the unchanged put, every change row and both runs, and no state.json or log.jsonl. A refused call adds no
+  badges, its deps, a history row per note (by router or watchdog) and per alert, one changelog row per change
+  holding every field it touched and none for the unchanged put, every change row and both runs, and no state.json or log.jsonl. A refused call adds no
   row and, with no store.db, makes none; no sqlite3 on PATH exits 1 with one line; a symlinked store.db or
   store.db-journal is refused; old state.json and log.jsonl stay byte for byte and are never read; an item/v1 draft
   is refused, naming item/v2. show items prints the items on Items and changes nothing. The app's Items screen draws
-  item/v2 (name, description, badges, needs-user) as it drew item/v1, and the inbox wait, the watchdog's lines and
+  item/v2 (name, description, the status in its list colour, badges, needs-user) as it drew item/v1, and shows an
+  alert once, from its history row, and the inbox wait, the watchdog's lines and
   the router's host answers work from store.db (the moved tests pass); store.db is never changed by a reader. The
   router's guard refuses sqlite3 and its Write on store.db; a worker's file guard refuses it. The rule-bearing files
   are staged, never committed by the worker.
@@ -41,13 +43,15 @@ test-plan:
     tests/suite/router/update_log.rs: the jq SQL-literal filter (router-app.sh's sql def) over generated strings from
     the suite's seeded Rng (tests/suite/router/mod.rs): single quotes, backslashes, percent, astral and combining
     characters, an escaped NUL and newline as tojson writes them; each literal, run through sqlite3 -safe as SELECT
-    <literal>, gives back the same text. The changelog diff (a jq def): two item/v2 bodies give exactly one row per
-    changed field, none for equal ones, badges and deps compared as sets. app/test/unit/router-log.test.ts (new or
+    <literal>, gives back the same text. The changelog diff (a jq def): two item/v2 bodies give one JSON object holding
+    exactly the changed fields, each [old, new], nothing for equal ones (badges and deps compared as sets), and no
+    row when nothing changed. app/test/unit/router-log.test.ts (new or
     moved from the integration file's pure cases): the change-row parser over seq and line (a row past the last seq
     applied, a seen seq skipped, a jump in n read as a gap, an unknown op moving n and changing nothing, an item op
     reading the items table). app/test/unit/live.test.ts (or the file holding live.ts's cases): item/v2 - each type
     passes with its rules, each refusal in details.item_v2.checks fails, an item/v1 body fails. app/test-window
-    (vitest): ItemRow and LiveRow draw name, description, badges (former tags among them) and the needs-user pill.
+    (vitest): ItemRow and LiveRow draw name, description, the status pill in its list colour, badges (former tags among
+    them) and the needs-user pill; an unknown status is a problem line.
   integration: >-
     Rust, the real script in a scratch repo, rows read back with the sqlite3 CLI. tests/suite/router_app.rs and
     tests/suite/router/update_log.rs: each verb (start, stage, set, del, alert, sync begin|end) adds its change row
@@ -58,14 +62,15 @@ test-plan:
     store.db of another schema is refused (exit 1) and left as it was; old state.json and log.jsonl are byte for
     byte unchanged; store.db is 0600 and no store.db-wal is made; the lock still serialises two writers.
     tests/suite/router_items.rs: item put of each type (epic top; wu and step under an epic item; notice anywhere)
-    writes its items row, path, badges and relations; a wu or step not under an epic item, an epic under anything, a
+    writes its items row, path, badges and deps; a wu or step not under an epic item, an epic under anything, a
     dep that is not a wu under the same epic, on itself, repeated, or past 8, an unknown or v1 key, a fourth level, a
-    cycle, the 101st item on Items, the code message are each refused with their line and no row; a changed put
-    writes one changelog row per changed field and updates updated_at; an unchanged put writes a change row and no
-    changelog row; item del sets removed_at (refused while a child on Items names it), keeps every row, and a put of
-    that code clears it with a changelog row; a re-parented item's children get new paths in the same step; item
+    cycle, the 101st item on Items, the code message are each refused with their line and no row; a status off the list is refused; a changed put
+    writes one changelog row whose changes hold exactly the changed fields and updates updated_at; an unchanged put
+    writes a change row and no changelog row; a put with an alert writes one history row of kind alert and stores no
+    alert on the item; item del sets removed_at (refused while a child on Items names it), keeps every row, and a
+    put of that code clears it with a changelog row; a re-parented item's children get new paths in the same step; item
     note writes one history row (by router) from its draft and refuses a bad draft; note, as the watchdog runs it,
-    writes one history row by watchdog or worker:<name>; item worker ties a worker to an item and ends its previous
+    writes one history row of kind note by watchdog or worker:<name>; item worker ties a worker to an item and ends its previous
     tie; show items prints one line per item on Items (in creation order), nothing on an empty or missing store,
     creates no file, and leaves the file's bytes and mtime unchanged. tests/suite/router_app_inbox.rs: every answer
     check and refusal, now against the items table's actions; no store.db means no item, so an answer is refused
@@ -86,7 +91,8 @@ test-plan:
     another schema), store.db opened read-only and its bytes unchanged; readStore returns the router state and the
     items on Items. app/test/integration/items-store.test.ts: the drift corpus moves to item/v2 (good and bad),
     judged the same by the script and live.ts; a hand-broken items row (an UPDATE, as no script would) is one
-    problem line, the others still draw. app/test/integration/watch-view.test.ts: a write to store.db wakes the
+    problem line, the others still draw; an alert history row past the last seq raises one desk notice, a seen one
+    none. app/test/integration/watch-view.test.ts: a write to store.db wakes the
     view. app/test/unit/router-host.test.ts and watch.test.ts: their fixtures move to store.db.
   e2e: >-
     none run in W1: the app's Playwright e2e is the owner's command (owner ruling 2026-11-30, option B), and the
@@ -110,20 +116,20 @@ details:
       its stages (a part: plan to read, building, result to sign, merged), instead of one item per stage. A code is
       unique for good: item del hides the item (removed_at), a later put of the code brings it back with its
       history. Belonging is the parent: a wu's or step's parent is its epic's item. Replaces the typed work object of
-      the earlier draft of this plan (type and epic are now the item's type and parent; deps are relations).
+      the earlier draft of this plan (type and epic are now the item's type and parent; deps are the item's JSON list).
     wire: >-
       The router's draft, .router/app/items/<code>.json, at most 8,192 bytes, checked by item put: {schema:
       "item/v2", code, type, parent?, name, description, status, badges, links, actions, needs-user, deps?, alert?}.
       code: [a-z0-9][a-z0-9-]{0,40}, the file name, never message. type: epic | wu | step | notice. parent: the code
       of an item on Items. name: 1-120 visible characters. description: 0-20 lines of 1-400 (stored joined by a
-      newline). status: {word 1-24, tone}. badges: 0-8 of {text 1-24, tone}, texts distinct (today's tags become
+      newline). status: one word of the fixed list (details.item_v2.statuses). badges: 0-8 of {text 1-24, tone}, texts distinct (today's tags become
       neutral badges). links and actions: as item/v1. needs-user: true or false. deps: wu only, 0-8 distinct codes.
-      alert: as item/v1 (kept; not in the owner's draft). Every string keeps item/v1's text rule. created_at and
+      alert: as item/v1, written as a history event, never stored on the item (details.item_v2.alerts). Every string keeps item/v1's text rule. created_at and
       updated_at are the store's, never the draft's.
-    checks: "schema not item/v2 (an item/v1 draft is refused naming item/v2); an unknown key; code not the file name or not the grammar, or message; type not epic|wu|step|notice; an epic with a parent; a wu or step whose parent is not an epic item on Items; a parent not on Items, a cycle or a fourth level; deps on a non-wu, a dep that is not a wu under the same epic item (owner ruling: other epics not now), itself, repeated, or past 8; name, description, status, badges, links, actions, needs-user or alert off item/v1's rules as above; the 101st item on Items. Each refusal is one line naming the rule; nothing is written."
-    deps_other_epics: "Owner ruling 2026-12-02: \"it can in the future but no for now\". Lifting it later changes one check in item_check and live.ts; the relations table already holds any two items."
+    checks: "schema not item/v2 (an item/v1 draft is refused naming item/v2); an unknown key; code not the file name or not the grammar, or message; type not epic|wu|step|notice; an epic with a parent; a wu or step whose parent is not an epic item on Items; a parent not on Items, a cycle or a fourth level; deps on a non-wu, a dep that is not a wu under the same epic item (owner ruling: other epics not now), itself, repeated, or past 8; a status off the list; name, description, badges, links, actions, needs-user or alert off item/v1's rules as above; the 101st item on Items. Each refusal is one line naming the rule; nothing is written."
+    deps_other_epics: "Owner ruling 2026-12-02: \"it can in the future but no for now\". Lifting it later changes one check in item_check and live.ts; deps already hold any codes."
     notes: >-
-      History notes (the owner's "history"): item note <code>, run by the router in plain words, reads its draft
+      History (the owner's "history"), kind note: item note <code>, run by the router in plain words, reads its draft
       .router/app/notes/<code>.json ({schema: "note/v1", text: 1-400 visible characters}, at most 2,048 bytes,
       opened as item put opens a draft) and writes one item_history row by router. note <code> <by> <text>, run only
       by fixed-argv programs (the watchdog), writes one row by watchdog or worker:<name>. A note on a code not in the
@@ -135,7 +141,10 @@ details:
       deletes the worker's line (the worker gone). Each tick, app_lines writes one note on the tied item for each
       worker whose state, branch or last commit changed: "<name>: <state> · <branch> · <last commit subject>",
       by worker:<name>.
-    changelog: "Each item put compares the checked item with the stored one, field by field (type, parent, name, description, status, badges and deps as sets, links, actions, needs-user, alert): one item_changelog row per changed field, old and new as JSON; the first put writes one row, field created, with the whole item; item del writes field removed; a put after it, field restored. Written in the same transaction as the change."
+    changelog: "The owner's comment of 2026-12-02 on the design page (item_changelog): \"make use of json data, no need each row for each field, it can be batch change per row (change record). As it's written by the AI agent, not user action\". Each item put compares the checked item with the stored one (type, parent, name, description, status, badges and deps as sets, links, actions, needs-user) and writes one item_changelog row whose changes is a JSON object {field: [old, new], ...} of exactly the changed fields; nothing changed, no row. The first put writes {created: [null, <the item>]}; item del {removed: [null, at]}; a put after it adds restored. Written in the same transaction as the change."
+    statuses: "The owner's comment of 2026-12-02 on the design page (status_tone): \"Let's have a predefined list of statuses, no need to define these\". status is one word of a fixed list, its colour fixed by the contract and drawn by the app: planning neutral, to-read info, approved good, building info, in-review info, to-sign warn, merged good, waiting warn, blocked warn, failed bad, done good, closed neutral. One list for every type; item_check and live.ts hold it (drift-tested); a new status is a contract change. The stage verb's values (wu/<wu>/stage) are unchanged."
+    alerts: "The owner's comment of 2026-12-02 on the design page (alert): \"alert should be an online event, not persisted to the data, if it is, then it's a historical events\". The draft may carry alert {headline, lines} as item/v1 did; item put writes it as one item_history row (kind alert, by router, text the headline and lines as JSON) in the same transaction and never on the items row. The app raises the desk notice when it reads an alert row past its last seq (a new one, once); History shows it as a past event. The router's own alerts (the sender's alert verb, router_state.alerts) are unchanged by W1."
+    deps: "The owner's comment of 2026-12-02 on the design page (item_relations): \"I think it can just be a json, no need a whole new table\". items.deps holds the JSON list of codes (a wu only, else []); its past values are in the changelog; W2 finds the parts that depend on an item with json_each."
     comments: "The owner's comments on an item live in the app's file (W2's app.db, item_comments), written only by the app; each is also sent to the router as a message naming the item's code. Not in W1."
   store:
     place: "<main checkout>/.router/app/store.db, made 0600 by the writer's umask 077 on its first write; rollback journal (SQLite's default, no WAL: a read-only reader needs no -shm file it would have to write)."
@@ -147,26 +156,25 @@ details:
               -- op: start set del alert sync item item-del item-note note item-worker; line: the contract's line
       items(id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, type TEXT NOT NULL CHECK (type IN ('epic','wu','step','notice')),
             parent_id INTEGER REFERENCES items(id), path TEXT NOT NULL,      -- JSON list of ancestor ids, top first
-            name TEXT NOT NULL, description TEXT NOT NULL, status_word TEXT NOT NULL, status_tone TEXT NOT NULL,
+            name TEXT NOT NULL, description TEXT NOT NULL, status TEXT NOT NULL,   -- one of details.item_v2.statuses
             needs_user INTEGER NOT NULL CHECK (needs_user IN (0,1)), links TEXT NOT NULL, actions TEXT NOT NULL,
-            alert TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT,
+            deps TEXT NOT NULL,                                                -- JSON list of codes, [] but for a wu
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT,
             created_seq INTEGER NOT NULL REFERENCES changes(seq), updated_seq INTEGER NOT NULL REFERENCES changes(seq))
       item_badges(item_id INTEGER NOT NULL REFERENCES items(id), text TEXT NOT NULL, tone TEXT NOT NULL, pos INTEGER NOT NULL,
                   PRIMARY KEY (item_id, text))                       -- the item's current badges; their past is in the changelog
-      item_relations(id INTEGER PRIMARY KEY, from_id INTEGER NOT NULL REFERENCES items(id), to_id INTEGER NOT NULL REFERENCES items(id),
-                     kind TEXT NOT NULL CHECK (kind = 'depends-on'), added_seq INTEGER NOT NULL REFERENCES changes(seq),
-                     ended_seq INTEGER REFERENCES changes(seq))
       item_history(id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES items(id), seq INTEGER NOT NULL REFERENCES changes(seq),
-                   at TEXT NOT NULL, by TEXT NOT NULL, text TEXT NOT NULL)   -- by: router | watchdog | worker:<name>
+                   at TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('note','alert')), by TEXT NOT NULL,
+                   text TEXT NOT NULL)                -- by: router | watchdog | worker:<name>; an alert's text: its JSON
       item_changelog(id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES items(id), seq INTEGER NOT NULL REFERENCES changes(seq),
-                     at TEXT NOT NULL, field TEXT NOT NULL, old TEXT, new TEXT)  -- old, new: JSON
+                     at TEXT NOT NULL, changes TEXT NOT NULL)  -- JSON {field: [old, new], ...}, one row per change
       item_workers(item_id INTEGER NOT NULL REFERENCES items(id), worker TEXT NOT NULL, from_seq INTEGER NOT NULL REFERENCES changes(seq),
                    to_seq INTEGER REFERENCES changes(seq), PRIMARY KEY (item_id, worker, from_seq))
       router_state(one INTEGER PRIMARY KEY CHECK (one = 1), seq INTEGER NOT NULL REFERENCES changes(seq), run TEXT NOT NULL,
                    n INTEGER NOT NULL, "values" TEXT NOT NULL, alerts TEXT NOT NULL, sync_since TEXT)
-      indexes: changes(code), changes(run), items(parent_id), items(removed_at), item_relations(from_id), item_relations(to_id),
+      indexes: changes(code), changes(run), items(parent_id), items(removed_at),
                item_history(item_id), item_changelog(item_id), item_workers(worker)
-      -- no row is ever deleted: an items row and router_state are updated in place, a relation's or tie's end is set once,
+      -- no row is ever deleted: an items row and router_state are updated in place, a tie's end is set once,
       -- and every past value is in item_changelog
     diagram: "The item model page holds the DB design diagram (erDiagram of these tables, with item_comments from W2's app.db)."
   writer:
@@ -180,8 +188,8 @@ details:
     transaction: >-
       BEGIN IMMEDIATE; the schema, CREATE TABLE IF NOT EXISTS, and meta's schema 1 if absent; the change row; then by
       verb - start: the runs row; item put: the items row inserted or updated (path computed; a re-parent rewrites
-      its descendants' paths), its badges replaced, its relations ended or added to match deps, its changelog rows;
-      item del: removed_at and a changelog row; item note and note: one history row; item worker: the old tie's
+      its descendants' paths), its badges replaced, its changelog row, and its alert as a history row;
+      item del: removed_at and a changelog row; item note and note: one history row of kind note; item worker: the old tie's
       to_seq, the new tie; del of worker/<name>: that worker's open tie ended - and the router_state row; COMMIT.
       -bail stops at the first error and sqlite3's exit rolls the open transaction back, so a change lands whole or
       not at all; the script then exits 1 naming the error.
@@ -197,10 +205,10 @@ details:
       for each read and closes it after, never following a link (.router, .router/app, store.db and store.db-journal
       lstat-checked first). One read transaction: the change rows past the last seq (at most 2,000) and, when the
       fold needs them (first read, a new run, a gap, or any item op or sync), router_state and the items on Items
-      (removed_at empty, with their badges and deps). Rows go through today's parseLine, applyLine and followLines,
+      (removed_at empty, with their badges and deps), and the alert history rows past the last seq. Rows go through today's parseLine, applyLine and followLines,
       item ops read as live; one snapshot, so LIVE_READS, the byte offset, the inode check and the half-line wait go.
       A missing store.db is no run; a meta schema other than 1 or an unreadable file is a problem line, nothing read.
-    app_items: "app/src/shared/live.ts checks each item read as item/v2 (the script's twin) and builds the drawn item; app/src/shared/contract.ts, app/src/window/ui/ItemRow.tsx, LiveRow.tsx, screens/Items.tsx, UnitScreen.tsx and window/fake/fixtures.ts draw name, description, badges and needs-user where they drew title, text, badges, tags and needs-you; nothing else on Items changes. The History link and screen are W2's."
+    app_items: "app/src/shared/live.ts checks each item read as item/v2 (the script's twin) and builds the drawn item; app/src/shared/contract.ts, app/src/window/ui/ItemRow.tsx, LiveRow.tsx, screens/Items.tsx, UnitScreen.tsx and window/fake/fixtures.ts draw name, description, the status in its list colour, badges and needs-user where they drew title, text, status, badges, tags and needs-you, and raise an item's alert from its history row; nothing else on Items changes. The History link and screen are W2's."
     readStore: "router_state and the items on Items; host.ts, app.ts and answer.ts find an answer action by code in the items' actions."
     watcher: "app/src/main/watcher/watch.ts already watches .router/app/ whole: a commit touches store.db (and its journal), which wakes the view; only the comments and watch.test.ts's fixtures change."
     inbox_wait: "inbox_store_now reads the items' codes and actions once per poll with sqlite3 -readonly -json (no store.db: no item) and hands them to the same jq check through a descriptor, never a temp file in the app folder; the check reads an answer action by code."
@@ -247,6 +255,9 @@ details:
     why_a_page: "The owner's comments of 2026-12-02 asked for the item's data model with every field described, then gave his own entity draft and asked for the DB design diagram; it runs past this page's 500-word cap."
     distill: "At the epic's close its truth goes into docs/app-contract.html (item/v2, the store's tables), written there by W1 already; the page is then archived with the plans."
   open_points:
+    - q: "Is the status list right?"
+      a: "Yes, as the default: planning, to-read, approved, building, in-review, to-sign, merged, waiting, blocked, failed, done, closed, each with a fixed colour; one list for every type."
+      why: "Your comment: a predefined list, no colour per item; these cover each stage of a part, a step and a notice."
     - q: "Do Items and the router switch to your item design in W1?"
       a: "Yes: item/v2 (name, description, badges with tags folded in, type, parent, deps), the store's tables, and every reader, the Items screen included, in this part."
       why: "Your ruling: the writer and its readers move together; a store in one shape and a screen in another would break Items."
@@ -264,7 +275,7 @@ details:
       why: "Only the app writes that file; the router must still see your comment."
     - q: "Can a part depend on a part of another epic?"
       a: "Not now; later it can (your ruling of 2026-12-02)."
-      why: "A relation can hold any two items; only one check refuses it today."
+      why: "deps can hold any code; only one check refuses it today."
     - q: "What do you see before your router's next start after the update?"
       a: "Items empty, with No run, as for a new project; the router lays the items out again at its start."
       why: "Nothing is imported (your ruling)."
