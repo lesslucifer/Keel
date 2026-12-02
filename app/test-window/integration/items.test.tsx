@@ -253,6 +253,29 @@ test('W3: an answer the router\'s inbox check refused reads Not read with its wh
   expect(await within(plan).findByText("Not read: your router's inbox refused it (no answer action answer on item e-applive-w3 in the store). Answer again.")).toBeInTheDocument();
 });
 
+test('W3 review round 1, I5: an answer whose inbox file left the inbox unread, or no watch took in 30 minutes, reads Not read and is asked about no more', async () => {
+  for (const [state, why] of [['gone', "it left your router's inbox unread: send it again"], ['refused', 'no inbox watch read it within 30 minutes: send it again']] as const) {
+    const file = '1764666000000-a-0123abcd.line';
+    const stub = makeStub({
+      'waiting.get': () => ok(structuredClone(VIEWS.items)),
+      'run.get': () => ok({ runs: [] }),
+      'live.act': () => ok({ done: true, inbox: file }),
+      'router.inbox': () => ok({ file, state, at: null, why }),
+    });
+    render(
+      <BridgeProvider bridge={stub.bridge}>
+        <App />
+      </BridgeProvider>,
+    );
+    await ready();
+    const plan = item("W3 plan: the app draws the router's items");
+    await userEvent.click(within(plan).getByRole('button', { name: 'Approve' }));
+    expect(await within(plan).findByText(`Not read: your router's inbox refused it (${why}). Answer again.`)).toBeInTheDocument();
+    expect(stub.asks.filter((a) => a.name === 'router.inbox')).toHaveLength(1);
+    cleanup();
+  }
+});
+
 test('W3: with no inbox watch, an answer shows why with the line to type and Copy', async () => {
   const line = 'Owner (app): e-applive-w3 answer: Approve';
   const stub = makeStub({

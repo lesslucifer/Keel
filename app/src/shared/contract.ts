@@ -635,9 +635,15 @@ export interface OwnerMessage {
   refused?: string | null;
 }
 
+/** E-APPTALK.W3: why a file no inbox watch took within its 30 minutes reads Not read (the wait would refuse it too). */
+export const INBOX_UNREAD_WHY = 'no inbox watch read it within 30 minutes: send it again';
+/** E-APPTALK.W3: why a file that left the inbox unread (trimmed, removed, or never there) reads Not read. */
+export const INBOX_GONE_WHY = "it left your router's inbox unread: send it again";
+
 /**
  * E-APPTALK.W3 (DEC-90): where a file the app wrote into a router's inbox stands: waiting for the router's watch,
- * read (at its move to read/), refused (with the wait's why), or gone (trimmed, or never there).
+ * read (at its move to read/), refused (with the wait's why, or because no watch took it within its 30 minutes),
+ * or gone (trimmed, or never there). Every state but waiting is final; why is set for refused and gone.
  */
 export interface InboxMark {
   file: string;

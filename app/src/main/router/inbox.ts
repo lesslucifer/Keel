@@ -11,7 +11,7 @@ import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, read
 import path from 'node:path';
 import { alive, type StartOf } from './run-file.ts';
 import { clean } from '../../shared/live.ts';
-import { INBOX_FILE_SOURCE, type InboxMark } from '../../shared/contract.ts';
+import { INBOX_FILE_SOURCE, INBOX_GONE_WHY, INBOX_UNREAD_WHY, type InboxMark } from '../../shared/contract.ts';
 
 export const INBOX_DIR = 'inbox';
 export const READ_DIR = 'read';
@@ -120,9 +120,19 @@ function smallFile(p: string): string | null {
   }
 }
 
-/** Where the file `name` stands: waiting in the inbox, read (at its move), refused (with the wait's why), or gone. */
-export function inboxMark(routerFolder: string, name: string): InboxMark {
-  if (!INBOX_NAME.test(name)) return { file: name, state: 'gone', at: null, why: null };
+/** How old a line may be when the wait takes it (the script refuses an older one); a minute more for its last poll. */
+export const INBOX_MAX_AGE_MS = 30 * 60_000;
+const UNREAD_AFTER_MS = INBOX_MAX_AGE_MS + 60_000;
+
+/**
+ * Where the file `name` stands: waiting in the inbox, read (at its move), refused (with the wait's why), or gone.
+ * Every mark but waiting is final, and waiting ends (review round 1, I4 and I5): a file no watch took within its 30
+ * minutes reads refused, as the wait would refuse it, so a window asking until a final mark stops asking. The
+ * inbox is looked at first, then read/, then refused/: the wait's moves are renames, so a file on its way is
+ * never seen nowhere.
+ */
+export function inboxMark(routerFolder: string, name: string, nowMs = Date.now()): InboxMark {
+  if (!INBOX_NAME.test(name)) return { file: name, state: 'gone', at: null, why: INBOX_GONE_WHY };
   const inbox = inboxOf(routerFolder);
   const at = (p: string): string | null => {
     try {
@@ -132,6 +142,10 @@ export function inboxMark(routerFolder: string, name: string): InboxMark {
       return null;
     }
   };
+  if (at(path.join(inbox, name)) !== null) {
+    const written = Number(name.slice(0, 13));
+    return nowMs - written > UNREAD_AFTER_MS ? { file: name, state: 'refused', at: null, why: INBOX_UNREAD_WHY } : { file: name, state: 'waiting', at: null, why: null };
+  }
   const read = at(path.join(inbox, READ_DIR, name));
   if (read !== null) return { file: name, state: 'read', at: read, why: null };
   const refused = at(path.join(inbox, REFUSED_DIR, name));
@@ -139,8 +153,7 @@ export function inboxMark(routerFolder: string, name: string): InboxMark {
     const text = (smallFile(path.join(inbox, REFUSED_DIR, `${name}.why`)) ?? '').split('\n')[0] ?? '';
     return { file: name, state: 'refused', at: refused, why: clean(text) && text !== '' ? text : 'the router\'s check refused it' };
   }
-  if (at(path.join(inbox, name)) !== null) return { file: name, state: 'waiting', at: null, why: null };
-  return { file: name, state: 'gone', at: null, why: null };
+  return { file: name, state: 'gone', at: null, why: INBOX_GONE_WHY };
 }
 
 /**

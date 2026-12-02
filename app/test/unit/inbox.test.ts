@@ -4,7 +4,7 @@
 // scripts/router-app.sh inbox wait (tests/suite/router_app_inbox.rs and app/test/integration/inbox-run.serial.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync, renameSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { ARMED_GRACE_MS, INBOX_KEPT, INBOX_NAME, inboxArmed, inboxMark, inboxName, inboxOf, trimInbox, writeInbox } from '../../src/main/router/inbox.ts';
 import { tempDir } from '../support/fs.ts';
@@ -97,6 +97,16 @@ test('inboxMark: waiting in the inbox, read at its move, refused with the wait\'
 
   assert.equal(inboxMark(f, '1764666000000-a-00000000.line').state, 'gone');
   assert.equal(inboxMark(f, '../x').state, 'gone', 'never a path');
+});
+
+test('inboxMark ends (review round 1, I4 and I5): a file no watch took within 30 minutes reads refused, and gone says why', (t) => {
+  const f = folder(t);
+  const now = Date.now();
+  const name = writeInbox(f, 'a', 'Owner (app): plan go: Yes', now);
+  assert.equal(inboxMark(f, name, now + 31 * 60_000 - 1).state, 'waiting', 'the wait may still take it in its last poll');
+  assert.deepEqual(inboxMark(f, name, now + 31 * 60_000 + 1), { file: name, state: 'refused', at: null, why: 'no inbox watch read it within 30 minutes: send it again' });
+  rmSync(path.join(inboxOf(f), name));
+  assert.deepEqual(inboxMark(f, name, now), { file: name, state: 'gone', at: null, why: "it left your router's inbox unread: send it again" });
 });
 
 test('trimInbox keeps the newest 200 of read/ and of refused/, a .why going with its file', (t) => {

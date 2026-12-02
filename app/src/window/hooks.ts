@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AlertOutcome, Answer, AppState, Change, InboxMark, MessageAnswer, OwnerMessage, RequestName, RouterInfo, Run, Runs, UnitAnswer, View } from '../shared/contract.ts';
+import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
@@ -270,25 +270,35 @@ export function useAction(packaged = true, inboxEveryMs = 3000): ActionView {
   useEffect(() => {
     if (!waiting) return undefined;
     let live = true;
+    let asking = false;
     const tick = async () => {
-      for (const [key, d] of marksNow.current) {
-        if (d.state !== 'sent' || d.inbox === undefined) continue;
-        const file = d.inbox;
-        let a: Answer<InboxMark>;
-        try {
-          a = await ask(bridge, 'router.inbox', { project: key.slice(0, key.indexOf(' ')), file });
-        } catch {
-          continue;
+      // One round at a time: a slow answer never stacks a second round on the first.
+      if (asking) return;
+      asking = true;
+      try {
+        for (const [key, d] of marksNow.current) {
+          if (d.state !== 'sent' || d.inbox === undefined) continue;
+          const file = d.inbox;
+          let a: Answer<InboxMark>;
+          try {
+            a = await ask(bridge, 'router.inbox', { project: key.slice(0, key.indexOf(' ')), file });
+          } catch {
+            continue;
+          }
+          // Every mark but waiting is final (review round 1, I5): read; refused by the watch or unread past its 30
+          // minutes; gone from the inbox unread. Each one ends the asking for this answer.
+          if (!live || !a.ok || a.value.state === 'waiting') continue;
+          const m = a.value;
+          const next: Delivery = m.state === 'read'
+            ? { state: 'read', at: m.at ?? new Date().toISOString(), answer: d.answer, args: d.args }
+            : { state: 'refused', answer: d.answer, args: d.args, why: m.why ?? INBOX_GONE_WHY };
+          setMarks((all) => {
+            const cur = all.get(key);
+            return cur?.state === 'sent' && cur.inbox === file ? new Map(all).set(key, next) : all;
+          });
         }
-        if (!live || !a.ok || (a.value.state !== 'read' && a.value.state !== 'refused')) continue;
-        const m = a.value;
-        const next: Delivery = m.state === 'read'
-          ? { state: 'read', at: m.at ?? new Date().toISOString(), answer: d.answer, args: d.args }
-          : { state: 'refused', answer: d.answer, args: d.args, why: m.why ?? "the router's check refused it" };
-        setMarks((all) => {
-          const cur = all.get(key);
-          return cur?.state === 'sent' && cur.inbox === file ? new Map(all).set(key, next) : all;
-        });
+      } finally {
+        asking = false;
       }
     };
     void tick();

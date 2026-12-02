@@ -18,7 +18,7 @@ import { inboxArmed, inboxMark, writeInbox } from './inbox.ts';
 import { readStore } from '../reader/log.ts';
 import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyEntryAt } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
-import type { Change, InboxMark, MessageAnswer, OwnerMessage } from '../../shared/contract.ts';
+import { INBOX_GONE_WHY, type Change, type InboxMark, type MessageAnswer, type OwnerMessage } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
 
 export interface RouterAppParts {
@@ -286,7 +286,9 @@ export class RouterApp {
         continue;
       }
       const mark = inboxMark(folder, file);
-      const patch = mark.state === 'read' ? { read: mark.at } : mark.state === 'refused' ? { refused: mark.why } : null;
+      // Read, or Not read with why: refused by the watch, unread past its 30 minutes, or gone from the inbox unread
+      // (review round 1, I4: a mark that never ends kept the window asking forever).
+      const patch = mark.state === 'read' ? { read: mark.at } : mark.state === 'waiting' ? null : { refused: mark.why ?? INBOX_GONE_WHY };
       if (patch === null) {
         marked.push(m);
         continue;

@@ -532,3 +532,25 @@ test('W2 review round 1, I1: with messages.jsonl lost, a new message never takes
   assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m1', null]]);
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
+
+test('W3 review round 1, I4: a message whose inbox file no watch took in 30 minutes, or that left the inbox unread, reads Not read, so the window stops asking', async (t) => {
+  const w = world(t);
+  const app = new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' });
+  const inbox = path.join(w.folder, 'inbox');
+  mk(inbox);
+  const stale = `${String(Date.now() - 32 * 60_000).padStart(13, '0')}-m-0000000a.line`;
+  const fresh = `${String(Date.now()).padStart(13, '0')}-m-0000000b.line`;
+  const gone = `${String(Date.now()).padStart(13, '0')}-m-0000000c.line`;
+  for (const f of [stale, fresh]) writeFileSync(path.join(inbox, f), 'Owner (app): message m1: x\n', { mode: 0o600 });
+  const kept = (id: string, inboxFile: string) => JSON.stringify({ id, at: new Date().toISOString(), text: 'x', sent: new Date().toISOString(), why: null, line: null, answered: null, inbox: inboxFile, read: null, refused: null });
+  writeFileSync(path.join(w.folder, 'messages.jsonl'), `${kept('m1', stale)}\n${kept('m2', fresh)}\n${kept('m3', gone)}\n`, { mode: 0o600 });
+  const list = await app.messages(w.checkout);
+  assert.deepEqual(list.map((m) => [m.id, m.read, m.refused]), [
+    ['m1', null, 'no inbox watch read it within 30 minutes: send it again'],
+    ['m2', null, null],
+    ['m3', null, "it left your router's inbox unread: send it again"],
+  ]);
+  // Kept: a new app over the folder reads the same final marks.
+  const again = await new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' }).messages(w.checkout);
+  assert.deepEqual(again.map((m) => m.refused !== null), [true, false, true]);
+});
