@@ -832,6 +832,23 @@ open:
     source: "E-WHOST probe of 2026-12-01 (step 1) and the epic review; the owner's ruling of 2026-12-01: to the backlog."
     taken-by: "unowned: a later router epic"
 
+  - id: R78
+    title: "A two-session review round and the router's reload, checked live"
+    status: "open: due after E-REVMODEL reaches main"
+    problem: >-
+      E-REVMODEL split a review round into a finder session (opengo) and a review session (sonnet) and told a router
+      session to reload its rules at every start and compaction (DEC-92, DEC-93, UC-REV-5, UC-ROUTE-14). Both are
+      proven only by tests and the hermetic epic e2e; no real round has run on two providers, and no real router has
+      been compacted since.
+    proposal: >-
+      On the first review after the merge: run one real round (spawn --role finder on opengo, then --review
+      --candidates on sonnet) and confirm the FLEET lines name both models; check whether
+      CLAUDE_CODE_SUBAGENT_MODEL_FORCE binds the Agent tool's own model argument inside each session. Then /compact the
+      router once and confirm it reloads keel-router, project-router and the committed [router] and [review] with no
+      reminder. Record the outcome here. If OpenCode Go's finders prove weak on recall, the owner may add a row for a
+      Claude-side finder check.
+    source: "E-REVMODEL result, follow-ups (the owner's live check)."
+    taken-by: "the owner, with the router, on the first review after E-REVMODEL merges"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
