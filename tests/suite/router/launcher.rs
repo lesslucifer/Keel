@@ -237,6 +237,8 @@ fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
 /// DEC-39 (amended by E-WSANDBOX.W9, then by E-WHOST, DEC-91; owner ruling 2026-12-01, the plan's Q3): the
 /// committed policy is a list of worker profiles; the default is Opus, high for a planner and medium for a
 /// worker and a review; opengo takes workers and planners only, its provider from the owner's settings file.
+/// E-REVMODEL (the owner's ruling of 2026-12-02): opengo also takes a review's finders and sonnet the review session,
+/// both at medium; the default keeps every role as the stand-in on the owner's word.
 /// E-WMODE.W1 (DEC-37 amended): Keel's workers start in auto mode, and project-router says so.
 #[test]
 fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() {
@@ -250,7 +252,7 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
     assert_eq!(
         section,
         [
-            "[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91",
+            "[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91; the finder role and the sonnet profile: E-REVMODEL",
             "default_profile = \"default\"",
             "worker_permission_mode = \"auto\"",
             "watchdog_model = \"haiku\"",
@@ -258,18 +260,23 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
             "reuse_max_context_warm = 400000",
             "[router.profile.default]",
             "models = [\"opus\"]",
-            "efforts = { worker = \"medium\", planner = \"high\", review = \"medium\" }",
-            "roles = [\"worker\", \"planner\", \"review\"]",
-            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation and review.\"",
+            "efforts = { worker = \"medium\", planner = \"high\", review = \"medium\", finder = \"medium\" }",
+            "roles = [\"worker\", \"planner\", \"review\", \"finder\"]",
+            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word.\"",
             "[router.profile.opengo]",
             "settings = \"~/.claude/opencode-go.settings.json\"",
             "models = [\"opencode-go/deepseek-v4.1-flash\"]",
-            "efforts = { worker = \"low\", planner = \"high\" }",
-            "roles = [\"worker\", \"planner\"]",
+            "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\" }",
+            "roles = [\"worker\", \"planner\", \"finder\"]",
             "instruction = \"file:.keel/profiles/opengo.md\"",
+            "[router.profile.sonnet]",
+            "models = [\"sonnet\"]",
+            "efforts = { review = \"medium\" }",
+            "roles = [\"review\"]",
+            "instruction = \"file:.keel/profiles/sonnet.md\"",
         ]
     );
-    assert!(root().join(".keel/profiles/opengo.md").is_file());
+    assert!(root().join(".keel/profiles/opengo.md").is_file() && root().join(".keel/profiles/sonnet.md").is_file());
     let project_router = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     assert!(project_router.contains("`worker_permission_mode = \"auto\"`"), "project-router does not state the committed worker mode");
 }
@@ -754,7 +761,7 @@ fn only_a_review_worker_is_granted_the_cr_note_and_it_gets_no_edit_tools() {
         let mut args = vec!["spawn", name.as_str(), wt, brief, "opus"];
         args.extend(&extra);
         let (ok, out) = l.run(&args);
-        assert!(!ok && out.contains("[--review]"), "{extra:?}: {out}");
+        assert!(!ok && out.contains("[--review [--candidates <finder>]]"), "{extra:?}: {out}");
         assert_eq!(l.starts(&name), 0, "{extra:?} started a worker");
     }
     let (ok, out) = l.run(&["spawn", "author", wt, brief, "opus"]);

@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -c -f \"$CLAUDE_PROJECT_DIR/scripts/router-guard.jq\" || { echo 'router guard: jq failed (missing jq or guard file?) - tool call denied' >&2; exit 2; }",
+            "command": "d=$CLAUDE_PROJECT_DIR; c=$(git -C \"$d\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ \"$c\" != \"$(git -C \"$d\" rev-parse --path-format=absolute --git-dir 2>/dev/null)\" ] && d=${c%/.git}; jq -c -f \"$d/scripts/router-guard.jq\" || { echo 'router guard: jq failed (missing jq or guard file?) - tool call denied' >&2; exit 2; }",
             "timeout": 10,
             "statusMessage": "router guard"
           }
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/router-file-guard.sh\" --router \"$HOME\" || { echo 'router file guard: failed - tool call denied' >&2; exit 2; }",
+            "command": "d=$CLAUDE_PROJECT_DIR; c=$(git -C \"$d\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ \"$c\" != \"$(git -C \"$d\" rev-parse --path-format=absolute --git-dir 2>/dev/null)\" ] && d=${c%/.git}; sh \"$d/scripts/router-file-guard.sh\" --router \"$HOME\" || { echo 'router file guard: failed - tool call denied' >&2; exit 2; }",
             "timeout": 10,
             "statusMessage": "router file guard"
           }
@@ -102,6 +102,19 @@
           {
             "type": "command",
             "command": "f=\"$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-stop\"; [ -f \"$f\" ] || exit 0; sh \"$f\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=$CLAUDE_PROJECT_DIR; c=$(git -C \"$d\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ \"$c\" != \"$(git -C \"$d\" rev-parse --path-format=absolute --git-dir 2>/dev/null)\" ] && d=${c%/.git}; sh \"$d/scripts/router-reload.sh\" || true",
+            "timeout": 10,
+            "statusMessage": "router reload"
           }
         ]
       }

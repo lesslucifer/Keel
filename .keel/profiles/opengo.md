@@ -3,12 +3,15 @@
 The owner's OpenCode Go subscription, served through Claude Code with the provider keys of
 `~/.claude/opencode-go.settings.json` (its hooks never reach a worker).
 
-Use it when the owner names it, or for plain, well-specified implementation work: a WU whose plan
-fixes the files, the tests and the expected output, where a cheaper model is enough.
+Use it when the owner names it; for plain, well-specified implementation work, a WU whose plan
+fixes the files, the tests and the expected output, where a cheaper model is enough; and for every
+review's finders (the owner's ruling of 2026-12-02): the finder session, `--role finder`, at medium.
+Everything a finder reads goes to OpenCode Go: the diff, whole files around it, the rubrics, the test
+note, AGENTS.md and preflight's output; the owner accepted that for the finders.
 
 Do not use it for:
-- a review: it gates a merge, and the code would go to a third party (the profile takes no review role);
-- security-sensitive code, the router's own scripts, or work whose plan leaves design choices open;
+- a review's verifiers, verdict and cr note: those run in the review session on the sonnet profile;
+- security-sensitive implementation, the router's own scripts, or work whose plan leaves design choices open;
 - anything that needs the owner's keys or data.
 
-Model: `opencode-go/deepseek-v4.1-flash`, the one the owner listed. Effort: low for a worker, high for a planner.
+Model: `opencode-go/deepseek-v4.1-flash`, the one the owner listed. Effort: low for a worker, high for a planner, medium for a finder.

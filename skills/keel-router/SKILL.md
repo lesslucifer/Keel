@@ -109,6 +109,13 @@ again … I can't remember things from the past, you sent me a ton of messages."
 
 ## Session start (and after every restart, reboot, compaction)
 
+**Reload first, every time** (the owner's rule of 2026-12-02): after every
+start, restart, resume and compaction, before any other tool call, load this
+skill in full, then project-router in full, and read `.keel/config.toml`
+`[router]` (the profiles), `[review]` and each profile's instruction yourself.
+Where the project runs a start hook for it, its message says the same and
+carries the committed tables; the rule holds without it.
+
 Run the START checklist (`references/checklists.md`) before your first tool call;
 the numbered steps below are its project halves. A restart, a reboot, a compaction
 and every owner message are also wakes: run WAKE with them.
@@ -354,7 +361,10 @@ profile is one way to run a Claude worker - a settings file for its provider, it
 per role, the roles it takes and an instruction saying when to use it. Before every spawn read the
 profiles and their instructions. The owner's word picks first (a profile, a model); else take the
 profile whose instruction fits the work, else the default. Pass the profile and a model it lists to
-the launcher; never pick a profile for a review unless it lists the review role. The launcher holds
+the launcher; never pick a profile for a role it does not list. A review round is two sessions
+(keel-code-review §0): a finder (`--role finder`) on a profile that takes the finder role, then the
+review session (`--review --candidates <finder>`) on one that takes the review role, spawned after
+you stop the finder (stop keeps its list); the instructions name which. The launcher holds
 the list: an unlisted profile, model, effort or role is refused with the reason - relay it, never
 retry around it. A resumed worker keeps the profile it was started on. DSH workers have no profiles.
 
@@ -452,12 +462,17 @@ in another skill.
   that worker the WU branch moved. Never give a worker a merge into a branch
   you merge. A task's rule-file commit is the owner's `keel mr commit`, as on
   any branch. The WU's result names its tasks.
-- **The author never reviews its own diff.** Each review round runs in a fresh
-  review worker (`<launcher> spawn … --review`) in the author's worktree while
-  the author is idle: it runs the keel-code-review skill and writes the `cr`
-  note, which no other worker may; it gets no edit tool. Stop it after its
-  verdict; a FAIL goes to the live author as a message, and the next round gets
-  a fresh reviewer. Find a way yourself before handing the owner
+- **The author never reviews its own diff.** Each review round runs in two
+  fresh sessions in the author's worktree while the author is idle: a finder
+  (`<launcher> spawn … --role finder`), which runs the finders and writes their
+  list beside its brief, then the review session (`<launcher> spawn … --review
+  --candidates <finder>`), which gets that list from the launcher, never from
+  you, runs the verifiers and writes the `cr` note, which no other worker may.
+  Neither gets an edit tool. Stop the finder once it reports (stop keeps its
+  list), before the review session starts, and the review session after its
+  verdict; a FAIL goes to the live author as a
+  message, and the next round gets two fresh sessions. A fix-PASS or the cap's
+  step needs no finder: `--review` alone. Find a way yourself before handing the owner
   mechanics.
 - **Brief to start, message to continue (DEC-44).** A worker's first task is a
   brief, snapshotted and hashed by `<launcher> spawn`. Everything after it
@@ -615,5 +630,5 @@ missing from it is a finding to report, never a file for you to create or append
   commands.md) only when every check holds; never when a router or the owner's
   session is listed; ask the owner when a check cannot be verified.
 - Durable state lives in git and briefs, not context; `/tmp` is wiped on reboot.
-  After a compaction re-read "The router posture", this section and "Talking to
-  the owner" *(inference)*.
+  After a compaction reload in full ("Session start": both skills and the
+  committed `[router]` and `[review]`), never a part of them.

@@ -396,3 +396,19 @@ areas:
           a work unit of a plain or two-part epic merging with no review; a one-part exemption read from anything but
           the epic branch's committed plan; a failing cr note passed because the epic is one-part.
 
+      - id: UC-REV-5
+        title: "a review round runs its finders and its verifiers in two sessions when their providers differ"
+        expected: >-
+          The `keel-code-review` skill (section 0) runs a review in one session or, when the finders run on another
+          provider than the verifiers, in two (E-REVMODEL, DEC-92; Keel always splits: finders on OpenCode Go,
+          verifiers on Sonnet at medium). The finder session runs the scope, preflight and the finders, and writes their
+          candidates as one JSON array of `{location, claim, severity, dimension}` to `candidates.json` beside its
+          brief; it verifies nothing and writes no note. The review session, handed that list by the launcher
+          (`spawn … --review --candidates <finder>`, UC-ROUTE-13), runs preflight on the same scope, the verifiers on
+          that list as claims to refute, the verdict and the `cr` note, and runs no finder; handed no list it runs only a
+          fix-PASS or the cap's WAIVED. No subagent names a model; FLEET records `finder_model`, `finder_session` and
+          `verifier_model`. Tests: `tests/suite/router/rule_text.rs` (the skill's text), `tests/suite/revmodel_e2e.rs`;
+          the owner's live check runs the first real round after the merge.
+        failure: >-
+          a finder or verifier on a model its session did not start with; a review session that runs its own finders
+          or takes a list the launcher did not copy; a finder session that writes a note or edits the tree.
