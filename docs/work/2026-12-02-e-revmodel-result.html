@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b0fb6eb9f34851f0dfb340c">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-REVMODEL: the result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-REVMODEL · The result</h1>
+      <p>Who runs a review, and the router reloads its rules: built, waiting for your rule commit and live check.</p>
+      <div class="meta">T3 · epic result (one part) · 2026-12-02 · Keel · its data file, 2026-12-02-e-revmodel-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">A review round now runs as two sessions. The finders run on OpenCode Go and write their list. The launcher hands that list to a second session on Sonnet at medium, which checks each finding and writes the verdict. The router never carries the list. The router is now told to reload its skills and settings at every start and every compaction, in three places. Everything is built and tested; it goes live with your rule commit.</p>
+
+<h2 id="checks">How you'll know it worked</h2>
+<table data-c="checks">
+  <thead><tr><th>Check from the plan</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>The epic test shows both sessions' start lines, the copied list, and a refusal when the code moved</td><td>Met: it passes, with no network.</td></tr>
+    <tr><td>The first real review after the merge names DeepSeek finders and Sonnet verifiers</td><td>Not yet: your live check, after the merge.</td></tr>
+    <tr><td>You compact the router; it reloads without a reminder</td><td>Not yet: your live check. The hook's output is tested.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, as the epic test runs it</h2>
+<ol data-c="example">
+  <li>The router starts a finder on OpenCode Go. It may not edit, commit or write the verdict.</li>
+  <li>The finder writes one finding to its list.</li>
+  <li>The router starts the review session on Sonnet. The launcher copies the list in, with a note naming the finder's run, and prints the count.</li>
+  <li>A new commit lands. Asking again with the old list is refused: the code moved.</li>
+  <li>A compacted router gets the reload order and your committed settings; a worker gets nothing.</li>
+</ol>
+
+<h2 id="differences">Differences from the plan</h2>
+<ul data-c="differences">
+  <li>The router's own prompt file could not be written from my sandbox, so it is in your patch, not staged.</li>
+  <li>The project rules template changes too: Keel's rules file must equal it, so new projects get the reload line.</li>
+  <li>Both new decisions sit on the worker profiles page: the router page is full.</li>
+  <li>The hook also speaks when a session names no agent: here, such a session is a router.</li>
+  <li>The full suite was proved in a throwaway copy with your patch applied, since my worktree cannot hold those files.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>You: apply the patch, check, and make the rule commit.</li>
+  <li>Then the notes on that tip: the builder, when the router says.</li>
+  <li>After the merge: your live check of one real round and one compaction.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

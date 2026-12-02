@@ -1,0 +1,51 @@
+artifact: [epic-result, wu-result]
+status: ready
+id: E-REVMODEL
+title: Who runs a review, and the router reloads its rules - the result
+date: "2026-12-02"
+page: 2026-12-02-e-revmodel-result.html
+outcome: >-
+  Delivered against the requirement, pending the owner's rule commit and live check. A review round now runs as two
+  launched sessions: a finder (`--role finder`) on a profile that takes the finder role, read-only, writing its
+  candidates beside its brief; then a review session (`--review --candidates <finder>`) on a profile that takes the
+  review role, handed exactly that list by the launcher at the same tip, which verifies and writes the cr note. Keel's
+  list sends finders to opengo (DeepSeek, medium) and the review session to the new sonnet profile (medium); the router
+  chooses within the list, guided by the instructions. A router session is told to reload keel-router, project-router and
+  the committed [router] and [review] at every start and compaction, by its persona, AGENTS.md and a SessionStart hook.
+  The epic test passes hermetically; the owner's live check (one real round, one /compact) runs after the merge.
+wu-rollup:
+  - "E-REVMODEL.W1 Review in two sessions, and the reload: delivered (the one part)."
+deviations:
+  - ".claude/agents/router.md could not be written from the worker's sandbox (denyWrite), like .claude/settings.json and .claude/skills/: its change is in the owner patch, not staged. The plan listed it as staged."
+  - "templates/AGENTS.md changes with AGENTS.md: keel init's template must equal Keel's own AGENTS.md (tests/suite/init.rs, init is a no-op on Keel's tree), so every project keel init writes now carries the router's reload line."
+  - "DEC-92 and DEC-93 both sit in docs/decisions/worker-profiles.html: router.html is at its 5,000-word cap. DEC-90 is taken on the live E-APPTALK branch, so the index's next-free becomes DEC-94."
+  - "The use-case index gains UC-ROUTE-13, which E-WHOST had left out, beside UC-REV-5 and UC-ROUTE-14."
+  - "The reload hook also speaks when the SessionStart input carries no agent_type: this repository's settings make every session without --agent a router, and a worker always runs with --agent worker. The plan said agent_type router."
+  - "commands.md's stage line names the finder as 'the first review worker' (tests/suite/init.rs reads that moment's wording)."
+  - "The suite was proved in a throwaway copy (scripts/router-scratch.sh) with the owner patch applied and committed: the worktree cannot hold the .claude/ files the rule-text tests read."
+evidence:
+  tests-added:
+    - "tests/suite/router/profiles.rs: a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it; a_review_session_takes_the_finders_list_from_the_launcher; a_review_refuses_a_finders_list_it_cannot_vouch_for_and_starts_nothing (16 refusals, nothing started); the_finder_role_and_its_level_come_together"
+    - "tests/suite/router/resume.rs: a_finder_resumes_as_a_finder_and_a_review_with_its_recorded_list"
+    - "tests/suite/router/reload.rs (new): a_router_session_is_told_to_reload_at_every_start_and_compaction_with_the_committed_tables; any_other_session_gets_nothing_and_the_hook_never_fails; an_unreadable_config_still_gives_the_order; the_reload_hook_is_rule_bearing"
+    - "tests/suite/router/guard.rs: settings_reload_the_router_at_every_start_and_compaction"
+    - "tests/suite/router/rule_text.rs: the_review_split_and_the_router_reload_are_stated_where_they_are_read"
+    - "tests/suite/revmodel_e2e.rs (new): epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_the_router_reloads"
+  tests-changed:
+    - "tests/suite/router/launcher.rs: the usage text; the committed policy lists the finder role and the sonnet profile"
+    - "tests/suite/router/rule_text.rs: project-router's spawn line names --role finder and --review --candidates"
+    - "tests/suite/router/mod.rs, tests/suite/main.rs: the two new modules"
+  suite: "In the throwaway copy with the patch applied: cargo test 651 passed, 0 failed; app stage 611 passed (1 skipped) and 14 serial passed in the worktree; cargo fmt --check and clippy -D warnings clean. In the worktree before the patch, the tests that read .claude/ (rule-text copies, settings, persona, the e2e's hook) are red until the owner applies it."
+distillation:
+  - "docs/decisions/worker-profiles.html: DEC-91 amended (the finder role, Keel's list, the review), DEC-92 and DEC-93 new; docs/decisions/decisions-index.yaml: both, next-free DEC-94."
+  - "docs/use-cases/workflow.yaml UC-REV-5 new; docs/use-cases/router.yaml UC-ROUTE-13 amended, UC-ROUTE-14 new; docs/use-cases/use-cases-index.yaml."
+  - "docs/architecture.html: the [router] row names the sonnet profile and DEC-92 (rule-bearing, staged)."
+  - "skills/keel-code-review, skills/keel-router (and their .claude copies), .claude/skills/project-router, .claude/agents/router.md, AGENTS.md, .keel/profiles: the rules themselves."
+follow-ups:
+  - "The owner's live check after the merge: one real review round (finder on OpenCode Go, review session on sonnet, FLEET naming both models), including whether CLAUDE_CODE_SUBAGENT_MODEL_FORCE binds the Agent tool's own model argument; and one /compact of the router session. Taken by E-REVMODEL before its close."
+  - "If OpenCode Go's finders prove weak on recall: a backlog row for a Claude-side finder check, only if the live check shows it (owner's call)."
+details:
+  plan: docs/work/2026-12-02-e-revmodel-plan.yaml (2522f0eac3f5b8504a110d30c9796eb3d3f28995)
+  rule-bearing-staged: [AGENTS.md, templates/AGENTS.md, .keel/config.toml, .keel/profiles/opengo.md, .keel/profiles/sonnet.md, docs/architecture.html, scripts/router-worker.sh, scripts/router-reload.sh, skills/keel-code-review/SKILL.md, skills/keel-router/SKILL.md, skills/keel-router/references/brief-skeleton.md, skills/keel-router/references/checklists.md, skills/keel-router/references/commands.md, skills/keel-router/references/worker-ops.md]
+  tests-staged: [tests/suite/main.rs, tests/suite/revmodel_e2e.rs, tests/suite/router/guard.rs, tests/suite/router/launcher.rs, tests/suite/router/mod.rs, tests/suite/router/profiles.rs, tests/suite/router/reload.rs, tests/suite/router/resume.rs, tests/suite/router/rule_text.rs]
+  owner-patch: ".router/e-revmodel-w1.patch (git-ignored): .claude/settings.json (SessionStart hook), .claude/agents/router.md, .claude/skills/keel-code-review/SKILL.md, .claude/skills/keel-router/ (equal to skills/), .claude/skills/project-router/SKILL.md"

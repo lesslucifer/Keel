@@ -103,6 +103,9 @@ use-cases:
   - id: UC-REV-4
     title: "a one-part epic's work unit needs no review of its own"
     file: workflow.yaml
+  - id: UC-REV-5
+    title: "a review round runs its finders and its verifiers in two sessions when their providers differ"
+    file: workflow.yaml
   - id: UC-ROUTE-1
     title: "the router coordinates, the owner acts"
     file: router.yaml
@@ -132,6 +135,12 @@ use-cases:
     file: router.yaml
   - id: UC-ROUTE-11
     title: "a router started by the app works for the app only and marks each action's level"
+    file: router.yaml
+  - id: UC-ROUTE-13
+    title: "the owner lists worker profiles; the router picks one, and the launcher starts it under every worker rule or refuses"
+    file: router.yaml
+  - id: UC-ROUTE-14
+    title: "the router reloads its workflow at every start and compaction without being told"
     file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"
