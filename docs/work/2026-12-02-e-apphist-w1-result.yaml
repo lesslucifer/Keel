@@ -1,0 +1,49 @@
+artifact: wu-result
+status: ready
+id: E-APPHIST.W1
+epic: E-APPHIST
+title: "E-APPHIST.W1 result: the router's store in SQLite, on the owner's item design"
+date: "2026-12-02"
+page: 2026-12-02-e-apphist-w1-result.html
+outcome: >-
+  Delivered against the requirement of the plan at 49fd3724 (approved LGTM with every default, the status list as
+  written). scripts/router-app.sh keeps the store in <main checkout>/.router/app/store.db only (0600, one transaction
+  per change, rollback journal), on the owner's item design: items of type epic|wu|step|notice with a unique code,
+  parent and path, name, description, a status from the fixed list of twelve, badges (tags folded in), links,
+  actions, needs-user, deps as JSON, created/updated/removed times; item_history (notes, and alerts as past events);
+  item_changelog (one JSON row per change); item_workers; changes; runs; router_state. Drafts are item/v2. New verbs:
+  show items, item note <code>, item worker <code> <name> (router, plain words) and note <code> <by> <text> (the
+  watchdog). No state.json or log.jsonl is written or read; nothing is imported. Every reader moved: the app's live
+  reader and readStore (node:sqlite, read-only), the Items screen (item/v2), the inbox wait, the watchdog's worker
+  lines (which also note each tied worker's changes on its item), and the router's catch-up (show items).
+deviations:
+  - "The settings allow list gains a fourth line beyond the plan's three: Edit(/.router/app/notes/*.json), so a router in app mode can write its note drafts as it writes item drafts (Edit(/.router/app/items/*.json)); guard.rs ties it."
+  - "item_badges rows are replaced when an item's badge set changes: the one deletion in the store. The plan's schema calls item_badges the current badges, their past in the changelog; the changelog keeps every badge set."
+  - "description is a list of lines in the draft and in show items, stored joined by a newline (char(10) in SQL, so no literal spans a line)."
+  - "deps may be [] on any type; a non-empty deps on a non-wu is refused. A dep may be a wu of the same epic that has left Items."
+  - "Retyping an item that still has wu or step children is refused (its type must stay epic)."
+  - "A 0-byte store.db counts as no store yet; a store with no meta table or no schema row is refused like another schema (exit 1, move it aside)."
+  - "An unchanged put writes its change row (and an alert history row if the draft carries one) but no changelog row and leaves updated_at."
+  - "App: ItemRow.tsx and UnitScreen.tsx are unchanged (they draw git-derived units, not router items); alerter/alerts.ts, reader/view.ts, index.ts and live/act.ts changed because an alert is now a history event and a live item has a code, not an id. Siblings sort by the status colour, so a to-sign item sorts before a to-read one (two expected orders updated). The app's first read takes only the newest 20 alert rows."
+  - "router-worker.sh facts: one added line carries each worker's tip subject into its row for the watchdog's note text; worker values are unchanged."
+  - "UC-ROUTE-6 (the router's allowed shapes) amended too, for the three new shapes and the notes path."
+evidence:
+  commits:
+    - "685a833c feat(E-APPHIST.W1): the app reads store.db and draws item/v2"
+    - "75f17bd9 docs(E-APPHIST.W1): DEC-94; UC-ROUTE-6, -8, -11, -12"
+    - "this result commit"
+    - "the owner's rule commit (staged, below): scripts/router-app.sh, router-guard.jq, router-worker.sh, skills/keel-router/SKILL.md and references/commands.md, docs/app-contract.html, local-app.html, architecture.html, with tests/common/mod.rs, tests/suite/router_app.rs, router_items.rs, router_app_inbox.rs, notify_owner.rs, init.rs, router/mod.rs, router/update_log.rs, router/guard.rs, router/file_guard.rs, router/rule_text.rs, router/watchdog.rs; and the .claude patch (.router/e-apphist-w1-claude.patch: settings.json's four lines, the .claude copy of keel-router)"
+  tests:
+    rust: "cargo fmt --check and clippy -D warnings clean. cargo test in the worktree: 680 pass, 16 fail. 14 fail only until the .claude patch is applied: init::every_keel_router_file_equals_its_self_hosted_copy, router_skill_carries_the_dsh_transport_and_the_template_its_slots, router_skill_names_each_stage_and_its_moment, self_hosting_clone_is_gated_and_init_is_a_noop, self_hosting_check_passes_mid_merge_of_a_skill_change; router::guard::settings_allow_exactly_the_app_shapes_the_guard_admits, settings_allow_exactly_the_guards_write_targets, settings_allow_only_shapes_the_guard_admits; router::resume::the_reuse_rules_are_stated_once_by_their_keys; router::rule_text (5). In a scratch copy with the patch applied, all 52 of those filtered tests pass. 2 hang on worktree add or spawn in the worker sandbox and are outside this diff: router::e2e::epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end, router::worktree::worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree."
+    app: "pnpm typecheck and lint clean; test:window 279 pass (22 files); node --test unit and integration 677: 676 pass, 1 skipped (a real fs.watch event, sandbox), 0 fail; serial 27 pass. e2e worlds moved to item/v2 and store.db, typecheck and lint only (the owner runs pnpm e2e)."
+    new: "SQL-literal round trip over the suite's seeded Rng; the changelog diff; item/v2 per type and each refusal; notes and worker ties; show items read-only; the watchdog's worker notes; a 65-draft drift corpus judged equal by the script and live.ts; the app's change-row parser and store reader."
+  run_for_real: "A scratch repo (scripts/router-scratch.sh new), the new script: start, item put e-x (epic), item put e-x-w1 (wu under it, to-read), the same put with status building, the same put again unchanged, item note e-x-w1, item del e-x-w1, start. store.db (0600) held 8 change rows and 2 runs; changelog rows at seq 2 and 3 (created), 4 ({status: [to-read, building], needs-user: [true, false]}) and 7 (removed), none for the unchanged put at seq 5; one history note by router; e-x-w1 kept with removed set; no state.json or log.jsonl in .router/app."
+  docs: "docs/app-contract.html (store.db and its tables, item/v2, statuses, the new verbs), docs/local-app.html (Two sources), docs/architecture.html, docs/decisions/app.html (DEC-94), docs/decisions/decisions-index.yaml (next-free DEC-95), docs/use-cases/router.yaml (UC-ROUTE-6, -8, -11, -12); keel verify-doc green."
+distillation: >-
+  The plan's truth went into T1/T2 in this part: docs/app-contract.html (the store, item/v2), docs/local-app.html,
+  docs/architecture.html, DEC-94, UC-ROUTE-6/8/11/12. The item model page (docs/work/2026-12-02-e-apphist-item-model.html)
+  and the plans are archived at the epic's close, distilled to docs/app-contract.html.
+follow-ups:
+  - "E-APPWORK meets W1 in scripts/router-worker.sh: app_lines (the read of the worker values and the new worker note loop) and one line in facts (the tip subject in each worker row). Whichever epic merges into main second resolves it in a merge of main into its epic branch, keeping E-APPWORK's values and W1's sqlite3 read and notes; taken by that epic's merge (the router stages it)."
+  - "node:sqlite in Electron 45's main process and the packaged app, and the first start on the owner's real checkout: the owner's live check after the epic merges (epic E-APPHIST close)."
+  - "The two sandbox-hanging Rust tests (worktree add, spawn): backlog B54 on epic/E-APPWORK, not this part's."

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1016b59f34851f0dfb35e2">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPHIST.W1 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPHIST.W1 · The router's store in SQLite: result</h1>
+      <p>The first of two parts of "Keep the work history in SQLite".</p>
+      <div class="meta">T3 · WU result · 2026-12-02 · Keel · its data file, 2026-12-02-e-apphist-w1-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">The router's store is now one database file, on your item design. Every change, every run, each item's history and its changelog stay for good. The two old files are no longer written or read. Items, your answers, the watchdog and the router read the new file, and the Items screen draws the new item. The rule files wait for your commit.</p>
+
+<h2 id="checks">How you'll know it worked</h2>
+<ul data-c="checks">
+  <li><b>Met.</b> After puts, a change, a note, a removal and a restart, the tests read back each item's rows, history and changelog.</li>
+  <li><b>Met.</b> A refused command writes nothing.</li>
+  <li><b>Met.</b> Items, the inbox check and the watchdog pass their tests on the new item.</li>
+  <li><b>Met.</b> The router and workers cannot write the file: their guards refuse it.</li>
+  <li><b>Yours.</b> Start the router after the update; Items come back.</li>
+</ul>
+
+<h2 id="example">The main case, run for real</h2>
+<ol data-c="example">
+  <li>A new router start, then an epic item and a part item under it, "to-read".</li>
+  <li>The part again, now "building": one changelog row with the old and new status.</li>
+  <li>The same part again, unchanged: a change, no changelog row.</li>
+  <li>A note: "Tests pass; staging the rule files." It lands in the part's history.</li>
+  <li>The part removed, then a restart: the item stays, marked removed. Eight changes, two runs, nothing lost.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>One more permission line, so the router can write its note drafts as it writes item drafts.</li>
+  <li>An item's current badges are replaced when they change. Their past is in the changelog.</li>
+  <li>On Items, an item waiting for your sign-off now sorts before one waiting for your read: the order follows the status colour.</li>
+  <li>The rest are small rule choices, listed in the data file.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li><b>You:</b> apply the patch for the router's settings and skill copy, and commit the staged rule files. The commands are in the report.</li>
+  <li><b>The router:</b> the parallel worker-lines epic meets this part in the watchdog's worker lines; whichever merges second keeps both.</li>
+  <li><b>You, at the epic's end:</b> the app's first run on the database, and the end-to-end test.</li>
+</ul>
+<p>For agents: everything else is in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
