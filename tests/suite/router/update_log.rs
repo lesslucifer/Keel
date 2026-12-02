@@ -115,15 +115,21 @@ fn a_gone_worker_is_deleted_once() {
     two_workers(&l, h);
     start_run(&l);
     assert_eq!(tick(&l, h).1.len(), 3);
-    // a key of the same worker that is not its line (A5's report) is never the watchdog's to delete
-    let o = app(&l, &["set", "worker/w2/report", "\"done\""]);
-    assert!(o.status.success(), "{o:?}");
+    // E-APPWORK.W1: a gone worker's report goes with its line, in the same tick (it was kept before W1);
+    // a report whose worker has no line is deleted too
+    for (k, v) in
+        [("worker/w2/report", r#"{"at":"2026-12-02T08:00:00Z","text":"done"}"#), ("worker/w9/report", r#"{"at":"2026-12-02T08:00:00Z","text":"old"}"#)]
+    {
+        let o = app(&l, &["set", k, v]);
+        assert!(o.status.success(), "{o:?}");
+    }
     let rows: Vec<serde_json::Value> = l.sessions().into_iter().filter(|r| r["name"] != "w2").collect();
     l.set_sessions(&rows);
     let (_, lines) = tick(&l, h);
-    assert_eq!(ops(&lines), ["del worker/w2", "set router"], "{lines:?}");
+    assert_eq!(ops(&lines), ["del worker/w2", "del worker/w2/report", "del worker/w9/report", "set router"], "{lines:?}");
     let values = app_values(&l);
-    assert!(!values.contains_key("worker/w2") && values.contains_key("worker/w2/report"), "{values:?}");
+    assert!(values.keys().all(|k| !k.starts_with("worker/w2") && !k.starts_with("worker/w9")), "{values:?}");
+    assert!(values.contains_key("worker/w1"), "{values:?}");
     assert_eq!(ops(&tick(&l, h).1), ["set router"]);
     // a worker that left this repository's worktrees is gone too
     edit_row(&l, "w1", |r| r["cwd"] = "/elsewhere".into());
@@ -165,6 +171,8 @@ fn every_tick_writes_each_key_at_most_once_and_the_heartbeat_last() {
         serde_json::json!({"status": "waiting", "waitingFor": "permission prompt"}),
         serde_json::json!({"state": "blocked"}),
     ];
+    let mut reported: HashSet<String> = HashSet::new();
+    let mut report_lines = 0;
     for t in 0..14u64 {
         let mut rows = vec![router_row(&l)];
         let mut live: BTreeMap<String, String> = BTreeMap::new();
@@ -178,7 +186,20 @@ fn every_tick_writes_each_key_at_most_once_and_the_heartbeat_last() {
                     _ => l.wt.clone(),
                 };
                 let n = if rng.next().is_multiple_of(2) { i } else { 1000 + t * 100 + i * 10 + c };
-                rows.push(at(worker_row(&l, h, &name, &sid(n), statuses[(rng.next() % 4) as usize].clone(), None, &[]), &cwd));
+                // E-APPWORK.W1: some sessions sent the router a report this tick, some have a transcript with none
+                let lines = match rng.next() % 3 {
+                    0 => Some(vec![sent("2026-12-02T08:00:00.5Z", 4000 + t, "r1", Some(&format!("report {t} {n}")), "m")]),
+                    1 => Some(vec![said("2026-12-02T08:00:00Z", 900, serde_json::json!([{"type": "text", "text": "x"}]))]),
+                    _ => None,
+                };
+                let row = match &lines {
+                    Some(x) => worker_row(&l, h, &name, &sid(n), statuses[(rng.next() % 4) as usize].clone(), Some(1), x),
+                    None => worker_row(&l, h, &name, &sid(n), statuses[(rng.next() % 4) as usize].clone(), None, &[]),
+                };
+                if lines.as_ref().is_some_and(|x| x[0].contains("SendMessage")) && cwd != Path::new("/elsewhere") {
+                    reported.insert(name.clone());
+                }
+                rows.push(at(row, &cwd));
                 if cwd != Path::new("/elsewhere") {
                     live_rows += 1;
                     live.entry(name.clone()).or_insert_with(|| sid(n));
@@ -188,14 +209,25 @@ fn every_tick_writes_each_key_at_most_once_and_the_heartbeat_last() {
         l.set_sessions(&rows);
         let (out, lines) = tick(&l, h);
         let keys: Vec<&str> = lines.iter().map(|x| x["key"].as_str().unwrap()).collect();
+        report_lines += keys.iter().filter(|k| k.ends_with("/report")).count();
         assert_eq!(keys.iter().collect::<HashSet<_>>().len(), keys.len(), "tick {t}: a key twice: {keys:?}");
         assert_eq!(keys.last(), Some(&"router"), "tick {t}: {keys:?}\n{out}");
         let values = app_values(&l);
-        let in_state: BTreeMap<String, String> =
-            values.iter().filter_map(|(k, v)| k.strip_prefix("worker/").map(|n| (n.to_string(), v["session"].as_str().unwrap_or("").to_string()))).collect();
+        let in_state: BTreeMap<String, String> = values
+            .iter()
+            .filter(|(k, _)| !k.ends_with("/report"))
+            .filter_map(|(k, v)| k.strip_prefix("worker/").map(|n| (n.to_string(), v["session"].as_str().unwrap_or("").to_string())))
+            .collect();
         assert_eq!(in_state, live, "tick {t}");
+        // E-APPWORK.W1: a report only for a live worker, and only one a transcript of this run gave
+        for k in values.keys().filter(|k| k.ends_with("/report")) {
+            let n = k.strip_prefix("worker/").unwrap().strip_suffix("/report").unwrap();
+            assert!(live.contains_key(n), "tick {t}: {k} outlived its worker");
+            assert!(reported.contains(n), "tick {t}: {k} came from nowhere");
+        }
         assert_eq!(values["router"]["workers"], live_rows, "tick {t}");
     }
+    assert!(report_lines >= 5, "the generated fleets wrote {report_lines} report lines");
 }
 
 #[test]
@@ -496,4 +528,298 @@ fn a_worker_line_holds_only_what_the_step_read() {
         assert_eq!(ops(&lines), ["set router"], "{lines:?}");
         assert_eq!(lines[0]["value"]["state"], want);
     }
+}
+
+// E-APPWORK.W1: the watchdog writes each worker's context, task and last report for the app.
+
+/// A text record of the worker, at `ts`, its usage summing to `ctx`.
+fn text_at(ts: &str, ctx: u64) -> String {
+    said(ts, ctx, serde_json::json!([{"type": "text", "text": "working"}]))
+}
+
+/// One live worker w1 in wt, its transcript `lines` (1 minute old), with the router r1.
+fn one_worker(l: &Launcher, h: &Path, lines: &[String]) {
+    l.set_sessions(&[router_row(l), worker_row(l, h, "w1", &sid(1), serde_json::json!({"status": "busy"}), Some(1), lines)]);
+}
+
+#[test]
+fn a_tick_writes_context_task_and_the_last_report() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let w1 = [
+        text_at("2026-12-02T08:00:00Z", 1000),
+        sent("2026-12-02T08:05:00.123Z", 52000, "r1", Some("W1 plan ready"), "the whole report, longer"),
+        text_at("2026-12-02T08:06:00Z", 61000),
+    ];
+    let w2 = [sent("2026-12-02T08:07:00Z", 9000, "r1", None, "no summary: the message")];
+    l.set_sessions(&[
+        router_row(&l),
+        worker_row(&l, h, "w1", &sid(1), serde_json::json!({"status": "busy"}), Some(1), &w1),
+        at(worker_row(&l, h, "w2", &sid(2), serde_json::json!({"status": "idle"}), Some(2), &w2), &l.wt2),
+    ]);
+    run_record(&l, "w1", &sid(1), "20261202080000", 41, "spawn", "# Brief: e-x-w1 (planner)\n\nReport to r1.\n## Where\n");
+    start_run(&l);
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w1", "set worker/w1/report", "set worker/w2", "set worker/w2/report", "set router"], "{lines:?}");
+    // the values the app reads, snapshot-locked: key names and order
+    let v1 = &lines[0]["value"];
+    assert_eq!(keys_of(v1), ["state", "session", "branch", "tip", "dirty", "active", "context", "task"], "{v1}");
+    assert_eq!(v1["context"], 61000);
+    assert_eq!(v1["task"], "Brief: e-x-w1 (planner)");
+    assert_eq!(lines[1]["value"], serde_json::json!({"at": "2026-12-02T08:05:00Z", "to": "r1", "text": "W1 plan ready"}));
+    assert_eq!(keys_of(&lines[1]["value"]), ["at", "to", "text"]);
+    let v2 = &lines[2]["value"];
+    assert_eq!(keys_of(v2), ["state", "session", "branch", "tip", "dirty", "active", "context"], "no run dir, no task: {v2}");
+    assert_eq!(v2["context"], 9000);
+    assert_eq!(lines[3]["value"], serde_json::json!({"at": "2026-12-02T08:07:00Z", "to": "r1", "text": "no summary: the message"}));
+    let values = app_values(&l);
+    assert_eq!(values["worker/w1/report"]["text"], "W1 plan ready");
+    assert_eq!(values["worker/w2"]["context"], 9000);
+}
+
+#[test]
+fn context_counts_the_last_main_thread_record_only() {
+    let l = watchdog_launcher();
+    l.commit_config(Some(&keys_config()));
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let sidechain = serde_json::json!({"type": "assistant", "isSidechain": true, "timestamp": "2026-12-02T08:02:00Z",
+        "message": {"model": "claude-opus", "content": [], "usage": {"input_tokens": 900000, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}});
+    let synthetic = serde_json::json!({"type": "assistant", "timestamp": "2026-12-02T08:03:00Z", "isApiErrorMessage": true,
+        "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "API Error"}],
+            "usage": {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}});
+    let api_error = serde_json::json!({"type": "assistant", "timestamp": "2026-12-02T08:04:00Z", "isApiErrorMessage": true,
+        "message": {"model": "claude-opus", "content": [], "usage": {"input_tokens": 777, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}});
+    let lines = [text_at("2026-12-02T08:00:00Z", 5000), sidechain.to_string(), synthetic.to_string(), api_error.to_string(), user_line("2026-12-02T08:05:00Z")];
+    one_worker(&l, h, &lines);
+    run_record(&l, "w1", &sid(1), "20261202080000", 41, "spawn", "# t\n");
+    start_run(&l);
+    let (_, out) = tick(&l, h);
+    assert_eq!(out[0]["value"]["context"], 5000, "{out:?}");
+    // the same number status prints, from the same rule
+    let (ok, st) = l.run_env(&["status", "w1"], &[("HOME", h.to_str().unwrap()), ("ROUTER_NOW", "1800000000")]);
+    assert!(ok && st.contains(" context=5000 "), "{st}");
+    // a tail with no usage record: no context field that tick (none carried over)
+    one_worker(&l, h, &[user_line("2026-12-02T08:06:00Z"), synthetic.to_string()]);
+    let (_, out) = tick(&l, h);
+    assert_eq!(ops(&out), ["set worker/w1", "set router"]);
+    assert!(out[0]["value"].get("context").is_none(), "{out:?}");
+}
+
+#[test]
+fn the_task_is_the_live_sessions_run_brief_title() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let tr = [text_at("2026-12-02T08:00:00Z", 100)];
+    l.set_sessions(&[
+        router_row(&l),
+        worker_row(&l, h, "w1", &sid(1), serde_json::json!({"status": "busy"}), Some(1), &tr),
+        at(worker_row(&l, h, "w2", &sid(2), serde_json::json!({"status": "busy"}), Some(1), &tr), &l.wt2),
+    ]);
+    // w1: its own spawn; a newer run of the name for another session; a run of w1-fix for this session
+    run_record(&l, "w1", &sid(1), "20261202070000", 41, "spawn", "intro line\n##   Task one  \n# later\n");
+    run_record(&l, "w1", &sid(7), "20261202090000", 42, "spawn", "# Another session's\n");
+    run_record(&l, "w1-fix", &sid(1), "20261202095959", 43, "spawn", "# The fix worker's\n");
+    // w2: a run dir that is a symlink to a real one
+    let real = run_record(&l, "w9", &sid(2), "20261202070000", 44, "spawn", "# Through a link\n");
+    std::fs::write(real.join("name"), "w2\n").unwrap();
+    std::os::unix::fs::symlink(&real, l.main.join(".router/runs/w2-20261202070000-44-spawn")).unwrap();
+    start_run(&l);
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w1", "set worker/w2", "set router"], "{lines:?}");
+    assert_eq!(lines[0]["value"]["task"], "Task one");
+    assert!(lines[1]["value"].get("task").is_none(), "a symlinked run dir was read: {}", lines[1]["value"]);
+    // a resume of the same session, newer: its brief names the task
+    run_record(&l, "w1", &sid(1), "20261202080000", 50, "resume", "###### Resumed title\n");
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w1", "set router"]);
+    assert_eq!(lines[0]["value"]["task"], "Resumed title");
+    // a brief with no heading (seven hashes are none), then a symlinked brief: no task
+    let resumed = l.main.join(".router/runs/w1-20261202080000-50-resume");
+    std::fs::remove_dir_all(l.main.join(".router/runs/w1-20261202070000-41-spawn")).unwrap();
+    std::fs::write(resumed.join("brief.md"), "####### seven\nplain text\n").unwrap();
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w1", "set router"]);
+    assert!(lines[0]["value"].get("task").is_none(), "{}", lines[0]["value"]);
+    let target = l.state.join("elsewhere.md");
+    std::fs::write(&target, "# Not a run's own\n").unwrap();
+    std::fs::remove_file(resumed.join("brief.md")).unwrap();
+    std::os::unix::fs::symlink(&target, resumed.join("brief.md")).unwrap();
+    assert_eq!(ops(&tick(&l, h).1), ["set router"], "a symlinked brief was read");
+}
+
+#[test]
+fn an_unchanged_tick_with_a_report_and_a_task_writes_only_the_heartbeat() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    one_worker(&l, h, &[sent("2026-12-02T08:05:00Z", 52000, "r1", Some("done"), "m")]);
+    run_record(&l, "w1", &sid(1), "20261202080000", 41, "spawn", "# The task\n");
+    start_run(&l);
+    assert_eq!(ops(&tick(&l, h).1), ["set worker/w1", "set worker/w1/report", "set router"]);
+    for _ in 0..2 {
+        assert_eq!(ops(&tick(&l, h).1), ["set router"]);
+    }
+}
+
+#[test]
+fn a_tick_without_a_send_in_the_tail_keeps_the_report() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let mut lines = vec![sent("2026-12-02T08:05:00Z", 52000, "r1", Some("first report"), "m")];
+    one_worker(&l, h, &lines);
+    start_run(&l);
+    assert_eq!(ops(&tick(&l, h).1), ["set worker/w1", "set worker/w1/report", "set router"]);
+    // the transcript grows past the 64 KB window with work and no SendMessage: the report stays
+    let filler = "x".repeat(1000);
+    for i in 0..80 {
+        lines.push(said(&format!("2026-12-02T09:{:02}:00Z", i % 60), 60000 + i, serde_json::json!([{"type": "text", "text": filler}])));
+    }
+    one_worker(&l, h, &lines);
+    let (_, out) = tick(&l, h);
+    assert_eq!(ops(&out), ["set worker/w1", "set router"], "{out:?}");
+    assert_eq!(out[0]["value"]["context"], 60079);
+    assert_eq!(app_values(&l)["worker/w1/report"]["text"], "first report");
+    // a newer SendMessage replaces it
+    lines.push(sent("2026-12-02T10:00:00Z", 70000, "keel-b9", Some("second report"), "m"));
+    one_worker(&l, h, &lines);
+    let (_, out) = tick(&l, h);
+    assert_eq!(ops(&out), ["set worker/w1", "set worker/w1/report", "set router"], "{out:?}");
+    assert_eq!(out[1]["value"], serde_json::json!({"at": "2026-12-02T10:00:00Z", "to": "keel-b9", "text": "second report"}));
+}
+
+#[test]
+fn a_long_report_and_title_are_trimmed_to_fit() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let wide = "\u{1f600}".repeat(150); // 600 bytes
+    one_worker(&l, h, &[sent("2026-12-02T08:05:00Z", 52000, &"r".repeat(80), Some(&wide), "m")]);
+    let title = "\u{1f600}".repeat(200);
+    run_record(&l, "w1", &sid(1), "20261202080000", 41, "spawn", &format!("# {title}\n"));
+    start_run(&l);
+    let (_, lines) = tick(&l, h);
+    assert_eq!(ops(&lines), ["set worker/w1", "set worker/w1/report", "set router"], "{lines:?}");
+    let v = &lines[0]["value"];
+    let n = serde_json::to_string(v).unwrap().len();
+    assert!((509..=512).contains(&n), "{n} bytes: {v}");
+    let task = v["task"].as_str().unwrap();
+    assert!(!task.is_empty() && task.chars().count() < 120 && title.starts_with(task), "{task}");
+    assert_eq!((v["branch"].as_str(), v["state"].as_str()), (Some("w"), Some("busy")), "the task is trimmed first");
+    let r = &lines[1]["value"];
+    let n = serde_json::to_string(r).unwrap().len();
+    assert!((509..=512).contains(&n), "{n} bytes: {r}");
+    assert_eq!(r["to"], "r".repeat(60), "the recipient cut to 60");
+    let text = r["text"].as_str().unwrap();
+    assert!(!text.is_empty() && wide.starts_with(text), "{text}");
+    // a value cut to fit is the same next tick, and fits the app's store
+    assert_eq!(ops(&tick(&l, h).1), ["set router"]);
+    // a short title is kept whole up to 120 characters
+    let long = "t".repeat(200);
+    std::fs::write(l.main.join(".router/runs/w1-20261202080000-41-spawn/brief.md"), format!("# {long}\n")).unwrap();
+    let (_, lines) = tick(&l, h);
+    assert_eq!(lines[0]["value"]["task"], "t".repeat(120));
+}
+
+/// The item text rule of scripts/router-app.sh, run by jq on `s`: true when every character is visible.
+fn app_text_rule(s: &str) -> bool {
+    let src = std::fs::read_to_string(root().join("scripts/router-app.sh")).unwrap();
+    let texts = src.split("\ntexts='").nth(1).unwrap().split("\n'\n").next().unwrap();
+    let o = common::cmd("jq").args(["-n", "--arg", "s", s, &format!("{texts}\n$s | clean")]).output().unwrap();
+    assert!(o.status.success(), "{o:?}");
+    String::from_utf8(o.stdout).unwrap().trim() == "true"
+}
+
+#[test]
+fn report_and_task_text_reach_the_store_cleaned() {
+    // each character with whether router-app.sh's text rule refuses it (C0, C1, DEL, bidi, zero-width,
+    // a format character, a variation selector, a Hangul filler, BOM)
+    const CHARS: [(&str, bool); 18] = [
+        ("a", false),
+        ("Z", false),
+        (" ", false),
+        ("漢", false),
+        ("é", false),
+        ("\"", false),
+        ("\u{1}", true),
+        ("\t", true),
+        ("\u{7f}", true),
+        ("\u{85}", true),
+        ("\u{202e}", true),
+        ("\u{2066}", true),
+        ("\u{200b}", true),
+        ("\u{feff}", true),
+        ("\u{ad}", true),
+        ("\u{fe0f}", true),
+        ("\u{115f}", true),
+        ("\u{e0100}", true),
+    ];
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    start_run(&l);
+    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    let gen = |rng: &mut Rng| -> (String, String) {
+        let picks: Vec<(&str, bool)> = (0..1 + rng.next() % 40).map(|_| CHARS[(rng.next() % CHARS.len() as u64) as usize]).collect();
+        let raw: String = picks.iter().map(|p| p.0).collect();
+        let blanked: String = picks.iter().map(|p| if p.1 { " " } else { p.0 }).collect();
+        (raw, blanked)
+    };
+    for i in 0..12u64 {
+        let (report, want_report) = gen(&mut rng);
+        let (title, want_title) = gen(&mut rng);
+        one_worker(&l, h, &[sent("2026-12-02T08:05:00Z", 1000 + i, "r1", Some(&format!("{i} {report}")), "m")]);
+        let _ = std::fs::remove_dir_all(l.main.join(".router/runs"));
+        run_record(&l, "w1", &sid(1), "20261202080000", 41, "spawn", &format!("# {i} {title}\n"));
+        let (_, lines) = tick(&l, h);
+        let values = app_values(&l);
+        let r = values["worker/w1/report"]["text"].as_str().unwrap();
+        let t = values["worker/w1"]["task"].as_str().unwrap();
+        assert_eq!(r, format!("{i} {want_report}").trim_end_matches(' '), "round {i}: {report:?}");
+        assert_eq!(t, format!("{i} {want_title}").trim_end_matches(' '), "round {i}: {title:?}");
+        for s in [r, t] {
+            assert!(app_text_rule(s), "round {i}: {s:?} fails router-app.sh's text rule");
+        }
+        let raw = std::fs::read_to_string(l.main.join(".router/app/log.jsonl")).unwrap();
+        assert!(!raw.chars().any(|c| c.is_control() && c != '\n'), "round {i}: {raw:?}");
+        assert!(lines.iter().all(|x| x["op"] == "set"), "round {i}: {lines:?}");
+    }
+    // the rule itself is the one checked: a refused character fails it
+    assert!(!app_text_rule("a\u{202e}b") && app_text_rule("a b"));
+}
+
+#[test]
+fn a_refused_report_line_or_a_held_lock_never_drops_the_block() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    one_worker(&l, h, &[sent("2026-12-02T08:05:00Z", 52000, "r1", Some("done"), "m")]);
+    let block = facts(&l, h);
+    start_run(&l);
+    // router-app.sh refuses every report key (exit 2): the line is skipped, the rest is written
+    let script = l.main.join("scripts/router-app.sh");
+    let real = l.main.join("scripts/router-app-real.sh");
+    std::fs::rename(&script, &real).unwrap();
+    std::fs::write(&script, format!("#!/bin/sh\ncase \"$2\" in */report) exit 2;; esac\nexec '{}' \"$@\"\n", real.display())).unwrap();
+    std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let (out, lines) = tick(&l, h);
+    assert_eq!(out, block, "refused report");
+    assert_eq!(ops(&lines), ["set worker/w1", "set router"], "{lines:?}");
+    std::fs::rename(&real, &script).unwrap();
+    // a held lock: nothing written, the block whole, exit 0 (tick asserts it)
+    let app = l.main.join(".router/app");
+    std::fs::create_dir_all(app.join(".lock/99999")).unwrap();
+    let shim = l.state.join("nosleep");
+    std::fs::create_dir_all(&shim).unwrap();
+    std::fs::write(shim.join("sleep"), "#!/bin/sh\n:\n").unwrap();
+    std::fs::set_permissions(shim.join("sleep"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let path = common::path_with(&shim);
+    let (out, lines) = tick_env(&l, h, &[("PATH", &path)]);
+    assert_eq!(out, block, "held lock");
+    assert!(lines.is_empty(), "{lines:?}");
+    std::fs::remove_dir_all(app.join(".lock")).unwrap();
+    assert_eq!(ops(&tick(&l, h).1), ["set worker/w1/report", "set router"]);
 }

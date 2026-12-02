@@ -245,7 +245,7 @@ flowchart LR
     <tr><td>K12</td><td>The app's own link scheme; the router puts the link in its alert line and its Telegram message; one test message</td><td>A3</td></tr>
     <tr><td>K13</td><td>Attach: a new terminal window on <code>claude attach &lt;id&gt;</code>, the id from the router's state</td><td>A5</td></tr>
     <tr><td>K14</td><td><code>scripts/router-app.sh</code>: the update log and the state, start wipes both</td><td>A3</td></tr>
-    <tr><td>K15</td><td>The watchdog writes each changed worker and the router's heartbeat line, at most one per worker per tick</td><td>A3</td></tr>
+    <tr><td>K15</td><td>The watchdog writes each changed worker and the router's heartbeat line, at most one per worker per tick; since E-APPWORK.W1 a worker's line also holds its context size and task, and its last report to the router is its own key, deleted with the line (<a href="app-contract.html#worker-values">the values</a>)</td><td>A3</td></tr>
   </tbody>
 </table>
 <h3 id="built-applive">A13 as built (E-APPLIVE)</h3>

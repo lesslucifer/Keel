@@ -22,7 +22,8 @@
 # its two hook commands (a background session has no launcher environment). It is never resumed (a
 # resume of a running session starts a copy): it auto-compacts, and facts stops it once the router
 # is gone. Each facts run also writes the update log the local app reads (E-APPLIST.W2, K15): one line
-# per live worker that changed, a del per worker gone and the router's heartbeat, only through
+# per live worker that changed (its context and task included, and its last report to the router as its own
+# key, E-APPWORK.W1), a del per worker gone and the router's heartbeat, only through
 # scripts/router-app.sh; its block and the router's message stay as they are whatever those writes do.
 # A worker is a native background session (E-ROUTER3.W10, DEC-44): `claude --bg -n <name> --agent
 # worker`, run in its worktree, listed by `claude agents --json` while it lives. It reports to the
@@ -485,6 +486,25 @@ EOF
   else src_model="[router.profile.$prof_id] models" src_effort="[router.profile.$prof_id] efforts"; fi
   case "$prof_instr" in -|text) ;; *) git -C "$ROOT" cat-file -e "HEAD:$prof_instr" 2>/dev/null || die "profile $prof_id: its instruction file $prof_instr is not committed at HEAD of $ROOT";; esac
 }
+# The one usage-record rule (E-APPWORK.W1): status and the watchdog's facts both count a worker's context
+# from it, so the two numbers never drift - the main thread's assistant records with a usage object, never
+# a sidechain's or a synthetic API-error record's; the context is input + cache write + cache read.
+usage_jq='def usage_rec: select(type == "object" and .type == "assistant" and (.isSidechain // false) == false
+    and (.isApiErrorMessage // false) == false and .message.model != "<synthetic>" and (.message.usage | type) == "object");
+  def context_of: .message.usage as $u | (($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0) + ($u.cache_read_input_tokens // 0));'
+# E-APPWORK.W1: the newest run dir (spawn or resume, a real dir, by its second, then its pid) of worker $1
+# that recorded session $2 - a reused name's older run is another session's, never this one's; empty
+# when none. The name is one name_ok admits, so the glob reads only that worker's dirs.
+run_of() {
+  name_ok "$1" && [ -n "$2" ] || return 0
+  for d in "$ROOT"/.router/runs/"$1"-*-spawn "$ROOT"/.router/runs/"$1"-*-resume; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ -f "$d/session" ] && [ ! -L "$d/session" ] || continue
+    [ "$(cat "$d/name" 2>/dev/null)" = "$1" ] && [ "$(cat "$d/session" 2>/dev/null)" = "$2" ] || continue
+    ro=${d##*/}; ro=${ro#"$1"-}
+    expr "x$ro" : 'x[0-9]\{14\}-[0-9]\{1,\}-[a-z]\{1,\}$' > /dev/null || continue
+    printf '%s %s %s\n' "${ro%%-*}" "$(printf '%s' "$ro" | cut -d- -f2)" "$d"
+  done | sort -k1,1nr -k2,2nr | head -1 | cut -d' ' -f3-
+}
 # One block per live worker for the watchdog's prompt hook; never fails (a hook that fails would
 # drop the tick). Live worker: a background session in a registered worktree of this repository other
 # than this checkout and the main one, exactly where spawn may put a worker. The block is printed
@@ -517,19 +537,39 @@ facts() {
     norm_state "$w_state"; w_state=$st
     if watchdog_name "$w_name"; then continue; fi
     [ "$w_cwd" != "$ROOT" ] && [ "$w_cwd" != "$main" ] && printf '%s\n' "$wts" | grep -Fxq -- "$w_cwd" || continue
-    quiet= newest=
+    quiet= newest= more='{}' task=
     transcript "$w_sid"
     if [ -n "$t" ]; then
       # one listing of the transcript and its subagents, newest first: one stat however many there are
       f=$(ls -t "$t" "${t%.jsonl}"/subagents/*.jsonl 2>/dev/null | head -1)
       newest=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f" 2>/dev/null)
       case "$newest" in (""|*[!0-9]*) ;; (*) quiet=$(( (now - newest) / 60 )); [ "$quiet" -ge 0 ] || quiet=0;; esac
-      # the last 64 KB; a first line the window cut is dropped
-      items=$(if [ "$(wc -c < "$t")" -gt 65536 ]; then tail -c 65536 "$t" | sed 1d; else cat "$t"; fi |
+      # the last 64 KB, read once; a first line the window cut is dropped
+      tail_t=$(if [ "$(wc -c < "$t")" -gt 65536 ]; then tail -c 65536 "$t" | sed 1d; else cat "$t"; fi)
+      items=$(printf '%s\n' "$tail_t" |
         jq -R 'fromjson? | select(.type == "assistant") | .message.content[]? |
           if .type == "text" then .text elif .type == "tool_use" then "tool \(.name): \(.input | tojson)" else empty end' 2>/dev/null |
         jq -s -c '.[-6:]') || items='[]'
+      # E-APPWORK.W1, for the app only: from the same tail, the context of the last main-thread usage record
+      # (none: no context) and the last SendMessage the worker sent (its time, recipient, and its summary or
+      # else its message; none: the last report stays), raw here, cleaned and cut below
+      more=$(printf '%s\n' "$tail_t" | jq -n -R -c "$usage_jq"'
+        [inputs | fromjson? | select(type == "object")] as $r
+        | {context: ([$r[] | usage_rec | try context_of catch empty | select(type == "number" and . >= 0) | floor] | last),
+           report: ([$r[] | select(.type == "assistant" and (.isSidechain // false) == false) | . as $x
+             | .message.content[]? | select(type == "object" and .type == "tool_use" and .name == "SendMessage" and (.input.to | type) == "string")
+             | {at: $x.timestamp, to: .input.to,
+                text: (if (.input.summary | type) == "string" and .input.summary != "" then .input.summary
+                       elif (.input.message | type) == "string" then .input.message else "" end)}
+             | select(.text != "" and (.at | type) == "string")] | last)}' 2>/dev/null) || more='{}'
+      [ -n "$more" ] || more='{}'
     else items='[]'; fi
+    # E-APPWORK.W1: the task, the first heading of the brief this live session was started with (its run
+    # dir's own snapshot, a regular file, its first 4 KB), the hashes stripped; none, no task
+    w_run=$(run_of "$w_name" "$w_sid")
+    if [ -n "$w_run" ] && [ -f "$w_run/brief.md" ] && [ ! -L "$w_run/brief.md" ]; then
+      task=$(head -c 4096 "$w_run/brief.md" 2>/dev/null | sed -n 's/^#\{1,6\} \{1,\}//p' | head -n 1)
+    fi
     # no git call in a worktree whose .git link was changed (H2); never the fsmonitor hook either
     if [ -n "$gd" ] && linked_ok "$w_cwd"; then
       br=$(git -c core.fsmonitor=false -C "$w_cwd" branch --show-current 2>/dev/null) || br=
@@ -541,15 +581,33 @@ facts() {
     # name and value: the worker's line in the update log (K15), from this same read; the name only
     # when it is a key router-app.sh takes (spawn's name rule). A value over router-app.sh's 512-byte
     # cap loses a character at a time from its longest of branch, waiting and state, so a line is
-    # never refused and left stale (review L2).
+    # never refused and left stale (review L2). E-APPWORK.W1: the value also holds context and task, and
+    # report is the worker/<name>/report value (null: none this tick); task, the report and its recipient
+    # are blanked of every character router-app.sh's text rule refuses (visible), and the task goes first
+    # when the value is over the cap. The block's text is not touched by any of it.
     jq -n -c --arg name "$w_name" --arg st "$w_state" --arg wf "$w_wait" --arg q "$quiet" --arg br "${br:-detached}" \
-      --arg tip "$tip" --arg dirty "$dirty" --argjson items "${items:-[]}" --arg sid "$w_sid" --arg lbr "$lbr" --arg act "$newest" '
+      --arg tip "$tip" --arg dirty "$dirty" --argjson items "${items:-[]}" --arg sid "$w_sid" --arg lbr "$lbr" --arg act "$newest" \
+      --argjson more "$more" --arg task "$task" '
       def clean($n): tostring | gsub("[[:cntrl:]]"; " ") | .[0:$n];
-      def fit: until((tojson | utf8bytelength) <= 512 or ([.branch, .waiting, .state] | all(. == null or . == ""));
-        ([("branch", "waiting", "state") as $k | select((.[$k] // "") != "") | {k: $k, b: (.[$k] | utf8bytelength)}] | max_by(.b).k) as $k
-        | .[$k] |= .[:-1]);
-      $st as $s
+      def visible($n): tostring | gsub("\\p{Cf}"; " ") | explode
+        | map(if . < 32 or (. >= 127 and . <= 159) or (. >= 8203 and . <= 8207) or (. >= 8232 and . <= 8238)
+              or (. >= 8288 and . <= 8303) or . == 65279 or . == 65533 or . == 847 or . == 4447 or . == 4448
+              or . == 12644 or . == 65440 or (. >= 65024 and . <= 65039) or (. >= 917760 and . <= 917999) then 32 else . end)
+        | implode | sub("^ +"; "") | .[0:$n] | sub(" +$"; "");
+      def fit: until((tojson | utf8bytelength) <= 512 or ((.task // "") == "" and ([.branch, .waiting, .state] | all(. == null or . == "")));
+        if (.task // "") != "" then .task |= .[:-1]
+        else ([("branch", "waiting", "state") as $k | select((.[$k] // "") != "") | {k: $k, b: (.[$k] | utf8bytelength)}] | max_by(.b).k) as $k
+          | .[$k] |= .[:-1] end)
+        | if .task == "" then del(.task) else . end;
+      def rfit: until((tojson | utf8bytelength) <= 512 or (.text == "" and (.to // "") == "");
+        if .text != "" then .text |= .[:-1] else .to |= .[:-1] end)
+        | if .to == "" then del(.to) else . end;
+      ($more | if type == "object" then . else {} end) as $more
+      | ($more.report | if type == "object" then . else null end) as $rp
+      | $st as $s
       | ($tip | split(" ") | .[0] // "") as $h
+      | ($task | visible(120)) as $tk
+      | (($rp.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z")) as $at
       | (if $s == "idle" then "DONE"
          elif $s == "busy" then (if $q != "" and ($q | tonumber) >= 15 then "STUCK (quiet \($q)m)" else "busy" end)
          else "STUCK (\(if $wf != "" then $wf elif $s != "" then $s else "unknown" end | clean(60)))" end) as $state
@@ -564,7 +622,13 @@ facts() {
            + (if $lbr != "" then {branch: ($lbr | clean(120))} else {} end)
            + (if $h | test("^[0-9a-f]{4,40}$") then {tip: $h} else {} end)
            + (if $dirty | test("^[0-9]+$") then {dirty: ($dirty | tonumber)} else {} end)
-           + (if $act | test("^[0-9]+$") then {active: ($act | tonumber | todate)} else {} end) | fit)}'
+           + (if $act | test("^[0-9]+$") then {active: ($act | tonumber | todate)} else {} end)
+           + (if ($more.context | type) == "number" then {context: $more.context} else {} end)
+           + (if $tk != "" then {task: $tk} else {} end) | fit),
+         report: (if $rp != null and ($at | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")) then
+             ({at: $at} + (($rp.to | visible(60)) as $to | if $to != "" then {to: $to} else {} end) + {text: ($rp.text | visible(300))})
+             | if .text == "" then null else rfit end
+           else null end)}'
   done)
   # E-WSANDBOX.W7 C6: the recurring schedule ends 7 days after it was made (backlog R29); from day 6 the
   # router is told to restart this watchdog, judged by its own transcript's first timestamp
@@ -610,8 +674,9 @@ close_lines() {
 }
 # The update log's lines for this tick (E-APPLIST.W2, K15), after the block is printed: compared with
 # the log's own state (a router restart empties it, so the next tick writes every worker), a set per
-# live worker whose value changed, a del per worker line whose worker is gone, then the router's
-# heartbeat, at most one line per key. Only through router-app.sh, each value one argv word built by
+# live worker whose value changed and, after it, a set of its worker/<name>/report when the tail gave a
+# report that changed (none in the tail: the last one stays; E-APPWORK.W1), a del per worker line and per
+# report whose worker is gone, then the router's heartbeat, at most one line per key. Only through router-app.sh, each value one argv word built by
 # jq, its output discarded; nothing with no run (a run is the router's), a state it cannot read or a
 # session list facts could not read to its end.
 # A refused line (exit 2) is skipped; any other failure (a held lock, no script) ends the tick's
@@ -620,16 +685,18 @@ app_lines() {
   [ -n "$gd" ] && [ -z "$w_bad" ] || return 0
   ad=$(dirname "$gd")/.router/app
   [ ! -L "${ad%/app}" ] && [ ! -L "$ad" ] && [ ! -L "$ad/state.json" ] && [ -f "$ad/state.json" ] || return 0
-  old=$(jq -c '.values | if type == "object" then with_entries(select(.key | test("^worker/[a-z0-9][a-z0-9-]{0,40}$")))
+  old=$(jq -c '.values | if type == "object" then with_entries(select(.key | test("^worker/[a-z0-9][a-z0-9-]{0,40}(/report)?$")))
     else error("no values") end' "$ad/state.json" 2>/dev/null) || return 0
   rs=$(printf '%s\n' "$list" | jq -r --arg n "$rn" 'first(.[] | select(.name == $n) | (.status // .state)) // "" | tostring' 2>/dev/null) || rs=
   norm_state "$rs"; rs=$st
   plan=$(printf '%s\n' "$w_rows" | jq -r -s --argjson old "$old" --arg rn "$rn" --arg rs "$rs" '
     def clean($n): tostring | gsub("[[:cntrl:]]"; " ") | .[0:$n];
     length as $count
-    | (reduce (.[] | select(.name != null)) as $r ({}; if has($r.name) then . else .[$r.name] = $r.value end)) as $live
-    | ($live | to_entries[] | select($old["worker/" + .key] != .value) | ["set", "worker/" + .key, (.value | tojson)]),
-      ($old | keys_unsorted[] | select(ltrimstr("worker/") as $k | $live | has($k) | not) | ["del", ., ""]),
+    | (reduce (.[] | select(.name != null)) as $r ({}; if has($r.name) then . else .[$r.name] = {value: $r.value, report: $r.report} end)) as $live
+    | ($live | to_entries[] | ("worker/" + .key) as $k
+        | (select($old[$k] != .value.value) | ["set", $k, (.value.value | tojson)]),
+          (select(.value.report != null and $old[$k + "/report"] != .value.report) | ["set", $k + "/report", (.value.report | tojson)])),
+      ($old | keys_unsorted[] | select(ltrimstr("worker/") | rtrimstr("/report") as $k | $live | has($k) | not) | ["del", ., ""]),
       ["set", "router", ({name: $rn, state: ($rs | if . == "" then "unknown" else . end
         | clean(20)), workers: $count} | tojson)]
     | join("\u001f")' 2>/dev/null) || return 0
@@ -1162,10 +1229,9 @@ EOF
     transcript "$sid"
     sp=$(cat "$d/profile" 2>/dev/null) || sp=default
     if [ -z "$t" ]; then echo "STATUS name=$name state=$st session=$sid profile=$sp transcript=none"; continue; fi
-    if jqout=$(jq -R -r 'fromjson? | select(type == "object" and .type == "assistant" and (.isSidechain // false) == false
-        and (.isApiErrorMessage // false) == false and .message.model != "<synthetic>" and (.message.usage | type) == "object")
+    if jqout=$(jq -R -r "$usage_jq"' fromjson? | usage_rec
       | .message.usage as $u
-      | [(($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0) + ($u.cache_read_input_tokens // 0)),
+      | [context_of,
          ($u.cache_creation // {} | if (.ephemeral_1h_input_tokens // 0) > 0 then 3600 elif (.ephemeral_5m_input_tokens // 0) > 0 then 300 else 0 end),
          (try (.timestamp | sub("\\.[0-9]+"; "") | fromdateiso8601) catch -1)] | @tsv' < "$t" 2>/dev/null); then
       facts=$(printf '%s' "$jqout" | awk -v now="$now" -v cold="$policy_cold" -v warm="$policy_warm" 'BEGIN { n = 0; p = 0; life = 300 }
