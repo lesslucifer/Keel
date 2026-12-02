@@ -3,7 +3,8 @@
 // scripts/router-app.sh in its main checkout) plus the real scripts/router-worker.sh, whose watchdog facts hook is run
 // once, as the router's watchdog runs it every 5 minutes, against a fake claude listing the router and two workers:
 //  - e-a-w1, busy in the work unit's folder: its transcript's last assistant record carries a usage (its context) and a
-//    SendMessage to the router (its last report), its run dir a brief whose first heading is its task;
+//    SendMessage to the router (its last report), its run dir (name and session files, as spawn writes
+//    them; E-APPWORK.W1's run_of matches both) a brief whose first heading is its task;
 //  - e-a-task, waiting on a permission prompt in the task's folder, with a session claude attach takes.
 // The facts write worker/<name> (and, from E-APPWORK.W1, worker/<name>/report) through router-app.sh set, as on the
 // owner's machine. A router item put with a diff link on the work unit's branch ties to e-a-w1. Nothing here starts a
@@ -61,11 +62,12 @@ export function makeWorkWorld(tag = 'appwork'): WorkWorld {
       const at = new Date(Date.now() - quietMin * 60000);
       utimesSync(file, at, at);
     };
-    const runDir = (name: string, folder: string, branch: string, brief: string) => {
+    const runDir = (name: string, session: string, folder: string, branch: string, brief: string) => {
       const dir = path.join(w.project, '.router', 'runs', `${name}-20261202100000-1-spawn`);
       mkdirSync(dir, { recursive: true });
       writeFileSync(path.join(dir, 'brief.md'), brief);
       writeFileSync(path.join(dir, 'name'), `${name}\n`);
+      writeFileSync(path.join(dir, 'session'), `${session}\n`);
       writeFileSync(path.join(dir, 'worktree'), `${folder}\n`);
       writeFileSync(path.join(dir, 'branch'), `${branch}\n`);
     };
@@ -81,8 +83,8 @@ export function makeWorkWorld(tag = 'appwork'): WorkWorld {
         2,
       );
       transcript(WAITING.session, [record({ type: 'user', message: { role: 'user', content: 'go' } })], 1);
-      runDir(BUSY.name, w.folders.unit, UNIT.branch, `# ${BUSY.task}\n\nBuild W1.\n`);
-      runDir(WAITING.name, w.folders.task, TASK.branch, '# Brief: E-A.W1 probe task\n\nProbe it.\n');
+      runDir(BUSY.name, BUSY.session, w.folders.unit, UNIT.branch, `# ${BUSY.task}\n\nBuild W1.\n`);
+      runDir(WAITING.name, WAITING.session, w.folders.task, TASK.branch, '# Brief: E-A.W1 probe task\n\nProbe it.\n');
       writeFileSync(
         path.join(state, 'sessions.json'),
         JSON.stringify([
