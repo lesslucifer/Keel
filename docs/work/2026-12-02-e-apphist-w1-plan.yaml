@@ -1,0 +1,196 @@
+artifact: wu-plan
+status: ready
+id: E-APPHIST.W1
+epic: E-APPHIST
+title: "E-APPHIST.W1 plan: the router's store moves to SQLite, with every reader"
+date: "2026-12-02"
+page: 2026-12-02-e-apphist-w1-plan.html
+requirement: >-
+  scripts/router-app.sh keeps the router's store in <main checkout>/.router/app/store.db only (0600, SQLite, one
+  transaction per change, no row ever deleted: every change line, every changed item version with its work, life,
+  parent and parent life, every run, and the store as it stands) and writes no state.json or log.jsonl, and every
+  reader of the store - the app's live reader and readStore, the inbox wait, the watchdog's worker lines and the
+  router's catch-up through the new verb show items - reads store.db read-only and behaves as it did from the JSON
+  files.
+maps-to: >-
+  E-APPHIST.W1 in the epic plan (docs/work/2026-12-02-e-apphist-plan.yaml, wu-summaries[0]); UC-ROUTE-8, UC-ROUTE-11
+  and UC-ROUTE-12 amended; DEC-94 new (docs/decisions/app.html). The owner approved the epic plan at df803de9 with
+  its defaults on 2026-12-02 (from the app): the work field and parent lives in W1, history kept forever, no
+  sqlite3 means refuse and say so. His rulings of 2026-12-02 on the plan: drop state.json and log.jsonl (store.db is
+  the only copy, every reader moves in W1) and import nothing from before (the old files stay on disk, never read).
+expected: >-
+  keel check green; pnpm --dir app typecheck, lint, test:main and test:window green; keel verify-doc green. With the
+  real script in a scratch main checkout: item put, a changed put, an unchanged put, start and item del leave in
+  store.db every change row (its line as the log would have held it), two versions of the item (none for the
+  unchanged put), both runs, the item's life ended by the del, and no state.json or log.jsonl; a refused call adds no
+  row and, on a missing store.db, makes no file; no sqlite3 on PATH exits 1 with one line; a symlinked store.db or
+  store.db-journal is refused; an old state.json and log.jsonl are left byte for byte and never read; the work key
+  is checked; an id put, deleted and put again makes two lives, and a child's parent life stays the old one after
+  the parent id is reused; show items prints the items as they stand and changes nothing. The app's Items, the
+  inbox wait, the watchdog's worker lines and the router's host answers work from store.db as before (the moved
+  tests pass), and store.db is never changed by a reader. The router's guard refuses sqlite3 and its Write on
+  store.db; a worker's file guard refuses it. The rule-bearing files are staged, never committed by the worker.
+test-plan:
+  unit: >-
+    tests/suite/router/update_log.rs: the jq SQL-literal filter (router-app.sh's sql def, run by jq alone) over
+    generated strings from the suite's seeded Rng (tests/suite/router/mod.rs): single quotes, backslashes, percent,
+    astral and combining characters, an escaped NUL and newline as tojson writes them; each literal, run through
+    sqlite3 -safe as SELECT <literal>, gives back the same text. app/test/unit/router-log.test.ts (new or moved from
+    the integration file's pure cases): the change-row parser over seq and line (a row past the last seq applied, a
+    seen seq skipped, a jump in n read as a gap, an unknown op moving n and changing nothing, a row whose line does
+    not parse skipped); parseState over the state row's body as before. app/test/unit/live.test.ts (or the file
+    holding live.ts's cases): an item with work E-X and E-X.W1 passes; work e-x, E-X.W, E-X.W1000, 7 and "" fail.
+  integration: >-
+    Rust, the real script in a scratch repo (scripts/router-scratch.sh's helpers as the suites use them), rows read
+    back with the sqlite3 CLI: tests/suite/router_app.rs and tests/suite/router/update_log.rs - each verb (start,
+    stage, set, del, alert, item put, item del, sync begin|end) adds its change row with the exact line today's log
+    held and replaces the state row, and no state.json or log.jsonl appears; a changed put adds one item_versions
+    row, an unchanged put adds a change and no version; start adds a runs row and keeps every earlier row, the items
+    at n 1; item del ends the life and keeps the versions; the 2,000-line restart is gone (2,100 changes all kept);
+    each refusal (bad words, a draft that fails item/v1, no run yet, a missing parent, a cycle, a fourth level, the
+    101st item, a del of a parent) adds no row and, with no store.db, leaves none; PATH without sqlite3 exits 1 with
+    "sqlite3 is not on PATH" and writes nothing; a symlinked store.db, store.db-journal, .router or .router/app is
+    refused (exit 2); a store.db of another schema is refused (exit 1) and left as it was; an old state.json and
+    log.jsonl beside it are byte for byte unchanged after start and a put; store.db is 0600 and no store.db-wal is
+    made; the lock still serialises two writers (both rows land, n in order). tests/suite/router_items.rs: work
+    E-X and E-X.W1 accepted and kept on the version row, a bad work refused; an id put, deleted and put again makes
+    two lives; a child put under e-x keeps parent_life of the first e-x after e-x is deleted and an unrelated e-x is
+    put; an item without work still passes; show items prints one line per stored item ({id, n, at, item}, in put
+    order), prints nothing on an empty or missing store, creates no file, and the file's bytes and mtime are
+    unchanged. tests/suite/router_app_inbox.rs: every answer check and refusal, now against the state row in
+    store.db; no store.db means no item, so an answer is refused and a message still passes; the wait never writes
+    store.db. tests/suite/notify_owner.rs: the sender's set and alert land as change rows and in the state row.
+    tests/suite/router/watchdog.rs (or the suite holding app_lines): the worker lines come from the stored values,
+    set when changed, del when gone, nothing with no run. tests/suite/router/guard.rs: "scripts/router-app.sh show
+    items" admitted, "show items x" and "show state" denied; sqlite3 in any shape, and the router's Write of
+    <checkout>/.router/app/store.db and store.db-journal, denied; the settings allow line and the guard shape tied.
+    tests/suite/router/file_guard.rs: a worker's Write and Edit of the main checkout's store.db refused.
+    tests/suite/router/rule_text.rs: keel-router's catch-up names show items and not state.json, says to set work
+    on every item about an epic or a part, its examples carry work and pass item/v1, the two copies stay equal.
+    tests/suite/init.rs: commands.md's table row for show items, with its moment, matches the guard's shapes.
+    tests/suite/router/mod.rs: the fixture's log reader (today log.jsonl) reads the change rows' lines.
+    App (node --test, the real script through app/test/support/router.ts): app/test/integration/router-log.test.ts,
+    today's reader cases against store.db - a new run, the next change, a seen one, a gap, an unknown op, silence,
+    an item and a sync line, a symlinked store.db or folder (a problem, nothing read), a store of another schema (a
+    problem) - with store.db's bytes unchanged by the reader and opened read-only; readStore returns the state row's
+    fold. app/test/integration/items-store.test.ts: the drift corpus gains work (good and bad), judged the same by
+    the script and live.ts; a hand-broken item (an UPDATE of the state row's body, as no script would) is one problem
+    line, the others still draw. app/test/integration/watch-view.test.ts: a write to store.db wakes the view.
+    app/test/unit/router-host.test.ts and watch.test.ts: their fixtures move from state.json and log.jsonl to
+    store.db.
+  e2e: >-
+    none run in W1: the app's Playwright e2e is the owner's command (owner ruling 2026-11-30, option B), and the
+    epic's e2e (app/e2e/apphist.e2e.spec.ts) is W2's. W1 moves the existing worlds that write or break the store by
+    hand (app/e2e/applive-world.ts, items-world.ts, applist.e2e.spec.ts) to store.db so the owner's e2e run still
+    passes, checked by typecheck and lint only.
+details:
+  base: "df803de9b1c40bec885e3fe38e6188a959c2eb2e (epic/E-APPHIST, the epic plan with the owner's rulings)"
+  store:
+    place: "<main checkout>/.router/app/store.db, made 0600 by the writer's umask 077 on its first write; rollback journal (SQLite's default, no WAL: a read-only reader needs no -shm file it would have to write)."
+    schema: |
+      meta(key TEXT PRIMARY KEY, value TEXT)                       -- ('schema', '1')
+      runs(run TEXT PRIMARY KEY, router TEXT NOT NULL, started TEXT NOT NULL)
+      changes(seq INTEGER PRIMARY KEY AUTOINCREMENT, run TEXT NOT NULL, n INTEGER NOT NULL, at TEXT NOT NULL,
+              op TEXT NOT NULL, key TEXT, item TEXT, line TEXT NOT NULL)
+              -- key: set and del; item: item and item-del; line: the contract's line, byte for byte as log.jsonl held it
+      lives(life INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT NOT NULL, ended INTEGER REFERENCES changes(seq))
+              -- life: the seq of the put that began it; ended: the seq of its item del, set once
+      item_versions(seq INTEGER PRIMARY KEY REFERENCES changes(seq), item TEXT NOT NULL, life INTEGER NOT NULL
+                    REFERENCES lives(life), parent TEXT, parent_life INTEGER REFERENCES lives(life), work TEXT,
+                    body TEXT NOT NULL)                          -- body: the checked item, compact JSON
+      state(one INTEGER PRIMARY KEY CHECK (one = 1), seq INTEGER NOT NULL, run TEXT NOT NULL, n INTEGER NOT NULL,
+            body TEXT NOT NULL)                                  -- body: what state.json held; seq: the last change in it
+      indexes: changes(item), changes(run), item_versions(item), item_versions(work), lives(item)
+      -- no row is ever deleted; only the state row is replaced and a life's ended set once
+    refinement_of_epic_schema: "state gains seq (the last change folded in), so a reader that reads the state row and the change rows in one read transaction knows where the rows go on; NOT NULL and indexes added. W2 reads the same tables."
+  writer:
+    order: >-
+      As today, the words and an item put's draft are checked with no lock and nothing written (exit 2). Then under
+      today's mkdir lock: no link at .router, .router/app, store.db, store.db-journal, store.db-wal or store.db-shm;
+      the state row read with sqlite3 -readonly (a missing store.db: no state, so every verb but start is "no run;
+      start first"); today's jq checks and fold, unchanged, which also print one SQL transaction; that transaction
+      run by one sqlite3; the lock released. A refusal at any step before the transaction writes nothing and, with
+      no store.db, makes none.
+    transaction: >-
+      BEGIN IMMEDIATE; the schema, CREATE TABLE IF NOT EXISTS (a new file gets it in its first write) and meta's
+      schema 1 inserted if absent; the change row; on start the runs row; on an item put whose checked item differs
+      from the stored one, or whose id has no open life, the item_versions row, with a new lives row when no life is
+      open (life, parent_life: the open life of the parent id at that moment, by subselect); on item del, ended set
+      on the open life; the state row replaced; COMMIT. -bail stops at the first error, and sqlite3's exit rolls the
+      open transaction back, so a change lands whole or not at all; the script then exits 1 naming the error.
+    sql_values: "Built by jq only: every value a single-quoted SQL literal (def sql: \"'\" + gsub(\"'\"; \"''\") + \"'\") of text jq made (a JSON value's tojson, or a checked word); tojson writes no raw newline or control character, so no literal spans a line and no line starts with a dot-command; numbers from jq's own counts."
+    sqlite3_flags: "sqlite3 -bail -batch -safe -init /dev/null -cmd '.timeout 5000' <store.db>, SQL on stdin: -init /dev/null so ~/.sqliterc is never read; -safe refuses .shell, .system, ATTACH, load_extension and file writes, should a line ever reach it; reads add -readonly."
+    gone: "state.json and log.jsonl are never written or read; the 2,000-line restart; start's wipe of the log (start now replaces the state row only, as state.json's fold did: values and alerts emptied, items kept at n 1, sync since set)."
+    no_sqlite3: "command -v sqlite3 fails: exit 1, \"router-app: sqlite3 is not on PATH\", before any verb runs, as for jq."
+    schema_guard: "meta schema other than 1, or a file sqlite3 cannot open as a database: exit 1 naming it, nothing written; the owner moves the file aside (no rm in the script)."
+    old_files: "Never opened: no import (owner ruling 2026-12-02). The tests check their bytes after a start and a put."
+  work_key:
+    contract: "item/v1 gains one optional key, work: E-[A-Z0-9]{1,16} or E-[A-Z0-9]{1,16}.W[0-9]{1,3} (an epic or a part), the epic or part the item is about."
+    script: "router-app.sh item_check: work in fields; refused with \"work must be E-<CODE> or E-<CODE>.W<m>\"."
+    app: "app/src/shared/live.ts, item_check's twin: accepts and keeps work (an item with work is no longer an unknown key); W1 draws nothing new for it (the History link is W2's)."
+    stored: "item_versions.work, so W2 groups a part's plan, build, result and merged items, and a part's items belong to its epic too."
+  readers:
+    app_live_reader: >-
+      app/src/main/reader/log.ts: RouterLog opens store.db with node:sqlite (DatabaseSync, readOnly, timeout 5000)
+      for each read and closes it after, never following a link (.router, .router/app, store.db and store.db-journal
+      lstat-checked first). One read transaction: when the fold needs the state (first read, a new run, a gap, an
+      item, item-del or sync line), the state row and the change rows past its seq; else the change rows past the
+      last seq, at most 2,000 (more: read the state row instead). Rows go through today's parseLine, applyLine and
+      followLines unchanged, so the line rules hold; the state and the rows come from one snapshot, so a live line
+      reads the state once and LIVE_READS, the byte offset, the inode check and the half-line wait go. A missing
+      store.db is no run, as a missing state.json was; a meta schema other than 1 or an unreadable file is a problem
+      line, nothing read. heard: the newest line's own time, else store.db's mtime.
+    readStore: "the same read of the state row; host.ts, app.ts and answer.ts keep calling it unchanged."
+    watcher: "app/src/main/watcher/watch.ts already watches .router/app/ whole: a commit touches store.db (and its journal), which wakes the view; only the comments and watch.test.ts's fixtures change."
+    inbox_wait: "inbox_store_now reads the state row's body once per poll with sqlite3 -readonly (no store.db: no item) and hands it to the same jq check through a descriptor (5<< the body), never a temp file in the app folder; the check itself is unchanged."
+    app_lines: "router-worker.sh app_lines: the two lines that test and read $ad/state.json become one sqlite3 -readonly read of the state row's values (worker/* keys); no store.db or no state row: write nothing, as today. Nothing else in app_lines changes."
+    catch_up: "the keel-router skill (both copies) and references/commands.md: the catch-up runs scripts/router-app.sh show items instead of Read of state.json; every item about an epic or a part sets work; the item examples carry work."
+  show_items:
+    verb: "scripts/router-app.sh show items: no lock; the state row read with sqlite3 -readonly; one compact JSON line per stored item, {id, n, at, item}, in put order (n, then id); exit 0. No store.db or no run: prints nothing, exit 0, creates no file. Any other argument after show: exit 2."
+    guard: "scripts/router-guard.jq app_shapes gains \"show items\"; .claude/settings.json's allow list gains Bash(scripts/router-app.sh show items); guard.rs ties the two."
+  where_e_appwork_meets: >-
+    E-APPWORK (parallel) changes router-worker.sh's facts and app_lines (new worker values: context, task,
+    worker/<name>/report) and the app's worker drawing. W1 changes in app_lines only the read of the old values (the
+    state.json test and jq read, two lines near the top of app_lines) and no value shape; the worker drawing reads
+    values from the fold, which W1 keeps. Whichever of the two epics merges into main second takes a merge of main
+    into its epic branch with that one conflict: keep E-APPWORK's values and W1's sqlite3 read. Its new keys
+    (worker/<name>/report) pass router-app.sh's key_ok in either order; W1 does not touch key_ok.
+  sandbox_and_patch: "The builder's sandbox refuses writes under .claude/ (settings.json, skills/): those edits go into one git-ignored patch file at the worktree root (.router-w1-claude.patch, named in .git/info/exclude) with the owner's exact git apply and git add commands, staged with the other rule-bearing files and their tests."
+  rule_bearing_staged:
+    - scripts/router-app.sh
+    - scripts/router-guard.jq
+    - scripts/router-worker.sh
+    - .claude/settings.json
+    - .claude/skills/keel-router/SKILL.md
+    - .claude/skills/keel-router/references/commands.md
+    - skills/keel-router/SKILL.md
+    - skills/keel-router/references/commands.md
+    - docs/app-contract.html
+    - docs/local-app.html
+    - docs/architecture.html
+  rule_bearing_note: "Left staged WITH their tests (a tests-only commit before the owner's rule commit is a walk seam); the worker commits only files that are not rule-bearing and that no staged rule file's tests need. docs/decisions/app.html, its index and docs/use-cases/router.yaml are not rule-bearing (the config's docs/*.html is flat)."
+  docs:
+    - "docs/app-contract.html: the store (store.db, its schema, one writer, who reads it and how, what start and item del keep, show items); the line \"JSON, not a database\" replaced; item/v1's work key (rule-bearing)."
+    - "docs/local-app.html Two sources: the store is store.db, read read-only (rule-bearing)."
+    - "docs/architecture.html: store.db in the layout (rule-bearing)."
+    - "docs/decisions/app.html and decisions-index.yaml: DEC-94, the router's store in SQLite, one writer, no JSON copy, no import, read-only readers (next-free moves to DEC-95)."
+    - "docs/use-cases/router.yaml: UC-ROUTE-8 (store.db, every change kept), UC-ROUTE-11 (work on items about an epic or a part; the catch-up reads show items), UC-ROUTE-12 (the inbox wait reads the state row read-only); use-cases-index.yaml if titles change."
+    - "docs/backlog/e-router-v2.yaml names state.json in closed rows: history, left as it is."
+  files: [scripts/router-app.sh, scripts/router-guard.jq, .claude/settings.json, scripts/router-worker.sh, app/src/main/reader/log.ts, app/src/main/reader/view.ts, app/src/main/watcher/watch.ts, app/src/main/router/answer.ts, app/src/shared/live.ts, app/test/support/router.ts, app/test/integration/router-log.test.ts, app/test/integration/items-store.test.ts, app/test/integration/watch-view.test.ts, app/test/unit/router-host.test.ts, app/test/unit/watch.test.ts, app/e2e/applist.e2e.spec.ts, app/e2e/applive-world.ts, app/e2e/items-world.ts, tests/suite/router_app.rs, tests/suite/router_app_inbox.rs, tests/suite/router_items.rs, tests/suite/notify_owner.rs, tests/suite/router/mod.rs, tests/suite/router/update_log.rs, tests/suite/router/guard.rs, tests/suite/router/file_guard.rs, tests/suite/router/watchdog.rs, tests/suite/router/rule_text.rs, tests/suite/init.rs, .claude/skills/keel-router/SKILL.md, .claude/skills/keel-router/references/commands.md, skills/keel-router/SKILL.md, skills/keel-router/references/commands.md, docs/app-contract.html, docs/local-app.html, docs/architecture.html, docs/decisions/app.html, docs/decisions/decisions-index.yaml, docs/use-cases/router.yaml, docs/use-cases/use-cases-index.yaml]
+  no_gate_reviews:
+    - "node:sqlite in Electron 45's main process and the packaged app: the tests run the reader under Node 24 (node:sqlite, SQLite 3.53); the epic plan's facts saw it load under ELECTRON_RUN_AS_NODE. The owner's first app run after the merge shows it; the owner's e2e run covers the unpackaged build."
+    - "The owner's real router checkout: the first start makes an empty store.db; the old state.json and log.jsonl stay there for him to delete."
+    - "The rule-bearing text: staged for the owner's keel mr commit."
+  open_points:
+    - q: "Must every item name its work?"
+      a: "No: work is optional in the contract; the router's instructions set it on every item about an epic or a part."
+      why: "Items such as ready and reply-m<n> are about no part; a required key would refuse them."
+    - q: "What do you see between the update and your router's next start?"
+      a: "Items empty with No run, as for a new project; the router lays the items out again at its start."
+      why: "Nothing is imported (your ruling); the old files are never read."
+    - q: "How does the router read the store?"
+      a: "Only through the new show items command; its guard still refuses sqlite3 and any write."
+      why: "One writer; the router keeps plain-word commands."
+    - q: "Where does this part meet the parallel worker-lines epic (E-APPWORK)?"
+      a: "At one read in the watchdog's worker lines; whichever merges second keeps both."
+      why: "W1 changes only where those values are read, not what they hold."
