@@ -4,7 +4,7 @@ title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
   how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
-  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items); UC-APP-9 is E-APPTALK.W2's (the owner's messages). What the
+  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items); UC-APP-9 is E-APPTALK.W2's (the owner's messages); UC-APP-11 is E-APPWORK.W2's (the workers; UC-APP-10 is E-APPHIST's). What the
   router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
@@ -229,7 +229,8 @@ areas:
           folder by git worktree list, its staged files read there), a push to main's, and each runs today's checked
           button, confirm included; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
           the waiver screen; open, terminal (a folder git worktree list names now) and attach (claude attach with the
-          worker's session typed, without Return, in the main checkout); an answer, one of the item's choices or a typed
+          worker's session typed, without Return, in the main checkout: since E-APPWORK.W2 the one checked path the
+          Workers screen's Attach takes, UC-APP-11); an answer, one of the item's choices or a typed
           text of 1-1,000 visible characters by the item rule (a leading - taken: it is never an argument),
           goes to the app's router (UC-APP-7) as one line, and is refused while no router runs ("The router is
           not running: start it to answer."), the item still waiting. Each answer shows its state under its item until
@@ -285,3 +286,36 @@ areas:
           off by a status poll; a message queued for a router that is not running; an id given twice; a message lost
           from the list on a restart; a reply drawn away from its message, or a message shown Answered with no reply;
           a line on the clipboard the window wrote.
+      - id: UC-APP-11
+        title: "you see the router's workers and attach to one; an item shows its worker"
+        trigger: >-
+          The owner opens the Workers tab, or reads an item tied to a worker, and may press Attach (E-APPWORK.W2, the
+          owner's ask of 2026-12-02).
+        expected: >-
+          While a project is listed the Workers tab sits between Items (or Waits on you) and Projects with how many
+          workers the store lists (0 with no router run, and the screen says no router runs). Each worker is a row from
+          worker/<name> and worker/<name>/report, which the watchdog alone writes (UC-ROUTE-8): its state by the
+          watchdog's rule, on the state alone, the one rule the facts block and the app read (router-worker.sh
+          state_jq) (waiting: Waits on you, amber; busy and active within 15 minutes: Busy; busy and quiet 15
+          minutes or more: Stuck? quiet N m, red; idle: Idle; any other state: Stuck: <state>; a waiting text is
+          shown and never changes the state), its work unit or epic
+          from its branch, its branch, short tip, uncommitted files and quiet time, and, once E-APPWORK.W1 writes them,
+          its task, context size and last report (time, recipient, text); a field it lacks is left out, the row kept.
+          Under them the router's heartbeat line. With no line from the router for 15 minutes the rows stay and the
+          screen says they are as of that line. A router item shows one line per tied worker, its state and Attach,
+          three at most, then "and N more on Workers", tied by (in order) E-APPHIST's work field when present, an
+          attach action's worker, the branches its sign-off, merge and rule-commit actions and diff links name, the
+          folders its terminal and command actions name by git worktree list, a work unit id in a badge; a git item
+          by its branch, in place of "Its worker: <name>"; neither while the router is unheard. "Worker waits on you"
+          gains Attach beside its line. Attach sends workers.attach {project, name} only; the main part checks the
+          project is the listed one, reads the worker's session from the store at the press, checks it, and opens
+          Keel's terminal in the main checkout with claude attach <session> typed, never Return; a router item's
+          attach action takes the same function. Every worker string is drawn as text. Tests:
+          app/test/unit/workers.test.ts; app/test/integration/workers-attach.test.ts (the real router-app.sh store
+          and reader), workers-drift.test.ts (the script's state_jq run by jq against the app's rule),
+          handlers.test.ts, bridge.test.ts; the window's workers.test.tsx and waits.test.tsx (Vitest);
+          the owner's Playwright walk app/e2e/appwork.e2e.spec.ts.
+        failure: >-
+          A state word other than the watchdog's rule; old facts shown as current; an Attach that sends Return, takes
+          a session or line from the window, or opens a terminal for a worker gone from the store; a worker's text
+          drawn as a link, markup or a button; the app sending a worker anything or reading a transcript.

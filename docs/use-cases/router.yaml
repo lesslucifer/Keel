@@ -298,12 +298,25 @@ areas:
           verb keeps both. The router runs only `start`, `stage`, `del`, `item` and `sync`, in the plain shapes
           UC-ROUTE-6 admits; `set` and `alert` carry free JSON and only fixed
           programs run them: each watchdog tick writes a `set` per worker whose facts changed, a `del` per worker gone,
-          then the router's heartbeat, and never drops its facts block for a failed write; `notify-owner.py --send`
+          then the router's heartbeat, and never drops its facts block for a failed write; since E-APPWORK.W1 a
+          worker's line also holds `context` (its last main-thread usage record, counted as `status` counts it) and
+          `task` (the first heading of the brief its live session's run holds), and the tick sets
+          `worker/<name>/report` `{at, to?, text}` from the last SendMessage in the transcript's tail when it changed
+          (none in the tail keeps the last one while the session that sent it holds the name; a new session under
+          the name deletes it), skips a transcript record of another shape, deletes it with the worker's line, cuts each value to 512 bytes and
+          blanks every character an item's string may not hold in the task, the text and the recipient, the
+          router's facts block unchanged (docs/app-contract.html, A worker's values); `notify-owner.py --send`
           writes the question line and the alert line (with `keel://wu/<id>` when the body names a work unit) before
           it sends. A refused call writes nothing and exits 2. The local app reads the two files (UC-APP-1, UC-APP-2).
           Tests: `tests/suite/router_app.rs` and `tests/suite/router_items.rs`; in `tests/suite/router/update_log.rs` and `guard.rs`
           `watchdog_tick_writes_each_live_worker_and_then_the_heartbeat`,
           `a_failing_log_write_never_drops_the_facts_block` and `the_guard_and_the_app_script_take_the_same_words`;
+          E-APPWORK.W1 adds `a_tick_writes_context_task_and_the_last_report`,
+          `context_counts_the_last_main_thread_record_only`, `the_task_is_the_live_sessions_run_brief_title`,
+          `a_tick_without_a_send_in_the_tail_keeps_the_report`, `a_long_report_and_title_are_trimmed_to_fit`,
+          `report_and_task_text_reach_the_store_cleaned`, `a_name_reused_by_a_new_session_drops_the_old_report`,
+          `a_tail_with_a_malformed_record_still_gives_context_and_report` and, in watchdog.rs,
+          `the_facts_block_is_unchanged_by_the_new_facts`;
           `tests/suite/notify_owner.rs` (`a_send_writes_one_alert_line_before_the_message`,
           `a_failed_send_still_leaves_the_alert_line`); app/test/integration/router-log.test.ts and e2e-world.test.ts
           read lines the real script wrote.

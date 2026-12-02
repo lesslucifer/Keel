@@ -665,3 +665,45 @@ fn watchdog_close_ignores_a_fresh_branch_a_sibling_back_merged() {
     );
     assert!(!out.contains("wu/E-X/fresh:") && !out.contains("stop e-x-fresh"), "a fresh branch read as merged: {out}");
 }
+
+/// E-APPWORK.W1's base: the epic plan's commit, whose scripts/router-worker.sh printed the block the
+/// router reads before the watchdog wrote context, task and report.
+const BLOCK_BASE: &str = "0ebdf046aecc1ad1f7404709da1b561c061d1055";
+
+/// E-APPWORK.W1: the new facts are the app's alone - for a fleet holding reports, tasks and contexts, the
+/// block is byte for byte the one the script printed before them, with a run and without.
+#[test]
+fn the_facts_block_is_unchanged_by_the_new_facts() {
+    let l = watchdog_launcher();
+    let home = TempDir::new().unwrap();
+    let h = home.path();
+    let big = "y".repeat(70_000);
+    let w1 = [
+        said("2026-12-02T08:00:00Z", 1000, serde_json::json!([{"type": "text", "text": "reading"}])),
+        sent("2026-12-02T08:05:00.5Z", 52000, "r1", Some("W1 plan ready \u{202e}x"), "the whole report"),
+        said("2026-12-02T08:06:00Z", 61000, serde_json::json!([{"type": "text", "text": "idle now"}])),
+    ];
+    let w2 =
+        [said("2026-12-02T08:00:00Z", 9, serde_json::json!([{"type": "text", "text": big}])), sent("2026-12-02T08:07:00Z", 9000, "r1", None, "a\nmessage")];
+    l.set_sessions(&[
+        router_row(&l),
+        worker_row(&l, h, "w1", &sid(1), serde_json::json!({"status": "busy"}), Some(0), &w1),
+        at(worker_row(&l, h, "w2", &sid(2), serde_json::json!({"status": "waiting", "waitingFor": "permission prompt"}), Some(20), &w2), &l.wt2),
+    ]);
+    run_record(&l, "w1", &sid(1), "20261202080000", 41, "spawn", "# Brief: e-x-w1\n");
+    run_record(&l, "w2", &sid(2), "20261202080000", 42, "spawn", "# Brief: e-x-w2\n");
+    let base = git(root(), &["show", &format!("{BLOCK_BASE}:scripts/router-worker.sh")]);
+    assert!(base.status.success(), "{base:?}");
+    let script = l.main.join("scripts/router-worker.sh");
+    let now = std::fs::read(&script).unwrap();
+    std::fs::write(&script, &base.stdout).unwrap();
+    let before = facts(&l, h);
+    std::fs::write(&script, &now).unwrap();
+    assert!(before.contains("tool SendMessage") && before.contains("w2: STUCK (permission prompt)"), "{before}");
+    assert_eq!(facts(&l, h), before, "no run");
+    let o = app(&l, &["start", "r1"]);
+    assert!(o.status.success(), "{o:?}");
+    let (out, lines) = tick(&l, h);
+    assert_eq!(out, before, "with a run");
+    assert_eq!(ops(&lines), ["set worker/w1", "set worker/w1/report", "set worker/w2", "set worker/w2/report", "set router"], "{lines:?}");
+}

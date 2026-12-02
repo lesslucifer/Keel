@@ -14,6 +14,8 @@ import { Button } from './Button.tsx';
 import { Path } from './Path.tsx';
 import { Row } from './Row.tsx';
 import { RunPanel } from './RunPanel.tsx';
+import { AttachButton, WorkerLines } from './WorkerLine.tsx';
+import type { WorkerRow } from '../../shared/workers.ts';
 
 const OPEN_WORDS: Record<Item['kind'], string> = {
   result: 'Open the result',
@@ -55,7 +57,7 @@ export function runOf(item: Item, runs: readonly Run[]): Run | null {
   return runs.find((r) => r.item === item.id || (r.branch !== null && r.branch === item.branch)) ?? null;
 }
 
-export function ItemRow({ item, action, focused, onRead, runs = [] }: { item: Item; action: ActionView; focused: boolean; onRead?: ((id: string) => void) | undefined; runs?: readonly Run[] }) {
+export function ItemRow({ item, action, focused, onRead, runs = [], workers = [], project = '' }: { item: Item; action: ActionView; focused: boolean; onRead?: ((id: string) => void) | undefined; runs?: readonly Run[]; workers?: readonly WorkerRow[]; project?: string }) {
   const { busy, run } = action;
   const command = commandOf(item);
   const going = runs.some((r) => r.state === 'running');
@@ -110,8 +112,16 @@ export function ItemRow({ item, action, focused, onRead, runs = [] }: { item: It
       ) : null}
       {info === '' ? null : <span className="text-ui-sm text-ink-secondary">{visible(info)}</span>}
       <span className="text-ink">{visible(item.why)}</span>
-      {item.worker === null ? null : <span className="text-ui-sm text-ink-secondary">{visible(`Its worker: ${item.worker}`)}</span>}
-      {item.line === null ? null : <Path path={visible(item.line)} />}
+      {/* E-APPWORK.W2: the item's workers with their state and Attach; with none read, its worker's name as before. */}
+      {workers.length > 0 ? <WorkerLines rows={workers} project={project} action={action} /> : item.worker === null ? null : <span className="text-ui-sm text-ink-secondary">{visible(`Its worker: ${item.worker}`)}</span>}
+      {item.line === null ? null : item.kind === 'worker' && item.worker !== null && project !== '' ? (
+        <div className="flex flex-wrap items-center gap-xs">
+          <Path path={visible(item.line)} />
+          <AttachButton name={item.worker} project={project} action={action} />
+        </div>
+      ) : (
+        <Path path={visible(item.line)} />
+      )}
       {item.open === 'text' && shown ? (
         <ul aria-label="The question" className="m-0 flex flex-col gap-half pl-xl">
           {item.text.map((line, i) => (

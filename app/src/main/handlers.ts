@@ -84,6 +84,8 @@ export interface Parts {
   liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
   /** E-APPTALK.W1, A23: an answer's line on the clipboard (live/act.ts copyAnswer), checked as live.act checks it. */
   liveCopy(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
+  /** E-APPWORK.W2 (DEC-95): Attach on a worker of the listed project (live/act.ts attachWorker), its session read now. */
+  attachWorker(name: string): Promise<Change>;
 }
 
 /** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
@@ -386,6 +388,12 @@ export function makeHandlers(parts: Parts): Handlers {
     'router.inbox': async (args): Promise<InboxMark> => {
       const c = await checkoutOf(args.project as string);
       return typeof c === 'string' ? parts.router.inboxMark(c, args.file as string) : { file: args.file as string, state: 'gone', at: null, why: null };
+    },
+    // E-APPWORK.W2 (DEC-95): Attach on a worker. Only the listed project; the main part reads the session and types
+    // the line, never Return. Not in the dialogs' queue: no dialog opens.
+    'workers.attach': async (args): Promise<Change> => {
+      const c = await checkoutOf(args.project as string);
+      return typeof c === 'string' ? parts.attachWorker(args.name as string) : c;
     },
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),

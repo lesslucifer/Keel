@@ -39,7 +39,9 @@ test('it opens on Waits on you and draws every kind in its group, with each grou
   const notYours = section(/^Not yours/);
   expect(row('Review failed', notYours)).toHaveLength(1);
   expect(row('Building', notYours)).toHaveLength(1);
-  expect(within(notYours).getByText('Its worker: e-applist-w10')).toBeInTheDocument();
+  // E-APPWORK.W2: the worker line (its state and quiet time) in place of 'Its worker: <name>'.
+  expect(within(notYours).getByText(/^Worker e-applist-w10 · quiet /)).toBeInTheDocument();
+  expect(within(notYours).queryByText('Its worker: e-applist-w10')).toBeNull();
   const sent = section(/^Sent/);
   expect(within(row('Plan to read', sent)[0] as HTMLElement).getByRole('button', { name: 'Not sent' })).toBeInTheDocument();
   // E-APPSIGN.W3: each command is a button the main part checks and confirms; its line still shows as text.
