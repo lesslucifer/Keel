@@ -3,11 +3,14 @@
 // its links as underlined words; its actions as outline buttons by their level, a command's line and folder
 // in small grey type under them. A broken item is one problem line in its place. Every value is React text,
 // never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
+// E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
+// under its command, not among the item's other answers.
 import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, LiveTone, Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
-import { ANSWER_CAP } from '../../shared/live.ts';
-import type { ActionView } from '../hooks.ts';
+import { ANSWER_CAP, NO_ROUTER, pairEnds } from '../../shared/live.ts';
+import { deliveryText, type AnswerArgs } from '../../shared/router.ts';
+import { deliveryKey, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { TextBox } from './TextBox.tsx';
@@ -40,7 +43,7 @@ function runFor(actions: readonly LiveAction[], runs: readonly Run[]): Run | nul
   return runs.find((r) => r.branch !== null && branches.has(r.branch)) ?? null;
 }
 
-export function LiveRow({ row, action, catchingUp, onUnit, runs = [] }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[] }) {
+export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '' }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string }) {
   const { busy, run } = action;
   const [typed, setTyped] = useState<Record<string, string>>({});
   if (row.item === null) {
@@ -53,37 +56,48 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [] }: { row: R
   const item = row.item;
   const act = (a: LiveAction): LiveAct => row.acts.find((x) => x.id === a.id) ?? { id: a.id, level: a.level, raised: null };
   const press = (a: LiveAction, extra: { choice?: string; text?: string } = {}) => void run({ name: 'live.act', args: { item: item.id, action: a.id, ...extra } });
+  // E-APPTALK.W1, A23: an answer's outcome is its delivery mark under the item: sending, sent at a time, or not sent.
+  const answer = (a: LiveAction, extra: { choice: string } | { text: string }) => {
+    const args: AnswerArgs = { item: item.id, action: a.id, ...extra };
+    void run({ name: 'live.act', args }, { answer: { project, args, words: 'choice' in extra ? extra.choice : extra.text } });
+  };
+  const mark = action.marks.get(deliveryKey(project, item.id));
   const going = runs.some((r) => r.state === 'running');
   const mine = runFor(item.actions, runs);
   const commands = item.actions.filter((a): a is Extract<LiveAction, { line: string }> => a.level !== 'predefined');
+  const { ends, paired } = pairEnds(item.actions);
 
-  const buttons = item.actions.map((a) => {
-    const look = act(a);
-    if (a.level === 'predefined' && a.kind === 'answer') {
-      const text = typed[a.id] ?? '';
-      return (
-        <div key={a.id} className="flex w-full flex-col gap-xs">
-          <span className="text-ink">{visible(a.prompt)}</span>
-          <div className="flex flex-wrap items-end gap-xs">
-            {a.choices.map((c) => (
-              <Button key={c} disabled={busy} onClick={() => press(a, { choice: c })}>
-                {visible(c)}
+  const answerBox = (a: Extract<LiveAction, { kind: 'answer' }>) => {
+    const text = typed[a.id] ?? '';
+    return (
+      <div key={a.id} className="flex w-full flex-col gap-xs">
+        <span className="text-ink">{visible(a.prompt)}</span>
+        <div className="flex flex-wrap items-end gap-xs">
+          {a.choices.map((c) => (
+            <Button key={c} disabled={busy} onClick={() => answer(a, { choice: c })}>
+              {visible(c)}
+            </Button>
+          ))}
+          {a.typed ? (
+            <>
+              <div className="flex-1">
+                <TextBox label="Or type your answer" value={text} disabled={busy} maxLength={ANSWER_CAP} onChange={(v) => setTyped((t) => ({ ...t, [a.id]: v }))} />
+              </div>
+              <Button disabled={busy || text.trim() === ''} onClick={() => answer(a, { text })}>
+                Send
               </Button>
-            ))}
-            {a.typed ? (
-              <>
-                <div className="flex-1">
-                  <TextBox label="Or type your answer" value={text} disabled={busy} maxLength={ANSWER_CAP} onChange={(v) => setTyped((t) => ({ ...t, [a.id]: v }))} />
-                </div>
-                <Button disabled={busy || text.trim() === ''} onClick={() => press(a, { text })}>
-                  Send
-                </Button>
-              </>
-            ) : null}
-          </div>
+            </>
+          ) : null}
         </div>
-      );
-    }
+      </div>
+    );
+  };
+
+  const buttons = item.actions.flatMap((a) => {
+    // A command's end answer is drawn under its command (A26).
+    if (paired.has(a.id)) return [];
+    const look = act(a);
+    if (a.level === 'predefined' && a.kind === 'answer') return [answerBox(a)];
     if (a.level === 'predefined' && a.kind === 'rule-commit') {
       const text = typed[a.id] ?? '';
       return (
@@ -162,12 +176,35 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [] }: { row: R
                 {visible(look.raised === null ? `Review first. The router says: ${a.why}` : `Review first. The app asks you to review this: ${look.raised}. The router says: ${a.why}`)}
               </span>
             ) : null}
+            {(() => {
+              const end = ends.get(a.id);
+              return end !== undefined && end.level === 'predefined' && end.kind === 'answer' ? (
+                <div aria-label={visible(`After ${a.label}`)} className="border-l border-edge pl-md">
+                  {answerBox(end)}
+                </div>
+              ) : null;
+            })()}
           </div>
         );
       })}
       {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">A command opens Keel's terminal with its line typed; it runs when you press Return there.</span> : null}
       {catchingUp && commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Commands wait while the router catches up.</span> : null}
       {mine === null ? null : <RunPanel run={mine} action={action} />}
+      {mark === undefined ? null : (
+        <div className="flex flex-col gap-half">
+          <p role="status" className={`m-0 font-medium ${mark.state === 'not-sent' || mark.state === 'refused' ? 'text-problem' : 'text-ink'}`}>
+            {visible(deliveryText(mark, NO_ROUTER))}
+          </p>
+          {mark.state === 'not-sent' && mark.line !== null ? (
+            <div className="flex flex-wrap items-center gap-xs">
+              <span className="break-all font-mono text-ui-sm text-ink">{visible(mark.line)}</span>
+              <Button disabled={busy} onClick={() => void run({ name: 'live.copy', args: mark.args })}>
+                Copy
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
       {action.subject === item.id && action.note !== '' ? (
         <p role="status" className="m-0 font-medium text-ink">
           {visible(action.note)}

@@ -3,7 +3,7 @@
 // waiting.changed, within a bounded wait (never a sleep). The shell's parts are faked as W7's are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdirSync, watch } from 'node:fs';
+import { existsSync, writeFileSync, mkdirSync, watch } from 'node:fs';
 import path from 'node:path';
 import { ViewReader } from '../../src/main/reader/view.ts';
 import { Watcher, nodeWatch, type WatchFn } from '../../src/main/watcher/watch.ts';
@@ -155,4 +155,25 @@ test('W12 review round 1 nit (open.ts:132): the reader names its git runner for 
   await r.read();
   assert.equal(r.runnerFor(dir), runner, 'one runner per project, kept across reads');
   assert.equal(r.runnerFor(path.join(dir, 'other')), null);
+});
+
+test('E-APPTALK.W1, A25: a router\'s first start in a checkout with no .router/app: one rearm, as the status poll calls it, draws its first item without the minute\'s read', async (t) => {
+  const dir = keelProject(t);
+  const r = reader(dir);
+  // fs.watch's own rule for a folder not there yet (ENOENT), recorded; a sandbox may refuse real file events.
+  const armed: string[] = [];
+  const watchFn: WatchFn = (folder) => {
+    if (!existsSync(folder)) throw new Error(`ENOENT: ${folder}`);
+    armed.push(folder);
+    return { close: () => undefined };
+  };
+  const { w, pushes } = watching(t, r, { watch: watchFn });
+  await w.start();
+  assert.equal(armed.includes(path.join(dir, '.router', 'app')), false, 'no .router/app before the first start');
+  routerApp(dir, 'start', 'keel-1c');
+  routerApp(dir, 'stage', 'E-A.W1', 'building');
+  const before = pushes();
+  await w.rearm();
+  assert.ok(armed.includes(path.join(dir, '.router', 'app')), 'armed by the rearm');
+  assert.ok(pushes() > before && 'wu/E-A.W1/stage' in r.view().router.values, 'the router\'s first line read and pushed, with no minute\'s read');
 });

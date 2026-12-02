@@ -36,6 +36,7 @@ mod review;
 mod revmodel_e2e;
 mod router;
 mod router_app;
+mod router_app_inbox;
 mod router_inbox;
 mod router_items;
 mod seed3_e2e;

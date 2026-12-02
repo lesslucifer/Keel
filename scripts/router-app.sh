@@ -9,7 +9,12 @@
 #   item put <id>                          publish the draft .router/app/items/<id>.json once it passes
 #                                          item/v1 (E-APPLIVE.W1, docs/app-contract.html)
 #   item del <id>                          take an item down (refused while another names it as parent)
+#                                          (item put refuses the id "message", kept for the owner's
+#                                          messages, and a choice holding "Owner (app):": E-APPTALK.W2)
 #   sync begin | sync end                  mark the store as catching up, or clear the mark
+#   inbox wait                             a router started outside the app (E-APPTALK.W3, DEC-90): wait for
+#                                          the owner's lines the app writes into <app folder>/router/<key>/inbox/
+#                                          and print each one that passes the check (below)
 # The router runs start, stage, del, item and sync in plain words (the router guard admits exactly
 # those shapes); set and alert carry free JSON, so only programs with a fixed argv run them (the
 # watchdog, the sender), as the inbox's post.
@@ -47,6 +52,24 @@
 # only inside the main checkout's .router/app. No environment override of the place, and no rm:
 # a file is only ever replaced by a rename (the lock, a directory, is released with rmdir).
 # Exits: 0 OK run=<run> n=<n>; 2 refused, nothing written; 1 lock or file error.
+#
+# The inbox (E-APPTALK.W3, DEC-90, docs/app-contract.html "The inbox"): the app's main part writes each checked
+# owner line, the same line its host would write to its own router, as one file <13-digit ms>-<a|m>-<8 hex>.line
+# (0600, one line) in <app folder>/router/<key>/inbox/, while no app router runs and this wait listens. The app
+# folder is Electron's userData for productName Keel, found from HOME ($HOME/Library/Application Support/Keel on
+# macOS, $HOME/.config/Keel elsewhere), and <key> the first 12 hex of sha256 of the main checkout's real path: no
+# override of the place. Every step from HOME down must be a directory, no symlink, the user's and written by no
+# one else, and inbox/, read/ and refused/ exactly 0700 (made so when missing, once the app's folder stands); else
+# the wait refuses (exit 2) and prints nothing. The wait writes .listening {pid, started, since} (then {pid,
+# ended} when it ends) and polls (ROUTER_APP_INBOX_POLL, 2 s) up to its cap (ROUTER_APP_INBOX_MAX, 6600 s). Each
+# file, oldest name first, is opened once and checked: a regular file of one link, 0600, the user's, at most 8,192
+# bytes, its name the app's and written in the last 30 minutes, exactly one line in the text rule, and either
+# "Owner (app): message m<1-9 digits>: <text>" or "Owner (app): <item> <action>: <answer>" for an answer action in
+# the store, its answer one of the choices or, when typed, a text (1-1,000 visible characters). A good file is
+# moved to read/ (the move is the ack: a wait that loses it prints nothing) and its line printed; any other is
+# moved to refused/ with a .why beside it, and "REFUSED <name>: <why>" printed, never its content. After a poll
+# that took a file it exits 0; at its cap it prints "TIMEOUT kind=app-inbox waited=<m>m" and exits 1. A line it
+# printed is the owner's word (keel-router "A router outside the app"); nothing else it prints is.
 set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 export LC_ALL=C
@@ -109,6 +132,7 @@ $ARGS.positional as $a
   elif $verb == "item" then
     if $n != 3 or (($a[1] == "put" or $a[1] == "del") | not) then "ERR item put|del <id>"
     elif ($a[2] | whole(id) | not) then "ERR the item id must be [a-z0-9][a-z0-9-]{0,40}"
+    elif $a[1] == "put" and $a[2] == "message" then "ERR the item id message is kept for the owner'"'"'s messages"
     elif $a[1] == "put" then {op: "item", id: $a[2]}
     else {op: "item-del", id: $a[2]} end
   elif $verb == "sync" then
@@ -117,15 +141,19 @@ $ARGS.positional as $a
   else "ERR the verb must be start|stage|set|del|alert|item|sync" end
 | if type == "string" then . else tojson end
 '
-# item/v1 (docs/app-contract.html): reads the draft as raw text (at most 8,193 bytes reach it) and
-# prints the item as one compact line, or "ERR <why>". $folders is git worktree list's paths.
-item_check='
-def ok(f): try f catch false;
+# The one text rule (visible characters only): item/v1's strings and the inbox's lines (E-APPTALK.W3) share it,
+# and the app's reader (shared/live.ts clean) is its twin, which the drift tests keep equal.
+texts='
 def whole($re): type == "string" and test("\\A(?:" + $re + ")\\z");
 def clean: type == "string" and (test("\\p{Cf}") | not) and (explode | all(.[]; . >= 32 and (. < 127 or . > 159)
   and (. < 8203 or . > 8207) and (. < 8232 or . > 8238) and (. < 8288 or . > 8303) and . != 65279 and . != 65533
   and . != 847 and . != 4447 and . != 4448 and . != 12644 and . != 65440
   and (. < 65024 or . > 65039) and (. < 917760 or . > 917999)));
+'
+# item/v1 (docs/app-contract.html): reads the draft as raw text (at most 8,193 bytes reach it) and
+# prints the item as one compact line, or "ERR <why>". $folders is git worktree list's paths.
+item_check=$texts'
+def ok(f): try f catch false;
 def str($lo; $hi): clean and length >= $lo and length <= $hi;
 def only($ks): type == "object" and ((keys - $ks) | length) == 0;
 def needs($ks): . as $o | all($ks[]; . as $k | $o | has($k));
@@ -172,6 +200,8 @@ def action($i; $folders):
   elif ok(.level | IN("predefined", "normal", "needs-review")) | not then "action \($i): level must be predefined|normal|needs-review"
   elif .level == "predefined" then
     if ok(.kind | IN(kinds[])) | not then "action \($i): a predefined kind must be one of \(kinds | join("|"))"
+    elif .kind == "answer" and ok(.choices | type == "array" and any(.[]; type == "string" and contains("Owner (app):"))) then
+      "action \($i): a choice must not hold the owner'"'"'s prefix Owner (app):"
     elif ok(del(.id, .label, .level) | predefined($folders)) | not then "action \($i): \(.kind) takes \(takes[.kind])"
     else null end
   elif ok(only(["id", "label", "level", "line", "folder", "why"]) and needs(["line", "folder", "why"])) | not then
@@ -213,6 +243,208 @@ else (try fromjson catch "\u0000") as $v
     end
 end
 '
+# The owner's inbox (E-APPTALK.W3, DEC-90): the one way the app reaches a router started outside it.
+inbox_line='
+def blank: explode | all(.[]; . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8239 or . == 8287 or . == 12288);
+def said: clean and (blank | not) and length >= 1 and length <= 1000;
+def answer_of($items; $item; $action):
+  [($items[$item] // {}) | objects | .item | objects | .actions | arrays | .[]
+   | objects | select(.id == $action and .level == "predefined" and .kind == "answer")][0];
+(($store[0] // {}) | if type == "object" and (.items | type) == "object" then .items else {} end) as $items
+| if (endswith("\n") | not) then "ERR it does not end with a newline"
+  elif (.[:-1] | contains("\n")) then "ERR it holds more than one line"
+  elif (.[:-1] | clean | not) then "ERR it holds a control or format character, or bytes that are not UTF-8"
+  elif (.[:-1] | startswith("Owner (app): ") | not) then "ERR it is not an owner line"
+  else .[:-1] as $line | ($line[13:] | [capture("\\A(?<item>[a-z0-9][a-z0-9-]{0,40}) (?<action>[a-z0-9][a-z0-9-]{0,24}): (?<said>.*)\\z")] | first) as $p
+    | if $p == null then "ERR it is not an answer or a message"
+      elif $p.item == "message" then
+        if $kind != "m" then "ERR a message in a file named for an answer"
+        elif ($p.action | whole("m[0-9]{1,9}") | not) then "ERR the message id is not m and 1-9 digits"
+        elif ($p.said | said | not) then "ERR the message is not 1-1000 visible characters"
+        else "OK \($line)" end
+      elif $kind != "a" then "ERR an answer in a file named for a message"
+      else answer_of($items; $p.item; $p.action) as $a
+        | if $a == null then "ERR no answer action \($p.action) on item \($p.item) in the store"
+          elif (($a.choices // []) | index([$p.said])) != null then "OK \($line)"
+          elif $a.typed != true then "ERR the answer is not one of the action choices"
+          elif ($p.said | said | not) then "ERR the typed answer is not 1-1000 visible characters"
+          else "OK \($line)" end
+      end
+  end
+'
+inbox_uid=
+# Refuse the wait: nothing printed, nothing moved (exit 2).
+inbox_no() { die "inbox refused: $*"; }
+# <uid> <mode, last three octal digits> <links> <size> <inode> of the path itself, never followed;
+# with -L as $2, of what it names (an open descriptor's /dev/fd/<n>).
+inbox_st() {
+  st_out=$(stat ${2:-} -c '%u %a %h %s %i' "$1" 2>/dev/null || stat ${2:-} -f '%u %Lp %l %z %i' "$1") || inbox_no "cannot stat $1"
+  set -- $st_out
+  st_uid=$1 st_links=$3 st_size=$4 st_ino=$5
+  st_mode=$2
+  while [ "${#st_mode}" -gt 3 ]; do st_mode=${st_mode#?}; done
+}
+# A folder on the way: a directory, no symlink, the user's, written by no one else; $2 its exact mode, if any.
+inbox_dir() {
+  [ ! -L "$1" ] || inbox_no "$1 is a symlink"
+  [ -d "$1" ] || inbox_no "$1 is not a directory"
+  inbox_st "$1"
+  [ "$st_uid" = "$inbox_uid" ] || inbox_no "$1 is not yours"
+  g=${st_mode#?} g=${g%?} o=${st_mode#??}
+  case "$g$o" in *[2367]*) inbox_no "$1 can be written by others";; esac
+  [ -z "${2:-}" ] || [ "$st_mode" = "$2" ] || inbox_no "$1 is not $2"
+}
+# The folder from HOME down; the router, key, inbox, read and refused folders are made 0700 when missing,
+# once the app's own folder stands.
+inbox_folder() {
+  inbox_dir "$HOME"
+  p=$HOME
+  for s in $INBOX_STEPS; do
+    p=$p/$(printf '%s' "$s" | tr '+' ' ')
+    case "$p" in "$INBOX_BASE"/*) [ -e "$p" ] || [ -L "$p" ] || mkdir -m 700 "$p" 2>/dev/null || true;; esac
+    [ -e "$p" ] || [ -L "$p" ] || inbox_no "$p is missing: open the app once"
+    inbox_dir "$p"
+  done
+  inbox_dir "$INBOX" 700
+  for p in "$INBOX/read" "$INBOX/refused"; do
+    [ -e "$p" ] || [ -L "$p" ] || mkdir -m 700 "$p" 2>/dev/null || true
+    inbox_dir "$p" 700
+  done
+}
+inbox_name_ok() { expr "$1" : '[0-9]\{13\}-[am]-[0-9a-f]\{8\}\.line$' >/dev/null; }
+# Refuse one file: moved to refused/ with its why beside it; one line names it, never its content.
+inbox_refuse() {
+  f=$1 name=$2 why=$3
+  shown="a file"
+  ! inbox_name_ok "$name" || shown=$name
+  if [ ! -e "$INBOX/refused/$name" ] && [ ! -L "$INBOX/refused/$name" ] && mv "$f" "$INBOX/refused/$name" 2>/dev/null; then
+    if inbox_name_ok "$name"; then
+      w=$(mktemp "$INBOX/refused/.why.XXXXXX") && printf '%s\n' "$why" > "$w" && mv -f "$w" "$INBOX/refused/$name.why" || true
+    fi
+    echo "REFUSED $shown: $why"
+    taken=$((taken + 1))
+  fi
+}
+# Take one file: checked through one open descriptor, moved to read/, its line printed.
+inbox_take() {
+  f=$1 name=$2
+  if [ -L "$f" ]; then inbox_refuse "$f" "$name" "it is a symlink"; return; fi
+  if [ ! -f "$f" ]; then inbox_refuse "$f" "$name" "it is not a regular file"; return; fi
+  inbox_name_ok "$name" || { inbox_refuse "$f" "$name" "its name is not <ms>-<a|m>-<8 hex>.line"; return; }
+  # The name's seconds in base 10: a leading 0 would read as octal in $(( )) (review round 1, I1).
+  secs=${name%%-*} secs=${secs%???}
+  while [ "${secs#0}" != "$secs" ]; do secs=${secs#0}; done
+  age=$(( $(date +%s) - ${secs:-0} ))
+  if [ "$age" -gt 1800 ]; then inbox_refuse "$f" "$name" "it was written more than 30 minutes ago: send it again"; return; fi
+  if [ "$age" -lt -60 ]; then inbox_refuse "$f" "$name" "its time is in the future"; return; fi
+  inbox_st "$f"
+  [ "$st_uid" = "$inbox_uid" ] || { inbox_refuse "$f" "$name" "it is not yours"; return; }
+  [ "$st_mode" = 600 ] || { inbox_refuse "$f" "$name" "it is not 0600"; return; }
+  [ "$st_links" = 1 ] || { inbox_refuse "$f" "$name" "it has more than one link"; return; }
+  [ "$st_size" -le 8192 ] || { inbox_refuse "$f" "$name" "it is over 8192 bytes"; return; }
+  ino=$st_ino
+  # Opened read-write: a FIFO swapped in after the checks above opens at once instead of blocking the wait
+  # forever, and the descriptor's own inode below refuses it (review round 1, I2). A name gone by then is made
+  # as an empty file, and refused the same way.
+  exec 4<> "$f" || { inbox_refuse "$f" "$name" "it cannot be opened"; return; }
+  inbox_st /dev/fd/4 -L
+  if [ -L "$f" ] || [ "$st_ino" != "$ino" ]; then exec 4<&-; inbox_refuse "$f" "$name" "it changed while it was opened"; return; fi
+  kind=${name#*-} kind=${kind%%-*}
+  inbox_store_now
+  out=$(head -c 8193 <&4 | jq -R -s -r --arg kind "$kind" --slurpfile store "$inbox_store" "$texts$inbox_line") || out="ERR it could not be read"
+  # The open file itself, after the read: still the one checked, of one link, 0600 and the user's.
+  inbox_st /dev/fd/4 -L
+  exec 4<&-
+  [ "$st_ino" = "$ino" ] || { inbox_refuse "$f" "$name" "it changed while it was read"; return; }
+  [ "$st_uid" = "$inbox_uid" ] || { inbox_refuse "$f" "$name" "it is not yours"; return; }
+  [ "$st_mode" = 600 ] || { inbox_refuse "$f" "$name" "it is not 0600"; return; }
+  [ "$st_links" = 1 ] || { inbox_refuse "$f" "$name" "it has more than one link"; return; }
+  case "$out" in
+    "OK Owner (app): "*) ;;
+    ERR\ *) inbox_refuse "$f" "$name" "${out#ERR }"; return ;;
+    *) inbox_refuse "$f" "$name" "it could not be read"; return ;;
+  esac
+  case "$out" in *"$nl"*) inbox_refuse "$f" "$name" "it holds more than one line"; return ;; esac
+  # The move is the ack: a wait that loses it to another prints nothing.
+  [ ! -e "$INBOX/read/$name" ] && [ ! -L "$INBOX/read/$name" ] || { inbox_refuse "$f" "$name" "a file of that name was already read"; return; }
+  mv "$f" "$INBOX/read/$name" 2>/dev/null || return 0
+  inbox_st "$INBOX/read/$name"
+  if [ "$st_ino" != "$ino" ]; then inbox_refuse "$INBOX/read/$name" "$name" "it changed while it was read"; return; fi
+  printf '%s\n' "${out#OK }"
+  taken=$((taken + 1))
+}
+# The store as it stands at this poll, read once and only when a file reaches the line check (review round 1,
+# I3: an empty inbox reads no store); one that does not read holds no item, so no answer passes.
+inbox_store_now() {
+  [ -z "$inbox_store" ] || return 0
+  inbox_store=/dev/null
+  if [ -f "$STATE_FILE" ] && [ ! -L "$STATE_FILE" ] && jq -e 'type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
+    inbox_store=$STATE_FILE
+  fi
+}
+inbox_end() {
+  [ -f "$INBOX/.listening" ] && [ ! -L "$INBOX/.listening" ] || return 0
+  [ "$(jq -r '.pid // empty' "$INBOX/.listening" 2>/dev/null)" = "$$" ] || return 0
+  e=$(mktemp "$INBOX/.end.XXXXXX") || return 0
+  jq -nc --argjson pid "$$" --argjson ended "$(date +%s)" '{pid: $pid, ended: $ended}' > "$e" && mv -f "$e" "$INBOX/.listening" || true
+}
+inbox_wait() {
+  cap=${ROUTER_APP_INBOX_MAX:-6600}
+  poll=${ROUTER_APP_INBOX_POLL:-2}
+  expr "$cap" : '[0-9]\{1,7\}$' >/dev/null || die "ROUTER_APP_INBOX_MAX must be a number of seconds: $cap"
+  expr "$poll" : '[1-9][0-9]\{0,6\}$' >/dev/null || die "ROUTER_APP_INBOX_POLL must be a positive number of seconds: $poll"
+  case "${HOME:-}" in /*) ;; *) die "HOME must be an absolute path" ;; esac
+  case "$HOME/" in */../*|*/./*|*//*) die "HOME must be a plain absolute path: $HOME" ;; esac
+  HOME=${HOME%/}
+  inbox_uid=$(id -u)
+  common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir) || fail "not inside a git checkout: $HERE"
+  root=$(cd "$(dirname "$common")" && pwd -P) || fail "cannot read the main checkout"
+  if command -v shasum >/dev/null 2>&1; then key=$(printf '%s' "$root" | shasum -a 256); else key=$(printf '%s' "$root" | sha256sum); fi
+  key=$(printf '%s' "$key" | cut -c1-12)
+  expr "$key" : '[0-9a-f]\{12\}$' >/dev/null || fail "cannot hash $root"
+  # Electron's userData for productName Keel: one place per system, no override.
+  if [ "$(uname -s)" = Darwin ]; then
+    INBOX_STEPS="Library Application+Support Keel router $key inbox"
+    INBOX_BASE=$HOME/Library/Application\ Support/Keel
+  else
+    INBOX_STEPS=".config Keel router $key inbox"
+    INBOX_BASE=$HOME/.config/Keel
+  fi
+  INBOX=$INBOX_BASE/router/$key/inbox
+  STATE_FILE=$root/.router/app/state.json
+  inbox_folder
+  started=$(ps -o lstart= -p $$ 2>/dev/null | tr -s ' ' | sed 's/^ //;s/ $//') || started=
+  l=$(mktemp "$INBOX/.listen.XXXXXX") || fail "cannot write in $INBOX"
+  jq -nc --argjson pid "$$" --arg started "$started" --argjson since "$(date +%s)" '{pid: $pid, started: $started, since: $since}' > "$l" \
+    || fail "cannot write $l"
+  mv -f "$l" "$INBOX/.listening" || fail "cannot place $INBOX/.listening"
+  trap 'inbox_end' EXIT
+  trap 'exit 1' INT TERM HUP
+  t0=$(date +%s)
+  while :; do
+    inbox_folder
+    inbox_store=
+    taken=0
+    for f in "$INBOX"/*; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      name=${f##*/}
+      case "$name" in read|refused) [ ! -L "$f" ] && [ -d "$f" ] && continue ;; esac
+      inbox_take "$f" "$name"
+    done
+    [ "$taken" -eq 0 ] || exit 0
+    waited=$(( $(date +%s) - t0 ))
+    if [ "$waited" -ge "$cap" ]; then
+      echo "TIMEOUT kind=app-inbox waited=$((waited / 60))m"
+      exit 1
+    fi
+    sleep "$poll"
+  done
+}
+if [ "${1:-}" = inbox ]; then
+  [ $# -eq 2 ] && [ "$2" = wait ] || die "inbox wait"
+  inbox_wait
+fi
+
 change=$(jq -nr "$check" --args -- "$@") || fail "jq could not check the words"
 case "$change" in
   ERR\ *) die "${change#ERR }" ;;

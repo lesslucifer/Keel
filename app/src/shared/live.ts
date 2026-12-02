@@ -7,7 +7,7 @@
 // alertKey names an item's alert once; linkTarget says where a link opens. Pure: no import but the
 // contract's types, the app's names and items.ts's short hash, so the main part and the window share it.
 
-import type { LiveAct, LiveAction, LiveItem, LiveLevel, LiveLink, LiveLinkTarget, LiveRow, LiveTone, LiveView } from './contract.ts';
+import { MESSAGE_SLOT_SOURCE, type LiveAct, type LiveAction, type LiveItem, type LiveLevel, type LiveLink, type LiveLinkTarget, type LiveRow, type LiveTone, type LiveView } from './contract.ts';
 import { shortHash } from './items.ts';
 import { ACTION_ID_SOURCE, epicOfUnit, LIVE_EPIC_SOURCE, LIVE_ID_SOURCE, LIVE_TASK_SUFFIX, LIVE_UNIT_SOURCE, unitOfTask } from './names.ts';
 
@@ -157,6 +157,17 @@ function predefined(v: Record<string, unknown>): boolean {
   }
 }
 
+/**
+ * The owner's mark at the start of his line, the one copy: answer.ts builds OWNER_PREFIX from it, and a choice the
+ * router writes never holds it, so the line an answer makes holds it once, at its start (E-APPTALK.W2, A29).
+ */
+export const OWNER_MARK = 'Owner (app):';
+/** The item id kept for the owner's messages: "Owner (app): message <id>: <text>" never reads as an answer (E-APPTALK.W2, A28). */
+export const MESSAGE_ITEM_ID = 'message';
+export const MESSAGE_ID_WHY = "the item id message is kept for the owner's messages";
+/** A message's id (E-APPTALK.W2): m and 1-9 digits, given by the main part, one count per project; the bridge's slot, one grammar. */
+export const MESSAGE_ID_SOURCE = MESSAGE_SLOT_SOURCE;
+
 /** One action's problem, in router-app.sh's words, or null. */
 function actionWhy(v: unknown, i: number): string | null {
   if (!isObject(v)) return `action ${i} is not an object`;
@@ -166,6 +177,7 @@ function actionWhy(v: unknown, i: number): string | null {
   if (!(typeof v.level === 'string' && (LIVE_LEVELS as readonly string[]).includes(v.level))) return `action ${i}: level must be predefined|normal|needs-review`;
   if (v.level === 'predefined') {
     if (!(typeof v.kind === 'string' && (LIVE_KINDS as readonly string[]).includes(v.kind))) return `action ${i}: a predefined kind must be one of ${LIVE_KINDS.join('|')}`;
+    if (v.kind === 'answer' && Array.isArray(v.choices) && v.choices.some((c) => typeof c === 'string' && c.includes(OWNER_MARK))) return `action ${i}: a choice must not hold the owner's prefix ${OWNER_MARK}`;
     const { id: _id, label: _label, level: _level, ...rest } = v;
     if (!predefined(rest)) return `action ${i}: ${v.kind} takes ${TAKES[v.kind] as string}`;
     return null;
@@ -215,6 +227,7 @@ export function itemWhy(v: unknown, id: string): string | null {
 /** The checked item as a plain copy, or why not: what put took, it takes; anything else is one problem line. */
 export function readItem(v: unknown, id: string): { ok: true; item: LiveItem } | { ok: false; why: string } {
   if (!whole(id, ITEM_ID)) return { ok: false, why: 'its id is not an item id' };
+  if (id === MESSAGE_ITEM_ID) return { ok: false, why: MESSAGE_ID_WHY };
   // A stored item is at most a draft's size (put refuses more): a bigger one is no checked item.
   let text: string;
   try {
@@ -402,10 +415,105 @@ export function linkTarget(link: LiveLinkTarget | LiveLink): LinkOpen {
   return { open: 'diff', branch: b, base };
 }
 
+/** A message's text: the answer rule (answerTextOk), in a message's words (E-APPTALK.W2). */
+export const MESSAGE_WHY = `the message must be 1-${ANSWER_CAP} visible characters, no control or format character`;
+/** A message while no router runs (E-APPTALK.W2): kept as not sent, never queued. */
+export const NO_ROUTER_MESSAGE = 'the router is not running: start it on Projects, then send again';
+
 /** W2's words for an answer while no router runs (the W2 plan's details.app.answer-while-stopped): the one copy the main part, the host's client and the browser mode say. */
 export const NO_ROUTER = 'The router is not running: start it to answer.';
 
 /** The item `id` in the view's rows, checked, or null. */
 export function liveItem(view: LiveView, id: string): LiveItem | null {
   return view.rows.find((r) => r.id === id)?.item ?? null;
+}
+
+// ---- The owner's messages and a command's end (E-APPTALK.W2) ----
+
+/** The suffix of the answer the router puts beside a command: <command id>-end, "How did it go?" (A26). */
+export const END_SUFFIX = '-end';
+
+/**
+ * A command's end answer (A26): each predefined answer action whose id is <command id>-end, for a normal or
+ * needs-review action <command id> on the same item, wherever either sits in the list. ends maps the command's id
+ * to its answer; paired holds the answers so placed, drawn under their command and not among the other answers.
+ * An -end with no such command (none, or a predefined one) is no end: drawn as any answer.
+ */
+export function pairEnds(actions: readonly LiveAction[]): { ends: Map<string, LiveAction>; paired: Set<string> } {
+  const ends = new Map<string, LiveAction>();
+  const paired = new Set<string>();
+  const byId = new Map(actions.map((a) => [a.id, a]));
+  for (const a of actions) {
+    if (a.level !== 'predefined' || a.kind !== 'answer' || !a.id.endsWith(END_SUFFIX)) continue;
+    const command = byId.get(a.id.slice(0, -END_SUFFIX.length));
+    if (command === undefined || command.level === 'predefined') continue;
+    ends.set(command.id, a);
+    paired.add(a.id);
+  }
+  return { ends, paired };
+}
+
+/** The reply item's id for message `id` (the router's recipe, keel-router App mode): reply-<id>. The one copy. */
+export const replyItemId = (id: string): string => `reply-${id}`;
+
+const REPLY_ID = /^reply-m([0-9]{1,9})$/;
+
+/** The highest message number a reply item among `ids` names (reply-m<n>), or 0: the next message id is above it. */
+export function highestReply(ids: Iterable<string>): number {
+  let top = 0;
+  for (const id of ids) {
+    const m = REPLY_ID.exec(id);
+    if (m !== null) top = Math.max(top, Number(m[1]));
+  }
+  return top;
+}
+
+/**
+ * The time the store put message `id`'s reply item, or null (E-APPTALK.W3, W2's review point (a)): only an entry that
+ * is {n, at, item} and whose item passes the item reader, as the window draws it; an entry written outside item put
+ * marks nothing.
+ */
+export function replyEntryAt(items: Readonly<Record<string, unknown>>, id: string): string | null {
+  const rid = replyItemId(id);
+  if (!Object.hasOwn(items, rid)) return null;
+  const head = entryHead(items[rid]);
+  if (head === null || !readItem(head.item, rid).ok) return null;
+  return head.at;
+}
+
+/**
+ * Whether a reply put at `replyAt` answers a message kept at `messageAt` (review round 1, I1): only a reply put at or
+ * after the message, to the second (the store stamps whole seconds); a reply older than its message is another
+ * message's of the same id, from before the kept messages were lost. A time that does not read answers nothing.
+ */
+export function replyAnswers(messageAt: string, replyAt: string): boolean {
+  const m = Date.parse(messageAt);
+  const r = Date.parse(replyAt);
+  if (Number.isNaN(m) || Number.isNaN(r)) return false;
+  return Math.floor(r / 1000) >= Math.floor(m / 1000);
+}
+
+/**
+ * The router's replies to the owner's messages (A28): each top-level row reply-<id> whose message `id` is kept, and
+ * that was put at or after the message (replyAnswers), is taken out of the list with the rows under it and given to
+ * that message; a reply whose message is not kept, an older one, or one under another item stays in the list.
+ */
+export function pairReplies(rows: readonly LiveRow[], kept: Iterable<{ id: string; at: string }>): { rest: LiveRow[]; replies: Map<string, LiveRow[]> } {
+  const ids = new Map<string, { id: string; at: string }>();
+  for (const m of kept) ids.set(replyItemId(m.id), m);
+  // A reply put before its message is not its reply (replyAnswers): it stays in the list.
+  const tops = new Map<string, string>();
+  for (const r of rows) {
+    const m = ids.get(r.id);
+    if (r.depth === 0 && m !== undefined && replyAnswers(m.at, r.at)) tops.set(r.id, m.id);
+  }
+  const replies = new Map<string, LiveRow[]>();
+  const rest: LiveRow[] = [];
+  for (const r of rows) {
+    // r.top is the row's top-level item (buildLive): a reply placed under another item has that item as its top.
+    const message = tops.get(r.top);
+    if (message !== undefined) replies.set(message, [...(replies.get(message) ?? []), r]);
+    else rest.push(r);
+  }
+  return { rest, replies };
 }

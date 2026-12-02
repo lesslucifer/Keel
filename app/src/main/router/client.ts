@@ -23,10 +23,11 @@ export interface StartOptions {
   hostEnv?: Record<string, string>;
   listen?: 'unix' | 'tcp';
   name?: string;
-  probe?: boolean;
   stopWaitMs?: number;
   killWaitMs?: number;
   outCap?: number;
+  /** How long claude's first error output is kept (early.ts); tests shorten it. */
+  earlyMs?: number;
   /** How long to wait for the host's run file. */
   readyMs?: number;
   startOf?: StartOf;
@@ -38,18 +39,42 @@ export interface ExitFile {
   code: number | null;
   signal: string | null;
   at: string;
+  /** Ended by itself in its first 30 s (A24); absent in an older host's file. */
+  early?: boolean;
+  /** What claude wrote to its error output then (A24); absent in an older host's file. */
+  said?: string[];
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-/** The exit file the host left, or null. */
-export function readExit(folder: string): ExitFile | null {
+/** An exit file's text as the app reads it: early and said only when well formed (an older host's file has neither). */
+export function parseExit(text: string): ExitFile | null {
+  let v: Record<string, unknown>;
   try {
-    const v = JSON.parse(readFileSync(routerFiles(folder).exit, 'utf8')) as ExitFile;
-    return typeof v === 'object' && v !== null && 'at' in v ? v : null;
+    v = JSON.parse(text) as Record<string, unknown>;
   } catch {
     return null;
   }
+  if (typeof v !== 'object' || v === null || typeof v.at !== 'string') return null;
+  const exit: ExitFile = { code: typeof v.code === 'number' ? v.code : null, signal: typeof v.signal === 'string' ? v.signal : null, at: v.at };
+  if (v.early === true) exit.early = true;
+  if (Array.isArray(v.said) && v.said.every((l) => typeof l === 'string')) exit.said = (v.said as string[]).slice(0, 5);
+  return exit;
+}
+
+/** The exit file the host left, or null. */
+export function readExit(folder: string): ExitFile | null {
+  try {
+    return parseExit(readFileSync(routerFiles(folder).exit, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Start's refusal for a claude that exited before its host was ready, with what it said (A24). */
+export function exitedWhy(exit: ExitFile): string {
+  const first = exit.said?.find((l) => l !== '');
+  return `the router exited at once (exit ${exit.code ?? exit.signal})${first === undefined ? '' : `: claude said: ${first}`}`;
 }
 
 /** Start a host for the project; refused while one lives or another start runs. */
@@ -67,10 +92,10 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
     rmSync(files.exit, { force: true });
     const cfg: HostConfig = {
       folder: o.folder, checkout: o.checkout, claudePath: o.claudePath, args: routerArgs(o.name), listen,
-      ...(o.probe === true ? { probe: true } : {}),
       ...(o.stopWaitMs !== undefined ? { stopWaitMs: o.stopWaitMs } : {}),
       ...(o.killWaitMs !== undefined ? { killWaitMs: o.killWaitMs } : {}),
       ...(o.outCap !== undefined ? { outCap: o.outCap } : {}),
+      ...(o.earlyMs !== undefined ? { earlyMs: o.earlyMs } : {}),
     };
     const [program, ...pre] = o.hostCommand;
     if (program === undefined) return { ok: false, why: 'no host command' };
@@ -92,7 +117,7 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
       const run = readRunFile(files.run);
       if (run !== null) return { ok: true, run };
       const exit = readExit(o.folder);
-      if (exit !== null) return { ok: false, why: `the router exited at once (exit ${exit.code ?? exit.signal})` };
+      if (exit !== null) return { ok: false, why: exitedWhy(exit) };
       await wait(50);
     }
     return { ok: false, why: 'the router\'s host did not start in time' };
@@ -192,6 +217,18 @@ export async function answerRouter(folder: string, ans: { item: string; action: 
   if (run === null) return { ok: false, why: NO_ROUTER };
   try {
     const reply = await request(run.endpoint, { op: 'answer', ...ans });
+    return reply.op === 'status' ? { ok: true } : { ok: false, why: reply.why };
+  } catch (e) {
+    return { ok: false, why: (e as Error).message };
+  }
+}
+
+/** Send the owner's message (E-APPTALK.W2, A28); refused when no router runs (NO_ROUTER: nothing is queued). */
+export async function messageRouter(folder: string, msg: { id: string; text: string }, startOf: StartOf = psStartAsync): Promise<{ ok: true } | { ok: false; why: string }> {
+  const run = await liveRun(routerFiles(folder).run, startOf);
+  if (run === null) return { ok: false, why: NO_ROUTER };
+  try {
+    const reply = await request(run.endpoint, { op: 'message', id: msg.id, text: msg.text });
     return reply.op === 'status' ? { ok: true } : { ok: false, why: reply.why };
   } catch (e) {
     return { ok: false, why: (e as Error).message };

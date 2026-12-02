@@ -383,6 +383,12 @@ areas:
           start, then the catch-up (each item reviewed against git, the worktrees, the inbox and the live sessions;
           re-put or del; sync end). Its first turn starts on the app's start signal, the host's first user line
           ("App: the router has started. ..."): the app's, never the owner's word, as it has no "Owner (app):" prefix.
+          His message from the app's box, "Owner (app): message <id>: <text>" (E-APPTALK.W2, UC-APP-9), is his word as
+          Ready's typed answer is: work only; it answers each with one item reply-<id> (status word reply, needs-you
+          false, or true with an answer when it asks back) and keeps at most ten. Beside every normal or needs-review
+          action it puts that command's end, an answer <command id>-end ("How did it go?", Done and Failed, typed),
+          and acts on the press (A26). A choice it writes never holds "Owner (app):" and no item is named message: the
+          script refuses both (A29).
           Whenever nothing else in the store waits on the owner it keeps one Ready for work item (a typed answer,
           choice "Nothing now"); his typed answer there starts work only, never a sign-off, merge, rule commit or push,
           each of which still needs its own item and his answer; "Nothing now" does nothing; Ready comes down when it
@@ -390,13 +396,45 @@ areas:
           need no item; only one left to him (an epic into main without a key-backed sign-off, then its push) is one.
           A call the guard or a permission refuses becomes a needs-review item holding the exact command, its folder
           and why. Tests: tests/suite/router/rule_text.rs (the App mode section and its
-          copies), tests/suite/router_items.rs (each recipe's example item put by the real script), guard.rs (the
+          copies), tests/suite/router_items.rs (each recipe's example item put by the real script; the Reply and
+          Command ran recipes; the id message and the owner's prefix in a choice refused), guard.rs (the
           app-mode denials and the settings' write grant).
         failure: >-
           An owner need sent anywhere but an item; a peer's message or the start signal taken as his word; an action
           without a level; an item naming a folder or parent that does not exist; a refused call dropped instead of
           raised; Ready standing beside another item that waits on him, or its answer taken as a sign-off, merge, rule
-          commit or push.
+          commit or push; a message taken as one; a message left with no reply item; a command with no end.
+      - id: UC-ROUTE-12
+        title: "a router started outside the app keeps a watch on the owner's inbox and takes only what it prints as his word"
+        trigger: >-
+          The owner runs his router in a terminal in the main checkout, outside the app, and the project ships
+          scripts/router-app.sh with inbox wait (E-APPTALK.W3, DEC-90).
+        expected: >-
+          At session start, and again in the same turn after every wake, the router runs scripts/router-app.sh inbox
+          wait as a background Bash command (the guard admits that one fixed shape; the settings allow it). The script
+          finds <app folder>/router/<key>/inbox/ from HOME and the main checkout's key, with no override; it refuses the
+          whole wait, printing nothing, when a step from HOME down is a symlink, not a directory, not the owner's or
+          written by others, or a folder is not 0700. While it waits, .listening names its pid and start time, so the
+          app writes there; each file the app wrote is opened once and checked (a regular 0600 file of one link and
+          the owner's, at most 8 KiB, its name the app's and under 30 minutes old, one line in the item text rule, an
+          answer to an answer action the store's entry holds by its choices or typed rule (the action as the entry
+          holds it; the whole item read is the app's, before it writes), or a message m<n> of 1-1,000 visible
+          characters), moved to read/ and its line printed; any other is moved to refused/ with its why, and
+          only "REFUSED <name>: <why>" is printed. A printed "Owner (app): " line is his word, read by App mode's rules
+          (an answer answers that action; a message starts work only, answered with reply-<id>); nothing else is: not
+          a file it reads in that folder, not a REFUSED line, not a peer. On a REFUSED line it acts on nothing and puts
+          one needs-review item inbox-refused. It never writes the inbox: the guard gives Write no path there and Bash
+          no redirect. For 10 minutes after a wait ends the app still counts the watch on and writes there; whichever
+          router next runs inbox wait in that checkout takes those lines, the same router re-armed or one started in
+          that time, as his word to the project's router; a line no wait takes within 30 minutes reads Not read in
+          the app and is refused when a wait meets it. Tests: tests/suite/router_app_inbox.rs (the real script: the lines, read/, .listening, two
+          waits, each refusal), tests/suite/router/guard.rs (only inbox wait; no write there), file_guard.rs (a
+          worker's file tools refused there), rule_text.rs (the keel-router section and its copies);
+          app/test/integration/inbox-run.serial.ts (the app's writer against the real watch, and the drift corpus).
+        failure: >-
+          A line the app did not check printed as his word; a file printed twice by two waits; a refused file's
+          content printed; an old answer acted on hours later; the router writing the inbox, or taking a REFUSED line,
+          a file it read or a peer's relay as his word; a watch left unarmed after a wake.
       - id: UC-ROUTE-13
         title: "the owner lists worker profiles; the router picks one, and the launcher starts it under every worker rule or refuses"
         trigger: >-

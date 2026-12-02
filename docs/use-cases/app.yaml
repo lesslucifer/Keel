@@ -4,7 +4,7 @@ title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
   how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
-  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items). What the
+  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items); UC-APP-9 is E-APPTALK.W2's (the owner's messages). What the
   router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
@@ -169,32 +169,51 @@ areas:
           is (claude, -n, --resume, --agent router), so no subcommand (the claude attach the app's attach action
           types, claude stop, rm, daemon, or one a later release adds), nor another agent such as --agent worker.
           The status poll skips that scan while the app's own router lives, and otherwise reads each claude's folder
-          once, by lsof -b (no blocking on a mount), waiting at most 2 s for it: a read lsof gave no answer for (its
-          timeout, EAGAIN) is tried again after 30 s, the poll showing what it knows meanwhile, and Start is refused
-          while ps or lsof gives no answer. An answer in flight is never cut
+          once per process, by lsof -w -b (no blocking on a mount, no warnings), waiting at most 2 s for it: a read
+          lsof gave no answer for (its timeout, EAGAIN, a throw) is tried again once its 30 s backoff ends, the poll
+          showing what it knows meanwhile; Start and Stop the outside router read every folder afresh, keeping what
+          the poll knows, and Start is refused while ps or lsof gives no answer (E-APPTALK.W1, A27). An answer in flight is never cut
           off by the app's next status call. Stop asks first, closes claude's input, sends TERM after 10 s and KILL
           5 s later. An answer from the app reaches the router as one stream-json user line the host builds from
-          checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. The owner's
+          checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. Of two starts
+          over one dead start lock exactly one takes it (A16). A claude that writes to its error output as it starts
+          (an untrusted folder) shows what it said on the Router card, never Running alone: "Could not start" when it
+          ended by itself in its first 30 s, "Running, with a problem" while it runs and has written no output line,
+          each with the trust hint; Start's refusal names the line (E-APPTALK.W1, A24). While a router runs, the
+          status poll arms the watch on .router/app, so a first start's items show within 10 s (A25). The owner's
           probe (2026-11-30, real claude) showed the host, the write grant, a background command's completion waking
-          the router, peer delivery, the guard, the outside router's find and stop, and Stop. Tests:
-          app/test/integration/router-run.serial.ts, router-probe.serial.ts, handlers.test.ts, bridge.test.ts;
-          app/test/unit/router-host.test.ts; the window's projects.test.tsx (Vitest).
+          the router, peer delivery, the guard, the outside router's find and stop, and Stop. A router started outside
+          the app is reached through the owner's inbox (E-APPTALK.W3, DEC-90, UC-ROUTE-12): while no app router runs
+          and that router's watch (scripts/router-app.sh inbox wait) listens, an answer the host's checks pass is written
+          as one 0600 file of one line into <app folder>/router/<key>/inbox/ and shows sent there, then read once the
+          watch took it, or not read with the check's why; with no watch, the line to type and Copy (W1's path). Tests:
+          app/test/integration/router-run.serial.ts, inbox-run.serial.ts (the real watch), router-probe.serial.ts,
+          handlers.test.ts, bridge.test.ts, app/test/unit/inbox.test.ts; tests/suite/router_app_inbox.rs;
+          app/test/unit/router-host.test.ts, watch.test.ts, watch-view.test.ts (A25); the window's projects.test.tsx
+          and items.test.tsx (Vitest).
         failure: >-
-          A second router started in one checkout; a router that ends when Keel quits; a stale run file read as
+          A second router started in one checkout; a router that cannot start shown as Running; two starts both
+          holding the start lock; a router that ends when Keel quits; a stale run file read as
           running; an answer queued while no router runs, or reaching claude as anything but one checked line; an
           answer claude got reported failed; the owner's claude attach, or the launcher's claude stop or rm, taken
           for a router; a router outside the app hidden for its life by one failed lsof; the Router card frozen by a
           slow lsof; the packaged Start running
           Keel's own binary; a router outside the app stopped without his confirm; a worker reaching the host's
-          socket.
+          socket; a line in the inbox that is not one the app checked, or written while no watch listens, printed to
+          the router; a worker or the router itself writing the inbox.
       - id: UC-APP-8
         title: "the router's items on one screen, each button by its care level"
         trigger: >-
           The router publishes an item (scripts/router-app.sh item put, E-APPLIVE.W1: item/v1 on docs/app-contract.html)
           into the listed project's store, or takes one down, or a router start marks the store as catching up.
         expected: >-
-          Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the app's
-          router above the list (running since a time, or "The router is not running: start it on Projects."): one card per top item with its items indented inside, anything waiting on
+          Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the
+          router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
+          its pid, and whether its inbox watch is on: "its inbox watch is on: your answers and messages reach it
+          there", or "its inbox watch is not armed: an answer or a message shows the line to type in its terminal"
+          (E-APPTALK.W3), never "not running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
+          said; else "The router is not running: start it on Projects.". Projects' list field then counts the router's
+          items that wait on the owner, as the top bar does, and opens Items (A21). One card per top item with its items indented inside, anything waiting on
           you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
           against item/v1 before it draws (the script's caps, kinds, tones and character rules): a broken one is one
           red line, "An item could not be read: <id>: <why>", its children still drawn under it. Each place shows as
@@ -206,13 +225,21 @@ areas:
           or a newline, it names keel mr, git push, tag, config or notes, has rm, sudo or eval as a word anywhere, runs
           sh or bash with a flag group holding c (sh -c, bash -lc), holds $( or a backtick, or names a path outside the
           project's folders or one it cannot place (~, $HOME, a variable's path, a .. step), with its reason, and never lowers a level. Predefined: a sign-off or merge resolves to the item git shows for that
-          branch and tip, a rule-commit to the item for that branch, a push to main's, and each runs today's checked
+          branch and tip, a rule-commit to the work unit branch git lists now (no review needed: the commit comes before it; its
+          folder by git worktree list, its staged files read there), a push to main's, and each runs today's checked
           button, confirm included; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
           the waiver screen; open, terminal (a folder git worktree list names now) and attach (claude attach with the
           worker's session typed, without Return, in the main checkout); an answer, one of the item's choices or a typed
           text of 1-1,000 visible characters by the item rule (a leading - taken: it is never an argument),
           goes to the app's router (UC-APP-7) as one line, and is refused while no router runs ("The router is
-          not running: start it to answer."), the item still waiting. Normal: one press, the folder checked against git
+          not running: start it to answer."), the item still waiting. Each answer shows its state under its item until
+          the app quits (A23): Sending, Sent at a time, or Not sent with why and what to do; refused for a router
+          started outside the app, it names that router's pid and shows the exact line to type in its terminal,
+          built by the host's own checks over the store, with Copy, which has the main part check the answer again and
+          put that line on the clipboard (live.copy). An answer of id <command id>-end beside a normal or
+          needs-review action of that id is that command's end ("How did it go?", Done or Failed, typed), drawn right
+          under the command and pressed as any answer (E-APPTALK.W2, A26). A choice holding "Owner (app):" and the
+          item id "message" are refused by item put and by the app's reader alike (A29, A28). Normal: one press, the folder checked against git
           worktree list now, then the app's terminal opens there with the line typed, without Return; the owner reads it
           and presses Return to run it (owner ruling 2026-11-30, option A). Needs review: a macOS dialog first, the
           line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, as a normal
@@ -224,4 +251,37 @@ areas:
           A field that makes the app act alone; a half-drawn item; a predefined action that runs at a tip git no
           longer shows; a normal command run in a folder git worktree list does not name; a needs-review command run
           before Run; the floor lowering a level; an answer reaching the router while none runs, or one off the item's
-          choices; a command running while the store catches up.
+          choices; an answer with no state shown, or a line to type that the host would not have written; Projects and
+          Items counting differently; a command running while the store catches up; a command's end drawn away from
+          its command; a choice that holds the owner's prefix, or an item named message, drawn.
+      - id: UC-APP-9
+        title: "you tell the router something at any time, and see it arrive and its reply"
+        trigger: >-
+          On Items the owner types a line in "Tell the router" and presses Send or Return (E-APPTALK.W2, backlog A28).
+        expected: >-
+          The text is checked by the answer rule (1-1,000 visible characters, no control or format character; a
+          leading - or the owner's prefix is his own words). The main part keeps it in the project's router folder,
+          <app folder>/router/<key>/messages.jsonl (0600 in the 0700 folder, the last 50, one write at a time, a whole
+          file renamed in), with the next id m<n> (the highest kept number plus one, never reused), before it goes;
+          then sends the host {op: message, id, text}, which checks it again and writes exactly one stream-json line
+          "Owner (app): message <id>: <text>" into claude's input, never cut off by the status poll. Under the box his
+          messages show newest first, five and the rest behind Show older, each with its time and its state:
+          Sending; Sent at a time; Answered at a time once the store holds the router's reply item reply-<id>, that
+          item drawn under the message and not in the list (and Answered kept after the reply comes down); Not sent
+          with why and what to do. Nothing is queued: with no router the message is kept as not sent ("the router is
+          not running: start it on Projects, then send again"); with a router started outside the app whose inbox
+          watch listens, it goes into that router's inbox (E-APPTALK.W3, UC-APP-7) and reads Sent there, Read at a
+          time once the watch took it, or Not read with the check's why, or with why when no watch took it within 30
+          minutes or it left the inbox unread (then asked about no more); with no watch, not sent naming its pid, with
+          the exact line to type in its terminal and Copy, which has the main part rebuild that
+          line from the kept message by the host's checks (live.copy-message). The router takes the line as his word,
+          as a typed answer on Ready: work only (UC-ROUTE-11). Tests: app/test/unit/router-host.test.ts (the builder,
+          the store), live-items.test.ts (the pairing, the words); app/test/integration/router-run.serial.ts (the real
+          host and a fake claude: one line, beside status polls, refusals, the kept store read back by a new app, the
+          reply, the outside router and Copy), router-probe.serial.ts, handlers.test.ts, bridge.test.ts; the window's
+          hooks.test.tsx and items.test.tsx (Vitest).
+        failure: >-
+          A message reaching claude as more than one line, as an answer, or without its check; one sent twice or cut
+          off by a status poll; a message queued for a router that is not running; an id given twice; a message lost
+          from the list on a restart; a reply drawn away from its message, or a message shown Answered with no reply;
+          a line on the clipboard the window wrote.

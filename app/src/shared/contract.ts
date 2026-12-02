@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -63,12 +63,20 @@ const ACTION_SLOT: Slot = Object.freeze({ kind: 'action-id' });
 // answer rule, shared/live.ts answerTextOk (the epic review B4, I5).
 const OPTIONAL_ANSWER: Slot = Object.freeze({ kind: 'answer', optional: true });
 /** A link's place on its item: item/v1 holds at most 8. */
+// E-APPTALK.W2: a message's text (the answer rule, required) and a kept message's id (m and digits).
+const ANSWER: Slot = Object.freeze({ kind: 'answer' });
+const MESSAGE_SLOT: Slot = Object.freeze({ kind: 'message-id' });
+/** A kept message's id: m and 1-9 digits, the one copy (shared/live.ts MESSAGE_ID_SOURCE is this). */
+export const MESSAGE_SLOT_SOURCE = '^m[0-9]{1,9}$';
+/** E-APPTALK.W3: a file the app wrote into a router's inbox, <13-digit ms>-<a|m>-<8 hex>.line, the one copy. */
+export const INBOX_FILE_SOURCE = '^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$';
+const INBOX_FILE_SLOT: Slot = Object.freeze({ kind: 'inbox-file' });
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.link';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -132,8 +140,20 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
   'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
+  // E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app: the main part checks
+  // the answer as live.act does and builds the line itself; the window never puts its own text on the clipboard.
+  'live.copy': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
   // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
   'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
+  // E-APPTALK.W2 (A28), the owner's messages to the router: the kept ones (each marked answered once its reply item
+  // shows); a new one, its text by the answer rule, kept and sent as one line the host builds; and a kept one's line
+  // on the clipboard for a router started outside the app, rebuilt by the main part from the kept record.
+  'router.messages': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'live.message': frozenTable<Slot>({ project: PROJECT_SLOT, text: ANSWER }),
+  'live.copy-message': frozenTable<Slot>({ project: PROJECT_SLOT, message: MESSAGE_SLOT }),
+  // E-APPTALK.W3 (DEC-90): where an answer the app wrote into the inbox of a router started outside it stands
+  // (waiting, read, refused with the wait's why, or gone), by the file's name; the main part reads only that file.
+  'router.inbox': frozenTable<Slot>({ project: PROJECT_SLOT, file: INBOX_FILE_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -193,8 +213,12 @@ export interface AppState {
   projects: ProjectEntry[];
 }
 
-/** projects.add, projects.remove, settings.choose and settings.reset: done, or why not (nothing saved). */
-export type Change = { done: true } | { done: false; why: string };
+/**
+ * projects.add, projects.remove, settings.choose and settings.reset: done, or why not (nothing saved). line
+ * (E-APPTALK.W1, A23): an answer refused because the router runs outside the app carries the exact line to type
+ * in its terminal, "Owner (app): <item> <action>: <answer>".
+ */
+export type Change = { done: true; inbox?: string } | { done: false; why: string; line?: string };
 
 /** alert.test's value. */
 export type AlertOutcome = 'shown' | 'not-shown' | 'not-supported';
@@ -457,7 +481,12 @@ export interface Replies {
   'router.stop': Change;
   'router.stop-outside': Change;
   'live.act': Change;
+  'live.copy': Change;
   'live.link': Change;
+  'router.messages': OwnerMessage[];
+  'live.message': MessageAnswer;
+  'live.copy-message': Change;
+  'router.inbox': InboxMark;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----
@@ -570,8 +599,58 @@ export interface OutsideRouter {
 }
 
 /** router.status's value: the app's router as its run file and host say, and routers started outside the app. */
+/**
+ * problem (E-APPTALK.W1, A24): what claude wrote to its error output as it started - while it runs and has written
+ * no output line yet, or when it ended by itself in its first 30 s; absent or null for none. inbox (E-APPTALK.W3):
+ * with a router outside the app listed, whether its inbox watch listens (router/inbox.ts inboxArmed); absent: no.
+ */
 export type RouterInfo =
-  | { state: 'not-running'; outside: OutsideRouter[] }
-  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[] }
+  | { state: 'not-running'; outside: OutsideRouter[]; inbox?: boolean }
+  | { state: 'running'; since: string; session: string | null; outside: OutsideRouter[]; problem?: string | null }
   | { state: 'lost'; since: string; why: string; outside: OutsideRouter[] }
-  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[] };
+  | { state: 'stopped'; at: string; code: number | null; signal: string | null; outside: OutsideRouter[]; problem?: string | null; inbox?: boolean };
+
+// ---- The owner's messages (E-APPTALK.W2, A28) ----
+
+/**
+ * One message the owner sent the router, as the main part keeps it (<app folder>/router/<key>/messages.jsonl, the
+ * last 50): its id (m and digits), when he sent it, his text; sent, the time the app's router took it, or null with
+ * why (and, for a router started outside the app, the exact line to type there); answered, when the app first saw
+ * the router's reply item reply-<id>, or null.
+ */
+export interface OwnerMessage {
+  id: string;
+  at: string;
+  text: string;
+  sent: string | null;
+  why: string | null;
+  /** A router started outside the app: the line to type in its terminal, "Owner (app): message <id>: <text>"; else null. */
+  line: string | null;
+  answered: string | null;
+  /** E-APPTALK.W3: the file the app wrote into the inbox of a router started outside it, or null (absent in a file W2 wrote). */
+  inbox?: string | null;
+  /** E-APPTALK.W3: when that router's inbox watch took it (the file's move to read/), or null. */
+  read?: string | null;
+  /** E-APPTALK.W3: why that router's inbox check refused it, or null. */
+  refused?: string | null;
+}
+
+/** E-APPTALK.W3: why a file no inbox watch took within its 30 minutes reads Not read (the wait would refuse it too). */
+export const INBOX_UNREAD_WHY = 'no inbox watch read it within 30 minutes: send it again';
+/** E-APPTALK.W3: why a file that left the inbox unread (trimmed, removed, or never there) reads Not read. */
+export const INBOX_GONE_WHY = "it left your router's inbox unread: send it again";
+
+/**
+ * E-APPTALK.W3 (DEC-90): where a file the app wrote into a router's inbox stands: waiting for the router's watch,
+ * read (at its move to read/), refused (with the wait's why, or because no watch took it within its 30 minutes),
+ * or gone (trimmed, or never there). Every state but waiting is final; why is set for refused and gone.
+ */
+export interface InboxMark {
+  file: string;
+  state: 'waiting' | 'read' | 'refused' | 'gone';
+  at: string | null;
+  why: string | null;
+}
+
+/** live.message's value: the kept message (sent or not), or why nothing was kept (a bad text, no listed project). */
+export type MessageAnswer = { ok: true; message: OwnerMessage } | { ok: false; why: string };

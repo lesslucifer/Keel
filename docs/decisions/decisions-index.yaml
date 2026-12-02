@@ -380,6 +380,10 @@ records:
     title: "The app runs a detached router that works for it only; the router lays out generic items, and each action carries its level"
     file: app.html
     status: live
+  - id: DEC-90
+    title: "The app reaches a router started outside it only through an inbox the router reads by a watch, under a check"
+    file: app.html
+    status: live
   - id: DEC-91
     title: "Worker profiles: the committed list names each way to run a Claude worker; a profile's settings file gives only its provider"
     file: worker-profiles.html

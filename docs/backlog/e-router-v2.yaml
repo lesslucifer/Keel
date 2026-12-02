@@ -808,16 +808,6 @@ open:
     source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B."
     taken-by: "the next router epic"
 
-  - id: R75
-    title: "A stray jq parse error line once seen in preflight"
-    status: "open: not reproduced"
-    problem: >-
-      One keel preflight run during E-APPLIVE printed a jq parse error line and still passed. It was not reproduced,
-      and the command and its full output were not kept, so its source (a hook, a router script or keel) is unknown.
-    proposal: "At its next sighting record the exact command, its full output and the branch tip; then find the jq call that read the bad input."
-    source: "E-APPLIVE.W4 plan, follow-ups-placed."
-    taken-by: "unowned: its next sighting"
-
   - id: R77
     title: "Claude Code does not know OpenCode Go models"
     status: open
@@ -937,3 +927,6 @@ closed:
   - id: R76
     title: "The worker host is fixed; the owner wants it configurable"
     closed: "done by E-WHOST (one part, W1): a committed list of Claude worker profiles; only a profile's provider address and model names reach a worker (DEC-91, UC-ROUTE-13); the owner's live check of an opengo worker passed"
+  - id: R75
+    title: "A stray jq parse error line once seen in preflight"
+    closed: "done by E-APPTALK.W1: the line came from the test itself (its last case fed non-JSON with stderr not piped); tests/suite/router/file_guard.rs captures and checks it, and cargo test prints no stray jq line"

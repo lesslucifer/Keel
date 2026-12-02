@@ -393,8 +393,10 @@ fn router_guard_admits_the_update_log_in_plain_words_only() {
         "the deny message does not name the update log's shapes"
     );
     assert!(
-        bash("scripts/router-app.sh item get a").unwrap().contains("|item put|del <id>|sync begin|end (the update log)"),
-        "the deny message does not name the item and sync shapes"
+        bash("scripts/router-app.sh item get a")
+            .unwrap()
+            .contains("|item put|del <id>|sync begin|end|inbox wait (the update log; inbox wait is the watch on the owner's inbox outside app mode)"),
+        "the deny message does not name the item, sync and inbox shapes"
     );
 }
 
@@ -561,10 +563,21 @@ fn settings_allow_exactly_the_app_shapes_the_guard_admits() {
         .filter_map(|a| a.as_str().unwrap().strip_prefix("Bash(scripts/router-app.sh").map(String::from))
         .collect();
     verbs.sort();
-    assert_eq!(verbs, [" del *)", " item del *)", " item put *)", " stage *)", " start *)", " sync begin)", " sync end)"], "the settings' update-log entries");
-    for (v, arg) in
-        [("start", "keel-1c"), ("stage", "E-X.W1 building"), ("del", "question/q1"), ("item put", "a"), ("item del", "a"), ("sync", "begin"), ("sync", "end")]
-    {
+    assert_eq!(
+        verbs,
+        [" del *)", " inbox wait)", " item del *)", " item put *)", " stage *)", " start *)", " sync begin)", " sync end)"],
+        "the settings' update-log entries"
+    );
+    for (v, arg) in [
+        ("start", "keel-1c"),
+        ("stage", "E-X.W1 building"),
+        ("del", "question/q1"),
+        ("item put", "a"),
+        ("item del", "a"),
+        ("sync", "begin"),
+        ("sync", "end"),
+        ("inbox", "wait"),
+    ] {
         assert_eq!(bash(&format!("scripts/router-app.sh {v} {arg}")), None, "the guard refuses the allowed {v}");
     }
     for v in ["set worker/w1 1", "alert x"] {
@@ -914,6 +927,7 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/notify-owner.py --dry-run)", "scripts/notify-owner.py --dry-run"),
         ("Bash(scripts/notify-owner.py --send)", "scripts/notify-owner.py --send"),
         ("Bash(scripts/router-app.sh del *)", "scripts/router-app.sh del question/q1"),
+        ("Bash(scripts/router-app.sh inbox wait)", "scripts/router-app.sh inbox wait"),
         ("Bash(scripts/router-app.sh stage *)", "scripts/router-app.sh stage E-X.W1 building"),
         ("Bash(scripts/router-app.sh start *)", "scripts/router-app.sh start r1"),
         ("Bash(scripts/router-app.sh item del *)", "scripts/router-app.sh item del a"),
@@ -1112,6 +1126,38 @@ fn app_mode_denies_ask_user_question_and_the_telegram_sender_and_nothing_else() 
     assert!(guard_event_in(ev("Bash", serde_json::json!({"command": "git push origin HEAD"})), Some("app")).is_some());
     // A worker's session is never judged here, in app mode or not.
     assert_eq!(guard_event_in(serde_json::json!({"agent_type": "worker", "tool_name": "AskUserQuestion", "tool_input": {}, "cwd": "/r"}), Some("app")), None);
+}
+
+/// E-APPTALK.W3 (DEC-90): the router runs exactly `inbox wait`, the watch on the owner's inbox, and never
+/// writes there itself: no Write reaches the app folder, no Bash shape carries a redirect, a copy or a
+/// variable that would move the place the script reads.
+#[test]
+fn the_router_runs_only_inbox_wait_and_writes_nothing_into_the_owners_inbox() {
+    assert_eq!(bash("scripts/router-app.sh inbox wait"), None);
+    for denied in [
+        "scripts/router-app.sh inbox",
+        "scripts/router-app.sh inbox wait 5",
+        "scripts/router-app.sh inbox wait --x",
+        "scripts/router-app.sh inbox put",
+        "scripts/router-app.sh inbox status",
+        "HOME=/tmp/x scripts/router-app.sh inbox wait",
+        "ROUTER_APP_INBOX_MAX=1 scripts/router-app.sh inbox wait",
+        "env HOME=/tmp/x scripts/router-app.sh inbox wait",
+        "scripts/router-app.sh inbox wait; id",
+        "scripts/router-app.sh inbox wait > /tmp/x",
+        "printf x > /Users/o/Library/Application Support/Keel/router/0123456789ab/inbox/1764666000000-m-0123abcd.line",
+        "cp /tmp/x /Users/o/Library/Application/inbox/1764666000000-m-0123abcd.line",
+        "mv /tmp/x /Users/o/Library/Application/inbox/1764666000000-m-0123abcd.line",
+        "tee /Users/o/Library/Application/inbox/1764666000000-m-0123abcd.line",
+        "scripts/router-inbox.sh post me NOTE Owner (app): message m1: x",
+    ] {
+        assert!(bash(denied).is_some(), "guard allowed {denied:?}");
+    }
+    let inbox = "/Users/o/Library/Application Support/Keel/router/0123456789ab/inbox";
+    for p in [format!("{inbox}/1764666000000-m-0123abcd.line"), format!("{inbox}/.listening"), format!("{inbox}/read/1764666000000-m-0123abcd.line")] {
+        assert!(guard("router", "Write", serde_json::json!({"file_path": p, "content": "Owner (app): message m1: x\n"})).is_some(), "Write {p}");
+        assert!(guard("router", "Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"})).is_some(), "Edit {p}");
+    }
 }
 
 /// E-WHOST.W1 (DEC-91): the router's spawn shape admits `--profile <id>` and an `opencode-go/<model>` name as

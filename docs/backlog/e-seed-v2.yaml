@@ -548,6 +548,28 @@ open:
     proposal: "Have the push gate read the epic cr note's walk_waivers as the walk does, with a suite test on a waived seam."
     source: "E-WEXCEPT close; E-APPLIVE.W4 plan, follow-ups-placed."
     taken-by: "unowned: the next epic that owns the gate, with B25"
+  - id: B53
+    title: "Getting a waiver into a sign-off takes hand work on almost every epic"
+    status: "backlog: the owner's ask, 2026-12-01; unowned"
+    problem: >-
+      Nearly every epic now ends with the owner doing waiver steps by hand before he can sign, and he finds it very
+      annoying. Three paths lead there. (1) A walk seam: the walk judges every plain commit on an epic's first-parent
+      line as a standalone commit, and its only relief is a walk_waivers entry on the epic tip's cr note. keel prints
+      that fix as "git notes --ref=cr edit <tip>" and an edit by hand (src/gate.rs); keel notes write cr has no flag
+      for it (src/notes.rs CR_USAGE), and an agent may not edit notes, so the owner types a jq and git notes add -f
+      line himself (E-WHOST, 2026-12-01: keel mr confirm epic refused on a tests-only commit made before the owner's
+      rule commit). (2) A review that does not pass by its cap: keel mr confirm takes two typed runs, a preview that
+      prints a code, then the same command with --confirm-waiver <code> (his own waiver, --waive-review "<reason>")
+      or --accept-waiver <code> (the cap's), src/mr.rs (E-APPLIVE, 2026-12-01). (3) The work splits by design: a
+      worker leaves rule-bearing files staged for the owner's keel mr commit, and a .claude/skills edit reaches him as
+      a patch he applies (the worker's sandbox refuses that folder: E-APPTALK.W2), so a worker's commit that needs
+      those files lands on one side of his commit; each such split is a place a seam or a waiver can come from.
+    proposal: >-
+      Open, by the owner's ask: review how waivers reach a sign-off end to end (where seams and waivers come from, who
+      may record them, how many typed steps the owner takes) and make the common cases need less of his hand work,
+      without weakening what a waiver proves. No solution is chosen here.
+    source: "The owner, 2026-12-01: \"MR with a waiver like that happen on every epic and is very annoying, add a backlog to review and enhance that\". Evidence: E-WHOST's walk seam, E-APPLIVE's cap waiver, E-APPTALK.W2's staged rule files and .claude/skills patch."
+    taken-by: "unowned: the next epic that owns the gate and the sign-off, with B25 and B52"
 closed:
   - id: B48
     title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"

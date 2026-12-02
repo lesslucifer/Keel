@@ -10,6 +10,7 @@
 // The owner's command, never a worker's (DEC-88, R74): cd app && pnpm e2e (or pnpm e2e applive.e2e.spec.ts).
 // test/integration/live-world.serial.ts holds steps 1-3, 4 (not the link), 5-7, 12 and 13 of the same world in keel check.
 
+import { NOT_SENT_NO_ROUTER } from '../src/shared/router.ts';
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,6 @@ import { readRunFile } from '../src/main/router/run-file.ts';
 import { readExit } from '../src/main/router/client.ts';
 
 const PAGE = /^app:\/\/keel\//;
-const NO_ROUTER = 'The router is not running: start it to answer.';
 
 interface Shown {
   title: string;
@@ -310,7 +310,8 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await items();
       const q = item(win(), 'A question after the stop');
       await q.getByRole('button', { name: 'yes', exact: true }).click();
-      await expect(q.getByText(`Not done: ${NO_ROUTER}`)).toBeVisible();
+      // E-APPTALK.W1, A23: the answer's state under the item, with what to do.
+      await expect(q.getByText(NOT_SENT_NO_ROUTER)).toBeVisible();
     });
   } finally {
     if (app !== null) await (app as ElectronApplication).close().catch(() => undefined);

@@ -28,6 +28,7 @@
       "Bash(scripts/notify-owner.py --dry-run)",
       "Bash(scripts/notify-owner.py --send)",
       "Bash(scripts/router-app.sh del *)",
+      "Bash(scripts/router-app.sh inbox wait)",
       "Bash(scripts/router-app.sh item del *)",
       "Bash(scripts/router-app.sh item put *)",
       "Bash(scripts/router-app.sh stage *)",

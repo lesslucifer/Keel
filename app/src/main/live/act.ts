@@ -18,10 +18,12 @@ import path from 'node:path';
 import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
 import { answerWhy, linkTarget, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
 import { RESULT_TITLE, shQuote } from '../../shared/items.ts';
+import { answerContent } from '../router/answer.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { effectiveLevel } from './floor.ts';
 import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
+import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -82,6 +84,8 @@ export interface ActParts {
   review(r: Review): Promise<boolean>;
   /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
   answer: AnswerFn;
+  /** E-APPTALK.W1, A23: put a text on the clipboard (Electron's, in index.ts); absent where none is wired. */
+  copy?: (text: string) => void | Promise<void>;
   /** A link's target opened: a doc at its tip, a branch's diff, a web address after its dialog. */
   open(target: LiveLinkTarget, view: View): Promise<Change>;
   /** The unpackaged run's trace. */
@@ -106,6 +110,17 @@ function gitItem(view: View, branch: string, tip: string | null, want: (i: Item)
   const b = view.git?.branches.find((x) => x.name === branch);
   if (b === undefined || (tip !== null && b.tip !== tip)) return null;
   return view.items.find((i) => i.branch === branch && i.tip !== null && b.tip.startsWith(i.tip) && want(i)) ?? null;
+}
+
+/**
+ * The owner's bug of 2026-12-02 (epic review round 1): a rule commit comes before its unit's review, so the list has no
+ * result item for the branch yet. The work unit branch git lists now, at its tip, stands in for it; the run path
+ * (run.ts commitPlan) then finds its folder by git worktree list and reads the staged files there, as Commit… does.
+ */
+function unitBranchItem(view: View, branch: string): Item | null {
+  const b = view.git?.branches.find((x) => x.name === branch);
+  if (b === undefined || !isUnitBranch(branch)) return null;
+  return { id: `rule-commit ${branch}`, kind: 'motion', group: 'yours', wu: wuOfBranch(branch), epic: null, title: 'Rule files to commit', branch, tip: b.tip.slice(0, 7), since: null, why: 'Its staged rule files wait for your commit.', open: 'none', markable: false, worker: null, line: null, text: [] };
 }
 
 const toSign = (i: Item) => i.title === RESULT_TITLE.sign || i.title === RESULT_TITLE.epicSign;
@@ -154,7 +169,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       return parts.run('merge', i, view, {});
     }
     case 'rule-commit': {
-      const i = gitItem(view, a.branch, null, (x) => x.kind === 'result');
+      const i = gitItem(view, a.branch, null, (x) => x.kind === 'result') ?? unitBranchItem(view, a.branch);
       if (i === null) return notDone('nothing to commit on that branch: the list shows it as it is now');
       const why = typedWhy(input.text, 'commit message');
       if (why !== null) return notDone(why);
@@ -181,6 +196,25 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       return parts.terminal(main, `claude attach ${shQuote(session)}`);
     }
   }
+}
+
+/**
+ * E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app (live.copy). The item
+ * and its answer action are read from the store now and the answer checked as a press checks it (answerWhy); the
+ * line is built here, "Owner (app): <item> <action>: <answer>", the one the host would write; the window never
+ * names the text.
+ */
+export async function copyAnswer(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined }): Promise<Change> {
+  const item = liveItem(parts.view().live, args.item);
+  if (item === null) return notDone(NOT_LISTED);
+  const a = item.actions.find((x) => x.id === args.action);
+  if (a === undefined || a.level !== 'predefined' || a.kind !== 'answer') return notDone(`no answer action ${args.action} on ${item.id} now`);
+  const why = answerWhy(a, args);
+  if (why !== null) return notDone(why);
+  if (parts.copy === undefined) return notDone('the clipboard is not available');
+  const answer = args.choice !== undefined ? args.choice : (args.text as string);
+  await parts.copy(answerContent(item.id, a.id, answer));
+  return { done: true };
 }
 
 /** A press on `action` of `item` (live.act): checked against the store and git now, then run by its level. */

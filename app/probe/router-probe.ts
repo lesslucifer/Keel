@@ -8,7 +8,8 @@
 //   setup --from <main checkout>         clone it into the checkout, origin pointed at a path that does not
 //                                        exist (no push can reach a real repository), no .router/app/items/
 //   say <text> [--wait-item <id>] [--expect-deny] [--timeout <s>]
-//                                        a free text through the answer path's checks (the probe's own op);
+//                                        a free text as the owner's message m0 (E-APPTALK.W2: the host's
+//                                        message op, the one path the app's box uses: "Owner (app): message m0: <text>");
 //                                        --wait-item polls the store until the item lands, --expect-deny polls
 //                                        out.jsonl for a new "router guard:" denial; PASS or FAIL at the timeout
 //   tools --none <word>                  PASS when claude's init line lists no tool whose name holds <word>
@@ -109,6 +110,8 @@ function outText(folder: string): string {
 }
 
 const DENIAL = 'router guard:';
+/** The probe's say is the owner's message with this id (E-APPTALK.W2): the app's own count starts at m1. */
+const PROBE_MESSAGE_ID = 'm0';
 const countDenials = (text: string): number => text.split('\n').filter((l) => l.includes(DENIAL)).length;
 
 async function poll(seconds: number, ok: () => boolean): Promise<boolean> {
@@ -146,7 +149,7 @@ async function main(): Promise<number> {
       if (o.claude === undefined) return record(false, { why: 'start takes --claude <path>' });
       const r = await startRouter({
         folder, checkout, claudePath: o.claude, env: process.env, hostCommand: [process.execPath, HOST],
-        listen: o.tcp ? 'tcp' : 'unix', probe: true, startOf, ...(o.name !== undefined ? { name: o.name } : {}),
+        listen: o.tcp ? 'tcp' : 'unix', startOf, ...(o.name !== undefined ? { name: o.name } : {}),
       });
       if (!r.ok) return record(false, { why: r.why });
       return record(true, { hostPid: r.run.pid, claudePid: r.run.claudePid, claude: psArgs(r.run.claudePid), host: psArgs(r.run.pid), endpoint: r.run.endpoint });
@@ -182,7 +185,7 @@ async function main(): Promise<number> {
       if (run === null) return record(false, { why: 'the router is not running' });
       const denialsBefore = countDenials(outText(folder));
       try {
-        const reply = await request(run.endpoint, { op: 'say', text });
+        const reply = await request(run.endpoint, { op: 'message', id: PROBE_MESSAGE_ID, text });
         if (reply.op !== 'status') return record(false, { why: reply.why });
       } catch (e) {
         return record(false, { why: (e as Error).message });

@@ -144,34 +144,72 @@ export function pidAlive(pid: number): boolean {
 /** How long a lock that names no pid is taken as a start in flight before it is stale. */
 export const EMPTY_LOCK_MS = 10_000;
 
+/** Test seams for takeLock: the taker's pid, and hooks at the two steps a second taker can slip between (A16). */
+export interface LockSeams {
+  pid?: number;
+  /** After the holder was read dead, before it is moved aside. */
+  beforeMove?: () => void;
+  /** After a lock was moved aside, before it is checked. */
+  afterMove?: () => void;
+}
+
+/** One read of the lock: its holder's pid (null: none named), its inode and age; null when it is gone. */
+function readLock(file: string): { holder: number | null; ino: number; mtime: number } | null {
+  try {
+    const st = statSync(file);
+    const text = readFileSync(file, 'utf8').trim();
+    return { holder: /^[1-9][0-9]*$/.test(text) ? Number(text) : null, ino: st.ino, mtime: st.mtimeMs };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Take the start lock: `file` appears whole, holding this pid (written to a temp file, then linked to its
- * name, which fails when the name exists: W2 review round 1, run-file.ts:105). A lock whose pid is dead is
- * removed and taken; a live one refuses (false). A lock that names no pid (one an older app left between
- * its create and its write) is a start in flight, refused, until it is EMPTY_LOCK_MS old.
+ * name, which fails when the name exists: W2 review round 1, run-file.ts:105). A live holder refuses (false).
+ * A lock that names no pid (one an older app left between its create and its write) is a start in flight,
+ * refused, until it is EMPTY_LOCK_MS old. A dead holder's lock is moved aside by a rename and checked to be the
+ * one read dead (its inode); only then is this taker's lock linked, so of two takers over one dead holder
+ * exactly one holds it (A16). A move that took another's live lock (linked after the dead one went) links it
+ * back and refuses. Residual: a third start in the instant between such a move and its link back can lose
+ * that lock; one Keel at a time (instance.ts) leaves only the probe helper beside the app.
  */
-export function takeLock(file: string, isAlive: (pid: number) => boolean = pidAlive, now: () => number = Date.now): boolean {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, String(process.pid), { mode: 0o600 });
+export function takeLock(file: string, isAlive: (pid: number) => boolean = pidAlive, now: () => number = Date.now, seams: LockSeams = {}): boolean {
+  const me = seams.pid ?? process.pid;
+  const tmp = `${file}.${me}.tmp`;
+  const aside = `${file}.${me}.aside`;
+  writeFileSync(tmp, String(me), { mode: 0o600 });
   try {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
         linkSync(tmp, file);
         return true;
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
       }
-      let text: string;
-      let mtime: number;
+      const read = readLock(file);
+      if (read === null) continue; // gone between the link and the read: try again
+      if (read.holder !== null ? isAlive(read.holder) : now() - read.mtime < EMPTY_LOCK_MS) return false;
+      seams.beforeMove?.();
       try {
-        text = readFileSync(file, 'utf8').trim();
-        mtime = statSync(file).mtimeMs;
-      } catch {
-        continue; // gone between the two calls: try again
+        renameSync(file, aside);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue; // another taker moved it first
+        throw e;
       }
-      const holder = /^[1-9][0-9]*$/.test(text) ? Number(text) : null;
-      if (holder !== null ? isAlive(holder) : now() - mtime < EMPTY_LOCK_MS) return false;
-      rmSync(file, { force: true });
+      seams.afterMove?.();
+      const moved = readLock(aside);
+      if (moved !== null && moved.ino !== read.ino) {
+        // Not the dead lock: another taker's, linked after the dead one went. Put it back and refuse.
+        try {
+          linkSync(aside, file);
+        } catch {
+          // a third start took the name meanwhile: the residual above
+        }
+        rmSync(aside, { force: true });
+        return false;
+      }
+      rmSync(aside, { force: true });
     }
     return false;
   } finally {

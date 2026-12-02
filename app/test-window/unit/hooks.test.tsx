@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import type { Answer, Change, View } from '../../src/shared/contract.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
-import { alertText, answerText, changeText, sinceText, useAction, useAppState, useWaiting } from '../../src/window/hooks.ts';
+import { alertText, answerText, changeText, deliveryKey, deliveryOf, sinceText, useAction, useAppState, useMessages, useWaiting } from '../../src/window/hooks.ts';
 import { deferred, makeStub, ok, sampleState, type Stub } from '../support/stub-bridge.ts';
 
 const within = (stub: Stub) => ({ wrapper: ({ children }: { children: ReactNode }) => <BridgeProvider bridge={stub.bridge}>{children}</BridgeProvider> });
@@ -162,4 +162,113 @@ test('useWaiting: one waiting.get on mount, one more per waiting.changed; a fail
   await waitFor(() => expect(result.current.error).toBe('The request failed: gone.'));
   expect(result.current.view).toEqual(view);
   expect(stub.names()).toEqual(['waiting.get', 'waiting.get']);
+});
+
+test('E-APPTALK.W1, A23: deliveryOf turns an answer\'s outcome into its mark: sent with its time, not sent with why and any line, a refusal or failure in words', () => {
+  const args = { item: 'plan', action: 'answer', choice: 'Approve' };
+  const at = '2026-12-01T14:02:00Z';
+  expect(deliveryOf(ok({ done: true }), args, 'Approve', at)).toEqual({ state: 'sent', at, answer: 'Approve', args });
+  // E-APPTALK.W3: written into the inbox of a router outside the app, the mark keeps the file the window asks about.
+  expect(deliveryOf(ok({ done: true, inbox: '1764666000000-a-0123abcd.line' }), args, 'Approve', at)).toEqual({ state: 'sent', at, answer: 'Approve', args, inbox: '1764666000000-a-0123abcd.line' });
+  expect(deliveryOf(ok({ done: false, why: 'no' }), args, 'Approve', at)).toEqual({ state: 'not-sent', answer: 'Approve', args, why: 'no', line: null });
+  expect(deliveryOf(ok({ done: false, why: 'outside', line: 'Owner (app): plan answer: Approve' }), args, 'Approve', at)).toMatchObject({ state: 'not-sent', line: 'Owner (app): plan answer: Approve' });
+  expect(deliveryOf(ok({ done: false, why: 'outside', line: '' }), args, 'Approve', at)).toMatchObject({ line: null });
+  expect(deliveryOf({ ok: false, refused: 'bad-slot:choice' }, args, 'Approve', at)).toMatchObject({ state: 'not-sent', why: 'Keel refused the request (bad-slot:choice)' });
+  expect(deliveryOf({ ok: false, failed: 'closed' }, args, 'Approve', at)).toMatchObject({ state: 'not-sent', why: 'The request failed: closed' });
+  expect(deliveryKey('p0a1b2c3d', 'plan')).toBe('p0a1b2c3d plan');
+});
+
+test('E-APPTALK.W1, A23: useAction with an answer keeps a mark per project and item, sending then its outcome, and leaves the note empty', async () => {
+  const gate = deferred<Answer>();
+  const stub = makeStub({ 'live.act': () => gate.promise });
+  const wrapper = ({ children }: { children: ReactNode }) => <BridgeProvider bridge={stub.bridge}>{children}</BridgeProvider>;
+  const { result } = renderHook(() => useAction(), { wrapper });
+  const args = { item: 'plan', action: 'answer', choice: 'Approve' };
+  let done: Promise<Answer | null> = Promise.resolve(null);
+  act(() => {
+    done = result.current.run({ name: 'live.act', args }, { answer: { project: 'p0a1b2c3d', args, words: 'Approve' } });
+  });
+  await waitFor(() => expect(result.current.marks.get('p0a1b2c3d plan')?.state).toBe('sending'));
+  expect(result.current.note).toBe('');
+  expect(await act(async () => (await result.current.run({ name: 'live.act', args })))).toBeNull();
+  gate.resolve(ok({ done: true }));
+  expect(await act(async () => done)).toEqual(ok({ done: true }));
+  expect(result.current.marks.get('p0a1b2c3d plan')?.state).toBe('sent');
+  expect(result.current.marks.get('p11111111 plan')).toBeUndefined();
+  expect(result.current.note).toBe('');
+});
+
+// ---- E-APPTALK.W2: useMessages ----
+
+const kept = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T07:00:00Z', text: `t${n}`, sent: '2026-12-01T07:00:01Z', why: null, line: null, answered: null, ...more });
+
+test('useMessages asks router.messages once per project, again on state.changed and when the replies change; none for no project', async () => {
+  const stub = makeStub({ 'router.messages': () => ok([kept(1)]) });
+  const { result, rerender } = renderHook(({ project, replies }: { project: string | null; replies: string }) => useMessages(project, replies), { ...within(stub), initialProps: { project: null as string | null, replies: '' } });
+  expect(stub.names()).not.toContain('router.messages');
+  rerender({ project: 'p0a1b2c3d', replies: '' });
+  await waitFor(() => expect(result.current.list).toEqual([kept(1)]));
+  expect(stub.asks.filter((a) => a.name === 'router.messages')).toEqual([{ name: 'router.messages', args: { project: 'p0a1b2c3d' } }]);
+  stub.answer('router.messages', () => ok([kept(1, { answered: '2026-12-01T07:05:00Z' })]));
+  rerender({ project: 'p0a1b2c3d', replies: 'reply-m1' });
+  await waitFor(() => expect(result.current.list[0]?.answered).toBe('2026-12-01T07:05:00Z'));
+  act(() => void stub.push('state.changed'));
+  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(3));
+});
+
+test('epic review round 1, I2: while a message waits in an outside router\'s inbox, each tick asks router.inbox for its file only, and router.messages again only once the mark is final', async () => {
+  const file = '1764666000000-m-0123abcd.line';
+  let marks = 0;
+  let final = false;
+  const stub = makeStub({
+    'router.messages': () => ok([kept(1, { inbox: file, read: null, refused: null })]),
+    'router.inbox': () => {
+      marks += 1;
+      return ok(final ? { file, state: 'read', at: '2026-12-01T07:00:30Z', why: null } : { file, state: 'waiting', at: null, why: null });
+    },
+  });
+  const { result } = renderHook(() => useMessages('p0a1b2c3d', '', 10), within(stub));
+  await waitFor(() => expect(result.current.list).toHaveLength(1));
+  await waitFor(() => expect(marks).toBeGreaterThanOrEqual(3));
+  // Three waiting ticks: no full read beside the first.
+  expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(1);
+  expect(stub.asks.filter((a) => a.name === 'router.inbox')[0]).toEqual({ name: 'router.inbox', args: { project: 'p0a1b2c3d', file } });
+  stub.answer('router.messages', () => ok([kept(1, { inbox: file, read: '2026-12-01T07:00:30Z', refused: null })]));
+  final = true;
+  await waitFor(() => expect(result.current.list[0]?.read).toBe('2026-12-01T07:00:30Z'));
+  expect(stub.asks.filter((a) => a.name === 'router.messages')).toHaveLength(2);
+  // Read is final: the asking stops.
+  const asked = marks;
+  await new Promise((r) => setTimeout(r, 60));
+  expect(marks).toBe(asked);
+});
+
+test('useMessages.send: Sending while it goes, then the kept message added; a refusal that kept nothing is an error and adds none; one send at a time', async () => {
+  const gate = deferred<Answer>();
+  const stub = makeStub({ 'router.messages': () => ok([]), 'live.message': () => gate.promise });
+  const { result } = renderHook(() => useMessages('p0a1b2c3d', ''), within(stub));
+  await waitFor(() => expect(stub.names()).toContain('router.messages'));
+  let first: Promise<boolean> = Promise.resolve(false);
+  act(() => {
+    first = result.current.send('hello');
+  });
+  await waitFor(() => expect(result.current.sending).toBe('hello'));
+  let second = true;
+  await act(async () => {
+    second = await result.current.send('again');
+  });
+  expect(second).toBe(false);
+  gate.resolve(ok({ ok: true, message: kept(1, { text: 'hello' }) }));
+  await act(async () => {
+    expect(await first).toBe(true);
+  });
+  expect(result.current.sending).toBeNull();
+  expect(result.current.list).toEqual([kept(1, { text: 'hello' })]);
+  stub.answer('live.message', () => ok({ ok: false, why: 'the message must be 1-1000 visible characters, no control or format character' }));
+  await act(async () => {
+    expect(await result.current.send('x')).toBe(false);
+  });
+  expect(result.current.error).toBe('Not sent: the message must be 1-1000 visible characters, no control or format character.');
+  expect(result.current.list).toHaveLength(1);
+  expect(stub.asks.filter((a) => a.name === 'live.message')).toHaveLength(2);
 });

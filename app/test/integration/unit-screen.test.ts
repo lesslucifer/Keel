@@ -208,6 +208,7 @@ test('through the bridge: an unknown item id is refused by the handlers and noth
     link: stub,
     liveAct: stub,
     liveLink: stub,
+    liveCopy: stub,
   };
   const handle = dispatcher(() => ({ contentsId: 1, pages: ['app://page'] }), makeHandlers(parts));
   const own = { sender: { id: 1 }, senderFrame: { url: 'app://page', parent: null } };

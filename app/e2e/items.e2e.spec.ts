@@ -9,6 +9,7 @@
 // The owner's command, never a worker's (his ruling of 2026-11-30, R74): cd app && pnpm e2e -- items.e2e.spec.ts.
 // test/integration/e2e-world.test.ts reads the same world through the main part in keel check.
 
+import { NOT_SENT_NO_ROUTER } from '../src/shared/router.ts';
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,7 @@ import { launchApp } from './launch.ts';
 import { lineAlone, screenOnFail } from './term-screen.ts';
 import { sinkLines } from './world.ts';
 import { PROMPT, UNIT } from './sign-world.ts';
-import { makeItemsWorld, BROKEN, BROKEN_WHY, NORMAL_PROOF, NO_ROUTER, REVIEW_PROOF, TITLES, type ItemsWorld } from './items-world.ts';
+import { makeItemsWorld, BROKEN, BROKEN_WHY, NORMAL_PROOF, REVIEW_PROOF, TITLES, type ItemsWorld } from './items-world.ts';
 
 const PAGE = /^app:\/\/keel\//;
 
@@ -129,7 +130,8 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
     await step('4. An answer while no router runs is refused in W2\'s words; the item still waits', async () => {
       const plan = item(win(), TITLES.plan);
       await plan.getByRole('button', { name: 'Approve', exact: true }).click();
-      await expect(plan.getByText(`Not done: ${NO_ROUTER}`)).toBeVisible();
+      // E-APPTALK.W1, A23: the answer's state under the item, with what to do.
+      await expect(plan.getByText(NOT_SENT_NO_ROUTER)).toBeVisible();
       await expect(plan.getByText('Waits on you', { exact: true })).toBeVisible();
     });
 
