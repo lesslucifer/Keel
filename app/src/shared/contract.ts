@@ -76,7 +76,17 @@ const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0
 /** The most characters a link slot takes. */
 export const LINK_SLOT_CAP = 2048;
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox';
+/** E-APPHIST.W2, History's filters: a time range (today on the app's clock, the last 7 or 30 days, all), a kind, and how many rows a list holds. */
+export const HISTORY_RANGES = Object.freeze(['today', '7d', '30d', 'all'] as const);
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+export const HISTORY_KINDS = Object.freeze(['all', 'items', 'answers', 'presses', 'messages'] as const);
+export type HistoryKind = (typeof HISTORY_KINDS)[number];
+export const HISTORY_LIMITS = Object.freeze(['100', '500', '2000'] as const);
+const HISTORY_RANGE_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_RANGES });
+const HISTORY_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_KINDS });
+const HISTORY_LIMIT_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_LIMITS });
+
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -154,6 +164,13 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // E-APPTALK.W3 (DEC-90): where an answer the app wrote into the inbox of a router started outside it stands
   // (waiting, read, refused with the wait's why, or gone), by the file's name; the main part reads only that file.
   'router.inbox': frozenTable<Slot>({ project: PROJECT_SLOT, file: INBOX_FILE_SLOT }),
+  // E-APPHIST.W2, History: reads only. The list (the store's items, removed ones too, and the record's answers,
+  // presses and messages, newest first) by a time range, a kind, an optional text and how many rows; one item's
+  // timeline and related items by its code; and one of its open-only links, opened as on Items (a doc at its tip, a
+  // diff, a web address after its dialog). Nothing on History runs an action.
+  'history.list': frozenTable<Slot>({ project: PROJECT_SLOT, range: HISTORY_RANGE_SLOT, kind: HISTORY_KIND_SLOT, text: OPTIONAL_ANSWER, limit: HISTORY_LIMIT_SLOT }),
+  'history.item': frozenTable<Slot>({ project: PROJECT_SLOT, item: LIVE_SLOT }),
+  'history.link': frozenTable<Slot>({ project: PROJECT_SLOT, item: LIVE_SLOT, index: LINK_INDEX }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -504,6 +521,83 @@ export interface Replies {
   'live.message': MessageAnswer;
   'live.copy-message': Change;
   'router.inbox': InboxMark;
+  'history.list': HistoryList;
+  'history.item': HistoryItem;
+  'history.link': Change;
+}
+
+// ---- History (E-APPHIST.W2) ----
+
+/** One row of History's list: a store item (on Items or left), or one of the record's answers, presses, messages, or a router start. */
+export interface HistoryRow {
+  /** Unique in the list: its source and its number there. */
+  key: string;
+  kind: 'item' | 'answer' | 'press' | 'message' | 'run';
+  /** When: an item's last change, else the event's own time. */
+  at: string;
+  /** The store item it names, or null (a message, a router start, a screen's press on a git item). */
+  code: string | null;
+  /** An item's name and status as the store holds them (plain text); null for an event. */
+  name: string | null;
+  status: string | null;
+  /** An item taken off Items. */
+  left: boolean;
+  /** What happened, in one line. */
+  text: string;
+}
+
+/** history.list's value: the rows, newest first; more when the store or the record held more than the limit; or why nothing was read. */
+export interface HistoryList {
+  rows: HistoryRow[];
+  more: boolean;
+  problem: string | null;
+}
+
+/** One line of an item's timeline. */
+export type TimelineKind = 'came' | 'back' | 'left' | 'changed' | 'note' | 'alert' | 'worker' | 'answer' | 'press';
+export interface TimelineEntry {
+  at: string;
+  kind: TimelineKind;
+  /** Who: router, watchdog, worker:<name>, you; null when the store does not say. */
+  by: string | null;
+  text: string;
+  /** More lines under it (a change's fields, an alert's lines). */
+  lines: string[];
+}
+
+/** An item related to the one shown: its parent path (top first), its children, the parts it depends on and those that depend on it. */
+export interface RelatedItem {
+  code: string;
+  name: string;
+  status: string;
+  left: boolean;
+  how: 'parent' | 'child' | 'depends on' | 'needed by';
+}
+
+/** history.item's value: the item as the store holds it now, its timeline (oldest first) and related items; found false with why when there is none. */
+export interface HistoryItem {
+  found: boolean;
+  why: string | null;
+  code: string;
+  type: string;
+  name: string;
+  status: string;
+  description: string[];
+  badges: Array<{ text: string; tone: string }>;
+  /** Its links when the item reads (each opens by its place through history.link); none when it does not. */
+  links: LiveLink[];
+  /** Its actions' labels, as text: nothing on History runs one. */
+  actions: string[];
+  /** Null when the app's item check reads it; else why not (it is then shown as plain text, never hidden). */
+  unreadable: string | null;
+  created: string | null;
+  left: string | null;
+  timeline: TimelineEntry[];
+  related: RelatedItem[];
+  /** For a reply-m<n> item: the message it answers, when the record keeps it. */
+  message: OwnerMessage | null;
+  /** The timeline was cut at its cap. */
+  cut: boolean;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----

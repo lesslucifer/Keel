@@ -12,14 +12,15 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, session, shell, type OpenDialogOptions, type WebContents } from 'electron';
 import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
 import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages, terminalWindowOptions } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
-import { keelOf, makeHandlers, prepare, readerParts } from './handlers.ts';
+import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
+import { routerFolder } from './router/args.ts';
 import { ALERT_BODY, ALERT_TITLE, testAlert } from './alert.ts';
 import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
@@ -34,6 +35,7 @@ import { readUnit, writeBranchChanges, writeChanges, type UnitParts } from './un
 import { SentMarks } from './items/sent.ts';
 import { closeRecords } from './history/record.ts';
 import { PressRecorder, recordRun, recordTerminal, type PressFrom } from './history/presses.ts';
+import { historyItem, historyLink, historyList } from './history/read.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
 import { loadSettings } from './settings.ts';
@@ -533,7 +535,28 @@ async function start(): Promise<void> {
     },
     log,
   };
+  // E-APPHIST.W2, History: the store read-only and the project's record, by the listed project's real path.
+  const where = async (checkout: string) => {
+    const real = await realpath(checkout);
+    return { real, folder: routerFolder(appDir, real) };
+  };
+  const history: HistoryParts = {
+    list: async (checkout, f) => {
+      const w = await where(checkout);
+      return historyList(w.real, w.folder, f);
+    },
+    item: async (checkout, code) => {
+      const w = await where(checkout);
+      return historyItem(w.real, w.folder, code);
+    },
+    link: async (checkout, code, index, inOpens) => {
+      const t = await historyLink((await where(checkout)).real, code, index);
+      if ('why' in t) return { done: false, why: t.why };
+      return queuedOpen(actParts.open, inOpens)(t, reader.view());
+    },
+  };
   const handlers = makeHandlers({
+    history,
     router,
     rearm: () => void watcher?.rearm(),
     appDir,

@@ -45,7 +45,7 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 
 /** What each change says when it was done. */
 const STARTED = 'Started: its words show under the item as they come.';
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox' | 'history.list' | 'history.item'>, string> = {
   'run.sign': STARTED,
   'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
   'run.waive-confirm': STARTED,
@@ -72,6 +72,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'live.copy': "Copied: paste it in your router's terminal and press Return there.",
   'live.copy-message': "Copied: paste it in your router's terminal and press Return there.",
   'live.link': 'Opened.',
+  'history.link': 'Opened.',
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */
@@ -85,6 +86,8 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'router.messages':
     case 'live.message':
     case 'router.inbox':
+    case 'history.list':
+    case 'history.item':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
