@@ -939,7 +939,8 @@ fn report_and_task_text_reach_the_store_cleaned() {
         }
         // E-APPHIST.W1: the app's record is the store now, not log.jsonl; its raw text holds no control character
         let db = store_db(&l);
-        let stored = common::sqlite_rows(&db, "SELECT 'values' AS k, \"values\" AS v FROM router_state WHERE one = 1 UNION ALL SELECT 'text', text FROM item_history");
+        let stored =
+            common::sqlite_rows(&db, "SELECT 'values' AS k, \"values\" AS v FROM router_state WHERE one = 1 UNION ALL SELECT 'text', text FROM item_history");
         for row in &stored {
             let raw = row["v"].as_str().unwrap_or_default();
             assert!(!raw.chars().any(|c| c.is_control() && c != '\n'), "round {i}: {raw:?}");
