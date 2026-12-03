@@ -243,7 +243,7 @@ flowchart LR
     <tr><td>K10</td><td>The router's alert line, written by the same notify step that feeds Telegram</td><td>A3</td></tr>
     <tr><td>K11</td><td>Your note to a worker, posted to the router's inbox as a NOTE naming the item; the router passes it on</td><td>A5</td></tr>
     <tr><td>K12</td><td>The app's own link scheme; the router puts the link in its alert line and its Telegram message; one test message</td><td>A3</td></tr>
-    <tr><td>K13</td><td>Attach: a new terminal window on <code>claude attach &lt;id&gt;</code>, the id from the router's state</td><td>A5</td></tr>
+    <tr><td>K13</td><td>Attach: a new terminal window on <code>claude attach &lt;id&gt;</code>, the id the first 8 hex of the session in the router's state</td><td>A5</td></tr>
     <tr><td>K14</td><td><code>scripts/router-app.sh</code>: the update log and the state, start wipes both</td><td>A3</td></tr>
     <tr><td>K15</td><td>The watchdog writes each changed worker and the router's heartbeat line, at most one per worker per tick; since E-APPWORK.W1 a worker's line also holds its context size and task, and its last report to the router is its own key, deleted with the line (<a href="app-contract.html#worker-values">the values</a>)</td><td>A3</td></tr>
   </tbody>
@@ -268,7 +268,7 @@ flowchart LR
 <ul data-c="workers-rules">
   <li><b>How fresh.</b> The facts are the watchdog's, every 5 minutes. When the router has written nothing for 15 minutes, the rows stay and the screen says they are as of its last line.</li>
   <li><b>On items.</b> A router item or a git item tied to a worker shows one line per worker, its state and Attach: three at most, then how many more are on Workers. The tie is what the item already names: its attach button, a branch, a folder, a work unit. Not while the router is unheard.</li>
-  <li><b>Attach.</b> It opens Keel's terminal in the main checkout with <code>claude attach</code> and the worker's session typed; the app never presses Return. What you type there goes to the worker. A worker gone, or with no session the app can check, is refused with why. Allowed on a busy worker and while the router is silent (your answers of 2 December).</li>
+  <li><b>Attach.</b> It opens Keel's terminal in the main checkout with <code>claude attach</code> and the first 8 hex of the worker's session typed, the id <code>claude attach</code> takes; the app never presses Return. What you type there goes to the worker. A worker gone, or with no session the app can check, is refused with why. Allowed on a busy worker and while the router is silent (your answers of 2 December).</li>
   <li><b>Never.</b> The app sends a worker nothing, never stops or starts one, and draws every worker's words as plain text: never a link, a button or a typed line.</li>
 </ul>
 <p data-c="workers-built">The contract is <a href="app-contract.html#workers">the router and the app</a>, UC-APP-11; the choice is <a href="decisions/app.html#dec-95">DEC-95</a>. The epic test is <code>app/e2e/appwork.e2e.spec.ts</code>, yours to run; your live check on your own router is backlog A31, and what is left for later is A32 (fresher facts), A33 (a worker field on items) and A34 (E-APPHIST's work field).</p>
