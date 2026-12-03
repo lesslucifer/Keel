@@ -41,7 +41,15 @@ evidence: >-
   the owner's .claude/settings.json line. Suites run from the worktree: cargo fmt --all -- --check (OK), cargo clippy
   --all-targets -- -D warnings (clean), tests/suite/router_items.rs 31 passed, router_app_inbox.rs 26 passed,
   router/rule_text.rs 12 passed, router/guard.rs 31 passed and 1 failed (settings_allow_exactly_the_guards_write_targets,
-  waiting on the owner's settings line). keel check over the whole tree was not run by this worker.
+  waiting on the owner's settings line). keel check over the whole tree: rust RED, 709 passed and 9 failed in 697 s
+  (budget 25 s), and app red with it; alone, router_items::every_broken_field_is_refused_and_writes_nothing passed
+  (7.5 s, its parallel run hit "stat: /dev/fd/3: Bad file descriptor") and
+  revmodel_e2e::epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_the_router_reloads passed;
+  the failures left alone are init::every_keel_router_file_equals_its_self_hosted_copy (the two copies hold different
+  files: the sandbox will not let this worker delete the leftover .claude/skills/keel-router/.w2-probe),
+  settings_allow_exactly_the_guards_write_targets (the owner's settings line), notify_owner's Telegram refusal (no
+  network here), and router::worktree's hung-pnpm test and router::e2e's worktree add (both time out or miss their
+  stub files in this sandbox; scripts/router-worker.sh is untouched by this WU).
 distillation: >-
   docs/use-cases/router.yaml UC-ROUTE-11 and -12 and docs/use-cases/app.yaml UC-APP-6 and -8, one amended paragraph
   each (in 31720274); docs/decisions/app.html DEC-96 (in 31720274); docs/app-contract.html (kinds table, levels
@@ -84,6 +92,8 @@ details:
     - .claude/settings.json (the owner's own edit: the Edit(/.router/data/*) allow line)
   page-id: "htmldoc id e33d1b57d6c7bba8170e98a5, minted 2026-12-03."
   leftovers: >-
-    An untracked probe file .claude/skills/keel-router/.w2-probe stays in the worktree: rm was refused by the
-    sandbox ("Operation not permitted"), so it is reported, not removed; it is under a rule-bearing folder and must
-    not be staged.
+    An untracked probe file .claude/skills/keel-router/.w2-probe (2 bytes, 2026-12-03 22:19) stays in the worktree: rm
+    was refused by the sandbox ("rm: .claude/skills/keel-router/.w2-probe: Operation not permitted"), so it is
+    reported, not removed; it is under a rule-bearing folder, must not be staged, and makes
+    init::every_keel_router_file_equals_its_self_hosted_copy red until the owner runs
+    rm .claude/skills/keel-router/.w2-probe in this worktree.
