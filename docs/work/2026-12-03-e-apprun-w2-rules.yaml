@@ -23,7 +23,7 @@ details:
     A data file beside a page needs a known artifact role (keel verify-doc). wu-plan is W2's planning stage and
     adds no second wu-result to the W2 diff (keel mr confirm wu wants exactly one result report). This pair is the
     plan's step 1, not a second plan: W2's plan is 2026-12-02-e-apprun-w2-plan.html.
-  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4) and 2026-12-03T04-11-04-512Z (v4, before v5)."
+  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4) and 2026-12-03T04-11-04-512Z (v4, before v5) and 2026-12-03T04-16-48-470Z (v5, before v6)."
   answer-form: "On the page: a comment on the row (select its text) saying confirm, change (with what) or drop. Copied into rows[].answer by the router or the building worker in step 2."
   presses-today: >-
     A needs-review line today: Run, the dialog's confirm (DEC-86), then "How did it go?" Done or Failed: 3 presses,
@@ -46,7 +46,7 @@ details:
     - {n: 9, rule: "The command itself is inline, never a script the router wrote; a file may hold only data the command reads (as input or an argument), for data too long for the button. The floor refuses sh, bash, source or a path to a file under .router/ as the command.", from-v1: [8, 14], recommend: confirm, answer: "changed (comment 6b10ea2e, 2026-12-03 04:03Z): \"We run file only when the command is too long and cannot be passed to a button data. Even if it's a case, usually it's because of the data only. So data can be read by the command via file but the command itself must be inline\""}
     - {n: 10, rule: "One run at a time per project (DEC-86); a second waits in the queue and shows as waiting.", from-v1: [], recommend: confirm, answer: "dropped as a command rule: \"This is handled by the app, has nothing to do with the command generation rules\" (comment 6b10e8d4); W3 keeps one run at a time per project in the app"}
     - {n: 11, rule: "Ends with a report every time, every kind (sign-off, rule commit, merge, push too): done, failed, timed-out, stopped (the app quit), not-started, lost (the app crashed; posted at its next start); with the exit code, seconds, the file and its last 10 lines as '| ' data, never the owner's word.", from-v1: [10, 11, 13], recommend: confirm, answer: "confirmed, in form changed: a comment in the sample (his general comment: \"I've got the idea ... a sample command with all those points and comments in the code\")"}
-    - {n: 12, rule: "Leaves to the owner what is his: decisions, reading, sign-off, waivers, the rule commit's message, any merge or push left to him.", from-v1: [1], recommend: confirm, answer: "confirmed, in form changed: a comment in the sample (his general comment: \"I've got the idea ... a sample command with all those points and comments in the code\")"}
+    - {n: 12, rule: "The router may write the whole command, a commit's message included; the owner's press is the decision. Unchanged (DEC-86, not in his comment): a key-backed sign-off is his touch, and a waiver's reason and code are his typing.", from-v1: [1], recommend: confirm, answer: "changed (comment 6b10ecce, 2026-12-03 04:15Z, on '12: it only stages; the commit and its message stay yours'): \"this may cause misleading, even for commit command, the message are usually included and I just need to press commit\""}
   v3: >-
     After the owner's comments on v2 (6b10e879, 6b10e8b9, 6b10e8d4, 6b10e903; 2026-12-03 03:56-03:59Z), the page shows
     the kept rules as sample commands with a short comment per rule (his ask: "the rules now is a sample commands with
@@ -61,6 +61,15 @@ details:
     an like keel notes or run app-e2e existing command". Added a third good command: a router-written chain (git apply
     --check, git apply, git add, keel check) reading a patch as data, shaped on the e-revmodel-w1-fix1 line of the item
     store, with a comment per rule. No rule's answer changed.
+  v6: >-
+    The owner's comments on v5 (2026-12-03 04:15-04:16Z): 6b10ecce changed rule 12 (the router writes the commit
+    message too; his press decides), and the samples lose their rule-12 comments; 6b10ed10 added an app rule
+    (details.app-rules), shown on the page under "What the app tells the router".
+  app-rules:
+    - rule: "The app tells the router a run's state: when it starts and when it ends. The start is sent only after 5 seconds of running; a run that ends within 5 seconds sends its end only."
+      source: "comment 6b10ed10, 2026-12-03 04:16Z: \"I think this should be to the app to build with the button: The app notify the router about running state of the command, when it start running and end running. However add a delay for the start running (5s) for quick running command, if it ends immediately within that time, we send the end only\""
+      answer: "the owner's own rule (his comment); no confirm needed"
+      builds: "W3 (the app) sends it; W2 (the router side) reads a start line beside the end line: router-app.sh inbox wait admits it as the app's fact, never the owner's word, and keel-router says what the router does on it (nothing but wait)."
   build-notes:
     - "Rule 9's data file needs a place the router may write: the guard (scripts/router-guard.jq) admits Write only to .router/briefs/<name>.md, .router/notify/owner.md and .router/app/items/<id>.json. The sample's .router/data/ is a proposal; W2's build names the place (rule-bearing)."
     - "Rule 2 for a free line: the router sets the time limit in the action's data (a new field, default 30 min); a list entry sets its own."

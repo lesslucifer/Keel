@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPRUN.W2 · How the router writes a command the app can run: your checklist</h1>
       <p>Three commands that follow every rule; each comment says how.</p>
-      <div class="meta">v5, after your comments · 2026-12-03 · Keel</div>
+      <div class="meta">v6, after your comments · 2026-12-03 · Keel</div>
     </div>
   </header>
   <main>
@@ -30,7 +30,6 @@ keel notes write test --target 49fd3724 &lt; .router/data/w1-judgment.json
 # 1, 4, 11: no "&gt; file", no "echo exit", no Done/Failed:
 #           the app saves the output and reports the end
 # 2: the router gives it a time limit: 5 min
-# 12: a step you run, not your sign-off or commit message
 
 # A long command the router writes
 git apply --check .router/data/w1-fix.patch \
@@ -42,18 +41,21 @@ git apply --check .router/data/w1-fix.patch \
 # 5: &amp;&amp; stops at the first failing step, whose exit code is the result
 # 3: no step asks for input
 # 1, 4, 11: no "&gt; file", no "echo exit": the app saves and reports
-# 2: the router gives it a time limit: 20 min
-# 12: it only stages; the commit and its message stay yours</code></pre>
+# 2: the router gives it a time limit: 20 min</code></pre>
 
 <h2 id="answers">Your answers</h2>
 <table data-c="answers">
   <thead><tr><th>Rule</th><th>Answer</th></tr></thead>
   <tbody>
-    <tr><td>1–5, 7, 8, 11, 12</td><td>Kept</td></tr>
+    <tr><td>1–5, 7, 8, 11</td><td>Kept</td></tr>
+    <tr><td>12</td><td>Changed: the router may write the whole command, a commit message included; your press is the decision</td></tr>
     <tr><td>9</td><td>Changed: the command is inline; a file may hold only its data</td></tr>
     <tr><td>6, 10</td><td>Dropped</td></tr>
   </tbody>
 </table>
+
+<h2 id="app">What the app tells the router</h2>
+<p data-c="app">Your rule for the app, not for the command: it tells the router when a run starts and when it ends. The start waits 5 seconds; a run that ends sooner sends only its end.</p>
 
 </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
