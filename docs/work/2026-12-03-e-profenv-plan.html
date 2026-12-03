@@ -8,24 +8,25 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-PROFENV · A profile's settings file reaches its worker as written</h1>
-      <p>A one-part epic: the launcher follows the env you set in a profile's settings file.</p>
+      <h1>E-PROFENV · A profile's worker runs on its settings file</h1>
+      <p>A one-part epic: claude runs on the whole settings file you set for a profile.</p>
       <div class="meta">T3 · epic plan (one part) · 2026-12-03 · Keel · its data file, 2026-12-03-e-profenv-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">Your OpenCode Go workers think their model's window is 200k, so they compact early. You set the window to 1M in that profile's settings file. The launcher drops it: it takes only four provider settings and the key helper from the file. You want the file followed, not a list in the launcher.</p>
+<p data-c="problem">Your OpenCode Go workers think their model's window is 200k, so they compact early. You set the window to 1M in that profile's settings file. The launcher drops it: it takes only four provider settings and the key helper from the file. You want claude to run on that file, as it is.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>You add a setting to the file's env</td><td>Dropped, unless it is a provider setting</td><td>It reaches the worker as written</td></tr>
+    <tr><td>You set anything in the file</td><td>Only the provider settings and the key helper reach the worker</td><td>The worker runs on the whole file</td></tr>
     <tr><td>Your file sets a 1M window</td><td>The worker compacts at 200k</td><td>The worker's window is 1M</td></tr>
-    <tr><td>Your file holds a setting the launcher keeps</td><td>Dropped without a word</td><td>Held back, and the start line names it</td></tr>
-    <tr><td>You edit the file, then resume a worker</td><td>Only the provider settings follow</td><td>The worker follows the file as it is now</td></tr>
+    <tr><td>Your file has hooks</td><td>Never run</td><td>They run on every worker step</td></tr>
+    <tr><td>Your file sets something the launcher guards</td><td>Dropped without a word</td><td>The launcher's value wins, and the start line names it</td></tr>
+    <tr><td>You edit the file, then resume a worker</td><td>Only the provider settings follow</td><td>The worker runs on the file as it is now</td></tr>
     <tr><td>A profile has no settings file</td><td>Claude's own login</td><td>The same</td></tr>
   </tbody>
 </table>
@@ -33,8 +34,8 @@
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Env</td><td>The settings file's list of named values a program reads, such as the window size.</td></tr>
-    <tr><td>Held back</td><td>A setting the launcher keeps for itself, whatever the file says.</td></tr>
+    <tr><td>Hooks</td><td>Programs the file asks Claude Code to run at each step.</td></tr>
+    <tr><td>Guarded</td><td>A setting the worker's limits rest on. The launcher's value always wins.</td></tr>
     <tr><td>Start line</td><td>What the launcher prints when a worker starts or resumes.</td></tr>
   </tbody>
 </table>
@@ -43,49 +44,50 @@
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · The file's env, as written</td><td>The launcher takes every env setting of the file but the held-back ones, on start and on resume. Its own settings win over the file's. One line names what it held back.</td><td>Your 1M window reaches the worker, and you see what was kept back.</td><td>—</td></tr>
+    <tr><td>W1 · The worker runs on your file</td><td>On start and resume, the launcher copies your whole file and lays its guarded settings over it. Claude runs on that copy. One line names each setting it overrode.</td><td>Your 1M window and every other setting reach the worker. The worker's limits hold.</td><td>—</td></tr>
   </tbody>
 </table>
 <p data-c="held">What stays the launcher's, and why:</p>
 <table data-c="held-back">
-  <thead><tr><th>Held back</th><th>Why</th></tr></thead>
+  <thead><tr><th>Guarded</th><th>Why</th></tr></thead>
   <tbody>
-    <tr><td>Its own settings (the pnpm folders, the exception grant, a review's subagent model)</td><td>The worker's limits rest on them.</td></tr>
-    <tr><td>The model and the effort</td><td>The committed list picks them.</td></tr>
-    <tr><td>Settings that start a program: the search path, Node's options, the shell, the config folder</td><td>The file guard and the key helper run outside the sandbox. The file could run its own program there, as its hooks would.</td></tr>
-    <tr><td>Keys and auth headers</td><td>See question 1.</td></tr>
-    <tr><td>Everything outside env: hooks, permissions, sandbox, model, plugins</td><td>As today: they run programs or widen the worker.</td></tr>
+    <tr><td>The sandbox, whole</td><td>It bounds every command the worker runs.</td></tr>
+    <tr><td>The file guard, added beside your hooks</td><td>It keeps the worker's edits in its own worktree.</td></tr>
+    <tr><td>The model, the effort and the permission mode</td><td>The committed list picks them.</td></tr>
+    <tr><td>The deny lists</td><td>They refuse a push, a merge, a new worker.</td></tr>
+    <tr><td>Its own env settings (the pnpm folders, the exception grant, a review's subagent model)</td><td>The limits above rest on them.</td></tr>
   </tbody>
 </table>
+<p data-c="copy">The copy sits in the worker's run folder. Only you can read it; the worker cannot. Your keys never appear on the worker's command line.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Do the API key, auth token and custom headers pass?</td><td><b>No: held back and named.</b> On the worker's command line any local program can read them, and so can the worker. The key helper already gives the key, and your check of 2026-12-01 ran without them.</td></tr>
-    <tr><td>2</td><td>A number or true/false in env?</td><td><b>Passed as text.</b> 1000000 and "1000000" mean the same to you. An empty value or a list is held back.</td></tr>
-    <tr><td>3</td><td>Start or refuse when something is held back?</td><td><b>Start, and name it.</b> The file also serves your own Claude Code, so a refusal would block every OpenCode Go start.</td></tr>
-    <tr><td>4</td><td>Where does the held-back list live?</td><td><b>In the launcher.</b> It guards the sandbox, so only your rule commit changes it.</td></tr>
+    <tr><td>1</td><td>Do your file's hooks run?</td><td><b>Yes, on every step, beside the file guard.</b> You asked for the file as it is. They run outside the sandbox, as in your own Claude Code.</td></tr>
+    <tr><td>2</td><td>Do your file's permission rules apply?</td><td><b>Yes, added to the launcher's.</b> The launcher's refusals still win. An allow-all rule skips the automatic check for commands not refused, inside the sandbox.</td></tr>
+    <tr><td>3</td><td>Do keys and headers in your file pass?</td><td><b>Yes.</b> They reach claude through the copy, never its command line. The worker can still read its own env.</td></tr>
+    <tr><td>4</td><td>Start or refuse when the launcher overrides a setting?</td><td><b>Start, and name it.</b> A refusal would block every OpenCode Go start.</td></tr>
+    <tr><td>5</td><td>Pass your file itself, not a copy?</td><td><b>No.</b> The worker needs the sandbox laid over it. One file holding both is sure; two settings files at once are untested.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
   <li>A new OpenCode Go worker reads a 1M window in <code>/context</code>.</li>
-  <li>Its start line names what your file holds that the launcher kept, never a value.</li>
-  <li>The worker's sandbox, file guard, model and effort are as today.</li>
-  <li>A resumed worker follows the file as it is now.</li>
+  <li>That worker still cannot write outside its worktree.</li>
+  <li>Its start line names each setting the launcher overrode, never a value.</li>
+  <li>A resumed worker runs on the file as it is now.</li>
   <li>A worker on Claude's own login starts exactly as before.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
   <li>A list of settings in the project config: the file is the only configuration.</li>
-  <li>The file's hooks, permissions, sandbox or model.</li>
-  <li>Checking the window values: Claude Code reads them.</li>
+  <li>Checking the values your file sets: Claude Code reads them.</li>
   <li>The settings file's own safety checks, unchanged.</li>
 </ul>
-<p>For agents: the data file holds the exact held-back keys, the tests, the docs to amend and the owner's live check.</p>
+<p>For agents: the data file holds the exact overlay rule, the tests, the docs to amend and the owner's live check.</p>
 
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
