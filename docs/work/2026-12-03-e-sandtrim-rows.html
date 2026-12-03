@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-SANDTRIM · Every worker restriction, and what the approval code does to it</h1>
       <p>Reference only: you need not decide these rows. A refused command now goes to the router.</p>
-      <div class="meta">Draft v2 · 2026-12-03 · Keel · T3 · companion of the <a href="2026-12-03-e-sandtrim-plan.html">epic plan</a></div>
+      <div class="meta">Draft v3 · 2026-12-03 · Keel · T3 · companion of the <a href="2026-12-03-e-sandtrim-plan.html">epic plan</a></div>
     </div>
   </header>
   <main>
@@ -21,7 +21,7 @@
   <li><b>never</b>: the router may never approve it; it goes to you.</li>
   <li><b>moot</b>: the limit stays, but a reasonable refused command now runs on the router's approval.</li>
   <li><b>keep</b>: unchanged. <b>add</b>: a gap closed. <b>change</b>: this epic changes it. <b>elsewhere</b>: another epic owns it.</li>
-  <li>Counts: hard line 6, never 11, moot 11, keep 10, add 1, change 2, elsewhere 1.</li>
+  <li>Counts: hard line 6, never 11, moot 12, keep 10, add 1, change 1, elsewhere 1.</li>
 </ul>
 <h2 id="ga">Shell sandbox</h2>
 <table data-c="row-1"><tbody>
@@ -329,16 +329,16 @@
   <tr><td>Blocks</td><td>Writing anything</td></tr>
   <tr><td>Harm it stops</td><td>A finder changing the code or the notes its verifiers judge</td></tr>
   <tr><td>Blocked real work?</td><td>Yes, only for its list (row 39)</td></tr>
-  <tr><td>Why, or the risk</td><td>A finder and a review session get no approvals; once W3 lands a finder writes nothing</td></tr>
+  <tr><td>Why, or the risk</td><td>A finder may ask the router for an approval like a worker; a review session gets none</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools for --role finder · -</td></tr>
 </tbody></table>
 <table data-c="row-39"><tbody>
-  <tr><th>39</th><td><b>A finder&#x27;s list reaches the review session only as the launcher&#x27;s kept candidates.json (--candidates)</b> <span class="badge">change</span></td></tr>
+  <tr><th>39</th><td><b>A finder&#x27;s list reaches the review session only as the launcher&#x27;s kept candidates.json (--candidates)</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>The router passing the list in the review brief</td></tr>
   <tr><td>Harm it stops</td><td>A router dropping or editing a candidate (DEC-92&#x27;s reason)</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: twice refused, copied by hand</td></tr>
-  <tr><td>Why, or the risk</td><td>Your ruling: the finder reports its list by message, the router puts it in the review brief (W3). Risk: the router can drop or change a candidate unseen</td></tr>
-  <tr><td>Set in · part</td><td>launcher, DEC-92, keel-router never-from-you rule, keel-code-review · W3</td></tr>
+  <tr><td>Why, or the risk</td><td>The finder&#x27;s refused write of its list goes to the router and runs on its approval, like any other refusal; the launcher&#x27;s hand-off stays. It is a test case in the epic test, not a part</td></tr>
+  <tr><td>Set in · part</td><td>launcher, DEC-92, keel-router never-from-you rule, keel-code-review · e2e</td></tr>
 </tbody></table>
 <table data-c="row-40"><tbody>
   <tr><th>40</th><td><b>The review session has no Edit, Write or NotebookEdit, no git add or commit</b> <span class="badge">keep</span></td></tr>
@@ -362,8 +362,8 @@
   <tr><td>Blocks</td><td>A worker finishing its own gate</td></tr>
   <tr><td>Harm it stops</td><td>-</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: every WU</td></tr>
-  <tr><td>Why, or the risk</td><td>Each test waits on its event, not a clock (W4); then the worker runs its own gate check</td></tr>
-  <tr><td>Set in · part</td><td>the tests (worse in the sandbox) · W4</td></tr>
+  <tr><td>Why, or the risk</td><td>Each test waits on its event, not a clock (W3); then the worker runs its own gate check</td></tr>
+  <tr><td>Set in · part</td><td>the tests (worse in the sandbox) · W3</td></tr>
 </tbody></table>
 
   </main>

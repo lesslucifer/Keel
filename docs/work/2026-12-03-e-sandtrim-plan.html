@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-SANDTRIM · The router approves a refused command; only what it cannot judge reaches you</h1>
       <p>Your answer of 2026-12-03, made into a plan: a signed approval code instead of a row-by-row review.</p>
-      <div class="meta">Draft v2 · 2026-12-03 · Keel · T3 epic plan · data file beside it</div>
+      <div class="meta">Draft v3 · 2026-12-03 · Keel · T3 epic plan · data file beside it</div>
     </div>
   </header>
   <main>
@@ -25,7 +25,7 @@
     <tr><td>A worker's command is refused</td><td>It asks you</td><td>The router judges it and approves, or asks you</td></tr>
     <tr><td>You want to see what was approved</td><td>Nothing to see</td><td>Every approval and run shows in the app</td></tr>
     <tr><td>The command touches your hard lines</td><td>Refused</td><td>Still refused, even approved</td></tr>
-    <tr><td>A finder finishes its list</td><td>You may copy it by hand</td><td>It sends the list in its report</td></tr>
+    <tr><td>A finder's list write is refused</td><td>You copy the list by hand</td><td>The router approves it, like any refusal</td></tr>
     <tr><td>A change reaches its gate check</td><td>You run it</td><td>The worker runs it</td></tr>
   </tbody>
 </table>
@@ -55,8 +55,7 @@
 <pre class="mermaid">
 flowchart LR
   W1["W1 The approval code"] --> W2["W2 The router's rule"]
-  W1 --> W3["W3 Finder list by message"]
-  W4["W4 Tests that hold under load"]
+  W3["W3 Tests that hold under load"]
 </pre>
 <div class="caption">An arrow means "starts after".</div>
 </div>
@@ -65,11 +64,20 @@ flowchart LR
   <tbody>
     <tr><td>W1 · The approval code</td><td>The key, the signing step, the checker, the box, the never list, the logs. Your token files blocked.</td><td>A yes the router can give safely.</td><td>—</td></tr>
     <tr><td>W2 · The router's rule</td><td>How the router judges, what it may never approve, and when it asks you.</td><td>Only real questions reach you.</td><td>W1</td></tr>
-    <tr><td>W3 · Finder list by message</td><td>Your ruling: the list travels in the report and the review brief.</td><td>No hand copies.</td><td>W1</td></tr>
-    <tr><td>W4 · Tests that hold under load</td><td>Four slow tests wait for their event, not a clock.</td><td>The worker runs its own gate check.</td><td>—</td></tr>
+    <tr><td>W3 · Tests that hold under load</td><td>Four tests that fail when the machine is busy wait for what they check, not a clock (below).</td><td>The worker runs its own gate check.</td><td>—</td></tr>
   </tbody>
 </table>
-<p data-c="rows">The first draft's 42 rows, now: <b>11 moot</b> (an approval covers them), <b>17 bound the router</b> (your hard lines and what it may never approve), 10 unchanged, 1 gap closed, 2 changed. See the <a href="2026-12-03-e-sandtrim-rows.html">rows page</a>.</p>
+<table data-c="slow-tests">
+  <thead><tr><th>W3's test</th><th>What it proves</th></tr></thead>
+  <tbody>
+    <tr><td>Making a worktree</td><td>A stuck package install is stopped at its time limit, and the worktree is still made.</td></tr>
+    <tr><td>The router's whole flow</td><td>Worktrees, a worker, messages, a review, and a sign-off a worker forged refused at the merge.</td></tr>
+    <tr><td>Worker profiles</td><td>A worker starts on each listed profile, and every limit holds.</td></tr>
+    <tr><td>The app's login path</td><td>The app reads your shell's program path and never hangs.</td></tr>
+  </tbody>
+</table>
+<p data-c="finder-case">The finder's refused list write is now a case in the epic test, not a part.</p>
+<p data-c="rows">The first draft's 42 rows, now: <b>12 moot</b> (an approval covers them), <b>17 bound the router</b> (your hard lines and what it may never approve), 10 unchanged, 1 gap closed, 1 changed. See the <a href="2026-12-03-e-sandtrim-rows.html">rows page</a>.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
@@ -97,7 +105,7 @@ flowchart LR
   <li>The profile settings file (its own epic).</li>
   <li>The router on the desktop host.</li>
 </ul>
-<p>For agents: the data file holds the design, every row, each part's tests and the distillation plan.</p>
+<p>For agents: details are in the data file.</p>
 
   </main>
   <script type="module">
