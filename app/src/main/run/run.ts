@@ -483,8 +483,11 @@ export class Runs {
     this.timer.unref?.();
   }
 
-  /** Check, confirm, check again, then start `kind` on `item` (as `view` lists it). Done means it started; its end shows in run.get. */
-  async start(kind: RunKind, item: Item, view: View, typed: Typed, parts: RunParts): Promise<Change> {
+  /**
+   * Check, confirm, check again, then start `kind` on `item` (as `view` lists it). Done means it started; its end shows
+   * in run.get, and is handed to `onEnd` (E-APPHIST.W2: the owner's record keeps it).
+   */
+  async start(kind: RunKind, item: Item, view: View, typed: Typed, parts: RunParts, onEnd?: (run: Run) => void): Promise<Change> {
     const project = parts.project.id;
     const log = (line: string) => parts.log?.(`run ${kind} ${item.id}: ${line}`);
     const refuse = (why: string): Change => {
@@ -522,7 +525,7 @@ export class Runs {
       log('confirmed; checking again');
       const again = await plan.again();
       if (again !== null) return refuse(again);
-      this.begin(project, item, kind, plan, line, parts, c);
+      this.begin(project, item, kind, plan, line, parts, c, onEnd);
       log('started');
       return DONE;
     } catch (e) {
@@ -533,7 +536,7 @@ export class Runs {
     }
   }
 
-  private begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks): void {
+  private begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): void {
     const run: Run = { project, item: item.id, branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
     const record: Record_ = { run, words: new Words(), running: null, handoff: null };
     this.records.set(project, record);
@@ -570,6 +573,7 @@ export class Runs {
       }
       if (notes.length > 0) run.note = [run.note, ...notes].filter((n) => n !== '').join(' ');
       parts.log?.(`run ${kind} ${item.id}: ended ${run.state}, exit ${String(run.code)}${run.note === '' ? '' : `; ${run.note}`}`);
+      onEnd?.({ ...run });
       this.push();
     });
   }

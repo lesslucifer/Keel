@@ -4,7 +4,7 @@
 // is read from memory, so waiting.get runs nothing. W6: the list, drawn from those facts by the item rules
 // (src/shared/items.ts) with the owner's sent marks, on every read.
 
-import type { Focus, RouterAlert, View } from '../../shared/contract.ts';
+import type { Focus, LiveAlert, RouterAlert, View } from '../../shared/contract.ts';
 import type { ProjectRunner, RunOptions } from '../commands.ts';
 import { countsOf, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive } from '../../shared/live.ts';
@@ -54,8 +54,8 @@ export interface ViewReaderParts {
   scheme?: () => string | null;
   /** W6: called when the listed project changes (another, or none), not at the first read: the shell clears the focus. */
   projectChanged?: () => void;
-  /** E-APPLIVE.W3: shows each item's alert once per alert key (alerter/alerts.ts LiveAlerts). */
-  liveAlerts?: (live: import('../../shared/contract.ts').LiveView, project: { id: string; name: string }) => Promise<void>;
+  /** E-APPHIST.W1: shows each alert read from an item's history once per alert key (alerter/alerts.ts LiveAlerts). */
+  liveAlerts?: (alerts: readonly LiveAlert[], project: { id: string; name: string }) => Promise<void>;
   /** W6: the item ids the owner marked sent for this project (items/sent.ts); none when not given. */
   sent?: (project: string) => Promise<ReadonlySet<string>>;
 }
@@ -139,7 +139,7 @@ export class ViewReader {
       // project's folders as git lists them now (the press checks them again).
       const folders = [p.path, ...facts.worktrees.map((w) => w.path)];
       const store = this.log.live();
-      const live = buildLive(store.items, store.sync, (a) => effectiveLevel(a, folders));
+      const live = buildLive(store.items, store.sync, (a) => effectiveLevel(a, folders), store.total);
       // A sign-off whose review is not a PASS opens its unit's screen 3, where the waiver steps are.
       const forUnit = { git: facts, items } as View;
       for (const row of live.rows) {
@@ -149,7 +149,7 @@ export class ViewReader {
           if (unit !== null) act.unit = unit;
         }
       }
-      await this.parts.liveAlerts?.(live, { id: p.id, name: p.name });
+      await this.parts.liveAlerts?.(this.log.itemAlertRows(), { id: p.id, name: p.name });
       next = {
         project: { id: p.id, name: p.name },
         git: facts,

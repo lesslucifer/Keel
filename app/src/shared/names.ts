@@ -23,14 +23,14 @@ export const NAME = new RegExp(`^${NAME_SOURCE}$`);
 /** A router's name (claude -n): at most 32 characters, as router-app.sh start and the router guard take it (the epic review's nit). */
 export const ROUTER_NAME_SOURCE = '[a-z0-9][a-z0-9-]{0,31}';
 export const ROUTER_NAME = new RegExp(`^${ROUTER_NAME_SOURCE}$`);
-/** E-APPLIVE.W3: a router item's id (router-app.sh's def item_id) and an action's id within it (item/v1). */
+/** E-APPLIVE.W3: a router item's code (router-app.sh's def item_id) and an action's id within it (item/v2). */
 export const LIVE_ID_SOURCE = `^${KEY_NAME}$`;
 export const ACTION_ID_SOURCE = '^[a-z0-9][a-z0-9-]{0,24}$';
 /** E-APPWORK.W2: a worker's name, as its key worker/<name> carries it (the workers.attach slot). */
 export const WORKER_NAME_SOURCE = `^${KEY_NAME}$`;
 /** An item action's id (router-app.sh's action id). */
 export const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
-/** item/v1's branches: an epic, a work unit, and a task of a work unit (def epic, def unit, def branch). */
+/** item/v2's branches: an epic, a work unit, and a task of a work unit (def epic, def unit, def branch). */
 export const LIVE_EPIC_SOURCE = `epic/${EPIC_SOURCE}`;
 export const LIVE_UNIT_SOURCE = `wu/${EPIC_SOURCE}/${KEY_NAME}`;
 export const LIVE_TASK_SUFFIX = `_${KEY_NAME}`;

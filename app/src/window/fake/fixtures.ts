@@ -2,7 +2,7 @@
 // from. Each state has the contract's shapes (test-window/unit/fixtures.test.ts) and paths shaped like
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import type { AppState, GitFacts, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
 
@@ -175,58 +175,58 @@ const W1_FOLDER = '/Users/you/code/keel-w5';
 const MAIN_FOLDER = '/Users/you/code/keel';
 const RESULT_TIP = WU_TIP;
 
-/** The store the Items views draw: an epic with a plan waiting on an answer and a result to sign under it, a pushed-by-the-floor command, and a broken item with a child. */
+/** The store the Items views draw (item/v2): an epic with a plan waiting on an answer and a result to sign under it, a pushed-by-the-floor command, and a broken item with a child. */
 export function liveStore(): Record<string, unknown> {
   const at = '2026-11-30T14:00:00+07:00';
-  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v1', badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...item } });
+  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
   return {
     'e-applive': e(1, {
-      id: 'e-applive',
-      title: 'E-APPLIVE: the app runs the router',
-      status: { word: 'building', tone: 'info' },
-      badges: [{ text: '4 parts', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }],
-      tags: ['epic', 'app'],
-      text: ['W1 merged; W2 and W3 in progress.'],
+      code: 'e-applive',
+      type: 'epic',
+      name: 'E-APPLIVE: the app runs the router',
+      status: 'building',
+      badges: [{ text: '4 parts', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: 'epic', tone: 'neutral' }, { text: 'app', tone: 'neutral' }],
+      description: ['W1 merged; W2 and W3 in progress.'],
       links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-plan.html', tip: EPIC_TIP }, { label: 'Changes', kind: 'diff', branch: 'epic/E-APPLIST' }],
       actions: [{ id: 'push', label: 'Push main', level: 'predefined', kind: 'push' }],
     }),
     'e-applive-w3': e(2, {
-      id: 'e-applive-w3',
+      code: 'e-applive-w3',
+      type: 'wu',
       parent: 'e-applive',
-      title: "W3 plan: the app draws the router's items",
-      status: { word: 'plan to read', tone: 'warn' },
-      badges: [{ text: 'W3', tone: 'info' }],
-      tags: ['plan'],
-      text: ['Six open points, each on a stated default.'],
+      name: "W3 plan: the app draws the router's items",
+      status: 'to-read',
+      badges: [{ text: 'W3', tone: 'info' }, { text: 'plan', tone: 'neutral' }],
+      description: ['Six open points, each on a stated default.'],
       links: [{ label: 'Plan', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w3-plan.html', tip: EPIC_TIP }, { label: 'Issue', kind: 'web', url: 'https://github.com/lesslucifer/Keel/issues' }],
       actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the W3 plan?', choices: ['Approve', 'Change'], typed: true }],
-      'needs-you': true,
-      alert: { headline: 'A plan to read', lines: ["E-APPLIVE.W3: the app draws the router's items"] },
+      'needs-user': true,
+      deps: ['e-applive-w1-result'],
     }),
     'e-applive-w1-result': e(3, {
-      id: 'e-applive-w1-result',
+      code: 'e-applive-w1-result',
+      type: 'wu',
       parent: 'e-applive',
-      title: 'W1 result: sign off, then merge',
-      status: { word: 'review passed', tone: 'good' },
-      badges: [{ text: 'W1', tone: 'info' }],
-      tags: ['result'],
-      text: ['Every check met; nothing left.'],
+      name: 'W1 result: sign off, then merge',
+      status: 'to-sign',
+      badges: [{ text: 'W1', tone: 'info' }, { text: 'result', tone: 'neutral' }],
+      description: ['Every check met; nothing left.'],
       links: [{ label: 'Result', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w1-result.html', tip: RESULT_TIP }],
       actions: [
         { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: RESULT_TIP },
         { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q router_items', folder: W1_FOLDER, why: 'Check the unit once more before it merges.' },
         { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target/applive', folder: MAIN_FOLDER, why: 'It deletes files; read it first.' },
       ],
-      'needs-you': true,
+      'needs-user': true,
     }),
     'e-applive-w2': e(4, {
-      id: 'e-applive-w2',
-      title: 'W2: the fix is ready',
-      status: { word: 'ready', tone: 'neutral' },
+      code: 'e-applive-w2',
+      name: 'W2: the fix is ready',
+      status: 'done',
       actions: [{ id: 'push', label: 'Push the branch', level: 'normal', line: 'git push origin wu/E-APPLIVE/w2-router', folder: W1_FOLDER, why: 'Share the fix.' }],
     }),
-    'w2-probe': e(5, { id: 'w2-probe', title: 'W2 probe', status: { word: 'x', tone: 'neutral' }, badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
-    'w2-probe-run': e(6, { id: 'w2-probe-run', parent: 'w2-probe', title: 'W2 probe: run it with the router waiting', status: { word: 'waiting', tone: 'neutral' } }),
+    'w2-probe': e(5, { code: 'w2-probe', name: 'W2 probe', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
+    'w2-probe-run': e(6, { code: 'w2-probe-run', parent: 'w2-probe', name: 'W2 probe: run it with the router waiting', status: 'waiting' }),
   };
 }
 
@@ -347,3 +347,51 @@ export function fakeUnit(item: Item): Unit {
     files: 4,
   };
 }
+
+// ---- E-APPHIST.W2, History ----
+
+/** The fake's History: a part merged and taken off Items, the epic over it, the part depending on it, an answer, a press, a message and a router start. */
+export const HISTORY_ROWS: readonly HistoryRow[] = Object.freeze([
+  { key: 'item:3', kind: 'item', at: '2026-12-03T10:20:00+07:00', code: 'e-x-w2', name: 'W2 · History', status: 'building', left: false, text: 'On Items since 2026-12-03T10:05:00+07:00' },
+  { key: 'press:2', kind: 'press', at: '2026-12-03T03:12:00.000Z', code: 'e-x-w1', name: null, status: null, left: false, text: 'You pressed merge on e-x-w1: Done, exit 0' },
+  { key: 'item:2', kind: 'item', at: '2026-12-03T10:10:00+07:00', code: 'e-x-w1', name: 'W1 · The store', status: 'merged', left: true, text: 'Taken off Items at 2026-12-03T10:10:00+07:00' },
+  { key: 'answer:1', kind: 'answer', at: '2026-12-03T02:40:00.000Z', code: 'e-x-w1', name: null, status: null, left: false, text: 'You answered e-x-w1 plan: Approve (sent)' },
+  { key: 'message:m1', kind: 'message', at: '2026-12-03T02:30:00.000Z', code: null, name: null, status: null, left: false, text: 'You wrote to the router (m1): look at the slow test (answered)' },
+  { key: 'item:1', kind: 'item', at: '2026-12-03T09:00:00+07:00', code: 'e-x', name: 'E-X · Keep the history', status: 'building', left: false, text: 'On Items since 2026-12-03T09:00:00+07:00' },
+  { key: 'run:keel-1c.20261203-085900.42', kind: 'run', at: '2026-12-03T08:59:00+07:00', code: null, name: null, status: null, left: false, text: 'The router keel-1c started (run keel-1c.20261203-085900.42)' },
+] as HistoryRow[]);
+
+/** The fake's item pages by code. */
+export const HISTORY_ITEMS: Readonly<Record<string, HistoryItem>> = Object.freeze({
+  'e-x-w1': {
+    found: true,
+    why: null,
+    code: 'e-x-w1',
+    type: 'wu',
+    name: 'W1 · The store',
+    status: 'merged',
+    description: ['The store in SQLite.'],
+    badges: [{ text: 'W1', tone: 'info' }],
+    links: [{ label: 'Plan', kind: 'doc', path: 'docs/work/w1-plan.html', tip: 'a'.repeat(40) }],
+    actions: ['Approve or change'],
+    unreadable: null,
+    created: '2026-12-03T09:05:00+07:00',
+    left: '2026-12-03T10:10:00+07:00',
+    timeline: [
+      { at: '2026-12-03T09:05:00+07:00', kind: 'came', by: null, text: 'Put on Items', lines: ['type: wu', 'name: W1 · The store', 'status: to-read'] },
+      { at: '2026-12-03T09:40:00.000+07:00', kind: 'answer', by: 'you', text: 'You answered plan: Approve', lines: ['Sent to your router at 2026-12-03T02:40:01.000Z'] },
+      { at: '2026-12-03T09:41:00+07:00', kind: 'changed', by: null, text: 'Changed: status', lines: ['status: to-read → building'] },
+      { at: '2026-12-03T09:42:00+07:00', kind: 'worker', by: null, text: 'Worker w1 took it', lines: [] },
+      { at: '2026-12-03T09:50:00+07:00', kind: 'note', by: 'watchdog', text: 'w1 committed the reader', lines: [] },
+      { at: '2026-12-03T10:10:00+07:00', kind: 'left', by: null, text: 'Taken off Items', lines: [] },
+    ],
+    related: [
+      { code: 'e-x', name: 'E-X · Keep the history', status: 'building', left: false, how: 'parent' },
+      { code: 'e-x-w2', name: 'W2 · History', status: 'building', left: false, how: 'needed by' },
+    ],
+    message: null,
+    cut: false,
+    relatedCut: false,
+    problem: null,
+  },
+} as Record<string, HistoryItem>);

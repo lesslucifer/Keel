@@ -1,8 +1,9 @@
-//! The router's update log (E-APPLIST.W1, K14): `scripts/router-app.sh`, as the router, its watchdog
-//! and its sender run it. Every case copies the shipped script into its own temp git repo and runs it
-//! as a process, so the tests are hermetic and parallel. The contract is docs/local-app.html "Two
-//! sources": `.router/app/log.jsonl` holds one numbered line per change, `state.json` every value with
-//! the last line's number folded in, and only this script writes them, under one lock.
+//! The router's store (E-APPHIST.W1, DEC-94): `scripts/router-app.sh`, as the router, its watchdog and its sender
+//! run it. Every case copies the shipped script into its own temp git repo and runs it as a process, so the tests are
+//! hermetic and parallel; the rows are read back with the sqlite3 CLI. The contract is docs/local-app.html "Two
+//! sources" and docs/app-contract.html: `.router/app/store.db` holds one `changes` row per change (its `line` the JSON
+//! line the app reads), `router_state` every value as it stands with the last change's number folded in, and only this
+//! script writes it, one transaction per change, under one lock. No state.json and no log.jsonl is written or read.
 compiled!();
 use std::collections::BTreeMap;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -17,7 +18,7 @@ fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// One temp repo holding a copy of the shipped script; its update log lives in `<main>/.router/app`.
+/// One temp repo holding a copy of the shipped script; its store lives in `<main>/.router/app`.
 struct App {
     d: TempDir,
 }
@@ -47,12 +48,8 @@ impl App {
         self.main().join(".router/app")
     }
 
-    fn log(&self) -> PathBuf {
-        self.dir().join("log.jsonl")
-    }
-
-    fn state_path(&self) -> PathBuf {
-        self.dir().join("state.json")
+    fn db(&self) -> PathBuf {
+        self.dir().join("store.db")
     }
 
     fn cmd_at(&self, checkout: &Path, args: &[&str]) -> Command {
@@ -93,23 +90,54 @@ impl App {
         out.trim().strip_prefix("OK run=").unwrap().split(' ').next().unwrap().to_string()
     }
 
+    fn rows(&self, sql: &str) -> Vec<serde_json::Value> {
+        common::sqlite_rows(&self.db(), sql)
+    }
+
+    /// Every change row's `line` as written, in order.
+    fn raw_lines(&self) -> Vec<String> {
+        self.rows("SELECT line FROM changes ORDER BY seq").iter().map(|r| r["line"].as_str().unwrap().to_string()).collect()
+    }
+
+    /// Every change row's line, parsed, in order; each row's columns are checked against its line (the run, n and at
+    /// are the line's, op is its op, code its id, key its key) and its seq against the order.
     fn lines(&self) -> Vec<serde_json::Value> {
-        let raw = std::fs::read_to_string(self.log()).unwrap();
-        assert!(raw.ends_with('\n'), "the log's last line is not whole: {raw:?}");
-        raw.lines().map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("not one JSON line ({e}): {l:?}"))).collect()
+        let rows = self.rows("SELECT seq, run, n, at, op, code, key, line FROM changes ORDER BY seq");
+        let mut last = 0;
+        rows.iter()
+            .map(|r| {
+                let raw = r["line"].as_str().unwrap();
+                assert!(!raw.contains('\n'), "a line holds a raw newline: {raw:?}");
+                let l: serde_json::Value = serde_json::from_str(raw).unwrap_or_else(|e| panic!("not one JSON line ({e}): {raw:?}"));
+                let seq = r["seq"].as_i64().unwrap();
+                assert!(seq > last, "seq {seq} does not follow {last}");
+                last = seq;
+                assert_eq!((&r["run"], &r["n"], &r["at"], &r["op"]), (&l["run"], &l["n"], &l["at"], &l["op"]), "the columns are not the line's: {r}");
+                assert_eq!(r["code"], l.get("id").cloned().unwrap_or(serde_json::Value::Null), "code is not the line's id: {r}");
+                assert_eq!(r["key"], l.get("key").cloned().unwrap_or(serde_json::Value::Null), "key is not the line's key: {r}");
+                l
+            })
+            .collect()
     }
 
+    /// The router_state row: run, n, seq, values and alerts parsed, sync_since.
     fn state(&self) -> serde_json::Value {
-        serde_json::from_str(&std::fs::read_to_string(self.state_path()).unwrap()).unwrap()
+        let rows = self.rows("SELECT seq, run, n, \"values\", alerts, sync_since FROM router_state");
+        assert_eq!(rows.len(), 1, "router_state holds {} rows", rows.len());
+        let mut r = rows[0].clone();
+        for k in ["values", "alerts"] {
+            r[k] = serde_json::from_str(r[k].as_str().unwrap()).unwrap();
+        }
+        r
     }
 
-    /// Both files' bytes, or None for one that is absent.
-    fn bytes(&self) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
-        (std::fs::read(self.log()).ok(), std::fs::read(self.state_path()).ok())
+    /// store.db's bytes, or None while it is absent.
+    fn bytes(&self) -> Option<Vec<u8>> {
+        std::fs::read(self.db()).ok()
     }
 
-    /// Every name in the app's directory: a writer leaves its two files and nothing else (no temp
-    /// file, no lock).
+    /// Every name in the app's directory: a writer leaves the store and nothing else (no journal, no temp file, no
+    /// lock).
     fn names(&self) -> Vec<String> {
         listing(&self.dir())
     }
@@ -252,20 +280,23 @@ fn listing(dir: &Path) -> Vec<String> {
     v
 }
 
-/// A log of lines 1..=`last` in run `run` (a start, then sets of 50 worker keys) and the state that
-/// folds it, written in place of the ones `start` made; returns the state's values.
-fn seed(a: &App, run: &str, last: u64) -> serde_json::Map<String, serde_json::Value> {
-    let at = a.lines()[0]["at"].clone();
-    let mut log = String::new();
+/// The store as a router that has run `last` changes would hold it: change rows 2..=`last` in run `run` (sets of 50
+/// worker keys, the line each would have), inserted by SQL in place of that many calls, and router_state folded to
+/// match; returns the state's values.
+fn seed_changes(a: &App, run: &str, last: u64) -> serde_json::Map<String, serde_json::Value> {
+    let at = a.lines()[0]["at"].as_str().unwrap().to_string();
     let mut values = serde_json::Map::new();
-    log.push_str(&format!("{}\n", serde_json::json!({"run": run, "n": 1, "at": at, "op": "start"})));
     for n in 2..=last {
-        let key = format!("worker/w{}", n % 50);
-        log.push_str(&format!("{}\n", serde_json::json!({"run": run, "n": n, "at": at, "op": "set", "key": key, "value": n})));
-        values.insert(key, n.into());
+        values.insert(format!("worker/w{}", n % 50), n.into());
     }
-    std::fs::write(a.log(), log).unwrap();
-    std::fs::write(a.state_path(), serde_json::json!({"run": run, "n": last, "at": at, "values": values, "alerts": []}).to_string()).unwrap();
+    let sql = format!(
+        "WITH RECURSIVE c(n) AS (SELECT 2 UNION ALL SELECT n + 1 FROM c WHERE n < {last}) \
+         INSERT INTO changes(run, n, at, op, key, line) SELECT '{run}', n, '{at}', 'set', 'worker/w' || (n % 50), \
+         json_object('run', '{run}', 'n', n, 'at', '{at}', 'op', 'set', 'key', 'worker/w' || (n % 50), 'value', n) FROM c; \
+         UPDATE router_state SET n = {last}, seq = (SELECT max(seq) FROM changes), \"values\" = '{}';",
+        serde_json::Value::Object(values.clone())
+    );
+    common::sqlite_exec(&a.db(), &sql);
     values
 }
 
@@ -274,15 +305,18 @@ fn is_at(v: &serde_json::Value) -> bool {
     regex::Regex::new(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$").unwrap().is_match(v.as_str().unwrap_or(""))
 }
 
-/// The state the app would build from the log: every line folded in order (alerts: the last 20).
-fn fold(lines: &[serde_json::Value]) -> (BTreeMap<String, serde_json::Value>, Vec<serde_json::Value>) {
+/// The state the app would build from the lines of the latest run: every one folded in order (alerts: the last 20) and
+/// the catching-up mark.
+fn fold(lines: &[serde_json::Value]) -> (BTreeMap<String, serde_json::Value>, Vec<serde_json::Value>, serde_json::Value) {
     let mut values = BTreeMap::new();
     let mut alerts = Vec::new();
+    let mut sync = serde_json::Value::Null;
     for l in lines {
         match l["op"].as_str().unwrap() {
             "start" => {
                 values.clear();
                 alerts.clear();
+                sync = l["at"].clone();
             }
             "set" => {
                 values.insert(l["key"].as_str().unwrap().to_string(), l["value"].clone());
@@ -295,29 +329,35 @@ fn fold(lines: &[serde_json::Value]) -> (BTreeMap<String, serde_json::Value>, Ve
                 a.as_object_mut().unwrap().extend(l["value"].as_object().unwrap().clone());
                 alerts.push(a);
             }
+            "sync" => sync = if l["value"] == "begin" { l["at"].clone() } else { serde_json::Value::Null },
+            // the item and note ops change the items and their history, not the router's values
+            "item" | "item-del" | "item-note" | "note" | "item-worker" => {}
             op => panic!("unknown op {op}"),
         }
     }
     let keep = alerts.len().saturating_sub(20);
-    (values, alerts.split_off(keep))
+    (values, alerts.split_off(keep), sync)
 }
 
-/// The state's n, run, values and alerts are the log folded in order, its n the last line's.
+/// router_state's run, n, seq, values, alerts and sync_since are the change rows folded in order, its n the last
+/// change's and its seq the last row's.
 fn assert_state_is_the_log_folded(a: &App) {
     let lines = a.lines();
     let state = a.state();
     let last = lines.last().unwrap();
-    assert_eq!(state["n"], last["n"], "the state's n is not the last line's");
+    assert_eq!(state["n"], last["n"], "the state's n is not the last change's");
     assert_eq!(state["run"], last["run"]);
-    assert_eq!(state["at"], last["at"]);
-    let (values, alerts) = fold(&lines);
+    assert_eq!(state["seq"], a.rows("SELECT max(seq) AS m FROM changes")[0]["m"], "the state's seq is not the last row's");
+    let from = lines.iter().rposition(|l| l["op"] == "start").unwrap();
+    let (values, alerts, sync) = fold(&lines[from..]);
     let got: BTreeMap<String, serde_json::Value> = serde_json::from_value(state["values"].clone()).unwrap();
-    assert_eq!(got, values, "the state's values are not the log folded");
-    assert_eq!(state["alerts"].as_array().unwrap(), &alerts, "the state's alerts are not the log's last 20");
+    assert_eq!(got, values, "the state's values are not the changes folded");
+    assert_eq!(state["alerts"].as_array().unwrap(), &alerts, "the state's alerts are not the last 20");
+    assert_eq!(state["sync_since"], sync, "the catching-up mark is not the changes' fold");
 }
 
 #[test]
-fn start_wipes_both_files_and_begins_a_new_run() {
+fn start_begins_a_run_and_keeps_every_earlier_row() {
     let a = App::new();
     let out = a.ok(&["start", "keel-1c"]);
     let run = out.trim().strip_prefix("OK run=").unwrap().split(' ').next().unwrap().to_string();
@@ -325,21 +365,20 @@ fn start_wipes_both_files_and_begins_a_new_run() {
     assert!(regex::Regex::new(r"^keel-1c\.\d{8}-\d{6}\.\d+$").unwrap().is_match(&run), "run id {run:?}");
     let lines = a.lines();
     assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(lines[0]["run"], run.as_str());
-    assert_eq!(lines[0]["n"], 1);
-    assert_eq!(lines[0]["op"], "start");
+    assert_eq!((lines[0]["run"].as_str(), lines[0]["n"].as_u64(), lines[0]["op"].as_str()), (Some(run.as_str()), Some(1), Some("start")));
     assert!(is_at(&lines[0]["at"]), "{:?}", lines[0]);
     assert_eq!(lines[0].as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "op"]);
+    let runs = a.rows("SELECT run, router, started FROM runs");
+    assert_eq!(runs, [serde_json::json!({"run": run, "router": "keel-1c", "started": lines[0]["at"]})]);
     let state = a.state();
-    assert_eq!(state["run"], run.as_str());
-    assert_eq!(state["n"], 1);
-    assert_eq!(state["values"], serde_json::json!({}));
-    assert_eq!(state["alerts"], serde_json::json!([]));
-    assert!(is_at(&state["at"]), "{state}");
-    let raw_state = std::fs::read_to_string(a.state_path()).unwrap();
-    assert!(raw_state.starts_with(&format!(r#"{{"run":"{run}","n":1,"at":""#)), "start's state keys are not run, n, at first: {raw_state}");
-    // E-APPLIVE.W1: the items the router published, and the catching-up mark every start sets
-    assert_eq!(state.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "values", "alerts", "items", "sync"]);
+    assert_eq!((state["run"].as_str(), state["n"].as_u64()), (Some(run.as_str()), Some(1)));
+    assert_eq!(
+        (&state["values"], &state["alerts"], &state["sync_since"]),
+        (&serde_json::json!({}), &serde_json::json!([]), &lines[0]["at"]),
+        "a new run is catching up"
+    );
+    assert_eq!(a.rows("SELECT key, value FROM meta"), [serde_json::json!({"key": "schema", "value": "1"})]);
+    assert_eq!(a.rows("SELECT count(*) AS n FROM items")[0]["n"], 0, "start made items");
     // at is local time: its offset is this machine's
     let z = common::cmd("date").arg("+%z").output().unwrap();
     let z = String::from_utf8(z.stdout).unwrap();
@@ -348,18 +387,26 @@ fn start_wipes_both_files_and_begins_a_new_run() {
 
     a.ok(&["stage", "E-X.W1", "building"]);
     a.ok(&["set", "worker/w1", r#"{"state":"busy"}"#]);
+    let before = a.raw_lines();
     let again = a.start("keel-1c");
     assert_ne!(again, run, "a second start kept the run id");
     let lines = a.lines();
-    assert_eq!(lines.len(), 1, "start did not wipe the log: {lines:?}");
-    assert_eq!((lines[0]["run"].as_str(), lines[0]["n"].as_u64()), (Some(again.as_str()), Some(1)));
+    assert_eq!(lines.len(), 4, "start did not keep the earlier rows: {lines:?}");
+    assert_eq!(a.raw_lines()[..3], before[..], "start changed an earlier row");
+    assert_eq!((lines[3]["run"].as_str(), lines[3]["n"].as_u64(), lines[3]["op"].as_str()), (Some(again.as_str()), Some(1), Some("start")));
+    let runs: Vec<String> = a.rows("SELECT run FROM runs ORDER BY started, run").iter().map(|r| r["run"].as_str().unwrap().to_string()).collect();
+    assert_eq!(runs.len(), 2, "{runs:?}");
+    assert!(runs.contains(&run) && runs.contains(&again));
     let state = a.state();
     assert_eq!((state["run"].as_str(), state["n"].as_u64()), (Some(again.as_str()), Some(1)));
-    assert_eq!(state["values"], serde_json::json!({}), "start did not wipe the state");
+    assert_eq!(state["values"], serde_json::json!({}), "start did not restart the router's values");
+    assert_state_is_the_log_folded(&a);
+    // no JSON copy: neither old file is made
+    assert_eq!(a.names(), ["store.db"], "a file beside the store");
 }
 
 #[test]
-fn each_verb_writes_one_line_with_the_next_number_and_the_state_folds_it() {
+fn each_verb_writes_one_change_row_with_the_next_number_and_the_state_folds_it() {
     let a = App::new();
     let run = a.start("r1");
     let mut want = 1;
@@ -368,7 +415,7 @@ fn each_verb_writes_one_line_with_the_next_number_and_the_state_folds_it() {
         want += 1;
         assert_eq!(out.trim(), format!("OK run={run} n={want}"), "{args:?}");
         let lines = a.lines();
-        assert_eq!(lines.len(), want, "{args:?} did not add exactly one line");
+        assert_eq!(lines.len(), want, "{args:?} did not add exactly one row");
         let last = lines.last().unwrap().clone();
         assert_eq!(last["n"], want);
         assert_eq!(last["run"], run.as_str());
@@ -400,8 +447,15 @@ fn each_verb_writes_one_line_with_the_next_number_and_the_state_folds_it() {
     assert_eq!((l["op"].as_str(), l["key"].as_str()), (Some("del"), Some("wu/E-X.W1/stage")));
     assert!(l.get("value").is_none(), "{l}");
     assert!(a.state()["values"].get("wu/E-X.W1/stage").is_none());
-    // an absent key still writes its line: the app applies it as a no-op
+    // an absent key still writes its row: the app applies it as a no-op
     step(&["del", "question/never-asked"]);
+    for (arg, mark) in [("end", serde_json::Value::Null), ("begin", serde_json::Value::Null), ("end", serde_json::Value::Null)] {
+        let l = step(&["sync", arg]);
+        assert_eq!(l.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "op", "value"]);
+        assert_eq!((l["op"].as_str(), l["value"].as_str()), (Some("sync"), Some(arg)));
+        let want = if arg == "begin" { l["at"].clone() } else { mark };
+        assert_eq!(a.state()["sync_since"], want, "sync {arg}");
+    }
     for i in 0..21 {
         let v = if i % 2 == 0 {
             format!(r#"{{"headline":"alert {i}","lines":["first"]}}"#)
@@ -416,21 +470,23 @@ fn each_verb_writes_one_line_with_the_next_number_and_the_state_folds_it() {
     assert_eq!(alerts.len(), 20, "the state keeps the last 20 alerts");
     assert_eq!(alerts[0]["headline"], "alert 1");
     assert_eq!(alerts[19]["headline"], "alert 20");
+    assert_eq!(a.names(), ["store.db"], "no state.json or log.jsonl is ever written");
 }
 
 /// The line the app parses is a wire contract: snapshot-locked key order and value shape, with only
 /// `run` and `at` (asserted present and well-formed) masked.
 #[test]
-fn a_stage_line_is_the_contract_the_app_reads() {
+fn a_change_line_is_the_contract_the_app_reads() {
     let a = App::new();
     let run = a.start("keel-1c");
     a.ok(&["stage", "E-LOCALTOOL.W3", "plan-to-read", "6834699"]);
     a.ok(&["set", "worker/w1", r#"{"state":"busy"}"#]);
     a.ok(&["del", "question/q1"]);
     a.ok(&["alert", r#"{"link":"keel://wu/E-X.W1","lines":["a"],"headline":"h","wu":"E-X.W1"}"#]);
-    let raw = std::fs::read_to_string(a.log()).unwrap();
+    a.ok(&["sync", "end"]);
+    let raw = a.raw_lines().join("\n") + "\n";
     let at = regex::Regex::new(r#""at":"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d)""#).unwrap();
-    assert_eq!(at.find_iter(&raw).count(), 5, "every line carries a well-formed at: {raw}");
+    assert_eq!(at.find_iter(&raw).count(), 6, "every line carries a well-formed at: {raw}");
     let masked = at.replace_all(&raw.replace(&run, "RUN"), r#""at":"AT""#).into_owned();
     assert_eq!(
         masked,
@@ -445,13 +501,23 @@ fn a_stage_line_is_the_contract_the_app_reads() {
             "\n",
             r#"{"run":"RUN","n":5,"at":"AT","op":"alert","value":{"link":"keel://wu/E-X.W1","lines":["a"],"headline":"h","wu":"E-X.W1"}}"#,
             "\n",
+            r#"{"run":"RUN","n":6,"at":"AT","op":"sync","value":"end"}"#,
+            "\n",
         )
     );
+    // the columns of the rows: op, key (set, del) and code (an item's) as the line says, seq 1, 2, ...
+    let cols: Vec<String> = a
+        .rows("SELECT seq, n, op, code, key FROM changes ORDER BY seq")
+        .iter()
+        .map(|r| format!("{} {} {} {} {}", r["seq"], r["n"], r["op"].as_str().unwrap(), r["code"].as_str().unwrap_or("-"), r["key"].as_str().unwrap_or("-")))
+        .collect();
+    assert_eq!(cols, ["1 1 start - -", "2 2 set - wu/E-LOCALTOOL.W3/stage", "3 3 set - worker/w1", "4 4 del - question/q1", "5 5 alert - -", "6 6 sync - -"]);
+    // router_state's columns, snapshot-locked
+    let c = a.rows("SELECT name FROM pragma_table_info('router_state') ORDER BY cid");
+    assert_eq!(c.iter().map(|r| r["name"].as_str().unwrap()).collect::<Vec<_>>(), ["one", "seq", "run", "n", "values", "alerts", "sync_since"]);
     let state = a.state();
-    // E-APPLIVE.W1: the items the router published, and the catching-up mark every start sets
-    assert_eq!(state.as_object().unwrap().keys().collect::<Vec<_>>(), ["run", "n", "at", "values", "alerts", "items", "sync"]);
-    let raw_state = std::fs::read_to_string(a.state_path()).unwrap();
-    assert!(raw_state.starts_with(&format!(r#"{{"run":"{run}","n":5,"at":""#)), "the state's keys are not run, n, at first: {raw_state}");
+    assert_eq!((state["run"].as_str(), state["n"].as_u64(), state["seq"].as_u64()), (Some(run.as_str()), Some(6), Some(6)));
+    assert_eq!(state["sync_since"], serde_json::Value::Null);
 }
 
 #[test]
@@ -474,64 +540,57 @@ fn sixteen_writers_at_once_keep_the_numbers_whole() {
     assert_eq!(ns, (1..=17).collect::<Vec<u64>>(), "numbers skipped or repeated");
     assert_state_is_the_log_folded(&a);
     assert_eq!(a.state()["values"].as_object().unwrap().len(), 16);
-    assert_eq!(a.names(), ["log.jsonl", "state.json"], "a writer left a temp file or its lock");
+    assert_eq!(a.names(), ["store.db"], "a writer left a temp file, a journal or its lock");
 }
 
+/// The 2,000-line restart is gone: past 2,000 changes nothing is dropped or rewritten, and every row keeps its
+/// number. A store of 2,000 changes (seeded by SQL) takes 100 more through the script: 2,100 rows, all there, in order.
 #[test]
-fn the_2001st_line_restarts_the_log_from_the_state() {
+fn no_change_is_ever_dropped_2100_stay() {
     let a = App::new();
     let run = a.start("r1");
-    let mut values = seed(&a, &run, 2000);
-
-    a.ok(&["set", "question/q1", r#""new""#]);
+    let mut values = seed_changes(&a, &run, 2000);
+    let seeded = a.raw_lines();
+    assert_eq!(seeded.len(), 2000);
+    for i in 0..100 {
+        let key = format!("worker/w{}", i % 50);
+        a.ok(&["set", &key, &i.to_string()]);
+        values.insert(key, i.into());
+    }
     let lines = a.lines();
-    assert_eq!(lines.len(), 1, "the log did not restart");
-    assert_eq!((lines[0]["n"].as_u64(), lines[0]["key"].as_str()), (Some(2001), Some("question/q1")));
+    assert_eq!(lines.len(), 2100, "a change was dropped");
+    let ns: Vec<u64> = lines.iter().map(|l| l["n"].as_u64().unwrap()).collect();
+    assert_eq!(ns, (1..=2100).collect::<Vec<u64>>(), "the numbers do not run on past 2,000");
+    assert_eq!(a.raw_lines()[..2000], seeded[..], "an earlier row changed");
     let state = a.state();
-    assert_eq!(state["n"], 2001);
-    values.insert("question/q1".into(), "new".into());
-    assert_eq!(state["values"], serde_json::Value::Object(values), "the state lost an earlier value");
-
-    a.ok(&["del", "question/q1"]);
-    let ns: Vec<u64> = a.lines().iter().map(|l| l["n"].as_u64().unwrap()).collect();
-    assert_eq!(ns, [2001, 2002], "the restarted log does not go on");
-    assert_eq!(a.state()["n"], 2002);
-}
-
-/// Review round 1 (I1): the log restarts only past 2,000 lines. A log of 1,999 takes its 2,000th line
-/// as an append; only the line after it restarts the log.
-#[test]
-fn a_log_of_1999_lines_takes_the_2000th_before_it_restarts() {
-    let a = App::new();
-    let run = a.start("r1");
-    seed(&a, &run, 1999);
-
-    a.ok(&["set", "question/q1", r#""last""#]);
-    let ns: Vec<u64> = a.lines().iter().map(|l| l["n"].as_u64().unwrap()).collect();
-    assert_eq!(ns, (1..=2000).collect::<Vec<u64>>(), "the 2,000th line did not append to the log");
-    assert_state_is_the_log_folded(&a);
-
-    a.ok(&["set", "question/q1", r#""first""#]);
-    let lines = a.lines();
-    assert_eq!(lines.len(), 1, "the 2,001st line did not restart the log");
-    assert_eq!(lines[0]["n"], 2001);
-    assert_eq!(a.state()["n"], 2001);
+    assert_eq!((state["n"].as_u64(), state["values"].clone()), (Some(2100), serde_json::Value::Object(values)));
+    assert_eq!(a.names(), ["store.db"]);
 }
 
 #[test]
 fn a_refused_call_writes_nothing() {
     let a = App::new();
-    // no run yet: refused, and neither file appears
-    for args in [&["set", "worker/w1", "1"][..], &["del", "question/q1"], &["stage", "E-X.W1", "building"], &["alert", r#"{"headline":"h","lines":["a"]}"#]] {
+    // no run yet: refused, and no store appears
+    for args in [
+        &["set", "worker/w1", "1"][..],
+        &["del", "question/q1"],
+        &["stage", "E-X.W1", "building"],
+        &["alert", r#"{"headline":"h","lines":["a"]}"#],
+        &["sync", "end"],
+        &["item", "del", "x"],
+        &["item", "worker", "x", "w1"],
+        &["note", "x", "watchdog", "hello"],
+    ] {
         let (code, out) = a.run(args);
         assert_eq!(code, Some(2), "{args:?} before start: {out}");
         assert!(out.contains("no run; start first"), "{args:?}: {out}");
-        assert_eq!(a.bytes(), (None, None), "{args:?} before start wrote a file");
+        assert_eq!(a.bytes(), None, "{args:?} before start made a store");
         assert_eq!(a.names(), Vec::<String>::new(), "{args:?} before start left a file");
     }
     a.start("r1");
     a.ok(&["stage", "E-X.W1", "building"]);
     let before = a.bytes();
+    let rows_before = a.raw_lines();
     let big = format!(r#""{}""#, "x".repeat(511));
     let wide = "€".repeat(200);
     // 202 characters but 602 bytes: the 512 cap counts bytes
@@ -541,6 +600,8 @@ fn a_refused_call_writes_nothing() {
     let long_line = format!(r#"{{"headline":"h","lines":["{}"]}}"#, "l".repeat(201));
     let long_name = "r".repeat(33);
     let long_link = format!(r#"{{"headline":"h","lines":["a"],"link":"keel://{}"}}"#, "a".repeat(201));
+    let long_code = "c".repeat(42);
+    let long_note = "n".repeat(401);
     let refused: Vec<Vec<&str>> = vec![
         vec![],
         vec!["frob"],
@@ -594,6 +655,31 @@ fn a_refused_call_writes_nothing() {
         vec!["alert", &long_link],
         vec!["alert", &oversize],
         vec!["alert", r#"{"headline":"h","lines":["a"]}"#, "extra"],
+        // E-APPHIST.W1's verbs: the words are checked before anything else
+        vec!["show"],
+        vec!["show", "item"],
+        vec!["show", "items", "x"],
+        vec!["item"],
+        vec!["item", "note"],
+        vec!["item", "note", "a", "b"],
+        vec!["item", "note", "A"],
+        vec!["item", "note", &long_code],
+        vec!["item", "worker"],
+        vec!["item", "worker", "a"],
+        vec!["item", "worker", "a", "B"],
+        vec!["item", "worker", "A", "w"],
+        vec!["item", "worker", "a", "w", "x"],
+        vec!["note"],
+        vec!["note", "a", "watchdog"],
+        vec!["note", "a", "router", "text"],
+        vec!["note", "a", "worker:", "text"],
+        vec!["note", "a", "worker:W", "text"],
+        vec!["note", "a", "watchdog", ""],
+        vec!["note", "a", "watchdog", &long_note],
+        vec!["note", "a", "watchdog", "two\nlines"],
+        vec!["note", "a", "watchdog", "bell\u{7}"],
+        vec!["note", "a", "watchdog", "text", "extra"],
+        vec!["note", "A", "watchdog", "text"],
     ];
     for args in &refused {
         // review round 2 (sweep): the reason goes to stderr alone, so a caller reading stdout for the
@@ -603,9 +689,10 @@ fn a_refused_call_writes_nothing() {
         assert_eq!(o.status.code(), Some(2), "{args:?} was not refused: {out}{err}");
         assert!(out.is_empty(), "{args:?} printed its refusal on stdout: {out:?}");
         assert!(err.starts_with("router-app: "), "{args:?} gave no reason: {err:?}");
-        assert!(a.bytes() == before, "{args:?} changed a file");
-        assert_eq!(a.names(), ["log.jsonl", "state.json"], "{args:?} left a file");
+        assert!(a.bytes() == before, "{args:?} changed the store");
+        assert_eq!(a.names(), ["store.db"], "{args:?} left a file");
     }
+    assert_eq!(a.raw_lines(), rows_before, "a refusal added a row");
     let (_, out) = a.run(&["alert", &oversize]);
     assert!(out.contains("1024"), "the oversize refusal does not name the cap: {out}");
     for v in [&big, &wide_value] {
@@ -623,9 +710,8 @@ fn a_held_lock_makes_a_writer_wait_and_a_stale_one_refuse() {
     let lock = a.dir().join(".lock");
     let q = |p: &Path| common::sh_quote(p.to_str().unwrap());
 
-    // review round 2 (nit): no real sleep. A `sleep` shim records each poll with the lines the log
-    // holds then, and the third poll frees the lock: the writer waited three polls with the log
-    // untouched, then took the lock and wrote.
+    // review round 2 (nit): no real sleep. A `sleep` shim records each poll with the rows the store holds then, and
+    // the third poll frees the lock: the writer waited three polls with the store untouched, then took the lock and wrote.
     std::fs::create_dir(&lock).unwrap();
     let shims = a.d.path().join("sleep-frees");
     let polls = a.d.path().join("polls-frees");
@@ -633,8 +719,8 @@ fn a_held_lock_makes_a_writer_wait_and_a_stale_one_refuse() {
         &shims,
         "sleep",
         &format!(
-            "printf '%s %s\\n' \"$*\" \"$(wc -l < {log} | tr -d ' ')\" >> {polls}\n[ \"$(wc -l < {polls} | tr -d ' ')\" -lt 3 ] || rmdir {lock}",
-            log = q(&a.log()),
+            "printf '%s %s\\n' \"$*\" \"$(sqlite3 -readonly {db} 'SELECT count(*) FROM changes')\" >> {polls}\n[ \"$(wc -l < {polls} | tr -d ' ')\" -lt 3 ] || rmdir {lock}",
+            db = q(&a.db()),
             polls = q(&polls),
             lock = q(&lock)
         ),
@@ -644,7 +730,7 @@ fn a_held_lock_makes_a_writer_wait_and_a_stale_one_refuse() {
     let got = std::fs::read_to_string(&polls).unwrap_or_default();
     assert_eq!(got.lines().collect::<Vec<_>>(), ["0.05 1"; 3], "the writer did not wait, or wrote under another's lock");
     assert_eq!(a.lines().len(), 2);
-    assert_eq!(a.names(), ["log.jsonl", "state.json"], "the writer left its lock");
+    assert_eq!(a.names(), ["store.db"], "the writer left its lock");
 
     // review round 1 (I5): the wait is pinned by its polls, not by the clock - a `sleep` that only
     // records its argument shows every poll and how long each would have slept
@@ -705,8 +791,8 @@ fn a_writer_stopped_by_a_signal_releases_its_lock_and_writes_nothing() {
         assert!(k.status.success(), "kill -{sig}: {}", String::from_utf8_lossy(&k.stderr));
         let o = p.release();
         assert_eq!(o.status.code(), Some(1), "{sig}: the writer did not exit 1 by its trap: {}", String::from_utf8_lossy(&o.stderr));
-        assert!(a.bytes() == before, "{sig}: a stopped writer changed a file");
-        assert_eq!(a.names(), ["log.jsonl", "state.json"], "{sig}: a stopped writer left its lock or a file");
+        assert!(a.bytes() == before, "{sig}: a stopped writer changed the store");
+        assert_eq!(a.names(), ["store.db"], "{sig}: a stopped writer left its lock or a file");
     }
 }
 
@@ -742,39 +828,46 @@ fn a_paused_writer_dropped_unreleased_leaves_no_process() {
     assert!(a.bytes() == before, "a dropped writer wrote");
 }
 
-/// Review round 2 (nit): the links are checked again once the lock is held. .router, .router/app or
-/// a file replaced by a link while a writer waits for the lock is refused then: nothing is written
-/// through the link, the link stays, and the lock is released.
+/// Review round 2 (nit): the links are checked again once the lock is held. .router, .router/app, the store or its
+/// journal, WAL or shared-memory file replaced by a link while a writer waits for the lock is refused then: nothing is
+/// written through the link, the link stays, and the lock is released.
 #[test]
 fn a_link_made_while_a_writer_waits_is_refused_under_the_lock() {
-    for rel in [".router", ".router/app", ".router/app/log.jsonl", ".router/app/state.json"] {
+    for rel in [".router", ".router/app", ".router/app/store.db", ".router/app/store.db-journal", ".router/app/store.db-wal", ".router/app/store.db-shm"] {
         let a = App::new();
         a.start("r1");
         a.ok(&["set", "worker/w1", "1"]);
         let lock = a.dir().join(".lock");
         std::fs::create_dir(&lock).unwrap();
         let (path, target) = (a.main().join(rel), a.d.path().join("target"));
-        // read through the link once it is made: the files, wherever they now live
+        // a file that is not there yet is linked at once; one that is there is moved and linked
+        let beside = !matches!(rel, ".router" | ".router/app" | ".router/app/store.db");
+        if beside {
+            std::fs::write(&target, "").unwrap();
+        }
         let before = a.bytes();
         let q = |p: &Path| common::sh_quote(p.to_str().unwrap());
         let shims = a.d.path().join("sleep-links");
-        shim(
-            &shims,
-            "sleep",
-            &format!(
-                "[ -L {path} ] || {{ mv {path} {target} && ln -s {target} {path}; }}\nrmdir {lock}",
-                path = q(&path),
-                target = q(&target),
-                lock = q(&lock)
-            ),
-        );
+        let make = if beside {
+            format!("[ -L {path} ] || ln -s {target} {path}", path = q(&path), target = q(&target))
+        } else {
+            format!("[ -L {path} ] || {{ mv {path} {target} && ln -s {target} {path}; }}", path = q(&path), target = q(&target))
+        };
+        shim(&shims, "sleep", &format!("{make}\nrmdir {lock}", lock = q(&lock)));
         let o = a.cmd_shimmed(&shims, &["set", "worker/w1", "2"]).output().unwrap();
         let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
         assert_eq!(o.status.code(), Some(2), "{rel} linked while the writer waited: {out}");
         assert!(out.starts_with("router-app: ") && out.contains("symlink"), "{out}");
         assert!(path.is_symlink(), "{rel}: the link was replaced");
-        assert!(a.bytes() == before, "{rel}: a file was written through the link");
-        assert_eq!(a.names(), ["log.jsonl", "state.json"], "{rel}: the refused writer left its lock or a file");
+        assert!(a.bytes() == before, "{rel}: the store was written through the link");
+        if beside {
+            assert_eq!(std::fs::read(&target).unwrap(), Vec::<u8>::new(), "{rel}: the link's target was written");
+        }
+        let mut want = vec!["store.db".to_string()];
+        if beside {
+            want.push(rel.rsplit('/').next().unwrap().to_string());
+        }
+        assert_eq!(a.names(), want, "{rel}: the refused writer left its lock or a file");
     }
 }
 
@@ -801,21 +894,35 @@ fn a_symlinked_app_dir_or_file_is_refused() {
     assert!(out.contains("symlink"), "{out}");
     assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0, "the link's target was written");
 
-    // each file
-    for f in ["log.jsonl", "state.json"] {
+    // the store itself: moved aside and linked
+    let a = App::new();
+    a.start("r1");
+    let target = a.d.path().join("target");
+    std::fs::rename(a.db(), &target).unwrap();
+    std::os::unix::fs::symlink(&target, a.db()).unwrap();
+    let want = std::fs::read(&target).unwrap();
+    for args in [&["set", "worker/w1", "1"][..], &["start", "r1"], &["stage", "E-X.W1", "building"]] {
+        let (code, out) = a.run(args);
+        assert_eq!(code, Some(2), "store.db symlinked: {args:?} went through: {out}");
+        assert!(out.contains("symlink"), "{out}");
+        assert_eq!(std::fs::read(&target).unwrap(), want, "store.db's target was written");
+        assert!(a.db().is_symlink(), "the link was replaced");
+    }
+
+    // its journal, WAL and shared-memory file: a link there is refused too, whatever it names
+    for f in ["store.db-journal", "store.db-wal", "store.db-shm"] {
         let a = App::new();
         a.start("r1");
         let target = a.d.path().join("target");
-        std::fs::rename(a.dir().join(f), &target).unwrap();
+        std::fs::write(&target, "x").unwrap();
         std::os::unix::fs::symlink(&target, a.dir().join(f)).unwrap();
-        let other = if f == "log.jsonl" { a.state_path() } else { a.log() };
-        let (want, other_bytes) = (std::fs::read(&target).unwrap(), std::fs::read(&other).unwrap());
+        let before = a.bytes();
         for args in [&["set", "worker/w1", "1"][..], &["start", "r1"]] {
             let (code, out) = a.run(args);
             assert_eq!(code, Some(2), "{f} symlinked: {args:?} went through: {out}");
             assert!(out.contains("symlink"), "{out}");
-            assert_eq!(std::fs::read(&target).unwrap(), want, "{f}'s target was written");
-            assert_eq!(std::fs::read(&other).unwrap(), other_bytes, "{args:?} wrote the other file");
+            assert_eq!(std::fs::read(&target).unwrap(), b"x", "{f}'s target was written");
+            assert!(a.bytes() == before, "{f}: the store changed");
             assert!(a.dir().join(f).is_symlink(), "the link was replaced");
         }
     }
@@ -823,7 +930,7 @@ fn a_symlinked_app_dir_or_file_is_refused() {
 
 /// Review round 2 (sweep): the script writes only inside a checkout's .router/app. A copy outside any
 /// git checkout exits 1 naming it and makes nothing, beside itself or where it was called from; and a
-/// log or state that is not a regular file (a directory here) is a file error: exit 1, nothing written.
+/// store that is not a regular file (a directory here) is a file error: exit 1, nothing written.
 #[test]
 fn a_copy_outside_a_checkout_or_a_file_that_is_not_regular_is_refused() {
     let a = App::new();
@@ -836,38 +943,35 @@ fn a_copy_outside_a_checkout_or_a_file_that_is_not_regular_is_refused() {
     let shims = a.d.path().join("git-ceiling");
     let ceiling = common::sh_quote(a.d.path().to_str().unwrap());
     shim(&shims, "git", &format!("GIT_CEILING_DIRECTORIES={ceiling} exec {} \"$@\"", common::sh_quote(a.d.path().join("shim/git").to_str().unwrap())));
-    let mut c = a.cmd_at(&loose, &["start", "r1"]);
-    c.current_dir(&cwd).env("PATH", common::test_path(&common::path_with(a.d.path().join("shim")), Some(&shims)));
-    let o = c.output().unwrap();
-    let out = String::from_utf8_lossy(&o.stderr);
-    assert_eq!(o.status.code(), Some(1), "a copy outside a checkout went on: {out}");
-    assert!(out.contains("router-app: not inside a git checkout"), "{out}");
-    assert_eq!(listing(&cwd), Vec::<String>::new(), "a copy outside a checkout wrote where it was called from");
-    assert_eq!(listing(&loose), ["scripts"], "a copy outside a checkout wrote beside itself");
+    for args in [&["start", "r1"][..], &["show", "items"]] {
+        let mut c = a.cmd_at(&loose, args);
+        c.current_dir(&cwd).env("PATH", common::test_path(&common::path_with(a.d.path().join("shim")), Some(&shims)));
+        let o = c.output().unwrap();
+        let out = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(1), "{args:?}: a copy outside a checkout went on: {out}");
+        assert!(out.contains("router-app: not inside a git checkout"), "{out}");
+        assert_eq!(listing(&cwd), Vec::<String>::new(), "a copy outside a checkout wrote where it was called from");
+        assert_eq!(listing(&loose), ["scripts"], "a copy outside a checkout wrote beside itself");
+    }
 
-    for f in ["log.jsonl", "state.json"] {
-        let a = App::new();
-        a.start("r1");
-        a.ok(&["set", "worker/w1", "1"]);
-        let (file, other) = (a.dir().join(f), if f == "log.jsonl" { a.state_path() } else { a.log() });
-        let other_bytes = std::fs::read(&other).unwrap();
-        std::fs::remove_file(&file).unwrap();
-        std::fs::create_dir(&file).unwrap();
-        for args in [&["set", "worker/w1", "2"][..], &["start", "r2"]] {
-            let (code, out) = a.run(args);
-            assert_eq!(code, Some(1), "{f} a directory: {args:?} went on: {out}");
-            assert!(out.starts_with("router-app: ") && out.contains("not a regular file"), "{out}");
-            assert_eq!(std::fs::read(&other).unwrap(), other_bytes, "{f} a directory: {args:?} wrote the other file");
-            assert_eq!(listing(&file), Vec::<String>::new(), "{f} a directory: {args:?} wrote into it");
-            assert_eq!(a.names(), ["log.jsonl", "state.json"], "{args:?} left its lock or a file");
-        }
+    let a = App::new();
+    a.start("r1");
+    a.ok(&["set", "worker/w1", "1"]);
+    std::fs::remove_file(a.db()).unwrap();
+    std::fs::create_dir(a.db()).unwrap();
+    for args in [&["set", "worker/w1", "2"][..], &["start", "r2"], &["item", "del", "x"]] {
+        let (code, out) = a.run(args);
+        assert_eq!(code, Some(1), "store.db a directory: {args:?} went on: {out}");
+        assert!(out.starts_with("router-app: ") && out.contains("not a regular file"), "{out}");
+        assert_eq!(listing(&a.db()), Vec::<String>::new(), "{args:?} wrote into it");
+        assert_eq!(a.names(), ["store.db"], "{args:?} left its lock or a file");
     }
 }
 
-/// The production path: a copy in a linked worktree writes the main checkout's log, so the router
-/// and its watchdog, wherever they run, feed the one log the app reads.
+/// The production path: a copy in a linked worktree writes the main checkout's store, so the router
+/// and its watchdog, wherever they run, feed the one store the app reads.
 #[test]
-fn a_worktree_copy_writes_the_main_checkouts_log() {
+fn a_worktree_copy_writes_the_main_checkouts_store() {
     let a = App::new();
     let main = a.main();
     git(&main, &["add", "."]);
@@ -878,25 +982,28 @@ fn a_worktree_copy_writes_the_main_checkouts_log() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let o = a.cmd_at(&wt, &["stage", "E-X.W1", "building"]).current_dir(&wt).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    assert_eq!(a.lines().len(), 2, "the worktree copy did not write the main checkout's log");
-    assert!(!wt.join(".router").exists(), "the worktree copy wrote a log of its own");
+    assert_eq!(a.lines().len(), 2, "the worktree copy did not write the main checkout's store");
+    assert!(!wt.join(".router").exists(), "the worktree copy wrote a store of its own");
 }
 
 #[test]
 fn text_with_a_newline_or_quote_stays_one_escaped_line() {
     let a = App::new();
     a.start("r1");
-    let text = "line one\nline \"two\"\t\\ end\u{2028}";
+    let text = "line one\nline \"two\"\t\\ end\u{2028} it's ''; DROP TABLE changes; --";
     let json = serde_json::to_string(text).unwrap();
     a.ok(&["set", "question/q1", &json]);
     let alert = serde_json::json!({"headline": "a \"quoted\"\nheadline", "lines": ["one\r\ntwo", "it's"]});
     a.ok(&["alert", &alert.to_string()]);
-    let raw = std::fs::read_to_string(a.log()).unwrap();
-    assert_eq!(raw.matches('\n').count(), 3, "a value broke its line: {raw:?}");
+    for line in a.raw_lines() {
+        assert!(!line.contains('\n') && !line.contains('\r'), "a value broke its line: {line:?}");
+    }
     let lines = a.lines();
     assert_eq!(lines[1]["value"], text);
     assert_eq!(lines[2]["value"], alert);
+    assert_eq!(a.state()["values"]["question/q1"], text, "the state lost the text on its way through SQL");
     assert_state_is_the_log_folded(&a);
+    assert_eq!(a.rows("SELECT count(*) AS n FROM changes")[0]["n"], 3, "an injected statement ran");
     // a raw newline in a word is never JSON or a key: refused
     for args in [&["set", "question/q1", "\"a\nb\""][..], &["set", "question/q1\n", "1"], &["start", "r1\nx"], &["del", "question/q1\nx"]] {
         let (code, out) = a.run(args);
@@ -930,21 +1037,21 @@ fn a_line_of_exactly_1024_bytes_is_taken_and_one_byte_more_refused() {
     let (code, out) = a.run(&["alert", &alert(fit + 1)]);
     assert_eq!(code, Some(2), "a 1,025-byte line was not refused: {out}");
     assert!(out.contains("1025") && out.contains("1024"), "the refusal does not name the size and the cap: {out}");
-    assert!(a.bytes() == before, "a refused alert changed a file");
+    assert!(a.bytes() == before, "a refused alert changed the store");
 
     a.ok(&["alert", &alert(fit)]);
     let lines = a.lines();
     assert_eq!(lines.last().unwrap()["value"], serde_json::from_str::<serde_json::Value>(&alert(fit)).unwrap());
-    for l in std::fs::read_to_string(a.log()).unwrap().lines() {
+    for l in a.raw_lines() {
         assert!(l.len() <= 1024, "a written line is {} bytes", l.len());
     }
 }
 
 /// Review round 1 (I3): a router or watchdog started from another repository's git hook inherits
 /// GIT_DIR, GIT_WORK_TREE and GIT_COMMON_DIR naming that repository. The script clears them, so the
-/// log is still the main checkout's and the other repository gets nothing.
+/// store is still the main checkout's and the other repository gets nothing.
 #[test]
-fn an_inherited_git_dir_never_moves_the_log() {
+fn an_inherited_git_dir_never_moves_the_store() {
     let a = App::new();
     let decoy = a.d.path().join("decoy");
     std::fs::create_dir_all(&decoy).unwrap();
@@ -959,178 +1066,151 @@ fn an_inherited_git_dir_never_moves_the_log() {
         ("GIT_COMMON_DIR", format!("{o}/.git")),
         ("GIT_INDEX_FILE", format!("{o}/.git/index")),
     ];
-    for args in [&["start", "r1"][..], &["stage", "E-X.W1", "building"]] {
+    for args in [&["start", "r1"][..], &["stage", "E-X.W1", "building"], &["show", "items"]] {
         let out = a.cmd(args).envs(hostile.iter().map(|(k, v)| (k, v))).output().unwrap();
         assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
     }
-    assert!(!decoy.join(".router").exists(), "the inherited GIT_DIR moved the log into the other repository");
+    assert!(!decoy.join(".router").exists(), "the inherited GIT_DIR moved the store into the other repository");
     let ns: Vec<u64> = a.lines().iter().map(|l| l["n"].as_u64().unwrap()).collect();
-    assert_eq!(ns, [1, 2], "the main checkout's log did not get both lines");
+    assert_eq!(ns, [1, 2], "the main checkout's store did not get both changes");
 }
 
-/// Review round 1 (I4): the state is written before the log, so a reader that meets line n and reads
-/// the state finds n in it, and a writer that fails between its two writes leaves a gap the app reads
-/// the state for, never a repeated number. A `mv` that fails on one file stops a writer at that write.
+/// One transaction per change: a statement that fails after the change row and the state were written leaves neither -
+/// the change lands whole or not at all. A sqlite3 shim hands every read on and, for the write, turns the closing
+/// COMMIT into a statement that fails; -bail stops there and the exit rolls the open transaction back. The writer exits
+/// 1 naming the error and releases its lock (the writer's own read, a BEGIN ... COMMIT under the lock, is handed on), and the next writer takes the number the failed one would have had.
 #[test]
-fn a_writer_that_fails_between_its_writes_leaves_a_gap_never_a_repeat() {
-    let mv_fails_on = |a: &App, file: &str| -> PathBuf {
-        let shims = a.d.path().join(format!("mv-fails-{file}"));
-        shim(
-            &shims,
-            "mv",
-            &format!("case \"$*\" in */{file}) echo 'mv: the test refuses {file}' >&2; exit 1 ;; esac\nexec {} \"$@\"", common::sh_quote(&real("mv"))),
-        );
-        shims
-    };
-    let ns = |a: &App| -> Vec<u64> { a.lines().iter().map(|l| l["n"].as_u64().unwrap()).collect() };
-    let no_line_ahead_of_the_state = |a: &App| {
-        let n = a.state()["n"].as_u64().unwrap();
-        let ahead: Vec<u64> = ns(a).into_iter().filter(|&l| l > n).collect();
-        assert!(ahead.is_empty(), "the log holds lines {ahead:?} the state (n={n}) has not folded");
-    };
-
-    // the state's rename fails: nothing is written, and the next writer takes the next number
+fn a_statement_that_fails_rolls_the_whole_change_back() {
     let a = App::new();
     a.start("r1");
     a.ok(&["set", "worker/w1", "1"]);
-    let o = a.cmd_shimmed(&mv_fails_on(&a, "state.json"), &["set", "worker/w1", "2"]).output().unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stderr));
-    no_line_ahead_of_the_state(&a);
-    a.ok(&["set", "worker/w1", "3"]);
-    a.ok(&["del", "worker/w1"]);
-    let got = ns(&a);
-    assert!(got.windows(2).all(|w| w[0] < w[1]), "a number repeated after a failed writer: {got:?}");
-    assert_eq!(got, [1, 2, 3, 4]);
-    assert_state_is_the_log_folded(&a);
-
-    // the log's write fails after the state's (a restart, which renames): the state is ahead by one
-    // line, and the next writer leaves that number out
-    let a = App::new();
-    let run = a.start("r1");
-    seed(&a, &run, 2000);
-    let o = a.cmd_shimmed(&mv_fails_on(&a, "log.jsonl"), &["set", "worker/w1", r#""x""#]).output().unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stderr));
-    no_line_ahead_of_the_state(&a);
-    assert_eq!((a.state()["n"].as_u64(), ns(&a).last().copied()), (Some(2001), Some(2000)), "the state was not written first");
-    a.ok(&["del", "worker/w1"]);
-    assert_eq!(ns(&a), [2002], "the line after the gap");
-    assert_eq!(a.state()["n"], 2002);
-
-    // review round 2 (I2): a start writes its state first too. Its state's rename fails: neither
-    // file changes, so the log never shows the new run's line 1 beside the old run's state
-    let a = App::new();
-    let old_run = a.start("r1");
-    a.ok(&["set", "worker/w1", "1"]);
+    let shims = a.d.path().join("sqlite-fails");
+    shim(
+        &shims,
+        "sqlite3",
+        &format!(
+            "case \" $* \" in *\" -readonly \"*) exec {} \"$@\";; esac\nsed '/^BEGIN IMMEDIATE;$/,$ s/^COMMIT;$/SELECT * FROM no_such_table;/' | exec {} \"$@\"",
+            common::sh_quote(&real("sqlite3")),
+            common::sh_quote(&real("sqlite3"))
+        ),
+    );
     let before = a.bytes();
-    let o = a.cmd_shimmed(&mv_fails_on(&a, "state.json"), &["start", "r2"]).output().unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stderr));
-    assert!(a.bytes() == before, "a start that could not place its state changed a file");
-    no_line_ahead_of_the_state(&a);
-    // its log's rename fails: the state is the new run's, and the log still the old run's, so the app
-    // meets another run and reads the state
-    let o = a.cmd_shimmed(&mv_fails_on(&a, "log.jsonl"), &["start", "r2"]).output().unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stderr));
+    let rows = a.raw_lines();
     let state = a.state();
-    assert!(state["run"] != old_run.as_str() && state["n"] == 1, "a start did not write its state first: {state}");
-    assert_eq!(state["values"], serde_json::json!({}));
-    assert_eq!(a.bytes().0, before.0, "a start that could not place its log changed it");
-    let run = a.start("r3");
-    assert_eq!(ns(&a), [1]);
-    assert_eq!(a.state()["run"], run.as_str());
+    for args in [&["set", "worker/w1", "2"][..], &["start", "r2"], &["alert", r#"{"headline":"h","lines":["a"]}"#], &["stage", "E-X.W1", "building"]] {
+        let o = a.cmd_shimmed(&shims, args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(1), "{args:?}: {err}");
+        assert!(err.starts_with("router-app: cannot write ") && err.contains("no_such_table"), "{args:?}: {err}");
+        assert!(a.bytes() == before, "{args:?}: a failed change reached the store");
+        assert_eq!(a.raw_lines(), rows, "{args:?}: a change row of a failed change stayed");
+        assert_eq!(a.state(), state, "{args:?}: router_state moved");
+        assert_eq!(a.rows("SELECT count(*) AS n FROM runs")[0]["n"], 1, "{args:?}: a run of a failed start stayed");
+        assert_eq!(a.names(), ["store.db"], "{args:?}: a journal or the lock was left");
+    }
+    a.ok(&["set", "worker/w1", "3"]);
+    let ns: Vec<u64> = a.lines().iter().map(|l| l["n"].as_u64().unwrap()).collect();
+    assert_eq!(ns, [1, 2, 3], "a failed writer left a gap or a repeat");
     assert_state_is_the_log_folded(&a);
-
-    // the first start's log rename fails: a state and no log; the next writer makes the log, with a
-    // gap where line 1 would be
-    let a = App::new();
-    let o = a.cmd_shimmed(&mv_fails_on(&a, "log.jsonl"), &["start", "r1"]).output().unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stderr));
-    assert_eq!((a.bytes().0, a.state()["n"].as_u64()), (None, Some(1)), "a first start did not write its state first");
-    a.ok(&["set", "worker/w1", "1"]);
-    assert_eq!(ns(&a), [2], "the writer after a lost log line");
-    assert_eq!(a.state()["n"], 2);
 }
 
-/// Review round 2 (sweep): a state.json of the wrong shape - not JSON, not an object, or one missing
-/// run, n, values or alerts or holding them as the wrong type - is a file error: exit 1 naming the state
-/// and the way out (start again), and nothing is written; a start then begins a new run. An empty file,
-/// two JSON values or a fractional n are not refused today: follow-up N2 (the result report).
-/// Review round 3 (nit): each shape is sent with the verb that would get past it were its own check
-/// gone - a state with no n through a set (null + 1 is 1), values that are an array through an alert
-/// (an alert never reads them).
+/// A store of another schema, or a file sqlite3 cannot open as a database, is a file error: exit 1 naming it, the file
+/// left as it was, no row and no lock; an empty file is a store not yet made.
 #[test]
-fn a_state_of_the_wrong_shape_is_refused_until_a_start() {
-    let a = App::new();
-    a.start("r1");
-    let set: &[&str] = &["set", "worker/w1", "1"];
-    let alert: &[&str] = &["alert", r#"{"headline":"h","lines":["a"]}"#];
-    let bad = [
-        ("not json", set),
-        ("[]", set),
-        (r#""x""#, set),
-        ("{}", set),
-        (r#"{"run":"r","n":1}"#, set),
-        (r#"{"run":"r","values":{},"alerts":[]}"#, set),
-        (r#"{"run":"r","n":"1","values":{},"alerts":[]}"#, set),
-        (r#"{"run":1,"n":1,"values":{},"alerts":[]}"#, set),
-        (r#"{"run":"r","n":1,"values":[],"alerts":[]}"#, set),
-        (r#"{"run":"r","n":1,"values":[],"alerts":[]}"#, alert),
-        (r#"{"run":"r","n":1,"values":{},"alerts":{}}"#, set),
+fn a_store_of_another_schema_or_not_a_database_is_refused_and_left_as_it_was() {
+    let other = |sql: &str, a: &App| common::sqlite_exec(&a.db(), sql);
+    type Make = Box<dyn Fn(&App)>;
+    let cases: [(&str, Make); 4] = [
+        ("schema 2", Box::new(move |a| other("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES ('schema', '2');", a))),
+        ("no schema row", Box::new(move |a| other("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);", a))),
+        ("no meta table", Box::new(move |a| other("CREATE TABLE notes(x TEXT); INSERT INTO notes VALUES ('mine');", a))),
+        ("not a database", Box::new(|a| std::fs::write(a.db(), "this is not a database, not even close, but it is longer than a header\n").unwrap())),
     ];
-    for (state, args) in bad {
-        std::fs::write(a.state_path(), state).unwrap();
+    for (what, make) in cases {
+        let a = App::new();
+        std::fs::create_dir_all(a.dir()).unwrap();
+        make(&a);
         let before = a.bytes();
-        let (code, out) = a.run(args);
-        assert_eq!(code, Some(1), "state {state:?} under {args:?}: {out}");
-        assert!(out.contains("router-app: cannot read ") && out.contains("start again"), "state {state:?} under {args:?}: {out}");
-        assert!(a.bytes() == before, "state {state:?} under {args:?}: a file changed");
-        assert_eq!(a.names(), ["log.jsonl", "state.json"], "state {state:?} under {args:?}: a file or the lock was left");
+        for args in [&["start", "r1"][..], &["set", "worker/w1", "1"], &["item", "del", "x"], &["show", "items"]] {
+            let o = a.cmd(args).output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            assert_eq!(o.status.code(), Some(1), "{what}: {args:?} went on: {}{err}", String::from_utf8_lossy(&o.stdout));
+            assert!(err.starts_with("router-app: ") && err.contains("store.db") && err.contains("move it aside"), "{what}: {args:?}: {err}");
+            assert!(a.bytes() == before, "{what}: {args:?} changed the file");
+        }
+        assert_eq!(a.names(), ["store.db"], "{what}: a lock or a journal was left");
     }
-    a.start("r2");
-    a.ok(&["set", "worker/w1", "1"]);
-    assert_state_is_the_log_folded(&a);
-}
-
-/// Review round 1 (I6): every write replaces state.json by a rename, so a reader holding the old file
-/// reads it whole and the path names a new file; a state rewritten in place would keep its inode.
-/// Review round 2 (I1): the same holds for log.jsonl wherever it is replaced rather than appended to -
-/// a start, and the restart past 2,000 lines.
-#[test]
-fn the_state_is_replaced_by_a_rename_never_rewritten_in_place() {
-    use std::io::Read;
-    /// `path` opened before `write` runs: the path names a new file after it, and the open file still
-    /// reads as it was.
-    fn replaced(path: &Path, what: &str, write: impl FnOnce()) {
-        let mut old = std::fs::File::open(path).unwrap();
-        let (ino, bytes) = (old.metadata().unwrap().ino(), std::fs::read(path).unwrap());
-        write();
-        assert_ne!(std::fs::metadata(path).unwrap().ino(), ino, "{what} rewrote {} in place", path.display());
-        let mut held = Vec::new();
-        old.read_to_end(&mut held).unwrap();
-        assert_eq!(held, bytes, "{what}: a reader holding the old {} saw it change", path.display());
-    }
+    // an empty file is a store not yet made: the first start fills it
     let a = App::new();
+    std::fs::create_dir_all(a.dir()).unwrap();
+    std::fs::write(a.db(), "").unwrap();
     a.start("r1");
-    let alert = r#"{"headline":"h","lines":["a"]}"#;
-    for args in [&["set", "worker/w1", "1"][..], &["stage", "E-X.W1", "building"], &["del", "worker/w1"], &["alert", alert], &["start", "r2"]] {
-        replaced(&a.state_path(), &format!("{args:?}"), || {
-            a.ok(args);
-        });
-    }
-    replaced(&a.log(), "start", || {
-        a.start("r3");
-    });
-    let run = a.lines()[0]["run"].as_str().unwrap().to_string();
-    seed(&a, &run, 2000);
-    replaced(&a.log(), "the restart past 2,000 lines", || {
-        a.ok(&["set", "worker/w1", "2"]);
-    });
     assert_eq!(a.lines().len(), 1);
 }
 
-/// Review round 1 nits: the router runs the script by its path, so its shebang and mode are part of the
-/// contract; and it sets umask 077 whatever its caller's, so the update log is the owner's alone.
+/// No sqlite3 on PATH: exit 1 with one line, before any verb runs (an invalid verb included), and nothing is written -
+/// no store, no folder, and no lock.
 #[test]
-fn the_script_runs_by_its_shebang_and_keeps_the_log_private() {
+fn no_sqlite3_on_path_exits_1_with_one_line_and_writes_nothing() {
+    let a = App::new();
+    let bin = a.d.path().join("bin-no-sqlite");
+    std::fs::create_dir_all(&bin).unwrap();
+    for prog in ["jq", "env", "sed", "dirname", "git", "date", "mkdir", "rmdir", "head", "stat", "sleep"] {
+        let found = real(prog);
+        if !found.is_empty() {
+            std::os::unix::fs::symlink(&found, bin.join(prog)).unwrap();
+        }
+    }
+    a.start("r1");
+    let before = a.bytes();
+    for args in [&["set", "worker/w1", "1"][..], &["start", "r2"], &["show", "items"], &["frob"], &["inbox", "wait"]] {
+        let o = common::cmd("/bin/sh").arg(a.main().join("scripts/router-app.sh")).args(args).env("PATH", &bin).current_dir(a.d.path()).output().unwrap();
+        assert_eq!(o.status.code(), Some(1), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(String::from_utf8_lossy(&o.stderr), "router-app: sqlite3 is not on PATH\n", "{args:?}");
+        assert!(o.stdout.is_empty());
+        assert!(a.bytes() == before, "{args:?} changed the store");
+        assert_eq!(a.names(), ["store.db"]);
+    }
+    // and with no store yet, none is made
+    let b = App::new();
+    let o =
+        common::cmd("/bin/sh").arg(b.main().join("scripts/router-app.sh")).args(["start", "r1"]).env("PATH", &bin).current_dir(b.d.path()).output().unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert!(!b.main().join(".router").exists(), "a refused start made the folders");
+}
+
+/// The old JSON files are neither written nor read: a state.json and a log.jsonl already there (even broken ones, which
+/// the old script would have refused) stay byte for byte through a start and every verb, and no verb takes a number or a
+/// value from them.
+#[test]
+fn old_state_and_log_files_are_never_touched_or_read() {
+    let a = App::new();
+    std::fs::create_dir_all(a.dir()).unwrap();
+    let state = br#"{"run":"old.20260101-000000.1","n":41,"at":"2026-01-01T00:00:00+00:00","values":{"worker/old":{"state":"busy"}},"alerts":[],"items":{}}"#;
+    let log = b"{\"run\":\"old.20260101-000000.1\",\"n\":41}\nnot json at all\n";
+    std::fs::write(a.dir().join("state.json"), state).unwrap();
+    std::fs::write(a.dir().join("log.jsonl"), log).unwrap();
+    let (code, out) = a.run(&["set", "worker/w1", "1"]);
+    assert_eq!((code, out.contains("no run; start first")), (Some(2), true), "a verb read the old state: {out}");
+    a.start("r1");
+    a.ok(&["set", "worker/w1", "2"]);
+    a.ok(&["stage", "E-X.W1", "building"]);
+    a.ok(&["alert", r#"{"headline":"h","lines":["a"]}"#]);
+    a.ok(&["del", "worker/w1"]);
+    a.ok(&["sync", "end"]);
+    a.start("r2");
+    assert_eq!(std::fs::read(a.dir().join("state.json")).unwrap(), state, "state.json changed");
+    assert_eq!(std::fs::read(a.dir().join("log.jsonl")).unwrap(), log, "log.jsonl changed");
+    assert_eq!(a.names(), ["log.jsonl", "state.json", "store.db"]);
+    assert_eq!(a.state()["values"], serde_json::json!({}), "the old state's values reached the store");
+    assert_eq!(a.lines().iter().map(|l| l["n"].as_u64().unwrap()).collect::<Vec<_>>(), [1, 2, 3, 4, 5, 6, 1]);
+}
+
+/// Review round 1 nits: the router runs the script by its path, so its shebang and mode are part of the contract; and it
+/// sets umask 077 whatever its caller's, so the store is the owner's alone: store.db is 0600 and made so by the first
+/// write, in the default journal mode (no -wal, no -shm, no journal left).
+#[test]
+fn the_script_runs_by_its_shebang_and_keeps_the_store_private() {
     let shipped = root().join("scripts/router-app.sh");
     assert!(std::fs::read_to_string(&shipped).unwrap().starts_with("#!/bin/sh\n"), "the script lost its shebang");
     assert_eq!(std::fs::metadata(&shipped).unwrap().mode() & 0o111, 0o111, "the script is not executable");
@@ -1148,8 +1228,17 @@ fn the_script_runs_by_its_shebang_and_keeps_the_log_private() {
         assert!(o.status.success(), "{args:?} run by its path: {}", String::from_utf8_lossy(&o.stderr));
     }
     assert_eq!(a.lines().len(), 2);
-    for (p, want) in [(a.main().join(".router"), 0o700), (a.dir(), 0o700), (a.log(), 0o600), (a.state_path(), 0o600)] {
+    for (p, want) in [(a.main().join(".router"), 0o700), (a.dir(), 0o700), (a.db(), 0o600)] {
         let mode = std::fs::metadata(&p).unwrap().mode() & 0o777;
         assert_eq!(mode, want, "{} is {mode:o} under a caller's umask 022", p.display());
     }
+    assert_eq!(a.names(), ["store.db"], "a journal, WAL or shared-memory file was left");
+    assert_eq!(a.rows("PRAGMA journal_mode")[0]["journal_mode"], "delete", "the store is not in the default rollback-journal mode");
+    // every table of the contract is there, and the schema stays 1
+    let tables: Vec<String> = a
+        .rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .iter()
+        .map(|r| r["name"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(tables, ["changes", "item_badges", "item_changelog", "item_history", "item_workers", "items", "meta", "router_state", "runs"]);
 }

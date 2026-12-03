@@ -4,7 +4,7 @@
 //! that neither the credential nor the chat id reaches stdout or stderr.
 //!
 //! E-APPLIST.W3: before it sends, the sender writes the router's alert line (and a question line)
-//! through its sibling `scripts/router-app.sh`, which finds the update log from its own directory.
+//! through its sibling `scripts/router-app.sh`, which finds the store (`.router/app/store.db`, E-APPHIST.W1) from its own directory.
 //! So every case runs copies of both scripts in its own temp git repo: no test reaches a real
 //! checkout's `.router/app/`. The body's header parse is driven as a unit through python3.
 //!
@@ -43,7 +43,7 @@ fn git(dir: &Path, args: &[&str]) {
 
 /// A temp git repo that is also the sender's home: the channel state it reads (a token file and
 /// the paired chat), copies of `scripts/notify-owner.py` and `scripts/router-app.sh`, and a git
-/// shim (router-app.sh clears every GIT_*). Its update log is `<dir>/.router/app/`.
+/// shim (router-app.sh clears every GIT_*). Its store is `<dir>/.router/app/store.db`.
 fn channel() -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(".env"), format!("TELEGRAM_BOT_TOKEN={TOKEN}\n")).unwrap();
@@ -73,13 +73,23 @@ fn app(dir: &TempDir) -> Command {
 }
 
 fn log_path(dir: &TempDir) -> PathBuf {
-    dir.path().join(".router/app/log.jsonl")
+    dir.path().join(".router/app/store.db")
 }
 
-/// The log's lines after `start`, each parsed.
+/// Every change row's line of the store, parsed (none while there is no store).
+fn all_lines(dir: &TempDir) -> Vec<serde_json::Value> {
+    if !log_path(dir).exists() {
+        return Vec::new();
+    }
+    common::sqlite_rows(&log_path(dir), "SELECT line FROM changes ORDER BY seq")
+        .iter()
+        .map(|r| serde_json::from_str(r["line"].as_str().unwrap()).unwrap_or_else(|e| panic!("not one JSON line ({e}): {r}")))
+        .collect()
+}
+
+/// The change rows after `start`, each parsed.
 fn written(dir: &TempDir) -> Vec<serde_json::Value> {
-    let raw = std::fs::read_to_string(log_path(dir)).unwrap_or_default();
-    raw.lines().skip(1).map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("not one JSON line ({e}): {l:?}"))).collect()
+    all_lines(dir).into_iter().skip(1).collect()
 }
 
 /// The sender spawned with HOME in the test's temp dir and no proxy, so a regression that falls
@@ -206,6 +216,32 @@ fn a_question_header_writes_the_question_line_before_the_alert() {
     assert_eq!(lines[1]["value"]["link"], "keel://wu/E-X.W2");
 }
 
+/// The sender's two writes are store changes: the question's set and the alert each add a change row (the line as
+/// before) and land in router_state, the set's key in `values` and the alert, with its n and at, in `alerts`.
+#[test]
+fn the_senders_set_and_alert_land_as_change_rows_and_in_router_state() {
+    let dir = started();
+    let out = run(&dir, &["--send", "question: link-scheme\nwu: E-X.W2\nKeep keel:// as the link?\nReply yes or no\n"], UNREACHED);
+    assert_send_was_tried(&out);
+    let all = all_lines(&dir);
+    assert_eq!(all.iter().map(|l| l["op"].as_str().unwrap()).collect::<Vec<_>>(), ["start", "set", "alert"]);
+    let rows = common::sqlite_rows(&log_path(&dir), "SELECT op, key, code FROM changes ORDER BY seq");
+    assert_eq!(rows[1], serde_json::json!({"op": "set", "key": "question/link-scheme", "code": null}));
+    assert_eq!(rows[2], serde_json::json!({"op": "alert", "key": null, "code": null}));
+    let state = &common::sqlite_rows(&log_path(&dir), "SELECT run, n, \"values\", alerts FROM router_state")[0];
+    assert_eq!((&state["run"], &state["n"]), (&all[2]["run"], &all[2]["n"]));
+    let values: serde_json::Value = serde_json::from_str(state["values"].as_str().unwrap()).unwrap();
+    assert_eq!(values, serde_json::json!({"question/link-scheme": all[1]["value"]}));
+    let alerts: serde_json::Value = serde_json::from_str(state["alerts"].as_str().unwrap()).unwrap();
+    let mut want = serde_json::json!({"n": all[2]["n"], "at": all[2]["at"]});
+    want.as_object_mut().unwrap().extend(all[2]["value"].as_object().unwrap().clone());
+    assert_eq!(alerts, serde_json::json!([want]));
+    // no JSON copy is made
+    let mut names: Vec<String> = std::fs::read_dir(dir.path().join(".router/app")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    assert_eq!(names, ["store.db"]);
+}
+
 #[test]
 fn a_failed_send_still_leaves_the_alert_line() {
     let dir = started();
@@ -300,8 +336,8 @@ fn a_long_multibyte_body_fits_the_line() {
     let text = format!("question: long\nwu: E-X.W2\n{}\n{}\n{}\n", "ệ".repeat(120), "ữ".repeat(300), "ở".repeat(300));
     let out = run(&dir, &["--send", &text], UNREACHED);
     assert_send_was_tried(&out);
-    let raw = std::fs::read_to_string(log_path(&dir)).unwrap();
-    for line in raw.lines() {
+    for row in common::sqlite_rows(&log_path(&dir), "SELECT line FROM changes") {
+        let line = row["line"].as_str().unwrap();
         assert!(line.len() <= 1024, "a line is {} bytes", line.len());
     }
     let lines = written(&dir);
@@ -316,10 +352,19 @@ fn no_line_carries_the_credential_or_the_chat() {
     let out = run(&dir, &["--send", "question: q1\nwu: E-X.W2\nSign-off ready\ncd /keel\n"], UNREACHED);
     assert_send_was_tried(&out);
     assert_eq!(written(&dir).len(), 2, "{}", stderr(&out));
-    for f in ["log.jsonl", "state.json"] {
-        let raw = std::fs::read_to_string(dir.path().join(".router/app").join(f)).unwrap();
-        assert!(!raw.contains(TOKEN), "{f} holds the credential");
-        assert!(!raw.contains(CHAT), "{f} holds the chat id");
+    // neither the change rows nor the router state, nor a byte of the file, holds them
+    let rows = common::sqlite_rows(
+        &log_path(&dir),
+        "SELECT line AS t FROM changes UNION ALL SELECT \"values\" FROM router_state UNION ALL SELECT alerts FROM router_state",
+    );
+    for r in &rows {
+        let t = r["t"].as_str().unwrap();
+        assert!(!t.contains(TOKEN), "the store holds the credential");
+        assert!(!t.contains(CHAT), "the store holds the chat id");
+    }
+    let raw = std::fs::read(log_path(&dir)).unwrap();
+    for (what, needle) in [("credential", TOKEN), ("chat id", CHAT)] {
+        assert!(!raw.windows(needle.len()).any(|w| w == needle.as_bytes()), "store.db holds the {what}");
     }
 }
 

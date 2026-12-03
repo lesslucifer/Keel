@@ -51,12 +51,12 @@ setInterval(() => {
   if (process.ppid !== parent) process.exit(0);
 }, 200);
 
-/** A minimal item/v1 with an answer action. */
-export function draftItem(id: string): Record<string, unknown> {
+/** A minimal item/v2 (a notice) with an answer action. */
+export function draftItem(code: string): Record<string, unknown> {
   return {
-    schema: 'item/v1', id, title: `Probe ${id}`, status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [],
+    schema: 'item/v2', code, type: 'notice', name: `Probe ${code}`, description: [], status: 'waiting', badges: [], links: [],
     actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed: true }],
-    'needs-you': true,
+    'needs-user': true,
   };
 }
 
@@ -86,8 +86,8 @@ const routerApp = (...args: string[]): void => {
 };
 const putItem = (item: Record<string, unknown>): void => {
   mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
-  writeFileSync(path.join('.router', 'app', 'items', `${item.id as string}.json`), JSON.stringify(item));
-  routerApp('item', 'put', item.id as string);
+  writeFileSync(path.join('.router', 'app', 'items', `${item.code as string}.json`), JSON.stringify(item));
+  routerApp('item', 'put', item.code as string);
 };
 /** The catch-up, run on the app's start signal only. */
 const catchUp = (): void => {
@@ -139,7 +139,7 @@ rl.on('line', (line) => {
   const reply = /^Owner \(app\): message (m[0-9]{1,9}): .*REPLY/.exec(content);
   if (reply !== null) {
     const id = `reply-${reply[1] as string}`;
-    const item = { schema: 'item/v1', id, title: `Reply to ${reply[1] as string}`, status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['Noted: it is on the list.'], links: [], actions: [], 'needs-you': false };
+    const item = { schema: 'item/v2', code: id, type: 'notice', name: `Reply to ${reply[1] as string}`, description: ['Noted: it is on the list.'], status: 'done', badges: [], links: [], actions: [], 'needs-user': false };
     mkdirSync(path.join('.router', 'app', 'items'), { recursive: true });
     writeFileSync(path.join('.router', 'app', 'items', `${id}.json`), JSON.stringify(item));
     try {

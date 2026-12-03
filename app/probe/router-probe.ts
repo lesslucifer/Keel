@@ -27,6 +27,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { routerFiles, routerFolder } from '../src/main/router/args.ts';
+import { withStore } from '../test/support/router.ts';
 import { readExit, request, routerStatus, startRouter, stopRouter } from '../src/main/router/client.ts';
 import { findOutside, stopOutside } from '../src/main/router/outside.ts';
 import { liveRun, pidAlive, psStart, readRunFile, type SyncStartOf } from '../src/main/router/run-file.ts';
@@ -89,8 +90,7 @@ function psArgs(pid: number): string {
 
 function itemIds(checkout: string): string[] {
   try {
-    const s = JSON.parse(readFileSync(path.join(checkout, '.router', 'app', 'state.json'), 'utf8')) as { items?: Record<string, unknown> };
-    return Object.keys(s.items ?? {}).sort();
+    return withStore(checkout, (db) => (db.prepare('SELECT code FROM items WHERE removed_at IS NULL ORDER BY code').all() as Array<{ code: string }>).map((r) => r.code));
   } catch {
     return [];
   }

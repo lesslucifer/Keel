@@ -53,7 +53,7 @@ pages:
       and the router's update log were built, how its buttons and its terminal run the owner's commands, and how the
       app runs the router and draws its items. Why the app exists and what it may do stays DEC-70, in
       workflow-gates.html.
-    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs"]
+    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs", "E-APPHIST: the router's store"]
   - file: worktrees.html
     title: "Decisions: worktrees"
     scope: >-
@@ -396,6 +396,8 @@ records:
     title: "The router reloads its workflow at every start and compaction, told three ways"
     file: worker-profiles.html
     status: live
+  - id: DEC-94
+    title: "The router's state and history live in one SQLite store only the script writes; every reader reads it read-only"
   - id: DEC-95
     title: "The app shows the router's workers from the watchdog's store lines only, and Attach types the line and never sends input"
     file: app.html

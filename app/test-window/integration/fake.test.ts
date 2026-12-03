@@ -3,9 +3,10 @@
 // contract gains fails here until the fake has it), each change pushes state.changed once and the
 // next state.get shows it, and it refuses what the main part refuses.
 import { expect, test } from 'vitest';
-import { PUSH_EVENTS, REQUESTS, SLOT_CAP, type Answer, type AppState, type RequestName, type Slot, type View } from '../../src/shared/contract.ts';
+import { PUSH_EVENTS, REQUESTS, SLOT_CAP, HISTORY_KINDS, HISTORY_ROW_SOURCE, type Answer, type AppState, type RequestName, type Slot, type View } from '../../src/shared/contract.ts';
 import { makeFakeBridge } from '../../src/window/fake/fake.ts';
-import { SCENARIOS, SCENARIO_NAMES, VIEWS } from '../../src/window/fake/fixtures.ts';
+import { HISTORY_ROWS, SCENARIOS, SCENARIO_NAMES, VIEWS } from '../../src/window/fake/fixtures.ts';
+import { lists } from '../../src/main/history/filter.ts';
 
 const now = () => Promise.resolve();
 
@@ -187,4 +188,25 @@ test('item.mark moves a plan to Sent and back, recounts, and pushes waiting.chan
 test('a view named in the options replaces the scenario\'s own', async () => {
   const a = (await makeFakeBridge('one-project', { wait: now, view: 'every-kind' }).ask('waiting.get', {})) as Answer<View>;
   expect(a).toEqual({ ok: true, value: VIEWS['every-kind'] });
+});
+
+test("the fake's History list filters by the main part's own kind rule, never a name plus an s: 'Your presses' shows the press rows (epic review round 1, I4)", async () => {
+  const bridge = makeFakeBridge('one-project', { wait: now });
+  const id = (await stateOf(bridge)).projects[0]?.id ?? '';
+  const keys = async (kind: string) => {
+    const a = (await bridge.ask('history.list', { project: id, range: 'all', kind, limit: '2000' })) as Answer<{ rows: Array<{ key: string }> }>;
+    if (!a.ok) throw new Error(`history.list ${kind} did not answer`);
+    return a.value.rows.map((r) => r.key);
+  };
+  // The answer, message and run rows anchored by hand beside the presses row (round 2's nit): a rule the fake and
+  // this test shared could agree on a wrong answer; the run row is reached only under 'all' (HISTORY_KINDS has no runs).
+  expect(await keys('presses')).toEqual(['press:2']);
+  expect(await keys('answers')).toEqual(['answer:1']);
+  expect(await keys('messages')).toEqual(['message:m1']);
+  expect(await keys('all')).toEqual(['item:3', 'press:2', 'item:2', 'answer:1', 'message:m1', 'item:1', 'run:keel-1c.20261203-085900.42']);
+  for (const kind of HISTORY_KINDS) {
+    const want = HISTORY_ROWS.filter((r) => lists(kind, HISTORY_ROW_SOURCE[r.kind])).map((r) => r.key);
+    expect(await keys(kind), kind).toEqual(want);
+  }
+  expect(await keys('items')).toEqual(HISTORY_ROWS.filter((r) => r.kind === 'item').map((r) => r.key));
 });

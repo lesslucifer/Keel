@@ -12,20 +12,23 @@ import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
 import { act, copyAnswer, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
 import { makeSignWorld, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
-import { afterStart, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
+import { afterStart, bareItem as bare, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
 import { REPO } from '../support/fs.ts';
+import { realpathSync } from 'node:fs';
+import { answerOfRow, closeRecords, pressOfRow, recordAt } from '../../src/main/history/record.ts';
+import { PressRecorder, recordRun, recordTerminal } from '../../src/main/history/presses.ts';
+import { routerFolder } from '../../src/main/router/args.ts';
 
 const PROJECT = 'p0items01';
-
-const bare = (id: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({ schema: 'item/v1', id, title: `Item ${id}`, status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...over });
 
 /** The sign world with router-app.sh in its main checkout, a started store, the reader, the run path and the recorded seams. */
 function itemsWorld(t: { after: (fn: () => void) => void }) {
   const w = makeSignWorld('items-act');
   t.after(() => w.close());
+  t.after(closeRecords);
   mkdirSync(path.join(w.project, 'scripts'), { recursive: true });
   copyFileSync(path.join(REPO, 'scripts', 'router-app.sh'), path.join(w.project, 'scripts', 'router-app.sh'));
   chmodSync(path.join(w.project, 'scripts', 'router-app.sh'), 0o755);
@@ -58,7 +61,9 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
     routerItem(w.project, item);
     await reader.read();
   };
-  return { w, reader, confirms, reviews, answers, said, seen, runs, parts, put };
+  /** E-APPHIST.W2: the project's record, as the app keeps it. */
+  const record = () => recordAt(routerFolder(w.appDir, realpathSync(w.project)));
+  return { w, reader, confirms, reviews, answers, said, seen, runs, runParts, parts, put, record };
 }
 
 
@@ -70,7 +75,7 @@ test('a predefined sign-off on a result branch at its tip reaches Sign off…\'s
   const taskTip = w.tip(TASK.branch);
   await x.put(
     bare('w1-result', {
-      'needs-you': true,
+      'needs-user': true,
       actions: [
         { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip },
         { id: 'merge', label: 'Merge', level: 'predefined', kind: 'merge', branch: UNIT.branch, tip },
@@ -118,7 +123,7 @@ test('epic review round 1, the owner\'s bug: a rule-commit on a work unit branch
   const { w } = x;
   // No review note on the tip: the list holds no result item for the branch (the rule commit comes before the review).
   const before = w.tip(UNIT.branch);
-  await x.put(bare('w1-rules', { 'needs-you': true, actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch }] }));
+  await x.put(bare('w1-rules', { 'needs-user': true, actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch }] }));
   assert.equal(x.reader.view().items.some((i) => i.branch === UNIT.branch && i.kind === 'result'), false);
   w.stageRuleFile(w.folders.unit);
   x.said.confirm = true;
@@ -191,7 +196,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
   const x = itemsWorld(t);
   await x.put(
     bare('plan', {
-      'needs-you': true,
+      'needs-user': true,
       actions: [
         { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
         { id: 'pick', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['A', 'B'], typed: false },
@@ -211,7 +216,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
   const none = x.parts(noRouter);
   assert.deepEqual(await act(none, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
   await x.reader.read();
-  assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-you'], true, 'the item still waits');
+  assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-user'], true, 'the item still waits');
 });
 
 test('open goes through Open, terminal opens its folder\'s terminal, attach types claude attach (no Return) with the worker\'s session; an unknown item or action is refused', async (t) => {
@@ -250,7 +255,7 @@ test('open goes through Open, terminal opens its folder\'s terminal, attach type
 test('the join: an answer pressed on an item reaches the app\'s router as exactly one stream-json user line; refused in W2\'s words while none runs, and for a project not listed', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
-  await x.put(bare('plan', { 'needs-you': true, actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true }] }));
+  await x.put(bare('plan', { 'needs-user': true, actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true }] }));
   mkdirSync(path.join(w.root, 'fake-bin'));
   const claude = fakeClaude(path.join(w.root, 'fake-bin'));
   const record = path.join(w.root, 'record.jsonl');
@@ -275,7 +280,7 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   assert.deepEqual(lines().map((l) => (JSON.parse(l) as { type: string; message: { content: string } }).message.content), ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
   // The epic review (B4, I5): choices the real script puts ("-1", "--force", one with a Default_Ignorable
   // character) and a typed text with a leading - reach the router: the app and the store take one rule.
-  await x.put(bare('odd', { 'needs-you': true, actions: [{ id: 'answer', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['-1', '--force', 'a\u17b4b'], typed: true }] }));
+  await x.put(bare('odd', { 'needs-user': true, actions: [{ id: 'answer', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['-1', '--force', 'a\u17b4b'], typed: true }] }));
   for (const choice of ['-1', '--force', 'a\u17b4b']) assert.deepEqual(await act(p, { item: 'odd', action: 'answer', choice }), { done: true }, choice);
   assert.deepEqual(await act(p, { item: 'odd', action: 'answer', text: '- no, run W2 first' }), { done: true });
   for (const deadline = Date.now() + 30_000; Date.now() < deadline && lines().length < 6; ) await new Promise((r) => setTimeout(r, 20));
@@ -286,13 +291,79 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   // Stopped before the world goes (its folder is the router's checkout).
   assert.deepEqual(await router.stop(w.project), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
+  // E-APPHIST.W2: every answer that reached the router's door is kept in the project's record, with where it went
+  // and how; one the item's own checks refused (Ship it) never got there, and one for a project not listed neither.
+  const kept = x.record().rows('SELECT * FROM answers ORDER BY seq', [], answerOfRow);
+  assert.deepEqual(kept.map((a) => [a.item, a.action, a.choice, a.text, a.route, a.sent !== null, a.why]), [
+    ['plan', 'answer', 'Approve', null, null, false, NO_ROUTER],
+    ['plan', 'answer', 'Approve', null, 'host', true, null],
+    ['plan', 'answer', null, 'Change point two', 'host', true, null],
+    ['odd', 'answer', '-1', null, 'host', true, null],
+    ['odd', 'answer', '--force', null, 'host', true, null],
+    ['odd', 'answer', 'a\u17b4b', null, 'host', true, null],
+    ['odd', 'answer', null, '- no, run W2 first', 'host', true, null],
+    ['plan', 'answer', 'Approve', null, null, false, NO_ROUTER],
+  ]);
+  assert.ok(kept.every((a) => a.store !== '' && typeof a.item_id === 'number' && typeof a.item_seq === 'number'), 'each stamped with the store, the item and the change that last wrote it');
+});
+
+test('E-APPHIST.W2: each press that runs or types something is kept in the project\'s record with its end; a screen button too; a refusal with why', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  w.review(w.folders.unit);
+  const rec = new PressRecorder({ appDir: w.appDir });
+  const seen: Array<[string, string | null]> = [];
+  const p: ActParts = {
+    ...x.parts(),
+    run: (kind, item, view, typed, from) => recordRun(rec, w.project, kind, item, from, (onEnd) => x.runs.start(kind, item, view, typed, x.runParts, onEnd)),
+    terminal: (folder, line, from) => (from === undefined ? Promise.resolve({ done: true as const }) : recordTerminal(rec, w.project, folder, line, from, async () => (seen.push([folder, line]), { done: true }))),
+  };
+  await x.put(
+    bare('w1-rules', {
+      'needs-user': true,
+      actions: [
+        { id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch },
+        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it.' },
+        { id: 'shell', label: 'A terminal', level: 'predefined', kind: 'terminal', folder: w.folders.unit },
+      ],
+    }),
+  );
+  // A screen's button on the git item (Waits on you, screen 3): kept as a screen press, by the item's id; declined, refused.
+  const result = x.reader.view().items.find((i) => i.kind === 'result');
+  assert.ok(result !== undefined);
+  assert.deepEqual(await recordRun(rec, w.project, 'sign', result, undefined, (onEnd) => x.runs.start('sign', result, x.reader.view(), {}, x.runParts, onEnd)), { done: false, why: 'cancelled: nothing ran' });
+  // A rule commit, confirmed: it runs, and its end (done, exit 0, its folder and line) fills the row.
+  w.stageRuleFile(w.folders.unit);
+  x.said.confirm = true;
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE }), { done: true });
+  for (const end = Date.now() + 15_000; Date.now() < end && x.record().rows("SELECT * FROM presses WHERE state = 'started'", [], pressOfRow).length > 0; ) await new Promise((r) => setTimeout(r, 50));
+  // A normal action typed for his Return; a terminal opened; a second commit with nothing staged refused by its checks.
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'test' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'shell' }), { done: true });
+  const refused = await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE });
+  assert.equal(refused.done, false);
+  const rows = x.record().rows('SELECT * FROM presses ORDER BY seq', [], pressOfRow);
+  assert.deepEqual(rows.map((r) => [r.source, r.item, r.action, r.kind, r.level, r.state, r.exit, r.line, r.folder]), [
+    ['screen', result.id, 'sign', 'sign', null, 'refused', null, null, null],
+    ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'done', 0, rows[1]?.line ?? 'none', w.folders.unit],
+    ['item', 'w1-rules', 'test', 'normal', 'normal', 'typed', null, 'cargo test -q', w.folders.unit],
+    ['item', 'w1-rules', 'shell', 'terminal', 'predefined', 'opened', null, null, w.folders.unit],
+    ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'refused', null, null, null],
+  ]);
+  assert.match(rows[1]?.line ?? '', /keel mr commit -m/, 'the run\'s own line');
+  assert.ok(rows.every((r) => r.ended !== null), 'every one ended');
+  assert.equal(rows[0]?.why, 'cancelled: nothing ran');
+  assert.equal(rows[4]?.why, (refused as { why: string }).why);
+  assert.ok(rows.slice(1).every((r) => r.store !== '' && r.item_seq !== null), 'an item press stamped by the store');
+  assert.deepEqual([rows[0]?.store, rows[0]?.item_seq], ['', null], 'a screen press names no store item');
+  assert.deepEqual(seen, [[w.folders.unit, 'cargo test -q'], [w.folders.unit, null]]);
 });
 
 test('A23: Copy puts on the clipboard exactly the line the host would write, after the answer\'s own checks; a bad answer, another action or no clipboard copies nothing', async (t) => {
   const x = itemsWorld(t);
   await x.put(
     bare('plan', {
-      'needs-you': true,
+      'needs-user': true,
       actions: [
         { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
         { id: 'test', label: 'Test', level: 'normal', line: 'ls', folder: x.w.project, why: 'Look.' },
@@ -317,7 +388,7 @@ test('W2: a command\'s -end answer, put beside its command by the real script, r
   const x = itemsWorld(t);
   const { w } = x;
   await x.put(bare('run-tests', {
-    'needs-you': true,
+    'needs-user': true,
     actions: [
       { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.project, why: 'Check W2.' },
       { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },

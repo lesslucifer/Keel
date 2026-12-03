@@ -38,7 +38,7 @@ export function gitRelevant(file: string | null): boolean {
   return f === 'HEAD' || f === 'packed-refs' || f.startsWith('refs/') || /^worktrees\/[^/]+\/HEAD$/.test(f);
 }
 
-/** What to watch for a project's main checkout: its git folder, and the router's update log folder. */
+/** What to watch for a project's main checkout: its git folder, and the folder of the router's store (store.db and its journal). */
 export function projectTargets(root: string): WatchTarget[] {
   return [
     { dir: path.join(root, '.git'), recursive: true, relevant: gitRelevant },

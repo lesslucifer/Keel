@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type HistoryItem, type HistoryKind, type HistoryList, type HistoryRange, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -84,8 +84,18 @@ export interface Parts {
   liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
   /** E-APPTALK.W1, A23: an answer's line on the clipboard (live/act.ts copyAnswer), checked as live.act checks it. */
   liveCopy(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
+  /** E-APPHIST.W2: History's reads (history/read.ts), each given the listed project's main checkout; absent: none. */
+  history?: HistoryParts;
   /** E-APPWORK.W2 (DEC-95): Attach on a worker of the listed project (live/act.ts attachWorker), its session read now. */
   attachWorker(name: string): Promise<Change>;
+}
+
+/** What History's requests need (E-APPHIST.W2): reads only, but for a link's open. */
+export interface HistoryParts {
+  list(checkout: string, f: { range: HistoryRange; kind: HistoryKind; text: string | null; limit: number }): Promise<HistoryList>;
+  item(checkout: string, code: string): Promise<HistoryItem>;
+  /** An item's open-only link, read from the store now and opened as on Items; a doc or a diff in the Opens' queue. */
+  link(checkout: string, code: string, index: number, inOpens: InOpens): Promise<Change>;
 }
 
 /** What the router requests need (router/app.ts RouterApp), each given the listed project's main checkout. */
@@ -389,6 +399,29 @@ export function makeHandlers(parts: Parts): Handlers {
       const c = await checkoutOf(args.project as string);
       return typeof c === 'string' ? parts.router.inboxMark(c, args.file as string) : { file: args.file as string, state: 'gone', at: null, why: null };
     },
+    // E-APPHIST.W2, History: reads, not queued (each a read transaction on the store and the record); a link's open
+    // in the dialogs' queue, as live.link's.
+    'history.list': async (args): Promise<HistoryList> => {
+      const c = await checkoutOf(args.project as string);
+      if (typeof c !== 'string') return { rows: [], more: false, problem: c.done ? 'that project is not the listed one' : c.why };
+      if (parts.history === undefined) return { rows: [], more: false, problem: 'History is not available' };
+      return parts.history.list(c, { range: args.range as HistoryRange, kind: args.kind as HistoryKind, text: args.text ?? null, limit: Number(args.limit) });
+    },
+    'history.item': async (args): Promise<HistoryItem> => {
+      const c = await checkoutOf(args.project as string);
+      const why = typeof c !== 'string' ? (c.done ? 'that project is not the listed one' : c.why) : parts.history === undefined ? 'History is not available' : null;
+      if (why !== null || typeof c !== 'string' || parts.history === undefined) {
+        return { found: false, why: why ?? 'History is not available', code: args.item as string, type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
+      }
+      return parts.history.item(c, args.item as string);
+    },
+    'history.link': (args) =>
+      dialogs(async (): Promise<Change> => {
+        const c = await checkoutOf(args.project as string);
+        if (typeof c !== 'string') return c;
+        if (parts.history === undefined) return notDone('History is not available');
+        return parts.history.link(c, args.item as string, Number(args.index), opens);
+      }),
     // E-APPWORK.W2 (DEC-95): Attach on a worker. Only the listed project; the main part reads the session and types
     // the line, never Return. Not in the dialogs' queue: no dialog opens.
     'workers.attach': async (args): Promise<Change> => {

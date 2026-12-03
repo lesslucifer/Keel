@@ -873,6 +873,13 @@ impl Rng {
         const ALPHABET: [&str; 12] = ["a", "Z", " ", "\"", "\\", "\n", "\t", "\u{1}", "\u{7f}", "\u{85}", "漢", "é"];
         (0..(self.next() as usize % max)).map(|_| ALPHABET[self.next() as usize % ALPHABET.len()]).collect()
     }
+    /// Text that tries a SQL literal (E-APPHIST.W1): single quotes (one and two), backslashes, percent, underscore, `;`,
+    /// `--`, `.`, `?`, an astral character, a combining mark, NUL, newline, DEL and a CJK character.
+    fn sql_text(&mut self, max: usize) -> String {
+        const ALPHABET: [&str; 18] =
+            ["a", "Z", "'", "''", "\\", "%", "_", ";", "--", ".", "?", " ", "\u{1f600}", "e\u{301}", "\u{0}", "\n", "\u{7f}", "\u{6f22}"];
+        (0..(self.next() as usize % max)).map(|_| ALPHABET[self.next() as usize % ALPHABET.len()]).collect()
+    }
 }
 
 /// The fixture's copy of scripts/router-app.sh, run in its main checkout as the router runs it. The
@@ -883,13 +890,23 @@ fn app(l: &Launcher, args: &[&str]) -> Output {
     common::cmd(l.main.join("scripts/router-app.sh")).args(args).current_dir(&l.main).env("PATH", common::path_with(&shim)).output().unwrap()
 }
 
-/// Every line of the main checkout's update log, parsed.
+/// The main checkout's store: `.router/app/store.db` (E-APPHIST.W1).
+fn store_db(l: &Launcher) -> PathBuf {
+    l.main.join(".router/app/store.db")
+}
+
+/// Every change row's `line` of the main checkout's store, in order, as written (no store: none).
+fn log_raw(l: &Launcher) -> Vec<String> {
+    let db = store_db(l);
+    if !db.exists() {
+        return Vec::new();
+    }
+    common::sqlite_rows(&db, "SELECT line FROM changes ORDER BY seq").iter().map(|r| r["line"].as_str().unwrap().to_string()).collect()
+}
+
+/// Every change row's line of the main checkout's store, parsed (the fixture's reader of what the log held).
 fn log_lines(l: &Launcher) -> Vec<serde_json::Value> {
-    std::fs::read_to_string(l.main.join(".router/app/log.jsonl"))
-        .unwrap_or_default()
-        .lines()
-        .map(|x| serde_json::from_str(x).unwrap_or_else(|e| panic!("{e}: {x:?}")))
-        .collect()
+    log_raw(l).iter().map(|x| serde_json::from_str(x).unwrap_or_else(|e| panic!("{e}: {x:?}"))).collect()
 }
 
 /// One facts run with `env` added: its output and the lines it added to the log.
