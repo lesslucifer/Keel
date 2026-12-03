@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPRUN.W3 · The app runs the router's commands in its own terminals and tells the router how they ended</h1>
       <p>One press. The app opens the terminal, runs the command, shows it inside the app and closes it.</p>
-      <div class="meta">Draft v2 · 2026-12-03 · Keel</div>
+      <div class="meta">v3 · by your confirmed rules · 2026-12-03 · Keel</div>
     </div>
   </header>
   <main>
@@ -21,8 +21,8 @@
 <h2 id="get">What you get</h2>
 <ul data-c="get">
   <li>Each run is still a real terminal, opened, run and closed by the app. You never type the line or press Return.</li>
-    <li>It shows inside the app's window. Each button lists its terminals, running or ended with the exit code; click one to see it, or to type when a command asks.</li>
-  <li>The output is kept in a file. Every run, sign-offs and merges too, tells the router how it ended, with no Done or Failed. A quit says stopped; after a crash, the next start says lost.</li>
+    <li>It shows inside the app's window. Each button lists its terminals, running or ended with the exit code; click one to see it. A command never waits for typing: one that asks fails at once and opens in your own terminal.</li>
+  <li>The output is kept in a file. Every run, sign-offs and merges too, tells the router it started (after 5 seconds) and how it ended: no Done or Failed. Past its time limit: timed out. A quit: stopped; a crash: lost, at the next start.</li>
 </ul>
 
 <h2 id="how">How it works</h2>
@@ -30,10 +30,10 @@
   <li>You press <i>Run the checks</i> on a part's item.</li>
   <li>The app checks that part's folder is at the named commit, with nothing uncommitted. If not, nothing runs, and the router is told why.</li>
   <li>It opens a terminal there and runs the checks. The button lists it; click to watch. Stop works as today.</li>
-  <li>It ends. The terminal stays listed with its exit code. The router gets one line and reads the file; with no router, the line waits.</li>
+  <li>It ends. The terminal stays listed with its exit code. The router gets one line and reads the file.</li>
 </ol>
-<p data-c="how-free">A line the router wrote: you read it under the item and press Run; it then runs the same way. A line changed after you saw it runs nothing. A risky line is amber, Cancel the default.</p>
-<p data-c="how-safe">Each terminal is its own page in its own process, placed inside the window: the page that draws workers' text still cannot reach a shell, the reason terminals had their own window.</p>
+<p data-c="how-free">A line the router wrote: you read it under the item and press Run, Cancel the default; it then runs the same way. A line changed after you saw it runs nothing.</p>
+<p data-c="how-safe">Each terminal is its own page placed inside the window, so the page drawing workers' text still cannot reach a shell.</p>
 
 <h2 id="makes">What it makes</h2>
 <ul data-c="makes">
@@ -47,10 +47,11 @@
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>When does the app close an ended terminal?</td><td><b>When its item leaves the router's list, or past the newest 10.</b> You can close one too.</td></tr>
-    <tr><td>2</td><td>Can two runs go at once?</td><td><b>Yes, in different folders.</b> In the same folder a second press shows the running terminal instead. Two runs in one folder can clash.</td></tr>
-    <tr><td>3</td><td>Do sign-off, merge, rule commit and push move into these terminals too?</td><td><b>Not in this epic.</b> They keep today's run, and still tell the router.</td></tr>
-    <tr><td>4</td><td>Does a risky line keep the Mac dialog?</td><td><b>No.</b> Run under the item, Cancel the default, the reason in amber. No switch.</td></tr>
+    <tr><td>1</td><td>When does the app close an ended terminal?</td><td><b>When its item leaves the list, or past the newest 10.</b> Or by you.</td></tr>
+    <tr><td>2</td><td>Can two runs go at once?</td><td><b>Yes, in different folders.</b> In one folder a second press shows the running terminal.</td></tr>
+    <tr><td>3</td><td>Do sign-off, merge, rule commit and push move into these terminals too?</td><td><b>Not now.</b> They still tell the router.</td></tr>
+    <tr><td>4</td><td>Does a router-written line keep the Mac dialog?</td><td><b>No.</b> Run under the item, Cancel the default, any risk in amber.</td></tr>
+    <tr><td>5</td><td>Can you type into a run's terminal?</td><td><b>No, by your rule 3.</b> One that asks opens in your own terminal instead.</td></tr>
   </tbody>
 </table>
 

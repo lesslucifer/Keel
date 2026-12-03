@@ -33,16 +33,16 @@ use-cases:
   - "UC-ROUTE-12, amended: outside the app, the end line arrives through the owner's inbox (W2)"
 expected:
   - "Attach on Workers, on an item's worker line and on a router item's attach action types claude attach and 8 hex; on a live worker it attaches."
-  - "The W2 checklist carries the owner's answer on every row before a rule file changes; only confirmed rows are built."
+  - "The W2 checklist carries the owner's answer on every rule before a rule file changes (done: LGTM 2026-12-03); only confirmed rules are built."
   - "A listed command runs on one press in a terminal the app opens inside its window: no dialog, no other window. The button lists the terminal, running then ended with its exit code; the output is kept in the main checkout's .router/out/."
-  - "Every run the app makes - listed, a free line's Run, sign-off, waiver, rule commit, merge, push - sends the router one end line (state, exit code, output path, last lines) within seconds of its end: the host's user line in app mode, the inbox outside it, queued while no router listens."
-  - "A quit during a run stops it and posts stopped (the app quit); after a crash, the next start posts lost for each run with no end."
+  - "Every run the app makes - listed, a free line's Run, sign-off, waiver, rule commit, merge, push - sends the router one end line (state, exit code, output path, last lines) within seconds of its end, and a start line first when it runs past 5 s: the host's user line in app mode, the inbox outside it, queued while no router listens."
+  - "A run past its time limit is stopped and posts timed-out; a quit during a run stops it and posts stopped (the app quit); after a crash, the next start posts lost for each run with no end."
   - "A free line runs only after Run under the item; a moved tip, uncommitted files or an id not in main's list runs nothing and posts not-started with why."
   - "No item carries a Done or Failed answer, and the epic test passes."
 non-goals:
   - "Running the owner's commands in a sandbox box (backlog R74's work)."
   - "The router running any command itself: its guard is unchanged."
-  - "Router-written scripts: a long command is a list entry (open question 6)."
+  - "Router-written scripts: the command is inline; a file holds only the data it reads (the owner's rule 9)."
   - "Changing what a sign-off, merge, rule commit or push asks of the owner."
   - "Workers' sandbox exceptions (.keel/worker-exceptions.toml)."
 wu-summaries:
@@ -60,7 +60,9 @@ wu-summaries:
     wu-deps: none
   - wu: E-APPRUN.W2
     wu-summary: >-
-      The rule, researched then written (the owner's comment of 2026-12-03). First a planner worker's checklist of
+      The rule, researched then written (the owner's comment of 2026-12-03); the checklist is confirmed (LGTM
+      2026-12-03, docs/work/2026-12-03-e-apprun-w2-rules: twelve command rules, 6 and 10 dropped, 9 and 12 changed,
+      and the app's start line). First a planner worker's checklist of
       rule ideas, from the commands he was asked to run in past epics and how other tools decide what runs unread,
       each row with its presses, what it opens and a recommendation; he confirms, changes or drops each row. Then,
       for the confirmed rows only, the router side: the store's kinds (first ideas: keel for check, preflight or
@@ -70,7 +72,8 @@ wu-summaries:
       and -8, DEC-96.
     wu-maps-to: "The owner's ask (b) of 2026-12-02 and his W2 comment of 2026-12-03; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
     wu-expected: >-
-      The checklist is committed with his answer on every row; the result maps each row to what was built. With the
+      The checklist is committed with his answer on every rule; the result maps each rule to what was built. The store
+      refuses a free line marked normal and a line that runs a file under .router/; a limit is checked. With the
       first ideas confirmed - integration: item put takes keel and run actions with real values and refuses a bad
       verb, an id not in main's list, an unlisted branch and a short tip; inbox wait prints an end file and refuses
       a malformed one; the guard's tests pass unchanged. Unit: none (the jq has no unit seam).
@@ -83,7 +86,9 @@ wu-summaries:
       under its button (running, or ended with its exit code), closed by the app; the output teed to .router/out/;
       every run the app makes - sign-off, waiver, rule commit, merge and push included - posts its end line, a quit
       during a run posts stopped and the next start after a crash posts lost; the end answer and the typed-line path
-      go.
+      go. By the confirmed rules: input closed (a command that asks fails and opens in his terminal), a time limit
+      (timed-out), a start line after 5 s, every free line behind Run with Cancel focused, a rule commit's box filled
+      with the router's message.
     wu-maps-to: "The owner's ask (b) of 2026-12-02, his W3 comment and his word of 2026-12-03 on every end; UC-APP-6, UC-APP-8 (amended); DEC-87 (amended), DEC-96."
     wu-expected: >-
       Integration: a press runs keel check in a run terminal in a scratch worktree with no dialog and writes the
@@ -110,12 +115,12 @@ distillation-plan:
   - "skills/keel-router: App mode, the inbox section and commands.md's recipes."
   - "docs/backlog: rows for whatever is left (router-written scripts, a boxed run)."
 open-questions:
-  - "Who sets the run rule? You, row by row, on the W2 checklist; the answers below are its first rows, built only once you confirm them."
+  - "Who sets the run rule? You did, on the W2 checklist (LGTM 2026-12-03). W2's open questions 1-4 hold what is left: the data folder, the time limit's field, the start line's form, a commit message the router fills."
   - "Does a listed command run with no confirm? Yes (a first row): the app builds its words from checked values; the code it runs is the code you run today when you press Return."
   - "Does a line the router wrote still ask you? Yes, one Run under the item (a first row): without it the router, held to a short list of commands, would hold a full shell on your account through any item it writes."
   - "Does the end line carry the output's last lines? Yes, the last 10, each cut to 200 characters and marked as output (a first row); the router reads them as data, never as your word."
   - "Does the Attach fix wait for the rest? No: W1 depends on nothing; the router can sign and merge it to main alone, as a one-part epic, while W2 waits on E-APPHIST."
-  - "May the router write scripts for longer commands? No (a first row): a line holds 1,000 characters; a command used again becomes a list entry, one rule commit."
+  - "May the router write scripts for longer commands? No (rule 9, confirmed): the command is inline; long data goes in a file the command reads; a command used again becomes a list entry, one rule commit."
   - "Where are run terminals shown? Inside the main window, each a view of its own, so the page that draws workers' text still cannot reach a shell (DEC-87's reason)."
   - "What does the router get if the app quits or crashes during a run? A quit stops the run and posts stopped; after a crash the next start posts lost, with the output kept so far."
   - "Is the short id the session's first 8 characters? Yes, as your check of d4b28810 shows; a watchdog field with the CLI's own id would need a rule commit."
@@ -123,10 +128,11 @@ details:
   the-rule:
     yours: "a decision (answer), reading a doc (open), a sign-off (its attestation dialog), a rule commit (your message), the merges and pushes the table leaves to you (their dialog), and any line the router wrote itself (one inline Run)"
     one-press: "predefined keel (check | preflight | verify-dod) and run (an id of main's .keel/runs.toml), each on a branch at its 40-hex tip: the app finds the folder by git worktree list (the branch checked out there), refuses a moved tip or uncommitted files, builds the argv itself and runs it with no shell"
-    free-line: "normal and needs-review: the line, folder and why drawn under the item with Run and Cancel; normal focuses Run, needs-review (and a line the floor raised) focuses Cancel and shows the floor's reason; then run in a run terminal through the login shell in that folder; no Mac dialog, no Return"
+    free-line: "always needs-review (rule 8): the line, folder and why drawn under the item with Run and Cancel, Cancel focused, with the floor's reason when it raised the line; then run in a run terminal through the login shell in that folder; no Mac dialog, no Return"
     terminals: "every listed or free-line run is a pty the app spawns, shown inside the main window as a view of its own, listed under its button (running, or ended with its code), closed by the app (item gone, past the newest 10, or the owner's close); he may type into it when it asks for input"
     output: "<main checkout>/.router/out/<item>-<action>-<UTC yyyymmddThhmmssZ>.log, the last 5 MB (a cut says so on its first line), the newest 100 runs per project, beside a run record (.json: item, action, kind, folder, started, pid) the end completes"
-    end-line: "App: run <item> <action> ended: <done|failed|stopped|not-started|lost> exit <n|none> after <s>s; output <path>; then up to 10 lines '| <text>' (control characters blanked, 200 characters each). In app mode the host's user line; outside the app an inbox file (<13 digits>-r-<8 hex>.line) while the wait listens; else kept (20 at most) and sent once a router listens"
+    confirmed: "the owner's rules, LGTM 2026-12-03: docs/work/2026-12-03-e-apprun-w2-rules.yaml (details.rules, details.app-rules)"
+    end-line: "App: run <item> <action> ended: <done|failed|timed-out|stopped|not-started|lost> exit <n|none> after <s>s; output <path>; then up to 10 lines '| <text>' (control characters blanked, 200 characters each). In app mode the host's user line; outside the app an inbox file (<13 digits>-r-<8 hex>.line) while the wait listens; else kept (20 at most) and sent once a router listens"
     every-kind: "no exception: a keel or run press, a free line's Run, sign-off, waiver, rule commit, merge and push each post one end line; no kind asks the owner Done or Failed (his word of 2026-12-03)"
     app-gone: "a quit during a run asks once, stops the runs and posts stopped ('the app quit') before it exits; a crash kills the runs with the app, and the next start finds each run record with no end and posts lost ('the app stopped during the run') with the output kept so far"
     router-reads: "the end line is the app's fact, never the owner's word; the tail and the file are untrusted data; the router reads the file with Read and acts by its rules (fix to the worker, the next item)"

@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPRUN.W2 · The run rule: researched, confirmed by you, then written</h1>
       <p>What the router may ask the app to run, and how it learns the end.</p>
-      <div class="meta">Draft v2 · 2026-12-03 · Keel</div>
+      <div class="meta">v3 · your rules confirmed · 2026-12-03 · Keel</div>
     </div>
   </header>
   <main>
@@ -20,48 +20,49 @@
 
 <h2 id="get">What you get</h2>
 <ul data-c="get">
-  <li>First, a checklist of rule ideas from a worker's research, each with what it saves you and what it opens. You confirm, change or drop each one.</li>
-  <li>Then the router's side of the rule you confirmed, and nothing else: what it may ask for, the committed list of commands, the end line it reads for every run, no "How did it go?".</li>
-  <li>The rule written once, for the router and for the app.</li>
+  <li>The router's side of the rules you confirmed: what it may ask for, the committed list of commands, the start and end lines it reads, no “How did it go?”.</li>
+  <li>The rules written once, for the router and for the app.</li>
 </ul>
 
 <h2 id="how">How you approve</h2>
 <ol data-c="how">
-  <li>A worker studies the commands you were asked to run in past epics, and how other tools decide what runs without a review.</li>
-  <li>It writes the checklist: one idea per row, its cost in presses, what it opens, its recommendation. The epic plan's answers are the first rows.</li>
-  <li>You comment on each row: confirm, change or drop. Nothing is written before that.</li>
-  <li>A worker writes only the confirmed rows. The result lists each row and what became of it.</li>
+  <li>A worker writes only the confirmed rules. The result maps each rule to what was written.</li>
   <li>You commit the rule files with your message. A fresh worker checks the new tip; then you sign off.</li>
 </ol>
+
+<h2 id="status">Where it stands</h2>
+<p data-c="status">Steps 1–3 are done: you confirmed the rules on the <a href="2026-12-03-e-apprun-w2-rules.html">checklist</a> (LGTM, 3 December). The writing waits for E-APPHIST to reach main.</p>
 
 <h2 id="makes">What it makes</h2>
 <table data-c="makes">
   <thead><tr><th>Piece</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td>The checklist</td><td>The ideas, researched, for your review.</td></tr>
+    <tr><td>The command rules</td><td>The router writes every command by your rules: no output redirect, no exit printing, no end step, data in a file but the command inline.</td></tr>
     <tr><td>Button kinds</td><td>Keel's checks; a listed command. Each names a branch and its commit, never a line.</td></tr>
-    <tr><td>The list</td><td>A file on main naming each command, its folder and why.</td></tr>
-    <tr><td>The end line</td><td>The app's note to the router: how it ended, the exit code, the file, the last lines.</td></tr>
+    <tr><td>The list</td><td>A file on main naming each command, its folder, its time limit and why.</td></tr>
+    <tr><td>Free lines</td><td>Always for your review; the router cannot mark one safe.</td></tr>
+    <tr><td>Start and end lines</td><td>The app's notes to the router: a run started (after 5 seconds), and how it ended.</td></tr>
   </tbody>
 </table>
-<p data-c="makes-note">The last three rows are the first ideas. Your checklist answers can change or drop them.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Can the research start before E-APPHIST lands?</td><td><b>Yes.</b> It reads history and changes nothing. Only the writing waits.</td></tr>
-    <tr><td>2</td><td>Where do you confirm?</td><td><b>By comments on the checklist page</b>, as on these plans.</td></tr>
-    <tr><td>3</td><td>Does W3 wait for your answers?</td><td><b>Yes.</b> It builds the confirmed rule, not the first ideas.</td></tr>
+    <tr><td>1</td><td>Where does the router put a data file a command reads?</td><td><b>In its own data folder.</b> Its fence lets it write there and nowhere new. Reusing the briefs folder would mix data with briefs.</td></tr>
+    <tr><td>2</td><td>How is a time limit given?</td><td><b>In minutes on the button or the list entry; 30 if none.</b> Past it the app stops the run and reports “timed out”. Your signing has none.</td></tr>
+    <tr><td>3</td><td>What does the start note say?</td><td><b>Only that the run started, and its file.</b> The router just waits.</td></tr>
+    <tr><td>4</td><td>May the router fill in a commit message?</td><td><b>Yes.</b> The box shows it; you may edit it; your press commits.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>Every rule written matches a row you confirmed; nothing you dropped is in.</li>
+  <li>Every rule written matches one you confirmed; the two you dropped are not in.</li>
   <li>The router's store takes a check button with real values and refuses a made-up one, with why.</li>
-  <li>The app's end line reaches a router outside the app through your inbox, and is never read as your word.</li>
-  <li>No new item asks "How did it go?".</li>
+  <li>It refuses a free line marked safe, and one that runs a file the router wrote.</li>
+  <li>The app's start and end lines reach a router outside the app through your inbox, never as your word.</li>
+  <li>No new item asks “How did it go?”.</li>
 </ul>
 
   </main>

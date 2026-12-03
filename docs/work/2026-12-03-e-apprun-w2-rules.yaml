@@ -19,11 +19,20 @@ test-plan:
   integration: "none: a research doc; no code."
   e2e: "none: a research doc; its check is the owner's answer on every row, recorded in W2's result."
 details:
+  confirmed:
+    status: confirmed
+    by: "the owner's LGTM on v6, 2026-12-03, at b7bf7500 (relayed by the router keel-70)"
+    covers: >-
+      Every rule's answer as v6 shows it: kept 1-5, 7, 8, 11; changed 9 (the command inline, a file holds only data)
+      and 12 (the router may write the whole command, a commit message included; his press decides); dropped 6 and
+      10; and the app rule (a start line after 5 s, an end line always). The answers first read from his general
+      comment (rules 1-5, 7, 8, 11) are confirmed by this LGTM.
+    plans: "The W2, W3 and epic plans were brought in line on the W2 branch after this LGTM; the three build points are open questions there, each with a default."
   why-this-role: >-
     A data file beside a page needs a known artifact role (keel verify-doc). wu-plan is W2's planning stage and
     adds no second wu-result to the W2 diff (keel mr confirm wu wants exactly one result report). This pair is the
     plan's step 1, not a second plan: W2's plan is 2026-12-02-e-apprun-w2-plan.html.
-  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4) and 2026-12-03T04-11-04-512Z (v4, before v5) and 2026-12-03T04-16-48-470Z (v5, before v6)."
+  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4) and 2026-12-03T04-11-04-512Z (v4, before v5) and 2026-12-03T04-16-48-470Z (v5, before v6) and 2026-12-03T04-21-55-771Z (v6, before the confirmed mark)."
   answer-form: "On the page: a comment on the row (select its text) saying confirm, change (with what) or drop. Copied into rows[].answer by the router or the building worker in step 2."
   presses-today: >-
     A needs-review line today: Run, the dialog's confirm (DEC-86), then "How did it go?" Done or Failed: 3 presses,
