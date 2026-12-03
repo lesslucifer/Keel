@@ -1,0 +1,63 @@
+artifact: wu-result
+status: ready
+id: E-APPUI.W1
+epic: E-APPUI
+title: "E-APPUI.W1: three layout variants and in-mockup feedback (result)"
+date: "2026-12-03"
+page: 2026-12-03-e-appui-w1-result.html
+outcome: >-
+  deviated: the three variant pages, the index, the shared sample data, the
+  feedback layer and the check script are built and committed as the plan
+  says; the check's proofs 1 and 2 did not run, because this sandbox refuses
+  headless Chromium at launch (mach-port bootstrap permission denied), and the
+  plan says to report that refusal and stop the proof, never route around it.
+  Proof 3 ran and passed, and the builder could read and see check.png.
+deviations: >-
+  (1) Proofs 1 and 2 are unproven here: Chromium cannot launch in this
+  sandbox. Exact command `node docs/work/e-appui-w1/check.mjs`; refusal
+  `FATAL:base/apple/mach_port_rendezvous_mac.cc:159 Check failed: kr ==
+  KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>:
+  Permission denied (1100)`. The same refusal comes from the full Chrome for
+  Testing binary. (2) The app's Playwright 1.65.1 expects browser revision
+  1255, but this Mac has revision 1234 installed; check.mjs uses the installed
+  headless shell by executablePath (nothing installed) and says so. (3) The
+  feedback layer posts to the same comment API rather than loading htmldoc.js,
+  as the plan chose, because htmldoc.js injects the shared dark stylesheet;
+  the plan's open question (whether htmldoc.js leaves the look alone) was not
+  tested here.
+evidence: >-
+  Commit 92a8d07e on wu/E-APPUI/w1-mockups: 10 files under
+  docs/work/e-appui-w1/ (index.html, v1-grid.html, v2-board.html,
+  v3-rows.html, sample-data.js, mockup.css, mockup.js, feedback.js, check.mjs,
+  check.png). Check output: proof 1 and 2 blocked with the refusal above;
+  `proof 3  image read  ok (/Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPUI-w1-mockups/docs/work/e-appui-w1/check.png, 160x80 PNG)`;
+  the builder's Read tool opened the PNG and saw a blue rectangle with a light
+  band and a green end. No app/, src/, scripts/ or tests/ path changed.
+distillation: >-
+  nothing citable: these are T3 working files under docs/work/e-appui-w1/,
+  archived at the epic's close; the chosen layout goes to a decision record
+  only after the owner's pick.
+follow-ups: >-
+  The router (or the owner in a normal shell) runs
+  `node docs/work/e-appui-w1/check.mjs` from the worktree root to get proofs 1
+  and 2; an exception for headless Chromium in builders' sandboxes would let
+  future checks run, and is the owner's call. The owner picks a variant; the
+  decision record in docs/decisions/app.html is written after that pick, not
+  in this WU. E-APPUI.W2 takes the chosen variant.
+details:
+  pages:
+    index: { file: docs/work/e-appui-w1/index.html, htmldoc-id: "6b1181ad9f34851f0dfb3940" }
+    v1-grid: { file: docs/work/e-appui-w1/v1-grid.html, htmldoc-id: "6b1181af9f34851f0dfb3942" }
+    v2-board: { file: docs/work/e-appui-w1/v2-board.html, htmldoc-id: "6b1181b09f34851f0dfb3944" }
+    v3-rows: { file: docs/work/e-appui-w1/v3-rows.html, htmldoc-id: "6b1181b19f34851f0dfb3946" }
+    check-doc: { title: "Keel — E-APPUI.W1 feedback check", htmldoc-id: "6b1181b29f34851f0dfb3948" }
+    result-page: { htmldoc-id: "6b1186049f34851f0dfb3951" }
+  check:
+    command: "node docs/work/e-appui-w1/check.mjs"
+    proof-1: "blocked: headless Chromium refused by the sandbox (mach_port_rendezvous_mac.cc:159, bootstrap_check_in, Permission denied (1100))"
+    proof-2: "not run: needs Chromium"
+    proof-3: "ok: check.png read at its absolute path, PNG signature, 160x80; seen by the builder's Read tool"
+    screenshots: "none: proofs 1-2 did not run"
+  owners-pages: "No comment was posted to, edited or resolved on any of the owner's mockup pages or the W2 docs; only the check doc 6b1181b29f34851f0dfb3948 was written to (one field-test comment, resolved; the check comment waits for the run)."
+  runner: "check.mjs resolves Playwright through createRequire from app/package.json; when the default revision is missing it uses the newest installed chromium_headless_shell-* under ~/Library/Caches/ms-playwright, printing a note. Nothing is installed."
+  network: "The pages and the check reach https://htmldoc.wfomobile.com only."
