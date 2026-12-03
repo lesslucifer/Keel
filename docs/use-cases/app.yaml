@@ -135,7 +135,11 @@ areas:
         expected: >-
           A terminal window of its own opens (xterm.js over a pseudo-terminal the main part holds, node-pty) in that
           folder, on his login shell (-l) and login PATH; what he types runs there, input included. A run's line is
-          typed into the shell and runs only when he presses Return. Only a terminal window's own main frame on the
+          typed into the shell and runs only when he presses Return. A command's own run (E-APPRUN.W3) is a terminal
+          of this kind in its folder, opened by its button with the argv: input closed (stdin /dev/null,
+          GIT_TERMINAL_PROMPT=0, CI=1), stopped at its limit (Ctrl-C, then a kill after 10 s), its output kept under
+          the main checkout's .router/out/, and its start line (after 5 s) and end line posted to the router
+          (UC-ROUTE-11, DEC-96); a run that asks for input fails at once and offers its checked line here for his Return. Only a terminal window's own main frame on the
           terminal page reaches its own shell; the main window's bridge names an item or a project only and has no
           terminal channel. Closing the window or quitting hangs up its shell. An http or https link opens in his
           browser only after a dialog shows the full address as the browser will read it (the site in its xn-- form)
@@ -222,13 +226,17 @@ areas:
           colour (warn a new amber pair), Waits on you (needs-user), badges, the description, links as underlined words, actions as buttons with a command's line and folder in
           small grey type under them. A link opens only on a press: a doc at its tip through Open's copy, a branch's
           diff through Code changes, a web address after its dialog. An action runs only on the owner's press, by its
-          level after the app's floor, which raises a normal command to needs review when, in any segment split at ;, &&, ||, |, a single &
+          level after the app's floor, which raises a free line to needs review when, in any segment split at ;, &&, ||, |, a single &
           or a newline, it names keel mr, git push, tag, config or notes, has rm, sudo or eval as a word anywhere, runs
           sh or bash with a flag group holding c (sh -c, bash -lc), holds $( or a backtick, or names a path outside the
           project's folders or one it cannot place (~, $HOME, a variable's path, a .. step), with its reason, and never lowers a level. Predefined: a sign-off or merge resolves to the item git shows for that
           branch and tip, a rule-commit to the work unit branch git lists now (no review needed: the commit comes before it; its
-          folder by git worktree list, its staged files read there), a push to main's, and each runs today's checked
-          button, confirm included; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
+          folder by git worktree list, its staged files read there), a push to main's, a keel action (verb check,
+          preflight or verify-dod; the branch as git shows it now, HEAD at its tip, the line built there) and a run
+          action (main's committed .keel/runs.json read now, the entry found by id, its argv in its dir and worktrees
+          kind), and each runs today's checked button, confirm included; the keel and run lines (E-APPRUN.W2) run with
+          the action's or entry's limit (30 minutes by default; a sign-off waiting on his key has none), the button's
+          terminal showing it, and no confirm beyond the one above; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
           the waiver screen; open, terminal (a folder git worktree list names now) and attach (claude attach with the
           worker's session typed, without Return, in the main checkout); an answer, one of the item's choices or a typed
           text of 1-1,000 visible characters by the item rule (a leading - taken: it is never an argument),
@@ -237,24 +245,27 @@ areas:
           the app quits (A23): Sending, Sent at a time, or Not sent with why and what to do; refused for a router
           started outside the app, it names that router's pid and shows the exact line to type in its terminal,
           built by the host's own checks over the store, with Copy, which has the main part check the answer again and
-          put that line on the clipboard (live.copy). An answer of id <command id>-end beside a normal or
-          needs-review action of that id is that command's end ("How did it go?", Done or Failed, typed), drawn right
-          under the command and pressed as any answer (E-APPTALK.W2, A26). A choice holding "Owner (app):" and the
-          item id "message" are refused by item put and by the app's reader alike (A29, A28). Normal: one press, the folder checked against git
-          worktree list now, then the app's terminal opens there with the line typed, without Return; the owner reads it
-          and presses Return to run it (owner ruling 2026-11-30, option A). Needs review: a macOS dialog first, the
-          line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, as a normal
-          action. While the store catches up a banner says so; normal and needs-review commands wait, predefined actions
-          and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
+          put that line on the clipboard (live.copy). A command has no end answer (E-APPRUN.W2 rule 4, A26 amended):
+          no <command id>-end, no "How did it go?", no Done or Failed. The app runs the command itself in a run
+          terminal with the action's or entry's limit (30 minutes by default), input closed and the output under
+          .router/out/, posts one start line after 5 s and one end line every run (done, failed, timed-out, stopped,
+          not-started or lost, its exit code, seconds and output path, then 0-10 tail lines as "| " data) through the
+          app's router (UC-APP-7) or the inbox (UC-ROUTE-12), and reads the output as data only. A choice holding
+          "Owner (app):" and the item id "message" are refused by item put and by the app's reader alike (A29, A28).
+          A free line (always needs review: the store refuses normal, E-APPRUN.W2 rule 8): a macOS dialog first, the
+          line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, and the
+          command runs as above with its limit (30 minutes when it sets none). While the store catches up a banner
+          says so; needs-review commands wait, predefined actions, runs already started and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
           script and reader, the drift test), items-act.test.ts (real keel and git, today's run path), bridge.test.ts,
           e2e-world.test.ts; the join through the real router host and a fake claude in items-act.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.
         failure: >-
           A field that makes the app act alone; a half-drawn item; a predefined action that runs at a tip git no
-          longer shows; a normal command run in a folder git worktree list does not name; a needs-review command run
+          longer shows; a free line run in a folder git worktree list does not name; a needs-review command run
           before Run; the floor lowering a level; an answer reaching the router while none runs, or one off the item's
           choices; an answer with no state shown, or a line to type that the host would not have written; Projects and
-          Items counting differently; a command running while the store catches up; a command's end drawn away from
-          its command; a choice that holds the owner's prefix, or an item named message, drawn.
+          Items counting differently; a command running while the store catches up; a run with no start or end line,
+          an end line that is not the app's fact, or a run that waits for typing; a command's output kept outside
+          .router/out/; a choice that holds the owner's prefix, or an item named message, drawn.
       - id: UC-APP-9
         title: "you tell the router something at any time, and see it arrive and its reply"
         trigger: >-
