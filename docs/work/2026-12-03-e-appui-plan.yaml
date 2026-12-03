@@ -1,74 +1,102 @@
 artifact: epic-plan
 status: ready
 id: E-APPUI
-title: "E-APPUI: the app redesign (first draft)"
+title: "E-APPUI: the app redesign, as mockups (draft 2)"
 date: "2026-12-03"
 page: 2026-12-03-e-appui-plan.html
 intent: >-
   The app grew one screen per epic (A3 to E-APPHIST), each with its own layout,
   and it now reads as many small lists: History repeats itself (each row's time
   twice, one piece of work as two rows, an item taken off Items keeps its old
-  status, no item type), and Items shows an epic, each work unit and each step
-  as separate items. After this epic the whole window has one layout built
-  around the work (epics, their work units, their buttons), with the same data,
-  the same buttons and the same confirms. First draft: the owner tunes the
-  direction and scope before any work-unit breakdown.
+  status, no item type), and Items shows too many items. This epic designs the
+  redesign before anyone builds it, in three rounds of mockups: layout
+  concepts the owner picks from, a skeleton of every screen, then one final
+  mockup with exact styling. The final mockup is the epic's output; building
+  it in the app is a later epic. Same data and workflow: the mockups draw
+  today's data and buttons (owner's comment of 2026-12-03 on draft 1).
 owner-changes:
-  - {when: "You open the app", today: "Four tabs (Waits on you or Items, History, Workers, Projects), each laid out its own way", after: "One home: what waits on you on top, then your epics and their work units"}
-  - {when: "You look at a work unit", today: "Its epic, the unit and each step are separate items; a commit is its own row", after: "One card per epic and per work unit, its steps as buttons inside it; a commit is one button"}
-  - {when: "You read History", today: "Each row's time twice; an item and your press on it as two rows; a gone item keeps its old status; no type", after: "One row per piece of work, its time once, its type, a gone item marked gone"}
-  - {when: "You check the router or a worker", today: "The Workers tab; the router's card under Projects", after: "A status line on every screen, one click from each worker"}
-  - {when: "You press a button", today: "Its line, folder and confirm", after: "The same: the commands, confirms and care levels do not change"}
+  - {when: "You want to see the redesign", today: "Words in a plan", after: "Several layout mockups side by side; you pick one (W1)"}
+  - {when: "You judge each screen", today: "Nothing drawn", after: "A skeleton mockup of every screen: what goes in each screen and section (W2)"}
+  - {when: "The build starts", today: "From words", after: "From one final mockup with exact styling, the epic's output (W3)"}
+  - {when: "You look at an epic or a work unit in the mockups", today: "In the app: the unit and each step are separate items", after: "One item per epic and per work unit, its buttons inside; a commit is one button; a step only for remarkable multi-commit work in an epic with no work units"}
+  - {when: "You use the app during this epic", today: "Today's app", after: "Unchanged: this epic changes no app code"}
 use-cases:
-  - "No new use case and no data contract change. The display steps of UC-APP-2, UC-APP-4, UC-APP-8, UC-APP-10 and UC-APP-11 are rewritten for the new layout; which ones exactly is settled with the scope (draft)."
+  - "None changed: this epic draws mockups and changes no app behaviour. The UC-APP display steps change with the later build epic."
 expected:
-  - Every flow of UC-APP-1 to UC-APP-11 runs on the new layout with the same data, the same commands and the same confirms.
-  - A work unit shows as one card, its steps as buttons inside it; a commit is one button.
-  - A History row shows its time once and its item's type; a gone item reads gone; your press shows inside its item's row.
-  - Each screen of the new layout follows one shape (actions first, then what it is, links, history, folded detail).
-  - "Placeholder until the direction is chosen: the per-screen checks come with the work-unit breakdown."
+  - "W1: at least three layout-concept mockups, each a page you open in your browser, drawn on the same sample data; you pick one, and the pick is recorded."
+  - "W2: one skeleton mockup page holding every screen of the chosen concept, each screen's sections named and filled with sample data; you approve it."
+  - "W3: one final mockup page with exact styling (colours, type, spacing, both day and night), every screen of W2; you approve it, and it is the epic's output."
+  - "Every mockup draws today's data and buttons only, and the item rule: one item per epic and work unit, its buttons inside, a step only for remarkable multi-commit work in an epic with no work units."
+  - "No app code changes: the app works as it does today."
 non-goals:
-  - What the router writes (one item per epic, work unit and step), the store, the app's record and the contract.
+  - Building the redesign in the app (a later epic, from W3's mockup).
+  - The router writing fewer items (the owner's rule of 2026-12-03); the mockups assume it, the router's own change is not built here.
+  - The store, the app's record and the contract.
   - The commands the buttons run, their confirms and their care levels.
-  - The alert at your desk and its wording (the router words it).
-  - Windows and Linux.
+  - The alert at your desk and its wording; Windows and Linux.
 wu-summaries:
   - wu: E-APPUI.W1
     wu-summary: >-
-      Placeholder: no breakdown yet. The work units are written after the owner
-      settles the direction and the scope (the owner's ask of 2026-12-03).
-    wu-maps-to: "The owner's ask of 2026-12-03: redesign the app's display and layout, same data and workflow."
-    wu-expected: "Placeholder: set with the breakdown."
+      Layout concepts: three or more self-contained HTML mockups of the whole
+      app's layout (starting from A restyle in place, B the work tree, C the
+      inbox), each drawn on one shared sample data set (a project with two
+      epics, their work units, a few items waiting on you, workers, a History
+      log). The owner compares them and picks one; the pick and why go in a
+      decision record.
+    wu-maps-to: "The owner's comment of 2026-12-03 on draft 1, W1: define the overall layout concept; mockups of different layout styles; the owner picks."
+    wu-expected: "The concept mockups open from disk in a browser; the owner's pick is recorded in a decision record."
     wu-deps: none
+  - wu: E-APPUI.W2
+    wu-summary: >-
+      Skeleton: one HTML mockup holding every screen of the chosen concept
+      (home, an epic, a work unit, History, workers and the router, projects
+      and settings, empty and error states), each screen's sections named and
+      filled with the shared sample data, in plain grey boxes and system type,
+      no final styling.
+    wu-maps-to: "The owner's comment of 2026-12-03 on draft 1, W2: design each screen in skeleton; output a mockup HTML file."
+    wu-expected: "One skeleton mockup page covering every screen; the owner approves it."
+    wu-deps: [E-APPUI.W1]
+  - wu: E-APPUI.W3
+    wu-summary: >-
+      Final mockup: W2's skeleton with exact styling on Keel's tokens (the
+      look of 2026-11-22 unless the owner changes it): colours, type, spacing,
+      pills, badges, day and night, the states of each screen. The epic's
+      output, and the source for the later build epic.
+    wu-maps-to: "The owner's comment of 2026-12-03 on draft 1, W3: a final mockup with exact styling; W3's output is the epic's output."
+    wu-expected: "One final mockup page, both themes, every screen of W2; the owner approves it."
+    wu-deps: [E-APPUI.W2]
 e2e-plan: >-
-  Draft: the existing e2e world (a scratch repo and a fake router store) walks
-  every UC-APP flow on the new layout, and the browser mode on the fake bridge
-  shows each screen in both themes; the exact flows come with the breakdown.
+  Waived: the epic changes no code (no path under app/, src/, scripts/ or
+  tests/), so no end-to-end test runs. Its acceptance is the owner's: his pick
+  of a concept (W1), his approval of the skeleton (W2) and of the final mockup
+  (W3), each recorded on the WU's result.
 distillation-plan:
-  - "docs/local-app.html: the screens table, the design principles and the window's design rules."
-  - "docs/use-cases/app.yaml: the display steps of the UC-APP use cases the layout changes."
-  - "docs/decisions/: one record for the chosen direction."
+  - "docs/decisions/: one record for the chosen layout concept and why (W1)."
+  - "The final mockup (W3) is kept tracked as the build epic's source, at the path the owner settles (open question 4)."
+  - "docs/local-app.html: a line under the screens pointing at the final mockup; the screens table itself changes with the build epic."
 open-questions:
-  - "Which direction? B, the work tree with what waits on you on top: it matches 'one item per epic and work unit, buttons inside', and keeps History and Workers one click away."
-  - "Is folding the steps into their work unit a display change only? Yes: the app draws a step as a button or a line inside its unit; the router still writes one item per step. Fewer items written by the router would be its own epic."
-  - "Is your press shown inside its item's History row a display change only? Yes: the record keeps both; History draws the press under its item."
-  - "A gone item: what does it show? 'Gone' with the time it left, its last status faded: the store's last status is kept but no longer reads as current."
-  - "Do we keep the look you chose on 2026-11-22 (pills, New York titles, day and night)? Yes: the layout changes, the look stays; a new token only where a new layout needs it."
-  - "Drawn screens before the breakdown? Yes: the next draft adds a wireframe of the chosen direction, on the fake bridge's data."
+  - "Which layout concept? You pick from W1's mockups; my lean is B, the work tree: one item per epic and work unit, buttons inside."
+  - "Steps: do the mockups draw a step as its own item? Rarely: only remarkable multi-commit work in an epic with no work units (your rule of 2026-12-03). Any button, action or change goes into its epic or work-unit item, so the router writes fewer items. That router change is outside this epic, whose mockups assume it."
+  - "What are the mockups made of? Self-contained HTML pages with inline CSS, opened from disk, on a shared sample data set: you open and compare them with no app running."
+  - "Where does the final mockup live? docs/design/app-mockup.html, tracked: the build epic reads it. W1's and W2's mockups are working files under docs/work/, archived at the epic's close."
+  - "Do we keep the look you chose on 2026-11-22 (pills, New York titles, day and night)? Yes, as W3's starting point; W1's concepts change the layout, not the look."
+  - "Does a gone item read gone, and a press sit inside its item's History row, in the mockups? Yes: both are display, the record keeps both."
 details:
-  draft-placeholders:
-    - "wu-summaries holds one placeholder entry: the breakdown waits for the owner's direction and scope."
-    - "expected's last line and the e2e plan are placeholders, set with the breakdown."
+  owner-comment-2026-12-03:
+    id: 6b117ad59f34851f0dfb38ee
+    text: "W1 layout concept mockups, the owner picks; W2 a skeleton of each screen as a mockup HTML file; W3 a final mockup with exact styling; W3's output is the epic's output."
+  owner-rule-2026-12-03-steps: >-
+    Steps are rare: only remarkable multi-commit work under an epic that has no
+    WU. A button, an action or a change goes into the existing epic or WU item,
+    so the router writes fewer items. Relayed by the router (keel-70).
   owner-points-2026-12-03:
-    ui:
-      - "History shows each row's time twice: display."
-      - "No item type shown (an epic and a step with the same prefix look alike): display; the store holds the type (LiveType: epic, wu, step, notice)."
-      - "One piece of work as two rows (item + press): display grouping; the record is unchanged."
-      - "Fewer, clearer items: one card per epic and work unit, steps as buttons inside, a commit one button: display, by folding step items into their unit."
-    ui-or-data:
-      - "An item taken off Items keeps its old status badge: the app can mark it gone (display); whether the router should write a final status is data, out of scope."
-    out-of-scope:
-      - "The router writing fewer items (one per epic and work unit, none per step): data and workflow; a backlog row if the owner still wants it after the fold."
+    display:
+      - "History shows each row's time twice."
+      - "No item type shown (an epic and a step with the same prefix look alike); the store holds the type (LiveType: epic, wu, step, notice)."
+      - "One piece of work as two rows (item + press); the record is unchanged."
+      - "An item taken off Items keeps its old status badge: drawn as gone."
+    data:
+      - "Fewer items: one per epic and WU, buttons inside, steps rare (the owner's rule); the router's own change is outside this epic."
   sources-read:
     - docs/local-app.html
     - docs/app-contract.html
@@ -82,3 +110,7 @@ details:
     project is listed), Projects (with the Router card). The work unit screen
     (UnitScreen) opens only from a result item; no epic screen, no worker
     screen yet.
+  code-paths: >-
+    The planned work touches docs/ only, so under .keel/config.toml it is
+    docs/infra-only (no code path); docs/design/*.html is not rule-bearing
+    (docs/*.html matches one segment).
