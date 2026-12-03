@@ -100,7 +100,8 @@ export const NO_STAMP: Stamp = Object.freeze({ store: '', item_id: null, item_se
 export type NewAnswer = Omit<AnswerRow, 'seq' | 'route' | 'inbox' | 'line' | 'sent' | 'read' | 'refused' | 'why'>;
 export type AnswerEnd = Partial<Pick<AnswerRow, 'route' | 'inbox' | 'line' | 'sent' | 'read' | 'refused' | 'why'>>;
 export type NewPress = Omit<PressRow, 'seq' | 'state' | 'exit' | 'ended' | 'why'> & { state?: PressState; why?: string | null; ended?: string | null };
-export type PressEnd = { state: PressState; exit?: number | null; ended?: string | null; why?: string | null };
+/** A press's end; a run's folder and line, known only once its checks passed, fill the row's when given. */
+export type PressEnd = { state: PressState; exit?: number | null; ended?: string | null; why?: string | null; folder?: string | null; line?: string | null };
 
 const MESSAGE_ID = new RegExp(MESSAGE_ID_SOURCE);
 const ROUTES: readonly string[] = ['host', 'inbox'];
@@ -327,7 +328,9 @@ export class AppRecord {
 
   /** Fill a press's end. */
   endPress(seq: number, end: PressEnd): void {
-    this.#db.prepare('UPDATE presses SET state = ?, exit = ?, ended = ?, why = ? WHERE seq = ?').run(end.state, end.exit ?? null, end.ended ?? null, end.why ?? null, seq);
+    this.#db
+      .prepare('UPDATE presses SET state = ?, exit = ?, ended = ?, why = ?, folder = coalesce(?, folder), line = coalesce(?, line) WHERE seq = ?')
+      .run(end.state, end.exit ?? null, end.ended ?? null, end.why ?? null, end.folder ?? null, end.line ?? null, seq);
   }
 
   press(seq: number): PressRow | null {

@@ -16,6 +16,8 @@ import { buildAnswerText, buildMessageText, messageContent } from './answer.ts';
 import { MessageStore } from './messages.ts';
 import { inboxArmed, inboxMark, writeInbox } from './inbox.ts';
 import { readStore } from '../reader/log.ts';
+import { recordAt, recordWhy, type AnswerEnd } from '../history/record.ts';
+import { stampOf } from '../history/store-read.ts';
 import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyEntryAt } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
 import { INBOX_GONE_WHY, type Change, type InboxMark, type MessageAnswer, type OwnerMessage } from '../../shared/contract.ts';
@@ -238,21 +240,47 @@ export class RouterApp {
   async answer(checkout: string, a: { item: string; action: string; kind: string; value: string }): Promise<Change> {
     const { real, folder } = await this.#where(checkout);
     const ans = a.kind === 'choice' ? { item: a.item, action: a.action, choice: a.value } : { item: a.item, action: a.action, text: a.value };
+    const now = this.#p.now ?? (() => new Date().toISOString());
+    // E-APPHIST.W2: the answer is kept in the project's record before it goes, and its end after; a record that
+    // cannot be written refuses it (the plan's open point 3: nothing he sends goes unkept).
+    let end: (e: AnswerEnd) => void;
+    try {
+      const record = recordAt(folder);
+      const seq = record.addAnswer({ at: now(), ...(await stampOf(real, a.item)), item: a.item, action: a.action, choice: a.kind === 'choice' ? a.value : null, text: a.kind === 'choice' ? null : a.value });
+      end = (e) => {
+        try {
+          record.endAnswer(seq, e);
+        } catch {
+          // Its start is kept; its end is lost with the record.
+        }
+      };
+    } catch (e) {
+      return notDone(recordWhy(e));
+    }
+    const refused = (why: string, line?: string): Change => {
+      end(line === undefined ? { why } : { why, line });
+      return line === undefined ? notDone(why) : { done: false, why, line };
+    };
     const r = await answerRouter(folder, ans, this.#startOf());
-    if (r.ok) return DONE;
-    if (r.why !== NO_ROUTER) return notDone(r.why);
+    if (r.ok) {
+      end({ route: 'host', sent: now() });
+      return DONE;
+    }
+    if (r.why !== NO_ROUTER) return refused(r.why);
     const outside = await this.#outsideCached(real, folder);
     const first = outside[0];
-    if (first === undefined) return notDone(r.why);
+    if (first === undefined) return refused(r.why);
     let built;
     try {
       built = buildAnswerText(ans, await readStore(real));
     } catch {
-      return notDone('the store could not be read');
+      return refused('the store could not be read');
     }
-    if (!built.ok) return notDone(built.why);
+    if (!built.ok) return refused(built.why);
     const w = await this.#toInbox(folder, 'a', built.text, outside);
-    return 'file' in w ? { done: true, inbox: w.file } : { done: false, why: w.why, line: w.line };
+    if (!('file' in w)) return refused(w.why, w.line);
+    end({ route: 'inbox', inbox: w.file, sent: now() });
+    return { done: true, inbox: w.file };
   }
 
   /**

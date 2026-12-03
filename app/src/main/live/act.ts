@@ -24,6 +24,7 @@ import { effectiveLevel } from './floor.ts';
 import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
 import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
+import type { PressFrom } from '../history/presses.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -76,10 +77,10 @@ export interface ActParts {
   main(view: View): Promise<string | { why: string }>;
   /** The paths git worktree list --porcelain gives in the main checkout, read now; or why not. */
   worktrees(main: string): Promise<string[] | { why: string }>;
-  /** Today's checked run path (run.ts Runs.start, through handlers' parts.run) on a listed git item. */
-  run(kind: RunKind, item: Item, view: View, typed: { message?: string }): Promise<Change>;
-  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return. */
-  terminal(folder: string, line: string | null): Promise<Change>;
+  /** Today's checked run path (run.ts Runs.start, through handlers' parts.run) on a listed git item; `from` names the router item and action pressed (E-APPHIST.W2: the record keeps the press). */
+  run(kind: RunKind, item: Item, view: View, typed: { message?: string }, from?: PressFrom): Promise<Change>;
+  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return; `from` as for run. */
+  terminal(folder: string, line: string | null, from?: PressFrom): Promise<Change>;
   /** The needs-review dialog: true only on Run. */
   review(r: Review): Promise<boolean>;
   /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
@@ -149,6 +150,7 @@ async function folderNow(parts: ActParts, view: View, folder: string): Promise<{
 }
 
 async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extract<LiveAction, { level: 'predefined' }>, input: { choice?: string | undefined; text?: string | undefined }): Promise<Change> {
+  const from: PressFrom = { code: item.code, action: a.id, kind: a.kind, level: a.level };
   if (a.kind !== 'answer' && input.choice !== undefined) return notDone('that action takes no answer');
   if (a.kind !== 'answer' && a.kind !== 'rule-commit' && input.text !== undefined) return notDone('that action takes no text');
   switch (a.kind) {
@@ -161,31 +163,31 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
     case 'sign-off': {
       const i = gitItem(view, a.branch, a.tip, toSign);
       if (i === null) return notDone('nothing to sign at that tip: the list shows it as it is now');
-      return parts.run('sign', i, view, {});
+      return parts.run('sign', i, view, {}, from);
     }
     case 'merge': {
       const i = gitItem(view, a.branch, a.tip, toMerge);
       if (i === null) return notDone('nothing to merge at that tip: the list shows it as it is now');
-      return parts.run('merge', i, view, {});
+      return parts.run('merge', i, view, {}, from);
     }
     case 'rule-commit': {
       const i = gitItem(view, a.branch, null, (x) => x.kind === 'result') ?? unitBranchItem(view, a.branch);
       if (i === null) return notDone('nothing to commit on that branch: the list shows it as it is now');
       const why = typedWhy(input.text, 'commit message');
       if (why !== null) return notDone(why);
-      return parts.run('commit', i, view, { message: input.text as string });
+      return parts.run('commit', i, view, { message: input.text as string }, from);
     }
     case 'push': {
       const i = view.items.find((x) => x.kind === 'push') ?? null;
       if (i === null) return notDone('nothing to push: the list shows main as it is now');
-      return parts.run('push', i, view, {});
+      return parts.run('push', i, view, {}, from);
     }
     case 'open':
       return parts.open(a.link, view);
     case 'terminal': {
       const f = await folderNow(parts, view, a.folder);
       if (typeof f === 'string') return notDone(f);
-      return parts.terminal(a.folder, null);
+      return parts.terminal(a.folder, null, from);
     }
     case 'attach': {
       const w = view.router.values[`worker/${a.worker}`];
@@ -193,7 +195,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${a.worker}`);
       const main = await parts.main(view);
       if (typeof main !== 'string') return notDone(main.why);
-      return parts.terminal(main, `claude attach ${shQuote(session)}`);
+      return parts.terminal(main, `claude attach ${shQuote(session)}`, from);
     }
   }
 }
@@ -243,7 +245,7 @@ export async function act(parts: ActParts, args: { item: string; action: string;
     if (typeof again === 'string') return notDone(again);
   }
   log(`typing in ${a.folder}'s terminal, for his Return: ${a.line}`);
-  return parts.terminal(a.folder, a.line);
+  return parts.terminal(a.folder, a.line, { code: item.code, action: a.id, kind: a.level, level: level.level });
 }
 
 /** A press on a link (live.link): the link at `index` on `item`, opened by its kind. */

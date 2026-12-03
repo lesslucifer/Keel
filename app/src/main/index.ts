@@ -33,6 +33,7 @@ import { openDocAt, openListed } from './open/open.ts';
 import { readUnit, writeBranchChanges, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
 import { closeRecords } from './history/record.ts';
+import { PressRecorder, recordRun, recordTerminal, type PressFrom } from './history/presses.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
 import { loadSettings } from './settings.ts';
@@ -487,11 +488,13 @@ async function start(): Promise<void> {
     copy: (text) => clipboard.writeText(text),
   });
   // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
-  const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }) => {
+  // E-APPHIST.W2: each press that runs or types something is kept in the project's record, with its end.
+  const presses = new PressRecorder({ appDir, log });
+  const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }, from?: PressFrom) => {
     const u = await unitParts(view);
     if (typeof u === 'string') return { done: false, why: u };
     const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
-    return runs.start(kind, item, view, typed, runParts);
+    return recordRun(presses, u.project.path, kind, item, from, (onEnd) => runs.start(kind, item, view, typed, runParts, onEnd));
   };
   // E-APPLIVE.W3: what a press on a router item needs; the answer goes to the app's router (W2), refused while none runs.
   const actParts: ActParts = {
@@ -506,7 +509,11 @@ async function start(): Promise<void> {
       return readWorktrees(git, main, parts.runOptions, reader.runnerFor(main) ?? undefined);
     },
     run: runCommand,
-    terminal: (folder, line) => terminals.open(folder, line),
+    terminal: async (folder, line, from) => {
+      if (from === undefined) return terminals.open(folder, line);
+      const u = await unitParts(reader.view());
+      return typeof u === 'string' ? terminals.open(folder, line) : recordTerminal(presses, u.project.path, folder, line, from, () => terminals.open(folder, line));
+    },
     review: confirmReview,
     answer: routerAnswer(async () => {
       const u = await unitParts(reader.view());
