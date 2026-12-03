@@ -570,19 +570,6 @@ open:
       without weakening what a waiver proves. No solution is chosen here.
     source: "The owner, 2026-12-01: \"MR with a waiver like that happen on every epic and is very annoying, add a backlog to review and enhance that\". Evidence: E-WHOST's walk seam, E-APPLIVE's cap waiver, E-APPTALK.W2's staged rule files and .claude/skills patch."
     taken-by: "unowned: the next epic that owns the gate and the sign-off, with B25 and B52"
-  - id: B54
-    title: "Load-bound tests fail under load and pass alone"
-    status: open
-    problem: >-
-      At E-APPWORK.W1 (2026-12-02) these failed with the machine's load at 4 to 8 and passed when run alone:
-      router::worktree::worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree,
-      router::e2e::epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end,
-      whost_e2e::epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit, and the app's login-path
-      tests bound to 5 seconds (app/test/integration/login-path.test.ts). Each is outside E-APPWORK's diff.
-    proposal: >-
-      Find what each waits on under load and make it hold there, without weakening what it proves.
-    source: "E-APPWORK.W1 facts tests, as reported to the router; the epic close, 2026-12-02."
-    taken-by: "unowned: the next epic that owns keel check's tests, with A12 and B46"
 closed:
   - id: B48
     title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"
@@ -650,3 +637,6 @@ closed:
   - id: B26
     title: "Keel calls git many times per gate step"
     closed: "done in part by E-CHECKFAST (2026-11-29): W3 read trees and notes in batches (E-WSANDBOX epic gate 850 to 244 git calls), W2 and W4 cut the tests' keel and launcher runs, W5 the app tests' git runs (2,183 to 1,178); what is left is B46"
+  - id: B54
+    title: "Load-bound tests fail under load and pass alone"
+    closed: "done by E-SANDTRIM.W3 (6388c619, 2026-12-03): tests/under-load.sh runs a command 10 times with every core twice busy; the four tests pass 10/10 under it (T1 was 4/10 before), each still fails when broken on purpose once, and only hang guards grew (the stub's test-only start bound is 10 s; the product's 5 s login timeout and 0.5 s fallback are untouched)"
