@@ -198,7 +198,12 @@ test("the fake's History list filters by the main part's own kind rule, never a 
     if (!a.ok) throw new Error(`history.list ${kind} did not answer`);
     return a.value.rows.map((r) => r.key);
   };
+  // The answer, message and run rows anchored by hand beside the presses row (round 2's nit): a rule the fake and
+  // this test shared could agree on a wrong answer; the run row is reached only under 'all' (HISTORY_KINDS has no runs).
   expect(await keys('presses')).toEqual(['press:2']);
+  expect(await keys('answers')).toEqual(['answer:1']);
+  expect(await keys('messages')).toEqual(['message:m1']);
+  expect(await keys('all')).toEqual(['item:3', 'press:2', 'item:2', 'answer:1', 'message:m1', 'item:1', 'run:keel-1c.20261203-085900.42']);
   for (const kind of HISTORY_KINDS) {
     const want = HISTORY_ROWS.filter((r) => lists(kind, HISTORY_ROW_SOURCE[r.kind])).map((r) => r.key);
     expect(await keys(kind), kind).toEqual(want);

@@ -5,7 +5,8 @@
 // parts it depends on and those that depend on it). Nothing here runs an action: an item's actions are text, and a
 // link only opens (history.link, as on Items). Every value is React text and passes visible().
 import { useState, type ReactNode } from 'react';
-import { HISTORY_KINDS, HISTORY_LIMITS, HISTORY_RANGES, nextLimit, RELATED_CAP, TIMELINE_CAP, type HistoryItem, type HistoryKind, type HistoryRange, type HistoryRow, type LiveStatus, type TimelineEntry } from '../../shared/contract.ts';
+import { HISTORY_KINDS, HISTORY_LIMITS, HISTORY_RANGES, RELATED_CAP, TIMELINE_CAP, type HistoryItem, type HistoryKind, type HistoryRange, type HistoryRow, type LiveStatus, type TimelineEntry } from '../../shared/contract.ts';
+import { nextLimit } from '../limits.ts';
 import { visible } from '../../shared/hidden.ts';
 import { LIVE_STATUS_TONES } from '../../shared/live.ts';
 import { useHistoryItem, useHistoryList, type ActionView, type HistoryFilter } from '../hooks.ts';
