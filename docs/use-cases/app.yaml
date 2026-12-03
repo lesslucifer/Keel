@@ -4,7 +4,7 @@ title: "the local app"
 about: >-
   The app as designed and built: local-app.html. Why it exists and what it may do: DEC-70 (decisions/workflow-gates.html);
   how it is built: DEC-71 - DEC-78 (decisions/app.html). UC-APP-4 is E-APPSIGN.W2's, UC-APP-3 and UC-APP-5
-  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items); UC-APP-9 is E-APPTALK.W2's (the owner's messages); UC-APP-11 is E-APPWORK.W2's (the workers; UC-APP-10 is E-APPHIST's). What the
+  W3's, UC-APP-6 W4's (the app's terminal and links); UC-APP-8 is E-APPLIVE.W3's (the router's items); UC-APP-9 is E-APPTALK.W2's (the owner's messages, kept in the app's record since E-APPHIST.W2); UC-APP-10 is E-APPHIST.W2's (the work history); UC-APP-11 is E-APPWORK.W2's (the workers). What the
   router writes for the app is UC-ROUTE-8 (router.yaml).
 areas:
   - area: UC-APP
@@ -204,8 +204,9 @@ areas:
       - id: UC-APP-8
         title: "the router's items on one screen, each button by its care level"
         trigger: >-
-          The router publishes an item (scripts/router-app.sh item put, E-APPLIVE.W1: item/v1 on docs/app-contract.html)
-          into the listed project's store, or takes one down, or a router start marks the store as catching up.
+          The router publishes an item (scripts/router-app.sh item put: item/v2 on docs/app-contract.html, E-APPHIST.W1;
+          item/v1 before it) into the listed project's store, or takes one down, or a router start marks the store as
+          catching up.
         expected: >-
           Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the
           router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
@@ -214,11 +215,11 @@ areas:
           (E-APPTALK.W3), never "not running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
           said; else "The router is not running: start it on Projects.". Projects' list field then counts the router's
           items that wait on the owner, as the top bar does, and opens Items (A21). One card per top item with its items indented inside, anything waiting on
-          you first, then by status tone (bad, warn, info, good, neutral), then newest. Each item is checked again
-          against item/v1 before it draws (the script's caps, kinds, tones and character rules): a broken one is one
-          red line, "An item could not be read: <id>: <why>", its children still drawn under it. Each place shows as
-          the design says: the title, the status pill in its tone (warn a new amber pair), Waits on you, badges, tags
-          as quiet words, text, links as underlined words, actions as buttons with a command's line and folder in
+          you first, then by the status's colour (bad, warn, info, good, neutral), then newest. Each item is checked
+          again against item/v2 before it draws (the script's caps, types, statuses, kinds, tones and character rules;
+          a wu or step under an epic): a broken one is one red line, "An item could not be read: <id>: <why>", its
+          children still drawn under it. Each place shows as the design says: the name, the status in its fixed
+          colour (warn a new amber pair), Waits on you (needs-user), badges, the description, links as underlined words, actions as buttons with a command's line and folder in
           small grey type under them. A link opens only on a press: a doc at its tip through Open's copy, a branch's
           diff through Code changes, a web address after its dialog. An action runs only on the owner's press, by its
           level after the app's floor, which raises a normal command to needs review when, in any segment split at ;, &&, ||, |, a single &
@@ -229,8 +230,7 @@ areas:
           folder by git worktree list, its staged files read there), a push to main's, and each runs today's checked
           button, confirm included; a sign-off whose review is not a PASS signs nothing and opens its unit's screen 3,
           the waiver screen; open, terminal (a folder git worktree list names now) and attach (claude attach with the
-          worker's session typed, without Return, in the main checkout: since E-APPWORK.W2 the one checked path the
-          Workers screen's Attach takes, UC-APP-11); an answer, one of the item's choices or a typed
+          worker's session typed, without Return, in the main checkout); an answer, one of the item's choices or a typed
           text of 1-1,000 visible characters by the item rule (a leading - taken: it is never an argument),
           goes to the app's router (UC-APP-7) as one line, and is refused while no router runs ("The router is
           not running: start it to answer."), the item still waiting. Each answer shows its state under its item until
@@ -261,9 +261,11 @@ areas:
           On Items the owner types a line in "Tell the router" and presses Send or Return (E-APPTALK.W2, backlog A28).
         expected: >-
           The text is checked by the answer rule (1-1,000 visible characters, no control or format character; a
-          leading - or the owner's prefix is his own words). The main part keeps it in the project's router folder,
-          <app folder>/router/<key>/messages.jsonl (0600 in the 0700 folder, the last 50, one write at a time, a whole
-          file renamed in), with the next id m<n> (the highest kept number plus one, never reused), before it goes;
+          leading - or the owner's prefix is his own words). The main part keeps it in the project's record (E-APPHIST.W2),
+          <app folder>/router/<key>/app.db (SQLite, 0600 in the 0700 folder, written only by the main part, every
+          message kept; Items shows the last 50), with the next id m<n> (the highest kept number, or the highest reply
+          item the store holds, plus one; never reused), before it goes; a record that cannot be written refuses the
+          message with why (nothing sent goes unkept); messages.jsonl, the file before it, is never read;
           then sends the host {op: message, id, text}, which checks it again and writes exactly one stream-json line
           "Owner (app): message <id>: <text>" into claude's input, never cut off by the status poll. Under the box his
           messages show newest first, five and the rest behind Show older, each with its time and its state:
@@ -286,6 +288,40 @@ areas:
           off by a status poll; a message queued for a router that is not running; an id given twice; a message lost
           from the list on a restart; a reply drawn away from its message, or a message shown Answered with no reply;
           a line on the clipboard the window wrote.
+      - id: UC-APP-10
+        title: "you look back at the work: every item, gone ones too, what was done on it and what you did"
+        trigger: >-
+          The owner opens History in the nav, or an item's History link on Items (E-APPHIST.W2, his ask of
+          2026-12-02: "record the history & actions of all old items, so we can view the work history").
+        expected: >-
+          The app keeps its own record, <app folder>/router/<key>/app.db (SQLite, 0600 in the 0700 router folder,
+          written only by the main part, one connection per project, nothing imported, no row deleted but a sent mark
+          whose item left): every message; every answer to a router item before it goes, stamped with the store's name
+          (its first run), the item's row id and the change that last wrote it, then where it went (the app's router,
+          or an inbox, read or refused) or why not; every press that runs or types something, a router item's action or
+          a screen's button, as it starts and then its end (a run's state and exit code, refused with why, typed for
+          his Return, a terminal opened); and the sent marks. A record that cannot be written (a link, another schema)
+          refuses a message or an answer with why; a press goes on and the failure is logged. History reads the
+          router's store read-only (store.db, never written: its bytes and time unchanged) and the record: a list,
+          newest first, of every item, those taken off Items marked, with each answer, press, message and router
+          start, narrowed by a time range (today on the app's clock, 7 days, 30 days, all; times compared as instants
+          across the store's offsets and the record's UTC), a kind, a text found as written (code, name, description,
+          a history note, his words) and a row limit with Show more. An item's page shows it as the store holds it, its
+          timeline in time order (put on Items, each field change old to new, notes by router, watchdog or worker,
+          alerts, worker ties, his answers and presses with their ends, taken off and put back), its related items
+          (its parent path, its children, the parts it depends on and those that depend on it, removed ones marked)
+          and, for a reply-m<n> item, the message it answers. Its actions are text only: nothing on History runs one;
+          its open-only links open as on Items (history.link). An item the app's check no longer reads is shown as
+          plain text with why, never hidden, with no link. Tests: app/test/unit/history-record.test.ts,
+          history-presses.test.ts, history-filter.test.ts, history-timeline.test.ts; app/test/integration/
+          history-store.test.ts, history-flow.test.ts (the real router-app.sh), items-act.test.ts, sent.test.ts,
+          router-run.serial.ts, bridge.test.ts; the window's history.test.tsx and items.test.tsx (Vitest); the owner's
+          Playwright walk app/e2e/apphist.e2e.spec.ts.
+        failure: >-
+          An item gone from History once it leaves Items; an answer, a press or a message not kept, or kept without
+          its end; store.db written by a reader; a filter that splices his text into SQL or misorders the store's
+          offset times; a related item missing either way; an action pressable from History; an old item hidden
+          because the app no longer reads it; messages.jsonl or sent.json read.
       - id: UC-APP-11
         title: "you see the router's workers and attach to one; an item shows its worker"
         trigger: >-

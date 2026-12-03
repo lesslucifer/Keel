@@ -8,7 +8,7 @@ import path from 'node:path';
 import { ViewReader } from '../../src/main/reader/view.ts';
 import { Watcher, nodeWatch, type WatchFn } from '../../src/main/watcher/watch.ts';
 import { realGit, sh, within, tempDir } from '../support/fs.ts';
-import { routerProject, routerApp, routerState } from '../support/router.ts';
+import { routerProject, routerApp, routerItem, bareItem, routerState } from '../support/router.ts';
 
 const GIT = realGit();
 
@@ -83,6 +83,21 @@ test('the view holds the project, its git facts and the router\'s values; a read
   assert.equal(await r.read(), false);
 });
 
+test('a write to store.db (an item put, a note\'s change) is a change the view takes; the folder to watch is the one holding store.db', async (t) => {
+  const dir = keelProject(t);
+  routerApp(dir, 'start', 'keel-1c');
+  const r = reader(dir);
+  await r.read();
+  assert.ok(r.targets().some((x) => x.dir === path.join(dir, '.router', 'app') && x.relevant('store.db') && x.relevant('store.db-journal')), 'store.db and its journal wake the view');
+  routerItem(dir, bareItem('first', { name: 'First' }));
+  assert.equal(await r.read(), true);
+  assert.deepEqual(r.view().live.rows.map((row) => row.item?.name), ['First']);
+  assert.equal(await r.read(), false, 'nothing new: no change');
+  routerItem(dir, bareItem('first', { name: 'First, changed', status: 'building' }));
+  assert.equal(await r.read(), true);
+  assert.deepEqual(r.view().live.rows.map((row) => [row.item?.name, row.item?.status]), [['First, changed', 'building']]);
+});
+
 test('no project listed: the view is empty; git not found: the view says so and still reads the router', async (t) => {
   const dir = keelProject(t);
   routerApp(dir, 'start', 'keel-1c');
@@ -108,7 +123,7 @@ test('the router falls silent: the minute\'s read after 15 minutes turns heard o
   assert.equal(r.view().router.heard, false);
 });
 
-test('on real fs.watch, a commit, a note, a merge, a new worktree and a router line each reach the view and push', async (t) => {
+test('on real fs.watch, a commit, a note, a merge, a new worktree, a router line and an item put (each a write to store.db) each reach the view and push', async (t) => {
   if (!(await fileEventsWork(t))) return t.skip('fs.watch gets no file events on this machine (a sandbox refuses them): run on the owner\'s Mac');
   const dir = keelProject(t);
   routerApp(dir, 'start', 'keel-1c');
@@ -132,6 +147,7 @@ test('on real fs.watch, a commit, a note, a merge, a new worktree and a router l
   }, () => (r.view().git?.merged['epic/E-A'] ?? []).includes('wu/E-A/w1'));
   await step('a new worktree', () => sh(GIT, dir, ['worktree', 'add', '-q', '-b', 'wu/E-A/w2', path.join(path.dirname(dir), 'wt2'), 'epic/E-A']), () => (r.view().git?.worktrees.length ?? 0) === 2);
   await step('a router line', () => routerApp(dir, 'stage', 'E-A.W2', 'plan-to-read'), () => 'wu/E-A.W2/stage' in r.view().router.values);
+  await step('an item put', () => routerItem(dir, bareItem('woken', { name: 'Woken' })), () => r.view().live.rows.some((row) => row.item?.name === 'Woken'));
 });
 
 test('with the file watch off, the minute\'s re-read still finds the change', async (t) => {

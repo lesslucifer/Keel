@@ -27,7 +27,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
   routerApp(w.project, 'sync', 'end');
   const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
   const reader = new ViewReader({ project: async () => ({ id: 'p0work0001', name: w.name, path: w.project }), git: async () => w.git, runOptions });
-  const terminal: Array<[string, string | null]> = [];
+  const terminal: Array<[string, string | null, unknown]> = [];
   const logged: string[] = [];
   const main = { value: w.project as string | { why: string } };
   const parts: ActParts = {
@@ -35,7 +35,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
     main: async () => main.value,
     worktrees: (m) => readWorktrees(w.git, m, runOptions),
     run: async () => ({ done: false, why: 'not here' }),
-    terminal: async (folder, line) => (terminal.push([folder, line]), { done: true }),
+    terminal: async (folder, line, from) => (terminal.push([folder, line, from]), { done: true }),
     review: async () => false,
     answer: async () => ({ done: false, why: 'not here' }),
     open: async () => ({ done: false, why: 'not here' }),
@@ -57,7 +57,7 @@ test('Attach types claude attach with the first 8 hex of the worker\'s stored se
   const row = workerRows(x.reader.view().router.values, new Date())[0];
   assert.deepEqual([row?.name, row?.state, row?.attachable, row?.unit], ['e-appwork-w2', 'busy', true, 'E-APPWORK.W2']);
   assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'e-appwork-w2'), { done: true });
-  assert.deepEqual(x.terminal, [[x.w.project, 'claude attach d4b28810']]);
+  assert.deepEqual(x.terminal, [[x.w.project, 'claude attach d4b28810', undefined]]);
   assert.ok(!(x.terminal[0]?.[1] ?? '').includes('\n') && !(x.terminal[0]?.[1] ?? '').includes('\r'), 'the line carries no Return');
   assert.ok(x.logged.some((l) => l.startsWith('attach e-appwork-w2: typing claude attach d4b28810 ')), 'the log line names the short id');
 });
@@ -84,7 +84,7 @@ test('Attach refuses with its reason and opens no terminal: a worker gone from t
 
 test('a router item\'s attach action and Attach on the worker are one path: the same line, the same refusal', async (t) => {
   const x = attachWorld(t);
-  routerItem(x.w.project, { schema: 'item/v1', id: 'w2', title: 'W2 builds', status: { word: 'building', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w2' }], 'needs-you': false });
+  routerItem(x.w.project, { schema: 'item/v2', code: 'w2', type: 'notice', name: 'W2 builds', description: [], status: 'building', badges: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w2' }], 'needs-user': false });
   await x.reader.read();
   assert.deepEqual(await act(x.parts, { item: 'w2', action: 'attach' }), await attachWorker(x.parts, x.reader.view(), 'e-a-w2'));
   await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: 'S-1' });
@@ -92,10 +92,26 @@ test('a router item\'s attach action and Attach on the worker are one path: the 
   await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: UUID });
   assert.deepEqual(await act(x.parts, { item: 'w2', action: 'attach' }), { done: true });
   assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'e-a-w2'), { done: true });
-  assert.deepEqual(x.terminal, [[x.w.project, 'claude attach d4b28810'], [x.w.project, 'claude attach d4b28810']]);
+  assert.deepEqual(x.terminal, [
+    [x.w.project, 'claude attach d4b28810', { code: 'w2', action: 'attach', kind: 'attach', level: 'predefined' }],
+    [x.w.project, 'claude attach d4b28810', undefined],
+  ]);
   // A worker item ("Worker waits on you") shows the line Attach types: the same short id, read by the same reader.
   const waits = x.reader.view().items.find((i) => i.kind === 'worker' && i.worker === 'e-a-w2');
   assert.equal(waits?.line, 'claude attach d4b28810');
   await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: 'S-1' });
   assert.equal(x.reader.view().items.find((i) => i.kind === 'worker' && i.worker === 'e-a-w2')?.line, null, 'no 8 hex: no line');
+});
+
+test('the press each attach keeps: a router item\'s comes from its code, action, kind and level; the Workers screen\'s names the worker, a screen press', async (t) => {
+  const x = attachWorld(t);
+  routerItem(x.w.project, { schema: 'item/v2', code: 'w2', type: 'notice', name: 'W2 builds', description: [], status: 'building', badges: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w2' }], 'needs-user': false });
+  await x.set('e-a-w2', { state: 'busy', session: UUID });
+  await x.reader.read();
+  await act(x.parts, { item: 'w2', action: 'attach' });
+  await attachWorker(x.parts, x.reader.view(), 'e-a-w2', { item: 'e-a-w2', action: 'attach', kind: 'attach' });
+  assert.deepEqual(x.terminal, [
+    [x.w.project, 'claude attach d4b28810', { code: 'w2', action: 'attach', kind: 'attach', level: 'predefined' }],
+    [x.w.project, 'claude attach d4b28810', { item: 'e-a-w2', action: 'attach', kind: 'attach' }],
+  ]);
 });

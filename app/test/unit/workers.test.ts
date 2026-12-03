@@ -126,7 +126,7 @@ test('context and quiet time in words', () => {
   assert.deepEqual([quietText(null), quietText(0), quietText(7), quietText(125)], ['', 'active now', 'quiet 7m', 'quiet 2h 5m']);
 });
 
-const item = (over: Partial<LiveItem>): LiveItem => ({ schema: 'item/v1', id: 'i', title: 'I', status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...over });
+const item = (over: Partial<LiveItem>): LiveItem => ({ schema: 'item/v2', code: 'e-x', type: 'wu', name: 'I', description: [], status: 'building', badges: [], links: [], actions: [], 'needs-user': false, ...over });
 const fleet = rows({
   'worker/plan': { state: 'busy', branch: 'wu/E-X/w1-plan' },
   'worker/task': { state: 'busy', branch: 'wu/E-X/w1-plan_probe' },

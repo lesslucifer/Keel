@@ -56,7 +56,7 @@ const openWorkers = async () => {
 test('the Workers tab sits between Items and Projects with how many workers the store lists; it shows with no router run, saying so', async () => {
   draw(withWorkers(VIEWS.items));
   const nav = await tabs();
-  await waitFor(() => expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Items (2)', 'Workers (2)', 'Projects']));
+  await waitFor(() => expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Items (2)', 'History', 'Workers (2)', 'Projects']));
   cleanup();
   draw(VIEWS['no-run']);
   await openWorkers();

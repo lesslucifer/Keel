@@ -31,6 +31,9 @@
       "Bash(scripts/router-app.sh inbox wait)",
       "Bash(scripts/router-app.sh item del *)",
       "Bash(scripts/router-app.sh item put *)",
+      "Bash(scripts/router-app.sh item note *)",
+      "Bash(scripts/router-app.sh item worker *)",
+      "Bash(scripts/router-app.sh show items)",
       "Bash(scripts/router-app.sh stage *)",
       "Bash(scripts/router-app.sh start *)",
       "Bash(scripts/router-app.sh sync begin)",
@@ -58,6 +61,7 @@
       "Bash(scripts/router-worker.sh worktree add *)",
       "Bash(scripts/router-worker.sh worktree remove *)",
       "Edit(/.router/app/items/*.json)",
+      "Edit(/.router/app/notes/*.json)",
       "Edit(/.router/briefs/*.md)",
       "Edit(/.router/notify/owner.md)"
     ]

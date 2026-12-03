@@ -7,13 +7,13 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, HISTORY_ROW_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE, WORKER_NAME_SOURCE } from '../../shared/names.ts';
 import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
-import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
+import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
@@ -135,6 +135,17 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     },
     'live.copy-message': () => notDone('fake: the browser mode has no clipboard'),
     'router.inbox': (args) => ({ file: String(args.file), state: 'gone', at: null, why: null }),
+    // E-APPHIST.W2, History: the fixtures' rows, by kind and text (no clock: the range takes all); an item by its code.
+    'history.list': ({ kind, text, limit }) => {
+      const want = (r: (typeof HISTORY_ROWS)[number]) => kind === 'all' || HISTORY_ROW_SOURCE[r.kind] === kind;
+      const found = HISTORY_ROWS.filter((r) => want(r) && (text === undefined || `${r.code ?? ''} ${r.name ?? ''} ${r.text}`.toLowerCase().includes(text.toLowerCase())));
+      return { rows: structuredClone(found.slice(0, Number(limit))), more: found.length > Number(limit), problem: null };
+    },
+    'history.item': ({ item }) => {
+      const it = HISTORY_ITEMS[item as string];
+      return it !== undefined ? structuredClone(it) : { found: false, why: `the store holds no item ${String(item)}`, code: String(item), type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
+    },
+    'history.link': () => notDone('fake: the browser mode opens no link'),
     // E-APPWORK.W2: the browser mode has no terminal; a worker gone from the view is refused as the main part refuses it.
     'workers.attach': ({ name }) => (view.router.values[`worker/${String(name)}`] === undefined ? notDone(`${String(name)} is not in the router's store now`) : notDone('fake: the browser mode has no terminal')),
     'live.link': ({ item, index }) => {

@@ -1,16 +1,17 @@
-// The router's update log at its real boundary: a temp project whose .router/app/ is written by the
-// real scripts/router-app.sh (test/support/router.ts), read by the reader the app runs.
+// The router's store at its real boundary: a temp project whose .router/app/store.db is written by the real
+// scripts/router-app.sh (test/support/router.ts), read by the reader the app runs (E-APPHIST.W1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, appendFileSync, renameSync, symlinkSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { RouterLog, SILENCE_MS } from '../../src/main/reader/log.ts';
+import { RouterLog, readStore, SILENCE_MS } from '../../src/main/reader/log.ts';
 import { mk, snapshot } from '../support/fs.ts';
-import { routerProject, routerApp, appDir, routerState as state } from '../support/router.ts';
+import { routerProject, routerApp, routerItem, bareItem, appDir, routerState as state, routerChanges, storeFile, withStore } from '../support/router.ts';
 
 const project = (t: { after: (fn: () => void) => void }) => routerProject(t, 'router-log');
 
-/** A started log with a stage, a worker, a question, an alert and a delete. */
+/** A started store with a stage, a worker, a question, an alert and a delete. */
 function busyLog(dir: string): void {
   routerApp(dir, 'start', 'keel-1c');
   routerApp(dir, 'stage', 'E-APPLIST.W5', 'plan-to-read', 'abc1234');
@@ -21,10 +22,11 @@ function busyLog(dir: string): void {
   routerApp(dir, 'del', 'question/merge-order');
 }
 
-test('the reader folds the real log to exactly the values and alerts the writer\'s state holds, and writes nothing', async (t) => {
+test('the reader folds the real store to exactly the values and alerts router_state holds, and writes nothing', async (t) => {
   const dir = project(t);
   busyLog(dir);
   const before = snapshot(dir);
+  const bytes = readFileSync(storeFile(dir));
   const log = new RouterLog({ root: dir });
   assert.equal(await log.refresh(), true);
   const s = state(dir);
@@ -35,9 +37,18 @@ test('the reader folds the real log to exactly the values and alerts the writer\
   assert.equal(v.heard, true);
   assert.equal(await log.refresh(), false, 'nothing new: no change');
   assert.deepEqual(snapshot(dir), before);
+  assert.deepEqual(readFileSync(storeFile(dir)), bytes, 'store.db is byte for byte what the writer left');
+  assert.equal(existsSync(`${storeFile(dir)}-journal`) || existsSync(`${storeFile(dir)}-wal`) || existsSync(`${storeFile(dir)}-shm`), false, 'no journal, wal or shm file from a reader');
 });
 
-test('lines written after the first read are followed, one refresh each, with no state read', async (t) => {
+test('store.db is 0600 and is the only file the writer makes: no state.json, log.jsonl, wal or shm', (t) => {
+  const dir = project(t);
+  busyLog(dir);
+  assert.equal(lstatSync(storeFile(dir)).mode & 0o777, 0o600);
+  assert.deepEqual(readdirSync(appDir(dir)).filter((f) => !f.startsWith('.')).sort(), ['store.db']);
+});
+
+test('changes written after the first read are followed, one refresh each, with no read of the state or the items', async (t) => {
   const dir = project(t);
   routerApp(dir, 'start', 'keel-1c');
   const log = new RouterLog({ root: dir });
@@ -53,7 +64,7 @@ test('lines written after the first read are followed, one refresh each, with no
   assert.equal(log.stats.stateReads, reads);
 });
 
-test('an app restart (a new reader on the same folder) rebuilds the same view', async (t) => {
+test('an app restart (a new reader on the same store) rebuilds the same view', async (t) => {
   const dir = project(t);
   busyLog(dir);
   const first = new RouterLog({ root: dir });
@@ -64,12 +75,13 @@ test('an app restart (a new reader on the same folder) rebuilds the same view', 
   assert.deepEqual(again.alerts(), first.alerts());
 });
 
-test('a router restart (start) drops every router value: each field is back at its default', async (t) => {
+test('a router restart (start) is a new run: every router value is back at its default, the earlier runs\' rows are all kept', async (t) => {
   const dir = project(t);
   busyLog(dir);
   const log = new RouterLog({ root: dir });
   await log.refresh();
   const oldRun = log.view().run;
+  const rows = routerChanges(dir).length;
   routerApp(dir, 'start', 'keel-1c');
   assert.equal(await log.refresh(), true);
   const v = log.view();
@@ -77,9 +89,10 @@ test('a router restart (start) drops every router value: each field is back at i
   assert.equal(v.run, state(dir).run);
   assert.deepEqual(v.values, {});
   assert.deepEqual(log.alerts(), []);
+  assert.equal(routerChanges(dir).length, rows + 1, 'no row of the first run is gone');
 });
 
-test('a missing number (a line lost from the log) makes the reader read the state once, and it lands on the state', async (t) => {
+test('a missing number (a change row lost from the store) makes the reader read the state once, and it lands on the state', async (t) => {
   const dir = project(t);
   routerApp(dir, 'start', 'keel-1c');
   const log = new RouterLog({ root: dir });
@@ -87,30 +100,12 @@ test('a missing number (a line lost from the log) makes the reader read the stat
   const reads = log.stats.stateReads;
   routerApp(dir, 'set', 'facts', '{"a":1}');
   routerApp(dir, 'set', 'router', '{"name":"keel-1c"}');
-  const file = path.join(appDir(dir), 'log.jsonl');
-  const kept = readFileSync(file, 'utf8').split('\n').filter((l) => !l.includes('"key":"facts"')).join('\n');
-  writeFileSync(file, kept);
+  // As no script would: the facts row is deleted by hand.
+  withStore(dir, (db) => db.exec("DELETE FROM changes WHERE key = 'facts'"), { write: true });
   assert.equal(await log.refresh(), true);
   assert.equal(log.stats.stateReads, reads + 1);
   assert.deepEqual(log.view().values, state(dir).values);
   assert.equal(log.view().n, state(dir).n);
-});
-
-test('a half-written line waits for its end, then is applied once', async (t) => {
-  const dir = project(t);
-  routerApp(dir, 'start', 'keel-1c');
-  const log = new RouterLog({ root: dir });
-  await log.refresh();
-  const s = state(dir);
-  const next = JSON.stringify({ run: s.run, n: s.n + 1, at: s.at, op: 'set', key: 'facts', value: { half: true } }) + '\n';
-  const file = path.join(appDir(dir), 'log.jsonl');
-  appendFileSync(file, next.slice(0, 25));
-  assert.equal(await log.refresh(), false);
-  assert.deepEqual(log.view().values, {});
-  appendFileSync(file, next.slice(25));
-  assert.equal(await log.refresh(), true);
-  assert.deepEqual(log.view().values, { facts: { half: true } });
-  assert.equal(await log.refresh(), false);
 });
 
 test('alerts the writer takes at its caps in code points (an 80-emoji headline; a 200-character line with emoji) are folded, not lost', async (t) => {
@@ -124,36 +119,48 @@ test('alerts the writer takes at its caps in code points (an 80-emoji headline; 
   assert.deepEqual(log.alerts(), state(dir).alerts);
 });
 
-test('a line with an unknown key is skipped: its value never shows and the state is not read for it', async (t) => {
+test('a change row with an unknown op moves n and changes nothing: the state is not read for it', async (t) => {
   const dir = project(t);
   routerApp(dir, 'start', 'keel-1c');
   const log = new RouterLog({ root: dir });
   await log.refresh();
   const reads = log.stats.stateReads;
   const s = state(dir);
-  appendFileSync(path.join(appDir(dir), 'log.jsonl'), JSON.stringify({ run: s.run, n: s.n + 1, at: s.at, op: 'set', key: 'newthing/x', value: 1 }) + '\n');
+  withStore(
+    dir,
+    (db) => {
+      const line = JSON.stringify({ run: s.run, n: s.n + 1, at: s.at, op: 'newer-op', key: 'newthing/x', value: 1 });
+      const seq = Number(db.prepare('INSERT INTO changes(run, n, at, op, code, key, line) VALUES (?, ?, ?, ?, NULL, NULL, ?)').run(s.run, s.n + 1, s.at, 'newer-op', line).lastInsertRowid);
+      db.prepare('UPDATE router_state SET seq = ?, n = ? WHERE one = 1').run(seq, s.n + 1);
+    },
+    { write: true },
+  );
   await log.refresh();
   assert.deepEqual(log.view().values, {});
   assert.equal(log.view().n, s.n + 1);
   assert.equal(log.stats.stateReads, reads);
 });
 
-test('a log replaced by a new file (as the writer does past 2,000 lines) is read from its start', async (t) => {
+test('a note change (the watchdog\'s, on an item) moves n and changes nothing; a seen change row is never applied twice', async (t) => {
   const dir = project(t);
   routerApp(dir, 'start', 'keel-1c');
-  routerApp(dir, 'set', 'facts', '{"a":1}');
+  routerItem(dir, bareItem('one'));
+  routerApp(dir, 'sync', 'end');
   const log = new RouterLog({ root: dir });
   await log.refresh();
-  const s = state(dir);
-  const file = path.join(appDir(dir), 'log.jsonl');
-  const fresh = path.join(appDir(dir), '.log.fresh');
-  writeFileSync(fresh, JSON.stringify({ run: s.run, n: s.n + 1, at: s.at, op: 'set', key: 'router', value: { name: 'keel-1c' } }) + '\n');
-  renameSync(fresh, file);
-  assert.equal(await log.refresh(), true);
-  assert.deepEqual(log.view().values, { facts: { a: 1 }, router: { name: 'keel-1c' } });
+  const reads = log.stats.stateReads;
+  routerApp(dir, 'note', 'one', 'watchdog', 'worker e-a-w1: busy');
+  await log.refresh();
+  assert.equal(log.view().n, state(dir).n);
+  assert.equal(log.stats.stateReads, reads, 'a note changes nothing the app draws');
+  routerApp(dir, 'set', 'facts', '{"a":1}');
+  await log.refresh();
+  const once = log.view();
+  await log.refresh();
+  assert.deepEqual(log.view(), once);
 });
 
-test('silence: 15 minutes after the newest line the router is not heard; a new line clears it', async (t) => {
+test('silence: 15 minutes after the newest change the router is not heard; a new change clears it', async (t) => {
   const dir = project(t);
   routerApp(dir, 'start', 'keel-1c');
   let now = 0;
@@ -170,33 +177,71 @@ test('silence: 15 minutes after the newest line the router is not heard; a new l
   assert.equal(log.view().heard, true);
 });
 
-test('no log yet, or a .router/app that is a link, is no run: every router field at its default; a link says why', async (t) => {
+test('no store.db yet is no run and no problem; a .router/app or store.db that is a link, or a store.db-journal that is, is no run and says why', async (t) => {
   const dir = project(t);
   const log = new RouterLog({ root: dir });
   await log.refresh();
   assert.deepEqual(log.view(), { run: null, n: 0, values: {}, heard: false, lastAt: null, problem: null });
-  const elsewhere = mk(path.join(path.dirname(dir), 'elsewhere'));
+  assert.equal(await readStore(dir), null);
+  // A folder that is a link, holding a real store.
+  const elsewhere = project(t);
+  routerApp(elsewhere, 'start', 'keel-1c');
   mkdirSync(path.join(dir, '.router'));
-  symlinkSync(elsewhere, appDir(dir));
-  writeFileSync(path.join(elsewhere, 'state.json'), JSON.stringify({ run: 'x.20261122-000000.1', n: 1, at: '2026-11-22T00:00:00Z', values: { router: 1 }, alerts: [] }));
+  symlinkSync(appDir(elsewhere), appDir(dir));
   await log.refresh();
   const v = log.view();
   assert.deepEqual([v.run, v.values], [null, {}]);
   assert.match(v.problem ?? '', /link/);
+  assert.equal(await readStore(dir), null);
+  // The same through a link at .router, at store.db and at store.db-journal.
+  const two = project(t);
+  symlinkSync(path.join(elsewhere, '.router'), path.join(two, '.router'));
+  const l2 = new RouterLog({ root: two });
+  await l2.refresh();
+  assert.match(l2.view().problem ?? '', /link/);
+  const three = project(t);
+  mk(appDir(three));
+  symlinkSync(storeFile(elsewhere), storeFile(three));
+  const l3 = new RouterLog({ root: three });
+  await l3.refresh();
+  assert.deepEqual([l3.view().run, l3.view().problem], [null, 'store.db is a link: not read']);
+  assert.equal(await readStore(three), null);
+  const four = project(t);
+  routerApp(four, 'start', 'keel-1c');
+  symlinkSync(path.join(elsewhere, 'x'), `${storeFile(four)}-journal`);
+  const l4 = new RouterLog({ root: four });
+  await l4.refresh();
+  assert.deepEqual([l4.view().run, l4.view().problem], [null, 'store.db-journal is a link: not read']);
 });
 
-test('a state.json that is not the writer\'s shape is no run, says why, and is left where it is', async (t) => {
+test('a store of another schema, or a file that is no database, is no run with a problem line, and is left as it is', async (t) => {
   const dir = project(t);
-  mk(appDir(dir));
-  writeFileSync(path.join(appDir(dir), 'state.json'), '{"run": 7}');
+  routerApp(dir, 'start', 'keel-1c');
+  withStore(dir, (db) => db.exec("UPDATE meta SET value = '2' WHERE key = 'schema'"), { write: true });
+  chmodSync(storeFile(dir), 0o600);
+  const bytes = readFileSync(storeFile(dir));
   const log = new RouterLog({ root: dir });
   await log.refresh();
   assert.equal(log.view().run, null);
-  assert.match(log.view().problem ?? '', /state/);
-  assert.equal(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'), '{"run": 7}');
+  assert.match(log.view().problem ?? '', /schema 2/);
+  assert.equal(await readStore(dir), null);
+  assert.deepEqual(readFileSync(storeFile(dir)), bytes, 'left as it was');
+  const other = project(t);
+  mk(appDir(other));
+  writeFileSync(storeFile(other), 'not a database, and longer than a database header would need to look like one');
+  const l2 = new RouterLog({ root: other });
+  await l2.refresh();
+  assert.equal(l2.view().run, null);
+  assert.match(l2.view().problem ?? '', /store\.db/);
+  assert.equal(readFileSync(storeFile(other), 'utf8').startsWith('not a database'), true);
 });
 
-test('item, item-del and sync lines (E-APPLIVE.W1) and the state\'s items and sync mark leave the values and alerts as they were; (W3) each makes the reader read the state, which holds the checked items', async (t) => {
+/** One item/v2 put and the sync mark. */
+function put(dir: string, code: string, over: Record<string, unknown> = {}): void {
+  routerItem(dir, bareItem(code, over));
+}
+
+test('item, item-del and sync changes leave the values and alerts as they were, and make the reader read the state and the items', async (t) => {
   const dir = project(t);
   busyLog(dir);
   const log = new RouterLog({ root: dir });
@@ -204,28 +249,61 @@ test('item, item-del and sync lines (E-APPLIVE.W1) and the state\'s items and sy
   const values = log.view().values;
   const alerts = log.alerts();
   const reads = log.stats.stateReads;
-  mkdirSync(path.join(appDir(dir), 'items'), { recursive: true });
-  const item = { schema: 'item/v1', id: 'p1', title: 'Plan to read', status: { word: 'waiting', tone: 'warn' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': true };
-  writeFileSync(path.join(appDir(dir), 'items', 'p1.json'), JSON.stringify(item));
-  routerApp(dir, 'item', 'put', 'p1');
+  put(dir, 'p1', { name: 'Plan to read', status: 'to-read', 'needs-user': true });
   routerApp(dir, 'sync', 'end');
   routerApp(dir, 'item', 'del', 'p1');
-  routerApp(dir, 'item', 'put', 'p1');
+  put(dir, 'p1', { name: 'Plan to read', status: 'to-read', 'needs-user': true });
   routerApp(dir, 'sync', 'begin');
-  const raw = JSON.parse(readFileSync(path.join(appDir(dir), 'state.json'), 'utf8'));
-  assert.deepEqual(Object.keys(raw.items), ['p1'], 'the writer kept the item in its state');
-  assert.ok(raw.sync, 'the writer kept the sync mark in its state');
   await log.refresh();
   assert.deepEqual(log.view().values, values);
   assert.deepEqual(log.alerts(), alerts);
   assert.equal(log.view().n, state(dir).n);
-  // E-APPLIVE.W3: the state holds the checked item, never the line: the reader read it, a bounded number of times.
-  assert.ok(log.stats.stateReads > reads && log.stats.stateReads <= reads + 3, `state reads ${log.stats.stateReads - reads}`);
+  // The first change that needed the items read them, and landed on a state that held the rest: one read.
+  assert.equal(log.stats.stateReads, reads + 1);
   assert.deepEqual(Object.keys(log.live().items), ['p1']);
-  assert.equal(log.live().sync, raw.sync.since);
+  assert.equal(log.live().sync, state(dir).sync_since);
+  assert.notEqual(log.live().sync, null);
   const fresh = new RouterLog({ root: dir });
   await fresh.refresh();
-  assert.deepEqual(fresh.view().values, values, 'a new reader on a state with items reads the same values');
+  assert.deepEqual(fresh.view().values, values, 'a new reader on a store with items reads the same values');
   assert.deepEqual(fresh.alerts(), alerts);
   assert.equal(fresh.view().problem, null);
+  assert.deepEqual(fresh.live(), log.live());
+  // One at a time, each item op is read as it lands.
+  put(dir, 'p2');
+  await log.refresh();
+  assert.deepEqual(Object.keys(log.live().items).sort(), ['p1', 'p2']);
+  assert.equal(log.stats.stateReads, reads + 2);
+});
+
+test('readStore returns the router state and the items on Items (an item taken off Items is not among them), and the store is never changed by it', async (t) => {
+  const dir = project(t);
+  routerApp(dir, 'start', 'keel-1c');
+  routerApp(dir, 'set', 'router', '{"name":"keel-1c"}');
+  put(dir, 'one', { name: 'One', badges: [{ text: 'b', tone: 'info' }], description: ['a', 'b'] });
+  put(dir, 'two');
+  routerApp(dir, 'item', 'del', 'two');
+  const bytes = readFileSync(storeFile(dir));
+  const fold = await readStore(dir);
+  assert.equal(fold?.run, state(dir).run);
+  assert.deepEqual(fold?.values, { router: { name: 'keel-1c' } });
+  assert.deepEqual(Object.keys(fold?.items ?? {}), ['one']);
+  assert.deepEqual((fold?.items.one as { item: unknown }).item, bareItem('one', { name: 'One', badges: [{ text: 'b', tone: 'info' }], description: ['a', 'b'] }));
+  assert.deepEqual(readFileSync(storeFile(dir)), bytes);
+});
+
+test('many changes by the real script are all kept in changes and all followed, with no read of the state (the 2,000-row batch is the unit test\'s)', async (t) => {
+  const dir = project(t);
+  routerApp(dir, 'start', 'keel-1c');
+  const log = new RouterLog({ root: dir });
+  await log.refresh();
+  const reads = log.stats.stateReads;
+  const script = path.join(dir, 'scripts', 'router-app.sh');
+  const env = { PATH: process.env.PATH ?? '', HOME: dir, LANG: 'C' };
+  for (let i = 0; i < 40; i++) execFileSync(script, ['set', 'facts', `{"i":${i}}`], { env });
+  await log.refresh();
+  assert.equal(log.view().n, 41);
+  assert.equal(routerChanges(dir).length, 41);
+  assert.deepEqual(log.view().values, { facts: { i: 39 } });
+  assert.equal(log.stats.stateReads, reads, 'set lines are followed, never read');
 });

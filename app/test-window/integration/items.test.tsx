@@ -40,28 +40,72 @@ test('Items takes Waits on you\'s place in the nav and the title while the store
   expect(screen.queryByRole('button', { name: /^Items/ })).toBeNull();
 });
 
-test('each place of an item in words: title, status, Waits on you, badges, tags, text, links', async () => {
+test('each place of an item in words: name, status, Waits on you, badges (the former tags among them), description, links', async () => {
   draw(VIEWS.items);
   await ready();
   const epic = item('E-APPLIVE: the app runs the router');
-  for (const words of ['building', '4 parts', 'rule files', 'epic app', 'W1 merged; W2 and W3 in progress.']) expect(within(epic).getByText(words)).toBeInTheDocument();
+  for (const words of ['building', '4 parts', 'rule files', 'epic', 'app', 'W1 merged; W2 and W3 in progress.']) expect(within(epic).getByText(words)).toBeInTheDocument();
   expect(within(epic).getByText('building')).toHaveClass('bg-set', 'text-on-set');
   expect(within(epic).getByText('4 parts')).toHaveClass('border', 'border-edge', 'text-ink-secondary');
   expect(within(epic).getByText('rule files')).toHaveClass('bg-missing', 'text-on-missing');
+  expect(within(epic).getByText('epic')).toHaveClass('border', 'border-edge', 'text-ink-secondary');
   expect(within(epic).getByRole('button', { name: 'Epic plan' })).toHaveClass('underline');
   const plan = item("W3 plan: the app draws the router's items");
-  expect(within(plan).getByText('plan to read')).toHaveClass('bg-warn', 'text-on-warn');
+  expect(within(plan).getByText('to-read')).toHaveClass('bg-set', 'text-on-set');
   expect(within(plan).getByText('Waits on you')).toHaveClass('bg-set');
-  expect(within(item('W1 result: sign off, then merge')).getByText('review passed')).toHaveClass('bg-found', 'text-on-found');
+  expect(within(plan).getByText('Six open points, each on a stated default.')).toBeInTheDocument();
+  expect(within(item('W1 result: sign off, then merge')).getByText('to-sign')).toHaveClass('bg-warn', 'text-on-warn');
+  expect(within(item('W2: the fix is ready')).getByText('done')).toHaveClass('bg-found', 'text-on-found');
 });
 
-test('a child sits under its parent in its card, and the card with anything waiting on you comes first', async () => {
+test('the status pill takes its colour from the status list, one colour per status, whatever the item says', async () => {
+  const colours: Record<string, string> = { planning: 'text-ink-secondary', 'to-read': 'bg-set', approved: 'bg-found', building: 'bg-set', 'in-review': 'bg-set', 'to-sign': 'bg-warn', merged: 'bg-found', waiting: 'bg-warn', blocked: 'bg-warn', failed: 'bg-missing', done: 'bg-found', closed: 'text-ink-secondary' };
+  const v = structuredClone(VIEWS.items);
+  v.live = buildLive(Object.fromEntries(Object.keys(colours).map((status, i) => [`s${i}`, entry(i + 1, { code: `s${i}`, name: `Status ${status}`, status })])), null);
+  draw(v);
+  await ready();
+  for (const [status, cls] of Object.entries(colours)) expect(within(item(`Status ${status}`)).getByText(status)).toHaveClass(cls);
+});
+
+test('an item with a status off the list, an item/v1 body, or a wu under no epic is one problem line, not a half-drawn item', async () => {
+  const v = structuredClone(VIEWS.items);
+  v.live = buildLive(
+    {
+      good: entry(1, { code: 'good', name: 'A good one', status: 'done' }),
+      odd: entry(2, { code: 'odd', name: 'An odd one', status: 'ready' }),
+      old: { n: 3, at: AT, item: { schema: 'item/v1', id: 'old', title: 'Old', status: { word: 'x', tone: 'neutral' }, badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false } },
+      lost: entry(4, { code: 'lost', name: 'A wu under a notice', type: 'wu', parent: 'good', status: 'building' }),
+    },
+    null,
+  );
+  draw(v);
+  await ready();
+  expect(screen.getByText(/^An item could not be read: odd: status must be one of planning\|to-read\|approved/)).toHaveClass('text-problem');
+  expect(screen.getByText(/^An item could not be read: old: schema must be "item\/v2"/)).toBeInTheDocument();
+  expect(screen.getByText('An item could not be read: lost: its parent good is not an epic')).toBeInTheDocument();
+  expect(screen.queryByText('An odd one')).toBeNull();
+  expect(item('A good one')).toBeInTheDocument();
+});
+
+test('needs-user draws the Waits on you pill, and a status or badge text is shown as text, never markup', async () => {
+  const v = structuredClone(VIEWS.items);
+  const markup = '<img src=x onerror=a>';
+  v.live = buildLive({ a: entry(1, { code: 'a', name: markup, status: 'planning', 'needs-user': true, badges: [{ text: markup, tone: 'warn' }], description: [markup] }) }, null);
+  draw(v);
+  await ready();
+  const row = screen.getByRole('group');
+  expect(within(row).getByText('Waits on you')).toBeInTheDocument();
+  expect(within(row).getAllByText(markup).length).toBe(3);
+  expect(row.querySelector('img')).toBeNull();
+});
+
+test('a child sits under its parent in its card (the status colour orders siblings: to-sign, a warn, before to-read, an info), and the card with anything waiting on you comes first', async () => {
   draw(VIEWS.items);
   await ready();
   const cards = screen.getAllByRole('region');
   expect(cards[0]).toHaveAccessibleName('E-APPLIVE: the app runs the router');
   const groups = within(cards[0] as HTMLElement).getAllByRole('group').map((g) => g.getAttribute('aria-labelledby'));
-  expect(groups).toEqual(['live-e-applive', 'live-e-applive-w3', 'live-e-applive-w1-result']);
+  expect(groups).toEqual(['live-e-applive', 'live-e-applive-w1-result', 'live-e-applive-w3']);
   expect(item("W3 plan: the app draws the router's items").parentElement).toHaveClass('border-l', 'pl-md');
 });
 
@@ -69,7 +113,7 @@ test('buttons by level: predefined and needs review say … for their dialog; no
   draw(VIEWS.items);
   await ready();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['Result', 'Sign off…', 'Run the tests', 'Remove the scratch…']);
+  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run the tests', 'Remove the scratch…']);
   expect(within(result).getByText('Run the tests: cargo test -q router_items, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(result).getByText('Remove the scratch: git clean -fdx target/applive, in /Users/you/code/keel')).toBeInTheDocument();
   expect(within(result).getByText('Review first. The router says: It deletes files; read it first.')).toBeInTheDocument();
@@ -116,7 +160,7 @@ test('while the router catches up: the banner, and the normal and needs-review b
 test('a broken item is one problem line, its child still drawn under it', async () => {
   draw(VIEWS.items);
   await ready();
-  const line = screen.getByText('An item could not be read: w2-probe: badges must be 0-6 of {text: 1-24 visible characters, tone}');
+  const line = screen.getByText('An item could not be read: w2-probe: badges must be 0-8 of {text: 1-24 visible characters, tone: neutral|info|good|warn|bad}, texts distinct');
   expect(line).toHaveClass('text-problem');
   const card = line.closest('section') as HTMLElement;
   expect(within(card).getByRole('group', { name: 'W2 probe: run it with the router waiting' })).toBeInTheDocument();
@@ -317,25 +361,25 @@ test('A23: any other refusal says Not sent with its why, and a failed request sa
 // ---- E-APPTALK.W2: the owner's messages (A28) and a command's end (A26) ----
 
 const AT = '2026-12-01T14:00:00+07:00';
-const entry = (n: number, item: Record<string, unknown>) => ({ n, at: AT, item: { schema: 'item/v1', badges: [], tags: [], text: [], links: [], actions: [], 'needs-you': false, ...item } });
+const entry = (n: number, item: Record<string, unknown>) => ({ n, at: AT, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
 /** The Items view with a reply to m2 and an item whose command carries its end answer. */
 function talkView(): View {
   const v = structuredClone(VIEWS.items);
   v.live = buildLive(
     {
       ...liveStore(),
-      'reply-m2': entry(7, { id: 'reply-m2', title: 'Reply to m2', status: { word: 'reply', tone: 'info' }, text: ['Added to the backlog.'] }),
-      'reply-m9': entry(8, { id: 'reply-m9', title: 'Reply to a message not kept', status: { word: 'reply', tone: 'info' } }),
+      'reply-m2': entry(7, { code: 'reply-m2', name: 'Reply to m2', status: 'done', description: ['Added to the backlog.'] }),
+      'reply-m9': entry(8, { code: 'reply-m9', name: 'Reply to a message not kept', status: 'done' }),
       'run-tests': entry(9, {
-        id: 'run-tests',
-        title: 'Run the tests on W2',
-        status: { word: 'waiting', tone: 'info' },
+        code: 'run-tests',
+        name: 'Run the tests on W2',
+        status: 'waiting',
         actions: [
           { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
           { id: 'ask', label: 'Anything else?', level: 'predefined', kind: 'answer', prompt: 'Anything else?', choices: ['No'], typed: false },
           { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: '/Users/you/code/keel', why: 'Check W2.' },
         ],
-        'needs-you': true,
+        'needs-user': true,
       }),
     },
     null,

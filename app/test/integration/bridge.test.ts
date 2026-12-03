@@ -54,6 +54,9 @@ function recorded() {
     'live.message': h('live.message'),
     'live.copy-message': h('live.copy-message'),
     'router.inbox': h('router.inbox'),
+    'history.list': h('history.list'),
+    'history.item': h('history.item'),
+    'history.link': h('history.link'),
     'workers.attach': h('workers.attach'),
   };
   return { calls, ask: dispatcher(() => expected, handlers) };
@@ -120,12 +123,17 @@ const GOOD: Array<[string, Record<string, string>]> = [
   // E-APPTALK.W3: an inbox file by its name, the app's own grammar.
   ['router.inbox', { project: 'p00c0ffee', file: '1764666000000-a-0123abcd.line' }],
   ['router.inbox', { project: 'p00c0ffee', file: '1764666000000-m-ffffffff.line' }],
+  // E-APPHIST.W2, History: reads by filters, an item by its code, a link by its place.
+  ['history.list', { project: 'p00c0ffee', range: '7d', kind: 'all', limit: '100' }],
+  ['history.list', { project: 'p00c0ffee', range: 'today', kind: 'answers', text: 'W1', limit: '2000' }],
+  ['history.item', { project: 'p00c0ffee', item: 'e-x-w1' }],
+  ['history.link', { project: 'p00c0ffee', item: 'e-x-w1', index: '7' }],
   // E-APPWORK.W2: Attach names a worker by its key's name, and nothing else.
   ['workers.attach', { project: 'p00c0ffee', name: 'e-appwork-w2' }],
   ['workers.attach', { project: 'p00c0ffee', name: '0' }],
 ];
 
-test('the wire contract is locked: two channels, thirty-seven request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, forty request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -166,6 +174,9 @@ test('the wire contract is locked: two channels, thirty-seven request names with
       'live.message': { project: 'project-id ^p[0-9a-f]{8}$', text: 'an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
       'live.copy-message': { project: 'project-id ^p[0-9a-f]{8}$', message: 'message-id ^m[0-9]{1,9}$' },
       'router.inbox': { project: 'project-id ^p[0-9a-f]{8}$', file: 'inbox-file ^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$' },
+      'history.list': { project: 'project-id ^p[0-9a-f]{8}$', range: 'one of today|7d|30d|all', kind: 'one of all|items|answers|presses|messages', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', limit: 'one of 100|500|2000' },
+      'history.item': { project: 'project-id ^p[0-9a-f]{8}$', item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$' },
+      'history.link': { project: 'project-id ^p[0-9a-f]{8}$', item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'workers.attach': { project: 'project-id ^p[0-9a-f]{8}$', name: 'worker-name ^[a-z0-9][a-z0-9-]{0,40}$' },
     },
     push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },

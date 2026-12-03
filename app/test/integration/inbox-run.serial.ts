@@ -42,7 +42,7 @@ interface World {
 
 function putItem(checkout: string, id: string, typed: boolean): void {
   const items = mk(path.join(checkout, '.router', 'app', 'items'));
-  const draft = { schema: 'item/v1', id, title: id, status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed }], 'needs-you': true };
+  const draft = { schema: 'item/v2', code: id, type: 'notice', name: id, description: [], status: 'waiting', badges: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed }], 'needs-user': true };
   writeFileSync(path.join(items, `${id}.json`), JSON.stringify(draft));
   routerApp(checkout, 'item', 'put', id);
 }
@@ -75,8 +75,12 @@ function watch(w: World, cap = '60', t?: { after: (fn: () => void) => void }): {
   t?.after(() => child.kill('SIGKILL'));
   let out = '';
   let err = '';
-  child.stdout?.on('data', (d: Buffer) => (out += d.toString()));
-  child.stderr?.on('data', (d: Buffer) => (err += d.toString()));
+  // Decoded as one stream: a chunk boundary inside a multi-byte character (a long line of emoji under a loaded run)
+  // must not turn into two replacement characters.
+  child.stdout?.setEncoding('utf8');
+  child.stderr?.setEncoding('utf8');
+  child.stdout?.on('data', (d: string) => (out += d));
+  child.stderr?.on('data', (d: string) => (err += d));
   return { child, done: new Promise((resolve) => child.on('exit', (code) => resolve({ code, out, err }))) };
 }
 
