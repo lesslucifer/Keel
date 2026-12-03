@@ -127,10 +127,15 @@ store_schema() { printf '%s\n' "SELECT value FROM meta WHERE key = 'schema';" | 
 # JSON (tojson) or from a checked word has no raw newline or control character, so no literal spans a line.
 sql_def='def sql: "\u0027" + gsub("\u0027"; "\u0027\u0027") + "\u0027";'
 # The changelog diff: two item/v2 bodies give {field: [old, new]} for the fields that changed, badges and
-# deps compared as sets, {} when nothing did.
+# deps compared as sets, {} when nothing did. The fields are item/v2's own (def fields, shared with item_check)
+# but schema, code and alert; parent and deps are compared with their absent value (null, and []), as a body
+# leaves them out; the order follows fields, so a new field is tracked with no list here to update.
 changelog_def='
 def changed($old; $new):
-  def norm: {type, parent: (.parent // null), name, description, status, badges, links, actions, "needs-user", deps: (.deps // [])};
+  def norm:
+    . as $v
+    | reduce (fields - ["schema", "code", "alert"])[] as $k
+        ({}; . + {($k): (if $k == "parent" then ($v.parent // null) elif $k == "deps" then ($v.deps // []) else $v[$k] end)});
   ($old | norm) as $o | ($new | norm) as $n
   | [$n | keys_unsorted[] | . as $k
      | select(if $k == "badges" or $k == "deps" then ($o[$k] | sort) != ($n[$k] | sort) else $o[$k] != $n[$k] end)
@@ -157,6 +162,10 @@ def clean: type == "string" and (test("\\p{Cf}") | not) and (explode | all(.[]; 
   and . != 847 and . != 4447 and . != 4448 and . != 12644 and . != 65440
   and (. < 65024 or . > 65039) and (. < 917760 or . > 917999)));
 def visible: explode | map(if ([.] | implode | clean) then . else 63 end) | implode;
+# item/v2 top-level keys, in its order: item_check takes a draft by them, and the changelog diff tracks every one
+# but schema, code and alert (an alert is a history event, never part of the item). The app keeps the same list as
+# LIVE_FIELDS (shared/live.ts), and the drift tests keep the two equal (app/test/integration/items-store.test.ts).
+def fields: ["schema", "code", "type", "parent", "name", "description", "status", "badges", "links", "actions", "needs-user", "deps", "alert"];
 '
 # The words, checked by jq alone (no shell pattern reads a newline as an end): prints the change
 # as one compact JSON object {op, key|id?, value?, text?}, or "ERR <why>".
@@ -291,7 +300,6 @@ def action($i; $folders):
   elif ok(.folder | IN($folders[])) | not then "action \($i): folder must be the main checkout or one of its worktrees (git worktree list)"
   elif ok(.why | str(1; 400)) | not then "action \($i): why must be 1-400 visible characters"
   else null end;
-def fields: ["schema", "code", "type", "parent", "name", "description", "status", "badges", "links", "actions", "needs-user", "deps", "alert"];
 def required: fields - ["parent", "deps", "alert"];
 def problem($id; $folders):
   (try ([.actions | to_entries[] | .key as $i | .value | action($i; $folders) | select(. != null)][0]) catch null) as $ap
@@ -834,7 +842,7 @@ def worker_key: test("\\Aworker/[a-z0-9][a-z0-9-]*\\z");
   end
 '
 out=$(printf '%s' "$raw" | jq -s -r --argjson c "$change" --arg at "$at" --arg run "$run" --argjson item "$item" --argjson note "$note" \
-  "$sql_def$changelog_def$wire_def$fold") || fail "cannot read $DB (the store is left as it was)"
+  "$texts$sql_def$changelog_def$wire_def$fold") || fail "cannot read $DB (the store is left as it was)"
 case "$out" in ERR\ *) die "${out#ERR }" ;; "OK "*) ;; *) fail "jq printed no change" ;; esac
 head=${out%%"$nl"*}
 rest=${out#*"$nl"}

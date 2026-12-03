@@ -540,6 +540,13 @@ fn script_def(name: &str) -> String {
     script[at..at + script[at..].find('\'').unwrap()].to_string()
 }
 
+/// The item/v2 field list every writer program starts with (`def fields` in router-app.sh's texts block); the
+/// changelog's `norm` reads it, so the extraction below takes it beside the changelog def.
+fn fields_def() -> String {
+    let script = std::fs::read_to_string(root().join("scripts/router-app.sh")).unwrap();
+    script.lines().find(|l| l.starts_with("def fields: ")).unwrap_or_else(|| panic!("router-app.sh has no def fields")).to_string()
+}
+
 /// jq's text for `program` over `args` (`--arg`/`--argjson` pairs); the test fails on a jq error.
 fn jq_out(args: &[&str], program: &str) -> String {
     let o = common::cmd("jq").args(["-n", "-r"]).args(args).arg(program).output().unwrap();
@@ -599,7 +606,7 @@ fn a_sql_literal_made_by_jq_reads_back_as_the_same_text() {
 /// and parent read as [] and null, and two equal bodies give {}.
 #[test]
 fn the_changelog_diff_holds_exactly_the_changed_fields() {
-    let defs = format!("{}{}", script_def("sql_def"), script_def("changelog_def"));
+    let defs = format!("{}{}{}", fields_def(), script_def("sql_def"), script_def("changelog_def"));
     let diff = |old: &serde_json::Value, new: &serde_json::Value| -> serde_json::Value {
         let out = jq_out(&["--argjson", "o", &old.to_string(), "--argjson", "n", &new.to_string()], &format!("{defs} changed($o; $n) | tojson"));
         serde_json::from_str(out.trim()).unwrap()

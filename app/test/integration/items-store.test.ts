@@ -270,6 +270,19 @@ test('the drift test: the reader\'s fields, types, statuses, kinds, tones, caps 
   assert.ok(def.includes('test("\\\\p{Cf}")'), 'def clean refuses every format character');
 });
 
+test("the changelog's norm is item/v2's own field list but schema, code and alert, never a copy of it (epic review round 1, I5)", () => {
+  const script = readFileSync(path.join(REPO, 'scripts', 'router-app.sh'), 'utf8');
+  const at = script.indexOf('def norm:');
+  assert.ok(at >= 0, 'router-app.sh has def norm');
+  const end = script.indexOf('($old | norm)', at);
+  assert.ok(end > at, 'def norm ends before changed uses it');
+  const norm = script.slice(at, end);
+  assert.match(norm, /fields - \["schema", "code", "alert"\]/, 'norm takes def fields but schema, code and alert (an alert is a history event, never part of the item)');
+  assert.ok(!/\[\s*"type"/.test(norm), 'norm names no field list of its own');
+  // The writer's jq program carries def fields (it lives in $texts), so the derivation is in scope where it runs.
+  assert.ok(script.includes('"$texts$sql_def$changelog_def$wire_def$fold"'), "the writer's jq program carries the texts' def fields");
+});
+
 /** The drift corpus: item/v2 drafts, good and bad, each judged by the real script and by shared/live.ts. A folder an action names is the one thing the script judges alone (git worktree list), so each uses the worktree. */
 function corpus(wt: string): Array<[string, Record<string, unknown>]> {
   const act = (over: Record<string, unknown>) => [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: wt, why: 'w', ...over }];
