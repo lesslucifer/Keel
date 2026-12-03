@@ -13,7 +13,7 @@ import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
 import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
-import { CHOSEN, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
+import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
@@ -134,6 +134,17 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     },
     'live.copy-message': () => notDone('fake: the browser mode has no clipboard'),
     'router.inbox': (args) => ({ file: String(args.file), state: 'gone', at: null, why: null }),
+    // E-APPHIST.W2, History: the fixtures' rows, by kind and text (no clock: the range takes all); an item by its code.
+    'history.list': ({ kind, text, limit }) => {
+      const want = (r: (typeof HISTORY_ROWS)[number]) => kind === 'all' || `${r.kind}s` === kind;
+      const found = HISTORY_ROWS.filter((r) => want(r) && (text === undefined || `${r.code ?? ''} ${r.name ?? ''} ${r.text}`.toLowerCase().includes(text.toLowerCase())));
+      return { rows: structuredClone(found.slice(0, Number(limit))), more: found.length > Number(limit), problem: null };
+    },
+    'history.item': ({ item }) => {
+      const it = HISTORY_ITEMS[item as string];
+      return it !== undefined ? structuredClone(it) : { found: false, why: `the store holds no item ${String(item)}`, code: String(item), type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
+    },
+    'history.link': () => notDone('fake: the browser mode opens no link'),
     'live.link': ({ item, index }) => {
       const it = liveItem(view.live, item as string);
       if (it === null) return notDone('that item is not in the router\'s store now');

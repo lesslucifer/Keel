@@ -40,7 +40,8 @@ files:
       feedback (A23), an untrusted folder (A24), the first item's wait (A25), a command's end (A26), the scan nits (A27);
       his ask to write to the router at any time (A28); from E-APPTALK.W1's review: a choice holding the owner's prefix
       (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30).
-    next-free: A31
+      From E-APPHIST.W2, the owner's comment on its plan: your comments on an item, later (A35; A31 - A34 are main's).
+    next-free: A36
   - letter: L
     file: local-app.yaml
     scope: >-

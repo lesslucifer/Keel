@@ -19,7 +19,7 @@ export { clockOf, routerLine };
 /** Each row's indent under its top item: three levels at most (W1). */
 const DEPTH = ['', 'border-l border-edge pl-md', 'border-l border-edge pl-xxl'];
 
-export function Items({ view, error, action, focus, onUnit }: { view: View | null; error: string; action: ActionView; focus: { seq: number; item?: string } | null; onUnit?: (id: string) => void }) {
+export function Items({ view, error, action, focus, onUnit, onHistory }: { view: View | null; error: string; action: ActionView; focus: { seq: number; item?: string } | null; onUnit?: (id: string) => void; onHistory?: (code: string) => void }) {
   const runs = useRuns();
   const router = useRouter(view?.project?.id ?? null);
   // The reply items the store holds now: a new one asks the main part to mark its message answered.
@@ -74,7 +74,7 @@ export function Items({ view, error, action, focus, onUnit }: { view: View | nul
         <section key={card[0]?.top} aria-label={card[0]?.item?.name ?? card[0]?.id} className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
           {card.map((r) => (
             <div key={r.id} ref={r.id === target ? focused : undefined} className={DEPTH[Math.min(r.depth, 2)]}>
-              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} />
+              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} onHistory={onHistory} />
             </div>
           ))}
         </section>

@@ -5,7 +5,7 @@
 // in small grey type under them. A broken item is one problem line in its place. Every value is React text,
 // never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
 // E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
-// under its command, not among the item's other answers.
+// under its command, not among the item's other answers. E-APPHIST.W2: a History link opens the item's History page.
 import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, LiveTone, Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
@@ -44,7 +44,7 @@ function runFor(actions: readonly LiveAction[], runs: readonly Run[]): Run | nul
   return runs.find((r) => r.branch !== null && branches.has(r.branch)) ?? null;
 }
 
-export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '' }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string }) {
+export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '', onHistory }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string; onHistory?: ((code: string) => void) | undefined }) {
   const { busy, run } = action;
   const [typed, setTyped] = useState<Record<string, string>>({});
   if (row.item === null) {
@@ -138,6 +138,11 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
         </span>
         <Pill tone={LIVE_STATUS_TONES[item.status]}>{visible(item.status)}</Pill>
         {catchingUp ? <Pill tone="neutral">checking</Pill> : null}
+        {onHistory === undefined ? null : (
+          <button type="button" aria-label={visible(`History of ${item.name}`)} className="cursor-pointer text-ui-sm text-ink-secondary underline" onClick={() => onHistory(item.code)}>
+            History
+          </button>
+        )}
       </div>
       {item['needs-user'] || item.badges.length > 0 ? (
         <div className="flex flex-wrap items-center gap-xs">

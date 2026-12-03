@@ -2,7 +2,7 @@
 // from. Each state has the contract's shapes (test-window/unit/fixtures.test.ts) and paths shaped like
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import type { AppState, GitFacts, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
 
@@ -347,3 +347,51 @@ export function fakeUnit(item: Item): Unit {
     files: 4,
   };
 }
+
+// ---- E-APPHIST.W2, History ----
+
+/** The fake's History: a part merged and taken off Items, the epic over it, the part depending on it, an answer, a press, a message and a router start. */
+export const HISTORY_ROWS: readonly HistoryRow[] = Object.freeze([
+  { key: 'item:3', kind: 'item', at: '2026-12-03T10:20:00+07:00', code: 'e-x-w2', name: 'W2 · History', status: 'building', left: false, text: 'On Items since 2026-12-03T10:05:00+07:00' },
+  { key: 'press:2', kind: 'press', at: '2026-12-03T03:12:00.000Z', code: 'e-x-w1', name: null, status: null, left: false, text: 'You pressed merge on e-x-w1: Done, exit 0' },
+  { key: 'item:2', kind: 'item', at: '2026-12-03T10:10:00+07:00', code: 'e-x-w1', name: 'W1 · The store', status: 'merged', left: true, text: 'Taken off Items at 2026-12-03T10:10:00+07:00' },
+  { key: 'answer:1', kind: 'answer', at: '2026-12-03T02:40:00.000Z', code: 'e-x-w1', name: null, status: null, left: false, text: 'You answered e-x-w1 plan: Approve (sent)' },
+  { key: 'message:m1', kind: 'message', at: '2026-12-03T02:30:00.000Z', code: null, name: null, status: null, left: false, text: 'You wrote to the router (m1): look at the slow test (answered)' },
+  { key: 'item:1', kind: 'item', at: '2026-12-03T09:00:00+07:00', code: 'e-x', name: 'E-X · Keep the history', status: 'building', left: false, text: 'On Items since 2026-12-03T09:00:00+07:00' },
+  { key: 'run:keel-1c.20261203-085900.42', kind: 'run', at: '2026-12-03T08:59:00+07:00', code: null, name: null, status: null, left: false, text: 'The router keel-1c started (run keel-1c.20261203-085900.42)' },
+] as HistoryRow[]);
+
+/** The fake's item pages by code. */
+export const HISTORY_ITEMS: Readonly<Record<string, HistoryItem>> = Object.freeze({
+  'e-x-w1': {
+    found: true,
+    why: null,
+    code: 'e-x-w1',
+    type: 'wu',
+    name: 'W1 · The store',
+    status: 'merged',
+    description: ['The store in SQLite.'],
+    badges: [{ text: 'W1', tone: 'info' }],
+    links: [{ label: 'Plan', kind: 'doc', path: 'docs/work/w1-plan.html', tip: 'a'.repeat(40) }],
+    actions: ['Approve or change'],
+    unreadable: null,
+    created: '2026-12-03T09:05:00+07:00',
+    left: '2026-12-03T10:10:00+07:00',
+    timeline: [
+      { at: '2026-12-03T09:05:00+07:00', kind: 'came', by: null, text: 'Put on Items', lines: ['type: wu', 'name: W1 · The store', 'status: to-read'] },
+      { at: '2026-12-03T09:40:00.000+07:00', kind: 'answer', by: 'you', text: 'You answered plan: Approve', lines: ['Sent to your router at 2026-12-03T02:40:01.000Z'] },
+      { at: '2026-12-03T09:41:00+07:00', kind: 'changed', by: null, text: 'Changed: status', lines: ['status: to-read → building'] },
+      { at: '2026-12-03T09:42:00+07:00', kind: 'worker', by: null, text: 'Worker w1 took it', lines: [] },
+      { at: '2026-12-03T09:50:00+07:00', kind: 'note', by: 'watchdog', text: 'w1 committed the reader', lines: [] },
+      { at: '2026-12-03T10:10:00+07:00', kind: 'left', by: null, text: 'Taken off Items', lines: [] },
+    ],
+    related: [
+      { code: 'e-x', name: 'E-X · Keep the history', status: 'building', left: false, how: 'parent' },
+      { code: 'e-x-w2', name: 'W2 · History', status: 'building', left: false, how: 'needed by' },
+    ],
+    message: null,
+    cut: false,
+    relatedCut: false,
+    problem: null,
+  },
+} as Record<string, HistoryItem>);

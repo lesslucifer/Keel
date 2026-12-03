@@ -309,7 +309,7 @@ export interface RouterLogOptions {
   silenceMs?: number;
 }
 
-type Opened = { kind: 'missing' } | { kind: 'problem'; why: string } | { kind: 'ok'; db: DatabaseSync; mtimeMs: number };
+export type Opened = { kind: 'missing' } | { kind: 'problem'; why: string } | { kind: 'ok'; db: DatabaseSync; mtimeMs: number };
 
 /** Whether `p` is a link (a missing path is not). */
 async function isLink(p: string): Promise<boolean> {
@@ -326,7 +326,7 @@ async function isLink(p: string): Promise<boolean> {
  * transaction makes it) is no run; a link, a file that is no file, or one sqlite cannot open is a problem. The
  * caller closes the database.
  */
-async function openStore(root: string): Promise<Opened> {
+export async function openStore(root: string): Promise<Opened> {
   const dir = path.join(root, '.router', 'app');
   if ((await isLink(path.dirname(dir))) || (await isLink(dir))) return { kind: 'problem', why: '.router or .router/app is a link: not read' };
   const file = path.join(dir, 'store.db');
@@ -348,10 +348,10 @@ async function openStore(root: string): Promise<Opened> {
 }
 
 /** Thrown inside a read for a store that is not the router's: the schema's number, or why. */
-class NotTheStore extends Error {}
+export class NotTheStore extends Error {}
 
 /** The schema number in meta, or throws NotTheStore. */
-function checkSchema(db: DatabaseSync): void {
+export function checkSchema(db: DatabaseSync): void {
   let row: { value?: unknown } | undefined;
   try {
     row = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get() as { value?: unknown } | undefined;

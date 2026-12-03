@@ -12,8 +12,9 @@ import { Projects } from './screens/Projects.tsx';
 import { UnitScreen } from './screens/UnitScreen.tsx';
 import { Waits } from './screens/Waits.tsx';
 import { Items } from './screens/Items.tsx';
+import { History } from './screens/History.tsx';
 
-const TITLE: Record<Screen, string> = { waits: 'Waits on you', projects: 'Projects' };
+const TITLE: Record<Screen, string> = { waits: 'Waits on you', history: 'History', projects: 'Projects' };
 
 export function App({ start }: { start?: Screen } = {}) {
   const { state, error } = useAppState();
@@ -26,6 +27,8 @@ export function App({ start }: { start?: Screen } = {}) {
   const acted = useRef(0);
   // E-APPSIGN.W2: the result item whose work unit screen 3 shows, opened from Waits on you; null: the list.
   const [unit, setUnit] = useState<string | null>(null);
+  // E-APPHIST.W2: the item History shows; null: its list.
+  const [past, setPast] = useState<string | null>(null);
 
   const pointed = waiting.view?.focus ?? null;
   // E-APPLIVE.W3: Items takes Waits on you's place while the router's store holds an item (the sync mark alone does not: every router start sets it).
@@ -47,7 +50,14 @@ export function App({ start }: { start?: Screen } = {}) {
   const pick = (s: Screen) => {
     setPicked(s);
     setUnit(null);
+    if (s === 'history') setPast(null);
     if (s === 'projects') setFocus(null);
+  };
+  /** An item's History link on Items: History, on that item's page. */
+  const historyOf = (code: string) => {
+    setPicked('history');
+    setUnit(null);
+    setPast(code);
   };
 
   return (
@@ -71,7 +81,9 @@ export function App({ start }: { start?: Screen } = {}) {
         ) : screen === 'waits' && unit !== null ? (
           <UnitScreen item={unit} action={action} onBack={() => setUnit(null)} />
         ) : screen === 'waits' && live ? (
-          <Items view={waiting.view} error={waiting.error} action={action} focus={focus} onUnit={setUnit} />
+          <Items view={waiting.view} error={waiting.error} action={action} focus={focus} onUnit={setUnit} onHistory={historyOf} />
+        ) : screen === 'history' ? (
+          <History project={project?.id ?? null} action={action} code={past} onCode={setPast} />
         ) : screen === 'waits' ? (
           <Waits view={waiting.view} error={waiting.error} action={action} focus={focus} onRead={setUnit} />
         ) : (

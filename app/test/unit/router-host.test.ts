@@ -2,7 +2,7 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
@@ -708,8 +708,11 @@ test('W2: buildMessage gives the one stream-json line "Owner (app): message <id>
   assert.deepEqual(buildMessageText(['m1', 'hi']), { ok: false, why: 'the message is not an object' });
 });
 
-test('W2: the kept messages: the next id, the last 50, a broken or repeated line, the read cap from the end', async (t) => {
-  const { keepLast, messagesText, MessageStore, nextMessageId, parseMessages, readMessage, readTail, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
+test('W2: the kept messages: the next id, the last 50 shown; E-APPHIST.W2: every one kept in the record', async (t) => {
+  const { keepLast, MessageStore, nextMessageId, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
+  const { closeRecords, recordAt } = await import('../../src/main/history/record.ts');
+  const { replyMessageIds } = await import('../../src/shared/live.ts');
+  t.after(closeRecords);
   const m = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T14:00:00Z', text: `t${n}`, sent: null, why: 'x', line: null, answered: null, inbox: null, read: null, refused: null, ...more });
   assert.equal(nextMessageId([]), 'm1');
   assert.equal(nextMessageId([m(3), m(12), m(7)]), 'm13', 'the highest kept, never a reused one');
@@ -717,27 +720,7 @@ test('W2: the kept messages: the next id, the last 50, a broken or repeated line
   const many = Array.from({ length: 60 }, (_, i) => m(i + 1));
   assert.deepEqual(keepLast(many).map((x) => x.id), many.slice(10).map((x) => x.id));
   assert.equal(nextMessageId(keepLast(many)), 'm61', 'after a trim the count goes on');
-  const text = messagesText([m(1), m(2)]);
-  assert.deepEqual(parseMessages(text), [m(1), m(2)]);
-  // A broken line is skipped and never counts; a repeated id keeps its last line, in its last place.
-  const mixed = `${JSON.stringify(m(1))}\nnot json\n${JSON.stringify({ ...m(99), id: 'x99' })}\n${JSON.stringify(m(2))}\n${JSON.stringify(m(1, { sent: '2026-12-01T14:01:00Z' }))}\n\n`;
-  const read = parseMessages(mixed);
-  assert.deepEqual(read.map((x) => [x.id, x.sent]), [['m2', null], ['m1', '2026-12-01T14:01:00Z']]);
-  assert.equal(nextMessageId(read), 'm3');
-  for (const bad of [{ ...m(1), text: '' }, { ...m(1), text: 'a\nb' }, { ...m(1), at: 5 }, { ...m(1), sent: 5 }, { ...m(1), why: 5 }, { ...m(1), answered: 7 }, [1], 'm1', null]) {
-    assert.equal(readMessage(JSON.stringify(bad)), null, JSON.stringify(bad));
-  }
-  // An older line without line or answered still reads.
-  const { line: _l, answered: _a, ...old } = m(4);
-  assert.deepEqual(readMessage(JSON.stringify(old)), m(4));
-  // The read cap: the file's end, its cut first line dropped.
   const dir = tempDir(t, 'messages');
-  const file = path.join(dir, 'messages.jsonl');
-  writeFileSync(file, messagesText(Array.from({ length: 5 }, (_, i) => m(i + 1))));
-  const tail = readTail(file, 150);
-  assert.ok(tail.length <= 150);
-  assert.ok(parseMessages(tail).length >= 1 && parseMessages(tail).every((x) => x.id !== 'm1'), 'only whole lines from the end');
-  assert.equal(readTail(path.join(dir, 'none.jsonl')), '');
   // The store: add gives the next id, update changes one, answer marks the replied ones once; 0600 in 0700.
   const folder = path.join(dir, 'router', 'abc');
   const store = new MessageStore(folder);
@@ -772,8 +755,17 @@ test('W2: the kept messages: the next id, the last 50, a broken or repeated line
   assert.equal((await s2.add('three', 'T', 40)).id, 'm41');
   const { statSync } = await import('node:fs');
   assert.equal(statSync(folder).mode & 0o777, 0o700);
-  assert.equal(statSync(path.join(folder, 'messages.jsonl')).mode & 0o777, 0o600);
+  assert.equal(statSync(path.join(folder, 'app.db')).mode & 0o777, 0o600);
   for (let i = 0; i < 55; i++) await store.add(`n${i}`, 'T');
-  assert.equal(store.list().length, 50);
+  assert.equal(store.list().length, 50, 'Items shows the last 50');
   assert.equal(store.list().at(-1)?.id, 'm57');
+  // Review round 1, I1: a message past the newest 50 whose reply the store holds is marked answered too.
+  await store.add('late', '2026-12-01T07:00:00Z');
+  for (let i = 0; i < 50; i++) await store.add(`p${i}`, 'T');
+  assert.equal(store.list().some((x) => x.id === 'm58'), false, 'm58 is past the shown 50');
+  await store.answer((id) => (id === 'm58' ? '2026-12-01T14:05:00+07:00' : null), replyMessageIds(['reply-m58', 'probe-1']));
+  assert.equal(recordAt(folder).message('m58')?.answered, '2026-12-01T14:05:00+07:00', 'answered beyond the newest 50');
+  assert.deepEqual(replyMessageIds(['reply-m3', 'x', 'reply-mx', 'reply-m12']), ['m3', 'm12']);
+  assert.equal(recordAt(folder).messages(1000).length, 108, 'the record keeps every one');
+  assert.equal(existsSync(path.join(folder, 'messages.jsonl')), false, 'no messages.jsonl is written');
 });

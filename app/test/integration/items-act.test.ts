@@ -17,6 +17,10 @@ import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
 import { REPO } from '../support/fs.ts';
+import { realpathSync } from 'node:fs';
+import { answerOfRow, closeRecords, pressOfRow, recordAt } from '../../src/main/history/record.ts';
+import { PressRecorder, recordRun, recordTerminal } from '../../src/main/history/presses.ts';
+import { routerFolder } from '../../src/main/router/args.ts';
 
 const PROJECT = 'p0items01';
 
@@ -24,6 +28,7 @@ const PROJECT = 'p0items01';
 function itemsWorld(t: { after: (fn: () => void) => void }) {
   const w = makeSignWorld('items-act');
   t.after(() => w.close());
+  t.after(closeRecords);
   mkdirSync(path.join(w.project, 'scripts'), { recursive: true });
   copyFileSync(path.join(REPO, 'scripts', 'router-app.sh'), path.join(w.project, 'scripts', 'router-app.sh'));
   chmodSync(path.join(w.project, 'scripts', 'router-app.sh'), 0o755);
@@ -56,7 +61,9 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
     routerItem(w.project, item);
     await reader.read();
   };
-  return { w, reader, confirms, reviews, answers, said, seen, runs, parts, put };
+  /** E-APPHIST.W2: the project's record, as the app keeps it. */
+  const record = () => recordAt(routerFolder(w.appDir, realpathSync(w.project)));
+  return { w, reader, confirms, reviews, answers, said, seen, runs, runParts, parts, put, record };
 }
 
 
@@ -284,6 +291,72 @@ test('the join: an answer pressed on an item reaches the app\'s router as exactl
   // Stopped before the world goes (its folder is the router's checkout).
   assert.deepEqual(await router.stop(w.project), { done: true });
   assert.deepEqual(await act(p, { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: NO_ROUTER });
+  // E-APPHIST.W2: every answer that reached the router's door is kept in the project's record, with where it went
+  // and how; one the item's own checks refused (Ship it) never got there, and one for a project not listed neither.
+  const kept = x.record().rows('SELECT * FROM answers ORDER BY seq', [], answerOfRow);
+  assert.deepEqual(kept.map((a) => [a.item, a.action, a.choice, a.text, a.route, a.sent !== null, a.why]), [
+    ['plan', 'answer', 'Approve', null, null, false, NO_ROUTER],
+    ['plan', 'answer', 'Approve', null, 'host', true, null],
+    ['plan', 'answer', null, 'Change point two', 'host', true, null],
+    ['odd', 'answer', '-1', null, 'host', true, null],
+    ['odd', 'answer', '--force', null, 'host', true, null],
+    ['odd', 'answer', 'a\u17b4b', null, 'host', true, null],
+    ['odd', 'answer', null, '- no, run W2 first', 'host', true, null],
+    ['plan', 'answer', 'Approve', null, null, false, NO_ROUTER],
+  ]);
+  assert.ok(kept.every((a) => a.store !== '' && typeof a.item_id === 'number' && typeof a.item_seq === 'number'), 'each stamped with the store, the item and the change that last wrote it');
+});
+
+test('E-APPHIST.W2: each press that runs or types something is kept in the project\'s record with its end; a screen button too; a refusal with why', async (t) => {
+  const x = itemsWorld(t);
+  const { w } = x;
+  w.review(w.folders.unit);
+  const rec = new PressRecorder({ appDir: w.appDir });
+  const seen: Array<[string, string | null]> = [];
+  const p: ActParts = {
+    ...x.parts(),
+    run: (kind, item, view, typed, from) => recordRun(rec, w.project, kind, item, from, (onEnd) => x.runs.start(kind, item, view, typed, x.runParts, onEnd)),
+    terminal: (folder, line, from) => (from === undefined ? Promise.resolve({ done: true as const }) : recordTerminal(rec, w.project, folder, line, from, async () => (seen.push([folder, line]), { done: true }))),
+  };
+  await x.put(
+    bare('w1-rules', {
+      'needs-user': true,
+      actions: [
+        { id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch },
+        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it.' },
+        { id: 'shell', label: 'A terminal', level: 'predefined', kind: 'terminal', folder: w.folders.unit },
+      ],
+    }),
+  );
+  // A screen's button on the git item (Waits on you, screen 3): kept as a screen press, by the item's id; declined, refused.
+  const result = x.reader.view().items.find((i) => i.kind === 'result');
+  assert.ok(result !== undefined);
+  assert.deepEqual(await recordRun(rec, w.project, 'sign', result, undefined, (onEnd) => x.runs.start('sign', result, x.reader.view(), {}, x.runParts, onEnd)), { done: false, why: 'cancelled: nothing ran' });
+  // A rule commit, confirmed: it runs, and its end (done, exit 0, its folder and line) fills the row.
+  w.stageRuleFile(w.folders.unit);
+  x.said.confirm = true;
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE }), { done: true });
+  for (const end = Date.now() + 15_000; Date.now() < end && x.record().rows("SELECT * FROM presses WHERE state = 'started'", [], pressOfRow).length > 0; ) await new Promise((r) => setTimeout(r, 50));
+  // A normal action typed for his Return; a terminal opened; a second commit with nothing staged refused by its checks.
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'test' }), { done: true });
+  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'shell' }), { done: true });
+  const refused = await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE });
+  assert.equal(refused.done, false);
+  const rows = x.record().rows('SELECT * FROM presses ORDER BY seq', [], pressOfRow);
+  assert.deepEqual(rows.map((r) => [r.source, r.item, r.action, r.kind, r.level, r.state, r.exit, r.line, r.folder]), [
+    ['screen', result.id, 'sign', 'sign', null, 'refused', null, null, null],
+    ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'done', 0, rows[1]?.line ?? 'none', w.folders.unit],
+    ['item', 'w1-rules', 'test', 'normal', 'normal', 'typed', null, 'cargo test -q', w.folders.unit],
+    ['item', 'w1-rules', 'shell', 'terminal', 'predefined', 'opened', null, null, w.folders.unit],
+    ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'refused', null, null, null],
+  ]);
+  assert.match(rows[1]?.line ?? '', /keel mr commit -m/, 'the run\'s own line');
+  assert.ok(rows.every((r) => r.ended !== null), 'every one ended');
+  assert.equal(rows[0]?.why, 'cancelled: nothing ran');
+  assert.equal(rows[4]?.why, (refused as { why: string }).why);
+  assert.ok(rows.slice(1).every((r) => r.store !== '' && r.item_seq !== null), 'an item press stamped by the store');
+  assert.deepEqual([rows[0]?.store, rows[0]?.item_seq], ['', null], 'a screen press names no store item');
+  assert.deepEqual(seen, [[w.folders.unit, 'cargo test -q'], [w.folders.unit, null]]);
 });
 
 test('A23: Copy puts on the clipboard exactly the line the host would write, after the answer\'s own checks; a bad answer, another action or no clipboard copies nothing', async (t) => {

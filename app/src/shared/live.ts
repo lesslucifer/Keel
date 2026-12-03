@@ -513,6 +513,16 @@ export function highestReply(ids: Iterable<string>): number {
   return top;
 }
 
+/** The message ids the reply items among `ids` answer (reply-m<n> gives m<n>), in their order. */
+export function replyMessageIds(ids: Iterable<string>): string[] {
+  const out: string[] = [];
+  for (const id of ids) {
+    const m = REPLY_ID.exec(id);
+    if (m !== null) out.push(`m${m[1]}`);
+  }
+  return out;
+}
+
 /**
  * The time the store put message `id`'s reply item, or null (E-APPTALK.W3, W2's review point (a)): only an entry that
  * is {n, at, item} and whose item passes the item reader, as the window draws it; an entry written outside item put

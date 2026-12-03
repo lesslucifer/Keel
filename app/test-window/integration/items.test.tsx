@@ -113,7 +113,7 @@ test('buttons by level: predefined and needs review say … for their dialog; no
   draw(VIEWS.items);
   await ready();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['Result', 'Sign off…', 'Run the tests', 'Remove the scratch…']);
+  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run the tests', 'Remove the scratch…']);
   expect(within(result).getByText('Run the tests: cargo test -q router_items, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(result).getByText('Remove the scratch: git clean -fdx target/applive, in /Users/you/code/keel')).toBeInTheDocument();
   expect(within(result).getByText('Review first. The router says: It deletes files; read it first.')).toBeInTheDocument();
