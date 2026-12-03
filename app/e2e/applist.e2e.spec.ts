@@ -132,7 +132,11 @@ test('E-APPLIST: from a router line to the item on screen and out again, alerts,
       w.tick();
       const building = item(win(), 'Not yours', 'Building');
       await expect(building).toBeVisible();
-      await expect(building).toContainText(`Its worker: ${WORKER_UNIT.worker}`);
+      // E-APPWORK.W2 (UC-APP-11): the worker line - its state, name and quiet time, with Attach - in place of 'Its worker: <name>'.
+      await expect(building.getByText(new RegExp(`^Worker ${WORKER_UNIT.worker}( · quiet \\d+m)?$`))).toBeVisible();
+      await expect(building.getByText('Busy', { exact: true })).toBeVisible();
+      await expect(building.getByRole('button', { name: 'Attach' })).toBeVisible();
+      await expect(building).not.toContainText(`Its worker: ${WORKER_UNIT.worker}`);
       await expect(building).toContainText(WORKER_UNIT.wu);
     });
 

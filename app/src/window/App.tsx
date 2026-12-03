@@ -13,8 +13,10 @@ import { UnitScreen } from './screens/UnitScreen.tsx';
 import { Waits } from './screens/Waits.tsx';
 import { Items } from './screens/Items.tsx';
 import { History } from './screens/History.tsx';
+import { Workers } from './screens/Workers.tsx';
+import { workerRows } from '../shared/workers.ts';
 
-const TITLE: Record<Screen, string> = { waits: 'Waits on you', history: 'History', projects: 'Projects' };
+const TITLE: Record<Screen, string> = { waits: 'Waits on you', history: 'History', workers: 'Workers', projects: 'Projects' };
 
 export function App({ start }: { start?: Screen } = {}) {
   const { state, error } = useAppState();
@@ -33,6 +35,8 @@ export function App({ start }: { start?: Screen } = {}) {
   const pointed = waiting.view?.focus ?? null;
   // E-APPLIVE.W3: Items takes Waits on you's place while the router's store holds an item (the sync mark alone does not: every router start sets it).
   const live = waiting.view !== null && waiting.view.project !== null && waiting.view.live.present;
+  // E-APPWORK.W2: the Workers tab while a project is listed, with how many workers the store lists (0 with no router run).
+  const workerCount = waiting.view === null || waiting.view.project === null ? null : waiting.view.router.run === null ? 0 : workerRows(waiting.view.router.values, new Date()).length;
   useEffect(() => {
     if (pointed === null || pointed.seq <= acted.current) return;
     acted.current = pointed.seq;
@@ -67,7 +71,7 @@ export function App({ start }: { start?: Screen } = {}) {
         <span className="text-title font-ui text-ink">Keel</span>
         {state === null ? null : <span className="text-ui-sm text-ink-secondary">{project === undefined ? 'No project' : project.name}</span>}
       </header>
-      {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} items={live ? (waiting.view?.live.waiting ?? 0) : null} onPick={pick} />}
+      {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} items={live ? (waiting.view?.live.waiting ?? 0) : null} workers={workerCount} onPick={pick} />}
       <main className="mx-auto flex w-full max-w-column flex-1 flex-col gap-xxl px-xxl py-xxl">
         <h1 className="m-0 font-serif text-heading font-regular text-ink">{screen === 'waits' && unit !== null ? 'Work unit' : screen === 'waits' && live ? 'Items' : TITLE[screen]}</h1>
         {state === null ? (
@@ -86,6 +90,8 @@ export function App({ start }: { start?: Screen } = {}) {
           <History project={project?.id ?? null} action={action} code={past} onCode={setPast} />
         ) : screen === 'waits' ? (
           <Waits view={waiting.view} error={waiting.error} action={action} focus={focus} onRead={setUnit} />
+        ) : screen === 'workers' ? (
+          <Workers view={waiting.view} error={waiting.error} action={action} />
         ) : (
           <Projects state={state} action={action} error={error} waiting={waiting.view} onShowWaits={() => pick('waits')} />
         )}

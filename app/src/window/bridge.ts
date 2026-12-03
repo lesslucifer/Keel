@@ -50,6 +50,7 @@ export interface Args {
   'history.list': { project: string; range: string; kind: string; text?: string; limit: string };
   'history.item': { project: string; item: string };
   'history.link': { project: string; item: string; index: string };
+  'workers.attach': { project: string; name: string };
 }
 
 /** One request with its arguments, as a value a button can hold. */

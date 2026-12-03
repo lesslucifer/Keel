@@ -86,6 +86,8 @@ export interface Parts {
   liveCopy(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
   /** E-APPHIST.W2: History's reads (history/read.ts), each given the listed project's main checkout; absent: none. */
   history?: HistoryParts;
+  /** E-APPWORK.W2 (DEC-95): Attach on a worker of the listed project (live/act.ts attachWorker), its session read now. */
+  attachWorker(name: string): Promise<Change>;
 }
 
 /** What History's requests need (E-APPHIST.W2): reads only, but for a link's open. */
@@ -420,6 +422,12 @@ export function makeHandlers(parts: Parts): Handlers {
         if (parts.history === undefined) return notDone('History is not available');
         return parts.history.link(c, args.item as string, Number(args.index), opens);
       }),
+    // E-APPWORK.W2 (DEC-95): Attach on a worker. Only the listed project; the main part reads the session and types
+    // the line, never Return. Not in the dialogs' queue: no dialog opens.
+    'workers.attach': async (args): Promise<Change> => {
+      const c = await checkoutOf(args.project as string);
+      return typeof c === 'string' ? parts.attachWorker(args.name as string) : c;
+    },
     'router.start': (args) => onRouter(args.project as string, (c) => parts.router.start(c)),
     'router.stop': (args) => onRouter(args.project as string, (c) => parts.router.stop(c)),
     'router.stop-outside': (args) => onRouter(args.project as string, (c) => parts.router.stopOutside(c)),

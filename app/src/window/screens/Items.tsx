@@ -12,6 +12,7 @@ import { LiveRow } from '../ui/LiveRow.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import { pairReplies } from '../../shared/live.ts';
 import { clockOf, routerLine } from '../../shared/router.ts';
+import { tiedTo, workerRows } from '../../shared/workers.ts';
 
 /** The banner's time and the router's line come from shared/router.ts (E-APPTALK.W1, A22). */
 export { clockOf, routerLine };
@@ -51,6 +52,9 @@ export function Items({ view, error, action, focus, onUnit, onHistory }: { view:
   }
   const projectId = view.project.id;
   const mine = runs.filter((r) => r.project === projectId);
+  // E-APPWORK.W2: each item's workers, while the router is heard (the Workers screen shows older facts, with their time).
+  const workers = view.router.heard ? workerRows(view.router.values, new Date()) : [];
+  const worktrees = view.git?.worktrees ?? [];
   return (
     <div className="flex flex-col gap-xxl">
       <div className="flex">
@@ -74,7 +78,7 @@ export function Items({ view, error, action, focus, onUnit, onHistory }: { view:
         <section key={card[0]?.top} aria-label={card[0]?.item?.name ?? card[0]?.id} className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
           {card.map((r) => (
             <div key={r.id} ref={r.id === target ? focused : undefined} className={DEPTH[Math.min(r.depth, 2)]}>
-              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} onHistory={onHistory} />
+              <LiveRow row={r} action={action} catchingUp={live.catchingUp !== null} onUnit={onUnit} runs={mine} project={projectId} onHistory={onHistory} workers={r.item === null ? [] : tiedTo(r.item, workers, worktrees)} />
             </div>
           ))}
         </section>

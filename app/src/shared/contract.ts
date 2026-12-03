@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' } | { readonly kind: 'worker-name' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -71,6 +71,8 @@ export const MESSAGE_SLOT_SOURCE = '^m[0-9]{1,9}$';
 /** E-APPTALK.W3: a file the app wrote into a router's inbox, <13-digit ms>-<a|m>-<8 hex>.line, the one copy. */
 export const INBOX_FILE_SOURCE = '^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$';
 const INBOX_FILE_SLOT: Slot = Object.freeze({ kind: 'inbox-file' });
+/** E-APPWORK.W2: a worker's name (shared/names.ts WORKER_NAME_SOURCE), checked by the bridge. */
+const WORKER_SLOT: Slot = Object.freeze({ kind: 'worker-name' });
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
 
 /** The most characters a link slot takes. */
@@ -86,7 +88,7 @@ const HISTORY_RANGE_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_R
 const HISTORY_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_KINDS });
 const HISTORY_LIMIT_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_LIMITS });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -171,6 +173,10 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'history.list': frozenTable<Slot>({ project: PROJECT_SLOT, range: HISTORY_RANGE_SLOT, kind: HISTORY_KIND_SLOT, text: OPTIONAL_ANSWER, limit: HISTORY_LIMIT_SLOT }),
   'history.item': frozenTable<Slot>({ project: PROJECT_SLOT, item: LIVE_SLOT }),
   'history.link': frozenTable<Slot>({ project: PROJECT_SLOT, item: LIVE_SLOT, index: LINK_INDEX }),
+  // E-APPWORK.W2 (DEC-95), Attach on a worker: the window names the listed project and the worker only; the main part
+  // reads the worker's session from the store at the press, checks it, and types claude attach <session> in Keel's
+  // terminal in the main checkout, never followed by Return. The window never names a session, a line or a folder.
+  'workers.attach': frozenTable<Slot>({ project: PROJECT_SLOT, name: WORKER_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
 export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
@@ -521,6 +527,7 @@ export interface Replies {
   'live.message': MessageAnswer;
   'live.copy-message': Change;
   'router.inbox': InboxMark;
+  'workers.attach': Change;
   'history.list': HistoryList;
   'history.item': HistoryItem;
   'history.link': Change;

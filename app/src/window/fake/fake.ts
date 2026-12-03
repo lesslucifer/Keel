@@ -11,7 +11,7 @@ import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYP
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
-import { ACTION_ID_SOURCE, LIVE_ID_SOURCE } from '../../shared/names.ts';
+import { ACTION_ID_SOURCE, LIVE_ID_SOURCE, WORKER_NAME_SOURCE } from '../../shared/names.ts';
 import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
 import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
 
@@ -37,6 +37,7 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'action-id') return new RegExp(ACTION_ID_SOURCE).test(v);
   if (slot.kind === 'message-id') return new RegExp(MESSAGE_SLOT_SOURCE).test(v);
   if (slot.kind === 'inbox-file') return new RegExp(INBOX_FILE_SOURCE).test(v);
+  if (slot.kind === 'worker-name') return new RegExp(WORKER_NAME_SOURCE).test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
 
@@ -145,6 +146,8 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       return it !== undefined ? structuredClone(it) : { found: false, why: `the store holds no item ${String(item)}`, code: String(item), type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
     },
     'history.link': () => notDone('fake: the browser mode opens no link'),
+    // E-APPWORK.W2: the browser mode has no terminal; a worker gone from the view is refused as the main part refuses it.
+    'workers.attach': ({ name }) => (view.router.values[`worker/${String(name)}`] === undefined ? notDone(`${String(name)} is not in the router's store now`) : notDone('fake: the browser mode has no terminal')),
     'live.link': ({ item, index }) => {
       const it = liveItem(view.live, item as string);
       if (it === null) return notDone('that item is not in the router\'s store now');

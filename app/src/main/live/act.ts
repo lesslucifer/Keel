@@ -25,6 +25,7 @@ import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
 import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
 import type { PressFrom } from '../history/presses.ts';
+import { SESSION } from '../../shared/workers.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -104,7 +105,6 @@ export function queuedOpen(open: ActParts['open'], inOpens: <T>(f: () => Promise
   return (target, view) => (linkTarget(target).open === 'web' ? open(target, view) : inOpens(() => open(target, view)));
 }
 const NOT_LISTED = "that item is not in the router's store now: the screen shows it as it is";
-const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 
 /** The git item today's list shows for `branch` at the full `tip` (a moved tip finds none), by `want`. */
 function gitItem(view: View, branch: string, tip: string | null, want: (i: Item) => boolean): Item | null {
@@ -189,15 +189,26 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       if (typeof f === 'string') return notDone(f);
       return parts.terminal(a.folder, null, from);
     }
-    case 'attach': {
-      const w = view.router.values[`worker/${a.worker}`];
-      const session = typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined;
-      if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${a.worker}`);
-      const main = await parts.main(view);
-      if (typeof main !== 'string') return notDone(main.why);
-      return parts.terminal(main, `claude attach ${shQuote(session)}`, from);
-    }
+    case 'attach':
+      return attachWorker(parts, view, a.worker);
   }
+}
+
+/**
+ * E-APPWORK.W2 (DEC-95): Attach on a worker, the one path - a router item's attach action, the Workers screen's and an
+ * item's worker line (workers.attach). The worker's session is read from the router's store as the reader holds it at
+ * the press (worker/<name>, the watchdog's one writer), checked, and typed as claude attach <session> in Keel's
+ * terminal in the main checkout; never followed by Return: what runs, and what the owner types to the worker after,
+ * is his. Nothing here sends a worker anything.
+ */
+export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | 'log'>, view: View, name: string): Promise<Change> {
+  const w = view.router.values[`worker/${name}`];
+  const session = typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined;
+  if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${name}`);
+  const main = await parts.main(view);
+  if (typeof main !== 'string') return notDone(main.why);
+  parts.log?.(`attach ${name}: typing claude attach in ${main}'s terminal, for his Return`);
+  return parts.terminal(main, `claude attach ${shQuote(session)}`);
 }
 
 /**

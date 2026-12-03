@@ -11,8 +11,8 @@ files:
       the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48, done by
       E-MODSPLIT), the leftover pnpm homes (B49); from the E-MODSPLIT close: src/notes.rs's unit-test helpers (B50), the
       copied test helpers (B51); from E-WEXCEPT's close: the push gate and an epic cr note's walk_waivers (B52); the
-      owner's ask of 2026-12-01: the hand work a waiver takes to reach a sign-off (B53).
-    next-free: B54
+      owner's ask of 2026-12-01: the hand work a waiver takes to reach a sign-off (B53); from E-APPWORK: the tests that fail under load (B54).
+    next-free: B55
   - letter: R
     file: e-router-v2.yaml
     scope: >-
@@ -24,8 +24,8 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78).
-    next-free: R79
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78); from E-APPWORK: the review session cannot read cr notes (R79).
+    next-free: R80
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -39,8 +39,8 @@ files:
       the E-APPLIVE build: an answer to an outside router (A20), the counts (A21), the Items line (A22), an answer's
       feedback (A23), an untrusted folder (A24), the first item's wait (A25), a command's end (A26), the scan nits (A27);
       his ask to write to the router at any time (A28); from E-APPTALK.W1's review: a choice holding the owner's prefix
-      (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30).
-      From E-APPHIST.W2, the owner's comment on its plan: your comments on an item, later (A35; A31 - A34 are main's).
+      (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30). From the E-APPWORK close: the live check of Workers and Attach (A31), fresher facts (A32), a worker field in item/v1 (A33), E-APPHIST's work field joined (A34).
+      From E-APPHIST.W2, the owner's comment on its plan: your comments on an item, later (A35).
     next-free: A36
   - letter: L
     file: local-app.yaml
