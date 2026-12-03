@@ -5,6 +5,7 @@
 compiled!();
 
 use std::process::Output;
+use std::time::{Duration, Instant};
 
 use crate::common;
 use crate::router::{bounded, root};
@@ -56,6 +57,67 @@ fn a_bad_invocation_prints_usage_and_exits_2_without_running() {
         assert_eq!(String::from_utf8(o.stdout).unwrap(), "", "{args:?}");
         assert!(err.contains("usage: under-load.sh <runs> -- <command...>"), "{args:?}: {err}");
     }
+}
+
+/// Every tool the runner needs before its first run, but no shell on the PATH: `sh -c 'while :'`
+/// cannot start, so the load never comes up.
+fn path_without_a_shell() -> (tempfile::TempDir, String) {
+    let d = tempfile::TempDir::new().unwrap();
+    for (name, target) in [("sysctl", "/usr/sbin/sysctl"), ("getconf", "/usr/bin/getconf"), ("mktemp", "/usr/bin/mktemp"), ("rm", "/bin/rm")] {
+        std::os::unix::fs::symlink(target, d.path().join(name)).unwrap();
+    }
+    let path = d.path().to_string_lossy().into_owned();
+    (d, path)
+}
+
+/// The load is a precondition, not a decoration: a machine that cannot start the busy loops must fail
+/// loudly, never run the command unloaded and call it a pass (a PATH without a shell used to).
+#[test]
+fn a_load_that_cannot_start_runs_nothing_and_exits_2() {
+    let (_b, path) = path_without_a_shell();
+    let o = common::cmd("/bin/sh").arg(root().join("tests/under-load.sh")).args(["2", "--", "/usr/bin/true"]).env("PATH", &path).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(2), "a run passed with no load: {}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "", "{err}");
+    assert!(err.contains("the load did not start"), "{err}");
+}
+
+/// This machine's core count, read the way the runner reads it (sysctl, then getconf).
+fn cores() -> usize {
+    let out =
+        |prog: &str, args: &[&str]| String::from_utf8_lossy(&common::cmd(prog).args(args).output().unwrap().stdout).trim().parse().ok().filter(|n| *n > 0);
+    out("sysctl", &["-n", "hw.ncpu"]).or_else(|| out("getconf", &["_NPROCESSORS_ONLN"])).expect("the CPU count")
+}
+
+/// The tokens the loops wrote into `d` whose name starts with `kind.`.
+fn tokens(d: &std::path::Path, kind: &str) -> usize {
+    std::fs::read_dir(d).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with(&format!("{kind}."))).count()
+}
+
+/// A SIGKILL runs no trap, so the loops must end without one: each watches the runner and writes "down"
+/// when it goes. UNDER_LOAD_DIR names the token folder (a test hook, as KEEL_LAUNCHER_BOUND is).
+#[test]
+fn the_load_ends_by_itself_when_the_runner_is_killed_without_a_trap() {
+    let d = tempfile::TempDir::new().unwrap();
+    let mut c = common::cmd("/bin/sh");
+    c.arg(root().join("tests/under-load.sh"))
+        .args(["1", "--", "sh", "-c", "while kill -0 $PPID 2>/dev/null; do sleep 0.2; done"])
+        .env("UNDER_LOAD_DIR", d.path());
+    let mut child = c.spawn().unwrap();
+    let want = 2 * cores();
+    let t = Instant::now();
+    while tokens(d.path(), "up") < want && t.elapsed() < Duration::from_secs(20) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let up = tokens(d.path(), "up");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(up, want, "the load never came up");
+    let t = Instant::now();
+    while tokens(d.path(), "down") < want && t.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(tokens(d.path(), "down"), want, "loops outlived the runner killed with no trap");
 }
 
 #[test]
