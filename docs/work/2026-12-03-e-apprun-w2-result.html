@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="e33d1b57d6c7bba8170e98a5">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPRUN.W2 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPRUN.W2 · The run rule, router side: result</h1>
+      <p>The rules you confirmed are written in the router's store and its pages.</p>
+      <div class="meta">v1 · 2026-12-03 · Keel</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Done. The store takes a check (check, preflight or verify-dod on a branch and its 40-hex tip) and a run (an id in main's committed list), each with an optional time limit, 30 minutes unless set. A free line is always needs review, never normal, and one that runs sh, bash, source or a file under <code>.router/</code> is refused, with why. A router outside the app reads a run's start and end lines as the app's fact, never your word. The router may write data under <code>.router/data/</code>. Nothing asks "How did it go?" any more.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<table data-c="checklist">
+  <thead><tr><th>Check</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>Every rule written matches one you confirmed; the two dropped are not in.</td><td><b>Met.</b> Rules 6 and 10 are in no file; 9 and 12 in your changed form.</td></tr>
+    <tr><td>The store takes a check button with real values and refuses a made-up one, with why.</td><td><b>Met</b> in the tests, each with its reason.</td></tr>
+    <tr><td>It refuses a free line marked safe, and one that runs a file the router wrote.</td><td><b>Met</b> in the tests.</td></tr>
+    <tr><td>The start and end lines reach a router outside the app through your inbox, never as your word.</td><td><b>Met</b> in the tests: <code>App: run …</code> files print; a malformed one is refused.</td></tr>
+    <tr><td>No new item asks "How did it go?".</td><td><b>Met:</b> the contract has no end button; the recipes read the end line.</td></tr>
+    <tr><td>The router writes one real step's buttons by these rules alone; you check each.</td><td><b>Yours, with the router.</b></td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, run</h2>
+<ol data-c="example">
+  <li>A test commits main's list in a scratch repo and copies the real script in.</li>
+  <li>It puts a check button (kind keel, verb check, a listed branch, a 40-hex tip) and a run button (kind run, app-e2e): both taken.</li>
+  <li>A run id only a work branch lists, verb build, a 7-hex tip, an unlisted branch, limits 0 and 241: each refused.</li>
+  <li>A free line marked normal is refused; the same line as needs-review is taken; one running <code>sh .router/briefs/x.md</code> is refused.</li>
+  <li>An inbox test drops <code>App: run plan go ended: done exit 0 after 42s; output …/.router/out/x</code> with three "| " lines; <code>inbox wait</code> prints and moves it to read/.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>No end answer: the recipes, the answer row, the use cases and the tests lost the <code>-end</code> step (rule 4).</li>
+  <li>The settings line <code>Edit(/.router/data/*)</code> is yours: this worker cannot edit <code>.claude/settings.json</code>; one guard test stays red.</li>
+  <li>The time limit is a new field on a button and on a list entry, 30 minutes unless set.</li>
+  <li>The old text said the router never reads <code>.router/out/</code>; it now reads it as data.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>Your rule commit: the scripts, the two rule pages, the skills and <code>.keel/runs.json</code>, staged alone; add the settings line.</li>
+  <li>After it, this WU's notes and preflight; then the router writes one step's buttons for you to confirm.</li>
+  <li>W3 builds the app's side: the start and end lines, one run at a time, the kill at the limit.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
