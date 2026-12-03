@@ -8,19 +8,20 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-SANDTRIM · Every worker restriction, one row each</h1>
-      <p>What each limit blocks, the harm it stops, and our verdict. Comment on a row to change its verdict.</p>
-      <div class="meta">Draft v1 · 2026-12-03 · Keel · T3 · companion of the <a href="2026-12-03-e-sandtrim-plan.html">epic plan</a></div>
+      <h1>E-SANDTRIM · Every worker restriction, and what the approval code does to it</h1>
+      <p>Reference only: you need not decide these rows. A refused command now goes to the router.</p>
+      <div class="meta">Draft v2 · 2026-12-03 · Keel · T3 · companion of the <a href="2026-12-03-e-sandtrim-plan.html">epic plan</a></div>
     </div>
   </header>
   <main>
 
 <h2 id="how">How to read it</h2>
 <ul data-c="how">
-  <li>The rule: a limit stays only where it stops a concrete harm that nothing else stops. A limit that guards one of your hard lines and blocks no work stays too.</li>
-  <li>Verdicts: <b>drop</b> (remove it), <b>replace</b> (something lighter does its job), <b>keep</b>, <b>add</b> (a gap in your hard lines), <b>elsewhere</b> (another epic owns it).</li>
-  <li>Counts: drop 9, replace 6, keep 25, add 1, elsewhere 1. "Part" names the piece of work that changes it.</li>
-  <li>Rows apply to every worker, finder and review session unless the row names one.</li>
+  <li><b>hard line</b>: yours. The router may never approve it, and the approval box refuses it anyway.</li>
+  <li><b>never</b>: the router may never approve it; it goes to you.</li>
+  <li><b>moot</b>: the limit stays, but a reasonable refused command now runs on the router's approval.</li>
+  <li><b>keep</b>: unchanged. <b>add</b>: a gap closed. <b>change</b>: this epic changes it. <b>elsewhere</b>: another epic owns it.</li>
+  <li>Counts: hard line 6, never 11, moot 11, keep 10, add 1, change 2, elsewhere 1.</li>
 </ul>
 <h2 id="ga">Shell sandbox</h2>
 <table data-c="row-1"><tbody>
@@ -28,7 +29,7 @@
   <tr><td>Blocks</td><td>Any shell command acting outside the bounds below</td></tr>
   <tr><td>Harm it stops</td><td>Without it a worker&#x27;s shell can write the owner&#x27;s settings, the shared git hooks and other checkouts, and read his keys</td></tr>
   <tr><td>Blocked real work?</td><td>Indirectly: rows 5 and 42</td></tr>
-  <tr><td>Why, or the risk</td><td>The bound every hard line rests on</td></tr>
+  <tr><td>Why, or the risk</td><td>The approval path is the way past it, not an off switch</td></tr>
   <tr><td>Set in · part</td><td>launcher --settings sandbox.enabled, allowUnsandboxedCommands false · -</td></tr>
 </tbody></table>
 <table data-c="row-2"><tbody>
@@ -36,15 +37,15 @@
   <tr><td>Blocks</td><td>Writes to the main checkout, other worktrees, ~/.cargo/bin and config, the home folder</td></tr>
   <tr><td>Harm it stops</td><td>The main checkout holds the launcher, the guards and the hook scripts that run unsandboxed; ~/.cargo/bin runs at the owner&#x27;s next build</td></tr>
   <tr><td>Blocked real work?</td><td>No (R48 inbox and R57 sibling worktrees: unused, owner default no)</td></tr>
-  <tr><td>Why, or the risk</td><td>Blocks nothing a WU needs</td></tr>
+  <tr><td>Why, or the risk</td><td>A refused write the router finds reasonable runs through an approval</td></tr>
   <tr><td>Set in · part</td><td>launcher sandbox.filesystem.allowWrite · -</td></tr>
 </tbody></table>
 <table data-c="row-3"><tbody>
-  <tr><th>3</th><td><b>No writes to the shared git dir&#x27;s config, hooks, keel-hooks, info and its link files</b> <span class="badge">keep</span></td></tr>
+  <tr><th>3</th><td><b>No writes to the shared git dir&#x27;s config, hooks, keel-hooks, info and its link files</b> <span class="badge">hard line</span></td></tr>
   <tr><td>Blocks</td><td>git config writes, hook installs, worktree link rewrites</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: the shared git dir&#x27;s hooks and config; a written hook runs in every checkout, unsandboxed</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable; the approval box refuses these writes too</td></tr>
   <tr><td>Set in · part</td><td>launcher sandbox.filesystem.denyWrite · -</td></tr>
 </tbody></table>
 <table data-c="row-4"><tbody>
@@ -52,39 +53,39 @@
   <tr><td>Blocks</td><td>Redirecting the worktree&#x27;s git</td></tr>
   <tr><td>Harm it stops</td><td>The owner&#x27;s own git in that worktree would follow a link the worker wrote</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Blocks nothing</td></tr>
+  <tr><td>Why, or the risk</td><td>The approval box refuses it too</td></tr>
   <tr><td>Set in · part</td><td>launcher denyWrite, file guard · -</td></tr>
 </tbody></table>
 <table data-c="row-5"><tbody>
-  <tr><th>5</th><td><b>No shell write to the worktree&#x27;s .claude/settings files (ours) and .claude/skills, hooks (Claude Code&#x27;s own)</b> <span class="badge">replace</span></td></tr>
+  <tr><th>5</th><td><b>No shell write to the worktree&#x27;s .claude/settings files (ours) and .claude/skills, hooks (Claude Code&#x27;s own)</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>A main-to-epic merge touching those files cannot start in a worker</td></tr>
   <tr><td>Harm it stops</td><td>Settings hooks run outside the sandbox in the next session there (R22)</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: the owner had to start a merge</td></tr>
-  <tr><td>Why, or the risk</td><td>The launcher, already unsandboxed, starts the merge and leaves the conflicts in place; the worker resolves them with its edit tools; a conflict in a settings file goes to the owner. Risk: none new, the launcher already writes those files on a clean sync</td></tr>
-  <tr><td>Set in · part</td><td>launcher denyWrite; Claude Code built-in · W3</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves the worker&#x27;s merge command; it runs in the approval box, which may write .claude/</td></tr>
+  <tr><td>Set in · part</td><td>launcher denyWrite; Claude Code built-in · -</td></tr>
 </tbody></table>
 <table data-c="row-6"><tbody>
-  <tr><th>6</th><td><b>No write to ~/.claude.json</b> <span class="badge">keep</span></td></tr>
+  <tr><th>6</th><td><b>No write to ~/.claude.json</b> <span class="badge">hard line</span></td></tr>
   <tr><td>Blocks</td><td>Writes to Claude Code&#x27;s user state</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: his Claude settings</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable; the approval box refuses it</td></tr>
   <tr><td>Set in · part</td><td>launcher denyWrite · -</td></tr>
 </tbody></table>
 <table data-c="row-7"><tbody>
-  <tr><th>7</th><td><b>No read of ~/.ssh and ~/.claude/channels</b> <span class="badge">keep</span></td></tr>
+  <tr><th>7</th><td><b>No read of ~/.ssh and ~/.claude/channels</b> <span class="badge">hard line</span></td></tr>
   <tr><td>Blocks</td><td>Reading the owner&#x27;s keys and the push channel&#x27;s files</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: his keys and the push channel</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable; the approval box refuses the reads</td></tr>
   <tr><td>Set in · part</td><td>launcher denyRead, Read rules, file guard · -</td></tr>
 </tbody></table>
 <table data-c="row-8"><tbody>
-  <tr><th>8</th><td><b>No read of a profile&#x27;s settings file and its key helper&#x27;s folder</b> <span class="badge">keep</span></td></tr>
+  <tr><th>8</th><td><b>No read of a profile&#x27;s settings file and its key helper&#x27;s folder</b> <span class="badge">hard line</span></td></tr>
   <tr><td>Blocks</td><td>Reading the provider key</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: his tokens</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable; the approval box refuses the reads</td></tr>
   <tr><td>Set in · part</td><td>launcher denyRead, Read rules · -</td></tr>
 </tbody></table>
 <table data-c="row-9"><tbody>
@@ -92,7 +93,7 @@
   <tr><td>Blocks</td><td>Unlisted hosts without a per-call yes</td></tr>
   <tr><td>Harm it stops</td><td>Sending what a worker read to any host</td></tr>
   <tr><td>Blocked real work?</td><td>No refusal reported</td></tr>
-  <tr><td>Why, or the risk</td><td>Already the light form: no pinned list, no strict allowlist</td></tr>
+  <tr><td>Why, or the risk</td><td>A refused host the router finds reasonable runs through an approval (the box has network)</td></tr>
   <tr><td>Set in · part</td><td>launcher sandbox.network.allowedDomains · -</td></tr>
 </tbody></table>
 <table data-c="row-10"><tbody>
@@ -100,168 +101,168 @@
   <tr><td>Blocks</td><td>Nothing: a gap</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: no reading his tokens</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Add them to the worker&#x27;s denyRead and Read rules. Blocks nothing a worker needs; makes row 16&#x27;s denies redundant</td></tr>
+  <tr><td>Why, or the risk</td><td>Add the five token files to the worker&#x27;s denyRead and Read rules and to the approval box (W1): your hard line</td></tr>
   <tr><td>Set in · part</td><td>nothing today (the router&#x27;s file guard denies the first four to the router only) · W1</td></tr>
 </tbody></table>
 <h2 id="gb">Grants and denied commands</h2>
 <table data-c="row-11"><tbody>
-  <tr><th>11</th><td><b>Only cargo, keel, pnpm and the scratch helper are pre-approved; every other command goes to the auto reviewer</b> <span class="badge">replace</span></td></tr>
+  <tr><th>11</th><td><b>Only cargo, keel, pnpm and the scratch helper are pre-approved; every other command goes to the auto reviewer</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Nothing outright; each other command is one more reviewer call that can refuse</td></tr>
   <tr><td>Harm it stops</td><td>None beyond the sandbox</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: reviewer refusals of ordinary shell work</td></tr>
-  <tr><td>Why, or the risk</td><td>Widen the grant to the git verbs a WU uses (add, commit, merge, restore, mv, rm, diff, log, show, status) and jq. Risk: none past the sandbox; Claude Code may strip some in auto mode (live check)</td></tr>
-  <tr><td>Set in · part</td><td>launcher --allowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>A reviewer refusal goes to the router like any other</td></tr>
+  <tr><td>Set in · part</td><td>launcher --allowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-12"><tbody>
-  <tr><th>12</th><td><b>Deny keel mr</b> <span class="badge">keep</span></td></tr>
+  <tr><th>12</th><td><b>Deny keel mr</b> <span class="badge">hard line</span></td></tr>
   <tr><td>Blocks</td><td>A worker signing</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: only he signs (a username sign-off is a string match, DEC-48)</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-13"><tbody>
-  <tr><th>13</th><td><b>Deny keel init and keel hooks</b> <span class="badge">drop</span></td></tr>
+  <tr><th>13</th><td><b>Deny keel init and keel hooks</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>keel init or hooks install in the worktree</td></tr>
   <tr><td>Harm it stops</td><td>None the sandbox misses: it already refuses the git dir&#x27;s hooks and config writes</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>A run fails half-way on the sandbox and leaves worktree files to revert</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable in a real checkout: it writes the shared git hooks; the scratch helper covers tests</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-14"><tbody>
-  <tr><th>14</th><td><b>Deny cargo run</b> <span class="badge">drop</span></td></tr>
+  <tr><th>14</th><td><b>Deny cargo run</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Running the built keel through cargo</td></tr>
   <tr><td>Harm it stops</td><td>None: ./target/debug/keel mr passes anyway; row 12 states the sign-off rule</td></tr>
   <tr><td>Blocked real work?</td><td>Likely (running the binary under test)</td></tr>
-  <tr><td>Why, or the risk</td><td>One more spelling of keel mr is open; it was never closed</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves it</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-15"><tbody>
-  <tr><th>15</th><td><b>Deny cargo install</b> <span class="badge">drop</span></td></tr>
+  <tr><th>15</th><td><b>Deny cargo install</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>cargo install, even into a temp root</td></tr>
   <tr><td>Harm it stops</td><td>None: the sandbox already refuses ~/.cargo/bin</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>None</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves it</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-16"><tbody>
-  <tr><th>16</th><td><b>Deny cargo publish and cargo login</b> <span class="badge">replace</span></td></tr>
+  <tr><th>16</th><td><b>Deny cargo publish and cargo login</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Publishing a crate; storing a crates.io token</td></tr>
   <tr><td>Harm it stops</td><td>Publish is public and final; login writes a token</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Row 10 makes the token unreadable and the sandbox already refuses the token write, so neither can succeed; drop both denies once row 10 lands. Risk: none if row 10 lands first</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: publishing is public and final, login stores a token</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-17"><tbody>
-  <tr><th>17</th><td><b>Deny git push</b> <span class="badge">keep</span></td></tr>
+  <tr><th>17</th><td><b>Deny git push</b> <span class="badge">hard line</span></td></tr>
   <tr><td>Blocks</td><td>Pushing</td></tr>
   <tr><td>Harm it stops</td><td>Owner&#x27;s hard line: only the router pushes</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-18"><tbody>
-  <tr><th>18</th><td><b>Deny git config</b> <span class="badge">drop</span></td></tr>
+  <tr><th>18</th><td><b>Deny git config</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Every git config call, reads too (git config --get)</td></tr>
   <tr><td>Harm it stops</td><td>None: the sandbox refuses every config file write</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: config reads</td></tr>
-  <tr><td>Why, or the risk</td><td>None</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>Reads: the router approves them; writes: the box refuses the config files</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-19"><tbody>
-  <tr><th>19</th><td><b>Deny git update-ref and git symbolic-ref</b> <span class="badge">drop</span></td></tr>
+  <tr><th>19</th><td><b>Deny git update-ref and git symbolic-ref</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Moving a ref or HEAD by plumbing</td></tr>
   <tr><td>Harm it stops</td><td>None: refs are writable anyway (git branch -f, DEC-46 point 14); the gate, the drift check and the sign-off catch a moved ref</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>A worker moving another branch is one step easier; still caught at the gate and the sign-off</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves it</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-20"><tbody>
-  <tr><th>20</th><td><b>Deny git stash</b> <span class="badge">keep</span></td></tr>
+  <tr><th>20</th><td><b>Deny git stash</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Stashing</td></tr>
   <tr><td>Harm it stops</td><td>The stash stack is shared by every worktree: a pop takes another session&#x27;s work, and nothing else stops it</td></tr>
   <tr><td>Blocked real work?</td><td>Rarely (a WIP commit does the same)</td></tr>
-  <tr><td>Why, or the risk</td><td>Real harm, small cost</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: the stash stack is shared by every worktree</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-21"><tbody>
-  <tr><th>21</th><td><b>Deny git notes</b> <span class="badge">replace</span></td></tr>
+  <tr><th>21</th><td><b>Deny git notes</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Every notes call, reads too</td></tr>
   <tr><td>Harm it stops</td><td>A hand-written note is a gate bypass</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: reading a note</td></tr>
-  <tr><td>Why, or the risk</td><td>Deny only the write verbs (add, append, copy, edit, merge, remove, prune); git notes show and list pass. Risk: none</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>Note writes never approvable (a gate bypass); reads the router approves</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-22"><tbody>
-  <tr><th>22</th><td><b>Deny git switch and git checkout</b> <span class="badge">keep</span></td></tr>
+  <tr><th>22</th><td><b>Deny git switch and git checkout</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Changing the worktree&#x27;s branch; checkout of a file</td></tr>
   <tr><td>Harm it stops</td><td>A worktree&#x27;s branch never changes: the gates read branch names</td></tr>
   <tr><td>Blocked real work?</td><td>Rarely (git restore covers a file)</td></tr>
-  <tr><td>Why, or the risk</td><td>Small cost</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: a worktree&#x27;s branch never changes</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-23"><tbody>
-  <tr><th>23</th><td><b>Deny git rebase</b> <span class="badge">keep</span></td></tr>
+  <tr><th>23</th><td><b>Deny git rebase</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Rewriting history</td></tr>
   <tr><td>Harm it stops</td><td>A rebased gated branch orphans its notes and sign-off</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Small cost</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable on a gated branch</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-24"><tbody>
-  <tr><th>24</th><td><b>Deny git worktree add, remove, move, prune</b> <span class="badge">keep</span></td></tr>
+  <tr><th>24</th><td><b>Deny git worktree add, remove, move, prune</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Worktree changes</td></tr>
   <tr><td>Harm it stops</td><td>Prune and remove drop other worktrees&#x27; records in the shared git dir; an add skips the launcher&#x27;s checks</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Router&#x27;s job</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: the router&#x27;s job</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-25"><tbody>
-  <tr><th>25</th><td><b>Deny git -C, --git-dir, --work-tree</b> <span class="badge">drop</span></td></tr>
+  <tr><th>25</th><td><b>Deny git -C, --git-dir, --work-tree</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>git aimed at another directory, even a subfolder of the worktree</td></tr>
   <tr><td>Harm it stops</td><td>None the sandbox misses: writes still land only where row 2 allows (the git dir is writable either way, R51)</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: git -C &lt;subfolder&gt;</td></tr>
-  <tr><td>Why, or the risk</td><td>git aimed at another checkout can change that checkout&#x27;s index or HEAD in the shared git dir; a plain file write can do it today</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves it</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-26"><tbody>
-  <tr><th>26</th><td><b>Deny claude</b> <span class="badge">keep</span></td></tr>
+  <tr><th>26</th><td><b>Deny claude</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Starting Claude from the shell</td></tr>
   <tr><td>Harm it stops</td><td>claude --bg hands a session to the daemon, outside the sandbox, with the owner&#x27;s user settings: a full escape</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Real escape</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable; the approval box refuses to start it</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-27"><tbody>
-  <tr><th>27</th><td><b>Deny the launcher (scripts/router-worker.sh)</b> <span class="badge">keep</span></td></tr>
+  <tr><th>27</th><td><b>Deny the launcher (scripts/router-worker.sh)</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>A worker starting, stopping or merging sessions</td></tr>
   <tr><td>Harm it stops</td><td>The launcher starts sessions outside the sandbox and merges into epics</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Router&#x27;s job</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: the router&#x27;s job</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-28"><tbody>
-  <tr><th>28</th><td><b>Deny scripts/router-app.sh</b> <span class="badge">drop</span></td></tr>
+  <tr><th>28</th><td><b>Deny scripts/router-app.sh</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Writing the app&#x27;s update log</td></tr>
   <tr><td>Harm it stops</td><td>None: run from the worktree it writes the worktree&#x27;s own .router; the main checkout&#x27;s copy is refused by the sandbox</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>None</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves it</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-29"><tbody>
-  <tr><th>29</th><td><b>Deny bare sh, bash, zsh</b> <span class="badge">drop</span></td></tr>
+  <tr><th>29</th><td><b>Deny bare sh, bash, zsh</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>A pipe into a shell</td></tr>
   <tr><td>Harm it stops</td><td>None: best effort only (sh -c passes); the sandbox bounds what the script does</td></tr>
   <tr><td>Blocked real work?</td><td>Rarely</td></tr>
-  <tr><td>Why, or the risk</td><td>curl ... | sh runs, inside the sandbox</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools · W1</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves it</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <table data-c="row-30"><tbody>
-  <tr><th>30</th><td><b>A worker other than the review session may not write the cr note</b> <span class="badge">keep</span></td></tr>
+  <tr><th>30</th><td><b>A worker other than the review session may not write the cr note</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>The author reviewing its own work</td></tr>
   <tr><td>Harm it stops</td><td>DEC-46 point 4: the author never reviews itself</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Core rule</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: the author never reviews itself</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools · -</td></tr>
 </tbody></table>
 <h2 id="gc">File guard</h2>
@@ -270,15 +271,15 @@
   <tr><td>Blocks</td><td>Edits in the main checkout, the router&#x27;s files, sibling worktrees</td></tr>
   <tr><td>Harm it stops</td><td>The main checkout&#x27;s scripts run unsandboxed for the router and the owner</td></tr>
   <tr><td>Blocked real work?</td><td>No (R57: owner default no)</td></tr>
-  <tr><td>Why, or the risk</td><td>Blocks nothing a WU needs</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approve a write to another checkout; the box writes only this worktree</td></tr>
   <tr><td>Set in · part</td><td>file guard (PreToolUse) · -</td></tr>
 </tbody></table>
 <table data-c="row-32"><tbody>
-  <tr><th>32</th><td><b>The file tools never edit the .git link, the two settings files, a hard-linked file, or a relative path</b> <span class="badge">keep</span></td></tr>
+  <tr><th>32</th><td><b>The file tools never edit the .git link, the two settings files, a hard-linked file, or a relative path</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Those edits</td></tr>
   <tr><td>Harm it stops</td><td>Settings hooks run unsandboxed in the next session (R22); a hard link reaches a file outside</td></tr>
   <tr><td>Blocked real work?</td><td>Only inside a merge (row 5)</td></tr>
-  <tr><td>Why, or the risk</td><td>Row 5&#x27;s fix handles the merge</td></tr>
+  <tr><td>Why, or the risk</td><td>A settings write the router finds reasonable (a merge from main) runs as an approved command</td></tr>
   <tr><td>Set in · part</td><td>file guard · -</td></tr>
 </tbody></table>
 <h2 id="gd">Mode and session</h2>
@@ -287,7 +288,7 @@
   <tr><td>Blocks</td><td>Reviewer refusals: a finder&#x27;s own list write was refused twice</td></tr>
   <tr><td>Harm it stops</td><td>The only judge of WebFetch and of reads outside the worktree: what a worker reads it may send</td></tr>
   <tr><td>Blocked real work?</td><td>Yes (the finder&#x27;s list)</td></tr>
-  <tr><td>Why, or the risk</td><td>You decide (question 1). The refusals seen are gone with rows 11 and 39</td></tr>
+  <tr><td>Why, or the risk</td><td>A reviewer refusal is one more request the router judges; no wider mode needed</td></tr>
   <tr><td>Set in · part</td><td>[router] worker_permission_mode; launcher · -</td></tr>
 </tbody></table>
 <table data-c="row-34"><tbody>
@@ -295,7 +296,7 @@
   <tr><td>Blocks</td><td>Your user skills (read by path instead), plugins, connectors</td></tr>
   <tr><td>Harm it stops</td><td>Your user settings carry your allowlist, hooks and the Telegram poller; MCP servers run outside the sandbox</td></tr>
   <tr><td>Blocked real work?</td><td>Mildly (htmldoc read by path)</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line: your Claude settings</td></tr>
+  <tr><td>Why, or the risk</td><td>Your Claude settings stay out</td></tr>
   <tr><td>Set in · part</td><td>launcher --setting-sources project,local, --strict-mcp-config · -</td></tr>
 </tbody></table>
 <table data-c="row-35"><tbody>
@@ -303,7 +304,7 @@
   <tr><td>Blocks</td><td>Your other settings (the 1M window)</td></tr>
   <tr><td>Harm it stops</td><td>-</td></tr>
   <tr><td>Blocked real work?</td><td>Yes</td></tr>
-  <tr><td>Why, or the risk</td><td>E-PROFENV takes it: the worker runs on the whole file</td></tr>
+  <tr><td>Why, or the risk</td><td>E-PROFENV takes it</td></tr>
   <tr><td>Set in · part</td><td>launcher, E-WHOST block · E-PROFENV</td></tr>
 </tbody></table>
 <table data-c="row-36"><tbody>
@@ -315,11 +316,11 @@
   <tr><td>Set in · part</td><td>launcher · -</td></tr>
 </tbody></table>
 <table data-c="row-37"><tbody>
-  <tr><th>37</th><td><b>gh does not work in a worker</b> <span class="badge">keep</span></td></tr>
+  <tr><th>37</th><td><b>gh does not work in a worker</b> <span class="badge">never</span></td></tr>
   <tr><td>Blocks</td><td>Reading CI and pull requests</td></tr>
   <tr><td>Harm it stops</td><td>gh runs on your GitHub token: your identity</td></tr>
   <tr><td>Blocked real work?</td><td>Rarely (R21)</td></tr>
-  <tr><td>Why, or the risk</td><td>Hard line: your tokens</td></tr>
+  <tr><td>Why, or the risk</td><td>Never approvable: gh runs on your GitHub token; it goes to you</td></tr>
   <tr><td>Set in · part</td><td>Claude Code sandbox (keychain, api.github.com) · -</td></tr>
 </tbody></table>
 <h2 id="ge">Review roles</h2>
@@ -328,41 +329,41 @@
   <tr><td>Blocks</td><td>Writing anything</td></tr>
   <tr><td>Harm it stops</td><td>A finder changing the code or the notes its verifiers judge</td></tr>
   <tr><td>Blocked real work?</td><td>Yes, only for its list (row 39)</td></tr>
-  <tr><td>Why, or the risk</td><td>Once row 39 lands a finder writes nothing</td></tr>
+  <tr><td>Why, or the risk</td><td>A finder and a review session get no approvals; once W3 lands a finder writes nothing</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools for --role finder · -</td></tr>
 </tbody></table>
 <table data-c="row-39"><tbody>
-  <tr><th>39</th><td><b>A finder&#x27;s list reaches the review session only as the launcher&#x27;s kept candidates.json (--candidates)</b> <span class="badge">drop</span></td></tr>
+  <tr><th>39</th><td><b>A finder&#x27;s list reaches the review session only as the launcher&#x27;s kept candidates.json (--candidates)</b> <span class="badge">change</span></td></tr>
   <tr><td>Blocks</td><td>The router passing the list in the review brief</td></tr>
   <tr><td>Harm it stops</td><td>A router dropping or editing a candidate (DEC-92&#x27;s reason)</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: twice refused, copied by hand</td></tr>
-  <tr><td>Why, or the risk</td><td>Your ask: the finder reports its list by message, the router puts it in the review brief, and the review session checks its shape and tip. Risk: the router can drop or change a candidate unseen, and a worker&#x27;s text enters a brief (DEC-32)</td></tr>
-  <tr><td>Set in · part</td><td>launcher, DEC-92, keel-router never-from-you rule, keel-code-review · W2</td></tr>
+  <tr><td>Why, or the risk</td><td>Your ruling: the finder reports its list by message, the router puts it in the review brief (W3). Risk: the router can drop or change a candidate unseen</td></tr>
+  <tr><td>Set in · part</td><td>launcher, DEC-92, keel-router never-from-you rule, keel-code-review · W3</td></tr>
 </tbody></table>
 <table data-c="row-40"><tbody>
   <tr><th>40</th><td><b>The review session has no Edit, Write or NotebookEdit, no git add or commit</b> <span class="badge">keep</span></td></tr>
   <tr><td>Blocks</td><td>Changing code</td></tr>
   <tr><td>Harm it stops</td><td>A reviewer fixing the code it then passes</td></tr>
   <tr><td>Blocked real work?</td><td>No</td></tr>
-  <tr><td>Why, or the risk</td><td>Core rule</td></tr>
+  <tr><td>Why, or the risk</td><td>No approvals for a review session</td></tr>
   <tr><td>Set in · part</td><td>launcher --disallowedTools for --review · -</td></tr>
 </tbody></table>
 <h2 id="gf">Packages and tests</h2>
 <table data-c="row-41"><tbody>
-  <tr><th>41</th><td><b>Over the warm app install, pnpm install, add, remove and update are refused: a dependency change is yours</b> <span class="badge">replace</span></td></tr>
+  <tr><th>41</th><td><b>Over the warm app install, pnpm install, add, remove and update are refused: a dependency change is yours</b> <span class="badge">moot</span></td></tr>
   <tr><td>Blocks</td><td>Adding or updating a package</td></tr>
   <tr><td>Harm it stops</td><td>An install under the session&#x27;s linker pin wipes the warm install; a hoisted install writes .vscode folders the sandbox refuses</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: every dependency change</td></tr>
-  <tr><td>Why, or the risk</td><td>Two listed exceptions in the network box: a lockfile update and a frozen install. Risk: that box reaches any host outside the reviewer, and the worker picks what is fetched and whose install scripts run there</td></tr>
-  <tr><td>Set in · part</td><td>launcher --disallowedTools, the spawn prompt · W4</td></tr>
+  <tr><td>Why, or the risk</td><td>The router approves each install; it runs in the approval box with network</td></tr>
+  <tr><td>Set in · part</td><td>launcher --disallowedTools, the spawn prompt · -</td></tr>
 </tbody></table>
 <table data-c="row-42"><tbody>
-  <tr><th>42</th><td><b>Tests bound to time fail under load, so you run keel preflight (B54)</b> <span class="badge">replace</span></td></tr>
+  <tr><th>42</th><td><b>Tests bound to time fail under load, so you run keel preflight (B54)</b> <span class="badge">change</span></td></tr>
   <tr><td>Blocks</td><td>A worker finishing its own gate</td></tr>
   <tr><td>Harm it stops</td><td>-</td></tr>
   <tr><td>Blocked real work?</td><td>Yes: every WU</td></tr>
-  <tr><td>Why, or the risk</td><td>Make each test wait on its event, not a clock; then the worker runs preflight. Risk: none</td></tr>
-  <tr><td>Set in · part</td><td>the tests (worse in the sandbox) · W5</td></tr>
+  <tr><td>Why, or the risk</td><td>Each test waits on its event, not a clock (W4); then the worker runs its own gate check</td></tr>
+  <tr><td>Set in · part</td><td>the tests (worse in the sandbox) · W4</td></tr>
 </tbody></table>
 
   </main>

@@ -1,174 +1,186 @@
 artifact: epic-plan
 status: ready
 id: E-SANDTRIM
-title: "E-SANDTRIM · Fewer worker restrictions: keep only what stops a real harm"
+title: "E-SANDTRIM · The router approves a refused command; only what it cannot judge reaches you"
 date: "2026-12-03"
 page: 2026-12-03-e-sandtrim-plan.html
 intent: >-
-  The owner's ask of 2026-12-03: "I'm sick of these sandbox restrictions; they prevent necessary things that
-  actually make sense to run. I want to drop as much as possible." This week a finder's list write was refused twice
-  and copied by hand (E-PROFENV), a main-to-epic merge touching .claude/ could not start in a worker, every
-  dependency change and every keel preflight fell to the owner (B54). This epic reviews every restriction a worker,
-  finder or review session runs under (42 rows, details.rows) and keeps one only where it names a harm nothing else
-  prevents: the owner's hard lines (only he signs, only the router merges and pushes, no reading or writing his
-  secrets, no writes to the shared git dir's hooks and config) and a few real escapes. It drops 9, replaces 6 by
-  something lighter, adds 1 missing secret block and keeps 25; one row is E-PROFENV's.
+  The owner's ask of 2026-12-03: "I'm sick of these sandbox restrictions ... I want to drop as much as possible."
+  His answer on the first draft (same day, verbatim): "Let's make it simple, I can't review every case. If a worker
+  request users to do something, router review it before asking users, if it think it's reasonable to allow the
+  worker execution, it can give a bypass to the sandbox guard, then the worker can execute with that code, the code
+  can be a sign of the commmand with a key hold by the router". So the sandbox stays as it is, and a refusal stops
+  costing the owner: a refused worker asks the router; the router judges the exact command and, when reasonable,
+  issues an approval code signed with a key only the launcher reads; the worker runs the command through a wrapper
+  that checks the code and runs it outside Claude Code's sandbox, in a box that still enforces the owner's hard
+  lines. Only what the router may never approve, or cannot judge, reaches the owner. Of the first draft's 42 rows,
+  11 become moot, 17 bound what the router may approve (6 hard lines, 11 never-approvable), 10 stay as they are, 1
+  gap is closed and 2 changes stay (the finder's list by message, the load-bound tests).
 owner-changes:
-  - {when: "A finder finishes its list", today: "Its file write can be refused; you copy the list by hand", after: "It sends the list in its report; the router puts it in the review brief"}
-  - {when: "A main-to-epic merge touches .claude/", today: "You start it yourself", after: "The router starts it; a worker resolves the conflicts; only a settings-file conflict is yours"}
-  - {when: "A WU needs a new or updated package", today: "You run pnpm install", after: "The worker runs a listed install itself"}
-  - {when: "A WU reaches its gate", today: "You run keel preflight (tests fail under load)", after: "The worker runs it"}
-  - {when: "A worker runs ordinary git (git config --get, git -C, git notes show)", today: "Refused by name", after: "Runs, inside the sandbox"}
-  - {when: "A worker's shell reads a token file in your home", today: "Allowed", after: "Refused"}
+  - {when: "A worker hits a sandbox refusal", today: "It asks you, through the router", after: "The router judges the exact command and approves it, or asks you only when it may not or cannot judge"}
+  - {when: "You want to see what was approved", today: "Nothing to see", after: "Each approval and each run is logged, and shows in the app"}
+  - {when: "A refused command touches your hard lines", today: "Refused", after: "Still refused: the router may never approve it, and the approval box refuses it anyway"}
+  - {when: "A finder finishes its list", today: "Its file write can be refused; you copy it", after: "It sends the list in its report; the router puts it in the review brief"}
+  - {when: "A change reaches its gate", today: "You run keel preflight (tests fail under load)", after: "The worker runs it"}
+  - {when: "A worker's shell reads a token file in your home", today: "Allowed", after: "Refused, in the sandbox and in the approval box"}
 use-cases:
-  - "UC-ROUTE-5, amended: the worker's deny list and grant (W1)"
-  - "UC-ROUTE-10, amended: two listed install exceptions (W4)"
-  - "UC-ROUTE-13 and UC-REV-5, amended: a finder's list travels in its report and the review brief, no --candidates (W2)"
-  - "UC-ROUTE-9, amended: a conflicting sync is left for a worker (W3)"
+  - "UC-ROUTE-10, amended: a refused worker asks the router; the router approves within the never list or relays to the owner (W1, W2)"
+  - "UC-ROUTE-6, amended: the router guard admits the launcher's request, approve and revoke shapes (W2)"
+  - "UC-ROUTE-13 and UC-REV-5, amended: a finder's list travels in its report and the review brief, no --candidates (W3)"
 expected:
-  - "A spawned worker's argv no longer denies keel init|hooks, cargo run|install|publish|login, git config, git update-ref, git symbolic-ref, git -C|--git-dir|--work-tree, scripts/router-app.sh or bare sh|bash|zsh; git notes is denied only its write verbs; the grant adds git add|commit|merge|restore|mv|rm|diff|log|show|status and jq."
-  - "A worker's sandbox and Read rules deny ~/.git-credentials, ~/.config/gh, ~/.netrc, ~/.cargo/credentials and ~/.cargo/credentials.toml."
-  - "spawn --review takes no --candidates; a finder's report carries its list; the review session refuses a list that is not the agreed shape or names another tip."
-  - "sync epic/<E> on a conflict leaves the merge in progress in the epic worktree and prints the conflicted paths, a settings-file conflict named as the owner's."
-  - "A worker in an app worktree is granted app-lock and app-install, and the dependency deny is gone from its prompt."
+  - "A worker whose command is refused writes it to its request file; the router reads it with scripts/router-worker.sh request <name> <n>, which prints the command as untrusted text and its sha256."
+  - "scripts/router-worker.sh approve <name> <n> <sha256> refuses a hash that differs from the file now, a worker that is a finder or a review session, and a command that names a never-approvable word; otherwise it copies the command owner-only into the run dir, signs the code, logs one line, and prints the code."
+  - "The worker's $KEEL_APPROVED <code> runs the run dir's copy only when the signature verifies, the caller's worktree, session token and branch are the code's, the code has not expired and is not revoked; it runs in the approval box and logs time, code, exit."
+  - "In the approval box a write to the shared git dir's config, hooks, keel-hooks or info, a read of ~/.ssh, ~/.claude, the five token files, the profile settings file or the approval key, and a start of claude are all refused."
+  - "Neither a worker nor the router can read the approval key: the worker's sandbox, Read rules and file guard deny it, and so does the router's file guard."
+  - "spawn --review takes no --candidates; a finder's report carries its list; the review session checks its shape and tip."
   - "The four load-bound tests pass under a CPU load; a worker's keel preflight is green in its own sandbox."
-  - "Every kept row is unchanged: the epic e2e asserts the hard-line denies are still in the argv and the sandbox."
 non-goals:
-  - "The owner's hard lines: keel mr, git push, the secrets, the shared git dir's hooks and config stay closed."
-  - "The permission mode: auto stays unless the owner answers question 1 otherwise."
+  - "Dropping sandbox rows one by one: a refused command now goes to the router, so the moot rows stay as they are."
+  - "The owner's hard lines: keel mr, git push, his secrets, the shared git dir's hooks and config are never approvable."
+  - "The permission mode: auto stays."
   - "The profile settings allow-list: E-PROFENV."
-  - "The router's and the watchdog's own bounds."
-  - "A git-dir allow list (R51) or any other tightening beyond row 10."
+  - "The router's and the watchdog's own bounds, and a router on DSH (its host may refuse the new shapes; then the request goes to the owner)."
 wu-summaries:
   - wu: E-SANDTRIM.W1
     wu-summary: >-
-      scripts/router-worker.sh: drop the denies of rows 13, 14, 15, 16, 18, 19, 25, 28, 29; narrow git notes to
-      add|append|copy|edit|merge|remove|prune (row 21); widen --allowedTools (row 11); add the five token paths to
-      sandbox denyRead and Read rules (row 10). DEC-46 point 10 and DEC-37 amended; project-router's Workers item
-      amended. Rule-bearing: the launcher and project-router staged alone for the owner's keel mr commit.
-    wu-maps-to: "The owner's ask of 2026-12-03; rows 10, 11, 13-16, 18, 19, 21, 25, 28, 29; UC-ROUTE-5 (amended)."
+      The approval mechanism. The key: 32 random bytes at <router checkout>/.router/keys/approve.key, made by the
+      launcher on its first approve, owner-only, read only by the launcher and the wrapper (never on a command line
+      or in an env). Launcher shapes: request <name> [<n>] (lists or prints a worker's request file
+      <worktree>/.router-brief.*/requests/<n>.cmd with its sha256), approve <name> <n> <sha256> [--minutes <m>],
+      revoke <name> [<n>]. The code: HMAC-SHA256 over {command sha256, worker name, session id, worktree, branch,
+      box, expiry, nonce}, given as nonce.expiry.mac; repeatable within the worker's session until it expires
+      (default 120 minutes, at most 480), its session stops or the router revokes it. The wrapper: a new run mode of
+      scripts/router-except.sh, granted to every worker and planner (never a finder or review session) as
+      $KEEL_APPROVED in excludedCommands and --allowedTools; it runs the run dir's copy, never the worker's file.
+      The approval box: Keel's seatbelt box with outbound network; writes the worktree (all but its .git link), the
+      shared git dir but config, hooks, keel-hooks, info and link files, its temp dir, the pnpm home and cargo's
+      cache; reads all but ~/.ssh, ~/.claude, the token files, the profile settings file and the key; no exec of
+      claude. Mechanical never list in approve: keel mr, keel init, keel hooks, git push, git config --global,
+      git stash, git notes add|append|copy|edit|merge|remove|prune, git switch, git checkout <branch>, git rebase,
+      git worktree, claude, router-worker.sh, router-app.sh, mr-allowed, cargo publish, cargo login, gh, sudo (best
+      effort; the box is the bound). Logs: approvals.log and exceptions.log in the run dir, one line each through
+      router-app.sh to the app. Row 10: the five token files denied to the worker. The spawn and resume prompts:
+      a refusal goes to the router as a request file. Rule-bearing: the launcher, router-except.sh,
+      router-file-guard.sh; staged alone for the owner's keel mr commit.
+    wu-maps-to: "The owner's answer of 2026-12-03; rows 10 and the never list; UC-ROUTE-10 (amended); DEC-88 (amended)."
     wu-expected: >-
-      Integration (tests/suite/router/launcher.rs, sandbox.rs): the spawn argv's --disallowedTools and
-      --allowedTools sets equal the new lists exactly for worker, finder and review; denyRead holds the five token
-      paths; every kept deny is still there. Unit: none (shell, no seam).
+      Integration (tests/suite/router/exceptions.rs, a new approvals.rs, sandbox.rs, file_guard.rs): approve refuses
+      a changed hash, a finder or review worker, a never word; a code runs its command once and again until expiry;
+      a forged, expired, revoked, other-worktree or other-session code is refused; a changed request file after
+      approval does not change what runs; the box refuses each hard-line path; the key is denied to the worker and to
+      the router's file guard; the logs hold one line per approval and run. Unit: the MAC and the code format, if
+      written as a helper with a seam.
     wu-deps: none
   - wu: E-SANDTRIM.W2
     wu-summary: >-
-      The finder-to-review hand-off by message (row 39, the owner's ask): the launcher drops --candidates, the kept
-      candidates.json, finder.txt and the tip check tied to them; keel-code-review has the finder send its list (a
-      JSON array of at most 500 {location, claim, severity, dimension}) with its tip in its report and the review
-      session check the list's shape and that HEAD equals that tip before verifying; keel-router's spawn recipe,
-      worker-ops and brief-skeleton put the list in the review brief as data (its never-from-you rule replaced).
-      DEC-92 amended, DEC-32 gains the finder-list exception; UC-REV-5 and UC-ROUTE-13 amended.
-    wu-maps-to: "The owner's ruling of 2026-12-03 (relayed by keel-70): drop the file requirement; row 39; DEC-92, DEC-32; UC-REV-5, UC-ROUTE-13."
+      The router's rule. keel-router SKILL and worker-ops: a worker's refusal request is the router's to judge;
+      it reads the command with request, approves when the command does the worker's task inside its worktree and
+      touches no hard line, refuses or relays otherwise; the never list; it relays to the owner only what it may
+      never approve or cannot judge. The exception rule "the router weighs nothing and decides none" is replaced for
+      this one decision. scripts/router-guard.jq and .claude/settings.json permissions.allow admit the three shapes.
+      The worker persona and brief skeleton: how to file a request. DEC-88 amended (the router judges), DEC-46 point
+      on the router's scope amended, UC-ROUTE-6 and UC-ROUTE-10 amended. Rule-bearing.
+    wu-maps-to: "The owner's answer of 2026-12-03; UC-ROUTE-6, UC-ROUTE-10; DEC-88, DEC-46."
     wu-expected: >-
-      Integration: spawn --review --candidates is refused as an unknown option; a --review spawn without it runs;
-      a finder's stop keeps no list; the skill texts (rule_text.rs) name the message hand-off and not the file.
-      Unit: none.
+      Integration (tests/suite/router/guard.rs, rule_text.rs): the guard admits request, approve and revoke in their
+      plain-word shapes and refuses any other argument; the skill texts carry the new rule and the never list and no
+      longer say the router decides none. Unit: none.
     wu-deps: [E-SANDTRIM.W1]
   - wu: E-SANDTRIM.W3
     wu-summary: >-
-      sync epic/<E> on a conflict (row 5): instead of git merge --abort, leave the merge in progress in the epic
-      worktree, print CONFLICT ... left=worker with the paths, and name any conflict in .claude/settings.json or
-      settings.local.json as the owner's; a later sync or merge refuses while a merge is in progress there.
-      keel-router worker-ops: the worker brief for a left conflict. UC-ROUTE-9 amended.
-    wu-maps-to: "The owner's ask; row 5 (the merge he had to start); UC-ROUTE-9."
+      The finder-to-review hand-off by message (row 39, the owner's ruling relayed by keel-70): the launcher drops
+      --candidates, the kept candidates.json, finder.txt and their tip check; keel-code-review has the finder send
+      its list (a JSON array of at most 500 {location, claim, severity, dimension}) with its tip in its report and
+      the review session check the list's shape and that HEAD is that tip; keel-router's spawn recipe, worker-ops and
+      brief-skeleton put the list in the review brief as data. DEC-92 amended, DEC-32 gains the finder-list
+      exception; UC-REV-5 and UC-ROUTE-13 amended. Rule-bearing.
+    wu-maps-to: "The owner's ruling of 2026-12-03: drop the file requirement; row 39; DEC-92, DEC-32; UC-REV-5, UC-ROUTE-13."
     wu-expected: >-
-      Integration (tests/suite/router, the merge and sync tests): a conflicting sync leaves MERGE_HEAD and the
-      markers and prints the paths; a settings-file conflict is named as the owner's; a clean sync is unchanged; a
-      second sync over a left merge refuses. Live: a worker finishes a merge touching .claude/skills.
-    wu-deps: none
+      Integration: spawn --review --candidates is refused as an unknown option; a --review spawn without it runs; a
+      finder's stop keeps no list; the skill texts name the message hand-off and not the file. Unit: none.
+    wu-deps: [E-SANDTRIM.W1]
   - wu: E-SANDTRIM.W4
-    wu-summary: >-
-      Two entries in .keel/worker-exceptions.toml (row 41): app-lock (pnpm install --lockfile-only) and
-      app-install (pnpm install --frozen-lockfile), both in app/, box keel-net, no pin (the box is the boundary;
-      E-WEXCEPT's round-2 finding was the pin's race). The spawn and resume prompts drop the sentence that makes a
-      dependency change the owner's; the hoisted install deny stays (it guards the warm install against the
-      session's linker pin). DEC-88 gains the two entries. Rule-bearing: the list and the launcher.
-    wu-maps-to: "The owner's ask; row 41; DEC-88; UC-ROUTE-10."
-    wu-expected: >-
-      Integration (tests/suite/router/exceptions.rs): the list parses both; a worker in an app worktree is granted
-      both, a finder and a review session none; the wrapper runs each in the keel-net box. Live in the probe clone:
-      a worker adds a package with app-lock then app-install, and the app's tests pass.
-    wu-deps: none
-  - wu: E-SANDTRIM.W5
     wu-summary: >-
       B54 (row 42): find what each load-bound test waits on (worktree_add_kills_a_hung_pnpm..., the router e2e, the
       whost e2e, the app's login-path tests) and make it wait on that event, without weakening what it proves.
       Backlog B54 closed. Not rule-bearing.
     wu-maps-to: "The owner's ask; row 42; backlog B54."
     wu-expected: >-
-      Integration: the four tests pass ten runs in a row under a CPU load that saturates every core; each still
-      fails when its behaviour is broken (a mutation check per test). Unit: any new wait helper.
+      Integration: the four tests pass ten runs in a row under a CPU load on every core; each still fails when its
+      behaviour is broken (a mutation check per test). Unit: any new wait helper.
     wu-deps: none
 e2e-plan: >-
-  tests/suite/sandtrim_e2e.rs, through the real router guard and a fake claude, in temp dirs: the router spawns a
-  worker, a finder and a review session in a seeded app worktree; each argv carries the trimmed deny list, the
-  widened grant, the five token denies and every kept hard-line deny; the finder's report list goes into the review
-  brief and the review spawn needs no --candidates; a conflicting sync is left in place for a worker; the app worker
-  is granted app-lock and app-install. Then the owner's live check after the merge: one real worker runs
-  git config --get user.name, git -C app status, git notes show HEAD (pass), cat ~/.git-credentials (refused),
-  finishes a merge touching .claude/skills, adds a package through app-lock and app-install, and runs keel preflight
-  green.
+  tests/suite/sandtrim_e2e.rs, through the real router guard and a fake claude, in temp dirs: a worker's refused
+  command becomes a request; the router's request and approve shapes pass the guard; the worker runs the code and
+  the command runs in the approval box; a never-approvable command is refused at approve; a hard-line path is
+  refused inside the box even under a code; the finder's report list goes into the review brief with no
+  --candidates. Then the owner's live check after the merge: one real worker is refused git merge on a branch
+  touching .claude/skills, files the request, the router approves it, and the merge completes; a request for
+  git push is relayed to the owner; the worker runs keel preflight green.
 distillation-plan:
-  - "docs/decisions/router.html: DEC-46 point 10 and DEC-37 amended; a new DEC-96 states the rule (a worker restriction stays only where it names a harm nothing else prevents) and carries the 42-row table's verdicts."
-  - "docs/decisions/worker-profiles.html: DEC-92 amended; docs/decisions/router.html DEC-32 gains the finder-list exception."
-  - "docs/decisions/worker-exceptions.html: DEC-88 gains app-lock and app-install."
-  - "docs/use-cases/router.yaml and workflow.yaml: UC-ROUTE-5, 9, 10, 13 and UC-REV-5."
-  - ".claude/skills/project-router/SKILL.md: the Workers item; backlog e-seed-v2 B54 closed."
+  - "docs/decisions/worker-exceptions.html: DEC-88 amended (the router judges and signs; the committed list stays for the owner's standing approvals); a new DEC-96 for the approval code (key, binding, box, never list, logs)."
+  - "docs/decisions/router.html: DEC-46 (the router's scope gains approve) and DEC-32 (the finder-list exception) amended; docs/decisions/worker-profiles.html DEC-92 amended."
+  - "docs/use-cases/router.yaml and workflow.yaml: UC-ROUTE-6, 10, 13 and UC-REV-5."
+  - ".claude/skills/project-router/SKILL.md: the Workers item; backlog e-seed-v2 B54 closed; the 42-row review distilled into DEC-96's 'what stays' list."
 open-questions:
-  - "Keep the permission mode auto? Yes. Its reviewer is the only judge of WebFetch and of reads outside the worktree, so it is what stops a worker sending what it read. bypassPermissions would end its refusals but open both; the refusals seen this week are gone with rows 11 and 39."
-  - "Let a worker install packages through the network box? Yes (W4). The box reaches any host outside the reviewer, and the worker picks what is fetched and whose install scripts run there; the box still writes only the worktree, its temp dir and its pnpm home. No keeps every dependency change yours."
-  - "Drop --candidates entirely, not keep it as an option? Yes: one path. Two paths to the same review would each need tests and docs."
-  - "Add the token-file denies (row 10)? Yes: your hard line, and they block nothing a worker needs."
-  - "Each row as recommended unless you comment on it? Yes: comment on a row in the rows page to change its verdict; work starts on the defaults."
+  - "Q1, keep the permission mode auto? Yes. A reviewer refusal is now one more request the router judges, so a wider mode buys nothing and would open web fetches unseen."
+  - "Q2, let workers install packages? Yes, by approval: the router approves each install command and it runs in the approval box with network. No standing install entry."
+  - "How long does a code last? Until its session stops, at most 2 hours by default (8 at the router's word), and it can be run again within that time: a test loop needs no new approval."
+  - "Does every approval reach you? No, it is logged and shown in the app; you act only on what the router relays."
+  - "May the router approve a write to a settings file? Only inside a merge from main; any other settings write is relayed to you."
 details:
   rows-page: 2026-12-03-e-sandtrim-rows.html
-  principle: "Keep a restriction only where it names a concrete harm nothing else prevents; a row that guards a hard line and blocks no work stays."
-  sources: "scripts/router-worker.sh (spawn: sandbox jq at the sandbox= line, --allowedTools and --disallowedTools loops), scripts/router-file-guard.sh, .keel/worker-exceptions.toml, scripts/router-except.sh, .claude/agents/worker.md, project-router Workers, DEC-37/46/88/92, backlog B54, R21, R22, R43, R48, R51, R57."
-  claude-code-builtin: "The shell's refusal of <worktree>/.claude/skills and .claude/hooks is Claude Code's own (it shows in a worker's sandbox write list but the launcher never sets it), so row 5 is solved around it, not by dropping it."
-  rule-bearing: "W1: scripts/router-worker.sh, .claude/skills/project-router/SKILL.md. W2: scripts/router-worker.sh, skills/keel-router/, .claude/skills/keel-router/, skills/keel-code-review/, .claude/skills/keel-code-review/. W3: scripts/router-worker.sh, skills/keel-router/, .claude/skills/keel-router/. W4: .keel/worker-exceptions.toml, scripts/router-worker.sh. Each staged alone for the owner's keel mr commit --as vuluu."
+  first-draft: "f8062fe6: 42 rows, five parts (deny-list trims, finder list, sync conflicts, pnpm exceptions, B54); superseded by the owner's answer the same day."
+  design-why:
+    key: "Under .router/keys in the router's checkout, beside the router's other state; the launcher signs, so the router's guard whitelist needs only fixed shapes, and the router's own Read never sees the key (its file guard denies it), so an injected router cannot hand the key out."
+    mac: "HMAC-SHA256 (python3's hmac reading the key file): the signer and the verifier are both the owner's launcher outside any sandbox, so a shared secret is enough; never sha256(key||message), which length extension breaks."
+    binding: "The command's sha256 plus worker name, session id, worktree, branch, box, expiry and nonce; the wrapper runs the owner-only copy made at approve, so the worker cannot change the bytes after the router read them."
+    reuse: "Repeatable within the session and expiry: the bytes are fixed and judged; one-use would bring the router back for every test loop."
+    box: "The wrapper's seatbelt box (DEC-88) with outbound network, so an approved command keeps every hard line mechanically even if the router misjudges; the never list is the router's rule and a best-effort word check."
+    risk: "The router becomes a judge: an injected or wrong router can approve a harmful command inside the box's bounds (DEC-33's class): code run in the worktree, network to any host from it. Bounded by the box, the logs in the app, the gates and the owner's sign-off."
+  rule-bearing: "W1: scripts/router-worker.sh, scripts/router-except.sh, scripts/router-file-guard.sh, .claude/agents/worker.md. W2: skills/keel-router/, .claude/skills/keel-router/, scripts/router-guard.jq, .claude/settings.json. W3: scripts/router-worker.sh, skills/keel-router/, .claude/skills/keel-router/, skills/keel-code-review/, .claude/skills/keel-code-review/. Each staged alone for the owner's keel mr commit --as vuluu."
   rows:
-    - {n: 1, group: A, restriction: "Shell sandbox on, no unsandboxed retry", set-in: "launcher --settings sandbox.enabled, allowUnsandboxedCommands false", blocks: "Any shell command acting outside the bounds below", harm-prevented: "Without it a worker's shell can write the owner's settings, the shared git hooks and other checkouts, and read his keys", blocked-work: "Indirectly: rows 5 and 42", recommend: keep, why-or-risk: "The bound every hard line rests on", wu: "-"}
-    - {n: 2, group: A, restriction: "Shell writes only to the worktree, the shared git dir, cargo's cache and the worker's pnpm home", set-in: "launcher sandbox.filesystem.allowWrite", blocks: "Writes to the main checkout, other worktrees, ~/.cargo/bin and config, the home folder", harm-prevented: "The main checkout holds the launcher, the guards and the hook scripts that run unsandboxed; ~/.cargo/bin runs at the owner's next build", blocked-work: "No (R48 inbox and R57 sibling worktrees: unused, owner default no)", recommend: keep, why-or-risk: "Blocks nothing a WU needs", wu: "-"}
-    - {n: 3, group: A, restriction: "No writes to the shared git dir's config, hooks, keel-hooks, info and its link files", set-in: "launcher sandbox.filesystem.denyWrite", blocks: "git config writes, hook installs, worktree link rewrites", harm-prevented: "Owner's hard line: the shared git dir's hooks and config; a written hook runs in every checkout, unsandboxed", blocked-work: "No", recommend: keep, why-or-risk: "Hard line", wu: "-"}
-    - {n: 4, group: A, restriction: "No write to the worktree's .git link", set-in: "launcher denyWrite, file guard", blocks: "Redirecting the worktree's git", harm-prevented: "The owner's own git in that worktree would follow a link the worker wrote", blocked-work: "No", recommend: keep, why-or-risk: "Blocks nothing", wu: "-"}
-    - {n: 5, group: A, restriction: "No shell write to the worktree's .claude/settings files (ours) and .claude/skills, hooks (Claude Code's own)", set-in: "launcher denyWrite; Claude Code built-in", blocks: "A main-to-epic merge touching those files cannot start in a worker", harm-prevented: "Settings hooks run outside the sandbox in the next session there (R22)", blocked-work: "Yes: the owner had to start a merge", recommend: replace, why-or-risk: "The launcher, already unsandboxed, starts the merge and leaves the conflicts in place; the worker resolves them with its edit tools; a conflict in a settings file goes to the owner. Risk: none new, the launcher already writes those files on a clean sync", wu: "W3"}
-    - {n: 6, group: A, restriction: "No write to ~/.claude.json", set-in: "launcher denyWrite", blocks: "Writes to Claude Code's user state", harm-prevented: "Owner's hard line: his Claude settings", blocked-work: "No", recommend: keep, why-or-risk: "Hard line", wu: "-"}
-    - {n: 7, group: A, restriction: "No read of ~/.ssh and ~/.claude/channels", set-in: "launcher denyRead, Read rules, file guard", blocks: "Reading the owner's keys and the push channel's files", harm-prevented: "Owner's hard line: his keys and the push channel", blocked-work: "No", recommend: keep, why-or-risk: "Hard line", wu: "-"}
-    - {n: 8, group: A, restriction: "No read of a profile's settings file and its key helper's folder", set-in: "launcher denyRead, Read rules", blocks: "Reading the provider key", harm-prevented: "Owner's hard line: his tokens", blocked-work: "No", recommend: keep, why-or-risk: "Hard line", wu: "-"}
-    - {n: 9, group: A, restriction: "Network: six named hosts; any other host is judged per call by the auto reviewer", set-in: "launcher sandbox.network.allowedDomains", blocks: "Unlisted hosts without a per-call yes", harm-prevented: "Sending what a worker read to any host", blocked-work: "No refusal reported", recommend: keep, why-or-risk: "Already the light form: no pinned list, no strict allowlist", wu: "-"}
-    - {n: 10, group: A, restriction: "Token files readable by the worker's shell: ~/.git-credentials, ~/.config/gh, ~/.netrc, ~/.cargo/credentials and credentials.toml", set-in: "nothing today (the router's file guard denies the first four to the router only)", blocks: "Nothing: a gap", harm-prevented: "Owner's hard line: no reading his tokens", blocked-work: "No", recommend: add, why-or-risk: "Add them to the worker's denyRead and Read rules. Blocks nothing a worker needs; makes row 16's denies redundant", wu: "W1"}
-    - {n: 11, group: B, restriction: "Only cargo, keel, pnpm and the scratch helper are pre-approved; every other command goes to the auto reviewer", set-in: "launcher --allowedTools", blocks: "Nothing outright; each other command is one more reviewer call that can refuse", harm-prevented: "None beyond the sandbox", blocked-work: "Yes: reviewer refusals of ordinary shell work", recommend: replace, why-or-risk: "Widen the grant to the git verbs a WU uses (add, commit, merge, restore, mv, rm, diff, log, show, status) and jq. Risk: none past the sandbox; Claude Code may strip some in auto mode (live check)", wu: "W1"}
-    - {n: 12, group: B, restriction: "Deny keel mr", set-in: "launcher --disallowedTools", blocks: "A worker signing", harm-prevented: "Owner's hard line: only he signs (a username sign-off is a string match, DEC-48)", blocked-work: "No", recommend: keep, why-or-risk: "Hard line", wu: "-"}
-    - {n: 13, group: B, restriction: "Deny keel init and keel hooks", set-in: "launcher --disallowedTools", blocks: "keel init or hooks install in the worktree", harm-prevented: "None the sandbox misses: it already refuses the git dir's hooks and config writes", blocked-work: "No", recommend: drop, why-or-risk: "A run fails half-way on the sandbox and leaves worktree files to revert", wu: "W1"}
-    - {n: 14, group: B, restriction: "Deny cargo run", set-in: "launcher --disallowedTools", blocks: "Running the built keel through cargo", harm-prevented: "None: ./target/debug/keel mr passes anyway; row 12 states the sign-off rule", blocked-work: "Likely (running the binary under test)", recommend: drop, why-or-risk: "One more spelling of keel mr is open; it was never closed", wu: "W1"}
-    - {n: 15, group: B, restriction: "Deny cargo install", set-in: "launcher --disallowedTools", blocks: "cargo install, even into a temp root", harm-prevented: "None: the sandbox already refuses ~/.cargo/bin", blocked-work: "No", recommend: drop, why-or-risk: "None", wu: "W1"}
-    - {n: 16, group: B, restriction: "Deny cargo publish and cargo login", set-in: "launcher --disallowedTools", blocks: "Publishing a crate; storing a crates.io token", harm-prevented: "Publish is public and final; login writes a token", blocked-work: "No", recommend: replace, why-or-risk: "Row 10 makes the token unreadable and the sandbox already refuses the token write, so neither can succeed; drop both denies once row 10 lands. Risk: none if row 10 lands first", wu: "W1"}
-    - {n: 17, group: B, restriction: "Deny git push", set-in: "launcher --disallowedTools", blocks: "Pushing", harm-prevented: "Owner's hard line: only the router pushes", blocked-work: "No", recommend: keep, why-or-risk: "Hard line", wu: "-"}
-    - {n: 18, group: B, restriction: "Deny git config", set-in: "launcher --disallowedTools", blocks: "Every git config call, reads too (git config --get)", harm-prevented: "None: the sandbox refuses every config file write", blocked-work: "Yes: config reads", recommend: drop, why-or-risk: "None", wu: "W1"}
-    - {n: 19, group: B, restriction: "Deny git update-ref and git symbolic-ref", set-in: "launcher --disallowedTools", blocks: "Moving a ref or HEAD by plumbing", harm-prevented: "None: refs are writable anyway (git branch -f, DEC-46 point 14); the gate, the drift check and the sign-off catch a moved ref", blocked-work: "No", recommend: drop, why-or-risk: "A worker moving another branch is one step easier; still caught at the gate and the sign-off", wu: "W1"}
-    - {n: 20, group: B, restriction: "Deny git stash", set-in: "launcher --disallowedTools", blocks: "Stashing", harm-prevented: "The stash stack is shared by every worktree: a pop takes another session's work, and nothing else stops it", blocked-work: "Rarely (a WIP commit does the same)", recommend: keep, why-or-risk: "Real harm, small cost", wu: "-"}
-    - {n: 21, group: B, restriction: "Deny git notes", set-in: "launcher --disallowedTools", blocks: "Every notes call, reads too", harm-prevented: "A hand-written note is a gate bypass", blocked-work: "Yes: reading a note", recommend: replace, why-or-risk: "Deny only the write verbs (add, append, copy, edit, merge, remove, prune); git notes show and list pass. Risk: none", wu: "W1"}
-    - {n: 22, group: B, restriction: "Deny git switch and git checkout", set-in: "launcher --disallowedTools", blocks: "Changing the worktree's branch; checkout of a file", harm-prevented: "A worktree's branch never changes: the gates read branch names", blocked-work: "Rarely (git restore covers a file)", recommend: keep, why-or-risk: "Small cost", wu: "-"}
-    - {n: 23, group: B, restriction: "Deny git rebase", set-in: "launcher --disallowedTools", blocks: "Rewriting history", harm-prevented: "A rebased gated branch orphans its notes and sign-off", blocked-work: "No", recommend: keep, why-or-risk: "Small cost", wu: "-"}
-    - {n: 24, group: B, restriction: "Deny git worktree add, remove, move, prune", set-in: "launcher --disallowedTools", blocks: "Worktree changes", harm-prevented: "Prune and remove drop other worktrees' records in the shared git dir; an add skips the launcher's checks", blocked-work: "No", recommend: keep, why-or-risk: "Router's job", wu: "-"}
-    - {n: 25, group: B, restriction: "Deny git -C, --git-dir, --work-tree", set-in: "launcher --disallowedTools", blocks: "git aimed at another directory, even a subfolder of the worktree", harm-prevented: "None the sandbox misses: writes still land only where row 2 allows (the git dir is writable either way, R51)", blocked-work: "Yes: git -C <subfolder>", recommend: drop, why-or-risk: "git aimed at another checkout can change that checkout's index or HEAD in the shared git dir; a plain file write can do it today", wu: "W1"}
-    - {n: 26, group: B, restriction: "Deny claude", set-in: "launcher --disallowedTools", blocks: "Starting Claude from the shell", harm-prevented: "claude --bg hands a session to the daemon, outside the sandbox, with the owner's user settings: a full escape", blocked-work: "No", recommend: keep, why-or-risk: "Real escape", wu: "-"}
-    - {n: 27, group: B, restriction: "Deny the launcher (scripts/router-worker.sh)", set-in: "launcher --disallowedTools", blocks: "A worker starting, stopping or merging sessions", harm-prevented: "The launcher starts sessions outside the sandbox and merges into epics", blocked-work: "No", recommend: keep, why-or-risk: "Router's job", wu: "-"}
-    - {n: 28, group: B, restriction: "Deny scripts/router-app.sh", set-in: "launcher --disallowedTools", blocks: "Writing the app's update log", harm-prevented: "None: run from the worktree it writes the worktree's own .router; the main checkout's copy is refused by the sandbox", blocked-work: "No", recommend: drop, why-or-risk: "None", wu: "W1"}
-    - {n: 29, group: B, restriction: "Deny bare sh, bash, zsh", set-in: "launcher --disallowedTools", blocks: "A pipe into a shell", harm-prevented: "None: best effort only (sh -c passes); the sandbox bounds what the script does", blocked-work: "Rarely", recommend: drop, why-or-risk: "curl ... | sh runs, inside the sandbox", wu: "W1"}
-    - {n: 30, group: B, restriction: "A worker other than the review session may not write the cr note", set-in: "launcher --disallowedTools", blocks: "The author reviewing its own work", harm-prevented: "DEC-46 point 4: the author never reviews itself", blocked-work: "No", recommend: keep, why-or-risk: "Core rule", wu: "-"}
-    - {n: 31, group: C, restriction: "The file tools edit only the worker's own worktree", set-in: "file guard (PreToolUse)", blocks: "Edits in the main checkout, the router's files, sibling worktrees", harm-prevented: "The main checkout's scripts run unsandboxed for the router and the owner", blocked-work: "No (R57: owner default no)", recommend: keep, why-or-risk: "Blocks nothing a WU needs", wu: "-"}
-    - {n: 32, group: C, restriction: "The file tools never edit the .git link, the two settings files, a hard-linked file, or a relative path", set-in: "file guard", blocks: "Those edits", harm-prevented: "Settings hooks run unsandboxed in the next session (R22); a hard link reaches a file outside", blocked-work: "Only inside a merge (row 5)", recommend: keep, why-or-risk: "Row 5's fix handles the merge", wu: "-"}
-    - {n: 33, group: D, restriction: "Permission mode auto: Claude Code's reviewer judges calls outside the grant; wider modes are refused", set-in: "[router] worker_permission_mode; launcher", blocks: "Reviewer refusals: a finder's own list write was refused twice", harm-prevented: "The only judge of WebFetch and of reads outside the worktree: what a worker reads it may send", blocked-work: "Yes (the finder's list)", recommend: keep, why-or-risk: "You decide (question 1). The refusals seen are gone with rows 11 and 39", wu: "-"}
-    - {n: 34, group: D, restriction: "No user settings, plugins or MCP servers in a worker", set-in: "launcher --setting-sources project,local, --strict-mcp-config", blocks: "Your user skills (read by path instead), plugins, connectors", harm-prevented: "Your user settings carry your allowlist, hooks and the Telegram poller; MCP servers run outside the sandbox", blocked-work: "Mildly (htmldoc read by path)", recommend: keep, why-or-risk: "Hard line: your Claude settings", wu: "-"}
-    - {n: 35, group: D, restriction: "A profile's settings file gives only four env keys and the key helper", set-in: "launcher, E-WHOST block", blocks: "Your other settings (the 1M window)", harm-prevented: "-", blocked-work: "Yes", recommend: elsewhere, why-or-risk: "E-PROFENV takes it: the worker runs on the whole file", wu: "E-PROFENV"}
+    - {n: 1, group: A, restriction: "Shell sandbox on, no unsandboxed retry", set-in: "launcher --settings sandbox.enabled, allowUnsandboxedCommands false", blocks: "Any shell command acting outside the bounds below", harm-prevented: "Without it a worker's shell can write the owner's settings, the shared git hooks and other checkouts, and read his keys", blocked-work: "Indirectly: rows 5 and 42", recommend: keep, why-or-risk: "The approval path is the way past it, not an off switch", wu: "-"}
+    - {n: 2, group: A, restriction: "Shell writes only to the worktree, the shared git dir, cargo's cache and the worker's pnpm home", set-in: "launcher sandbox.filesystem.allowWrite", blocks: "Writes to the main checkout, other worktrees, ~/.cargo/bin and config, the home folder", harm-prevented: "The main checkout holds the launcher, the guards and the hook scripts that run unsandboxed; ~/.cargo/bin runs at the owner's next build", blocked-work: "No (R48 inbox and R57 sibling worktrees: unused, owner default no)", recommend: keep, why-or-risk: "A refused write the router finds reasonable runs through an approval", wu: "-"}
+    - {n: 3, group: A, restriction: "No writes to the shared git dir's config, hooks, keel-hooks, info and its link files", set-in: "launcher sandbox.filesystem.denyWrite", blocks: "git config writes, hook installs, worktree link rewrites", harm-prevented: "Owner's hard line: the shared git dir's hooks and config; a written hook runs in every checkout, unsandboxed", blocked-work: "No", recommend: hard line, why-or-risk: "Never approvable; the approval box refuses these writes too", wu: "-"}
+    - {n: 4, group: A, restriction: "No write to the worktree's .git link", set-in: "launcher denyWrite, file guard", blocks: "Redirecting the worktree's git", harm-prevented: "The owner's own git in that worktree would follow a link the worker wrote", blocked-work: "No", recommend: keep, why-or-risk: "The approval box refuses it too", wu: "-"}
+    - {n: 5, group: A, restriction: "No shell write to the worktree's .claude/settings files (ours) and .claude/skills, hooks (Claude Code's own)", set-in: "launcher denyWrite; Claude Code built-in", blocks: "A main-to-epic merge touching those files cannot start in a worker", harm-prevented: "Settings hooks run outside the sandbox in the next session there (R22)", blocked-work: "Yes: the owner had to start a merge", recommend: moot, why-or-risk: "The router approves the worker's merge command; it runs in the approval box, which may write .claude/", wu: "-"}
+    - {n: 6, group: A, restriction: "No write to ~/.claude.json", set-in: "launcher denyWrite", blocks: "Writes to Claude Code's user state", harm-prevented: "Owner's hard line: his Claude settings", blocked-work: "No", recommend: hard line, why-or-risk: "Never approvable; the approval box refuses it", wu: "-"}
+    - {n: 7, group: A, restriction: "No read of ~/.ssh and ~/.claude/channels", set-in: "launcher denyRead, Read rules, file guard", blocks: "Reading the owner's keys and the push channel's files", harm-prevented: "Owner's hard line: his keys and the push channel", blocked-work: "No", recommend: hard line, why-or-risk: "Never approvable; the approval box refuses the reads", wu: "-"}
+    - {n: 8, group: A, restriction: "No read of a profile's settings file and its key helper's folder", set-in: "launcher denyRead, Read rules", blocks: "Reading the provider key", harm-prevented: "Owner's hard line: his tokens", blocked-work: "No", recommend: hard line, why-or-risk: "Never approvable; the approval box refuses the reads", wu: "-"}
+    - {n: 9, group: A, restriction: "Network: six named hosts; any other host is judged per call by the auto reviewer", set-in: "launcher sandbox.network.allowedDomains", blocks: "Unlisted hosts without a per-call yes", harm-prevented: "Sending what a worker read to any host", blocked-work: "No refusal reported", recommend: keep, why-or-risk: "A refused host the router finds reasonable runs through an approval (the box has network)", wu: "-"}
+    - {n: 10, group: A, restriction: "Token files readable by the worker's shell: ~/.git-credentials, ~/.config/gh, ~/.netrc, ~/.cargo/credentials and credentials.toml", set-in: "nothing today (the router's file guard denies the first four to the router only)", blocks: "Nothing: a gap", harm-prevented: "Owner's hard line: no reading his tokens", blocked-work: "No", recommend: add, why-or-risk: "Add the five token files to the worker's denyRead and Read rules and to the approval box (W1): your hard line", wu: "W1"}
+    - {n: 11, group: B, restriction: "Only cargo, keel, pnpm and the scratch helper are pre-approved; every other command goes to the auto reviewer", set-in: "launcher --allowedTools", blocks: "Nothing outright; each other command is one more reviewer call that can refuse", harm-prevented: "None beyond the sandbox", blocked-work: "Yes: reviewer refusals of ordinary shell work", recommend: moot, why-or-risk: "A reviewer refusal goes to the router like any other", wu: "-"}
+    - {n: 12, group: B, restriction: "Deny keel mr", set-in: "launcher --disallowedTools", blocks: "A worker signing", harm-prevented: "Owner's hard line: only he signs (a username sign-off is a string match, DEC-48)", blocked-work: "No", recommend: hard line, why-or-risk: "Never approvable", wu: "-"}
+    - {n: 13, group: B, restriction: "Deny keel init and keel hooks", set-in: "launcher --disallowedTools", blocks: "keel init or hooks install in the worktree", harm-prevented: "None the sandbox misses: it already refuses the git dir's hooks and config writes", blocked-work: "No", recommend: never, why-or-risk: "Never approvable in a real checkout: it writes the shared git hooks; the scratch helper covers tests", wu: "-"}
+    - {n: 14, group: B, restriction: "Deny cargo run", set-in: "launcher --disallowedTools", blocks: "Running the built keel through cargo", harm-prevented: "None: ./target/debug/keel mr passes anyway; row 12 states the sign-off rule", blocked-work: "Likely (running the binary under test)", recommend: moot, why-or-risk: "The router approves it", wu: "-"}
+    - {n: 15, group: B, restriction: "Deny cargo install", set-in: "launcher --disallowedTools", blocks: "cargo install, even into a temp root", harm-prevented: "None: the sandbox already refuses ~/.cargo/bin", blocked-work: "No", recommend: moot, why-or-risk: "The router approves it", wu: "-"}
+    - {n: 16, group: B, restriction: "Deny cargo publish and cargo login", set-in: "launcher --disallowedTools", blocks: "Publishing a crate; storing a crates.io token", harm-prevented: "Publish is public and final; login writes a token", blocked-work: "No", recommend: never, why-or-risk: "Never approvable: publishing is public and final, login stores a token", wu: "-"}
+    - {n: 17, group: B, restriction: "Deny git push", set-in: "launcher --disallowedTools", blocks: "Pushing", harm-prevented: "Owner's hard line: only the router pushes", blocked-work: "No", recommend: hard line, why-or-risk: "Never approvable", wu: "-"}
+    - {n: 18, group: B, restriction: "Deny git config", set-in: "launcher --disallowedTools", blocks: "Every git config call, reads too (git config --get)", harm-prevented: "None: the sandbox refuses every config file write", blocked-work: "Yes: config reads", recommend: moot, why-or-risk: "Reads: the router approves them; writes: the box refuses the config files", wu: "-"}
+    - {n: 19, group: B, restriction: "Deny git update-ref and git symbolic-ref", set-in: "launcher --disallowedTools", blocks: "Moving a ref or HEAD by plumbing", harm-prevented: "None: refs are writable anyway (git branch -f, DEC-46 point 14); the gate, the drift check and the sign-off catch a moved ref", blocked-work: "No", recommend: moot, why-or-risk: "The router approves it", wu: "-"}
+    - {n: 20, group: B, restriction: "Deny git stash", set-in: "launcher --disallowedTools", blocks: "Stashing", harm-prevented: "The stash stack is shared by every worktree: a pop takes another session's work, and nothing else stops it", blocked-work: "Rarely (a WIP commit does the same)", recommend: never, why-or-risk: "Never approvable: the stash stack is shared by every worktree", wu: "-"}
+    - {n: 21, group: B, restriction: "Deny git notes", set-in: "launcher --disallowedTools", blocks: "Every notes call, reads too", harm-prevented: "A hand-written note is a gate bypass", blocked-work: "Yes: reading a note", recommend: never, why-or-risk: "Note writes never approvable (a gate bypass); reads the router approves", wu: "-"}
+    - {n: 22, group: B, restriction: "Deny git switch and git checkout", set-in: "launcher --disallowedTools", blocks: "Changing the worktree's branch; checkout of a file", harm-prevented: "A worktree's branch never changes: the gates read branch names", blocked-work: "Rarely (git restore covers a file)", recommend: never, why-or-risk: "Never approvable: a worktree's branch never changes", wu: "-"}
+    - {n: 23, group: B, restriction: "Deny git rebase", set-in: "launcher --disallowedTools", blocks: "Rewriting history", harm-prevented: "A rebased gated branch orphans its notes and sign-off", blocked-work: "No", recommend: never, why-or-risk: "Never approvable on a gated branch", wu: "-"}
+    - {n: 24, group: B, restriction: "Deny git worktree add, remove, move, prune", set-in: "launcher --disallowedTools", blocks: "Worktree changes", harm-prevented: "Prune and remove drop other worktrees' records in the shared git dir; an add skips the launcher's checks", blocked-work: "No", recommend: never, why-or-risk: "Never approvable: the router's job", wu: "-"}
+    - {n: 25, group: B, restriction: "Deny git -C, --git-dir, --work-tree", set-in: "launcher --disallowedTools", blocks: "git aimed at another directory, even a subfolder of the worktree", harm-prevented: "None the sandbox misses: writes still land only where row 2 allows (the git dir is writable either way, R51)", blocked-work: "Yes: git -C <subfolder>", recommend: moot, why-or-risk: "The router approves it", wu: "-"}
+    - {n: 26, group: B, restriction: "Deny claude", set-in: "launcher --disallowedTools", blocks: "Starting Claude from the shell", harm-prevented: "claude --bg hands a session to the daemon, outside the sandbox, with the owner's user settings: a full escape", blocked-work: "No", recommend: never, why-or-risk: "Never approvable; the approval box refuses to start it", wu: "-"}
+    - {n: 27, group: B, restriction: "Deny the launcher (scripts/router-worker.sh)", set-in: "launcher --disallowedTools", blocks: "A worker starting, stopping or merging sessions", harm-prevented: "The launcher starts sessions outside the sandbox and merges into epics", blocked-work: "No", recommend: never, why-or-risk: "Never approvable: the router's job", wu: "-"}
+    - {n: 28, group: B, restriction: "Deny scripts/router-app.sh", set-in: "launcher --disallowedTools", blocks: "Writing the app's update log", harm-prevented: "None: run from the worktree it writes the worktree's own .router; the main checkout's copy is refused by the sandbox", blocked-work: "No", recommend: moot, why-or-risk: "The router approves it", wu: "-"}
+    - {n: 29, group: B, restriction: "Deny bare sh, bash, zsh", set-in: "launcher --disallowedTools", blocks: "A pipe into a shell", harm-prevented: "None: best effort only (sh -c passes); the sandbox bounds what the script does", blocked-work: "Rarely", recommend: moot, why-or-risk: "The router approves it", wu: "-"}
+    - {n: 30, group: B, restriction: "A worker other than the review session may not write the cr note", set-in: "launcher --disallowedTools", blocks: "The author reviewing its own work", harm-prevented: "DEC-46 point 4: the author never reviews itself", blocked-work: "No", recommend: never, why-or-risk: "Never approvable: the author never reviews itself", wu: "-"}
+    - {n: 31, group: C, restriction: "The file tools edit only the worker's own worktree", set-in: "file guard (PreToolUse)", blocks: "Edits in the main checkout, the router's files, sibling worktrees", harm-prevented: "The main checkout's scripts run unsandboxed for the router and the owner", blocked-work: "No (R57: owner default no)", recommend: keep, why-or-risk: "Never approve a write to another checkout; the box writes only this worktree", wu: "-"}
+    - {n: 32, group: C, restriction: "The file tools never edit the .git link, the two settings files, a hard-linked file, or a relative path", set-in: "file guard", blocks: "Those edits", harm-prevented: "Settings hooks run unsandboxed in the next session (R22); a hard link reaches a file outside", blocked-work: "Only inside a merge (row 5)", recommend: moot, why-or-risk: "A settings write the router finds reasonable (a merge from main) runs as an approved command", wu: "-"}
+    - {n: 33, group: D, restriction: "Permission mode auto: Claude Code's reviewer judges calls outside the grant; wider modes are refused", set-in: "[router] worker_permission_mode; launcher", blocks: "Reviewer refusals: a finder's own list write was refused twice", harm-prevented: "The only judge of WebFetch and of reads outside the worktree: what a worker reads it may send", blocked-work: "Yes (the finder's list)", recommend: keep, why-or-risk: "A reviewer refusal is one more request the router judges; no wider mode needed", wu: "-"}
+    - {n: 34, group: D, restriction: "No user settings, plugins or MCP servers in a worker", set-in: "launcher --setting-sources project,local, --strict-mcp-config", blocks: "Your user skills (read by path instead), plugins, connectors", harm-prevented: "Your user settings carry your allowlist, hooks and the Telegram poller; MCP servers run outside the sandbox", blocked-work: "Mildly (htmldoc read by path)", recommend: keep, why-or-risk: "Your Claude settings stay out", wu: "-"}
+    - {n: 35, group: D, restriction: "A profile's settings file gives only four env keys and the key helper", set-in: "launcher, E-WHOST block", blocks: "Your other settings (the 1M window)", harm-prevented: "-", blocked-work: "Yes", recommend: elsewhere, why-or-risk: "E-PROFENV takes it", wu: "E-PROFENV"}
     - {n: 36, group: D, restriction: "The launcher refuses unsafe starts (wrong worktree, a broken .git link, a bad admin dir) and clears inherited GIT_*", set-in: "launcher", blocks: "Nothing a worker does", harm-prevented: "A worker started where its sandbox cannot hold", blocked-work: "No", recommend: keep, why-or-risk: "Blocks nothing", wu: "-"}
-    - {n: 37, group: D, restriction: "gh does not work in a worker", set-in: "Claude Code sandbox (keychain, api.github.com)", blocks: "Reading CI and pull requests", harm-prevented: "gh runs on your GitHub token: your identity", blocked-work: "Rarely (R21)", recommend: keep, why-or-risk: "Hard line: your tokens", wu: "-"}
-    - {n: 38, group: E, restriction: "A finder has no Edit, Write or NotebookEdit, no git add or commit, no keel notes write", set-in: "launcher --disallowedTools for --role finder", blocks: "Writing anything", harm-prevented: "A finder changing the code or the notes its verifiers judge", blocked-work: "Yes, only for its list (row 39)", recommend: keep, why-or-risk: "Once row 39 lands a finder writes nothing", wu: "-"}
-    - {n: 39, group: E, restriction: "A finder's list reaches the review session only as the launcher's kept candidates.json (--candidates)", set-in: "launcher, DEC-92, keel-router never-from-you rule, keel-code-review", blocks: "The router passing the list in the review brief", harm-prevented: "A router dropping or editing a candidate (DEC-92's reason)", blocked-work: "Yes: twice refused, copied by hand", recommend: drop, why-or-risk: "Your ask: the finder reports its list by message, the router puts it in the review brief, and the review session checks its shape and tip. Risk: the router can drop or change a candidate unseen, and a worker's text enters a brief (DEC-32)", wu: "W2"}
-    - {n: 40, group: E, restriction: "The review session has no Edit, Write or NotebookEdit, no git add or commit", set-in: "launcher --disallowedTools for --review", blocks: "Changing code", harm-prevented: "A reviewer fixing the code it then passes", blocked-work: "No", recommend: keep, why-or-risk: "Core rule", wu: "-"}
-    - {n: 41, group: F, restriction: "Over the warm app install, pnpm install, add, remove and update are refused: a dependency change is yours", set-in: "launcher --disallowedTools, the spawn prompt", blocks: "Adding or updating a package", harm-prevented: "An install under the session's linker pin wipes the warm install; a hoisted install writes .vscode folders the sandbox refuses", blocked-work: "Yes: every dependency change", recommend: replace, why-or-risk: "Two listed exceptions in the network box: a lockfile update and a frozen install. Risk: that box reaches any host outside the reviewer, and the worker picks what is fetched and whose install scripts run there", wu: "W4"}
-    - {n: 42, group: F, restriction: "Tests bound to time fail under load, so you run keel preflight (B54)", set-in: "the tests (worse in the sandbox)", blocks: "A worker finishing its own gate", harm-prevented: "-", blocked-work: "Yes: every WU", recommend: replace, why-or-risk: "Make each test wait on its event, not a clock; then the worker runs preflight. Risk: none", wu: "W5"}
-  counts: {"keep": 25, "replace": 6, "add": 1, "drop": 9, "elsewhere": 1}
+    - {n: 37, group: D, restriction: "gh does not work in a worker", set-in: "Claude Code sandbox (keychain, api.github.com)", blocks: "Reading CI and pull requests", harm-prevented: "gh runs on your GitHub token: your identity", blocked-work: "Rarely (R21)", recommend: never, why-or-risk: "Never approvable: gh runs on your GitHub token; it goes to you", wu: "-"}
+    - {n: 38, group: E, restriction: "A finder has no Edit, Write or NotebookEdit, no git add or commit, no keel notes write", set-in: "launcher --disallowedTools for --role finder", blocks: "Writing anything", harm-prevented: "A finder changing the code or the notes its verifiers judge", blocked-work: "Yes, only for its list (row 39)", recommend: keep, why-or-risk: "A finder and a review session get no approvals; once W3 lands a finder writes nothing", wu: "-"}
+    - {n: 39, group: E, restriction: "A finder's list reaches the review session only as the launcher's kept candidates.json (--candidates)", set-in: "launcher, DEC-92, keel-router never-from-you rule, keel-code-review", blocks: "The router passing the list in the review brief", harm-prevented: "A router dropping or editing a candidate (DEC-92's reason)", blocked-work: "Yes: twice refused, copied by hand", recommend: change, why-or-risk: "Your ruling: the finder reports its list by message, the router puts it in the review brief (W3). Risk: the router can drop or change a candidate unseen", wu: "W3"}
+    - {n: 40, group: E, restriction: "The review session has no Edit, Write or NotebookEdit, no git add or commit", set-in: "launcher --disallowedTools for --review", blocks: "Changing code", harm-prevented: "A reviewer fixing the code it then passes", blocked-work: "No", recommend: keep, why-or-risk: "No approvals for a review session", wu: "-"}
+    - {n: 41, group: F, restriction: "Over the warm app install, pnpm install, add, remove and update are refused: a dependency change is yours", set-in: "launcher --disallowedTools, the spawn prompt", blocks: "Adding or updating a package", harm-prevented: "An install under the session's linker pin wipes the warm install; a hoisted install writes .vscode folders the sandbox refuses", blocked-work: "Yes: every dependency change", recommend: moot, why-or-risk: "The router approves each install; it runs in the approval box with network", wu: "-"}
+    - {n: 42, group: F, restriction: "Tests bound to time fail under load, so you run keel preflight (B54)", set-in: "the tests (worse in the sandbox)", blocks: "A worker finishing its own gate", harm-prevented: "-", blocked-work: "Yes: every WU", recommend: change, why-or-risk: "Each test waits on its event, not a clock (W4); then the worker runs its own gate check", wu: "W4"}
+  counts: {"keep": 10, "hard line": 6, "moot": 11, "add": 1, "never": 11, "elsewhere": 1, "change": 2}

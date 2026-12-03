@@ -8,35 +8,45 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-SANDTRIM · Fewer worker restrictions: keep only what stops a real harm</h1>
-      <p>Every limit a worker, finder or review session runs under, reviewed one by one.</p>
-      <div class="meta">Draft v1 · 2026-12-03 · Keel · T3 epic plan · data file beside it</div>
+      <h1>E-SANDTRIM · The router approves a refused command; only what it cannot judge reaches you</h1>
+      <p>Your answer of 2026-12-03, made into a plan: a signed approval code instead of a row-by-row review.</p>
+      <div class="meta">Draft v2 · 2026-12-03 · Keel · T3 epic plan · data file beside it</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">Workers are slowed by limits that stop nothing real. This week a finder's list was refused twice and you copied it by hand. A merge from main could not start in a worker, so you started it. Every package change and every gate check fell to you. Each limit should stay only if it stops a real harm that nothing else stops.</p>
+<p data-c="problem">Every sandbox refusal comes to you. You cannot review every case, and most are ordinary work. The router can judge most of them. It has no safe way to say yes.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>A finder finishes its list</td><td>Its file can be refused; you copy it</td><td>It sends the list in its report</td></tr>
-    <tr><td>A merge from main touches Claude's project files</td><td>You start it</td><td>The router starts it; a worker resolves the conflicts</td></tr>
-    <tr><td>A change needs a new package</td><td>You install it</td><td>The worker does, through a listed command</td></tr>
-    <tr><td>A change reaches its gate</td><td>You run the gate check</td><td>The worker runs it</td></tr>
-    <tr><td>A worker runs ordinary git</td><td>Some commands refused by name</td><td>They run, inside the sandbox</td></tr>
-    <tr><td>A worker's shell reads a token file in your home</td><td>Allowed</td><td>Refused</td></tr>
+    <tr><td>A worker's command is refused</td><td>It asks you</td><td>The router judges it and approves, or asks you</td></tr>
+    <tr><td>You want to see what was approved</td><td>Nothing to see</td><td>Every approval and run shows in the app</td></tr>
+    <tr><td>The command touches your hard lines</td><td>Refused</td><td>Still refused, even approved</td></tr>
+    <tr><td>A finder finishes its list</td><td>You may copy it by hand</td><td>It sends the list in its report</td></tr>
+    <tr><td>A change reaches its gate check</td><td>You run it</td><td>The worker runs it</td></tr>
   </tbody>
 </table>
+
+<h2 id="example">Example: a merge the sandbox refuses</h2>
+<ol data-c="example">
+  <li>A worker's merge from main is refused: it writes Claude's project files.</li>
+  <li>It writes the exact command to a request file and tells the router.</li>
+  <li>The router reads it. The merge is the worker's task, in its own folder, so it approves.</li>
+  <li>The router's tool signs a code for that exact command, that worker and that session.</li>
+  <li>The worker runs the code. A checker verifies it and runs the command outside Claude's sandbox, in Keel's stricter box.</li>
+  <li>A request to push would go to you instead.</li>
+</ol>
 
 <h2 id="terms">Terms</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Row</td><td>One limit, with what it blocks, the harm it stops and our verdict. All 42 are in the <a href="2026-12-03-e-sandtrim-rows.html">rows page</a>.</td></tr>
-    <tr><td>Hard line</td><td>Yours, never dropped: only you sign, only the router merges and pushes, no touching your secrets, no writes to the shared git hooks and config.</td></tr>
-    <tr><td>Listed command</td><td>A fixed command you approved that runs outside Claude's sandbox, in Keel's own.</td></tr>
+    <tr><td>Approval code</td><td>A signed yes for one exact command, one worker, one session, for up to 2 hours.</td></tr>
+    <tr><td>The key</td><td>The secret that signs codes. Only the router's tool reads it; neither a worker nor the router itself can.</td></tr>
+    <tr><td>Approval box</td><td>Keel's own sandbox for approved commands. It still refuses your hard lines.</td></tr>
+    <tr><td>Hard line</td><td>Only you sign; only the router merges and pushes; no touching your secrets or the shared git hooks and config.</td></tr>
   </tbody>
 </table>
 
@@ -44,53 +54,50 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Fewer denied commands"] --> W2["W2 Finder list by message"]
-  W3["W3 Merges left for a worker"]
-  W4["W4 Package installs"]
-  W5["W5 Tests that hold under load"]
+  W1["W1 The approval code"] --> W2["W2 The router's rule"]
+  W1 --> W3["W3 Finder list by message"]
+  W4["W4 Tests that hold under load"]
 </pre>
 <div class="caption">An arrow means "starts after".</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Fewer denied commands</td><td>Drops nine denies the sandbox already covers. Pre-approves the everyday git commands. Blocks five token files.</td><td>Fewer refusals, and your tokens out of reach.</td><td>—</td></tr>
-    <tr><td>W2 · Finder list by message</td><td>The finder reports its list; the router puts it in the review brief; the review checks it.</td><td>No more hand copies.</td><td>W1</td></tr>
-    <tr><td>W3 · Merges left for a worker</td><td>On a conflict the router's merge stays open for a worker to finish.</td><td>You only see a conflict in a settings file.</td><td>—</td></tr>
-    <tr><td>W4 · Package installs</td><td>Two listed install commands.</td><td>Package changes stop waiting on you.</td><td>—</td></tr>
-    <tr><td>W5 · Tests that hold under load</td><td>Four slow tests wait for their event, not a clock.</td><td>The worker runs its own gate check.</td><td>—</td></tr>
+    <tr><td>W1 · The approval code</td><td>The key, the signing step, the checker, the box, the never list, the logs. Your token files blocked.</td><td>A yes the router can give safely.</td><td>—</td></tr>
+    <tr><td>W2 · The router's rule</td><td>How the router judges, what it may never approve, and when it asks you.</td><td>Only real questions reach you.</td><td>W1</td></tr>
+    <tr><td>W3 · Finder list by message</td><td>Your ruling: the list travels in the report and the review brief.</td><td>No hand copies.</td><td>W1</td></tr>
+    <tr><td>W4 · Tests that hold under load</td><td>Four slow tests wait for their event, not a clock.</td><td>The worker runs its own gate check.</td><td>—</td></tr>
   </tbody>
 </table>
-<p data-c="counts">The verdicts: <b>drop 9, replace 6, keep 25, add 1</b>, and one row belongs to the profile-settings epic. Most kept rows are your hard lines or real escapes, and none of them blocked work this week.</p>
+<p data-c="rows">The first draft's 42 rows, now: <b>11 moot</b> (an approval covers them), <b>17 bound the router</b> (your hard lines and what it may never approve), 10 unchanged, 1 gap closed, 2 changed. See the <a href="2026-12-03-e-sandtrim-rows.html">rows page</a>.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Keep Claude's per-call reviewer for workers?</td><td><b>Yes.</b> It alone judges web fetches and reads outside the worktree. Turning it off ends its refusals but lets a worker send what it read anywhere. This week's refusals go with W1 and W2.</td></tr>
-    <tr><td>2</td><td>Let workers install packages with network open to any host?</td><td><b>Yes.</b> The install box still writes only the worktree. The risk: the worker picks what is fetched, and install scripts run there.</td></tr>
-    <tr><td>3</td><td>Drop the finder's file path entirely?</td><td><b>Yes.</b> One path; two would each need tests.</td></tr>
-    <tr><td>4</td><td>Block the five token files?</td><td><b>Yes.</b> Your hard line, and no worker needs them.</td></tr>
-    <tr><td>5</td><td>Every row as recommended unless you comment?</td><td><b>Yes.</b> Comment on a row in the rows page to change it. Work starts on these answers.</td></tr>
+    <tr><td>1</td><td>Keep Claude's per-call reviewer?</td><td><b>Yes.</b> Its refusals now go to the router too. Removing it buys nothing.</td></tr>
+    <tr><td>2</td><td>Package installs?</td><td><b>By approval.</b> The router approves each one; it runs in the box with network.</td></tr>
+    <tr><td>3</td><td>How long does a code last?</td><td><b>Up to 2 hours, rerunnable</b>, ending with the session. A test loop needs no new approval.</td></tr>
+    <tr><td>4</td><td>Do you see every approval?</td><td><b>In the app, without acting.</b> You act only on what the router sends you.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>A review round runs with no hand copy of the finder's list.</li>
-  <li>A worker finishes a merge from main that touches Claude's project files.</li>
-  <li>A worker adds a package and runs its gate check green, with you doing nothing.</li>
-  <li>A worker's ordinary git runs; reading a token file, signing and pushing are still refused.</li>
+  <li>A refused merge is approved by the router and completes, with you doing nothing.</li>
+  <li>A request to push or sign reaches you; the router cannot approve it.</li>
+  <li>An approved command still cannot read your keys or tokens.</li>
+  <li>A worker runs its own gate check green.</li>
 </ul>
 
 <h2 id="not">Not in this epic</h2>
 <ul data-c="not">
+  <li>Removing sandbox rules one by one.</li>
   <li>Your hard lines.</li>
   <li>The profile settings file (its own epic).</li>
-  <li>The router's own limits.</li>
-  <li>Any new limit beyond the token files.</li>
+  <li>The router on the desktop host.</li>
 </ul>
-<p>For agents: the data file holds every row, each part's files and tests, the end-to-end test and the distillation plan.</p>
+<p>For agents: the data file holds the design, every row, each part's tests and the distillation plan.</p>
 
   </main>
   <script type="module">
