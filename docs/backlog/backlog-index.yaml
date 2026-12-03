@@ -39,8 +39,8 @@ files:
       the E-APPLIVE build: an answer to an outside router (A20), the counts (A21), the Items line (A22), an answer's
       feedback (A23), an untrusted folder (A24), the first item's wait (A25), a command's end (A26), the scan nits (A27);
       his ask to write to the router at any time (A28); from E-APPTALK.W1's review: a choice holding the owner's prefix
-      (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30). From the E-APPWORK close: the live check of Workers and Attach (A31), fresher facts (A32), a worker field in item/v1 (A33), E-APPHIST's work field joined (A34).
-    next-free: A35
+      (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30). From the E-APPWORK close: the live check of Workers and Attach (A31), fresher facts (A32), a worker field in item/v1 (A33), E-APPHIST's work field joined (A34); from the E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A35).
+    next-free: A36
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -78,6 +78,10 @@ order:
     epic: E-WHOST · choose the Claude settings a worker runs with
     status: "closed 2026-12-01: one part W1; a committed list of worker profiles (default, opengo); only a profile's provider address and model names reach a worker (DEC-91, DEC-39 amended); the owner's live check of an opengo worker passed"
     rows: e-router-v2 R76 done; R77 added
+  - rank: none
+    epic: E-PROFENV · a profile's worker runs on its settings file
+    status: "closed 2026-12-03: one part W1; a profile's worker runs on the whole settings file, every key as written, with the launcher's guarded settings over it (DEC-91 and UC-ROUTE-13 amended); the owner's live check follows the merge (a 1M /context and a refused write outside the worktree)"
+    rows: local-app A35 added
   - rank: 2
     epic: E-APPFLEET · fleet, epics, many projects
     status: proposed, after E-APPSIGN; E-APPLIVE's generic items may carry part of it

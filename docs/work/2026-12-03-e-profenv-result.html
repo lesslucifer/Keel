@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-htmldoc-id="6b1143639f34851f0dfb3868">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +17,7 @@
 
 <h2 id="happened">What happened</h2>
 <p data-c="happened">The launcher now reads a profile's whole settings file, lays its guarded settings over it (its sandbox replacing the file's whole, its file guard beside the file's hooks, its env keys over the file's, the file's model, permission mode, <code>ANTHROPIC_MODEL</code> and <code>CLAUDE_CODE_EFFORT_LEVEL</code> removed), writes the result to an owner-only <code>settings.json</code> in the run dir, passes it as <code>--settings</code>, and prints one <code>OVERRIDDEN</code> line naming each file key it replaced, on spawn and on resume. A profile with no file builds today's inline object byte for byte.</p>
+<p data-c="parts">One part: W1, the launcher, project-router and its tests; delivered at <code>0385ef47</code>, signed by you, and merged at <code>a37b4822</code>.</p>
 
 <h2 id="checklist">How you'll know it worked</h2>
 <table data-c="checklist">
@@ -52,11 +53,13 @@
 
 <h2 id="left">What is left, and who takes it</h2>
 <ul data-c="left">
-  <li>The launcher, project-router and their tests are staged: your <code>keel mr commit --as vuluu</code>. The router relays its exact line.</li>
-  <li>After the merge, your live check (a 1M <code>/context</code> and a refused write).</li>
-  <li>Nothing else: the e2e and the integration tests are in the same staged set, and full <code>keel check</code> and <code>preflight</code> are yours.</li>
+  <li>After the merge, your live check: a new opengo worker's <code>/context</code> reads 1M, and one write outside its worktree is refused.</li>
+  <li>Your sign-off of the epic: <code>keel mr confirm epic --report docs/.archive/2026-12-03-e-profenv-result.html</code>.</li>
+  <li>The app's Sign off said "nothing to sign at that tip" on W1, so you signed in a terminal; the gap is backlog local-app A35.</li>
+  <li>Nothing else: the integration and e2e tests pass at the close; full <code>keel check</code> and <code>preflight</code> are yours.</li>
 </ul>
 
   </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
 </html>
