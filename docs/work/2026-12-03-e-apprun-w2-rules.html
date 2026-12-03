@@ -9,39 +9,40 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPRUN.W2 · How the router writes a command the app can run: your checklist</h1>
-      <p>General rules, one per row. You confirm, change or drop each; only confirmed rules are built.</p>
-      <div class="meta">v2, after your comment · 2026-12-03 · Keel</div>
+      <p>The rules as sample commands, a short comment where each applies.</p>
+      <div class="meta">v3, after your comments · 2026-12-03 · Keel</div>
     </div>
   </header>
   <main>
 
-<h2 id="problem">The problem</h2>
-<p data-c="problem">The router writes commands for you to run. Today it hands you a long line that saves its own output, prints its exit code, and asks you Done or Failed. These rules say what every command must be, so the app can run it, watch it and report its end alone.</p>
+<h2 id="sample">The rules, as samples</h2>
+<pre data-c="sample"><code># A Keel check: a kind, never a line (7). The app builds it.
+check  wu/E-APPRUN/w2-run-rule  62b0be38…
 
-<h2 id="answer">How you answer</h2>
-<p data-c="answer">Comment on a rule: confirm, change (say how) or drop.</p>
+# A project command: an id from main's list (7).
+run  app-e2e                         # 2: stopped after 30 min, or the entry's limit
 
-<h2 id="rules">The rules</h2>
-<table data-c="rules">
-  <thead><tr><th>#</th><th>Every command the router asks for…</th><th>Why</th><th>I advise</th><th>You</th></tr></thead>
+# Anything else: one short line you read first (8).
+git merge --no-ff --no-commit main   # 5: its exit code is the result
+# 1: no "&gt; file": the app saves the output
+# 4, 11: no "echo exit=$?", no Done/Failed: the app reports the end
+# 3: never waits for typing
+# 9: never "sh .router/briefs/x.md"
+# 12: never your sign-off, waiver or commit message</code></pre>
+
+<h2 id="answers">Your answers so far</h2>
+<table data-c="answers">
+  <thead><tr><th>Rule</th><th>Answer</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Writes all its output to a file the app names, in the router's folder. The router never adds its own redirect.</td><td>The router reads the file later, as data.</td><td>Confirm</td><td></td></tr>
-    <tr><td>2</td><td>Never hangs: it has a time limit (30 minutes unless its list entry says more). Past it, the app stops it and reports “timed out”. Your own signing waits for you.</td><td>A stuck run blocks the next one.</td><td>Confirm</td><td></td></tr>
-    <tr><td>3</td><td>Never waits for typing. Input is closed; a command that asks for a password fails at once and opens in your terminal.</td><td>No one watches the run.</td><td>Confirm</td><td></td></tr>
-    <tr><td>4</td><td>Needs no end step. The app sees it start and end and tells the router; you never press Done or Failed.</td><td>Your word is not needed for a fact the app has.</td><td>Confirm</td><td></td></tr>
-    <tr><td>5</td><td>Passes or fails by its exit code alone: nothing that hides it, no exit-code printing, no closing the shell.</td><td>The end report must be true.</td><td>Confirm</td><td></td></tr>
-    <tr><td>6</td><td>Runs in a folder the app chooses: the branch's own checkout, clean. No moving folders inside the line.</td><td>You see where it runs.</td><td>Confirm</td><td></td></tr>
-    <tr><td>7</td><td>Is a known name when it can be: Keel's checks by branch and commit; project commands by an entry on main's list. Repeated commands join the list.</td><td>A name you approved once needs no reading.</td><td>Confirm</td><td></td></tr>
-    <tr><td>8</td><td>Otherwise is one short line you read before it runs. The router can never mark its own line safe.</td><td>A line run unread gives the router a free shell.</td><td>Confirm</td><td></td></tr>
-    <tr><td>9</td><td>Never runs a file the router wrote.</td><td>You would run text you never saw.</td><td>Confirm</td><td></td></tr>
-    <tr><td>10</td><td>Runs one at a time per project; the next waits.</td><td>Two runs would mix files and folders.</td><td>Confirm</td><td></td></tr>
-    <tr><td>11</td><td>Ends with a report every time: done, failed, timed out, stopped (you quit), or lost (the app crashed), with the file and its last lines.</td><td>The router always learns what happened.</td><td>Confirm</td><td></td></tr>
-    <tr><td>12</td><td>Leaves to you what is yours: decisions, sign-off, waivers, rule commit messages.</td><td>Those are your acts.</td><td>Confirm</td><td></td></tr>
+    <tr><td>1–5, 7, 8, 11, 12</td><td>Kept, as the sample shows</td></tr>
+    <tr><td>6 (the folder)</td><td>Dropped</td></tr>
+    <tr><td>10 (one at a time)</td><td>Dropped: the app's job</td></tr>
+    <tr><td>9</td><td>Open: see below</td></tr>
   </tbody>
 </table>
 
-<h2 id="v1">What happened to v1</h2>
-<p data-c="v1">The 17 case rows became these rules; the data file maps each. Today's stopgap breaks rules 4, 5 and 9, so W3 drops it.</p>
+<h2 id="rule-9">Rule 9: what it means</h2>
+<p data-c="rule-9">The router can write files in its own folder. A line like <code>sh .router/briefs/x.md</code> runs one: you read one short line but run a script you never saw. It happened once, a 30-line script. The rule makes the router put the whole command in the line, or in the list. I advise keeping it. Keep or drop?</p>
 
 </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
