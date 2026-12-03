@@ -126,6 +126,14 @@ open-questions:
   - "What does the router get if the app quits or crashes during a run? A quit stops the run and posts stopped; after a crash the next start posts lost, with the output kept so far."
   - "Is the short id the session's first 8 characters? Yes, as your check of d4b28810 shows; a watchdog field with the CLI's own id would need a rule commit."
 details:
+  approval:
+    by: "the owner's LGTM on the W2 and W3 plans at 2276bdfc2a94950ba8d48842b53682bc8b8fc424, 2026-12-03 (relayed by the router keel-70), taking all five open questions at their defaults"
+    decided:
+      - "1. A data file a command reads goes in <main checkout>/.router/data/<name> (one flat folder, [A-Za-z0-9_-][A-Za-z0-9._-]{0,63}); the guard's Write admits it, a rule-bearing change in the owner's rule commit."
+      - "2. The time limit is a field limit, whole minutes 1-240, on a free line's action, a keel action and a list entry; 30 when absent; past it Ctrl-C, a kill after 10 s, end state timed-out; a sign-off has none."
+      - "3. The start line is App: run <item> <action> started: output <path>, sent after 5 s of running by the same roads as the end line, the app's fact; the router only waits on it."
+      - "4. A rule-commit action may carry the router's message; the app's box shows it filled, the owner may edit it, his press commits (DEC-86's empty box amended for this kind); a key-backed sign-off and a waiver's reason and code stay his."
+      - "5. A run terminal takes no keys: input closed (stdin /dev/null, GIT_TERMINAL_PROMPT=0, CI=1); a command that asks fails at once and the app offers its checked line in the owner's own terminal."
   the-rule:
     yours: "a decision (answer), reading a doc (open), a sign-off (its attestation dialog), a rule commit (your message), the merges and pushes the table leaves to you (their dialog), and any line the router wrote itself (one inline Run)"
     one-press: "predefined keel (check | preflight | verify-dod) and run (an id of main's .keel/runs.toml), each on a branch at its 40-hex tip: the app finds the folder by git worktree list (the branch checked out there), refuses a moved tip or uncommitted files, builds the argv itself and runs it with no shell"
