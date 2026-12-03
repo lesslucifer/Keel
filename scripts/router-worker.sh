@@ -1409,13 +1409,14 @@ else brief_file "$file"; fi
 # file guard is appended to hooks.PreToolUse beside the file's hooks (a deny from the guard refuses the call);
 # its env is the file's, then the launcher's env keys over it, with ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL
 # and every PNPM_HOME, pnpm_config_*, KEEL_* and CLAUDE_CODE_SUBAGENT_* the launcher does not set itself
-# removed; its top-level model, permissions.defaultMode and the hook-off keys disableAllHooks and
-# allowManagedHooksOnly are removed (--model, --effort and --permission-mode are the launcher's; the two keys
-# would silence the file guard, Claude Code's only rule bound on a Grep/Glob read of the settings file -
-# disableAllHooks is the settings reference's one documented hook switch, allowManagedHooksOnly is managed-only
-# but removed too, and skipDangerousModePermissionPrompt cannot apply since the launcher never runs
-# bypassPermissions); every other key, its allow/deny/ask rules and apiKeyHelper included, stays as written.
-# Its permissions must be an object and hooks an object with PreToolUse a list, or the start is refused. The
+# removed; its top-level model, permissions.defaultMode and the switches disableAllHooks,
+# allowManagedHooksOnly and allowManagedPermissionRulesOnly are removed (--model, --effort and
+# --permission-mode are the launcher's; the three switches would silence the file guard, Claude Code's only
+# rule bound on a Grep/Glob read of the settings file, or the rules it enforces - disableAllHooks is the
+# settings reference's one documented hook switch, the other two are managed-only but removed too, and
+# skipDangerousModePermissionPrompt cannot apply since the launcher never runs bypassPermissions); every other
+# key, its allow/deny/ask rules and apiKeyHelper included, stays as written. Its shape must be the published
+# schema's, or the start is refused by profile and key (the round-2 block below). The
 # merged object is written to <run dir>/settings.json (owner-only, 0400 after seal),
 # denied to the worker by sandbox denyRead and a Read rule, and passed as --settings <that path>, so no file
 # value is on claude's command line; one OVERRIDDEN line names each file key the launcher replaced or removed.
@@ -1439,19 +1440,127 @@ if [ "$prof_settings" != - ]; then
     | if ((.env // {}) | type) != "object" then error("env") else . end
     | if has("apiKeyHelper") and .apiKeyHelper != null and ((.apiKeyHelper | type) != "string") then error("apiKeyHelper") else . end' "$sf" 2>/dev/null) \
     || die "profile $prof_id: its settings file $prof_settings is not a JSON object with an env object$advice"
-  # E-PROFENV fix round 1: a shape the overlay cannot lay its keys over is refused by profile and key, never as
-  # a raw jq error (a string permissions or an object hooks.PreToolUse would make the overlay exit 5)
-  bad_key=$(printf '%s' "$fileobj" | jq -r '
-    .hooks as $h
-    | if ((.permissions // {}) | type) != "object" then "permissions"
-      elif (($h // {}) | type) != "object" then "hooks"
-      elif ((($h // {}).PreToolUse // []) | type) != "array" then "hooks.PreToolUse"
-      else empty end') || die "profile $prof_id: cannot read its settings file $prof_settings$advice"
-  case "$bad_key" in
-    "") ;;
-    hooks.PreToolUse) die "profile $prof_id: its settings file $prof_settings has a hooks.PreToolUse that is not a list$advice";;
-    *) die "profile $prof_id: its settings file $prof_settings has a $bad_key that is not an object$advice";;
-  esac
+  # E-PROFENV fix round 2 (the owner's ruling of 2026-12-03): Claude Code drops a settings file whole when its
+  # shape is not the published schema's - its hooks, permission rules and sandbox do not load - and a file
+  # value that survives the overlay as written can do that after the merge, taking the launcher's sandbox and
+  # file guard with it. So every key that reaches the merged file as written is checked against the published
+  # schema (www.schemastore.org/claude-code-settings.json, read 2026-12-03): its top-level type, the item type
+  # of its list, the keys and their types inside the closed objects (permissions, statusLine, voice and the
+  # rest with additionalProperties false; hooks is checked as the schema declares it, a list of matchers each
+  # an object with a hooks list of hook objects), and env's values (the launcher's env merge keeps each one, so
+  # each must be a string). has(), not //, decides presence: false and null are present, so "permissions":
+  # false or "hooks": false is refused, never read as absent. Keys the overlay removes or replaces are not
+  # checked - model, disableAllHooks, allowManagedHooksOnly, allowManagedPermissionRulesOnly, sandbox,
+  # permissions.defaultMode and the env keys the merge drops never reach the merged file. Not checked as of
+  # that schema read: enum, const, bounds, pattern, format, uniqueItems/minItems, a required property outside
+  # the closed objects, and the inside of pluginConfigs and extraKnownMarketplaces entries and of object-item
+  # lists - a wrong-typed value there is refused by key, a wrong value is not. The tables are the schema's
+  # shape, data only; the program is the check.
+  ty='{"$schema":"string","apiKeyHelper":"string","autoMemoryEnabled":"boolean","autoUpdatesChannel":"string","awsCredentialExport":"string","awsAuthRefresh":"string","claudeMdExcludes":"array","cleanupPeriodDays":"integer","env":"object","attribution":"object","includeGitInstructions":"boolean","includeCoAuthoredBy":"boolean","plansDirectory":"string","respectGitignore":"boolean","permissions":"object","language":"string","availableModels":"array","modelOverrides":"object","effortLevel":"string","fastMode":"boolean","fastModePerSessionOptIn":"boolean","feedbackSurveyRate":"number","enableAllProjectMcpServers":"boolean","enabledMcpjsonServers":"array","disabledMcpjsonServers":"array","allowedMcpServers":"array","deniedMcpServers":"array","httpHookAllowedEnvVars":"array","hooks":"object","allowedChannelPlugins":"array","allowedHttpHookUrls":"array","statusLine":"object","fileSuggestion":"object","enabledPlugins":"object","extraKnownMarketplaces":"object","strictKnownMarketplaces":"array","skippedMarketplaces":"array","skippedPlugins":"array","forceLoginMethod":"string","forceLoginOrgUUID":"array|string","otelHeadersHelper":"string","outputStyle":"string","skipWebFetchPreflight":"boolean","spinnerVerbs":"object","spinnerTipsEnabled":"boolean","spinnerTipsOverride":"object","terminalProgressBarEnabled":"boolean","showTurnDuration":"boolean","skillOverrides":"object","prefersReducedMotion":"boolean","prUrlTemplate":"string","alwaysThinkingEnabled":"boolean","companyAnnouncements":"array","teammateMode":"string","worktree":"object","parentSettingsBehavior":"string","pluginTrustMessage":"string","pluginConfigs":"object","allowManagedMcpServersOnly":"boolean","blockedMarketplaces":"array","agent":"string","autoMemoryDirectory":"string","autoMode":"object","channelsEnabled":"boolean","defaultShell":"string","disableDeepLinkRegistration":"string","disableSkillShellExecution":"boolean","forceRemoteSettingsRefresh":"boolean","minimumVersion":"string","showClearContextOnPlanAccept":"boolean","showThinkingSummaries":"boolean","skipDangerousModePermissionPrompt":"boolean","strictPluginOnlyCustomization":"array|boolean","tui":"string","viewMode":"string","useAutoModeDuringPlan":"boolean","voiceEnabled":"boolean","wslInheritsWindowsSettings":"boolean","subagentStatusLine":"object","advisorModel":"string","autoCompactEnabled":"boolean","disableAgentView":"boolean","editorMode":"string","enforceAvailableModels":"boolean","fallbackModel":"array","fileCheckpointingEnabled":"boolean","gcpAuthRefresh":"string","managedMcpServers":"array","skillListingMaxDescChars":"integer","preferredNotifChannel":"string","pluginSuggestionMarketplaces":"array","requiredMaximumVersion":"string","requiredMinimumVersion":"string","respondToBashCommands":"boolean","skillListingBudgetFraction":"number","sshConfigs":"array","sshHostAllowlist":"array","theme":"string","voice":"object","wheelScrollAccelerationEnabled":"boolean","disableBundledSkills":"boolean","awaySummaryEnabled":"boolean","autoScrollEnabled":"boolean","allowAllClaudeAiMcps":"boolean","agentPushNotifEnabled":"boolean","axScreenReader":"boolean","claudeMd":"string","disableArtifact":"boolean","disableAutoMode":"string","disableClaudeAiConnectors":"boolean","disableRemoteControl":"boolean","disableWorkflows":"boolean","footerLinksRegexes":"array","inputNeededNotifEnabled":"boolean","policyHelper":"object","remoteControlAtStartup":"boolean","syntaxHighlightingDisabled":"boolean","verbose":"boolean","workflowKeywordTriggerEnabled":"boolean","askUserQuestionTimeout":"string","teammateDefaultModel":"null|string","workflowSizeGuideline":"string","enableArtifact":"boolean","permissionExplainerEnabled":"boolean","diffTool":"string","externalEditorContext":"boolean","autoConnectIde":"boolean","autoInstallIdeExtension":"boolean","emojiCompletionEnabled":"boolean","vimInsertModeRemaps":"object","processWrapper":"string","forceLoginGatewayUrl":"string","disableSideloadFlags":"boolean","browserExternalPageTools":"string","disableBrowserExternalNavigation":"boolean","disableMobileSimulatorTools":"boolean","requireCoworkFullVmSandbox":"boolean"}'
+  obj='{"permissions":{"additionalDirectories":"array:string","allow":"array:string","ask":"array:string","blockWritesOutsideWorkingDirectories":"boolean","defaultMode":"string","deny":"array:string","disableAutoMode":"string","disableBypassPermissionsMode":"string"},"statusLine":{"command":"string","hideVimModeIndicator":"boolean","padding":"number","refreshInterval":"integer","type":"string"},"attribution":{"commit":"string","pr":"string","sessionUrl":"boolean"},"autoMode":{"allow":"array:string","classifyAllShell":"boolean","environment":"array:string","hard_deny":"array:string","soft_deny":"array:string"},"worktree":{"baseRef":"string","bgIsolation":"string","sparsePaths":"array:string","symlinkDirectories":"array:string"},"policyHelper":{"path":"string","refreshIntervalMs":"integer","timeoutMs":"integer"},"subagentStatusLine":{"command":"string","type":"string"},"spinnerVerbs":{"mode":"string","verbs":"array:string"},"spinnerTipsOverride":{"excludeDefault":"boolean","tips":"array:string"},"fileSuggestion":{"command":"string","type":"string"},"voice":{"autoSubmit":"boolean","enabled":"boolean","mode":"string"}}'
+  arr='{"allowedChannelPlugins":"array:object","allowedHttpHookUrls":"array:string","allowedMcpServers":"array:object","availableModels":"array:string","blockedMarketplaces":"array:object","claudeMdExcludes":"array:string","companyAnnouncements":"array:string","deniedMcpServers":"array:object","disabledMcpjsonServers":"array:string","enabledMcpjsonServers":"array:string","fallbackModel":"array:string","footerLinksRegexes":"array:object","httpHookAllowedEnvVars":"array:string","managedMcpServers":"array:object","pluginSuggestionMarketplaces":"array:string","skippedMarketplaces":"array:string","skippedPlugins":"array:string","sshConfigs":"array:object","sshHostAllowlist":"array:string","strictKnownMarketplaces":"array:object"}'
+  req='{"statusLine":["type","command"],"policyHelper":["path"],"subagentStatusLine":["type","command"],"spinnerVerbs":["verbs"],"spinnerTipsOverride":["tips"],"fileSuggestion":["type","command"]}'
+  ev='["ConfigChange","CwdChanged","DirectoryAdded","Elicitation","ElicitationResult","FileChanged","InstructionsLoaded","MessageDisplay","Notification","PermissionDenied","PermissionRequest","PostCompact","PostToolBatch","PostToolUse","PostToolUseFailure","PreCompact","PreToolUse","SessionEnd","SessionStart","Setup","Stop","StopFailure","SubagentStart","SubagentStop","TaskCompleted","TaskCreated","TeammateIdle","UserPromptExpansion","UserPromptSubmit","WorktreeCreate","WorktreeRemove"]'
+  bad=$(printf '%s' "$fileobj" | jq -r --argjson ty "$ty" --argjson obj "$obj" --argjson arr "$arr" \
+    --argjson req "$req" --argjson ev "$ev" --arg rm '^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$' '
+def aty:
+  if type == "object" then "object"
+  elif type == "array" then "array"
+  elif type == "string" then "string"
+  elif type == "boolean" then "boolean"
+  elif type == "null" then "null"
+  elif type == "number" then (if . == floor then "integer" else "number" end)
+  else type end;
+def fits($t):
+  (aty) as $a | ($t | split("|")) as $ts
+  | (($ts | index($a)) != null) or ($a == "integer" and (($ts | index("number")) != null));
+def want($t):
+  ($t | split("|")
+   | map(if . == "object" then "an object" elif . == "array" then "a list"
+         elif . == "string" then "a string" elif . == "boolean" then "true or false"
+         elif . == "integer" then "a whole number" elif . == "number" then "a number"
+         elif . == "null" then "null" else . end)
+   | join(" or "));
+def badlist($k; $it):
+  if $it == "any" then empty
+  else ([ .[] | select((fits($it)) | not) ]
+        | if length == 0 then empty else "has a \($k) with an item that is not \(want($it))" end)
+  end;
+def subcheck($p; $s; $v; $spec):
+  if $spec | startswith("array:") then
+    ($spec | sub("^array:"; "")) as $it
+    | if ($v | fits("array") | not) then "has a \($p).\($s) that is not a list"
+      else ($v | badlist("\($p).\($s)"; $it)) end
+  elif ($v | fits($spec) | not) then "has a \($p).\($s) that is not \(want($spec))"
+  else empty end;
+(.) as $r
+| [ ( $ty | to_entries[] | .key as $k | .value as $t
+      | if ($r | has($k)) | not then empty
+        elif ($r[$k] | fits($t)) | not then "has a \($k) that is not \(want($t))"
+        else empty end ),
+    ( $arr | to_entries[] | .key as $k | .value as $spec
+      | select($r | has($k))
+      | select($r[$k] | fits("array"))
+      | ($r[$k] | badlist($k; ($spec | sub("^array:"; "")))) ),
+    ( ($r.env // {}) | to_entries[]
+      | select(.key | test($rm) | not)
+      | select((.value | fits("string")) | not)
+      | "has a env.\(.key) that is not a string" ),
+    ( $r.hooks | select(type == "object") | to_entries[]
+      | .key as $e | .value as $v
+      | if ($ev | index($e)) == null then "has a hooks.\($e) that is not a hook event"
+        elif ($v | fits("array")) | not then "has a hooks.\($e) that is not a list"
+        else ( $v[] as $m
+               | if ($m | fits("object")) | not then "has a hooks.\($e) with an item that is not a hook matcher"
+                 elif (($m.hooks) | fits("array")) | not then "has a hooks.\($e) with an item that is not a hook matcher (an object with a hooks list)"
+                 else ( $m.hooks[] as $h
+                        | if ($h | fits("object")) | not then "has a hooks.\($e) with a hook that is not an object"
+                          elif (($h.type) | fits("string")) | not then "has a hooks.\($e) with a hook that has no type"
+                          elif ((($h.command) | fits("string")) or (($h.prompt) | fits("string"))
+                                or (($h.url) | fits("string"))
+                                or (((($h.server) | fits("string")) and (($h.tool) | fits("string"))))) | not
+                            then "has a hooks.\($e) with a hook that has no command, prompt, url or server and tool"
+                          else empty end )
+                 end )
+        end ),
+    ( $obj | to_entries[] | .key as $p | .value as $sub
+      | select($r | has($p))
+      | select($r[$p] | fits("object"))
+      | ( $r[$p] | to_entries[]
+          | .key as $s | .value as $v
+          | if ($sub | has($s)) | not then "has a \($p).\($s) that is not a \($p) setting"
+            elif $p == "permissions" and $s == "defaultMode" then empty
+            else subcheck($p; $s; $v; $sub[$s]) end ) ),
+    ( $r | select((.enabledPlugins) | fits("object"))
+      | .enabledPlugins | to_entries[]
+      | .key as $k | .value as $v
+      | if (($v | fits("boolean")) or ((($v | fits("array")) and ([ $v[] | select((fits("string")) | not) ] | length == 0))))
+        then empty else "has a enabledPlugins.\($k) that is not true, false or a list of strings" end ),
+    ( $r | select((.modelOverrides) | fits("object"))
+      | .modelOverrides | to_entries[] | select((.value | fits("string")) | not)
+      | "has a modelOverrides.\(.key) that is not a string" ),
+    ( $r | select((.vimInsertModeRemaps) | fits("object"))
+      | .vimInsertModeRemaps | to_entries[] | select((.value | fits("string")) | not)
+      | "has a vimInsertModeRemaps.\(.key) that is not a string" ),
+    ( $r | select((.skillOverrides) | fits("object"))
+      | .skillOverrides | to_entries[] | .key as $k | .value as $v
+      | select(((($v | fits("string")) | not) or (([ "on", "name-only", "user-invocable-only", "off" ] | index($v)) == null)))
+      | "has a skillOverrides.\($k) that is not on, name-only, user-invocable-only or off" ),
+    ( $r | select((.pluginConfigs) | fits("object"))
+      | .pluginConfigs | to_entries[] | select((.value | fits("object")) | not)
+      | "has a pluginConfigs.\(.key) that is not an object" ),
+    ( $r | select((.extraKnownMarketplaces) | fits("object"))
+      | .extraKnownMarketplaces | to_entries[] | select((.value | fits("object")) | not)
+      | "has a extraKnownMarketplaces.\(.key) that is not an object" ),
+    ( $req | to_entries[] | .key as $p | .value[] as $s
+      | select($r | has($p))
+      | select($r[$p] | fits("object"))
+      | select(($r[$p] | has($s)) | not)
+      | "has a \($p) without its \($s)" )
+  ]
+| if length == 0 then empty else .[0] end
+') || die "profile $prof_id: cannot read its settings file $prof_settings$advice"
+  [ -z "$bad" ] || die "profile $prof_id: its settings file $prof_settings $bad$advice"
   helper=$(printf '%s' "$fileobj" | jq -r '.apiKeyHelper // empty')
   if [ -n "$helper" ]; then
     case "$helper" in *[!A-Za-z0-9._/~\ -]*) die "profile $prof_id: its apiKeyHelper holds a shell character; give it as plain words (a program path and its arguments)$advice";; esac
@@ -1669,6 +1778,7 @@ if [ -n "$fileobj" ]; then
       (if has("model") then "model" else empty end),
       (if has("disableAllHooks") then "disableAllHooks" else empty end),
       (if has("allowManagedHooksOnly") then "allowManagedHooksOnly" else empty end),
+      (if has("allowManagedPermissionRulesOnly") then "allowManagedPermissionRulesOnly" else empty end),
       (if ((.permissions // {}) | has("defaultMode")) then "permissions.defaultMode" else empty end),
       ((.env // {}) | keys[] as $k | select($k | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | "env." + $k)
     ] | sort | unique | join(",")')
@@ -1678,7 +1788,7 @@ if [ -n "$fileobj" ]; then
     | .sandbox = ($l.sandbox | .filesystem.denyRead += ([$fp, $fr, $run] + (if $h == "" then [] else [$h, $hr] end) | unique))
     | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $l.hooks.PreToolUse))})
     | .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | not))) + ($l.env // {}))
-    | del(.model, .disableAllHooks, .allowManagedHooksOnly)
+    | del(.model, .disableAllHooks, .allowManagedHooksOnly, .allowManagedPermissionRulesOnly)
     | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)')
   settings_arg=$settings_path
 else
