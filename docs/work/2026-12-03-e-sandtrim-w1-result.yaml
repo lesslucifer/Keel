@@ -1,0 +1,38 @@
+artifact: wu-result
+status: ready
+id: E-SANDTRIM.W1
+epic: E-SANDTRIM
+title: "E-SANDTRIM.W1 · The approval code — result"
+date: "2026-12-03"
+page: 2026-12-03-e-sandtrim-w1-result.html
+outcome: >-
+  delivered: the launcher's request, approve and revoke steps, the signed HMAC-SHA256 code
+  (keel-approve/v1) bound to the command bytes, worker, session, worktree, branch, expiry and
+  nonce, the wrapper's "approved" mode with every planned check and its stricter seatbelt box,
+  scripts/router-approve.py (newkey, sign, verify, never), the key dir and the six token denies,
+  and the spawn and resume grant, env and prompts - all under the plan's 12 named tests plus the
+  approved-box profile test, green locally.
+deviations:
+  - "The never list has 16 rules, not the plan's 15: details.never lists 16 (keel-mr, push, git-config-wide, hookspath, stash, notes-write, branch-change, worktree, claude, router-scripts, roster, cargo-publish, gh, sudo, secrets, git-dir). All 16 are implemented in the plan's order and tested, one example each."
+  - "Three test files the plan did not list needed edits: rule_text.rs (the prompts now interpolate the request sentence; the source line holds $blocksentence/$installsentence), resume.rs and profiles.rs (every non-review run - a finder included - now mints its own exception token and holds the approval grant, so a resume's --settings and two spawns differ in exactly that token; the comparisons mask it and the resume test asserts the token hashes to its own run), and mod.rs (a shared mask_token helper, mod approvals, the approvals.py copy)."
+  - "skills/keel-router/references/worker-ops.md and its .claude/skills/ copy gained an 'Approve a command' section: the repo's rule_text tests name APPROVED, the request line and the never list in the ops reference. The two copies are byte-equal (resume::the_reuse_rules_are_stated_once_by_their_keys)."
+  - ".claude/skills/project-router/SKILL.md's rule-file line gained scripts/router-approve.py: init::project_router_names_every_rule_file holds it equal to .keel/config.toml's rule_bearing."
+  - "The approved-box profile test (the_approved_box_profile_holds_exactly_its_rules) lives in exceptions.rs, beside the box it reads; the plan listed its name with approvals.rs' tests."
+  - "jq's input: the excludedCommands list is built with `jq -c -n` (a program with no input); without -n jq reads an empty stdin and emits nothing, which made --argjson ex fail for every spawn. Fixed in W1."
+  - "sandbox.excludedCommands holds exactly [\"<router checkout>/scripts/router-except.sh approved\"] (one element) for every non-review run; a --review run holds none."
+evidence:
+  - "tests: tests/suite/router/approvals.rs (new, 12 tests named in details.tests plus the helper), exceptions.rs (the approved box profile, the reserved id), sandbox.rs, file_guard.rs, launcher.rs, rule_text.rs, resume.rs, profiles.rs, mod.rs."
+  - "local: approvals 13/13, exceptions 17/17, sandbox 10/10, file_guard 8/8, launcher 22/22, rule_text 12/12, resume 13/13, profiles 10/10, cargo fmt --check clean, cargo clippy --all-targets -- -D warnings clean."
+  - "code+tests commit: da4101ad2ab6926ee48df6f31bc1747e1b817dd7. Rule-bearing files staged for the owner's keel mr commit: scripts/router-worker.sh, scripts/router-except.sh, scripts/router-file-guard.sh, scripts/router-approve.py, .keel/config.toml, skills/keel-router/references/worker-ops.md, .claude/skills/keel-router/references/worker-ops.md, .claude/skills/project-router/SKILL.md."
+  - "keel check on this machine: lint green; the rust stage red only on load-bound e2e tests (router::e2e, whost_e2e) and router::worktree::worktree_add_kills_a_hung_pnpm, which fail the same way with HEAD's scripts/router-worker.sh (B54)."
+distillation: >-
+  nothing citable: W2 writes the guard's three shapes and the UC-ROUTE-10 amendment; no T2/T1 doc is ready for this WU's truth until then.
+follow-ups:
+  - "B54 (backlog): router::e2e::epic_e2e_router_drives_a_granted_worker and whost_e2e::epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit exceed the 10 s bound in this sandbox with the plan's and HEAD's worker.sh alike; router::worktree::worktree_add_kills_a_hung_pnpm records 2 of the 4 expected stub pids under load. Rerun on an idle machine; none is touched by W1."
+  - "E-SANDTRIM.W2 takes the router-guard shapes (request, approve, revoke) and the UC-ROUTE-10 amendment."
+details:
+  staged-alone: ["scripts/router-worker.sh", "scripts/router-except.sh", "scripts/router-file-guard.sh", "scripts/router-approve.py", ".keel/config.toml", "skills/keel-router/references/worker-ops.md", ".claude/skills/keel-router/references/worker-ops.md", ".claude/skills/project-router/SKILL.md"]
+  live-checks-blocked: >-
+    A real worker run under macOS seatbelt (the fake sandbox-exec in the tests writes the profile
+    it is handed): scripts/router-worker.sh spawn <name> <wt> <brief> <model>; have the worker
+    write requests/1.cmd and run $KEEL_APPROVED; a real keel mr commit and app alert.
