@@ -743,6 +743,15 @@ fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
             "{prompt}"
         );
         assert!(prompt.contains("give every network command a timeout"), "{prompt}");
+        // E-SANDTRIM.W1: a non-review worker may ask the router for an approval
+        assert!(
+            prompt.contains("write the exact command to")
+                && prompt.contains("requests/<n>.cmd")
+                && prompt.contains("when it answers approved")
+                && prompt.contains("run $KEEL_APPROVED")
+                && prompt.contains("an install is a request like any other"),
+            "the prompt does not carry the request sentence: {prompt}"
+        );
     }
 }
 
