@@ -301,6 +301,22 @@ open:
       printing those words, and the hint's words fixed to match.
     source: "E-APPTALK.W1 result, deviations and follow-ups; W2 and W3 follow-ups; the epic close, 2026-12-02."
     taken-by: "unowned: waits on the owner's record"
+  - id: A35
+    title: "Your comments on an item, from the app"
+    status: "open: left out of E-APPHIST.W2 by the owner's comment of 2026-12-03 on its plan, \"we will add that feature later\""
+    problem: >-
+      The owner's item design (E-APPHIST, the item model page) has his comments on an item, kept in the app's record
+      and each sent to the router naming the item. E-APPHIST.W2 built the record and History without them: today he
+      can say something about an item only as a plain message on Items, and History shows no comment on its timeline.
+    proposal: >-
+      A comment box on an item's History page and on Items; a comment kept in the project's record (app.db: a new
+      item_comments table, the record's next schema, with its step) by store, code and item id, and drawn on the
+      item's timeline. The open choice, his: how a comment reaches the router - as an ordinary message naming the
+      item ("Owner (app): message m<n>: On <code>: <text>", no router rule changes; the router replies with
+      reply-m<n>), or a line form of its own (changes the inbox wait's check in scripts/router-app.sh, the keel-router
+      skill's His word and His message sections in both copies, and docs/app-contract.html, all rule-bearing).
+    source: "The owner's comment on the E-APPHIST.W2 plan (htmldoc 6b1047709f34851f0dfb36fa), 2026-12-03; the W2 plan's open point 2."
+    taken-by: "unowned: a later app epic"
   - id: L2
     title: "Alerts when you are away"
     status: later
