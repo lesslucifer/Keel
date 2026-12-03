@@ -1,0 +1,150 @@
+artifact: [epic-plan, wu-plan]
+status: ready
+id: E-PROFENV
+title: "E-PROFENV · A profile's settings file reaches its worker as written"
+date: "2026-12-03"
+page: 2026-12-03-e-profenv-plan.html
+intent: >-
+  The owner's ruling of 2026-12-03: "It just needs to load the settings file and follow whatever the user sets
+  there. So the configuration only needs the settings file." opengo workers (opencode-go/deepseek-v4.1-flash) run
+  at Claude Code's 200k default window for a model outside its catalog; the owner set
+  CLAUDE_CODE_MAX_CONTEXT_TOKENS and CLAUDE_CODE_AUTO_COMPACT_WINDOW (1M) in his OpenCode Go settings file, and the
+  launcher drops them because it takes only four env keys and the key helper (DEC-91's allow-list). After this
+  epic the launcher takes the file's whole env object as written and holds back only a short, fixed set of keys
+  that would change what it guards (the sandbox, the file guard, the deny lists, the permission mode, the model and
+  effort it picks, its own env keys) or put a secret on claude's command line; it names every key it holds back
+  on the start line, so nothing is dropped unseen. Now, because opengo workers compact early on every long task.
+owner-changes:
+  - {when: "You add a key to the profile's settings file env", today: "Dropped unless it is one of four provider keys", after: "It reaches the worker as written"}
+  - {when: "Your file sets the context window to 1M", today: "The worker compacts at 200k", after: "The worker's window is 1M"}
+  - {when: "Your file holds a key the launcher keeps for itself", today: "Dropped without a word", after: "Held back, and the start line names it"}
+  - {when: "Your file holds hooks, permissions, a sandbox or a model", today: "Never taken", after: "Never taken, and named on the start line"}
+  - {when: "You edit the file, then resume a stopped worker", today: "Only the four keys follow", after: "The resumed worker follows the file as it is now"}
+  - {when: "A profile has no settings file", today: "Claude's own login", after: "The same, byte for byte"}
+use-cases:
+  - "UC-ROUTE-13, amended: the launcher takes the settings file's whole env object (string, number and boolean values) and apiKeyHelper; it holds back the launcher's own keys, the model and effort keys, the keys that would run a program outside the sandbox, and the credential keys, and names each held-back key and every other top-level key on the start line; failure gains a held-back key reaching the worker, or a held-back key not named."
+expected:
+  - "A spawn on a profile whose fixture settings file sets CLAUDE_CODE_MAX_CONTEXT_TOKENS \"1000000\", CLAUDE_CODE_AUTO_COMPACT_WINDOW \"1000000\" and OPENCODE_CONSOLE_HARNESS \"claude-code\" puts all three, as written, in the worker's --settings env beside the four provider keys; a number such as 7 arrives as \"7\"."
+  - "A file key named the same as one the launcher sets (pnpm_config_verify_deps_before_run, PNPM_HOME, KEEL_EXCEPT_TOKEN, CLAUDE_CODE_SUBAGENT_MODEL) never wins: the worker's env holds the launcher's value, or no such key when the launcher sets none."
+  - "ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL, PATH, NODE_OPTIONS, DYLD_INSERT_LIBRARIES, CLAUDE_CONFIG_DIR, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_CUSTOM_HEADERS in the file never reach the worker; --model and --effort are the launcher's; the sandbox, the file guard hook, the deny lists and the permission mode are as today; the file's hooks, permissions, sandbox, model and plugins never reach it."
+  - "The start prints one line before RUNNING (and RESUMED) naming every held-back env key and every other top-level key of the file, names only, never a value; with nothing held back, no line."
+  - "Resume rebuilds from the file as it reads then: an unchanged file gives the spawn's --settings byte for byte; a key added between stop and resume reaches the resumed worker."
+  - "A profile with no settings file, and the default profile, build the same claude call as before this epic, byte for byte (the existing tests pass unchanged)."
+  - "The owner's live check: one new opengo worker after the merge reads a 1M window in /context."
+non-goals:
+  - "A list of allowed or refused keys in .keel/config.toml or the profile: the settings file is the only configuration (the owner's ruling)."
+  - "Taking the file's hooks, permissions, sandbox, model, plugins or statusLine."
+  - "Checking the values of the window keys (bounds, digits): Claude Code reads them; the superseded E-APPRUN.W4 plan's decimal rule is dropped."
+  - "Any change to the settings file's own safety checks (symlink, owner, mode, folder) or the apiKeyHelper checks."
+  - "Reading the owner's real settings file: tests use a fixture."
+requirement: >-
+  On spawn and on resume, the launcher puts every key of a profile's settings file env object (a string as written,
+  a number or boolean as its text) into the worker's one --settings env, except the fixed held-back set (the
+  launcher's own keys, which it sets over the file; the model and effort keys; the keys that run a program outside
+  the sandbox; the credential keys and any null, object or array value), keeps apiKeyHelper's checks, takes no other
+  top-level key, and prints one line naming every held-back key and every other top-level key before RUNNING or
+  RESUMED.
+maps-to: "E-PROFENV (one-part epic); the owner's ruling of 2026-12-03; UC-ROUTE-13 (amended); DEC-91 (amended); supersedes E-APPRUN.W4 (892db03d, wu/E-APPRUN/w4-opengo-window, not built on)."
+wu-summaries:
+  - wu: E-PROFENV.W1
+    wu-summary: >-
+      One WU. The launcher's provider jq (scripts/router-worker.sh, the E-WHOST block) takes the whole env object
+      minus the held-back set, as written; the merge puts the file's env first and the launcher's own env over it;
+      a WITHHELD line lists held-back env keys and other top-level keys; the E-WHOST comment states the new rule.
+      Tests in tests/suite/router (profiles.rs, resume.rs) and tests/suite/whost_e2e.rs. DEC-91, UC-ROUTE-13 and
+      project-router's worker-profiles item amended; the launcher and project-router staged for the owner's
+      keel mr commit.
+    wu-maps-to: "The owner's ruling of 2026-12-03; UC-ROUTE-13 (amended); DEC-91 (amended)."
+    wu-expected: >-
+      Integration: the fixture's window keys and OPENCODE_CONSOLE_HARNESS reach the worker's env on spawn and on
+      resume; every held-back key is absent and named on the WITHHELD line; the launcher's keys win over the file's;
+      a profile with no settings file is unchanged. E2e: the committed opengo profile does the same through the
+      real router guard and a fake claude.
+    wu-deps: none
+test-plan:
+  unit: "none: the change is one jq filter and one merge in the launcher, a shell script with no unit seam; integration drives it whole."
+  integration: >-
+    tests/suite/router/profiles.rs: the fixture oc_settings() gains CLAUDE_CODE_MAX_CONTEXT_TOKENS "1000000",
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW "1000000", ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL "max", PATH, DYLD_INSERT_LIBRARIES,
+    CLAUDE_CONFIG_DIR, ANTHROPIC_AUTH_TOKEN, PNPM_HOME, pnpm_config_verify_deps_before_run "true", KEEL_EXCEPT_TOKEN,
+    CLAUDE_CODE_SUBAGENT_MODEL and a null value. The existing test (renamed
+    a_listed_profile_and_model_start_claude_with_the_files_env_less_the_held_back_keys_and_every_limit): the
+    window keys, OPENCODE_CONSOLE_HARNESS and OPENCODE_NUMBER ("7") present as written; ANTHROPIC_API_KEY,
+    ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS, NODE_OPTIONS, PATH, DYLD_INSERT_LIBRARIES, CLAUDE_CONFIG_DIR,
+    ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL, KEEL_EXCEPT_TOKEN, CLAUDE_CODE_SUBAGENT_MODEL and the null key absent;
+    pnpm_config_verify_deps_before_run "false" (the launcher's); --model and --effort the launcher's; the top-level
+    keys still exactly apiKeyHelper, env, hooks, sandbox; the sandbox, the one hook, denyRead and every limit as
+    today; the WITHHELD line names each held-back key and model, permissions, sandbox, enabledPlugins, hooks, and
+    holds no value (no "sk-never", no "--require"). A finder spawn on that profile keeps the launcher's
+    CLAUDE_CODE_SUBAGENT_* values. A settings file with only the four provider keys prints no WITHHELD line.
+    tests/suite/router/resume.rs: resume's --settings equals spawn's on an unchanged file and holds the window keys;
+    a key added to the file between stop and resume reaches the resumed worker; RESUMED is preceded by the same
+    WITHHELD line.
+  e2e: >-
+    tests/suite/whost_e2e.rs: the committed opengo profile through the real router guard and a fake claude, its
+    settings fixture gaining the window keys; the existing assert that OPENCODE_CONSOLE_HARNESS is absent turns
+    into present; ANTHROPIC_CUSTOM_HEADERS and ANTHROPIC_API_KEY stay absent and named; the resume step's
+    --settings equal to the spawn's. The owner's live check stands beside it (owner-live-check).
+e2e-plan: >-
+  tests/suite/whost_e2e.rs (a scratch repo, a fake home and a fake claude, no network): spawn an opengo worker with
+  the committed profile list; its --settings env carries the fixture's window keys and OPENCODE_CONSOLE_HARNESS as
+  written, the held-back keys absent and named on the WITHHELD line, every limit of today; stop and resume give the
+  same --settings. Then the owner's live check on the real OpenCode Go profile: /context reads a 1M window.
+distillation-plan:
+  - "docs/decisions/worker-profiles.html DEC-91, amended: the Choice says the whole env as written less the held-back set and the WITHHELD line; the Why adds the owner's ruling of 2026-12-03 and the live check's result; Rejected keeps the whole file through --settings and adds the allow-list (a dropped key compacts the worker at 200k unseen); Residual adds that a held-back set is a deny list: a key Claude Code adds later that widens something passes until it is listed."
+  - "docs/use-cases/router.yaml UC-ROUTE-13, amended (expected and failure)."
+  - ".claude/skills/project-router/SKILL.md, the worker-profiles item: \"It takes from the settings file only the provider env keys and the key helper\" becomes the new rule; its last sentence (\"compacts at Claude Code's default window size\") becomes: the window is the file's CLAUDE_CODE_MAX_CONTEXT_TOKENS."
+  - "scripts/router-worker.sh, the E-WHOST comment: the rule and why each held-back group is held back."
+open-questions:
+  - "Do the API key, auth token and custom headers pass? No: held back and named. On claude's command line any local process can read them, and the worker reads its own env; the key helper already gives the key, and your live check of 2026-12-01 ran without them."
+  - "A number or true/false in env? Passed as its text: 1000000 and \"1000000\" mean the same to you. A null, an object or a list is held back and named."
+  - "Top-level keys other than env and the key helper? Never taken, named on the start line: hooks and statusLine run programs outside the sandbox, the rest widen or replace the launcher's choices. One you want later is a launcher change."
+  - "Start or refuse when a key is held back? Start, and name it: your file also serves your own Claude Code and OpenCode Go's tools, so a refusal would block every opengo start."
+  - "Where does the held-back set live? In the launcher, not the config: it guards the sandbox, and only your rule commit changes it."
+details:
+  verified-in-code:
+    read: >-
+      scripts/router-worker.sh at c9865c34: 1403-1414 the E-WHOST comment (DEC-91's allow-list); 1416-1425 the file's
+      safety checks (unchanged); 1426-1430 the jq building $provider: env with_entries select on
+      ^(ANTHROPIC_BASE_URL|ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU)_MODEL)$ with a string value, plus apiKeyHelper;
+      1431-1462 the helper checks (unchanged); 1622-1635 the launcher's own env (pnpm_config_verify_deps_before_run,
+      PNPM_HOME, pnpm_config_store_dir, pnpm_config_virtual_store_dir, pnpm_config_node_linker, KEEL_EXCEPTIONS,
+      KEEL_EXCEPT, KEEL_EXCEPT_TOKEN); 1637-1643 `.env += $p.env` (the file wins today, harmless only because the
+      allow-list cannot collide); 1645-1648 CLAUDE_CODE_SUBAGENT_MODEL, _FORCE and _EFFORT for a finder or a review
+      (set after the merge, so the launcher wins); 1650 `--model --effort --setting-sources project,local`;
+      1711 the RUNNING/RESUMED line.
+    resume: "The provider block runs after the spawn/resume branch for both modes, so resume re-reads the file through the same filter: no separate resume code."
+    consumers: "No app code parses RUNNING (grep of app/src); a line before it is safe."
+  held-back-set:
+    launchers-own: >-
+      PNPM_HOME, every pnpm_config_*, every KEEL_*, every CLAUDE_CODE_SUBAGENT_*. The launcher's value wins, or the
+      key is absent when the launcher sets none (a worker with no exception has no KEEL_EXCEPT_TOKEN; a plain
+      worker no subagent pin). Merge order: the file's env first, then the launcher's env over it.
+    model-and-effort: "ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL: --model and --effort are the launcher's pick from the committed policy. ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL and ANTHROPIC_SMALL_FAST_MODEL pass: they map Claude Code's aliases to the provider's names."
+    runs-a-program: >-
+      PATH, NODE_OPTIONS, BASH_ENV, ENV, SHELL, CLAUDE_CODE_SHELL, CLAUDE_CODE_SHELL_PREFIX, HOME, TMPDIR,
+      CLAUDE_CONFIG_DIR, every DYLD_* and LD_*. Why: the settings env reaches the processes Claude Code starts
+      outside the sandbox (the file guard hook, the key helper), so these would let the file run its own program
+      there or move where Claude Code reads its config, which is why DEC-91 refuses the file's hooks.
+    credentials: "ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS (open question 1)."
+    values: "A string as written; a number or boolean as its JSON text (jq tostring); null, an object or an array held back."
+    top-level: "Only env and apiKeyHelper are read; every other top-level key is named on the WITHHELD line."
+  withheld-line: >-
+    One line on stdout before RUNNING or RESUMED, only when something is held back: `WITHHELD profile=<id>
+    file=<the profile's ~/ path> env=<KEY,KEY,...> keys=<top-level,...>`, names sorted, never a value. The router
+    sees it in the spawn's output; project-router says to relay it only when the owner asks.
+  claude-code-facts: >-
+    From the brief, not re-checked here: CLAUDE_CODE_MAX_CONTEXT_TOKENS sets the window Claude Code assumes for the
+    model; CLAUDE_CODE_AUTO_COMPACT_WINDOW moves the compact trigger. Whether they take effect through a --settings
+    env object is proven by the owner's live check only.
+  owners-file: "Never read ~/.claude/opencode-go.settings.json; the tests use the fixtures oc_settings() (tests/suite/router/profiles.rs) and the one in tests/suite/whost_e2e.rs."
+  rule-bearing-staged:
+    - "scripts/router-worker.sh (the filter, the merge order, the WITHHELD line, the comment)."
+    - ".claude/skills/project-router/SKILL.md (the worker-profiles item)."
+    - "Both staged in the worktree for the owner's keel mr commit; the tests, DEC-91, UC-ROUTE-13 and the plan and result are plain commits (docs/decisions/*.html, docs/use-cases/ and docs/work/ are outside rule_bearing's docs/*.html)."
+  build: "A worker on the opengo profile, opencode-go/deepseek-v4.1-flash (token saving mode)."
+  owner-live-check: >-
+    After the merge to main and the owner's rule commit: spawn one new opengo worker (any small brief); its start
+    shows a WITHHELD line naming what the file holds that the launcher keeps; in the worker, /context reads a 1M
+    window, not 200k. Recorded in the result.
+  superseded: "E-APPRUN.W4's plan (892db03d on wu/E-APPRUN/w4-opengo-window) allow-listed the two window keys with a decimal bound; superseded by the owner's ruling, not built on; the router retires that branch."

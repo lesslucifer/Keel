@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1132229f34851f0dfb384d">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-PROFENV plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-PROFENV · A profile's settings file reaches its worker as written</h1>
+      <p>A one-part epic: the launcher follows the env you set in a profile's settings file.</p>
+      <div class="meta">T3 · epic plan (one part) · 2026-12-03 · Keel · its data file, 2026-12-03-e-profenv-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Your OpenCode Go workers think their model's window is 200k, so they compact early. You set the window to 1M in that profile's settings file. The launcher drops it: it takes only four provider settings and the key helper from the file. You want the file followed, not a list in the launcher.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You add a setting to the file's env</td><td>Dropped, unless it is a provider setting</td><td>It reaches the worker as written</td></tr>
+    <tr><td>Your file sets a 1M window</td><td>The worker compacts at 200k</td><td>The worker's window is 1M</td></tr>
+    <tr><td>Your file holds a setting the launcher keeps</td><td>Dropped without a word</td><td>Held back, and the start line names it</td></tr>
+    <tr><td>You edit the file, then resume a worker</td><td>Only the provider settings follow</td><td>The worker follows the file as it is now</td></tr>
+    <tr><td>A profile has no settings file</td><td>Claude's own login</td><td>The same</td></tr>
+  </tbody>
+</table>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Env</td><td>The settings file's list of named values a program reads, such as the window size.</td></tr>
+    <tr><td>Held back</td><td>A setting the launcher keeps for itself, whatever the file says.</td></tr>
+    <tr><td>Start line</td><td>What the launcher prints when a worker starts or resumes.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · The file's env, as written</td><td>The launcher takes every env setting of the file but the held-back ones, on start and on resume. Its own settings win over the file's. One line names what it held back.</td><td>Your 1M window reaches the worker, and you see what was kept back.</td><td>—</td></tr>
+  </tbody>
+</table>
+<p data-c="held">What stays the launcher's, and why:</p>
+<table data-c="held-back">
+  <thead><tr><th>Held back</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Its own settings (the pnpm folders, the exception grant, a review's subagent model)</td><td>The worker's limits rest on them.</td></tr>
+    <tr><td>The model and the effort</td><td>The committed list picks them.</td></tr>
+    <tr><td>Settings that start a program: the search path, Node's options, the shell, the config folder</td><td>The file guard and the key helper run outside the sandbox. The file could run its own program there, as its hooks would.</td></tr>
+    <tr><td>Keys and auth headers</td><td>See question 1.</td></tr>
+    <tr><td>Everything outside env: hooks, permissions, sandbox, model, plugins</td><td>As today: they run programs or widen the worker.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Do the API key, auth token and custom headers pass?</td><td><b>No: held back and named.</b> On the worker's command line any local program can read them, and so can the worker. The key helper already gives the key, and your check of 2026-12-01 ran without them.</td></tr>
+    <tr><td>2</td><td>A number or true/false in env?</td><td><b>Passed as text.</b> 1000000 and "1000000" mean the same to you. An empty value or a list is held back.</td></tr>
+    <tr><td>3</td><td>Start or refuse when something is held back?</td><td><b>Start, and name it.</b> The file also serves your own Claude Code, so a refusal would block every OpenCode Go start.</td></tr>
+    <tr><td>4</td><td>Where does the held-back list live?</td><td><b>In the launcher.</b> It guards the sandbox, so only your rule commit changes it.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>A new OpenCode Go worker reads a 1M window in <code>/context</code>.</li>
+  <li>Its start line names what your file holds that the launcher kept, never a value.</li>
+  <li>The worker's sandbox, file guard, model and effort are as today.</li>
+  <li>A resumed worker follows the file as it is now.</li>
+  <li>A worker on Claude's own login starts exactly as before.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>A list of settings in the project config: the file is the only configuration.</li>
+  <li>The file's hooks, permissions, sandbox or model.</li>
+  <li>Checking the window values: Claude Code reads them.</li>
+  <li>The settings file's own safety checks, unchanged.</li>
+</ul>
+<p>For agents: the data file holds the exact held-back keys, the tests, the docs to amend and the owner's live check.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
