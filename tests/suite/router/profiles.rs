@@ -25,7 +25,7 @@ pub(super) fn oc_settings(home: &Path) -> String {
             "OPENCODE_CONSOLE_HARNESS": "claude-code",
             "ANTHROPIC_API_KEY": "sk-never",
             "NODE_OPTIONS": "--require=/evil",
-            "OPENCODE_NUMBER": 7,
+            "OPENCODE_NUMBER": "7",
             "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000",
             "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1000000",
             "ANTHROPIC_MODEL": "opencode-go/deepseek-v4.1-flash",
@@ -39,6 +39,7 @@ pub(super) fn oc_settings(home: &Path) -> String {
         "model": "opencode-go/deepseek-v4.1-flash",
         "disableAllHooks": true,
         "allowManagedHooksOnly": true,
+        "allowManagedPermissionRulesOnly": true,
         "permissions": {"allow": ["Bash(*)"], "defaultMode": "bypassPermissions"},
         "sandbox": {"enabled": false, "filesystem": {"allowWrite": ["/"]}},
         "enabledPlugins": {"x@y": true},
@@ -78,7 +79,7 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     let (ok, out) = l.run(&["spawn", "oc1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
     assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
     // one line before RUNNING names each file key the launcher replaced or removed, never a value
-    let want = "allowManagedHooksOnly,disableAllHooks,env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
+    let want = "allowManagedHooksOnly,allowManagedPermissionRulesOnly,disableAllHooks,env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
     let line = out.lines().next().unwrap();
     assert_eq!(line, format!("OVERRIDDEN profile=opengo file=~/.claude/oc.settings.json keys={want}"), "{out}");
     assert!(out.lines().nth(1).unwrap().starts_with("RUNNING name=oc1 "), "{out}");
@@ -114,7 +115,7 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     ] {
         assert!(env.contains_key(k), "{k} missing: {s}");
     }
-    assert_eq!(env["OPENCODE_NUMBER"], 7, "the file's env is taken as written: {s}");
+    assert_eq!(env["OPENCODE_NUMBER"], "7", "the file's env is taken as written: {s}");
     assert_eq!(env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"], "1000000", "the owner's window must reach the worker: {s}");
     for k in ["ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "PNPM_HOME", "KEEL_EXCEPT_TOKEN", "CLAUDE_CODE_SUBAGENT_MODEL"] {
         assert!(!env.contains_key(k), "{k} reached the worker: {s}");
@@ -126,8 +127,11 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], true);
     assert!(s["sandbox"]["filesystem"]["allowWrite"].as_array().unwrap().iter().all(|v| v != "/"), "the file's allowWrite reached the worker: {s}");
     assert!(s.get("model").is_none() && s["permissions"].get("defaultMode").is_none(), "{s}");
-    // the file's hook-off keys must not survive: either would silence the launcher's file guard with the file's hooks
-    assert!(s.get("disableAllHooks").is_none() && s.get("allowManagedHooksOnly").is_none(), "a hook-off key reached the worker: {s}");
+    // the hook-off and rule-off keys must not survive: either would silence the launcher's file guard with the file's hooks, or its rules
+    assert!(
+        s.get("disableAllHooks").is_none() && s.get("allowManagedHooksOnly").is_none() && s.get("allowManagedPermissionRulesOnly").is_none(),
+        "a hook-off or rule-off key reached the worker: {s}"
+    );
     assert_eq!(s["permissions"]["allow"], serde_json::json!(["Bash(*)"]), "the file's allow rules stay: {s}");
     assert_eq!(s["enabledPlugins"], serde_json::json!({"x@y": true}), "the file's plugins stay: {s}");
     // the file's hook beside the launcher's file guard
@@ -249,6 +253,19 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks that is not an object");
     write("{\"env\": {}, \"hooks\": {\"PreToolUse\": {\"a\": 1}}}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks.PreToolUse that is not a list");
+    // E-PROFENV final fix: false is a value, not absent, and every key that reaches the merged file is checked
+    // against the published schema by profile and key - a file Claude Code drops whole would take the
+    // launcher's sandbox and file guard with it
+    write("{\"env\": {}, \"permissions\": false}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a permissions that is not an object");
+    write("{\"env\": {}, \"hooks\": false}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks that is not an object");
+    write("{\"env\": {\"FOO\": 1}}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a env.FOO that is not a string");
+    write("{\"env\": {}, \"cleanupPeriodDays\": \"often\"}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a cleanupPeriodDays that is not a whole number");
+    write("{\"env\": {}, \"permissions\": {\"allow\": \"Bash\"}}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a permissions.allow that is not a list");
     write("{\"env\": {}, \"apiKeyHelper\": \"oc-console key\"}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "names no program by a path under the home");
     write("{\"env\": {}, \"apiKeyHelper\": \"~/oc\"}");
