@@ -151,13 +151,13 @@ flowchart LR
 <p>On DeepSeek Harness, the worker plugin (a host package, not in this repository) starts, steers, reads and stops worker sessions; a worker's report is its transcript (UC-DSH-1 – UC-DSH-4, DEC-55, DEC-56).</p>
 
 <h2 id="app">The local app</h2>
-<p>A read-only desktop app (Electron) that alerts the owner at the desk and lists what waits on him (<a href="local-app.html">local-app.html</a>; <a href="decisions/app.html">decisions DEC-71 – DEC-78</a>). Its code is <code>app/</code>, a code path of the gate, built with pnpm. It reads git and the router's store (<code>store.db</code>, read-only), and writes only its own folder.</p>
+<p>A read-only desktop app (Electron) that alerts the owner at the desk and lists what waits on him (<a href="local-app.html">local-app.html</a>; <a href="decisions/app.html">decisions DEC-71 – DEC-78</a>). Its code is <code>app/</code>, a code path of the gate, built with pnpm. It reads git and the router's store (<code>store.db</code>, read-only), and writes only its own folder (its record: <a href="app-contract.html#record"><code>app.db</code></a>).</p>
 <table data-c="app-parts">
   <thead><tr><th>Part</th><th>Where</th><th>What it is</th></tr></thead>
   <tbody>
     <tr><td>Main part</td><td><code>app/src/main/</code></td><td>The shell (<code>index.ts</code>, the only file that imports Electron) and pure modules: the reader of git and the log, the watcher, the alerter, the item rules' inputs, Open, the settings and the project list, the fixed git commands.</td></tr>
     <tr><td>Preload</td><td><code>app/src/preload/</code></td><td>The bridge the window reaches the main part through: one request channel and one push channel.</td></tr>
-    <tr><td>Window</td><td><code>app/src/window/</code></td><td>React screens (Waits on you, Projects), the hooks over the bridge, and the fake bridge browser mode draws on.</td></tr>
+    <tr><td>Window</td><td><code>app/src/window/</code></td><td>React screens (History among them), the hooks over the bridge, and the fake bridge browser mode draws on.</td></tr>
     <tr><td>Shared</td><td><code>app/src/shared/</code></td><td>The wire contract (request names and argument slots, the answers' types), the item rules and keel's branch names, read by both sides.</td></tr>
     <tr><td>Tests</td><td><code>app/test/</code>, <code>app/test-window/</code>, <code>app/e2e/</code></td><td>Node's runner for the main part (in <code>keel check</code>), Vitest for the window and Playwright for the epic (both by hand).</td></tr>
   </tbody>
