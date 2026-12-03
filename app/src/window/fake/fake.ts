@@ -7,7 +7,7 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, HISTORY_ROW_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
@@ -137,7 +137,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'router.inbox': (args) => ({ file: String(args.file), state: 'gone', at: null, why: null }),
     // E-APPHIST.W2, History: the fixtures' rows, by kind and text (no clock: the range takes all); an item by its code.
     'history.list': ({ kind, text, limit }) => {
-      const want = (r: (typeof HISTORY_ROWS)[number]) => kind === 'all' || `${r.kind}s` === kind;
+      const want = (r: (typeof HISTORY_ROWS)[number]) => kind === 'all' || HISTORY_ROW_SOURCE[r.kind] === kind;
       const found = HISTORY_ROWS.filter((r) => want(r) && (text === undefined || `${r.code ?? ''} ${r.name ?? ''} ${r.text}`.toLowerCase().includes(text.toLowerCase())));
       return { rows: structuredClone(found.slice(0, Number(limit))), more: found.length > Number(limit), problem: null };
     },

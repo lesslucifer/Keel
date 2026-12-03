@@ -59,3 +59,14 @@ test('a terminal press keeps its folder and line: typed with a line, opened with
   assert.deepEqual(s.started.map((p) => [p.source, p.kind, p.folder, p.line]), [['item', 'normal', '/w', 'cargo test'], ['item', 'terminal', '/w', null], ['item', 'sign-off', '/w', 'ls']]);
   assert.deepEqual(s.ends, [[{ state: 'typed' }], [{ state: 'opened' }], [{ state: 'refused', why: 'no window' }]]);
 });
+
+test("a router item's attach action and the Workers screen's Attach are kept as what they came from: source item with its code and level, source screen with the worker's name and no level", async () => {
+  const s = starter();
+  await recordTerminal(s.rec, '/main', '/w', 'claude attach S-1', { code: 'w2', action: 'attach', kind: 'attach', level: 'predefined' }, async () => ({ done: true }));
+  await recordTerminal(s.rec, '/main', '/w', 'claude attach S-1', { item: 'e-a-w2', action: 'attach', kind: 'attach' }, async () => ({ done: true }));
+  assert.deepEqual(s.started, [
+    { source: 'item', item: 'w2', action: 'attach', kind: 'attach', level: 'predefined', branch: null, tip: null, folder: '/w', line: 'claude attach S-1' },
+    { source: 'screen', item: 'e-a-w2', action: 'attach', kind: 'attach', level: null, branch: null, tip: null, folder: '/w', line: 'claude attach S-1' },
+  ]);
+  assert.deepEqual(s.ends, [[{ state: 'typed' }], [{ state: 'typed' }]]);
+});

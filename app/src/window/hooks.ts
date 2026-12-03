@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type HistoryItem, type HistoryKind, type HistoryList, type HistoryRange, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
+import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type HistoryItem, type HistoryKind, type HistoryLimit, type HistoryList, type HistoryRange, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
@@ -583,7 +583,7 @@ export interface HistoryFilter {
   kind: HistoryKind;
   /** The text to find; '' for none. */
   text: string;
-  limit: '100' | '500' | '2000';
+  limit: HistoryLimit;
 }
 
 export interface HistoryListView {

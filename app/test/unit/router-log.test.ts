@@ -10,6 +10,7 @@ import path from 'node:path';
 import { ALERTS_KEPT, applyLine, BADGES_SQL, CHANGES_CAP, emptyFold, ITEM_ROWS_CAP, foldOfStore, followLines, historyAlert, itemOfRow, parseLine, readStore, RouterLog, SILENCE_MS, type Fold, type ItemRow, type Line } from '../../src/main/reader/log.ts';
 import { buildLive, LIVE_CAPS, readItem } from '../../src/shared/live.ts';
 import { alertKey } from '../../src/shared/live.ts';
+import { alertOf, itemWhy } from '../../src/shared/live.ts';
 import { mk, snapshot, tempDir } from '../support/fs.ts';
 import { HandStore, RUN } from '../support/store-db.ts';
 
@@ -84,6 +85,35 @@ test('historyAlert takes the alert text the script writes ({headline, lines}) an
   assert.deepEqual(historyAlert('{"headline":"h","lines":["a","b"]}'), { headline: 'h', lines: ['a', 'b'] });
   for (const bad of ['', 'x', '[]', '{"headline":"h"}', '{"headline":"h","lines":[]}', '{"headline":"h","lines":["a","b","c"]}', '{"headline":"h","lines":["a"],"wu":"E-A.W1"}', `{"headline":"${'h'.repeat(81)}","lines":["a"]}`]) {
     assert.equal(historyAlert(bad), null, bad);
+  }
+});
+
+test("historyAlert is itemWhy's alert rule, not a copy of it (epic review round 1, I6): every value the item check takes is an alert the history keeps, and every one it refuses is not", () => {
+  // The one item/v2 draft that differs only in its alert: itemWhy accepts it exactly when the alert is one.
+  const draft = (alert: unknown) => ({ schema: 'item/v2', code: 'one', type: 'notice', name: 'N', description: [], status: 'planning', badges: [], links: [], actions: [], 'needs-user': false, alert });
+  for (const alert of [
+    { headline: 'h', lines: ['a'] },
+    { headline: 'h', lines: ['a', 'b'] },
+    { headline: 'h', lines: [] },
+    { headline: 'h' },
+    { lines: ['a'] },
+    { headline: '', lines: ['a'] },
+    { headline: 'h', lines: [''] },
+    { headline: 'h', lines: ['a', 'b', 'c'] },
+    { headline: 'h'.repeat(LIVE_CAPS.headline), lines: ['a'.repeat(LIVE_CAPS.alertLine)] },
+    { headline: 'h'.repeat(LIVE_CAPS.headline + 1), lines: ['a'] },
+    { headline: 'h', lines: ['a'.repeat(LIVE_CAPS.alertLine + 1)] },
+    { headline: 'h', lines: ['a'], wu: 'E-A.W1' },
+    { headline: 'h', lines: ['a'], link: 'keel://x' },
+    'an alert',
+    [],
+    null,
+  ]) {
+    const taken = itemWhy(draft(alert), 'one') === null;
+    const kept = historyAlert(JSON.stringify(alert)) !== null;
+    assert.equal(kept, taken, JSON.stringify(alert));
+    // The one rule itself: what it takes, it gives back as the same {headline, lines}.
+    assert.deepEqual(alertOf(alert), taken ? { headline: (alert as { headline: string }).headline, lines: (alert as { lines: string[] }).lines } : null, JSON.stringify(alert));
   }
 });
 

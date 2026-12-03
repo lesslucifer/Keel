@@ -643,7 +643,7 @@ async function start(): Promise<void> {
     liveAct: (args, inOpens) => act({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
     liveLink: (args, inOpens) => openLiveLink({ ...actParts, open: queuedOpen(actParts.open, inOpens) }, args),
     liveCopy: (args) => copyAnswer(actParts, args),
-    attachWorker: (name) => attachWorker(actParts, actParts.view(), name),
+    attachWorker: (name) => attachWorker(actParts, actParts.view(), name, { item: name, action: 'attach', kind: 'attach' }),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
   ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));

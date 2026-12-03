@@ -4,7 +4,7 @@
 // record is written only to fill an inbox answer's end once its router's watch took or refused it.
 
 import type { DatabaseSync } from 'node:sqlite';
-import { INBOX_GONE_WHY, type HistoryItem, type HistoryList, type HistoryRow, type LiveLinkTarget, type OwnerMessage } from '../../shared/contract.ts';
+import { INBOX_GONE_WHY, RELATED_CAP, type HistoryItem, type HistoryList, type HistoryRow, type LiveLinkTarget, type OwnerMessage } from '../../shared/contract.ts';
 import { readItem } from '../../shared/live.ts';
 import { itemOfRow, type ItemRow } from '../reader/log.ts';
 import { inboxMark } from '../router/inbox.ts';
@@ -99,8 +99,8 @@ const ITEM_SQL = `SELECT i.id AS id, i.code AS code, i.type AS type, p.code AS p
 
 type FullRow = ItemRow & { id: number; parent_id: unknown; path: string; created_at: unknown; removed_at: unknown };
 
-/** How many related items of a kind (parents, children, dependencies, dependents) an item's page shows; past it, the page says it is cut. */
-export const RELATED_CAP = 200;
+/** How many related items of a kind (parents, children, dependencies, dependents) an item's page shows; past it, the page says it is cut: the shared contract's cap (History.tsx states the same number). */
+export { RELATED_CAP };
 const RELATED_COLS = 'id, code, name, status, parent_id, deps, removed_at';
 /** A related kind's query: its rows in id order, one past the cap asked. */
 export const relatedSql = (where: string): string => `SELECT ${RELATED_COLS} FROM items WHERE ${where} ORDER BY id LIMIT ?`;

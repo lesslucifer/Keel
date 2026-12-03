@@ -17,7 +17,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import type { LiveAlert, RouterView } from '../../shared/contract.ts';
 import { codePoints } from '../text.ts';
-import { LIVE_CAPS } from '../../shared/live.ts';
+import { alertOf, LIVE_CAPS } from '../../shared/live.ts';
 import { KEY, WU_ID, WU_SOURCE } from '../../shared/names.ts';
 
 /** Three silent watchdog ticks. */
@@ -217,7 +217,7 @@ export function itemOfRow(row: ItemRow, badges: ReadonlyArray<{ text: string; to
   return item;
 }
 
-/** An item's alert as the store keeps it in its history: {headline, lines}, or null when the text is anything else. */
+/** An item's alert as the store keeps it in its history: {headline, lines}, or null when the text is anything else: item/v2's one rule (shared/live.ts alertOf, itemWhy's), never a copy of it. */
 export function historyAlert(text: unknown): { headline: string; lines: string[] } | null {
   let v: unknown;
   try {
@@ -225,11 +225,7 @@ export function historyAlert(text: unknown): { headline: string; lines: string[]
   } catch {
     return null;
   }
-  if (!isObject(v) || Object.keys(v).some((k) => k !== 'headline' && k !== 'lines')) return null;
-  // An item's alert is item/v2's alert field: its caps are LIVE_CAPS's (review round 1, I6), never copied here.
-  if (!str(v.headline, 1, LIVE_CAPS.headline)) return null;
-  if (!Array.isArray(v.lines) || v.lines.length < 1 || v.lines.length > LIVE_CAPS.alertLines || !v.lines.every((l) => str(l, 1, LIVE_CAPS.alertLine))) return null;
-  return { headline: v.headline, lines: [...(v.lines as string[])] };
+  return alertOf(v);
 }
 
 /**

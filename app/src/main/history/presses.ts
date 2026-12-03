@@ -21,6 +21,16 @@ export interface PressFrom {
   level: string;
 }
 
+/** A screen's press that opens a terminal: the worker (or git item) the button names, and its action and kind (Workers' Attach). */
+export interface ScreenPress {
+  item: string;
+  action: string;
+  kind: string;
+}
+
+/** What a terminal press came from: a router item's action, or a screen's button. */
+export type TerminalFrom = PressFrom | ScreenPress;
+
 /** A press as it starts: everything but where it is kept and when. */
 export type PressStart = Omit<NewPress, 'at' | 'store' | 'item_id' | 'item_seq'>;
 
@@ -103,9 +113,16 @@ export async function recordRun(rec: PressStarter, checkout: string, kind: RunKi
   return r;
 }
 
-/** A terminal a router item's action opened (`line` typed for the owner's Return, or none), recorded: typed or opened, or refused with why. */
-export async function recordTerminal(rec: PressStarter, checkout: string, folder: string, line: string | null, from: PressFrom, open: () => Promise<Change>): Promise<Change> {
-  const h = await rec.start(checkout, { source: 'item', item: from.code, action: from.action, kind: from.kind, level: from.level, branch: null, tip: null, folder, line });
+/**
+ * A terminal a router item's action or a screen's button opened (`line` typed for the owner's Return, or none),
+ * recorded: typed or opened, or refused with why. A router item's press is source item, with its code and level; a
+ * screen's is source screen, naming what its button names and no level (as a screen's run keeps it).
+ */
+export async function recordTerminal(rec: PressStarter, checkout: string, folder: string, line: string | null, from: TerminalFrom, open: () => Promise<Change>): Promise<Change> {
+  const row = 'code' in from
+    ? { source: 'item' as const, item: from.code, action: from.action, kind: from.kind, level: from.level }
+    : { source: 'screen' as const, item: from.item, action: from.action, kind: from.kind, level: null };
+  const h = await rec.start(checkout, { ...row, branch: null, tip: null, folder, line });
   let r: Change;
   try {
     r = await open();

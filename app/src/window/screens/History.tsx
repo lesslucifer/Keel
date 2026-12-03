@@ -5,7 +5,7 @@
 // parts it depends on and those that depend on it). Nothing here runs an action: an item's actions are text, and a
 // link only opens (history.link, as on Items). Every value is React text and passes visible().
 import { useState, type ReactNode } from 'react';
-import { HISTORY_KINDS, HISTORY_RANGES, type HistoryItem, type HistoryKind, type HistoryRange, type HistoryRow, type LiveStatus, type TimelineEntry } from '../../shared/contract.ts';
+import { HISTORY_KINDS, HISTORY_LIMITS, HISTORY_RANGES, nextLimit, RELATED_CAP, TIMELINE_CAP, type HistoryItem, type HistoryKind, type HistoryRange, type HistoryRow, type LiveStatus, type TimelineEntry } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
 import { LIVE_STATUS_TONES } from '../../shared/live.ts';
 import { useHistoryItem, useHistoryList, type ActionView, type HistoryFilter } from '../hooks.ts';
@@ -17,7 +17,6 @@ const RANGE_WORDS: Record<HistoryRange, string> = { today: 'Today', '7d': '7 day
 const KIND_WORDS: Record<HistoryKind, string> = { all: 'Everything', items: 'Items', answers: 'Your answers', presses: 'Your presses', messages: 'Your messages' };
 const ROW_WORDS: Record<HistoryRow['kind'], string> = { item: 'Item', answer: 'Your answer', press: 'Your press', message: 'Your message', run: 'Router' };
 const HOW_WORDS = { parent: 'Under', child: 'Holds', 'depends on': 'Depends on', 'needed by': 'Needed by' } as const;
-const LIMITS = ['100', '500', '2000'] as const;
 
 /** A time as a short local date and clock; the text itself when it does not read. */
 export function whenOf(at: string): string {
@@ -56,12 +55,12 @@ function Choice<T extends string>({ label, values, words, value, onPick, disable
 function List({ project, filter, setFilter, onCode }: { project: string; filter: HistoryFilter; setFilter: (f: HistoryFilter) => void; onCode: (code: string) => void }) {
   const { list, error } = useHistoryList(project, filter);
   const [typed, setTyped] = useState(filter.text);
-  const find = () => setFilter({ ...filter, text: typed.trim(), limit: '100' });
+  const find = () => setFilter({ ...filter, text: typed.trim(), limit: HISTORY_LIMITS[0] });
   return (
     <div className="flex flex-col gap-xl">
       <div className="flex flex-col gap-sm">
-        <Choice label="When" values={HISTORY_RANGES} words={RANGE_WORDS} value={filter.range} disabled={false} onPick={(range) => setFilter({ ...filter, range, limit: '100' })} />
-        <Choice label="What" values={HISTORY_KINDS} words={KIND_WORDS} value={filter.kind} disabled={false} onPick={(kind) => setFilter({ ...filter, kind, limit: '100' })} />
+        <Choice label="When" values={HISTORY_RANGES} words={RANGE_WORDS} value={filter.range} disabled={false} onPick={(range) => setFilter({ ...filter, range, limit: HISTORY_LIMITS[0] })} />
+        <Choice label="What" values={HISTORY_KINDS} words={KIND_WORDS} value={filter.kind} disabled={false} onPick={(kind) => setFilter({ ...filter, kind, limit: HISTORY_LIMITS[0] })} />
         <div className="flex flex-wrap items-end gap-xs">
           <div className="min-w-0 flex-1">
             <TextBox label="Find a text (a code, a name, a note, your words)" value={typed} onChange={setTyped} disabled={false} maxLength={1000} onEnter={find} />
@@ -74,7 +73,7 @@ function List({ project, filter, setFilter, onCode }: { project: string; filter:
               disabled={false}
               onClick={() => {
                 setTyped('');
-                setFilter({ ...filter, text: '', limit: '100' });
+                setFilter({ ...filter, text: '', limit: HISTORY_LIMITS[0] });
               }}
             >
               Clear
@@ -116,11 +115,11 @@ function List({ project, filter, setFilter, onCode }: { project: string; filter:
         </ol>
       )}
       {list !== null && list.more ? (
-        filter.limit === '2000' ? (
+        filter.limit === HISTORY_LIMITS[HISTORY_LIMITS.length - 1] ? (
           <p className="m-0 text-ink-secondary">More rows wait: narrow the time, the kind or the text.</p>
         ) : (
           <div className="flex">
-            <Button disabled={false} onClick={() => setFilter({ ...filter, limit: LIMITS[LIMITS.indexOf(filter.limit) + 1] ?? '2000' })}>
+            <Button disabled={false} onClick={() => setFilter({ ...filter, limit: nextLimit(filter.limit) })}>
               Show more
             </Button>
           </div>
@@ -263,7 +262,7 @@ function ItemPage({ item, project, action, onCode, back }: { item: HistoryItem; 
             ))}
           </ul>
         )}
-        {item.relatedCut ? <p className="m-0 text-ink-secondary">Its related items are cut at 200 of a kind.</p> : null}
+        {item.relatedCut ? <p className="m-0 text-ink-secondary">{`Its related items are cut at ${RELATED_CAP} of a kind.`}</p> : null}
       </section>
       <section className="flex flex-col gap-sm">
         <h3 className="m-0 font-serif text-section font-regular text-ink">Timeline</h3>
@@ -276,7 +275,7 @@ function ItemPage({ item, project, action, onCode, back }: { item: HistoryItem; 
             ))}
           </ol>
         )}
-        {item.cut ? <p className="m-0 text-ink-secondary">Its timeline is cut at 1,000 entries of a kind.</p> : null}
+        {item.cut ? <p className="m-0 text-ink-secondary">{`Its timeline is cut at ${TIMELINE_CAP.toLocaleString('en-US')} entries of a kind.`}</p> : null}
       </section>
     </div>
   );
@@ -284,7 +283,7 @@ function ItemPage({ item, project, action, onCode, back }: { item: HistoryItem; 
 
 /** The History screen: the list, or the item `code` names; `onCode` moves between them (null: the list). */
 export function History({ project, action, code, onCode }: { project: string | null; action: ActionView; code: string | null; onCode: (code: string | null) => void }) {
-  const [filter, setFilter] = useState<HistoryFilter>({ range: '7d', kind: 'all', text: '', limit: '100' });
+  const [filter, setFilter] = useState<HistoryFilter>({ range: '7d', kind: 'all', text: '', limit: HISTORY_LIMITS[0] });
   if (project === null) return <p className="m-0 text-ink-secondary">No project is listed. Add one on the Projects screen.</p>;
   if (code !== null) return <Page project={project} code={code} action={action} onCode={onCode} onBack={() => onCode(null)} />;
   return <List project={project} filter={filter} setFilter={setFilter} onCode={onCode} />;

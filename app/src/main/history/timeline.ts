@@ -3,15 +3,15 @@
 // history (notes and alerts), its worker ties, and the record's answers and presses on it, merged in time order -
 // ties broken by the store's change number, then the record's. Every value is drawn as text, cut to a cap.
 
-import type { RelatedItem, TimelineEntry } from '../../shared/contract.ts';
+import { TIMELINE_CAP, type RelatedItem, type TimelineEntry } from '../../shared/contract.ts';
 import { historyAlert } from '../reader/log.ts';
 import { codePoints } from '../text.ts';
 import type { AnswerRow, PressRow } from './record.ts';
 
 /** The most code points a value in a line keeps. */
 export const VALUE_CAP = 200;
-/** The most entries of each kind one timeline reads; past it the timeline says it was cut. */
-export const TIMELINE_CAP = 1000;
+/** The most entries of each kind one timeline reads; past it the timeline says it was cut: the shared contract's cap (History.tsx states the same number). */
+export { TIMELINE_CAP };
 
 export interface ChangelogRow {
   seq: number;

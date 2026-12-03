@@ -24,7 +24,7 @@ import { effectiveLevel } from './floor.ts';
 import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
 import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
-import type { PressFrom } from '../history/presses.ts';
+import type { PressFrom, TerminalFrom } from '../history/presses.ts';
 import { SESSION } from '../../shared/workers.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
@@ -80,8 +80,8 @@ export interface ActParts {
   worktrees(main: string): Promise<string[] | { why: string }>;
   /** Today's checked run path (run.ts Runs.start, through handlers' parts.run) on a listed git item; `from` names the router item and action pressed (E-APPHIST.W2: the record keeps the press). */
   run(kind: RunKind, item: Item, view: View, typed: { message?: string }, from?: PressFrom): Promise<Change>;
-  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return; `from` as for run. */
-  terminal(folder: string, line: string | null, from?: PressFrom): Promise<Change>;
+  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return; `from` as for run (a screen's button names a ScreenPress: the record keeps it as source screen). */
+  terminal(folder: string, line: string | null, from?: TerminalFrom): Promise<Change>;
   /** The needs-review dialog: true only on Run. */
   review(r: Review): Promise<boolean>;
   /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
@@ -190,7 +190,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
       return parts.terminal(a.folder, null, from);
     }
     case 'attach':
-      return attachWorker(parts, view, a.worker);
+      return attachWorker(parts, view, a.worker, from);
   }
 }
 
@@ -199,16 +199,17 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
  * item's worker line (workers.attach). The worker's session is read from the router's store as the reader holds it at
  * the press (worker/<name>, the watchdog's one writer), checked, and typed as claude attach <session> in Keel's
  * terminal in the main checkout; never followed by Return: what runs, and what the owner types to the worker after,
- * is his. Nothing here sends a worker anything.
+ * is his. Nothing here sends a worker anything. `from` is the press the record keeps: a router item's attach action
+ * passes its PressFrom; the Workers screen passes a ScreenPress naming the worker (epic review round 1, B1).
  */
-export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | 'log'>, view: View, name: string): Promise<Change> {
+export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | 'log'>, view: View, name: string, from?: TerminalFrom): Promise<Change> {
   const w = view.router.values[`worker/${name}`];
   const session = typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined;
   if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${name}`);
   const main = await parts.main(view);
   if (typeof main !== 'string') return notDone(main.why);
   parts.log?.(`attach ${name}: typing claude attach in ${main}'s terminal, for his Return`);
-  return parts.terminal(main, `claude attach ${shQuote(session)}`);
+  return parts.terminal(main, `claude attach ${shQuote(session)}`, from);
 }
 
 /**

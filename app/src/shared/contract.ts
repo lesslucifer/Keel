@@ -84,6 +84,15 @@ export type HistoryRange = (typeof HISTORY_RANGES)[number];
 export const HISTORY_KINDS = Object.freeze(['all', 'items', 'answers', 'presses', 'messages'] as const);
 export type HistoryKind = (typeof HISTORY_KINDS)[number];
 export const HISTORY_LIMITS = Object.freeze(['100', '500', '2000'] as const);
+/** How many rows History asks for at most in one read: HISTORY_LIMITS's values, never a list of its own (hooks.ts's filter, History.tsx's Show more). */
+export type HistoryLimit = (typeof HISTORY_LIMITS)[number];
+/** The limit after `l` in HISTORY_LIMITS, or `l` at the last (History's Show more steps through them and stops). */
+export function nextLimit(l: HistoryLimit): HistoryLimit {
+  return HISTORY_LIMITS[Math.min(HISTORY_LIMITS.indexOf(l) + 1, HISTORY_LIMITS.length - 1)] as HistoryLimit;
+}
+/** History's caps: the related items one item's page lists of a kind, and the entries each of its timeline's sources keeps (main/history/read.ts, timeline.ts cut by them; History.tsx says so by them). */
+export const RELATED_CAP = 200;
+export const TIMELINE_CAP = 1000;
 const HISTORY_RANGE_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_RANGES });
 const HISTORY_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_KINDS });
 const HISTORY_LIMIT_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_LIMITS });
@@ -552,6 +561,9 @@ export interface HistoryRow {
   /** What happened, in one line. */
   text: string;
 }
+
+/** The filter source each row kind is listed by (main/history/filter.ts lists one per kind; History.tsx's browser-mode fake filters by this): 'run' is listed by 'runs', never by its name plus an s. */
+export const HISTORY_ROW_SOURCE = Object.freeze({ item: 'items', answer: 'answers', press: 'presses', message: 'messages', run: 'runs' } as const);
 
 /** history.list's value: the rows, newest first; more when the store or the record held more than the limit; or why nothing was read. */
 export interface HistoryList {

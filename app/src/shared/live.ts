@@ -239,13 +239,23 @@ export function itemWhy(v: unknown, code: string): string | null {
     if (why !== null) return why;
   }
   if (typeof v['needs-user'] !== 'boolean') return 'needs-user must be true or false';
-  if (Object.hasOwn(v, 'alert')) {
-    const a = v.alert;
-    if (!(only(a, ['headline', 'lines']) && needs(a, ['headline', 'lines']) && str(a.headline, 1, LIVE_CAPS.headline) && list(a.lines, LIVE_CAPS.alertLines, (l) => str(l, 1, LIVE_CAPS.alertLine)) && a.lines.length >= 1)) {
-      return 'alert must be {headline: 1-80, lines: 1 or 2 of 1-200 visible characters}';
-    }
+  if (Object.hasOwn(v, 'alert') && alertOf(v.alert) === null) {
+    return 'alert must be {headline: 1-80, lines: 1 or 2 of 1-200 visible characters}';
   }
   return null;
+}
+
+/**
+ * An item/v2 alert as item/v2 holds it ({headline, lines}, each 1-80 and 1 or 2 of 1-200 visible characters), or
+ * null when `v` is not one: itemWhy's alert field and the store's item_history alert rows (reader/log.ts
+ * historyAlert) are this one rule, so a change here moves both.
+ */
+export function alertOf(v: unknown): { headline: string; lines: string[] } | null {
+  if (!only(v, ['headline', 'lines']) || !needs(v, ['headline', 'lines'])) return null;
+  if (!str(v.headline, 1, LIVE_CAPS.headline)) return null;
+  if (!list(v.lines, LIVE_CAPS.alertLines, (l) => str(l, 1, LIVE_CAPS.alertLine))) return null;
+  if (v.lines.length < 1) return null;
+  return { headline: v.headline, lines: [...(v.lines as string[])] };
 }
 
 /** The checked item as a plain copy, or why not: what put took, it takes; anything else is one problem line. A draft's alert is a history event, never part of the item. */
