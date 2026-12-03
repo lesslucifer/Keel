@@ -553,13 +553,15 @@ fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() 
     let wt = l.main.parent().unwrap().join("main-E-X-h");
     let path = wtcopy_stubs(&l, &wt);
     std::fs::write(l.state.join("pnpm-hang"), "").unwrap();
-    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", ""), ("KEEL_LAUNCHER_BOUND", "1")];
+    // B54: the stub must start within the bound (under load it was killed before it wrote its pids).
+    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", ""), ("KEEL_LAUNCHER_BOUND", "10")];
     let t = Instant::now();
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/h"], &env);
     assert!(ok, "{out}");
-    assert!(t.elapsed() < Duration::from_secs(20), "{:?}", t.elapsed());
-    assert!(out.contains("router-worker: pnpm install in the main checkout timed out after 1 s; skipped"), "{out}");
-    assert!(out.contains("router-worker: the seed store refresh timed out after 1 s; skipped"), "{out}");
+    // B54: hang guard, not the behaviour.
+    assert!(t.elapsed() < Duration::from_secs(60), "{:?}", t.elapsed());
+    assert!(out.contains("router-worker: pnpm install in the main checkout timed out after 10 s; skipped"), "{out}");
+    assert!(out.contains("router-worker: the seed store refresh timed out after 10 s; skipped"), "{out}");
     assert!(!out.contains("failed"), "{out}");
     assert!(wt.is_dir());
     let pids = std::fs::read_to_string(l.state.join("hang-pids")).unwrap();
