@@ -1,0 +1,90 @@
+artifact: wu-plan
+status: ready
+id: E-APPUI.W1
+epic: E-APPUI
+title: "E-APPUI.W1: three layout variants of the four-panel screen, and feedback inside a mockup"
+date: "2026-12-03"
+page: 2026-12-03-e-appui-w1-plan.html
+requirement: >-
+  Three mockup pages of the owner's four-panel screen open from disk on one
+  shared sample data set, and feedback the owner leaves inside any of them,
+  with an optional image path, is stored on the htmldoc server, where the
+  router and a worker read it back, the image included.
+maps-to: >-
+  E-APPUI (epic plan of 2026-12-03, approved at aee2a07b), its W1 summary and
+  its expected lines on W1; the owner's comments of 2026-12-03 on draft 2 (one
+  screen of four panels) and draft 3 (feedback inside a mockup, an image's
+  path, read back by the router or a worker).
+expected:
+  - "Three variant pages and one index page open from disk (file://) in a browser with no app and no server of ours running, and each draws all four panels from the shared sample data."
+  - "Picking an epic on the left fills the main panel with its parts as tiles; picking a tile fills the right panel with its detail; the bottom panel shows a terminal with sample lines. A button shows the line it would run and runs nothing."
+  - "In any page the owner opens a feedback box on any marked block, types his words and, optionally, an image's absolute path; the page previews the image and saves the feedback as a comment on that page's htmldoc doc."
+  - "The router, or a worker, lists the feedback with one curl and reads the image from the path in it; a worker that cannot see images gets the router's words for it."
+  - "The check script proves each page opens with all four panels and no script error, and that one feedback round-trips (saved from the page, read back by curl, its image found); the owner picks a variant, and the pick goes in a decision record."
+test-plan:
+  unit: "none: the WU changes no code path (docs/work/ only, no path under app/, src/, scripts/ or tests/), so no gated test runs."
+  integration: >-
+    none gated (no code path): the builder's check script,
+    docs/work/e-appui-w1/check.mjs, run with node from the worktree's root, is
+    the proof, its output pasted into the WU result. It drives the app's
+    Playwright Chromium (app/node_modules, resolved through createRequire from
+    app/package.json; nothing installed) headless at 1440x900: (1) each of
+    index.html, v1-grid.html, v2-board.html and v3-rows.html loads from
+    file:// with no page error and no console error (requests to the htmldoc
+    server excepted when offline); each variant has the four
+    [data-panel=left|main|right|bottom] regions, non-empty, and the sample
+    epics' names in the left panel; a click on the second epic changes the
+    main panel's tiles and a click on a tile fills the right panel; a
+    screenshot of each lands in $TMPDIR. (2) The round trip, against the
+    fixed check doc (details.check-doc), never the owner's mockup docs: open
+    v1-grid.html?htmldoc=<check doc id>, open the feedback box on a block,
+    type "W1 check <ISO time>" and the absolute path of check.png, save; then
+    GET the check doc's comments by curl and find that comment, its section
+    the block's data-c, its text ending in the line "image: <path>", and the
+    file at that path a PNG (its first 8 bytes); then mark the comment
+    resolved (never deleted). (3) The same image read by a worker: the
+    builder reads check.png by its absolute path with its own file tool and
+    says in the result whether it could (and whether it could see it).
+  e2e: "none: the epic's waiver, the epic changes no code (epic plan e2e-plan)."
+details:
+  files:
+    - "docs/work/e-appui-w1/index.html: the three variants side by side (a link and one line each), how to leave feedback, and the feedback layer itself."
+    - "docs/work/e-appui-w1/v1-grid.html, v2-board.html, v3-rows.html: the variants."
+    - "docs/work/e-appui-w1/sample-data.js: the shared sample data, as window.KEEL_SAMPLE (a script, not JSON: a page from file:// cannot fetch a JSON file)."
+    - "docs/work/e-appui-w1/mockup.css: the four-panel frame and a plain neutral look, light only, system font: W1 judges layout; W3 styles."
+    - "docs/work/e-appui-w1/mockup.js: shared drawing helpers (tile, detail, terminal, badge, button) each variant calls."
+    - "docs/work/e-appui-w1/feedback.js: the in-mockup feedback layer."
+    - "docs/work/e-appui-w1/check.mjs and check.png (a small PNG fixture): the builder's proof."
+  rules:
+    - "Every page opens from disk: no build step, no bundler, no local server, no npm package loaded by a page; relative links only, so keel verify-doc resolves them."
+    - "Every page carries its own data-htmldoc-id, minted by the builder with POST /api/docs (title 'Keel — E-APPUI.W1 mockup: <variant>'), so its feedback has its own list."
+    - "No path under app/, src/, scripts/ or tests/ changes; the app is untouched."
+    - "A button in a mockup shows the line it would run (from the sample data) and runs nothing; no page calls any host but the htmldoc server."
+  four-panels: "Left: the root items, usually epics, with Workers and History as roots too (approved default, epic Q3), the project switch and the router's state at its top. Main: a tile per sub-item of the root picked. Right: the detail of the item picked: actions first, then what it is, links, history. Bottom: a terminal (sample lines, static)."
+  variants:
+    v1-grid: "Main: tiles in a grid, each with type, status, stage and its one main button. Right: a fixed column. Bottom: docked, a set height. Left: a plain list of roots, each with how many wait on you."
+    v2-board: "Main: tiles in columns by status (planning, building, in-review, to-sign, merged). Right: slides over the main panel when an item is picked, closed by Esc. Bottom: folded to a bar until opened. Left: what waits on you first, then the roots."
+    v3-rows: "Main: one dense row per sub-item, its buttons inline. Right: wide, with tabs (actions, history, docs). Bottom: tabs per session (router, each worker, a shell). Left: a narrow rail of roots, widened on hover."
+  sample-data:
+    shape: "Items as item/v2 has them (app/src/shared/contract.ts LiveItem): schema, code, type (epic, wu, step, notice), title, parent, status from the fixed list (planning, to-read, approved, building, in-review, to-sign, merged, waiting, blocked, failed, done, closed), badges, deps, actions with their level (predefined, normal, needs-review) and line; plus the router's state, workers, history rows and terminal lines."
+    content:
+      - "Project Keel, its router running since 09:12."
+      - "Epic E-APPUI (building) with W1 in-review, W2 planning, W3 planning (W3 depends on W2)."
+      - "Epic E-SANDTRIM (in-review) with W1 merged, W2 to-sign (Sign off and Merge buttons), W3 building with a failed gate badge."
+      - "Epic E-DOCFIX (building), no work units, with one step (the rare case: a remarkable multi-commit change), its commit a button on the step."
+      - "One notice (a router note about no epic)."
+      - "Three workers (two busy, one waiting on a permission), each naming its work unit; Attach buttons."
+      - "Twelve History rows: items, the owner's presses and messages, one router start, each with its time once and its type."
+      - "Terminal: about ten sample lines of a keel command run."
+  feedback:
+    how: "A 'Feedback' pill fixed at the bottom right turns feedback mode on; then every block with a data-c shows a small comment button, and a text selection inside a block offers 'Comment on this'. The box has the words (required) and an optional image path. A valid path (absolute, under the owner's home, ending .png, .jpg, .jpeg, .gif or .webp) is previewed through <img src=\"file://...\"> before saving. Saved comments of this page are listed in a side drawer (GET), newest first."
+    stored-where: "The htmldoc server, as a comment on the page's own htmldoc doc: POST https://htmldoc.wfomobile.com/api/docs/<id>/comments with the server's strict fields only (author 'manager', section = the block's data-c, sectionTitle = the block's visible label, quote and occurrence for a selection, text). Nothing is stored in the repo or the browser beyond a draft."
+    format: "text = the owner's words, then, when an image is given, a blank line and one last line 'image: <absolute path>'. The path is stored, never the image (this Mac only: the owner's ruling, comment of 2026-12-03 on draft 3)."
+    override: "A '?htmldoc=<id>' query parameter makes the page use that doc id instead of its own, for the check script only."
+    read-back: "Router or worker: id=$(grep -o 'data-htmldoc-id=\"[^\"]*\"' <page> | cut -d'\"' -f2); curl -sS --max-time 20 https://htmldoc.wfomobile.com/api/docs/$id/comments | jq '[.[]|select(.status==\"open\")]'; an 'image: ' last line gives the path, read with the file tool (Claude reads images). The router resolves each comment with a reply once addressed, as for any htmldoc page."
+    why-not-htmldoc-js: "htmldoc.js injects the shared dark doc stylesheet, which would restyle the mockup; the layer posts to the same API so the owner's comments sit where agents already read them. If the builder finds htmldoc.js leaves a page's look alone, it says so in the result and the owner may choose it instead (open question)."
+    images-and-workers: "A Claude worker or the router reads the image by its path (the owner gave it: within the boundary). A DeepSeek worker may not see images and its harness may refuse a path outside its worktree: then the router reads the image and writes what it shows into the worker's brief (the default), and the builder's check (3) records what its own harness could do. No sandbox exception is asked for."
+  check-doc: "The builder mints one htmldoc doc titled 'Keel — E-APPUI.W1 feedback check' for the round trip and records its id in the WU result; the owner's mockup docs carry only his feedback."
+  network: "The pages and the check reach https://htmldoc.wfomobile.com only. If the builder's sandbox refuses that host or a headless Chromium, it reports the exact command and the refusal, and does not route around it."
+  decision: "The owner's pick, and why, goes in docs/decisions/app.html as a new record at the WU's close (the epic's distillation plan); that file is rule-bearing, so its commit goes through keel mr commit, staged alone."
+  related: "The owner wrote of the terminal 'as we're building in profenv'; E-PROFENV (worker profiles, DEC-91) may be what he meant, not confirmed. The bottom panel stays a static sample in W1."
