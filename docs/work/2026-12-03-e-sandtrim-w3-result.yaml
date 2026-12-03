@@ -32,11 +32,13 @@ deviations: >-
   and src/gate.rs (T2's skip gated by B54_SKIP_CHECK_8 in a rebuilt scratch keel), each restored byte for byte
   afterwards (git status clean) and never committed, because each test resolves its script or binary from the tree
   under test.
-  (6) keel check in this worker's sandbox: red. Its two stages run side by side; together, the app stage had 81
-  time-bound failures (including login-path's product-5-s tests failing at 5014 ms) and the rust stage failed T1
-  at 3 s. Run alone, each stage passes: the app stage's parallel and serial runs both exit 0 with no failure, and
-  the rust stage is green with T1 at 10 s. The suite takes ~493 s against a 25 s budget, so this sandbox is far
-  slower than the budgets assume; the owner should run keel check on the host.
+  (6) keel check in this worker's sandbox: red. Its two stages run side by side. In the first run, with T1 still
+  at 3 s, the app stage had 81 time-bound failures (including login-path's product-5-s tests failing at 5014 ms)
+  and the rust stage failed T1. In the preflight run, with T1 at 10 s, the rust stage is green (719 passed,
+  441 s) and the app stage fails two product-5-s tests of run.test.ts at 5003 ms (outside this WU's four). Run
+  alone, each stage passes: the app stage's parallel and serial runs both exit 0 with no failure, and the rust
+  stage is green. The suite takes 418-493 s against a 25 s budget, so this sandbox is far slower than the budgets
+  assume; the owner should run keel check on the host.
 evidence: >-
   Tests added: tests/suite/under_load.rs (unit, 6 compiled tests). Helper added: tests/under-load.sh.
   Hang guards changed: tests/suite/router/mod.rs (bounded_within, E2E_BOUND 60 s), tests/suite/router/e2e.rs and
@@ -52,6 +54,8 @@ evidence: >-
   tests/suite/whost_e2e.rs:132 "Bash(git push) missing". T4 with readLoginPath always returning the fallback ->
   fails at app/test/integration/login-path.test.ts:85 (fallback vs login-shell).
   keel check: red on this sandbox (see deviations 6); each stage alone green after the 10 s change.
+  preflight wu dae9c5b6bf --target epic/E-SANDTRIM: red on 0·tree only ("keel check is red on the tip"); every
+  other check green; review round 1 of 1, scope the whole range 04c434c4..dae9c5b6.
 distillation: >-
   Nothing citable: tests and one test helper only; no rule, use case or architecture doc changes. Backlog row B54
   is closed with this WU.
