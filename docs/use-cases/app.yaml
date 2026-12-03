@@ -309,8 +309,9 @@ areas:
           by its branch, in place of "Its worker: <name>"; neither while the router is unheard. "Worker waits on you"
           gains Attach beside its line. Attach sends workers.attach {project, name} only; the main part checks the
           project is the listed one, reads the worker's session from the store at the press, checks it, and opens
-          Keel's terminal in the main checkout with claude attach <session> typed, never Return; a router item's
-          attach action takes the same function. Every worker string is drawn as text. Tests:
+          Keel's terminal in the main checkout with claude attach <short id> typed, never Return, the short id being the
+          session's first 8 hex, the job id claude attach takes (E-APPRUN.W1; a session not starting with 8 hex is
+          refused with why and opens nothing); a router item's attach action takes the same function. Every worker string is drawn as text. Tests:
           app/test/unit/workers.test.ts; app/test/integration/workers-attach.test.ts (the real router-app.sh store
           and reader), workers-drift.test.ts (the script's state_jq run by jq against the app's rule),
           handlers.test.ts, bridge.test.ts; the window's workers.test.tsx and waits.test.tsx (Vitest);

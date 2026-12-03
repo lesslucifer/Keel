@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="e1d8ec63bfeb2d8bd46fe0a7">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPRUN.W1 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPRUN.W1 · Attach types the worker's short id: result</h1>
+      <p>Attach now types the id <code>claude attach</code> takes.</p>
+      <div class="meta">v1 · 2026-12-03 · Keel</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Done as planned. All three Attach buttons type <code>claude attach</code> and the first 8 characters of the worker's session, with no Return. A session that does not start with 8 of them opens nothing and says why. Your live check is still to run.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<table data-c="checklist">
+  <thead><tr><th>Check</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>Attach on a live worker, then Return: you are in its session.</td><td><b>Yours to run.</b> It needs a live worker and your terminal.</td></tr>
+    <tr><td>The typed line ends in 8 characters, from each of the three places.</td><td><b>Met</b> in the tests: the Workers screen, a worker's line on an item, and a router item's Attach all type <code>claude attach d4b28810</code>.</td></tr>
+    <tr><td>A worker with no usable session: Attach says why and opens nothing.</td><td><b>Met</b> in the tests: it says "the router names no session claude attach takes for" the worker, and no terminal opens.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, run</h2>
+<ol data-c="example">
+  <li>The test writes worker <i>e-appwork-w2</i> to the router's store through the real router script, its session a full id starting <code>d4b28810-</code>.</li>
+  <li>The app's reader reads it: the row offers Attach.</li>
+  <li>Attach opens Keel's terminal in the main checkout with <code>claude attach d4b28810</code> typed, and nothing after it.</li>
+  <li>The same worker with session <code>S-1</code>: Attach says why and opens nothing.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>The browser preview's fake data needed no change: its worker already had a full id.</li>
+  <li>The window's own tests used made-up short sessions; they now use full ids, and one checks that a bad one gets no Attach.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>Your rule commit: one sentence each in the app contract and the local app page, staged, with the line to run.</li>
+  <li>Your live check and the end-to-end test run (R74).</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

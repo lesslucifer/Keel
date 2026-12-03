@@ -214,7 +214,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
   assert.equal(x.reader.view().live.rows.find((r) => r.id === 'plan')?.item?.['needs-you'], true, 'the item still waits');
 });
 
-test('open goes through Open, terminal opens its folder\'s terminal, attach types claude attach (no Return) with the worker\'s session; an unknown item or action is refused', async (t) => {
+test('open goes through Open, terminal opens its folder\'s terminal, attach types claude attach (no Return) with the worker\'s short id; an unknown item or action is refused', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
   const doc = { kind: 'doc', path: UNIT.report, tip: w.tip(UNIT.branch) };
@@ -237,11 +237,11 @@ test('open goes through Open, terminal opens its folder\'s terminal, attach type
   assert.deepEqual(await act(p, { item: 'w1', action: 'term' }), { done: true });
   assert.deepEqual(x.seen.terminal.at(-1), [w.folders.unit, null]);
   // No session in the router's values yet: refused.
-  assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: false, why: 'the router names no session for e-a-w1' });
-  routerApp(w.project, 'set', 'worker/e-a-w1', '{"state":"waiting","session":"0f1e2d3c-4b5a"}');
+  assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: false, why: 'the router names no session claude attach takes for e-a-w1' });
+  routerApp(w.project, 'set', 'worker/e-a-w1', '{"state":"waiting","session":"d4b28810-1c2d-4e5f-8a9b-0c1d2e3f4a5b"}');
   await x.reader.read();
   assert.deepEqual(await act(p, { item: 'w1', action: 'attach' }), { done: true });
-  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'claude attach 0f1e2d3c-4b5a']);
+  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'claude attach d4b28810']);
   assert.deepEqual(await act(p, { item: 'nope', action: 'open' }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
   assert.deepEqual(await act(p, { item: 'w1', action: 'nope' }), { done: false, why: 'that action is not on w1 now' });
 });

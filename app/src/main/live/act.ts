@@ -24,7 +24,7 @@ import { effectiveLevel } from './floor.ts';
 import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
 import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
-import { SESSION } from '../../shared/workers.ts';
+import { shortSession } from '../../shared/workers.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -195,18 +195,19 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
 /**
  * E-APPWORK.W2 (DEC-95): Attach on a worker, the one path - a router item's attach action, the Workers screen's and an
  * item's worker line (workers.attach). The worker's session is read from the router's store as the reader holds it at
- * the press (worker/<name>, the watchdog's one writer), checked, and typed as claude attach <session> in Keel's
- * terminal in the main checkout; never followed by Return: what runs, and what the owner types to the worker after,
- * is his. Nothing here sends a worker anything.
+ * the press (worker/<name>, the watchdog's one writer), shortened to the id claude attach takes (E-APPRUN.W1,
+ * shortSession: its first 8 hex), and typed as claude attach <short id> in Keel's terminal in the main checkout; never
+ * followed by Return: what runs, and what the owner types to the worker after, is his. Nothing here sends a worker
+ * anything.
  */
 export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | 'log'>, view: View, name: string): Promise<Change> {
   const w = view.router.values[`worker/${name}`];
-  const session = typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined;
-  if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${name}`);
+  const short = shortSession(typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined);
+  if (short === null) return notDone(`the router names no session claude attach takes for ${name}`);
   const main = await parts.main(view);
   if (typeof main !== 'string') return notDone(main.why);
-  parts.log?.(`attach ${name}: typing claude attach in ${main}'s terminal, for his Return`);
-  return parts.terminal(main, `claude attach ${shQuote(session)}`);
+  parts.log?.(`attach ${name}: typing claude attach ${short} in ${main}'s terminal, for his Return`);
+  return parts.terminal(main, `claude attach ${shQuote(short)}`);
 }
 
 /**

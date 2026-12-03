@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GitWorktree, Item, LiveItem, RouterView } from '../../src/shared/contract.ts';
-import { contextText, gitTied, LINE_CAP, quietText, reportOf, routerBeat, tiedTo, unitOf, workerRows, workersView, type WorkerRow } from '../../src/shared/workers.ts';
+import { contextText, gitTied, LINE_CAP, quietText, reportOf, routerBeat, shortSession, tiedTo, unitOf, workerRows, workersView, type WorkerRow } from '../../src/shared/workers.ts';
 
 const NOW = new Date('2026-12-02T10:00:00Z');
 const ago = (min: number) => new Date(NOW.getTime() - min * 60000).toISOString();
@@ -57,6 +57,7 @@ test('a row carries the work unit or epic from its branch, its short tip, dirty 
   assert.equal(one({ state: 'idle', session: 'a b' }).attachable, false);
   assert.equal(one({ state: 'idle', session: `a${'b'.repeat(64)}` }).attachable, false);
   assert.equal(one({ state: 'idle', session: 7 }).attachable, false);
+  assert.equal(one({ state: 'idle', session: 'abc-123' }).attachable, false, 'E-APPRUN.W1: no 8 hex to type');
   assert.deepEqual([one({ tip: 'XYZ', dirty: '?' }).tip, one({ tip: 'XYZ', dirty: '?' }).dirty, one({ dirty: -1 }).dirty, one({ context: 1.5 }).context], [null, null, null, null]);
 });
 
@@ -180,4 +181,31 @@ test('a git item is tied by its branch, every worker on it; a worker waiting has
   assert.deepEqual(names(gitTied(git({ branch: 'main' }), fleet)), []);
   assert.deepEqual(names(gitTied(git({}), fleet)), []);
   assert.deepEqual(names(gitTied(git({ kind: 'worker', worker: 'two', branch: 'wu/E-X/w2-other' }), fleet)), []);
+});
+
+// E-APPRUN.W1: claude attach takes the job's short id, the session's first 8 hex (the owner's try of 2026-12-02:
+// claude attach d4b28810 attached; the full UUID answered "No job matching").
+test('shortSession gives the first 8 hex of a stored session, lower case as stored, and null when the session does not start with 8 hex', () => {
+  assert.equal(shortSession('d4b28810-1c2d-4e5f-8a9b-0c1d2e3f4a5b'), 'd4b28810');
+  assert.equal(shortSession('0f1e2d3c-4b5a'), '0f1e2d3c');
+  assert.equal(shortSession('d4b28810'), 'd4b28810', 'exactly 8 hex');
+  for (const bad of ['', 'd4b2881', 'abc-123', 'D4B28810-1c2d', 'd4b2881g-1c2d', 'd4b-28810', 'S-1', 'x;rm -rf ~', ' d4b28810', 'd4b28810 x', `d4b28810${'a'.repeat(60)}`, 7, null, undefined, {}]) {
+    assert.equal(shortSession(bad), null, JSON.stringify(bad));
+  }
+});
+
+test('generated sessions: a row is attachable exactly when shortSession gives an id, and the id is always 8 hex at the session\'s head', () => {
+  let seed = 0x5e55;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x80000000);
+  const chars = '0123456789abcdefABCDEFgz- ;';
+  for (let i = 0; i < 500; i++) {
+    const len = Math.floor(rnd() * 20);
+    // Half start with 8 lower-case hex, so both answers are drawn often.
+    let s = rnd() < 0.5 ? Array.from({ length: 8 }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]).join('') : '';
+    for (let j = 0; j < len; j++) s += chars[Math.floor(rnd() * chars.length)];
+    const short = shortSession(s);
+    assert.equal(one({ state: 'idle', session: s }).attachable, short !== null, s);
+    if (short !== null) assert.ok(/^[0-9a-f]{8}$/.test(short) && s.startsWith(short), s);
+    else assert.ok(!/^[0-9a-f]{8}[A-Za-z0-9-]*$/.test(s), s);
+  }
 });

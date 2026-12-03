@@ -157,8 +157,8 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // (waiting, read, refused with the wait's why, or gone), by the file's name; the main part reads only that file.
   'router.inbox': frozenTable<Slot>({ project: PROJECT_SLOT, file: INBOX_FILE_SLOT }),
   // E-APPWORK.W2 (DEC-95), Attach on a worker: the window names the listed project and the worker only; the main part
-  // reads the worker's session from the store at the press, checks it, and types claude attach <session> in Keel's
-  // terminal in the main checkout, never followed by Return. The window never names a session, a line or a folder.
+  // reads the worker's session from the store at the press, checks it, and types claude attach <short id> (its first 8
+  // hex, E-APPRUN.W1) in Keel's terminal in the main checkout, never followed by Return. The window never names a session, a line or a folder.
   'workers.attach': frozenTable<Slot>({ project: PROJECT_SLOT, name: WORKER_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
