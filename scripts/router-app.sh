@@ -857,6 +857,7 @@ CREATE INDEX IF NOT EXISTS changes_code ON changes(code);
 CREATE INDEX IF NOT EXISTS changes_run ON changes(run);
 CREATE INDEX IF NOT EXISTS items_parent ON items(parent_id);
 CREATE INDEX IF NOT EXISTS items_removed ON items(removed_at);
+CREATE INDEX IF NOT EXISTS items_updated ON items(updated_seq);
 CREATE INDEX IF NOT EXISTS item_history_item ON item_history(item_id);
 CREATE INDEX IF NOT EXISTS item_history_kind_seq ON item_history(kind, seq);
 CREATE INDEX IF NOT EXISTS item_changelog_item ON item_changelog(item_id);
