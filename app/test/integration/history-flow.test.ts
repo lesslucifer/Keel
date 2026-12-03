@@ -6,14 +6,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { routerFolder } from '../../src/main/router/args.ts';
 import { MessageStore } from '../../src/main/router/messages.ts';
 import { closeRecords } from '../../src/main/history/record.ts';
 import { PressRecorder } from '../../src/main/history/presses.ts';
-import { historyItem, historyLink, historyList } from '../../src/main/history/read.ts';
+import { historyItem, historyLink, historyList, NEEDED_BY, RELATED_CAP, relatedSql } from '../../src/main/history/read.ts';
+import { itemsQuery } from '../../src/main/history/filter.ts';
 import { NO_ROUTER } from '../../src/shared/live.ts';
 import type { HistoryKind, HistoryRange } from '../../src/shared/contract.ts';
 import { tempDir, mk } from '../support/fs.ts';
@@ -163,4 +164,66 @@ test('no store yet: the list says nothing of items and still shows the record; a
   const list = await historyList(real, folder, { range: 'all', kind: 'all', text: null, limit: 100 });
   assert.deepEqual([list.problem, list.rows.map((r) => r.kind)], [null, ['message']]);
   assert.deepEqual((await historyItem(real, folder, 'e-x')).why, 'the router has kept no store yet');
+});
+
+test('review round 1, B2: a store row whose deps is not JSON never makes an item not found; it is passed over as naming none', async (t) => {
+  const w = await world(t);
+  withStore(w.dir, (db) => db.prepare("UPDATE items SET deps = 'not json' WHERE code = 'e-x-w2'").run(), { write: true });
+  const one = await historyItem(w.real, w.folder, 'e-x-w1');
+  assert.deepEqual([one.found, one.why], [true, null]);
+  assert.deepEqual(one.related.map((r) => [r.how, r.code]), [['parent', 'e-x']], 'w2 no longer reads as naming it');
+  const two = await historyItem(w.real, w.folder, 'e-x-w2');
+  assert.deepEqual([two.found, two.related.map((r) => [r.how, r.code])], [true, [['parent', 'e-x']]]);
+});
+
+test('review round 1, I2: related items come in id order, each kind cut at its cap, and the cut is said', async (t) => {
+  const w = await world(t);
+  const small = await historyItem(w.real, w.folder, 'e-x');
+  assert.equal(small.relatedCut, false);
+  withStore(
+    w.dir,
+    (db) => {
+      const { id, seq } = db.prepare("SELECT id, (SELECT max(seq) FROM changes) AS seq FROM items WHERE code = 'e-x'").get() as { id: number; seq: number };
+      const add = db.prepare("INSERT INTO items(code, type, parent_id, path, name, description, status, needs_user, links, actions, deps, created_at, updated_at, created_seq, updated_seq) VALUES (?, 'wu', ?, ?, ?, '', 'building', 0, '[]', '[]', '[]', '2026-12-03T09:00:00Z', '2026-12-03T09:00:00Z', ?, ?)");
+      for (let i = 0; i < RELATED_CAP + 5; i++) add.run(`e-x-z${i}`, id, JSON.stringify([id]), `Z${i}`, seq, seq);
+    },
+    { write: true },
+  );
+  const epic = await historyItem(w.real, w.folder, 'e-x');
+  assert.equal(epic.relatedCut, true);
+  const kids = epic.related.filter((r) => r.how === 'child').map((r) => r.code);
+  assert.equal(kids.length, RELATED_CAP);
+  assert.deepEqual(kids.slice(0, 3), ['e-x-w1', 'e-x-w2', 'e-x-z0'], 'the oldest first, by id');
+  assert.equal(kids.at(-1), `e-x-z${RELATED_CAP - 3}`);
+});
+
+test('review round 1, I3, I6: who needs an item is found through items_parent, and the list reads down items_updated with notes found by EXISTS', async (t) => {
+  const w = await world(t);
+  const plan = (sql: string) => withStore(w.dir, (db) => (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...sql.split('?').slice(1).map(() => 1)) as Array<{ detail: string }>).map((r) => r.detail));
+  const needed = plan(relatedSql(NEEDED_BY));
+  assert.ok(needed.some((d) => /SEARCH items USING INDEX items_parent/.test(d)), needed.join(' | '));
+  assert.ok(!needed.some((d) => /^SCAN items/.test(d)), needed.join(' | '));
+  const list = plan(itemsQuery({ range: 'all', kind: 'items', text: 'x', limit: 50 }, new Date()).sql);
+  assert.ok(list.some((d) => /SCAN i USING INDEX items_updated/.test(d)), list.join(' | '));
+  assert.ok(!list.some((d) => /TEMP B-TREE/.test(d)), list.join(' | '));
+  assert.ok(list.some((d) => /SEARCH h USING INDEX item_history_item/.test(d)), list.join(' | '));
+  // A note is still found by its words.
+  const found = await historyList(w.real, w.folder, w.filter('all', 'items', 'committed the reader'));
+  assert.deepEqual(found.rows.map((r) => r.code), ['e-x-w1']);
+});
+
+test("review round 1, I5: an item's page says why when the record cannot be opened, and still shows the store's side", async (t) => {
+  const w = await world(t);
+  closeRecords();
+  const aside = `${w.folder}-aside`;
+  symlinkSync(aside, `${w.folder}-link`);
+  rmSync(path.join(w.folder, 'app.db'));
+  symlinkSync(`${w.folder}-link`, path.join(w.folder, 'app.db'));
+  const one = await historyItem(w.real, w.folder, 'e-x-w1');
+  assert.equal(one.found, true);
+  assert.match(one.problem ?? '', /app\.db is a link/);
+  assert.ok(one.timeline.some((e) => e.kind === 'came'), "the store's timeline still shows");
+  assert.equal(one.timeline.some((e) => e.by === 'you'), false);
+  const fine = await world(t);
+  assert.equal((await historyItem(fine.real, fine.folder, 'e-x-w1')).problem, null);
 });

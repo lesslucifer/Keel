@@ -46,8 +46,8 @@ export function lists(kind: HistoryKind, source: 'items' | 'answers' | 'presses'
   return kind === 'all' ? true : source === kind;
 }
 
-/** The time and text conditions on `at` and `cols` (each a text column), joined with AND; '1' when none. */
-function where(f: Filter, now: Date, at: string, cols: readonly string[]): Query {
+/** The time and text conditions on `at` and `cols` (each a text column, or a condition holding one LIKE ?), joined with AND; '1' when none. */
+function where(f: Filter, now: Date, at: string, cols: ReadonlyArray<string | { cond: string }>): Query {
   const parts: string[] = [];
   const args: Array<string | number | null> = [];
   const since = sinceOf(f.range, now);
@@ -56,15 +56,20 @@ function where(f: Filter, now: Date, at: string, cols: readonly string[]): Query
     args.push(since);
   }
   if (f.text !== null) {
-    parts.push(`(${cols.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    parts.push(`(${cols.map((c) => (typeof c === 'string' ? `${c} LIKE ? ESCAPE '\\'` : c.cond)).join(' OR ')})`);
     for (let i = 0; i < cols.length; i++) args.push(likeOf(f.text));
   }
   return { sql: parts.length === 0 ? '1' : parts.join(' AND '), args };
 }
 
-/** The store's items, removed ones too, newest change first, each with its parent's code. */
+/**
+ * The store's items, removed ones too, newest change first. Review round 1, I6: read down items_updated (the store's
+ * index on updated_seq), so the read stops at limit + 1 matches, and a note is found by EXISTS through
+ * item_history_item, stopping at its first match, never by gluing every note of every item.
+ */
 export function itemsQuery(f: Filter, now: Date): Query {
-  const w = where(f, now, 'i.updated_at', ['i.code', 'i.name', 'i.description', 'i.status', '(SELECT group_concat(h.text, char(10)) FROM item_history h WHERE h.item_id = i.id)']);
+  const notes = { cond: "EXISTS (SELECT 1 FROM item_history h WHERE h.item_id = i.id AND h.text LIKE ? ESCAPE '\\')" };
+  const w = where(f, now, 'i.updated_at', ['i.code', 'i.name', 'i.description', 'i.status', notes]);
   return {
     sql: `SELECT i.id AS id, i.code AS code, i.type AS type, i.name AS name, i.status AS status, i.updated_at AS at, i.created_at AS created, i.removed_at AS removed FROM items i WHERE ${w.sql} ORDER BY i.updated_seq DESC, i.id DESC LIMIT ?`,
     args: [...w.args, f.limit + 1],

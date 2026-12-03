@@ -113,6 +113,14 @@ test('an item the app no longer reads is shown as the store holds it, with why, 
   expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull();
 });
 
+test("review round 1, I2, I5: an item's page says when its related items are cut and why the record's side could not be read", async () => {
+  draw({ item: { ...W1, relatedCut: true, problem: 'app.db is a link: the record is not written' } });
+  await openHistory();
+  await userEvent.click(within(await screen.findByRole('list', { name: 'History' })).getAllByRole('button', { name: 'W1 · The store' })[0] as HTMLElement);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your answers and presses on it could not be read: app.db is a link: the record is not written');
+  expect(screen.getByText('Its related items are cut at 200 of a kind.')).toBeInTheDocument();
+});
+
 test("an item on Items links to its History page", async () => {
   const stub = draw({}, VIEWS.items);
   await screen.findByRole('heading', { level: 1, name: 'Items' });

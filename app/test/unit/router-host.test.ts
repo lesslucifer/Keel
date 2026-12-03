@@ -710,7 +710,8 @@ test('W2: buildMessage gives the one stream-json line "Owner (app): message <id>
 
 test('W2: the kept messages: the next id, the last 50 shown; E-APPHIST.W2: every one kept in the record', async (t) => {
   const { keepLast, MessageStore, nextMessageId, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
-  const { closeRecords } = await import('../../src/main/history/record.ts');
+  const { closeRecords, recordAt } = await import('../../src/main/history/record.ts');
+  const { replyMessageIds } = await import('../../src/shared/live.ts');
   t.after(closeRecords);
   const m = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T14:00:00Z', text: `t${n}`, sent: null, why: 'x', line: null, answered: null, inbox: null, read: null, refused: null, ...more });
   assert.equal(nextMessageId([]), 'm1');
@@ -758,7 +759,13 @@ test('W2: the kept messages: the next id, the last 50 shown; E-APPHIST.W2: every
   for (let i = 0; i < 55; i++) await store.add(`n${i}`, 'T');
   assert.equal(store.list().length, 50, 'Items shows the last 50');
   assert.equal(store.list().at(-1)?.id, 'm57');
-  const { recordAt } = await import('../../src/main/history/record.ts');
-  assert.equal(recordAt(folder).messages(1000).length, 57, 'the record keeps every one');
+  // Review round 1, I1: a message past the newest 50 whose reply the store holds is marked answered too.
+  await store.add('late', '2026-12-01T07:00:00Z');
+  for (let i = 0; i < 50; i++) await store.add(`p${i}`, 'T');
+  assert.equal(store.list().some((x) => x.id === 'm58'), false, 'm58 is past the shown 50');
+  await store.answer((id) => (id === 'm58' ? '2026-12-01T14:05:00+07:00' : null), replyMessageIds(['reply-m58', 'probe-1']));
+  assert.equal(recordAt(folder).message('m58')?.answered, '2026-12-01T14:05:00+07:00', 'answered beyond the newest 50');
+  assert.deepEqual(replyMessageIds(['reply-m3', 'x', 'reply-mx', 'reply-m12']), ['m3', 'm12']);
+  assert.equal(recordAt(folder).messages(1000).length, 108, 'the record keeps every one');
   assert.equal(existsSync(path.join(folder, 'messages.jsonl')), false, 'no messages.jsonl is written');
 });

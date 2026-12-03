@@ -598,6 +598,10 @@ export interface HistoryItem {
   message: OwnerMessage | null;
   /** The timeline was cut at its cap. */
   cut: boolean;
+  /** The related items were cut at their cap, of a kind (review round 1, I2). */
+  relatedCut: boolean;
+  /** Why the app's record (his answers, presses, the message a reply answers) could not be read, or null (review round 1, I5). */
+  problem: string | null;
 }
 
 // ---- The owner's commands (E-APPSIGN.W3) ----

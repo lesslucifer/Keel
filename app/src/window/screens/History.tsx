@@ -200,6 +200,11 @@ function ItemPage({ item, project, action, onCode, back }: { item: HistoryItem; 
         <span className="text-ui-sm text-ink-secondary">
           {visible(`${item.code}${item.created === null ? '' : ` · put on Items ${whenOf(item.created)}`}${item.left === null ? '' : ` · taken off ${whenOf(item.left)}`}`)}
         </span>
+        {item.problem === null ? null : (
+          <p role="alert" className="m-0 font-medium text-problem">
+            {visible(`Your answers and presses on it could not be read: ${item.problem}`)}
+          </p>
+        )}
         {item.unreadable === null ? null : (
           <p role="alert" className="m-0 font-medium text-problem">
             {visible(`The app no longer reads this item (${item.unreadable}): it is shown as the store holds it, as text.`)}
@@ -258,6 +263,7 @@ function ItemPage({ item, project, action, onCode, back }: { item: HistoryItem; 
             ))}
           </ul>
         )}
+        {item.relatedCut ? <p className="m-0 text-ink-secondary">Its related items are cut at 200 of a kind.</p> : null}
       </section>
       <section className="flex flex-col gap-sm">
         <h3 className="m-0 font-serif text-section font-regular text-ink">Timeline</h3>

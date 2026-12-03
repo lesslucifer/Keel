@@ -47,14 +47,25 @@ export class MessageStore {
   }
 
   /**
-   * Mark answered each shown message whose reply the store holds now ({id: at}), only a reply put at or after the
+   * Mark answered each message whose reply the store holds now ({id: at}), only a reply put at or after the
    * message (replyAnswers: an older reply-<id> answered another message of that id); the shown list as it then stands.
+   * The shown messages are asked; so is each message `beyond` names (a map's keys, or the ids the store's reply items
+   * answer), however old: one past the newest 50 is marked too (review round 1, I1), looked up by its id.
    */
-  async answer(replies: ReadonlyMap<string, string> | ((id: string) => string | null)): Promise<OwnerMessage[]> {
+  async answer(replies: ReadonlyMap<string, string> | ((id: string) => string | null), beyond: Iterable<string> = typeof replies === 'function' ? [] : replies.keys()): Promise<OwnerMessage[]> {
     // Epic review round 1 (nit): a function is asked per shown message, so a caller lists nothing first.
     const replyOf = typeof replies === 'function' ? replies : (id: string) => replies.get(id) ?? null;
     const record = recordAt(this.#folder);
-    return record.messages(MESSAGES_KEPT).map((m) => {
+    const shown = record.messages(MESSAGES_KEPT);
+    const shownIds = new Set(shown.map((m) => m.id));
+    for (const id of new Set(beyond)) {
+      if (shownIds.has(id)) continue;
+      const m = record.message(id);
+      if (m === null || m.answered !== null) continue;
+      const at = replyOf(id);
+      if (at !== null && replyAnswers(m.at, at)) record.updateMessage(id, { answered: at });
+    }
+    return shown.map((m) => {
       const at = m.answered === null ? replyOf(m.id) : null;
       if (m.answered !== null || at === null || !replyAnswers(m.at, at)) return m;
       return record.updateMessage(m.id, { answered: at }) ?? { ...m, answered: at };

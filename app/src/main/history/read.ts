@@ -94,10 +94,18 @@ export async function historyList(root: string, folder: string, f: Filter, now: 
 
 /** The store's columns History reads of an item, its parent as its code. */
 const ITEM_SQL = `SELECT i.id AS id, i.code AS code, i.type AS type, p.code AS parent, i.path AS path, i.name AS name, i.description AS description, i.status AS status,
-  i.needs_user AS needs_user, i.links AS links, i.actions AS actions, i.deps AS deps, i.created_at AS created_at, i.updated_at AS updated_at, i.updated_seq AS updated_seq, i.removed_at AS removed_at
+  i.needs_user AS needs_user, i.links AS links, i.actions AS actions, i.deps AS deps, i.parent_id AS parent_id, i.created_at AS created_at, i.updated_at AS updated_at, i.updated_seq AS updated_seq, i.removed_at AS removed_at
   FROM items i LEFT JOIN items p ON p.id = i.parent_id WHERE i.code = ?`;
 
-type FullRow = ItemRow & { id: number; path: string; created_at: unknown; removed_at: unknown };
+type FullRow = ItemRow & { id: number; parent_id: unknown; path: string; created_at: unknown; removed_at: unknown };
+
+/** How many related items of a kind (parents, children, dependencies, dependents) an item's page shows; past it, the page says it is cut. */
+export const RELATED_CAP = 200;
+const RELATED_COLS = 'id, code, name, status, parent_id, deps, removed_at';
+/** A related kind's query: its rows in id order, one past the cap asked. */
+export const relatedSql = (where: string): string => `SELECT ${RELATED_COLS} FROM items WHERE ${where} ORDER BY id LIMIT ?`;
+/** Who needs an item (its parent, its id, its code): its siblings whose deps name it, a deps that is not JSON read as '[]'. */
+export const NEEDED_BY = "parent_id = ? AND id != ? AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(items.deps) THEN items.deps ELSE '[]' END) WHERE value = ?)";
 
 /** The item `code` read from the store: its row and badges, as the live check takes them. */
 function itemAndBadges(db: DatabaseSync, code: string): { row: FullRow; badges: Array<{ text: string; tone: string }> } | null {
@@ -119,7 +127,7 @@ const listOf = (json: unknown): unknown[] => {
 
 /** An item's page on History: the item as it stands, its timeline (oldest first) and related items; found false with why. */
 export async function historyItem(root: string, folder: string, code: string): Promise<HistoryItem> {
-  const none = (why: string): HistoryItem => ({ found: false, why, code, type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false });
+  const none = (why: string): HistoryItem => ({ found: false, why, code, type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null });
   const r = await inStore(root, (db) => {
     const got = itemAndBadges(db, code);
     if (got === null) return null;
@@ -129,15 +137,23 @@ export async function historyItem(root: string, folder: string, code: string): P
     const workers = db
       .prepare('SELECT w.worker AS worker, w.from_seq AS from_seq, f.at AS from_at, w.to_seq AS to_seq, t.at AS to_at FROM item_workers w JOIN changes f ON f.seq = w.from_seq LEFT JOIN changes t ON t.seq = w.to_seq WHERE w.item_id = ? ORDER BY w.from_seq LIMIT ?')
       .all(row.id, TIMELINE_CAP + 1) as unknown as WorkerRow[];
+    // Review round 1, B2, I2, I3: each kind of related item by its own indexed query, in id order, cut at RELATED_CAP
+    // with the cut said; a row whose deps is not JSON is passed over, never failing the page.
     const ids = listOf(row.path).filter((x): x is number => typeof x === 'number');
     const deps = listOf(row.deps).filter(str);
-    const related = db
-      .prepare(
-        `SELECT id, code, name, status, parent_id, deps, removed_at FROM items
-         WHERE id IN (SELECT value FROM json_each(?)) OR parent_id = ? OR code IN (SELECT value FROM json_each(?)) OR EXISTS (SELECT 1 FROM json_each(items.deps) WHERE json_each.value = ?) LIMIT 500`,
-      )
-      .all(JSON.stringify(ids), row.id, JSON.stringify(deps), code) as unknown as RelatedRow[];
-    return { ...got, changelog, history, workers, related, store: storeName(db) };
+    const each = (where: string, ...args: Array<string | number>) => db.prepare(relatedSql(where)).all(...args, RELATED_CAP + 1) as unknown as RelatedRow[];
+    const kinds = [
+      each('id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)),
+      each('parent_id = ?', row.id),
+      each('code IN (SELECT value FROM json_each(?))', JSON.stringify(deps)),
+      // Who needs it: the writer takes a dep only as a wu under the same epic (router-app.sh), so only its siblings
+      // can name it, found through items_parent; an item with no parent is needed by none.
+      typeof row.parent_id === 'number' ? each(NEEDED_BY, row.parent_id, row.id, code) : [],
+    ];
+    const relatedCut = kinds.some((k) => k.length > RELATED_CAP);
+    const seen = new Set<number>();
+    const related = kinds.flatMap((k) => k.slice(0, RELATED_CAP)).filter((x) => !seen.has(x.id) && (seen.add(x.id), true));
+    return { ...got, changelog, history, workers, related, relatedCut, store: storeName(db) };
   });
   if (r.kind === 'missing') return none('the router has kept no store yet');
   if (r.kind === 'problem') return none(r.why);
@@ -147,6 +163,7 @@ export async function historyItem(root: string, folder: string, code: string): P
   let answers: ReturnType<typeof answerOfRow>[] = [];
   let presses: ReturnType<typeof pressOfRow>[] = [];
   let message: OwnerMessage | null = null;
+  let problem: string | null = null;
   try {
     const record = recordAt(folder);
     refreshInboxAnswers(record, folder);
@@ -154,8 +171,9 @@ export async function historyItem(root: string, folder: string, code: string): P
     presses = record.rows("SELECT * FROM presses WHERE source = 'item' AND item = ? AND store IN (?, '') ORDER BY seq LIMIT ?", [code, v.store, TIMELINE_CAP + 1], pressOfRow);
     const reply = /^reply-(m[0-9]{1,9})$/.exec(code);
     if (reply !== null) message = record.message(reply[1] as string);
-  } catch {
-    // The record does not open: the store's side is still shown.
+  } catch (e) {
+    // The record does not open: the store's side is still shown, and why the owner's side is not (review round 1, I5).
+    problem = recordWhy(e);
   }
   const cutAt = (xs: readonly unknown[]) => xs.length > TIMELINE_CAP;
   const wasCut = [v.changelog, v.history, v.workers, answers, presses].some(cutAt);
@@ -168,7 +186,7 @@ export async function historyItem(root: string, folder: string, code: string): P
   });
   const related = relatedOf({ id: row.id, code, path: str(row.path) ? row.path : '[]', deps: str(row.deps) ? row.deps : '[]' }, v.related.filter((x) => typeof x.id === 'number' && str(x.code)).map((x) => ({ ...x, name: str(x.name) ? x.name : '', status: str(x.status) ? x.status : '' })));
   const checked = readItem(itemOfRow(row, v.badges), code);
-  const base = { found: true, why: null, code, created: str(row.created_at) ? row.created_at : null, left: str(row.removed_at) ? row.removed_at : null, timeline, related, message, cut: wasCut };
+  const base = { found: true, why: null, code, created: str(row.created_at) ? row.created_at : null, left: str(row.removed_at) ? row.removed_at : null, timeline, related, message, cut: wasCut, relatedCut: v.relatedCut, problem };
   if (checked.ok) {
     const it = checked.item;
     return { ...base, type: it.type, name: it.name, status: it.status, description: it.description, badges: it.badges, links: it.links, actions: it.actions.map((a) => a.label), unreadable: null };

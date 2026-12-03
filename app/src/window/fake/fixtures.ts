@@ -391,5 +391,7 @@ export const HISTORY_ITEMS: Readonly<Record<string, HistoryItem>> = Object.freez
     ],
     message: null,
     cut: false,
+    relatedCut: false,
+    problem: null,
   },
 } as Record<string, HistoryItem>);

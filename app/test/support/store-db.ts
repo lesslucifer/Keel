@@ -30,6 +30,7 @@ CREATE INDEX changes_code ON changes(code);
 CREATE INDEX changes_run ON changes(run);
 CREATE INDEX items_parent ON items(parent_id);
 CREATE INDEX items_removed ON items(removed_at);
+CREATE INDEX items_updated ON items(updated_seq);
 CREATE INDEX item_history_item ON item_history(item_id);
 CREATE INDEX item_history_kind_seq ON item_history(kind, seq);
 CREATE INDEX item_changelog_item ON item_changelog(item_id);

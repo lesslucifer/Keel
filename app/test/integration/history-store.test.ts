@@ -5,10 +5,10 @@
 // left byte for byte.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { AppRecord, closeRecords, recordAt, RECORD_FILE, RECORD_SCHEMA, RECORD_SQL, RecordError } from '../../src/main/history/record.ts';
+import { AppRecord, closeRecords, INBOX_OPEN_SQL, recordAt, RECORD_FILE, RECORD_SCHEMA, RECORD_SQL, RecordError } from '../../src/main/history/record.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { routerFolder } from '../../src/main/router/args.ts';
 import { MessageStore } from '../../src/main/router/messages.ts';
@@ -74,6 +74,51 @@ test('a record of another schema is never written: every write refused with its 
   mk(notOurs.folder);
   writeFileSync(path.join(notOurs.folder, RECORD_FILE), 'not a database at all, just text that is long enough to be read as a header');
   assert.throws(() => AppRecord.open(notOurs.folder), RecordError);
+});
+
+test('review round 1, B1: a record in WAL mode or holding tables but no schema is refused before sqlite writes a byte', (t) => {
+  const { folder } = folderIn(t, 'record-wal');
+  const maker = mk(path.join(path.dirname(folder), 'maker'));
+  // A schema-2 record in WAL mode, its meta row only in the -wal: copied while its writer is open, so the -wal stays.
+  const w = new DatabaseSync(path.join(maker, RECORD_FILE));
+  w.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO meta VALUES ('schema', '2');");
+  mk(folder);
+  copyFileSync(path.join(maker, RECORD_FILE), path.join(folder, RECORD_FILE));
+  copyFileSync(path.join(maker, `${RECORD_FILE}-wal`), path.join(folder, `${RECORD_FILE}-wal`));
+  w.close();
+  const snap = () => readdirSync(folder).sort().map((f) => [f, readFileSync(path.join(folder, f)).toString('base64')]);
+  const before = snap();
+  assert.throws(() => AppRecord.open(folder), (e: unknown) => e instanceof RecordError && /app\.db-wal stands beside it/.test(e.message));
+  assert.deepEqual(snap(), before, 'app.db and its -wal byte for byte, no -shm made');
+  // With its -wal gone, the header alone says WAL.
+  rmSync(path.join(folder, `${RECORD_FILE}-wal`));
+  const header = snap();
+  assert.throws(() => AppRecord.open(folder), (e: unknown) => e instanceof RecordError && /app\.db is in WAL mode/.test(e.message));
+  assert.deepEqual(snap(), header);
+  // A database of another's tables and no meta is never given the record's schema.
+  const other = folderIn(t, 'record-foreign');
+  mk(other.folder);
+  const f = new DatabaseSync(path.join(other.folder, RECORD_FILE));
+  f.exec('CREATE TABLE notes(x TEXT); INSERT INTO notes VALUES (1);');
+  f.close();
+  const foreign = readFileSync(path.join(other.folder, RECORD_FILE));
+  assert.throws(() => AppRecord.open(other.folder), (e: unknown) => e instanceof RecordError && /holds tables but no schema/.test(e.message));
+  assert.deepEqual(readFileSync(path.join(other.folder, RECORD_FILE)), foreign);
+});
+
+test('review round 1, I4: the open inbox answers are found through answers_open, made on open in a record that predates it', (t) => {
+  const { folder } = folderIn(t, 'record-index');
+  recordAt(folder).addAnswer({ at: 'T', store: '', item: 'x', item_id: null, item_seq: null, action: 'a', choice: null, text: 't' });
+  closeRecords();
+  const raw = new DatabaseSync(path.join(folder, RECORD_FILE));
+  raw.exec('DROP INDEX answers_open');
+  raw.close();
+  recordAt(folder);
+  const db = new DatabaseSync(path.join(folder, RECORD_FILE), { readOnly: true });
+  const plan = (db.prepare(`EXPLAIN QUERY PLAN ${INBOX_OPEN_SQL}`).all() as Array<{ detail: string }>).map((r) => r.detail).join(' | ');
+  db.close();
+  assert.match(plan, /USING (COVERING )?INDEX answers_open/, plan);
+  assert.doesNotMatch(plan, /SCAN answers(?! USING)/, plan);
 });
 
 test('nothing he sends goes unkept: with the record refused, a message and an answer are refused with why and nothing is sent', async (t) => {

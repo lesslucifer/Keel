@@ -142,7 +142,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     },
     'history.item': ({ item }) => {
       const it = HISTORY_ITEMS[item as string];
-      return it !== undefined ? structuredClone(it) : { found: false, why: `the store holds no item ${String(item)}`, code: String(item), type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false };
+      return it !== undefined ? structuredClone(it) : { found: false, why: `the store holds no item ${String(item)}`, code: String(item), type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
     },
     'history.link': () => notDone('fake: the browser mode opens no link'),
     'live.link': ({ item, index }) => {

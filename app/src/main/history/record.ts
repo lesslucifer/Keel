@@ -10,7 +10,7 @@
 // item's action or a screen's button, with its end), marks (Mark sent, per project). The store's items are named
 // by the store (its first run), the item's code, its row id there and the change that last wrote it at the press.
 
-import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { INBOX_FILE_SOURCE, type OwnerMessage, type RunKind, type RunState } from '../../shared/contract.ts';
@@ -35,6 +35,17 @@ CREATE INDEX presses_item ON presses(store, item);
 CREATE INDEX presses_at ON presses(at);
 CREATE INDEX messages_at ON messages(at);
 `;
+
+/**
+ * The indexes made on each open, IF NOT EXISTS, so a record made before one was added gets it (review round 1, I4):
+ * the inbox answers whose end is still open, read on each History read, found without a scan of every answer.
+ */
+export const RECORD_INDEXES = `
+CREATE INDEX IF NOT EXISTS answers_open ON answers(seq) WHERE route = 'inbox' AND inbox IS NOT NULL AND read IS NULL AND refused IS NULL;
+`;
+
+/** The inbox answers still open, newest first, at most 200: its WHERE is answers_open's, so the index serves it. */
+export const INBOX_OPEN_SQL = "SELECT * FROM answers WHERE route = 'inbox' AND inbox IS NOT NULL AND read IS NULL AND refused IS NULL ORDER BY seq DESC LIMIT 200";
 
 /** Why the record cannot be opened or written; its message is the owner's words. */
 export class RecordError extends Error {}
@@ -176,6 +187,22 @@ export function recordFiles(folder: string): string[] {
   return [folder, file, `${file}-journal`, `${file}-wal`, `${file}-shm`];
 }
 
+/** Why `file` (of `size` bytes) is in WAL mode, which the record never is, or null: read from its header and the files beside it, nothing opened by sqlite. */
+export function walWhy(file: string, size: number): string | null {
+  if (existsSync(`${file}-wal`)) return `${RECORD_FILE}-wal stands beside it (the app's record is never in WAL mode)`;
+  if (size < 100) return null;
+  const head = Buffer.alloc(100);
+  const fd = openSync(file, 'r');
+  try {
+    readSync(fd, head, 0, 100, 0);
+  } finally {
+    closeSync(fd);
+  }
+  // The SQLite header: bytes 18 and 19 are the write and read versions, 2 for WAL.
+  if (head.subarray(0, 16).toString('latin1') === 'SQLite format 3\0' && (head[18] === 2 || head[19] === 2)) return `${RECORD_FILE} is in WAL mode (the app's record never is)`;
+  return null;
+}
+
 function bindable(v: unknown): string | number | null {
   return v === undefined ? null : (v as string | number | null);
 }
@@ -214,6 +241,11 @@ export class AppRecord {
     const st = lstatSync(file);
     if (st.isSymbolicLink()) throw new RecordError('app.db is a link: the record is not written');
     if (!st.isFile()) throw new RecordError('app.db is not a file: the record is not written');
+    // Review round 1, B1: what sqlite would write on open is judged from the file's bytes first. The record is never
+    // in WAL mode, so a file that is (its header says so, or a -wal stands beside it) is another's: opening it would
+    // write it (recovery, a checkpoint on close), so it is refused before sqlite touches it.
+    const wal = walWhy(file, st.size);
+    if (wal !== null) throw new RecordError(`${wal}: the record is not written`);
     let db: DatabaseSync;
     try {
       db = new DatabaseSync(file, { timeout: 5000 });
@@ -221,8 +253,16 @@ export class AppRecord {
       throw new RecordError(`app.db could not be opened: ${(e as Error).message}`);
     }
     try {
-      db.exec('PRAGMA journal_mode = DELETE');
+      // The schema is read before anything is written (review round 1, B1): a record of another schema, or a file
+      // that holds tables but no meta, is refused as it stands; only an empty file is made a record.
       const has = db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'").get() as { n: number };
+      const any = db.prepare('SELECT count(*) AS n FROM sqlite_master').get() as { n: number };
+      if (has.n === 0 && any.n > 0) throw new RecordError('app.db holds tables but no schema: it is not the app\'s record, and the record is not written');
+      if (has.n === 1) {
+        const held = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get() as { value?: unknown } | undefined;
+        if (held?.value !== RECORD_SCHEMA) throw new RecordError(`app.db is of schema ${held === undefined ? 'none' : String(held.value)}, not ${RECORD_SCHEMA}: the record is not written`);
+      }
+      db.exec('PRAGMA journal_mode = DELETE');
       if (has.n === 0) {
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -234,8 +274,8 @@ export class AppRecord {
           throw e;
         }
       }
-      const row = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get() as { value?: unknown } | undefined;
-      if (row?.value !== RECORD_SCHEMA) throw new RecordError(`app.db is of schema ${row === undefined ? 'none' : String(row.value)}, not ${RECORD_SCHEMA}: the record is not written`);
+      // Review round 1, I4: indexes added after a record was made are made on open (a schema-1 record, so it is ours).
+      db.exec(RECORD_INDEXES);
     } catch (e) {
       db.close();
       throw e instanceof RecordError ? e : new RecordError(`app.db is not the app's record: ${(e as Error).message}`);
@@ -313,7 +353,7 @@ export class AppRecord {
 
   /** The answers written into an inbox whose watch has not yet taken or refused them. */
   inboxAnswersOpen(): AnswerRow[] {
-    return this.rows("SELECT * FROM answers WHERE route = 'inbox' AND inbox IS NOT NULL AND read IS NULL AND refused IS NULL ORDER BY seq DESC LIMIT 200", [], answerOfRow);
+    return this.rows(INBOX_OPEN_SQL, [], answerOfRow);
   }
 
   // ---- Presses ----

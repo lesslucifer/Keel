@@ -409,7 +409,7 @@ export function makeHandlers(parts: Parts): Handlers {
       const c = await checkoutOf(args.project as string);
       const why = typeof c !== 'string' ? (c.done ? 'that project is not the listed one' : c.why) : parts.history === undefined ? 'History is not available' : null;
       if (why !== null || typeof c !== 'string' || parts.history === undefined) {
-        return { found: false, why: why ?? 'History is not available', code: args.item as string, type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false };
+        return { found: false, why: why ?? 'History is not available', code: args.item as string, type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
       }
       return parts.history.item(c, args.item as string);
     },

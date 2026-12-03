@@ -18,7 +18,7 @@ import { inboxArmed, inboxMark, writeInbox } from './inbox.ts';
 import { readStore } from '../reader/log.ts';
 import { recordAt, recordWhy, type AnswerEnd } from '../history/record.ts';
 import { stampOf } from '../history/store-read.ts';
-import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyEntryAt } from '../../shared/live.ts';
+import { answerTextOk, highestReply, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE, replyEntryAt, replyMessageIds } from '../../shared/live.ts';
 import type { ExitFile } from './client.ts';
 import { INBOX_GONE_WHY, type Change, type InboxMark, type MessageAnswer, type OwnerMessage } from '../../shared/contract.ts';
 import type { RouterInfo } from '../../shared/contract.ts';
@@ -299,7 +299,8 @@ export class RouterApp {
     }
     const items = fold?.items ?? null;
     // One read of messages.jsonl (epic review round 1, nit): the reply of each kept message is looked up inside it.
-    const list = await store.answer((id) => (items === null ? null : replyEntryAt(items, id)));
+    // Review round 1, I1: every message a reply item in the store answers is asked, not only the shown 50.
+    const list = await store.answer((id) => (items === null ? null : replyEntryAt(items, id)), items === null ? [] : replyMessageIds(Object.keys(items)));
     // E-APPTALK.W3: a message written into a router's inbox reads Read once its watch took it, or Not read with why.
     const marked: OwnerMessage[] = [];
     for (const m of list) {
