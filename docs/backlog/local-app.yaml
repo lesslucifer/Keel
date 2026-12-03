@@ -338,16 +338,18 @@ open:
     taken-by: "unowned: only on the owner's ask"
   - id: A34
     title: "E-APPHIST's work field and E-APPWORK's worker ties, joined"
-    status: "open: E-APPWORK closes first"
+    status: "open: half met at E-APPHIST's close; the rest is a later app epic's"
     problem: >-
       E-APPWORK.W2 ties an item to a worker with E-APPHIST's work field first, when it lands (DEC-95), but E-APPHIST
       was not on main at E-APPWORK's close, so nothing proves that field reaches the item checker, and Attach is not
-      recorded as a press in E-APPHIST's history.
+      recorded as a press in E-APPHIST's history. E-APPHIST's merge back (08043527) settles the first half: item/v2
+      carries no work field, and the tie is what the item names now (an attach action, a branch, a folder, a work unit
+      badge: app/src/shared/workers.ts tiedTo), with the merged tests passing. Attach is still not a press.
     proposal: >-
-      In E-APPHIST, after E-APPWORK reaches main: confirm its work field reaches the item checker, add one tie test,
-      and record Attach as a press.
-    source: "E-APPWORK.W2 result, follow-ups (whichever of E-APPWORK and E-APPHIST lands second)."
-    taken-by: "E-APPHIST"
+      Record Attach as a press in the project's record when the main part types the line, and draw it on the item's
+      or worker's history like any other press. No work field is added.
+    source: "E-APPWORK.W2 result, follow-ups; E-APPHIST's back-merge 08043527 and close, 2026-12-03."
+    taken-by: "unowned: a later app epic"
   - id: A35
     title: "Your comments on an item, from the app"
     status: "open: left out of E-APPHIST.W2 by the owner's comment of 2026-12-03 on its plan, \"we will add that feature later\""
@@ -364,6 +366,31 @@ open:
       skill's His word and His message sections in both copies, and docs/app-contract.html, all rule-bearing).
     source: "The owner's comment on the E-APPHIST.W2 plan (htmldoc 6b1047709f34851f0dfb36fa), 2026-12-03; the W2 plan's open point 2."
     taken-by: "unowned: a later app epic"
+  - id: A36
+    title: "The app's serial test helpers decode a command's stdout one chunk at a time"
+    status: "open: found at E-APPHIST's close, the W2 fix round"
+    problem: >-
+      app/test/integration/router-probe.serial.ts and router-run.serial.ts add each stdout chunk's bytes to the
+      output with Buffer#toString, so a chunk boundary inside a multi-byte character reads as replacement characters.
+      Today's text is ASCII and the box's tests pass, but the drift test's 1,000-emoji answer under the owner's loaded
+      parallel check once failed a line the script printed whole (the W2 fix round, fdb28d09, decoded that one
+      output as one UTF-8 stream).
+    proposal: >-
+      Decode each child's output as one UTF-8 stream, as fdb28d09 did for the inbox drift check: a StringDecoder (or
+      TextDecoder with stream: true) over the chunks, its end flushed once, in both helpers.
+    source: "E-APPHIST.W2 result (the review's fix round) and commit fdb28d09; the epic close, 2026-12-03."
+    taken-by: "unowned: a later app or router epic touching these helpers"
+  - id: A37
+    title: "local-app.html's htmldoc id returns 404: the page had no snapshot before E-APPHIST's edits"
+    status: "open: found at E-APPHIST.W2's close"
+    problem: >-
+      E-APPHIST.W2 edited docs/local-app.html, but the page had no snapshot on the server before those edits, so its
+      htmldoc id is unknown there and no earlier version can be read or diffed.
+    proposal: >-
+      Nothing recovers the missing snapshot. Snapshot the page now so later edits have a base, and keep the snapshot
+      rule (a doc edited by a WU is put to the server before the edit) in the WU recipe.
+    source: "E-APPHIST.W2 result, differences from the plan; the epic close, 2026-12-03."
+    taken-by: "unowned: the owner or a later docs WU"
   - id: L2
     title: "Alerts when you are away"
     status: later
