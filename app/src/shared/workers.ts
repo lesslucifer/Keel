@@ -20,8 +20,22 @@ export const REPORT_CAP = 300;
 const WAITING_CAP = 200;
 const STATE_CAP = 60;
 
-/** A session id claude attach takes: the one check, as live/act.ts makes it at the press. */
+/** A session id as the watchdog stores it (worker/<name>.session, claude agents' full UUID): the store check. */
 export const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+/** The id claude attach takes: the session's first 8 hex, the job's short id (E-APPRUN.W1). */
+const SHORT = /^[0-9a-f]{8}/;
+
+/**
+ * E-APPRUN.W1: the short id claude attach takes for a stored session - its first 8 characters when the session passes
+ * the store check and they are 8 hex [0-9a-f], lower case as stored; else null (claude attach answers "No job
+ * matching" to the full UUID). The one rule for all three Attach paths: the Workers row, an item's worker line and a
+ * router item's attach action (live/act.ts attachWorker).
+ */
+export function shortSession(session: unknown): string | null {
+  if (typeof session !== 'string' || !SESSION.test(session)) return null;
+  const m = SHORT.exec(session);
+  return m === null ? null : m[0];
+}
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 const HEX = /^[0-9a-f]{4,40}$/;
 /** E-APPHIST's optional work field on an item: an epic or a work unit id. */
@@ -51,7 +65,7 @@ export interface WorkerRow {
   active: string | null;
   /** What it waits on, or null. */
   waiting: string | null;
-  /** The router names a session claude attach takes: Attach is offered. */
+  /** The router names a session with a short id claude attach takes (shortSession): Attach is offered. */
   attachable: boolean;
   /** The work unit (E-X.W2) or epic (E-X) its branch carries, or null. */
   unit: string | null;
@@ -158,7 +172,7 @@ export function workerRows(values: Record<string, unknown>, now: Date): WorkerRo
       quiet,
       active,
       waiting,
-      attachable: typeof v.session === 'string' && SESSION.test(v.session),
+      attachable: shortSession(v.session) !== null,
       unit: unitOf(branch),
       branch,
       tip,

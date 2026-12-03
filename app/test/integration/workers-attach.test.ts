@@ -1,8 +1,9 @@
 // E-APPWORK.W2 (DEC-95), Attach on a worker at its real boundary: a temp repository (e2e/sign-world.ts) whose store
 // the real scripts/router-app.sh writes, as the watchdog does, read by the app's own view reader; live/act.ts's
-// attachWorker with a recording terminal. Attach types claude attach <session> in the main checkout and nothing more;
-// a worker gone, a session the check refuses or no main checkout opens nothing. A router item's attach action takes
-// the same function: both build the same line.
+// attachWorker with a recording terminal. Attach types claude attach <short id> in the main checkout and nothing more:
+// the stored session's first 8 hex, the job id claude attach takes (E-APPRUN.W1); a worker gone, a session the check
+// refuses or that does not start with 8 hex, or no main checkout opens nothing. A router item's attach action and a
+// worker item's line take the same rule: all three build the same line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
   routerApp(w.project, 'sync', 'end');
   const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
   const reader = new ViewReader({ project: async () => ({ id: 'p0work0001', name: w.name, path: w.project }), git: async () => w.git, runOptions });
-  const terminal: Array<[string, string | null]> = [];
+  const terminal: Array<[string, string | null, unknown]> = [];
   const logged: string[] = [];
   const main = { value: w.project as string | { why: string } };
   const parts: ActParts = {
@@ -34,7 +35,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
     main: async () => main.value,
     worktrees: (m) => readWorktrees(w.git, m, runOptions),
     run: async () => ({ done: false, why: 'not here' }),
-    terminal: async (folder, line) => (terminal.push([folder, line]), { done: true }),
+    terminal: async (folder, line, from) => (terminal.push([folder, line, from]), { done: true }),
     review: async () => false,
     answer: async () => ({ done: false, why: 'not here' }),
     open: async () => ({ done: false, why: 'not here' }),
@@ -48,32 +49,34 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
   return { w, reader, terminal, logged, main, parts, set };
 }
 
-test('Attach types claude attach with the worker\'s session in the main checkout, once, never with Return; the reader\'s rows offer it', async (t) => {
+const UUID = 'd4b28810-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+
+test('Attach types claude attach with the first 8 hex of the worker\'s stored session in the main checkout, once, never with Return; the reader\'s rows offer it', async (t) => {
   const x = attachWorld(t);
-  await x.set('e-appwork-w2', { state: 'busy', session: '0f1e2d3c-4b5a', branch: 'wu/E-APPWORK/w2-workers-screen', tip: '0ebdf04', dirty: 2, active: new Date().toISOString() });
+  await x.set('e-appwork-w2', { state: 'busy', session: UUID, branch: 'wu/E-APPWORK/w2-workers-screen', tip: '0ebdf04', dirty: 2, active: new Date().toISOString() });
   const row = workerRows(x.reader.view().router.values, new Date())[0];
   assert.deepEqual([row?.name, row?.state, row?.attachable, row?.unit], ['e-appwork-w2', 'busy', true, 'E-APPWORK.W2']);
   assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'e-appwork-w2'), { done: true });
-  assert.deepEqual(x.terminal, [[x.w.project, 'claude attach 0f1e2d3c-4b5a']]);
+  assert.deepEqual(x.terminal, [[x.w.project, 'claude attach d4b28810', undefined]]);
   assert.ok(!(x.terminal[0]?.[1] ?? '').includes('\n') && !(x.terminal[0]?.[1] ?? '').includes('\r'), 'the line carries no Return');
-  assert.ok(x.logged.some((l) => l.startsWith('attach e-appwork-w2:')));
+  assert.ok(x.logged.some((l) => l.startsWith('attach e-appwork-w2: typing claude attach d4b28810 ')), 'the log line names the short id');
 });
 
-test('Attach refuses with its reason and opens no terminal: a worker gone from the store, a session the check refuses, no main checkout', async (t) => {
+test('Attach refuses with its reason and opens no terminal: a worker gone from the store, a session the check refuses or that does not start with 8 hex, no main checkout', async (t) => {
   const x = attachWorld(t);
-  assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'nobody'), { done: false, why: 'the router names no session for nobody' });
+  assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'nobody'), { done: false, why: 'the router names no session claude attach takes for nobody' });
   await x.set('nosession', { state: 'idle' });
-  assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'nosession'), { done: false, why: 'the router names no session for nosession' });
-  for (const session of ['a b', 'x;rm -rf ~', '-flag', `a${'b'.repeat(64)}`, "it's"]) {
+  assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'nosession'), { done: false, why: 'the router names no session claude attach takes for nosession' });
+  for (const session of ['a b', 'x;rm -rf ~', '-flag', `a${'b'.repeat(64)}`, "it's", 'abc123', 'd4b2881', 'D4B28810-1c2d', 'd4b2881g-1c2d', 'S-1']) {
     await x.set('bad', { state: 'idle', session });
-    assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'bad'), { done: false, why: 'the router names no session for bad' }, session);
+    assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'bad'), { done: false, why: 'the router names no session claude attach takes for bad' }, session);
   }
   // The worker leaves the store (the watchdog's del): Attach on its old row is refused.
-  await x.set('leaving', { state: 'idle', session: 'abc123' });
+  await x.set('leaving', { state: 'idle', session: UUID });
   routerApp(x.w.project, 'del', 'worker/leaving');
   await x.reader.read();
-  assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'leaving'), { done: false, why: 'the router names no session for leaving' });
-  await x.set('ok', { state: 'idle', session: 'abc123' });
+  assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'leaving'), { done: false, why: 'the router names no session claude attach takes for leaving' });
+  await x.set('ok', { state: 'idle', session: UUID });
   x.main.value = { why: 'that project is no longer listed' };
   assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'ok'), { done: false, why: 'that project is no longer listed' });
   assert.deepEqual(x.terminal, [], 'no terminal opened');
@@ -81,11 +84,34 @@ test('Attach refuses with its reason and opens no terminal: a worker gone from t
 
 test('a router item\'s attach action and Attach on the worker are one path: the same line, the same refusal', async (t) => {
   const x = attachWorld(t);
-  routerItem(x.w.project, { schema: 'item/v1', id: 'w2', title: 'W2 builds', status: { word: 'building', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w2' }], 'needs-you': false });
+  routerItem(x.w.project, { schema: 'item/v2', code: 'w2', type: 'notice', name: 'W2 builds', description: [], status: 'building', badges: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w2' }], 'needs-user': false });
   await x.reader.read();
   assert.deepEqual(await act(x.parts, { item: 'w2', action: 'attach' }), await attachWorker(x.parts, x.reader.view(), 'e-a-w2'));
   await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: 'S-1' });
+  assert.deepEqual(await act(x.parts, { item: 'w2', action: 'attach' }), { done: false, why: 'the router names no session claude attach takes for e-a-w2' }, 'E-APPRUN.W1: no 8 hex, the same refusal');
+  await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: UUID });
   assert.deepEqual(await act(x.parts, { item: 'w2', action: 'attach' }), { done: true });
   assert.deepEqual(await attachWorker(x.parts, x.reader.view(), 'e-a-w2'), { done: true });
-  assert.deepEqual(x.terminal, [[x.w.project, 'claude attach S-1'], [x.w.project, 'claude attach S-1']]);
+  assert.deepEqual(x.terminal, [
+    [x.w.project, 'claude attach d4b28810', { code: 'w2', action: 'attach', kind: 'attach', level: 'predefined' }],
+    [x.w.project, 'claude attach d4b28810', undefined],
+  ]);
+  // A worker item ("Worker waits on you") shows the line Attach types: the same short id, read by the same reader.
+  const waits = x.reader.view().items.find((i) => i.kind === 'worker' && i.worker === 'e-a-w2');
+  assert.equal(waits?.line, 'claude attach d4b28810');
+  await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: 'S-1' });
+  assert.equal(x.reader.view().items.find((i) => i.kind === 'worker' && i.worker === 'e-a-w2')?.line, null, 'no 8 hex: no line');
+});
+
+test('the press each attach keeps: a router item\'s comes from its code, action, kind and level; the Workers screen\'s names the worker, a screen press', async (t) => {
+  const x = attachWorld(t);
+  routerItem(x.w.project, { schema: 'item/v2', code: 'w2', type: 'notice', name: 'W2 builds', description: [], status: 'building', badges: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w2' }], 'needs-user': false });
+  await x.set('e-a-w2', { state: 'busy', session: UUID });
+  await x.reader.read();
+  await act(x.parts, { item: 'w2', action: 'attach' });
+  await attachWorker(x.parts, x.reader.view(), 'e-a-w2', { item: 'e-a-w2', action: 'attach', kind: 'attach' });
+  assert.deepEqual(x.terminal, [
+    [x.w.project, 'claude attach d4b28810', { code: 'w2', action: 'attach', kind: 'attach', level: 'predefined' }],
+    [x.w.project, 'claude attach d4b28810', { item: 'e-a-w2', action: 'attach', kind: 'attach' }],
+  ]);
 });

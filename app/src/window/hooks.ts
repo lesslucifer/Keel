@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
+import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type HistoryItem, type HistoryKind, type HistoryLimit, type HistoryList, type HistoryRange, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
@@ -45,7 +45,7 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 
 /** What each change says when it was done. */
 const STARTED = 'Started: its words show under the item as they come.';
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox' | 'history.list' | 'history.item'>, string> = {
   'run.sign': STARTED,
   'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
   'run.waive-confirm': STARTED,
@@ -72,6 +72,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'live.copy': "Copied: paste it in your router's terminal and press Return there.",
   'live.copy-message': "Copied: paste it in your router's terminal and press Return there.",
   'live.link': 'Opened.',
+  'history.link': 'Opened.',
   'workers.attach': "Opened Keel's terminal with the attach line typed: press Return there to attach. What you type there goes to the worker.",
 };
 
@@ -86,6 +87,8 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'router.messages':
     case 'live.message':
     case 'router.inbox':
+    case 'history.list':
+    case 'history.item':
       return answerText(a);
     case 'alert.test':
       return alertText(a as Answer<AlertOutcome>, packaged);
@@ -572,4 +575,83 @@ export function useMessages(project: string | null, replies: string, inboxEveryM
   );
 
   return { list, sending, error, send };
+}
+
+/** E-APPHIST.W2: History's filters, as the screen holds them. */
+export interface HistoryFilter {
+  range: HistoryRange;
+  kind: HistoryKind;
+  /** The text to find; '' for none. */
+  text: string;
+  limit: HistoryLimit;
+}
+
+export interface HistoryListView {
+  list: HistoryList | null;
+  error: string;
+}
+
+/** E-APPHIST.W2: History's list for `project` by `filter`, asked on each change of either and on each waiting.changed; the newest ask wins. */
+export function useHistoryList(project: string | null, filter: HistoryFilter): HistoryListView {
+  const bridge = useBridge();
+  const [view, setView] = useState<HistoryListView>({ list: null, error: '' });
+  const latest = useRef(0);
+  const { range, kind, text, limit } = filter;
+  useEffect(() => {
+    if (project === null) return;
+    let live = true;
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<HistoryList>;
+      try {
+        a = await ask(bridge, 'history.list', text === '' ? { project, range, kind, limit } : { project, range, kind, text, limit });
+      } catch (e) {
+        a = { ok: false, failed: e instanceof Error ? e.message : String(e) };
+      }
+      if (!live || mine !== latest.current) return;
+      setView((v) => (a.ok ? { list: a.value, error: '' } : { list: v.list, error: answerText(a) }));
+    };
+    void refresh();
+    const off = onPush(bridge, 'waiting.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge, project, range, kind, text, limit]);
+  return view;
+}
+
+export interface HistoryItemView {
+  item: HistoryItem | null;
+  error: string;
+}
+
+/** E-APPHIST.W2: one item's History page, asked when the code changes and on each waiting.changed; the newest ask wins. */
+export function useHistoryItem(project: string | null, code: string | null): HistoryItemView {
+  const bridge = useBridge();
+  const [view, setView] = useState<HistoryItemView>({ item: null, error: '' });
+  const latest = useRef(0);
+  useEffect(() => {
+    if (project === null || code === null) return;
+    let live = true;
+    setView({ item: null, error: '' });
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<HistoryItem>;
+      try {
+        a = await ask(bridge, 'history.item', { project, item: code });
+      } catch (e) {
+        a = { ok: false, failed: e instanceof Error ? e.message : String(e) };
+      }
+      if (!live || mine !== latest.current) return;
+      setView((v) => (a.ok ? { item: a.value, error: '' } : { item: v.item, error: answerText(a) }));
+    };
+    void refresh();
+    const off = onPush(bridge, 'waiting.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge, project, code]);
+  return view;
 }

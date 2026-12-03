@@ -147,6 +147,51 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
     assert!(o.stdout.is_empty(), "no decision is printed for a payload that is not JSON");
 }
 
+/// E-APPHIST.W1: a worker never writes the router's store. The main checkout's `.router/app/store.db` (and the journal,
+/// WAL and shared-memory files beside it, and its lock) lies outside the worker's worktree, so every file tool of the
+/// worker's is refused there - by the path, through a link in the worktree, and through a hard link made to it; and the
+/// worktree's own files go on being its to edit.
+#[test]
+fn a_workers_file_tools_refuse_the_main_checkouts_store() {
+    let d = TempDir::new().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    let (main, wt, home) = (base.join("main"), base.join("wt"), base.join("home"));
+    for dir in [main.join(".router/app"), wt.clone(), home.clone()] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::write(wt.join(".git"), "gitdir: /x/.git/worktrees/wt\n").unwrap();
+    let store = main.join(".router/app/store.db");
+    std::fs::write(&store, "SQLite format 3\0").unwrap();
+    std::os::unix::fs::symlink(&store, wt.join("store-link")).unwrap();
+    std::fs::hard_link(&store, wt.join("store-hard")).unwrap();
+    let ev = |tool: &str, input: serde_json::Value| serde_json::json!({"session_id": "s", "cwd": wt, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input});
+    let guard = |e: serde_json::Value| file_guard(&wt, &home, &e);
+    for name in ["store.db", "store.db-journal", "store.db-wal", "store.db-shm", ".lock", "items/a.json", "notes/a.json"] {
+        let p = main.join(".router/app").join(name).display().to_string();
+        let denied = [
+            ev("Write", serde_json::json!({"file_path": p, "content": "x"})),
+            ev("Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"})),
+            ev("MultiEdit", serde_json::json!({"file_path": p, "edits": []})),
+            ev("NotebookEdit", serde_json::json!({"notebook_path": p, "new_source": ""})),
+        ];
+        for e in denied {
+            let r = guard(e.clone());
+            assert!(r.as_deref().is_some_and(|r| r.contains("outside the worktree")), "{name}: {r:?} for {e}");
+        }
+    }
+    // through the worktree: a symlink to the store, and a hard link to it
+    let r = guard(ev("Write", serde_json::json!({"file_path": wt.join("store-link").display().to_string(), "content": "x"})));
+    assert!(r.as_deref().is_some_and(|r| r.contains("outside the worktree")), "{r:?}");
+    let r = guard(ev("Edit", serde_json::json!({"file_path": wt.join("store-hard").display().to_string(), "old_string": "a", "new_string": "b"})));
+    assert!(r.as_deref().is_some_and(|r| r.contains("hard links")), "{r:?}");
+    // a path that climbs out of the worktree to it
+    let up = format!("{}/../main/.router/app/store.db", wt.display());
+    assert!(guard(ev("Write", serde_json::json!({"file_path": up, "content": "x"}))).is_some_and(|r| r.contains(". or .. component")));
+    // the worktree's own files are still its to edit
+    assert_eq!(guard(ev("Write", serde_json::json!({"file_path": wt.join("a.txt").display().to_string(), "content": "x"}))), None);
+    assert_eq!(std::fs::read(&store).unwrap(), b"SQLite format 3\0", "the store changed");
+}
+
 /// E-WMODE review round 2: every worker, normal or review, launched from the main checkout or from a
 /// second router worktree, gets the file guard of the launcher's own checkout on its own worktree;
 /// spawn refuses a worktree it could not bound: inside the router's checkout or the main one (L1),

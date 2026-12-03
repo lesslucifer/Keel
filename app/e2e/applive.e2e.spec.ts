@@ -188,7 +188,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await expect(item(win(), LIVE_TITLES.plan)).toBeVisible({ timeout: 30_000 });
       await expect(item(win(), LIVE_TITLES.ready)).toHaveCount(0);
       const plan = item(win(), LIVE_TITLES.plan);
-      for (const words of ['plan to read', 'E-A.W1', 'plan', 'The live walk, from plan to sign-off.']) await expect(plan.getByText(words, { exact: true })).toBeVisible();
+      for (const words of ['to-read', 'E-A.W1', 'plan', 'The live walk, from plan to sign-off.']) await expect(plan.getByText(words, { exact: true })).toBeVisible();
       await plan.getByRole('button', { name: /^Open the plan/ }).click();
       await expect.poll(() => sinkLines(w.openSink).length, { timeout: 30_000 }).toBe(1);
       const file = fileURLToPath(sinkLines(w.openSink)[0]?.url as string);
@@ -306,7 +306,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       expect(existsSync(routerFiles(w.routerFolder).run)).toBe(false);
       await expect.poll(() => alive(hostPid) || alive(claudePid), { timeout: 30_000 }).toBe(false);
       expect(w.storeItems()).toEqual(expect.arrayContaining([IDS.epic, IDS.plan, IDS.result]));
-      w.put({ schema: 'item/v1', id: 'after-stop', parent: IDS.epic, title: 'A question after the stop', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed: true }], 'needs-you': true });
+      w.put({ schema: 'item/v2', code: 'after-stop', type: 'notice', parent: IDS.epic, name: 'A question after the stop', description: [], status: 'waiting', badges: [], links: [], actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Go on?', choices: ['yes', 'no'], typed: true }], 'needs-user': true });
       await items();
       const q = item(win(), 'A question after the stop');
       await q.getByRole('button', { name: 'yes', exact: true }).click();

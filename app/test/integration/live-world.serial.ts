@@ -71,7 +71,7 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
     answer: routerAnswer(async () => w.project, (c, a) => r.answer(c, a)),
     open: async () => ({ done: true }),
   });
-  const waiting = (v: { rows: Array<{ id: string; item: { 'needs-you': boolean } | null }> }): string[] => v.rows.filter((r) => r.item?.['needs-you'] === true).map((r) => r.id).sort();
+  const waiting = (v: { rows: Array<{ id: string; item: { 'needs-user': boolean } | null }> }): string[] => v.rows.filter((r) => r.item?.['needs-user'] === true).map((r) => r.id).sort();
   const userLine = (content: string): string => JSON.stringify({ type: 'user', message: { role: 'user', content } });
   const live = async () => (await reader.read(), reader.view().live);
 
@@ -121,8 +121,8 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   for (const id of [IDS.epic, IDS.ready]) assert.ok(caught.rows.some((r) => r.id === id && r.item !== null), id);
   assert.deepEqual(waiting(caught), [IDS.ready], 'Ready alone waits on the owner');
   const ready = caught.rows.find((r) => r.id === IDS.ready)?.item;
-  assert.equal(ready?.title, LIVE_TITLES.ready);
-  assert.equal(ready?.['needs-you'], true);
+  assert.equal(ready?.name, LIVE_TITLES.ready);
+  assert.equal(ready?.['needs-user'], true);
   assert.deepEqual(ready?.actions.map((a) => ['kind' in a ? a.kind : null, 'prompt' in a ? a.prompt : null, 'choices' in a ? a.choices : null, 'typed' in a ? a.typed : null]), [['answer', READY_PROMPT, [READY_CHOICE], true]]);
   const status = await router.status(w.project);
   assert.equal(status.state, 'running');
@@ -133,7 +133,7 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.deepEqual(afterStart(w.record), [userLine(READY_LINE)]);
   const planned = await live();
   assert.deepEqual(waiting(planned), [IDS.plan], 'Ready never stands beside the plan');
-  assert.equal(planned.rows.find((r) => r.id === IDS.plan)?.item?.status.word, 'plan to read');
+  assert.equal(planned.rows.find((r) => r.id === IDS.plan)?.item?.status, 'to-read');
 
   // 5: the reopen: a second RouterApp on the same app folder reads running with the same pid and session.
   const reopened = new RouterApp(parts);
@@ -152,7 +152,7 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.deepEqual(afterStart(w.record), [userLine(READY_LINE), userLine(APPROVE_LINE)]);
   assert.equal(fakeRecord(w.record).filter((r) => 'argv' in r).length, 1, 'one claude, started once');
   const moved = await live();
-  assert.equal(moved.rows.find((r) => r.id === IDS.plan)?.item?.status.word, 'building');
+  assert.equal(moved.rows.find((r) => r.id === IDS.plan)?.item?.status, 'building');
   assert.deepEqual(waiting(moved), [IDS.result], 'no Ready beside the result');
   const result = moved.rows.find((r) => r.id === IDS.result);
   assert.equal(result?.item?.parent, IDS.epic);
@@ -169,7 +169,7 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   assert.equal(broken.problems.length, 1);
   assert.equal(broken.problems[0]?.id, BROKEN);
   assert.equal(broken.rows.find((r) => r.id === BROKEN)?.problem, BROKEN_WHY);
-  assert.equal(broken.rows.find((r) => r.id === IDS.probeChild)?.item?.title, LIVE_TITLES.probeChild);
+  assert.equal(broken.rows.find((r) => r.id === IDS.probeChild)?.item?.name, LIVE_TITLES.probeChild);
 
   // 13: Stop: the confirm; exit.json written with 0, run.json gone, the items kept; an answer refused in W2's words.
   const before = w.storeItems();

@@ -93,12 +93,13 @@ one against `$T` never fires: the `--no-ff` merge pushes a new commit).
 Where the project ships `scripts/router-app.sh` (the update log the local app
 reads, `.router/app/` in the main checkout), the router writes what only it
 knows: one plain-word command per moment, run in the turn the moment comes.
-Its `set` and `alert` carry free JSON and are the watchdog's and the sender's,
-never the router's.
+Its `set`, `alert` and `note <code> <by> <text>` carry free JSON or free text and are the
+watchdog's and the sender's, never the router's.
 
 | When | Command |
 |---|---|
-| Once per router session (its first start, or after a restart or reboot), before any stage; then every live WU's stage again (start wipes the log). Never after a compaction, even one that renamed you: the log survives it | `scripts/router-app.sh start <router-name>` |
+| Once per router session (its first start, or after a restart or reboot), before any stage; then every live WU's stage again (start empties the stages and the workers and ends every worker tie). Never after a compaction, even one that renamed you: the store survives it | `scripts/router-app.sh start <router-name>` |
+| The catch-up after `start`, and whenever you need the items as the app draws them: the items in the store, one JSON line each, read only | `scripts/router-app.sh show items` |
 | The turn the planning worker is dispatched | `scripts/router-app.sh stage <wu> plan-in-work` |
 | The turn the plan is verified at its tip and the read-and-approve ask is sent | `scripts/router-app.sh stage <wu> plan-to-read <tip>` |
 | The turn the owner approves the plan (his word, or his sign-off of it) | `scripts/router-app.sh stage <wu> plan-approved <tip>` |
@@ -106,10 +107,13 @@ never the router's.
 | The turn a review round's first review worker, its finder (`<launcher> spawn … --role finder`), is spawned on the WU's tip, every round; a fix round sends `stage <wu> building` | `scripts/router-app.sh stage <wu> in-review <tip>` |
 | The turn the watch reports the WU merged into its epic (git then proves its state) | `scripts/router-app.sh del wu/<wu>/stage` |
 | The turn the owner's answer to that question is read, or the turn you proceed on its default | `scripts/router-app.sh del question/<id>` |
+| At each step of an item (a stage reached, a worker dispatched or done, a claim verified, a refusal): Write its note draft `.router/app/notes/<code>.json` first, then this, in the same turn | `scripts/router-app.sh item note <code>` |
+| The turn you start a worker for an item (or move the worker to another item): the worker's progress is then noted on that item | `scripts/router-app.sh item worker <code> <worker-name>` |
 
 `<router-name>` is the session's name as the fleet list shows it
 (`[a-z0-9][a-z0-9-]{0,31}`), `<wu>` the WU id (`E-APPLIST.W3`), `<tip>` 7 to 40
-lowercase hex, `<id>` the question's short name (`[a-z0-9][a-z0-9-]{0,40}`).
+lowercase hex, `<id>` the question's short name and `<code>` an item's code (`[a-z0-9][a-z0-9-]{0,40}`), `<worker-name>` a
+worker's name (`[a-z0-9][a-z0-9-]{0,40}`).
 Type the values: the router guard admits exactly these shapes, one command per
 call. `OK run=… n=…` is success; a refusal exits 2 and writes nothing.
 `LOCKED <path>` means a writer was killed while it held the lock, or a live one
@@ -143,36 +147,114 @@ cd <abs worktree> && open docs/work/<date>-<epic>-w3-plan.html
 
 ## App mode: one recipe per step
 
-For a router in app mode (SKILL.md "App mode"): each step's item, written with the Write tool to
-`.router/app/items/<id>.json`, then `scripts/router-app.sh item put <id>`. The fields are item/v1
-(`docs/app-contract.html`). The examples' values in angle brackets (`<main checkout>`, `<worktree>`,
-`<40-hex tip>`) and every id, branch, tip and path are placeholders: an item's folders are real ones from
-`git worktree list`, its parent one already in the store (or none), its tips the branch's real tips;
-never a value copied from here or from the contract page. Each example is checked by the real script
-(`tests/suite/router_items.rs`).
+For a router in app mode (SKILL.md "App mode"): each item, written with the Write tool to
+`.router/app/items/<code>.json`, then `scripts/router-app.sh item put <code>`. The fields are item/v2
+(`docs/app-contract.html`). One item lasts as long as its work: an epic, each part of it and each step of it
+that is no part's is one item, put again with its next `status` at each stage (never a new item per stage),
+and a note on it at each step (`item note`, below). The examples' values in angle brackets (`<main checkout>`,
+`<worktree>`, `<40-hex tip>`) and every code, branch, tip and path are placeholders: an item's folders are real
+ones from `git worktree list`, its parent one already in the store, its tips the branch's real tips; never a
+value copied from here or from the contract page. Each example is checked by the real script
+(`tests/suite/router_items.rs`); the recipes follow one epic, `e-x`, and its first part, `e-x-w1`, in order.
 
-### Plan ready
+### Epic and step
 
-The turn a plan is verified at its tip: its doc at that tip, an answer of approve or change.
+The turn an epic starts: one item of type `epic`, no parent, put once and moved through its statuses until
+it is merged into main. Its plan is a step of it, `e-x-plan` (type `step`, parent the epic's item); its
+close is the step `e-x-close`, put when the close starts (result, review, sign-off, merge). A part (next
+recipe) is type `wu`, parent the epic's item, and its `deps` the parts of the same epic that the epic
+plan's `wu-deps` names.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "e-x-w1-plan",
-  "title": "W1 plan: the item format",
-  "status": {
-    "word": "plan to read",
-    "tone": "warn"
-  },
+  "schema": "item/v2",
+  "code": "e-x",
+  "type": "epic",
+  "name": "E-X: the item format",
+  "description": [
+    "W1 building; W2 after W1."
+  ],
+  "status": "building",
+  "badges": [
+    {
+      "text": "2 parts",
+      "tone": "neutral"
+    }
+  ],
+  "links": [
+    {
+      "label": "Epic plan",
+      "kind": "doc",
+      "path": "docs/work/2026-11-30-e-x-plan.html",
+      "tip": "<40-hex tip>"
+    }
+  ],
+  "actions": [],
+  "needs-user": false
+}
+```
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v2",
+  "code": "e-x-plan",
+  "type": "step",
+  "parent": "e-x",
+  "name": "E-X plan: to read",
+  "description": [],
+  "status": "to-read",
+  "badges": [],
+  "links": [
+    {
+      "label": "Epic plan",
+      "kind": "doc",
+      "path": "docs/work/2026-11-30-e-x-plan.html",
+      "tip": "<40-hex tip>"
+    }
+  ],
+  "actions": [
+    {
+      "id": "answer",
+      "label": "Approve or change",
+      "level": "predefined",
+      "kind": "answer",
+      "prompt": "Approve the E-X plan, or say what to change",
+      "choices": [
+        "approve",
+        "change"
+      ],
+      "typed": true
+    }
+  ],
+  "needs-user": true
+}
+```
+
+### Plan ready
+
+The turn a part's plan is verified at its tip: its item `e-x-w1` (type `wu`), status `to-read`, a doc link
+at that tip and an answer of approve or change. The same item goes on through `approved`, `building`,
+`in-review`, `to-sign` and `merged`. A part that waits for another lists it in `deps` (the second example:
+`e-x-w2` after `e-x-w1`, same epic only).
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v2",
+  "code": "e-x-w1",
+  "type": "wu",
+  "parent": "e-x",
+  "name": "W1 plan: the item format",
+  "description": [],
+  "status": "to-read",
   "badges": [
     {
       "text": "W1",
       "tone": "info"
     }
   ],
-  "tags": [],
-  "text": [],
   "links": [
     {
       "label": "W1 plan",
@@ -195,27 +277,53 @@ The turn a plan is verified at its tip: its doc at that tip, an answer of approv
       "typed": true
     }
   ],
-  "needs-you": true
+  "needs-user": true,
+  "deps": []
+}
+```
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v2",
+  "code": "e-x-w2",
+  "type": "wu",
+  "parent": "e-x",
+  "name": "W2: the history screen",
+  "description": [
+    "Starts once W1 is merged."
+  ],
+  "status": "planning",
+  "badges": [
+    {
+      "text": "W2",
+      "tone": "info"
+    }
+  ],
+  "links": [],
+  "actions": [],
+  "needs-user": false,
+  "deps": [
+    "e-x-w1"
+  ]
 }
 ```
 
 ### Question
 
-A decision only the owner can make: the question as the prompt, its options as choices.
+A decision only the owner can make: the question as the prompt, its options as choices. A question about
+no epic is a `notice`; one about a part is put on the part's item.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "merge-order",
-  "title": "Merge W2 before W3?",
-  "status": {
-    "word": "question",
-    "tone": "warn"
-  },
+  "schema": "item/v2",
+  "code": "merge-order",
+  "type": "notice",
+  "name": "Merge W2 before W3?",
+  "description": [],
+  "status": "waiting",
   "badges": [],
-  "tags": [],
-  "text": [],
   "links": [],
   "actions": [
     {
@@ -231,27 +339,34 @@ A decision only the owner can make: the question as the prompt, its options as c
       "typed": true
     }
   ],
-  "needs-you": true
+  "needs-user": true
 }
 ```
 
 ### Worker running
 
-A worker at work: Attach and a terminal in its worktree; not the owner's.
+A worker at work: the part's item put again, status `building`, Attach and a terminal in its worktree; not
+the owner's. In the same turn, tie the worker to the item (`item worker e-x-w1 <worker-name>`) so the
+watchdog notes its progress there.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "w1-build",
-  "title": "W1 build running",
-  "status": {
-    "word": "building",
-    "tone": "info"
-  },
-  "badges": [],
-  "tags": [],
-  "text": [],
+  "schema": "item/v2",
+  "code": "e-x-w1",
+  "type": "wu",
+  "parent": "e-x",
+  "name": "W1 plan: the item format",
+  "description": [
+    "The build worker runs."
+  ],
+  "status": "building",
+  "badges": [
+    {
+      "text": "W1",
+      "tone": "info"
+    }
+  ],
   "links": [],
   "actions": [
     {
@@ -269,27 +384,31 @@ A worker at work: Attach and a terminal in its worktree; not the owner's.
       "folder": "<worktree>"
     }
   ],
-  "needs-you": false
+  "needs-user": false,
+  "deps": []
 }
 ```
 
 ### Result ready
 
-A WU result verified at its tip: the predefined sign-off, its diff to open.
+A WU result verified at its tip: the same item, status `to-sign`, the predefined sign-off, its diff to open.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "e-x-w1-result",
-  "title": "W1 result: ready to sign",
-  "status": {
-    "word": "to sign",
-    "tone": "warn"
-  },
-  "badges": [],
-  "tags": [],
-  "text": [],
+  "schema": "item/v2",
+  "code": "e-x-w1",
+  "type": "wu",
+  "parent": "e-x",
+  "name": "W1 result: ready to sign",
+  "description": [],
+  "status": "to-sign",
+  "badges": [
+    {
+      "text": "W1",
+      "tone": "info"
+    }
+  ],
   "links": [],
   "actions": [
     {
@@ -311,52 +430,62 @@ A WU result verified at its tip: the predefined sign-off, its diff to open.
       }
     }
   ],
-  "needs-you": true
+  "needs-user": true,
+  "deps": []
 }
 ```
 
 ### Merge done
 
-The watch saw the merge land: say so, then `item del` the result item; not the owner's.
+The watch saw the merge land: say so (`item note`), put the part's item with status `merged`; not the owner's.
+Once the epic is merged too, `item del` its items (children first): the rows and their history stay in the store.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "e-x-w1-merged",
-  "title": "W1 merged into epic/E-X",
-  "status": {
-    "word": "merged",
-    "tone": "good"
-  },
-  "badges": [],
-  "tags": [],
-  "text": [
+  "schema": "item/v2",
+  "code": "e-x-w1",
+  "type": "wu",
+  "parent": "e-x",
+  "name": "W1 merged into epic/E-X",
+  "description": [
     "Merged at the signed tip; the epic's tests ran green."
+  ],
+  "status": "merged",
+  "badges": [
+    {
+      "text": "W1",
+      "tone": "info"
+    }
   ],
   "links": [],
   "actions": [],
-  "needs-you": false
+  "needs-user": false,
+  "deps": []
 }
 ```
 
 ### Rule commit staged
 
-A worker left rule-bearing files staged: the predefined rule-commit on its branch.
+A worker left rule-bearing files staged: the part's item, status `waiting`, the predefined rule-commit on
+its branch.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "e-x-w1-rules",
-  "title": "W1 rule files staged",
-  "status": {
-    "word": "to commit",
-    "tone": "warn"
-  },
-  "badges": [],
-  "tags": [],
-  "text": [],
+  "schema": "item/v2",
+  "code": "e-x-w1",
+  "type": "wu",
+  "parent": "e-x",
+  "name": "W1 rule files staged",
+  "description": [],
+  "status": "waiting",
+  "badges": [
+    {
+      "text": "W1",
+      "tone": "info"
+    }
+  ],
   "links": [],
   "actions": [
     {
@@ -367,27 +496,25 @@ A worker left rule-bearing files staged: the predefined rule-commit on its branc
       "branch": "wu/E-X/w1-items"
     }
   ],
-  "needs-you": true
+  "needs-user": true,
+  "deps": []
 }
 ```
 
 ### Push
 
-main is ahead of origin after the owner's own epic merge: the predefined push.
+main is ahead of origin after the owner's own epic merge: the predefined push, a `notice`.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "main-push",
-  "title": "main is not pushed",
-  "status": {
-    "word": "to push",
-    "tone": "warn"
-  },
+  "schema": "item/v2",
+  "code": "main-push",
+  "type": "notice",
+  "name": "main is not pushed",
+  "description": [],
+  "status": "waiting",
   "badges": [],
-  "tags": [],
-  "text": [],
   "links": [],
   "actions": [
     {
@@ -397,28 +524,25 @@ main is ahead of origin after the owner's own epic merge: the predefined push.
       "kind": "push"
     }
   ],
-  "needs-you": true
+  "needs-user": true
 }
 ```
 
 ### Refused call
 
 The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review,
-with its end answer `run-end` beside it (Command ran, below).
+with its end answer `run-end` beside it (Command ran, below). A `notice`, status `blocked`.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "refused-git-fetch",
-  "title": "A call was refused: git fetch origin",
-  "status": {
-    "word": "refused",
-    "tone": "bad"
-  },
+  "schema": "item/v2",
+  "code": "refused-git-fetch",
+  "type": "notice",
+  "name": "A call was refused: git fetch origin",
+  "description": [],
+  "status": "blocked",
   "badges": [],
-  "tags": [],
-  "text": [],
   "links": [],
   "actions": [
     {
@@ -442,14 +566,14 @@ with its end answer `run-end` beside it (Command ran, below).
       "typed": true
     }
   ],
-  "needs-you": true
+  "needs-user": true
 }
 ```
 
 ### Ready for work
 
 Whenever nothing else in the store waits on the owner (after the catch-up, after a merge or a push): the
-one item through which he starts new work. His typed answer (a backlog row, an epic, a question) is his
+one item through which he starts new work, a `notice`. His typed answer (a backlog row, an epic, a question) is his
 word, as any answer is, but it starts work only: a sign-off, a merge, a rule commit or a push still needs
 its own item and his answer there. "Nothing now" means no action; the item stays.
 `scripts/router-app.sh item del ready` when you take the work, and as soon as any other item needs him (it
@@ -458,16 +582,13 @@ never stands beside a real ask); put it again when you are idle.
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "ready",
-  "title": "Ready for work",
-  "status": {
-    "word": "ready",
-    "tone": "info"
-  },
+  "schema": "item/v2",
+  "code": "ready",
+  "type": "notice",
+  "name": "Ready for work",
+  "description": [],
+  "status": "waiting",
   "badges": [],
-  "tags": [],
-  "text": [],
   "links": [],
   "actions": [
     {
@@ -482,36 +603,33 @@ never stands beside a real ask); put it again when you are idle.
       "typed": true
     }
   ],
-  "needs-you": true
+  "needs-user": true
 }
 ```
 
 ### Reply
 
 The owner's message (`Owner (app): message <id>: <text>`, his word, as Ready's typed answer is: work only)
-gets one reply item, `reply-<id>`, put the turn you read it: status word `reply`, tone `info`, your answer
-as its text, `needs-you` false; `needs-you` true with an answer action when you ask him back. The app draws
-it under his message and marks the message answered. Keep at most ten reply items: `item del` the oldest.
-No item is ever named `message`.
+gets one reply item, `reply-<id>`, a `notice`, put the turn you read it: status `done`, your answer
+as its description, `needs-user` false; status `waiting` and `needs-user` true with an answer action when you ask him
+back. The app draws it under his message and marks the message answered. Keep at most ten reply items:
+`item del` the oldest. No item is ever named `message`.
 
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "reply-m12",
-  "title": "Re: look at the slow test run",
-  "status": {
-    "word": "reply",
-    "tone": "info"
-  },
-  "badges": [],
-  "tags": [],
-  "text": [
+  "schema": "item/v2",
+  "code": "reply-m12",
+  "type": "notice",
+  "name": "Re: look at the slow test run",
+  "description": [
     "Added as a backlog row; it starts after the current unit merges."
   ],
+  "status": "done",
+  "badges": [],
   "links": [],
   "actions": [],
-  "needs-you": false
+  "needs-user": false
 }
 ```
 
@@ -527,18 +645,15 @@ no answer the item waits.
 <!-- app-mode-example -->
 ```json
 {
-  "schema": "item/v1",
-  "id": "run-tests-w2",
-  "title": "Run the app's tests in W2's worktree",
-  "status": {
-    "word": "waiting",
-    "tone": "info"
-  },
-  "badges": [],
-  "tags": [],
-  "text": [
+  "schema": "item/v2",
+  "code": "run-tests-w2",
+  "type": "notice",
+  "name": "Run the app's tests in W2's worktree",
+  "description": [
     "The sandbox refuses the serial tests; run them, then say how it went."
   ],
+  "status": "waiting",
+  "badges": [],
   "links": [],
   "actions": [
     {
@@ -562,9 +677,33 @@ no answer the item waits.
       "typed": true
     }
   ],
-  "needs-you": true
+  "needs-user": true
 }
 ```
+
+### Item note and worker tie
+
+At each step of an item (a stage reached, a worker dispatched or done, a claim verified, a refusal), Write the
+note draft first, then run the verb: the item's history shows what is being done on it. The draft is at most
+2,048 bytes, text 1-400 characters, the same string rules as an item; a note on a code not in the store is
+refused.
+
+```json
+{
+  "schema": "note/v1",
+  "text": "Build worker started on the signed plan."
+}
+```
+
+```
+scripts/router-app.sh item note e-x-w1
+scripts/router-app.sh item worker e-x-w1 e-x-w1-build
+```
+
+`item worker` ties a worker to the item it works on (and ends that worker's earlier tie): run it in the turn
+you start the worker. The watchdog then notes the worker's state, branch and last commit on the item whenever
+one of them changes, and ends the tie when the worker is gone. `start` ends every tie, so the catch-up ties each
+live worker again. The workers' own notes come only that way: no worker writes the store.
 
 ### Catch-up
 
@@ -575,9 +714,15 @@ is the app's start signal, never the owner's word: it starts this step, and noth
 scripts/router-app.sh start <router-name>
 ```
 
-then review each item in `.router/app/state.json` against git, the worktrees, the inbox and the live
-sessions: re-put each that still stands, as it now is (a new Write, then `item put <id>`), and
-`scripts/router-app.sh item del <id>` each that does not; then
+then read the items in the store, read only:
+
+```
+scripts/router-app.sh show items
+```
+
+and review each against git, the worktrees, the inbox and the live sessions: re-put each that still stands,
+as it now is (a new Write, then `item put <code>`), and `scripts/router-app.sh item del <code>` each that
+does not; tie each live worker to its item again (`item worker <code> <worker-name>`: start ended every tie); then
 
 ```
 scripts/router-app.sh sync end

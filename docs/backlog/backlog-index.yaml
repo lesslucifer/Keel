@@ -40,7 +40,9 @@ files:
       feedback (A23), an untrusted folder (A24), the first item's wait (A25), a command's end (A26), the scan nits (A27);
       his ask to write to the router at any time (A28); from E-APPTALK.W1's review: a choice holding the owner's prefix
       (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30). From the E-APPWORK close: the live check of Workers and Attach (A31), fresher facts (A32), a worker field in item/v1 (A33), E-APPHIST's work field joined (A34).
-    next-free: A35
+      From E-APPHIST.W2, the owner's comment on its plan: your comments on an item, later (A35). From E-APPHIST's
+      close: the serial helpers' per-chunk stdout decode (A36), local-app.html's missing snapshot (A37).
+    next-free: A38
   - letter: L
     file: local-app.yaml
     scope: >-

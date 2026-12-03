@@ -14,6 +14,7 @@
 
 import { ITEM_ID_SOURCE, SLOT_CAP, type GitFacts, type Item, type ItemCounts, type ItemGroup, type ItemKind, type Review, type RouterView } from './contract.ts';
 import { epicOfBranch, epicOfUnit, epicOfWu, routerKey, unitOfTask, wuOfBranch, WU_ID } from './names.ts';
+import { SESSION, shortSession } from './workers.ts';
 
 export { epicOfBranch, wuOfBranch };
 
@@ -27,7 +28,6 @@ export interface ItemInput {
 const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
 const SUBJECT = /^[A-Za-z0-9._-]{1,41}$/;
 const HEX = /^[0-9a-f]{7,}$/;
-const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 /**
@@ -210,9 +210,11 @@ export function itemsOf(input: ItemInput): Item[] {
       const waiting = text(v.waiting);
       if (waiting === null) continue;
       const branch = typeof v.branch === 'string' && v.branch.length <= 200 && !CONTROL.test(v.branch) && v.branch !== '' ? v.branch : null;
+      // E-APPRUN.W1: the line types the short id claude attach takes; the id keeps the stored session, as before.
       const session = typeof v.session === 'string' && SESSION.test(v.session) ? v.session : null;
+      const short = shortSession(session);
       const wu = branch === null ? null : wuOfBranch(branch);
-      out.push(item({ id: itemId('worker', name, `${name}\n${waiting}\n${session ?? ''}`), kind: 'worker', title: 'Worker waits on you', wu, epic: wu === null ? null : epicOfWu(wu), branch, since: iso(v.active), why: `Waits on ${waiting.replace(/[.\s]+$/, '')}: answer it in its session.`, worker: name, line: session === null ? null : `claude attach ${shQuote(session)}` }));
+      out.push(item({ id: itemId('worker', name, `${name}\n${waiting}\n${session ?? ''}`), kind: 'worker', title: 'Worker waits on you', wu, epic: wu === null ? null : epicOfWu(wu), branch, since: iso(v.active), why: `Waits on ${waiting.replace(/[.\s]+$/, '')}: answer it in its session.`, worker: name, line: short === null ? null : `claude attach ${shQuote(short)}` }));
     }
   }
 

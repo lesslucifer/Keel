@@ -4,7 +4,7 @@
 // fake claude listing two workers (one busy with a report, one waiting on a prompt) and their fixture transcripts -
 // and a temp app folder (KEEL_APP_DIR). The walk: the Workers tab lists both with their states, work units, branches,
 // tasks, context and report; a router item with a diff link on the busy worker's branch shows its line; Attach on the
-// waiting worker opens Keel's terminal in the main checkout with claude attach and its session typed, and the shell's
+// waiting worker opens Keel's terminal in the main checkout with claude attach and its short id (its session's first 8 hex, E-APPRUN.W1) typed, and the shell's
 // line holds that line alone: no Return was sent, nothing ran. The task, context and report come from E-APPWORK.W1's
 // facts: this test passes once W1 is on the epic branch.
 // The owner's command, never a worker's (his ruling of 2026-11-30, R74): cd app && pnpm e2e -- appwork.e2e.spec.ts.
@@ -101,13 +101,13 @@ test('E-APPWORK: the Workers screen lists the router\'s workers with their facts
       await expect(tied.getByRole('button', { name: 'Attach' })).toBeVisible();
     });
 
-    await step('4. Attach on the waiting worker: Keel\'s terminal opens in the main checkout with claude attach and its session typed, alone on the line: no Return sent, nothing ran', async () => {
+    await step('4. Attach on the waiting worker: Keel\'s terminal opens in the main checkout with claude attach and its short id typed, alone on the line: no Return sent, nothing ran', async () => {
       await win().getByRole('button', { name: /^Workers \(/ }).click();
       const opened = main().waitForEvent('window');
       await group(win(), WAITING.name).getByRole('button', { name: 'Attach' }).click();
       const term = await opened;
       await term.waitForTimeout(2_000);
-      await lineAlone(term, PROMPT, `claude attach ${WAITING.session}`);
+      await lineAlone(term, PROMPT, `claude attach ${WAITING.session.slice(0, 8)}`);
       await expect(win().getByText(/^Opened Keel's terminal with the attach line typed: press Return there to attach/)).toBeVisible();
       await term.close();
     });

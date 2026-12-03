@@ -177,10 +177,11 @@ test('a question enters on its router line with its lines as text, its work unit
 test('a worker waiting on the owner is yours, with the attach line as text; a worker not waiting is no item', () => {
   const v = { state: 'waiting', waiting: 'a permission prompt', session: 'b7c1e2d4-5f60-4a1b-9c3d-2e1f00123456', branch: 'wu/E-A/w1-reader', active: '2026-11-22T08:25:00Z' };
   const w = only(itemsOf(input({ router: router({ 'worker/e-a-w1': v }) })));
-  assert.deepEqual([w.kind, w.group, w.title, w.why, w.worker, w.line, w.wu, w.branch, w.since], ['worker', 'yours', 'Worker waits on you', 'Waits on a permission prompt: answer it in its session.', 'e-a-w1', 'claude attach b7c1e2d4-5f60-4a1b-9c3d-2e1f00123456', 'E-A.W1', 'wu/E-A/w1-reader', '2026-11-22T08:25:00Z']);
+  assert.deepEqual([w.kind, w.group, w.title, w.why, w.worker, w.line, w.wu, w.branch, w.since], ['worker', 'yours', 'Worker waits on you', 'Waits on a permission prompt: answer it in its session.', 'e-a-w1', 'claude attach b7c1e2d4', 'E-A.W1', 'wu/E-A/w1-reader', '2026-11-22T08:25:00Z']);
   assert.deepEqual(itemsOf(input({ router: router({ 'worker/e-a-w1': { ...v, waiting: '' } }) })), []);
   const odd = only(itemsOf(input({ router: router({ 'worker/e-a-w1': { ...v, session: 'x; rm -rf /' } }) })));
   assert.equal(odd.line, null, 'a session that is not an id gives no line');
+  assert.equal(only(itemsOf(input({ router: router({ 'worker/e-a-w1': { ...v, session: 'abc-123' } }) }))).line, null, 'E-APPRUN.W1: a session not starting with 8 hex gives no line');
   assert.equal(only(itemsOf(input({ router: router({ 'worker/e-a-w1': { ...v, active: '2026-11-22T08:29:00Z' } }) }))).id, w.id, 'activity alone is the same item');
 });
 

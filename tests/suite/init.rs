@@ -1126,6 +1126,10 @@ fn router_skill_names_each_stage_and_its_moment() {
             "stage <wu> in-review <tip>" => &["review worker", "every round"],
             "del wu/<wu>/stage" => &["merged into its epic"],
             "del question/<id>" => &["answer", "default"],
+            // E-APPHIST.W1: the three verbs the guard gained
+            "show items" => &["catch-up", "read only"],
+            "item note <code>" => &["each step", "Write", "note draft"],
+            "item worker <code> <worker-name>" => &["start a worker", "item"],
             other => panic!("commands.md names a router-app.sh command with no expected moment: {other:?}"),
         }
     };
@@ -1140,6 +1144,8 @@ fn router_skill_names_each_stage_and_its_moment() {
             rows.insert(command.to_string(), when.trim_start_matches("| ").to_string());
         }
         let mut expected = vec!["start <router-name>".to_string(), "del wu/<wu>/stage".to_string(), "del question/<id>".to_string()];
+        // E-APPHIST.W1: the guard's three added shapes, each with its row (admission is checked below)
+        expected.extend(["show items", "item note <code>", "item worker <code> <worker-name>"].map(String::from));
         for stage in &stages {
             let row = rows
                 .keys()
@@ -1157,8 +1163,19 @@ fn router_skill_names_each_stage_and_its_moment() {
                 .replace("<router-name>", "keel-1c")
                 .replace("<wu>", "E-APPLIST.W3")
                 .replace("<tip>", "477949f")
-                .replace("<id>", "link-scheme");
+                .replace("<id>", "link-scheme")
+                .replace("<code>", "e-apphist-w1")
+                .replace("<worker-name>", "e-apphist-w1-build");
             assert!(router_guard_admits(root, &filled), "{dir}: the router guard denies the table's command {filled:?}");
+        }
+        // the watchdog's note (free text) and a bare note verb are never the router's
+        for denied in [
+            "scripts/router-app.sh note e-apphist-w1 watchdog text",
+            "scripts/router-app.sh item note",
+            "scripts/router-app.sh item worker e-apphist-w1",
+            "scripts/router-app.sh show items extra",
+        ] {
+            assert!(!router_guard_admits(root, denied), "{dir}: the router guard admits {denied:?}");
         }
         for key in &keys {
             let line = format!("`{key}: <");
