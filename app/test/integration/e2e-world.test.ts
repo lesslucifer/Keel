@@ -14,6 +14,7 @@ import { ViewReader } from '../../src/main/reader/view.ts';
 import { Alerter } from '../../src/main/alerter/alerts.ts';
 import { fileSink, openFileSink } from '../../src/main/alerter/seams.ts';
 import { SentMarks } from '../../src/main/items/sent.ts';
+import { closeRecords } from '../../src/main/history/record.ts';
 import { openListed } from '../../src/main/open/open.ts';
 import type { Item, View } from '../../src/shared/contract.ts';
 import { makeWorld, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT } from '../../e2e/world.ts';
@@ -28,6 +29,7 @@ const SILENCE_MS = 60_000;
 test('the epic walk\'s world, read as the app reads it: each step holds exactly the items and alert lines the e2e looks for on screen', async (t) => {
   const w = makeWorld('e2e-world');
   t.after(() => w.close());
+  t.after(closeRecords);
   const git = realGit();
   const project = { id: 'p0e2e0001', name: w.name, path: w.project };
   const runOptions = { path: [path.dirname(git), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
@@ -36,7 +38,7 @@ test('the epic walk\'s world, read as the app reads it: each step holds exactly 
   /** One app launch on the world's app folder: the alerter on the file sink, the marks, the reader. */
   const launch = () => {
     const alerter = new Alerter({ appDir: w.appDir, sink: fileSink(w.alertSink), onClick: () => undefined });
-    const marks = new SentMarks(w.appDir);
+    const marks = new SentMarks(w.appDir, async (id) => (id === project.id ? project.path : null));
     const reader = new ViewReader({ project: async () => project, git: async () => git, runOptions, sent: (p) => marks.get(p), alerter, silenceMs: SILENCE_MS, now: () => Date.now() + ahead });
     return { reader, marks };
   };

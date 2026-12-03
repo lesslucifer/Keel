@@ -15,6 +15,8 @@ import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { tempDir, mk, realGit } from '../support/fs.ts';
 import { afterStart, fakeClaude, fakeRecord, onPath, routerApp, routerProject, storeItem, START_LINE } from '../support/router.ts';
+import { handRecord } from '../support/record.ts';
+import { closeRecords } from '../../src/main/history/record.ts';
 
 const HOST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts');
 
@@ -45,6 +47,7 @@ interface World {
 }
 
 function world(t: { after: (fn: () => void) => void }, mode?: string, more: Record<string, string> = {}): World {
+  t.after(closeRecords);
   const checkout = routerProject(t, 'router-run');
   const root = path.dirname(checkout);
   const appDir = mk(path.join(root, 'app'));
@@ -470,8 +473,9 @@ test('W2: RouterApp.message keeps each message with the next id, sends it, and a
   assert.deepEqual(first.message, { id: 'm1', at: tick(0), text: 'Also look at the slow test run', sent: tick(1), why: null, line: null, answered: null, inbox: null, read: null, refused: null });
   const second = await app.message(w.checkout, 'and REPLY please');
   assert.ok(second.ok && second.message.id === 'm2' && second.message.sent !== null);
-  const file = path.join(w.folder, 'messages.jsonl');
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  // E-APPHIST.W2: kept in the record, app.db, 0600; no messages.jsonl.
+  assert.equal(statSync(path.join(w.folder, 'app.db')).mode & 0o777, 0o600);
+  assert.equal(existsSync(path.join(w.folder, 'messages.jsonl')), false);
   // A text the answer rule refuses is not kept and not sent.
   assert.deepEqual(await app.message(w.checkout, 'bad\u0007'), { ok: false, why: 'the message must be 1-1000 visible characters, no control or format character' });
   await until('the fake\'s reply item', () => storeItem(w.checkout, 'reply-m2') !== undefined);
@@ -512,7 +516,7 @@ test('W2: with no app router and a router started outside the app, a message is 
   assert.deepEqual(copied.length, 1, 'nothing more copied');
 });
 
-test('W2 review round 1, I1: with messages.jsonl lost, a new message never takes an id an old reply names, and never reads Answered by it', async (t) => {
+test('W2 review round 1, I1: with the record lost (E-APPHIST.W2: app.db; before, messages.jsonl), a new message never takes an id an old reply names, and never reads Answered by it', async (t) => {
   const w = world(t);
   assert.equal((await startRouter(w.opts())).ok, true);
   await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
@@ -522,14 +526,15 @@ test('W2 review round 1, I1: with messages.jsonl lost, a new message never takes
   await until('the fake\'s reply item', () => storeItem(w.checkout, 'reply-m1') !== undefined);
   assert.equal((await app.messages(w.checkout))[0]?.answered !== null, true);
   // The kept messages are lost; the store still holds reply-m1.
-  rmSync(path.join(w.folder, 'messages.jsonl'));
+  closeRecords();
+  rmSync(path.join(w.folder, 'app.db'));
   const next = await app.message(w.checkout, 'a new question');
   assert.ok(next.ok);
   assert.equal(next.message.id, 'm2', 'above the reply the store holds, never m1 again');
   assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m2', null]]);
   // A kept message whose id an older reply names (written by hand, as a file restored from a backup would be) stays unanswered.
-  writeFileSync(path.join(w.folder, 'messages.jsonl'), `${JSON.stringify({ id: 'm1', at: new Date(Date.now() + 60_000).toISOString(), text: 'later', sent: null, why: 'x', line: null, answered: null })}\n`);
-  assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m1', null]]);
+  handRecord(w.folder, "INSERT INTO messages(n, id, at, text, why) VALUES (1, 'm1', ?, 'later', 'x')", new Date(Date.now() + 60_000).toISOString());
+  assert.deepEqual((await app.messages(w.checkout)).map((m) => [m.id, m.answered]), [['m1', null], ['m2', null]]);
   assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });
 
@@ -542,8 +547,8 @@ test('W3 review round 1, I4: a message whose inbox file no watch took in 30 minu
   const fresh = `${String(Date.now()).padStart(13, '0')}-m-0000000b.line`;
   const gone = `${String(Date.now()).padStart(13, '0')}-m-0000000c.line`;
   for (const f of [stale, fresh]) writeFileSync(path.join(inbox, f), 'Owner (app): message m1: x\n', { mode: 0o600 });
-  const kept = (id: string, inboxFile: string) => JSON.stringify({ id, at: new Date().toISOString(), text: 'x', sent: new Date().toISOString(), why: null, line: null, answered: null, inbox: inboxFile, read: null, refused: null });
-  writeFileSync(path.join(w.folder, 'messages.jsonl'), `${kept('m1', stale)}\n${kept('m2', fresh)}\n${kept('m3', gone)}\n`, { mode: 0o600 });
+  // E-APPHIST.W2: the three kept in the record, as the app would have kept them.
+  [stale, fresh, gone].forEach((f, i) => handRecord(w.folder, 'INSERT INTO messages(n, id, at, text, sent, inbox) VALUES (?, ?, ?, ?, ?, ?)', i + 1, `m${i + 1}`, new Date().toISOString(), 'x', new Date().toISOString(), f));
   const list = await app.messages(w.checkout);
   assert.deepEqual(list.map((m) => [m.id, m.read, m.refused]), [
     ['m1', null, 'no inbox watch read it within 30 minutes: send it again'],
@@ -551,6 +556,7 @@ test('W3 review round 1, I4: a message whose inbox file no watch took in 30 minu
     ['m3', null, "it left your router's inbox unread: send it again"],
   ]);
   // Kept: a new app over the folder reads the same final marks.
+  closeRecords();
   const again = await new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' }).messages(w.checkout);
   assert.deepEqual(again.map((m) => m.refused !== null), [true, false, true]);
 });

@@ -32,6 +32,7 @@ import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
 import { openDocAt, openListed } from './open/open.ts';
 import { readUnit, writeBranchChanges, writeChanges, type UnitParts } from './unit/unit.ts';
 import { SentMarks } from './items/sent.ts';
+import { closeRecords } from './history/record.ts';
 import { secondLaunch } from './instance.ts';
 import { loadProjects } from './projects.ts';
 import { loadSettings } from './settings.ts';
@@ -668,7 +669,11 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   // W4: quitting hangs up every terminal's shell, as closing its window does.
-  app.on('will-quit', () => terminals.closeAll());
+  app.on('will-quit', () => {
+    terminals.closeAll();
+    // E-APPHIST.W2: the records' connections, each closed once.
+    closeRecords();
+  });
   app.on('window-all-closed', () => {
     if (quitWhenAllClosed()) app.quit();
   });

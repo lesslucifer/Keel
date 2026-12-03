@@ -630,8 +630,8 @@ export type RouterInfo =
 // ---- The owner's messages (E-APPTALK.W2, A28) ----
 
 /**
- * One message the owner sent the router, as the main part keeps it (<app folder>/router/<key>/messages.jsonl, the
- * last 50): its id (m and digits), when he sent it, his text; sent, the time the app's router took it, or null with
+ * One message the owner sent the router, as the main part keeps it (E-APPHIST.W2: the project's record,
+ * <app folder>/router/<key>/app.db, every one; Items shows the last 50): its id (m and digits), when he sent it, his text; sent, the time the app's router took it, or null with
  * why (and, for a router started outside the app, the exact line to type there); answered, when the app first saw
  * the router's reply item reply-<id>, or null.
  */
