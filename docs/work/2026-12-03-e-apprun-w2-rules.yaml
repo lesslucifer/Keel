@@ -23,7 +23,7 @@ details:
     A data file beside a page needs a known artifact role (keel verify-doc). wu-plan is W2's planning stage and
     adds no second wu-result to the W2 diff (keel mr confirm wu wants exactly one result report). This pair is the
     plan's step 1, not a second plan: W2's plan is 2026-12-02-e-apprun-w2-plan.html.
-  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3)."
+  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4)."
   answer-form: "On the page: a comment on the row (select its text) saying confirm, change (with what) or drop. Copied into rows[].answer by the router or the building worker in step 2."
   presses-today: >-
     A needs-review line today: Run, the dialog's confirm (DEC-86), then "How did it go?" Done or Failed: 3 presses,
@@ -43,7 +43,7 @@ details:
     - {n: 6, rule: "Runs in the folder the app chooses: the branch's worktree from git worktree list, nothing uncommitted (DEC-86); no cd inside the line; no path outside the main checkout and its worktrees (the floor).", from-v1: [2], recommend: confirm, answer: "dropped: \"no need this\" (comment 6b10e879)"}
     - {n: 7, rule: "Is a known name when it can be: keel check, preflight, verify-dod as a kind with a branch and its 40-hex tip; a project command as an id in main's .keel/runs.json, no arguments; a repeated command becomes an entry by a WU.", from-v1: [2, 3, 4, 5], recommend: confirm, answer: "confirmed, in form changed: a comment in the sample (his general comment: \"I've got the idea ... a sample command with all those points and comments in the code\")"}
     - {n: 8, rule: "Otherwise is one short free line the owner reads before it runs: always needs-review; the router never marks its own line normal; the floor still raises and shows why.", from-v1: [6, 7], recommend: confirm, answer: "confirmed, in form changed: a comment in the sample (his general comment: \"I've got the idea ... a sample command with all those points and comments in the code\")"}
-    - {n: 9, rule: "Never runs a file the router wrote: the floor refuses sh, bash, source or a path naming a file under .router/.", from-v1: [8, 14], recommend: confirm, answer: "open: he asked \"What does this mean?\" (comment 6b10e8b9); answered on the thread and on the page (section rule-9); awaits keep or drop"}
+    - {n: 9, rule: "The command itself is inline, never a script the router wrote; a file may hold only data the command reads (as input or an argument), for data too long for the button. The floor refuses sh, bash, source or a path to a file under .router/ as the command.", from-v1: [8, 14], recommend: confirm, answer: "changed (comment 6b10ea2e, 2026-12-03 04:03Z): \"We run file only when the command is too long and cannot be passed to a button data. Even if it's a case, usually it's because of the data only. So data can be read by the command via file but the command itself must be inline\""}
     - {n: 10, rule: "One run at a time per project (DEC-86); a second waits in the queue and shows as waiting.", from-v1: [], recommend: confirm, answer: "dropped as a command rule: \"This is handled by the app, has nothing to do with the command generation rules\" (comment 6b10e8d4); W3 keeps one run at a time per project in the app"}
     - {n: 11, rule: "Ends with a report every time, every kind (sign-off, rule commit, merge, push too): done, failed, timed-out, stopped (the app quit), not-started, lost (the app crashed; posted at its next start); with the exit code, seconds, the file and its last 10 lines as '| ' data, never the owner's word.", from-v1: [10, 11, 13], recommend: confirm, answer: "confirmed, in form changed: a comment in the sample (his general comment: \"I've got the idea ... a sample command with all those points and comments in the code\")"}
     - {n: 12, rule: "Leaves to the owner what is his: decisions, reading, sign-off, waivers, the rule commit's message, any merge or push left to him.", from-v1: [1], recommend: confirm, answer: "confirmed, in form changed: a comment in the sample (his general comment: \"I've got the idea ... a sample command with all those points and comments in the code\")"}
@@ -52,6 +52,13 @@ details:
     the kept rules as sample commands with a short comment per rule (his ask: "the rules now is a sample commands with
     all those points and comments in the code where each rule apply, short & concise"). The kept rules' answers are
     read from his general comment ("I've got the idea"), not from a per-rule confirm.
+  v4: >-
+    After the owner's comments on v3 (6b10ea2e on rule 9, 6b10ea62 on the sample: "Terrible sample. I need a positive
+    command that follow all the rules and comment pointing out how does it follow the rule."), the page shows two
+    commands that follow every kept rule, each comment naming the rule and how. Every rule now has an answer.
+  build-notes:
+    - "Rule 9's data file needs a place the router may write: the guard (scripts/router-guard.jq) admits Write only to .router/briefs/<name>.md, .router/notify/owner.md and .router/app/items/<id>.json. The sample's .router/data/ is a proposal; W2's build names the place (rule-bearing)."
+    - "Rule 2 for a free line: the router sets the time limit in the action's data (a new field, default 30 min); a list entry sets its own."
   rows:
     - n: 1
       idea: "What stays the owner's: decisions, reading, sign-off (his key), a waiver, the rule commit's message, the merges and pushes left to him, any line the router writes."
