@@ -2,7 +2,7 @@
 // staleness (an injected ps), the answer line builder, the socket path cap, the outside-router parse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { cappedLog, claudeEnv } from '../../src/main/router/host.ts';
 import { stopRouter } from '../../src/main/router/client.ts';
 import { spawn } from 'node:child_process';
@@ -10,11 +10,12 @@ import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
 import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, routerFiles, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
-import { buildAnswer, clean, TEXT_CAP } from '../../src/main/router/answer.ts';
+import { buildAnswer, clean, findAnswerAction, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { findOutside, isClaude, isRouterCommand, lsofArgs, lsofCwdWith, parseLsofCwd, parsePs, scanMemo, scanOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { tempDir } from '../support/fs.ts';
+import { HandStore } from '../support/store-db.ts';
 import { ROUTER_NAME } from '../../src/shared/names.ts';
 
 test('the fixed argument list, and -n only for a name of the item grammar', () => {
@@ -136,8 +137,8 @@ test('A16: of two takers over one dead holder exactly one holds the lock, wherev
   assert.equal(readFileSync(lock, 'utf8'), '1003');
 });
 
-/** A whole item/v1 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
-const ITEM = { schema: 'item/v1', id: 'plan-1', title: 'Plan', status: { word: 'Waiting', tone: 'info' }, badges: [], tags: [], text: [], links: [], 'needs-you': true, actions: [
+/** A whole item/v2 item, as put checks it (the host reads it by the window's rules: review round 1, answer.ts:47). */
+const ITEM = { schema: 'item/v2', code: 'plan-1', type: 'notice', name: 'Plan', description: [], status: 'waiting', badges: [], links: [], 'needs-user': true, actions: [
   { id: 'answer', kind: 'answer', label: 'A', level: 'predefined', prompt: 'Go?', choices: ['approve', 'change'], typed: true },
   { id: 'pick', kind: 'answer', label: 'P', level: 'predefined', prompt: 'Which?', choices: ['a'], typed: false },
   { id: 'push', kind: 'push', label: 'Push', level: 'predefined' },
@@ -308,7 +309,7 @@ test('review round 1: an empty start lock (its holder between create and write) 
   assert.equal(readFileSync(lock, 'utf8'), '', 'the live start\'s lock is still there');
 });
 
-// W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v1 exactly as the
+// W2 review round 1 (answer.ts:12, answer.ts:47): the host takes W1's characters and item/v2 exactly as the
 // window does (shared/live.ts): a lone surrogate is refused, and an item the window would not draw is not answered.
 test('the epic review I2: a log write that throws (its folder gone, a full disk) never throws out of the log, so the host lives on', (t) => {
   const dir = tempDir(t, 'capped-throw');
@@ -328,8 +329,9 @@ test('the epic review I2: a log write that throws (its folder gone, a full disk)
 test('review round 1: a lone surrogate is no answer text; an item the window refuses is not answered', () => {
   assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', text: 'ok\ud800' }, STATE).ok, false, 'a lone surrogate');
   assert.equal(clean('ok\udc00'), false);
-  const { title: _t, ...untitled } = ITEM;
-  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: untitled } } }).ok, false, 'no title: item/v1 refuses it');
+  const { name: _n, ...unnamed } = ITEM;
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: unnamed } } }).ok, false, 'no name: item/v2 refuses it');
+  assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, { items: { 'plan-1': { n: 1, at: '', item: { ...ITEM, status: 'ready' } } } }).ok, false, 'a status off the list: refused');
   assert.equal(buildAnswer({ item: 'plan-1', action: 'answer', choice: 'approve' }, STATE).ok, true);
 });
 
@@ -347,18 +349,29 @@ test('review round 1: a capped log rotates once at its cap and keeps the end of 
 });
 
 // W2 review round 1 (host.ts:139): the host reads the store as the reader does: a link is not read.
-test('review round 1: readStore reads the writer\'s state, and nothing through a link or of another shape', async (t) => {
+test('review round 1: readStore reads the writer\'s store.db, and nothing through a link or of another shape', async (t) => {
   const root = tempDir(t, 'store');
-  mkdirSync(path.join(root, '.router', 'app'), { recursive: true });
-  const file = path.join(root, '.router', 'app', 'state.json');
-  writeFileSync(file, JSON.stringify({ run: 'keel-w2.20261130-090000.1', n: 1, at: '2026-11-30T09:00:00Z', values: {}, alerts: [], items: STATE.items }));
+  const s = new HandStore(root);
+  t.after(() => s.close());
+  s.start('keel-w2.20261130-090000.1');
+  s.put(ITEM as unknown as Record<string, unknown>);
   assert.deepEqual(Object.keys((await readStore(root))?.items ?? {}), ['plan-1']);
-  writeFileSync(file, '{"items": {}}');
-  assert.equal(await readStore(root), null, 'not the writer\'s shape');
+  const found = findAnswerAction(await readStore(root), 'plan-1', 'answer');
+  assert.deepEqual(found, { id: 'answer', kind: 'answer', choices: ['approve', 'change'], typed: true });
+  assert.equal(findAnswerAction(await readStore(root), 'plan-1', 'push'), null, 'no answer action by that id');
+  assert.equal(findAnswerAction(await readStore(root), 'nope', 'answer'), null);
+  s.db.exec("UPDATE meta SET value = '2'");
+  assert.equal(await readStore(root), null, 'another schema');
   const other = tempDir(t, 'store-link');
   mkdirSync(path.join(other, '.router'));
   symlinkSync(path.join(root, '.router', 'app'), path.join(other, '.router', 'app'));
   assert.equal(await readStore(other), null, '.router/app is a link');
+  const third = tempDir(t, 'store-file-link');
+  mkdirSync(path.join(third, '.router', 'app'), { recursive: true });
+  symlinkSync(path.join(root, '.router', 'app', 'store.db'), path.join(third, '.router', 'app', 'store.db'));
+  assert.equal(await readStore(third), null, 'store.db is a link');
+  s.db.exec("UPDATE meta SET value = '1'; UPDATE items SET status = 'bogus'");
+  assert.equal(findAnswerAction(await readStore(root), 'plan-1', 'answer'), null, 'an item the window refuses is not answered');
 });
 
 // W2 review round 1 (app.ts:65): ps and lsof are asked asynchronously; the finder awaits both.
@@ -695,8 +708,11 @@ test('W2: buildMessage gives the one stream-json line "Owner (app): message <id>
   assert.deepEqual(buildMessageText(['m1', 'hi']), { ok: false, why: 'the message is not an object' });
 });
 
-test('W2: the kept messages: the next id, the last 50, a broken or repeated line, the read cap from the end', async (t) => {
-  const { keepLast, messagesText, MessageStore, nextMessageId, parseMessages, readMessage, readTail, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
+test('W2: the kept messages: the next id, the last 50 shown; E-APPHIST.W2: every one kept in the record', async (t) => {
+  const { keepLast, MessageStore, nextMessageId, MESSAGES_KEPT } = await import('../../src/main/router/messages.ts');
+  const { closeRecords, recordAt } = await import('../../src/main/history/record.ts');
+  const { replyMessageIds } = await import('../../src/shared/live.ts');
+  t.after(closeRecords);
   const m = (n: number, more: Record<string, unknown> = {}) => ({ id: `m${n}`, at: '2026-12-01T14:00:00Z', text: `t${n}`, sent: null, why: 'x', line: null, answered: null, inbox: null, read: null, refused: null, ...more });
   assert.equal(nextMessageId([]), 'm1');
   assert.equal(nextMessageId([m(3), m(12), m(7)]), 'm13', 'the highest kept, never a reused one');
@@ -704,27 +720,7 @@ test('W2: the kept messages: the next id, the last 50, a broken or repeated line
   const many = Array.from({ length: 60 }, (_, i) => m(i + 1));
   assert.deepEqual(keepLast(many).map((x) => x.id), many.slice(10).map((x) => x.id));
   assert.equal(nextMessageId(keepLast(many)), 'm61', 'after a trim the count goes on');
-  const text = messagesText([m(1), m(2)]);
-  assert.deepEqual(parseMessages(text), [m(1), m(2)]);
-  // A broken line is skipped and never counts; a repeated id keeps its last line, in its last place.
-  const mixed = `${JSON.stringify(m(1))}\nnot json\n${JSON.stringify({ ...m(99), id: 'x99' })}\n${JSON.stringify(m(2))}\n${JSON.stringify(m(1, { sent: '2026-12-01T14:01:00Z' }))}\n\n`;
-  const read = parseMessages(mixed);
-  assert.deepEqual(read.map((x) => [x.id, x.sent]), [['m2', null], ['m1', '2026-12-01T14:01:00Z']]);
-  assert.equal(nextMessageId(read), 'm3');
-  for (const bad of [{ ...m(1), text: '' }, { ...m(1), text: 'a\nb' }, { ...m(1), at: 5 }, { ...m(1), sent: 5 }, { ...m(1), why: 5 }, { ...m(1), answered: 7 }, [1], 'm1', null]) {
-    assert.equal(readMessage(JSON.stringify(bad)), null, JSON.stringify(bad));
-  }
-  // An older line without line or answered still reads.
-  const { line: _l, answered: _a, ...old } = m(4);
-  assert.deepEqual(readMessage(JSON.stringify(old)), m(4));
-  // The read cap: the file's end, its cut first line dropped.
   const dir = tempDir(t, 'messages');
-  const file = path.join(dir, 'messages.jsonl');
-  writeFileSync(file, messagesText(Array.from({ length: 5 }, (_, i) => m(i + 1))));
-  const tail = readTail(file, 150);
-  assert.ok(tail.length <= 150);
-  assert.ok(parseMessages(tail).length >= 1 && parseMessages(tail).every((x) => x.id !== 'm1'), 'only whole lines from the end');
-  assert.equal(readTail(path.join(dir, 'none.jsonl')), '');
   // The store: add gives the next id, update changes one, answer marks the replied ones once; 0600 in 0700.
   const folder = path.join(dir, 'router', 'abc');
   const store = new MessageStore(folder);
@@ -759,8 +755,17 @@ test('W2: the kept messages: the next id, the last 50, a broken or repeated line
   assert.equal((await s2.add('three', 'T', 40)).id, 'm41');
   const { statSync } = await import('node:fs');
   assert.equal(statSync(folder).mode & 0o777, 0o700);
-  assert.equal(statSync(path.join(folder, 'messages.jsonl')).mode & 0o777, 0o600);
+  assert.equal(statSync(path.join(folder, 'app.db')).mode & 0o777, 0o600);
   for (let i = 0; i < 55; i++) await store.add(`n${i}`, 'T');
-  assert.equal(store.list().length, 50);
+  assert.equal(store.list().length, 50, 'Items shows the last 50');
   assert.equal(store.list().at(-1)?.id, 'm57');
+  // Review round 1, I1: a message past the newest 50 whose reply the store holds is marked answered too.
+  await store.add('late', '2026-12-01T07:00:00Z');
+  for (let i = 0; i < 50; i++) await store.add(`p${i}`, 'T');
+  assert.equal(store.list().some((x) => x.id === 'm58'), false, 'm58 is past the shown 50');
+  await store.answer((id) => (id === 'm58' ? '2026-12-01T14:05:00+07:00' : null), replyMessageIds(['reply-m58', 'probe-1']));
+  assert.equal(recordAt(folder).message('m58')?.answered, '2026-12-01T14:05:00+07:00', 'answered beyond the newest 50');
+  assert.deepEqual(replyMessageIds(['reply-m3', 'x', 'reply-mx', 'reply-m12']), ['m3', 'm12']);
+  assert.equal(recordAt(folder).messages(1000).length, 108, 'the record keeps every one');
+  assert.equal(existsSync(path.join(folder, 'messages.jsonl')), false, 'no messages.jsonl is written');
 });

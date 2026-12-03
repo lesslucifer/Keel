@@ -310,6 +310,8 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "### Ready for work",
         "### Reply",
         "### Command ran",
+        "### Epic and step",
+        "### Item note and worker tie",
         "### Catch-up",
     ] {
         assert!(commands.contains(recipe), "commands.md has no app-mode recipe {recipe}");
@@ -318,6 +320,109 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
     for said in ["the app's router", "started from screen 6", "never both in one main checkout"] {
         assert!(has(&pr, said), "project-router does not state {said:?}");
     }
+}
+
+/// E-APPHIST.W1 (UC-ROUTE-11): the router puts one item per epic, part and step - its type, parent and deps -
+/// and moves it through its statuses; it notes each step and ties each worker it starts; its catch-up reads the
+/// items with `show items`, not state.json; every example is item/v2 and parses by the contract's rules.
+#[test]
+fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_and_reads_show_items() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    for base in ["skills", ".claude/skills"] {
+        let skill = read(&format!("{base}/keel-router/SKILL.md"));
+        let commands = read(&format!("{base}/keel-router/references/commands.md"));
+        let at = skill.find("## App mode (UC-ROUTE-11)").expect("keel-router has no App mode section");
+        let end = skill[at + 3..].find("\n## ").map_or(skill.len(), |e| at + 3 + e);
+        let sec = &skill[at..end];
+        for said in [
+            // one item per epic, part and step, each moved through its statuses
+            "One item per piece of work, moved through its statuses",
+            "one item `epic` per epic (no parent)",
+            "one `wu` per part (parent: the epic's item; `deps`: the parts of the same epic that the epic plan's `wu-deps` names)",
+            "one `step` per work of an epic that is no part's (`<epic>-plan`, `<epic>-close`; parent: the epic's item)",
+            "Never a new item for a new stage",
+            "put the same code again with its next `status`",
+            "Anything about no epic is a `notice`: `ready`, `reply-m<n>`, a free question",
+            "A code is never reused for other work",
+            "format `item/v2`",
+            // notes and worker ties
+            "Write `.router/app/notes/<code>.json`",
+            "run `scripts/router-app.sh item note <code>`",
+            "run `scripts/router-app.sh item worker <code> <worker-name>` in the same turn",
+            "Workers never write the store",
+            // the catch-up reads the store through show items
+            "run `scripts/router-app.sh show items` and review every item it prints",
+        ] {
+            assert!(has(sec, said), "{base}: the App mode section does not state {said:?}");
+        }
+        assert!(!has(sec, "state.json"), "{base}: the App mode section still names state.json");
+        assert!(!has(&commands, ".router/app/state.json"), "{base}: commands.md still reads state.json");
+        let c = commands.find("### Catch-up").expect("no Catch-up recipe");
+        let c_end = commands[c + 4..].find("\n## ").map_or(commands.len(), |e| c + 4 + e);
+        assert!(has(&commands[c..c_end], "scripts/router-app.sh show items"), "{base}: the Catch-up recipe does not run show items");
+        let n = commands.find("### Item note and worker tie").expect("no note recipe");
+        let n_end = commands[n + 4..].find("\n### ").map_or(commands.len(), |e| n + 4 + e);
+        let note = &commands[n..n_end];
+        for said in ["scripts/router-app.sh item note e-x-w1", "scripts/router-app.sh item worker e-x-w1 e-x-w1-build", "\"schema\": \"note/v1\""] {
+            assert!(note.contains(said), "{base}: the note recipe lacks {said:?}");
+        }
+        assert!(!commands.contains("item/v1") && !skill.contains("item/v1"), "{base}: item/v1 still named");
+    }
+
+    // every example is item/v2 JSON, by the contract's rules: keys, type, parent, status, deps
+    let doc = read("skills/keel-router/references/commands.md");
+    let re = regex::Regex::new(r"(?s)<!-- app-mode-example -->\n```json\n(.*?)\n```").unwrap();
+    let statuses = ["planning", "to-read", "approved", "building", "in-review", "to-sign", "merged", "waiting", "blocked", "failed", "done", "closed"];
+    let keys = ["schema", "code", "type", "parent", "name", "description", "status", "badges", "links", "actions", "needs-user", "deps", "alert"];
+    let mut types: Vec<String> = Vec::new();
+    let mut codes: Vec<(String, String)> = Vec::new();
+    let mut n = 0;
+    for c in re.captures_iter(&doc) {
+        let item: serde_json::Value = serde_json::from_str(&c[1]).unwrap_or_else(|e| panic!("an app-mode example is not JSON: {e}"));
+        let o = item.as_object().unwrap();
+        let code = item["code"].as_str().unwrap_or_else(|| panic!("an example has no code: {item}")).to_string();
+        assert_eq!(item["schema"], "item/v2", "{code}");
+        for k in o.keys() {
+            assert!(keys.contains(&k.as_str()), "{code}: key {k:?} is not item/v2's");
+        }
+        for k in ["name", "description", "status", "badges", "links", "actions", "needs-user"] {
+            assert!(o.contains_key(k), "{code}: no {k}");
+        }
+        assert!(item["description"].is_array() && item["badges"].is_array() && item["needs-user"].is_boolean(), "{code}");
+        assert!(statuses.contains(&item["status"].as_str().unwrap()), "{code}: status {} is off the list", item["status"]);
+        let ty = item["type"].as_str().unwrap().to_string();
+        assert!(["epic", "wu", "step", "notice"].contains(&ty.as_str()), "{code}: type {ty}");
+        match ty.as_str() {
+            "epic" => assert!(!o.contains_key("parent"), "{code}: an epic has no parent"),
+            "wu" | "step" => assert!(o.contains_key("parent"), "{code}: a {ty} sits under an epic item"),
+            _ => {}
+        }
+        if let Some(deps) = o.get("deps") {
+            assert_eq!(ty, "wu", "{code}: deps are a wu's");
+            assert!(deps.as_array().unwrap().len() <= 8, "{code}");
+        }
+        for b in item["badges"].as_array().unwrap() {
+            assert!(b["text"].is_string() && b["tone"].is_string() && b.as_object().unwrap().len() == 2, "{code}: badge {b}");
+        }
+        types.push(ty);
+        codes.push((code, item["parent"].as_str().unwrap_or("").to_string()));
+        n += 1;
+    }
+    assert!(n >= 8, "commands.md holds {n} app-mode examples");
+    for ty in ["epic", "wu", "step", "notice"] {
+        assert!(types.iter().any(|t| t == ty), "no example is of type {ty}");
+    }
+    // a parent is an item an earlier example put; a dep is a wu an earlier example put
+    for (i, (code, parent)) in codes.iter().enumerate() {
+        assert!(parent.is_empty() || codes[..i].iter().any(|(c, _)| c == parent), "{code}: its parent {parent} comes later");
+    }
+    assert!(doc.contains("\"deps\": [\n    \"e-x-w1\"\n  ]"), "no example shows a dependency");
+    // the note draft's example is note/v1
+    let draft = regex::Regex::new(r#"(?s)```json\n(\{\n  "schema": "note/v1".*?)\n```"#).unwrap();
+    let note: serde_json::Value = serde_json::from_str(&draft.captures(&doc).expect("no note draft example")[1]).unwrap();
+    assert_eq!(note["schema"], "note/v1");
+    assert!((1..=400).contains(&note["text"].as_str().unwrap().chars().count()));
+    assert_eq!(note.as_object().unwrap().len(), 2);
 }
 
 /// E-REVMODEL (the owner's rulings of 2026-12-02): every text the router and a reviewer read says a review round is

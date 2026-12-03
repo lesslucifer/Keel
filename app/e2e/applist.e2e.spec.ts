@@ -18,6 +18,7 @@ import { APP_ROOT } from './build.ts';
 import { appArgs, launchApp } from './launch.ts';
 import { makeWorld, sinkLines, EDITED_HTML, PLAN_UNIT, QUESTION, ROUTER, WORKER_UNIT, type World } from './world.ts';
 import { SECOND_LAUNCH } from '../src/main/instance.ts';
+import { withStore } from '../test/support/router.ts';
 
 /** Long enough that no step outlives it with the watchdog's tick at each step's start; step 11 waits it out. */
 const SILENCE_MS = 45_000;
@@ -65,13 +66,13 @@ function item(page: Page, where: 'Yours' | 'Not yours' | 'Sent', title: string):
   return group(page, where).getByRole('group', { name: title, exact: true });
 }
 
-/** The router's state as the project holds it: run, last number and keys, for a failed step's printout. */
+/** The router's state as the project's store holds it: run, last number and keys, for a failed step's printout. */
 function routerState(w: World): string {
-  const file = path.join(w.project, '.router', 'app', 'state.json');
-  if (!existsSync(file)) return '(no state.json: the router has not started)';
+  const file = path.join(w.project, '.router', 'app', 'store.db');
+  if (!existsSync(file)) return '(no store.db: the router has not started)';
   try {
-    const st = JSON.parse(readFileSync(file, 'utf8')) as { run?: unknown; n?: unknown; values?: Record<string, unknown> };
-    return JSON.stringify({ run: st.run, n: st.n, values: st.values ?? {} });
+    const st = withStore(w.project, (db) => db.prepare('SELECT run, n, "values" FROM router_state WHERE one = 1').get() as { run: string; n: number; values: string } | undefined);
+    return st === undefined ? '(no router state yet)' : JSON.stringify({ run: st.run, n: st.n, values: JSON.parse(st.values) as Record<string, unknown> });
   } catch (e) {
     return `(unreadable: ${e instanceof Error ? e.message : String(e)})`;
   }

@@ -172,7 +172,7 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       const m2 = box().getByRole('group', { name: 'Message m2' });
       await expect(m2.getByText(/Read at \d\d:\d\d/)).toBeVisible({ timeout: 30_000 });
       // The router outside the app answers by the recipe: its reply item, put with the real script.
-      w.put({ schema: 'item/v1', id: 'reply-m2', title: 'Reply to m2', status: { word: 'reply', tone: 'info' }, badges: [], tags: [], text: ['On it.'], links: [], actions: [], 'needs-you': false });
+      w.put({ schema: 'item/v2', code: 'reply-m2', type: 'notice', name: 'Reply to m2', description: ['On it.'], status: 'done', badges: [], links: [], actions: [], 'needs-user': false });
       await expect(m2.getByText('On it.')).toBeVisible({ timeout: 30_000 });
       await expect(m2.getByText(/Answered at \d\d:\d\d/)).toBeVisible();
       // Nothing reached the app's stopped router.
@@ -204,12 +204,12 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       await expect(win().getByText(/^Running since \d\d:\d\d\.$/)).toBeVisible({ timeout: 30_000 });
       const before = userLines(w).length;
       w.put({
-        schema: 'item/v1', id: 'run-tests', title: 'Run the tests', status: { word: 'to run', tone: 'warn' }, badges: [], tags: [], text: [], links: [],
+        schema: 'item/v2', code: 'run-tests', type: 'notice', name: 'Run the tests', description: [], status: 'waiting', badges: [], links: [],
         actions: [
           { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test', folder: w.project, why: 'Check it once more.' },
           { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
         ],
-        'needs-you': true,
+        'needs-user': true,
       });
       await items();
       const run = item(win(), 'Run the tests');

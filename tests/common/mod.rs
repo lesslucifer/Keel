@@ -127,6 +127,24 @@ pub fn cmd(prog: impl AsRef<OsStr>) -> Command {
     c
 }
 
+/// The rows `sql` (one SELECT) reads from the SQLite file `db`, read-only through the sqlite3 CLI, as JSON objects
+/// (the router's store, E-APPHIST.W1). A statement that fails fails the test.
+pub fn sqlite_rows(db: &Path, sql: &str) -> Vec<serde_json::Value> {
+    let o = cmd("sqlite3").args(["-readonly", "-json", "-batch", "-safe", "-init", "/dev/null", "-cmd", ".timeout 5000"]).arg(db).arg(sql).output().unwrap();
+    assert!(o.status.success(), "sqlite3 {sql:?}: {}", String::from_utf8_lossy(&o.stderr));
+    let out = String::from_utf8(o.stdout).unwrap();
+    if out.trim().is_empty() {
+        return Vec::new();
+    }
+    serde_json::from_str(&out).unwrap_or_else(|e| panic!("sqlite3 {sql:?} printed no JSON rows ({e}): {out:?}"))
+}
+
+/// `sql` run against `db` as the owner or a test would by hand (a hand-broken row, a seeded store); fails the test on error.
+pub fn sqlite_exec(db: &Path, sql: &str) {
+    let o = cmd("sqlite3").args(["-batch", "-init", "/dev/null"]).arg(db).arg(sql).output().unwrap();
+    assert!(o.status.success(), "sqlite3 {sql:?}: {}", String::from_utf8_lossy(&o.stderr));
+}
+
 /// The PATH every test hands a child (E-TESTOPT.W1): the inherited one, behind its git's own git-core
 /// directory - the exec-path git itself puts first for its hooks and subcommands. There `git` runs from
 /// inside its installation, so it finds its own prefix (a link elsewhere falls back to a built-in

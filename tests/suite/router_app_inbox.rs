@@ -18,13 +18,13 @@ fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// A temp main checkout with the script, an update log holding one answer item, and a HOME whose app folder
-/// stands (the app has run once).
+/// A temp main checkout with the script, a store (`.router/app/store.db`, E-APPHIST.W1) holding one answer item, and a
+/// HOME whose app folder stands (the app has run once).
 struct Inbox {
     d: TempDir,
 }
 
-const ITEM: &str = r#"{"schema":"item/v1","id":"plan","title":"Read the plan","status":{"word":"to read","tone":"warn"},"badges":[],"tags":[],"text":[],"links":[],"actions":[{"id":"go","label":"Go","level":"predefined","kind":"answer","prompt":"Go on?","choices":["Yes","Not now"],"typed":false},{"id":"say","label":"Say","level":"predefined","kind":"answer","prompt":"Anything?","choices":["Nothing now"],"typed":true}],"needs-you":true}"#;
+const ITEM: &str = r#"{"schema":"item/v2","code":"plan","type":"notice","name":"Read the plan","description":[],"status":"to-read","badges":[],"links":[],"actions":[{"id":"go","label":"Go","level":"predefined","kind":"answer","prompt":"Go on?","choices":["Yes","Not now"],"typed":false},{"id":"say","label":"Say","level":"predefined","kind":"answer","prompt":"Anything?","choices":["Nothing now"],"typed":true}],"needs-user":true}"#;
 
 fn git(dir: &Path, path: &str, args: &[&str]) {
     let o = common::cmd("git").args(args).current_dir(dir).env("PATH", path).envs(common::TESTER).output().unwrap();
@@ -542,22 +542,75 @@ fn a_link_or_a_mode_change_made_after_the_checks_is_refused_on_the_open_file() {
     assert_eq!(names(&i.inbox().join("read")), Vec::<String>::new());
 }
 
+/// The store's file and every name in its folder, as they are: a wait only ever reads them.
+fn store_state(i: &Inbox) -> (Vec<u8>, std::time::SystemTime, Vec<String>) {
+    let db = i.main().join(".router/app/store.db");
+    (std::fs::read(&db).unwrap(), std::fs::metadata(&db).unwrap().modified().unwrap(), names(&i.main().join(".router/app")))
+}
+
 #[test]
 fn an_empty_inbox_never_reads_the_store_and_a_file_reads_it_once() {
-    // Review round 1, I3: every poll parsed the whole state.json, even with nothing to take.
+    // Review round 1, I3: every poll read the whole store, even with nothing to take. Now one read-only items query
+    // per poll that has a file to judge: a sqlite3 shim logs each call's arguments.
     let i = Inbox::new();
     i.make();
-    let log = i.d.path().join("jq.log");
-    shim(&i, "jq", &format!("printf '%s\\n' \"$*\" >> {}\nexec \"$REAL\" \"$@\"\n", common::sh_quote(log.to_str().unwrap())));
+    let log = i.d.path().join("sqlite3.log");
+    shim(&i, "sqlite3", &format!("printf '%s\\n' \"$*\" >> {}\nexec \"$REAL\" \"$@\"\n", common::sh_quote(log.to_str().unwrap())));
+    let before = store_state(&i);
     let o = i.cmd(&["inbox", "wait"]).env("ROUTER_APP_INBOX_MAX", "2").env("ROUTER_APP_INBOX_POLL", "1").output().unwrap();
     assert_eq!(o.status.code(), Some(1), "{}", err(&o));
-    let calls = std::fs::read_to_string(&log).unwrap_or_default();
-    assert!(!calls.contains("state.json"), "an empty poll read the store: {calls}");
-    std::fs::remove_file(&log).unwrap();
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().is_empty(), "an empty poll read the store");
     i.put(&Inbox::name_at('a', 1, 2000), b"Owner (app): plan go: Yes\n");
     i.put(&Inbox::name_at('m', 2, 1000), b"Owner (app): message m1: hi\n");
     let o = i.once();
     assert_eq!(out(&o), "Owner (app): plan go: Yes\nOwner (app): message m1: hi\n", "{}", err(&o));
     let calls = std::fs::read_to_string(&log).unwrap();
-    assert_eq!(calls.lines().filter(|l| l.starts_with("-e type == \"object\"") && l.contains("state.json")).count(), 1, "{calls}");
+    assert_eq!(calls.lines().filter(|l| l.contains("-readonly") && l.contains("-json") && l.contains("store.db")).count(), 1, "{calls}");
+    assert!(calls.lines().all(|l| l.contains("-readonly")), "a call of the wait could write the store: {calls}");
+    // the wait never writes the store, and makes no file in its folder (the items reach the check through a descriptor)
+    assert!(store_state(&i) == before, "the wait changed store.db or left a file beside it");
+}
+
+/// No store means no item: an answer is refused (its action is nowhere), and a message, which names no item, still passes;
+/// the wait makes no store. The same for a store of another schema, a file that is no database, a link in place of the
+/// store, and a store with the item taken down: no item, so no answer, and the file is never changed.
+#[test]
+fn no_store_or_an_unreadable_one_means_no_item_so_an_answer_is_refused_and_a_message_passes() {
+    type Make = Box<dyn Fn(&Inbox)>;
+    let cases: [(&str, Make); 5] = [
+        ("no store", Box::new(|i| std::fs::remove_file(i.main().join(".router/app/store.db")).unwrap())),
+        ("schema 2", Box::new(|i| common::sqlite_exec(&i.main().join(".router/app/store.db"), "UPDATE meta SET value = '2' WHERE key = 'schema'"))),
+        (
+            "not a database",
+            Box::new(|i| std::fs::write(i.main().join(".router/app/store.db"), "this is not a database at all, just text, longer than a header\n").unwrap()),
+        ),
+        (
+            "a link",
+            Box::new(|i| {
+                let db = i.main().join(".router/app/store.db");
+                let moved = i.d.path().join("moved.db");
+                std::fs::rename(&db, &moved).unwrap();
+                std::os::unix::fs::symlink(&moved, &db).unwrap();
+            }),
+        ),
+        (
+            "the item taken down",
+            Box::new(|i| common::sqlite_exec(&i.main().join(".router/app/store.db"), "UPDATE items SET removed_at = '2026-12-02T00:00:00+00:00'")),
+        ),
+    ];
+    for (what, make) in cases {
+        let i = Inbox::new();
+        i.make();
+        make(&i);
+        let answer = Inbox::name_at('a', 1, 2000);
+        let message = Inbox::name_at('m', 2, 1000);
+        i.put(&answer, b"Owner (app): plan go: Yes\n");
+        i.put(&message, b"Owner (app): message m1: hi\n");
+        let was = std::fs::read(i.main().join(".router/app/store.db")).ok();
+        let listing = names(&i.main().join(".router/app"));
+        let o = i.once();
+        assert_eq!(out(&o), format!("REFUSED {answer}: no answer action go on item plan in the store\nOwner (app): message m1: hi\n"), "{what}: {}", err(&o));
+        assert_eq!(std::fs::read(i.main().join(".router/app/store.db")).ok(), was, "{what}: the wait changed the store");
+        assert_eq!(names(&i.main().join(".router/app")), listing, "{what}: the wait made a file in the app folder");
+    }
 }

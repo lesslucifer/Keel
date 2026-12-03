@@ -40,10 +40,14 @@ def gh_args: "( ((--(json|state|limit|author|base|head|label|search)|-(L|s|A|B|H
 # plain-word guard can admit (the inbox's post precedent): only the watchdog and the sender run them.
 # E-APPLIVE.W1: item put|del <id> publishes or takes down the draft the router wrote (the Write rule
 # below), and sync begin|end marks the store as catching up; the script checks the draft itself.
+# E-APPHIST.W1 (DEC-94): item note <code> writes one history note from the draft .router/app/notes/<code>.json,
+# item worker <code> <worker-name> ties a worker to an item, and show items reads the store, read-only; all plain
+# words. note <code> <by> <text> (free text) is the watchdog's, never admitted here. sqlite3 itself stays outside
+# this whitelist: the router reads the store only through show items and writes it only through the script.
 # E-APPTALK.W3 (DEC-90): inbox wait, fixed argv, is a router outside the app's watch on the owner's inbox; the
 # script finds the place from HOME, which no admitted shape can set (no assignment survives bash_ok). The router
-# writes nothing there by itself: Write admits only the three paths below, and Bash carries no redirect.
-def app_shapes: "scripts/router-app\\.sh (start [a-z0-9][a-z0-9-]{0,31}|stage E-[A-Z0-9]{1,16}\\.W[0-9]{1,3} (plan-in-work|plan-to-read|plan-approved|building|in-review)( [0-9a-f]{7,40})?|del (question/[a-z0-9][a-z0-9-]{0,40}|wu/E-[A-Z0-9]{1,16}\\.W[0-9]{1,3}/stage)|item (put|del) [a-z0-9][a-z0-9-]{0,40}|sync (begin|end)|inbox wait)";
+# writes nothing there by itself: Write admits only the four paths below, and Bash carries no redirect.
+def app_shapes: "scripts/router-app\\.sh (start [a-z0-9][a-z0-9-]{0,31}|stage E-[A-Z0-9]{1,16}\\.W[0-9]{1,3} (plan-in-work|plan-to-read|plan-approved|building|in-review)( [0-9a-f]{7,40})?|del (question/[a-z0-9][a-z0-9-]{0,40}|wu/E-[A-Z0-9]{1,16}\\.W[0-9]{1,3}/stage)|item (put|del|note) [a-z0-9][a-z0-9-]{0,40}|item worker [a-z0-9][a-z0-9-]{0,40} [a-z0-9][a-z0-9-]{0,40}|show items|sync (begin|end)|inbox wait)";
 # E-WTCLEAN: the override of a checked refusal (the launcher's judge), an 8-hex code then one to six
 # check ids from the launcher's fixed list (ov_ids_all in scripts/router-worker.sh; tests tie the two).
 def override: "( --override [0-9a-f]{8}( (session-no-router|session-ended|dirty-not-needed|unmerged-landed|unmerged-unowned|busy-reported|busy-stuck)){1,6})?";
@@ -75,14 +79,15 @@ elif .tool_name == "Bash" then
   (.tool_input.command // "") as $c
   # length first: it bounds the regex work below (an unbounded trim once ran past the hook timeout)
   | if ($c | length) > 1000 or ($c | sub("^ +"; "") | sub(" +$"; "") | bash_ok | not)
-    then deny("Bash whitelist: git status/log/diff/show/grep/ls-tree (no grep -O), git worktree list, git branch -v/-a, git branch --list <names>, gh pr view/list/status (no -R), ps aux/-ef, scripts/router-worker.sh spawn|prune, scripts/router-worker.sh stop <name> [--override <8-hex code> <check-id>...], scripts/router-worker.sh resume <name>, scripts/router-worker.sh status [<name>], scripts/router-worker.sh worktree add|remove <epic/E or wu/E/slug> (remove: [--override <8-hex code> <check-id>...]), scripts/router-worker.sh watchdog start|stop <router-name>, scripts/router-worker.sh merge <wu/E/slug|wu/E/wu_task|epic/E> <40-hex tip>|sync epic/<E>|push main|epic/<E> (after the owner's sign-off), scripts/router-watch.sh commit|signed|merged|pushed|tagged <args not starting with -> (read-only owner-action watch), scripts/notify-owner.py --send|--dry-run|--check (the owner message body lives in .router/notify/owner.md), scripts/router-inbox.sh init|status|watch <seconds>|consume <id> (the worker report channel; the router never posts), scripts/router-app.sh start <name>|stage <wu> <stage> [<tip>]|del question/<id>|del wu/<wu>/stage|item put|del <id>|sync begin|end|inbox wait (the update log; inbox wait is the watch on the owner's inbox outside app mode); one command of plain words, no quotes/$/globs/pipes/redirects, no --output")
+    then deny("Bash whitelist: git status/log/diff/show/grep/ls-tree (no grep -O), git worktree list, git branch -v/-a, git branch --list <names>, gh pr view/list/status (no -R), ps aux/-ef, scripts/router-worker.sh spawn|prune, scripts/router-worker.sh stop <name> [--override <8-hex code> <check-id>...], scripts/router-worker.sh resume <name>, scripts/router-worker.sh status [<name>], scripts/router-worker.sh worktree add|remove <epic/E or wu/E/slug> (remove: [--override <8-hex code> <check-id>...]), scripts/router-worker.sh watchdog start|stop <router-name>, scripts/router-worker.sh merge <wu/E/slug|wu/E/wu_task|epic/E> <40-hex tip>|sync epic/<E>|push main|epic/<E> (after the owner's sign-off), scripts/router-watch.sh commit|signed|merged|pushed|tagged <args not starting with -> (read-only owner-action watch), scripts/notify-owner.py --send|--dry-run|--check (the owner message body lives in .router/notify/owner.md), scripts/router-inbox.sh init|status|watch <seconds>|consume <id> (the worker report channel; the router never posts), scripts/router-app.sh start <name>|stage <wu> <stage> [<tip>]|del question/<id>|del wu/<wu>/stage|item put|del|note <code>|item worker <code> <worker-name>|show items|sync begin|end|inbox wait (the store's script; item note reads the draft .router/app/notes/<code>.json, show items reads the items, inbox wait is the watch on the owner's inbox outside app mode); one command of plain words, no quotes/$/globs/pipes/redirects, no --output")
     else empty end
 elif .tool_name == "Write" then
   .cwd as $d | (.tool_input.file_path // "") as $p
   | if (($p | startswith($d + "/.router/briefs/")) and ($p | ltrimstr($d + "/.router/briefs/") | test("^[A-Za-z0-9_-][A-Za-z0-9._-]*\\.md$")))
       or ($p == $d + "/.router/notify/owner.md")
       or (($p | startswith($d + "/.router/app/items/")) and ($p | ltrimstr($d + "/.router/app/items/") | test("\\A[a-z0-9][a-z0-9-]{0,40}\\.json\\z")))
-    then empty else deny("Write only worker briefs <checkout>/.router/briefs/<name>.md, the owner body <checkout>/.router/notify/owner.md and item drafts <checkout>/.router/app/items/<id>.json") end
+      or (($p | startswith($d + "/.router/app/notes/")) and ($p | ltrimstr($d + "/.router/app/notes/") | test("\\A[a-z0-9][a-z0-9-]{0,40}\\.json\\z")))
+    then empty else deny("Write only worker briefs <checkout>/.router/briefs/<name>.md, the owner body <checkout>/.router/notify/owner.md, item drafts <checkout>/.router/app/items/<code>.json and note drafts <checkout>/.router/app/notes/<code>.json") end
 elif .tool_name == "Skill" then
   if (.tool_input.skill // "" | IN(skills[])) then empty else deny("Skill only \(skills | join(", "))") end
 # Any message to a named worker (DEC-42): an idle subscription or content that steers a live worker.
