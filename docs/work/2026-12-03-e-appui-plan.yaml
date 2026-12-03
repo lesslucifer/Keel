@@ -1,7 +1,7 @@
 artifact: epic-plan
 status: ready
 id: E-APPUI
-title: "E-APPUI: the app redesign, as mockups (draft 3)"
+title: "E-APPUI: the app redesign, as mockups (draft 4)"
 date: "2026-12-03"
 page: 2026-12-03-e-appui-plan.html
 intent: >-
@@ -27,6 +27,7 @@ owner-changes:
 use-cases:
   - "None changed: this epic draws mockups and changes no app behaviour. The UC-APP display steps change with the later build epic."
 expected:
+  - "W1: the owner gives feedback directly in a mockup, an image's path with it, and the router or the worker reads it back, image included."
   - "W1: at least three mockups of the owner's four-panel screen (left root items, main tiles of the root's sub-items, right detail, bottom terminal), varying how the panels show their content, each a page you open in your browser on the same sample data; the owner picks one, and the pick is recorded."
   - "W2: one skeleton mockup page of the chosen variant: every panel, each kind of item's tile and detail, and the empty and error states, named and filled with sample data; the owner approves it."
   - "W3: one final mockup page with exact styling (colours, type, spacing, both day and night), everything in W2; the owner approves it, and it is the epic's output."
@@ -50,8 +51,14 @@ wu-summaries:
       on one shared sample data set (a project with two epics, their work
       units, a few items waiting on you, workers, a History log). The owner
       compares them and picks one; the pick and why go in a decision record.
+      W1 also builds a way for the owner to give feedback directly in a
+      mockup, sometimes with an image: the feedback stores the image's path
+      only (this Mac only), and the router and the worker read the image
+      again from it. If they cannot (a worker's sandbox keeps it in its
+      worktree), W1 proposes ways. The owner's comment of 2026-12-03 on
+      draft 3: note the work; the details are W1's.
     wu-maps-to: "The owner's comment of 2026-12-03 on draft 1, W1: define the overall layout concept; mockups of different layout styles; the owner picks. His comment on draft 2: the concept is one screen of four panels."
-    wu-expected: "The concept mockups open from disk in a browser; the owner's pick is recorded in a decision record."
+    wu-expected: "The variant mockups open from disk in a browser; the owner leaves feedback in a mockup, an image's path with it, and the router or worker reads that feedback and the image; the owner's pick is recorded in a decision record."
     wu-deps: none
   - wu: E-APPUI.W2
     wu-summary: >-
@@ -74,8 +81,9 @@ wu-summaries:
     wu-expected: "One final mockup page, both themes, everything in W2; the owner approves it."
     wu-deps: [E-APPUI.W2]
 e2e-plan: >-
-  Waived: the epic changes no code (no path under app/, src/, scripts/ or
-  tests/), so no end-to-end test runs. Its acceptance is the owner's: his pick
+  Waived while the epic changes no code (no path under app/, src/, scripts/
+  or tests/), so no end-to-end test runs; if W1's feedback method lands code
+  under a code path, W1's plan sets its tests and this waiver is revisited. Its acceptance is the owner's: his pick
   of a concept (W1), his approval of the skeleton (W2) and of the final mockup
   (W3), each recorded on the WU's result.
 distillation-plan:
@@ -103,6 +111,10 @@ details:
     Steps are rare: only remarkable multi-commit work under an epic that has no
     WU. A button, an action or a change goes into the existing epic or WU item,
     so the router writes fewer items. Relayed by the router (keel-70).
+  owner-comment-2026-12-03-draft-3:
+    id: 6b117ee19f34851f0dfb391d
+    text: "One more thing to build in W1: a method for the owner to feed back directly in the mockup, sometimes with an image; store just the path, as we work on this machine only; then the router or worker can read the image again; if it can't, help think of ways. Just note the work; the details are handled in W1."
+    note: "A worker's sandbox may refuse a path outside its worktree; W1 weighs ways round that within the rules (e.g. copying the image into the worktree), never a sandbox exception by default."
   owner-points-2026-12-03:
     display:
       - "History shows each row's time twice."

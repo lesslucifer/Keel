@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPUI · The app redesign</h1>
       <p>The redesign drawn before it is built: one screen of four panels, in variants, a skeleton, then a final mockup.</p>
-      <div class="meta">Draft 3 · 2026-12-03 · Keel · T3 epic plan · its data file, 2026-12-03-e-appui-plan.yaml, sits beside this page</div>
+      <div class="meta">Draft 4 · 2026-12-03 · Keel · T3 epic plan · its data file, 2026-12-03-e-appui-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
@@ -38,7 +38,7 @@
     <tr><td>Skeleton</td><td>A mockup in grey boxes, no styling.</td></tr>
     <tr><td>Item</td><td>A thing the router lists: an epic, a work unit, rarely a step.</td></tr>
     <tr><td>Root item</td><td>An item at the top, usually an epic; its parts are its sub-items.</td></tr>
-    <tr><td>Tile</td><td>A sub-item drawn as a small card.</td></tr>
+    <tr><td>Tile</td><td>A sub-item as a small card.</td></tr>
   </tbody>
 </table>
 
@@ -53,7 +53,7 @@ flowchart LR
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Variants</td><td>Three or more mockups of your four-panel screen, on the same sample data, varying how each panel shows things.</td><td>You compare and pick one.</td><td>—</td></tr>
+    <tr><td>W1 · Variants</td><td>Three or more mockups of your four-panel screen, on the same sample data. A way to give feedback inside a mockup, images too, that agents read back.</td><td>You compare, comment and pick one.</td><td>—</td></tr>
     <tr><td>W2 · Skeleton</td><td>Your pick with every panel and each kind of item's tile and detail.</td><td>What goes where, to approve.</td><td>W1</td></tr>
     <tr><td>W3 · Final mockup</td><td>W2 with exact styling: colours, type, spacing, day and night.</td><td>The design the build epic follows.</td><td>W2</td></tr>
   </tbody>
@@ -83,7 +83,7 @@ flowchart LR
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
     <tr><td>1</td><td>Which layout?</td><td><b>Your four panels.</b> W1 mocks three or more variants; you pick one.</td></tr>
-    <tr><td>2</td><td>Do the mockups draw a step as its own item?</td><td><b>Rarely:</b> only remarkable multi-commit work in an epic with no work units. Buttons and changes go into their epic or work unit. Making the router write fewer items is not this epic.</td></tr>
+    <tr><td>2</td><td>Do the mockups draw a step as its own item?</td><td><b>Rarely:</b> only remarkable multi-commit work in an epic with no work units. Buttons go into their epic or work unit.</td></tr>
     <tr><td>3</td><td>Where do History, workers, the router and projects go?</td><td><b>Workers and History are roots on the left</b>, their entries as tiles. The project switch and the router's state top the left panel. An item's history is in its detail.</td></tr>
     <tr><td>4</td><td>A terminal inside the main window?</td><td><b>Drawn as you ask.</b> Today's rule keeps the shell in its own window, so a flaw drawing a worker's text cannot reach it. The build keeps the panel apart, and amends that rule.</td></tr>
     <tr><td>5</td><td>Where does the final mockup live?</td><td><b>Beside the docs, in git.</b> The build epic reads it.</td></tr>
@@ -93,7 +93,7 @@ flowchart LR
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>You compared three or more variants and picked one.</li>
+  <li>You compared three or more variants, commented in them, and picked one.</li>
   <li>You approved a skeleton of every panel.</li>
   <li>You approved one final, styled mockup, in day and night.</li>
   <li>Every mockup shows today's data and buttons, with one item per epic and work unit.</li>
