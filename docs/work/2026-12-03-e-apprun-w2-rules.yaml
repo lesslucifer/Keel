@@ -23,7 +23,7 @@ details:
     A data file beside a page needs a known artifact role (keel verify-doc). wu-plan is W2's planning stage and
     adds no second wu-result to the W2 diff (keel mr confirm wu wants exactly one result report). This pair is the
     plan's step 1, not a second plan: W2's plan is 2026-12-02-e-apprun-w2-plan.html.
-  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4)."
+  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite) and 2026-12-03T03-59-39-802Z (v2, before v3) and 2026-12-03T04-05-29-414Z (v3, before v4) and 2026-12-03T04-11-04-512Z (v4, before v5)."
   answer-form: "On the page: a comment on the row (select its text) saying confirm, change (with what) or drop. Copied into rows[].answer by the router or the building worker in step 2."
   presses-today: >-
     A needs-review line today: Run, the dialog's confirm (DEC-86), then "How did it go?" Done or Failed: 3 presses,
@@ -56,6 +56,11 @@ details:
     After the owner's comments on v3 (6b10ea2e on rule 9, 6b10ea62 on the sample: "Terrible sample. I need a positive
     command that follow all the rules and comment pointing out how does it follow the rule."), the page shows two
     commands that follow every kept rule, each comment naming the rule and how. Every rule now has an answer.
+  v5: >-
+    The owner's comment 6b10ebb7 on the sample (2026-12-03 04:10Z): "one more example of a long generated command, not
+    an like keel notes or run app-e2e existing command". Added a third good command: a router-written chain (git apply
+    --check, git apply, git add, keel check) reading a patch as data, shaped on the e-revmodel-w1-fix1 line of the item
+    store, with a comment per rule. No rule's answer changed.
   build-notes:
     - "Rule 9's data file needs a place the router may write: the guard (scripts/router-guard.jq) admits Write only to .router/briefs/<name>.md, .router/notify/owner.md and .router/app/items/<id>.json. The sample's .router/data/ is a proposal; W2's build names the place (rule-bearing)."
     - "Rule 2 for a free line: the router sets the time limit in the action's data (a new field, default 30 min); a list entry sets its own."
