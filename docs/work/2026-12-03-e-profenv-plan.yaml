@@ -107,6 +107,14 @@ open-questions:
   - "Start or refuse when the launcher overrides a key? Start, and name it on the start line: a refusal would block every OpenCode Go start."
   - "Pass your file itself by its path? No: the worker needs the launcher's sandbox laid over it, and one settings file holding both is sure, where two settings flags are untested. The launcher copies your file, with its overlay, into the run folder on every start and resume."
 details:
+  owner-approval: >-
+    2026-12-03: the owner answered LGTM on this plan at 097dfe42, taking all five open questions at their
+    defaults: (1) the file's hooks run on every worker step, beside the launcher's file guard; (2) its
+    permission rules add to the launcher's, the launcher's refusals still winning; (3) its keys and headers
+    reach the worker through the owner-only copy, never the command line; (4) start and name each overridden
+    key on the start line, never refuse; (5) copy the file with the overlay into the run folder, never pass
+    the file's own path. The data file keeps status ready because keel verify-doc admits only draft or ready;
+    the approval is recorded here.
   owners-comment: >-
     2026-12-03T09:14Z on the first draft's parts section (comment 6b1132e09f34851f0dfb3859): "Not just taking
     settings, it run claude with that settings file directly, that's it". The draft's held-back env list (taken

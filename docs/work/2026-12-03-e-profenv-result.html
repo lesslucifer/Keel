@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-PROFENV result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-PROFENV · A profile's worker runs on its settings file</h1>
+      <p>A one-part epic, built: claude runs on the whole settings file you set for a profile, with the launcher's guard over it.</p>
+      <div class="meta">T3 · epic result (one part) · 2026-12-03 · Keel · its data file, 2026-12-03-e-profenv-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">The launcher now reads a profile's whole settings file, lays its guarded settings over it (its sandbox replacing the file's whole, its file guard beside the file's hooks, its env keys over the file's, the file's model, permission mode, <code>ANTHROPIC_MODEL</code> and <code>CLAUDE_CODE_EFFORT_LEVEL</code> removed), writes the result to an owner-only <code>settings.json</code> in the run dir, passes it as <code>--settings</code>, and prints one <code>OVERRIDDEN</code> line naming each file key it replaced, on spawn and on resume. A profile with no file builds today's inline object byte for byte.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<table data-c="checklist">
+  <thead><tr><th>From the plan</th><th>Met</th></tr></thead>
+  <tbody>
+    <tr><td>A spawn runs claude on the merged file's every key, including the 1M window keys</td><td>Yes</td></tr>
+    <tr><td>The launcher's sandbox, file guard, allow and deny lists, model, effort and mode win</td><td>Yes</td></tr>
+    <tr><td>No value from the file is on claude's command line</td><td>Yes</td></tr>
+    <tr><td>One <code>OVERRIDDEN</code> line names each replaced file key, never a value</td><td>Yes</td></tr>
+    <tr><td>Resume follows the file as it reads then; unchanged gives the spawn's settings</td><td>Yes</td></tr>
+    <tr><td>A profile with no file is unchanged, byte for byte</td><td>Yes</td></tr>
+    <tr><td>Your live check: a new opengo worker reads a 1M window and a write outside its worktree is refused</td><td>After the merge, yours</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">An example, run for real</h2>
+<ol data-c="example">
+  <li>A scratch repo, a fake home, and the owner's-shaped settings file as a fixture: window keys, headers, the API key, hooks, plugins, a permissive sandbox, <code>model</code>, <code>defaultMode</code>, a <code>PNPM_HOME</code>.</li>
+  <li><code>spawn oc … --profile opengo</code> against a fake claude behind the real router guard.</li>
+  <li>The start prints <code>OVERRIDDEN profile=opengo … keys=model</code> on the committed profile, then <code>RUNNING</code>.</li>
+  <li><code>--settings</code> names <code>&lt;run dir&gt;/settings.json</code>, mode <code>0400</code>, denied to the worker in its sandbox and by rule.</li>
+  <li>Its JSON holds every fixture key as written; the sandbox is the launcher's exactly; the file's hook runs beside the guard.</li>
+  <li>No fixture value appears anywhere on claude's command line.</li>
+  <li>Stop, then resume: the same settings, rebuilt in a fresh run dir, and a key added meanwhile reaches the resumed worker.</li>
+</ol>
+
+<h2 id="differences">Differences from the plan</h2>
+<ul data-c="differences">
+  <li>The plan's data file keeps <code>status: ready</code>; <code>verify-doc</code> admits only <code>draft</code> or <code>ready</code>, so your LGTM and its five answers are recorded in its <code>details</code>.</li>
+  <li>The tests gained a settings reader and a per-run-path scrub (each run dir's merged copy differs), and the fake claude reads a settings file when <code>--settings</code> names one.</li>
+  <li><code>rule_text.rs</code> was updated too: it asserted the old "never its hooks" line of project-router.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>The launcher, project-router and their tests are staged: your <code>keel mr commit --as vuluu</code>. The router relays its exact line.</li>
+  <li>After the merge, your live check (a 1M <code>/context</code> and a refused write).</li>
+  <li>Nothing else: the e2e and the integration tests are in the same staged set, and full <code>keel check</code> and <code>preflight</code> are yours.</li>
+</ul>
+
+  </main>
+</body>
+</html>

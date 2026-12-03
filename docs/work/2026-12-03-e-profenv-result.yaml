@@ -1,0 +1,48 @@
+artifact: [epic-result, wu-result]
+status: ready
+id: E-PROFENV
+title: "E-PROFENV · A profile's worker runs on its settings file"
+date: "2026-12-03"
+page: 2026-12-03-e-profenv-result.html
+outcome: >-
+  Delivered against the requirement and the intent: on spawn and on resume a profile's worker runs on the whole
+  settings file as written, with the launcher's guarded settings over it (its sandbox replacing the file's whole,
+  its file guard beside the file's PreToolUse hooks, its env keys over the file's, the file's model,
+  permissions.defaultMode, ANTHROPIC_MODEL and CLAUDE_CODE_EFFORT_LEVEL removed), the merged object in an
+  owner-only settings.json in the run dir passed as --settings, one OVERRIDDEN line naming each replaced file key
+  before RUNNING/RESUMED, and a profile with no file building today's inline object byte for byte. UC-ROUTE-13 and
+  DEC-91 amended; project-router's worker-profiles item and the launcher's E-WHOST comment state the rule. The
+  owner's live check (1M /context, a refused write outside the worktree) stands after the merge.
+wu-rollup: >-
+  E-PROFENV.W1: delivered. scripts/router-worker.sh's E-WHOST block reads the whole file, lays the launcher's
+  object over it, writes the merged settings to the run dir, denies it to the worker, names the overrides and
+  passes --settings <path>; tests in tests/suite/router (profiles.rs, resume.rs, rule_text.rs, mod.rs) and
+  tests/suite/whost_e2e.rs, revmodel_e2e.rs. No unplanned work beyond the test-support helpers and rule_text.rs.
+deviations: >-
+  (1) The plan's data file keeps status ready: keel verify-doc admits only draft or ready, so the owner's LGTM at
+  097dfe42 and his five answers are recorded under details.owner-approval instead of status approved.
+  (2) The tests gained settings_of (reads the settings file --settings names), scrub_run_settings and scrub_argv
+  (each run dir's merged copy path differs between spawn and resume), and the fake claude now reads a settings
+  file when --settings names one; rule_text.rs asserted the old "never its hooks" line and was updated to the new
+  rule.
+  (3) In whost_e2e the argv scan skips the prompt text and matches "opencode-console hook" rather than
+  "opencode-console", because the helper's folder path contains the latter and the prompt contains "never".
+evidence: >-
+  Commits: dd414219 (the owner's LGTM on the plan, with a doc note), fe54f8ef (DEC-91 and UC-ROUTE-13, with a doc
+  note). Staged for the owner's keel mr commit: scripts/router-worker.sh, .claude/skills/project-router/SKILL.md,
+  tests/suite/router/{mod,profiles,resume,rule_text}.rs, tests/suite/whost_e2e.rs, tests/suite/revmodel_e2e.rs.
+  Tests, with the staged files in the tree: cargo test --test suite -- router::profiles router::resume
+  router::rule_text whost_e2e revmodel_e2e: 38 passed, 0 failed (run three times; one earlier run had a single
+  transient failure, not reproduced in the three later runs). cargo fmt --check: clean. cargo clippy --all-targets
+  -- -D warnings: clean. sh -n scripts/router-worker.sh: clean. Full keel check and keel preflight are the owner's.
+distillation: >-
+  docs/decisions/worker-profiles.html DEC-91 (Choice: the whole file with the overlay, the owner-only file in the
+  run dir, the OVERRIDDEN line; Why: the owner's ruling and comment of 2026-12-03 and the live check; Rejected:
+  the allow-list and the merged object on the command line; Residual: the file's hooks and helper run outside the
+  sandbox). docs/use-cases/router.yaml UC-ROUTE-13 (expected and failure). .claude/skills/project-router/SKILL.md,
+  the worker-profiles item. scripts/router-worker.sh, the E-WHOST comment. Plans and reports archived with the
+  epic at its close.
+follow-ups: >-
+  The owner's keel mr commit of the staged set (E-PROFENV.W1). The owner's live check after the merge: a new
+  opengo worker reads a 1M window in /context and a write outside its worktree is refused (E-PROFENV). Nothing
+  else.

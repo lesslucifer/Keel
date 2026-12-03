@@ -365,7 +365,7 @@ main_checkout() {
 checked_out_at() { git -C "$ROOT" worktree list --porcelain | awk -v r="branch refs/heads/$b" '/^worktree /{w=substr($0,10)} $0==r{print w}'; }
 # the run dir becomes read-only once it records the session it started (none for a refused start)
 # exceptions.log is the one file left writable: the wrapper appends a line per run (E-WEXCEPT.W1)
-seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; chmod 444 "$R"/*; : > "$R/exceptions.log"; chmod 644 "$R/exceptions.log"; chmod 555 "$R"; }
+seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; chmod 444 "$R"/*; [ ! -f "$R/settings.json" ] || chmod 400 "$R/settings.json"; : > "$R/exceptions.log"; chmod 644 "$R/exceptions.log"; chmod 555 "$R"; }
 # after a start: $name listed within 50 looks, 0.2s apart (status 0, row in $r), not listed (1), or
 # the list unreadable (2)
 listed() {
@@ -1400,19 +1400,26 @@ if [ "$mode" = resume ]; then
   [ "$branch" = "$rb" ] || die "worktree $wt is on $branch, not the run's $rb: the owner decides; spawn a fresh worker"
   f=$last/brief.md
 else brief_file "$file"; fi
-# E-WHOST (DEC-91): a profile's settings file gives the worker its provider and nothing else. The file is a
-# regular file this user owns under the home, no symlink, no symlinked folder, mode owner-only (no group or other
-# bit, no ACL: a writer could set apiKeyHelper, which Claude Code runs outside the sandbox). From it only the env
-# keys ANTHROPIC_BASE_URL and ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL (string values) and apiKeyHelper reach
-# the launcher's one --settings object: that object is the worker's session env and sits on claude's command
-# line, so a key or an auth header there is the worker's to read (the fix round of 2026-12-01: no
-# ANTHROPIC_CUSTOM_HEADERS, no OPENCODE_*; the key stays inside the helper). Never its hooks, permissions,
-# sandbox, model or plugins (OpenCode Go's hooks run another program on every step, outside the sandbox). The
-# helper is plain words (no shell character) whose program is a path under the home, in a folder the worker
-# loses read of (sandbox denyRead and Read rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share
-# or ~/bin, whose loss would break the worker. Refused before anything starts. The checks then the use are not
-# atomic: only this user can change the file between them, and that user is the owner.
-provider= sf= hd= hd_real=
+# E-WHOST (DEC-91), amended by E-PROFENV (the owner's ruling of 2026-12-03): a profile's settings file is
+# the worker's settings, as it is - env, hooks, permissions, plugins, every key - with the launcher's guarded
+# settings laid over it. The file is a regular file this user owns under the home, no symlink, no symlinked
+# folder, mode owner-only (no group or other bit, no ACL: a writer could set apiKeyHelper, which Claude Code
+# runs outside the sandbox). The overlay keeps the file's keys but: its sandbox is replaced whole by the
+# launcher's (the file's sandbox never merges in - it bounds every command the worker runs); the launcher's
+# file guard is appended to hooks.PreToolUse beside the file's hooks (a deny from the guard refuses the call);
+# its env is the file's, then the launcher's env keys over it, with ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL
+# and every PNPM_HOME, pnpm_config_*, KEEL_* and CLAUDE_CODE_SUBAGENT_* the launcher does not set itself
+# removed; its top-level model and permissions.defaultMode are removed (--model, --effort and
+# --permission-mode are the launcher's); every other key, its allow/deny/ask rules and apiKeyHelper included,
+# stays as written. The merged object is written to <run dir>/settings.json (owner-only, 0400 after seal),
+# denied to the worker by sandbox denyRead and a Read rule, and passed as --settings <that path>, so no file
+# value is on claude's command line; one OVERRIDDEN line names each file key the launcher replaced or removed.
+# A profile with no settings file keeps the inline --settings object, byte for byte. The helper is plain words
+# (no shell character) whose program is a path under the home, in a folder the worker loses read of (sandbox
+# denyRead and Read rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share or ~/bin, whose loss would
+# break the worker. Refused before anything starts. The checks then the use are not atomic: only this user can
+# change the file between them, and that user is the owner.
+fileobj= overridden= settings_obj= settings_arg= settings_path= sf= hd= hd_real=
 if [ "$prof_settings" != - ]; then
   sf=$HOME/${prof_settings#"~/"}
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
@@ -1423,12 +1430,11 @@ if [ "$prof_settings" != - ]; then
   sf_dir=$(cd -P "$(dirname "$sf")" 2>/dev/null && pwd -P) || die "profile $prof_id: cannot resolve the folder of $prof_settings"
   home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P) || die "cannot resolve the home folder $HOME"
   [ "$sf_dir/$(basename "$sf")" = "$home_real/${prof_settings#"~/"}" ] || die "profile $prof_id: its settings file $prof_settings lies behind a symlinked folder$advice"
-  provider=$(jq -c 'if type != "object" then error("not an object") else . end
-    | {env: ((.env // {}) | if type != "object" then error("env") else . end
-        | with_entries(select((.key | test("^(ANTHROPIC_BASE_URL|ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU)_MODEL)$")) and (.value | type) == "string"))),
-       apiKeyHelper: (.apiKeyHelper | if . == null or type == "string" then . else error("apiKeyHelper") end)}
-    | if .apiKeyHelper == null then del(.apiKeyHelper) else . end' "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings is not a JSON object with an env object$advice"
-  helper=$(printf '%s' "$provider" | jq -r '.apiKeyHelper // empty')
+  fileobj=$(jq -c 'if type != "object" then error("not an object") else . end
+    | if ((.env // {}) | type) != "object" then error("env") else . end
+    | if has("apiKeyHelper") and .apiKeyHelper != null and ((.apiKeyHelper | type) != "string") then error("apiKeyHelper") else . end' "$sf" 2>/dev/null) \
+    || die "profile $prof_id: its settings file $prof_settings is not a JSON object with an env object$advice"
+  helper=$(printf '%s' "$fileobj" | jq -r '.apiKeyHelper // empty')
   if [ -n "$helper" ]; then
     case "$helper" in *[!A-Za-z0-9._/~\ -]*) die "profile $prof_id: its apiKeyHelper holds a shell character; give it as plain words (a program path and its arguments)$advice";; esac
     # the helper's folder: the first word that is a path under the home (an interpreter such as /bin/sh before it is not)
@@ -1634,21 +1640,43 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
   + {env: ({pnpm_config_verify_deps_before_run: "false"}
     + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end)
     + (if $ids == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok} end))}')
-# E-WHOST: a profile with a settings file adds its provider keys to env, its key helper, and denyRead of the file
-# (as named and as resolved) and of the helper's folder; a profile without one leaves the object as it was
-if [ -n "$provider" ]; then
+# E-PROFENV: a profile with a settings file runs the worker on the whole file, with the launcher's guarded
+# settings over it (the rule in the E-WHOST comment above). A profile without one leaves the launcher's object
+# as it was, inline on the command line, byte for byte.
+if [ -n "$fileobj" ]; then
   sf_real=$sf_dir/$(basename "$sf")
-  sandbox=$(printf '%s' "$sandbox" | jq -c --argjson p "$provider" --arg f "$sf" --arg r "$sf_real" --arg h "$hd" --arg hr "$hd_real" '
-    .env += $p.env | (if $p.apiKeyHelper then .apiKeyHelper = $p.apiKeyHelper else . end)
-    | .sandbox.filesystem.denyRead += ([$f, $r] + (if $h == "" then [] else [$h, $hr] end) | unique)')
+  settings_path=$R/settings.json
+  overridden=$(printf '%s' "$fileobj" | jq -r '
+    [ (if has("sandbox") then "sandbox" else empty end),
+      (if has("model") then "model" else empty end),
+      (if ((.permissions // {}) | has("defaultMode")) then "permissions.defaultMode" else empty end),
+      ((.env // {}) | keys[] as $k | select($k | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | "env." + $k)
+    ] | sort | unique | join(",")')
+  settings_obj=$(jq -n -c --argjson f "$fileobj" --argjson l "$sandbox" \
+    --arg fp "$sf" --arg fr "$sf_real" --arg h "$hd" --arg hr "$hd_real" --arg run "$settings_path" '
+    $f
+    | .sandbox = ($l.sandbox | .filesystem.denyRead += ([$fp, $fr, $run] + (if $h == "" then [] else [$h, $hr] end) | unique))
+    | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $l.hooks.PreToolUse))})
+    | .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | not))) + ($l.env // {}))
+    | del(.model)
+    | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)')
+  settings_arg=$settings_path
+else
+  settings_obj=$sandbox
 fi
 # E-REVMODEL: a finder or review session keeps its subagents on its own model and level (Claude Code's subagent env)
 if [ -n "$review" ] || [ "$prole" = finder ]; then
-  sandbox=$(printf '%s' "$sandbox" | jq -c --arg m "$model" --arg e "$effort" \
+  settings_obj=$(printf '%s' "$settings_obj" | jq -c --arg m "$model" --arg e "$effort" \
     '.env += {CLAUDE_CODE_SUBAGENT_MODEL: $m, CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1", CLAUDE_CODE_SUBAGENT_EFFORT: $e}')
 fi
+# E-PROFENV: the merged settings reach claude as a file only this user reads, never on its command line
+if [ -n "$settings_path" ]; then
+  ( umask 077; printf '%s\n' "$settings_obj" > "$settings_path" ) || die "cannot write the worker's settings file $settings_path$advice"
+else
+  settings_arg=$settings_obj
+fi
 set -- --bg -n "$name" --model "$model" --effort "$effort" --agent worker --setting-sources project,local --strict-mcp-config \
-  --settings "$sandbox" --allowedTools
+  --settings "$settings_arg" --allowedTools
 for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "keel preflight" \
   "keel verify-doc" "keel verify-dod" "keel notes write" "keel lint" "keel check" "scripts/router-scratch.sh" \
   "pnpm install" "pnpm add" "pnpm run" "pnpm test"; do
@@ -1675,9 +1703,10 @@ set -- "$@" "Bash(sh)" "Bash(bash)" "Bash(zsh)"
 # path rule: an Edit deny rule may feed the sandbox's denyWrite, and one on the main checkout would
 # deny the shell the git dir under it (review round 2, H1).
 set -- "$@" "Read(~/.ssh/**)" "Read(~/.claude/channels/**)"
-# E-WHOST: the profile's settings file and its key helper's folder, by absolute path (//)
-if [ -n "$provider" ]; then
+# E-WHOST: the profile's settings file, its run dir's merged copy and its key helper's folder, by absolute path (//)
+if [ -n "$fileobj" ]; then
   set -- "$@" "Read(/$sf)"; [ "$sf_real" = "$sf" ] || set -- "$@" "Read(/$sf_real)"
+  set -- "$@" "Read(/$settings_path)"
   [ -z "$hd" ] || set -- "$@" "Read(/$hd/**)"; [ -z "$hd" ] || [ "$hd_real" = "$hd" ] || set -- "$@" "Read(/$hd_real/**)"
 fi
 if [ -n "$review" ]; then set -- "$@" "Bash(git add)" "Bash(git add *)" "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
@@ -1708,5 +1737,6 @@ IFS=$US read -r id sid _ <<EOF
 $(fields)
 EOF
 seal
+[ -z "$overridden" ] || echo "OVERRIDDEN profile=$prof_id file=$prof_settings keys=$overridden"
 [ "$mode" = spawn ] && word=RUNNING || word=RESUMED
 echo "$word name=$name id=$id session=$sid permission-mode=$pm effort=$effort branch=$branch snapshot=$snap brief=$f sha256=$sha worktree=$wt profile=$prof_id model=$model$cand_line"
