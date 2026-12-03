@@ -2,17 +2,17 @@ artifact: wu-plan
 status: ready
 id: E-APPRUN.W2
 epic: E-APPRUN
-title: "E-APPRUN.W2 rules checklist: what the app may run for the router"
+title: "E-APPRUN.W2 rules checklist: how the router writes a command the app can run"
 date: "2026-12-03"
 page: 2026-12-03-e-apprun-w2-rules.html
 requirement: >-
-  W2 step 1: a researched checklist of run-rule ideas, one per row (the idea, the commands it covers, the owner's
-  presses today and after, what it opens, a recommendation, an empty answer), which the owner answers row by row
-  before any rule file changes.
+  W2 step 1: a researched checklist of general rules every command the router asks the app to run must meet (v2,
+  after the owner's comment of 2026-12-03 on v1's 17 case rows), each with why, a recommendation and an empty answer,
+  which the owner answers rule by rule before any rule file changes.
 maps-to: "E-APPRUN.W2 step 1 (details.research of 2026-12-02-e-apprun-w2-plan.yaml); the owner's W2 comment of 2026-12-03."
 expected: >-
-  The page is committed on the W2 branch with every seed row of the W2 plan, today's keel-end stopgap and the
-  research's own rows, each with an empty answer; no rule-bearing file changes. Step 2 records the owner's answer on
+  The page is committed on the W2 branch with 12 general rules (v2), each with an empty answer, and the data file maps
+  every v1 row to the rule that took it; no rule-bearing file changes. Step 2 records the owner's answer on
   every row; step 3 builds only the confirmed rows.
 test-plan:
   unit: "none: a research doc; no code."
@@ -23,12 +23,30 @@ details:
     A data file beside a page needs a known artifact role (keel verify-doc). wu-plan is W2's planning stage and
     adds no second wu-result to the W2 diff (keel mr confirm wu wants exactly one result report). This pair is the
     plan's step 1, not a second plan: W2's plan is 2026-12-02-e-apprun-w2-plan.html.
-  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshot 2026-12-02T16-24-06-411Z taken at creation."
+  page-id: "htmldoc id 6b1045929f34851f0dfb36ef, minted 2026-12-02T16:21:38Z; snapshots 2026-12-02T16-24-06-411Z (v1, at creation) and 2026-12-03T03-20-26-434Z (v1, before the v2 rewrite)."
   answer-form: "On the page: a comment on the row (select its text) saying confirm, change (with what) or drop. Copied into rows[].answer by the router or the building worker in step 2."
   presses-today: >-
     A needs-review line today: Run, the dialog's confirm (DEC-86), then "How did it go?" Done or Failed: 3 presses,
     after reading a line of up to ~300 characters. With the stopgap (row 14) the end press is gone but the line is
     longer. A predefined kind (sign-off, merge, push, rule commit) is 1-2 presses and asks nothing after.
+  owner-comment: >-
+    htmldoc comment 6b10dfb39f34851f0dfb3718 on section rows, 2026-12-03T03:19Z: "The checklist is too specific of
+    cases, I need the generic rules of how the router should generate a proper command to work with the app. A check
+    list should be something like: - Always output to a file - Should not hang forever - Should be able to auto detect
+    start / end run, user don't need to notify ..." Answered by v2 (details.rules); v1's rows keep their answers below.
+  rules:
+    - {n: 1, rule: "Writes all its output (stdout and stderr) to a file the app names under the main checkout's .router/out/; the router adds no redirect.", from-v1: [9], owner-example: "Always output to a file", recommend: confirm, answer: ""}
+    - {n: 2, rule: "Never hangs: a time limit, 30 minutes unless its list entry sets more (a new entry field); past it the app sends Ctrl-C, then kills, and ends it timed-out. A signing run that waits on the owner's key touch has no limit (DEC-86).", from-v1: [], owner-example: "Should not hang forever", recommend: confirm, answer: "", note: "New end word timed-out beside done, failed, stopped, not-started, lost. An idle limit (no output for N minutes) was considered; a total limit is simpler and covers it."}
+    - {n: 3, rule: "Never waits for typing: input closed, no terminal prompts (GIT_TERMINAL_PROMPT=0 and CI=1 in its environment); a run that needs a passphrase, password or PIN fails at once and offers its checked line in the app's terminal (DEC-86, DEC-87).", from-v1: [], recommend: confirm, answer: ""}
+    - {n: 4, rule: "Needs no end step: the app starts the process, sees its exit and posts the end line; no Done or Failed, and no keel-end tail.", from-v1: [12, 14], owner-example: "Auto detect start / end run, user don't need to notify", recommend: confirm, answer: ""}
+    - {n: 5, rule: "Passes or fails by its own exit code: no '; echo exit=$?', no '|| true', no '; exit', no pipe that hides a failure.", from-v1: [14], recommend: confirm, answer: ""}
+    - {n: 6, rule: "Runs in the folder the app chooses: the branch's worktree from git worktree list, nothing uncommitted (DEC-86); no cd inside the line; no path outside the main checkout and its worktrees (the floor).", from-v1: [2], recommend: confirm, answer: ""}
+    - {n: 7, rule: "Is a known name when it can be: keel check, preflight, verify-dod as a kind with a branch and its 40-hex tip; a project command as an id in main's .keel/runs.json, no arguments; a repeated command becomes an entry by a WU.", from-v1: [2, 3, 4, 5], recommend: confirm, answer: ""}
+    - {n: 8, rule: "Otherwise is one short free line the owner reads before it runs: always needs-review; the router never marks its own line normal; the floor still raises and shows why.", from-v1: [6, 7], recommend: confirm, answer: ""}
+    - {n: 9, rule: "Never runs a file the router wrote: the floor refuses sh, bash, source or a path naming a file under .router/.", from-v1: [8, 14], recommend: confirm, answer: ""}
+    - {n: 10, rule: "One run at a time per project (DEC-86); a second waits in the queue and shows as waiting.", from-v1: [], recommend: confirm, answer: ""}
+    - {n: 11, rule: "Ends with a report every time, every kind (sign-off, rule commit, merge, push too): done, failed, timed-out, stopped (the app quit), not-started, lost (the app crashed; posted at its next start); with the exit code, seconds, the file and its last 10 lines as '| ' data, never the owner's word.", from-v1: [10, 11, 13], recommend: confirm, answer: ""}
+    - {n: 12, rule: "Leaves to the owner what is his: decisions, reading, sign-off, waivers, the rule commit's message, any merge or push left to him.", from-v1: [1], recommend: confirm, answer: ""}
   rows:
     - n: 1
       idea: "What stays the owner's: decisions, reading, sign-off (his key), a waiver, the rule commit's message, the merges and pushes left to him, any line the router writes."
@@ -37,7 +55,7 @@ details:
       opens: "nothing"
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 12"
     - n: 2
       idea: "keel check, preflight and verify-dod as a button kind: a branch git lists and its 40-hex tip, never a line. The app builds the line, runs it in that branch's clean folder, and refuses when HEAD is not the tip."
       covers: "keel preflight wu|epic <tip> (3 lines in the store, .router/out *-check*.log 9 files), keel check (e-apphist-w1-fix1-check2), keel verify-dod commit (inside the notes line)"
@@ -48,7 +66,7 @@ details:
         and which tip.
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 7"
     - n: 3
       idea: "A committed list of project commands on main (.keel/runs.json); a button names an entry id, never a line."
       covers: "pnpm build:e2e && playwright test ... (e-appwork-e2e2), 15 *e2e* outputs in .router/out"
@@ -56,7 +74,7 @@ details:
       opens: "Only what the owner committed: .keel/ is rule-bearing, so a list change is his keel mr commit."
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 7"
     - n: 4
       idea: "The first entries: app-e2e (pnpm e2e in app/) and app-install (pnpm install --frozen-lockfile in app/)."
       covers: "the e2e runs above; the install a worker relays to the owner when a dependency changes (worker brief rule)"
@@ -66,7 +84,7 @@ details:
         (node-pty and electron need theirs), so a lockfile change on a branch runs new code as the owner.
       recommend: "confirm app-e2e; app-install with a confirm dialog (a new entry field, confirm: true)"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 7 (app-e2e and app-install stay the list's first-entry examples)"
     - n: 5
       idea: "The list is read from main only; an entry takes no arguments."
       covers: "rows 3-4"
@@ -74,7 +92,7 @@ details:
       opens: "Nothing: a work branch cannot add or change an entry. GitHub runs a manual workflow only from the default branch's file, for the same reason."
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 7"
     - n: 6
       idea: "A free line: one inline Run; the floor raises a risky one to a dialog, Cancel focused."
       covers: "git merge --no-ff --no-commit main (sync), git apply ... && git add ... && keel check (a patch), the notes worktree line, probes (mkdir ... && claude)"
@@ -85,7 +103,7 @@ details:
         before the floor's word scan.
       recommend: "confirm, with rows 7 and 8"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 8"
     - n: 7
       idea: "Every free line is needs-review: the router cannot mark its own line normal."
       covers: "1 of 15 free lines in the store was normal (git push origin epic/E-REVMODEL), and the floor raises git push anyway"
@@ -93,7 +111,7 @@ details:
       opens: "Closes one: a level the router gives its own text is self-certification. Claude Code's allow list is the user's, never the model's; deny and ask win over allow."
       recommend: "confirm"
       seed: false
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 8"
     - n: 8
       idea: "No router-written scripts: a long or repeated command becomes a list entry; the floor refuses a line that runs a file under .router/ (sh, bash, source or a path to it)."
       covers: "sh .router/briefs/e-apphist-w1-cand-cmd.md (a router-written script, 30 lines); sh .router/briefs/keel-end.md (row 14)"
@@ -101,7 +119,7 @@ details:
       opens: "Closes one: the guard lets the router Write .router/briefs/*.md, so a line naming such a file runs text the owner never read."
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 9"
     - n: 9
       idea: "The output file: .router/out/ in the main checkout, at most 5 MB each, the newest 100 runs kept."
       covers: ".router/out today: 233 files, 2.9 MB, the largest 172 KB (e-apphist-w1-fix1-check.log)"
@@ -109,7 +127,7 @@ details:
       opens: "The router reads the branch's output with Read, as data; a worker's test can print text meant to steer the router (row 10's marking applies)."
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 1 (the 5 MB and 100-run bounds kept as W3 details)"
     - n: 10
       idea: "The end line: how it ended, the exit code, seconds, the file, then the last 10 lines as '| ' data; through the app's router, or the inbox for a router outside it; queued while one is busy."
       covers: "every run"
@@ -117,7 +135,7 @@ details:
       opens: "Branch output reaches the router as text, never as the owner's word: it never starts 'Owner (app):' and each tail line starts '| '."
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 11"
     - n: 11
       idea: "The app quits during a run: it stops the run and posts stopped. It crashes: lost, posted at its next start."
       covers: "every run"
@@ -125,7 +143,7 @@ details:
       opens: "nothing"
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 11"
     - n: 12
       idea: "No Done or Failed answer, for any kind."
       covers: "every '-end' answer in the store (cand, check, notes, merge, push, patch, sync, commit, e2e)"
@@ -133,7 +151,7 @@ details:
       opens: "Nothing: the router learns the end from the exit code and the file, not from the owner's word."
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 4"
     - n: 13
       idea: "Every run posts its end: sign-off, rule commit, merge and push included."
       covers: "sign-off, rule-commit, merge, push kinds; the owner's word of 2026-12-03"
@@ -141,7 +159,7 @@ details:
       opens: "nothing"
       recommend: "confirm"
       seed: true
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 11"
     - n: 14
       idea: "Today's stopgap: each button line ends with sh .router/briefs/keel-end.md <item> <action>-end $c; exit, which posts the end to the inbox and closes the shell."
       covers: "e-apphist-w1-fix1-check2's line; keel-end.md in the main checkout's .router/briefs/ (860 bytes, dated 2026-12-03 00:12)"
@@ -152,7 +170,7 @@ details:
         typed and which the inbox reads as an answer.
       recommend: "replace now: run a copy only the owner can write (outside .router/), posting the same line; drop it when W3 lands"
       seed: false
-      answer: ""
+      answer: "changed (the owner's comment of 2026-12-03: too case-specific, give general rules): folded into v2 rule 4, 5 and 9, which it breaks; W3 drops it"
     - n: 15
       idea: "Run the keel and list kinds inside a sandbox, as workers run (the DEC-88 boxes)."
       covers: "rows 2-4"
@@ -160,7 +178,7 @@ details:
       opens: "Would close one: branch code could not reach the owner's keys, keychain or other projects."
       recommend: "drop now, backlog: the e2e needs Chromium and a socket, which took DEC-88 four rounds for one command"
       seed: false
-      answer: ""
+      answer: "changed (the owner's comment): not a rule for the command; not carried into v2; a backlog idea only if he asks"
     - n: 16
       idea: "Trust a branch once (VS Code trusts a folder once); later runs on it take one press."
       covers: "rows 2-4"
@@ -168,7 +186,7 @@ details:
       opens: "Little: the owner does not read a branch's code before a check today either."
       recommend: "drop"
       seed: false
-      answer: ""
+      answer: "changed (the owner's comment): not a rule for the command; not carried into v2 (v2 rule 11 and the contract keep every run on a press)"
     - n: 17
       idea: "Runs with no press: a check after every worker report, as CI runs on push."
       covers: "every keel preflight the owner ran after a worker's report"
@@ -176,7 +194,7 @@ details:
       opens: "Branch code would run with no one watching. The contract says nothing runs without a press; VS Code's Restricted Mode blocks automatic tasks for this reason."
       recommend: "drop"
       seed: false
-      answer: ""
+      answer: "changed (the owner's comment): not a rule for the command; not carried into v2 (v2 rule 11 and the contract keep every run on a press)"
   sources-checked:
     - "The item store in the main checkout (.router/app/items/*.json, 51 items, the store before E-APPHIST): every action, its level and its line; 14 needs-review lines, 1 normal."
     - ".router/out/ (233 files) and .router/briefs/ (820 briefs) in the main checkout: names, sizes, keel-end.md and e-apphist-w1-cand-cmd.md read."

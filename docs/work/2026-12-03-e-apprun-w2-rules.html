@@ -8,50 +8,42 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-APPRUN.W2 · What the app may run for the router: your checklist</h1>
-      <p>One idea per row. You confirm, change or drop each; only confirmed rows are built.</p>
-      <div class="meta">Ready for your answers · 2026-12-03 · Keel</div>
+      <h1>E-APPRUN.W2 · How the router writes a command the app can run: your checklist</h1>
+      <p>General rules, one per row. You confirm, change or drop each; only confirmed rules are built.</p>
+      <div class="meta">v2, after your comment · 2026-12-03 · Keel</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">Today you run each check, test or merge line yourself, then press Done or Failed. That costs three presses per run. A shorter path must not hand the router, which is fenced in, a shell it can type into unread.</p>
+<p data-c="problem">The router writes commands for you to run. Today it hands you a long line that saves its own output, prints its exit code, and asks you Done or Failed. These rules say what every command must be, so the app can run it, watch it and report its end alone.</p>
 
 <h2 id="answer">How you answer</h2>
-<p data-c="answer">Select a row's text and comment: confirm, change (say how) or drop. Presses are per run, today → after.</p>
+<p data-c="answer">Comment on a rule: confirm, change (say how) or drop.</p>
 
-<h2 id="rows">The checklist</h2>
-<table data-c="rows">
-  <thead><tr><th>#</th><th>Idea</th><th>Presses</th><th>What it opens</th><th>I advise</th><th>You</th></tr></thead>
+<h2 id="rules">The rules</h2>
+<table data-c="rules">
+  <thead><tr><th>#</th><th>Every command the router asks for…</th><th>Why</th><th>I advise</th><th>You</th></tr></thead>
   <tbody>
-    <tr><th colspan="6">What the router may ask for</th></tr>
-    <tr><td>1</td><td>Yours alone: decisions, reading, sign-off, waivers, rule commits, merges and pushes left to you, any line the router writes.</td><td>same</td><td>—</td><td>Confirm</td><td></td></tr>
-    <tr><td>2</td><td>Keel's checks as a button: a branch and its commit, never a line; refused if the commit moved.</td><td>3 → 1</td><td>Branch tests run as you, unsandboxed, as today.</td><td>Confirm</td><td></td></tr>
-    <tr><td>3</td><td>A committed list of commands on main; a button names an entry.</td><td>3 → 1</td><td>Only what you committed.</td><td>Confirm</td><td></td></tr>
-    <tr><td>4</td><td>First entries: the app's e2e and its package install.</td><td>3 → 1; install 2</td><td>Install reaches the network and runs package scripts.</td><td>Confirm; install keeps a dialog</td><td></td></tr>
-    <tr><td>5</td><td>The list read from main only; no arguments.</td><td>—</td><td>— (as GitHub's manual runs)</td><td>Confirm</td><td></td></tr>
-    <tr><td>6</td><td>Any other line: one Run in the item; a risky one gets a dialog, Cancel focused.</td><td>3 → 1 or 2</td><td>The boundary: the router's text runs as you. Your reading is the check.</td><td>Confirm, with 7 and 8</td><td></td></tr>
-    <tr><td>7</td><td><strong>New:</strong> every such line needs review; the router cannot mark its own line safe.</td><td>rare +1</td><td>Closes self-approval. Past: 1 of 15 marked safe.</td><td>Confirm</td><td></td></tr>
-    <tr><td>8</td><td>No router-written scripts; a repeated command becomes an entry. Running a file from the router's folder is refused.</td><td>—</td><td>Closes a gap: the router writes there.</td><td>Confirm</td><td></td></tr>
-    <tr><th colspan="6">How the end comes back</th></tr>
-    <tr><td>9</td><td>Output kept: 5 MB each, newest 100 runs.</td><td>—</td><td>The router reads it as data.</td><td>Confirm</td><td></td></tr>
-    <tr><td>10</td><td>The end line: how it ended, exit code, time, file, last 10 lines as data; queued.</td><td>1 → 0</td><td>Branch text, never your word.</td><td>Confirm</td><td></td></tr>
-    <tr><td>11</td><td>App quits mid-run: stopped. Crashes: lost, sent at next start.</td><td>—</td><td>—</td><td>Confirm</td><td></td></tr>
-    <tr><td>12</td><td>No Done or Failed, for any kind.</td><td>1 → 0</td><td>—</td><td>Confirm</td><td></td></tr>
-    <tr><td>13</td><td>Every run sends its end: sign-off, rule commit, merge, push too.</td><td>—</td><td>—</td><td>Confirm</td><td></td></tr>
-    <tr><td>14</td><td>Today's stopgap: each line ends by running <code>keel-end</code>.</td><td>1 → 0</td><td>The router may rewrite it. It sends “Done” as your word.</td><td>Replace now with your own copy; drop after W3</td><td></td></tr>
-    <tr><th colspan="6">Other ideas</th></tr>
-    <tr><td>15</td><td>Run checks in a sandbox, like workers.</td><td>—</td><td>Would keep branch code from your keys.</td><td>Backlog: the e2e's browser makes it costly</td><td></td></tr>
-    <tr><td>16</td><td>Trust a branch once, as VS Code trusts a folder.</td><td>+1</td><td>Little: you don't read branch code before a check.</td><td>Drop</td><td></td></tr>
-    <tr><td>17</td><td>Check with no press after each report, as CI does.</td><td>1 → 0</td><td>Branch code runs unwatched.</td><td>Drop</td><td></td></tr>
+    <tr><td>1</td><td>Writes all its output to a file the app names, in the router's folder. The router never adds its own redirect.</td><td>The router reads the file later, as data.</td><td>Confirm</td><td></td></tr>
+    <tr><td>2</td><td>Never hangs: it has a time limit (30 minutes unless its list entry says more). Past it, the app stops it and reports “timed out”. Your own signing waits for you.</td><td>A stuck run blocks the next one.</td><td>Confirm</td><td></td></tr>
+    <tr><td>3</td><td>Never waits for typing. Input is closed; a command that asks for a password fails at once and opens in your terminal.</td><td>No one watches the run.</td><td>Confirm</td><td></td></tr>
+    <tr><td>4</td><td>Needs no end step. The app sees it start and end and tells the router; you never press Done or Failed.</td><td>Your word is not needed for a fact the app has.</td><td>Confirm</td><td></td></tr>
+    <tr><td>5</td><td>Passes or fails by its exit code alone: nothing that hides it, no exit-code printing, no closing the shell.</td><td>The end report must be true.</td><td>Confirm</td><td></td></tr>
+    <tr><td>6</td><td>Runs in a folder the app chooses: the branch's own checkout, clean. No moving folders inside the line.</td><td>You see where it runs.</td><td>Confirm</td><td></td></tr>
+    <tr><td>7</td><td>Is a known name when it can be: Keel's checks by branch and commit; project commands by an entry on main's list. Repeated commands join the list.</td><td>A name you approved once needs no reading.</td><td>Confirm</td><td></td></tr>
+    <tr><td>8</td><td>Otherwise is one short line you read before it runs. The router can never mark its own line safe.</td><td>A line run unread gives the router a free shell.</td><td>Confirm</td><td></td></tr>
+    <tr><td>9</td><td>Never runs a file the router wrote.</td><td>You would run text you never saw.</td><td>Confirm</td><td></td></tr>
+    <tr><td>10</td><td>Runs one at a time per project; the next waits.</td><td>Two runs would mix files and folders.</td><td>Confirm</td><td></td></tr>
+    <tr><td>11</td><td>Ends with a report every time: done, failed, timed out, stopped (you quit), or lost (the app crashed), with the file and its last lines.</td><td>The router always learns what happened.</td><td>Confirm</td><td></td></tr>
+    <tr><td>12</td><td>Leaves to you what is yours: decisions, sign-off, waivers, rule commit messages.</td><td>Those are your acts.</td><td>Confirm</td><td></td></tr>
   </tbody>
 </table>
 
-<h2 id="checked">What I checked</h2>
-<p data-c="checked">Your past items, outputs and reports; the router's fence; the app's rules; Claude Code, VS Code, GitHub Actions. Not checked: the new store (not on main), just and make. Details: the data file.</p>
+<h2 id="v1">What happened to v1</h2>
+<p data-c="v1">The 17 case rows became these rules; the data file maps each. Today's stopgap breaks rules 4, 5 and 9, so W3 drops it.</p>
 
-  </main>
+</main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
 </html>
