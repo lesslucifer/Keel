@@ -365,7 +365,7 @@ main_checkout() {
 checked_out_at() { git -C "$ROOT" worktree list --porcelain | awk -v r="branch refs/heads/$b" '/^worktree /{w=substr($0,10)} $0==r{print w}'; }
 # the run dir becomes read-only once it records the session it started (none for a refused start)
 # exceptions.log is the one file left writable: the wrapper appends a line per run (E-WEXCEPT.W1)
-seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; chmod 444 "$R"/*; [ ! -f "$R/settings.json" ] || chmod 400 "$R/settings.json"; : > "$R/exceptions.log"; chmod 644 "$R/exceptions.log"; chmod 555 "$R"; }
+seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; [ ! -f "$R/settings.json" ] || chmod 400 "$R/settings.json"; for seal_f in "$R"/*; do [ "$seal_f" = "$R/settings.json" ] || [ ! -e "$seal_f" ] || chmod 444 "$seal_f"; done; : > "$R/exceptions.log"; chmod 644 "$R/exceptions.log"; chmod 555 "$R"; }
 # after a start: $name listed within 50 looks, 0.2s apart (status 0, row in $r), not listed (1), or
 # the list unreadable (2)
 listed() {
@@ -1409,9 +1409,14 @@ else brief_file "$file"; fi
 # file guard is appended to hooks.PreToolUse beside the file's hooks (a deny from the guard refuses the call);
 # its env is the file's, then the launcher's env keys over it, with ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL
 # and every PNPM_HOME, pnpm_config_*, KEEL_* and CLAUDE_CODE_SUBAGENT_* the launcher does not set itself
-# removed; its top-level model and permissions.defaultMode are removed (--model, --effort and
-# --permission-mode are the launcher's); every other key, its allow/deny/ask rules and apiKeyHelper included,
-# stays as written. The merged object is written to <run dir>/settings.json (owner-only, 0400 after seal),
+# removed; its top-level model, permissions.defaultMode and the hook-off keys disableAllHooks and
+# allowManagedHooksOnly are removed (--model, --effort and --permission-mode are the launcher's; the two keys
+# would silence the file guard, Claude Code's only rule bound on a Grep/Glob read of the settings file -
+# disableAllHooks is the settings reference's one documented hook switch, allowManagedHooksOnly is managed-only
+# but removed too, and skipDangerousModePermissionPrompt cannot apply since the launcher never runs
+# bypassPermissions); every other key, its allow/deny/ask rules and apiKeyHelper included, stays as written.
+# Its permissions must be an object and hooks an object with PreToolUse a list, or the start is refused. The
+# merged object is written to <run dir>/settings.json (owner-only, 0400 after seal),
 # denied to the worker by sandbox denyRead and a Read rule, and passed as --settings <that path>, so no file
 # value is on claude's command line; one OVERRIDDEN line names each file key the launcher replaced or removed.
 # A profile with no settings file keeps the inline --settings object, byte for byte. The helper is plain words
@@ -1434,6 +1439,19 @@ if [ "$prof_settings" != - ]; then
     | if ((.env // {}) | type) != "object" then error("env") else . end
     | if has("apiKeyHelper") and .apiKeyHelper != null and ((.apiKeyHelper | type) != "string") then error("apiKeyHelper") else . end' "$sf" 2>/dev/null) \
     || die "profile $prof_id: its settings file $prof_settings is not a JSON object with an env object$advice"
+  # E-PROFENV fix round 1: a shape the overlay cannot lay its keys over is refused by profile and key, never as
+  # a raw jq error (a string permissions or an object hooks.PreToolUse would make the overlay exit 5)
+  bad_key=$(printf '%s' "$fileobj" | jq -r '
+    .hooks as $h
+    | if ((.permissions // {}) | type) != "object" then "permissions"
+      elif (($h // {}) | type) != "object" then "hooks"
+      elif ((($h // {}).PreToolUse // []) | type) != "array" then "hooks.PreToolUse"
+      else empty end') || die "profile $prof_id: cannot read its settings file $prof_settings$advice"
+  case "$bad_key" in
+    "") ;;
+    hooks.PreToolUse) die "profile $prof_id: its settings file $prof_settings has a hooks.PreToolUse that is not a list$advice";;
+    *) die "profile $prof_id: its settings file $prof_settings has a $bad_key that is not an object$advice";;
+  esac
   helper=$(printf '%s' "$fileobj" | jq -r '.apiKeyHelper // empty')
   if [ -n "$helper" ]; then
     case "$helper" in *[!A-Za-z0-9._/~\ -]*) die "profile $prof_id: its apiKeyHelper holds a shell character; give it as plain words (a program path and its arguments)$advice";; esac
@@ -1649,6 +1667,8 @@ if [ -n "$fileobj" ]; then
   overridden=$(printf '%s' "$fileobj" | jq -r '
     [ (if has("sandbox") then "sandbox" else empty end),
       (if has("model") then "model" else empty end),
+      (if has("disableAllHooks") then "disableAllHooks" else empty end),
+      (if has("allowManagedHooksOnly") then "allowManagedHooksOnly" else empty end),
       (if ((.permissions // {}) | has("defaultMode")) then "permissions.defaultMode" else empty end),
       ((.env // {}) | keys[] as $k | select($k | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | "env." + $k)
     ] | sort | unique | join(",")')
@@ -1658,7 +1678,7 @@ if [ -n "$fileobj" ]; then
     | .sandbox = ($l.sandbox | .filesystem.denyRead += ([$fp, $fr, $run] + (if $h == "" then [] else [$h, $hr] end) | unique))
     | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $l.hooks.PreToolUse))})
     | .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | not))) + ($l.env // {}))
-    | del(.model)
+    | del(.model, .disableAllHooks, .allowManagedHooksOnly)
     | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)')
   settings_arg=$settings_path
 else

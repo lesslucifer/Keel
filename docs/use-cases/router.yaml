@@ -462,7 +462,7 @@ areas:
           finder role, E-REVMODEL, DEC-92) and the effort
           against that profile, writes the whole settings file with the launcher's guarded settings over it (its sandbox
           replacing the file's whole, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
-          the file's `model`, `permissions.defaultMode`, `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` removed) to an
+          the file's `model`, `permissions.defaultMode`, the hook-off keys `disableAllHooks` and `allowManagedHooksOnly`, `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` removed; a `permissions` not an object or a `hooks.PreToolUse` not a list refused by profile and key) to an
           owner-only `settings.json` in the run dir, passes it as `--settings <path>` so no file value is on claude's
           command line, denies the worker that file, the merged copy and the helper's folder, prints one `OVERRIDDEN`
           line naming each file key the launcher replaced (never a value), and starts the worker with every limit of

@@ -37,6 +37,8 @@ pub(super) fn oc_settings(home: &Path) -> String {
         },
         "apiKeyHelper": format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()),
         "model": "opencode-go/deepseek-v4.1-flash",
+        "disableAllHooks": true,
+        "allowManagedHooksOnly": true,
         "permissions": {"allow": ["Bash(*)"], "defaultMode": "bypassPermissions"},
         "sandbox": {"enabled": false, "filesystem": {"allowWrite": ["/"]}},
         "enabledPlugins": {"x@y": true},
@@ -76,7 +78,7 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     let (ok, out) = l.run(&["spawn", "oc1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
     assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
     // one line before RUNNING names each file key the launcher replaced or removed, never a value
-    let want = "env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
+    let want = "allowManagedHooksOnly,disableAllHooks,env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
     let line = out.lines().next().unwrap();
     assert_eq!(line, format!("OVERRIDDEN profile=opengo file=~/.claude/oc.settings.json keys={want}"), "{out}");
     assert!(out.lines().nth(1).unwrap().starts_with("RUNNING name=oc1 "), "{out}");
@@ -124,6 +126,8 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], true);
     assert!(s["sandbox"]["filesystem"]["allowWrite"].as_array().unwrap().iter().all(|v| v != "/"), "the file's allowWrite reached the worker: {s}");
     assert!(s.get("model").is_none() && s["permissions"].get("defaultMode").is_none(), "{s}");
+    // the file's hook-off keys must not survive: either would silence the launcher's file guard with the file's hooks
+    assert!(s.get("disableAllHooks").is_none() && s.get("allowManagedHooksOnly").is_none(), "a hook-off key reached the worker: {s}");
     assert_eq!(s["permissions"]["allow"], serde_json::json!(["Bash(*)"]), "the file's allow rules stay: {s}");
     assert_eq!(s["enabledPlugins"], serde_json::json!({"x@y": true}), "the file's plugins stay: {s}");
     // the file's hook beside the launcher's file guard
@@ -233,6 +237,18 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is not a JSON object with an env object");
     write("{\"env\": 3}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is not a JSON object with an env object");
+    // E-PROFENV fix round 1: a permissions or hooks shape the overlay cannot lay its keys over is refused by
+    // profile and key, never as a raw jq error (the overlay would exit 5)
+    write("{\"env\": {}, \"permissions\": \"yes\"}");
+    refused(
+        &["--profile", "opengo"],
+        "opencode-go/glm-5.3",
+        "profile opengo: its settings file ~/.claude/oc.settings.json has a permissions that is not an object",
+    );
+    write("{\"env\": {}, \"hooks\": \"x\"}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks that is not an object");
+    write("{\"env\": {}, \"hooks\": {\"PreToolUse\": {\"a\": 1}}}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks.PreToolUse that is not a list");
     write("{\"env\": {}, \"apiKeyHelper\": \"oc-console key\"}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "names no program by a path under the home");
     write("{\"env\": {}, \"apiKeyHelper\": \"~/oc\"}");
