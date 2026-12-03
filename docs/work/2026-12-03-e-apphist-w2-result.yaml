@@ -29,6 +29,7 @@ deviations:
   - "The sent marks' rule tests moved from app/test/unit/sent.test.ts (deleted: the rules now live in the record's SQL) into app/test/integration/sent.test.ts; their generated-input case kept."
   - "The epic's e2e (app/e2e/apphist.e2e.spec.ts) runs with no router: the store is written by the real script as the router would, so the owner's answer is kept as not sent. Written, not run (the owner's command)."
   - "docs/local-app.html's htmldoc id (6afeaa156fe57137d756dc23) is unknown to the htmldoc server (404): no snapshot was taken before its edit. app-contract.html and architecture.html were snapshot."
+  - "Review round 1 (cr note on ff3a827a: FAIL, 2 blockers, 6 importants; 2 nits waived on the note) fixed in one round at 8dd707ac, each with a test that fails without it (details.review_round_1). The store gains one index (items_updated on items(updated_seq)) in scripts/router-app.sh, a rule file staged for the owner with docs/app-contract.html's lines; until that commit the hand store's drift test (items-store.test.ts) sees the index only in test/support/store-db.ts."
 evidence:
   commits:
     - "f1f175f6 feat(E-APPHIST.W2): the app's record - app.db per project; messages and marks moved in"
@@ -38,8 +39,11 @@ evidence:
     - "a124678d test(E-APPHIST.W2): the record at its boundary; the epic's e2e"
     - "9be20bbb docs(E-APPHIST.W2): UC-APP-10 new, UC-APP-9 amended; backlog A35"
     - "this result commit"
+    - "8dd707ac fix(E-APPHIST.W2): review round 1 - the record judged before it is written, broken deps, answered past 50, the record's problem on an item page, related items by kind with their cut, answers_open, items_updated"
+    - "the fix round's result commit (this section)"
+    - "the owner's rule commit (staged): scripts/router-app.sh (CREATE INDEX IF NOT EXISTS items_updated ON items(updated_seq)) and docs/app-contract.html (the record's refusals: WAL mode, a foreign database; History's related items by kind, cut at 200, the record's problem on an item page)"
     - "the owner's rule commit (staged): docs/app-contract.html (the router folder row; The app's record: app.db), docs/local-app.html (Two sources, screen 7 History, E-APPHIST as built), docs/architecture.html (the record), with app/test/unit/history-docs.test.ts"
-  notes: "test/v1 and doc/v1 on each of f1f175f6, f1f841a3, f40366d8, c4c1d984, a124678d; doc/v1 on 9be20bbb."
+  notes: "test/v1 and doc/v1 on each of f1f175f6, f1f841a3, f40366d8, c4c1d984, a124678d, ff3a827a and 8dd707ac; doc/v1 on 9be20bbb."
   tests:
     unit: [app/test/unit/history-record.test.ts, app/test/unit/history-presses.test.ts, app/test/unit/history-filter.test.ts, app/test/unit/history-timeline.test.ts, app/test/unit/router-host.test.ts, app/test-window/unit/history-words.test.ts, app/test/unit/history-docs.test.ts (staged)]
     integration: [app/test/integration/history-flow.test.ts, app/test/integration/history-store.test.ts, app/test/integration/items-act.test.ts, app/test/integration/sent.test.ts, app/test/integration/router-run.serial.ts, app/test/integration/e2e-world.test.ts, app/test/integration/bridge.test.ts, app/test-window/integration/history.test.tsx, app/test-window/integration/items.test.tsx]
@@ -51,6 +55,7 @@ evidence:
     - "vitest run (app/test-window): 24 files, 285 tests pass"
     - "cargo test: 700 of 702 pass; the two that fail (router::e2e::epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end, router::worktree::worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree) exercise router-worker.sh and the worktree launcher, which W2 does not touch (no change under scripts/, src/, tests/ in its diff): this worker's sandbox, not the change. The owner's keel check judges."
     - "keel verify-doc: green"
+    - "Fix round, at 8dd707ac with the staged router-app.sh in the tree: tsc and lint green; node --test 'app/test/**/*.test.ts' 718 tests, 717 pass, 1 skipped, 0 fail; serial 27 of 27; vitest 24 files, 286 tests pass"
   not_run: "The full keel check (the owner's); the e2e (the owner's command: cd app && pnpm e2e -- apphist.e2e.spec.ts); node:sqlite in the packaged build and History's look (his live check)."
 distillation: >-
   To T1/T2 now: docs/app-contract.html (the router folder's app.db; The app's record: its tables, one writer, the
@@ -71,3 +76,12 @@ details:
   record_schema: "app/src/main/history/record.ts RECORD_SQL, schema 1: meta, messages(n, id, at, text, sent, why, line, answered, inbox, read, refused), answers(seq, at, store, item, item_id, item_seq, action, choice, text, route, inbox, line, sent, read, refused, why), presses(seq, at, source, store, item, item_id, item_seq, action, kind, level, branch, tip, folder, line, state, exit, ended, why), marks(project, item, at); indexes on answers and presses by (store, item) and at, messages by at."
   e_apprun_seam: "history/presses.ts: PressRecorder.start(checkout, press) -> handle; handle.end(end) once; recordRun wraps Runs.start (run.ts takes an optional onEnd(run)); recordTerminal wraps a terminal open; act.ts passes {code, action, kind, level} as the press's origin to ActParts.run and ActParts.terminal."
   owner_commit_line: "cd /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPHIST-w2-history && keel mr commit -m 'rules(E-APPHIST.W2): the app record and History in the rule pages - app-contract (app.db in the router folder, its tables, one writer, the refusals, the History reads), local-app (Two sources, screen 7 History, E-APPHIST as built), architecture (the record), with their test' --as vuluu > /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-apphist-w2-commit.log 2>&1; c=$?; sh /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/briefs/keel-end.md <item> commit-end $c; exit"
+  review_round_1:
+    - "B1 record.ts:224 - AppRecord.open judges app.db from its bytes first (walWhy: a -wal beside it, or WAL in its header, refused before sqlite opens it) and reads the schema before any pragma; a database of tables but no meta refused. Test: history-store.test.ts 'review round 1, B1' (app.db and its -wal byte for byte, no -shm made)."
+    - "B2 read.ts:137 - dependents read deps through json_valid ('[]' when not JSON). Test: history-flow.test.ts 'review round 1, B2'."
+    - "I1 messages.ts:57 - MessageStore.answer also asks each message the store's reply items name (replyMessageIds, live.ts), looked up by id past the newest 50; app.ts passes them. Test: router-host.test.ts 'W2: the kept messages' (m58 past 50 answered)."
+    - "I5 read.ts:157 - HistoryItem.problem carries recordWhy; History.tsx shows it. Tests: history-flow.test.ts 'review round 1, I5'; history.test.tsx 'review round 1, I2, I5'."
+    - "I2 read.ts:134 - four queries by kind (parents, children, deps, dependents), each ORDER BY id LIMIT RELATED_CAP + 1 (200); HistoryItem.relatedCut said on the page. Tests: history-flow.test.ts 'review round 1, I2'; history.test.tsx."
+    - "I3 read.ts:137 - dependents only among siblings (the writer takes a dep only as a wu under the same epic), through items_parent. Test: history-flow.test.ts 'review round 1, I3, I6' (query plan)."
+    - "I4 record.ts:315 - partial index answers_open, made IF NOT EXISTS on each open (RECORD_INDEXES); INBOX_OPEN_SQL matches it. Test: history-store.test.ts 'review round 1, I4' (query plan, index dropped then remade)."
+    - "I6 filter.ts:67 - notes found by EXISTS through item_history_item, no group_concat; the store's items_updated index (router-app.sh, staged; store-db.ts) lets ORDER BY updated_seq stop at limit + 1. Test: history-flow.test.ts 'review round 1, I3, I6' (no TEMP B-TREE, items_updated used)."
