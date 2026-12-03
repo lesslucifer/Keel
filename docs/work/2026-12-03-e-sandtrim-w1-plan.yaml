@@ -1,0 +1,173 @@
+artifact: wu-plan
+status: ready
+id: E-SANDTRIM.W1
+epic: E-SANDTRIM
+title: "E-SANDTRIM.W1 · The approval code"
+date: "2026-12-03"
+page: 2026-12-03-e-sandtrim-w1-plan.html
+requirement: >-
+  The launcher gives the router three fixed steps over a worker's request file (request, approve, revoke); approve
+  signs an HMAC-SHA256 code with a key only the launcher and the wrapper read, bound to the exact command bytes, the
+  worker, its session, worktree and branch, an expiry and a nonce; the wrapper runs that command, from an owner-only
+  copy, outside Claude Code's sandbox in the "approved" seatbelt box only when the code verifies, and refuses every
+  other case; workers lose read of the key and of five token files.
+maps-to: "E-SANDTRIM (epic plan v3, 2b1a79db, approved by the owner 2026-12-03): part W1; the owner's answer of 2026-12-03 (the router signs a code with its key); rows 10, the never list (rows 3, 6-8, 12, 13, 16, 17, 20-24, 26, 27, 30, 37) and the approval path (rows 5, 11, 14, 15, 18, 19, 25, 28, 29, 32, 39, 41); UC-ROUTE-10 (W2 writes the amendment)."
+expected:
+  - "scripts/router-worker.sh request <name> <n> prints exactly: REQUEST name=<name> n=<n> sha256=<64 hex> bytes=<k>, then the line '--- untrusted command text follows (the worker's, verbatim) ---', the file's bytes, and '--- end ---'; request <name> alone prints one REQUEST line per request file with state=new|approved|revoked."
+  - "approve <name> <n> <sha256> [--minutes <m>] prints APPROVED name=<name> n=<n> nonce=<32 hex> expires=<YYYY-mm-ddTHH:MM:SSZ> sha256=<64 hex>, exit 0; it writes the copy and its meta owner-only under .router/approvals/<run dir name>/, the code to <requests dir>/<n>.code, one approvals.log line and one app alert."
+  - "approve refuses, exit 2, writing nothing: no live session of <name>; a --review run; a file whose sha256 is not the one given; a command the never list matches (the message names the rule); --minutes outside 1-480; n not 1-4 digits; a request file that is missing, a symlink, over 4096 bytes or holds a NUL."
+  - "A worker that writes <n> to <requests dir>/go and runs $KEEL_APPROVED gets its approved command's exit and output; the command runs from the owner-only copy, in the worktree root, under sandbox-exec with the approved profile; exceptions.log gains '<ts> worker=<name> approved=<nonce> n=<n> exit=<rc>'."
+  - "The wrapper refuses (exit 2, nothing run): no go file or a bad n; a code file not nonce.expiry.mac; no meta for the nonce in the newest run's approvals; a MAC that does not verify; expiry passed; a revoked nonce; a caller in another worktree; a session token not the run's; a branch not the meta's; a copy whose sha256 is not the meta's."
+  - "A run after the worker's stop and resume is refused (the approval belongs to the old run). A code is rerunnable until it expires."
+  - "Every non-review worker's --settings holds sandbox.excludedCommands '<router checkout>/scripts/router-except.sh approved', env KEEL_APPROVED with that string, KEEL_EXCEPT_TOKEN, and --allowedTools Bash(<that string>); a --review worker holds none of them."
+  - "Every worker's sandbox denyRead and Read rules, and the worker file guard, deny <router checkout>/.router/keys and ~/.git-credentials, ~/.config/git/credentials, ~/.config/gh, ~/.netrc, ~/.cargo/credentials, ~/.cargo/credentials.toml; the router's file guard denies <router checkout>/.router/keys."
+test-plan:
+  unit: >-
+    tests/suite/router/approvals.rs, the helper scripts/router-approve.py driven from Rust (as notify_owner.rs
+    drives its script): sign then verify round-trips; verify refuses a change of any one message line and a mac of
+    another key; never matches each rule's example (details.never) and passes every clean example; newkey makes a
+    0400 file of 64 hex characters and refuses an existing path.
+  integration: >-
+    tests/suite/router/approvals.rs (new; add `mod approvals;` to tests/suite/router/mod.rs and copy
+    scripts/router-approve.py in build_launcher), one test per expected line, names in details.tests; plus edits:
+    sandbox.rs (denyRead and Read rules hold the keys dir and the six token paths; excludedCommands, allowedTools
+    and env for worker, planner and finder, none for --review), file_guard.rs (worker Read and Grep of the key
+    file and each token path denied; router --router Read of the key file denied), exceptions.rs (the reserved id
+    "approved"; the approved box profile text exactly, details.box), launcher.rs (the spawn and resume prompts
+    carry the request sentence, details.prompt).
+  e2e: "none: the epic e2e (tests/suite/sandtrim_e2e.rs) runs once W2 lets the router's guard pass the three shapes."
+details:
+  security-sensitive: >-
+    Every file of this WU is the security path; a mistake here lets a worker run any command outside its sandbox.
+    Most sensitive, in order: (1) scripts/router-approve.py's verify (hmac.compare_digest, the exact message);
+    (2) the wrapper's approved mode, every check in details.wrapper-order, in that order, before anything runs;
+    (3) the approved box profile (details.box); (4) the key's file checks; (5) the denies of the key and the token
+    files. The never list is best effort; the box is the bound. All are rule-bearing: the owner's keel mr commit,
+    the cr review and the independent review (project-router "What no gate reviews") read them.
+  files:
+    new: ["scripts/router-approve.py", "tests/suite/router/approvals.rs"]
+    changed: ["scripts/router-worker.sh", "scripts/router-except.sh", "scripts/router-file-guard.sh", ".keel/config.toml (rule_bearing gains scripts/router-approve.py)", "tests/suite/router/mod.rs", "tests/suite/router/sandbox.rs", "tests/suite/router/file_guard.rs", "tests/suite/router/exceptions.rs", "tests/suite/router/launcher.rs"]
+    rule-bearing: "scripts/router-worker.sh, scripts/router-except.sh, scripts/router-file-guard.sh, scripts/router-approve.py, .keel/config.toml: commit the tests first, then stage these alone and report the exact keel mr commit -m \"<msg>\" --as vuluu line; never commit them yourself."
+  build-order:
+    - "1. scripts/router-approve.py (python3, stdlib only: hmac, hashlib, os, re, sys) and its unit tests."
+    - "2. scripts/router-except.sh: reserved id approved; profile approved; the approved run mode."
+    - "3. scripts/router-worker.sh: the key, request, approve, revoke; the spawn and resume grant, env, denies and prompts."
+    - "4. scripts/router-file-guard.sh: the denies."
+    - "5. .keel/config.toml rule_bearing; the tests' expected lists; keel check green."
+  helper: >-
+    scripts/router-approve.py <cmd>: newkey <path> (os.open O_WRONLY|O_CREAT|O_EXCL mode 0o400; writes
+    os.urandom(32).hex(); exit 2 if it exists); sign <keyfile> (stdin: the message bytes; stdout: the 64-hex
+    HMAC-SHA256 with key bytes.fromhex(file text stripped), no newline); verify <keyfile> <mac> (exit 0 when
+    hmac.compare_digest(sign, mac), else 1); never (stdin: the command; for each line, lowercased with runs of
+    whitespace made one space, test details.never in order; on a match print the rule id and exit 1; else exit 0).
+    The key never reaches argv or env: the path is passed, the helper reads it.
+  key: >-
+    <router checkout>/.router/keys/approve.key. approve makes the dir with mode 0700 and the key with newkey when
+    absent. Before every sign and verify: the dir is a real directory (no symlink) owned by this user with mode
+    0700; the key a regular file (no symlink) owned by this user, mode 0400 or 0600, 64 hex characters; else die
+    "the approval key ... : the owner fixes it". Losing the key only voids codes.
+  message: >-
+    The signed message, exactly, each line ending in \n: "keel-approve/v1", "name=<name>", "session=<session id>",
+    "worktree=<worktree path>", "branch=<branch>", "box=approved", "n=<n>", "sha256=<command sha256>",
+    "expires=<epoch seconds>", "nonce=<32 hex>". The code is "<nonce>.<expires>.<mac>".
+  storage: >-
+    <router checkout>/.router/approvals/ (mode 0700); per run, .router/approvals/<run dir basename>/ (0700) holding
+    <nonce>.cmd (the copy, 0400), <nonce>.meta (0400: the message's lines after the first, same key=value form)
+    and, after revoke, <nonce>.revoked; .router/approvals/approvals.log (0600) one line per event:
+    "<ts> approve name=<> n=<> nonce=<> sha256=<> expires=<iso>" or "<ts> revoke name=<> nonce=<>". The run dir
+    itself stays sealed (seal() makes it 0555).
+  requests: >-
+    The requests dir is <dir of the run's brief-copy>/requests (the git-ignored .router-brief.XXXXXX folder in
+    the worktree; stop removes it with the brief copy). Request files <n>.cmd, n = ^[0-9]{1,4}$; at most 4096
+    bytes, no NUL, a regular file (no symlink). approve writes <n>.code (0444) there; the worker writes go (one
+    line: n).
+  launcher-modes: >-
+    request <name> [<n>]: the newest run of <name> (as resume finds it); prints per expected. approve <name> <n>
+    <sha256> [--minutes <m>] (default 120): checks in this order, each a die: the name is a live session (rows);
+    its run's review is not yes; n and the file per details.requests; the file's sha256 equals <sha256>; never
+    passes; minutes 1-480; then key, nonce (od -An -N16 -tx1 /dev/urandom), expiry = now + 60 m, copy, meta, sign,
+    code file, log, and an alert by sh scripts/router-app.sh alert <json> built by jq (headline "Router approved a
+    command for <name>", lines: [the first 200 characters of the command, "expires <iso>"]); an alert failure
+    prints one line and does not fail approve. revoke <name> [<n>]: writes <nonce>.revoked for that n, or for
+    every nonce of the run, and logs. now is date +%s, or the number in <router checkout>/.router/approve-now when
+    that file exists (a test seam, safe as .router/sandbox-exec is: no worker writes the router's checkout). Add
+    the three to the usage lines and the mode dispatch.
+  wrapper-order: >-
+    router-except.sh approved (exact, no argument; "approved" joins list and profile as a reserved id): the
+    existing checks first - caller's registered worktree, not the router or main checkout, linked_ok, its newest
+    run, the token hashes to that run's token.sha256 - then: the run's review is not yes; read go (^[0-9]{1,4}$);
+    read <n>.code (^[0-9a-f]{32}\.[0-9]{1,12}\.[0-9a-f]{64}$); the meta for the nonce exists under
+    .router/approvals/<run basename>/ as a regular 0400 file; no <nonce>.revoked; the meta's n equals go; rebuild
+    the message from the meta and verify the mac; expires > now; the meta's name, session, worktree equal the
+    run's name, session and worktree; branch equals git -C <wt> rev-parse --abbrev-ref HEAD; shasum of the copy
+    equals the meta's sha256. Then run /bin/sh <copy> in the worktree root under the existing env -i, plus
+    GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL read outside the box from git -C
+    <wt> config user.name / user.email (omitted when empty), inside sandbox-exec -p "$(profile approved <wt>
+    <tmp> <pnpm home> <ports>)", with the same lsof port rule; log to the run's exceptions.log.
+  box: >-
+    profile approved <worktree> <tmp> <pnpm home> [<port>...]: the keel-net profile with these changes. The
+    file-write allow adds (subpath "<git dir>"), (subpath "$HOME/.cargo/registry"), (subpath "$HOME/.cargo/git")
+    and the regex ^$HOME/\.cargo/\.(package-cache|global-cache) (paths escaped for the regex). The write deny
+    becomes (deny file-write* (literal "<wt>/.git") (literal "<git dir>/config") (subpath "<git dir>/hooks")
+    (subpath "<git dir>/keel-hooks") (subpath "<git dir>/info") (literal "<git dir>/commondir") (literal "<git
+    dir>/config.worktree") (regex #"^<git dir escaped>/worktrees/[^/]+/(commondir|gitdir|config\.worktree)$")):
+    the worktree's .claude/ is writable here (the merge case). The read deny adds (subpath "<router
+    checkout>/.router/keys"). A last line (deny process-exec (literal "$HOME/.local/bin/claude") (subpath
+    "$HOME/.local/share/claude")). The git dir is git -C <router checkout> rev-parse --path-format=absolute
+    --git-common-dir, resolved; a path with a quote, backslash or newline dies (as today).
+  spawn: >-
+    For every run but --review: always make the token (today only with granted exceptions) and set
+    KEEL_EXCEPT_TOKEN, KEEL_EXCEPT and KEEL_APPROVED="<except> approved" in env; add "<except> approved" to
+    excludedCommands and Bash(<except> approved) to --allowedTools. For every run: denyRead and Read rules add
+    <router checkout>/.router/keys and the six token paths (details.tokens). --review keeps none of the approval
+    grant.
+  tokens: ["~/.git-credentials", "~/.config/git/credentials", "~/.config/gh", "~/.netrc", "~/.cargo/credentials", "~/.cargo/credentials.toml"]
+  file-guard: >-
+    Worker branch: the read and search denies add the six token paths and <the guard's own checkout>/.router/keys
+    (the guard is the main checkout's copy: dir of $0, then ..); router branch adds the keys dir. A missing token
+    path is still denied (canon resolves a missing path by its deepest existing ancestor).
+  prompt: >-
+    In the spawn and resume prompts of a non-review run, replace "if it is your own work in your own worktree
+    blocked for a technical reason, report the exact command, the refusal text and a drafted exception entry (id,
+    command, dir, worktrees, box, why, risk) for the owner to approve; in doubt, the first" with (the real requests dir path substituted) "if it is your own
+    work in your own worktree, write the exact command to <requests dir>/<n>.cmd (n = 1, 2, ...) and send the
+    router 'request <n>: <why, one line>'; when it answers approved, write <n> to <requests dir>/go and run
+    $KEEL_APPROVED". Replace "over a warm app install pnpm install, add, remove and update are refused: a
+    dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to
+    run" with "over a warm app install, an install is a request like any other". A --review run keeps today's text.
+  never:
+    - "keel-mr: \\bkeel\\s+(mr|init|hooks)\\b"
+    - "push: \\bgit\\b.*\\bpush\\b"
+    - "git-config-wide: \\bgit\\b.*\\bconfig\\b.*--(global|system)\\b"
+    - "hookspath: core\\.hookspath"
+    - "stash: \\bgit\\s+stash\\b"
+    - "notes-write: \\bgit\\s+notes\\s+(add|append|copy|edit|merge|remove|prune)\\b"
+    - "branch-change: \\bgit\\s+(switch|rebase)\\b|\\bgit\\s+checkout\\s+(?!--\\s)"
+    - "worktree: \\bgit\\s+worktree\\b"
+    - "claude: (^|[\\s;&|(])(\\S*/)?claude(\\s|$)"
+    - "router-scripts: router-(worker|app|except|inbox|watch|guard|file-guard|reload|approve|scratch)"
+    - "roster: mr-allowed"
+    - "cargo-publish: \\bcargo\\s+(publish|login)\\b"
+    - "gh: (^|[\\s;&|(])gh(\\s|$)"
+    - "sudo: \\bsudo\\b"
+    - "secrets: \\.ssh\\b|\\.claude/channels|\\.claude\\.json|git-credentials|\\.netrc|\\.config/gh|\\.cargo/credentials|\\.router/keys|opencode-go\\.settings|keychain"
+    - "git-dir: \\.git/(config|hooks|keel-hooks|info|commondir)"
+  never-clean-examples: ["git merge --no-ff main", "cargo test --all", "pnpm install --frozen-lockfile", "cat x.json > .router-brief.ab12/candidates.json", "git -C app status", "git config --get user.name", "cp a .claude/skills/x/SKILL.md", "git checkout -- src/main.rs", "git notes show HEAD"]
+  tests:
+    - "approve_signs_a_live_workers_request_and_the_wrapper_runs_exactly_that_command"
+    - "request_prints_the_command_as_untrusted_text_with_its_hash"
+    - "request_refuses_a_bad_number_a_symlink_a_nul_and_an_oversized_file"
+    - "approve_refuses_a_changed_file_a_review_session_a_never_word_and_a_bad_expiry_writing_nothing"
+    - "the_first_approve_makes_an_owner_only_key_and_an_unsafe_key_refuses"
+    - "the_wrapper_runs_the_owner_copy_not_the_file_the_worker_edited_after_approval"
+    - "a_code_reruns_until_it_expires_and_a_revoked_or_expired_code_refuses"
+    - "a_forged_mac_another_worktree_another_session_or_another_branch_refuses"
+    - "a_resumed_worker_cannot_run_an_approval_of_its_old_run"
+    - "the_approved_box_profile_holds_exactly_its_rules"
+    - "every_approval_and_run_is_logged_and_the_approval_alerts_the_app"
+    - "unit: router_approve_py_signs_verifies_and_refuses_one_changed_line"
+    - "unit: the_never_list_matches_each_rule_and_passes_the_clean_examples"
+  owner-points:
+    - "The key lives in the router's checkout; neither a worker nor the router session can read it."
+    - "An approved command may write Claude's project files and the shared git dir (not its hooks or config), so a merge can run; a settings file it writes can carry hooks, which is why the router must read every command."
+    - "A code reruns for up to 2 hours in one session; a review session never gets one; a finder does."

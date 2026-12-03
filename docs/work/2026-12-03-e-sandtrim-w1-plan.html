@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1172149f34851f0dfb38c9">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-SANDTRIM.W1 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-SANDTRIM.W1 · The approval code</h1>
+      <p>The tool behind the router's yes: a signed code for one exact command.</p>
+      <div class="meta">Draft v1 · 2026-12-03 · Keel · T3 WU plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The epic lets the router say yes to a worker's refused command. Today it has no safe way to. Anything it hands over, a worker could copy or change.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>A worker writes its refused command to a file and tells the router.</li>
+  <li>The router reads it, then approves it with one fixed step.</li>
+  <li>The worker runs it. A checker verifies the code and runs the router's copy outside Claude's sandbox, in a stricter box of Keel's.</li>
+  <li>Your token files and the signing key become unreadable to every worker.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>The router's step re-reads the command and checks it is the one it read.</li>
+  <li>It refuses a command on the never list (signing, pushing, your secrets) and any review session.</li>
+  <li>It keeps a copy only you can write, and signs a code for that copy, that worker, that session and that branch, for up to 2 hours.</li>
+  <li>The checker refuses a wrong, changed, expired or withdrawn code before anything runs.</li>
+  <li>Every approval is logged and shows in the app.</li>
+</ol>
+
+<h2 id="security">The security-sensitive parts</h2>
+<table data-c="security">
+  <thead><tr><th>Part</th><th>If it is wrong</th></tr></thead>
+  <tbody>
+    <tr><td>The code check</td><td>A worker runs anything outside its sandbox.</td></tr>
+    <tr><td>The box for approved commands</td><td>An approved command reaches your secrets or the git hooks.</td></tr>
+    <tr><td>The key's storage and file checks</td><td>A worker forges codes.</td></tr>
+    <tr><td>The read denies</td><td>A worker reads the key or your tokens.</td></tr>
+  </tbody>
+</table>
+<p data-c="security-note">The never list is a best-effort word check. The box is what holds. Every file here needs your commit, the code review and the independent review.</p>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">Three new steps in the router's tool, one new mode in the exception checker, one small signing helper, and tighter read rules. The data file fixes every file, check, message and test.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Where does the key live?</td><td><b>In the router's checkout, owner-only.</b> Neither a worker nor the router session can read it. Deleting it only voids codes.</td></tr>
+    <tr><td>2</td><td>May an approved command write Claude's project files and the shared git store?</td><td><b>Yes, not its hooks or config.</b> A merge needs it. A settings file can carry hooks, so the router must read every command.</td></tr>
+    <tr><td>3</td><td>Who gets codes?</td><td><b>Workers and finders, never a review session.</b> A reviewer must not change what it judges.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>An approved command runs; the same command edited after approval runs as approved.</li>
+  <li>A forged, expired, withdrawn or borrowed code runs nothing.</li>
+  <li>Inside the box, your keys, tokens and the git hooks stay out of reach.</li>
+  <li>A review session gets no codes.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
