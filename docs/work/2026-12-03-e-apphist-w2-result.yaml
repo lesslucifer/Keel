@@ -1,0 +1,73 @@
+artifact: wu-result
+status: ready
+id: E-APPHIST.W2
+epic: E-APPHIST
+title: "E-APPHIST.W2 result: the app's record (app.db) and the History screen"
+date: "2026-12-03"
+page: 2026-12-03-e-apphist-w2-result.html
+outcome: >-
+  Delivered against the requirement of the plan at 40655505 (the owner's LGTM of 2026-12-03, every open point on its
+  default, comments on items out by his comment). The app's main part keeps <app folder>/router/<key>/app.db (SQLite
+  through node:sqlite, 0600 in the 0700 router folder, one connection per project, written only by
+  app/src/main/history/record.ts, nothing imported, no row deleted but a sent mark whose item left): every message (no
+  cap; Items shows the last 50), every answer to a router item before it goes with its end, every press that runs or
+  types something (a router item's action or a screen's button) with its end, and the sent marks. messages.jsonl and
+  sent.json are never read again and are left as they are. The window gains History in the nav: the store's items,
+  removed ones too, and the record's answers, presses, messages and router starts, newest first, by a time range, a
+  kind, a text and a row limit; an item's page with its timeline (changelog, notes, alerts, worker ties, the owner's
+  answers and presses) and Related (parent path, children, deps both ways, the message a reply answers); a History
+  link on each item on Items. Nothing on History runs an action. store.db is only read (its bytes and time unchanged
+  by every read, tested). No store, script, guard, settings or skill change.
+deviations:
+  - "Comments on items left out (the owner's comment of 2026-12-03 on the plan, before the build): no item_comments table, no comment request or box; backlog local-app A35 takes it, with the open choice of how a comment reaches the router. The epic plan's W2 summary and e2e-plan still name comments: the epic result records the drop."
+  - "Three requests, not the epic summary's one read: history.list and history.item (reads), and history.link (an item's open-only link read from the store now, then opened as on Items). live.link reads only the items on Items, so an old item's link needed a read of its own."
+  - "The list's paging is a row limit (100, 500, 2000, the wire's enum) with Show more, not a before-cursor: no new slot kind on the wire contract."
+  - "Press states: started, refused, typed, opened, done, failed, stopped, not-started (the plan listed started|typed|ended|refused|stopped). A press row has a source column (item or screen); answers carry the store item's row id; marks carry when; messages carry their number n for order."
+  - "A press is kept when it reaches a run's checks or opens a terminal. A press refused before that (an unlisted item, the store catching up, a cancelled review dialog for a needs-review line) is not kept; a run's own confirm cancelled is kept as refused."
+  - "A press goes on when the record cannot be written (the failure is logged); a message and an answer are refused whole with why (open point 3). The plan named the message only; the answer follows it, as both go to the router."
+  - "The timeline orders by the whole second (the store writes seconds, the record milliseconds); a tie puts the store's rows first, then the record's."
+  - "The sent marks' rule tests moved from app/test/unit/sent.test.ts (deleted: the rules now live in the record's SQL) into app/test/integration/sent.test.ts; their generated-input case kept."
+  - "The epic's e2e (app/e2e/apphist.e2e.spec.ts) runs with no router: the store is written by the real script as the router would, so the owner's answer is kept as not sent. Written, not run (the owner's command)."
+  - "docs/local-app.html's htmldoc id (6afeaa156fe57137d756dc23) is unknown to the htmldoc server (404): no snapshot was taken before its edit. app-contract.html and architecture.html were snapshot."
+evidence:
+  commits:
+    - "f1f175f6 feat(E-APPHIST.W2): the app's record - app.db per project; messages and marks moved in"
+    - "f1f841a3 feat(E-APPHIST.W2): answers and presses kept with their ends"
+    - "f40366d8 feat(E-APPHIST.W2): History's reads - history.list, history.item, history.link"
+    - "c4c1d984 feat(E-APPHIST.W2): the History screen and the History link on Items"
+    - "a124678d test(E-APPHIST.W2): the record at its boundary; the epic's e2e"
+    - "9be20bbb docs(E-APPHIST.W2): UC-APP-10 new, UC-APP-9 amended; backlog A35"
+    - "this result commit"
+    - "the owner's rule commit (staged): docs/app-contract.html (the router folder row; The app's record: app.db), docs/local-app.html (Two sources, screen 7 History, E-APPHIST as built), docs/architecture.html (the record), with app/test/unit/history-docs.test.ts"
+  notes: "test/v1 and doc/v1 on each of f1f175f6, f1f841a3, f40366d8, c4c1d984, a124678d; doc/v1 on 9be20bbb."
+  tests:
+    unit: [app/test/unit/history-record.test.ts, app/test/unit/history-presses.test.ts, app/test/unit/history-filter.test.ts, app/test/unit/history-timeline.test.ts, app/test/unit/router-host.test.ts, app/test-window/unit/history-words.test.ts, app/test/unit/history-docs.test.ts (staged)]
+    integration: [app/test/integration/history-flow.test.ts, app/test/integration/history-store.test.ts, app/test/integration/items-act.test.ts, app/test/integration/sent.test.ts, app/test/integration/router-run.serial.ts, app/test/integration/e2e-world.test.ts, app/test/integration/bridge.test.ts, app/test-window/integration/history.test.tsx, app/test-window/integration/items.test.tsx]
+    e2e: [app/e2e/apphist.e2e.spec.ts (written; the owner runs it)]
+  suites:
+    - "pnpm --dir app typecheck (tsc --noEmit) and lint (eslint, check-css): green"
+    - "node --test 'app/test/**/*.test.ts': 712 tests, 711 pass, 1 skipped (as before), 0 fail"
+    - "node --test --test-concurrency=1 'app/test/integration/*.serial.ts': 27 of 27 pass"
+    - "vitest run (app/test-window): 24 files, 285 tests pass"
+    - "cargo test: 700 of 702 pass; the two that fail (router::e2e::epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end, router::worktree::worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree) exercise router-worker.sh and the worktree launcher, which W2 does not touch (no change under scripts/, src/, tests/ in its diff): this worker's sandbox, not the change. The owner's keel check judges."
+    - "keel verify-doc: green"
+  not_run: "The full keel check (the owner's); the e2e (the owner's command: cd app && pnpm e2e -- apphist.e2e.spec.ts); node:sqlite in the packaged build and History's look (his live check)."
+distillation: >-
+  To T1/T2 now: docs/app-contract.html (the router folder's app.db; The app's record: its tables, one writer, the
+  refusals, History's reads), docs/local-app.html (Two sources: the record; screen 7 History; E-APPHIST as built),
+  docs/architecture.html (the record) - staged for the owner's rule commit; docs/use-cases/app.yaml UC-APP-10 new and
+  UC-APP-9 amended (committed). At the epic close: this pair and the plan pair are archived with lineage to those docs.
+follow-ups:
+  - "Comments on an item from the app: backlog local-app A35 (unowned, a later app epic)."
+  - "The owner's rule commit of the three pages with history-docs.test.ts (the line in the report); then the epic e2e and his live check: History in the installed app over a day's work (E-APPHIST's close)."
+  - "Where E-APPRUN meets W2 (the plan's details.where_e_apprun_meets): whichever epic reaches main second wires E-APPRUN's run end into the press handle's end() (app/src/main/history/presses.ts) and resolves contract.ts's request list, handlers.ts, act.ts, run.ts and LiveRow.tsx by hand; E-APPRUN takes it if it lands second, else E-APPHIST's merge of main does."
+  - "The epic result records the epic plan's W2 summary and e2e-plan items that changed (comments out, three requests): E-APPHIST's close."
+details:
+  base: "343f42cdd23b979e38e41ac2a9cfb0cff8d49d22 (epic/E-APPHIST with W1); the plan pair at 6913b7ea, its comment round at 40655505"
+  files:
+    new: [app/src/main/history/record.ts, app/src/main/history/presses.ts, app/src/main/history/store-read.ts, app/src/main/history/filter.ts, app/src/main/history/timeline.ts, app/src/main/history/read.ts, app/src/window/screens/History.tsx, app/test/support/record.ts]
+    changed: [app/src/main/router/messages.ts, app/src/main/items/sent.ts, app/src/main/router/app.ts, app/src/main/live/act.ts, app/src/main/run/run.ts, app/src/main/reader/log.ts, app/src/main/handlers.ts, app/src/main/index.ts, app/src/shared/contract.ts, app/src/window/bridge.ts, app/src/window/hooks.ts, app/src/window/App.tsx, app/src/window/screens/Nav.tsx, app/src/window/screens/Items.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/fake/fake.ts, app/src/window/fake/fixtures.ts]
+    deleted: [app/test/unit/sent.test.ts]
+  record_schema: "app/src/main/history/record.ts RECORD_SQL, schema 1: meta, messages(n, id, at, text, sent, why, line, answered, inbox, read, refused), answers(seq, at, store, item, item_id, item_seq, action, choice, text, route, inbox, line, sent, read, refused, why), presses(seq, at, source, store, item, item_id, item_seq, action, kind, level, branch, tip, folder, line, state, exit, ended, why), marks(project, item, at); indexes on answers and presses by (store, item) and at, messages by at."
+  e_apprun_seam: "history/presses.ts: PressRecorder.start(checkout, press) -> handle; handle.end(end) once; recordRun wraps Runs.start (run.ts takes an optional onEnd(run)); recordTerminal wraps a terminal open; act.ts passes {code, action, kind, level} as the press's origin to ActParts.run and ActParts.terminal."
+  owner_commit_line: "cd /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPHIST-w2-history && keel mr commit -m 'rules(E-APPHIST.W2): the app record and History in the rule pages - app-contract (app.db in the router folder, its tables, one writer, the refusals, the History reads), local-app (Two sources, screen 7 History, E-APPHIST as built), architecture (the record), with their test' --as vuluu > /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-apphist-w2-commit.log 2>&1; c=$?; sh /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/briefs/keel-end.md <item> commit-end $c; exit"
