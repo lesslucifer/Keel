@@ -94,17 +94,19 @@ export function makeWorkWorld(tag = 'appwork'): WorkWorld {
         ]),
       );
       facts();
+      // item/v2 (E-APPHIST.W1): the diff link on the busy worker's branch is what ties the item to e-a-w1 (workers.ts
+      // tiedTo), the same tie as before; a notice needs no parent.
       w.put({
-        schema: 'item/v1',
-        id: 'e-a-w1-build',
-        title: TIED_TITLE,
-        status: { word: 'building', tone: 'info' },
+        schema: 'item/v2',
+        code: 'e-a-w1-build',
+        type: 'notice',
+        name: TIED_TITLE,
+        description: ['Its worker builds it.'],
+        status: 'building',
         badges: [],
-        tags: [],
-        text: ['Its worker builds it.'],
         links: [{ label: 'Changes', kind: 'diff', branch: UNIT.branch }],
         actions: [],
-        'needs-you': false,
+        'needs-user': false,
       });
       w.router('sync', 'end');
     };
