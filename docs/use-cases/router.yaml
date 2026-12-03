@@ -462,7 +462,12 @@ areas:
           finder role, E-REVMODEL, DEC-92) and the effort
           against that profile, writes the whole settings file with the launcher's guarded settings over it (its sandbox
           replacing the file's whole, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
-          the file's `model`, `permissions.defaultMode`, the hook-off keys `disableAllHooks` and `allowManagedHooksOnly`, `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` removed; a `permissions` not an object or a `hooks.PreToolUse` not a list refused by profile and key) to an
+          the file's `model`, `permissions.defaultMode`, the switches `disableAllHooks`, `allowManagedHooksOnly` and
+          `allowManagedPermissionRulesOnly` (the first two would silence the file guard, the last its rules),
+          `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` removed; every key that reaches the merged file checked
+          against Claude Code's published settings schema - its type, the keys and types inside the closed objects and
+          the shape of `hooks`, each `env` value a string, `false` and `null` counted as values - and a key that is not
+          the schema's refused by profile and key, before the start) to an
           owner-only `settings.json` in the run dir, passes it as `--settings <path>` so no file value is on claude's
           command line, denies the worker that file, the merged copy and the helper's folder, prints one `OVERRIDDEN`
           line naming each file key the launcher replaced (never a value), and starts the worker with every limit of
@@ -480,7 +485,9 @@ areas:
           `tests/suite/router/resume.rs`, `tests/suite/revmodel_e2e.rs`.
         failure: >-
           A worker started on a profile, model, role or effort the list does not allow; a settings file that is a
-          symlink, not the user's or readable by others used; a guarded value taken from the file (its sandbox, model,
+          symlink, not the user's, readable by others or of a shape Claude Code's settings schema does not take (a
+          wrongly typed key, `false` for an object, a non-string `env` value - Claude Code would drop the merged file
+          whole, its sandbox and file guard with it) used; a guarded value taken from the file (its sandbox, model,
           permission mode, or the launcher's env keys) winning; a file key dropped that the launcher does not guard (a
           window key, a hook, a plugin); a secret from the file on claude's command line; the worker able to read the
           file, its merged copy or the key helper's folder; a spawn with no profile that differs from before; a resume
