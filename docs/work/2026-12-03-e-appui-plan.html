@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b11791b9f34851f0dfb38e2">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI: the app redesign (epic plan, draft)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPUI · The app redesign</h1>
+      <p>A new layout for the whole app: the same data, the same buttons, an easier read.</p>
+      <div class="meta">First draft · 2026-12-03 · Keel · T3 epic plan · its data file, 2026-12-03-e-appui-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The app grew one screen per epic, each laid out its own way. It now reads as many small lists. History repeats itself: each row shows its time twice, and one piece of work shows as two rows (the item and your press on it). An item taken off Items keeps its old status, and no row says its type, so an epic and a step look alike. Items lists an epic, each work unit and each step separately.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You open the app</td><td>Four tabs, each laid out its own way</td><td>One home: what waits on you on top, then your epics and their work units</td></tr>
+    <tr><td>You look at a work unit</td><td>The unit and each step are separate items</td><td>One card, its steps as buttons inside; a commit is one button</td></tr>
+    <tr><td>You read History</td><td>Time twice, two rows per piece of work, old status, no type</td><td>One row, time once, its type, a gone item marked gone</td></tr>
+    <tr><td>You check the router or a worker</td><td>A tab, and a card under Projects</td><td>A status line on every screen</td></tr>
+    <tr><td>You press a button</td><td>Its line, folder and confirm</td><td>The same</td></tr>
+  </tbody>
+</table>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Item</td><td>A thing the router lists: an epic, a work unit, a step or a notice.</td></tr>
+    <tr><td>Step</td><td>One action inside a work unit, such as a commit.</td></tr>
+    <tr><td>Press</td><td>Your click on a button, as the app records it.</td></tr>
+    <tr><td>Fold</td><td>Draw a step inside its work unit's card instead of as its own item.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<p data-c="work">Not yet: they follow once you settle the direction and scope below.</p>
+
+<h2 id="direction">The direction: three options</h2>
+<table data-c="direction">
+  <thead><tr><th>Option</th><th>What it is</th><th>For</th><th>Against</th></tr></thead>
+  <tbody>
+    <tr><td>A · Restyle in place</td><td>Keep the four tabs. Fix History's rows, fold steps into Items, tidy each screen.</td><td>Smallest; quick.</td><td>The many-lists feel stays.</td></tr>
+    <tr><td><b>B · The work tree</b> (recommended)</td><td>One home: what waits on you, then each epic as a card holding its work units and their buttons. A click opens a detail pane. Workers and the router in a status line; History as each card's timeline plus one log.</td><td>Matches "one item per epic and work unit, buttons inside".</td><td>The largest change.</td></tr>
+    <tr><td>C · The inbox</td><td>One queue of everything, sorted by what needs you; a click opens the detail pane.</td><td>Fastest to act on.</td><td>Hides how the work fits together.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="scope">The scope</h2>
+<table data-c="scope">
+  <thead><tr><th>In: the display</th><th>Out: data and workflow</th></tr></thead>
+  <tbody>
+    <tr><td>The layout, the navigation and the set of screens</td><td>What the router writes: one item per step stays</td></tr>
+    <tr><td>How rows, cards, badges, types and times read</td><td>The store, the app's record and the contract</td></tr>
+    <tr><td>Folding steps into their unit; a press inside its item's row</td><td>The commands, their confirms and care levels</td></tr>
+    <tr><td>A gone item marked gone</td><td>Whether the router writes a final status</td></tr>
+    <tr><td>Empty, loading and error states; keyboard</td><td>The alert and its words</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Which direction?</td><td><b>B, the work tree.</b> It is your "fewer, clearer items" and keeps History and workers one click away.</td></tr>
+    <tr><td>2</td><td>Is folding steps a display change only?</td><td><b>Yes.</b> The router still writes each step. Fewer items written would be its own epic.</td></tr>
+    <tr><td>3</td><td>Your press inside its item's History row: display only?</td><td><b>Yes.</b> The record keeps both.</td></tr>
+    <tr><td>4</td><td>What does a gone item show?</td><td><b>"Gone" and when, its last status faded.</b> Then it no longer reads as current.</td></tr>
+    <tr><td>5</td><td>Keep the look you chose on 22 November?</td><td><b>Yes.</b> The layout changes; pills, titles and day and night stay.</td></tr>
+    <tr><td>6</td><td>Drawn screens before the parts?</td><td><b>Yes.</b> The next draft adds a wireframe of the chosen direction.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>Every flow the app has today runs on the new layout, with the same buttons and confirms.</li>
+  <li>A work unit is one card; a commit is one button in it.</li>
+  <li>A History row shows its time once and its type; a gone item reads gone.</li>
+  <li>Every screen opens the same way: actions first.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>What the router writes, the store and the contract.</li>
+  <li>The commands, their confirms and care levels.</li>
+  <li>The alert and its words.</li>
+  <li>Windows and Linux.</li>
+</ul>
+<p>Exact facts for agents: the data file.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
