@@ -11,8 +11,8 @@ requirement: >-
   the app spawns, with its input closed and a time limit, shows inside the main window, lists under its button and
   closes itself; the run is kept in the main checkout's .router/out/; a start line (after 5 s of running) and an end
   line reach the router (the host's user line in app mode, an inbox file outside it, queued while none listens).
-  Sign-off, merge, rule commit (its box filled with the router's message) and push keep their run and post their
-  end too; a run past its limit posts timed-out, a quit posts stopped, and the next start after a crash posts lost.
+  Sign-off, waiver, merge, rule commit (its box filled with the router's message) and push run in run terminals
+  too (the owner's answer of 2026-12-03), after their own dialogs, and post their start and end; a run past its limit posts timed-out, a quit posts stopped, and the next start after a crash posts lost.
 maps-to: "E-APPRUN, the owner's ask (b) of 2026-12-02 and his W3 comment of 2026-12-03; UC-APP-6, UC-APP-8 (amended); DEC-87 (amended), DEC-96; the rule W2's confirmed checklist sets."
 expected: >-
   In a scratch project, a press on Run the checks opens a terminal inside the main window in the work unit's
@@ -45,7 +45,7 @@ test-plan:
     floor; a rule-commit box shows the router's message. app/test/integration/router-run.serial.ts: the end line reaches the fake router host as one
     user line. app/test/integration/inbox-run.serial.ts: outside the app, the end line is an inbox file while the
     wait listens, queued then written once it listens again. app/test/integration/run-records.test.ts (new): a sign-off
-    run posts its end; a quit during a run stops it and posts stopped before the exit; a record with no end and a
+    run opens a run terminal after its dialog, with no limit, and posts its end; a merge and a push run there too; a quit during a run stops it and posts stopped before the exit; a record with no end and a
     dead pid posts lost at the next start, once.
   e2e: "app/e2e/apprun.e2e.spec.ts, the epic's test (the epic plan's e2e-plan): the real pty and the in-window view are proven only here and in the owner's live check, as DEC-73 and DEC-78 have it."
 details:
@@ -63,7 +63,7 @@ details:
     keel-run: "act.ts predefined: resolve the branch in today's git view at its tip (a moved tip finds nothing); its folder by git worktree list with exactly that branch and nothing uncommitted (run.ts's sign check); for run, read git show <main>:.keel/runs.json now and take the entry (id, worktrees kind); build the argv (values.ts) and open a run terminal with it, no confirm."
     free-line: "always needs-review (rule 8): the window draws the line, folder, why and any floor reason under the item with Run and Cancel, Cancel focused; the floor refuses a line whose command is a file under .router/ (rule 9); Run sends the item, the action and the sha256 of the line it showed; the main part re-reads the action from the store, refuses a changed line or folder, checks the folder again, and opens a run terminal with it."
     gone: "The typed-line path for normal and needs-review (parts.terminal with a line), the Mac review dialog for them, and the -end answer drawing in LiveRow.tsx (END_SUFFIX)."
-    not-moved: "Sign-off, waiver, merge, rule commit and push keep run.ts's run under the item (the owner's default, open point 3) and post their end line."
+    moved: "Sign-off, waiver, merge, rule commit and push move into run terminals (the owner's 'yes' of 2026-12-03, comment 6b10f1b9, on open point 3). Each keeps its own checks and dialog (DEC-86: values re-read from git, the attestation dialog, the waiver's reason and code typed into the app's boxes, the confirm), then its built argv runs in a run terminal listed under its button, with the run's start and end lines. Input closed (rule 3): a key touch needs no typing; a passphrase key fails at once and offers the checked line in his own terminal, as DEC-86 has it. A sign-off has no time limit (it waits on the touch); the others take 30 minutes. Stop… keeps its confirm. The words under the item give way to the terminal."
     rule-commit-message: "Rule 12 (W2's open question 4): a rule-commit action may carry the router's message; the box shows it filled, the owner may edit it, his press commits."
   output:
     place: "<main checkout>/.router/out/<item>-<action>-<UTC yyyymmddThhmmssZ>.log, mode 0600, the folder made 0700 when missing"
@@ -101,6 +101,6 @@ details:
   open-points:
     - "When does the app close an ended terminal? When its item leaves the router's list, past the newest 10 per project, or on the owner's close; the file stays."
     - "Can two runs go at once? Yes, in different folders; in one folder a second press shows the running terminal."
-    - "Do sign-off, merge, rule commit and push move into these terminals? Not in this epic: they keep today's run and post their end."
+    - "Do sign-off, merge, rule commit and push move into these terminals? Yes (the owner, 2026-12-03): after their own dialogs, each runs in a run terminal under its button."
     - "Does a free line keep the Mac dialog? No: the same Run under the item, Cancel focused (every free line needs review, rule 8), the reason in amber; no switch."
     - "5. Can the owner type into a run terminal? No, by rule 3 (confirmed): input is closed and prompts are off, so a command that asks fails at once, and the app offers its line in his own terminal. This replaces the earlier plan's open input ('click one ... to type when a command asks')."

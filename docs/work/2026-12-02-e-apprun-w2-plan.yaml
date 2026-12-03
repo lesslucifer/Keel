@@ -38,6 +38,14 @@ test-plan:
     others. A test reads .keel/runs.json and checks each entry's form.
   e2e: "The epic's apprun.e2e.spec.ts: the router's put of a run action is what the owner presses."
   checklist: "done: the owner's answer on every rule (LGTM 2026-12-03, docs/work/2026-12-03-e-apprun-w2-rules); the result maps each to what was written."
+  owner-check: >-
+    The owner's comment of 2026-12-03 (6b10f150, on how you'll know): "The router generate a list of buttons to the app
+    following the rules for me to confirm". At W2's end the router, by the new keel-router App mode alone, writes the
+    buttons for one real step (default: W2's own review step: a keel preflight on the W2 tip, the app-e2e run, a free
+    line applying a fix patch from a data file, the rule commit with its message) and puts them with item put into a
+    scratch project's store; the owner reads them (show items, quoted in the result) and confirms or refuses each
+    against the rules. The result records his answer per button. After W3 the epic's e2e and his live check show the
+    same buttons in the app.
 details:
   confirmed-rules:
     source: "docs/work/2026-12-03-e-apprun-w2-rules.yaml details.rules and details.app-rules; the owner's LGTM on v6, 2026-12-03, at b7bf7500."

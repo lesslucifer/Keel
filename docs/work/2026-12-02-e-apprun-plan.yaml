@@ -24,7 +24,7 @@ owner-changes:
   - {when: "A command is long", today: "A long line typed in the terminal, or copied", after: "A named command from the committed list, one press; never copied"}
   - {when: "Any command ends: listed, Run, sign-off, rule commit, merge, push", today: "You press Done or Failed", after: "Nothing. In your words: \"the app should know when and how the command end then inbox to the router, don't even need the user to press done or failed to notify\""}
   - {when: "The app quits or crashes during a run", today: "The router never hears", after: "A quit stops the run and tells the router; after a crash the app's next start tells it the run was lost"}
-  - {when: "Sign-off, rule commit, merge, push, a decision, a doc", today: "Yours, with their confirms", after: "Unchanged; the router also learns how each run ended"}
+  - {when: "Sign-off, rule commit, merge, push, a decision, a doc", today: "Yours, with their confirms", after: "Still yours, with the same confirms; each run then shows in a terminal inside the app, and the router learns how it ended"}
 use-cases:
   - "UC-APP-11, amended: Attach types the short id (W1)"
   - "UC-APP-6, amended: a command runs in the app, not in the terminal window; the terminal stays for Terminal, Attach and a run that needs input (W2, W3)"
@@ -43,7 +43,7 @@ non-goals:
   - "Running the owner's commands in a sandbox box (backlog R74's work)."
   - "The router running any command itself: its guard is unchanged."
   - "Router-written scripts: the command is inline; a file holds only the data it reads (the owner's rule 9)."
-  - "Changing what a sign-off, merge, rule commit or push asks of the owner."
+  - "Changing what a sign-off, merge, rule commit or push asks of the owner (their dialogs stay; only where they run moves, W3)."
   - "Workers' sandbox exceptions (.keel/worker-exceptions.toml)."
 wu-summaries:
   - wu: E-APPRUN.W1
@@ -84,7 +84,8 @@ wu-summaries:
       free line after one Run under the item, each spawned by the app in a terminal shown inside the main window as
       a view of its own (DEC-87's reason kept: the page that draws workers' text never reaches a shell), listed
       under its button (running, or ended with its exit code), closed by the app; the output teed to .router/out/;
-      every run the app makes - sign-off, waiver, rule commit, merge and push included - posts its end line, a quit
+      sign-off, waiver, rule commit, merge and push run there too after their own dialogs (the owner, 2026-12-03);
+      every run the app makes posts its end line, a quit
       during a run posts stopped and the next start after a crash posts lost; the end answer and the typed-line path
       go. By the confirmed rules: input closed (a command that asks fails and opens in his terminal), a time limit
       (timed-out), a start line after 5 s, every free line behind Run with Cancel focused, a rule commit's box filled
