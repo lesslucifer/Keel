@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-97
+next-free: DEC-102
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -53,7 +53,7 @@ pages:
       and the router's update log were built, how its buttons and its terminal run the owner's commands, how the
       app runs the router and draws its items, and the four-panel screen the owner picked. Why the app exists and
       what it may do stays DEC-70, in workflow-gates.html.
-    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs", "E-APPHIST: the router's store", "E-APPUI: the screen"]
+    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs", "E-APPHIST: the router's store", "E-APPWORK: the workers in the app", "E-APPRUN: the run rule", "E-APPUI: the screen"]
   - file: worktrees.html
     title: "Decisions: worktrees"
     scope: >-
@@ -373,7 +373,7 @@ records:
     file: app.html
     status: live
   - id: DEC-88
-    title: "Sandbox exceptions: a committed list the owner approves, granted by worktree kind; a worker judges a refusal and asks, the router relays"
+    title: "Sandbox exceptions: a committed list the owner approves, granted by worktree kind; a refused worker asks the router, which judges or relays"
     file: worker-exceptions.html
     status: live
   - id: DEC-89
@@ -398,7 +398,21 @@ records:
     status: live
   - id: DEC-94
     title: "The router's state and history live in one SQLite store only the script writes; every reader reads it read-only"
+    file: app.html
+    status: live
   - id: DEC-95
     title: "The app shows the router's workers from the watchdog's store lines only, and Attach types the line and never sends input"
+    file: app.html
+    status: live
+  - id: DEC-96
+    title: "A command the app runs has no end answer: the store admits the keel and run kinds, a free line is always needs-review, and the app posts the start and end lines as its own fact"
+    file: app.html
+    status: live
+  - id: DEC-99
+    title: "The router's approval code: one command, one worker, signed with a key only the launcher reads, run in a box that keeps the owner's hard lines"
+    file: worker-exceptions.html
+    status: live
+  - id: DEC-101
+    title: "The four-panel screen: a fixed left of epics, the graph first in the main, a notification list on the right and a centred detail popup"
     file: app.html
     status: live

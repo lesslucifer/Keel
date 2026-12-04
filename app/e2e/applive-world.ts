@@ -150,9 +150,9 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
               status: 'to-sign',
               actions: [
                 { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip },
-                { id: 'test', label: 'Run the tests', level: 'normal', line: `pwd > ${NORMAL_PROOF}`, folder: w.folders.unit, why: 'Check it once more.' },
+                { id: 'test', label: 'Run the tests', level: 'needs-review', line: `pwd > ${NORMAL_PROOF}`, folder: w.folders.unit, why: 'Check it once more.' },
                 { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: `touch ${REVIEW_PROOF}`, folder: w.project, why: 'It writes in the main folder; read it first.' },
-                { id: 'push', label: 'Push the branch', level: 'normal', line: PUSH_LINE, folder: w.folders.unit, why: 'Share it.' },
+                { id: 'push', label: 'Push the branch', level: 'needs-review', line: PUSH_LINE, folder: w.folders.unit, why: 'Share it.' },
               ],
               'needs-user': true,
             }),

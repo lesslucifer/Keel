@@ -54,6 +54,29 @@ if (bridge === undefined) {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.loadAddon(new WebLinksAddon(openLink));
+  // E-APPRUN.W3: a run view's header, shown when the main part sends one; a plain terminal window never gets it.
+  const head = document.createElement('div');
+  head.id = 'head';
+  head.hidden = true;
+  const label = document.createElement('span');
+  label.className = 'label';
+  const folder = document.createElement('span');
+  folder.className = 'folder';
+  const state = document.createElement('span');
+  state.className = 'state';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Close';
+  close.addEventListener('click', () => bridge.close());
+  head.append(label, folder, state, close);
+  document.body.prepend(head);
+  bridge.onHead((h) => {
+    head.hidden = false;
+    document.body.classList.add('with-head');
+    label.textContent = h.label;
+    folder.textContent = h.folder;
+    state.textContent = h.state;
+  });
   term.open(host);
   fit.fit();
   if (status !== null) status.hidden = true;

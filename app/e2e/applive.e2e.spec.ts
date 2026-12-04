@@ -12,7 +12,7 @@
 
 import { NOT_SENT_NO_ROUTER } from '../src/shared/router.ts';
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
@@ -244,49 +244,31 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await expect.poll(() => w.hasNote('mr', UNIT.branch), { timeout: 90_000 }).toBe(true);
     });
 
-    await step('9. A normal command: one press types its line in Keel\'s terminal in its folder, without Return; the test presses Return; the proof file appears', async () => {
+    await step('9. A free line: Run starts it in a run view inside Keel, its folder checked, and the proof file appears', async () => {
       const n = (await shown(main())).length;
-      const opened = main().waitForEvent('window');
-      await item(win(), LIVE_TITLES.result).getByRole('button', { name: 'Run the tests' }).click();
-      const term = await opened;
-      await term.waitForTimeout(2_000);
-      expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
-      await lineAlone(term, PROMPT, `pwd > ${NORMAL_PROOF}`);
-      await term.keyboard.press('Enter');
-      await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit));
+      await item(win(), LIVE_TITLES.result).getByRole('button', { name: 'Run', exact: true }).first().click();
+      await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
       expect((await shown(main())).length).toBe(n);
-      await term.close();
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).length : 0), { timeout: 30_000 }).toBeGreaterThan(0);
     });
 
-    await step('10. A needs-review command: the dialog shows the line, the folder and why; Cancel runs nothing; Type it types it, without Return; Return runs it', async () => {
+    await step('10. A second free line: Cancel has the focus and runs nothing; Run runs it in its folder, no dialog', async () => {
       const result = item(win(), LIVE_TITLES.result);
       const n = (await shown(main())).length;
-      await answerNext(main(), 'Cancel');
-      await result.getByRole('button', { name: 'Remove the scratch…' }).click();
-      await expect.poll(async () => (await shown(main())).length).toBe(n + 1);
-      const box = (await shown(main()))[n] as Shown;
-      expect(box.title).toBe('Review before it is typed: Remove the scratch');
-      expect(box.buttons).toEqual(['Cancel', 'Type it']);
-      for (const part of [`touch ${REVIEW_PROOF}`, w.project, 'It writes in the main folder; read it first.']) expect(box.detail).toContain(part);
-      await expect(result.getByText('Not done: cancelled: nothing ran.')).toBeVisible();
-      expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      await answerNext(main(), 'Type it');
-      const opened = main().waitForEvent('window');
-      await result.getByRole('button', { name: 'Remove the scratch…' }).click();
-      const term = await opened;
-      await term.waitForTimeout(2_000);
-      expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      await lineAlone(term, PROMPT, `touch ${REVIEW_PROOF}`);
-      await term.keyboard.press('Enter');
-      await screenOnFail(term, 'after Return', () => expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true));
-      await term.close();
+      await expect(result.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeFocused();
+      await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
+      await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
+      expect((await shown(main())).length).toBe(n);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => readdirSync(out).filter((x) => x.endsWith('.log')).length, { timeout: 30_000 }).toBeGreaterThan(1);
     });
 
-    await step('11. A normal command naming git push shows as needs review, with the app\'s reason', async () => {
+    await step('11. A free line naming git push shows the app\'s raised reason, and runs only on its Run', async () => {
       const result = item(win(), LIVE_TITLES.result);
       await expect(result.getByText(`Push the branch: ${PUSH_LINE}, in ${w.folders.unit}`)).toBeVisible();
-      await expect(result.getByRole('button', { name: 'Push the branch…' })).toBeVisible();
       await expect(result.getByText(/it pushes/)).toBeVisible();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).nth(2)).toBeVisible();
     });
 
     await step('12. The hand-broken item is one problem line; its child draws under it', async () => {

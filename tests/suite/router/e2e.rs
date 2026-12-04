@@ -88,7 +88,8 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
             .env("PATH", &path)
             .env("TMPDIR", base.join("tmp"))
             .envs(env.iter().map(|(k, v)| (k, v)));
-        let r = bounded(p);
+        // B54: hang guard, not the behaviour - the whole flow's steps get a wider bound under load.
+        let r = bounded_within(p, E2E_BOUND);
         printed.borrow_mut().push_str(&r.1);
         r
     };

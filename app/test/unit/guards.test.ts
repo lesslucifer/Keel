@@ -336,7 +336,7 @@ test('E-APPSIGN.W4: the terminal page imports only xterm.js, its fit and web-lin
 test('E-APPSIGN.W4: the app window\'s preload and bridge know no terminal channel; the terminal\'s channels are read only by its preload bridge and the shell', () => {
   const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
   const readers = sources.filter((f) => imports(readFileSync(f, 'utf8')).some((m) => /shared\/terminal\.ts$/.test(m))).map((f) => path.relative(SRC, f)).sort();
-  assert.deepEqual(readers, ['main/index.ts', 'main/terminal/host.ts', 'preload/terminal-bridge.ts']);
+  assert.deepEqual(readers, ['main/index.ts', 'main/terminal/host.ts', 'main/terminal/views.ts', 'preload/terminal-bridge.ts']);
   for (const f of ['preload/index.ts', 'preload/bridge.ts', 'main/bridge.ts']) assert.doesNotMatch(readFileSync(path.join(SRC, f), 'utf8'), /keel:term-|TERM_/, f);
 });
 

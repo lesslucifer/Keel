@@ -111,6 +111,8 @@ fn the_list_reader_takes_valid_entries_and_refuses_the_whole_list_on_a_bad_one()
         (E2E.replace("dir = \"app\"", "dir = \"../x\""), "dir"),
         (E2E.replace("dir = \"app\"", "dir = \"/tmp\""), "dir"),
         (E2E.replace("[app-e2e]", "[list]"), "reserved"),
+        (E2E.replace("[app-e2e]", "[profile]"), "reserved"),
+        (E2E.replace("[app-e2e]", "[approved]"), "reserved"),
         (E2E.replace("[app-e2e]", "[App]"), "line"),
         (format!("command = \"x\"\n{E2E}"), "outside"),
         (E2E.replace("risk =", "pin = \"../x\"\nrisk ="), "pin"),
@@ -147,9 +149,12 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
         "(allow network* (local unix-socket (subpath \"/w t\")) (local unix-socket (subpath \"/tmp/x\")) (remote unix-socket (subpath \"/w t\")) (remote unix-socket (subpath \"/tmp/x\")))\n",
         "(allow file-write* (subpath \"/w t\") (subpath \"/tmp/x\") (subpath \"/ph\") (literal \"/dev/null\") (literal \"/dev/ptmx\") (regex #\"^/dev/ttys[0-9]+$\") (literal \"/dev/tty\"))\n",
         "(deny file-write* (literal \"/w t/.git\") (subpath \"/w t/.claude\"))\n",
-        "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (subpath \"/h/.kube\") (literal \"/h/.netrc\") (literal \"/h/.git-credentials\") (literal \"/h/.gitconfig\") (literal \"/h/.npmrc\") (literal \"/h/.pypirc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\") (subpath \"/h/Library/Application Support\"))\n",
+        "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (subpath \"/h/.kube\") (literal \"/h/.netrc\") (literal \"/h/.git-credentials\") (literal \"/h/.gitconfig\") (literal \"/h/.npmrc\") (literal \"/h/.pypirc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\") (subpath \"/h/Library/Application Support\") (subpath \"@KEYS@\"))\n",
         "(deny mach-lookup (global-name-regex #\"^com\\.apple\\.lsd\\.\") (global-name \"com.apple.coreservices.appleevents\") (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name-regex #\"^com\\.apple\\.(security|secd|trustd)\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.pboard\"))\n",
     );
+    // epic review round 1 (important 2): every box denies the approval key dir, as the approved box does
+    let keel = keel.replace("@KEYS@", &format!("{}/.router/keys", l.main.display()));
+    let keel = keel.as_str();
     assert_eq!(profile("keel", "/ph"), (true, keel.to_string()));
     let deny = keel.lines().find(|x| x.starts_with("(deny mach-lookup")).unwrap();
     assert!(!deny.contains("launchservicesd"), "W2: launchservicesd must be reachable: {deny}");
@@ -182,6 +187,58 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
     assert!(!o.status.success(), "a quote in a path reached the profile");
 }
 
+/// E-SANDTRIM.W1: the box an approved command runs in (details.box) - keel-net, but the writable set adds the
+/// shared git dir and the cargo caches (a merge writes the git dir; not its config or hooks), the read deny adds
+/// the approval key, and a last line denies Claude's own binaries, so an approved command cannot start a new
+/// session outside the box. The profile is the bound: the router reads every command, this box bounds it.
+#[test]
+fn the_approved_box_profile_holds_exactly_its_rules() {
+    let l = launcher();
+    let prof = |b: &str, wt: &str, ph: &str| {
+        let o = common::cmd("sh").arg(l.wrapper()).args(["profile", b, wt, "/tmp/x", ph]).env("HOME", "/h").output().unwrap();
+        (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr))
+    };
+    let (ok, keel) = prof("keel-net", "/w t", "/ph");
+    assert!(ok, "{keel}");
+    let gd = format!("{}/.git", l.main.display());
+    let (ok, approved) = prof("approved", "/w t", "/ph");
+    assert!(ok, "{approved}");
+    let mut want = String::new();
+    let mut seen_writes = false;
+    for line in keel.lines() {
+        if line.starts_with("(allow file-write* ") {
+            seen_writes = true;
+            want.push_str(&line.replacen("(literal \"/dev/tty\"))", &format!(
+                "(literal \"/dev/tty\") (subpath \"{gd}\") (subpath \"/h/.cargo/registry\") (subpath \"/h/.cargo/git\") (regex #\"^/h/\\.cargo/\\.(package-cache|global-cache)$\"))"), 1));
+            want.push('\n');
+        } else if line.starts_with("(deny file-write* ") {
+            want.push_str(&format!(
+                "(deny file-write* (literal \"/w t/.git\") (literal \"{gd}/config\") (subpath \"{gd}/hooks\") (subpath \"{gd}/keel-hooks\") (subpath \"{gd}/info\") (literal \"{gd}/commondir\") (literal \"{gd}/config.worktree\") (regex #\"^{}/worktrees/[^/]+/(commondir|gitdir|config\\.worktree)$\"))\n",
+                gd.replace('.', "\\.")
+            ));
+        } else if line.starts_with("(deny file-read* ") {
+            // the read deny is keel's, the approval key dir included (every box denies it)
+            assert!(line.ends_with(&format!(" (subpath \"{}/.router/keys\"))", l.main.display())), "{line}");
+            want.push_str(line);
+            want.push('\n');
+        } else if line == "(allow network-outbound (remote ip \"*:*\"))" {
+            // keel-net's outbound allow is not the approved box's (details.box: no network beyond localhost)
+            continue;
+        } else {
+            want.push_str(line);
+            want.push('\n');
+        }
+    }
+    assert!(seen_writes, "keel-net lost its write allow: {keel}");
+    want.push_str("(deny process-exec (literal \"/h/.local/bin/claude\") (subpath \"/h/.local/share/claude\"))\n");
+    assert_eq!(approved, want);
+    // the worktree's .claude/ is writable here (the merge case): the approve box carries no deny of it
+    assert!(!approved.contains("/w t/.claude"), "{approved}");
+    // a path with a quote still dies, as for every box
+    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "approved", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
+    assert!(!o.status.success(), "a quote in a path reached the approved profile");
+}
+
 /// The --settings sandbox's excludedCommands and the session's env, from a worker's argv.
 fn settings_of(a: &[String]) -> serde_json::Value {
     serde_json::from_str(&option(a, "--settings")).unwrap()
@@ -210,34 +267,41 @@ fn spawn_and_resume_grant_each_listed_exception_of_the_worktrees_kind_and_nothin
     std::fs::write(l.main.join(".keel/worker-exceptions.toml"), format!("{E2E}{INSTALL}{LINT}")).unwrap();
     let w = l.wrapper();
     let calls_of = |ids: &[&str]| ids.iter().map(|i| format!("{w} {i}")).collect::<Vec<_>>();
+    // E-SANDTRIM.W1: every non-review run holds the one approval wrapper call, first in excludedCommands
+    let approved = calls_of(&["approved"])[0].clone();
 
     let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
     let a = bg_argv(&l.state, "a");
     let s = settings_of(&a);
-    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!(calls_of(&["app-e2e", "app-install"])), "{s}");
+    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([approved, format!("{w} app-e2e"), format!("{w} app-install")]), "{s}");
     assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
     let allow = allowed(&a);
     let mut want = bash_pairs(WORKER_GRANTS);
     want.extend(calls_of(&["app-e2e", "app-install"]).iter().map(|c| format!("Bash({c})")));
+    want.push(format!("Bash({approved})"));
     assert_eq!(allow, want, "the allow list");
     assert_eq!(s["env"]["KEEL_EXCEPTIONS"], "app-e2e app-install");
     assert_eq!(s["env"]["KEEL_EXCEPT"], w.as_str());
+    assert_eq!(s["env"]["KEEL_APPROVED"], approved);
     assert_eq!(std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap(), "app-e2e app-install\n");
     assert!(a.last().unwrap().contains("$KEEL_EXCEPTIONS"), "the start prompt does not name the granted exceptions");
 
-    // another kind, a reviewer: none, and the fixed argv exactly
+    // another kind: the approval only
     let (ok, out) = l.run(&["spawn", "b", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
     let b = worker_argv(&l.state, "b");
-    assert!(settings_of(&b)["sandbox"].get("excludedCommands").is_none());
-    assert!(settings_of(&b)["env"].get("KEEL_EXCEPTIONS").is_none());
+    assert_eq!(settings_of(&b)["sandbox"]["excludedCommands"], serde_json::json!([approved]), "{b:?}");
+    assert_eq!(settings_of(&b)["env"]["KEEL_EXCEPTIONS"], "");
+    assert_eq!(settings_of(&b)["env"]["KEEL_APPROVED"], approved);
+    assert!(allowed(&b).contains(&format!("Bash({approved})")), "a worker of another kind got no approval call");
     assert_eq!(std::fs::read_to_string(run_dir(&l, "b").join("exceptions")).unwrap(), "\n");
     l.stop("a");
     let (ok, out) = l.run(&["spawn", "r", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus", "--review"]);
     assert!(ok, "{out}");
     let r = argv_of(&l.state, "r", true);
     assert!(settings_of(&r)["sandbox"].get("excludedCommands").is_none(), "a reviewer got an exception");
+    assert!(settings_of(&r)["env"].get("KEEL_APPROVED").is_none(), "a reviewer got an approval");
     l.stop("r");
 
     // resume re-reads the list: an entry committed since the spawn reaches the worker
@@ -248,7 +312,11 @@ fn spawn_and_resume_grant_each_listed_exception_of_the_worktrees_kind_and_nothin
     let (ok, out) = l.run(&["resume", "a"]);
     assert!(ok, "{out}");
     let s = settings_of(&bg_argv(&l.state, "a"));
-    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!(calls_of(&["app-e2e", "app-install", "app-lint"])), "{s}");
+    assert_eq!(
+        s["sandbox"]["excludedCommands"],
+        serde_json::json!([approved, format!("{w} app-e2e"), format!("{w} app-install"), format!("{w} app-lint")]),
+        "{s}"
+    );
     assert!(bg_argv(&l.state, "a").last().unwrap().contains("$KEEL_EXCEPTIONS"), "the resume prompt does not name the exceptions");
 }
 
@@ -285,7 +353,7 @@ fn every_worker_skips_pnpms_pre_run_install_and_a_hoisted_install_denies_the_ins
         }
     }
     assert!(nm.join(".modules.yaml").exists(), "the launcher touched the warm install");
-    assert!(h.last().unwrap().contains("a missing install is the owner's"), "the prompt does not send an install to the owner");
+    assert!(h.last().unwrap().contains("an install is a request like any other"), "the prompt does not send an install to the owner");
     assert!(!h.last().unwrap().contains("app-install"), "the prompt names the dropped app-install exception");
 }
 
@@ -435,7 +503,7 @@ fn a_pinned_file_that_differs_from_head_refuses_and_the_committed_list_pins_its_
 
 /// Integration (owner ruling 2026-11-30, option B): the committed list holds no entry - app-e2e stays the owner's
 /// command - and the empty list is still valid: the reader takes it with no line, and spawn in an app worktree
-/// grants nothing (no excludedCommands, no KEEL_EXCEPTIONS, an empty run-dir exceptions file).
+/// grants no listed exception (the approval wrapper only, no KEEL_EXCEPTIONS ids, an empty run-dir exceptions file).
 #[test]
 fn the_committed_list_is_empty_valid_and_grants_nothing() {
     let l = launcher();
@@ -448,8 +516,8 @@ fn the_committed_list_is_empty_valid_and_grants_nothing() {
     let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
     let s = settings_of(&bg_argv(&l.state, "a"));
-    assert!(s["sandbox"].get("excludedCommands").is_none(), "{s}");
-    assert!(s["env"].get("KEEL_EXCEPTIONS").is_none(), "{s}");
+    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([format!("{} approved", l.wrapper())]), "{s}");
+    assert_eq!(s["env"]["KEEL_EXCEPTIONS"], "", "{s}");
     assert_eq!(std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap(), "\n");
 }
 

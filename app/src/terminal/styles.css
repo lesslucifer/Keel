@@ -27,3 +27,50 @@ body {
 #status[hidden] {
   display: none;
 }
+
+/* E-APPRUN.W3: a run view's header - its command, folder and state, and Close; a plain terminal window has none. */
+#head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 8px;
+  background: #2b2b2b;
+  color: #e8e8e8;
+  font: 12px Menlo, Monaco, monospace;
+  border-bottom: 1px solid #444;
+}
+
+#head[hidden] {
+  display: none;
+}
+
+#head .label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#head .folder {
+  color: #b8b8b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#head button {
+  background: #444;
+  color: #f0f0f0;
+  border: 1px solid #666;
+  border-radius: 4px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+body.with-head #term {
+  top: 32px;
+}

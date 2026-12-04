@@ -14,6 +14,13 @@ fn usage(ts: &str, input: u64, write: u64, read: u64, ttl: &str, sidechain: bool
     .to_string()
 }
 
+/// The OpenCode Go settings file with one env key added since the spawn (E-PROFENV: a resume follows the file).
+fn oc_settings_added(home: &Path) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(&super::profiles::oc_settings(home)).unwrap();
+    v["env"]["OPENCODE_ADDED"] = serde_json::json!("yes");
+    v.to_string()
+}
+
 /// Spawn `name` in `wt` with `extra`, stop it, and leave it a transcript: its session id and spawn argv.
 fn spawn_and_stop(l: &Launcher, name: &str, wt: &Path, extra: &[&str]) -> (String, Vec<String>) {
     let mut args = vec!["spawn", name, wt.to_str().unwrap(), ".router/briefs/b.md", "opus"];
@@ -35,6 +42,23 @@ fn runs_of(l: &Launcher, name: &str, mode: &str) -> Vec<PathBuf> {
         .map(|e| e.unwrap().path())
         .filter(|p| re.is_match(p.file_name().unwrap().to_str().unwrap()))
         .collect()
+}
+
+/// E-SANDTRIM.W1: every non-review run mints its own exception token (the run dir keeps only its sha256), so a
+/// resume - a run of its own - carries a different token in its `--settings` JSON. Mask it in both argvs to
+/// compare what a resume must rebuild; the token's own binding is asserted where the run dir is at hand.
+fn token_masked(argv: &[String]) -> Vec<String> {
+    argv.iter().map(|a| mask_token(a)).collect()
+}
+
+/// The token a run's `--settings` JSON hands its session, and the sha256 the launcher recorded for it.
+fn token_of(argv: &[String]) -> String {
+    use sha2::{Digest, Sha256};
+    let json = option(argv, "--settings");
+    let token = json.split(r#""KEEL_EXCEPT_TOKEN":""#).nth(1).unwrap_or_else(|| panic!("no token in {json}"));
+    let token = token.split('"').next().unwrap().to_string();
+    assert!(token.len() == 32 && token.chars().all(|c| c.is_ascii_hexdigit()), "not a 32-hex token: {token}");
+    Sha256::digest(token.as_bytes()).iter().map(|x| format!("{x:02x}")).collect()
 }
 
 /// The main checkout's committed config with `edit` applied to its text, as the launcher's new HEAD.
@@ -64,10 +88,19 @@ fn resume_rebuilds_the_spawn_argv_and_adds_only_the_recorded_session() {
         assert_eq!(resumed[resumed.len() - 3], "--permission-mode", "{name}: the prompt must follow the mode: {resumed:?}");
         let mut rebuilt = resumed.clone();
         rebuilt.drain(i..i + 2);
-        assert_eq!(rebuilt[..rebuilt.len() - 1], spawned[..spawned.len() - 1], "{name}: a resume rebuilds the spawn's flags");
+        assert_eq!(token_masked(&rebuilt[..rebuilt.len() - 1]), token_masked(&spawned[..spawned.len() - 1]), "{name}: a resume rebuilds the spawn's flags");
         let prompt = resumed.last().unwrap();
         assert!(prompt.starts_with("You are resumed by the launcher after a stop. Read "), "{prompt}");
         assert!(prompt.contains(&format!("git rev-parse --show-toplevel must print {}", l.wt.to_str().unwrap())), "{prompt}");
+        // E-SANDTRIM.W1: a non-review run's resume prompt carries the request sentence too; a reviewer keeps the old text
+        if name == "r4" {
+            assert!(prompt.contains("drafted exception entry"), "{prompt}");
+        } else {
+            assert!(
+                prompt.contains("requests/<n>.cmd") && prompt.contains("run $KEEL_APPROVED") && prompt.contains("an install is a request like any other"),
+                "the resume prompt does not carry the request sentence: {prompt}"
+            );
+        }
         let copy = field(&out, "brief=");
         assert!(copy.starts_with(l.wt.to_str().unwrap()) && prompt.contains(copy), "{out}");
         assert_eq!(std::fs::read_to_string(copy).unwrap(), "do the thing\n");
@@ -76,6 +109,11 @@ fn resume_rebuilds_the_spawn_argv_and_adds_only_the_recorded_session() {
         assert_eq!(std::fs::read_to_string(dirs[0].join("session")).unwrap().trim(), sid);
         assert_eq!(std::fs::read_to_string(dirs[0].join("model")).unwrap().trim(), "opus");
         assert_eq!(std::fs::read_to_string(runs_of(&l, name, "spawn")[0].join("model")).unwrap().trim(), "opus");
+        // the resumed session's own token is the one its new run records, not the stopped run's (a reviewer has none)
+        if name != "r4" {
+            assert_eq!(token_of(&resumed), std::fs::read_to_string(dirs[0].join("token.sha256")).unwrap().trim(), "{name}");
+            assert_ne!(token_of(&resumed), token_of(&spawned), "{name}: a resume mints its own token");
+        }
         assert_eq!(l.starts(name), 2, "{name}");
         l.stop(name);
     }
@@ -456,13 +494,29 @@ fn resume_rebuilds_on_the_recorded_profile_or_refuses_when_the_list_drops_it() {
     };
     let spawned = spawn("p1", &["--role", "planner"]);
     let (ok, out) = l.run(&["resume", "p1"]);
-    assert!(ok && out.starts_with("RESUMED name=p1 ") && out.contains(" effort=high ") && out.contains(" profile=opengo model=opencode-go/kimi-k3"), "{out}");
+    assert!(
+        ok && out.lines().nth(1).unwrap().starts_with("RESUMED name=p1 ")
+            && out.contains(" effort=high ")
+            && out.contains(" profile=opengo model=opencode-go/kimi-k3"),
+        "{out}"
+    );
+    // E-PROFENV: the resume follows the OVERRIDDEN line, and its settings file equals the spawn's on an unchanged file
+    assert!(out.lines().next().unwrap().starts_with("OVERRIDDEN profile=opengo file=~/.claude/oc.settings.json keys="), "{out}");
     let resumed = last_bg(&l, "p1");
     assert_eq!(option(&resumed, "--model"), "opencode-go/kimi-k3");
-    assert_eq!(option(&resumed, "--settings"), option(&spawned, "--settings"));
-    assert!(option(&resumed, "--settings").contains(f.to_str().unwrap()));
+    assert_eq!(rebuilt_settings(&resumed), rebuilt_settings(&spawned));
+    assert!(settings_of(&resumed)["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().any(|v| v == f.to_str().unwrap()));
     let resume_dir = runs_of(&l, "p1", "resume")[0].clone();
     assert_eq!(std::fs::read_to_string(resume_dir.join("role")).unwrap(), "planner\n");
+    l.stop("p1");
+    // a key added between stop and resume reaches the resumed worker's settings file
+    std::fs::write(&f, oc_settings_added(&l.state.join("home"))).unwrap();
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let (ok, out) = l.run(&["resume", "p1"]);
+    assert!(ok, "{out}");
+    assert_eq!(settings_of(&last_bg(&l, "p1"))["env"]["OPENCODE_ADDED"], "yes", "the file as it reads now must reach the resumed worker");
+    std::fs::write(&f, super::profiles::oc_settings(&l.state.join("home"))).unwrap();
+    std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
     l.stop("p1");
 
     let refused = |name: &str, router: &str, why: &str| {
@@ -519,8 +573,8 @@ fn a_finder_resumes_as_a_finder_and_a_review_with_its_recorded_list_at_the_same_
     let (ok, out) = l.run(&["resume", "f1"]);
     assert!(ok && out.contains(" effort=medium ") && !out.contains("candidates="), "{out}");
     let resumed = last_bg(&l, "f1");
-    assert_eq!(list_after(&resumed, "--disallowedTools"), list_after(&spawned, "--disallowedTools"));
-    assert_eq!(option(&resumed, "--settings"), option(&spawned, "--settings"));
+    assert_eq!(scrub_argv(&list_after(&resumed, "--disallowedTools")), scrub_argv(&list_after(&spawned, "--disallowedTools")));
+    assert_eq!(rebuilt_settings(&resumed), rebuilt_settings(&spawned));
     assert_eq!(std::fs::read_to_string(runs_of(&l, "f1", "resume")[0].join("role")).unwrap(), "finder\n");
     l.stop("f1");
     let (ok, out) = l.run(&["resume", "v1"]);

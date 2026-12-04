@@ -11,7 +11,7 @@ code_paths = ["src/", "tests/", "app/", "scripts/"]
 
 # Commits touching these need a Reviewed-By trailer (`keel mr commit`).
 # A trailing / is a prefix; otherwise a glob (* and ? within a segment, ** across).
-rule_bearing = ["AGENTS.md", "docs/*.html", "skills/", "templates/", ".keel/", ".claude/skills/", ".claude/settings.json", "scripts/router-guard.jq", "scripts/router-inbox.sh", "scripts/router-scratch.sh", "scripts/router-worker.sh", "scripts/router-file-guard.sh", "scripts/router-watch.sh", "scripts/router-app.sh", "scripts/router-except.sh", "scripts/router-reload.sh", "scripts/notify-owner.py", ".claude/agents/"]
+rule_bearing = ["AGENTS.md", "docs/*.html", "skills/", "templates/", ".keel/", ".claude/skills/", ".claude/settings.json", "scripts/router-guard.jq", "scripts/router-inbox.sh", "scripts/router-scratch.sh", "scripts/router-worker.sh", "scripts/router-file-guard.sh", "scripts/router-watch.sh", "scripts/router-app.sh", "scripts/router-except.sh", "scripts/router-approve.py", "scripts/router-reload.sh", "scripts/notify-owner.py", ".claude/agents/"]
 
 [check]
 lint = "cargo fmt --check && cargo clippy --all-targets -- -D warnings"
@@ -86,11 +86,11 @@ reuse_max_context_warm = 400000
 models = ["opus"]
 efforts = { worker = "medium", planner = "high", review = "medium", finder = "medium" }
 roles = ["worker", "planner", "review", "finder"]
-instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word."
+instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word. A finder never runs on the builder's model."
 
 [router.profile.opengo]
 settings = "~/.claude/opencode-go.settings.json"
-models = ["opencode-go/deepseek-v4.1-flash"]
+models = ["opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3"]
 efforts = { worker = "low", planner = "high", finder = "medium" }
 roles = ["worker", "planner", "finder"]
 instruction = "file:.keel/profiles/opengo.md"

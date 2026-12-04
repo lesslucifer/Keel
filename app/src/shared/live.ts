@@ -31,8 +31,8 @@ export const LIVE_STATUS_TONES: Readonly<Record<LiveStatus, LiveTone>> = Object.
 });
 /** The statuses, in the list's order. */
 export const LIVE_STATUSES = Object.freeze(Object.keys(LIVE_STATUS_TONES) as LiveStatus[]);
-/** The predefined kinds (def kinds). */
-export const LIVE_KINDS = Object.freeze(['sign-off', 'merge', 'rule-commit', 'push', 'open', 'answer', 'terminal', 'attach'] as const);
+/** The predefined kinds (def kinds; E-APPRUN.W2 adds keel and run). */
+export const LIVE_KINDS = Object.freeze(['sign-off', 'merge', 'rule-commit', 'push', 'open', 'answer', 'terminal', 'attach', 'keel', 'run'] as const);
 /** The tones (def tone), and the order the screen sorts by: bad first. */
 export const LIVE_TONES = Object.freeze(['neutral', 'info', 'good', 'warn', 'bad'] as const);
 export const TONE_ORDER: readonly LiveTone[] = Object.freeze(['bad', 'warn', 'info', 'good', 'neutral']);
@@ -71,24 +71,47 @@ const ACTION_ID = new RegExp(ACTION_ID_SOURCE);
 const TIP = /^[0-9a-f]{40}$/;
 const SIGN_BRANCH = new RegExp(`^(?:${LIVE_EPIC_SOURCE}|${LIVE_UNIT_SOURCE})$`);
 const BRANCH = new RegExp(`^(?:${LIVE_EPIC_SOURCE}|${LIVE_UNIT_SOURCE}(?:${LIVE_TASK_SUFFIX})?)$`);
+/** A keel or run action's branch (E-APPRUN.W2, def keel_branch): main, an epic or a work unit; whether git lists it is checked at the press. */
+const KEEL_BRANCH = new RegExp(`^(?:main|${LIVE_EPIC_SOURCE}|${LIVE_UNIT_SOURCE}(?:${LIVE_TASK_SUFFIX})?)$`);
+/** A run action's id (E-APPRUN.W2, def run_entry's id): an entry of main's committed .keel/runs.json. */
+const RUN_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+/** A keel action's verb (E-APPRUN.W2, def predefined's keel). */
+const KEEL_VERB = /^(?:check|preflight|verify-dod)$/;
+/** A time limit in whole minutes (E-APPRUN.W2, def limit_ok): 1-240. */
+const limit = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 240;
+/** A line that runs a script instead of one command (E-APPRUN.W2, def runs_script): its first word of each ; & | newline part is sh, bash or source, or a file under .router/. */
+const runsScript = (line: string): boolean =>
+  line.split(/[;&|\n]/).some((part) => {
+    const word = /^\s*(\S+)/.exec(part)?.[1] ?? '';
+    return /^(?:sh|bash|source)$/.test(word) || /(?:^|\/)\.router\//.test(word);
+  });
 const DOC_PATH = /^docs\/[A-Za-z0-9._/-]+$/;
 const WEB = /^https?:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?(?:[/?#][A-Za-z0-9._~:/?#@!$&'()*+,;=%-]*)?$/;
 const WORKER = ITEM_ID;
 
 const CF = /\p{Cf}/u;
 
+/**
+ * Whether one code point (`ch` as `for…of` yields it) may stay in a clean line: W1's character rule (def clean)
+ * per character. Exported so a run's output can blank exactly what `clean` would refuse (E-APPRUN.W3: an end
+ * line's tail must pass shared/names.ts's reader, which calls `clean`).
+ */
+export function cleanChar(ch: string): boolean {
+  const c = ch.codePointAt(0) as number;
+  if (CF.test(ch)) return false;
+  if (c < 32 || (c >= 127 && c <= 159)) return false;
+  if ((c >= 8203 && c <= 8207) || (c >= 8232 && c <= 8238) || (c >= 8288 && c <= 8303)) return false;
+  if (c === 65279 || c === 65533 || c === 847 || c === 4447 || c === 4448 || c === 12644 || c === 65440) return false;
+  if ((c >= 65024 && c <= 65039) || (c >= 917760 && c <= 917999)) return false;
+  // A lone surrogate is no character at all (jq would never have one).
+  if (c >= 0xd800 && c <= 0xdfff) return false;
+  return true;
+}
+
 /** W1's character rule (def clean): no format character, no control, none of the blank fillers and selectors that draw as nothing. */
 export function clean(v: unknown): v is string {
-  if (typeof v !== 'string' || CF.test(v)) return false;
-  for (const ch of v) {
-    const c = ch.codePointAt(0) as number;
-    if (c < 32 || (c >= 127 && c <= 159)) return false;
-    if ((c >= 8203 && c <= 8207) || (c >= 8232 && c <= 8238) || (c >= 8288 && c <= 8303)) return false;
-    if (c === 65279 || c === 65533 || c === 847 || c === 4447 || c === 4448 || c === 12644 || c === 65440) return false;
-    if ((c >= 65024 && c <= 65039) || (c >= 917760 && c <= 917999)) return false;
-    // A lone surrogate is no character at all (jq would never have one).
-    if (c >= 0xd800 && c <= 0xdfff) return false;
-  }
+  if (typeof v !== 'string') return false;
+  for (const ch of v) if (!cleanChar(ch)) return false;
   return true;
 }
 
@@ -137,6 +160,8 @@ const TAKES: Record<string, string> = {
   answer: 'prompt (1-200), choices (0-4 distinct of 1-24) and typed (true|false), with a choice or typed true',
   terminal: 'folder (the main checkout or one of its worktrees)',
   attach: `worker (${LIVE_ID_SOURCE.slice(1, -1)})`,
+  keel: 'verb (check|preflight|verify-dod), branch (main, an epic or a work unit branch git lists), tip (40 hex) and an optional limit (1-240 minutes)',
+  run: 'run (an id in the .keel/runs.json committed on main), branch (main, an epic or a work unit branch git lists) and tip (40 hex)',
 };
 
 /** A folder as the reader can judge it without git: an absolute path, clean. Whether git worktree list names it is checked at the press. */
@@ -168,6 +193,17 @@ function predefined(v: Record<string, unknown>): boolean {
       return only(v, ['kind', 'folder']) && needs(v, ['folder']) && folder(v.folder);
     case 'attach':
       return only(v, ['kind', 'worker']) && needs(v, ['worker']) && whole(v.worker, WORKER);
+    case 'keel':
+      return (
+        only(v, ['kind', 'verb', 'branch', 'tip', 'limit']) &&
+        needs(v, ['verb', 'branch', 'tip']) &&
+        whole(v.verb, KEEL_VERB) &&
+        whole(v.branch, KEEL_BRANCH) &&
+        whole(v.tip, TIP) &&
+        (!Object.hasOwn(v, 'limit') || limit(v.limit))
+      );
+    case 'run':
+      return only(v, ['kind', 'run', 'branch', 'tip']) && needs(v, ['run', 'branch', 'tip']) && whole(v.run, RUN_ID) && whole(v.branch, KEEL_BRANCH) && whole(v.tip, TIP);
     default:
       return false;
   }
@@ -198,10 +234,13 @@ function actionWhy(v: unknown, i: number): string | null {
     if (!predefined(rest)) return `action ${i}: ${v.kind} takes ${TAKES[v.kind] as string}`;
     return null;
   }
-  if (!(only(v, ['id', 'label', 'level', 'line', 'folder', 'why']) && needs(v, ['line', 'folder', 'why']))) return `action ${i}: a ${v.level} action is {id, label, level, line, folder, why}`;
+  if (!(only(v, ['id', 'label', 'level', 'line', 'folder', 'why', 'limit']) && needs(v, ['line', 'folder', 'why']))) return `action ${i}: a ${String(v.level)} action is {id, label, level, line, folder, why, limit?}`;
+  if (v.level === 'normal') return `action ${i}: a free line is always needs-review, never normal (the router never marks its own line normal)`;
   if (!str(v.line, 1, LIVE_CAPS.line)) return `action ${i}: line must be 1-1000 visible characters`;
+  if (runsScript(v.line)) return `action ${i}: the command is inline, never sh, bash, source or a file under .router/; a file holds only data the command reads`;
   if (!folder(v.folder)) return `action ${i}: folder must be the main checkout or one of its worktrees (git worktree list)`;
   if (!str(v.why, 1, LIVE_CAPS.why)) return `action ${i}: why must be 1-400 visible characters`;
+  if (Object.hasOwn(v, 'limit') && !limit(v.limit)) return `action ${i}: limit must be whole minutes 1-240`;
   return null;
 }
 
@@ -484,29 +523,6 @@ export function liveItem(view: LiveView, id: string): LiveItem | null {
 }
 
 // ---- The owner's messages and a command's end (E-APPTALK.W2) ----
-
-/** The suffix of the answer the router puts beside a command: <command id>-end, "How did it go?" (A26). */
-export const END_SUFFIX = '-end';
-
-/**
- * A command's end answer (A26): each predefined answer action whose id is <command id>-end, for a normal or
- * needs-review action <command id> on the same item, wherever either sits in the list. ends maps the command's id
- * to its answer; paired holds the answers so placed, drawn under their command and not among the other answers.
- * An -end with no such command (none, or a predefined one) is no end: drawn as any answer.
- */
-export function pairEnds(actions: readonly LiveAction[]): { ends: Map<string, LiveAction>; paired: Set<string> } {
-  const ends = new Map<string, LiveAction>();
-  const paired = new Set<string>();
-  const byId = new Map(actions.map((a) => [a.id, a]));
-  for (const a of actions) {
-    if (a.level !== 'predefined' || a.kind !== 'answer' || !a.id.endsWith(END_SUFFIX)) continue;
-    const command = byId.get(a.id.slice(0, -END_SUFFIX.length));
-    if (command === undefined || command.level === 'predefined') continue;
-    ends.set(command.id, a);
-    paired.add(a.id);
-  }
-  return { ends, paired };
-}
 
 /** The reply item's id for message `id` (the router's recipe, keel-router App mode): reply-<id>. The one copy. */
 export const replyItemId = (id: string): string => `reply-${id}`;

@@ -11,7 +11,7 @@
 
 import { NOT_SENT_NO_ROUTER } from '../src/shared/router.ts';
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
@@ -135,55 +135,41 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       await expect(plan.getByText('Waits on you', { exact: true })).toBeVisible();
     });
 
-    await step('5. The sync mark set: the banner, and the commands wait; cleared, they come back', async () => {
+    await step('5. The sync mark set: the banner, and the free lines wait; cleared, they come back', async () => {
       w.router('start', 'keel-w3');
       await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
       const result = item(win(), TITLES.result);
-      await expect(result.getByRole('button', { name: 'Run the tests' })).toBeDisabled();
-      await expect(result.getByRole('button', { name: 'Remove the scratch…' })).toBeDisabled();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeDisabled();
+      await expect(result.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeDisabled();
       await expect(result.getByRole('button', { name: 'Sign off…' })).toBeEnabled();
       w.router('sync', 'end');
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
-      await expect(result.getByRole('button', { name: 'Run the tests' })).toBeEnabled();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeEnabled();
     });
 
-    await step('6. A needs-review command: its dialog shows the line, the folder and why; Cancel runs nothing; Type it types it in the app\'s terminal, run only on his Return', async () => {
+    await step('6. A free line: Cancel has the focus and runs nothing; Run starts it in a run view inside Keel, no dialog, and its output is kept in the main checkout\'s .router/out/', async () => {
       const result = item(win(), TITLES.result);
       const n = (await shown(main())).length;
-      await answerNext(main(), 'Cancel');
-      await result.getByRole('button', { name: 'Remove the scratch…' }).click();
-      await expect.poll(async () => (await shown(main())).length).toBe(n + 1);
-      const box = (await shown(main()))[n] as Shown;
-      expect(box.title).toBe('Review before it is typed: Remove the scratch');
-      expect(box.buttons).toEqual(['Cancel', 'Type it']);
-      for (const part of [`touch ${REVIEW_PROOF}`, w.project, 'It writes in the main folder; read it first.']) expect(box.detail).toContain(part);
-      await expect(result.getByText('Not done: cancelled: nothing ran.')).toBeVisible();
+      const cancels = result.getByRole('button', { name: 'Cancel', exact: true });
+      await expect(cancels.first()).toBeFocused();
+      await cancels.nth(1).click();
+      await expect(result.getByText('Cancelled: nothing ran.')).toBeVisible();
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      await answerNext(main(), 'Type it');
-      const opened = main().waitForEvent('window');
-      await result.getByRole('button', { name: 'Remove the scratch…' }).click();
-      const term = await opened;
-      // Typed, never run (the owner's ruling of 2026-11-30): nothing until his Return.
-      await term.waitForTimeout(2_000);
-      expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      await lineAlone(term, PROMPT, `touch ${REVIEW_PROOF}`);
-      await term.keyboard.press('Enter');
-      await screenOnFail(term, 'after Return', () => expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true));
-      await term.close();
+      // The second free line (Remove the scratch): Run, and the line runs in its folder.
+      await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
+      await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
+      // No dialog was shown, and the run's output file is under .router/out/.
+      expect((await shown(main())).length).toBe(n);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).length : 0), { timeout: 30_000 }).toBeGreaterThan(0);
     });
 
-    await step('7. A normal command is typed on one press in the app\'s terminal, in its folder, and runs on his Return', async () => {
-      const n = (await shown(main())).length;
-      const opened = main().waitForEvent('window');
-      await item(win(), TITLES.result).getByRole('button', { name: 'Run the tests' }).click();
-      const term = await opened;
-      await term.waitForTimeout(2_000);
-      expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
-      await lineAlone(term, PROMPT, `pwd > ${NORMAL_PROOF}`);
-      await term.keyboard.press('Enter');
-      await screenOnFail(term, 'after Return', () => expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit));
-      expect((await shown(main())).length).toBe(n);
-      await term.close();
+    await step('7. A second free line runs on Run in its own worktree, and its output file records it', async () => {
+      const result = item(win(), TITLES.result);
+      await result.getByRole('button', { name: 'Run', exact: true }).first().click();
+      await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => readdirSync(out).filter((x) => x.endsWith('.log')).length, { timeout: 30_000 }).toBeGreaterThan(1);
     });
 
     await step('8. Sign off… runs the checked path in the temp repository: today\'s dialog, then the sign-off note', async () => {

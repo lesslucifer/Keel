@@ -177,3 +177,47 @@ test('epic review round 1 nit (run.ts:374): the commit dialog marks a zero-width
   assert.ok(d.includes('docs/a\\u{200b}.html') && d.includes('docs/\\u{202e}a.html') && d.includes('docs/b.html'), d);
   assert.ok(!/[​‮]/.test(d));
 });
+
+// ---- E-APPRUN.W3: the keel and run kinds' argv, and a list entry's ----
+import { closedLineArgs, closedProgramArgv, entryLine, findRun, keelLine, limitMinutes, readRunsList, runEntryWhy, type RunEntry } from '../../src/main/run/values.ts';
+
+test('a keel action: check in the branch\'s folder; preflight and verify-dod measure a work unit or an epic, with --target for a work unit', () => {
+  assert.deepEqual(keelLine('check', 'main', TIP, '/f'), { program: 'keel', args: ['check'], folder: '/f' });
+  assert.deepEqual(keelLine('preflight', 'epic/E-A', TIP, '/f').args, ['preflight', 'epic', TIP]);
+  assert.deepEqual(keelLine('preflight', 'wu/E-A/w1-x', TIP, '/f').args, ['preflight', 'wu', TIP, '--target', 'epic/E-A']);
+  assert.deepEqual(keelLine('verify-dod', 'wu/E-A/w1-x_probe', TIP, '/f').args, ['verify-dod', 'wu', TIP, '--target', 'epic/E-A']);
+  assert.deepEqual(keelLine('verify-dod', 'epic/E-A', TIP, '/f').args, ['verify-dod', 'epic', TIP]);
+  assert.throws(() => keelLine('preflight', 'main', TIP, '/f'), /work unit or an epic/);
+  assert.throws(() => keelLine('check', 'main', 'abc', '/f'));
+  assert.throws(() => keelLine('build' as never, 'main', TIP, '/f'));
+  assert.throws(() => keelLine('check', 'main', TIP, 'relative'));
+});
+
+test('a list entry: the app\'s committed runs list reads as data; a bad entry is refused in router-app.sh\'s words', () => {
+  const good: RunEntry = { id: 'app-e2e', label: 'Run the app\'s e2e', argv: ['pnpm', 'e2e'], dir: 'app', worktrees: 'app', why: 'The owner\'s own end-to-end command.', limit: 30 };
+  assert.deepEqual(readRunsList(JSON.stringify([good])), [good]);
+  assert.equal(findRun([good], 'app-e2e'), good);
+  assert.equal(findRun([good], 'nope'), null);
+  assert.deepEqual(entryLine(good, '/co/wt'), { program: 'pnpm', args: ['e2e'], folder: '/co/wt/app' });
+  for (const bad of [{}, { ...good, id: 'App' }, { ...good, argv: [] }, { ...good, argv: ['x;y'] }, { ...good, dir: '../x' }, { ...good, dir: '/abs' }, { ...good, worktrees: 'all' }, { ...good, why: '' }, { ...good, limit: 0 }, { ...good, extra: 1 }]) {
+    assert.notEqual(runEntryWhy(bad), null, JSON.stringify(bad));
+  }
+  for (const bad of ['not json', '{}', JSON.stringify([good, {}])]) assert.equal(readRunsList(bad), null, bad);
+  assert.throws(() => entryLine({ ...good, argv: [] }, '/f'));
+  assert.equal(limitMinutes(undefined), 30);
+  assert.equal(limitMinutes(5), 5);
+  assert.throws(() => limitMinutes(0));
+});
+
+test('a run entry\'s worktrees kind is enforced: an app entry runs only where the worktree carries the app', () => {
+  const app: RunEntry = { id: 'app-e2e', label: 'Run the app\'s e2e', argv: ['pnpm', 'e2e'], dir: 'app', worktrees: 'app', why: 'Its e2e.' };
+  assert.deepEqual(entryLine(app, '/co/wt', true), { program: 'pnpm', args: ['e2e'], folder: '/co/wt/app' });
+  assert.throws(() => entryLine(app, '/co/wt', false), /carries the app/);
+  // An any entry runs where the app is not checked out too.
+  assert.deepEqual(entryLine({ ...app, worktrees: 'any' }, '/co/wt', false), { program: 'pnpm', args: ['e2e'], folder: '/co/wt/app' });
+});
+
+test('a run\'s input is closed: a fixed sh re-execs the program (or the line) with stdin from /dev/null, and neither expands an argument', () => {
+  assert.deepEqual(closedProgramArgv('/bin/echo', ['a b', '$HOME', ';', 'rm']), { program: '/bin/sh', args: ['-c', 'exec "$0" "$@" < /dev/null', '/bin/echo', 'a b', '$HOME', ';', 'rm'] });
+  assert.deepEqual(closedLineArgs('pnpm e2e'), ['-l', '-c', 'exec 0</dev/null\npnpm e2e']);
+});

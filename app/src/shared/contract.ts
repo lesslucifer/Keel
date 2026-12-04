@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' } | { readonly kind: 'worker-name' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' } | { readonly kind: 'worker-name' } | { readonly kind: 'sha256' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -69,8 +69,10 @@ const MESSAGE_SLOT: Slot = Object.freeze({ kind: 'message-id' });
 /** A kept message's id: m and 1-9 digits, the one copy (shared/live.ts MESSAGE_ID_SOURCE is this). */
 export const MESSAGE_SLOT_SOURCE = '^m[0-9]{1,9}$';
 /** E-APPTALK.W3: a file the app wrote into a router's inbox, <13-digit ms>-<a|m>-<8 hex>.line, the one copy. */
-export const INBOX_FILE_SOURCE = '^[0-9]{13}-[am]-[0-9a-f]{8}\\.line$';
+export const INBOX_FILE_SOURCE = '^[0-9]{13}-[amr]-[0-9a-f]{8}\\.line$';
 const INBOX_FILE_SLOT: Slot = Object.freeze({ kind: 'inbox-file' });
+/** E-APPRUN.W3: the sha256 of a free line as the window drew it (live.act), 64 lowercase hex. */
+const SHA256_SLOT: Slot = Object.freeze({ kind: 'sha256', optional: true });
 /** E-APPWORK.W2: a worker's name (shared/names.ts WORKER_NAME_SOURCE), checked by the bridge. */
 const WORKER_SLOT: Slot = Object.freeze({ kind: 'worker-name' });
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
@@ -156,7 +158,7 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // E-APPLIVE.W3, the router's items: the window names an item and an action id, and what the owner chose or
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
-  'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
+  'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER, hash: SHA256_SLOT }),
   // E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app: the main part checks
   // the answer as live.act does and builds the line itself; the window never puts its own text on the clipboard.
   'live.copy': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
@@ -179,8 +181,8 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'history.item': frozenTable<Slot>({ project: PROJECT_SLOT, item: LIVE_SLOT }),
   'history.link': frozenTable<Slot>({ project: PROJECT_SLOT, item: LIVE_SLOT, index: LINK_INDEX }),
   // E-APPWORK.W2 (DEC-95), Attach on a worker: the window names the listed project and the worker only; the main part
-  // reads the worker's session from the store at the press, checks it, and types claude attach <session> in Keel's
-  // terminal in the main checkout, never followed by Return. The window never names a session, a line or a folder.
+  // reads the worker's session from the store at the press, checks it, and types claude attach <short id> (its first 8
+  // hex, E-APPRUN.W1) in Keel's terminal in the main checkout, never followed by Return. The window never names a session, a line or a folder.
   'workers.attach': frozenTable<Slot>({ project: PROJECT_SLOT, name: WORKER_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
@@ -421,8 +423,10 @@ export type LivePredefined =
   | { kind: 'open'; link: LiveLinkTarget }
   | { kind: 'answer'; prompt: string; choices: string[]; typed: boolean }
   | { kind: 'terminal'; folder: string }
-  | { kind: 'attach'; worker: string };
-export type LiveAction = ({ id: string; label: string; level: 'predefined' } & LivePredefined) | { id: string; label: string; level: 'normal' | 'needs-review'; line: string; folder: string; why: string };
+  | { kind: 'attach'; worker: string }
+  | { kind: 'keel'; verb: 'check' | 'preflight' | 'verify-dod'; branch: string; tip: string; limit?: number }
+  | { kind: 'run'; run: string; branch: string; tip: string };
+export type LiveAction = ({ id: string; label: string; level: 'predefined' } & LivePredefined) | { id: string; label: string; level: 'normal' | 'needs-review'; line: string; folder: string; why: string; limit?: number };
 
 /** The four types of an item (item/v2): an epic, a work unit (wu), a step of an epic, a notice about no epic. */
 export type LiveType = 'epic' | 'wu' | 'step' | 'notice';
@@ -621,19 +625,24 @@ export interface HistoryItem {
 
 // ---- The owner's commands (E-APPSIGN.W3) ----
 
-/** What a run is: a sign-off (with its waiver step), a merge, a task's merge, a push, a rule-file commit. */
-export type RunKind = 'sign' | 'waive' | 'waive-confirm' | 'accept' | 'merge' | 'push' | 'commit';
+/** What a run is: a sign-off (with its waiver step), a merge, a task's merge, a push, a rule-file commit; or a keel check, a run entry, a free line (E-APPRUN.W3). */
+export type RunKind = 'sign' | 'waive' | 'waive-confirm' | 'accept' | 'merge' | 'push' | 'commit' | 'keel' | 'run' | 'line';
 
-/** Where a run stands: running; ended by itself with exit 0 or not; stopped by the owner; never started. */
-export type RunState = 'running' | 'done' | 'failed' | 'stopped' | 'not-started';
+/** Where a run stands: running; ended by itself with exit 0 or not; stopped by the owner; never started; past its limit; lost to a crash (E-APPRUN.W3). */
+export type RunState = 'running' | 'done' | 'failed' | 'stopped' | 'not-started' | 'timed-out' | 'lost';
 
 /** One run, as the window draws it under its item. */
 export interface Run {
+  /** Its run terminal's id (E-APPRUN.W3): the number its view goes by. */
+  id?: string;
   project: string;
-  /** The item it was started from, as its id was then; and its branch. */
+  /** The item it was started from, as its id was then; its router item code or action id (E-APPRUN.W3); and its branch. */
   item: string;
+  action?: string;
   branch: string | null;
   kind: RunKind;
+  /** The output file under the main checkout's .router/out/ (E-APPRUN.W3). */
+  outputPath?: string;
   /** The full line the owner confirmed, quoted as a shell would read it, and its folder. */
   line: string;
   folder: string;
