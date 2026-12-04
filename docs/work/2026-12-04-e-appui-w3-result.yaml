@@ -1,0 +1,94 @@
+artifact: wu-result
+status: ready
+id: E-APPUI.W3
+epic: E-APPUI
+title: "E-APPUI.W3: the final mockup, day and night (result)"
+date: "2026-12-04"
+page: 2026-12-04-e-appui-w3-result.html
+outcome: >-
+  delivered: docs/design/app-mockup.html opens from disk (file://) and draws
+  W2's whole screen on W2's sample data in the 2026-11-22 look: white canvas
+  and black ink by day, near-black and off-white by night; New York section
+  heads, the system sans, mono for paths and terminals; 12px cards on a 1px
+  hairline, no shadow, no gradient; one solid pill per card, every other action
+  outline; every status a word on a pill whose fill repeats it and every
+  problem in the problem colour. A Day / Night / Mac switch (Mac by default);
+  Screen, All parts and States kept; All parts draws every part twice, day
+  beside night, with every status badge and a button at rest, hover, pressed,
+  off and focused; Section names off by default with a toggle; W1's feedback
+  pill on the page from the copy in its folder. The bottom opens the two
+  shells, the Attach session and the Run session as tabs. `node
+  docs/work/e-appui-w3/check.mjs --static` passes in this sandbox, including
+  every text pair at 4.5:1 and every button edge at 3:1 in both themes. The
+  browser run is requested for the owner's machine; this sandbox refuses
+  Chromium.
+deviations: >-
+  (1) The plan's W2-assertion line says every W2 --static assertion is rerun;
+  the bottom's tab-count assertion moved from two tabs to four because the
+  plan's parts line opens the Attach and Run sessions as tabs (Term 1, Term 2,
+  the attach session, Run, +). The + still adds one. (2) The bottom's four tabs
+  are drawn open by default (openTerms); the skeleton opened two. Everything
+  else matches W2's structure: the same data-section ids, kinds, popups,
+  states and hooks. (3) No app, src, scripts or tests path changed; the page
+  imports nothing from app/.
+evidence: >-
+  acf90774 (docs/design/app-mockup.html, docs/design/app-mockup/{style.css,
+  mockup.js,sample-data.js,feedback.js}, docs/work/e-appui-w3/check.mjs); this
+  result pair's commit (2026-12-04-e-appui-w3-result.{html,yaml}).
+  `node docs/work/e-appui-w3/check.mjs --static` printed: the four panels are
+  non-empty; the left holds 3 epic cards in order, and no notice; a click on
+  each epic fills the main with its parts, and no Board control; the right
+  holds 5 notice cards, newest first; each kind's tile or notice card opens its
+  centred, wide popup, sections in order; the .popup rule is fixed, centred,
+  88vw wide (max 960px), with no shadow or gradient; the bottom holds four tabs
+  (two shells, attach, Run), and + adds a fifth; Section names are off by
+  default and a toggle shows them; the theme switch: Mac by default, Day and
+  Night override it; All parts holds every kind (7) and every popup (5), day
+  beside night; All parts shows every status badge (14) with its word; All
+  parts shows a button at rest, hover, pressed, off and focused; each of the 9
+  states shows its marker and its words; every text pair reaches 4.5:1 and
+  every button edge 3:1, day and night (14 pairs); the page loads no remote
+  resource but feedback.js's own server calls; all static checks passed.
+  `node docs/work/e-appui-w3/check.mjs` in this sandbox printed: `note: using
+  the installed headless shell chromium_headless_shell-1234`; `FAIL 1 screen:
+  headless Chromium did not launch in this sandbox — ... MachPortRendezvousServer
+  ... Permission denied (1100)`; `FAIL 2 feedback round trip: not run`;
+  `ok 3 image read (docs/work/e-appui-w1/check.png, 160x80 PNG)`; exit 2.
+distillation: >-
+  nothing citable: docs/design/app-mockup.html is the epic's tracked output
+  (T1: docs/* one segment does not match docs/design/, and docs/*.html is one
+  segment, so it is a plain tracked page checked by verify-doc for links and
+  Mermaid labels only). The trial pages, check and result are T3 under
+  docs/work/e-appui-w3/, archived at the epic's close. The look's values live
+  in style.css and app/src/window/styles.css today.
+follow-ups: >-
+  The owner's browser run at the final tip (request 1, the router hands the
+  builder its output), then the owner's comment round on the page; the builder
+  answers and resolves each comment and, if a comment asks for a change, names
+  it as a deviation in this result. No backlog row opened.
+details:
+  pages:
+    mockup: { file: docs/design/app-mockup.html, htmldoc-id: "8ba53d4806dec226cd72acce", title: "Keel — the app's screen, final mockup" }
+    result-page: { htmldoc-id: "5e0820cbb72eccaa22090dd5" }
+    check-doc: { reused: "Keel — E-APPUI.W1 feedback check", htmldoc-id: "6b1181b29f34851f0dfb3948" }
+  files:
+    - "docs/design/app-mockup.html — the one page, its own htmldoc id, three modes, Day / Night / Mac, Section names off."
+    - "docs/design/app-mockup/style.css — the look: day and night tokens at the top, then every part; new values marked 'new'."
+    - "docs/design/app-mockup/mockup.js — the drawing, grown from W2's skeleton.js; presses run nothing."
+    - "docs/design/app-mockup/sample-data.js — W2's sample-data.js copied, plus details.badges (KEEL_W3.badges)."
+    - "docs/design/app-mockup/feedback.js — a copy of W1's feedback.js."
+    - "docs/work/e-appui-w3/check.mjs — --static (jsdom) and the browser run; reuses W1's check.png and check doc."
+  look:
+    tokens: "The plan's details.look.colours-day and colours-night, as hex in style.css; the type, spacing, shape and weights from tailwind.config.js."
+    contrast: "12 text pairs at 4.5:1 and 2 edges at 3:1, day and night; the closest is on-missing on missing at 4.80 in both themes."
+    added: "panel widths 300/340, folded bottom height, the dim (day ink 45%, night black 60%), graph part/dep lines, a picked card or tile as a 2px primary edge, a focus ring (day #1640be, night #c4d6ff), the terminal ground/text (day #f6f6f7/#111111, night #161616/#f4f4f6), popup width min(88vw,960px); each marked 'new' in style.css."
+  check:
+    static: "`node docs/work/e-appui-w3/check.mjs --static` — all static checks passed (exit 0). jsdom from app/node_modules, fetch rejected before parse, no script error."
+    browser: "`node docs/work/e-appui-w3/check.mjs` from the worktree root, in this sandbox — exit 2: headless Chromium refused at launch (MachPortRendezvousServer: Permission denied); proofs 1 and 2 did not run; proof 3 passed."
+    request: "requests/1: /usr/local/bin/node docs/work/e-appui-w3/check.mjs — the router sends it to the owner; approved runs are broken until E-RUNFIX.W2 lands."
+    owner-run: "Run `node docs/work/e-appui-w3/check.mjs` from /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPUI-w3-final. It opens docs/design/app-mockup.html in Playwright Chromium at 1440x900, proves the structure, the popup geometry, the pins, Esc and outside presses, a drag, and writes screenshots of Screen, All parts and each state in both themes to $TMPDIR; proof 2 round-trips a comment to https://htmldoc.wfomobile.com on the W1 check doc; proof 3 reads check.png."
+    network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported, never routed around."
+  decision:
+    number: none
+    why: "DEC-96 holds the screen and the 2026-11-22 look is recorded in docs/local-app.html; the plan's details.dec-note says W3 adds no number."
+  owner-comments: []
