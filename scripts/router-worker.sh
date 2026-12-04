@@ -1656,8 +1656,17 @@ if [ "$prof_settings" != - ]; then
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
   [ -f "$sf" ] || die "profile $prof_id: no settings file $prof_settings (a regular file)$advice"
   [ -O "$sf" ] || die "profile $prof_id: its settings file $prof_settings is not this user's$advice"
-  sf_mode=$(ls -ld "$sf" | cut -c1-11)
+  sf_ls=$(ls -lde "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
+  sf_mode=$(printf '%s\n' "$sf_ls" | sed -n 1p | cut -c1-11)
   case "$sf_mode" in "-r--------"|"-rw-------"|"-r-------- "|"-rw------- "|"-r--------@"|"-rw-------@") ;; *) die "profile $prof_id: its settings file $prof_settings is open to others ($sf_mode; owner-only, no ACL): chmod 600 it$advice";; esac
+  # E-RUNFIX.W1: macOS prints one mark after the mode, and @ hides + on a file that also carries an extended
+  # attribute (the Keel app tags files with com.apple.provenance), so the ACL entries are read directly, never
+  # the mark. An ACL entry line begins with spaces, a number and a colon; a wrapped path's continuation does not.
+  if [ "$(uname -s)" = Darwin ]; then
+    if printf '%s\n' "$sf_ls" | sed -n '2,$p' | grep -qE '^[[:space:]]*[0-9]+: '; then
+      die "profile $prof_id: its settings file $prof_settings carries an ACL entry (owner-only, no ACL): chmod -N it$advice"
+    fi
+  fi
   sf_dir=$(cd -P "$(dirname "$sf")" 2>/dev/null && pwd -P) || die "profile $prof_id: cannot resolve the folder of $prof_settings"
   home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P) || die "cannot resolve the home folder $HOME"
   [ "$sf_dir/$(basename "$sf")" = "$home_real/${prof_settings#"~/"}" ] || die "profile $prof_id: its settings file $prof_settings lies behind a symlinked folder$advice"

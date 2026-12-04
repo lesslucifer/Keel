@@ -25,6 +25,7 @@ import hmac
 import os
 import re
 import stat
+import subprocess
 import sys
 
 # (rule id, regex), tested in this order.
@@ -57,6 +58,24 @@ def die(why):
     sys.exit(2)
 
 
+def acl_lines(path, why):
+    """The ACL entry lines ls prints after the mode (the mode's + mark on other systems); dies, fail closed,
+    when ls cannot say. On Darwin the entries are read directly: one mark cannot carry both @ and +."""
+    try:
+        args = ["ls", "-lde", path] if sys.platform == "darwin" else ["ls", "-ld", path]
+        r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        die(why)
+    if r.returncode != 0:
+        die(why)
+    lines = r.stdout.decode("utf-8", "replace").splitlines()
+    if not lines:
+        die(why)
+    if sys.platform == "darwin":
+        return [ln for ln in lines[1:] if re.match(r"^\s+\d+: ", ln)]
+    return ["+"] if len(lines[0]) > 10 and lines[0][10] == "+" else []
+
+
 def read_key(path):
     """The key's bytes, after every file check; dies when the key is unsafe."""
     try:
@@ -70,6 +89,9 @@ def read_key(path):
         die("the approval key %s: its directory is not this user's" % path)
     if stat.S_IMODE(ds.st_mode) != 0o700:
         die("the approval key %s: its directory is not 0700" % path)
+    why = "the approval key %s: its directory carries an ACL entry (an owner-only 0700 folder, no ACL): chmod -N it" % path
+    if acl_lines(d, why):
+        die(why)
     try:
         ks = os.lstat(path)
     except OSError:
@@ -80,6 +102,9 @@ def read_key(path):
         die("the approval key %s: not this user's" % path)
     if stat.S_IMODE(ks.st_mode) not in (0o400, 0o600):
         die("the approval key %s: the mode is not 0400 or 0600" % path)
+    why = "the approval key %s: it carries an ACL entry (an owner-only file, no ACL): chmod -N it" % path
+    if acl_lines(path, why):
+        die(why)
     try:
         with open(path, "r", encoding="ascii") as f:
             text = f.read().strip()

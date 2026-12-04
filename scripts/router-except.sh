@@ -208,7 +208,16 @@ if [ -n "$approved" ]; then
   [ -d "$adir" ] && [ ! -L "$adir" ] || die "no approvals for the newest run of $wt: the approval belongs to another run"
   meta=$adir/$nonce.meta
   [ -f "$meta" ] && [ ! -L "$meta" ] || die "this run's approvals hold no meta for the code's nonce"
-  [ "$(ls -ld "$meta" | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  meta_ls=$(ls -lde "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"
+  [ "$(printf '%s\n' "$meta_ls" | sed -n 1p | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  # E-RUNFIX.W1: an ACL is refused by its mark on any system and, on Darwin, by its entry lines (ls -lde),
+  # since one mark after the mode cannot carry both @ and +.
+  [ "$(printf '%s\n' "$meta_ls" | sed -n 1p | cut -c11)" != "+" ] || die "the meta $meta is open to others (an ACL entry): chmod -N it"
+  if [ "$(uname -s)" = Darwin ]; then
+    if printf '%s\n' "$meta_ls" | sed -n '2,$p' | grep -qE '^[[:space:]]*[0-9]+: '; then
+      die "the meta $meta is open to others (an ACL entry): chmod -N it"
+    fi
+  fi
   [ ! -e "$adir/$nonce.revoked" ] && [ ! -L "$adir/$nonce.revoked" ] || die "the router revoked this code"
   [ "$(sed -n 's/^n=//p' "$meta")" = "$n" ] || die "the code's request number is not the go file's"
   [ "$(wc -l < "$meta" | tr -d ' ')" = 9 ] || die "the meta is not the signed message's nine lines"
