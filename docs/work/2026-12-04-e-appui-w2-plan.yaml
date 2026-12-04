@@ -6,8 +6,10 @@ title: "E-APPUI.W2: the skeleton of every panel and every kind of item"
 date: "2026-12-04"
 page: 2026-12-04-e-appui-w2-plan.html
 requirement: >-
-  One skeleton page, opened from disk, draws DEC-96's four-panel screen with
-  every root, tile and detail the app needs (epic, work unit, step, notice,
+  One skeleton page, opened from disk, draws DEC-96's four-panel screen as the
+  owner changed it on 2026-12-04 (graph only, the detail a popup, the right a
+  router panel, several terminals) with every card, tile and detail the app
+  needs (epic, work unit, step, notice,
   worker, the router, History, projects, the terminal) and every screen state,
   each section named and filled with sample data, the W1 feedback layer on it;
   a static check the builder runs proves its structure, and the owner's
@@ -15,13 +17,16 @@ requirement: >-
 maps-to: >-
   E-APPUI (epic plan approved at aee2a07b), its W2 summary and its W2 expected
   line; DEC-96 (docs/decisions/app.html: the four-panel screen, a fixed left of
-  cards, a pinnable detail and terminal, the graph first in the main), built
+  cards, a pinnable detail and terminal, the graph first in the main) and the
+  owner's seven comments on this page of 2026-12-04 that change it (details,
+  owner-comments), built
   on E-APPUI.W1's v2-board page, sample data, feedback layer and check (W1
   result, merged at 6b521df9).
 expected:
-  - "docs/work/e-appui-w2/skeleton.html opens from disk (file://) with no app and no server of ours, and draws DEC-96's screen: the fixed left of root cards, the main on Graph with a Board switch, the right detail sliding over and pinnable, the bottom terminal folded and pinnable."
-  - "Its Screen mode reaches every root kind by a click (epic, notice, Workers, History) and every item kind's tile and detail (epic, work unit, step, notice, worker, the router, a History row, a project); its All parts mode lays every kind's tile and detail side by side; its States mode switches the screen into each named state."
-  - "Every tile and detail marks its sections (data-section) and shows each section's name, so the owner judges what goes where; every detail follows one shape, actions first."
+  - "docs/work/e-appui-w2/skeleton.html opens from disk (file://) with no app and no server of ours, and draws the changed screen: the fixed left of epic and notice cards under the project switch and router chip; the main a draggable graph only, no Board; a tile's detail as a popup over the main; the right a router panel (the router, its workers, History) that folds and pins; the bottom several terminals as tabs, folded and pinnable."
+  - "Its Screen mode reaches every root kind by a click (epic, notice), the router panel's Workers and History tabs, and every item kind's card, tile, row and detail (epic, work unit, step, notice, worker, the router, a History row, a project); its All parts mode lays every card, tile, row and popup side by side; its States mode switches the screen into each named state."
+  - "Every card, tile, row and detail marks its sections (data-section) and shows each section's name, so the owner judges what goes where; the epic card, the notice card and the graph tile follow the section lists in details.sections; every popup follows one shape, actions first."
+  - "An amended DEC-96 (docs/decisions/app.html) is drafted to the changed screen, for the owner to commit as in W1; the builder never commits it."
   - "The builder's static check (check.mjs --static, jsdom, offline) passes in its own sandbox, and the owner's browser run (check.mjs) passes its three proofs: the page opens and clicks through, one feedback round-trips, the image is read."
   - "The owner approves the skeleton, by comments on the page answered and resolved."
 test-plan:
@@ -34,13 +39,16 @@ test-plan:
     app/package.json; nothing installed), runScripts dangerously, resources
     usable, window.fetch stubbed to reject before the page parses (the
     feedback layer then shows offline): skeleton.html loads with no script
-    error; the four [data-panel] regions are non-empty; the left holds one
-    card per sample root; a click on each root fills the main (an epic: graph
-    nodes for its parts, then Board columns; Workers: a tile per worker plus
-    the router; History: rows; the notice: its card); a click on each kind's
-    tile fills the right with a detail whose data-kind is that kind and whose
-    data-section list matches details.sections for it; All parts holds every
-    data-kind in details.kinds, tile and detail; each state in
+    error; the [data-panel] regions left, main, right and bottom are
+    non-empty; the left holds one card per sample epic and notice, each
+    card's data-section list matching details.sections; a click on each root
+    fills the main (an epic: graph nodes for its parts and no Board control;
+    the notice: its card, large); the right shows the router and a row per
+    worker, and its History tab rows; a click on each kind's tile or row opens
+    [data-panel=popup] with a detail whose data-kind is that kind and whose
+    data-section list matches details.sections for it; the bottom holds two
+    terminal tabs and a + that adds a third; All parts holds every data-kind
+    in details.kinds, card, tile or row, and popup; each state in
     details.states, picked in States mode, shows its data-state marker and
     its words. The builder ran a jsdom load of W1's v2-board.html in this
     sandbox on 2026-12-04 (four panels drawn, six roots; only the feedback
@@ -49,8 +57,9 @@ test-plan:
     worker's sandbox refuses headless Chromium at launch, W1 result deviation
     3): the static proof's steps again in the app's Playwright Chromium
     (chromium_headless_shell-1234 by executablePath, as W1) at 1440x900, plus
-    the pins (detail pinned survives Esc and another root; unpinned closes on
-    Esc and on an outside press), a node drag, screenshots of each mode and
+    the pins (the router panel and the terminals, pinned, survive Esc and
+    another root; unpinned they close on Esc and on an outside press; the
+    popup closes on Esc and on an outside press and has no pin), a node drag, screenshots of each mode and
     state in $TMPDIR; proof 2, the feedback round trip on
     skeleton.html?htmldoc=<check doc> with check.png's path, read back by
     curl, resolved, never deleted; proof 3, the image read.
@@ -60,6 +69,7 @@ details:
     - "docs/work/e-appui-w2/skeleton.html: the one page, three modes (Screen, All parts, States) on a small switch in its top bar, and a 'Section names' toggle, on by default; its own data-htmldoc-id, minted by the builder (title 'Keel — E-APPUI.W2 skeleton')."
     - "docs/work/e-appui-w2/sample-data.js: W1's sample-data.js copied and extended (below); W1's file stays as the record of what the owner picked."
     - "docs/work/e-appui-w2/skeleton.css and skeleton.js: v2-board.html's frame, mockup.css and mockup.js, copied and grown into the skeleton's drawing; W1's files stay unchanged."
+    - "docs/decisions/app.html: DEC-96 amended in place to the changed screen (the owner's comments of 2026-12-04, details.owner-comments), drafted uncommitted for the owner's commit line, as W1 staged DEC-96; the decisions index line follows if its title changes."
     - "docs/work/e-appui-w2/check.mjs: the check, both modes; it reuses W1's check.png and W1's check doc (6b1181b29f34851f0dfb3948) for the round trip."
     - "The feedback layer is loaded unchanged from ../e-appui-w1/feedback.js (one copy); if the skeleton needs a change in it, the builder makes it there and confirms W1's four pages still load (a jsdom load as in --static), or copies it into e-appui-w2/ and says why in the result."
   look: "Skeleton, not style: v2's plain light look, system font; every section drawn inside a thin dashed outline with its name in a small label, so the page reads as what-goes-where. Colour only where a state needs it (a status badge, a problem in words). W3 styles."
@@ -70,25 +80,26 @@ details:
     - "No path under app/, src/, scripts/ or tests/ changes."
   kinds: [epic, wu, step, notice, worker, router, history-row, project, terminal]
   sections:
-    tile: "type and code; name; status badge; stage; one description line; badges (gate, tests, review); who works on it; links; its buttons by care level (DEC-96: tiles carry description, links and buttons)."
-    detail-common: "header (type, code, name, status) · actions (data-section=actions, first) · what it is (description, stage, badges) · who (worker, Attach) · links (docs, code changes) · note (a box to the router or worker) · history (its timeline, newest first, the owner's presses and messages inside it) · related (epic, parts, depends on, needed by) · folded (review rounds, raw fields, closed by default)."
+    card-epic: "the left card of an epic, as drawn on the page: kind, code and status badge · name · its parts in short (each part's code and state, e.g. 'W1 ✓ · W2 building · W3 next') · what waits on the owner (a badge with the count) and how many workers work on it. Picked, it is highlighted and the main draws its graph."
+    card-notice: "the left card of a notice from the router: kind (Question or Notice) and time · the router's headline · one line of why · its answer right on the card when it asks (the router's choices as buttons, Answer… for free text); a notice that only tells has a Seen button instead."
+    tile: "a graph node, as drawn on the page: kind, code and status badge · name · one description line · checks (gate, tests, review) · who works on it (worker and state) · links (plan, result, code changes) · its main button, the rest under ⋯, each by care level. Dependency lines enter and leave its sides; click opens its popup; drag moves it. The epic's root node is a small copy of its card."
+    detail-common: "shown as a popup over the main (Esc or an outside press closes it; no pin): header (type, code, name, status) · actions (data-section=actions, first) · what it is (description, stage, badges) · who (worker, Attach) · links (docs, code changes) · note (a box to the router or worker) · history (its timeline, newest first, the owner's presses and messages inside it) · related (epic, parts, depends on, needed by) · folded (review rounds, raw fields, closed by default)."
     epic: "detail-common, plus parts (each part's code, status and wait), and its own buttons: Sign off the epic, Merge into main, Open plan or result."
     wu: "detail-common; buttons Sign off then Merge, Code changes, Open result; a gate-failed or conflict state in words."
     step: "detail-common, drawn only in an epic with no work units (the owner's rule of 2026-12-03); its commit is one button."
     notice: "header, the router's headline and lines, its time, its link, and an answer when it asks (the router's choices as buttons, a free text box, Mark sent); no parts, no worker."
-    worker: "header (name, profile, model, state), actions (Attach, a note), what it does now (its activity line, last report, since when), its work unit and epic as links, the watchdog's last facts, a waiting permission in words, history."
-    router: "opened from the router chip at the top of the left: state in words (Not running, Starting, Running since, Lost, Stopped at, Started outside the app, Could not start), its buttons (Start router, Reconnect, Stop router, Stop the outside router), the run, last heard, the words claude wrote on a failed start; also a tile in the Workers main, first."
-    history-row: "in History's main: one row per piece of work: the time once, the type badge, code and name, what changed, its status (a gone item reads 'gone' with when, its last status faded), the owner's press or message on it as a sub-line in the same row, router starts as dividers; filters (time, kind, text) and Show more on top; its detail is the item's page: its timeline and related items."
+    worker: "a row in the router panel's Workers tab (name, state, its work unit, Attach; a stuck one in the warn colour); its popup: header (name, profile, model, state), actions (Attach, a note), what it does now (its activity line, last report, since when), its work unit and epic as links, the watchdog's last facts, a waiting permission in words, history."
+    router: "the top of the right router panel, also reached from the router chip at the top of the left: state in words (Not running, Starting, Running since, Lost, Stopped at, Started outside the app, Could not start), its buttons (Start router, Reconnect, Stop router, Stop the outside router), the run, last heard, the words claude wrote on a failed start; below them the Workers and History tabs and a Note to the router box. The panel folds and pins (DEC-96's pin rules)."
+    history-row: "in the router panel's History tab: one row per piece of work: the time once, the type badge, code and name, what changed, its status (a gone item reads 'gone' with when, its last status faded), the owner's press or message on it as a sub-line in the same row, router starts as dividers; filters (time, kind, text) and Show more on top; its detail is the item's page: its timeline and related items."
     project: "the project switch at the top of the left (the current project, a menu of projects each with its wait count, Add project); Project settings opens as a detail: tool paths, the test alert, counts, last change seen."
-    terminal: "the bottom panel: folded, a bar with the last line and what runs; open, tabs: Shell (the main folder), one per Attach session, Run (a pressed button's line, folder, time running, its words live, Stop), and a line typed for your Return (normal level). Pin and collapse. DEC-87 keeps the shell apart from the window that draws workers' text: the build epic keeps this panel isolated (epic Q4); the skeleton only draws it."
+    terminal: "the bottom panel holds terminals only, as many as the owner opens (his comment: usually just terminals, several at once): folded, a bar with the last line and what runs; open, one tab per terminal: shells (Term 1, Term 2; + opens another in the main folder), one per Attach session, a Run tab per pressed button (its line, folder, time running, words live, Stop), and a line typed for your Return (normal level). Pin and collapse. DEC-87 keeps the shell apart from the window that draws workers' text: the build epic keeps this panel isolated (epic Q4); the skeleton only draws it."
   main-per-root:
-    epic: "Graph (default): the root as a node, a node per part, dependencies as dashed lines, nodes draggable; Board: the same parts in columns by status."
-    notice: "its one card, large; the detail opens on it."
-    workers: "Board by state (busy, waiting on you, idle, stuck), the router's tile first; Graph: each worker linked to its work unit."
-    history: "the log, newest first (no graph)."
+    epic: "the graph only (no Board, the owner's comment): the root as a node, a node per part, dependencies as dashed lines, nodes draggable."
+    notice: "its one card, large, with its answer."
+    workers-and-history: "no longer roots in the left: they are tabs of the right router panel (decide row 1's default)."
   states:
     - "no-project: the left shows only Add project; the main explains."
-    - "router-off: the chip reads Not running with Start router; items the router told are hidden and a line says why; what git shows stays."
+    - "router-off: the chip and the router panel read Not running with Start router; items the router told are hidden and a line says why; what git shows stays."
     - "router-not-heard: live states grey, Attach off, a top line 'the router is not heard since <time>'."
     - "empty-epic: an epic with no parts yet: the graph shows the root node and a line."
     - "loading: the first read in progress."
@@ -106,10 +117,19 @@ details:
       - "A fourth worker, stuck (no heartbeat for three ticks)."
       - "Actions of all three care levels: predefined (Sign off, Merge), normal (a keel verify-dod line), needs review (a line with folder and why)."
       - "History rows reshaped: the owner's press and message carried on their item's row; a router start as a divider; each row's type."
-      - "Terminal sessions: Shell, one Attach (Keel-SAND-trim), one Run (a Sign off in progress), one typed line."
+      - "Terminal sessions: two shells, one Attach (Keel-SAND-trim), one Run (a Sign off in progress), one typed line."
       - "The router's states, one per States-mode entry."
   owner-run: "The owner runs `node docs/work/e-appui-w2/check.mjs` from the worktree's root on his Mac; the builder pastes his output into the result. The builder runs --static itself."
   network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported with its command, never routed around."
   decision-number-note: "E-APPRUN's W2 also added a DEC-96 on its branch; whichever epic reaches main second renumbers its record and the index. Not renumbered here."
   feedback-reading: "The router reads the skeleton's comments as in W1: the page's data-htmldoc-id, GET /api/docs/<id>/comments, an 'image: <path>' last line read with the file tool; a worker that cannot see images gets the router's words."
   not-in-w2: "Final styling, colours and day and night (W3); any app code; the router writing fewer items."
+  owner-comments:
+    - "'No, graph only, no need board' (legend row 4): the Board switch is gone everywhere; the main is the graph only."
+    - "'One card per root: epics. We need epic card skeleton design as well' (legend row 2): the left holds epic and notice cards; the epic card is drawn section by section (sections.card-epic)."
+    - "'also the notif skeleton design' (legend row 2): the notice card is drawn section by section (sections.card-notice)."
+    - "'We need a design for the tile here as well' (legend row 3): the graph tile is drawn section by section (sections.tile)."
+    - "'having it as a router management instead; the item detail can be a popup when we select the tile' (legend row 5, sent twice): the right is the router panel (router, Workers, History); a tile's detail is a popup."
+    - "'usually just terminals, but we can have multiple ones' (legend row 6): the bottom holds several terminals as tabs, + adds one."
+    - "'So what do I need to do with this section??' (three modes): nothing; the section now says so and shrinks to one line on the three views."
+  open-defaults: "decide rows on the page: Workers and History move into the router panel (yes); the popup has no pin (no); the builder drafts the DEC-96 amendment, the owner commits it; the owner runs the browser check."
