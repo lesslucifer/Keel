@@ -11,10 +11,9 @@ outcome: >-
   pinned, and a main panel that opens on a draggable dependency graph, with
   Board one switch away. The mockups, the sample data, the feedback layer and
   the check are built; his four comments are answered and resolved; the
-  decision is written as DEC-96 in docs/decisions/app.html and is staged
-  alone for the owner's `keel mr commit`, which this builder's session is
-  refused. Proof 1 waits on his next rerun after the graph-default and
-  click-through fixes (f25e5923).
+  decision is DEC-96 in docs/decisions/app.html, committed by the owner as
+  33b88c74. His rerun after f25e5923 passed all three proofs, the new v2 steps
+  included (graph default, node drag, roomy tile, pins).
 deviations: >-
   (1) The Grid and Board tiles dropped the item's code from their title (they
   kept only the name after " — "), so the main panel showed no E-SANDTRIM.W1;
@@ -41,8 +40,8 @@ evidence: >-
   Commits 92a8d07e (pages, sample data, feedback layer, check), 20f1a9a7
   (proof-1 fixes), b8add825 (variant 2 per the owner's comments), f25e5923
   (graph default, roomy tiles, outside-press close, DEC-97 in the index), and
-  this result pair; DEC-96 in docs/decisions/app.html is staged but not
-  committed (see details). The owner's first run, exit 1: "proof 1 index.html
+  this result pair; the owner committed DEC-96 as 33b88c74 through keel mr
+  commit. The owner's first run, exit 1: "proof 1 index.html
   ok"; "FAIL 1 v1-grid.html: main panel lacks E-SANDTRIM.W1"; "FAIL 1
   v2-board.html: main panel lacks E-SANDTRIM.W1"; "FAIL 1 v3-rows.html: left
   panel lacks E-APPUI"; "proof 2 feedback round trip ok (comment
@@ -55,8 +54,10 @@ evidence: >-
   and is resolved; none carried an image path. His second run on eb937439
   failed only "proof 1 v2-board.html: locator.click: Timeout 30000ms exceeded"
   on '[data-panel="main"] [data-tile="E-SANDTRIM.W2"] .title', the open
-  detail subtree intercepting pointer events; all other proofs passed. The
-  builder's proof 3: check.png read at its absolute path, PNG signature,
+  detail subtree intercepting pointer events; all other proofs passed. His
+  third run on 33b88c74, after f25e5923: all three proofs passed, proof 1 ok
+  on index, v1-grid, v2-board (graph default, node drag, roomy tile, pins)
+  and v3-rows, the round trip ok and the image ok. The builder's proof 3: check.png read at its absolute path, PNG signature,
   160x80, and seen with its Read tool. No app/, src/, scripts/ or tests/ path
   changed.
 distillation: >-
@@ -64,15 +65,11 @@ distillation: >-
   archived at the epic's close; the chosen layout is DEC-96 in
   docs/decisions/app.html, staged for the owner's commit.
 follow-ups: >-
-  The owner runs `git add docs/decisions/app.html && keel mr commit -m
-  'DEC-96: the screen - a fixed left of cards, pinnable detail and terminal,
-  and the graph first in the main' --as vuluu` on this tip: the file is
-  already staged alone. He reruns `node docs/work/e-appui-w1/check.mjs` from
-  the worktree root; proof 1 should now pass on all four pages, including the
-  graph default, the roomy tile, the drag and the pins. E-APPUI.W2 takes this
-  screen. An exception for headless Chromium in builders' sandboxes would let
-  future checks run; it is the owner's call and was drafted in the builder's
-  report.
+  The owner signed off on this screen with DEC-96; E-APPUI.W2 takes it as the
+  skeleton's layout. His check rerun passed all three proofs on 33b88c74, so
+  nothing waits on him in W1. An exception for headless Chromium in builders'
+  sandboxes would let future checks run without him; it is his call and was
+  drafted in the builder's report.
 details:
   pages:
     index: { file: docs/work/e-appui-w1/index.html, htmldoc-id: "6b1181ad9f34851f0dfb3940" }
@@ -85,13 +82,12 @@ details:
     file: docs/decisions/app.html
     id: DEC-96
     index: "docs/decisions/decisions-index.yaml next-free moved to DEC-97 (committed in f25e5923)"
-    staged: "yes: `git add docs/decisions/app.html` done, left alone in the index"
-    commit-line: "keel mr commit -m 'DEC-96: the screen - a fixed left of cards, pinnable detail and terminal, and the graph first in the main' --as vuluu"
-    blocked: "the builder's session refused `keel mr commit` in its Bash permission settings (the same rule that bars `keel mr` in the brief); it was not routed around"
+    committed: "33b88c74 on wu/E-APPUI/w1-mockups, by the owner: `keel mr commit -m 'DEC-96: the screen - a fixed left of cards, pinnable detail and terminal, and the graph first in the main' --as vuluu` (the builder staged the file alone; its session refuses keel mr, so the owner ran the line)"
   check:
     command: "node docs/work/e-appui-w1/check.mjs"
     owner-run-1: "exit 1; proof 1 had three failures; proofs 2 and 3 passed"
     owner-run-2: "on eb937439: only v2-board proof 1 failed, the open detail intercepting the click on a tile; all other proofs passed"
+    owner-run-3: "on 33b88c74: all three proofs passed, including the v2 graph default, the node drag, the roomy tile and the pins"
     proof-1-failures: >-
       v1-grid and v2-board: the tile title dropped the code (fixed: the full
       name is drawn); v3-rows: the rail hides labels until hover, and the
