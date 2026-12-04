@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-96
+next-free: DEC-100
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -400,5 +400,9 @@ records:
     title: "The router's state and history live in one SQLite store only the script writes; every reader reads it read-only"
   - id: DEC-95
     title: "The app shows the router's workers from the watchdog's store lines only, and Attach types the line and never sends input"
+    file: app.html
+    status: live
+  - id: DEC-97
+    title: "Keel designs its window by a workflow adapted from Trawler: a rule book, a design doc per screen before code, a part design per missing part, the owner's calls recorded, a hand-off, and a retire order that keeps the why; today's gaps print as waived reds"
     file: app.html
     status: live

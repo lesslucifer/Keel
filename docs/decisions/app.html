@@ -124,6 +124,15 @@
       <tr><th>Why</th><td>The owner's ask of 2026-12-02 and his approval of the epic plan's defaults: see each worker and attach to one, from the facts the router already has. One reader of the session list (the watchdog) keeps the app from spawning claude. Typing without Return keeps the attach, and anything typed to the worker, his act (DEC-89's rule for commands).</td></tr>
       <tr><th>Rejected</th><td>The app running <code>claude agents --json</code> every 30 seconds (a second reader, no transcript facts). A worker field in item/v1 (a contract change to the router and its skill). Sending a worker a message, or stopping or starting one, from the app. Attach only on an idle or waiting worker.</td></tr>
     </table>
+
+    <h2 id="designsys">E-DESIGNSYS: how the window is designed</h2>
+    <h3 id="dec-97">DEC-97 · Keel designs its window by a workflow adapted from Trawler: a rule book, a design doc per screen before code, a part design per missing part, the owner's calls recorded, a hand-off, and a retire order that keeps the why; today's gaps print as waived reds</h3>
+    <table data-c="dec-97">
+      <tr><th>Choice</th><td>An agent designing or changing a screen follows <code>docs/decisions/app-rules.html</code>: it loads the book and the parts list, writes the screen's design doc (a JSON checklist) before code, writes a part design for each part none fits, builds from parts only, screenshots every screen day and night before handing over, records the owner's calls in the design doc, accounts for every changed screen or part file in the hand-off, and retires the design in Trawler's DEC-16 order: the why into a decision record, the contract complete, then archive. Six rules and three tables (colours, words, keys) bind every design. Checks that hold each step come in W2 to W4; today's code's gaps print as waived reds on every run until a later epic fixes them. Keel's look (DEC-72) is unchanged.</td></tr>
+      <tr><th>Why</th><td>Agents design most of the window and followed no process: they coded first, drew controls in screens, and decided states, keys and words on the spot; the owner was the first to see the result. Trawler's workflow solved this; the owner asked for it adapted to Keel, with the process first and the building later, and today's code red with a waiver as evidence the process runs (2026-12-04).</td></tr>
+      <tr><th>Rejected</th><td>Building structure on today's parts first (the approved plan at 8179c271, replaced on the owner's request). Trawler's look, components, mounted mockup documents, design/v1 note and merge gate. A silent waiver (a file left out of the registry). YAML design docs (no parser without a new dependency). A design doc page for the owner by default.</td></tr>
+    </table>
+    <p data-c="dec-97-lineage">Lineage: Trawler DEC-14, DEC-15, DEC-16, DEC-17, DEC-25, DEC-30, DEC-35, DEC-53; Keel DEC-71, DEC-72. The workflow lives in <a href="app-rules.html">the rule book</a>.</p>
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
