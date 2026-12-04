@@ -252,9 +252,10 @@ areas:
           not-started or lost, its exit code, seconds and output path, then 0-10 tail lines as "| " data) through the
           app's router (UC-APP-7) or the inbox (UC-ROUTE-12), and reads the output as data only. A choice holding
           "Owner (app):" and the item id "message" are refused by item put and by the app's reader alike (A29, A28).
-          A free line (always needs review: the store refuses normal, E-APPRUN.W2 rule 8): a macOS dialog first, the
-          line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, and the
-          command runs as above with its limit (30 minutes when it sets none). While the store catches up a banner
+          A free line (always needs review: the store refuses normal, E-APPRUN.W2 rule 8): one Run press under its
+          line, folder, the router's why and any floor reason, never focused so Enter on a fresh item runs nothing;
+          no dialog and no Cancel (E-RUNFIX.W4). The command runs as above with its limit (30 minutes when it sets
+          none). While the store catches up a banner
           says so; needs-review commands wait, predefined actions, runs already started and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
           script and reader, the drift test), items-act.test.ts (real keel and git, today's run path), bridge.test.ts,
           e2e-world.test.ts; the join through the real router host and a fake claude in items-act.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.

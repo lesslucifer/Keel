@@ -1,0 +1,49 @@
+artifact: wu-result
+status: ready
+id: E-RUNFIX.W4
+epic: E-RUNFIX
+title: "E-RUNFIX.W4: one Run button for a free line - result"
+date: "2026-12-04"
+page: 2026-12-04-e-runfix-w4-result.html
+outcome: >-
+  Delivered. A free line on an item now draws exactly one Run button under its line, folder, the router's why and any
+  floor reason; nothing on the row takes the focus, so Enter on a fresh item runs nothing; there is no Cancel button
+  and no "Cancelled" words. A press hashes the line and folder it showed (live.act, unchanged) and the main part
+  re-reads both and refuses a line or folder changed since. LiveRow loses its cancelled state, its focus effect and
+  its Cancel button; Button loses its autoFocus and dataCancel props; act.ts's header comment says one Run. The four
+  owner-run walks drop their Cancel steps and assert no Cancel button. docs/app-contract.html's needs-review row,
+  docs/local-app.html's Items row and UC-APP-8 (docs/use-cases/app.yaml) say one Run press, no dialog, no Cancel.
+deviations: >-
+  None from the plan. One caveat from the gates: a first `keel check` went red on the app stage while it ran beside
+  the uncached rust stage; the app stage alone, under its exact command, passed (782 passed, 1 skipped), and a later
+  `keel check` read green, so the failure was load, not the change.
+evidence: >-
+  This commit: app/src/window/ui/LiveRow.tsx, app/src/window/ui/Button.tsx, app/src/main/live/act.ts (comment),
+  app/test-window/integration/items.test.tsx (the buttons-by-level lists, the catch-up test, and the W3 free-line
+  test rewritten to W4's), app/e2e/apprun.e2e.spec.ts (header and step 4), app/e2e/items.e2e.spec.ts (header, step 5's
+  Cancel assertion, step 6), app/e2e/applive.e2e.spec.ts (step 10), app/e2e/apptalk.e2e.spec.ts (step 4),
+  docs/use-cases/app.yaml (UC-APP-8), and this result pair. Gates, from app/: pnpm typecheck clean, pnpm lint clean,
+  pnpm test:window 296 passed, pnpm test:main 782 passed and 1 skipped; `keel check` green, its app stage 782 passed
+  and 1 skipped and cargo test 750 passed. The four Playwright walks and a pnpm start are the owner's runs (backlog
+  R74), never a worker's: cd app && pnpm e2e, and cd app && pnpm start. Rule-bearing and staged alone for the
+  owner's keel mr commit: docs/app-contract.html and docs/local-app.html.
+distillation: >-
+  UC-APP-8 amended in docs/use-cases/app.yaml (this commit); docs/app-contract.html's needs-review row and
+  docs/local-app.html's Items row in the owner's rule commit; no new decision (DEC-96 unchanged).
+follow-ups: >-
+  The owner's keel mr commit of the two staged rule pages moves the tip, so the router re-gates that tip: the
+  test/v1 and doc/v1 notes and keel preflight written here bind this worker tip, before the rule commit, and must be
+  written again at the owner's tip (as E-APPRUN.W2 did). W5 takes over the run's place (the docked panel) and
+  extends the same four walks. The owner's end-to-end run (cd app && pnpm e2e) and a pnpm start check remain his
+  (backlog R74).
+details:
+  files:
+    - "app/src/window/ui/LiveRow.tsx: one Run under a free line; no Cancel, no cancelled state, no focus effect."
+    - "app/src/window/ui/Button.tsx: autoFocus and dataCancel props and attributes removed."
+    - "app/src/main/live/act.ts: header comment only; the hash and the re-check are unchanged."
+    - "app/test-window/integration/items.test.tsx: buttons lists, catch-up test, W4 free-line test."
+    - "app/e2e/apprun.e2e.spec.ts, items.e2e.spec.ts, applive.e2e.spec.ts, apptalk.e2e.spec.ts: Cancel steps dropped, no-Cancel asserted."
+    - "docs/app-contract.html, docs/local-app.html (rule-bearing, owner's commit); docs/use-cases/app.yaml (this commit)."
+  no-unit-test: >-
+    No unit test: the change adds no logic. It removes one button, the focus effect that targeted it and two Button
+    props; the hash sent by Run and the main part's re-check are unchanged.
