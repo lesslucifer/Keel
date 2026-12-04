@@ -1,0 +1,79 @@
+artifact: wu-result
+status: ready
+id: E-APPUI.W2
+epic: E-APPUI
+title: "E-APPUI.W2: the skeleton of every panel and item (result)"
+date: "2026-12-04"
+page: 2026-12-04-e-appui-w2-result.html
+outcome: >-
+  delivered: docs/work/e-appui-w2/skeleton.html opens from disk and draws the
+  owner's changed screen — the left of epic cards under the project switch and
+  router chip, the main a draggable graph only (no Board), the right a
+  notifications list newest on top that folds and pins, the bottom several
+  terminals as tabs that fold and pin, and an item's detail a big popup centred
+  over the dimmed screen with its sections in the owner's order. It carries
+  Screen, All parts and States modes and a Section names toggle on by default.
+  The builder's static check passes in this sandbox; the browser run waits for
+  E-SANDTRIM on main; DEC-96 is amended in place and staged for the owner's
+  commit, never committed here.
+deviations: >-
+  (1) The browser run did not run here: this sandbox refuses headless Chromium
+  at launch (the exact refusal and command are in details.browser-run). Per the
+  plan the WU result waits for it until E-SANDTRIM is on main; the router then
+  approves the refused command and the builder runs it. (2) The plan's data
+  file gained details.section-ids, the exact form of the details.sections
+  prose: the ids every card, tile and popup draws, mirrored in
+  sample-data.js KEEL_W2.sections and asserted by check.mjs --static. It adds
+  no requirement. (3) E-APPUI.W2's sample status is planning (the plan's
+  sample-data kept line), although the plan page's tile picture shows it
+  building; the data follows the kept line. (4) The All parts mode draws a
+  popup for epic, work unit, step, notice and project, the kinds the plan
+  names as popups; router-chip and terminal have no detail, as drawn.
+evidence: >-
+  Commit 5161dbda93b17562e2ff7a8b09044c8a5b9713d9 (the skeleton page, sample-data.js, skeleton.css,
+  skeleton.js, check.mjs, and the plan data file's section-ids), then this
+  result pair. `node docs/work/e-appui-w2/check.mjs --static` printed: the four
+  panels are non-empty; the left holds 3 epic cards in order, and no notice; a
+  click on each epic fills the main with its parts, and no Board control; the
+  right holds 5 notice cards, newest first; each kind's tile or notice card
+  opens its centred, wide popup, sections in order; the .popup rule is fixed,
+  centred and 88vw wide; the bottom holds two tabs, and + adds a third; All
+  parts holds every kind (7) and every popup (5); each of the 9 states shows
+  its marker and its words; all static checks passed. No app/, src/, scripts/
+  or tests/ path changed. DEC-96 in docs/decisions/app.html is amended and
+  staged alone; the owner commits it (the exact line is in details.decision).
+distillation: >-
+  nothing citable: these are T3 working files under docs/work/e-appui-w2/,
+  archived at the epic's close; the changed screen is DEC-96 in
+  docs/decisions/app.html, amended in place and staged for the owner's commit.
+follow-ups: >-
+  The browser run waits on E-SANDTRIM: once it is on main, the router approves
+  the refused command `node docs/work/e-appui-w2/check.mjs` from the worktree's
+  root and the builder runs it, its output going into this result. E-APPUI.W3
+  takes the styling. No backlog row is opened.
+details:
+  pages:
+    skeleton: { file: docs/work/e-appui-w2/skeleton.html, htmldoc-id: "6b1239ac9f34851f0dfb3b64", title: "Keel — E-APPUI.W2 skeleton" }
+    result-page: { htmldoc-id: "6b123cfb9f34851f0dfb3b8b" }
+    check-doc: { reused: "Keel — E-APPUI.W1 feedback check", htmldoc-id: "6b1181b29f34851f0dfb3948" }
+  files:
+    - "docs/work/e-appui-w2/skeleton.html — the one page, three modes, Section names on."
+    - "docs/work/e-appui-w2/sample-data.js — W1's data extended: a second project Trawler, the question and four told notices, the gone item E-OLDFIX.W1, E-SANDTRIM.W3's conflict, actions of all three care levels, the terminal sessions, the seven router-chip words; it also declares the section ids by kind."
+    - "docs/work/e-appui-w2/skeleton.css — v2's frame, sections in dashed outlines with names."
+    - "docs/work/e-appui-w2/skeleton.js — draws all three modes; presses run nothing."
+    - "docs/work/e-appui-w2/check.mjs — --static (jsdom) and the browser run; it reuses W1's check.png and check doc."
+    - "docs/decisions/app.html — DEC-96 amended in place (staged; the owner commits it)."
+  check:
+    static: "`node docs/work/e-appui-w2/check.mjs --static` — all static checks passed (exit 0). jsdom from app/node_modules, fetched rejected before parse, no script error."
+    browser: "`node docs/work/e-appui-w2/check.mjs` — exit 2: headless Chromium refused by the sandbox."
+    refused-command: "from the worktree root: node docs/work/e-appui-w2/check.mjs"
+    refusal: "[pid=97522][err] [1204/120635.711453:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.97522: Permission denied (1100); proof 3 passed (W1 check.png, 160x80)."
+    waiting-on: "E-SANDTRIM on main: it gives the router the approval flow for a refused command; until then this result waits, as details.browser-run and decide row 5 say."
+  decision:
+    file: docs/decisions/app.html
+    id: DEC-96
+    staged: "docs/decisions/app.html staged alone, uncommitted; the builder never runs keel mr."
+    owner-command: "keel mr commit -m \"DEC-96: the screen amended to the owner's 2026-12-04 changes - graph only, epics alone on the left, a notifications list on the right, a centred detail popup, several terminals\" --as vuluu"
+  owner-comments:
+    - "Round 3 (2026-12-04): the builder runs the browser test, not the owner; the router approves its command once E-SANDTRIM is on main (obeyed: the builder ran it once and recorded the refusal; the result waits)."
+  network: "The page and the check reach https://htmldoc.wfomobile.com only."
