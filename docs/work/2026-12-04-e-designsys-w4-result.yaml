@@ -1,0 +1,42 @@
+artifact: wu-result
+status: ready
+id: E-DESIGNSYS.W4
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W4 result: look first - pnpm shots, the parts page, and the lines that make a worker look before handing over"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w4-result.html
+outcome: delivered
+deviations: >-
+  DEC-100 was free on every live branch (the highest record was DEC-99, on main from E-SANTRIM) and was taken as
+  planned; after main merged in, DEC-100 sits after DEC-96, DEC-97 and DEC-99, and next-free is DEC-101. Five changes
+  beyond the plan, each forced by the work: the run list (.keel/runs.json) gained the two shots entries on the
+  router's later request, staged with the rule files; the selftest opened browser.html instead of the fixture's
+  bad.html (a 404 the owner hit), fixed with SELFTEST_PAGE and selftestUrlOf; the server answers /favicon.ico with
+  an empty 204, since a 404 there would print as a console red on every cell; long-values was based on VIEWS.items,
+  whose live store made the app draw the Items screen, which does not draw view.items, so the long title and command
+  were never pictured - it now starts from liveView() (the Waits screen); and guards.test.ts and the merged Rust
+  tests (router exceptions, router items) were updated for the one import.meta.glob and the four-entry run list and
+  E-SANTRIM's approval grant. Two timing tests in app/test/integration/router-log.test.ts timed out once under a
+  loaded machine and passed alone and in a second full run.
+evidence: >-
+  Run app/.vite/shots/20261204-162433/ on 3e8efc39: 176 pictures (87 screen pictures per world + parts.png), 30
+  skipped, 0 reds, 0 waived, 0 stale, exit 0, index.html and report.json; day/night waits--long-values, parts,
+  history--one-project, history--view-every-kind, projects--long-values and projects--view-every-kind read by eye.
+  app/.vite/shots/20261204-143910/ was the earlier run on 1b679b85. `node shots/run.ts --selftest` exit 0 with
+  exactly four reds in each world (the owner's run on 1b679b85). Gates: pnpm typecheck, pnpm lint (eslint,
+  check-css, design check 24 waived), pnpm test:window (307), keel check green (rust 750, app 917 pass/1 skip),
+  keel verify-doc green on the decisions pages, local-app.html and AGENTS.md. DEC-100 in app.html and
+  decisions-index.yaml; the rule book's W4 marks now name pnpm shots and ?page=parts; backlog L8 closed. Rule files
+  in the owner's commit 3e8efc39 (worker-exceptions, runs.json, local-app.html, AGENTS.md, the project-router skill).
+distillation: >-
+  DEC-100 in docs/decisions/app.html holds the choice; docs/decisions/app-rules.html holds what runs today (step 5,
+  the review list, the four rules' held-by); docs/local-app.html the operator's line; .keel/runs.json the two runs.
+  No T3 doc is archived here: the plan and this result are the WU's pair and are distilled at the epic's close.
+follow-ups: >-
+  The shots exception is live once this branch's .keel/worker-exceptions.toml reaches main; until then a worker
+  asks or the owner runs pnpm shots. The epic's e2e step replays the look loop in its scratch repo. A second agent
+  that only reads the pictures is a later option (the owner's question 2). app/shots/waivers.json stays empty and
+  folds into W2's app/design/waivers.json at the epic close (question 4). The Items screen opens screen 3 by the sign
+  action's own words, not 'Read the work unit', so the unit cell skips there by the plan's step; the first History
+  row (e-x-w2) has no fixture item page and its picture shows the window's 'No history' line - both for the build
+  epic's fixtures.
