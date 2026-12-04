@@ -23,9 +23,9 @@ const HOSTILE = 'See https://evil.test/x <b>bold</b> <img src=x onerror=alert(1)
 function workerValues(): Record<string, unknown> {
   return {
     router: { name: 'keel-b9', state: 'busy', workers: 2 },
-    'worker/e-applist-plan': { state: 'busy', session: 'S-plan-1', branch: 'epic/E-APPLIST', tip: 'a1b2c3d4', dirty: 2, active: ago(3), context: 184321, task: 'Brief: e-applist plan (planner)' },
+    'worker/e-applist-plan': { state: 'busy', session: 'a1c2e3f4-0000-4000-8000-000000000001', branch: 'epic/E-APPLIST', tip: 'a1b2c3d4', dirty: 2, active: ago(3), context: 184321, task: 'Brief: e-applist plan (planner)' },
     'worker/e-applist-plan/report': { at: ago(4), to: 'keel-b9', text: HOSTILE },
-    'worker/e-applist-w5': { state: 'waiting', waiting: 'a permission prompt', session: 'S-w5-2', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: '0f1e2d3', dirty: 0, active: ago(1) },
+    'worker/e-applist-w5': { state: 'waiting', waiting: 'a permission prompt', session: 'c5d6e7f8-0000-4000-8000-000000000002', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: '0f1e2d3', dirty: 0, active: ago(1) },
   };
 }
 
@@ -84,12 +84,14 @@ test('each worker is a row with its state, work unit, branch, tip, files, quiet 
 });
 
 test('a quiet busy worker reads stuck, an unknown state stuck with it, a worker with no session has no Attach; none at all says so', async () => {
-  draw(withWorkers(VIEWS.items, { 'worker/slow': { state: 'busy', active: ago(42) }, 'worker/odd': { state: 'crashed', session: 'S-odd' } }));
+  draw(withWorkers(VIEWS.items, { 'worker/slow': { state: 'busy', active: ago(42) }, 'worker/odd': { state: 'crashed', session: '0dd0dd00-0000-4000-8000-000000000003' }, 'worker/short': { state: 'idle', session: 'S-odd' } }));
   await openWorkers();
   expect(within(screen.getByRole('group', { name: 'slow' })).getByText('Stuck? quiet 42m')).toBeInTheDocument();
   expect(within(screen.getByRole('group', { name: 'slow' })).queryByRole('button', { name: 'Attach' })).toBeNull();
   expect(within(screen.getByRole('group', { name: 'slow' })).getByText('The router names no session for it: no Attach.')).toBeInTheDocument();
   expect(within(screen.getByRole('group', { name: 'odd' })).getByText('Stuck: crashed')).toBeInTheDocument();
+  // E-APPRUN.W1: a session that does not start with 8 hex gives claude attach no id: no Attach.
+  expect(within(screen.getByRole('group', { name: 'short' })).queryByRole('button', { name: 'Attach' })).toBeNull();
   cleanup();
   draw(withWorkers(VIEWS.items, {}));
   await openWorkers();
@@ -166,7 +168,7 @@ test('on Waits on you, a git result item shows its worker\'s line, and a worker 
   const result = screen.getAllByRole('group', { name: 'Result to sign' })[0] as HTMLElement;
   expect(within(result).getByText('Worker e-applist-w5 · quiet 1m')).toBeInTheDocument();
   const waiting = screen.getAllByRole('group', { name: 'Worker waits on you' })[0] as HTMLElement;
-  expect(within(waiting).getByText('claude attach S-w5-2')).toBeInTheDocument();
+  expect(within(waiting).getByText('claude attach c5d6e7f8')).toBeInTheDocument();
   const attach = within(waiting).getAllByRole('button', { name: 'Attach' });
   expect(attach).toHaveLength(1);
   await userEvent.click(attach[0] as HTMLElement);

@@ -8,12 +8,14 @@
 //    and live words as its buttons); no such item at that tip runs nothing. open is a link; terminal opens the
 //    app's terminal in a folder git worktree list names now; attach types claude attach with the worker's
 //    session in the main checkout, for the owner's Return; answer goes to the one answer function, checked first.
-//  - normal: one press; the folder checked against git worktree list now, then the app's terminal opens there
-//    with the line typed, never run: the owner reads it and presses Return (his ruling of 2026-11-30).
-//  - needs review: a macOS dialog first (the line, the folder, the router's why and any floor reason), Cancel
-//    the default; only Run goes on, with the folder checked again after it.
-// While the router catches up (the store's sync mark), normal and needs-review actions wait.
+//  - a free line (always needs-review, E-APPRUN.W2 rule 8): the window draws the line, folder and why under the
+//    item with Run and Cancel (Cancel focused); Run sends its sha256, and the app checks the line and folder
+//    again, then runs it in a run terminal (E-APPRUN.W3; no Mac dialog, no typing).
+//  - keel and run: the branch's worktree, HEAD checked at the tip, then the built argv in a run terminal.
+// While the router catches up (the store's sync mark), free lines wait.
 
+import { createHash } from 'node:crypto';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
 import { answerWhy, linkTarget, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
@@ -25,7 +27,9 @@ import { ProjectRunner, type RunOptions } from '../commands.ts';
 import { parseWorktrees } from '../reader/git.ts';
 import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
 import type { PressFrom, TerminalFrom } from '../history/presses.ts';
-import { SESSION } from '../../shared/workers.ts';
+import { shortSession } from '../../shared/workers.ts';
+import { entryLine, findRun, keelLine, limitMinutes, readRunsList, type RunEntry } from '../run/values.ts';
+import { runCode } from '../run/end.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -60,16 +64,6 @@ export function routerAnswer(main: () => Promise<string | { why: string }>, send
   };
 }
 
-/** What the review dialog shows (the Mac's own, Cancel the default). */
-export interface Review {
-  title: string;
-  line: string;
-  folder: string;
-  why: string;
-  /** The floor's reason, when it raised the level; else null. */
-  raised: string | null;
-}
-
 /** What a press needs from the app. */
 export interface ActParts {
   /** The reader's view as it stands. */
@@ -82,8 +76,6 @@ export interface ActParts {
   run(kind: RunKind, item: Item, view: View, typed: { message?: string }, from?: PressFrom): Promise<Change>;
   /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return; `from` as for run (a screen's button names a ScreenPress: the record keeps it as source screen). */
   terminal(folder: string, line: string | null, from?: TerminalFrom): Promise<Change>;
-  /** The needs-review dialog: true only on Run. */
-  review(r: Review): Promise<boolean>;
   /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
   answer: AnswerFn;
   /** E-APPTALK.W1, A23: put a text on the clipboard (Electron's, in index.ts); absent where none is wired. */
@@ -92,6 +84,39 @@ export interface ActParts {
   open(target: LiveLinkTarget, view: View): Promise<Change>;
   /** The unpackaged run's trace. */
   log?: (line: string) => void;
+  /** E-APPRUN.W3: a run terminal (terminal/views.ts RunTerminals), built here from checked values. */
+  command?(req: TerminalRunAsk): Promise<Change> | Change;
+  /** The folder git worktree list names for `branch` now, with nothing uncommitted; or why not. */
+  folderOf?(branch: string): Promise<string | { why: string }>;
+  /** The worktree's HEAD at `folder` now, a full id; or why not. */
+  headOf?(folder: string): Promise<string | { why: string }>;
+  /** main's committed .keel/runs.json, read now (git show main:.keel/runs.json); or why not. */
+  runsOf?(main: string): Promise<RunEntry[] | { why: string }>;
+  /** The configured program for a run's first word (keel's chosen path, E-APPRUN.W3's nit): the same one a sign-off runs. */
+  program?(name: string): Promise<string>;
+}
+
+/** What a run terminal starts (terminal/views.ts RunStart, in this module's words). */
+export interface TerminalRunAsk {
+  project: string;
+  main: string;
+  item: string;
+  action: string;
+  kind: 'keel' | 'run' | 'line';
+  label: string;
+  folder: string;
+  /** A free line, in the owner's login shell. */
+  line?: string;
+  /** A built argv, run with no shell. */
+  program?: string;
+  args?: readonly string[];
+  limitMin: number;
+  branch: string;
+}
+
+/** The sha256 of a free line as the window drew it: its line and its folder, one after the other, with a NUL between. */
+export function lineHash(line: string, folder: string): string {
+  return createHash('sha256').update(`${line}\u0000${folder}`).digest('hex');
 }
 
 const notDone = (why: string): Change => ({ done: false, why });
@@ -191,25 +216,73 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
     }
     case 'attach':
       return attachWorker(parts, view, a.worker, from);
+    case 'keel':
+    case 'run': {
+      if (parts.command === undefined || parts.folderOf === undefined || parts.headOf === undefined) return notDone('run terminals are not available');
+      const main = await parts.main(view);
+      if (typeof main !== 'string') return notDone(main.why);
+      const project = view.project?.id ?? '';
+      const folder = await parts.folderOf(a.branch);
+      if (typeof folder !== 'string') return notDone(folder.why);
+      // HEAD at the tip: a moved branch runs nothing (the plan's press).
+      const head = await parts.headOf(folder);
+      if (typeof head !== 'string') return notDone(head.why);
+      if (head !== a.tip) return notDone(`the worktree at ${folder} has HEAD ${head.slice(0, 7)}, not ${a.tip.slice(0, 7)}: nothing ran`);
+      if (a.kind === 'keel') {
+        let line;
+        try {
+          line = keelLine(a.verb, a.branch, a.tip, folder);
+        } catch (e) {
+          return notDone((e as Error).message);
+        }
+        // The configured keel path, as a sign-off runs it (review round 1's nit): never a bare name off the PATH.
+        const program = parts.program !== undefined ? await parts.program(line.program) : line.program;
+        parts.log?.(`keel ${a.verb} in ${folder}: ${program} ${line.args.join(' ')}`);
+        return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'keel', label: a.label, folder, program, args: line.args, limitMin: limitMinutes(a.limit), branch: a.branch });
+      }
+      if (parts.runsOf === undefined) return notDone('run entries are not available');
+      const list = await parts.runsOf(main);
+      if (!Array.isArray(list)) return notDone(list.why);
+      const entry = findRun(list, a.run);
+      if (entry === null) return notDone(`${a.run} is not an id in main's .keel/runs.json: nothing ran`);
+      // The entry's worktrees kind: an `app` entry runs only where the worktree carries the app (its dir).
+      let carriesApp = true;
+      if (entry.worktrees === 'app') {
+        try {
+          carriesApp = (await stat(path.join(folder, entry.dir))).isDirectory();
+        } catch {
+          carriesApp = false;
+        }
+      }
+      let line;
+      try {
+        line = entryLine(entry, folder, carriesApp);
+      } catch (e) {
+        return notDone((e as Error).message);
+      }
+      parts.log?.(`run ${a.run} in ${line.folder}: ${line.program} ${line.args.join(' ')}`);
+      return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'run', label: a.label, folder: line.folder, program: line.program, args: line.args, limitMin: limitMinutes(entry.limit), branch: a.branch });
+    }
   }
 }
 
 /**
  * E-APPWORK.W2 (DEC-95): Attach on a worker, the one path - a router item's attach action, the Workers screen's and an
  * item's worker line (workers.attach). The worker's session is read from the router's store as the reader holds it at
- * the press (worker/<name>, the watchdog's one writer), checked, and typed as claude attach <session> in Keel's
- * terminal in the main checkout; never followed by Return: what runs, and what the owner types to the worker after,
- * is his. Nothing here sends a worker anything. `from` is the press the record keeps: a router item's attach action
- * passes its PressFrom; the Workers screen passes a ScreenPress naming the worker (epic review round 1, B1).
+ * the press (worker/<name>, the watchdog's one writer), shortened to the id claude attach takes (E-APPRUN.W1,
+ * shortSession: its first 8 hex), and typed as claude attach <short id> in Keel's terminal in the main checkout;
+ * never followed by Return: what runs, and what the owner types to the worker after, is his. Nothing here sends a
+ * worker anything. `from` is the press the record keeps: a router item's attach action passes its PressFrom; the
+ * Workers screen passes a ScreenPress naming the worker (epic review round 1, B1).
  */
 export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | 'log'>, view: View, name: string, from?: TerminalFrom): Promise<Change> {
   const w = view.router.values[`worker/${name}`];
-  const session = typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined;
-  if (typeof session !== 'string' || !SESSION.test(session)) return notDone(`the router names no session for ${name}`);
+  const short = shortSession(typeof w === 'object' && w !== null && !Array.isArray(w) ? (w as Record<string, unknown>).session : undefined);
+  if (short === null) return notDone(`the router names no session claude attach takes for ${name}`);
   const main = await parts.main(view);
   if (typeof main !== 'string') return notDone(main.why);
-  parts.log?.(`attach ${name}: typing claude attach in ${main}'s terminal, for his Return`);
-  return parts.terminal(main, `claude attach ${shQuote(session)}`, from);
+  parts.log?.(`attach ${name}: typing claude attach ${short} in ${main}'s terminal, for his Return`);
+  return parts.terminal(main, `claude attach ${shQuote(short)}`, from);
 }
 
 /**
@@ -232,7 +305,7 @@ export async function copyAnswer(parts: ActParts, args: { item: string; action: 
 }
 
 /** A press on `action` of `item` (live.act): checked against the store and git now, then run by its level. */
-export async function act(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined }): Promise<Change> {
+export async function act(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined; hash?: string | undefined }): Promise<Change> {
   const view = parts.view();
   const item = liveItem(view.live, args.item);
   if (item === null) return notDone(NOT_LISTED);
@@ -249,15 +322,15 @@ export async function act(parts: ActParts, args: { item: string; action: string;
   if (typeof first === 'string') return notDone(first);
   // The floor again, with git worktree list read now.
   const level = effectiveLevel(a, first.folders);
-  if (level.level === 'needs-review') {
-    log(`needs review${level.raised === null ? '' : ` (raised: ${level.raised})`}: asking`);
-    const yes = await parts.review({ title: a.label, line: a.line, folder: a.folder, why: a.why, raised: level.raised });
-    if (!yes) return notDone('cancelled: nothing ran');
-    const again = await folderNow(parts, view, a.folder);
-    if (typeof again === 'string') return notDone(again);
-  }
-  log(`typing in ${a.folder}'s terminal, for his Return: ${a.line}`);
-  return parts.terminal(a.folder, a.line, { code: item.code, action: a.id, kind: a.level, level: level.level });
+  if (level.level !== 'needs-review') return notDone('a free line is always needs-review');
+  // The sha256 of the line as the window drew it: a line or folder changed since is not run.
+  if (args.hash !== lineHash(a.line, a.folder)) return notDone('the line or folder changed since it was shown: nothing ran, the list shows it as it is now');
+  if (parts.command === undefined) return notDone('run terminals are not available');
+  const main = await parts.main(view);
+  if (typeof main !== 'string') return notDone(main.why);
+  const project = view.project?.id ?? '';
+  log(`running the free line in ${a.folder}: ${a.line}`);
+  return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'line', label: a.label, folder: a.folder, line: a.line, limitMin: limitMinutes(a.limit), branch: item.code });
 }
 
 /** A press on a link (live.link): the link at `index` on `item`, opened by its kind. */

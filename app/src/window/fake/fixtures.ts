@@ -214,7 +214,7 @@ export function liveStore(): Record<string, unknown> {
       links: [{ label: 'Result', kind: 'doc', path: 'docs/work/2026-11-30-e-applive-w1-result.html', tip: RESULT_TIP }],
       actions: [
         { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: RESULT_TIP },
-        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q router_items', folder: W1_FOLDER, why: 'Check the unit once more before it merges.' },
+        { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test -q router_items', folder: W1_FOLDER, why: 'Check the unit once more before it merges.' },
         { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target/applive', folder: MAIN_FOLDER, why: 'It deletes files; read it first.' },
       ],
       'needs-user': true,
@@ -223,7 +223,7 @@ export function liveStore(): Record<string, unknown> {
       code: 'e-applive-w2',
       name: 'W2: the fix is ready',
       status: 'done',
-      actions: [{ id: 'push', label: 'Push the branch', level: 'normal', line: 'git push origin wu/E-APPLIVE/w2-router', folder: W1_FOLDER, why: 'Share the fix.' }],
+      actions: [{ id: 'push', label: 'Push the branch', level: 'needs-review', line: 'git push origin wu/E-APPLIVE/w2-router', folder: W1_FOLDER, why: 'Share the fix.' }],
     }),
     'w2-probe': e(5, { code: 'w2-probe', name: 'W2 probe', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
     'w2-probe-run': e(6, { code: 'w2-probe-run', parent: 'w2-probe', name: 'W2 probe: run it with the router waiting', status: 'waiting' }),
@@ -231,7 +231,7 @@ export function liveStore(): Record<string, unknown> {
 }
 
 /** The fixtures' floor: a normal line that pushes is raised, as main/live/floor.ts raises it. */
-const fixtureFloor: Leveller = (a) => (a.level === 'normal' && /\bgit push\b/.test(a.line) ? { level: 'needs-review', raised: 'it pushes' } : { level: a.level, raised: null });
+const fixtureFloor: Leveller = (a) => (a.level !== 'predefined' && /\bgit push\b/.test(a.line) ? { level: 'needs-review', raised: 'it pushes' } : { level: a.level, raised: null });
 
 const viewWith = (change: (v: View) => void): View => {
   const v = liveView();

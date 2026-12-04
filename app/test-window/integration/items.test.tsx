@@ -113,21 +113,29 @@ test('buttons by level: predefined and needs review say … for their dialog; no
   draw(VIEWS.items);
   await ready();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run the tests', 'Remove the scratch…']);
+  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run', 'Cancel', 'Run', 'Cancel']);
   expect(within(result).getByText('Run the tests: cargo test -q router_items, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(result).getByText('Remove the scratch: git clean -fdx target/applive, in /Users/you/code/keel')).toBeInTheDocument();
   expect(within(result).getByText('Review first. The router says: It deletes files; read it first.')).toBeInTheDocument();
+  expect(within(result).getByText('Run opens a terminal inside Keel; its output is kept in the main checkout\'s .router/out/, and the router is told when it started and how it ended.')).toBeInTheDocument();
   const raised = item('W2: the fix is ready');
-  expect(within(raised).getByRole('button', { name: 'Push the branch…' })).toBeInTheDocument();
+  expect(within(raised).getByText('Push the branch: git push origin wu/E-APPLIVE/w2-router, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(raised).getByText('Review first. The app asks you to review this: it pushes. The router says: Share the fix.')).toBeInTheDocument();
+  expect(within(raised).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Run', 'Cancel']);
 });
 
 test('each press sends exactly its item and action, or its link\'s place; the answer\'s choices and its box', async () => {
   const stub = draw(VIEWS.items);
   await ready();
   const user = userEvent.setup();
-  await user.click(within(item('W1 result: sign off, then merge')).getByRole('button', { name: 'Run the tests' }));
-  await waitFor(() => expect(stub.asks.at(-1)).toEqual({ name: 'live.act', args: { item: 'e-applive-w1-result', action: 'test' } }));
+  await user.click(within(item('W1 result: sign off, then merge')).getAllByRole('button', { name: 'Run' })[0] as HTMLElement);
+  await waitFor(() => {
+    const a = stub.asks.at(-1) as { name: string; args: Record<string, string> };
+    expect(a.name).toBe('live.act');
+    expect(a.args.item).toBe('e-applive-w1-result');
+    expect(a.args.action).toBe('test');
+    expect(a.args.hash).toMatch(/^[0-9a-f]{64}$/);
+  });
   const plan = item("W3 plan: the app draws the router's items");
   expect(within(plan).getByText('Approve the W3 plan?')).toBeInTheDocument();
   await user.click(within(plan).getByRole('button', { name: 'Approve' }));
@@ -148,8 +156,8 @@ test('while the router catches up: the banner, and the normal and needs-review b
   expect(screen.getByRole('status', { name: '' })).toBeDefined();
   expect(screen.getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeInTheDocument();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getByRole('button', { name: 'Run the tests' })).toBeDisabled();
-  expect(within(result).getByRole('button', { name: 'Remove the scratch…' })).toBeDisabled();
+  expect(within(result).getAllByRole('button', { name: 'Run' })[0]).toBeDisabled();
+  expect(within(result).getAllByRole('button', { name: 'Cancel' })[0]).toBeDisabled();
   expect(within(result).getByRole('button', { name: 'Sign off…' })).toBeEnabled();
   expect(within(result).getByRole('button', { name: 'Result' })).toBeEnabled();
   expect(within(result).getByText('Commands wait while the router catches up.')).toBeInTheDocument();
@@ -375,9 +383,8 @@ function talkView(): View {
         name: 'Run the tests on W2',
         status: 'waiting',
         actions: [
-          { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
           { id: 'ask', label: 'Anything else?', level: 'predefined', kind: 'answer', prompt: 'Anything else?', choices: ['No'], typed: false },
-          { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: '/Users/you/code/keel', why: 'Check W2.' },
+          { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test -q', folder: '/Users/you/code/keel', why: 'Check W2.' },
         ],
         'needs-user': true,
       }),
@@ -509,18 +516,20 @@ test('W2: five messages show, the rest behind Show older', async () => {
   expect(shown()).toHaveLength(5);
 });
 
-test('W2: a command\'s end answer is drawn right under its command, not among the other answers; Done sends live.act for <command>-end', async () => {
+test('W3: a free line draws Run and Cancel (Cancel focused) under it, and no end answer; Run sends its sha256', async () => {
   const stub = talk({ 'live.act': () => ok({ done: true }) });
   await ready();
   const row = item('Run the tests on W2');
-  const under = within(row).getByLabelText('After Run the tests');
-  expect(within(under).getByText('How did it go?')).toBeInTheDocument();
-  expect(within(under).getAllByRole('button').map((b) => b.textContent)).toEqual(['Done', 'Failed', 'Send']);
-  // The other answer stays in the buttons' row; the end is drawn once.
-  expect(within(row).getAllByText('How did it go?')).toHaveLength(1);
-  expect(within(row).getByText('Anything else?')).toBeInTheDocument();
-  expect(within(row).getByText('Anything else?').closest('[aria-label="After Run the tests"]')).toBeNull();
-  await userEvent.click(within(under).getByRole('button', { name: 'Done' }));
-  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'live.act')).toEqual([{ name: 'live.act', args: { item: 'run-tests', action: 'test-end', choice: 'Done' } }]));
-  expect(await within(row).findByText(/^Sent at \d\d:\d\d( [AP]M)?: Done\.$/)).toBeInTheDocument();
+  expect(within(row).queryByText('How did it go?')).toBeNull();
+  const cancel = within(row).getByRole('button', { name: 'Cancel' });
+  const run = within(row).getByRole('button', { name: 'Run' });
+  expect(document.activeElement?.textContent).toBe('Cancel');
+  await userEvent.click(run);
+  await waitFor(() => {
+    const a = stub.asks.filter((x) => x.name === 'live.act').at(-1) as { name: string; args: Record<string, string> };
+    expect(a.args.item).toBe('run-tests');
+    expect(a.args.action).toBe('test');
+    expect(a.args.hash).toMatch(/^[0-9a-f]{64}$/);
+  });
 });
+

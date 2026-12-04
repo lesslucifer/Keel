@@ -11,6 +11,7 @@ import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, read
 import path from 'node:path';
 import { alive, type StartOf } from './run-file.ts';
 import { clean } from '../../shared/live.ts';
+import { runBodyWhy } from '../run/end.ts';
 import { INBOX_FILE_SOURCE, INBOX_GONE_WHY, INBOX_UNREAD_WHY, type InboxMark } from '../../shared/contract.ts';
 
 export const INBOX_DIR = 'inbox';
@@ -59,17 +60,22 @@ function readyInbox(routerFolder: string): string {
   return inboxOf(routerFolder);
 }
 
-/** A file name for a line written now: its time in ms, a for an answer or m for a message, and 8 random hex. */
-export function inboxName(kind: 'a' | 'm', nowMs = Date.now(), hex = randomBytes(4).toString('hex')): string {
+/** A file name for a line written now: its time in ms, a for an answer, m for a message or r for a run's lines, and 8 random hex. */
+export type InboxKind = 'a' | 'm' | 'r';
+export function inboxName(kind: InboxKind, nowMs = Date.now(), hex = randomBytes(4).toString('hex')): string {
   return `${String(Math.floor(nowMs)).padStart(13, '0')}-${kind}-${hex}.line`;
 }
 
 /**
- * Write `line` (one owner line, already checked) into the project's inbox; its file's name. Throws when the folder
- * is not the user's own 0700 one, or the line is not one line.
+ * Write `line` into the project's inbox; its file's name. An owner line is one clean line; a run's body (-r-) is
+ * a start or end line and its 0-10 tail lines (runBodyWhy). Throws when the folder is not the user's own 0700
+ * one, or the text is not one this inbox takes.
  */
-export function writeInbox(routerFolder: string, kind: 'a' | 'm', line: string, nowMs = Date.now()): string {
-  if (!clean(line) || line.length === 0) throw new Error('the line is not one clean line');
+export function writeInbox(routerFolder: string, kind: InboxKind, line: string, nowMs = Date.now()): string {
+  if (kind === 'r') {
+    const why = runBodyWhy(line);
+    if (why !== null) throw new Error(`the run's body is not one the inbox takes: ${why}`);
+  } else if (!clean(line) || line.length === 0) throw new Error('the line is not one clean line');
   const inbox = readyInbox(routerFolder);
   const name = inboxName(kind, nowMs);
   const tmp = path.join(inbox, `.new-${randomBytes(4).toString('hex')}`);

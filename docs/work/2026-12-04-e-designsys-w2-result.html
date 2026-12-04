@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b124d059f34851f0dfb3bd2">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-DESIGNSYS.W2 result: the checker</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-DESIGNSYS.W2 · The checker</h1>
+      <p>One command checks the window's parts and design docs against the rule book, and prints today's 24 gaps as waived reds on every run.</p>
+      <div class="meta">WU result · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-designsys-w2-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened"><code>pnpm design</code> now reads every part in <code>app/src/window/ui</code>, every design doc and part design in <code>docs/work</code>, and the rule book's own tables and examples. It runs plain, <code>--doc &lt;file&gt;</code>, <code>--retire &lt;file&gt;</code> and <code>--parts</code>; at the end of <code>pnpm lint</code>; and in <code>keel check</code> through a node test in <code>app/test</code>. The 29 checks each print their id, and a waiver list holds today's 24 reds with a reason. The rule book gained the checks table, the output shapes and the kept line, and lost every "W2" mark it now makes true. No file under <code>app/src/window</code> changed.</p>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>Lint prints 24 waived reds and passes: met. <code>pnpm lint</code> ends with the checker and exits 0.</li>
+  <li>A new red, a removed waiver or a waiver nothing needs fails: met. The tests prove open, stale and bad waivers, and a removed waiver prints "RED open" and exits 1.</li>
+  <li>The rule book's examples pass; each broken copy fails on its gap: met. Every check has a green case on the book's examples and a one-change case naming it.</li>
+  <li>No window file changes; every old test passes: met, with two existing tests updated because the plan sets what they pin (the lint script and a <code>.js</code> import from the checker's folder).</li>
+</ul>
+
+<h2 id="case">The main case, run for real</h2>
+<ol data-c="case">
+  <li>Run <code>pnpm -C app design</code> at the tip.</li>
+  <li>It prints 24 "RED waived" lines: 13 parts with no contract, <code>ui/index.ts</code> with no parts index, and the 10 files that draw the problem colour.</li>
+  <li>Its last line reads <code>design: 24 red, 24 waived, 0 open, 0 stale waivers, 0 design docs</code>; it exits 0.</li>
+  <li>Delete one waiver and run again: that red prints "RED open" and the run exits 1.</li>
+  <li>Run <code>pnpm -C app design --doc</code> on the book's screen design example: it is green; drop its <code>words</code> list and it names <code>words is missing</code>.</li>
+</ol>
+
+<h2 id="differs">What differs from the plan</h2>
+<p data-c="differs">Two existing tests changed, because the plan makes what they pin true: the guard now allows a test to import the checker's plain <code>.js</code> modules from inside <code>app/design/</code>, and the lint test expects the checker at the end of <code>pnpm lint</code>. The htmldoc in this checkout has no snapshot route, so the rule book was snapshotted by copying it before the edit. Review round 1 failed with three importants and a nit: a table with an empty tbody, side and offset state colours, the states list drifting from the book, and a null design JSON; each is fixed with a test that was red before it.</p>
+
+<h2 id="left">What is left</h2>
+<p data-c="left">W3 takes the hand-drawn check, <code>--since</code> and the epic-end red for a design never retired; W4 the shots run and the parts page. The later build epic writes the contracts, the parts index and the problem-line part, and clears the 24 waived reds.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

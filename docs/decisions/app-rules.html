@@ -23,11 +23,11 @@
     <tr><td>a rule, a vocabulary (colour meaning, word, key), a format, a step</td><td>this book</td></tr>
     <tr><td>a colour, size, font or radius value</td><td><code>app/tailwind.config.js</code> and <code>app/src/window/styles.css</code> (DEC-72)</td></tr>
     <tr><td>what a part is for, its tier, states and members</td><td>its contract, in its code</td></tr>
-    <tr><td>the parts list</td><td>emitted by <code>pnpm design --parts</code> (W2), never stored</td></tr>
+    <tr><td>the parts list</td><td>emitted by <code>pnpm design --parts</code>, never stored</td></tr>
     <tr><td>a screen's design, while it is designed and built</td><td>its design doc, <code>docs/work/&lt;date&gt;-&lt;screen&gt;-design.json</code></td></tr>
     <tr><td>a missing part's design, until it is built</td><td>its part design, <code>docs/work/&lt;date&gt;-part-&lt;Name&gt;-design.json</code></td></tr>
     <tr><td>why a design choice was made, after the build</td><td>a decision record (a DEC), or a reason citing a contract tag or a rule slug</td></tr>
-    <tr><td>a known gap in today's code</td><td>the waiver list, <code>app/design/waivers.json</code> (W2)</td></tr>
+    <tr><td>a known gap in today's code</td><td>the waiver list, <code>app/design/waivers.json</code></td></tr>
     <tr><td>why an undesigned file changed</td><td>the WU's hand-off list (W3)</td></tr>
   </tbody>
 </table>
@@ -80,13 +80,13 @@
   <thead><tr><th>#</th><th>Step</th><th>What the agent does</th><th>What holds it</th></tr></thead>
   <tbody>
     <tr><td>1</td><td>Load</td><td>Read this book and the parts list (<code>pnpm design --parts</code>). Both are frozen until the design is built.</td><td>A reading step; the design doc's <code>rules</code> answers show it (W1)</td></tr>
-    <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code (W2)</td></tr>
-    <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code> (W2)</td></tr>
-    <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks (W2); the hand-drawn check (W3)</td></tr>
+    <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
+    <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
+    <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check (W3)</td></tr>
     <tr><td>5</td><td>Look</td><td><code>pnpm shots</code>: every screen in every state, day and night; compare each picture with the design doc's states; fix what is off before handing over. A worker runs it from its worktree as <code>$KEEL_EXCEPT shots</code> (a standing exception, no asking; if it fails, the owner runs <code>pnpm shots</code>).</td><td><code>pnpm shots</code>; the WU result lists the pictures it read</td></tr>
-    <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>) (W2)</td></tr>
+    <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code> (W3)</td></tr>
-    <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red (W2)</td></tr>
+    <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
   </tbody>
 </table>
 <p data-c="one-wu">Design and build may share one WU. The design doc is committed and green before the screen's code. A large screen may take a design WU and a build WU in one epic. No design leaves its epic unbuilt (H1).</p>
@@ -131,12 +131,12 @@
 </table>
 <ul data-c="contract-rules">
   <li>One block per file carries <code>@tier</code>; a file in <code>ui/</code> is one part, named by its file.</li>
-  <li>Only these six lines. No <code>@anatomy</code>: Keel's look stays in code and tokens. A seventh tag is refused (W2).</li>
+  <li>Only these six lines. No <code>@anatomy</code>: Keel's look stays in code and tokens. A seventh tag is refused.</li>
   <li>A line may continue on the next comment line.</li>
-  <li>Every name or path a contract cites must exist (W2's citation check, Trawler DEC-35).</li>
+  <li>Every name or path a contract cites must exist (the citation check, Trawler DEC-35).</li>
   <li>Never quote a Tailwind class or bracketed value: Tailwind scans comments and the CSS check fails on a class off the list.</li>
 </ul>
-<p data-c="no-contract">No part, no contract: a printed red from W2.</p>
+<p data-c="no-contract">No part, no contract: a printed red.</p>
 <pre data-c="example-contract">/**
  * WorkerLine — one worker under an item: its state, name and quiet time.
  * @tier T2 — owns how a worker's state shows
@@ -176,13 +176,13 @@
     <tr><td><code>elements</code></td><td><code>[{what, part: &lt;Name&gt; | proposed:&lt;Name&gt;, fit: the @use line it fits, states: [..]}]</code> in reading order; hand-drawn is never a part</td><td>reuse or propose</td></tr>
     <tr><td><code>states</code></td><td><code>[{state, shown-by}]</code> — at least empty, busy, error and a long value</td><td>never-cut-silently</td></tr>
     <tr><td><code>overflow</code></td><td><code>[{zone, scrolls: yes | no, cap}]</code> — which zone scrolls, each unbounded list's cap</td><td>overflow declared</td></tr>
-    <tr><td><code>keys</code></td><td><code>[{action, keys}]</code> — one per pressed element, from the keys table or proposed</td><td>keyboard-parity</td></tr>
+    <tr><td><code>keys</code></td><td><code>[{action, keys}]</code> — one per pressed element, from the keys table or proposed; an element is pressed when its part takes an <code>on…</code> prop</td><td>keyboard-parity</td></tr>
     <tr><td><code>words</code></td><td><code>[{word, in-table: yes | proposed}]</code></td><td>one-word-per-thing</td></tr>
     <tr><td><code>colours</code></td><td><code>[{colour, meaning}]</code> — each from the colours table</td><td>one-meaning-per-colour, colour-plus-words</td></tr>
     <tr><td><code>rules</code></td><td>the six rules, each answered in a sentence</td><td>all six</td></tr>
     <tr><td><code>proposals</code></td><td><code>[part names]</code> — each has a part design</td><td>reuse or propose</td></tr>
     <tr><td><code>blocked-on</code></td><td><code>[{missing, whose-call, meanwhile}]</code> or <code>"none"</code></td><td>gaps escalate, never invented</td></tr>
-    <tr><td><code>decisions</code></td><td><code>[{choice, rejected, why}]</code> — what code cannot hold; moves to a decision record at retirement</td><td>the why survives</td></tr>
+    <tr><td><code>decisions</code></td><td><code>[{choice, rejected, why}]</code> — what code cannot hold; moves to a decision record at retirement; <b>kept</b>, added at retirement: the DEC, or the contract tag or rule slug the why now lives in</td><td>the why survives</td></tr>
     <tr><td><code>builds</code></td><td><code>[file paths]</code> the design produces or changes</td><td>the hand-off (W3)</td></tr>
     <tr><td><code>review</code></td><td><code>[{said, moved, contract}]</code> — the owner's calls; empty until he reviews</td><td>the human's calls recorded</td></tr>
   </tbody>
@@ -222,7 +222,7 @@
     <tr><td><code>drivers</code></td><td><code>[{need, consequence}]</code> — what forces this part to exist and what that forces on it</td></tr>
     <tr><td><code>behaviour</code></td><td><code>[{rule, why}]</code></td></tr>
     <tr><td><code>states</code></td><td><code>[{state, shown-by}]</code></td></tr>
-    <tr><td><code>forks</code></td><td><code>[{choice, rejected, why}]</code> — every option that lost, and why; moves to a decision record at retirement</td></tr>
+    <tr><td><code>forks</code></td><td><code>[{choice, rejected, why}]</code> — every option that lost, and why; moves to a decision record at retirement; <b>kept</b>, added at retirement: the DEC, or the contract tag or rule slug the why now lives in</td></tr>
     <tr><td><code>props</code></td><td><code>[{name, why}]</code> — each with a truthful source and a real user</td></tr>
     <tr><td><code>contract</code></td><td>the <code>/** */</code> block it compiles to, as text, complete by the contract rules</td></tr>
     <tr><td><code>use</code></td><td><code>[where it fits]</code></td></tr>
@@ -248,7 +248,7 @@
   <li>Each call is one row: <code>said</code>, <code>moved</code>, and <code>contract</code> (the contract it hit).</li>
   <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
   <li>A cut-value escape is declared here, in the review list, never detected.</li>
-  <li>The review list may not be empty when a design doc is marked built (<code>pnpm design --doc</code>, W2).</li>
+  <li>The review list may not be empty when a design doc is marked built (<code>pnpm design --doc</code>).</li>
   <li>Back to step 2 or 4 until you say done.</li>
 </ul>
 
@@ -270,25 +270,25 @@
   <li>In the same session, a new word, key, colour meaning or rule the design found goes into this book.</li>
 </ol>
 <p data-c="retire-why">This is the only order that loses nothing: archiving first loses the why, and the contract and the decision record are the only places it can live after (Trawler DEC-16).</p>
-<p data-c="retire-held">Held by <code>pnpm design --retire</code>: it refuses steps 2 and 3 (W2); step 1 is the reviewer's, with <code>--retire</code> naming each fork that has no DEC or reason cited; a built part with an open part design is red (W2).</p>
+<p data-c="retire-held">Held by <code>pnpm design --retire</code>: it refuses a decision or fork with no <code>kept</code> (retire-fork), an unbuilt proposed part (retire-unbuilt), a status not built (retire-status); a built part with an open part design is red (part-design-open and part-drift).</p>
 
 <h2 id="rules">Six rules</h2>
 <table data-c="rules-table">
   <thead><tr><th>Slug</th><th>Rule</th><th>Why</th><th>Binds</th><th>Held by</th></tr></thead>
   <tbody>
     <tr><td><code>closed-tokens</code></td><td>Colour, spacing, type and radius come only from Keel's token config.</td><td>Tailwind drops an unknown class silently; agents would invent a size per screen.</td><td>both</td><td>the vocabulary lint and the CSS check, today (DEC-72)</td></tr>
-    <tr><td><code>colour-plus-words</code></td><td>Colour never says a thing alone: every tinted state carries its words.</td><td>A colour-blind reader, a screen reader and a grey picture must all read it.</td><td>both</td><td>the contrast test, today (text on each fill); the design doc's rules answer (W2); the pictures (<code>pnpm shots</code>)</td></tr>
-    <tr><td><code>one-meaning-per-colour</code></td><td>Each state colour has one meaning, and only its owner part draws it.</td><td>Blue that means set here and error there teaches nothing.</td><td>both</td><td>the state-colour check (W2); the design doc's colours, from the table (W2)</td></tr>
-    <tr><td><code>keyboard-parity</code></td><td>Every pointer action has a key path, from the keys table.</td><td>The owner drives the window from the keyboard too, and a picture cannot show a key.</td><td>both</td><td>the design doc's keys, one per pressed element (W2); your review</td></tr>
-    <tr><td><code>never-cut-silently</code></td><td>A long value wraps; if it is ever cut, the cut shows and the whole is one act away; any escape is declared in the review list.</td><td>A cut path or command can be the wrong one.</td><td>both</td><td>the design doc's long-value state (W2); the long-value pictures (<code>pnpm shots</code>)</td></tr>
-    <tr><td><code>one-word-per-thing</code></td><td>Each thing has one word, from the words table, and never one of its never-words.</td><td>Two words for one thing read as two things.</td><td>screen</td><td>the design doc's words (W2); your review</td></tr>
+    <tr><td><code>colour-plus-words</code></td><td>Colour never says a thing alone: every tinted state carries its words.</td><td>A colour-blind reader, a screen reader and a grey picture must all read it.</td><td>both</td><td>the contrast test, today (text on each fill); the design doc's rules answer; the pictures (<code>pnpm shots</code>)</td></tr>
+    <tr><td><code>one-meaning-per-colour</code></td><td>Each state colour has one meaning, and only its owner part draws it.</td><td>Blue that means set here and error there teaches nothing.</td><td>both</td><td>the state-colour check; the design doc's colours, from the table</td></tr>
+    <tr><td><code>keyboard-parity</code></td><td>Every pointer action has a key path, from the keys table.</td><td>The owner drives the window from the keyboard too, and a picture cannot show a key.</td><td>both</td><td>the design doc's keys, one per pressed element; your review</td></tr>
+    <tr><td><code>never-cut-silently</code></td><td>A long value wraps; if it is ever cut, the cut shows and the whole is one act away; any escape is declared in the review list.</td><td>A cut path or command can be the wrong one.</td><td>both</td><td>the design doc's long-value state; the long-value pictures (<code>pnpm shots</code>)</td></tr>
+    <tr><td><code>one-word-per-thing</code></td><td>Each thing has one word, from the words table, and never one of its never-words.</td><td>Two words for one thing read as two things.</td><td>screen</td><td>the design doc's words; your review</td></tr>
   </tbody>
 </table>
 <table data-c="workflow-held">
   <thead><tr><th>What the workflow holds</th><th>Held by</th></tr></thead>
   <tbody>
     <tr><td>Build from parts: no T0 element in a screen</td><td>the hand-drawn check (W3)</td></tr>
-    <tr><td>A part has a complete contract</td><td>the part checks (W2)</td></tr>
+    <tr><td>A part has a complete contract</td><td>the part checks</td></tr>
     <tr><td>Every changed screen or part file is designed or explained</td><td><code>pnpm design --since</code> (W3)</td></tr>
     <tr><td>A worker looks before handing over</td><td>the shots run (<code>pnpm shots</code>)</td></tr>
   </tbody>
@@ -309,11 +309,11 @@
     <tr><td>found (green)</td><td>good: found on the PATH; an item's good tone</td><td>Pill (Badge too, as above)</td></tr>
     <tr><td>missing (red)</td><td>bad: missing; an item's bad tone</td><td>Pill (Badge too, as above)</td></tr>
     <tr><td>warn (amber)</td><td>warn: an item's warn tone</td><td>Pill</td></tr>
-    <tr><td>problem (red text)</td><td>a problem, a fallback or an error, always in words</td><td>a problem-line part the later epic builds; today 10 files draw it (App.tsx, History, Items, Projects, UnitScreen, Waits, Workers, LiveRow, Messages, RunPanel) and print as waived reds in W2</td></tr>
+    <tr><td>problem (red text)</td><td>a problem, a fallback or an error, always in words</td><td>a problem-line part the later epic builds; today 10 files draw it (App.tsx, History, Items, Projects, UnitScreen, Waits, Workers, LiveRow, Messages, RunPanel) and are the state-colour waivers</td></tr>
     <tr><td>every other colour (canvas, card, line, edge, ink, ink-secondary, primary, outline)</td><td>chrome: no meaning</td><td>none; values in <code>tailwind.config.js</code> (DEC-72)</td></tr>
   </tbody>
 </table>
-<p data-c="colours-measured">Measured 2026-12-04 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Badge.tsx and Pill.tsx; <code>text-problem</code> in the 10 files listed.</p>
+<p data-c="colours-measured">Measured 2026-12-04 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Badge.tsx and Pill.tsx; <code>text-problem</code> in the 10 files listed; those 10 files are the state-colour waivers.</p>
 
 <h2 id="words">Words</h2>
 <p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic.</p>
@@ -363,13 +363,59 @@
 
 <h2 id="waivers">Waivers</h2>
 <p data-c="waivers-why">Today's code breaks this book. Each break is a red that prints, with its reason, on every run, until the later epic fixes it.</p>
-<p data-c="waivers-format">The waiver list is <code>app/design/waivers.json</code> (W2 creates it): <code>[{check, subject, reason}]</code>.</p>
+<p data-c="waivers-format">The waiver list is <code>app/design/waivers.json</code>: <code>[{check, subject, reason}]</code>.</p>
 <ul data-c="waivers-rules">
   <li>A reason is required; an empty one is refused.</li>
   <li>Every waived red prints on every run, with its reason.</li>
   <li>A waiver no red needs fails (stale), so a fixed gap must leave the list.</li>
   <li>A red no waiver names fails.</li>
+  <li>Only the part checks are waivable: no-contract, bad-contract, no-index, index-mismatch, madeof-unknown, madeof-tier, unresolved, t1-imports, state-colour.</li>
+  <li>A waiver with no reason, an unknown check, a duplicate, or the wrong shape prints as BAD waiver and fails.</li>
 </ul>
+
+<h2 id="checks">What the checker reports</h2>
+<p data-c="checks-what"><code>pnpm design</code> reads every part in <code>app/src/window/ui</code>, every design doc and part design in <code>docs/work</code>, and this book's tables. It runs four ways: plain (every part, every design doc not in draft), <code>--doc &lt;file&gt;</code> (one doc, any status), <code>--retire &lt;file&gt;</code> (may this design retire?), and <code>--parts</code> (the parts list). It runs at the end of <code>pnpm lint</code> and inside <code>keel check</code>.</p>
+<table data-c="checks-table">
+  <thead><tr><th>Check</th><th>Red when</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>no-contract</code></td><td>a ui/ file has no comment block carrying @tier</td><td>contract (no part, no contract); step 4 build</td></tr>
+    <tr><td><code>bad-contract</code></td><td>the contract reader refuses the block</td><td>contract (its field table and rules)</td></tr>
+    <tr><td><code>no-index</code></td><td>ui/index.ts does not exist</td><td>tiers (T4 parts through the index); step 4 build</td></tr>
+    <tr><td><code>index-mismatch</code></td><td>the index exports a name with no contract, or misses a contracted part</td><td>step 4 build; tiers</td></tr>
+    <tr><td><code>madeof-unknown</code></td><td>@madeof names a part that does not exist, or the part itself</td><td>contract (@madeof)</td></tr>
+    <tr><td><code>madeof-tier</code></td><td>@madeof names a part above its own tier</td><td>contract; tiers</td></tr>
+    <tr><td><code>unresolved</code></td><td>a contract cites a name or path the tree cannot reach</td><td>contract (Trawler DEC-35)</td></tr>
+    <tr><td><code>t1-imports</code></td><td>a T1 part imports anything but react and other T1 parts</td><td>tiers</td></tr>
+    <tr><td><code>state-colour</code></td><td>a file draws a state colour its owner parts do not include</td><td>one-meaning-per-colour; colours</td></tr>
+    <tr><td><code>part-design-open</code></td><td>a built part's part design is still draft or ready</td><td>retire (a built part with an open part design is red); step 8</td></tr>
+    <tr><td><code>part-drift</code></td><td>a built part's contract differs from its built part design</td><td>part-design (written once in the design, then in code)</td></tr>
+    <tr><td><code>doc-field</code></td><td>a field is missing, empty, not in the format, or a row lacks a key</td><td>design-doc (field table)</td></tr>
+    <tr><td><code>doc-given</code></td><td>a given input is unanswered, has no how, or is blocked while blocked-on is none</td><td>principles; design-doc</td></tr>
+    <tr><td><code>doc-part</code></td><td>an element's part is neither contracted nor proposed, or is hand-drawn</td><td>principles (reuse or propose); step 2</td></tr>
+    <tr><td><code>doc-proposal</code></td><td>a proposal and its element disagree, or a proposed part has no part design</td><td>step 3 part design; part-design</td></tr>
+    <tr><td><code>doc-states</code></td><td>empty, busy, error or a long value is not shown</td><td>design-doc; never-cut-silently</td></tr>
+    <tr><td><code>doc-keys</code></td><td>a pressed element has no key row, or a key row names no element or has no keys</td><td>keyboard-parity</td></tr>
+    <tr><td><code>doc-words</code></td><td>a word is not in the table, or is a never word</td><td>one-word-per-thing; words</td></tr>
+    <tr><td><code>doc-colour</code></td><td>a colour is not in the table, or has no meaning</td><td>one-meaning-per-colour; colour-plus-words</td></tr>
+    <tr><td><code>doc-rules</code></td><td>a rule is unanswered, or a slug is not in this book</td><td>rules (all six)</td></tr>
+    <tr><td><code>doc-built</code></td><td>a built doc has an empty review, or a builds path does not exist</td><td>review; step 6</td></tr>
+    <tr><td><code>pd-field</code></td><td>a part design field is missing, empty or not in the format</td><td>part-design (field table)</td></tr>
+    <tr><td><code>pd-contract</code></td><td>the contract fails the reader, names another part, or differs from tier</td><td>part-design; contract</td></tr>
+    <tr><td><code>pd-avoid</code></td><td>an avoid row names no instead, or sends to nothing that exists</td><td>contract (@avoid names what to use instead)</td></tr>
+    <tr><td><code>pd-dropped</code></td><td>a dropped part design has no reason, or a reason has no drop</td><td>part-design; hand-off</td></tr>
+    <tr><td><code>pd-doc</code></td><td>for.design-doc is not in docs/work</td><td>part-design (for)</td></tr>
+    <tr><td><code>retire-status</code></td><td>the design's status is not built</td><td>retire step 3</td></tr>
+    <tr><td><code>retire-unbuilt</code></td><td>a proposed part is neither built nor dropped with a reason</td><td>retire step 2</td></tr>
+    <tr><td><code>retire-fork</code></td><td>a decision or fork has no kept, or its kept cites nothing</td><td>retire step 1 (the why survives); Trawler DEC-16</td></tr>
+  </tbody>
+</table>
+<pre data-c="checks-output">RED waived  &lt;check&gt;  &lt;subject&gt;  &lt;the waiver's reason&gt;
+RED open  &lt;check&gt;  &lt;subject&gt;  &lt;the red's message&gt;
+STALE waiver  &lt;check&gt;  &lt;subject&gt;  nothing is red here: remove the waiver
+BAD waiver  &lt;index from 1&gt;  &lt;why&gt;
+BAD book  &lt;what not found in the rule book&gt;
+design: &lt;r&gt; red, &lt;w&gt; waived, &lt;o&gt; open, &lt;s&gt; stale waivers, &lt;d&gt; design docs</pre>
+<p data-c="checks-exit">It exits 0 when nothing is open, stale or bad; 1 otherwise; 2 on a usage error.</p>
 
 <h2 id="grows">How this book grows</h2>
 <ul data-c="lifecycle">

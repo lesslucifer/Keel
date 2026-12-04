@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 import { shQuote } from '../../shared/items.ts';
-import { isEpicBranch, isTaskBranch, isUnitBranch, keelBranch } from '../../shared/names.ts';
+import { epicOfUnit, isEpicBranch, isTaskBranch, isUnitBranch, keelBranch, unitOfTask } from '../../shared/names.ts';
 
 /** A full commit id: 40 lowercase hex (sha-1), or 64 for a sha-256 repository. */
 export const FULL_TIP = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -63,7 +63,7 @@ export function identities(entries: readonly RosterEntry[]): string[] {
 export const signsWithKey = (entries: readonly RosterEntry[], id: string): boolean => entries.some((e) => e.identity === id && e.key);
 
 /** The two programs a run may be. */
-export type Program = 'keel' | 'git';
+export type Program = 'keel' | 'git' | string;
 
 /** A built line: the program, its arguments, and the folder it runs in. Never run through a shell. */
 export interface Line {
@@ -147,3 +147,120 @@ export const NEEDS_INPUT = /passphrase|password|\bPIN\b|terminal prompts disable
 
 /** Whether a failed run's output says it needed input. */
 export const neededInput = (output: string): boolean => NEEDS_INPUT.test(output);
+
+// ---- E-APPRUN.W3: a keel or run action's line, and a list entry's ----
+
+/** The three checks a keel action names (scripts/router-app.sh's predefined). */
+export const KEEL_VERBS = Object.freeze(['check', 'preflight', 'verify-dod'] as const);
+export type KeelVerb = (typeof KEEL_VERBS)[number];
+
+/** A list entry's argv word: a plain word, never a quote, a backslash, "$" or a control character (router-app.sh's run_word). */
+const RUN_WORD = /^[A-Za-z0-9._/:@%,+=~^-]+$/;
+
+/** An entry of main's committed .keel/runs.json (E-APPRUN.W2's run entry). */
+export interface RunEntry {
+  id: string;
+  label: string;
+  argv: string[];
+  dir: string;
+  worktrees: 'any' | 'app';
+  why: string;
+  limit?: number;
+}
+
+const RUN_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const RUN_DIR = /^[A-Za-z0-9._/-]+$/;
+
+/** Why `v` is not a list entry, in router-app.sh's words, or null. */
+export function runEntryWhy(v: unknown): string | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return 'a list entry is one object';
+  const e = v as Record<string, unknown>;
+  const keys = Object.keys(e);
+  if (!keys.every((k) => ['id', 'label', 'argv', 'dir', 'worktrees', 'why', 'limit'].includes(k))) return 'an entry holds id, label, argv, dir, worktrees, why and limit only';
+  if (!keys.includes('id') || !keys.includes('label') || !keys.includes('argv') || !keys.includes('dir') || !keys.includes('worktrees') || !keys.includes('why')) return 'an entry needs id, label, argv, dir, worktrees and why';
+  if (!(typeof e.id === 'string' && RUN_ID.test(e.id))) return 'the id is [a-z0-9][a-z0-9-]{0,31}';
+  if (!(typeof e.label === 'string' && e.label.length >= 1 && e.label.length <= 40 && !CONTROL.test(e.label))) return 'the label is 1-40 visible characters';
+  if (!(Array.isArray(e.argv) && e.argv.length >= 1 && e.argv.length <= 16 && e.argv.every((w) => typeof w === 'string' && RUN_WORD.test(w)))) return 'the argv is 1-16 plain words';
+  if (!(typeof e.dir === 'string' && RUN_DIR.test(e.dir) && e.dir.length <= 200 && e.dir.split('/').every((p) => p !== '' && p !== '.' && p !== '..'))) return 'the dir is a relative folder inside the worktree';
+  if (e.worktrees !== 'any' && e.worktrees !== 'app') return 'worktrees is any or app';
+  if (!(typeof e.why === 'string' && e.why.length >= 1 && e.why.length <= 200 && !CONTROL.test(e.why))) return 'the why is 1-200 visible characters';
+  if (e.limit !== undefined && !(typeof e.limit === 'number' && Number.isInteger(e.limit) && e.limit >= 1 && e.limit <= 240)) return 'the limit is whole minutes 1-240';
+  return null;
+}
+
+/** The list main's committed .keel/runs.json holds, read as data; null when it is not a list of well-formed entries. */
+export function readRunsList(stdout: string): RunEntry[] | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(stdout);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(v)) return null;
+  for (const e of v) if (runEntryWhy(e) !== null) return null;
+  return v as RunEntry[];
+}
+
+/** The entry `id` in the list, or null. */
+export const findRun = (list: readonly RunEntry[], id: string): RunEntry | null => list.find((e) => e.id === id) ?? null;
+
+/**
+ * A run action's line: the entry's argv, its program the first word, in the branch's worktree joined with the
+ * entry's dir. `folder` is the branch's folder git worktree list names. An `app` entry runs only in a worktree
+ * that carries the app: `carriesApp` says whether `folder`/`dir` is there (checked at the press, where a
+ * failed stat is the truth) — the wrong kind of worktree opens nothing.
+ */
+export function entryLine(entry: RunEntry, folder: string, carriesApp = true): Line {
+  const why = runEntryWhy(entry);
+  if (why !== null) throw new Error(why);
+  folderOk(folder);
+  if (entry.worktrees === 'app' && !carriesApp) throw new Error(`${entry.id} runs only in a worktree that carries the app, and ${folder} has no ${entry.dir}: nothing ran`);
+  const [program, ...args] = entry.argv;
+  if (program === undefined) throw new Error('the entry names no program');
+  return { program, args, folder: path.join(folder, entry.dir) };
+}
+
+/**
+ * The argv that runs `program` with its input closed (E-APPRUN.W3, rule 3): node-pty hands the child its tty
+ * as stdin, so a fixed `sh` wrapper re-execs the program itself with stdin from /dev/null. The program and its
+ * arguments stay one argv — the wrapper expands nothing (E-APPRUN.W3 review round 1, finding 5).
+ */
+export function closedProgramArgv(program: string, args: readonly string[]): { program: string; args: string[] } {
+  return { program: '/bin/sh', args: ['-c', 'exec "$0" "$@" < /dev/null', program, ...args] };
+}
+
+/** The owner's login shell with a free line, its input closed: `exec 0</dev/null`, then the line (values.ts is pure; the shell runs as it always did). */
+export function closedLineArgs(line: string): string[] {
+  return ['-l', '-c', `exec 0</dev/null\n${line}`];
+}
+
+/** Where a keel check measures: an epic against main, a work unit (or a task of one) against its epic. */
+function levelOf(branch: string): { level: 'wu' | 'epic'; target: string | null } | null {
+  if (isEpicBranch(branch)) return { level: 'epic', target: null };
+  if (isUnitBranch(branch)) return { level: 'wu', target: epicOfUnit(branch) };
+  if (isTaskBranch(branch)) return { level: 'wu', target: epicOfUnit(unitOfTask(branch)) };
+  return null;
+}
+
+
+/**
+ * A keel action's line (E-APPRUN.W3; the contract's kinds table): `keel check` in the branch's worktree;
+ * `keel preflight wu <tip> --target <epic>` or `keel preflight epic <tip>`; the same for verify-dod. Main has
+ * no preflight or verify-dod: they measure a work unit or an epic against a target.
+ */
+export function keelLine(verb: KeelVerb, branch: string, tip: string, folder: string): Line {
+  if (!KEEL_VERBS.includes(verb)) throw new Error('a keel check is check, preflight or verify-dod');
+  if (!FULL_TIP.test(tip)) throw new Error('the tip must be a full commit id');
+  folderOk(folder);
+  if (verb === 'check') return { program: 'keel', args: ['check'], folder };
+  const lv = levelOf(branch);
+  if (lv === null) throw new Error(`${verb} measures a work unit or an epic branch, not ${branch}`);
+  return { program: 'keel', args: [verb, lv.level, tip, ...(lv.target === null ? [] : ['--target', lv.target])], folder };
+}
+
+/** The minutes a line runs with: the action's, the entry's, or 30 (W2's open question 2). */
+export function limitMinutes(limit: number | undefined, fallback = 30): number {
+  if (limit === undefined) return fallback;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 240) throw new Error('the limit is whole minutes 1-240');
+  return limit;
+}

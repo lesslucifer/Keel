@@ -1,0 +1,64 @@
+artifact: wu-result
+status: ready
+id: E-DESIGNSYS.W2
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W2 result: the checker"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w2-result.html
+outcome: delivered
+deviations: >-
+  Two existing tests changed, because the plan makes what they pinned true. app/test/unit/guards.test.ts now accepts a
+  relative .js import from a node test when it resolves under app/design/ (the checker's modules are plain JS run
+  unbuilt; every other reached module stays .ts). app/test-window/integration/lint.test.ts now expects the lint
+  script to end with node design/check.js, as the plan sets it. The htmldoc version in this checkout has no POST
+  /api/docs/<id>/snapshots route, so app-rules.html was snapshotted by copying it to
+  docs/.snapshots/app-rules.html/2026-12-04T13-43-01.html before the edit. Nothing else differs: the 24 waived reds,
+  the four modes, the messages, the tests and the rule-book edits are the plan's.
+evidence: >-
+  Review round 1 of 1 FAILED with 3 importants and 1 nit; all are fixed under a fix-PASS with a test that was red
+  before each fix. book.js refuses a table with an empty tbody as "BAD book <name> has no rows in the rule book";
+  stateColours now reads the colour after side and offset modifiers (border-t-problem, ring-offset-problem,
+  divide-x-problem) too; REQUIRED_STATES is pinned to the book's states row by a test; a null design JSON is a
+  doc-field "does not parse" red in the plain, --doc and --retire paths instead of a TypeError. Gates after the fix:
+  pnpm typecheck, pnpm lint, pnpm test:main (861 node tests green, 27 serial green), pnpm test:window (299 green),
+  keel check green, keel verify-doc exit 0, keel preflight green.
+  app/design/: book.js, contract.js, registry.js, docs.js, waivers.js, check.js, waivers.json (24 reds); app/package.json
+  (design script; lint ends with the checker); app/tsconfig.json (design/*.js); app/test/support/design-tree.ts; five
+  unit tests (design-book, design-contract, design-docs, design-scan, design-waivers); three integration tests
+  (design-parts, design-cli, design-tree); app/test-window/integration/madeof.test.tsx with specimens.tsx and the
+  Box/Card/Liar fixtures; docs/decisions/app-rules.html (the #checks section, the kept line on decisions and forks, the
+  pressed-element note, the retire held line, the waivers rules, every W2 mark dropped; 4,363 words; keel verify-doc
+  exits 0). Gates: pnpm typecheck, pnpm lint (ends with the checker), pnpm test:main 863 tests green, pnpm test:window
+  299 green, keel check green. The real run:
+  RED waived  no-contract  Badge  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Button  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  ItemRow  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Linked  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  LiveRow  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Messages  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Path  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Pill  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Row  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  RunPanel  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  Section  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  TextBox  built before the rule book; its contract comes with the build epic
+  RED waived  no-contract  WorkerLine  built before the rule book; its contract comes with the build epic
+  RED waived  no-index  ui/index.ts  screens import parts by file today; the parts index comes with the build epic
+  RED waived  state-colour  App.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  screens/History.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  screens/Items.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  screens/Projects.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  screens/UnitScreen.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  screens/Waits.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  screens/Workers.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  ui/LiveRow.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  ui/Messages.tsx  draws the problem colour, whose owner part comes with the build epic
+  RED waived  state-colour  ui/RunPanel.tsx  draws the problem colour, whose owner part comes with the build epic
+  design: 24 red, 24 waived, 0 open, 0 stale waivers, 0 design docs
+distillation: >-
+  docs/decisions/app-rules.html (T2) gains the checks table, the output shapes and the kept line, so every check and
+  every red has one written home. Nothing else is citable: the checker is code, and the WU plan is a T3 doc.
+follow-ups: >-
+  E-DESIGNSYS.W3 adds the hand-drawn check, pnpm design --since and the epic-end red for a design never retired; W4 the
+  shots run and the parts page. The later build epic clears the 24 waived reds by writing the contracts, the parts index
+  and the problem-line part.

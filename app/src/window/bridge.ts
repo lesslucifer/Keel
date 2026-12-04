@@ -40,7 +40,7 @@ export interface Args {
   'router.start': { project: string };
   'router.stop': { project: string };
   'router.stop-outside': { project: string };
-  'live.act': { item: string; action: string; choice?: string; text?: string };
+  'live.act': { item: string; action: string; choice?: string; text?: string; hash?: string };
   'live.copy': { item: string; action: string; choice?: string; text?: string };
   'live.link': { item: string; index: string };
   'router.messages': { project: string };

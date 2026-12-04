@@ -199,7 +199,7 @@ test('the items world, read as the app reads it: the epic with its result to sig
   ]);
   assert.deepEqual(live.problems, [{ id: BROKEN, why: BROKEN_WHY }]);
   const result = live.rows.find((r) => r.item?.name === ITEM_TITLES.result);
-  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'normal', null], ['clean', 'needs-review', null]]);
+  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'needs-review', null], ['clean', 'needs-review', null]]);
   assert.equal(live.waiting, 2);
   // The sign-off resolves to today's Result to sign at that tip.
   assert.ok(reader.view().items.some((i) => i.title === 'Result to sign' && i.branch === ITEMS_UNIT.branch));

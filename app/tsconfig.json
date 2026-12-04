@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "allowJs": true
   },
-  "include": ["src/**/*.ts", "probe/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "e2e/**/*.ts", "test-window/**/*.ts", "test-window/**/*.tsx", "shots/**/*.ts", "*.ts", "*.js", "eslint-rules/*.js", "eslint-rules/*.d.ts"]
+  "include": ["src/**/*.ts", "probe/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "e2e/**/*.ts", "test-window/**/*.ts", "test-window/**/*.tsx", "shots/**/*.ts", "*.ts", "*.js", "design/*.js", "eslint-rules/*.js", "eslint-rules/*.d.ts"]
 }

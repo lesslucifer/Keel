@@ -8,16 +8,20 @@
 #   Edit, Write, MultiEdit, NotebookEdit: allowed only on a path whose resolved form lies under the
 #     resolved worktree, and never on its .git (the link git follows, H2) or its .claude/settings.json
 #     and settings.local.json (loaded, hooks and all, by the next session there).
-#   Read: denied under <home>/.ssh and <home>/.claude/channels (the sandbox's denyRead for the shell).
-#   Grep, Glob: denied when their path is, lies under, or contains one of those two directories.
+#   Read: denied under <home>/.ssh and <home>/.claude/channels, and on the credential files
+#   .git-credentials, .config/git/credentials, .config/gh, .netrc, .cargo/credentials and
+#   .cargo/credentials.toml, and on this checkout's .router/keys (E-SANDTRIM.W1: no worker reads the
+#   approval key).
+#   Grep, Glob: denied when their path is, lies under, or contains one of those directories.
 #   Every other tool passes untouched.
 #   router-file-guard.sh --router <home>     (E-ROUTERMERGE: the router's own file reads)
 #   Only a session whose agent_type is "router" is judged; any other passes untouched. Its Read, Grep and
 #   Glob are denied on, under or (a search) over <home>/.ssh, .claude/channels, .git-credentials,
-#   .config/git/credentials, .config/gh and .netrc: the router now runs git push, and the credential that
-#   push uses is never its to read. The macOS keychain and a custom credential helper are not files a
-#   path check can name: they stay out of scope (a Read cannot query the keychain; a helper's store is
-#   wherever its config says). The router's edits stay with scripts/router-guard.jq.
+#   .config/git/credentials, .config/gh, .netrc and this checkout's .router/keys: the router now runs git push,
+#   and the credential that push uses, and the approval key, are never its to read. The macOS keychain and a
+#   custom credential helper are not files a path check can name: they stay out of scope (a Read cannot query
+#   the keychain; a helper's store is wherever its config says). The router's edits stay with
+#   scripts/router-guard.jq.
 # Resolution: every existing component is resolved (symlinks too: a link in the worktree to a file
 # outside it is judged by its target); a path that does not exist yet is judged by its deepest
 # existing ancestor plus the rest. Relative paths and "." or ".." components are refused for the
@@ -107,7 +111,10 @@ if [ "$kind" = edit ]; then
   exit 0
 fi
 set -- "$home/.ssh" "$home/.claude/channels"
-[ "$who" = worker ] || set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc"
+# E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either.
+ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
+set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc" "$ck/.router/keys"
+[ "$who" = router ] || set -- "$@" "$home/.cargo/credentials" "$home/.cargo/credentials.toml"
 for d in "$@"; do
   d=$(canon "$d") || deny "$tool: $d cannot be resolved"
   within_ci "$c" "$d" && deny "$tool of $p: $d is not readable to a $who"

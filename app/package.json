@@ -19,10 +19,11 @@
     "test:window": "vitest run",
     "test:window:watch": "vitest",
     "shots": "node shots/run.ts",
-    "lint": "eslint -c eslint.config.js --max-warnings 0 . && node eslint-rules/check-css.js",
+    "lint": "eslint -c eslint.config.js --max-warnings 0 . && node eslint-rules/check-css.js && node design/check.js",
     "dev:browser": "vite --config vite.renderer.config.ts",
     "build:e2e": "node e2e/build-bundles.ts",
-    "e2e": "pnpm build:e2e && playwright test"
+    "e2e": "pnpm build:e2e && playwright test",
+    "design": "node design/check.js"
   },
   "dependencies": {
     "node-pty": "1.1.0",

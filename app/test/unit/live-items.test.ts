@@ -104,9 +104,12 @@ test('readItem refuses each broken field with its reason, in router-app.sh\'s wo
     [bare('a', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'deploy' }] }), /a predefined kind must be one of sign-off\|merge/],
     [bare('a', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'sign-off', branch: 'wu/E-A/w1', tip: 'abc' }] }), /sign-off takes branch/],
     [bare('a', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'answer', prompt: 'p', choices: [], typed: false }] }), /answer takes prompt/],
-    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: 'relative', why: 'w' }] }), /folder must be/],
-    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN }] }), /a normal action is \{id, label, level, line, folder, why\}/],
-    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }, { id: 'x', label: 'Y', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }] }), /action ids must be distinct/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: 'relative', why: 'w' }] }), /folder must be/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: MAIN }] }), /a needs-review action is \{id, label, level, line, folder, why, limit\?\}/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' }] }), /a free line is always needs-review, never normal/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'sh run.sh', folder: MAIN, why: 'w' }] }), /the command is inline, never sh, bash, source or a file under \.router\//],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: MAIN, why: 'w', limit: 0 }] }), /limit must be whole minutes 1-240/],
+    [bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: MAIN, why: 'w' }, { id: 'x', label: 'Y', level: 'needs-review', line: 'ls', folder: MAIN, why: 'w' }] }), /action ids must be distinct/],
     [bare('a', { 'needs-user': 'yes' }), /needs-user must be true or false/],
     [bare('a', { alert: { headline: 'h', lines: [] } }), /alert must be/],
   ];
@@ -120,7 +123,7 @@ test('readItem refuses each broken field with its reason, in router-app.sh\'s wo
 test('readItem refuses a hidden character in any string: W1\'s list, the review M1 fillers included', () => {
   const hidden = ['\u0007', '\u007f', '\u0085', '​', '‎', '‮', ' ', '⁠', '⁦', '﻿', '�', '͏', 'ᅟ', 'ᅠ', 'ㅤ', 'ﾠ', '️', '\u{e0001}', '\u{e0100}', '­', '؜'];
   for (const h of hidden) {
-    for (const item of [bare('a', { name: `x${h}y` }), bare('a', { description: [`x${h}`] }), bare('a', { badges: [{ text: `w${h}`, tone: 'info' }] }), bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: `ls${h}`, folder: MAIN, why: 'w' }] })]) {
+    for (const item of [bare('a', { name: `x${h}y` }), bare('a', { description: [`x${h}`] }), bare('a', { badges: [{ text: `w${h}`, tone: 'info' }] }), bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: `ls${h}`, folder: MAIN, why: 'w' }] })]) {
       assert.equal(readItem(item, 'a').ok, false, `U+${(h.codePointAt(0) as number).toString(16)}`);
     }
   }
@@ -130,7 +133,7 @@ test('readItem refuses a hidden character in any string: W1\'s list, the review 
 });
 
 test('readItem takes each list at its cap and refuses one over', () => {
-  const action = (i: number) => ({ id: `a${i}`, label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w' });
+  const action = (i: number) => ({ id: `a${i}`, label: 'X', level: 'needs-review', line: 'ls', folder: MAIN, why: 'w' });
   const cases: Array<[string, (n: number) => unknown, number]> = [
     ['badges', (n) => Array.from({ length: n }, (_, i) => ({ text: `b${i}`, tone: 'info' })), 8],
     ['description', (n) => Array.from({ length: n }, (_, i) => `line ${i}`), 20],
@@ -149,11 +152,15 @@ test('readItem takes each list at its cap and refuses one over', () => {
   assert.equal(readItem(bare('a', { description: ['x'.repeat(401)] }), 'a').ok, false);
   assert.equal(readItem(bare('a', { type: 'wu', parent: 'e', deps: Array.from({ length: 8 }, (_, i) => `d${i}`) }), 'a').ok, true);
   assert.equal(readItem(bare('a', { type: 'wu', parent: 'e', deps: Array.from({ length: 9 }, (_, i) => `d${i}`) }), 'a').ok, false);
-  const one = (over: Record<string, unknown>) => readItem(bare('a', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: MAIN, why: 'w', ...over }] }), 'a').ok;
+  const one = (over: Record<string, unknown>) => readItem(bare('a', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: MAIN, why: 'w', ...over }] }), 'a').ok;
   assert.equal(one({ line: 'x'.repeat(1000) }), true);
   assert.equal(one({ line: 'x'.repeat(1001) }), false);
   assert.equal(one({ why: 'x'.repeat(400) }), true);
   assert.equal(one({ why: 'x'.repeat(401) }), false);
+  assert.equal(one({ limit: 1 }), true);
+  assert.equal(one({ limit: 240 }), true);
+  assert.equal(one({ limit: 241 }), false);
+  assert.equal(one({ limit: 1.5 }), false);
 });
 
 test('buildLive: children under their parent, needs-user first, then the status colour bad, warn, info, good, neutral, then n newest first', () => {
@@ -398,18 +405,7 @@ test('readItem refuses an answer whose choice holds "Owner (app):", in item put\
   assert.ok(readItem(named, 'ask').ok, 'the rule is the choices\' only');
 });
 
-test('W2, pairEnds: an answer <command>-end pairs with its normal or needs-review command wherever either sits; an -end with no such command is no end', async () => {
-  const { pairEnds } = await import('../../src/shared/live.ts');
-  const ans = (id: string): LiveAction => ({ id, label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true });
-  const cmd = (id: string, level: 'normal' | 'needs-review' = 'normal'): LiveAction => ({ id, label: id, level, line: 'cargo test', folder: MAIN, why: 'Check it.' });
-  const r = pairEnds([ans('test-end'), cmd('test'), cmd('clean', 'needs-review'), ans('clean-end'), ans('push-end'), { id: 'push', label: 'Push', level: 'predefined', kind: 'push' }, ans('gone-end')]);
-  assert.deepEqual([...r.ends.entries()].map(([k, v]) => [k, v.id]), [['test', 'test-end'], ['clean', 'clean-end']]);
-  assert.deepEqual([...r.paired].sort(), ['clean-end', 'test-end']);
-  // A command whose -end is not an answer: nothing pairs.
-  const other = pairEnds([cmd('test'), { id: 'test-end', label: 'x', level: 'predefined', kind: 'push' }, cmd('x-end')]);
-  assert.equal(other.ends.size, 0);
-  assert.equal(pairEnds([]).paired.size, 0);
-});
+
 
 test('W2, pairReplies: a top-level reply-<id> of a kept message, with its children, goes to that message; any other row stays in order', async () => {
   const { pairReplies } = await import('../../src/shared/live.ts');

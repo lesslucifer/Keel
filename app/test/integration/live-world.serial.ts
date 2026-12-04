@@ -67,7 +67,6 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
     worktrees: async () => ({ why: 'no command runs in this test' }),
     run: async () => ({ done: false, why: 'no command runs in this test' }),
     terminal: async () => ({ done: true }),
-    review: async () => false,
     answer: routerAnswer(async () => w.project, (c, a) => r.answer(c, a)),
     open: async () => ({ done: true }),
   });
@@ -157,8 +156,8 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
   const result = moved.rows.find((r) => r.id === IDS.result);
   assert.equal(result?.item?.parent, IDS.epic);
   assert.deepEqual(result?.item?.actions.find((a) => a.id === 'sign'), { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip: w.tip(UNIT.branch) });
-  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'normal', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes']]);
-  assert.equal(result?.item?.actions.find((a) => a.id === 'push' && 'line' in a && a.line === PUSH_LINE)?.level, 'normal', 'the router said normal; the floor raised it');
+  assert.deepEqual(result?.acts.map((a) => [a.id, a.level, a.raised]), [['sign', 'predefined', null], ['test', 'needs-review', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes']]);
+  assert.equal(result?.item?.actions.find((a) => a.id === 'push' && 'line' in a && a.line === PUSH_LINE)?.level, 'needs-review', 'a free line is never normal (E-APPRUN.W2 rule 8)');
 
   // 7: a second start is refused while it runs.
   assert.deepEqual(await reopened.start(w.project), { done: false, why: 'a router is already running for this project' });

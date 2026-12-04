@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b124d059f34851f0dfb3bd2">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-DESIGNSYS.W2: the checker (WU plan)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-DESIGNSYS.W2 · The checker</h1>
+      <p>One command that checks the window's parts and design docs against the rule book, and shows today's gaps as red on every run.</p>
+      <div class="meta">WU plan v1 · 2026-12-04 · Keel · T3 · data file 2026-12-04-e-designsys-w2-plan.yaml beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The rule book says what a part and a design doc must hold. Nothing checks it: an agent can skip a step unseen, and today's gaps are invisible.</p>
+
+<h2 id="get">What you get</h2>
+<div class="diagram" data-c="get">
+<svg viewBox="0 0 700 230" width="100%" role="img" aria-label="Four inputs feed the checker; it gives three outcomes: a waived red that prints and passes, a new red that fails, a waiver with no red that fails" style="max-width:700px;font-family:inherit">
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker></defs>
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="10" y="10" width="170" height="40" rx="6"/>
+    <rect x="10" y="60" width="170" height="40" rx="6"/>
+    <rect x="10" y="110" width="170" height="40" rx="6"/>
+    <rect x="10" y="160" width="170" height="40" rx="6"/>
+    <rect x="250" y="70" width="150" height="70" rx="8" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="470" y="20" width="220" height="48" rx="6"/>
+    <rect x="470" y="83" width="220" height="48" rx="6"/>
+    <rect x="470" y="146" width="220" height="48" rx="6"/>
+    <path d="M180 30 L250 95 M180 80 L250 100 M180 130 L250 110 M180 180 L250 120" marker-end="url(#a)"/>
+    <path d="M400 95 L470 44 M400 105 L470 107 M400 115 L470 170" marker-end="url(#a)"/>
+  </g>
+  <g fill="currentColor" font-size="12">
+    <text x="22" y="35">Parts in the window</text>
+    <text x="22" y="85">Design docs</text>
+    <text x="22" y="135">The rule book's tables</text>
+    <text x="22" y="185">The waiver list</text>
+    <text x="262" y="100" font-weight="600" font-size="13">The checker</text>
+        <text x="482" y="40" font-weight="600">Known gap, waived</text>
+    <text x="482" y="58">printed with its reason; passes</text>
+    <text x="482" y="103" font-weight="600">New gap</text>
+    <text x="482" y="121">fails, naming it</text>
+    <text x="482" y="166" font-weight="600">Waiver with no gap</text>
+    <text x="482" y="184">fails: the fix must drop it</text>
+  </g>
+</svg>
+<div class="caption">Runs in lint, keel check, and by hand.</div>
+</div>
+
+<div class="diagram" data-c="steps">
+<svg viewBox="0 0 700 120" width="100%" role="img" aria-label="The eight workflow steps; this part checks load, design doc, part design, build, your review and retire; look and hand-off come later" style="max-width:700px;font-family:inherit">
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="5" y="20" width="80" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="92" y="20" width="80" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="179" y="20" width="80" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="266" y="20" width="80" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="353" y="20" width="80" height="40" rx="6" stroke-dasharray="4 3"/>
+    <rect x="440" y="20" width="80" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="527" y="20" width="80" height="40" rx="6" stroke-dasharray="4 3"/>
+    <rect x="614" y="20" width="80" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+  </g>
+  <g fill="currentColor" font-size="11">
+    <text x="15" y="45">1 Load</text><text x="102" y="45">2 Design doc</text><text x="189" y="45">3 Part design</text><text x="276" y="45">4 Build</text>
+    <text x="363" y="45">5 Look</text><text x="450" y="45">6 Review</text><text x="537" y="45">7 Hand-off</text><text x="624" y="45">8 Retire</text>
+    <text x="15" y="80">parts list</text><text x="102" y="80">doc check</text><text x="189" y="80">doc check</text><text x="276" y="80">part checks</text>
+    <text x="363" y="80">later (W4)</text><text x="450" y="80">built needs</text><text x="450" y="94">your calls</text><text x="537" y="80">later (W3)</text><text x="624" y="80">retire check</text>
+  </g>
+</svg>
+<div class="caption">Solid boxes: steps this part checks.</div>
+</div>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>You run the app's lint. It prints 24 waived reds, each with its reason, and passes: the reds prove the process runs.</li>
+  <li>A worker adds a part with no contract: lint and keel check fail, naming it.</li>
+  <li>A gap is fixed: the run fails until its waiver goes too.</li>
+  <li>An agent writes a design doc. The doc check names each gap ("Stop has no keys") until green. Then code may start.</li>
+  <li>The retire check refuses until every part is built and every choice's why has a home.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<table data-c="makes">
+  <thead><tr><th>What</th><th>For whom</th></tr></thead>
+  <tbody>
+    <tr><td>The checker: full run, doc check, retire check, parts list</td><td>Agents, lint, keel check</td></tr>
+    <tr><td>The waiver list: today's 24 gaps, each with a reason</td><td>You: the gaps, in one place</td></tr>
+    <tr><td>Tests: each check red on a broken case, green on the rule book's examples</td><td>Reviewers</td></tr>
+    <tr><td>The rule book: every check in a table</td><td>Agents reading a red</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Today's waived gaps: 14 or 24?</td><td><b>24.</b> The signed rule book counts the 10 files drawing the problem text.</td></tr>
+    <tr><td>2</td><td>Does keel check run it?</td><td><b>Yes,</b> through a test it already runs; no config change.</td></tr>
+    <tr><td>3</td><td>How does the checker see a choice's why was kept?</td><td><b>A "kept" line</b> on each choice, naming where its why now lives.</td></tr>
+    <tr><td>4</td><td>Should the checker fail while a built part's design file waits for your review? Example below.</td><td><b>No,</b> only when the file and the part disagree.</td></tr>
+    <tr><td>5</td><td>May a design doc use a part with no contract?</td><td><b>No.</b> A part is chosen by its contract; until then, a design proposes.</td></tr>
+  </tbody>
+</table>
+<ol data-c="q4-example">
+  <li>Monday: an agent designs a new Stop button. Its design file says: two looks, plain and asking.</li>
+  <li>Tuesday: it builds the button. The design file stays until you review.</li>
+  <li>Friday: you review; only then is the file filed away.</li>
+  <li>Until Friday the checker stays quiet: failing would block every commit. It fails only if they disagree, say the button has a third look.</li>
+  <li>A file never filed away fails at the epic's end (W3).</li>
+</ol>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>Lint prints 24 waived reds and passes.</li>
+  <li>Remove one waiver: lint and keel check fail, naming it.</li>
+  <li>The rule book's examples pass; each broken copy fails on its gap.</li>
+  <li>No window file changes; every old test passes.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
