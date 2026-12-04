@@ -297,12 +297,12 @@ const LONG_TOOL_PATH = '/Users/you/.local/share/keel-design-system-and-window-pa
 const LONG_TITLE = 'Result to sign: the design system, the parts page, every screen’s design doc and the window’s rules, read end to end before the window changes';
 const LONG_LINE = 'keel mr confirm wu 0f1e2d3c4b5a69788796a5b4c3d2e1f001234567 --as vuluu --note /Users/you/code/keel-design-system-and-window-parts-rework-notes-2026-12-04/a-very-long-note-file-name.md';
 
-/** The items view with one name and one command long enough to wrap. */
+/** The live view (the Waits screen, not the Items one) with one item's name and one command long enough to wrap, so its pictures show both. */
 function longValuesView(): View {
-  const v = JSON.parse(JSON.stringify(VIEWS.items)) as View;
-  const named = v.items.find((i) => i.open === 'text') ?? v.items[0];
+  const v = liveView();
+  const named = v.items.find((i) => i.kind === 'result') ?? v.items[0];
   if (named !== undefined) named.title = LONG_TITLE;
-  const lined = v.items.find((i) => i !== named && i.line === null) ?? v.items[1];
+  const lined = v.items.find((i) => i !== named && (i.kind === 'push' || i.kind === 'task')) ?? v.items.find((i) => i !== named && i.line === null);
   if (lined !== undefined) lined.line = LONG_LINE;
   return v;
 }
