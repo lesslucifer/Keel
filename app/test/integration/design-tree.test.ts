@@ -49,6 +49,12 @@ test('the real tree gives exactly today\'s 28 waived reds, 0 open and 0 stale', 
   assert.equal(result.code, 0);
 });
 
+test('--since HEAD on the real repository changes nothing, so it is green', () => {
+  const result = run(['--since', 'HEAD'], PATHS);
+  assert.equal(result.code, 0);
+  assert.deepEqual(result.lines, ['since HEAD: 0 screen or part files changed, 0 design files', 'design --since HEAD: green']);
+});
+
 test('the real CLI spawned from the repository root exits 0 with the summary last', () => {
   const found = spawnSync(process.execPath, ['app/design/check.js'], { cwd: REPO, encoding: 'utf8' });
   assert.equal(found.status, 0, found.stderr);

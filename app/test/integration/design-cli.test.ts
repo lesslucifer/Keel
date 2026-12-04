@@ -169,7 +169,16 @@ test('an unknown flag is a usage error', (t) => {
   const { paths } = repo(t, {});
   const result = run(['--bogus'], paths);
   assert.equal(result.code, 2);
-  assert.deepEqual(result.stderr, ['usage: design [--doc <file> | --retire <file> | --parts]']);
+  assert.deepEqual(result.stderr, ['usage: design [--doc <file> | --retire <file> | --parts | --since <base> [--epic-end]]']);
+});
+
+test('--epic-end without --since, and --since without a base, are usage errors', (t) => {
+  const { paths } = repo(t, {});
+  for (const argv of [['--epic-end'], ['--since'], ['--since', 'main', '--epic-end', 'extra']]) {
+    const result = run(argv, paths);
+    assert.equal(result.code, 2, argv.join(' '));
+    assert.deepEqual(result.stderr, ['usage: design [--doc <file> | --retire <file> | --parts | --since <base> [--epic-end]]']);
+  }
 });
 
 test('a book missing its colours table is a BAD book, exit 1', (t) => {
