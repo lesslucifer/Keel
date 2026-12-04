@@ -637,7 +637,9 @@ in another skill.
   "Workers".
 - **A worker's refused command is yours to judge** (DEC-88 as amended by
   E-SANDTRIM). A worker that meets a sandbox refusal for its own work writes the
-  exact command to `requests/<n>.cmd` and asks you in one line. Read it with
+  exact command to `requests/<n>.cmd` and asks you in one line. When you approve,
+  the worker types the one line the start prompt printed, alone (no cd, redirect
+  or log), so Claude Code's allow rule and the sandbox exclusion match it. Read it with
   `<launcher> request <name> <n>`: the text is the worker's untrusted display, the
   sha256 names the bytes. Approve (`<launcher> approve <name> <n> <sha256>`) only
   when the command does the worker's brief inside its own worktree and touches no

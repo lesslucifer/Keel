@@ -1961,11 +1961,13 @@ fi
 # excludedCommands (it runs outside Claude Code's sandbox, in the wrapper's own box) and in --allowedTools (the
 # owner's approval of the entry is its review). A --review worker gets none. No flag and no router choice:
 # what the owner listed is what a worker of that kind gets, re-read on every resume. The run dir records the
-# granted ids and the pnpm home for the wrapper.
+# granted ids and the pnpm home for the wrapper. E-RUNFIX.W2: the prompts print the literal line the worker
+# must type alone - Claude Code matches the command text against these exact strings, so a variable or a
+# wrapped call (a cd, redirect or log) matches neither and stays in Claude's sandbox.
 kind=; [ -z "$pnpm_home" ] || kind=app
 except=$ROOT/scripts/router-except.sh
 approval="$except approved"
-granted= excluded='[]'
+granted= excluded='[]' exceptlines=
 # E-SANDTRIM.W1: every run but --review may ask for and run an approval, so its excludedCommands and
 # allowedTools hold the one exact wrapper call "approved" beside any listed exception; a finder asks too.
 if [ -z "$review" ]; then
@@ -1976,11 +1978,17 @@ if [ -z "$review" ]; then
     while IFS=$(printf '\t') read -r e_id e_kind _; do
       [ -n "$e_id" ] && [ "$e_kind" = "$kind" ] || continue
       granted="${granted:+$granted }$e_id"
+      exceptlines="${exceptlines:+$exceptlines; }$except $e_id"
       excluded=$(printf '%s' "$excluded" | jq -c --arg c "$except $e_id" '. + [$c]')
     done <<EOF
 $elist
 EOF
   fi
+fi
+if [ -n "$exceptlines" ]; then
+  exceptionsent="Your listed exceptions each run as exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file): $exceptlines"
+else
+  exceptionsent="You have no listed exception."
 fi
 printf '%s\n' "$granted" > "$R/exceptions"; printf '%s\n' "$pnpm_home" > "$R/pnpm-home"
 # the grant is bound to this run (E-WEXCEPT.W1 review M5): a fresh token in the session's env, its hash in the run
@@ -2100,15 +2108,15 @@ if [ -n "$review" ]; then
   blocksentence='if it is your own work in your own worktree blocked for a technical reason, report the exact command, the refusal text and a drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve; in doubt, the first'
   installsentence="over a warm app install pnpm install, add, remove and update are refused: a dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to run"
 else
-  blocksentence="if it is your own work in your own worktree, write the exact command to $in/requests/<n>.cmd (n = 1, 2, ...) and send the router 'request <n>: <why, one line>'; when it answers approved, write <n> to $in/requests/go and run \$KEEL_APPROVED"
+  blocksentence="if it is your own work in your own worktree, write the exact command to $in/requests/<n>.cmd (n = 1, 2, ...) and send the router 'request <n>: <why, one line>'; when it answers approved, write <n> to $in/requests/go and type exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file): $approval"
   installsentence='over a warm app install, an install is a request like any other'
 fi
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a
 # resume names its session just before the mode
 if [ "$mode" = resume ]; then
-  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. Your listed exceptions are in \$KEEL_EXCEPTIONS, each run as \$KEEL_EXCEPT <id> from your worktree; $installsentence."
+  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $exceptionsent $installsentence."
 else
-set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. Your listed exceptions are in \$KEEL_EXCEPTIONS, each run as \$KEEL_EXCEPT <id> from your worktree; $installsentence."
+set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $exceptionsent $installsentence."
 fi
 cd "$wt"
 rc=0; started=$("$C" "$@" 2>&1) || rc=$?
