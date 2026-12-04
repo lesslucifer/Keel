@@ -114,9 +114,10 @@ async function proof1(browser) {
           throw new Error(`${name}: the right panel did not fill with E-SANDTRIM.W2's detail`);
         }
         if (name === 'v2-board.html') {
-          // the graph view: one node per item and dashed dependency edges
-          await page.locator('[data-view="graph"]').click();
-          await page.waitForTimeout(150);
+          // the graph is the default view: one node per item, dependencies dashed
+          if (!(await page.locator('[data-view="graph"]').evaluate((b) => b.classList.contains('on')))) {
+            throw new Error('v2: the graph is not the default view');
+          }
           const nodes = page.locator('[data-panel="main"] [data-node]');
           if (await nodes.count() < 4) throw new Error('v2: the graph shows too few nodes');
           if (await page.locator('[data-panel="main"] .graph-edges path.dep').count() < 2) {
@@ -131,9 +132,17 @@ async function proof1(browser) {
           await page.mouse.up();
           const moved = await node.boundingBox();
           if (Math.abs(moved.x - before.x) < 40) throw new Error('v2: a graph node did not drag');
+          // the board's tiles carry description, links and buttons; its
+          // detail opens on a press and pins against Esc
           await page.locator('[data-view="board"]').click();
-          await page.waitForTimeout(120);
-          // the detail pins against Esc; the terminal pins open
+          await page.waitForTimeout(150);
+          const big = page.locator('[data-panel="main"] [data-tile="E-SANDTRIM.W2"]');
+          if (await big.count() !== 1) throw new Error('v2: the board lacks the E-SANDTRIM.W2 tile');
+          const bigText = await big.innerText();
+          if (!/Every worker profile reads the map/.test(bigText)) throw new Error('v2: the big tile shows no description');
+          if (!/Sign off/.test(bigText)) throw new Error('v2: the big tile shows no action button');
+          await page.keyboard.press('Escape'); // the detail opened by the tile click above
+          await page.waitForTimeout(100);
           await page.locator('[data-panel="main"] [data-tile="E-SANDTRIM.W2"] .title').first().click();
           await page.locator('#pin-detail').click();
           await page.keyboard.press('Escape');

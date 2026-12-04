@@ -252,11 +252,16 @@ body.variant-v2 [data-panel="right"].pinned { box-shadow: -8px 0 20px rgba(51,85
 body.variant-v2.bottom-pinned { --bottom-h: 200px; }
 body.variant-v2 [data-panel="bottom"].open.pinned { position: static; height: auto; }
 body.variant-v2 .graph { position: relative; height: 100%; overflow: auto; background: var(--bg-soft); }
+body.variant-v2 .column { flex: 1 0 240px; max-width: 320px; }
+body.variant-v2 .tile.big { min-height: 180px; }
+body.variant-v2 .tile.big .big-desc { color: #3a3a40; font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+body.variant-v2 .tile.big .big-links { display: flex; gap: 10px; flex-wrap: wrap; }
+body.variant-v2 .tile.big .mock-link { color: var(--accent); font-size: 12px; }
 .graph-edges { position: absolute; left: 0; top: 0; pointer-events: none; }
 .graph-edges path { fill: none; stroke: #c4c4cd; stroke-width: 1.5; }
 .graph-edges path.dep { stroke: var(--accent); stroke-dasharray: 5 4; opacity: .8; }
 .graph-node {
-  position: absolute; width: 210px; height: 66px; box-sizing: border-box; overflow: hidden;
+  position: absolute; width: 210px; height: 116px; box-sizing: border-box; overflow: hidden;
   background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
   cursor: grab; user-select: none; box-shadow: 0 1px 2px rgba(0,0,0,.05);
 }
@@ -265,6 +270,8 @@ body.variant-v2 .graph { position: relative; height: 100%; overflow: auto; backg
 .graph-node.dragging { cursor: grabbing; box-shadow: 0 6px 18px rgba(0,0,0,.18); z-index: 3; }
 .graph-node .title { font-weight: 600; font-size: 12.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .graph-node .meta { color: var(--muted); font-size: 11px; line-height: 1.35; margin-top: 4px; overflow: hidden; }
+.graph-node .desc { color: #3a3a40; font-size: 11px; line-height: 1.4; margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.graph-node .tile-foot { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
 .graph .hint { position: absolute; right: 14px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
 
 /* ---- feedback layer ---- */

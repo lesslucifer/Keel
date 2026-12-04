@@ -27,8 +27,8 @@
         <div class="panel-head">
           <span>Main</span>
           <span class="view-switch">
-            <button class="tab on" type="button" data-view="board">Board</button>
-            <button class="tab" type="button" data-view="graph">Graph</button>
+            <button class="tab" type="button" data-view="board">Board</button>
+            <button class="tab on" type="button" data-view="graph">Graph</button>
           </span>
           <span id="main-caption"></span>
         </div>
@@ -79,7 +79,7 @@
       var pinBottom = document.getElementById("pin-bottom");
       var rightToggle = document.getElementById("right-toggle");
       var pickedRoot = null;
-      var view = "board";
+      var view = "graph";
       var pinnedRight = false;
       var pinnedBottom = false;
       var graphEntries = [];
@@ -220,7 +220,7 @@
           });
           return hNode;
         }
-        var node = K.tile(entry.it);
+        var node = bigTile(entry.it);
         node.addEventListener("click", function (ev) {
           if (ev.target.closest("[data-action]")) return;
           mainBody.querySelectorAll(".tile.picked").forEach(function (n) { n.classList.remove("picked"); });
@@ -230,9 +230,38 @@
         return node;
       }
 
+      /* A roomier main tile: the item's own words, its links and its buttons,
+       * so the main panel says what the detail would, without a click. */
+      function bigTile(it) {
+        var desc = (it.description || []).slice(0, 2);
+        var links = it.links || [];
+        var actions = it.actions || [];
+        var foot = actions.map(function (a) { return K.actionButton(a); })
+          .concat((it.badges || []).map(function (b) { return K.badge(b.text, b.tone); }));
+        return K.el("div", {
+          class: "tile big", role: "button", tabindex: "0",
+          "data-tile": it.code, "data-c": "tile-" + it.code, "data-label": it.code,
+          "aria-label": it.code + " " + it.name
+        }, [
+          K.el("div", { class: "tile-top" }, [
+            K.el("span", { class: "type", text: K.TYPE_LABEL[it.type] || it.type }),
+            K.statusBadge(it)
+          ]),
+          K.el("div", { class: "title", text: it.name }),
+          K.el("div", { class: "stage", text: it.stage }),
+          desc.length ? K.el("div", { class: "big-desc" }, desc.map(function (line) {
+            return K.el("div", { text: line });
+          })) : null,
+          links.length ? K.el("div", { class: "big-links" }, links.map(function (l) {
+            return K.el("span", { class: "mock-link", title: l.label + " · " + (l.tip || ""), text: l.label });
+          })) : null,
+          foot.length ? K.el("div", { class: "tile-foot" }, foot) : null
+        ]);
+      }
+
       /* ---- the graph view: a node per item, an edge per relation ---- */
 
-      var NODE_W = 210, NODE_H = 66, NODE_GAP = 96;
+      var NODE_W = 210, NODE_H = 116, NODE_GAP = 142;
 
       function entryTitle(entry) {
         if (entry.kind === "worker") return { title: entry.w.name, meta: entry.w.item + " · " + entry.w.state };
@@ -262,6 +291,13 @@
           var t = entryTitle(entry);
           var node = makeGraphNode(entry.code, t.title, t.meta, entry);
           node.setAttribute("data-tile", entry.code);
+          if (entry.kind === "item") {
+            var first = (entry.it.description || [])[0];
+            if (first) node.appendChild(K.el("div", { class: "desc", text: first }));
+            if (entry.it.actions && entry.it.actions.length) {
+              node.appendChild(K.el("div", { class: "tile-foot" }, [K.actionButton(entry.it.actions[0])]));
+            }
+          }
           mainBody.appendChild(node);
           place(node, positions[entry.code]);
         });
@@ -284,6 +320,7 @@
         var start = { x: 0, y: 0 }, moved = 0;
         node.addEventListener("pointerdown", function (ev) {
           if (ev.button !== 0) return;
+          if (ev.target.closest("button, a, .mock-link")) return;
           start = { x: positions[key].x, y: positions[key].y };
           var sx = ev.clientX, sy = ev.clientY;
           moved = 0;
@@ -432,6 +469,13 @@
       });
       document.addEventListener("keydown", function (ev) {
         if (ev.key === "Escape") closeDetail();
+      });
+      // A press outside an open, unpinned detail closes it, so the panel never
+      // stays in the way of the tile the next press picks.
+      document.addEventListener("pointerdown", function (ev) {
+        if (!rightPanel.classList.contains("open") || pinnedRight) return;
+        if (ev.target.closest('[data-panel="right"]') || ev.target.closest("#right-toggle")) return;
+        rightPanel.classList.remove("open");
       });
 
       renderWaits();
