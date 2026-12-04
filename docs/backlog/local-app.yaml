@@ -403,6 +403,32 @@ open:
       confirm wu does in a terminal.
     source: "The E-PROFENV close, 2026-12-03, and the owner's sign-off of E-PROFENV.W1 at 0385ef47."
     taken-by: "unowned: the app's next epic takes it, if the owner orders it"
+  - id: A39
+    title: "What E-APPRUN's run terminals still leave undrawn"
+    status: "open: found at the E-APPRUN close, 2026-12-04 (E-APPRUN.W3's follow-ups)"
+    problem: >-
+      The app runs every command in a run terminal and posts its end line to the router (DEC-96), but four things
+      stay undrawn: the queue's "not told yet" note while no router listens; a not-started end line carries no output
+      file; a rule commit's box opens empty, since an item carries no router message for it yet; the run list under a
+      button shows each terminal but a click does not focus its view.
+    proposal: >-
+      One app WU: draw the queue's note on Items; give a not-started run its output file with the reason; add the
+      router's message to a rule-commit action (an item-shape change: the contract, the store's check and the
+      keel-router skill, rule-bearing); make each run list entry focus its view.
+    source: "E-APPRUN.W3 result, follow-ups; the epic close, 2026-12-04."
+    taken-by: "unowned: the app's next epic takes it, if the owner orders it"
+  - id: A40
+    title: "Attach reads the CLI's own short id, not the session's first 8 hex"
+    status: later
+    problem: >-
+      Attach types claude attach with the first 8 hex of the session the watchdog stores (E-APPRUN.W1, DEC-95). That
+      is the CLI's job id today, as the owner's check of d4b28810 showed; if the CLI ever names jobs another way,
+      Attach answers "No job matching" again.
+    proposal: >-
+      The watchdog stores the CLI's own short id beside the session and Attach types it; the watchdog's lines are a
+      rule-bearing contract, so this is a rule commit.
+    source: "E-APPRUN plan, open question on the short id; E-APPRUN.W1 result, follow-ups; the epic close, 2026-12-04."
+    taken-by: "unowned: the router's next epic, only if the CLI's job id changes"
   - id: L2
     title: "Alerts when you are away"
     status: later
@@ -523,7 +549,7 @@ closed:
     closed: "done by E-APPTALK.W1: the status poll arms .router/app, so a first start's item is drawn without the minute's read"
   - id: A26
     title: "Running an item's command does not wake the router"
-    closed: "done by E-APPTALK.W2: a command's end answer <command id>-end is drawn under its command and reaches the router as an answer (UC-ROUTE-11)"
+    closed: "done by E-APPTALK.W2 with an end answer <command id>-end; replaced by E-APPRUN: the app posts every run's end line itself, with no Done or Failed answer (DEC-96, UC-ROUTE-11)"
   - id: A27
     title: "E-APPLIVE's waived nits in the outside scan"
     closed: "done by E-APPTALK.W1: the outside scan's three nits and its words fixed; a fresh scan shares the poll's memo and backoff"
