@@ -20,11 +20,13 @@ expression tested against the command lowercased with every run of whitespace
 made one space.
 """
 
+import errno
 import hashlib
 import hmac
 import os
 import re
 import stat
+import subprocess
 import sys
 
 # (rule id, regex), tested in this order.
@@ -57,29 +59,63 @@ def die(why):
     sys.exit(2)
 
 
+def acl_lines(path, why):
+    """The ACL entry lines ls prints after the mode (the mode's + mark on other systems); dies, fail closed,
+    when ls cannot say. On Darwin the entries are read directly (ls -lde: one mark cannot carry both @ and +);
+    elsewhere ls has no -e, so ls -ld is read and its + mark refuses. router-worker.sh's settings-file check
+    and router-except.sh's meta check read the same rule; keep the three matching."""
+    try:
+        args = ["ls", "-lde", path] if sys.platform == "darwin" else ["ls", "-ld", path]
+        r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        die(why)
+    if r.returncode != 0:
+        die(why)
+    lines = r.stdout.decode("utf-8", "replace").splitlines()
+    if not lines:
+        die(why)
+    if sys.platform == "darwin":
+        return [ln for ln in lines[1:] if re.match(r"^\s+\d+: ", ln)]
+    return ["+"] if len(lines[0]) > 10 and lines[0][10] == "+" else []
+
+
 def read_key(path):
     """The key's bytes, after every file check; dies when the key is unsafe."""
     try:
         d = os.path.dirname(path) or "."
         ds = os.lstat(d)
-    except OSError:
-        die("the approval key %s: its directory is missing" % path)
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            die("the approval key %s: its directory is missing" % path)
+        if e.errno in (errno.EACCES, errno.EPERM):
+            die("the approval key %s: its directory cannot be read (a sandbox denies it): the approval line runs outside Claude's sandbox, typed alone" % path)
+        die("the approval key %s: its directory cannot be read" % path)
     if stat.S_ISLNK(ds.st_mode) or not stat.S_ISDIR(ds.st_mode):
         die("the approval key %s: its directory is not a real directory" % path)
     if ds.st_uid != os.getuid():
         die("the approval key %s: its directory is not this user's" % path)
     if stat.S_IMODE(ds.st_mode) != 0o700:
         die("the approval key %s: its directory is not 0700" % path)
+    why = "the approval key %s: its directory carries an ACL entry (an owner-only 0700 folder, no ACL): chmod -N it" % path
+    if acl_lines(d, why):
+        die(why)
     try:
         ks = os.lstat(path)
-    except OSError:
-        die("the approval key %s: the file is missing" % path)
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            die("the approval key %s: the file is missing" % path)
+        if e.errno in (errno.EACCES, errno.EPERM):
+            die("the approval key %s: the file cannot be read (a sandbox denies it): the approval line runs outside Claude's sandbox, typed alone" % path)
+        die("the approval key %s: the file cannot be read" % path)
     if not stat.S_ISREG(ks.st_mode):
         die("the approval key %s: not a regular file" % path)
     if ks.st_uid != os.getuid():
         die("the approval key %s: not this user's" % path)
     if stat.S_IMODE(ks.st_mode) not in (0o400, 0o600):
         die("the approval key %s: the mode is not 0400 or 0600" % path)
+    why = "the approval key %s: it carries an ACL entry (an owner-only file, no ACL): chmod -N it" % path
+    if acl_lines(path, why):
+        die(why)
     try:
         with open(path, "r", encoding="ascii") as f:
             text = f.read().strip()

@@ -9,7 +9,7 @@
 //    app's terminal in a folder git worktree list names now; attach types claude attach with the worker's
 //    session in the main checkout, for the owner's Return; answer goes to the one answer function, checked first.
 //  - a free line (always needs-review, E-APPRUN.W2 rule 8): the window draws the line, folder and why under the
-//    item with Run and Cancel (Cancel focused); Run sends its sha256, and the app checks the line and folder
+//    item with one Run (E-RUNFIX.W4; no Cancel); Run sends its sha256, and the app checks the line and folder
 //    again, then runs it in a run terminal (E-APPRUN.W3; no Mac dialog, no typing).
 //  - keel and run: the branch's worktree, HEAD checked at the tip, then the built argv in a run terminal.
 // While the router catches up (the store's sync mark), free lines wait.

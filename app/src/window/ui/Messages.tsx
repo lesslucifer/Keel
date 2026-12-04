@@ -29,7 +29,7 @@ export function Messages({ project, messages, replies, action, catchingUp, runs,
   const sending = messages.sending !== null;
   const ok = answerTextOk(text);
   const send = () => {
-    if (!ok || sending) return;
+    if (!ok || sending || action.busy) return;
     const words = text;
     void messages.send(words).then((kept) => {
       if (kept) setText((t) => (t === words ? '' : t));
@@ -41,9 +41,9 @@ export function Messages({ project, messages, replies, action, catchingUp, runs,
     <div role="form" aria-label="Your messages to the router" className="flex flex-col gap-md rounded-card border border-edge bg-card px-xl py-md">
       <div className="flex flex-wrap items-end gap-xs">
         <div className="flex-1">
-          <TextBox label="Tell the router" value={text} disabled={sending} maxLength={ANSWER_CAP} onChange={setText} onEnter={send} />
+          <TextBox label="Tell the router" value={text} disabled={sending || action.busy} maxLength={ANSWER_CAP} onChange={setText} onEnter={send} />
         </div>
-        <Button disabled={sending || !ok} onClick={send}>
+        <Button disabled={action.busy || sending || !ok} onClick={send}>
           Send
         </Button>
       </div>
@@ -90,7 +90,7 @@ export function Messages({ project, messages, replies, action, catchingUp, runs,
       })}
       {hidden > 0 || older ? (
         <div className="flex">
-          <Button disabled={false} onClick={() => setOlder((o) => !o)}>
+          <Button disabled={action.busy} onClick={() => setOlder((o) => !o)}>
             {older ? 'Show fewer' : `Show older (${hidden})`}
           </Button>
         </div>

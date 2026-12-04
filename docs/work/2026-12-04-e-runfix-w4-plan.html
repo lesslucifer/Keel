@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b126f389f34851f0dfb3c82">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W4: one Run button for a free line (WU plan)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W4 · One Run button for a free line</h1>
+      <p>Your words: "the run / cancel button, that's bad UX ... just single button as before would be great".</p>
+      <div class="meta">WU plan · draft 1 · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-runfix-w4-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">A free line (a command the router wrote, not one from the app's list) waits on an item, and the app draws two buttons under it: Run and Cancel, with Cancel focused. Cancel runs nothing. Its only job is that focus, so Enter on a fresh item cannot run the line; it leaves the words "Cancelled: nothing ran." and must be dismissed. Two buttons where one did the job.</p>
+
+<h2 id="get">What you get</h2>
+<div class="diagram" data-c="row-picture">
+<svg viewBox="0 0 640 150" width="100%" role="img" aria-label="Today a free line has Run and Cancel, Cancel focused; after it has one Run" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="640" height="150" rx="10" fill="#161b22"/>
+  <line x1="316" y1="16" x2="316" y2="120" stroke="#30363d" stroke-width="1"/>
+  <text x="20" y="26" fill="#8b98a9" font-size="12" font-family="sans-serif">Today</text>
+  <text x="20" y="52" fill="#c9d1d9" font-size="13" font-family="monospace">cargo test -q router_items</text>
+  <rect x="20" y="64" width="60" height="26" rx="13" fill="none" stroke="#8b98a9" stroke-width="1.5"/>
+  <text x="50" y="82" fill="#c9d1d9" font-size="13" font-family="sans-serif" text-anchor="middle">Run</text>
+  <rect x="88" y="64" width="78" height="26" rx="13" fill="none" stroke="#f0883e" stroke-width="2"/>
+  <text x="127" y="82" fill="#f0883e" font-size="13" font-family="sans-serif" text-anchor="middle">Cancel</text>
+  <text x="174" y="82" fill="#f0883e" font-size="11" font-family="sans-serif">focused, runs nothing</text>
+  <text x="340" y="26" fill="#8b98a9" font-size="12" font-family="sans-serif">After</text>
+  <text x="340" y="52" fill="#c9d1d9" font-size="13" font-family="monospace">cargo test -q router_items</text>
+  <rect x="340" y="64" width="60" height="26" rx="13" fill="none" stroke="#3fb950" stroke-width="1.5"/>
+  <text x="370" y="82" fill="#3fb950" font-size="13" font-family="sans-serif" text-anchor="middle">Run</text>
+  <text x="20" y="132" fill="#8b98a9" font-size="11" font-family="sans-serif">The line, its folder and the router's why stay on the row.</text>
+</svg>
+<div class="caption">A free line's buttons today, and after.</div>
+</div>
+<p data-c="get">One Run button under the line, folder and why. Nothing on the row has the focus, so Enter on a fresh item runs nothing. A press runs the line exactly as today.</p>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>The row draws the line, its folder, the router's why and any reason the app raised it, as today.</li>
+  <li>Under them, one Run. No Cancel, no dialog, no "Cancelled" words.</li>
+  <li>A press sends the line's hash, and the main part checks the line and folder again: a line changed since it was shown runs nothing.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<ul data-c="makes">
+  <li>The one-button row.</li>
+  <li>Its window tests, and four walk steps without Cancel.</li>
+  <li>Three pages that say one press, no dialog: the app contract, the use cases and the local-app page.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>One press, or a Mac dialog first?</td><td><b>One press.</b> Your answer of 4 December: the line and folder show beside it.</td></tr>
+    <tr><td>2</td><td>What replaces Cancel?</td><td><b>Nothing.</b> It ran nothing, so there is nothing to undo.</td></tr>
+    <tr><td>3</td><td>Does the run's place change?</td><td><b>No.</b> W5 moves it into the panel at the bottom.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>A free line shows one Run, never focused, and no Cancel.</li>
+  <li>Enter on a fresh item runs nothing; a Run press runs the line.</li>
+  <li>A line changed since it was shown still runs nothing.</li>
+  <li>The four walks pass in the app's end-to-end test.</li>
+</ul>
+<p>Exact facts for agents: the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

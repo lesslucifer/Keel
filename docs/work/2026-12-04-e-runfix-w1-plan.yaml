@@ -1,0 +1,131 @@
+artifact: wu-plan
+status: ready
+id: E-RUNFIX.W1
+epic: E-RUNFIX
+title: "E-RUNFIX.W1 · No file opened by an access list"
+date: "2026-12-04"
+page: 2026-12-04-e-runfix-w1-plan.html
+requirement: >-
+  The launcher refuses a profile settings file, an approval meta, or the approval key or its folder when it
+  carries an ACL entry, on every Mac, whatever extended attribute the file also carries; a file with an
+  extended attribute alone is still accepted.
+maps-to: >-
+  E-RUNFIX.W1, the epic plan's summary and expected outcome; the launcher hole found 2026-12-04 when the
+  owner's push failed; DEC-91 (worker profiles) and DEC-99 (the approval key and meta). No use case changes.
+expected: >-
+  With com.apple.provenance and chmod +a on the profile's settings file, spawn --profile opengo refuses before
+  anything starts and names the ACL; with the tag alone the worker starts. The wrapper refuses a meta with an
+  ACL before any run. approve refuses a key or a key folder with an ACL. Both regression tests are red on
+  today's code and green after. The owner's push passes test x17.
+test-plan:
+  unit: >-
+    none: the checks are shell and one Python file read, driven at their real boundary (a temp file, the
+    launcher, python3); there is no pure function to isolate, as the epic plan's W1 summary already says.
+  integration: >-
+    tests/suite/router/profiles.rs, every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing:
+    on macOS set com.apple.provenance on the settings file, then chmod +a "everyone allow read": the spawn
+    refuses with "carries an ACL entry" (red today: the mode string is -rw-------@ and the file passes); then
+    chmod -N and a spawn with the tag alone succeeds (green before and after, it guards against over-refusal).
+    The ACL-alone case stays and still refuses with "is open to others (-rw-------+". tests/suite/router/approvals.rs,
+    a new an_acl_on_the_key_its_folder_or_the_meta_refuses_the_approval: after one approve, chmod +a on the key
+    refuses the next approve; so does chmod +a on .router/keys; after an accepted approval, chmod +a on the run's
+    .meta makes the wrapper refuse before it runs (red today: st_mode and cut -c1-10 see nothing).
+  e2e: >-
+    none: the epic's e2e, tests/suite/runfix_e2e.rs (planned in the epic plan), reruns the spawn refusal in its
+    scratch-repo flow; this WU proves the refusal at the launcher's own boundary now.
+details:
+  verified-at: "a7e6bbf7 (this WU's branch tip); each line read from the code on 2026-12-04; macOS probes of ls -lde, ls -ld, chmod +a and xattr run in a temp dir."
+  why: >-
+    router-worker.sh:1659-1660 reads the settings file's mode with `ls -ld | cut -c1-11` and accepts
+    "-rw-------@". macOS prints one mark after the mode: a file with an extended attribute shows @ and its ACL
+    mark + disappears (probe: `-rw-------@` for a 0600 file with com.apple.provenance plus `chmod +a`), so an
+    ACL that opens the file to everyone passes. The same single-mark and mode-bit reading is in the meta check
+    (router-except.sh:211 cuts ten characters, so even + is invisible) and in router-approve.py read_key (lstat
+    st_mode only). The owner's push failed on test x17 for exactly this file shape.
+  changes:
+    - file: scripts/router-worker.sh
+      at: "1659-1660, in the profile's settings-file block"
+      today: 'sf_mode=$(ls -ld "$sf" | cut -c1-11), then a case accepting "-rw-------@"'
+      after: >-
+        Read the file once: `sf_ls=$(ls -lde "$sf" 2>/dev/null) || die "profile $prof_id: its settings file
+        $prof_settings: its mode and ACL cannot be read$advice"`. Take the first line, `sed -n 1p | cut -c1-11`,
+        and keep the same case on it (the accepted list is unchanged). On Darwin, refuse when any line after the
+        first matches the ACL entry shape, i.e. `sed -n '2,$p' | grep -E '^[[:space:]]*[0-9]+: '` prints anything:
+        die "profile $prof_id: its settings file $prof_settings carries an ACL entry (owner-only, no ACL): chmod -N
+        it$advice". Gate the entry check with `[ "$(uname -s)" = Darwin ]`; elsewhere ls prints + for an ACL and
+        the existing case already refuses it. A path long enough for ls to wrap ends its mode line with a backslash
+        and the next line continues the path; the entry shape (spaces, a number, a colon) does not match a path
+        continuation, so a wrapped path is not mistaken for an ACL.
+    - file: scripts/router-except.sh
+      at: "211, the approved branch's meta check"
+      today: '[ "$(ls -ld "$meta" | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"'
+      after: >-
+        Read `meta_ls=$(ls -lde "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"`;
+        keep the `cut -c1-10` = "-r--------" test on line 1; then refuse a `+` at character 11 (all systems) and,
+        on Darwin, any ACL entry line, with "the meta $meta is open to others (an ACL entry): chmod -N it". The
+        meta's other checks, the nine-line shape and the mac verify, are unchanged and still run after it.
+    - file: scripts/router-approve.py
+      at: "read_key, 60-90 (folder checks 63-72, key checks 73-82)"
+      today: "os.lstat st_mode only: the folder must be 0700, the key 0400 or 0600; an ACL is invisible to st_mode"
+      after: >-
+        Add `acl_lines(path)` and call it twice, once after the folder's 0700 check and once after the key's mode
+        check. On Darwin run `ls -lde <path>` with subprocess (stdout captured, stderr captured, timeout 10) and
+        return every line after the first matching `^\s+\d+: `; on other systems run `ls -ld <path>` and return
+        ["+"] when character 11 is +, else []. A non-zero exit, an OSError or no output dies (fail closed):
+        "the approval key %s: its directory carries an ACL entry (an owner-only 0700 folder, no ACL): chmod -N it"
+        for the folder, "the approval key %s: it carries an ACL entry (an owner-only file, no ACL): chmod -N it"
+        for the key. Import subprocess and re. read_key's messages for missing, not-a-file, another user, mode
+        and content are unchanged, so the W2 fix (a denied read told from a missing file) stays separate.
+    - file: tests/suite/router/profiles.rs
+      at: "243-248, the macOS ACL block in every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing"
+      after: >-
+        Before `chmod +a`, set the tag with `common::cmd("xattr").args(["-w", "com.apple.provenance", "01"]).arg(&f)`;
+        keep the refusal and change its expected text to "carries an ACL entry". After `chmod -N`, assert a spawn
+        with the tag alone starts: `l.run(&["spawn", "ok1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3",
+        "--profile", "opengo"])` is ok, then `l.stop("ok1")`. The ACL-alone case keeps its old message. Keep all
+        of it under `if cfg!(target_os = "macos")`.
+    - file: tests/suite/router/approvals.rs
+      at: "new test beside the_first_approve_makes_an_owner_only_key_and_an_unsafe_key_refuses (232)"
+      after: >-
+        New `#[test] fn an_acl_on_the_key_its_folder_or_the_meta_refuses_the_approval`: launcher and shims; spawn a;
+        ask 1 "true"; approve 1 (makes the key); `chmod +a "everyone allow read"` the key (0400) and assert the next
+        approve fails with "carries an ACL entry"; `chmod -N` it; `chmod +a` on .router/keys and assert the next
+        approve fails the same way; `chmod -N` it; approve 1 again (or 2) and go; take the meta at
+        `.router/approvals/<run_dir(l, "a").file_name()>/<nonce>.meta` from the approve output's nonce; `chmod +a`
+        the meta and assert `call(&l, &l.wt, &token(l, "a"))` fails with "carries an ACL entry" and the command did
+        not run (runs.txt absent); `chmod -N` the meta and the call runs. The refusal names chmod -N.
+    - file: docs/decisions/worker-profiles.html
+      at: "DEC-91's Choice, the parenthetical 'mode owner-only with no ACL'"
+      after: >-
+        Say the check reads the file's ACL entries (ls -lde on a Mac; one mark cannot be trusted, @ hides +) and a
+        tag alone is accepted. docs/decisions/worker-exceptions.html DEC-99: say the key, its folder and the meta
+        are refused when an ACL opens them, read the same way. Neither decision file is rule-bearing.
+  red-green:
+    x17-settings-tag-plus-acl: >-
+      Today ls -ld prints -rw-------@ for the tagged file with an ACL, the case accepts it, and the spawn starts:
+      the test's refusal assertion fails (red). After the fix the entry line refuses before any start (green).
+    tag-alone: >-
+      Today and after, the tagged file with no ACL has one ls -lde line and no entry line: the worker starts
+      (green; the case proves the fix refuses nothing extra).
+    meta-acl: >-
+      Today cut -c1-10 drops the + at character 11, the mac verifies and the wrapper runs (red). After, character
+      11 or the entry line refuses before the command runs (green).
+    key-and-folder-acl: >-
+      Today st_mode is still 0400/0700 with an ACL, so approve signs (red). After read_key refuses the folder and
+      the key (green).
+  cross-platform: >-
+    The entry read is Darwin's (`ls -lde` is BSD/macOS). Elsewhere the mode's + mark is refused: the settings-file
+    case does not have + in its list, the meta check refuses + at character 11, and read_key's non-Darwin branch
+    reads character 11 of ls -ld. Keel's launcher box is macOS-only (sandbox-exec), so nothing else changes, and
+    the two ACL tests are macOS-gated as the existing one is.
+  tests-run: "cargo test --test suite -- router::profiles::every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing router::approvals::an_acl_on_the_key_its_folder_or_the_meta_refuses_the_approval, then the whole router suite and keel check"
+  rule-bearing: >-
+    scripts/router-worker.sh, scripts/router-except.sh and scripts/router-approve.py are rule-bearing, so the
+    WU's code commit is made by the owner with `keel mr commit` (the router stages the exact command with the
+    diff, the tests and the doc edits in it) and carries `Reviewed-By`. The tests and the two decision files are
+    not rule-bearing. The owner's push runs test x17 where the Keel app tags the file.
+  owner-runs:
+    - "keel mr commit for the WU's rule-bearing commit (the router stages it with --as and the message)."
+    - "The push after the epic merges; x17 must pass on his machine, where the Keel app writes com.apple.provenance."
+  open-questions:
+    - "None for this WU: the epic plan's W1 row settles the rule (read ACL entries directly, tag alone accepted), and the approach was probed on this Mac."

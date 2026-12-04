@@ -15,13 +15,21 @@ import { Items } from './screens/Items.tsx';
 import { History } from './screens/History.tsx';
 import { Workers } from './screens/Workers.tsx';
 import { workerRows } from '../shared/workers.ts';
+import { WINDOW_BUILD, sameBuild } from './build.ts';
 
 const TITLE: Record<Screen, string> = { waits: 'Waits on you', history: 'History', workers: 'Workers', projects: 'Projects' };
 
-export function App({ start }: { start?: Screen } = {}) {
+/** E-RUNFIX.W6: what a blocked window says; there is no automatic restart in this tree, so this line is the cure. */
+const MISMATCH = "This window is newer than Keel's main part: restart Keel";
+
+export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; windowBuild?: string } = {}) {
   const { state, error } = useAppState();
   const waiting = useWaiting();
   const action = useAction(state?.packaged ?? true);
+  // E-RUNFIX.W6: a window built ahead of the main part sends it requests it cannot take (bad-args); it says so
+  // on one line and every control is off. An 'unknown' build on either side never blocks.
+  const blocked = state !== null && !sameBuild(windowBuild, state.build);
+  const liveAction = blocked ? { ...action, busy: true, run: async () => null } : action;
   const project = state?.projects[0];
   const [picked, setPicked] = useState<Screen | null>(start ?? null);
   // The focus a click set, once the window has acted on it: a newer count acts again.
@@ -74,6 +82,11 @@ export function App({ start }: { start?: Screen } = {}) {
       {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} items={live ? (waiting.view?.live.waiting ?? 0) : null} workers={workerCount} onPick={pick} />}
       <main className="mx-auto flex w-full max-w-column flex-1 flex-col gap-xxl px-xxl py-xxl">
         <h1 className="m-0 font-serif text-heading font-regular text-ink">{screen === 'waits' && unit !== null ? 'Work unit' : screen === 'waits' && live ? 'Items' : TITLE[screen]}</h1>
+        {blocked ? (
+          <p role="alert" className="m-0 font-medium text-problem">
+            {MISMATCH}
+          </p>
+        ) : null}
         {state === null ? (
           error === '' ? (
             <p className="m-0 text-ink-secondary">Loading…</p>
@@ -83,17 +96,17 @@ export function App({ start }: { start?: Screen } = {}) {
             </p>
           )
         ) : screen === 'waits' && unit !== null ? (
-          <UnitScreen item={unit} action={action} onBack={() => setUnit(null)} />
+          <UnitScreen item={unit} action={liveAction} onBack={() => setUnit(null)} />
         ) : screen === 'waits' && live ? (
-          <Items view={waiting.view} error={waiting.error} action={action} focus={focus} onUnit={setUnit} onHistory={historyOf} />
+          <Items view={waiting.view} error={waiting.error} action={liveAction} focus={focus} onUnit={setUnit} onHistory={historyOf} />
         ) : screen === 'history' ? (
-          <History project={project?.id ?? null} action={action} code={past} onCode={setPast} />
+          <History project={project?.id ?? null} action={liveAction} code={past} onCode={setPast} />
         ) : screen === 'waits' ? (
-          <Waits view={waiting.view} error={waiting.error} action={action} focus={focus} onRead={setUnit} />
+          <Waits view={waiting.view} error={waiting.error} action={liveAction} focus={focus} onRead={setUnit} />
         ) : screen === 'workers' ? (
-          <Workers view={waiting.view} error={waiting.error} action={action} />
+          <Workers view={waiting.view} error={waiting.error} action={liveAction} />
         ) : (
-          <Projects state={state} action={action} error={error} waiting={waiting.view} onShowWaits={() => pick('waits')} />
+          <Projects state={state} action={liveAction} error={error} waiting={waiting.view} onShowWaits={() => pick('waits')} />
         )}
       </main>
       {state === null || state.secondLaunch === null ? null : (
