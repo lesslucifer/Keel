@@ -9,22 +9,22 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPUI.W1 · Your screen, three ways, and comments inside them</h1>
-      <p>The variants and the feedback layer are built. Your pick is the next step.</p>
+      <p>The variants and the feedback layer are built; your check found three faults in the page proof, now fixed.</p>
       <div class="meta">WU result · 2026-12-03 · Keel · T3 · its data file, 2026-12-03-e-appui-w1-result.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="happened">What happened</h2>
-<p data-c="happened">The three variants are built and committed: Grid, Board and Rows, each a page you open from disk, plus an index that explains them and how to comment. They draw your four panels from one invented sample project. A button shows the line it would run; nothing runs.</p>
-<p data-c="feedback">The feedback layer works as promised: a Feedback pill, a comment on any block or on selected text, your words, and, if you paste one, an image's path with a preview. Comments are saved on the comment server under that mockup's own page. The path is stored, never the image.</p>
+<p data-c="happened">The three variants are built: Grid, Board and Rows, each a page you open from disk, plus an index that explains them and how to comment. They draw your four panels from one invented sample project. A button shows the line it would run; nothing runs.</p>
+<p data-c="run">You ran the check on your machine. The feedback round trip passed and so did the image proof. The page proof found three faults. Two were mine: the Grid and Board tiles showed a part's name but not its code, so no tile read E-SANDTRIM.W1; they now show the full name. One was the check's: the Rows rail hides its root names until you hover, and the check read them without hovering; it now hovers first. Both fixes are committed.</p>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
-  <li>Each mockup opens from disk and shows all four panels: built, but the browser proof could not run here (below).</li>
-  <li>Clicking an epic, then a tile, fills the panels: built, same proof.</li>
-  <li>A comment with an image path comes back to the router: built, same proof.</li>
-  <li>A test run proves each page and one round trip: the check script is written; only its image part ran in this session.</li>
+  <li>Each mockup opens from disk with all four panels: met; your run passed the panel checks for all three.</li>
+  <li>Clicking an epic, then a tile, fills the panels: the epic click passed; the tile step waits on your rerun.</li>
+  <li>A comment with an image path comes back to the router: met; your run saved and resolved one.</li>
+  <li>A test run proves each page and one round trip: proofs 2 and 3 passed; proof 1 waits on the rerun.</li>
   <li>You pick a variant and the pick is recorded: waiting on your pick.</li>
 </ul>
 
@@ -38,11 +38,10 @@
 </ol>
 
 <h2 id="differs">What differs from the plan</h2>
-<p data-c="differs">The check's first two proofs (each page opens; one comment round-trips) could not run: this session's sandbox refuses to start a headless browser, and the plan says to report that and stop, never to work around it. The third proof passed, and the image could be read. The exact command and refusal are in the data file for the router.</p>
-<p data-c="look">The comment layer talks to the comment API directly, as planned, so the mockups keep their plain look.</p>
+<p data-c="differs">Your run replaced the browser proofs the builder's sandbox could not run, and it did its job: it caught three faults, now fixed. The exact output and causes are in the data file. The builder's sandbox still refuses a browser, so the rerun is yours.</p>
 
 <h2 id="left">What is left</h2>
-<p data-c="left">Run the check script in a normal shell for the two browser proofs. Pick a variant. The decision record is written after your pick, and the skeleton is the next part.</p>
+<p data-c="left">Rerun the check. Then pick a variant; the decision record is written after your pick, and the skeleton is the next part.</p>
 
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>

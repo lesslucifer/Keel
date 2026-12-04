@@ -7,43 +7,47 @@ date: "2026-12-03"
 page: 2026-12-03-e-appui-w1-result.html
 outcome: >-
   deviated: the three variant pages, the index, the shared sample data, the
-  feedback layer and the check script are built and committed as the plan
-  says; the check's proofs 1 and 2 did not run, because this sandbox refuses
-  headless Chromium at launch (mach-port bootstrap permission denied), and the
-  plan says to report that refusal and stop the proof, never route around it.
-  Proof 3 ran and passed, and the builder could read and see check.png.
+  feedback layer and the check script are built and committed. The owner ran
+  the check on his host; its proof 1 exposed two page faults and one check
+  fault, all fixed in 20f1a9a7, while proofs 2 and 3 passed. Proof 1 waits on
+  the owner's rerun.
 deviations: >-
-  (1) Proofs 1 and 2 are unproven here: Chromium cannot launch in this
-  sandbox. Exact command `node docs/work/e-appui-w1/check.mjs`; refusal
-  `FATAL:base/apple/mach_port_rendezvous_mac.cc:159 Check failed: kr ==
-  KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>:
-  Permission denied (1100)`. The same refusal comes from the full Chrome for
-  Testing binary. (2) The app's Playwright 1.65.1 expects browser revision
-  1255, but this Mac has revision 1234 installed; check.mjs uses the installed
-  headless shell by executablePath (nothing installed) and says so. (3) The
-  feedback layer posts to the same comment API rather than loading htmldoc.js,
-  as the plan chose, because htmldoc.js injects the shared dark stylesheet;
-  the plan's open question (whether htmldoc.js leaves the look alone) was not
-  tested here.
+  (1) The Grid and Board tiles dropped the item's code from their title (they
+  kept only the name after " — "), so the main panel showed no E-SANDTRIM.W1;
+  the tile now shows the full name, its code included. (2) The Rows rail
+  hides its root labels until hover by design, and the check read the left
+  panel's innerText without hovering; the check now hovers the left panel
+  first. (3) The builder's sandbox refuses headless Chromium at launch
+  (mach-port bootstrap Permission denied (1100)), so the builder could not run
+  proofs 1-2; the owner ran the whole check on his host. (4) The app's
+  Playwright 1.65.1 expects browser revision 1255, but this Mac has revision
+  1234; check.mjs uses the installed chromium_headless_shell-1234 by
+  executablePath (nothing installed). (5) The feedback layer posts to the
+  comment API directly, as the plan chose, not through htmldoc.js; the plan's
+  open question about htmldoc.js and the look stays untested.
 evidence: >-
-  Commit 92a8d07e on wu/E-APPUI/w1-mockups: 10 files under
-  docs/work/e-appui-w1/ (index.html, v1-grid.html, v2-board.html,
-  v3-rows.html, sample-data.js, mockup.css, mockup.js, feedback.js, check.mjs,
-  check.png). Check output: proof 1 and 2 blocked with the refusal above;
-  `proof 3  image read  ok (/Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPUI-w1-mockups/docs/work/e-appui-w1/check.png, 160x80 PNG)`;
-  the builder's Read tool opened the PNG and saw a blue rectangle with a light
-  band and a green end. No app/, src/, scripts/ or tests/ path changed.
+  Commits 92a8d07e (pages, sample data, feedback layer, check), 20f1a9a7
+  (proof-1 fixes), and this result pair; 10 files under
+  docs/work/e-appui-w1/. The owner's run, exit 1: "proof 1 index.html ok";
+  "FAIL 1 v1-grid.html: main panel lacks E-SANDTRIM.W1"; "FAIL 1 v2-board.html:
+  main panel lacks E-SANDTRIM.W1"; "FAIL 1 v3-rows.html: left panel lacks
+  E-APPUI"; "proof 2 feedback round trip ok (comment
+  6b1205d79f34851f0dfb395b, resolved)"; "proof 3 image read ok"; it used
+  chromium_headless_shell-1234. The builder's proof 3: check.png read at its
+  absolute path, PNG signature, 160x80, and seen with its Read tool (a blue
+  rectangle with a light band whose left end is green). No app/, src/,
+  scripts/ or tests/ path changed.
 distillation: >-
   nothing citable: these are T3 working files under docs/work/e-appui-w1/,
   archived at the epic's close; the chosen layout goes to a decision record
   only after the owner's pick.
 follow-ups: >-
-  The router (or the owner in a normal shell) runs
-  `node docs/work/e-appui-w1/check.mjs` from the worktree root to get proofs 1
-  and 2; an exception for headless Chromium in builders' sandboxes would let
-  future checks run, and is the owner's call. The owner picks a variant; the
-  decision record in docs/decisions/app.html is written after that pick, not
-  in this WU. E-APPUI.W2 takes the chosen variant.
+  The owner reruns `node docs/work/e-appui-w1/check.mjs` from the worktree
+  root; proof 1 should now pass. The owner picks a variant; the decision
+  record in docs/decisions/app.html is written after that pick, not in this
+  WU, and E-APPUI.W2 takes the chosen variant. An exception for headless
+  Chromium in builders' sandboxes would let future checks run; it is the
+  owner's call and was drafted in the builder's report.
 details:
   pages:
     index: { file: docs/work/e-appui-w1/index.html, htmldoc-id: "6b1181ad9f34851f0dfb3940" }
@@ -54,10 +58,14 @@ details:
     result-page: { htmldoc-id: "6b1186049f34851f0dfb3951" }
   check:
     command: "node docs/work/e-appui-w1/check.mjs"
-    proof-1: "blocked: headless Chromium refused by the sandbox (mach_port_rendezvous_mac.cc:159, bootstrap_check_in, Permission denied (1100))"
-    proof-2: "not run: needs Chromium"
-    proof-3: "ok: check.png read at its absolute path, PNG signature, 160x80; seen by the builder's Read tool"
-    screenshots: "none: proofs 1-2 did not run"
-  owners-pages: "No comment was posted to, edited or resolved on any of the owner's mockup pages or the W2 docs; only the check doc 6b1181b29f34851f0dfb3948 was written to (one field-test comment, resolved; the check comment waits for the run)."
-  runner: "check.mjs resolves Playwright through createRequire from app/package.json; when the default revision is missing it uses the newest installed chromium_headless_shell-* under ~/Library/Caches/ms-playwright, printing a note. Nothing is installed."
+    owner-run: "exit 1; proof 1 had three failures; proofs 2 and 3 passed"
+    proof-1-failures: >-
+      v1-grid and v2-board: the tile title dropped the code (fixed: the full
+      name is drawn); v3-rows: the rail hides labels until hover, and the
+      check read innerText without hovering (fixed: the check hovers first).
+    proof-2: "ok on the owner's host; comment 6b1205d79f34851f0dfb395b on the check doc, resolved by the script, never deleted"
+    proof-3: "ok: check.png read and seen; the owner's run read it too"
+    builder-run: "blocked: headless Chromium refused by the builder's sandbox (mach_port_rendezvous_mac.cc:159, bootstrap_check_in, Permission denied (1100))"
+    screenshots: "the owner's run wrote to his host's $TMPDIR; none is in this session's, so the failures were read from the code, not the pictures"
+  owners-pages: "No comment was posted to, edited or resolved on any of the owner's mockup pages; the only doc written to is the check doc 6b1181b29f34851f0dfb3948."
   network: "The pages and the check reach https://htmldoc.wfomobile.com only."
