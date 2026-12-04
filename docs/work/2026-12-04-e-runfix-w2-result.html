@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W2: an approved command runs (WU result)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W2 · An approved command runs — result</h1>
+      <p>The worker types the line the launcher printed, alone; a call made inside Claude's sandbox is refused at once, and a denied key is not called missing.</p>
+      <div class="meta">WU result · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-runfix-w2-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">A worker's approved command now runs when it types the one line the start prompt printed, alone. The prompts print that exact line and each granted exception's line; the wrapper refuses a call made inside Claude's sandbox before it reads anything; a key the sandbox denies is reported as unreadable, not missing. The four open points stand as approved: the env vars stay, the review note is typed bare, list and profile stay usable in the sandbox, and the refusal wording is as written.</p>
+
+<h2 id="checks">The plan's checks</h2>
+<ul data-c="checks">
+  <li><b>Met.</b> Both prompts hold the literal line and no approval variable, and the prompt tests assert it.</li>
+  <li><b>Met.</b> A sandboxed approval call is refused before any key read and runs nothing; the same call outside runs the command.</li>
+  <li><b>Met.</b> A denied key read says it cannot be read; a missing key still says missing.</li>
+  <li><b>Not yet.</b> The live check — a real worker's approval typed alone, and a review note typed bare — is the router's, after your sign-off.</li>
+</ul>
+
+<h2 id="case">The main case, run for real</h2>
+<ol data-c="case">
+  <li>A worker's request is approved and its go file is written.</li>
+  <li>The wrapper is called from a sandboxed shell: it refuses at once with <code>this call ran inside Claude's sandbox: type the line exactly, alone</code>, and the command never runs.</li>
+  <li>The same call outside the sandbox runs the approved command and logs it.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<p data-c="diff">Two wording differences only: the exception lines are joined with a semicolon inside the one prompt argument, because the test recorder reads one argument per line, and the persona speaks in the second person. The gates once went red on the app stage under heavy load; the same check passed inside budget, so that red was load, not the change.</p>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>Your live check: a real worker's approval typed alone, and a review note typed bare. The router runs it.</li>
+  <li>The plan's e2e file for this part is not on this branch; the router has flagged it to you.</li>
+  <li>An <code>@file</code> form for the review note stays a follow-up.</li>
+</ul>
+<p>For agents: the commits, the tests, the review's five refuted candidates and the four decisions are in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
