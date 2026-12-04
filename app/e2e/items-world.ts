@@ -1,7 +1,7 @@
 // E-APPLIVE.W3's e2e world: the sign world (e2e/sign-world.ts: a temp keel project, its roster, an epic, a
 // work unit and a task in folders of their own, the real keel and git) with the router's store written by the
 // real scripts/router-app.sh in its main checkout: an epic item with a plan under it waiting on an answer and
-// a result to sign (item/v2, E-APPHIST.W1); a normal and a needs-review command; a broken item (hand-broken in
+// a result to sign (item/v2, E-APPHIST.W1); two needs-review commands (a free line is never normal, E-APPRUN.W2 rule 8); a broken item (hand-broken in
 // store.db, as no script would); the sync mark set by start and cleared by sync end. The Playwright walk (items.e2e.spec.ts) drives
 // the app on it; test/integration/e2e-world.test.ts reads the same world without Electron in keel check.
 
@@ -95,7 +95,7 @@ export function makeItemsWorld(tag = 'items'): ItemsWorld {
           status: 'to-sign',
           actions: [
             { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip },
-            { id: 'test', label: 'Run the tests', level: 'normal', line: `pwd > ${NORMAL_PROOF}`, folder: w.folders.unit, why: 'Check it once more.' },
+            { id: 'test', label: 'Run the tests', level: 'needs-review', line: `pwd > ${NORMAL_PROOF}`, folder: w.folders.unit, why: 'Check it once more.' },
             { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: `touch ${REVIEW_PROOF}`, folder: w.project, why: 'It writes in the main folder; read it first.' },
           ],
           'needs-user': true,

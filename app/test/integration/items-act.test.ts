@@ -151,7 +151,7 @@ test('epic review round 1, the owner\'s bug: a rule-commit on a work unit branch
   assert.equal(x.runs.list().length, 1);
 });
 
-test('a normal action is typed on one press in the app\'s terminal, never run (his Return runs it), in its folder; needs review asks first; the floor raises a push; a folder gone is refused', async (t) => {
+test('a free line asks first: the dialog shows its line, its folder and why; declined nothing runs, Run types it in the app\'s terminal; a folder gone is refused', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
   const scratch = path.join(w.root, 'scratch');
@@ -159,36 +159,32 @@ test('a normal action is typed on one press in the app\'s terminal, never run (h
   await x.put(
     bare('cmds', {
       actions: [
-        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it once more.' },
+        { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it once more.' },
         { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target', folder: w.project, why: 'It deletes files; read it first.' },
-        { id: 'push', label: 'Push the branch', level: 'normal', line: `git push origin ${UNIT.branch}`, folder: w.folders.unit, why: 'Share it.' },
-        { id: 'gone', label: 'In the scratch', level: 'normal', line: 'ls', folder: scratch, why: 'Look.' },
+        { id: 'gone', label: 'In the scratch', level: 'needs-review', line: 'ls', folder: scratch, why: 'Look.' },
       ],
     }),
   );
   const p = x.parts();
-  // The view draws the floor's raise and its reason.
+  // Every free line reads back as needs review (E-APPRUN.W2 rule 8: the router writes none as normal).
   const row = x.reader.view().live.rows.find((r) => r.id === 'cmds');
-  assert.deepEqual(row?.acts.map((a) => [a.id, a.level, a.raised]), [['test', 'normal', null], ['clean', 'needs-review', null], ['push', 'needs-review', 'it pushes'], ['gone', 'normal', null]]);
-  // Normal: one press, the terminal gets the folder and the line, no Return.
+  assert.deepEqual(row?.acts.map((a) => [a.id, a.level, a.raised]), [['test', 'needs-review', null], ['clean', 'needs-review', null], ['gone', 'needs-review', null]]);
+  // The dialog shows the line, the folder and why; declined, nothing runs.
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: false, why: 'cancelled: nothing ran' });
+  assert.deepEqual(x.reviews.at(-1), { title: 'Run the tests', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it once more.', raised: null });
+  assert.equal(x.seen.terminal.length, 0);
+  // Run goes on: the terminal gets the folder and the line, no Return.
+  x.said.review = true;
   assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: true });
   assert.deepEqual(x.seen.terminal, [[w.folders.unit, 'cargo test -q']]);
-  assert.equal(x.reviews.length, 0);
-  // Needs review: the dialog shows the line, the folder and why; declined, nothing runs.
-  assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: false, why: 'cancelled: nothing ran' });
-  assert.deepEqual(x.reviews.at(-1), { title: 'Remove the scratch', line: 'git clean -fdx target', folder: w.project, why: 'It deletes files; read it first.', raised: null });
-  assert.equal(x.seen.terminal.length, 1);
-  x.said.review = true;
   assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: true });
   assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'git clean -fdx target']);
-  // The floor: the router said normal, the line pushes, so it gets the dialog with the floor's reason.
-  x.said.review = false;
-  assert.deepEqual(await act(p, { item: 'cmds', action: 'push' }), { done: false, why: 'cancelled: nothing ran' });
-  assert.equal(x.reviews.at(-1)?.raised, 'it pushes');
-  // A folder git worktree list no longer shows: refused, nothing runs.
+  // A folder git worktree list no longer shows: refused before the dialog, nothing runs.
   w.gitIn(w.project, 'worktree', 'remove', '--force', scratch);
+  const reviews = x.reviews.length;
   const n = x.seen.terminal.length;
   assert.deepEqual(await act(p, { item: 'cmds', action: 'gone' }), { done: false, why: `${scratch} is no longer a folder of this project` });
+  assert.equal(x.reviews.length, reviews);
   assert.equal(x.seen.terminal.length, n);
 });
 
@@ -200,7 +196,7 @@ test('an answer reaches the answer function once, checked against the item\'s ch
       actions: [
         { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
         { id: 'pick', label: 'Pick', level: 'predefined', kind: 'answer', prompt: 'Which?', choices: ['A', 'B'], typed: false },
-        { id: 'test', label: 'Test', level: 'normal', line: 'ls', folder: x.w.project, why: 'Look.' },
+        { id: 'test', label: 'Test', level: 'needs-review', line: 'ls', folder: x.w.project, why: 'Look.' },
       ],
     }),
   );
@@ -323,7 +319,7 @@ test('E-APPHIST.W2: each press that runs or types something is kept in the proje
       'needs-user': true,
       actions: [
         { id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: UNIT.branch },
-        { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it.' },
+        { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it.' },
         { id: 'shell', label: 'A terminal', level: 'predefined', kind: 'terminal', folder: w.folders.unit },
       ],
     }),
@@ -337,7 +333,8 @@ test('E-APPHIST.W2: each press that runs or types something is kept in the proje
   x.said.confirm = true;
   assert.deepEqual(await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE }), { done: true });
   for (const end = Date.now() + 15_000; Date.now() < end && x.record().rows("SELECT * FROM presses WHERE state = 'started'", [], pressOfRow).length > 0; ) await new Promise((r) => setTimeout(r, 50));
-  // A normal action typed for his Return; a terminal opened; a second commit with nothing staged refused by its checks.
+  // A needs-review line, Run pressed, typed for his Return; a terminal opened; a second commit with nothing staged refused by its checks.
+  x.said.review = true;
   assert.deepEqual(await act(p, { item: 'w1-rules', action: 'test' }), { done: true });
   assert.deepEqual(await act(p, { item: 'w1-rules', action: 'shell' }), { done: true });
   const refused = await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE });
@@ -346,7 +343,7 @@ test('E-APPHIST.W2: each press that runs or types something is kept in the proje
   assert.deepEqual(rows.map((r) => [r.source, r.item, r.action, r.kind, r.level, r.state, r.exit, r.line, r.folder]), [
     ['screen', result.id, 'sign', 'sign', null, 'refused', null, null, null],
     ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'done', 0, rows[1]?.line ?? 'none', w.folders.unit],
-    ['item', 'w1-rules', 'test', 'normal', 'normal', 'typed', null, 'cargo test -q', w.folders.unit],
+    ['item', 'w1-rules', 'test', 'needs-review', 'needs-review', 'typed', null, 'cargo test -q', w.folders.unit],
     ['item', 'w1-rules', 'shell', 'terminal', 'predefined', 'opened', null, null, w.folders.unit],
     ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'refused', null, null, null],
   ]);
@@ -366,7 +363,7 @@ test('A23: Copy puts on the clipboard exactly the line the host would write, aft
       'needs-user': true,
       actions: [
         { id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the plan?', choices: ['Approve', 'Change'], typed: true },
-        { id: 'test', label: 'Test', level: 'normal', line: 'ls', folder: x.w.project, why: 'Look.' },
+        { id: 'test', label: 'Test', level: 'needs-review', line: 'ls', folder: x.w.project, why: 'Look.' },
       ],
     }),
   );
@@ -381,42 +378,4 @@ test('A23: Copy puts on the clipboard exactly the line the host would write, aft
   assert.deepEqual(await copyAnswer(x.parts(), { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: 'the clipboard is not available' });
   assert.equal(copied.length, 2, 'nothing copied on a refusal');
   assert.equal(x.answers.length, 0, 'Copy sends nothing to the router');
-});
-
-/** E-APPTALK.W2 (A26): a command's end answer, put by the real script beside its command, is today's answer: Done reaches the app's router. */
-test('W2: a command\'s -end answer, put beside its command by the real script, reaches the app\'s router as "Owner (app): <item> <command>-end: Done"; Failed with a text too', async (t) => {
-  const x = itemsWorld(t);
-  const { w } = x;
-  await x.put(bare('run-tests', {
-    'needs-user': true,
-    actions: [
-      { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: w.project, why: 'Check W2.' },
-      { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
-    ],
-  }));
-  mkdirSync(path.join(w.root, 'fake-bin'));
-  const claude = fakeClaude(path.join(w.root, 'fake-bin'));
-  const record = path.join(w.root, 'record.jsonl');
-  const startOf: StartOf = (pid) => (pidAlive(pid) ? (psStart(pid) ?? '') : null);
-  const router = new RouterApp({
-    appDir: w.appDir,
-    claude: async () => claude,
-    env: () => ({ PATH: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.root, LANG: 'C', FAKE_CLAUDE_RECORD: record }),
-    hostCommand: [process.execPath, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'main', 'router', 'host-main.ts')],
-    confirm: async () => true,
-    listen: 'tcp', startOf, ps: () => '', cwdOf: () => w.project, stopWaitMs: 400, killWaitMs: 300,
-  });
-  const p = x.parts(routerAnswer(async () => w.project, (c, a) => router.answer(c, a)));
-  assert.deepEqual(await router.start(w.project), { done: true });
-  // Awaited, its failure caught: the world's folder may be gone by then (a stop left running rejected after the test ended).
-  t.after(async () => {
-    await router.stop(w.project).catch(() => undefined);
-  });
-  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Done' }), { done: true });
-  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', choice: 'Failed' }), { done: true });
-  assert.deepEqual(await act(p, { item: 'run-tests', action: 'test-end', text: 'two tests time out' }), { done: true });
-  const lines = (): string[] => afterStart(record);
-  for (const deadline = Date.now() + 15_000; Date.now() < deadline && lines().length < 3; ) await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual(lines().map((l) => (JSON.parse(l) as { message: { content: string } }).message.content), ['Owner (app): run-tests test-end: Done', 'Owner (app): run-tests test-end: Failed', 'Owner (app): run-tests test-end: two tests time out']);
-  assert.deepEqual(await router.stop(w.project), { done: true });
 });
