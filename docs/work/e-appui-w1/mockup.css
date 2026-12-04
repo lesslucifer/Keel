@@ -219,6 +219,54 @@ body.variant-v2 [data-panel="bottom"] { grid-area: bottom; }
 .waits .waits-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; cursor: pointer; }
 .waits .waits-row:hover { text-decoration: underline; }
 
+/* variant 2, after the owner's comments: a wider fixed left with roomy rows,
+ * a right panel and a terminal that collapse but can be pinned, and a graph
+ * view of the main panel beside the board. */
+body.variant-v2 { --left-w: 280px; --bottom-h: 40px; }
+body.variant-v2 .roots { padding: 8px; }
+body.variant-v2 .root {
+  align-items: flex-start; gap: 8px; padding: 10px 11px; margin-bottom: 8px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+}
+body.variant-v2 .root .root-main { flex: 1; min-width: 0; }
+body.variant-v2 .root .root-top { display: flex; align-items: baseline; gap: 8px; }
+body.variant-v2 .root .code { font-size: 13.5px; }
+body.variant-v2 .root .root-meta { color: var(--muted); font-size: 11.5px; margin-top: 4px; line-height: 1.45; }
+body.variant-v2 .root .count { margin-left: 4px; margin-top: 2px; }
+body.variant-v2 .waits { padding: 10px 12px; }
+body.variant-v2 .waits-row { align-items: flex-start; justify-content: space-between; padding: 8px 0; border-top: 1px solid #f0e3bd; }
+body.variant-v2 .waits-row:first-of-type { border-top: 0; }
+body.variant-v2 .waits-title { font-weight: 600; line-height: 1.3; }
+body.variant-v2 .waits-meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+body.variant-v2 .head-actions { display: flex; align-items: center; gap: 6px; }
+body.variant-v2 .view-switch { display: flex; gap: 2px; }
+body.variant-v2 .view-switch .tab { padding: 3px 9px; font-size: 11px; }
+body.variant-v2 .edge {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 5;
+  writing-mode: vertical-rl; padding: 10px 4px; border: 1px solid var(--line); border-right: 0;
+  border-radius: 8px 0 0 8px; background: var(--paper); color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+}
+body.variant-v2 [data-panel="right"].open + #right-toggle { display: none; }
+body.variant-v2 [data-panel="right"].pinned { box-shadow: -8px 0 20px rgba(51,85,204,.20); }
+body.variant-v2.bottom-pinned { --bottom-h: 200px; }
+body.variant-v2 [data-panel="bottom"].open.pinned { position: static; height: auto; }
+body.variant-v2 .graph { position: relative; height: 100%; overflow: auto; background: var(--bg-soft); }
+.graph-edges { position: absolute; left: 0; top: 0; pointer-events: none; }
+.graph-edges path { fill: none; stroke: #c4c4cd; stroke-width: 1.5; }
+.graph-edges path.dep { stroke: var(--accent); stroke-dasharray: 5 4; opacity: .8; }
+.graph-node {
+  position: absolute; width: 210px; height: 66px; box-sizing: border-box; overflow: hidden;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  cursor: grab; user-select: none; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+}
+.graph-node.root { border-color: var(--accent); }
+.graph-node.picked { box-shadow: 0 0 0 1px var(--accent) inset; }
+.graph-node.dragging { cursor: grabbing; box-shadow: 0 6px 18px rgba(0,0,0,.18); z-index: 3; }
+.graph-node .title { font-weight: 600; font-size: 12.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.graph-node .meta { color: var(--muted); font-size: 11px; line-height: 1.35; margin-top: 4px; overflow: hidden; }
+.graph .hint { position: absolute; right: 14px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
+
 /* ---- feedback layer ---- */
 .fb-pill {
   position: fixed; right: 16px; bottom: 16px; z-index: 40;

@@ -113,6 +113,43 @@ async function proof1(browser) {
         if (rightAfter === rightBefore || !/Sign off/.test(rightAfter)) {
           throw new Error(`${name}: the right panel did not fill with E-SANDTRIM.W2's detail`);
         }
+        if (name === 'v2-board.html') {
+          // the graph view: one node per item and dashed dependency edges
+          await page.locator('[data-view="graph"]').click();
+          await page.waitForTimeout(150);
+          const nodes = page.locator('[data-panel="main"] [data-node]');
+          if (await nodes.count() < 4) throw new Error('v2: the graph shows too few nodes');
+          if (await page.locator('[data-panel="main"] .graph-edges path.dep').count() < 2) {
+            throw new Error('v2: the graph shows no dependency edges');
+          }
+          // a node drags to a new place
+          const node = nodes.nth(1);
+          const before = await node.boundingBox();
+          await page.mouse.move(before.x + 30, before.y + 20);
+          await page.mouse.down();
+          await page.mouse.move(before.x + 100, before.y + 70, { steps: 6 });
+          await page.mouse.up();
+          const moved = await node.boundingBox();
+          if (Math.abs(moved.x - before.x) < 40) throw new Error('v2: a graph node did not drag');
+          await page.locator('[data-view="board"]').click();
+          await page.waitForTimeout(120);
+          // the detail pins against Esc; the terminal pins open
+          await page.locator('[data-panel="main"] [data-tile="E-SANDTRIM.W2"] .title').first().click();
+          await page.locator('#pin-detail').click();
+          await page.keyboard.press('Escape');
+          if (!(await page.locator('[data-panel="right"]').evaluate((el) => el.classList.contains('open')))) {
+            throw new Error('v2: a pinned detail panel closed on Esc');
+          }
+          await page.locator('#pin-detail').click();
+          await page.keyboard.press('Escape');
+          if (await page.locator('[data-panel="right"]').evaluate((el) => el.classList.contains('open'))) {
+            throw new Error('v2: the unpinned detail panel did not close on Esc');
+          }
+          await page.locator('#pin-bottom').click();
+          if (!(await page.locator('[data-panel="bottom"]').evaluate((el) => el.classList.contains('open') && el.classList.contains('pinned')))) {
+            throw new Error('v2: the terminal did not pin open');
+          }
+        }
         const shot = path.join(TMP, `keel-e-appui-w1-${name.replace('.html', '')}.png`);
         await page.screenshot({ path: shot });
         ok(`1  ${name.padEnd(20)} ok (${shot})`);
