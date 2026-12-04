@@ -8,59 +8,57 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-RUNFIX.W7 · A review's verdict runs on DeepSeek</h1>
-      <p>The review session moves off Sonnet, and the config says so.</p>
-      <div class="meta">Draft v1 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
+      <h1>E-RUNFIX.W7 · A review's verdict is the router's pick</h1>
+      <p>The review role opens to the DeepSeek profile; the router keeps the model decision.</p>
+      <div class="meta">Draft v2 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">Every review's verdict runs on Sonnet: the verifiers, the decision and the review note. Sonnet is out this week. The config still names Sonnet for the review role and keeps the DeepSeek profile out of it, so the router could not move the verdict without a patch. This is a seventh part, added after your six-part plan was signed.</p>
+<p data-c="problem">Every review's verdict runs on Sonnet today, not because you chose it but because only the Sonnet and Opus profiles list the review role. The launcher refuses any other profile, so the router had no other choice. Your word: the router decides each worker's model; the config only gives instructions for different cases. Sonnet is out this week, so the router needed a patch. This is a seventh part, added after your six-part plan was signed.</p>
 
 <h2 id="get">What you get</h2>
 <ul data-c="get">
-  <li>A review's verdict runs on DeepSeek, the same provider as its finders.</li>
-  <li>The config gives the DeepSeek profile the review role at medium, and its instruction says when to use it.</li>
-  <li>Sonnet stays listed and unused: a named fallback with no work.</li>
-  <li>No launcher change. It already gives a review its note, denies it every edit and hands it the finders' list; only the config kept DeepSeek out.</li>
+  <li>The DeepSeek profile takes the review role, so the router can pick it for a review's verdict.</li>
+  <li>Its instruction says when the profile fits. It does not pin a provider.</li>
+  <li>Sonnet stays listed as one choice.</li>
+  <li>No launcher change. It checks the model, role and level against the profile, and it already gives a review its note, denies it every edit and hands it the finders' list.</li>
 </ul>
 
 <h2 id="how">How it works</h2>
 <ol data-c="how">
-  <li>The router starts the review session on the DeepSeek profile.</li>
-  <li>The launcher checks the role and level against the config, lays the profile's settings file under its own guards, and starts it at medium.</li>
+  <li>The router picks the review session's profile and model for the case. This week that is DeepSeek for the verdict and GLM for the finders.</li>
+  <li>The launcher checks that model, role and level against the profile, lays the profile's settings file under its own guards, and starts the session at medium.</li>
   <li>The session is read-only: preflight, the verifiers on the finders' list, the verdict, the note.</li>
   <li>The watchdog stays where it is: it runs on Claude's own login and cannot reach DeepSeek's keys.</li>
 </ol>
 
 <h2 id="makes">What it makes</h2>
 <ul data-c="makes">
-  <li>The profile list: DeepSeek takes the review role; Sonnet's instruction says it is kept and unused.</li>
-  <li>DeepSeek's instruction: finders, and now the review session, with what the session reads.</li>
-  <li>The router's project instructions and two decision records say the same.</li>
-  <li>Tests: the review starts on DeepSeek, and every text that named Sonnet is checked.</li>
+  <li>The profile list: DeepSeek takes the review role at medium; both instruction files say when each profile fits.</li>
+  <li>The router's project instructions and two decision records say the model is the router's pick.</li>
+  <li>Tests: a review starts on the profile the router picks, and every text that named Sonnet is checked.</li>
 </ul>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Which profile runs the review session?</td><td><b>DeepSeek, at medium.</b> Your word; the finders and the verdict share one provider.</td></tr>
-    <tr><td>2</td><td>Delete the Sonnet profile?</td><td><b>No: keep it listed, unused.</b> It is a named fallback, and deleting it is a wider change.</td></tr>
-    <tr><td>3</td><td>Which model do finders use this week?</td><td><b>GLM, on your word.</b> The rule still holds: never the model of the branch's builder.</td></tr>
-    <tr><td>4</td><td>Can the watchdog run on DeepSeek?</td><td><b>No.</b> Its model name may not carry a slash and it gets no provider keys; it stays on Haiku and Claude's login.</td></tr>
-    <tr><td>5</td><td>Does the launcher change?</td><td><b>No.</b> The role and level come from the config; the note grant, the no-edit rules and the finders' list are already profile-agnostic.</td></tr>
+    <tr><td>1</td><td>Does the config pin the review to DeepSeek?</td><td><b>No.</b> It lists the review role and says when the profile fits; the router picks the model per case. This week that is DeepSeek for the verdict and GLM for the finders.</td></tr>
+    <tr><td>2</td><td>Delete the Sonnet profile?</td><td><b>No: keep it listed as one choice.</b> Deleting it is a wider change and loses a named fallback.</td></tr>
+    <tr><td>3</td><td>Can the watchdog run on DeepSeek?</td><td><b>No.</b> Its model name may not carry a slash and it gets no provider keys; it stays on Haiku and Claude's login.</td></tr>
+    <tr><td>4</td><td>Does the launcher change?</td><td><b>No.</b> Model, role and level are checked against the config; the note grant, the no-edit rules and the finders' list are already profile-agnostic.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>The review test starts its review session with the DeepSeek profile at medium and the finders' list copied in.</li>
+  <li>The review test starts its review session on the profile and model the router picks, with the finders' list copied in.</li>
   <li>The policy test reads the new role and level from your config.</li>
   <li>The text test finds no claim that Sonnet reviews.</li>
   <li>The whole test suite passes.</li>
-  <li>A real review round on this branch runs its verdict on DeepSeek; you sign the rule-bearing change.</li>
+  <li>A real review round on this branch runs its verdict on the model the router picks; you sign the rule-bearing change.</li>
 </ul>
 
   </main>
