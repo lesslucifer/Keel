@@ -13,26 +13,31 @@ outcome: >-
   terminals as tabs that fold and pin, and an item's detail a big popup centred
   over the dimmed screen with its sections in the owner's order. It carries
   Screen, All parts and States modes and a Section names toggle on by default.
-  The builder's static check passes in this sandbox. The browser run was
-  approved by the router (request 1) and ran through $KEEL_APPROVED, but the
-  approved box has no outbound network: the page's feedback fetch failed DNS,
-  proof 1 stopped on that console error before its screen steps, proof 2 timed
-  out, proof 3 passed. The exact output is in details.check.browser-run; it was
-  not routed around. DEC-96 is amended in place and committed by the owner as
+  The builder's static check passes in this sandbox. The owner's browser run at
+  4775f4f5 passed proofs 2 (feedback round trip) and 3 (image) and stopped
+  proof 1 at one step: unpinned terminals did not fold on Esc. The cause was a
+  real-browser race — pressing the bottom's Pin lay outside the open right
+  panel, and the outside-press handler re-rendered that panel on pointerdown,
+  swallowing the Pin click; a finished drag also left a click that opened its
+  popup. Both are fixed in a830ab75 and the browser run is requested again.
+  DEC-96 is amended in place and committed by the owner as
   1bbc90fa8e2aed812ca1886e83ad2e3ffd99235f.
 deviations: >-
-  (1) The browser run did not produce its screen proofs: this sandbox refuses
-  headless Chromium at launch, and the approved box that ran it has no outbound
-  network (DEC-99 says it should), so the page's only external load — the
-  feedback layer's GET to https://htmldoc.wfomobile.com — failed DNS, proof 1
-  stopped on that console error before browserStructure and the screenshots,
-  and proof 2's POST never reached. Both errors are recorded exactly. (2) The
-  plan's data file gained details.section-ids, the exact form of the
-  details.sections prose: the ids every card, tile and popup draws, mirrored in
+  (1) The owner's browser run found two defects the static check and jsdom
+  cannot see: the outside press acted on pointerdown, so pressing the bottom's
+  Pin (outside the open right panel) re-rendered the right panel mid-gesture
+  and swallowed the Pin click — the bottom stayed pinned and Esc skipped it;
+  and a finished tile drag left a click that opened the tile's popup. Both are
+  fixed in a830ab75; the check stages each panel's outside press separately.
+  (2) The builder's approved-box run (request 1) had no outbound network and
+  failed proofs 1 and 2 for that; its exact output is kept in
+  details.check.approved-box; it was not routed around. (3) The plan's data
+  file gained details.section-ids, the exact form of the details.sections
+  prose: the ids every card, tile and popup draws, mirrored in
   sample-data.js KEEL_W2.sections and asserted by check.mjs --static. It adds
-  no requirement. (3) E-APPUI.W2's sample status is planning (the plan's
+  no requirement. (4) E-APPUI.W2's sample status is planning (the plan's
   sample-data kept line), although the plan page's tile picture shows it
-  building; the data follows the kept line. (4) The All parts mode draws a
+  building; the data follows the kept line. (5) The All parts mode draws a
   popup for epic, work unit, step, notice and project, the kinds the plan
   names as popups; router-chip and terminal have no detail, as drawn.
 evidence: >-
@@ -40,9 +45,13 @@ evidence: >-
   sample-data.js, skeleton.css, skeleton.js, check.mjs, and the plan data
   file's section-ids), d4664857 (this result pair), 106f52a2 (folded, the
   bottom keeps its tabs, pin and Open control and shows its last line),
-  fae9f2c7 (the browser proof repeats the static steps first), and the owner's
-  1bbc90fa8e2aed812ca1886e83ad2e3ffd99235f (DEC-96, Reviewed-By username
-  vuluu). `node docs/work/e-appui-w2/check.mjs --static` printed: the four
+  fae9f2c7 (the browser proof repeats the static steps first), 1bbc90fa (the
+  owner's DEC-96, Reviewed-By username vuluu), a830ab75 (the outside press acts
+  on click, after the pressed control; a finished drag suppresses its click;
+  the check stages each panel's outside press). The owner's run at 4775f4f5
+  printed `ok 2 feedback round trip (comment 6b124a439f34851f0dfb3bbc,
+  resolved)`, `ok 3 image read`, and `FAIL 1 screen: unpinned terminals did not
+  fold on Esc`. `node docs/work/e-appui-w2/check.mjs --static` printed: the four
   panels are non-empty; the left holds 3 epic cards in order, and no notice; a
   click on each epic fills the main with its parts, and no Board control; the
   right holds 5 notice cards, newest first; each kind's tile or notice card
@@ -57,10 +66,11 @@ distillation: >-
   docs/decisions/app.html, amended in place and committed by the owner as
   1bbc90fa.
 follow-ups: >-
-  The approved box's outbound network (DEC-99) or how the browser run gets one:
-  the router and the owner decide; until then proof 1's screen steps and proof
-  2 stay unproven, with the exact errors in details.check.browser-run. E-APPUI.W3
-  takes the styling. No backlog row is opened.
+  The fixed browser run is requested again (request 2, the same command). If the
+  approved box has no outbound network, the owner runs it on his machine, where
+  proof 2 needs the host; until it passes, proof 1's later steps (pins, drag,
+  screenshots) and proof 2 stay unproven in the browser. E-APPUI.W3 takes the
+  styling. No backlog row is opened.
 details:
   pages:
     skeleton: { file: docs/work/e-appui-w2/skeleton.html, htmldoc-id: "6b1239ac9f34851f0dfb3b64", title: "Keel — E-APPUI.W2 skeleton" }
@@ -77,8 +87,11 @@ details:
     static: "`node docs/work/e-appui-w2/check.mjs --static` — all static checks passed (exit 0). jsdom from app/node_modules, fetched rejected before parse, no script error."
     browser-first: "`node docs/work/e-appui-w2/check.mjs` from the worktree root, in this sandbox — exit 2: headless Chromium refused at launch: [pid=69790][err] [1204/125341.175722:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.69790: Permission denied (1100); proof 3 passed."
     request: "requests/1: /usr/local/bin/node docs/work/e-appui-w2/check.mjs — approved by the router (nonce 720d0f02…, expires 06:55Z) and run with $KEEL_APPROVED (router-except.sh approved)."
-    browser-run: "exit 1 under the approved box; exact output: `note: using the installed headless shell chromium_headless_shell-1234` / `FAIL 1  screen: console: Failed to load resource: net::ERR_NAME_NOT_RESOLVED` / `FAIL 2  feedback round trip: page.waitForResponse: Timeout 15000ms exceeded while waiting for event \"response\"` / `ok   3  image read            ok (docs/work/e-appui-w1/check.png, 160x80)` / `2 proof(s) failed` / `router-except: the run's temp dir is kept: /private/tmp/keel-ex.IAIRK1`."
+    approved-box: "exit 1 under the approved box; exact output: `note: using the installed headless shell chromium_headless_shell-1234` / `FAIL 1  screen: console: Failed to load resource: net::ERR_NAME_NOT_RESOLVED` / `FAIL 2  feedback round trip: page.waitForResponse: Timeout 15000ms exceeded while waiting for event \"response\"` / `ok   3  image read            ok (docs/work/e-appui-w1/check.png, 160x80)` / `2 proof(s) failed` / `router-except: the run's temp dir is kept: /private/tmp/keel-ex.IAIRK1`."
     why: "The approved box's seatbelt profile (router-except.sh 'approved') allows only localhost, so DNS and the htmldoc host are unreachable. The page's only external load is feedback.js's GET; proof 1 stops at its load-error guard before browserStructure and the screenshots (the kept temp dir holds no PNG), and proof 2's POST never reached. DEC-99 says the approved box has outbound network: the box used does not. Not routed around."
+    owner-run: "at 4775f4f5, network on: `FAIL 1  screen: unpinned terminals did not fold on Esc`; `ok 2 feedback round trip` (comment 6b124a439f34851f0dfb3bbc, resolved); `ok 3 image read`; exit 1. Proof 1 reached the unpin step, so browserStructure, the popup geometry, the pinned survives and the first Esc passed."
+    cause: "Pressing the bottom's Pin is a click outside the open right panel. The outside-press handler ran on pointerdown and re-rendered the right panel mid-gesture; in a real browser that swallowed the Pin's click, so the bottom stayed pinned and Esc skipped it. A finished tile drag also left a click that opened its popup."
+    fix: "a830ab75: the outside press acts on click (after the pressed control's own handler), and a drag sets a flag that suppresses the click it leaves behind; the check stages the outside press on each panel separately."
   decision:
     file: docs/decisions/app.html
     id: DEC-96
