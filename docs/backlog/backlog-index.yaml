@@ -50,8 +50,9 @@ files:
     scope: >-
       The local app's later needs: message the router (L1, done by E-APPLIVE for the app's router), alerts when away (L2), a home other than GitHub (L3),
       DeepSeek Harness (L4); E-GHSETUP's install script re-pointed (L5). From E-APPLIST's replan: the window's tests
-      in keel check (L6), a dev middleware (L7), design specimens (L8), tray, menu and login item (L9).
-    next-free: L10
+      in keel check (L6), a dev middleware (L7), design specimens (L8, done by E-DESIGNSYS), tray, menu and login
+      item (L9); from the E-DESIGNSYS close: the build epic on today's parts (L10).
+    next-free: L11
   - letter: D
     file: dsh.yaml
     scope: >-
