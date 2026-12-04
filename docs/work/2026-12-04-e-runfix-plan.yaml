@@ -20,7 +20,7 @@ owner-changes:
   - {when: "A worker's refused command is approved", today: "Claude's reviewer refuses it, or it stops on a missing key", after: "It runs on the router's yes"}
   - {when: "An approved command needs the internet", today: "It fails: no name resolves", after: "The router can grant network with the approval"}
   - {when: "You push", today: "A launcher test fails on files the Keel app tagged", after: "It passes, and the launcher refuses an ACL whatever other mark a file carries"}
-  - {when: "You edit the app under pnpm start", today: "Run can fail with bad-args (old main part)", after: "The main part restarts; a mismatch says restart Keel"}
+  - {when: "You edit the app under pnpm start", today: "Run can fail with bad-args (old main part)", after: "No automatic restart exists here (upstream limit); a mismatch says restart Keel and runs nothing"}
 use-cases:
   - "UC-APP-8, amended: a free line is one inline Run press (W4)"
   - "UC-APP-6, amended: a run shows in the run panel docked in the window, not over it (W5)"
@@ -32,7 +32,7 @@ expected:
   - "A live worker's approved command runs with no Claude Code refusal and no key error; run inside the sandbox, the wrapper refuses at once with a plain line naming the fix."
   - "An approval made with --net runs in a box with outbound network; one without has none; the code signs which."
   - "With an extended attribute and an ACL on the profile's settings file, the launcher refuses it on every Mac; the approval key and meta checks refuse an ACL too."
-  - "Under pnpm start, a main-part edit restarts the main part; a window whose build differs from the main part's says restart Keel and runs nothing."
+  - "Under pnpm start, a main-part edit does NOT restart the main part: plugin-vite 8.0.1's dev main build runs in a subprocess with no restart channel (upstream limit). A window whose build differs from the main part's says restart Keel, runs nothing, and is the cure until a later part delivers a real restart."
   - "The e2e test and keel check pass; the owner's push passes."
 non-goals:
   - "Moving the Terminal and Attach shells into the panel (the E-APPUI build epic, under the rule W5 writes)."
@@ -129,13 +129,14 @@ wu-summaries:
     wu-summary: >-
       The window knows its main part. vite.renderer.config.ts defines the same build id as the main part; the window
       compares it with state.get's build and, on a mismatch, shows one line ("This window is newer than Keel's main
-      part: restart Keel") and runs no action; under pnpm start, the forge vite setup restarts the main part when its
-      bundle is rebuilt (the template's hot-restart plugin), so the mismatch rarely shows.
+      part: restart Keel") and runs no action. There is no automatic restart under pnpm start: plugin-vite 8.0.1's
+      dev main build runs in a subprocess that has no restart channel, so the line is the cure; a real restart is a
+      follow-up.
     wu-maps-to: "The owner's run of 2026-12-04 (problem e): a free line's Run failed with bad-args after an edit."
     wu-expected: >-
       Window integration (Vitest): a mismatched build shows the line and disables actions; a matching one does not.
       Unit: the comparison ('unknown' never blocks). Owner's Electron run: edit a main file under pnpm start, the
-      main part restarts, Run works.
+      main part does not restart itself (the upstream limit); relaunch Keel, then Run works.
     wu-deps: none
 e2e-plan: >-
   Two halves and three live checks. (1) Rust, tests/suite/runfix_e2e.rs in a scratch repo with a fake claude: a
@@ -146,7 +147,8 @@ e2e-plan: >-
   its run shows in the bottom panel, an item above it still takes a click, folding hides the view, a second run adds
   a tab. Live: (a) the router: a real worker on this branch gets one approval with --net (a pnpm add in a scratch app
   folder) and one without, both run with no refusal; a review session writes a fix-PASS note; (b) the owner:
-  pnpm start, a run docks, resize and fold, a main-part edit restarts it; (c) the owner's push passes test x17.
+  pnpm start, a run docks, resize and fold, a main-part edit does not restart it (the recorded limit; the restart
+  Keel line shows across two builds); (c) the owner's push passes test x17.
 distillation-plan:
   - "docs/decisions/worker-exceptions.html: DEC-99 amended (the literal call, the sandbox refusal, --net and approved-net, ACL checks of the key and meta)."
   - "docs/decisions/app.html: DEC-87 amended (the run panel docked, its isolation, the page's rectangle only)."

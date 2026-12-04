@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from 'tailwindcss';
 import tailwindConfig from './tailwind.config.js';
 import { csp, withCsp } from './src/main/window-options.ts';
+import { buildId } from './src/build/build-id.ts';
 
 // https://vitejs.dev/config
 // The window's page lives in src/window/, not at the app's root: Vite serves and builds from there,
@@ -27,6 +28,9 @@ const devCsp: Plugin = {
 };
 
 export default defineConfig({
+  // E-RUNFIX.W6: the same build id the main part carries (vite.main.config.ts), so the window can say when it
+  // was built ahead of the main part it talks to.
+  define: { __KEEL_BUILD__: JSON.stringify(buildId(app)) },
   root: path.join(app, 'src', 'window'),
   build: { outDir: path.join(app, '.vite', 'renderer', 'main_window'), emptyOutDir: true },
   // Keel's tokens (tailwind.config.js) through Tailwind's PostCSS plugin; no autoprefixer: one Chromium.

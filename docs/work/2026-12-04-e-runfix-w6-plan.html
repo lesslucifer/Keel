@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b126fed9f34851f0dfb3c86">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W6 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W6 · The window knows its main part</h1>
+      <p>After an edit, the window tells you to restart Keel, and nothing runs, instead of failing a Run.</p>
+      <div class="meta">Draft v1 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Under pnpm start, the window follows your working tree, but the main part (the app's background process) is built once and keeps running its first build. Edit what a request carries, press Run on a free line, and the window asks for something that main part does not know. It answers "bad args" and the Run fails until you quit and relaunch Keel.</p>
+
+<h2 id="for-you">What you get</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You edit the main part under pnpm start</td><td>It keeps running the first build until you relaunch</td><td>Same: no automatic restart exists here (recorded limit)</td></tr>
+    <tr><td>The window and the main part disagree</td><td>A Run fails with "bad args", and Send can still write</td><td>One line says restart Keel, and every control is off</td></tr>
+    <tr><td>Both are the same build</td><td>Nothing shows</td><td>Nothing changes</td></tr>
+  </tbody>
+</table>
+
+<h2 id="how">How it works</h2>
+<p data-c="how">The window is built with its own build mark: the branch, the commit, and a note when the folder has edits. The main part reports its mark at start, and the window compares the two. When they differ, the window shows one line and turns every control off, the Tell the router box and Send included; it does not relaunch itself. An automatic restart has no route here: Forge's Vite plugin builds the dev main part in a separate process that cannot reach Forge's restart handler. The line is therefore the cure: you restart Keel yourself.</p>
+<div class="diagram" data-c="picture">
+<svg viewBox="0 0 640 190" width="100%" role="img" aria-label="A mismatched window and main part; after your restart, one build" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="640" height="190" rx="10" fill="#161b22"/>
+  <text x="160" y="26" fill="#e6edf3" font-size="15" font-family="sans-serif" text-anchor="middle">A mismatch</text>
+  <rect x="30" y="44" width="116" height="44" rx="6" fill="#1f3a5f" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="88" y="70" fill="#e6f1ff" font-size="12" font-family="sans-serif" text-anchor="middle">window, build A</text>
+  <rect x="174" y="44" width="116" height="44" rx="6" fill="#3b2a52" stroke="#bc8cff" stroke-width="1.5"/>
+  <text x="232" y="70" fill="#f0e6ff" font-size="12" font-family="sans-serif" text-anchor="middle">main part, build B</text>
+  <text x="160" y="116" fill="#f0883e" font-size="13" font-family="sans-serif" text-anchor="middle">no action runs</text>
+  <text x="160" y="140" fill="#7ee787" font-size="13" font-family="sans-serif" text-anchor="middle">restart Keel</text>
+  <text x="480" y="26" fill="#e6edf3" font-size="15" font-family="sans-serif" text-anchor="middle">After a restart</text>
+  <rect x="356" y="44" width="116" height="44" rx="6" fill="#1f3a5f" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="414" y="70" fill="#e6f1ff" font-size="12" font-family="sans-serif" text-anchor="middle">window, build C</text>
+  <rect x="500" y="44" width="116" height="44" rx="6" fill="#1f3a5f" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="558" y="70" fill="#e6f1ff" font-size="12" font-family="sans-serif" text-anchor="middle">main part, build C</text>
+  <text x="480" y="116" fill="#7ee787" font-size="13" font-family="sans-serif" text-anchor="middle">one build</text>
+  <text x="480" y="140" fill="#3fb950" font-size="13" font-family="sans-serif" text-anchor="middle">every action works</text>
+</svg>
+<div class="caption">A mismatch says restart Keel and runs nothing; after your restart, both are one build.</div>
+</div>
+
+<h2 id="work">What this part makes</h2>
+<ul data-c="work">
+  <li>The window's own build mark, written when the window is built.</li>
+  <li>One comparison, where an unknown mark on either side never blocks.</li>
+  <li>The one line and every control off, on a mismatch, the message box and Send too.</li>
+  <li>No automatic restart: an upstream limit, recorded for a later part.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>What does a mismatch do?</td><td><b>One line and every control off.</b> A relaunch would lose your place, and the old main part would fail the same requests.</td></tr>
+    <tr><td>2</td><td>Does an unknown mark block the app?</td><td><b>No.</b> When git cannot name the build, the window behaves as today.</td></tr>
+    <tr><td>3</td><td>Is the line the cure?</td><td><b>In this tree, yes.</b> Forge's Vite plugin cannot restart the dev main part here, so the line is what you get; a working restart is a later part's work.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>Edit a main-part file under pnpm start: Keel does not restart by itself (the recorded limit); quit and relaunch, and a free line's Run works.</li>
+  <li>A window from another build shows the line, and no button or key runs a request, Send included.</li>
+  <li>The window tests pass, for a mismatch and for a match.</li>
+</ul>
+<p>For agents: the data file holds the requirement, the cause, the exact files, the test plan and your Electron check.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
