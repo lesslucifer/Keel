@@ -76,6 +76,8 @@ fn settings() -> serde_json::Value {
 
 /// Upper bound on any wait for another process; a hung script fails the test instead of hanging it.
 const BOUND: Duration = Duration::from_secs(10);
+/// B54: hang guard, not the behaviour - the whole-flow tests' steps get a wider bound than BOUND.
+pub(crate) const E2E_BOUND: Duration = Duration::from_secs(60);
 pub(crate) fn git(d: &Path, a: &[&str]) -> Output {
     let o = common::as_tester(common::cmd("git").args(["-c", "core.hooksPath=/dev/null"]).args(a).current_dir(d)).output().unwrap();
     assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
@@ -578,13 +580,18 @@ fn stop_shims(dir: &Path) {
 }
 
 /// A command bounded by BOUND: a hung script fails the test instead of hanging it. Returns whether it succeeded, then stdout then stderr.
-pub(crate) fn bounded(mut c: Command) -> (bool, String) {
+pub(crate) fn bounded(c: Command) -> (bool, String) {
+    bounded_within(c, BOUND)
+}
+
+/// B54: `bounded` with a caller-chosen hang guard, for a flow whose steps legitimately outlast BOUND under load.
+pub(crate) fn bounded_within(mut c: Command, bound: Duration) -> (bool, String) {
     let mut p = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     let t = Instant::now();
     while p.try_wait().unwrap().is_none() {
-        if t.elapsed() > BOUND {
+        if t.elapsed() > bound {
             p.kill().unwrap();
-            panic!("{c:?}: no result within {BOUND:?}");
+            panic!("{c:?}: no result within {bound:?}");
         }
         std::thread::sleep(Duration::from_millis(20));
     }

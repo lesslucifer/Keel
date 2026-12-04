@@ -9,7 +9,7 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded, calls, decision, git, mask_token, option, root, stub_claude, KEYS_ROUTER};
+use crate::router::{bounded_within, calls, decision, git, mask_token, option, root, stub_claude, E2E_BOUND, KEYS_ROUTER};
 
 /// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
 fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
@@ -102,7 +102,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("TMPDIR", &tmp);
-        bounded(p)
+        // B54: hang guard, not the behaviour.
+        bounded_within(p, E2E_BOUND)
     };
     let w = wt.to_str().unwrap();
     let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));

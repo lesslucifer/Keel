@@ -40,6 +40,7 @@ mod router_app_inbox;
 mod router_inbox;
 mod router_items;
 mod seed3_e2e;
+mod under_load;
 mod verify_doc;
 mod verify_dod;
 mod whost_e2e;

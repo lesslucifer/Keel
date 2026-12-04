@@ -1,0 +1,71 @@
+artifact: wu-result
+status: ready
+id: E-SANDTRIM.W3
+epic: E-SANDTRIM
+title: "E-SANDTRIM.W3 · Tests that hold under load"
+date: "2026-12-03"
+page: 2026-12-03-e-sandtrim-w3-result.html
+outcome: >-
+  Delivered against the requirement: the four load-bound tests pass ten runs in a row while every core is busy,
+  with every behavioural assertion unchanged; only hang guards grew, and the launcher test's bound is the plan's
+  1 s once its stubs are primed. tests/under-load.sh runs a command <runs> times under 2 x the machine's core
+  count of busy loops, refuses to run unless every loop has said it is up, prints one "run <i>/<runs>: pass|fail"
+  line each, counts them, and exits 0 only when all passed; its loops are killed on any trapped exit and leave by
+  themselves when the runner is SIGKILLed, which no trap can catch. Under it, T1 went from 4/10 to 10/10; T2, T3 and T4 were 10/10 before and stay 10/10 after their
+  changes (they did not reproduce on this machine under the script's load). Each test was then broken on purpose
+  once and failed at the expected assertion. One plan expectation is not met in this worker's sandbox: keel check
+  is red there (see deviations 6), while each of its two stages passes when run alone.
+deviations: >-
+  (1) The plan's step 1 named `sysctl -n hw.ncpu` for the core count; this session's sandbox refuses sysctl
+  ("Operation not permitted", sysctl-read). Reported to the router as a blocker; the router approved option A: the
+  script tries sysctl first and falls back to `getconf _NPROCESSORS_ONLN`. It also exits 2 with a message when
+  neither yields a number, so a failed count can never look like a successful unloaded run.
+  (2) The plan's test-plan said unit "none" and its file list held only tests/under-load.sh; the brief asks for
+  unit tests for what is added, so tests/suite/under_load.rs (5 tests plus compiled_file) exercises the script,
+  and tests/suite/main.rs declares the module.
+  (3) Before the changes only T1 reproduced under load (4/10). T2, T3 and T4 passed 10/10 before their changes, so
+  those changes are the plan's hang guards, not a reproduced failure.
+  (4) The plan's T1 fix (KEEL_LAUNCHER_BOUND 1 -> 3) and this WU's first attempt (10 s) treated a symptom: a
+  fresh stub script pays the host's first-exec scan, seconds under the suite's parallel tests, so the bound could
+  end before the stub wrote its pids. The review found the 10 s bound made the test take 22.3 s of the 25 s rust
+  budget. The pnpm and cargo stubs are now executed once before the bound starts (as warm_scripts does for the
+  watch), and the test-only bound is back to 1 s, the plan's starting value: T1 passes 10/10 under
+  tests/under-load.sh and takes 5.6 s alone. The product bounds (600 s / 120 s) are untouched.
+  (5) The four mutations were made on this tree's copies of scripts/router-worker.sh, app/src/main/login-path.ts
+  and src/gate.rs (T2's skip gated by B54_SKIP_CHECK_8 in a rebuilt scratch keel), each restored byte for byte
+  afterwards (git status clean) and never committed, because each test resolves its script or binary from the tree
+  under test.
+  (6) keel check in this worker's sandbox: red. Its two stages run side by side. With T1 at 3 s the app stage had
+  81 time-bound failures (login-path's product-5-s tests at 5014 ms) and the rust stage failed T1. With T1 at
+  10 s, one preflight had the rust stage green (719 passed, 441 s) and two product-5-s tests of run.test.ts red at
+  5003 ms; another, on a slower moment, had rust 714 passed and 5 failed (notify_owner's fake writer, revmodel's
+  spawn, watch's poll) and about 60 app time-bound failures, stages at 806 s and 195 s. None of the four W3 tests
+  failed. Run alone, each stage passes: the app stage's parallel and serial runs both exit 0, and the rust stage
+  is green. The suite takes 418-806 s against a 25 s budget, so this sandbox is far slower than the budgets
+  assume; the owner should run keel check on the host.
+evidence: >-
+  Tests added: tests/suite/under_load.rs (unit, 7 compiled tests plus the file check). Helper added:
+  tests/under-load.sh: it refuses to run unless 2 x hw.ncpu loops have written "up", and each loop writes "down"
+  and leaves when the runner is gone (proved by a test that SIGKILLs the runner). Its review regression: with the
+  old script a PATH without a shell exited 0 (Some(0)); now it exits 2, stdout empty, stderr "the load did not
+  start".
+  Hang guards changed: tests/suite/router/mod.rs (bounded_within, E2E_BOUND 60 s), tests/suite/router/e2e.rs and
+  tests/suite/whost_e2e.rs (E2E_BOUND), tests/suite/router/worktree.rs (KEEL_LAUNCHER_BOUND 1, its pnpm and cargo
+  stubs run once before the bound; elapsed check 20 -> 60 s, expected text 1 s), app/test/integration/login-path.test.ts
+  (timeoutMs 15 s, bounded 18 s, within 15 s; LOGIN_TIMEOUT_MS stays 5 s and the 0.5 s hanging-shell test is untouched).
+  Under load (tests/under-load.sh 10 -- <command>, 2 x 14 busy loops): T1 4/10 before, 10/10 after (1 s bound,
+  primed stubs); T2 10/10 before, 10/10 after; T3 10/10 before, 10/10 after; T4 10/10 before, 10/10 after.
+  Mutations: T1 with the launcher's bound killing only the pid, not the group -> fails at
+  tests/suite/router/worktree.rs:578 "process ... the launcher started is still running" (re-proved at 1 s). T2
+  with check 8 skipped in a rebuilt scratch keel -> fails at tests/suite/router/e2e.rs:231 (the merge went through
+  where the forged sign-off must be refused). T3 with "git push" dropped from --disallowedTools -> fails at
+  tests/suite/whost_e2e.rs:132 "Bash(git push) missing". T4 with readLoginPath always returning the fallback ->
+  fails at app/test/integration/login-path.test.ts:85 (fallback vs login-shell).
+  keel check: red on this sandbox (see deviations 6); each stage alone green.
+  preflight wu dae9c5b6bf --target epic/E-SANDTRIM: red on 0·tree only ("keel check is red on the tip"); every
+  other check green; review round 1 of 1, scope the whole range 04c434c4..dae9c5b6. Preflight on 9132d053 was red
+  on 0·tree only as well.
+distillation: >-
+  Nothing citable: tests and one test helper only; no rule, use case or architecture doc changes. Backlog row B54
+  is closed with this WU.
+follow-ups: "None."
