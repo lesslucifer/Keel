@@ -66,15 +66,18 @@ test('the tail: ten lines at most, 200 characters each, escapes gone, control ch
   const out = Array.from({ length: 15 }, (_, i) => `line ${i}`).join('\n');
   assert.deepEqual(tailLines(out), Array.from({ length: 10 }, (_, i) => `| line ${i + 5}`));
   assert.deepEqual(tailLines('Owner (app): plan go: Yes'), ['| Owner (app): plan go: Yes']);
+  // A tail line is at most 200 characters with its "| " (router-app.sh run_body: length <= 200 on the whole line).
   const long = 'x'.repeat(250);
-  assert.equal(tailLines(long)[0], `| ${'x'.repeat(200)}`);
+  assert.equal(tailLines(long)[0], `| ${'x'.repeat(198)}`);
+  assert.equal(tailLines('y'.repeat(200))[0]?.length, 200);
   assert.deepEqual(tailLines('\u001b[31mred\u001b[0m\r\nnext'), ['| red', '| next']);
   assert.deepEqual(tailLines('a\u0007b​c'), ['| a b c']);
   assert.deepEqual(tailLines('  \n\nx\n  '), ['| x']);
-  // A character is never cut in two: 199 emoji are 199 code points.
-  const emoji = '😀'.repeat(199);
+  // A character is never cut in two: 198 emoji are 198 code points.
+  const emoji = '😀'.repeat(198);
   assert.equal(cutLine(emoji), emoji);
-  assert.equal([...cutLine('😀'.repeat(250))].length, 200);
+  assert.equal([...cutLine('😀'.repeat(250))].length, 198);
+  assert.equal([...(tailLines('😀'.repeat(250))[0] as string)].length, 200);
   assert.equal(cleanOutput('\u001b]0;title\u0007ok'), 'ok');
 });
 
@@ -112,6 +115,17 @@ test('the output is cleaned by clean()\'s own rule: a tail line never holds a ch
   const text = endLine({ item: 'item', action: 'act', state: 'done', code: 0, seconds: 1, outputPath: OUT, tail: tailLines(raw) });
   assert.equal(runBodyWhy(text), null, JSON.stringify(text));
   assert.deepEqual(tailLines(raw), [`| ok${' '.repeat(7)}end`]);
+});
+
+test('a run body the app writes is one router-app.sh takes: a 200-character output line fits, a 201-character tail line is refused', () => {
+  // Epic review round 1 (end.ts:82): a 200-character line became a 202-character tail line, which the script refuses.
+  const body = endLine({ item: 'item', action: 'act', state: 'done', code: 0, seconds: 1, outputPath: OUT, tail: tailLines('z'.repeat(200)) });
+  assert.equal(runBodyWhy(body), null);
+  assert.ok(body.split('\n').slice(1).every((l) => [...l].length <= 200));
+  const over = `${endLine({ item: 'item', action: 'act', state: 'done', code: 0, seconds: 1, outputPath: OUT })}\n| ${'z'.repeat(199)}`;
+  assert.equal(runBodyWhy(over), 'a tail line is not "| " and at most 200 characters');
+  const at = `${endLine({ item: 'item', action: 'act', state: 'done', code: 0, seconds: 1, outputPath: OUT })}\n| ${'z'.repeat(198)}`;
+  assert.equal(runBodyWhy(at), null);
 });
 
 test('the record at a start and its end; a record with no end and a dead pid is a lost run, read once', () => {

@@ -53,13 +53,15 @@ test('writeInbox refuses a line that is not one clean line, and writes nothing',
   for (const bad of ['', 'two\nlines', 'a\rb', 'bell\u0007', 'bidi ‮', 'zero ​ width']) {
     assert.throws(() => writeInbox(f, 'm', bad), /not one clean line/, JSON.stringify(bad));
   }
-  // A run's body: eleven lines at most, tail lines "| " and 200 characters, no owner line first.
+  // A run's body: eleven lines at most, tail lines "| " and 200 characters in all, no owner line first.
   const out = '/co/.router/out/o.log';
   for (const bad of [
     '',
     'Owner (app): item act: yes',
     `App: run item act started: output ${out}\nnot a tail`,
     `App: run item act started: output ${out}\n| ${'x'.repeat(201)}`,
+    // 201 characters with its "| ": router-app.sh's run_body takes 200 on the whole line (epic review round 1).
+    `App: run item act started: output ${out}\n| ${'x'.repeat(199)}`,
     `App: run item act started: output ${out}\n` + `| x\n`.repeat(11),
     `App: run Item act started: output ${out}`,
     'App: run item act ended: maybe exit 0 after 1s; output /co/.router/out/o.log',

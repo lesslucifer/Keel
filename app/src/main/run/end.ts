@@ -17,8 +17,11 @@ export type EndState = 'done' | 'failed' | 'timed-out' | 'stopped' | 'not-starte
 /** The most lines of output a run's end carries after its end line (router-app.sh: eleven lines in all). */
 export const TAIL_LINES = 10;
 
-/** The most characters of one tail line. */
+/** The most characters of one tail line, its "| " included (router-app.sh run_body: length <= 200 on the whole line). */
 export const TAIL_CHARS = 200;
+
+/** The most characters of output one tail line carries: TAIL_CHARS less its "| ". */
+export const TAIL_TEXT_CHARS = TAIL_CHARS - 2;
 
 /** The most bytes of a run's output file kept: the last this many (W3 plan details.output). */
 export const OUTPUT_CAP = 5 * 1024 * 1024;
@@ -59,14 +62,14 @@ export function cleanOutput(text: string): string {
   return kept;
 }
 
-/** One line cut to TAIL_CHARS characters (code points), never split mid-character. */
+/** One line cut to TAIL_TEXT_CHARS characters (code points), never split mid-character, so its tail line is TAIL_CHARS at most. */
 export function cutLine(line: string): string {
   const points = [...line];
-  return points.length <= TAIL_CHARS ? line : points.slice(0, TAIL_CHARS).join('');
+  return points.length <= TAIL_TEXT_CHARS ? line : points.slice(0, TAIL_TEXT_CHARS).join('');
 }
 
 /**
- * The output's last lines, as the run's end carries them: at most TAIL_LINES, each "| " and TAIL_CHARS
+ * The output's last lines, as the run's end carries them: at most TAIL_LINES, each "| " and TAIL_TEXT_CHARS
  * characters, empty lines dropped. A line that reads as the owner's stays behind its "| " like every other.
  */
 export function tailLines(output: string): string[] {
@@ -128,7 +131,7 @@ export function runBodyWhy(body: string): string | null {
   } else return 'it is not a start or end line';
   for (const line of lines.slice(1)) {
     if (!line.startsWith('| ')) return 'a tail line is not "| " and at most 200 characters';
-    if ([...line].length > TAIL_CHARS + 2) return 'a tail line is not "| " and at most 200 characters';
+    if ([...line].length > TAIL_CHARS) return 'a tail line is not "| " and at most 200 characters';
   }
   return null;
 }
