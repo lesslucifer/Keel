@@ -1,0 +1,279 @@
+artifact: wu-plan
+status: ready
+id: E-RUNFIX.W3
+epic: E-RUNFIX
+title: "E-RUNFIX.W3 · Network on request"
+date: "2026-12-05"
+page: 2026-12-05-e-runfix-w3-plan.html
+requirement: >-
+  A request whose first line asks for network (the marker "# net: <why>") runs with outbound
+  network only when the router approved it with --net; that approval's signed box line reads
+  approved-net, the wrapper builds that box for that one run only, and every other approval, a
+  forged or replayed code, an expired or revoked code, and any call outside the box grants none.
+maps-to: >-
+  E-RUNFIX, its third part (the epic plan's W3 summary, and its expected line "An approval made
+  with --net runs in a box with outbound network; one without has none; the code signs which.");
+  the owner's ask of 2026-12-04, problem a (an approved install or a browser check fails because
+  the approved box has no outbound network). Amends UC-ROUTE-10 and DEC-99. W1, W2 and W4 are
+  merged at this branch's base (eda798a3); W3 starts after W2, as the epic orders.
+expected: >-
+  `approve <name> <n> <sha256> [--minutes <m>] [--net]` parses the two flags once each and
+  refuses a repeat or an unknown flag with that usage line. The request file's first line
+  "# net: <1-200 printable ASCII>" is the ask; `approve --net` on a request without it exits 2
+  with "request <n> does not ask for network: --net needs its first line to be '# net: <why>';
+  the worker writes it, and the router approves that text", writing no key and no approval.
+  `approve` without --net on a marked request still approves, and prints "NOTE name=<n> n=<n>
+  the request asks for network; this approval grants none (revoke it and approve with --net to
+  grant it)". The signed meta's box line reads `box=approved` or `box=approved-net` (the MAC
+  covers keel-approve/v1 and all nine meta lines, so an edited box fails "the code's mac does
+  not verify"). The APPROVED line ends ` box=approved-net` (or `box=approved`), the approvals
+  log and the run's exceptions.log carry the same `box=`, and the wrapper maps only those two
+  box values ("the code is not for the approved box" otherwise). `router-except.sh profile
+  approved-net <wt> <tmp> <pnpm> [<port>...]` equals `profile approved` plus the one line
+  `(allow network-outbound (remote ip "*:*"))` after the unix-socket allow and before the
+  file-write rules, with the same read/write denies, the same Claude exec deny, and the port
+  deny `(deny network-outbound (remote ip "localhost:<port>"))` still last; `profile approved`
+  holds no outbound allow. Live: an approved `pnpm add` (or `curl`) in an app worktree reaches
+  the registry or host with --net and cannot resolve a name without it.
+test-plan:
+  unit: >-
+    none: the change is shell and its every case is an integration case through the real
+    scripts. The one new pure decision, the box name, is the profile case below.
+  integration: >-
+    tests/suite/router/exceptions.rs adds
+    the_approved_net_box_adds_outbound_and_keeps_the_port_denies: `profile approved-net` with
+    ports 52963 and 7000 equals `profile approved` with the line
+    `(allow network-outbound (remote ip "*:*"))` inserted after the unix-socket allow, and its
+    last line is `(deny network-outbound (remote ip "localhost:52963") (remote ip
+    "localhost:7000"))`; `profile approved` has no `(allow network-outbound`; a quote in a path
+    still refuses. tests/suite/router/approvals.rs adds:
+    (a) approve_with_net_signs_the_network_box_and_the_wrapper_runs_in_the_network_profile -
+    spawn, ask "# net: install\npnpm add x\n", `approve a 1 <sha> --net` prints
+    "APPROVED name=a n=1 nonce=… … box=approved-net", the meta's line is box=approved-net, the
+    run's recorded profile holds the outbound allow and the loopback port deny, the run's log
+    line ends "box=approved-net", and the command runs;
+    (b) approve_refuses_net_without_the_marker_and_a_repeated_or_unknown_flag - an unmarked
+    request with --net exits 2 and says "does not ask for network", writing no key and no
+    approvals; `--net --net`, `--bogus` and `--minutes` with no value exit 2 with the usage
+    line; `--minutes 0` and `--minutes 481` keep saying "1-480";
+    (c) a_changed_network_box_in_the_meta_fails_its_mac - approve (box=approved), rewrite the
+    meta's box line to approved-net, and the wrapper exits 2 with "the code's mac does not
+    verify (or the approval key is unsafe): the owner fixes it" and runs nothing; the same the
+    other way round on a --net approval;
+    (d) an_expired_or_revoked_net_code_grants_nothing - a --net code runs, revoke takes it (exit
+    2, "the router revoked this code"), and a fresh --net code run past its signed expiry says
+    "the code expired at <t>: the worker requests again"; neither writes a profile;
+    (e) approve_without_net_on_a_marked_request_approves_and_names_it - the APPROVED line ends
+    box=approved, the NOTE line appears, and the run's profile has no outbound allow.
+    tests/suite/router/rule_text.rs adds the_network_grant_is_stated_where_the_router_reads_it:
+    both worker-ops copies say a request asks on its first line, that the router grants --net
+    only to a command it read that stays inside its worktree, and that the box line names which;
+    DEC-99 and UC-ROUTE-10 say no outbound network unless granted, and DEC-99 no longer says
+    the approved box has none.
+  e2e: >-
+    none: no new user flow in the app, and the network it adds is exactly what a hermetic test
+    must not do (no public network, the testing charter). The profile is asserted as text; the
+    real seatbelt's outbound is proved only by the router's live check below (DEC-99's residual,
+    unchanged). The epic plan's e2e-plan names tests/suite/runfix_e2e.rs for this leg, but that
+    file does not exist on this branch (W2's recorded follow-up); W3 does not create it, and
+    the epic result must not claim it exists (open point in details).
+details:
+  verified-at: "eda798a3 (branch wu/E-RUNFIX/w3-network; W1, W2, W4, W7 merged); every fact read from the code on 2026-12-05."
+  facts:
+    today: >-
+      scripts/router-except.sh's profile() knows keel, keel-net and approved; only keel-net
+      adds (allow network-outbound (remote ip "*:*")) (line 124). The approved path sets
+      box=approved unconditionally (line 254) and checks the meta's box line is exactly
+      approved (line 248). approve (router-worker.sh 1531-1618) parses only --minutes, writes
+      box=approved into the meta (1595) and signs keel-approve/v1 plus the nine meta lines
+      (1601). The meta key order is pinned by the wrapper (237) and the box line is inside it,
+      so the box is already signed; the gap is that there is only one approved box.
+    grant: >-
+      Network is granted per approval, never per worker or per worktree: the meta's box line
+      is the only place it lives. approve --net signs box=approved-net; without the flag it
+      signs box=approved. The MAC (keel-approve/v1 + name, session, worktree, branch, box, n,
+      sha256, expires, nonce) covers the box, so the owner copy, the command hash and the box
+      choice are one signed message; the worker cannot add network to a code it holds (it can
+      write neither the meta nor the owner copy, and an edit fails the MAC).
+    ask: >-
+      A request asks inside its own approved bytes: the first line "# net: <why>" (1-200
+      printable ASCII bytes after the prefix). The marker's own regex admits only 0x20-0x7e,
+      so no control character rides in it: the `request` display's ESC/CR check runs only when
+      the router reads a request, not in approve, which is why the marker is strict by itself.
+      It is a shell comment in the copy that runs, so the command's bytes and the executed
+      bytes stay identical. The ask is optional; approve --net requires it, and approve
+      without --net on a marked request approves with box=approved and prints the NOTE line,
+      so the router's no is visible rather than silent.
+    box: >-
+      approved-net is approved's profile plus the outbound allow: same (allow file-read*),
+      same credential read denies, same write set (worktree, temp, pnpm home, shared git dir,
+      cargo caches), same git-dir write denies, same mach denies and the same Claude exec deny;
+      one line (allow network-outbound (remote ip "*:*")) after the unix-socket allow and
+      before the file-write rules. The port deny emitted last for every box still applies, so
+      every TCP port listening at the run's start stays denied on loopback (Claude Code's
+      filtering proxies among them). The wrapper builds the profile inline from the meta's
+      box, so the grant exists for that one run only and no file records a standing network.
+    lifetime: >-
+      The box is chosen after every existing check: the run's brief copy, the go file and its
+      number, the code's nonce.expiry.mac shape, the approvals dir and owner copy, the meta's
+      nine lines and ACL, the revoke file, the MAC, the expiry, and the name/session/worktree/
+      branch bindings. A --net code reruns until it expires (120 minutes by default, at most
+      480) or is revoked, exactly as today; then it grants nothing and the worker asks again.
+      No setting, file or env survives a run: the next approval starts from box=approved.
+    never: >-
+      The never list is unchanged and tested on the staged copy before signing, with or
+      without --net: a command naming the secrets, the roster, a push, Claude, the router
+      scripts or the git dir's files is refused and nothing is written. The box's read denies
+      of ~/.ssh, ~/.claude, the key dir and the credential stores stay in approved-net, and the
+      shared git dir stays writable only as approved needs it (config, hooks, keel-hooks, info,
+      commondir and the link files denied). The grant's residual: a readable file can be sent
+      out by a command that has network; that is why the router grants --net only to a command
+      whose text it read, that does the brief inside its own worktree, and that reads nothing
+      outside it (worker-ops), and why the grant is short and revocable.
+    outside: >-
+      No flag widens the worker's own Claude Code sandbox: its network.allowedDomains and the
+      boxed call are untouched (networks at router-worker.sh 2088); the approval line is an
+      excluded command that runs outside that sandbox, in the wrapper's seatbelt box, which is
+      the only place the new rule is added. A listed exception's box comes from the committed
+      list at HEAD, never from a request, and stays keel, keel-net or none; a request cannot
+      name a box. profile() refuses any other box name, and the wrapper refuses a meta box other
+      than approved or approved-net.
+    refusals: >-
+      The ask alone grants nothing: it is a comment; with no code the wrapper dies "no code for
+      request <n>: the router approves it first", and a code signed box=approved runs with
+      loopback only, where a network call fails with no name resolved (curl: "curl: (6) Could
+      not resolve host: example.com"). A forged or replayed code: the MAC covers
+      keel-approve/v1 and all nine meta lines, so an edited box fails "the code's mac does not
+      verify (or the approval key is unsafe): the owner fixes it"; a code replayed in another
+      run, session, worktree or branch fails its existing bindings; past its signed expiry it
+      says "the code expired at <t>: the worker requests again"; after revoke, "the router
+      revoked this code". Network for a command outside the box: no request, flag or env can
+      name a box; the worker's own sandbox is unchanged; the wrapper refuses in the router or
+      main checkout, for a review session, for another session's token and for a worktree off
+      the code's branch; profile() and the meta check refuse any box name but the known ones.
+      The never list: checked on the staged copy before signing, with or without --net, so a
+      command naming the secrets, the roster, a push, Claude, the router scripts or the git
+      dir's files is refused and nothing is written; the box's read denies of ~/.ssh, ~/.claude,
+      the key dir and the credential stores and its git-dir write denies (config, hooks,
+      keel-hooks, info, commondir, the link files) are identical in approved-net.
+  files:
+    rule-bearing:
+      [scripts/router-worker.sh, scripts/router-except.sh,
+       .claude/skills/keel-router/references/worker-ops.md,
+       skills/keel-router/references/worker-ops.md]
+    docs: [docs/decisions/worker-exceptions.html, docs/use-cases/router.yaml]
+    tests: [tests/suite/router/approvals.rs, tests/suite/router/exceptions.rs, tests/suite/router/rule_text.rs]
+  exact-edits:
+    approve-parse: >-
+      In scripts/router-worker.sh, approve (1531-1537): keep `[ $# -ge 3 ]` and add a flag
+      loop over the rest: `--minutes <m>` (tracked once, 1-480) and `--net` (tracked once),
+      anything else or a repeat dies "approve <name> <n> <sha256> [--minutes <m>] [--net]";
+      cap the argument count at 6. The usage string replaces today's in every die.
+    marker: >-
+      After the never-list block and after `trap 'rm -f -- "$stage"' EXIT` (so a refusal
+      removes the staged copy), when --net is set: read the first line of $stage and require
+      `LC_ALL=C grep '^# net: [ -~]\{1,200\}$'` to match; else die "request $n does not ask
+      for network: --net needs its first line to be '# net: <why>'; the worker writes it, and
+      the router approves that text".
+    meta: >-
+      Replace `printf 'box=approved\n'` (1595) with `printf 'box=%s\n' "$box"` where box is
+      approved-net when --net and approved otherwise; assign it beside the parse. The nine
+      meta lines and their order do not change, so the wrapper's key-order check stays.
+    lines: >-
+      The APPROVED line (1617) gains ` box=%s`; the approvals.log line (1614) gains ` box=%s`
+      after expires; with a marker and no --net, print `NOTE name=%s n=%s the request asks for
+      network; this approval grants none (revoke it and approve with --net to grant it)`
+      before the APPROVED line. Update the comment block (1463-1464) to the new usage.
+    profile: >-
+      In scripts/router-except.sh's profile(): accept approved-net in the box case (line 101);
+      set `ab=1` for approved and approved-net (the git-dir write set, the read denies and the
+      Claude exec deny keyed on `ab` instead of `b = approved`, lines 105, 125, 144) and
+      `net=1` for keel-net and approved-net (line 124's outbound allow, unchanged text and
+      position). The port deny at 140-142 stays last, for every box.
+    wrapper: >-
+      In the approved path, replace `[ "$m_box" = approved ] || die "the code is not for the
+      approved box"` (248) with a case that sets box=$m_box for approved and approved-net and
+      dies otherwise; line 254 stops setting box=approved (keep dir=. cmd= pin= kind=). The
+      approved log line (333) gains ` box=%s` ($box).
+    docs: >-
+      Both worker-ops copies, the Approve paragraph (187-211): the marker is the ask; approve
+      with --net grants network for that one run and the APPROVED line names the box; grant it
+      for a package install, a browser check or a named host the task needs, and never for a
+      command that reads outside its worktree; without the flag the box has no outbound
+      network. DEC-99 (docs/decisions/worker-exceptions.html): approve's usage gains [--net];
+      the HMAC sentence says the box line reads approved or approved-net and is signed; "the
+      box is Keel's seatbelt box with no outbound network" becomes "... with no outbound
+      network unless the router granted it, box=approved-net: the same box plus one outbound
+      allow, the ports listening at the run's start still denied"; the request marker and the
+      refusal lines are named. UC-ROUTE-10 (docs/use-cases/router.yaml): the router approves
+      with [--net] when the request's first line asks and the command stays inside its
+      worktree; the signed box line names which; add the new test names to its Tests line.
+  exact-tests:
+    profile: >-
+      Call `sh <wrapper> profile approved-net /w t /tmp/x /ph 52963 7000`; assert the output
+      equals `profile approved` with `(allow network-outbound (remote ip "*:*"))\n` inserted
+      after the `(allow network* (local unix-socket ...)` line, and that its last line is
+      `(deny network-outbound (remote ip "localhost:52963") (remote ip "localhost:7000"))`.
+      Assert `profile approved` has no `(allow network-outbound` anywhere.
+    approve-net: >-
+      `l.run(&["approve", "a", "1", &sha, "--net"])` returns ok and out contains
+      "APPROVED name=a n=1 nonce=" and ends "box=approved-net"; the meta at
+      .router/approvals/<run>/<nonce>.meta has the line "box=approved-net"; after go + call the
+      fake sandbox's recorded profile contains "(allow network-outbound (remote ip \"*:*\"))"
+      and the run's exceptions.log line ends "box=approved-net".
+    refusals: >-
+      Unmarked request + --net: exit 2 and out contains "does not ask for network"; no
+      .router/keys, no .router/approvals. For each of ["--net", "--net"], ["--bogus"], ["--minutes"]
+      the call exits 2 and out contains "approve <name> <n> <sha256> [--minutes <m>] [--net]".
+      Approve plainly, edit the meta's box line to approved-net, then call: exit 2 and out
+      contains "the code's mac does not verify"; the command's own output file is absent.
+    lifetime: >-
+      With a --net approval: revoke, call, exit 2 and "the router revoked this code"; approve
+      --net again, write .router/approve-now = expiry+1, call, exit 2 and "expired"; neither
+      call starts the fake sandbox, so no profile file appears (remove any earlier one first).
+    prose: >-
+      rule_text.rs reads both worker-ops copies, DEC-99 and UC-ROUTE-10: each worker-ops copy
+      contains "# net: " and "--net" and "reads outside" (or the plan's sentence); DEC-99
+      contains "no outbound network unless the router granted it" and not the exact old phrase
+      "seatbelt box with no outbound network"; UC-ROUTE-10 contains "[--net]".
+  risks:
+    - "The real seatbelt box cannot be applied inside a nested box, so no test proves reachability; the live check is the proof (DEC-99's residual). A live check that fails means the profile line is wrong on this OS version: judge it, never ship a wider rule."
+    - "approved-net can reach any host (a per-host list is a non-goal: seatbelt matches no host name). The bound is the router's read of the command, the never list, the box's read denies, the expiry and revoke. The residual (a readable file can be sent out) is accepted by the epic's answer 4 and must be stated in DEC-99."
+    - "A worker could write a marker on a command it does not need network for, to make the router's yes look justified; the ask is only a request and the router still reads the command. A marker longer than 200 bytes or holding non-ASCII is not an ask, so --net refuses it."
+    - "The port deny closes the loopback listeners of the worker's own filtering proxy, so an approved-net command cannot use Claude's proxy; it must resolve names itself (DNS over the outbound allow). This is the existing box rule, kept."
+  no-independent-review: >-
+    The real box's network behaviour has no automated test (fake sandbox-exec records the
+    profile); only the router's live check proves it. The prose in worker-ops, DEC-99 and
+    UC-ROUTE-10 is pinned for its key sentences by rule_text, but its judgment is read by no
+    gate. The router's own decision to grant --net is a judgment with no gate; it is the
+    owner's delegate, and the plan's rule is the only check. Everything else is judged by the
+    WU's independent code review (cr/v1) and the owner's sign-off on the exact tip; the plan
+    and result pages' depth gets the owner's comment round, not a check.
+  owner-runs:
+    commit: "The owner's `keel mr commit` on the rule-bearing files (scripts/router-worker.sh, scripts/router-except.sh, both .claude/skills and skills worker-ops copies); docs/decisions/worker-exceptions.html and docs/use-cases/router.yaml are not rule-bearing and land in the WU's commits."
+    live: >-
+      The router's live check on a real worker in an app worktree: the worker files
+      "# net: install a package" + "pnpm add --lockfile-only a package the app lacks" and asks;
+      the router reads it, approves with --net, sees "box=approved-net"; the worker writes go
+      and types the line alone; the install reaches the registry and the run log ends
+      "box=approved-net"; then the router revokes it and approves the same request without
+      --net; the worker types the line again and pnpm fails with a DNS error (ENOTFOUND /
+      "Could not resolve host"). A terminal check that needs no package: an approved
+      "curl -sS -m 10 -w '%{http_code}' https://example.com" prints 200 with --net and
+      "curl: (6) Could not resolve host: example.com" without it.
+  order: >-
+    The approve flag, marker, meta and lines first; then the profile; then the wrapper's box
+    mapping and log; then the tests; docs last. cargo test green; sh -n on both scripts.
+  open-points:
+    - "Does the router's skill (SKILL.md Permissions) also need the --net sentence, or is worker-ops enough? worker-ops (the epic's file list) is enough: SKILL.md's Permissions bullet points at the Approve procedure there; adding it to more copies is a follow-up only if the owner wants it."
+    - "Create tests/suite/runfix_e2e.rs now for W3's leg (and W2's)? No: the epic's e2e file is absent and W2 already flagged it to the owner; a partial file in one WU would be extended by none. Recommendation: the router takes it to the owner with the epic's e2e-plan to amend or a later WU to own it; the W3 result records the gap."
+    - "Should approve without --net on a marked request refuse instead of approve with a NOTE? No: the router may judge that the command needs no network; the NOTE makes the mismatch visible, and a refusal would cost a rewrite for a no."
+    - "Should the request listing show the ask? No: the marker is the first line of the printed bytes, and the router reads every command before approving it; adding a field would change the pinned listing line for no gain."
+  result-plan: >-
+    At completion a wu-result pair (docs/work/2026-12-05-e-runfix-w3-result.html/.yaml): what
+    ran (the flag, the marker, the signed box, the profile, both docs), the "how you'll know"
+    checks met or not, the main case run for real (an approval with --net and one without),
+    deviations (the tests beyond the epic's file list: rule_text.rs; anything the live check
+    finds), and follow-ups (runfix_e2e.rs, SKILL.md's sentence if asked). The cr note carries
+    the review verdict; the owner signs the exact tip.
+  tasks: none

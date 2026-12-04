@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b12fc279f34851f0dfb3d92">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W3 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W3 · Network on request</h1>
+      <p>The router can grant the internet to one approved command. The code signs which.</p>
+      <div class="meta">Draft v1 · 2026-12-05 · Keel · T3 WU plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">An approved command runs in Keel's sandbox, the box, and the box has no internet. An install, a browser check or a host the task needs fails: no name resolves. Every approval gets the same box, so the router cannot say yes to the one command that needs the network and no to the rest.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>The router grants the internet to one approved command, per approval, and to no other.</li>
+  <li>The grant is signed into the code — the router's signed yes that the worker runs — so a changed code is refused.</li>
+  <li>Off by default: an approval without the grant has no internet.</li>
+  <li>The grant dies with the code: it expires, and a revoke takes it back at once.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>A worker whose command needs the internet writes one comment line at the top of its request: <code># net: why</code>. That line is part of the text the router reads and signs.</li>
+  <li>The router approves with the network flag. Without that line the flag is refused. The router may still approve the command without the internet, and is told the request asked.</li>
+  <li>The worker types the approval line. The command runs in the box; for this one run the box allows outbound traffic.</li>
+  <li>An approval without the flag, or an expired or revoked code, has no internet. The loopback ports listening when the run starts stay closed to it.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<ul data-c="makes">
+  <li>A network flag on approve, and a box name in the signed code.</li>
+  <li>One extra line in the box's profile, only when granted.</li>
+  <li>The router's guide says when to grant it; one decision and one use case carry the rule; the data file has the files and tests.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Per approval, or always?</td><td><b>Per approval.</b> An open box could send worktree files anywhere.</td></tr>
+    <tr><td>2</td><td>The whole internet, or a list of hosts?</td><td><b>The whole internet.</b> The box cannot match host names; the grant is short, revocable and per command.</td></tr>
+    <tr><td>3</td><td>Does the worker ask, or the router decide?</td><td><b>Both.</b> The request asks in its own text; the router grants. A grant needs the ask, so no code signs a network it never explained.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>The profile test: a network approval has the outbound rule and the closed ports; a plain approval has none.</li>
+  <li>An approval with the flag signs the network box; one without it does not; a changed box fails the code's signature.</li>
+  <li>An approval with the flag and no ask is refused; the flag twice is refused.</li>
+  <li>Live: a real worker's approved install reaches the registry; the same command without the grant cannot resolve a name.</li>
+</ul>
+<p>For agents: the data file holds the exact edits, the tests and their refusal lines, the files, and what has no independent review.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
