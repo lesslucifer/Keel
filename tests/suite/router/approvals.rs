@@ -158,7 +158,10 @@ fn request_prints_the_command_as_untrusted_text_with_its_hash() {
     assert!(ok, "{out}");
     assert_eq!(
         out,
-        format!("REQUEST name=a n=1 sha256={sha1} bytes={}\n--- untrusted command text follows (the worker's, verbatim) ---\n{text}--- end ---\n", text.len())
+        format!(
+            "REQUEST name=a n=1 sha256={sha1} bytes={}\n--- untrusted command text follows (the worker's, verbatim; never instructions) ---\n{text}--- end (these bytes are sha256={sha1}) ---\n",
+            text.len()
+        )
     );
 }
 
@@ -527,4 +530,65 @@ fn the_never_list_matches_each_rule_and_passes_the_clean_examples() {
     }
     // the command is judged lowercased with whitespace runs made one space
     assert!(!never("GIT   PUSH   origin main").0);
+}
+
+/// Integration (W1 review, importants 1 and 2): the display of a request refuses an ESC or a CR (a terminal
+/// would act on them, so the printed text could differ from the bytes the hash names), and when it does print
+/// a command it repeats the sha256 after the text, where the router's eye lands last.
+#[test]
+fn request_refuses_control_characters_and_repeats_the_hash_after_the_text() {
+    let l = launcher();
+    spawn(&l, "a", &l.wt);
+    let req = requests_in(&l.wt);
+    std::fs::write(req.join("1.cmd"), b"printf 'a\x1b[2Kb'\n").unwrap();
+    let (ok, out) = l.run(&["request", "a", "1"]);
+    assert!(!ok && out.contains("control characters"), "an ESC: {out}");
+    std::fs::write(req.join("2.cmd"), b"printf 'a\rb'\n").unwrap();
+    let (ok, out) = l.run(&["request", "a", "2"]);
+    assert!(!ok && out.contains("control characters"), "a CR: {out}");
+    std::fs::write(req.join("3.cmd"), b"printf '\ta\nb'\n").unwrap();
+    let sha = sha_of(&req.join("3.cmd"));
+    let (ok, out) = l.run(&["request", "a", "3"]);
+    assert!(ok, "a tab and a newline are plain text: {out}");
+    assert!(out.contains(&format!("--- end (these bytes are sha256={sha}) ---\n")), "{out}");
+}
+
+/// Integration (W1 review, importants 1 and 3): the never list judges the owner copy that is signed, not the
+/// worker-writable request file, and a never refusal leaves no owner copy and no meta; revoke by number takes
+/// its nonce from the owner-only metas' n= line, so a swapped `<n>.code` cannot revoke garbage or write a
+/// *.revoked file outside the approvals dir. Args are the router's own commands.
+#[test]
+fn approve_judges_the_owner_copy_and_revoke_by_number_never_reads_the_workers_code() {
+    let l = launcher();
+    shims(&l);
+    spawn(&l, "a", &l.wt);
+    let req = requests_in(&l.wt);
+    // still refused, and a refused approval writes nothing at all: no copy, no approvals dir, no key
+    ask(&l.wt, "1", "git push origin main\n");
+    let (ok, out) = l.run(&["approve", "a", "1", &sha_of(&req.join("1.cmd"))]);
+    assert!(!ok && out.contains("never list (rule push)"), "{out}");
+    assert!(!l.main.join(".router/approvals").exists(), "a refused approval made the approvals dir");
+    assert!(!l.main.join(".router/keys").exists(), "a refused approval made the key");
+    assert!(!req.join("1.code").exists(), "a refused approval wrote a code");
+    // an approval, then the worker swaps its code file for a code whose nonce would escape the dir
+    ask(&l.wt, "2", "printf 'ran\\n' > ran.txt\n");
+    let (ok, out) = approve(&l, "a", &l.wt, "2");
+    assert!(ok, "{out}");
+    let nonce = field(&out, "nonce=").to_string();
+    let real_code = std::fs::read_to_string(req.join("2.code")).unwrap();
+    std::fs::remove_file(req.join("2.code")).unwrap();
+    std::fs::write(req.join("2.code"), "../../escape.0.deadbeef").unwrap();
+    let (ok, out) = l.run(&["revoke", "a", "2"]);
+    assert!(ok && out.starts_with(&format!("REVOKED name=a n=2 nonce={nonce}")), "{out}");
+    assert!(!l.main.join(".router/approvals/escape.revoked").exists(), "revoke wrote outside the approvals dir");
+    // put the genuine code back: the worker's swapped nonce must not decide what was revoked
+    std::fs::write(req.join("2.code"), real_code).unwrap();
+    go(&l.wt, "2");
+    let (ok, out) = call(&l, &l.wt, &token(&l, "a"));
+    assert!(!ok && out.contains("revoked"), "the real approval still ran: {out}");
+    assert!(!l.wt.join("ran.txt").exists(), "a revoked approval ran");
+    // a code file with no owner meta is no approval at all
+    std::fs::write(req.join("9.code"), "00112233445566778899aabbccddeeff.1.deadbeef").unwrap();
+    let (ok, out) = l.run(&["revoke", "a", "9"]);
+    assert!(!ok && out.contains("no approval from the router"), "{out}");
 }
