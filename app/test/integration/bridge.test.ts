@@ -112,6 +112,7 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['live.act', { item: 'e-applive-w1', action: 'test', hash: 'a'.repeat(64) }],
   ['live.copy', { item: 'e-applive-w1', action: 'answer', choice: 'Approve' }],
   ['live.copy', { item: 'e-applive-w1', action: 'answer', text: 'Change the second point' }],
+  ['live.copy', { item: 'e-applive-w1', action: 'test', hash: 'a'.repeat(64) }],
   ['live.link', { item: 'e-applive', index: '0' }],
   ['live.link', { item: 'e-applive', index: '7' }],
   // E-APPTALK.W2: the owner's messages; a text by the answer rule (a leading - or his prefix is his own words).
@@ -164,7 +165,7 @@ test('the wire contract is locked: two channels, forty request names with their 
       'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
       'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
       'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', hash: 'optional: sha256, 64 lowercase hex (a free line as shown)' },
-      'live.copy': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
+      'live.copy': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', hash: 'optional: sha256, 64 lowercase hex (a free line as shown)' },
       'live.link': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'waiting.get': {},
       'router.status': { project: 'project-id ^p[0-9a-f]{8}$' },
@@ -251,6 +252,7 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'live.act', args: { item: 'e-applive', action: 'answer', text: undefined } }, 'bad-slot:text'],
     [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', line: 'Owner (app): x' } }, 'bad-args'],
     [own, { name: 'live.copy', args: { item: 'e-applive', action: 'answer', text: 'two\nlines' } }, 'bad-slot:text'],
+    [own, { name: 'live.copy', args: { item: 'e-applive', action: 'test', hash: 'A'.repeat(64) } }, 'bad-slot:hash'],
     // E-APPTALK.W2: a message names its project and its text, never an id or a line; Copy names a kept message only.
     [own, { name: 'live.message', args: { project: 'p00c0ffee' } }, 'bad-args'],
     [own, { name: 'live.message', args: { project: 'p00c0ffee', text: 'hi', id: 'm1' } }, 'bad-args'],

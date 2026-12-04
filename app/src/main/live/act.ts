@@ -286,16 +286,33 @@ export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | '
 }
 
 /**
- * E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app (live.copy). The item
- * and its answer action are read from the store now and the answer checked as a press checks it (answerWhy); the
- * line is built here, "Owner (app): <item> <action>: <answer>", the one the host would write; the window never
- * names the text.
+ * E-APPTALK.W1, A23: a line on the clipboard, for a router started outside the app (live.copy), or (E-RUNFIX.W4) a
+ * free line's command. The item and its action are read from the store now and checked as a press checks them: an
+ * answer through answerWhy, a free line through the run path's folder, floor and sha256 checks. The window never
+ * names the text: an answer's line is "Owner (app): <item> <action>: <answer>", the one the host would write; a free
+ * line's is "cd <folder> && <line>", checked against the line and folder it showed.
  */
-export async function copyAnswer(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined }): Promise<Change> {
-  const item = liveItem(parts.view().live, args.item);
+export async function copyAnswer(parts: ActParts, args: { item: string; action: string; choice?: string | undefined; text?: string | undefined; hash?: string | undefined }): Promise<Change> {
+  const view = parts.view();
+  const item = liveItem(view.live, args.item);
   if (item === null) return notDone(NOT_LISTED);
   const a = item.actions.find((x) => x.id === args.action);
-  if (a === undefined || a.level !== 'predefined' || a.kind !== 'answer') return notDone(`no answer action ${args.action} on ${item.code} now`);
+  if (a === undefined) return notDone(`no action ${args.action} on ${item.code} now`);
+  if (a.level !== 'predefined') {
+    // E-RUNFIX.W4: a free line's command, after the checks a run makes (the store's sync mark, the folder now, the
+    // floor, the sha256 it showed), then the line for the owner's own terminal.
+    if (args.choice !== undefined || args.text !== undefined) return notDone('that action takes no answer');
+    if (view.live.catchingUp !== null) return notDone(CATCHING_UP);
+    const first = await folderNow(parts, view, a.folder);
+    if (typeof first === 'string') return notDone(first);
+    const level = effectiveLevel(a, first.folders);
+    if (level.level !== 'needs-review') return notDone('a free line is always needs-review');
+    if (args.hash !== lineHash(a.line, a.folder)) return notDone('the line or folder changed since it was shown: nothing copied, the list shows it as it is now');
+    if (parts.copy === undefined) return notDone('the clipboard is not available');
+    await parts.copy(`cd ${shQuote(a.folder)} && ${a.line}`);
+    return { done: true };
+  }
+  if (a.kind !== 'answer') return notDone(`no answer action ${args.action} on ${item.code} now`);
   const why = answerWhy(a, args);
   if (why !== null) return notDone(why);
   if (parts.copy === undefined) return notDone('the clipboard is not available');

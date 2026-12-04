@@ -94,8 +94,11 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
       return alertText(a as Answer<AlertOutcome>, packaged);
     case 'item.mark':
       return changeText(a as Answer<Change>, request.args.sent === 'yes' ? 'Marked sent: it waits for a sign under Sent.' : 'Back on your list.');
-    default:
-      return changeText(a as Answer<Change>, DONE_TEXT[request.name]);
+    default: {
+      // E-RUNFIX.W4: a free line's Copy command is for the owner's own terminal, not the router's.
+      const done = request.name === 'live.copy' && request.args.hash !== undefined ? 'Copied: paste it in your terminal and press Return there.' : DONE_TEXT[request.name];
+      return changeText(a as Answer<Change>, done);
+    }
   }
 }
 

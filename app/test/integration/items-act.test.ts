@@ -11,6 +11,7 @@ import { ViewReader } from '../../src/main/reader/view.ts';
 import { Runs, folderOfBranch, headOfFolder, runsOfMain, type Confirm, type RunParts } from '../../src/main/run/run.ts';
 import { act, copyAnswer, lineHash, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type TerminalRunAsk } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
+import { shQuote } from '../../src/shared/items.ts';
 import { makeSignWorld, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
 import { afterStart, bareItem as bare, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
@@ -370,9 +371,36 @@ test('A23: Copy puts on the clipboard exactly the line the host would write, aft
   assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'answer', text: 'Change point two' }), { done: true });
   assert.deepEqual(copied, ['Owner (app): plan answer: Approve', 'Owner (app): plan answer: Change point two']);
   assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'answer', choice: 'Ship it' }), { done: false, why: 'that is not one of its choices' });
-  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'test' }), { done: false, why: 'no answer action test on plan now' });
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'test' }), { done: false, why: 'the line or folder changed since it was shown: nothing copied, the list shows it as it is now' });
   assert.deepEqual(await copyAnswer(p, { item: 'gone', action: 'answer', choice: 'Approve' }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
   assert.deepEqual(await copyAnswer(x.parts(), { item: 'plan', action: 'answer', choice: 'Approve' }), { done: false, why: 'the clipboard is not available' });
   assert.equal(copied.length, 2, 'nothing copied on a refusal');
+  assert.equal(x.answers.length, 0, 'Copy sends nothing to the router');
+});
+
+test('E-RUNFIX.W4: Copy command puts cd <folder> && <line> on the clipboard after the run\'s checks; a stale hash or a moved item copies nothing', async (t) => {
+  const x = itemsWorld(t);
+  const line = 'ls -la';
+  await x.put(
+    bare('plan', {
+      'needs-user': true,
+      actions: [
+        { id: 'test', label: 'Test', level: 'needs-review', line, folder: x.w.project, why: 'Look.' },
+      ],
+    }),
+  );
+  const copied: string[] = [];
+  const p: ActParts = { ...x.parts(), copy: (text) => void copied.push(text) };
+  const hash = lineHash(line, x.w.project);
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'test', hash }), { done: true });
+  assert.deepEqual(copied, [`cd ${shQuote(x.w.project)} && ${line}`]);
+  // A line or folder changed since it was shown copies nothing.
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'test', hash: '0'.repeat(64) }), { done: false, why: 'the line or folder changed since it was shown: nothing copied, the list shows it as it is now' });
+  assert.deepEqual(await copyAnswer(p, { item: 'plan', action: 'test' }), { done: false, why: 'the line or folder changed since it was shown: nothing copied, the list shows it as it is now' });
+  // The item no longer in the store copies nothing, whatever the hash.
+  assert.deepEqual(await copyAnswer(p, { item: 'gone', action: 'test', hash }), { done: false, why: "that item is not in the router's store now: the screen shows it as it is" });
+  // No clipboard: refused before anything is copied.
+  assert.deepEqual(await copyAnswer(x.parts(), { item: 'plan', action: 'test', hash }), { done: false, why: 'the clipboard is not available' });
+  assert.equal(copied.length, 1, 'nothing copied on a refusal');
   assert.equal(x.answers.length, 0, 'Copy sends nothing to the router');
 });

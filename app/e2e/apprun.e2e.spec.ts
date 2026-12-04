@@ -3,8 +3,8 @@
 // router (the fake claude in its app mode) started by the app. The walk: a run action's one press opens a run
 // terminal inside the window (no dialog, no second window) and the button lists it, then its exit code; the
 // output file is under the main checkout's .router/out/; the fake router gets the app's end line; the failing
-// command posts failed with its code; a free line shows one Run (never focused) under its line, folder and why,
-// and runs only on it. The run view itself is a WebContentsView inside the main window, which Playwright cannot query; the
+// command posts failed with its code; a free line shows one Copy command (never focused) under its line, folder and
+// why, and puts "cd <folder> && <line>" on the clipboard, running nothing. The run view itself is a WebContentsView inside the main window, which Playwright cannot query; the
 // owner's live check proves it draws (DEC-73, DEC-78). The owner's command, never a worker's: cd app && pnpm e2e.
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { makeLiveWorld, type LiveWorld } from './applive-world.ts';
 import { afterStart, bareItem } from '../test/support/router.ts';
 import { routerFiles } from '../src/main/router/args.ts';
 import { readRunFile } from '../src/main/router/run-file.ts';
+import { shQuote } from '../src/shared/items.ts';
 
 const PAGE = /^app:\/\/keel\//;
 const PASS = 'runtest-pass';
@@ -57,6 +58,7 @@ async function holdDialogs(app: ElectronApplication, w: LiveWorld, queue: string
 }
 
 const shown = (app: ElectronApplication): Promise<Shown[]> => app.evaluate(() => (globalThis as unknown as { __shown: Shown[] }).__shown);
+const clipboardText = (app: ElectronApplication): Promise<string> => app.evaluate(({ clipboard }) => clipboard.readText());
 const answerNext = (app: ElectronApplication, ...labels: string[]) => app.evaluate((_e, l) => void (globalThis as unknown as { __answers: string[] }).__answers.push(...l), labels);
 const userLines = (w: LiveWorld): string[] => afterStart(w.record).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content);
 const logs = (w: LiveWorld): string[] => {
@@ -161,17 +163,19 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await expect(item().getByText(/^Run the failing command: false: failed, exit 1 at /)).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('4. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {
+    await step('4. A free line: one Copy command under it, no Cancel, nothing focused; a press copies "cd <folder> && <line>" and nothing runs', async () => {
       const proof = path.join(w.project, PROOF);
       await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
-      const run = item().getByRole('button', { name: 'Run', exact: true });
-      await expect(run).toHaveCount(1);
-      await expect(run).not.toBeFocused();
-      expect(existsSync(proof)).toBe(false);
+      const copy = item().getByRole('button', { name: 'Copy command', exact: true });
+      await expect(copy).toHaveCount(1);
+      await expect(copy).not.toBeFocused();
       const before = userLines(w).length;
-      await run.click();
-      await expect.poll(() => existsSync(proof), { timeout: 30_000 }).toBe(true);
-      await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} line ended: done exit 0 after \\d+s`)));
+      await copy.click();
+      await expect.poll(() => clipboardText(main()), { timeout: 30_000 }).toBe(`cd ${shQuote(w.project)} && touch ${PROOF}`);
+      await expect(copy).toHaveText('Copied');
+      expect(existsSync(proof)).toBe(false);
+      // Nothing ran: no end line was posted, and no view or dialog opened.
+      expect(userLines(w).slice(before)).toEqual([]);
     });
   } finally {
     if (app !== null) await (app as ElectronApplication).close().catch(() => undefined);

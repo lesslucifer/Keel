@@ -3,46 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Keel — E-RUNFIX.W4: one Run button for a free line (WU result)</title>
+  <title>Keel — E-RUNFIX.W4: one Copy command button for a free line (WU result)</title>
 </head>
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-RUNFIX.W4 · One Run button for a free line — result</h1>
-      <p>One Run, never focused, no Cancel. A press runs the line as before; a line changed since it was shown still runs nothing.</p>
+      <h1>E-RUNFIX.W4 · One Copy command button for a free line — result</h1>
+      <p>One Copy command, never focused, no Cancel. A press copies the command; nothing runs in the app.</p>
       <div class="meta">WU result · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-runfix-w4-result.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="happened">What happened</h2>
-<p>A free line on an item now shows one Run under its line, its folder and the router's why. Nothing on the row has the focus, so Enter on a fresh item runs nothing. The Cancel button and the words "Cancelled: nothing ran." are gone. A press still sends the line's hash, and the app checks the line and folder again before it runs; a line changed since it was shown runs nothing. Three pages now say one press, no dialog, no Cancel: the app contract, the local-app page and the app's use cases.</p>
+<p>A free line on an item now shows one Copy command under its line, its folder and the router's why. Nothing on the row has the focus, so Enter on a fresh item runs nothing. The Cancel button and the words "Cancelled: nothing ran." are gone. A press checks the item, the folder and the line's hash again, then puts <code>cd &lt;folder&gt; &amp;&amp; &lt;line&gt;</code> on the clipboard and the button reads "Copied"; nothing runs in the app. Three pages now say one Copy command press, no dialog and no Cancel: the app contract, the local-app page and the app's use cases.</p>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul>
-  <li>One Run on a free line, never focused, no Cancel: met — the row now draws one Run, and the window test checks no Cancel exists.</li>
-  <li>Enter on a fresh item runs nothing: met — nothing is focused; the test checks the Run button is not the active element.</li>
-  <li>A Run press runs the line: met — the test sees live.act for the item and action with a 64-hex hash.</li>
-  <li>A line changed since it was shown still runs nothing: met — the main test is unchanged and rerun green.</li>
-  <li>The four walks pass in the app's end-to-end test: not yet — they are your runs; their steps now expect one Run and no Cancel.</li>
+  <li>One Copy command on a free line, never focused, no Cancel: met — the row draws one, and the window test checks no Cancel exists.</li>
+  <li>Enter on a fresh item runs nothing: met — nothing is focused; the test checks the button is not the active element.</li>
+  <li>A press copies the command and nothing runs: met — the main test sees <code>cd</code> to the folder and the line on the clipboard, and the app runs nothing.</li>
+  <li>A line changed since it was shown copies nothing: met — the main test refuses a stale hash and a moved item.</li>
+  <li>The four walks pass in the app's end-to-end test: not yet — they are your runs; their steps now press Copy and check the clipboard.</li>
 </ul>
 
 <h2 id="example">The main case, run for real</h2>
 <ol>
-  <li>cd app && pnpm test:window — 296 pass, including a free line drawing one Run, not focused, sending its hash.</li>
-  <li>cd app && pnpm test:main — 782 pass and 1 skipped; the free-line test still refuses a stale hash and a folder gone.</li>
-  <li>cd app && pnpm e2e (yours) — the apprun walk presses the one Run, the proof file appears and the end line is posted.</li>
-  <li>cd app && pnpm start (yours) — open an item with a free line, press Run; press Enter on a fresh item and nothing runs.</li>
+  <li>cd app && pnpm test:window — 296 pass, including a free line drawing one Copy command, not focused, sending its hash.</li>
+  <li>cd app && pnpm test:main — 782 pass and 1 skipped; the copy test puts the command on the clipboard and copies nothing on a stale hash.</li>
+  <li>cd app && pnpm e2e (yours) — the apprun walk presses Copy command, the clipboard holds the command, and no proof file appears.</li>
+  <li>cd app && pnpm start (yours) — open an item with a free line, press Copy command, paste it in a terminal; press Enter on a fresh item and nothing runs.</li>
 </ol>
 
 <h2 id="diff">Differences from the plan</h2>
-<p>None. The buttons lists, the catch-up test and the four walks changed exactly as the plan said, and the pages lost the stale macOS-dialog and Cancel words.</p>
+<p>One, your scope change of 4 December: the press copies the command instead of running it, because a run blocks the app. The command travels through the existing copy path with the line's hash as an optional slot; no request name was added. The app's run machinery is untouched.</p>
 
 <h2 id="left">What is left, and who takes it</h2>
 <ul>
   <li>Your keel mr commit of the two rule pages; the router then re-gates that tip, where the notes and preflight are written again.</li>
   <li>Your end-to-end run and a pnpm start check (backlog R74).</li>
-  <li>W5 moves the run into a panel docked at the bottom.</li>
+  <li>W5 moves the run into a panel docked at the bottom; where a free line finally runs is W5's and later.</li>
 </ul>
 
   </main>

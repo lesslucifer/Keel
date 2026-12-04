@@ -17,7 +17,7 @@ import type { Answer } from '../../src/shared/contract.ts';
 afterEach(() => cleanup());
 
 function draw(view: View): Stub {
-  const stub = makeStub({ 'waiting.get': () => ok(structuredClone(view)), 'run.get': () => ok({ runs: [] }), 'live.act': () => ok({ done: false, why: 'The router is not running: start it to answer.' }), 'live.link': () => ok({ done: true }) });
+  const stub = makeStub({ 'waiting.get': () => ok(structuredClone(view)), 'run.get': () => ok({ runs: [] }), 'live.act': () => ok({ done: false, why: 'The router is not running: start it to answer.' }), 'live.copy': () => ok({ done: true }), 'live.link': () => ok({ done: true }) });
   render(
     <BridgeProvider bridge={stub.bridge}>
       <App />
@@ -113,25 +113,25 @@ test('buttons by level: predefined and needs review say … for their dialog; no
   draw(VIEWS.items);
   await ready();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run', 'Run']);
+  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Copy command', 'Copy command']);
   expect(within(result).getByText('Run the tests: cargo test -q router_items, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(result).getByText('Remove the scratch: git clean -fdx target/applive, in /Users/you/code/keel')).toBeInTheDocument();
   expect(within(result).getByText('Review first. The router says: It deletes files; read it first.')).toBeInTheDocument();
-  expect(within(result).getByText('Run opens a terminal inside Keel; its output is kept in the main checkout\'s .router/out/, and the router is told when it started and how it ended.')).toBeInTheDocument();
+  expect(within(result).getByText('Copy command puts the line, with cd to its folder, on your clipboard to run in your own terminal; nothing runs in Keel.')).toBeInTheDocument();
   const raised = item('W2: the fix is ready');
   expect(within(raised).getByText('Push the branch: git push origin wu/E-APPLIVE/w2-router, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(raised).getByText('Review first. The app asks you to review this: it pushes. The router says: Share the fix.')).toBeInTheDocument();
-  expect(within(raised).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Run']);
+  expect(within(raised).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Copy command']);
 });
 
 test('each press sends exactly its item and action, or its link\'s place; the answer\'s choices and its box', async () => {
   const stub = draw(VIEWS.items);
   await ready();
   const user = userEvent.setup();
-  await user.click(within(item('W1 result: sign off, then merge')).getAllByRole('button', { name: 'Run' })[0] as HTMLElement);
+  await user.click(within(item('W1 result: sign off, then merge')).getAllByRole('button', { name: 'Copy command' })[0] as HTMLElement);
   await waitFor(() => {
     const a = stub.asks.at(-1) as { name: string; args: Record<string, string> };
-    expect(a.name).toBe('live.act');
+    expect(a.name).toBe('live.copy');
     expect(a.args.item).toBe('e-applive-w1-result');
     expect(a.args.action).toBe('test');
     expect(a.args.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -156,7 +156,7 @@ test('while the router catches up: the banner, and the normal and needs-review b
   expect(screen.getByRole('status', { name: '' })).toBeDefined();
   expect(screen.getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeInTheDocument();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getAllByRole('button', { name: 'Run' })[0]).toBeDisabled();
+  expect(within(result).getAllByRole('button', { name: 'Copy command' })[0]).toBeDisabled();
   expect(within(result).getByRole('button', { name: 'Sign off…' })).toBeEnabled();
   expect(within(result).getByRole('button', { name: 'Result' })).toBeEnabled();
   expect(within(result).getByText('Commands wait while the router catches up.')).toBeInTheDocument();
@@ -515,21 +515,22 @@ test('W2: five messages show, the rest behind Show older', async () => {
   expect(shown()).toHaveLength(5);
 });
 
-test('W4: a free line draws one Run under it, never focused, and no Cancel; a press sends its sha256', async () => {
-  const stub = talk({ 'live.act': () => ok({ done: true }) });
+test('W4: a free line draws one Copy command under it, never focused, and no Cancel; a press copies its command with the sha256', async () => {
+  const stub = talk({ 'live.copy': () => ok({ done: true }) });
   await ready();
   const row = item('Run the tests on W2');
   expect(within(row).queryByText('How did it go?')).toBeNull();
   expect(within(row).queryByRole('button', { name: 'Cancel' })).toBeNull();
-  expect(within(row).getAllByRole('button', { name: 'Run' })).toHaveLength(1);
-  const run = within(row).getByRole('button', { name: 'Run' });
-  expect(document.activeElement).not.toBe(run);
-  await userEvent.click(run);
+  expect(within(row).getAllByRole('button', { name: 'Copy command' })).toHaveLength(1);
+  const copy = within(row).getByRole('button', { name: 'Copy command' });
+  expect(document.activeElement).not.toBe(copy);
+  await userEvent.click(copy);
   await waitFor(() => {
-    const a = stub.asks.filter((x) => x.name === 'live.act').at(-1) as { name: string; args: Record<string, string> };
+    const a = stub.asks.filter((x) => x.name === 'live.copy').at(-1) as { name: string; args: Record<string, string> };
     expect(a.args.item).toBe('run-tests');
     expect(a.args.action).toBe('test');
     expect(a.args.hash).toMatch(/^[0-9a-f]{64}$/);
   });
+  expect(await within(row).findByRole('button', { name: 'Copied' })).toBeInTheDocument();
 });
 
