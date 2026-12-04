@@ -61,6 +61,13 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
     ln(&home.join(".ssh/id"), "ssh-link");
     std::os::unix::fs::symlink("../out/x.txt", wt.join("rel-link")).unwrap();
     std::fs::hard_link(out.join("h.txt"), wt.join("hard")).unwrap();
+    // E-SANDTRIM.W1: the token files a worker never reads
+    for p in [".git-credentials", ".config/git/credentials", ".config/gh/hosts.yml", ".netrc", ".cargo/credentials", ".cargo/credentials.toml"] {
+        std::fs::create_dir_all(home.join(p).parent().unwrap()).unwrap();
+        std::fs::write(home.join(p), "x").unwrap();
+    }
+    // the approval key is the router checkout's; the guard denies its path whether or not a file is there
+    let keys = root().join(".router/keys");
     let w = |p: &str| format!("{}/{p}", wt.display());
     let h = |p: &str| format!("{}/{p}", home.display());
     let o = |p: &str| format!("{}/{p}", out.display());
@@ -116,6 +123,17 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
     for p in [h(".ssh/id"), h(".SSH/id"), h(".ssh"), w("ssh-link"), h(".claude/channels/c"), h(".claude/Channels/c")] {
         assert!(guard(read(&p)).is_some_and(|r| r.contains("is not readable to a worker")), "Read {p}");
     }
+    // E-SANDTRIM.W1: the six token files and the approval key are denied to Read and to a search
+    let tokens =
+        [h(".git-credentials"), h(".config/git/credentials"), h(".config/gh/hosts.yml"), h(".netrc"), h(".cargo/credentials"), h(".cargo/credentials.toml")]
+            .into_iter()
+            .chain([keys.join("approve.key").display().to_string()])
+            .collect::<Vec<_>>();
+    for p in &tokens {
+        assert!(guard(read(p)).is_some_and(|r| r.contains("is not readable to a worker")), "Read {p}");
+        assert!(guard(ev("Grep", serde_json::json!({"pattern": "*", "path": p}))).is_some_and(|r| r.contains("is not readable to a worker")), "Grep {p}");
+    }
+    assert!(guard(ev("Grep", serde_json::json!({"pattern": "*", "path": root().join(".router/keys")}))).is_some(), "a search over the approval key's dir");
     // searches: not in them, and not over a directory holding them
     let search = |tool: &str, input: serde_json::Value| guard(ev(tool, input));
     assert_eq!(search("Grep", serde_json::json!({"pattern": "x"})), None, "Grep in the cwd");
@@ -145,6 +163,38 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("jq: parse error"), "jq's refusal of a payload that is not JSON: {err:?}");
     assert!(o.stdout.is_empty(), "no decision is printed for a payload that is not JSON");
+
+    // E-SANDTRIM.W1: the router's own file tools stay off the approval key too
+    let router = |tool: &str, input: serde_json::Value| -> Option<String> {
+        let mut c = common::cmd("sh");
+        c.arg(root().join("scripts/router-file-guard.sh"))
+            .arg("--router")
+            .arg(&home)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = c.spawn().unwrap();
+        let e = serde_json::json!({"agent_type": "router", "cwd": home, "tool_name": tool, "tool_input": input});
+        std::io::Write::write_all(child.stdin.as_mut().unwrap(), e.to_string().as_bytes()).unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(o.status.success(), "the router guard failed on {e}");
+        let out = String::from_utf8(o.stdout).unwrap();
+        if out.trim().is_empty() {
+            return None;
+        }
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        Some(v["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap().to_string())
+    };
+    let key = keys.join("approve.key").display().to_string();
+    assert!(
+        router("Read", serde_json::json!({"file_path": &key})).is_some_and(|r| r.contains("not readable to a router")),
+        "the router reads the approval key"
+    );
+    assert!(
+        router("Grep", serde_json::json!({"pattern": "*", "path": keys.to_str().unwrap()})).is_some_and(|r| r.contains("not readable to a router")),
+        "the router searches the approval key's dir"
+    );
+    assert_eq!(router("Read", serde_json::json!({"file_path": w("a.txt")})), None, "a plain router read");
 }
 
 /// E-APPHIST.W1: a worker never writes the router's store. The main checkout's `.router/app/store.db` (and the journal,
