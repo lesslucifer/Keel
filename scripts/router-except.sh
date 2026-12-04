@@ -32,6 +32,13 @@
 set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 die() { echo "router-except: $*" >&2; exit 2; }
+# E-RUNFIX.W2: Claude Code sets SANDBOX_RUNTIME=1 in a command it runs inside its sandbox (never in an
+# excluded one). A sandboxed call cannot nest a box or write the run log, and its denyRead hides the key, so it
+# is refused before the run lookup and any key read, naming the fix. list and profile run nothing and read no
+# key; the launcher and the tests use them inside the sandbox.
+if [ "${SANDBOX_RUNTIME:-}" = 1 ] && [ "${1:-}" != list ] && [ "${1:-}" != profile ]; then
+  die "this call ran inside Claude's sandbox: type the line exactly, alone (nothing before or after it; a cd, redirect or log belongs inside the request file)"
+fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 LIST=.keel/worker-exceptions.toml
 id_re='^[a-z][a-z0-9-]\{0,40\}$'

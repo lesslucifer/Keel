@@ -205,7 +205,8 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   list misses verb-after-option forms such as `git -C . stash`.
   `<launcher> revoke <name> [<n>]` prints `REVOKED name=… [n=…] nonce=…` and stops
   a code at once; a code also expires. The worker writes `<n>` to
-  `<requests dir>/go` and runs `$KEEL_APPROVED`; every approved run appends
+  `<requests dir>/go` and types the exact line the start prompt printed, alone, nothing before or after it; a
+  cd, redirect or log belongs inside the request file. Every approved run appends
   `<ts> worker=… approved=<nonce> n=… exit=<rc>` to the run's `exceptions.log`, and
   the approval alerts the app.
 - **Status**: `<launcher> status [<name>]` is read-only. One line per worker with

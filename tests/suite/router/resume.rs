@@ -97,7 +97,10 @@ fn resume_rebuilds_the_spawn_argv_and_adds_only_the_recorded_session() {
             assert!(prompt.contains("drafted exception entry"), "{prompt}");
         } else {
             assert!(
-                prompt.contains("requests/<n>.cmd") && prompt.contains("run $KEEL_APPROVED") && prompt.contains("an install is a request like any other"),
+                prompt.contains("requests/<n>.cmd")
+                    && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.main.display()))
+                    && !prompt.contains("$KEEL_APPROVED")
+                    && prompt.contains("an install is a request like any other"),
                 "the resume prompt does not carry the request sentence: {prompt}"
             );
         }

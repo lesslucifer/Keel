@@ -20,6 +20,7 @@ expression tested against the command lowercased with every run of whitespace
 made one space.
 """
 
+import errno
 import hashlib
 import hmac
 import os
@@ -83,8 +84,12 @@ def read_key(path):
     try:
         d = os.path.dirname(path) or "."
         ds = os.lstat(d)
-    except OSError:
-        die("the approval key %s: its directory is missing" % path)
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            die("the approval key %s: its directory is missing" % path)
+        if e.errno in (errno.EACCES, errno.EPERM):
+            die("the approval key %s: its directory cannot be read (a sandbox denies it): the approval line runs outside Claude's sandbox, typed alone" % path)
+        die("the approval key %s: its directory cannot be read" % path)
     if stat.S_ISLNK(ds.st_mode) or not stat.S_ISDIR(ds.st_mode):
         die("the approval key %s: its directory is not a real directory" % path)
     if ds.st_uid != os.getuid():
@@ -96,8 +101,12 @@ def read_key(path):
         die(why)
     try:
         ks = os.lstat(path)
-    except OSError:
-        die("the approval key %s: the file is missing" % path)
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            die("the approval key %s: the file is missing" % path)
+        if e.errno in (errno.EACCES, errno.EPERM):
+            die("the approval key %s: the file cannot be read (a sandbox denies it): the approval line runs outside Claude's sandbox, typed alone" % path)
+        die("the approval key %s: the file cannot be read" % path)
     if not stat.S_ISREG(ks.st_mode):
         die("the approval key %s: not a regular file" % path)
     if ks.st_uid != os.getuid():
