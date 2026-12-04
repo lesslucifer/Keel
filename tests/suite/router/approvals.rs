@@ -264,6 +264,10 @@ fn the_first_approve_makes_an_owner_only_key_and_an_unsafe_key_refuses() {
 /// mode bits (st_mode, cut -c1-10) see nothing, so the checks read the ACL entries directly.
 #[test]
 fn an_acl_on_the_key_its_folder_or_the_meta_refuses_the_approval() {
+    // chmod +a and chmod -N are BSD-only, so the case runs on a Mac as the profiles ACL case does.
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     let l = launcher();
     shims(&l);
     spawn(&l, "a", &l.wt);

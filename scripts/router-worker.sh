@@ -1656,12 +1656,19 @@ if [ "$prof_settings" != - ]; then
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
   [ -f "$sf" ] || die "profile $prof_id: no settings file $prof_settings (a regular file)$advice"
   [ -O "$sf" ] || die "profile $prof_id: its settings file $prof_settings is not this user's$advice"
-  sf_ls=$(ls -lde "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
+  # E-RUNFIX.W1: macOS prints one mark after the mode, and @ hides + on a file that also carries an extended
+  # attribute (the Keel app tags files with com.apple.provenance), so on a Mac the ACL entries are read directly
+  # with ls -lde, never the mark. Elsewhere ls -lde does not exist: ls -ld is read, and its + mark is refused by
+  # the accepted list below. router-except.sh and router-approve.py's acl_lines read the same rule; keep the
+  # three matching. An ACL entry line begins with spaces, a number and a colon; a wrapped path's continuation
+  # does not.
+  if [ "$(uname -s)" = Darwin ]; then
+    sf_ls=$(ls -lde "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
+  else
+    sf_ls=$(ls -ld "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
+  fi
   sf_mode=$(printf '%s\n' "$sf_ls" | sed -n 1p | cut -c1-11)
   case "$sf_mode" in "-r--------"|"-rw-------"|"-r-------- "|"-rw------- "|"-r--------@"|"-rw-------@") ;; *) die "profile $prof_id: its settings file $prof_settings is open to others ($sf_mode; owner-only, no ACL): chmod 600 it$advice";; esac
-  # E-RUNFIX.W1: macOS prints one mark after the mode, and @ hides + on a file that also carries an extended
-  # attribute (the Keel app tags files with com.apple.provenance), so the ACL entries are read directly, never
-  # the mark. An ACL entry line begins with spaces, a number and a colon; a wrapped path's continuation does not.
   if [ "$(uname -s)" = Darwin ]; then
     if printf '%s\n' "$sf_ls" | sed -n '2,$p' | grep -qE '^[[:space:]]*[0-9]+: '; then
       die "profile $prof_id: its settings file $prof_settings carries an ACL entry (owner-only, no ACL): chmod -N it$advice"

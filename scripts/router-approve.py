@@ -60,7 +60,9 @@ def die(why):
 
 def acl_lines(path, why):
     """The ACL entry lines ls prints after the mode (the mode's + mark on other systems); dies, fail closed,
-    when ls cannot say. On Darwin the entries are read directly: one mark cannot carry both @ and +."""
+    when ls cannot say. On Darwin the entries are read directly (ls -lde: one mark cannot carry both @ and +);
+    elsewhere ls has no -e, so ls -ld is read and its + mark refuses. router-worker.sh's settings-file check
+    and router-except.sh's meta check read the same rule; keep the three matching."""
     try:
         args = ["ls", "-lde", path] if sys.platform == "darwin" else ["ls", "-ld", path]
         r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
