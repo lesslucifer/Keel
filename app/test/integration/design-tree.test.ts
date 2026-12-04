@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { PATHS, run } from '../../design/check.js';
+import { CHECKS, PATHS, run } from '../../design/check.js';
 import { TAGS } from '../../design/contract.js';
 import { PART_FIELDS, SCREEN_FIELDS } from '../../design/docs.js';
 import { OWNERS } from '../../design/book.js';
@@ -75,10 +75,11 @@ test('--parts on the real tree: no contracted parts, the 13 files with no contra
   assert.deepEqual(parsed.waived, ['Badge', 'Button', 'ItemRow', 'Linked', 'LiveRow', 'Messages', 'Path', 'Pill', 'Row', 'RunPanel', 'Section', 'TextBox', 'WorkerLine']);
 });
 
-test('the book and the checker agree on the contract tags, the two field lists and the colour owners', () => {
+test('the book and the checker agree on the contract tags, the two field lists, the colour owners and every check', () => {
   assert.deepEqual(book().contractFields, ['summary', ...TAGS.map((tag) => `@${tag}`)]);
   assert.deepEqual(book().screenFields, SCREEN_FIELDS);
   assert.deepEqual(book().partFields, PART_FIELDS);
+  assert.deepEqual(book().checks, CHECKS);
   assert.deepEqual(Object.keys(OWNERS), book().colours);
   for (const colour of book().colours) {
     for (const name of OWNERS[colour as keyof typeof OWNERS]) assert.ok(book().colourOwners[colour]?.includes(name), `${name} is not in ${colour}'s owner cell`);
