@@ -30,9 +30,10 @@ deviations: >-
   popup for epic, work unit, step, notice and project, the kinds the plan
   names as popups; router-chip and terminal have no detail, as drawn.
 evidence: >-
-  Commit 5161dbda93b17562e2ff7a8b09044c8a5b9713d9 (the skeleton page, sample-data.js, skeleton.css,
-  skeleton.js, check.mjs, and the plan data file's section-ids), then this
-  result pair. `node docs/work/e-appui-w2/check.mjs --static` printed: the four
+  Commits 5161dbda93b17562e2ff7a8b09044c8a5b9713d9 (the skeleton page, sample-data.js, skeleton.css,
+  skeleton.js, check.mjs, and the plan data file's section-ids), d4664857 (this
+  result pair) and 106f52a2 (folded, the bottom keeps its tabs, pin and Open
+  control and shows its last line). `node docs/work/e-appui-w2/check.mjs --static` printed: the four
   panels are non-empty; the left holds 3 epic cards in order, and no notice; a
   click on each epic fills the main with its parts, and no Board control; the
   right holds 5 notice cards, newest first; each kind's tile or notice card
