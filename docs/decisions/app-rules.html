@@ -83,7 +83,7 @@
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
     <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
-    <tr><td>5</td><td>Look</td><td><code>pnpm shots</code>: every screen in every state, day and night; compare each picture with the design doc's states; fix what is off before handing over.</td><td>The shots run; the WU result lists the pictures (W4)</td></tr>
+    <tr><td>5</td><td>Look</td><td><code>pnpm shots</code>: every screen in every state, day and night; compare each picture with the design doc's states; fix what is off before handing over. A worker runs it from its worktree as <code>$KEEL_EXCEPT shots</code> (a standing exception, no asking; if it fails, the owner runs <code>pnpm shots</code>).</td><td><code>pnpm shots</code>; the WU result lists the pictures it read</td></tr>
     <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
     <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
@@ -230,7 +230,7 @@
     <tr><td><code>dropped-why</code></td><td>a reason, when status is dropped; else absent</td></tr>
   </tbody>
 </table>
-<p data-c="part-design-why">Every spec has a why; a fork shows what lost. The contract is written once in the design, then in the part's code: the note is the usage summary, the design is the reasoning. The look, tokens and a live specimen are dropped from Trawler's format: the look stays in code, and the parts page (W4) shows the built part.</p>
+<p data-c="part-design-why">Every spec has a why; a fork shows what lost. The contract is written once in the design, then in the part's code: the note is the usage summary, the design is the reasoning. The look, tokens and a live specimen are dropped from Trawler's format: the look stays in code, and the parts page (<code>?page=parts</code>) shows the built part.</p>
 <pre data-c="example-part-design">{"kind": "part-design", "name": "ConfirmButton", "for": {"wu": "E-EXAMPLE.W1", "design-doc": "2026-12-04-workers-design.json"},
  "status": "built", "summary": "a button that asks once before an act that cannot be undone",
  "tier": {"tier": "T1", "why": "knows nothing of Keel: a label, a question, an act"},
@@ -244,7 +244,7 @@
 
 <h2 id="review">Your review</h2>
 <ul data-c="review-list">
-  <li>Where you look: the shots pictures and browser mode, on the real screen with fake data (W4).</li>
+  <li>Where you look: the shots pictures (the run's <code>index.html</code>, and the pictures under <code>app/.vite/shots/</code>) and browser mode (<code>?page=parts</code> shows the parts page), on the real screen with fake data.</li>
   <li>Each call is one row: <code>said</code>, <code>moved</code>, and <code>contract</code> (the contract it hit).</li>
   <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
   <li>A cut-value escape is declared here, in the review list, never detected.</li>
@@ -279,11 +279,11 @@
   <thead><tr><th>Slug</th><th>Rule</th><th>Why</th><th>Binds</th><th>Held by</th></tr></thead>
   <tbody>
     <tr><td><code>closed-tokens</code></td><td>Colour, spacing, type and radius come only from Keel's token config.</td><td>Tailwind drops an unknown class silently; agents would invent a size per screen.</td><td>both</td><td>the vocabulary lint and the CSS check, today (DEC-72)</td></tr>
-    <tr><td><code>colour-plus-words</code></td><td>Colour never says a thing alone: every tinted state carries its words.</td><td>A colour-blind reader, a screen reader and a grey picture must all read it.</td><td>both</td><td>the contrast test, today (text on each fill); the design doc's rules answer; the pictures (W4)</td></tr>
+    <tr><td><code>colour-plus-words</code></td><td>Colour never says a thing alone: every tinted state carries its words.</td><td>A colour-blind reader, a screen reader and a grey picture must all read it.</td><td>both</td><td>the contrast test, today (text on each fill); the design doc's rules answer; the pictures (<code>pnpm shots</code>)</td></tr>
     <tr><td><code>one-meaning-per-colour</code></td><td>Each state colour has one meaning, and only its owner part draws it.</td><td>Blue that means set here and error there teaches nothing.</td><td>both</td><td>the state-colour check; the design doc's colours, from the table</td></tr>
-    <tr><td><code>keyboard-parity</code></td><td>Every pointer action has a key path, from the keys table.</td><td>The owner drives the window from the keyboard too, and a picture cannot show a key.</td><td>both</td><td>the design doc's keys, one per pressed element; your review (W4)</td></tr>
-    <tr><td><code>never-cut-silently</code></td><td>A long value wraps; if it is ever cut, the cut shows and the whole is one act away; any escape is declared in the review list.</td><td>A cut path or command can be the wrong one.</td><td>both</td><td>the design doc's long-value state; the long-value pictures (W4)</td></tr>
-    <tr><td><code>one-word-per-thing</code></td><td>Each thing has one word, from the words table, and never one of its never-words.</td><td>Two words for one thing read as two things.</td><td>screen</td><td>the design doc's words; your review (W4)</td></tr>
+    <tr><td><code>keyboard-parity</code></td><td>Every pointer action has a key path, from the keys table.</td><td>The owner drives the window from the keyboard too, and a picture cannot show a key.</td><td>both</td><td>the design doc's keys, one per pressed element; your review</td></tr>
+    <tr><td><code>never-cut-silently</code></td><td>A long value wraps; if it is ever cut, the cut shows and the whole is one act away; any escape is declared in the review list.</td><td>A cut path or command can be the wrong one.</td><td>both</td><td>the design doc's long-value state; the long-value pictures (<code>pnpm shots</code>)</td></tr>
+    <tr><td><code>one-word-per-thing</code></td><td>Each thing has one word, from the words table, and never one of its never-words.</td><td>Two words for one thing read as two things.</td><td>screen</td><td>the design doc's words; your review</td></tr>
   </tbody>
 </table>
 <table data-c="workflow-held">
@@ -292,7 +292,7 @@
     <tr><td>Build from parts: no T0 element in a screen</td><td>the hand-drawn check</td></tr>
     <tr><td>A part has a complete contract</td><td>the part checks</td></tr>
     <tr><td>Every changed screen or part file is designed or explained</td><td><code>pnpm design --since</code></td></tr>
-    <tr><td>A worker looks before handing over</td><td>the shots run (W4)</td></tr>
+    <tr><td>A worker looks before handing over</td><td>the shots run (<code>pnpm shots</code>)</td></tr>
   </tbody>
 </table>
 <p data-c="rules-trawler">Trawler mapping: colour-tokens-only, spacing-scale, type-tokens-only and radius-tokens became <code>closed-tokens</code>; colour-plus-text became <code>colour-plus-words</code>; keyboard-parity is kept; wrap-not-truncate became <code>never-cut-silently</code>; the chromatic meanings table became <code>one-meaning-per-colour</code>; the lexicon became <code>one-word-per-thing</code>.</p>

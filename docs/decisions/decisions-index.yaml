@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-100
+next-free: DEC-101
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -415,4 +415,8 @@ records:
   - id: DEC-99
     title: "The router's approval code: one command, one worker, signed with a key only the launcher reads, run in a box that keeps the owner's hard lines"
     file: worker-exceptions.html
+    status: live
+  - id: DEC-100
+    title: "A worker looks at the window as pictures before handing over: pnpm shots draws every screen in every fake state, day and night, in Electron's own Chromium, and four checks judge each picture"
+    file: app.html
     status: live

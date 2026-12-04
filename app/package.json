@@ -18,6 +18,7 @@
     "test:main": "node --test 'test/**/*.test.ts' && node --test --test-concurrency=1 'test/integration/*.serial.ts'",
     "test:window": "vitest run",
     "test:window:watch": "vitest",
+    "shots": "node shots/run.ts",
     "lint": "eslint -c eslint.config.js --max-warnings 0 . && node eslint-rules/check-css.js && node design/check.js",
     "dev:browser": "vite --config vite.renderer.config.ts",
     "build:e2e": "node e2e/build-bundles.ts",

@@ -1,0 +1,235 @@
+artifact: wu-plan
+status: ready
+id: E-DESIGNSYS.W4
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W4 · Look first: a parts page in browser mode, pnpm shots (every screen in every fake state, day and night, as pictures, with four checks), and the lines that make a worker look before handing over"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w4-plan.html
+requirement: >-
+  `pnpm shots` (app/shots/run.ts), with no network, builds browser mode, opens every screen of details.matrix.screens
+  in every fake state of details.matrix.states and the parts page (`?page=parts`), in day and night, inside
+  Electron's own Chromium, saves one picture per reachable cell to app/.vite/shots/<stamp>/ with an index page and a
+  report, prints every picture's path, prints every red of the four checks (unstyled, bare, console, empty) with
+  the waiver that excuses it, and exits 0 only when every red is waived and no waiver is stale; `pnpm shots
+  --selftest` proves the four checks on a bad fixture; docs/local-app.html, AGENTS.md and the project-router brief
+  say a worker runs it and reads the pictures before handing over window work; .keel/worker-exceptions.toml lists
+  it as two standing exceptions (shots, shots-selftest), so a worker runs it without asking once that list reaches
+  main.
+maps-to: >-
+  E-DESIGNSYS (epic plan v2, 6b88573d, approved 2026-12-04), part W4: its wu-summary and wu-expected, with three
+  deviations in details.deviations-from-epic (?page=parts not ?view=parts; pictures in app/.vite/shots/ not a temp
+  folder; Electron's Chromium). Epic trawler-mapping rows S14, F3, F8, G2, G3, L1. The rule book
+  (docs/decisions/app-rules.html) step 5 "Look", section "Your review" and the held-by of rules colour-plus-words,
+  keyboard-parity, never-cut-silently and one-word-per-thing ("(W4)"). The owner's Q9 on the questions page. Backlog
+  L8. The owner's two comments on this plan's v1 (details.owner-words.comments-v1). No use case changes (UC-APP-* are untouched: browser mode and shots are developer tools, not the app's
+  behaviour).
+expected:
+  - "On today's tree, a run of `node shots/run.ts` in Keel's box (the shots exception, or an approved request before it is live) exits 0 and prints one path per picture: at most 204 screen pictures (17 states x 6 screens x 2 worlds; a cell whose screen cannot be reached in that state is listed as skipped, with why) plus day/parts.png and night/parts.png, then the summary line."
+  - "The run's folder app/.vite/shots/<stamp>/ holds day/ and night/ with the pictures, index.html (a contact sheet: one table per world, a row per state, a column per screen) and report.json (details.output.report)."
+  - "`node shots/run.ts --selftest` reports exactly the fixture's four reds (an unstyled class, a bare button, a console error, an empty specimen; details.selftest) and exits 0; a fifth or a missing one exits 1."
+  - "Every red on today's tree is either fixed by a one-line change the review accepts as a bug, or waived in app/shots/waivers.json with a reason, and printed as waived on every run; a waiver no red needs fails the run."
+  - "Browser mode at `?page=parts` shows the parts page: every file in app/src/window/ui/ listed, each 'No contract yet (waived)' today, since no part has specimens."
+  - "The fake states gain one scenario, long-values, whose names, paths and commands are long enough to wrap; fixtures.test.ts covers it."
+  - "node --test app/test/unit/shots-*.test.ts passes inside keel check (no package imported); pnpm test:window passes with the new parts and probe tests."
+  - "`router-except.sh list` on the W4 tip prints the two entries of details.exception; docs/local-app.html, AGENTS.md, .keel/worker-exceptions.toml (owner commit) and .claude/skills/project-router/SKILL.md (owner applies the patch) carry the lines in details.rule-bearing; DEC-<next free> is in docs/decisions/app.html; the rule book's W4 marks are dropped; backlog L8 is closed."
+test-plan:
+  unit: >-
+    node --test, in keel check's app stage, importing no package: app/test/unit/shots-plan.test.ts (the matrix:
+    every SCENARIO_NAMES and VIEW_NAMES entry is a state exactly once, the six screens, the two worlds and their
+    scheme values, the picture file name, the browser-mode URL of a cell and of the parts page) and
+    app/test/unit/shots-judge.test.ts (classesOf on Tailwind's escaped selectors; judge() on the four waiver rules:
+    an empty reason refused, a waived red printed with its reason and not failing, an unwaived red failing, a stale
+    waiver failing; the summary line). Vitest (pnpm test:window, by hand, DEC-73): test-window/unit/shots-probe.test.ts
+    (the in-page probe on jsdom: a class no rule names, a bare button, an empty specimen, an empty main, a clean page
+    with none) and test-window/unit/fixtures.test.ts updated for long-values.
+  integration: >-
+    Vitest: test-window/integration/parts.test.tsx (the parts page lists every ui/*.tsx file as waived with no
+    specimens; with a specimens prop it draws one data-specimen box per state) and browser.test.tsx extended
+    (?page=parts draws the parts page, not the app; ?page=anything-else draws the app). Electron, by an approved run
+    or the owner (DEC-75's lane): `node shots/run.ts --selftest` (the four fixture reds, nothing else) and the full
+    run on today's tree (exit 0, the counts in expected).
+  e2e: >-
+    The look loop as a worker lives it: the worker runs `$KEEL_EXCEPT shots` from its worktree (no request, no
+    approval), then reads with its Read tool the parts page and the day and night pictures of two screens in two
+    states, and writes in the WU result what each shows. During W4 the entry is not yet on main, so W4's own run
+    goes as a request the router approves ($KEEL_APPROVED, details.lane.before-live); if that is refused, the owner
+    runs `cd <worktree>/app && pnpm shots` and the worker reads the same pictures. After the owner's commit of the
+    entry reaches main and the router resumes the worker, the worker runs `$KEEL_EXCEPT shots` once and records it.
+    The epic's e2e step (7) replays this in its scratch repo.
+details:
+  owner-words:
+    comments-v1:
+      - {id: 6b124d419f34851f0dfb3bdb, on: "the lane picture, 'Worker asks'", said: "Actually it should be a default approve for worker, no need to ask, they can run it", done: "Two standing exceptions in .keel/worker-exceptions.toml (details.exception): every app worker gets them at spawn or resume and runs shots without asking; the request lane stays only until the list reaches main."}
+      - {id: 6b124d5d9f34851f0dfb3be1, on: "How a worker runs it", said: "Can we use playwright or any kind of agent worker for this? What is the most suitable option?", done: "details.tool-choice and the page's table: a Playwright script (shots) takes the pictures; the worker that built the screen reads them; an agent driving a live browser is rejected; a picture-reading second agent is a later option."}
+    q9: "Questions page Q9: a worker must run Playwright and screenshot to verify the look and feel before delivering; the owner still checks by hand; no pixel baselines."
+    brief: "Router brief 2026-12-04: pnpm shots must need no network; the plan says how a worker runs it now (request + approval, the owner's run as fallback)."
+  probes-2026-12-04:
+    note: "Run by the planner in a worker's sandbox on this host, in this worktree; facts the plan rests on."
+    playwright-chromium: "chromium.launch() fails: Executable doesn't exist. @playwright/test 1.65.1 wants revision 1255; ~/Library/Caches/ms-playwright holds 1234 only. `playwright install chromium` needs the network."
+    system-chrome: "chromium.launch({channel: 'chrome'}) starts /Applications/Google Chrome.app, which exits with code 21 in the sandbox."
+    electron: "_electron.launch on a two-line main dies in the sandbox: bootstrap_check_in ... MachPortRendezvousServer: Permission denied (1100), SIGTRAP. Keel's approved box (scripts/router-except.sh on epic/E-SANDTRIM) allows mach-register and sets KEEL_BOXED=1, under which app/e2e/launch.ts already adds --no-sandbox."
+    verdict: "Chromium does not run in a worker's own sandbox, any flavour. It runs in the approved box (the e2e's lane). So W4 uses Electron's Chromium (installed with the app's packages: no download) and the request lane."
+  deviations-from-epic:
+    - "Parts page address ?page=parts, not ?view=parts: browser.tsx already reads ?view= as the waiting view (fixtures.ts VIEW_NAMES)."
+    - "Pictures in app/.vite/shots/<stamp>/ (git-ignored by app/.vite/), not a temp folder: the approved box makes a private temp dir and removes it after a run that exits 0, so pictures there would be gone before the worker reads them."
+    - "The browser is Electron's Chromium through Playwright's _electron, not Playwright's chromium: details.probes-2026-12-04."
+  files:
+    new:
+      - {path: app/shots/plan.ts, holds: "Pure, imports no package (node tests reach it): WORLDS, SCREENS, STATES (from fixtures.ts SCENARIO_NAMES and VIEW_NAMES), cells(filter), fileOf(cell), urlOf(cell, port), partsUrlOf(world, port), the flag parser parseArgs(argv)."}
+      - {path: app/shots/judge.ts, holds: "Pure, imports no package: classesOf(selectorText), keyOf(red), judge(reds, waivers) -> {failing, waived, stale}, readWaivers(text) (refuses an empty reason), summaryLine(result)."}
+      - {path: app/shots/probe.ts, holds: "probe(): the in-page check, one self-contained function (no import, no closure: Playwright serialises it into page.evaluate) returning {unstyled, bare, empty} as subject strings (console is caught by run.ts listeners). Tested in jsdom."}
+      - {path: app/shots/run.ts, holds: "The command: parse flags; build (vite build API, configFile vite.renderer.config.ts, input browser.html, base './', outDir app/.vite/shots-build, emptyOutDir); serve the build on 127.0.0.1 port 0 with node:http (GET only, files under the build dir only); launch Electron through @playwright/test _electron with app/shots/window.cjs (and --no-sandbox when KEEL_BOXED=1, as e2e/launch.ts); for each cell: goto, wait (details.wait), reach (details.matrix.screens), probe, screenshot full page; console and pageerror listeners per cell; write index.html and report.json; print; exit."}
+      - {path: app/shots/window.cjs, holds: "Electron main for shots: one BrowserWindow 760x560 (the app's main window size, src/main/window-options.ts), show false, backgroundThrottling false, contextIsolation true, sandbox true, nodeIntegration false, no preload; loads about:blank; refuses any navigation off http://127.0.0.1."}
+      - {path: app/shots/waivers.json, holds: "The shots waiver list, [] or [{check, subject, reason}], the rule book's waiver shape (details.waivers)."}
+      - {path: app/src/window/fake/parts.tsx, holds: "PartsPage({specimens = SPECIMENS}): the heading 'Parts', one section per part that has specimens (its name, then one box per state, data-specimen='<Part>:<state>', with the state's name above it), then 'No contract yet (waived)': every ui/*.tsx name (import.meta.glob('../ui/*.tsx') keys, not loaded) with no specimens. Closed tokens only (the lint holds it)."}
+      - {path: app/src/window/fake/specimens.tsx, holds: "export const SPECIMENS: Readonly<Record<string, readonly {state: string; draw: () => ReactNode}[]>> = {} - empty today; the later epic adds a part's states when it gives the part a contract."}
+      - {path: app/test-window/shots-fixtures/bad.html, holds: "The selftest page (same CSP as browser.html), loading bad.tsx."}
+      - {path: app/test-window/shots-fixtures/bad.tsx, holds: "Imports src/window/styles.css and PartsPage; draws PartsPage with three bad specimens (details.selftest). Lint-ignored like test-window/lint-fixtures/."}
+      - {path: app/test/unit/shots-plan.test.ts, holds: "unit, test-plan.unit"}
+      - {path: app/test/unit/shots-judge.test.ts, holds: "unit, test-plan.unit"}
+      - {path: app/test-window/unit/shots-probe.test.ts, holds: "vitest, test-plan.unit"}
+      - {path: app/test-window/integration/parts.test.tsx, holds: "vitest, test-plan.integration"}
+    changed:
+      - {path: app/src/window/browser.tsx, change: "?page=parts draws <PartsPage /> inside the same BridgeProvider and scheme effect, in place of the banner and App; any other ?page draws today's view. A 'Parts' link in the banner keeps the scheme."}
+      - {path: app/src/window/fake/fixtures.ts, change: "SCENARIO_NAMES gains 'long-values' (last); its state: a project named 'keel-design-system-and-window-parts-rework' at a path over 90 characters, a tool path over 70; its view: liveView() with one item's name and one command over 120 characters, no spaces in one 60-character run (a path), so wrap and cut both show."}
+      - {path: app/test-window/unit/fixtures.test.ts, change: "The SCENARIO_NAMES expectation gains long-values; its problems() and viewProblems() are []."}
+      - {path: app/test-window/integration/browser.test.tsx, change: "?page=parts cases, test-plan.integration"}
+      - {path: app/package.json, change: "scripts: \"shots\": \"node shots/run.ts\". No dependency added (vite, @vitejs/plugin-react, @playwright/test and electron are there)."}
+      - {path: app/eslint.config.js, change: "ignores gains 'test-window/shots-fixtures/**' (the bad fixture breaks the vocabulary on purpose)."}
+      - {path: app/tsconfig.json, change: "include gains 'shots/**/*.ts' (window.cjs is plain JS, covered by allowJs through the include if listed; add 'shots/*.cjs' only if tsc needs it)."}
+      - {path: docs/decisions/app.html, change: "DEC-<next free>, details.decision, under the E-DESIGNSYS h2."}
+      - {path: docs/decisions/decisions-index.yaml, change: "The DEC's line; next-free set to the highest next-free on any live branch, at least the DEC's number + 1."}
+      - {path: docs/decisions/app-rules.html, change: "Snapshot first (htmldoc). Each '(W4)' mark becomes what runs today: step 5's held-by 'pnpm shots; the WU result lists the pictures it read'; 'Your review' names the index page and ?page=parts; the four rules' held-by drop '(W4)'. One line in step 5: how a worker runs it (details.lane). No other change."}
+      - {path: docs/backlog/local-app.yaml, change: "L8 moves to closed: 'done by E-DESIGNSYS.W4: the parts page in browser mode (?page=parts) and pnpm shots; specimens come with the later epic's contracts'."}
+      - {path: docs/local-app.html, change: "Rule-bearing: details.rule-bearing.local-app."}
+      - {path: AGENTS.md, change: "Rule-bearing: details.rule-bearing.agents."}
+      - {path: .keel/worker-exceptions.toml, change: "Rule-bearing: the two entries and the header line in details.exception."}
+    owner-applies:
+      - {path: .claude/skills/project-router/SKILL.md, why: "The worker's sandbox denies writes under .claude/skills (denyWithinAllow); the worker puts the exact patch in its WU result data file (details.rule-bearing.router) and the owner applies and commits it."}
+    untouched: ["app/src/window/ui/* and screens/* (no part is built or changed: the later epic)", "app/design/* (W2's)", "app/playwright.config.ts and e2e/* (shots is not a Playwright test file; it uses the library)", "src/main/* (the shipped window)"]
+  matrix:
+    worlds:
+      - {name: day, scheme: light}
+      - {name: night, scheme: dark}
+    states:
+      rule: "Every scenario with its own view (8, long-values included), then every waiting view on one-project (9, live included even if it equals one-project's own: a cheap duplicate beats a wrong guess). 17 states."
+      scenario-state: {name: "<scenario>", query: "state=<scenario>"}
+      view-state: {name: "view-<view>", query: "state=one-project&view=<view>"}
+      list: [one-project, no-project, tool-missing, path-fallback, refusing, failing, slow, long-values, view-live, view-every-kind, view-nothing-waits, view-no-run, view-not-heard, view-after-restart, view-focus, view-items, view-items-catching-up]
+    screens:
+      - {name: waits, reach: "click the Screens nav button whose name starts 'Waits on you' or 'Items'", note: "Waits on you, or Items while the router's store holds an item"}
+      - {name: history, reach: "click the Screens nav button 'History'"}
+      - {name: history-item, reach: "History, then click the first button inside the list named 'History'"}
+      - {name: workers, reach: "click the Screens nav button starting 'Workers'", note: "no tab without a project: skipped"}
+      - {name: projects, reach: "click the Screens nav button 'Projects'"}
+      - {name: unit, reach: "the waits screen, then click the first button 'Read the work unit'", note: "only with a result item: skipped otherwise"}
+    reach-rule: "A step whose target is absent within 2 s skips the cell with 'no <target> in this state'. A skip is not a red; the index and report list it. The nav is found by role navigation, name 'Screens'; buttons by role and accessible name."
+    parts-page: "One picture per world: <world>/parts.png from ?page=parts&scheme=<scheme>."
+    count: "17 x 6 x 2 = 204 cells at most, plus 2 parts pictures."
+  wait:
+    - "page.goto(url), waitUntil load."
+    - "Wait until no element's text is 'Loading…' (at most 5 s: the slow scenario answers after 800 ms); on timeout the cell is an empty red, subject '<screen> main', detail 'still loading after 5 s'."
+    - "After each reach click, the same wait."
+    - "await document.fonts.ready, then two requestAnimationFrame ticks."
+  checks:
+    - {check: unstyled, finds: "an element under #root carrying a class no loaded stylesheet rule names (classesOf over every CSSStyleRule selector, @media and @supports rules walked)", subject: "<screen> <tag>.<class>"}
+    - {check: bare, finds: "a button, a, input, select or textarea under #root with no class attribute (a browser-default control: a hand-drawn one)", subject: "<screen> <tag> '<first 30 chars of its text>'"}
+    - {check: console, finds: "a console message of type error, or a pageerror, while the cell loads and is reached", subject: "<screen> <first 80 chars of the message>"}
+    - {check: empty, finds: "on the parts page, a [data-specimen] box with no child element and no text; on a screen, a <main> with no text after the wait", subject: "parts <Part>:<state>, or <screen> main"}
+  checks-note: "Four check ids in all: unstyled, bare, console, empty. A cell still loading after 5 s is an empty red with detail 'still loading after 5 s'."
+  waivers:
+    file: app/shots/waivers.json
+    shape: "[{check, subject, reason}] - the rule book's waiver shape; check one of unstyled, bare, console, empty; subject exactly the red's subject."
+    rules: ["A reason is required; an empty one refuses the file (exit 2).", "Every waived red prints on every run, with its reason, once per subject (with how many cells it hit).", "A waiver no red needs is stale and fails the run (exit 1).", "A red no waiver names fails the run (exit 1)."]
+    filtered-runs: "With --screen, --state or --world given, a waiver whose subject's screen was not run is not judged stale."
+    why-own-file: "W2 creates app/design/waivers.json in parallel; W4 must not depend on W2's code. Folding the two lists is an open question (page, question 4)."
+  output:
+    root: "app/.vite/shots/<stamp>/, stamp local time YYYYMMDD-HHMMSS; app/.vite/ is git-ignored; nothing is pruned (the owner may delete app/.vite/shots/)."
+    tree: ["day/<screen>--<state>.png, night/<screen>--<state>.png", "day/parts.png, night/parts.png", "index.html: a contact sheet, plain HTML with its own inline style, images by relative path, a skipped cell showing its reason, the reds listed at the top", "report.json"]
+    report: "{stamp, flags, cells: [{world, screen, state, file | null, skipped: reason | null}], reds: [{check, subject, world, screen, state, detail, waived: reason | null}], stale: [waiver], exit}"
+    stdout: ["one line per picture: its path relative to app/", "one line per red: 'red <check> <subject> (<n> cells)' or 'waived <check> <subject> (<n> cells): <reason>'", "one line per stale waiver: 'stale <check> <subject>'", "the summary: 'shots: <p> pictures, <s> skipped, <r> reds, <w> waived, <t> stale - app/.vite/shots/<stamp>/index.html'"]
+    exit: "0: no unwaived red, no stale waiver. 1: a red or a stale waiver. 2: the run could not run (build failed, Electron did not start, a bad flag, a bad waiver file), with why."
+  flags: ["--screen <name> (repeatable)", "--state <name> (repeatable)", "--world day|night", "--no-build (reuse app/.vite/shots-build)", "--selftest (details.selftest)", "an unknown flag or name: exit 2 naming the valid ones"]
+  selftest:
+    build: "Same build, root test-window/shots-fixtures, input bad.html, outDir app/.vite/shots-selftest-build. Pictures go to app/.vite/shots/<stamp>-selftest/."
+    specimens: ["Unstyled:default - <span className='not-a-token'>x</span> and a <button type='button'>bare</button> with no class", "Noisy:default - a part whose effect calls console.error('shots fixture: noisy')", "Empty:default - draw returns null"]
+    expected-reds: ["unstyled 'parts span.not-a-token'", "bare \"parts button 'bare'\"", "console 'parts shots fixture: noisy'", "empty 'parts Empty:default'"]
+    pass: "Exit 0 when exactly these four reds are found in both worlds and none else; otherwise print the difference and exit 1. Waivers are not read."
+  exception:
+    file: ".keel/worker-exceptions.toml (rule-bearing; the owner's keel mr commit; read at the router checkout's HEAD, so live once on main, granted at a worker's next spawn or resume)"
+    entries: |
+      [shots]
+      command = "node shots/run.ts"
+      dir = "app"
+      worktrees = "app"
+      box = "keel"
+      why = "A worker looks at every screen in every fake state, day and night, before handing over window work (DEC-<n>, the owner's comment on the W4 plan 2026-12-04: no asking)"
+      risk = "The worker's own build script and Electron run in Keel's box: writes only the worktree, a private temp and its pnpm home, loopback only, no credential read; a worker could change shots/run.ts to run something else inside the same box"
+
+      [shots-selftest]
+      command = "node shots/run.ts --selftest"
+      dir = "app"
+      worktrees = "app"
+      box = "keel"
+      why = "Proves the four shots checks on a planted bad page (DEC-<n>)"
+      risk = "As shots"
+    header-comment: "Replace the file's 'No entry (owner ruling 2026-11-30, option B)' paragraph with: 'app-e2e stays the owner's command (R74). shots and shots-selftest (E-DESIGNSYS.W4): the browser-mode pictures, no app main part, no git, no network.'"
+    no-pin: "No pin: shots/run.ts is new on this branch and changes with the app; the box is the bound (DEC-88: the box is the boundary)."
+    fixed-command: "An entry is one fixed command, so the exception run is always the full run (about 206 pictures, minutes). --screen, --state, --world and --no-build stay for the owner's runs and for requests."
+    box-evidence: "Electron already ran in the keel box: E-WEXCEPT probe 4 passed E-APPSIGN's e2e there (backlog R74). That run's failure was the app finding keel on its PATH, which shots never touches: it starts no app main part and runs no git."
+    env: "The wrapper runs env -i with its own PATH, TMPDIR and MAC_CHROMIUM_TMPDIR under /private/tmp and KEEL_BOXED=1, so window.cjs gets --no-sandbox as e2e/launch.ts does. If node is not on the box's PATH, the entry's command names node's absolute path (the owner's `command -v node`) - checked by the first approved run before the owner's commit."
+  lane:
+    standing: "Once the list with the two entries is on main and the worker was spawned or resumed after it: `$KEEL_EXCEPT shots` (or shots-selftest) from the worktree; no request, no approval. Read the printed pictures with the Read tool."
+    before-live: "Until then (W4 itself, and any worker spawned earlier): 1. Write `cd app && node shots/run.ts` to <brief copy>/requests/<n>.cmd. 2. SendMessage the router 'request <n>: shots for <screen>'. 3. On 'approved', write <n> to requests/go and run $KEEL_APPROVED. The code reruns until it expires (120 min)."
+    fallback: "If a run is refused or Electron does not start, the worker asks the router to have the owner run `cd <worktree>/app && pnpm shots` in Terminal; the pictures land in the worktree, which the worker reads."
+    early-live: "To make it live before the epic merges, the owner may commit the same .keel/worker-exceptions.toml on main after W4's first approved run passes (page question 3); the router then resumes the app workers."
+    network: "None: the build is local, the server binds 127.0.0.1 port 0 (the keel box denies only ports listening at its start), Electron is installed in app/node_modules."
+  tool-choice:
+    question: "The owner's comment: Playwright or an agent worker, which suits best?"
+    chosen: "A Playwright script (the library, driving Electron's Chromium): pnpm shots. The same cells, waits and checks every run; minutes, no model tokens; its pictures are evidence a reviewer can open. The worker that built the screen reads them against its design doc, since it knows what it meant."
+    rejected:
+      - "An agent driving a live browser (a Playwright MCP server or a browser tool): workers run with --strict-mcp-config and no browser tool; such a server would need its own Chromium download, which the sandbox and box refuse; a different click path each time, so nothing is comparable; tokens per click."
+      - "Computer use on the owner's screen: the worker's sandbox and the box deny it, and it takes over the owner's Mac."
+    later: "A second, fresh agent session that only reads the pictures against the design doc, as a look reviewer: added if workers hand over screens with faults their own pictures showed. Not in W4."
+  decision:
+    id: "DEC-<next free> (DEC-100 if no other branch took it; take the highest next-free seen on live branches)"
+    title: "A worker looks at the window as pictures before handing over"
+    choice: "pnpm shots draws every screen in every fake state, day and night, in Electron's Chromium, saves pictures, runs four checks (unstyled, bare, console, empty) whose reds are waived with a reason or fail, and the worker reads the pictures; no pixel baselines."
+    why: "The owner's Q9. Pictures catch what tests cannot (spacing, wrap, contrast in night). Electron's Chromium is installed, matches the shipped window and needs no download; a worker's sandbox refuses every Chromium, so the run goes through the approved box or the owner."
+    rejected: ["An agent clicking a live browser: no browser tool in a worker, a Chromium download, a new path each run (details.tool-choice).", "Pixel baselines: the owner's no; every intended change would break them.", "Playwright's own Chromium: a download (network) and another engine version.", "System Chrome: refused in the sandbox and a third version.", "Trawler's mounted mockup document: browser mode already shows the real screens (epic F3)."]
+    lineage: [DEC-74, DEC-75, DEC-88, DEC-97]
+  rule-bearing:
+    commit: "The worker edits docs/local-app.html, AGENTS.md and .keel/worker-exceptions.toml last, after every code commit and after the first approved shots run passed (so the entry's command is proven), stages those three alone, and asks the router for the owner's `keel mr commit` (project-router: only rule-bearing files staged). The router skill patch rides in the WU result data file; the owner applies it in his checkout or in this worktree before that commit, so one owner commit carries all four."
+    local-app:
+      where: "docs/local-app.html: one row in the table data-c='built-tests' after the Playwright row, and one paragraph data-c='design-look' after data-c='seams'."
+      row: "<tr><td>Shots</td><td>Every screen in every fake state, day and night, as pictures, and the parts page (<code>?page=parts</code>), with four checks: an unknown class, a bare control, a console error, an empty box</td><td>A worker, by its standing exception, or you, <code>pnpm shots</code>; pictures in <code>app/.vite/shots/</code> (DEC-<n>)</td></tr>"
+      paragraph: "<p data-c=\"design-look\">Window work follows <a href=\"decisions/app-rules.html\">the rule book</a>. Before handing over, a worker runs <code>pnpm shots</code> and reads the pictures of every screen it changed, in every state, day and night, and the parts page; its WU result lists what it read. A worker's sandbox refuses Chromium, so it runs shots in Keel's box by a standing exception (<code>.keel/worker-exceptions.toml</code>), with no asking; if that run fails, you run <code>pnpm shots</code> in its worktree. You still look by hand, in the pictures (<code>index.html</code> in the run's folder) or in browser mode. There are no pixel baselines (DEC-<n>).</p>"
+    agents:
+      where: "AGENTS.md, section 'Coding conventions', one bullet at its end."
+      line: "- Window work (`app/src/window/`) follows `docs/decisions/app-rules.html`: a design doc before code, screens built from parts, and before handing over, `$KEEL_EXCEPT shots` run (the sandbox refuses Chromium; Keel's box runs it) and the pictures read."
+    router:
+      where: ".claude/skills/project-router/SKILL.md, the 'Briefs:' item, one sentence at its end."
+      line: "A brief for window work (`app/src/window/`) names the screen's design doc and asks for the shots run, `$KEEL_EXCEPT shots` (a standing exception, no approval); if it fails, relay `cd <worktree>/app && pnpm shots` for the owner, and check that the WU result lists the pictures the worker read."
+      also: "In the same skill's Workers item, the sandbox-exceptions sentence '(now empty: owner ruling 2026-11-30, option B - the app's e2e is the owner's command, R74; ...)' becomes '(shots and shots-selftest since E-DESIGNSYS.W4; the app's e2e stays the owner's command, R74; ...)'."
+  order:
+    - "1. app/shots/plan.ts and judge.ts with their node tests (red first, then green)."
+    - "2. probe.ts and its jsdom test."
+    - "3. fixtures long-values, specimens.tsx, parts.tsx, browser.tsx ?page=parts, with the vitest tests."
+    - "4. window.cjs and run.ts; the selftest fixture; package.json, eslint and tsconfig lines."
+    - "5. Request the selftest run, then the full run; fix or waive each red on today's tree (a waiver names why; a real bug fixed only when the fix is one line in a fake/ or browser file - a screen or part change is the later epic's, so it is waived)."
+    - "6. DEC, rule book marks, backlog L8."
+    - "7. The e2e: read the pictures, record them for the result."
+    - "8. The rule-bearing lines and the two exception entries last, staged alone, for the owner's commit."
+  gates: "pnpm -C app typecheck, pnpm -C app lint (eslint + check-css), pnpm -C app test:window, keel check (the app stage runs the node tests), keel verify-doc on the touched docs."
+  risks:
+    - {risk: "A hidden BrowserWindow paints nothing, so pictures come out blank.", answer: "backgroundThrottling false and paintWhenInitiallyHidden (Electron's default); if pictures are still blank, show the window at -10000,-10000 (window.cjs) and say so in the result."}
+    - {risk: "The approved box's PATH lacks node.", answer: "The request names the absolute node path the worker's own shell prints (`command -v node`)."}
+    - {risk: "Tailwind marker classes with no rule of their own (group, peer) read as unstyled.", answer: "classesOf reads every selector, so .group:hover .x yields group; if a marker still shows, waive it with that reason."}
+    - {risk: "Production React prints nothing in StrictMode, but the fake bridge's refusing or failing scenarios might log errors.", answer: "That is a console red: fixed if the fake logs by mistake, else waived with why."}
+  open-questions:
+    - {q: "Which browser takes the pictures?", default: "Electron's own Chromium", why: "installed, same engine as the window, no download; the sandbox refuses all three anyway"}
+    - {q: "Where do pictures go?", default: "app/.vite/shots/<time>/ in the worktree", why: "the approved box deletes its temp folder after a good run"}
+    - {q: "Make the shots exception live before the epic merges?", default: "Yes: after W4's first approved run passes, the owner commits the same worker-exceptions.toml on main", why: "the owner asked for no asking; otherwise every window worker before the merge still asks"}
+    - {q: "Playwright or an agent?", default: "A Playwright script; the building worker reads the pictures", why: "repeatable, cheap, runs in the box; a picture-reading reviewer agent can come later"}
+    - {q: "One waiver list or two?", default: "Two until the epic closes, then folded into W2's list at the epic close", why: "W4 must not wait for W2's code"}
+    - {q: "Which pictures must a worker read?", default: "Every state of each screen its WU changed, both worlds, plus the parts page", why: "204 pictures is too many to read; the index shows the rest"}
