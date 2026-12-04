@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1213539f34851f0dfb3a24">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-DESIGNSYS: scope questions</title>
+  <style>
+    /* Layout of the look comparison only. The colours inside .look are the two systems' real values:
+       the picture is a specimen, so it cannot take the doc's own tokens. */
+    .looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:10px 0 4px}
+    .look{border-radius:8px;padding:14px;border:1px solid var(--line)}
+    .look h4{margin:0 0 8px;font-size:13px;font-weight:600}
+    .sw{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+    .sw span{display:inline-flex;flex-direction:column;align-items:center;font-size:9.5px;width:46px;line-height:1.2}
+    .sw i{display:block;width:30px;height:30px;border-radius:4px;margin-bottom:3px;border:1px solid rgba(128,128,128,.35)}
+    .look .type{margin:0 0 12px}
+    .look .type div{margin:2px 0}
+    .look .card-demo{padding:10px 12px;margin:0 0 10px}
+    .look .row-demo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .look .btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .look .note{font-size:11px;margin:8px 0 0;opacity:.8}
+    /* Warp (Trawler): dark only */
+    .warp{background:#2b2622;color:#f7f5f0;font-family:Inter,system-ui,sans-serif}
+    .warp .card-demo{background:#383330;border:1px solid #3f3a36;border-radius:4px}
+    .warp .lbl{font-size:10px;letter-spacing:.025em;text-transform:uppercase;color:#aea69c}
+    .warp .mono{font-family:"DM Mono",ui-monospace,monospace;font-size:12px;color:#c9c0ad}
+    .warp .serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:18px;color:#f7f5f0}
+    .warp .body{font-size:12px;color:#c9c0ad}
+    .warp .btn{font-size:11.5px;color:#c9c0ad;border:1px solid #3f3a36;border-radius:3px;padding:3px 9px;min-height:24px;box-sizing:border-box;display:inline-flex;align-items:center;background:transparent}
+    .warp .btn.bare{border-color:transparent;color:#aea69c}
+    .warp .dot{display:inline-block;width:10px;height:10px;border-radius:9999px;background:#4cc38a}
+    .warp .ok{color:#4cc38a}.warp .bad{color:#e5484d}
+    /* Keel today: mx3a Spectrum Plain, day and night */
+    .keel{font-family:system-ui,-apple-system,sans-serif}
+    .keel.day{background:#ffffff;color:#111111}
+    .keel.night{background:#101010;color:#f4f4f6}
+    .keel .card-demo{border-radius:12px;padding:12px 16px}
+    .keel.day .card-demo{background:#ffffff;border:1px solid #e2e2e6}
+    .keel.night .card-demo{background:#1b1b1b;border:1px solid #383840}
+    .keel .serif{font-family:ui-serif,"New York",Georgia,serif;font-size:20px;line-height:26px}
+    .keel .body{font-size:14px;line-height:20px}
+    .keel .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+    .keel.day .sec{color:#585860}.keel.night .sec{color:#acacb6}
+    .keel .btn{font-size:14px;font-weight:500;height:32px;padding:0 16px;border-radius:9999px;display:inline-flex;align-items:center;box-sizing:border-box}
+    .keel.day .btn.primary{background:#111111;color:#ffffff;border:1px solid #111111}
+    .keel.day .btn.outline{background:transparent;color:#111111;border:1px solid #111111}
+    .keel.night .btn.primary{background:#f4f4f6;color:#101010;border:1px solid #f4f4f6}
+    .keel.night .btn.outline{background:transparent;color:#f4f4f6;border:1px solid #c8c8d0}
+    .keel .badge{font-size:12px;height:22px;padding:0 10px;border-radius:9999px;display:inline-flex;align-items:center}
+    .keel.day .badge{background:#dff5e6;color:#166534}
+    .keel.night .badge{background:#16482c;color:#baf0cc}
+  </style>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-DESIGNSYS · What comes over from Trawler's design system?</h1>
+      <p>Ten questions that set the epic's scope, each with my pick and a default. Comment on any of them; the epic plan follows your answers.</p>
+      <div class="meta">Questions · 2026-12-04 · Keel · T3 · before the epic plan</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="reversal">First: this reverses two of your decisions</h2>
+<div class="callout warn" data-c="reversal">
+  <p><b>DEC-71</b> says Keel takes Trawler's patterns, not its look or components. <b>DEC-72</b> rejects Trawler's colours and fonts and ships no font file.</p>
+  <p>Bringing Trawler's look or components into Keel needs a new decision that replaces those two clauses. Your answers to Q2 and Q4 decide what it says.</p>
+</div>
+
+<h2 id="looks">The two looks, side by side</h2>
+<p data-c="looks-intro">Real values from each project's token file. <b>Warp</b> is Trawler's design system; it has no light mode. <b>Keel today</b> has a day look and a night look, and the Mac picks. Warp's fonts show only if they are installed on your Mac; otherwise your browser falls back to system fonts.</p>
+<div class="looks" data-c="looks-picture">
+  <div class="look warp">
+    <h4>Trawler · Warp (dark only)</h4>
+    <div class="sw">
+      <span><i style="background:#2b2622"></i>canvas</span>
+      <span><i style="background:#383330"></i>surface</span>
+      <span><i style="background:#3f3a36"></i>hairline</span>
+      <span><i style="background:#f7f5f0"></i>ink</span>
+      <span><i style="background:#c9c0ad"></i>body</span>
+      <span><i style="background:#aea69c"></i>mute</span>
+      <span><i style="background:#4cc38a"></i>ok</span>
+      <span><i style="background:#e5bf4d"></i>create</span>
+      <span><i style="background:#e5924d"></i>replace</span>
+      <span><i style="background:#a78bfa"></i>amend</span>
+      <span><i style="background:#e5484d"></i>warn</span>
+    </div>
+    <div class="type">
+      <div class="serif">Instrument Serif, a title</div>
+      <div class="body">Inter 12px: body text, dense by design.</div>
+      <div class="mono">DM Mono: app/src/window/ui</div>
+      <div class="lbl">Uppercase muted label</div>
+    </div>
+    <div class="card-demo">
+      <div class="lbl">Epic · E-APPUI</div>
+      <div class="row-demo"><span class="body">3 parts · 1 in review</span><span class="dot" title="ok"></span></div>
+    </div>
+    <div class="btns"><span class="btn">open detail</span><span class="btn bare">⋯</span><span class="ok">200 OK</span><span class="bad">500</span></div>
+    <p class="note">No filled main button: Warp has no accent colour to fill it with. Colour means a status, never a brand.</p>
+  </div>
+  <div class="look keel day">
+    <h4>Keel today · day</h4>
+    <div class="sw">
+      <span><i style="background:#ffffff"></i>canvas</span>
+      <span><i style="background:#eeeef0"></i>line</span>
+      <span><i style="background:#e2e2e6"></i>edge</span>
+      <span><i style="background:#111111"></i>ink</span>
+      <span><i style="background:#585860"></i>ink 2</span>
+      <span><i style="background:#dbe8ff"></i>set</span>
+      <span><i style="background:#dff5e6"></i>found</span>
+      <span><i style="background:#d63424"></i>missing</span>
+      <span><i style="background:#ffecc8"></i>warn</span>
+      <span><i style="background:#be2828"></i>problem</span>
+    </div>
+    <div class="type">
+      <div class="serif">New York, a section head</div>
+      <div class="body">System sans 14px: body text.</div>
+      <div class="mono sec">ui-monospace: app/src/window/ui</div>
+    </div>
+    <div class="card-demo">
+      <div class="row-demo"><span class="body">E-APPUI</span><span class="badge">found</span></div>
+      <div class="body sec">3 parts · 1 in review</div>
+    </div>
+    <div class="btns"><span class="btn primary">Open detail</span><span class="btn outline">Later</span></div>
+    <p class="note sec">A black pill for the main action, outline pills for the rest, white 12px cards on hairlines.</p>
+  </div>
+  <div class="look keel night">
+    <h4>Keel today · night</h4>
+    <div class="sw">
+      <span><i style="background:#101010"></i>canvas</span>
+      <span><i style="background:#1b1b1b"></i>card</span>
+      <span><i style="background:#383840"></i>edge</span>
+      <span><i style="background:#f4f4f6"></i>ink</span>
+      <span><i style="background:#acacb6"></i>ink 2</span>
+      <span><i style="background:#1e3678"></i>set</span>
+      <span><i style="background:#16482c"></i>found</span>
+      <span><i style="background:#5c3c00"></i>warn</span>
+      <span><i style="background:#ff8a80"></i>problem</span>
+    </div>
+    <div class="type">
+      <div class="serif">New York, a section head</div>
+      <div class="body">System sans 14px: body text.</div>
+      <div class="mono sec">ui-monospace: app/src/window/ui</div>
+    </div>
+    <div class="card-demo">
+      <div class="row-demo"><span class="body">E-APPUI</span><span class="badge">found</span></div>
+      <div class="body sec">3 parts · 1 in review</div>
+    </div>
+    <div class="btns"><span class="btn primary">Open detail</span><span class="btn outline">Later</span></div>
+    <p class="note sec">The same tokens, flipped when the Mac is in dark mode.</p>
+  </div>
+</div>
+
+<h2 id="survey">What each side has</h2>
+<table data-c="survey">
+  <thead><tr><th>Part</th><th>Trawler (Warp)</th><th>Keel today</th></tr></thead>
+  <tbody>
+    <tr><td>Tokens</td><td>One Tailwind file. Every scale is a closed list: a value not on it draws nothing. Dense sizes (10–18px text), about 40 named control and layout sizes.</td><td>The same closed-list idea, its own values (DEC-72): 17 colours, an 8px spacing scale, a window-sized type scale.</td></tr>
+    <tr><td>Light and dark</td><td>Dark only. Colours are fixed hex values.</td><td>Day and night, picked by the Mac. Each colour is a variable that flips.</td></tr>
+    <tr><td>Fonts</td><td>Inter, DM Mono, Instrument Serif, bundled. All under the OFL font licence.</td><td>System fonts. No font file ships.</td></tr>
+    <tr><td>Icons</td><td>No icon set: about ten text glyphs (× ↓ ⋯ ↗ +) and one drawn "?". The app icon is Trawler's brand.</td><td>None.</td></tr>
+    <tr><td>Components</td><td>43 React 18 components, each with tests and a written usage contract. About 24 fit any app (Button, Menu, Select, Splitter, Disclosure, Notice…). The rest are for an HTTP proxy (hex view, request forms, JSON viewers).</td><td>13 components for its 7 screens (Button, Pill, Badge, Row, Section…).</td></tr>
+    <tr><td>Rules and checks</td><td>A lint rule refuses any value off the lists. A rule book says what each colour means.</td><td>The same lint rule, already copied from Trawler.</td></tr>
+    <tr><td>Docs and process</td><td>A design rule book, specimen pages that show the real components, a design-review step the merge gate checks.</td><td>None. Specimen pages are a backlog row ("later").</td></tr>
+    <tr><td>Visual checks</td><td>Screenshots taken by an end-to-end run, tied to Trawler's desktop shell. No pixel comparison.</td><td>Unit and end-to-end tests. No screenshots.</td></tr>
+  </tbody>
+</table>
+<p data-c="survey-terms"><b>Terms.</b> <i>Token</i>: a named value (a colour, a size) that every screen must pick from. <i>Specimen page</i>: a page that shows each real component in each of its states. <i>Lineage note</i>: a line in a copied file that names where it came from.</p>
+
+<h2 id="q1">Q1 · Which parts come over?</h2>
+<p data-c="q1-answer"><b>Tokens, the general components, the rule book and specimen pages.</b> The redesign needs components, not just colours. The proxy components have no use in Keel.</p>
+<table data-c="q1-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · core set (my pick)</b></td><td>Tokens, about 24 general components, the rule book, specimen pages</td><td>Medium: one epic of about 4 parts</td></tr>
+    <tr><td>b · tokens only</td><td>Colours, type and sizes; components written later</td><td>Small now; the build epic draws every component itself</td></tr>
+    <tr><td>c · everything</td><td>All 43 components and the full design process</td><td>Large; most of it unused</td></tr>
+  </tbody>
+</table>
+<p data-c="q1-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q2">Q2 · Does Warp's look replace Keel's current look?</h2>
+<p data-c="q2-answer"><b>Yes, in full: colours, fonts and dense type.</b> You asked to migrate Trawler's design system. Option b would only bring the machinery Keel already copied.</p>
+<table data-c="q2-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · Warp in full (my pick)</b></td><td>The left panel above becomes Keel's look. A new decision replaces DEC-71/72's "not Trawler's look".</td><td>Every screen changes look</td></tr>
+    <tr><td>b · structure only</td><td>Trawler's control sizes and component contracts, in Keel's current colours and type</td><td>Small; little visible change</td></tr>
+    <tr><td>c · a mix</td><td>Warp's colours with Keel's larger type and pill buttons</td><td>Needs new design choices for each mixed part</td></tr>
+  </tbody>
+</table>
+<p data-c="q2-default">If you don't answer: <b>a</b>. You still confirm the reversal itself.</p>
+
+<h2 id="q3">Q3 · Warp is dark only. What happens in the day?</h2>
+<p data-c="q3-answer"><b>Keep day and night. Warp becomes the night look; you pick a new light Warp look on a specimen page.</b> Keel follows the Mac today, and its browser mode can already force either one.</p>
+<table data-c="q3-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · both, new day look (my pick)</b></td><td>Warp is the night look, plus a light version I draft and you approve</td><td>One design round with you on the day colours</td></tr>
+    <tr><td>b · dark only</td><td>As Trawler: always dark, whatever the Mac says</td><td>Smallest; drops a behaviour Keel has today</td></tr>
+    <tr><td>c · Keel by day, Warp by night</td><td>Today's light look stays for day</td><td>Two different looks in one app</td></tr>
+  </tbody>
+</table>
+<p data-c="q3-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q4">Q4 · Ship Trawler's three fonts?</h2>
+<p data-c="q4-answer"><b>Yes, if Q2 is a.</b> The fonts are much of Warp's look. Their licence (OFL) lets Keel bundle them, with the licence text shipped in the app.</p>
+<table data-c="q4-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · bundle them (my pick)</b></td><td>Inter, DM Mono and Instrument Serif ship inside the app</td><td>3 new packages that you install, and a licence notice</td></tr>
+    <tr><td>b · system fonts</td><td>The Mac's fonts stand in, as today</td><td>None; Warp looks noticeably different</td></tr>
+  </tbody>
+</table>
+<p data-c="q4-default">If you don't answer: <b>the same as your Q2 answer</b>.</p>
+
+<h2 id="q5">Q5 · Copy into Keel, or share one package?</h2>
+<p data-c="q5-answer"><b>Copy into Keel, each file noting where it came from.</b> The two apps are independent, and sharing would mean changing Trawler. Keel copied Trawler's lint rule this way already.</p>
+<table data-c="q5-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · copy (my pick)</b></td><td>Files land in Keel's app; from then on they change on their own</td><td>The two drift apart over time</td></tr>
+    <tr><td>b · shared package</td><td>One package both apps use</td><td>Work in Trawler too; the apps use different React versions and desktop shells</td></tr>
+    <tr><td>c · copy plus sync</td><td>A copy, and a script that pulls Trawler's changes</td><td>A script to keep working, for changes you may not want</td></tr>
+  </tbody>
+</table>
+<p data-c="q5-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q6">Q6 · Port the React components, or only the styles?</h2>
+<p data-c="q6-answer"><b>Port about 24 general components, with their tests and usage contracts.</b> Several map straight onto your new screen: Splitter for panel edges, Menu, Select, Disclosure, IconButton. Without contracts, each agent redraws them its own way.</p>
+<table data-c="q6-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · general set (my pick)</b></td><td>About 24 components, moved to Keel's React and cut loose from Trawler's app code</td><td>Medium; a few need untangling from Trawler code</td></tr>
+    <tr><td>b · styles only</td><td>Tokens now; the build epic writes every component fresh</td><td>Small now, larger later</td></tr>
+    <tr><td>c · all 43</td><td>Proxy views too (hex, request forms, code editor)</td><td>Large; brings a code editor and other packages Keel doesn't need</td></tr>
+  </tbody>
+</table>
+<p data-c="q6-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q7">Q7 · What happens to Keel's current styles and components?</h2>
+<p data-c="q7-answer"><b>The new tokens replace the old ones. Today's window moves onto them with no layout change.</b> The lint rule holds one list, and the app never ships half old, half new. The layout itself changes later, in the build epic.</p>
+<table data-c="q7-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · replace, restyle (my pick)</b></td><td>One token list. Keel's Button, Section and Badge give way to Trawler's; the rest are restyled.</td><td>Touches every screen once</td></tr>
+    <tr><td>b · side by side</td><td>The new system sits unused until the build epic</td><td>Two token lists in one app; the lint rule gets harder</td></tr>
+    <tr><td>c · tokens only</td><td>New values, Keel's own components kept</td><td>Keel's pills and cards in Warp colours, a look nobody chose</td></tr>
+  </tbody>
+</table>
+<p data-c="q7-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q8">Q8 · How much of Trawler's design process comes along?</h2>
+<p data-c="q8-answer"><b>The rule book, the component contracts and a specimen page. Not the design-review gate.</b> The gate is a large Keel feature in its own right; it becomes a backlog row.</p>
+<table data-c="q8-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · rules and specimens (my pick)</b></td><td>The rule book as a Keel doc, a test that every component has its contract, a specimen page in browser mode</td><td>Small</td></tr>
+    <tr><td>b · the full process</td><td>Also design runs, a design-review step and a merge-gate check in keel</td><td>Large; a keel feature, not app work</td></tr>
+    <tr><td>c · code only</td><td>No rule book, no specimens</td><td>None now; agents guess each colour's meaning</td></tr>
+  </tbody>
+</table>
+<p data-c="q8-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q9">Q9 · How are tests and looks checked?</h2>
+<p data-c="q9-answer"><b>Each component's tests come along. A browser run opens the specimen page in day and night, checks nothing is unstyled, and saves screenshots for you.</b> No pixel-by-pixel comparison: it breaks on font and macOS updates. The unstyled check catches the real failure, a class Tailwind silently dropped.</p>
+<table data-c="q9-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · tests and styled check (my pick)</b></td><td>Unit tests, lint tests, a browser run over the specimen page, screenshots to look at</td><td>Medium</td></tr>
+    <tr><td>b · unit tests only</td><td>You check the looks by eye in browser mode</td><td>Small; a dropped style goes unnoticed</td></tr>
+    <tr><td>c · a plus pixel baselines</td><td>The run fails when any pixel differs from a saved picture</td><td>Fragile; a baseline to refresh after each system update</td></tr>
+  </tbody>
+</table>
+<p data-c="q9-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="q10">Q10 · When does this land, next to the redesign?</h2>
+<p data-c="q10-answer"><b>Before the redesign's third part (the final styled mockups).</b> Then those mockups draw from the new tokens and specimens, instead of styling twice. The skeleton part goes on meanwhile; only the styled part waits.</p>
+<table data-c="q10-options">
+  <thead><tr><th>Option</th><th>What it means</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>a · before the styled mockups (my pick)</b></td><td>This epic merges first; the mockups read Keel's token file</td><td>The styled mockups wait for this epic</td></tr>
+    <tr><td>b · in parallel</td><td>The mockups copy Warp's look by hand</td><td>Styling done twice, and the two drift</td></tr>
+    <tr><td>c · after the redesign</td><td>Lands just before the build epic</td><td>The mockups are styled in a look that then changes</td></tr>
+  </tbody>
+</table>
+<p data-c="q10-default">If you don't answer: <b>a</b>.</p>
+
+<h2 id="summary">All defaults, in one line</h2>
+<p data-c="summary">Copy Warp into Keel: a day and a night look, its three fonts, about 24 components with tests and contracts, the rule book and a specimen page. Today's window moves onto the new tokens. It lands before the redesign's styled mockups. A new decision replaces DEC-71/72's "not Trawler's look".</p>
+
+<h2 id="details">Details: where each fact comes from</h2>
+<table data-c="details">
+  <thead><tr><th>Fact</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr><td>Warp tokens</td><td>Trawler <code>ui/tailwind.config.js</code>, <code>ui/src/index.css</code>; code colours in <code>ui/src/components/warpTheme.ts</code>; origin DEC-11, DEC-12; closed lists DEC-17</td></tr>
+    <tr><td>Fonts and licences</td><td><code>@fontsource/inter</code>, <code>dm-mono</code>, <code>instrument-serif</code>, each OFL-1.1, loaded in <code>ui/src/main.tsx</code>; listed in <code>THIRD-PARTY-NOTICES.txt</code> (DEC-88). Trawler itself is MIT.</td></tr>
+    <tr><td>Components</td><td><code>ui/src/components/</code> (43 plus <code>index.ts</code>, <code>useConfirm.ts</code>), <code>ui/src/ModalShell.tsx</code>; 15 import Trawler app code from <code>../</code>; extra packages: CodeMirror, moment, uqr, statuses, react-virtual (DEC-23)</td></tr>
+    <tr><td>Checks</td><td><code>ui/eslint-rules/</code>; <code>scripts/design-*.mjs</code>, <code>build-specimens.mjs</code>; registry, collection and citations tests; <code>ui/e2e/screenshots/</code> (wdio on Tauri)</td></tr>
+    <tr><td>Docs and process</td><td><code>docs/design-rules/design-rules-index.html</code>, <code>docs/component-design.html</code>, <code>docs/design-flow.html</code>, <code>doc-assets/components/</code>, <code>.claude/skills/design-review/</code></td></tr>
+    <tr><td>Keel today</td><td><code>app/tailwind.config.js</code>, <code>app/src/window/styles.css</code>, <code>app/src/window/fake/scheme.css</code>, <code>app/src/window/ui/</code> (13), <code>app/eslint-rules/</code>; DEC-71, DEC-72 in <code>docs/decisions/app.html</code>; backlog L8 in <code>docs/backlog/local-app.yaml</code></td></tr>
+    <tr><td>The redesign</td><td>DEC-96 and <code>docs/work/e-appui-w1/</code> on <code>epic/E-APPUI</code>: W1 judged layout, W2 builds the skeleton, W3 styles</td></tr>
+  </tbody>
+</table>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
