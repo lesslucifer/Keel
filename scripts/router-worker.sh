@@ -1353,7 +1353,10 @@ if [ "$mode" = approve ]; then
   code=$nonce.$expires.$mac
   codep=$lr_req/$n.code
   [ ! -L "$codep" ] || die "the code path $codep is a symlink: the owner fixes it"
-  codetmp=$lr_req/.$n.code.$$
+  # the temp file is made in the owner-only approvals dir, never in the worker-writable requests dir, where a
+  # symlink the worker planted at a guessable name would turn this write and chmod onto a file the router can
+  # write (epic review round 1); mv renames it into place, replacing a planted link itself, never its target
+  codetmp=$(mktemp "$adir/.code.XXXXXXXX") || die "cannot make the code's temp file in $adir"
   printf '%s' "$code" > "$codetmp" && chmod 444 "$codetmp" && mv -f -- "$codetmp" "$codep" || { rm -f -- "$codetmp"; die "cannot write the code $codep"; }
   log=$aroot/approvals.log
   [ -e "$log" ] || { (umask 077; : > "$log") || die "cannot make $log"; }
