@@ -166,7 +166,8 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
       const run = item().getByRole('button', { name: 'Run', exact: true });
       await expect(run).toHaveCount(1);
-      await expect(run).not.toBeFocused();
+      // The plan's contract: nothing on the row holds the focus, History and every other control included.
+      expect(await item().evaluate((el) => el.contains(document.activeElement))).toBe(false);
       expect(existsSync(proof)).toBe(false);
       const before = userLines(w).length;
       await run.click();

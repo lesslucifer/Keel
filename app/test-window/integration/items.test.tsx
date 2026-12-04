@@ -523,7 +523,9 @@ test('W4: a free line draws one Run under it, never focused, and no Cancel; a pr
   expect(within(row).queryByRole('button', { name: 'Cancel' })).toBeNull();
   expect(within(row).getAllByRole('button', { name: 'Run' })).toHaveLength(1);
   const run = within(row).getByRole('button', { name: 'Run' });
-  expect(document.activeElement).not.toBe(run);
+  // The plan's contract: nothing on the row holds the focus (Run, History, the links and every button), so
+  // Enter on a fresh item runs nothing.
+  expect(row.contains(document.activeElement)).toBe(false);
   await userEvent.click(run);
   await waitFor(() => {
     const a = stub.asks.filter((x) => x.name === 'live.act').at(-1) as { name: string; args: Record<string, string> };
