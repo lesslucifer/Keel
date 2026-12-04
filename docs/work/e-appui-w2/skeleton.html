@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1239ac9f34851f0dfb3b64">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI.W2 skeleton</title>
+  <link rel="stylesheet" href="skeleton.css">
+</head>
+<body class="show-sections">
+  <div class="app" id="app">
+    <header class="topbar">
+      <span class="project-name">Keel · the app's screen</span>
+      <span class="mode-switch" id="mode-switch" aria-label="The three views"></span>
+      <span class="spacer"></span>
+      <span class="doc-title">E-APPUI.W2 · skeleton, no styling</span>
+      <button class="tool-btn" type="button" id="section-toggle" aria-pressed="true">Section names</button>
+    </header>
+
+    <div id="stage">
+      <div class="states-bar" id="states-bar" hidden></div>
+      <div class="state-banner" id="state-banner" hidden data-state=""></div>
+
+      <div class="screen" id="screen">
+        <section data-panel="left" data-c="left" data-label="Left panel: project switch, router chip and epic cards"></section>
+        <section data-panel="main" data-c="main" data-label="Main panel: the picked epic's graph"></section>
+        <section data-panel="right" data-c="right" data-label="Right panel: notifications, newest on top"></section>
+        <section data-panel="bottom" data-c="bottom" data-label="Bottom panel: terminals as tabs"></section>
+      </div>
+
+      <div class="all-parts mode-hidden" id="all-parts" hidden></div>
+    </div>
+  </div>
+
+  <div class="popup-overlay" id="popup-overlay" hidden>
+    <div class="popup" data-panel="popup" role="dialog" aria-modal="true" aria-label="An item's detail"></div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="sample-data.js"></script>
+  <script src="skeleton.js"></script>
+  <script src="../e-appui-w1/feedback.js"></script>
+</body>
+</html>
