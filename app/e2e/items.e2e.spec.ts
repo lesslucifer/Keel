@@ -4,15 +4,14 @@
 // inside the test by Playwright's hold on the main process; the app gains no switch that confirms for it. The
 // walk: every place drawn and Items in the nav; the doc link opens the committed page; an answer is refused while
 // no router runs and the item still waits; the sync mark's banner and its waiting commands; a needs-review
-// command shows one Copy command (nothing focused) and copies its command; a normal command runs on one press in the app's terminal;
+// command shows one Run (nothing focused) and runs on it; a normal command runs on one press in the app's terminal;
 // Sign off… runs the checked path in the temp repository; the broken item's problem line.
 // The owner's command, never a worker's (his ruling of 2026-11-30, R74): cd app && pnpm e2e -- items.e2e.spec.ts.
 // test/integration/e2e-world.test.ts reads the same world through the main part in keel check.
 
 import { NOT_SENT_NO_ROUTER } from '../src/shared/router.ts';
-import { shQuote } from '../src/shared/items.ts';
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
@@ -61,7 +60,6 @@ async function holdDialogs(app: ElectronApplication, w: ItemsWorld): Promise<voi
 
 const answerNext = (app: ElectronApplication, ...labels: string[]) => app.evaluate((_e, l) => void (globalThis as unknown as { __answers: string[] }).__answers.push(...l), labels);
 const shown = (app: ElectronApplication): Promise<Shown[]> => app.evaluate(() => (globalThis as unknown as { __shown: Shown[] }).__shown);
-const clipboardText = (app: ElectronApplication): Promise<string> => app.evaluate(({ clipboard }) => clipboard.readText());
 
 function item(page: Page, title: string): Locator {
   return page.getByRole('group', { name: title, exact: true });
@@ -141,31 +139,33 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       w.router('start', 'keel-w3');
       await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
       const result = item(win(), TITLES.result);
-      await expect(result.getByRole('button', { name: 'Copy command', exact: true }).first()).toBeDisabled();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeDisabled();
       await expect(result.getByRole('button', { name: 'Sign off…' })).toBeEnabled();
       w.router('sync', 'end');
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
-      await expect(result.getByRole('button', { name: 'Copy command', exact: true }).first()).toBeEnabled();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeEnabled();
     });
 
-    await step('6. A free line: one Copy command, nothing focused; a press copies "cd <folder> && <line>", no dialog, and nothing runs', async () => {
+    await step('6. A free line: one Run, nothing focused; it starts in a run view inside Keel, no dialog, and its output is kept in the main checkout\'s .router/out/', async () => {
       const result = item(win(), TITLES.result);
       const n = (await shown(main())).length;
       await expect(result.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      // The second free line (Remove the scratch): Copy command, and the line goes to the clipboard.
-      await result.getByRole('button', { name: 'Copy command', exact: true }).nth(1).click();
-      await expect.poll(() => clipboardText(main()), { timeout: 30_000 }).toBe(`cd ${shQuote(w.project)} && touch ${REVIEW_PROOF}`);
-      expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
-      // No dialog was shown, and nothing ran.
+      // The second free line (Remove the scratch): Run, and the line runs in its folder.
+      await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
+      await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
+      // No dialog was shown, and the run's output file is under .router/out/.
       expect((await shown(main())).length).toBe(n);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).length : 0), { timeout: 30_000 }).toBeGreaterThan(0);
     });
 
-    await step('7. The other free line copies its command for its own worktree, and nothing runs', async () => {
+    await step('7. A second free line runs on Run in its own worktree, and its output file records it', async () => {
       const result = item(win(), TITLES.result);
-      await result.getByRole('button', { name: 'Copy command', exact: true }).first().click();
-      await expect.poll(() => clipboardText(main()), { timeout: 30_000 }).toBe(`cd ${shQuote(w.folders.unit)} && pwd > ${NORMAL_PROOF}`);
-      expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
+      await result.getByRole('button', { name: 'Run', exact: true }).first().click();
+      await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => readdirSync(out).filter((x) => x.endsWith('.log')).length, { timeout: 30_000 }).toBeGreaterThan(1);
     });
 
     await step('8. Sign off… runs the checked path in the temp repository: today\'s dialog, then the sign-off note', async () => {

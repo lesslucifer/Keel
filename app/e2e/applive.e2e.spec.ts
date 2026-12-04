@@ -12,7 +12,7 @@
 
 import { NOT_SENT_NO_ROUTER } from '../src/shared/router.ts';
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from './launch.ts';
@@ -25,7 +25,6 @@ import { afterStart, fakeRecord, START_LINE } from '../test/support/router.ts';
 import { routerArgs, routerFiles } from '../src/main/router/args.ts';
 import { readRunFile } from '../src/main/router/run-file.ts';
 import { readExit } from '../src/main/router/client.ts';
-import { shQuote } from '../src/shared/items.ts';
 
 const PAGE = /^app:\/\/keel\//;
 
@@ -67,7 +66,6 @@ async function holdDialogs(app: ElectronApplication, w: LiveWorld, queue: string
 
 const answerNext = (app: ElectronApplication, ...labels: string[]) => app.evaluate((_e, l) => void (globalThis as unknown as { __answers: string[] }).__answers.push(...l), labels);
 const shown = (app: ElectronApplication): Promise<Shown[]> => app.evaluate(() => (globalThis as unknown as { __shown: Shown[] }).__shown);
-const clipboardText = (app: ElectronApplication): Promise<string> => app.evaluate(({ clipboard }) => clipboard.readText());
 
 function item(page: Page, title: string): Locator {
   return page.getByRole('group', { name: title, exact: true });
@@ -246,29 +244,31 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await expect.poll(() => w.hasNote('mr', UNIT.branch), { timeout: 90_000 }).toBe(true);
     });
 
-    await step('9. A free line: one Copy command under it; a press copies "cd <folder> && <line>" for its folder, and nothing runs', async () => {
+    await step('9. A free line: Run starts it in a run view inside Keel, its folder checked, and the proof file appears', async () => {
       const n = (await shown(main())).length;
-      await item(win(), LIVE_TITLES.result).getByRole('button', { name: 'Copy command', exact: true }).first().click();
-      await expect.poll(() => clipboardText(main()), { timeout: 30_000 }).toBe(`cd ${shQuote(w.folders.unit)} && pwd > ${NORMAL_PROOF}`);
-      expect(existsSync(path.join(w.folders.unit, NORMAL_PROOF))).toBe(false);
+      await item(win(), LIVE_TITLES.result).getByRole('button', { name: 'Run', exact: true }).first().click();
+      await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
       expect((await shown(main())).length).toBe(n);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).length : 0), { timeout: 30_000 }).toBeGreaterThan(0);
     });
 
-    await step('10. A second free line: one Copy command, no Cancel; a press copies its command, no dialog, nothing runs', async () => {
+    await step('10. A second free line: one Run under it, no Cancel; Run runs it in its folder, no dialog', async () => {
       const result = item(win(), LIVE_TITLES.result);
       const n = (await shown(main())).length;
       await expect(result.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
-      await result.getByRole('button', { name: 'Copy command', exact: true }).nth(1).click();
-      await expect.poll(() => clipboardText(main()), { timeout: 30_000 }).toBe(`cd ${shQuote(w.project)} && touch ${REVIEW_PROOF}`);
-      expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
+      await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
+      await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
       expect((await shown(main())).length).toBe(n);
+      const out = path.join(w.project, '.router', 'out');
+      await expect.poll(() => readdirSync(out).filter((x) => x.endsWith('.log')).length, { timeout: 30_000 }).toBeGreaterThan(1);
     });
 
     await step('11. A free line naming git push shows the app\'s raised reason, and runs only on its Run', async () => {
       const result = item(win(), LIVE_TITLES.result);
       await expect(result.getByText(`Push the branch: ${PUSH_LINE}, in ${w.folders.unit}`)).toBeVisible();
       await expect(result.getByText(/it pushes/)).toBeVisible();
-      await expect(result.getByRole('button', { name: 'Copy command', exact: true }).nth(2)).toBeVisible();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).nth(2)).toBeVisible();
     });
 
     await step('12. The hand-broken item is one problem line; its child draws under it', async () => {

@@ -159,10 +159,9 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   // typed (an answer's choice or text, a rule commit's message); the main part reads every other value from the
   // store and git at the press, and runs the action by its level after the app's floor.
   'live.act': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER, hash: SHA256_SLOT }),
-  // E-APPTALK.W1, A23: a line for a router started outside the app, or (E-RUNFIX.W4) a free line's command, built
-  // by the main part itself; the window never puts its own text on the clipboard. A free line carries the sha256 it
-  // showed, as live.act does, so a line or folder changed since is not copied.
-  'live.copy': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER, hash: SHA256_SLOT }),
+  // E-APPTALK.W1, A23: an answer's line on the clipboard, for a router started outside the app: the main part checks
+  // the answer as live.act does and builds the line itself; the window never puts its own text on the clipboard.
+  'live.copy': frozenTable<Slot>({ item: LIVE_SLOT, action: ACTION_SLOT, choice: OPTIONAL_ANSWER, text: OPTIONAL_ANSWER }),
   // A link on an item, by its place: a doc at its tip through Open, a branch's diff through Code changes, a web address after its dialog.
   'live.link': frozenTable<Slot>({ item: LIVE_SLOT, index: LINK_INDEX }),
   // E-APPTALK.W2 (A28), the owner's messages to the router: the kept ones (each marked answered once its reply item

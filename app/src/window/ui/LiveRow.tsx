@@ -2,13 +2,12 @@
 // status pill, the pill in the status's list colour; a meta line with Waits on you (needs-user) first, then its
 // badges (a former tag is a neutral badge); its description, one line each;
 // its links as underlined words; its actions as outline buttons by their level, a free line's line and folder
-// in small grey type under them, with one Copy command (never focused, E-RUNFIX.W4) that puts the command on the
-// clipboard and its run terminals (E-APPRUN.W3). A broken item is one problem line in its place. Every value is React text,
-// never markup, and passes visible(); a press names the item and the action only (live.act, live.copy, live.link).
+// in small grey type under them, with one Run (never focused, E-RUNFIX.W4) and its run terminals (E-APPRUN.W3). A broken item is one problem line in its place. Every value is React text,
+// never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
 // E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
 // under its command, not among the item's other answers. E-APPHIST.W2: a History link opens the item's History page.
 import { useState } from 'react';
-import type { Change, LiveAct, LiveAction, LiveRow as Row, Run } from '../../shared/contract.ts';
+import type { LiveAct, LiveAction, LiveRow as Row, Run } from '../../shared/contract.ts';
 import type { WorkerRow } from '../../shared/workers.ts';
 import { visible } from '../../shared/hidden.ts';
 import { ANSWER_CAP, LIVE_STATUS_TONES, NO_ROUTER } from '../../shared/live.ts';
@@ -55,8 +54,6 @@ function runFor(actions: readonly LiveAction[], runs: readonly Run[]): Run | nul
 export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '', onHistory, workers = [] }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string; onHistory?: ((code: string) => void) | undefined; workers?: readonly WorkerRow[] }) {
   const { busy, run } = action;
   const [typed, setTyped] = useState<Record<string, string>>({});
-  // E-RUNFIX.W4: a free line's Copy command says "Copied" for a moment on success.
-  const [copied, setCopied] = useState<Record<string, boolean>>({});
   if (row.item === null) {
     return (
       <p role="alert" className="m-0 py-row font-medium text-problem">
@@ -76,15 +73,9 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   const going = runs.some((r) => r.state === 'running');
   const mine = runFor(item.actions, runs);
   const commands = item.actions.filter((a): a is Extract<LiveAction, { line: string }> => a.level !== 'predefined');
-  // E-RUNFIX.W4: a free line's Copy command sends the sha256 of the line and folder it showed, and the main part puts
-  // the command on the clipboard after its own checks; nothing runs.
-  const copyLine = async (a: Extract<LiveAction, { line: string }>) => {
-    const hash = await lineHash(a.line, a.folder);
-    const answer = await run({ name: 'live.copy', args: { item: item.code, action: a.id, hash } });
-    if (answer !== null && answer.ok && (answer.value as Change).done) {
-      setCopied((c) => ({ ...c, [a.id]: true }));
-      window.setTimeout(() => setCopied((c) => ({ ...c, [a.id]: false })), 1500);
-    }
+  // E-APPRUN.W3: a free line's Run sends the sha256 of the line and folder it showed.
+  const runLine = (a: Extract<LiveAction, { line: string }>) => {
+    void lineHash(a.line, a.folder).then((hash) => run({ name: 'live.act', args: { item: item.code, action: a.id, hash } }));
   };
 
   const answerBox = (a: Extract<LiveAction, { kind: 'answer' }>) => {
@@ -215,8 +206,8 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
               </span>
             ) : null}
             <div className="flex flex-wrap items-center gap-xs">
-              <Button disabled={busy || catchingUp} onClick={() => void copyLine(a)}>
-                {copied[a.id] === true ? 'Copied' : 'Copy command'}
+              <Button disabled={busy || catchingUp} onClick={() => runLine(a)}>
+                Run
               </Button>
             </div>
             {itsRuns.length > 0 ? (
@@ -231,7 +222,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
           </div>
         );
       })}
-      {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Copy command puts the line, with cd to its folder, on your clipboard to run in your own terminal; nothing runs in Keel.</span> : null}
+      {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Run opens a terminal inside Keel; its output is kept in the main checkout's .router/out/, and the router is told when it started and how it ended.</span> : null}
       {catchingUp && commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Commands wait while the router catches up.</span> : null}
       {mine === null ? null : <RunPanel run={mine} action={action} />}
       {mark === undefined ? null : (

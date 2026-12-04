@@ -82,8 +82,8 @@ export interface Parts {
   liveAct(args: { item: string; action: string; choice?: string; text?: string; hash?: string }, inOpens: InOpens): Promise<Change>;
   /** W3: a press on a router item's link (live/act.ts openLink), its open in the Opens' queue (I1). */
   liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
-  /** E-APPTALK.W1, A23: a line on the clipboard (live/act.ts copyAnswer), checked as live.act checks it; E-RUNFIX.W4: a free line's command, with its hash. */
-  liveCopy(args: { item: string; action: string; choice?: string; text?: string; hash?: string }): Promise<Change>;
+  /** E-APPTALK.W1, A23: an answer's line on the clipboard (live/act.ts copyAnswer), checked as live.act checks it. */
+  liveCopy(args: { item: string; action: string; choice?: string; text?: string }): Promise<Change>;
   /** E-APPHIST.W2: History's reads (history/read.ts), each given the listed project's main checkout; absent: none. */
   history?: HistoryParts;
   /** E-APPWORK.W2 (DEC-95): Attach on a worker of the listed project (live/act.ts attachWorker), its session read now. */
@@ -364,12 +364,10 @@ export function makeHandlers(parts: Parts): Handlers {
       }),
     'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string }, opens)),
     // E-APPTALK.W1, A23: the line for a router started outside the app, built here and put on the clipboard; no dialog.
-    // E-RUNFIX.W4: a free line's command, built here too, with the sha256 it showed.
     'live.copy': (args) => {
-      const a: { item: string; action: string; choice?: string; text?: string; hash?: string } = { item: args.item as string, action: args.action as string };
+      const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
       if (args.choice !== undefined) a.choice = args.choice;
       if (args.text !== undefined) a.text = args.text;
-      if (args.hash !== undefined) a.hash = args.hash;
       return parts.liveCopy(a);
     },
 

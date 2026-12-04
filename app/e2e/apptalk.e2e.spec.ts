@@ -6,8 +6,7 @@
 // and the real watch runs in a loop as its background command, logging each line; the Items line names it with its
 // pid and says its watch is on; an answer and a message both reach the log as their exact lines and show Read; the
 // reply the router puts shows under the message. (3) A claude that writes to its error output and exits shows
-// that reason on the Router card. (4) A free line's Copy command puts its command on the clipboard and reaches
-// the router nothing.
+// that reason on the Router card. (4) A command's Done reaches the router.
 // The owner's command, never a worker's (owner ruling 2026-11-30, option B): cd app && pnpm e2e apptalk.e2e.spec.ts.
 
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
@@ -20,7 +19,6 @@ import { makeLiveWorld, IDS, LIVE_TITLES, READY_TEXT, type LiveWorld } from './a
 import { afterStart, fakeRecord } from '../test/support/router.ts';
 import { routerFiles, routerFolder } from '../src/main/router/args.ts';
 import { readRunFile } from '../src/main/router/run-file.ts';
-import { shQuote } from '../src/shared/items.ts';
 
 const PAGE = /^app:\/\/keel\//;
 /** A message the fake router answers with its reply item (its REPLY rule). */
@@ -56,7 +54,6 @@ async function holdDialogs(app: ElectronApplication, project: string, queue: str
 }
 const answerNext = (app: ElectronApplication, ...labels: string[]) => app.evaluate((_e, l) => void (globalThis as unknown as { __answers: string[] }).__answers.push(...l), labels);
 const shownCount = (app: ElectronApplication): Promise<number> => app.evaluate(() => (globalThis as unknown as { __shown: Shown[] }).__shown.length);
-const clipboardText = (app: ElectronApplication): Promise<string> => app.evaluate(({ clipboard }) => clipboard.readText());
 
 const item = (page: Page, title: string): Locator => page.getByRole('group', { name: title, exact: true });
 const userLines = (w: LiveWorld): string[] => afterStart(w.record).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content);
@@ -196,7 +193,7 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       await expect(win().getByText(/^Running since/)).toHaveCount(0);
     });
 
-    await step('4. A free line: one Copy command puts its command on the clipboard and sends the router nothing', async () => {
+    await step('4. A free line\'s end reaches the router as the app\'s own run line (E-APPRUN.W3: no Done answer)', async () => {
       await main().close();
       rmSync(routerFiles(folder).exit, { force: true });
       app = await launchApp(envOf());
@@ -216,10 +213,8 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       await items();
       const run = item(win(), 'Run the tests');
       await expect(run.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
-      await run.getByRole('button', { name: 'Copy command', exact: true }).click();
-      await expect.poll(() => clipboardText(main()), { timeout: 30_000 }).toBe(`cd ${shQuote(w.project)} && true`);
-      // Nothing ran in the app and nothing reached the router.
-      expect(userLines(w).slice(before)).toEqual([]);
+      await run.getByRole('button', { name: 'Run', exact: true }).click();
+      await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/^App: run run-tests test ended: done exit 0 after \d+s; output .*\/run-tests-test-.*\.log$/));
       const r = readRunFile(routerFiles(folder).run);
       for (const p of [r?.claudePid, r?.pid]) if (p !== undefined && alive(p)) process.kill(p, 'SIGKILL');
     });

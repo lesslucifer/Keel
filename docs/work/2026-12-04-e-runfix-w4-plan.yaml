@@ -2,129 +2,120 @@ artifact: wu-plan
 status: ready
 id: E-RUNFIX.W4
 epic: E-RUNFIX
-title: "E-RUNFIX.W4: one Copy command button for a free line"
+title: "E-RUNFIX.W4: one Run button for a free line"
 date: "2026-12-04"
 page: 2026-12-04-e-runfix-w4-plan.html
 requirement: >-
-  A free line on an item draws one Copy command button under its line, folder, why and floor reason, never focused so
-  Enter on a fresh item runs nothing, and no Cancel and no "Cancelled" words; a press sends the line's sha256 and the
-  main part checks the line and folder again, then puts "cd <folder> && <line>" on the clipboard and runs nothing in
-  the app; the app contract's needs-review row, UC-APP-8 and the local-app page lose their stale macOS-dialog and Cancel
-  words; the four owner-run Playwright walks press Copy command and check the clipboard.
+  A free line on an item draws one Run button under its line, folder and why, never focused so Enter on a fresh
+  item runs nothing, and no Cancel and no "Cancelled" words; a press sends the line's sha256 (live.act) as today
+  and the main part re-checks the line and folder; the app contract's needs-review row, UC-APP-8 and the
+  local-app page lose their stale macOS-dialog and Cancel words; the four owner-run Playwright walks lose their
+  Cancel steps.
 maps-to: >-
   E-RUNFIX (epic plan, owner-approved 2026-12-04), its W4 summary and wu-expected; the owner's ask (2) and his
-  words "the run / cancel button, that's bad UX ... just single button as before would be great"; his scope change of
-  2026-12-04 (a running command blocks the app, so for now the free line's one press copies the command instead of
-  running it); UC-APP-8 amended (docs/use-cases/app.yaml); DEC-96 unchanged.
+  words "the run / cancel button, that's bad UX ... just single button as before would be great"; epic open
+  question 1, answered one press (a free line is one press; its line and folder already show beside it);
+  UC-APP-8 amended (docs/use-cases/app.yaml); DEC-96 unchanged.
 expected:
-  - "Window (Vitest, app/test-window/integration/items.test.tsx): a free line draws exactly one 'Copy command' button, no button named Cancel and no 'Cancelled: nothing ran.' text; nothing on the row holds the focus; a press sends live.copy for that item and action with a 64-hex hash, and the button reads 'Copied'."
-  - "Main (app/test/integration/items-act.test.ts): copyAnswer puts cd <folder> && <line> on the clipboard after the run's checks (the item and action in the store now, the folder a folder, the floor, the sha256); a stale hash, a missing hash or a moved item copies nothing."
-  - "The four owner-run walks (app/e2e/apprun, items, applive, apptalk) assert no Cancel button and no 'Cancelled' text; each free line is copied on its one Copy command press and the clipboard holds cd <folder> && <line>; nothing runs."
-  - "docs/app-contract.html's needs-review row, UC-APP-8 and docs/local-app.html say one Copy command press, no dialog, no Cancel, and nothing runs in the app."
-  - "No unit test: the change adds no logic (one button's label, a copied flag and the hash binding; the copy reuses live.copy)."
+  - "Window (Vitest, app/test-window/integration/items.test.tsx): a free line draws exactly one Run button, no button named Cancel and no 'Cancelled: nothing ran.' text; nothing on the row holds the focus; a press on Run still sends live.act for that item and action with a 64-hex hash."
+  - "Main (app/test/integration/items-act.test.ts, unchanged and rerun): a line or folder changed since it was shown is still refused and runs nothing; the drawn hash still runs the line in its folder."
+  - "The four owner-run walks (app/e2e/apprun, items, applive, apptalk) assert no Cancel button and no 'Cancelled' text; each free line is run on its one Run press."
+  - "docs/app-contract.html's needs-review row, UC-APP-8 and docs/local-app.html say one Run press, no dialog and no Cancel."
+  - "No unit test: the change adds no logic (one button, one focus effect and two Button props removed; comments updated)."
 test-plan:
   unit: >-
-    none: no new logic. The change removes one button and the focus effect that targeted it and two Button props
-    (autoFocus, dataCancel), and turns the free line's press into live.copy with the same sha256 binding; the copy
-    path reuses copyAnswer and the main part's existing checks.
+    none: no new logic. The change removes one button, the focus effect that targeted it and two Button props
+    (autoFocus, dataCancel); the hash sent by Run and the main part's re-check are unchanged.
   integration: >-
-    Window, app/test-window/integration/items.test.tsx (Vitest, `cd app && pnpm test:window`): (a) the
-    buttons-by-level test expects ['History', 'Result', 'Sign off…', 'Copy command', 'Copy command'] for 'W1 result:
-    sign off, then merge' (two free lines, one press each) and ['History', 'Copy command'] for 'W2: the fix is ready';
-    (b) the catch-up test keeps Copy command disabled and drops the Cancel assertion; (c) the W3 free-line test becomes
-    W4's: no 'How did it go?', queryByRole('button', {name:'Cancel'}) is null, exactly one 'Copy command' button,
-    document.activeElement is not it, a press sends live.copy {item:'run-tests', action:'test', hash: 64 hex}, and the
-    button reads 'Copied'; (d) the press test's free-line press sends live.copy too. Main,
-    app/test/integration/items-act.test.ts (`cd app && pnpm test:main`): the A23 answer test's free-line assertion
-    now expects a missing hash to copy nothing, and a W4 test checks cd <folder> && <line>, a stale hash, a moved item
-    and no clipboard. The gate (`keel check` from the repository root) runs cargo test and the app stage.
+    Window, app/test-window/integration/items.test.tsx (Vitest, `cd app && pnpm test:window`), four edits:
+    (a) the buttons-by-level test expects ['History', 'Result', 'Sign off…', 'Run', 'Run'] for 'W1 result: sign
+    off, then merge' (two free lines, one Run each) and ['History', 'Run'] for 'W2: the fix is ready'; (b) the
+    catch-up test keeps Run disabled and drops the Cancel assertion; (c) the W3 free-line test becomes W4's: no
+    'How did it go?', queryByRole('button', {name:'Cancel'}) is null, exactly one Run button, document.activeElement
+    is not the Run button, and a press sends live.act {item:'run-tests', action:'test', hash: 64 hex}; (d) no
+    other test asserts Cancel. Main, app/test/integration/items-act.test.ts (`cd app && pnpm test:main`):
+    unchanged; its free-line test already refuses a stale hash and a folder gone. Run both after the edit.
+    The gate (`keel check` from the repository root) runs cargo test and the app stage; it proves the code builds
+    and the existing suites pass.
   e2e: >-
     The owner's command, never a worker's: cd app && pnpm e2e (backlog R74). Four steps change and must pass:
-    (a) app/e2e/apprun.e2e.spec.ts step 4 and the header: one Copy command, no Cancel, nothing focused; a press puts
-    "cd <folder> && touch <proof>" on the clipboard, the proof file does not appear and no end line is posted;
-    (b) app/e2e/items.e2e.spec.ts step 5 keeps Copy command disabled while the store catches up, and step 6 and the
-    header copy the two free lines' commands and check the clipboard, nothing running; (c) app/e2e/applive.e2e.spec.ts
-    steps 9, 10 and 11 copy the free lines and check the clipboard; (d) app/e2e/apptalk.e2e.spec.ts step 4 copies the
-    free line's command and checks that the router got nothing. W5 extends these walks with the docked panel's steps.
+    (a) app/e2e/apprun.e2e.spec.ts step 4 and the file's header comment: the free line shows one Run, no Cancel,
+    nothing focused; press Run and the proof file appears and the end line is posted; (b) app/e2e/items.e2e.spec.ts
+    step 5 drops the Cancel-disabled assertion and step 6 and the header lose the Cancel focus, click and
+    'Cancelled: nothing ran.' lines, keeping Run disabled while the store catches up and the proof absence before
+    the press; (c) app/e2e/applive.e2e.spec.ts step 10 drops the Cancel focus assertion; (d) app/e2e/apptalk.e2e.spec.ts
+    step 4 drops the Cancel focus assertion. W5 extends these same walks with the docked panel's steps; W4 adds none.
 details:
   read-at: "a7e6bbf7 (wu/E-RUNFIX/w4-onebutton, main's E-RUNFIX epic plan); the code read 2026-12-04."
   files:
-    - "app/src/window/ui/LiveRow.tsx: one <Button>Copy command</Button> under a free line, never focused; a press
-      hashes the line and folder (lineHash) and sends live.copy {item, action, hash}; a done answer sets the button
-      to 'Copied' for 1.5 s; no Cancel, no cancelled state, no focus effect. The header and the free-line comments
-      say one Copy command. No run machinery changes."
-    - "app/src/window/ui/Button.tsx: the autoFocus and dataCancel props and attributes removed (their only caller was
-      LiveRow)."
-    - "app/src/main/live/act.ts: copyAnswer extended to a free line: the store's sync mark, the folder now, the floor
-      and the sha256, then parts.copy('cd <folder> && <line>'); the answer path unchanged. Header comment updated."
-    - "app/src/window/hooks.ts: live.copy with a hash says 'Copied: paste it in your terminal and press Return
-      there.'; the answer Copy keeps the router's sentence."
-    - "app/src/shared/contract.ts, app/src/window/bridge.ts, app/src/main/handlers.ts: live.copy gains an optional
-      sha256 slot (the smallest change that carries the hash; the request names are unchanged)."
-    - "app/test-window/integration/items.test.tsx: the buttons lists ('Copy command'), the catch-up test, the W4
-      free-line test (one Copy command, not focused, live.copy with a 64-hex hash, then 'Copied'), and the press test."
-    - "app/test/integration/items-act.test.ts: the A23 answer test's free-line case now expects no hash to copy
-      nothing; a new W4 test puts cd <folder> && <line> on the clipboard and copies nothing on a stale hash or a
-      moved item."
-    - "app/test/integration/bridge.test.ts: live.copy's hash slot, a good sample and a bad-slot case."
-    - "app/e2e/apprun.e2e.spec.ts: the header and step 4 copy the free line's command and check the clipboard,
-      nothing running."
-    - "app/e2e/items.e2e.spec.ts: the header, step 5's disabled Copy command, and step 6 copying both free lines and
-      checking the clipboard."
-    - "app/e2e/applive.e2e.spec.ts: steps 9, 10 and 11 copy the free lines and check the clipboard."
-    - "app/e2e/apptalk.e2e.spec.ts: step 4 copies the free line's command and checks the router got nothing."
-    - "docs/app-contract.html: the needs-review row (183) reads: 'one press: the line, the folder, the router's why
-      and any reason the app raised it show on the item (\"Review first\"); Copy command puts cd <folder> && <line>
-      on the clipboard, checked against the line and folder it showed, for the owner to run in another terminal; the
-      app runs nothing in itself; no dialog, no Cancel button, and no end answer to press (E-RUNFIX.W4)'. No other
-      line on the page changes."
-    - "docs/local-app.html: the Items row's sentence (110) becomes 'needs review: one Copy command press with the
-      line, folder and why on the item; it puts cd <folder> && <line> on the clipboard for another terminal, and
-      nothing runs in the app, no Done or Failed, E-RUNFIX.W4'. Line 260's 'a free line after one Run under its item'
-      becomes one Copy command."
-    - "docs/use-cases/app.yaml: UC-APP-8's expected now says one Copy command press, cd <folder> && <line> on the
-      clipboard, nothing runs in the app itself, no dialog and no Cancel (E-RUNFIX.W4)."
+    - "app/src/window/ui/LiveRow.tsx: remove the cancelled state (line 58), rowRef and its useEffect that focuses
+      button[data-cancel=\"true\"] (59-64), setCancelled in runLine (86), the div's ref (153), and the Cancel Button
+      with the 'Cancelled: nothing ran.' span (221-224); the free line keeps exactly one <Button ... onClick={() =>
+      runLine(a)}>Run</Button>; update the header comment (5), the three E-APPRUN.W3 comments (57, 84, 117); the
+      React import drops useEffect and useRef (9), keeping useState."
+    - "app/src/window/ui/Button.tsx: remove the autoFocus and dataCancel props from the signature and the autoFocus
+      and data-cancel attributes (12, 17, 18). LiveRow is their only caller (grep: autoFocus, dataCancel, data-cancel)."
+    - "app/src/main/live/act.ts: header comment only (11-13): a free line's Run sends its hash and the app checks
+      the line and folder again; no Cancel. No behaviour change."
+    - "app/test-window/integration/items.test.tsx: lines 116, 124, 160 and the W3 test at 519-540, as test-plan."
+    - "app/e2e/apprun.e2e.spec.ts: header comment 6-7 and step 4 (164-172), as test-plan."
+    - "app/e2e/items.e2e.spec.ts: header comment 7, step 5's Cancel assertion (143), step 6 (150-162), as test-plan."
+    - "app/e2e/applive.e2e.spec.ts: step 10 (256-263), as test-plan."
+    - "app/e2e/apptalk.e2e.spec.ts: step 4's Cancel focus assertion (215), as test-plan."
+    - "docs/app-contract.html: the needs-review row (183) reads: 'one press: the line, the folder, the router's
+      why and any reason the app raised it show on the item (\"Review first\"); the app runs the line in that
+      folder with the limit (30 minutes when it is absent) and posts its end line (below); no dialog, no Cancel
+      button, and no end answer to press'. No other line on the page changes."
+    - "docs/local-app.html: the Items row's sentence (110) 'needs review: the Mac's dialog first; then the app runs
+      the line with its time limit ...' becomes 'needs review: one Run press with the line, folder and why on the
+      item; then the app runs the line with its time limit and posts its start and end lines, no Done or Failed,
+      E-APPRUN.W2'. Line 260 already says 'a free line after one Run under its item' and stays."
+    - "docs/use-cases/app.yaml: UC-APP-8's expected, lines 255-257, 'A free line (always needs review: the store
+      refuses normal, E-APPRUN.W2 rule 8): a macOS dialog first, the line, the folder, the router's why and any
+      floor reason, Cancel the default; only Run goes on, and the command runs as above with its limit (30 minutes
+      when it sets none).' becomes 'A free line (always needs review: the store refuses normal, E-APPRUN.W2 rule
+      8): one Run press under its line, folder, the router's why and any floor reason, never focused so Enter on a
+      fresh item runs nothing; no dialog and no Cancel (E-RUNFIX.W4). The command runs as above with its limit (30
+      minutes when it sets none).'"
     - "docs/work/2026-12-04-e-runfix-w4-result.{html,yaml}: the WU result, at completion."
   behaviour:
     - "The row draws, in order, as today: the command's line and folder in small grey type, the router's why, and
-      (when the level was raised) the app's floor reason. Under them: one Copy command button (the plain look),
+      (when the level was raised) the app's floor reason. Under them: one Run button (the plain look, kind default),
       disabled while the app is busy or the router catches up."
-    - "The button is not focused on draw or after a redraw, and no element of the row is autofocused: Enter on a
-      fresh item does nothing."
-    - "A press hashes the line and folder with a NUL between (lineHash) and sends live.copy {item, action, hash}. The
-      main part re-reads the item and action, checks the folder and floor, compares the hash, and puts
-      cd <folder> && <line> on the clipboard; a change is refused with nothing copied. The app runs nothing."
-    - "On success the button reads 'Copied' for 1.5 s, and the item's note says to paste it in the owner's terminal.
-      No dialog appears. Nothing else about the row changes: the runs list, the run panel and its end answer stay as
-      they are (W5 decides the run's place)."
+    - "The Run button is not focused on draw or after a redraw, and no element of the row is autofocused: Enter on a
+      fresh item does nothing (before, Cancel took the focus only to keep Enter from running the line)."
+    - "A press calls runLine(a): it hashes the line and folder with a NUL between (unchanged lineHash), then sends
+      live.act {item, action, hash}. The main part re-reads the line and folder, compares the hash, and refuses a
+      change with its existing line; nothing new in the main part."
+    - "No dialog appears: the line, folder and why are already on the row (the contract's macOS-dialog sentence was
+      stale since E-APPRUN.W3). Nothing else about the row changes: the runs list, the run panel and its end answer
+      stay as they are."
   owner-runs:
     electron: >-
       The four Playwright walks: cd app && pnpm e2e (apprun, items, applive, apptalk). A worker may not run them
       (backlog R74: the app's e2e is the owner's). By hand: cd app && pnpm start, a project with a free line, one
-      Copy command press puts cd <folder> && <line> on the clipboard, and Enter on a fresh item runs nothing.
+      Run press runs it, and Enter on a fresh item runs nothing.
   rule-bearing: >-
     docs/app-contract.html and docs/local-app.html match .keel/config.toml's rule_bearing "docs/*.html": the
     builder edits both in the W4 branch and the owner lands them with keel mr commit, as the epic plan's
     rule-bearing note says. docs/use-cases/app.yaml is not rule-bearing and lands in the W4 commit with the code.
   w5-handoff: >-
-    W4 leaves the run's place as it is (the run's own view inside the window, its one-line state under a predefined
-    run, RunPanel inline under it); a free line no longer starts a run. W5 takes over the run's place: a panel docked
-    at the bottom of the main window, tabs, fold and drag; it replaces ViewFitter and RunPanel's inline place, amends
-    DEC-87 and extends the same four walks. W4 must not touch app/src/window/ui/RunPanel.tsx, app/src/main/terminal/fit.ts,
-    app/src/main/terminal/views.ts, app/src/main/index.ts, app/src/window/App.tsx or app/src/main/bridge.ts (W5's
-    files); it touches app/src/shared/contract.ts only to add live.copy's optional hash slot.
+    W4 leaves the run's place as it is (the run's own view inside the window, its one-line state under the
+    button, RunPanel inline under a predefined run). W5 takes over the run's place: a panel docked at the bottom
+    of the main window, tabs, fold and drag; it replaces ViewFitter and RunPanel's inline place, amends DEC-87 and
+    extends the same four walks. W4 must not touch app/src/window/ui/RunPanel.tsx, app/src/main/terminal/fit.ts,
+    app/src/main/terminal/views.ts, app/src/main/index.ts, app/src/window/App.tsx, app/src/shared/contract.ts or
+    app/src/main/bridge.ts (W5's files).
   open-defaults: >-
-    The owner's scope change of 2026-12-04 (a running command blocks the app): a free line's one press copies its
-    command instead of running it; nothing runs in the app. No new decision beyond that. 1 One press, no Mac dialog
-    (epic open question 1). 2 Nothing replaces Cancel: it ran nothing, so there is nothing to undo. 3 The run's place
-    does not change here (W5). 4 The Button component loses autoFocus and dataCancel rather than keeping unused props.
-    5 The four walks are updated in the same commit so the owner's e2e does not red. 6 The hash rides live.copy as an
-    optional slot: the smallest contract change, and no new request name.
+    No new decision. 1 One press, no Mac dialog: the owner's answer of 2026-12-04 (epic open question 1; already
+    built since E-APPRUN.W3, only the words lagged). 2 Nothing replaces Cancel: it ran nothing, so there is nothing
+    to undo. 3 The run's place does not change here (W5). 4 The Button component loses autoFocus and dataCancel
+    rather than keeping unused props. 5 The four walks are updated in the same commit so the owner's e2e does not
+    red.
   distillation: >-
     UC-APP-8 amended in docs/use-cases/app.yaml (this branch); docs/app-contract.html and docs/local-app.html,
     rule-bearing, by the owner's keel mr commit; no new DEC (DEC-96 unchanged). The plan and result pairs are T3,
     archived at the epic's close.
   not-in-w4: >-
-    The docked run panel and its isolation (W5); the build check (W6); the approval and launcher fixes (W1-W3); the
-    run machinery itself (the run view, run.* requests, end lines) stays untouched; any change to the hash or the
-    main part's re-check.
+    The docked run panel and its isolation (W5); the build check (W6); the approval and launcher fixes (W1-W3);
+    any change to the hash, the main part's re-check or the run's output file.
