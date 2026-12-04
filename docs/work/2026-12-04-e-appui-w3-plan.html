@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b12662d9f34851f0dfb3c4e">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI.W3: the final mockup (WU plan)</title>
+  <style>
+    .wf { width: 100%; height: auto; display: block; margin: 0.5rem 0 0.25rem; }
+    .wf text { font: 10px system-ui, -apple-system, sans-serif; }
+    .wf .cap { fill: var(--ink); font-size: 13px; font-weight: 600; }
+    .wf .lb { fill: var(--accent); font-size: 12px; }
+    .wf .lead { stroke: var(--accent); stroke-width: 0.8; fill: none; }
+    /* The mockup's own colours, day and night (the 2026-11-22 look), passed into each drawing. */
+    .wf .day { --cv:#ffffff; --cd:#ffffff; --ln:#eeeef0; --ed:#e2e2e6; --ik:#111111; --i2:#585860; --pr:#111111; --op:#ffffff; --ol:#111111;
+      --st:#dbe8ff; --ost:#1640be; --fd:#dff5e6; --ofd:#166534; --ms:#d63424; --oms:#ffffff; --wn:#ffecc8; --own:#7a4800; --pb:#be2828; --tg:#f6f6f7; --dim:rgba(17,17,17,.35); }
+    .wf .night { --cv:#101010; --cd:#1b1b1b; --ln:#2e2e35; --ed:#383840; --ik:#f4f4f6; --i2:#acacb6; --pr:#f4f4f6; --op:#101010; --ol:#c8c8d0;
+      --st:#1e3678; --ost:#c4d6ff; --fd:#16482c; --ofd:#baf0cc; --ms:#d63424; --oms:#ffffff; --wn:#5c3c00; --own:#ffd696; --pb:#ff8a80; --tg:#161616; --dim:rgba(0,0,0,.55); }
+    .wf .cv { fill: var(--cv); stroke: var(--ed); }
+    .wf .cd { fill: var(--cd); stroke: var(--ed); }
+    .wf .tm { fill: var(--tg); stroke: var(--ed); }
+    .wf .pk { fill: var(--cd); stroke: var(--pr); stroke-width: 2; }
+    .wf .ln { stroke: var(--ed); fill: none; }
+    .wf .dp { stroke: var(--i2); stroke-dasharray: 4 3; fill: none; }
+    .wf .so { fill: var(--pr); }
+    .wf .ol { fill: none; stroke: var(--ol); }
+    .wf .st { fill: var(--st); } .wf .fd { fill: var(--fd); } .wf .ms { fill: var(--ms); } .wf .wn { fill: var(--wn); }
+    .wf .t-ik { fill: var(--ik); } .wf .t-i2 { fill: var(--i2); } .wf .t-op { fill: var(--op); } .wf .t-st { fill: var(--ost); }
+    .wf .t-fd { fill: var(--ofd); } .wf .t-ms { fill: var(--oms); } .wf .t-wn { fill: var(--own); } .wf .t-pb { fill: var(--pb); }
+    .wf .serif { font-family: ui-serif, "New York", Georgia, serif; }
+    .wf .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wf .md { font-weight: 500; } .wf .bd { font-weight: 600; }
+    .wf .faded { opacity: 0.45; }
+    .decide td:first-child { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPUI.W3 · The final mockup, in day and night</h1>
+      <p>The skeleton you approved, finished in the look you chose on 22 November.</p>
+      <div class="meta">WU plan · draft 1 · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-appui-w3-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The skeleton shows what goes where, in grey boxes. Nobody has seen the screen finished: its colours, type, spacing and every status, by day and by night. The build needs that picture.</p>
+
+<h2 id="get">What you get: one page, finished</h2>
+<div class="diagram" data-c="screen-picture">
+<svg class="wf" viewBox="0 0 960 340" role="img" aria-label="The four-panel screen, by day and by night">
+  <defs>
+    <g id="scr">
+      <rect class="cv" x="0" y="0" width="460" height="300" rx="10"/>
+      <!-- left -->
+      <rect class="cd" x="8" y="8" width="100" height="20" rx="10"/><text class="t-ik md" x="16" y="22">Keel ▾</text><circle class="fd" cx="96" cy="18" r="4"/>
+      <rect class="pk" x="8" y="36" width="100" height="46" rx="8"/><text class="t-ik md" x="16" y="54">E-APPUI</text><rect class="wn" x="16" y="62" width="50" height="13" rx="6.5"/><text class="t-wn" x="21" y="72">1 waits</text>
+      <rect class="cd" x="8" y="88" width="100" height="46" rx="8"/><text class="t-ik md" x="16" y="106">E-SANDTRIM</text><rect class="ms" x="16" y="114" width="56" height="13" rx="6.5"/><text class="t-ms" x="21" y="124">gate failed</text>
+      <rect class="cd" x="8" y="140" width="100" height="46" rx="8"/><text class="t-ik md" x="16" y="158">E-DOCFIX</text><rect class="st" x="16" y="166" width="44" height="13" rx="6.5"/><text class="t-st" x="21" y="176">building</text>
+      <!-- main: graph -->
+      <path class="ln" d="M176 116 L226 44 M176 116 L226 116 M176 116 L226 188"/>
+      <path class="dp" d="M276 139 L276 165"/>
+      <rect class="cd" x="120" y="102" width="56" height="28" rx="8"/><text class="t-ik md" x="127" y="120">E-APPUI</text>
+      <rect class="cd" x="226" y="22" width="108" height="44" rx="10"/><text class="t-ik md" x="234" y="38">W1</text><rect class="fd" x="234" y="45" width="44" height="13" rx="6.5"/><text class="t-fd" x="240" y="55">merged</text>
+      <rect class="pk" x="226" y="94" width="108" height="45" rx="10"/><text class="t-ik md" x="234" y="110">W2</text><rect class="st" x="234" y="117" width="44" height="13" rx="6.5"/><text class="t-st" x="239" y="127">building</text><rect class="so" x="286" y="116" width="40" height="15" rx="7.5"/><text class="t-op" x="291" y="127">Sign off</text>
+      <rect class="cd" x="226" y="165" width="108" height="44" rx="10"/><text class="t-ik md" x="234" y="181">W3</text><rect class="ol" x="234" y="188" width="44" height="13" rx="6.5"/><text class="t-i2" x="239" y="198">planning</text>
+      <!-- right: notifications -->
+      <text class="t-ik serif" x="348" y="20" style="font-size:12px">Notifications</text>
+      <rect class="cd" x="346" y="28" width="106" height="48" rx="8"/><rect class="wn" x="352" y="34" width="44" height="13" rx="6.5"/><text class="t-wn" x="356" y="44">Question</text><text class="t-ik" x="352" y="64">Merge first?</text>
+      <rect class="cd" x="346" y="82" width="106" height="40" rx="8"/><text class="t-i2" x="352" y="96">Merged · 09:40</text><text class="t-ik" x="352" y="112">E-APPUI.W1</text>
+      <rect class="cd" x="346" y="128" width="106" height="40" rx="8"/><text class="t-i2" x="352" y="142">Gate failed · 09:20</text><text class="t-pb" x="352" y="158">E-SANDTRIM.W3</text>
+      <!-- bottom: terminals -->
+      <rect class="tm" x="8" y="222" width="444" height="70" rx="8"/>
+      <rect class="so" x="16" y="230" width="40" height="15" rx="7.5"/><text class="t-op" x="21" y="241">Term 1</text>
+      <rect class="ol" x="60" y="230" width="40" height="15" rx="7.5"/><text class="t-ik" x="66" y="241">Term 2</text>
+      <rect class="ol" x="104" y="230" width="30" height="15" rx="7.5"/><text class="t-ik" x="110" y="241">Run</text>
+      <text class="t-ik mono" x="16" y="266">$ keel verify-dod</text>
+    </g>
+  </defs>
+  <use href="#scr" class="day" x="10" y="10"/>
+  <use href="#scr" class="night" x="490" y="10"/>
+  <text class="cap" x="10" y="330">By day</text><text class="cap" x="490" y="330">By night</text>
+</svg>
+<div class="caption">Same screen, same parts. Your Mac picks day or night; a switch on the page overrides it.</div>
+</div>
+<p data-c="get">The same parts and odd cases as the skeleton, on the same sample data. A concept only: not the design system, which another epic builds.</p>
+
+<h3 id="tile">A tile, close up</h3>
+<div class="diagram" data-c="tile-picture">
+<svg class="wf" viewBox="0 0 960 200" role="img" aria-label="A work unit tile by day and by night, with three notes">
+  <defs>
+    <g id="tile">
+      <rect class="cv" x="0" y="0" width="300" height="150" rx="14"/>
+      <rect class="cd" x="12" y="12" width="276" height="126" rx="12"/>
+      <text class="t-i2" x="24" y="32">WORK UNIT · E-APPUI.W2</text><rect class="st" x="226" y="21" width="52" height="16" rx="8"/><text class="t-st" x="233" y="33">building</text>
+      <text class="t-ik md" x="24" y="56" style="font-size:14px">The skeleton of every panel</text>
+      <text class="t-i2" x="24" y="76">One page drawing every item.</text>
+      <rect class="fd" x="24" y="84" width="40" height="14" rx="7"/><text class="t-fd" x="30" y="95">gate ✓</text><rect class="fd" x="68" y="84" width="44" height="14" rx="7"/><text class="t-fd" x="73" y="95">tests ✓</text>
+      <rect class="so" x="24" y="110" width="60" height="20" rx="10"/><text class="t-op md" x="34" y="124">Sign off</text>
+      <rect class="ol" x="90" y="110" width="44" height="20" rx="10"/><text class="t-ik" x="100" y="124">Merge</text>
+      <rect class="ol" x="140" y="110" width="24" height="20" rx="10"/><text class="t-ik" x="147" y="124">⋯</text>
+    </g>
+  </defs>
+  <use href="#tile" class="day" x="10" y="10"/>
+  <use href="#tile" class="night" x="330" y="10"/>
+  <path class="lead" d="M660 40 L300 40 M660 100 L150 70 M660 160 L80 130"/>
+  <text class="lb" x="668" y="44">Status: a word on a pill</text>
+  <text class="lb" x="668" y="104">Names in the Mac's sans; heads in New York</text>
+  <text class="lb" x="668" y="164">One black pill per card; outline pills for the rest</text>
+  <text class="cap" x="10" y="190">12px corners, a hairline edge, no shadow.</text>
+</svg>
+</div>
+
+<h3 id="badges">Every status, in words and colour</h3>
+<div class="diagram" data-c="badges-picture">
+<svg class="wf" viewBox="0 0 960 110" role="img" aria-label="The status pills by day and by night">
+  <defs>
+    <g id="pills">
+      <rect class="cv" x="0" y="0" width="940" height="40" rx="8"/>
+      <rect class="ol" x="10" y="11" width="64" height="18" rx="9"/><text class="t-i2" x="20" y="24">planning</text>
+      <rect class="st" x="84" y="11" width="64" height="18" rx="9"/><text class="t-st" x="95" y="24">building</text>
+      <rect class="st" x="158" y="11" width="70" height="18" rx="9"/><text class="t-st" x="168" y="24">in review</text>
+      <rect class="wn" x="238" y="11" width="64" height="18" rx="9"/><text class="t-wn" x="250" y="24">to sign</text>
+      <rect class="fd" x="312" y="11" width="64" height="18" rx="9"/><text class="t-fd" x="324" y="24">merged</text>
+      <rect class="ms" x="386" y="11" width="72" height="18" rx="9"/><text class="t-ms" x="396" y="24">gate failed</text>
+      <rect class="ms" x="468" y="11" width="64" height="18" rx="9"/><text class="t-ms" x="478" y="24">conflict</text>
+      <g class="faded"><rect class="wn" x="542" y="11" width="64" height="18" rx="9"/><text class="t-wn" x="554" y="24">to sign</text></g><text class="t-i2" x="612" y="24">gone at 08:40</text>
+      <text class="t-pb bd" x="700" y="24">A problem reads in words.</text>
+    </g>
+  </defs>
+  <use href="#pills" class="day" x="10" y="8"/>
+  <use href="#pills" class="night" x="10" y="58"/>
+</svg>
+<div class="caption">Top by day, below by night. Amber means it waits on you.</div>
+</div>
+
+<h2 id="approve">How you approve: comment in the page</h2>
+<ol data-c="approve">
+  <li>Open the mockup from disk.</li>
+  <li>Switch day and night, or open All parts: each part drawn twice, day beside night.</li>
+  <li>Press Feedback, click any part and write. Add an image's path if you like.</li>
+  <li>The router reads it. The builder fixes, replies and resolves.</li>
+  <li>When nothing is open, you say "approved".</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<ul data-c="makes">
+  <li>The final mockup, kept in the repository as the build's source.</li>
+  <li>The skeleton's three views: Screen, All parts, States. Section names hidden; a toggle shows them.</li>
+  <li>A check that also measures contrast in both themes.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table class="decide" data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Which look?</td><td><b>Your 22 November look, unchanged.</b> New values only where this screen needs one: the dimmed screen, graph lines, a picked tile.</td></tr>
+    <tr><td>2</td><td>Which colour means what?</td><td><b>As drawn above.</b> Blue: work runs. Amber: waits on you. Green: merged. Red: something failed.</td></tr>
+    <tr><td>3</td><td>The terminal by day?</td><td><b>Light, like the rest.</b> Day and night flip everything.</td></tr>
+    <tr><td>4</td><td>A shadow under the popup?</td><td><b>No.</b> The dimmed screen sets it off; your look has no shadows.</td></tr>
+    <tr><td>5</td><td>Where does it live?</td><td><b>docs/design/app-mockup.html,</b> its files in a folder beside it, the feedback pill copied in. The skeleton's folders are archived at the epic's close.</td></tr>
+    <tr><td>6</td><td>A new decision record?</td><td><b>None.</b> The screen's record and your look already hold it.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>Every part and odd case of the skeleton is on the page, finished.</li>
+  <li>Day and night both read: the check passes every text's contrast.</li>
+  <li>The browser run clicks through it in both themes.</li>
+  <li>You approve it through comments.</li>
+</ul>
+<p>Exact facts for agents: the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

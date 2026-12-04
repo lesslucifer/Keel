@@ -1,0 +1,128 @@
+artifact: wu-plan
+status: ready
+id: E-APPUI.W3
+epic: E-APPUI
+title: "E-APPUI.W3: the final mockup, styled in day and night"
+date: "2026-12-04"
+page: 2026-12-04-e-appui-w3-plan.html
+requirement: >-
+  One final mockup page, docs/design/app-mockup.html, opened from disk, draws
+  everything W2's approved skeleton draws (DEC-96's four-panel screen as
+  committed at 1bbc90fa: every panel, card, tile, popup and state) in the
+  2026-11-22 look, finished: its colours, type, spacing, pills and badges, in
+  day and in night, every status and every screen state styled, with W1's
+  in-mockup feedback layer on it; a static check proves its structure and its
+  contrast, a browser run proves it opens and clicks through in both themes,
+  and the owner approves it by comments answered and resolved.
+maps-to: >-
+  E-APPUI (epic plan approved at aee2a07b), its W3 summary and W3 expected line
+  ("one final mockup page, both themes, everything in W2; the owner approves
+  it"), its open questions 6 (docs/design/app-mockup.html, tracked) and 7 (the
+  2026-11-22 look as W3's start); DEC-96 in docs/decisions/app.html as
+  committed by the owner at 1bbc90fa; built on E-APPUI.W2's skeleton (merged at
+  9139151b) and E-APPUI.W1's feedback layer. The owner's word of 2026-12-04:
+  the mockup gives the concept only and does not wait for E-DESIGNSYS.
+expected:
+  - "docs/design/app-mockup.html opens from disk (file://) with no app, no server of ours and no build step, and draws the same screen, parts and states as docs/work/e-appui-w2/skeleton.html, on the same sample data: the left of epic cards under the project switch and router chip; the main a draggable graph of the picked epic; the right a notifications list, newest on top, that folds and pins; the bottom several terminals as tabs that fold and pin; an item's detail a big popup centred over the dimmed screen."
+  - "It draws in the 2026-11-22 look, finished: white canvas and black ink by day, near-black canvas and off-white ink by night; one black solid pill per card (white by night), every other action an outline pill; cards on a 1px hairline with 12px corners, no shadow, no gradient; New York for the screen and section heads, the system sans for the rest, mono for paths and terminals; the spacing on the 4/8px scale (details.look)."
+  - "Day and night: it follows the Mac's setting by default, a Day / Night / Mac switch in its top bar overrides it, and All parts mode draws every part twice, day beside night."
+  - "Every status reads as a word on a badge whose colour repeats it (details.badges), every problem in words in the problem colour, nothing by colour alone; every button shows its look at rest, on hover, pressed, off and focused, in All parts."
+  - "Every text pair reaches 4.5:1 and every button edge 3:1 against its ground, in both themes, computed by the static check from the page's colour values."
+  - "Screen, All parts and States modes from W2 are kept; Section names is off by default and a toggle shows them; W1's Feedback pill is on the page, from a copy of feedback.js beside it."
+  - "No path under app/, src/, scripts/ or tests/ changes."
+  - "The owner approves the final mockup, by comments on it answered and resolved."
+test-plan:
+  unit: "none: the WU changes no code path (docs/design/ and docs/work/ only; nothing under app/, src/, scripts/ or tests/)."
+  integration: >-
+    none gated (no code path); the proof is docs/work/e-appui-w3/check.mjs,
+    grown from W2's check.mjs, its output pasted into the WU result. Two modes.
+    (a) `node docs/work/e-appui-w3/check.mjs --static`, run by the builder in
+    its own sandbox, offline, jsdom from app/node_modules (createRequire on
+    app/package.json; nothing installed), window.fetch stubbed to reject
+    before the page parses: every assertion of W2's --static, rerun on
+    docs/design/app-mockup.html (panels, cards in order, graph per epic and no
+    Board, notices newest first, each kind's popup and its sections in order,
+    terminals and +, All parts kinds and popups, the nine states with their
+    markers and words); then, for each theme (data-theme day and night), every
+    colour variable resolved and every text/ground pair in details.contrast
+    computed by the WCAG formula, each text pair at 4.5:1 or more and each
+    button edge at 3:1 or more, the failing pairs printed by name; every badge
+    in details.badges present in All parts with its word; All parts draws each
+    part under data-theme=day and data-theme=night; the page loads no remote
+    resource but feedback.js's own server calls (no font file, no CDN). (b)
+    `node docs/work/e-appui-w3/check.mjs`, the browser run in the app's
+    Playwright Chromium (chromium_headless_shell-1234 by executablePath, as
+    W1 and W2), 1440x900, requested by the builder as a refused command for
+    the router to approve (E-SANDTRIM's flow, as W2): proof 1, the static
+    steps again in a real browser plus W2's pins, Esc and outside-press steps,
+    a node drag, then a screenshot of Screen, All parts and each state, once
+    per theme, into $TMPDIR, with the htmldoc host stubbed by a route so proof
+    1 needs no network (W2's approved box had none); proof 2, the feedback
+    round trip on app-mockup.html?htmldoc=<W1's check doc> with W1's
+    check.png path, read back and resolved, never deleted (needs
+    https://htmldoc.wfomobile.com; where the approved box has no network, the
+    result records that and the owner's run decides it, as in W2); proof 3,
+    the image read.
+  e2e: "none: the epic's waiver; the epic changes no code (epic plan e2e-plan)."
+details:
+  files:
+    - "docs/design/app-mockup.html: the final mockup page, tracked, the epic's output (epic open question 6); its own data-htmldoc-id, minted by the builder (title 'Keel — the app's screen, final mockup'); three modes (Screen, All parts, States), a Day / Night / Mac switch, a Section names toggle off by default."
+    - "docs/design/app-mockup/style.css: the look; every colour, size and corner is a CSS variable at its top, once for day and once for night, then the parts; grown from docs/work/e-appui-w2/skeleton.css."
+    - "docs/design/app-mockup/mockup.js: the drawing, grown from skeleton.js; presses run nothing."
+    - "docs/design/app-mockup/sample-data.js: W2's sample-data.js copied (W2's file stays as the skeleton's record)."
+    - "docs/design/app-mockup/feedback.js: a copy of docs/work/e-appui-w1/feedback.js, because W1's and W2's folders are archived at the epic's close and the tracked mockup must keep its feedback pill; a change made to it later is made here only."
+    - "docs/work/e-appui-w3/check.mjs: the check, both modes; a T3 working file, archived at the epic's close. It reuses W1's check.png and check doc (6b1181b29f34851f0dfb3948)."
+    - "docs/work/2026-12-04-e-appui-w3-result.{html,yaml}: the WU result, at completion."
+  tier-note: "docs/design/ matches no [docs.tiers] glob (T1 is docs/* one segment) and no rule_bearing glob (docs/*.html is one segment), so the mockup is a plain tracked page: keel verify-doc checks its relative links and Mermaid labels only."
+  look:
+    source: "The look the owner chose on 2026-11-22 (mx3a Spectrum Plain: Mistral's type on MiniMax's colour), as the app carries it today in app/src/window/styles.css (colour triplets, day and night) and app/tailwind.config.js (spacing, type, weights, corners, opacity), and docs/local-app.html's ten design rules. Copied as values into style.css; the mockup imports nothing from app/."
+    concept-only: "The owner's word of 2026-12-04: the mockup gives the concept only; it is not the design system and does not wait for E-DESIGNSYS (a separate epic building design rules, a checker and screenshots). The builder plans and checks against nothing of E-DESIGNSYS; the build epic reconciles the two."
+    colours-day: "canvas 255 255 255; card 255 255 255; line 238 238 240; edge 226 226 230; ink 17 17 17; ink-secondary 88 88 96; primary 17 17 17; on-primary 255 255 255; outline 17 17 17; set 219 232 255 / on-set 22 64 190; found 223 245 230 / on-found 22 101 52; missing 214 52 36 / on-missing 255 255 255; warn 255 236 200 / on-warn 122 72 0; problem 190 40 40; hover wash 6% ink."
+    colours-night: "canvas 16 16 16; card 27 27 27; line 46 46 53; edge 56 56 64; ink 244 244 246; ink-secondary 172 172 182; primary 244 244 246; on-primary 16 16 16; outline 200 200 208; set 30 54 120 / on-set 196 214 255; found 22 72 44 / on-found 186 240 204; missing 214 52 36 / on-missing 255 255 255; warn 92 60 0 / on-warn 255 214 150; problem 255 138 128; hover wash 10% ink."
+    type: "sans system-ui stack; serif ui-serif / New York for the screen title (34/38) and section heads (20/26), sentence case; mono ui-monospace for paths, lines and terminals; sizes legal 12/17, ui-sm 13/16, ui 14/16, body 14/20, body-lg 15/21, title 17/22; weights 400 text and serif heads, 500 controls and names, 600 a problem."
+    spacing: "half 4, xs 8, sm 12, row 14, md 16, lg 20, xl 24, xxl 32, huge 40; badge height 22; control height 32."
+    shape: "pills (9999px) for every button and badge; 12px corners for a card, a tile and the popup; 1px hairline; no shadow; no gradient; off controls at 45% opacity."
+    added-for-this-screen: "Values the 2026-11-22 look has no word for, picked by the builder within its rules and each marked 'new' in style.css with one line of why: the panel widths (left 300, right 340), the folded bottom's height, the dimmed screen behind the popup (ink at a set opacity, day and night), the graph's dependency line (dashed, ink-secondary) and part line (edge), a picked card or tile (a 2px primary edge, not a fill), a focus ring (2px set-ink outline, 2px offset), the terminal's ground and text (following day and night), the popup's width (min(88vw, 960px)). Nothing outside these."
+  badges:
+    rule: "A status is a word on a pill; its fill repeats the word; never colour alone (design rule 6)."
+    map:
+      planning: "outline pill, ink-secondary word (neutral: nothing runs yet)"
+      building: "set (blue) fill, on-set word"
+      in-review: "set (blue) fill, on-set word"
+      to-sign: "warn (amber) fill, on-warn word: it waits on the owner"
+      waits-on-you: "warn (amber) count pill on an epic card, e.g. '1 waits on you'"
+      merged: "found (green) fill, on-found word"
+      gate-failed: "missing (red) fill, on-missing word, the fix line in problem words below"
+      conflict: "missing (red) fill, on-missing word, its files in problem words below"
+      gone: "the last status pill at 45%, 'gone at <time>' in ink-secondary, no buttons"
+      question: "a notice card asking: a warn (amber) kind pill 'Question'"
+      told: "a notice card telling: an outline kind pill with its word (Merged, Gate failed, Review passed, Router started)"
+      router-chip: "Running: found; Starting: set; Not running and Stopped: outline; Lost and Could not start: missing; Started outside the app: warn; always the words."
+      worker: "busy: set; waiting (on a permission): warn; idle: outline."
+      care-level: "a button's care level as a small word beside it in All parts: predefined (none), normal ('types the line'), needs review ('asks first'); the build epic keeps the levels, the mockup only shows them."
+  parts:
+    - "Top bar: the page's own controls (mode switch, Day / Night / Mac, Section names, the Feedback pill) in a plain strip above the screen, styled apart from the app so the owner sees what belongs to the app."
+    - "Left: project switch (current project, its menu with each project's wait count, Add project), router chip, epic cards (kind, code, status pill · name in medium weight · parts in short · waits pill and workers); a picked card's 2px primary edge."
+    - "Main: the picked epic's graph: the root node a small copy of its card, a tile per part (kind, code, status · name · one line · checks gate / tests / review as small pills · worker and state · links · the main solid pill and ⋯), part lines and dashed dependency lines, tiles draggable."
+    - "Right: Notifications head with pin and fold; question cards first in time order with their answer pills, told cards with Seen; Show more at the end."
+    - "Bottom: folded to a bar (the last line, what runs); open, tabs (Term 1, Term 2, an Attach tab, a Run tab with time running and Stop, +), mono lines, a typed line waiting for Return; pin and fold."
+    - "Popup: the dimmed screen behind; header (kind, code, name, status pill, last changed); actions (one solid pill, the rest outline); links; what it is (description, stage, checks); who works on it (worker, state, Attach); History and Related folded. One per kind: epic, work unit, step, notice, project settings."
+  states: "W2's nine, styled: no-project, router-off, router-not-heard, empty-epic, loading, read-error, run-in-progress, run-failed, gone-item (docs/work/2026-12-04-e-appui-w2-plan.yaml details.states). A problem reads in problem-colour words; a top line for router-off and router-not-heard; loading as a line of words, no spinner art beyond a small pill."
+  contrast:
+    pairs: "ink and ink-secondary on canvas and on card; on-primary on primary; on-set on set; on-found on found; on-warn on warn; on-missing on missing; problem on canvas and card; the terminal's text on its ground; an outline pill's edge (outline) on card at 3:1; the focus ring on card at 3:1; each for day and for night."
+    rule: "Design rule 7 of 2026-11-22: every text pair 4.5:1, every button edge 3:1, in both worlds. A pair the 2026-11-22 values miss is reported in the result with the value the builder moves it to; the builder never ships a failing pair."
+  feedback:
+    method: "W1's: the page carries a Feedback pill; on, every part with data-c shows a comment button and a text selection offers one; a comment holds the owner's words and, optionally, an image's path on this Mac as its last line 'image: <path>'; it is stored on the htmldoc server under the page's own htmldoc id; nothing is stored in the repo."
+    reading: "The router reads them by the page's data-htmldoc-id, GET https://htmldoc.wfomobile.com/api/docs/<id>/comments, opens any 'image:' path with its file tool, relays to the builder, and the builder answers and resolves each one with a line saying what changed; nothing is deleted. A worker that cannot read the image gets the router's words (W1's way)."
+    rounds: "The owner reloads the page from disk after each fix commit; the mockup loads feedback.js only (not htmldoc.js, as in W2), so its changes are read in its commits, not in a diff view."
+  acceptance: "The owner approves the final mockup: every comment on docs/design/app-mockup.html answered and resolved, and his word recorded in the WU result. Both checks' output is in the result; the browser run's proof 2 may wait on the owner's run if the approved box has no network (W2's case)."
+  rules:
+    - "Opens from disk: no build step, no server of ours, no package or font loaded by the page; relative links only."
+    - "A button shows the line it would run and its care level, and runs nothing; a normal-level press types the line into the terminal without running it; a needs-review press shows the dialog's folder, line and why (W2's behaviour)."
+    - "Every worker's text in the sample data is drawn as text, never as markup."
+    - "No path under app/, src/, scripts/ or tests/ changes."
+  network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported with its command, never routed around."
+  dec-note: "W3 needs no new decision number: DEC-96 already holds the screen, and the look is the 2026-11-22 one recorded in docs/local-app.html. The epic's DEC-96 collides with main's DEC-96 (E-APPRUN) and is renumbered at the epic's close, not here."
+  distillation: "The mockup itself is the epic's output, tracked at docs/design/app-mockup.html (epic distillation plan); docs/local-app.html gains a line under the screens pointing at it at the epic's close. W3's plan, result and check are T3, archived at the close."
+  not-in-w3: "Any app code; the design system's rules, checker or screenshots (E-DESIGNSYS); router and worker management and a History view (later, DEC-96); new parts or states beyond W2's skeleton (a change the owner asks for in a comment is taken, and listed as a deviation)."
+  open-defaults: "decide rows on the page: 1 the look starts from 2026-11-22, unchanged, new values only where the screen needs them (yes); 2 the status colours (details.badges.map); 3 the terminal follows day and night (yes); 4 no shadow on the popup, the dimmed screen sets it off (yes); 5 the mockup lives at docs/design/app-mockup.html with its files in docs/design/app-mockup/, feedback.js copied in (yes); 6 no new decision number (none)."
