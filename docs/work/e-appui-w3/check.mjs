@@ -499,9 +499,14 @@ function watchErrors(page) {
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     const text = msg.text();
-    if (text.includes('htmldoc.wfomobile.com')) return;
-    if (text.includes('favicon')) return;
-    errors.push(`console: ${text}`);
+    const loc = (typeof msg.location === 'function' && msg.location()) || {};
+    const url = loc.url || '';
+    // feedback.js's own server calls are the page's only network use and a 404
+    // for a page not yet registered is not a page error; match on the request
+    // URL, because the console text of a failed resource carries no URL.
+    if (/htmldoc\.wfomobile\.com/.test(url) || /htmldoc\.wfomobile\.com/.test(text)) return;
+    if (/favicon/.test(url) || /favicon/.test(text)) return;
+    errors.push(`console: ${text}${url ? ' @ ' + url : ''}`);
   });
   return errors;
 }
