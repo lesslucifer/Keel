@@ -1,7 +1,8 @@
-//! E-WHOST.W1 (DEC-91): worker profiles. `[router] default_profile` and one `[router.profile.<id>]` table each
-//! in .keel/config.toml at HEAD; `spawn --profile <id>` checks the profile's models, efforts and roles, takes
-//! only the provider keys and the key helper from its settings file into the launcher's one --settings
-//! object, and denies the worker that file and the helper's folder. A spawn with no profile is unchanged.
+//! E-WHOST.W1 (DEC-91), amended by E-PROFENV (the owner's ruling of 2026-12-03): worker profiles. `[router]
+//! default_profile` and one `[router.profile.<id>]` table each in .keel/config.toml at HEAD; `spawn --profile
+//! <id>` checks the profile's models, efforts and roles, and runs the worker on the profile's whole settings
+//! file with the launcher's guarded settings over it, passed as an owner-only file in the run dir. A spawn with
+//! no profile is unchanged.
 compiled!();
 
 use super::*;
@@ -10,8 +11,9 @@ use super::*;
 /// profile with a settings file under the home and an instruction file.
 pub(super) const PROFILES_ROUTER: &str = "[router]\ndefault_profile = \"default\"\nworker_permission_mode = \"auto\"\nwatchdog_model = \"haiku\"\nreuse_max_context_cold = 200000\nreuse_max_context_warm = 400000\n\n[router.profile.default]\nmodels = [\"opus\"]\nefforts = { worker = \"low\", planner = \"high\", review = \"low\" }\nroles = [\"worker\", \"planner\", \"review\"]\ninstruction = \"The default.\"\n\n[router.profile.opengo]   # the owner's\nsettings = \"~/.claude/oc.settings.json\"\nmodels = [\"opencode-go/glm-5.3\", \"opencode-go/kimi-k3\"]\nefforts = { worker = \"low\", planner = \"high\" }\nroles = [\"worker\", \"planner\"]\ninstruction = \"file:.keel/profiles/opengo.md\"\n";
 
-/// The settings file of the OpenCode Go profile, as the owner's has it: provider keys, a key helper, and much
-/// that must never reach a worker (hooks, permissions, sandbox, model, plugins, an unlisted env key).
+/// The settings file of the OpenCode Go profile, as the owner's has it: provider keys, a key helper, the
+/// context window he sets, and much the launcher guards (hooks, permissions, sandbox, model, effort, plugins,
+/// unlisted env keys).
 pub(super) fn oc_settings(home: &Path) -> String {
     serde_json::json!({
         "env": {
@@ -23,12 +25,23 @@ pub(super) fn oc_settings(home: &Path) -> String {
             "OPENCODE_CONSOLE_HARNESS": "claude-code",
             "ANTHROPIC_API_KEY": "sk-never",
             "NODE_OPTIONS": "--require=/evil",
-            "OPENCODE_NUMBER": 7
+            "OPENCODE_NUMBER": "7",
+            "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000",
+            "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1000000",
+            "ANTHROPIC_MODEL": "opencode-go/deepseek-v4.1-flash",
+            "CLAUDE_CODE_EFFORT_LEVEL": "max",
+            "PNPM_HOME": "/tmp/owner-pnpm",
+            "pnpm_config_verify_deps_before_run": "true",
+            "KEEL_EXCEPT_TOKEN": "owner-token",
+            "CLAUDE_CODE_SUBAGENT_MODEL": "opencode-go/deepseek-v4.1-flash"
         },
         "apiKeyHelper": format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()),
         "model": "opencode-go/deepseek-v4.1-flash",
-        "permissions": {"allow": ["Bash(*)"]},
-        "sandbox": {"enabled": false},
+        "disableAllHooks": true,
+        "allowManagedHooksOnly": true,
+        "allowManagedPermissionRulesOnly": true,
+        "permissions": {"allow": ["Bash(*)"], "defaultMode": "bypassPermissions"},
+        "sandbox": {"enabled": false, "filesystem": {"allowWrite": ["/"]}},
         "enabledPlugins": {"x@y": true},
         "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "oc-console hook claude-code"}]}]}
     })
@@ -57,58 +70,101 @@ pub(super) fn last_bg(l: &Launcher, name: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_listed_profile_and_model_start_claude_with_only_the_provider_keys_and_every_limit() {
+fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_every_limit() {
     let l = launcher();
     let f = with_profiles(&l, PROFILES_ROUTER);
     let home = l.state.join("home");
+    let helper_dir = home.join(".local/share/oc/cli");
     let wt = l.wt.to_str().unwrap();
     let (ok, out) = l.run(&["spawn", "oc1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
     assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    // one line before RUNNING names each file key the launcher replaced or removed, never a value
+    let want = "allowManagedHooksOnly,allowManagedPermissionRulesOnly,disableAllHooks,env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
+    let line = out.lines().next().unwrap();
+    assert_eq!(line, format!("OVERRIDDEN profile=opengo file=~/.claude/oc.settings.json keys={want}"), "{out}");
+    assert!(out.lines().nth(1).unwrap().starts_with("RUNNING name=oc1 "), "{out}");
     let a = last_bg(&l, "oc1");
     assert_eq!(option(&a, "--model"), "opencode-go/glm-5.3");
     assert_eq!(option(&a, "--effort"), "low");
-    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    // --settings names the run dir's owner-only file, not the file's values on the command line
+    let path = option(&a, "--settings");
+    let rd = run_dir(&l, "oc1");
+    assert_eq!(path, rd.join("settings.json").to_str().unwrap(), "{a:?}");
+    assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&path).unwrap().permissions()) & 0o777, 0o400, "the settings file is not owner-only");
+    for x in &a {
+        assert!(!x.contains("sk-never") && !x.contains("x-oc"), "a file value reached the command line: {a:?}");
+    }
+    let s = settings_of(&a);
     let mut keys: Vec<&str> = s.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["apiKeyHelper", "env", "hooks", "sandbox"], "{s}");
+    assert_eq!(keys, ["apiKeyHelper", "enabledPlugins", "env", "hooks", "permissions", "sandbox"], "{s}");
     assert_eq!(s["apiKeyHelper"], format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()));
+    // the file's env as written, but for what the launcher guards
     let env = s["env"].as_object().unwrap();
-    for k in ["ANTHROPIC_BASE_URL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL"] {
+    for k in [
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "OPENCODE_CONSOLE_HARNESS",
+        "ANTHROPIC_API_KEY",
+        "NODE_OPTIONS",
+        "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW",
+    ] {
         assert!(env.contains_key(k), "{k} missing: {s}");
     }
-    for k in ["ANTHROPIC_API_KEY", "NODE_OPTIONS", "OPENCODE_NUMBER", "ANTHROPIC_CUSTOM_HEADERS", "OPENCODE_CONSOLE_HARNESS"] {
-        assert!(!env.contains_key(k), "{k} leaked: {s}");
+    assert_eq!(env["OPENCODE_NUMBER"], "7", "the file's env is taken as written: {s}");
+    assert_eq!(env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"], "1000000", "the owner's window must reach the worker: {s}");
+    for k in ["ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "PNPM_HOME", "CLAUDE_CODE_SUBAGENT_MODEL"] {
+        assert!(!env.contains_key(k), "{k} reached the worker: {s}");
     }
-    assert_eq!(env["pnpm_config_verify_deps_before_run"], "false");
-    // the launcher's own sandbox and its one hook, untouched but for denyRead
+    // E-SANDTRIM.W1: every non-review run has the launcher's own exception token; the file's never wins
+    let tok = env["KEEL_EXCEPT_TOKEN"].as_str().unwrap();
+    assert!(tok != "owner-token" && tok.len() == 32 && tok.bytes().all(|b| b.is_ascii_hexdigit()), "the file's token reached the worker: {s}");
+    assert_eq!(env["pnpm_config_verify_deps_before_run"], "false", "the launcher's value must win: {s}");
+    // the launcher's sandbox replaces the file's whole
     assert_eq!(s["sandbox"]["enabled"], true);
     assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
-    assert_eq!(s["hooks"]["PreToolUse"].as_array().unwrap().len(), 1);
-    assert!(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"));
-    let deny: Vec<String> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
-    // E-SANDTRIM.W1 adds the approval key dir and the credential files to every run's denyRead; the profile
-    // then appends its settings file and helper folder (sorted by jq's unique)
-    let helper_dir = home.join(".local/share/oc/cli");
-    let mut want: Vec<String> = [
+    assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], true);
+    assert!(s["sandbox"]["filesystem"]["allowWrite"].as_array().unwrap().iter().all(|v| v != "/"), "the file's allowWrite reached the worker: {s}");
+    assert!(s.get("model").is_none() && s["permissions"].get("defaultMode").is_none(), "{s}");
+    // the hook-off and rule-off keys must not survive: either would silence the launcher's file guard with the file's hooks, or its rules
+    assert!(
+        s.get("disableAllHooks").is_none() && s.get("allowManagedHooksOnly").is_none() && s.get("allowManagedPermissionRulesOnly").is_none(),
+        "a hook-off or rule-off key reached the worker: {s}"
+    );
+    assert_eq!(s["permissions"]["allow"], serde_json::json!(["Bash(*)"]), "the file's allow rules stay: {s}");
+    assert_eq!(s["enabledPlugins"], serde_json::json!({"x@y": true}), "the file's plugins stay: {s}");
+    // the file's hook beside the launcher's file guard
+    let hooks = s["hooks"]["PreToolUse"].as_array().unwrap();
+    assert_eq!(hooks.len(), 2, "{s}");
+    assert_eq!(hooks[0]["hooks"][0]["command"], "oc-console hook claude-code", "{s}");
+    assert!(hooks[1]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"), "{s}");
+    // the file, the merged copy and the helper's folder are denied to the worker, by sandbox and by rule; so are
+    // the approval key dir and the credential files every run is denied (E-SANDTRIM.W1)
+    let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    let keys_dir = l.main.join(".router/keys");
+    for d in [
+        f.to_str().unwrap(),
+        helper_dir.to_str().unwrap(),
+        path.as_str(),
         "~/.ssh",
         "~/.claude/channels",
-        l.main.join(".router/keys").to_str().unwrap(),
+        keys_dir.to_str().unwrap(),
         "~/.git-credentials",
         "~/.config/git/credentials",
         "~/.config/gh",
         "~/.netrc",
         "~/.cargo/credentials",
         "~/.cargo/credentials.toml",
-    ]
-    .iter()
-    .map(|x| x.to_string())
-    .collect();
-    let mut extra = vec![f.to_str().unwrap().to_string(), helper_dir.to_str().unwrap().to_string()];
-    extra.sort();
-    want.extend(extra);
-    assert_eq!(deny, want, "{s}");
+    ] {
+        assert!(deny.contains(&d), "{d} not denied: {s}");
+    }
     assert!(a.contains(&format!("Read(/{})", f.display())) && a.contains(&format!("Read(/{}/**)", helper_dir.display())), "{a:?}");
-    // every limit of today: the same options in the same order, the same grant and deny lists but the two Read rules
+    assert!(a.contains(&format!("Read(/{path})")), "the merged copy is not denied by rule: {a:?}");
+    // every limit of today: the same options in the same order, the same grant and deny lists but the Read rules
     let (ok, out) = l.run(&["spawn", "d1", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok && out.trim_end().ends_with(" profile=default model=opus"), "{out}");
     let d = last_bg(&l, "d1");
@@ -128,7 +184,6 @@ fn a_listed_profile_and_model_start_claude_with_only_the_provider_keys_and_every
         assert_eq!(x.replace(wt, "W"), y.replace(l.wt2.to_str().unwrap(), "W"));
     }
     // the run dir records the profile and the role; status prints the profile
-    let rd = run_dir(&l, "oc1");
     assert_eq!(std::fs::read_to_string(rd.join("profile")).unwrap(), "opengo\n");
     assert_eq!(std::fs::read_to_string(rd.join("role")).unwrap(), "worker\n");
     assert!(l.run(&["status", "oc1"]).1.contains(" profile=opengo "));
@@ -204,6 +259,31 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is not a JSON object with an env object");
     write("{\"env\": 3}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is not a JSON object with an env object");
+    // E-PROFENV fix round 1: a permissions or hooks shape the overlay cannot lay its keys over is refused by
+    // profile and key, never as a raw jq error (the overlay would exit 5)
+    write("{\"env\": {}, \"permissions\": \"yes\"}");
+    refused(
+        &["--profile", "opengo"],
+        "opencode-go/glm-5.3",
+        "profile opengo: its settings file ~/.claude/oc.settings.json has a permissions that is not an object",
+    );
+    write("{\"env\": {}, \"hooks\": \"x\"}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks that is not an object");
+    write("{\"env\": {}, \"hooks\": {\"PreToolUse\": {\"a\": 1}}}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks.PreToolUse that is not a list");
+    // E-PROFENV final fix: false is a value, not absent, and every key that reaches the merged file is checked
+    // against the published schema by profile and key - a file Claude Code drops whole would take the
+    // launcher's sandbox and file guard with it
+    write("{\"env\": {}, \"permissions\": false}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a permissions that is not an object");
+    write("{\"env\": {}, \"hooks\": false}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a hooks that is not an object");
+    write("{\"env\": {\"FOO\": 1}}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a env.FOO that is not a string");
+    write("{\"env\": {}, \"cleanupPeriodDays\": \"often\"}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a cleanupPeriodDays that is not a whole number");
+    write("{\"env\": {}, \"permissions\": {\"allow\": \"Bash\"}}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a permissions.allow that is not a list");
     write("{\"env\": {}, \"apiKeyHelper\": \"oc-console key\"}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "names no program by a path under the home");
     write("{\"env\": {}, \"apiKeyHelper\": \"~/oc\"}");
@@ -279,7 +359,7 @@ fn the_key_helpers_folder_is_judged_as_resolved_and_never_holds_what_the_worker_
     let (ok, out, name) = try_helper("/bin/sh ~/real/oc/oc-console key");
     assert!(ok, "{out}");
     let a = last_bg(&l, &name);
-    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    let s = settings_of(&a);
     let real = format!("{bh}/real/oc");
     assert!(s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().any(|v| v == real.as_str()), "{s}");
     assert!(a.contains(&format!("Read(/{real}/**)")), "{a:?}");
@@ -398,7 +478,7 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     for t in ["Edit", "Write", "NotebookEdit"] {
         assert!(a.iter().any(|x| x == t), "{t} not denied: {a:?}");
     }
-    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    let s = settings_of(&a);
     assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/glm-5.3");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"], "1");
@@ -412,10 +492,10 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     assert_eq!(std::fs::read_to_string(rd.join("review")).unwrap(), "no\n");
     let head = String::from_utf8(git(&l.wt, &["rev-parse", "HEAD"]).stdout).unwrap();
     assert_eq!(std::fs::read_to_string(rd.join("tip")).unwrap(), head);
-    // a builder keeps today's grants and no subagent pin
+    // a builder keeps today's grants and no subagent pin; the launcher's pin wins over the file's
     let (ok, out) = l.run(&["spawn", "b1", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
     assert!(ok, "{out}");
-    let b: serde_json::Value = serde_json::from_str(&option(&last_bg(&l, "b1"), "--settings")).unwrap();
+    let b = settings_of(&last_bg(&l, "b1"));
     assert!(b["env"].get("CLAUDE_CODE_SUBAGENT_MODEL").is_none(), "{b}");
     assert!(!last_bg(&l, "b1").iter().any(|x| x == "Edit"));
 }
@@ -451,7 +531,7 @@ fn a_review_session_takes_the_stopped_finders_list_from_the_launcher() {
     let sha = field(&out, "candidates_sha256=").to_string();
     let a = argv_of(&l.state, "v1", true);
     assert_eq!(option(&a, "--model"), "sonnet");
-    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    let s = settings_of(&a);
     assert!(s["env"].get("ANTHROPIC_BASE_URL").is_none() && s.get("apiKeyHelper").is_none(), "{s}");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "sonnet");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");

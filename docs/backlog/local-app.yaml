@@ -391,6 +391,18 @@ open:
       rule (a doc edited by a WU is put to the server before the edit) in the WU recipe.
     source: "E-APPHIST.W2 result, differences from the plan; the epic close, 2026-12-03."
     taken-by: "unowned: the owner or a later docs WU"
+  - id: A38
+    title: "The app's Sign off offers no work unit whose review is waived to its epic"
+    status: "open: found at the E-PROFENV close, 2026-12-03"
+    problem: >-
+      A one-part epic's work unit needs no review of its own: its epic's review covers it (UC-REV-4). The app's Sign
+      off does not offer such a work unit. At the E-PROFENV close it said "nothing to sign at that tip" on
+      E-PROFENV.W1 at 0385ef47, so the owner signed with keel mr confirm in a terminal instead.
+    proposal: >-
+      The app's Sign off finds a work unit whose review is waived to its epic and offers it to sign, as keel mr
+      confirm wu does in a terminal.
+    source: "The E-PROFENV close, 2026-12-03, and the owner's sign-off of E-PROFENV.W1 at 0385ef47."
+    taken-by: "unowned: the app's next epic takes it, if the owner orders it"
   - id: L2
     title: "Alerts when you are away"
     status: later

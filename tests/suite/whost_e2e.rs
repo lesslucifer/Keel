@@ -9,7 +9,7 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded_within, calls, decision, git, mask_token, option, root, stub_claude, E2E_BOUND, KEYS_ROUTER};
+use crate::router::{bounded_within, calls, decision, git, option, rebuilt_settings, root, settings_of, stub_claude, E2E_BOUND, KEYS_ROUTER};
 
 /// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
 fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
@@ -108,26 +108,45 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     let w = wt.to_str().unwrap();
     let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
 
-    // 1 · the committed opengo profile with a listed model: the merged settings and every limit
+    // 1 · the committed opengo profile with a listed model: the whole settings file, with every limit over it
     let (ok, out) = spawn("oc", "opencode-go/deepseek-v4.1-flash --profile opengo");
     assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
+    assert!(out.contains("OVERRIDDEN profile=opengo file=~/.claude/opencode-go.settings.json keys=model"), "{out}");
     let sid = out.split_whitespace().find_map(|w| w.strip_prefix("session=")).unwrap().to_string();
     let a = bg(&state, "oc");
-    let s: serde_json::Value = serde_json::from_str(&option(&a, "--settings")).unwrap();
+    let s = settings_of(&a);
+    // the file's every key reaches the worker, as written
     assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
-    assert!(
-        s["env"].get("OPENCODE_CONSOLE_HARNESS").is_none() && s["env"].get("ANTHROPIC_CUSTOM_HEADERS").is_none(),
-        "a header or OPENCODE_ value reached the worker: {s}"
-    );
-    assert!(s["env"].get("ANTHROPIC_API_KEY").is_none() && s.get("model").is_none() && s.get("permissions").is_none(), "{s}");
+    assert_eq!(s["env"]["OPENCODE_CONSOLE_HARNESS"], "claude-code", "{s}");
+    assert_eq!(s["env"]["ANTHROPIC_CUSTOM_HEADERS"], "x: 1", "{s}");
+    assert_eq!(s["env"]["ANTHROPIC_API_KEY"], "never", "{s}");
+    assert_eq!(s["permissions"]["allow"], serde_json::json!(["Bash(*)"]), "{s}");
+    assert!(s.get("model").is_none(), "the launcher's model must win: {s}");
     assert_eq!(s["apiKeyHelper"], format!("{}/opencode-console key", helper_dir.display()));
-    assert_eq!(s["hooks"].as_object().unwrap().keys().collect::<Vec<_>>(), ["PreToolUse"], "only the launcher's file guard: {s}");
+    let hooks = s["hooks"].as_object().unwrap();
+    assert!(hooks.get("SessionStart").is_some(), "the file's hook must run: {s}");
+    assert_eq!(s["hooks"]["PreToolUse"].as_array().map(Vec::len), Some(1), "the launcher's file guard: {s}");
+    assert!(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"), "{s}");
     assert_eq!(s["sandbox"]["enabled"], true);
     assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
-    // the fake cannot read the settings file or the helper's folder through its sandbox, nor by the Read tool
+    // --settings names an owner-only file in the run dir; no value of the file is on the command line
+    let merged = option(&a, "--settings");
+    assert!(merged.ends_with("/settings.json") && !merged.trim_start().starts_with('{'), "{merged}");
+    assert_eq!(
+        std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&merged).unwrap().permissions()) & 0o777,
+        0o400,
+        "the merged settings are not owner-only"
+    );
+    for x in &a[..a.len() - 1] {
+        assert!(!x.contains("never") && !x.contains("x: 1") && !x.contains("opencode-console hook"), "a file value reached the command line: {x:?}");
+    }
+    // the fake cannot read the settings file, its merged copy or the helper's folder through its sandbox, nor by the Read tool
     let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-    assert!(deny.contains(&settings.to_str().unwrap()) && deny.contains(&helper_dir.to_str().unwrap()), "{deny:?}");
-    assert!(a.contains(&format!("Read(/{})", settings.display())), "{a:?}");
+    assert!(deny.contains(&settings.to_str().unwrap()) && deny.contains(&helper_dir.to_str().unwrap()) && deny.contains(&merged.as_str()), "{deny:?}");
+    for p in [settings.display().to_string(), merged.clone()] {
+        assert!(a.contains(&format!("Read(/{p})")), "no Read rule for {p}: {a:?}");
+    }
+    assert!(a.contains(&format!("Read(/{}/**)", helper_dir.display())), "{a:?}");
     for limit in ["Bash(git push)", "Bash(keel mr)", "Bash(claude)", "Bash(scripts/router-worker.sh)", "Bash(keel notes write cr)"] {
         assert!(a.iter().skip_while(|x| *x != "--disallowedTools").any(|x| x == limit), "{limit} missing: {a:?}");
     }
@@ -149,7 +168,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     std::fs::rename(home.join("real.json"), &settings).unwrap();
     assert_eq!(starts(), before, "a refusal started a session");
 
-    // 3 · stop, then resume: rebuilt on the same profile and model, with the same settings
+    // 3 · stop, then resume: rebuilt on the same profile and model, with the same settings file content
     let (ok, out) = router("scripts/router-worker.sh stop oc");
     assert!(ok, "{out}");
     let tdir = home.join(".claude/projects/-wt");
@@ -157,11 +176,13 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     std::fs::write(tdir.join(format!("{sid}.jsonl")), "{\"type\":\"user\"}\n").unwrap();
     let (ok, out) = router("scripts/router-worker.sh resume oc");
     assert!(ok && out.contains(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
+    assert!(out.contains("OVERRIDDEN profile=opengo file=~/.claude/opencode-go.settings.json keys=model"), "{out}");
     let r = bg(&state, "oc");
     assert_eq!(option(&r, "--resume"), sid);
     // E-SANDTRIM.W1: a resume is a run of its own, so it mints its own exception token; the token's own
-    // binding is asserted where the run dir is at hand, and the rest of the settings must be byte-equal.
-    assert_eq!(mask_token(&option(&r, "--settings")), mask_token(&option(&a, "--settings")));
+    // binding is asserted where the run dir is at hand, and the rest of the settings must be equal.
+    assert_eq!(rebuilt_settings(&r), rebuilt_settings(&a), "a resumed worker runs on the same settings file");
+    assert_ne!(option(&r, "--settings"), merged, "each run has its own merged copy in its own run dir");
     let (ok, out) = router("scripts/router-worker.sh stop oc");
     assert!(ok, "{out}");
 
