@@ -184,7 +184,7 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   unlinked or without the persona, an effort, mode or model the policy no
   longer admits. Then spawn a fresh worker with a new brief that says what the
   last one left (uncommitted work: keep and check it).
-- **Approve a command** (E-SANDTRIM.W1, DEC-92): a worker blocked by a command the
+- **Approve a command** (E-SANDTRIM, DEC-88 as amended): a worker blocked by a command the
   sandbox refuses writes the exact command to `<requests dir>/<n>.cmd` and asks you
   in one line, `request <n>: <why>`. `<launcher> request <name> [<n>]` prints
   `REQUEST name=… n=… sha256=… bytes=… state=new|approved|revoked`, and with `<n>`
@@ -196,9 +196,11 @@ Claude Code trusts (pitfall 3); the target's branch carries the worker persona
   <n> <sha256> [--minutes <m>]` signs exactly those bytes (default 120 minutes, at
   most 480) and prints `APPROVED name=… n=… nonce=… expires=… sha256=…`; the code
   binds the command, the worker, its session, worktree and branch, so it runs only
-  in that live run and only from the router's owner-only copy. Approve only a
-  command you have read and judged; the never list refuses `keel mr`, a push, a
-  sandbox or credential path and the other rules, and those go to the owner. The
+  in that live run and only from the router's owner-only copy. The judgment is
+  yours (SKILL.md Permissions): approve only a command you have read and judged to
+  do the worker's brief inside its own worktree; refuse one outside the brief with a
+  one-line reason; the never list refuses `keel mr`, a push, a sandbox or credential
+  path and the other rules, and those, with what you cannot judge, go to the owner. The
   never list is best effort, not the bound: the approved box is the bound, and the
   list misses verb-after-option forms such as `git -C . stash`.
   `<launcher> revoke <name> [<n>]` prints `REVOKED name=… [n=…] nonce=…` and stops
