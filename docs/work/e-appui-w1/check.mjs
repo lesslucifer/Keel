@@ -89,8 +89,12 @@ async function proof1(browser) {
           const text = (await el.textContent()).trim();
           if (!text) throw new Error(`${name}: panel ${panel} is empty`);
         }
-        // the sample epics in the left panel
-        const left = await page.locator('[data-panel="left"]').innerText();
+        // the sample epics in the left panel; v3's rail shows its labels on
+        // hover by design, so hover the panel first (harmless on v1 and v2)
+        const leftPanel = page.locator('[data-panel="left"]');
+        await leftPanel.hover();
+        await page.waitForTimeout(150);
+        const left = await leftPanel.innerText();
         for (const epic of ['E-APPUI', 'E-SANDTRIM', 'E-DOCFIX']) {
           if (!left.includes(epic)) throw new Error(`${name}: left panel lacks ${epic}`);
         }

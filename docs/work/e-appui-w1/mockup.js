@@ -91,7 +91,7 @@
         el("span", { class: "type", text: TYPE_LABEL[it.type] || it.type }),
         statusBadge(it)
       ]),
-      el("div", { class: "title", text: it.name.replace(/^.*? — /, "") }),
+      el("div", { class: "title", text: it.name }),
       el("div", { class: "stage", text: it.stage })
     ];
     var foot = (it.badges || []).map(function (b) { return badge(b.text, b.tone); });
