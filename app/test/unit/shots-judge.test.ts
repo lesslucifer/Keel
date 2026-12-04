@@ -26,6 +26,7 @@ test('readWaivers reads the list and refuses a malformed entry, an unknown check
   assert.throws(() => readWaivers('[{"check":"stale","subject":"x","reason":"why"}]'), /check must be one of/);
   assert.throws(() => readWaivers('[{"check":"bare","subject":"","reason":"why"}]'), /subject is required/);
   assert.throws(() => readWaivers('[{"check":"bare","subject":"x","reason":"  "}]'), /reason is required/);
+  assert.throws(() => readWaivers('[{"check":"bare","subject":"x","reason":"one"},{"check":"bare","subject":"x","reason":"two"}]'), /waiver 1: duplicate bare x/);
 });
 
 test('judge: a red no waiver names fails, a waived red is quiet with its reason and its cells, a needless waiver is stale', () => {

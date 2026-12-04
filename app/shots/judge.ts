@@ -73,13 +73,18 @@ export function readWaivers(text: string): Waiver[] {
     throw new Error(`shots/waivers.json is not JSON: ${(e as Error).message}`);
   }
   if (!Array.isArray(raw)) throw new Error('shots/waivers.json must be a list of {check, subject, reason}');
+  const seen = new Set<string>();
   return raw.map((v, i) => {
     if (typeof v !== 'object' || v === null) throw new Error(`waiver ${i} is not an object`);
     const { check, subject, reason } = v as Record<string, unknown>;
     if (typeof check !== 'string' || !(CHECKS as readonly string[]).includes(check)) throw new Error(`waiver ${i}: check must be one of ${CHECKS.join(', ')}`);
     if (typeof subject !== 'string' || subject.trim() === '') throw new Error(`waiver ${i}: subject is required`);
     if (typeof reason !== 'string' || reason.trim() === '') throw new Error(`waiver ${i}: a reason is required`);
-    return { check: check as Check, subject, reason };
+    const waiver = { check: check as Check, subject, reason };
+    const key = keyOf(waiver);
+    if (seen.has(key)) throw new Error(`waiver ${i}: duplicate ${waiver.check} ${waiver.subject}`);
+    seen.add(key);
+    return waiver;
   });
 }
 

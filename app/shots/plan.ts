@@ -3,6 +3,7 @@
 // a cell's file name and browser-mode URL, the parts page's URL, and the flags. run.ts draws from it;
 // no cell is decided anywhere else, so the test and the run cannot disagree.
 import { SCENARIO_NAMES, VIEW_NAMES } from '../src/window/fake/fixtures.ts';
+import type { Waiver } from './judge.ts';
 
 export const PAGE = 'browser.html';
 
@@ -96,11 +97,15 @@ export function parseArgs(argv: readonly string[]): Flags {
   return { screens, states, world, noBuild, selftest };
 }
 
+/** Every world the flags keep, in run order; cells() and the parts pass both read it, so `--world day` never opens the night parts page. */
+export function worlds(flags: Flags): World[] {
+  return WORLDS.filter((w) => flags.world === null || flags.world === w.name);
+}
+
 /** Every cell the flags keep, in world, then state, then screen order, as the index and report list them. */
 export function cells(flags: Flags): Cell[] {
   const out: Cell[] = [];
-  for (const w of WORLDS) {
-    if (flags.world !== null && flags.world !== w.name) continue;
+  for (const w of worlds(flags)) {
     for (const s of STATES) {
       if (flags.states.length > 0 && !flags.states.includes(s.name)) continue;
       for (const scr of SCREENS) {
@@ -141,4 +146,22 @@ export function selftestUrlOf(world: World, port: number): string {
 export function screenOfSubject(subject: string): string | null {
   const first = subject.split(' ')[0] ?? '';
   return first === 'parts' || SCREENS.some((s) => s.name === first) ? first : null;
+}
+
+/** What a page's first wait means: still loading is the plan's empty red, not a page to reach into. */
+export type AfterLoad = 'reach' | 'loading';
+
+/** The plan's 5 s rule: an initial wait that timed out reds '<screen> main' with 'still loading after 5 s' and never reaches. */
+export function afterLoad(loaded: { readonly timedOut: boolean }): AfterLoad {
+  return loaded.timedOut ? 'loading' : 'reach';
+}
+
+/** A waiver whose subject's screen the flags did not run is not judged stale (the plan's filtered-runs rule). */
+export function applicable(waivers: readonly Waiver[], flags: Flags): Waiver[] {
+  if (flags.screens.length === 0 && flags.states.length === 0 && flags.world === null) return [...waivers];
+  const screens = new Set(flags.screens.length > 0 ? flags.screens : cells({ ...flags, states: [], screens: [] }).map((c) => c.screen.name));
+  return waivers.filter((w) => {
+    const screen = screenOfSubject(w.subject);
+    return screen === 'parts' || (screen !== null && screens.has(screen));
+  });
 }

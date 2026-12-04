@@ -1,6 +1,7 @@
 // The shots probe (shots/probe.ts) in jsdom: an unknown class, a bare control, an empty specimen and an
 // empty main are each found; a clean page, a rule inside @media and Tailwind's escaped class name are not.
 import { afterEach, expect, test } from 'vitest';
+import { classesOf } from '../../shots/judge.ts';
 import { probe } from '../../shots/probe.ts';
 
 afterEach(() => {
@@ -46,4 +47,37 @@ test('on a screen an empty main is empty, and a main with text is not', () => {
 test('a clean page finds none of the three', () => {
   page('.known { color: red; }', '<main><span class="known">x</span><button class="known">ok</button></main>');
   expect(probe({ label: 'projects', parts: false })).toEqual({ unstyled: [], bare: [], empty: [] });
+});
+
+// The in-page parser is a deliberate copy of judge.ts's classesOf (page.evaluate needs a function that
+// closes over nothing), so this proves the two name the same classes for every selector shape: an edit to
+// one copy that the other does not follow marks a class unstyled here and fails.
+test('the in-page parser and judge.ts classesOf name the same classes', () => {
+  const selectors = [
+    '.text-ui-sm',
+    '.hover\\:bg-ink\\/hover:hover',
+    '.group:hover .peer\\:x > .y',
+    '.a.b',
+    '.focus-visible\\:outline:focus-visible',
+    ':where(.m-0)',
+    'html, body, #root',
+  ];
+  const control = 'zzz-never-named';
+  for (const selector of selectors) {
+    const style = document.createElement('style');
+    style.textContent = `${selector} { color: red; }`;
+    document.head.append(style);
+    const rule = style.sheet?.cssRules[0] as CSSStyleRule | undefined;
+    if (rule === undefined) {
+      // jsdom dropped a selector it cannot parse; nothing to compare for it.
+      style.remove();
+      continue;
+    }
+    const named = [...new Set(classesOf(rule.selectorText))];
+    document.body.innerHTML = `<div id="root">${named.map((c) => `<span class="${c}"></span>`).join('')}<span class="${control}"></span></div>`;
+    const unstyled = probe({ label: 'waits', parts: false }).unstyled;
+    style.remove();
+    document.body.innerHTML = '';
+    expect(unstyled).toEqual([`waits span.${control}`]);
+  }
 });

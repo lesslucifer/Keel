@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENARIO_NAMES, VIEW_NAMES } from '../../src/window/fake/fixtures.ts';
-import { PAGE, SELFTEST_PAGE, STATES, SCREENS, WORLDS, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, selftestUrlOf, urlOf } from '../../shots/plan.ts';
+import type { Waiver } from '../../shots/judge.ts';
+import { PAGE, SELFTEST_PAGE, STATES, SCREENS, WORLDS, afterLoad, applicable, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, selftestUrlOf, urlOf, worlds } from '../../shots/plan.ts';
 
 test('the states are every scenario once and every waiting view on one-project once: 17', () => {
   assert.deepEqual(STATES.map((s) => s.name), [...SCENARIO_NAMES, ...VIEW_NAMES.map((v) => `view-${v}`)]);
@@ -24,6 +25,29 @@ test('the full matrix is 17 x 6 x 2, and the flags narrow it by world, state and
   assert.equal(cells(all).length, 17 * 6 * 2);
   const one = cells(parseArgs(['--world', 'night', '--state', 'one-project', '--screen', 'waits', '--screen', 'projects']));
   assert.deepEqual(one.map((c) => `${c.world.name}/${c.screen.name}/${c.state.name}`), ['night/waits/one-project', 'night/projects/one-project']);
+});
+
+test('the worlds are the ones --world keeps, so a day-only run never loads the night parts page', () => {
+  assert.deepEqual(worlds(parseArgs([])).map((w) => w.name), ['day', 'night']);
+  assert.deepEqual(worlds(parseArgs(['--world', 'day'])).map((w) => w.name), ['day']);
+  assert.deepEqual(worlds(parseArgs(['--world', 'night'])).map((w) => w.name), ['night']);
+});
+
+test('an initial wait that timed out is a loading cell, never an ok one to reach into: the plan\'s 5 s rule', () => {
+  assert.equal(afterLoad({ timedOut: true }), 'loading');
+  assert.equal(afterLoad({ timedOut: false }), 'reach');
+});
+
+test('a waiver whose subject\'s screen the flags did not run is not judged stale; an unfiltered run keeps every waiver', () => {
+  const waivers: Waiver[] = [
+    { check: 'empty', subject: 'waits main', reason: 'r' },
+    { check: 'empty', subject: 'history main', reason: 'r' },
+    { check: 'empty', subject: 'parts Empty:default', reason: 'r' },
+    { check: 'empty', subject: 'nonsense', reason: 'r' },
+  ];
+  assert.equal(applicable(waivers, parseArgs([])).length, 4);
+  assert.deepEqual(applicable(waivers, parseArgs(['--screen', 'waits'])).map((w) => w.subject), ['waits main', 'parts Empty:default']);
+  assert.deepEqual(applicable(waivers, parseArgs(['--state', 'one-project'])).map((w) => w.subject), ['waits main', 'history main', 'parts Empty:default']);
 });
 
 test('a cell\'s picture is <world>/<screen>--<state>.png, and the parts picture is <world>/parts.png', () => {

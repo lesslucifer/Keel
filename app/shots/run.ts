@@ -15,7 +15,7 @@ import type { ConsoleMessage, ElectronApplication, Locator, Page } from '@playwr
 import { build as viteBuild } from 'vite';
 import { judge, readWaivers, summaryLine, type Check, type Red, type Waiver } from './judge.ts';
 import { probe, type ProbeResult } from './probe.ts';
-import { PAGE, SELFTEST_PAGE, WORLDS, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, selftestUrlOf, urlOf, type Cell, type Flags } from './plan.ts';
+import { PAGE, SELFTEST_PAGE, WORLDS, afterLoad, applicable, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, selftestUrlOf, urlOf, worlds, type Cell, type Flags } from './plan.ts';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_ROOT = path.join(APP_ROOT, '.vite', 'shots');
@@ -238,16 +238,6 @@ ${tables.join('\n')}
 `;
 }
 
-/** A waiver whose screen the flags did not run is not judged stale. */
-function applicable(waivers: readonly Waiver[], flags: Flags): Waiver[] {
-  if (flags.screens.length === 0 && flags.states.length === 0 && flags.world === null) return [...waivers];
-  const screens = new Set(flags.screens.length > 0 ? flags.screens : cells({ ...flags, world: flags.world, states: [], screens: [] }).map((c) => c.screen.name));
-  return waivers.filter((w) => {
-    const screen = screenOfSubject(w.subject);
-    return screen === 'parts' || (screen !== null && screens.has(screen));
-  });
-}
-
 async function fullRun(flags: Flags): Promise<number> {
   const stamp = stampOf(new Date());
   const outDir = path.join(OUT_ROOT, stamp);
@@ -296,7 +286,7 @@ async function fullRun(flags: Flags): Promise<number> {
       await listening(async (errors) => {
         await page.goto(urlOf(cell, server.port), { waitUntil: 'load', timeout: 15000 });
         const loaded = await settle(page);
-        const reached = loaded.timedOut ? ({ kind: 'ok' } as const) : await reach(page, screen.name);
+        const reached: Reach = afterLoad(loaded) === 'loading' ? { kind: 'loading' } : await reach(page, screen.name);
         if (reached.kind === 'loading') {
           reds.push({ check: 'empty', subject: `${screen.name} main`, world: world.name, screen: screen.name, state: state.name, detail: 'still loading after 5 s', waived: null });
           await shoot(fileOf(cell));
@@ -328,7 +318,7 @@ async function fullRun(flags: Flags): Promise<number> {
       });
     };
 
-    for (const world of WORLDS) {
+    for (const world of worlds(flags)) {
       for (const cell of cells(flags).filter((c) => c.world.name === world.name)) await visit(cell);
       await visitParts(world);
     }

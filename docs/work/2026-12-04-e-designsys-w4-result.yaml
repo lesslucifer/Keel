@@ -19,7 +19,13 @@ deviations: >-
   E-SANTRIM's approval grant. Two timing tests in app/test/integration/router-log.test.ts timed out once under a
   loaded machine and passed alone and in a second full run.
 evidence: >-
-  Run app/.vite/shots/20261204-162433/ on 3e8efc39: 176 pictures (87 screen pictures per world + parts.png), 30
+  Review round 1 of 1 FAILED with 1 blocker and 3 importants (and a nit); all are fixed under a fix-PASS with a
+  test that was red before each fix. An initial settle timeout now reds "<screen> main" with "still loading after
+  5 s" through the tested afterLoad decision instead of probing and shooting a loading page as ok; the parts pass
+  follows --world through the tested worlds(); the waiver-scope rule moved to plan.applicable with a test and
+  readWaivers refuses a duplicate; a drift test holds the in-page parser to judge.classesOf. Gates after the fix:
+  pnpm typecheck, pnpm lint, pnpm test:main (920 node pass/1 skip, 29 serial), pnpm test:window (311), keel check
+  green. Run app/.vite/shots/20261204-162433/ on 3e8efc39: 176 pictures (87 screen pictures per world + parts.png), 30
   skipped, 0 reds, 0 waived, 0 stale, exit 0, index.html and report.json; day/night waits--long-values, parts,
   history--one-project, history--view-every-kind, projects--long-values and projects--view-every-kind read by eye.
   app/.vite/shots/20261204-143910/ was the earlier run on 1b679b85. `node shots/run.ts --selftest` exit 0 with
