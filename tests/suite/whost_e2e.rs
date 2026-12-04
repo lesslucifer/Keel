@@ -9,7 +9,7 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded, calls, decision, git, option, root, scrub_run_settings, settings_of, stub_claude, KEYS_ROUTER};
+use crate::router::{bounded_within, calls, decision, git, option, rebuilt_settings, root, settings_of, stub_claude, E2E_BOUND, KEYS_ROUTER};
 
 /// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
 fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
@@ -102,7 +102,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("TMPDIR", &tmp);
-        bounded(p)
+        // B54: hang guard, not the behaviour.
+        bounded_within(p, E2E_BOUND)
     };
     let w = wt.to_str().unwrap();
     let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
@@ -178,7 +179,9 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert!(out.contains("OVERRIDDEN profile=opengo file=~/.claude/opencode-go.settings.json keys=model"), "{out}");
     let r = bg(&state, "oc");
     assert_eq!(option(&r, "--resume"), sid);
-    assert_eq!(scrub_run_settings(&settings_of(&r)), scrub_run_settings(&s), "a resumed worker runs on the same settings file");
+    // E-SANDTRIM.W1: a resume is a run of its own, so it mints its own exception token; the token's own
+    // binding is asserted where the run dir is at hand, and the rest of the settings must be equal.
+    assert_eq!(rebuilt_settings(&r), rebuilt_settings(&a), "a resumed worker runs on the same settings file");
     assert_ne!(option(&r, "--settings"), merged, "each run has its own merged copy in its own run dir");
     let (ok, out) = router("scripts/router-worker.sh stop oc");
     assert!(ok, "{out}");
@@ -205,5 +208,37 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         v.pop(); // the prompt names the brief copy, a fresh random dir per run
         v.into_iter().map(|x| x.replace(n, "N")).collect::<Vec<_>>()
     };
-    assert_eq!(strip(bg(&state, "k1"), "k1"), strip(bg(&state, "k2"), "k2"), "a spawn with no profile changed");
+    // E-SANDTRIM.W1: every non-review run now carries the approval grant (excludedCommands, the wrapper in
+    // --allowedTools, KEEL_APPROVED, its own exception token and env), the key dir and six token files in
+    // denyRead. Strip exactly those, in both argvs, so what a no-profile spawn was before W1 still compares.
+    let w1_stripped = |v: Vec<String>| {
+        v.into_iter()
+            .filter(|a| {
+                // the wrapper W1 grants in --allowedTools, and the Read denies W1 adds beside the base's two
+                !a.contains("/scripts/router-except.sh approved)")
+                    && !(a.starts_with("Read(") && !["Read(~/.ssh/**)", "Read(~/.claude/channels/**)"].contains(&a.as_str()))
+            })
+            .map(|a| {
+                if !a.starts_with("{\"sandbox\"") {
+                    return a;
+                }
+                let mut s: serde_json::Value = serde_json::from_str(&a).unwrap();
+                if let Some(d) = s["sandbox"]["filesystem"]["denyRead"].as_array_mut() {
+                    d.truncate(2); // the base's two; W1 appends the key dir and the six token files
+                }
+                s["sandbox"].as_object_mut().unwrap().remove("excludedCommands");
+                if let Some(env) = s["env"].as_object_mut() {
+                    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_APPROVED"] {
+                        env.remove(k);
+                    }
+                }
+                serde_json::to_string(&s).unwrap()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        w1_stripped(strip(bg(&state, "k1"), "k1")),
+        w1_stripped(strip(bg(&state, "k2"), "k2")),
+        "a spawn with no profile changed beyond W1's approval grant"
+    );
 }

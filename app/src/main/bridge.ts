@@ -52,6 +52,7 @@ export function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'action-id') return ACTION_ID.test(v);
   if (slot.kind === 'message-id') return MESSAGE_SLOT.test(v);
   if (slot.kind === 'inbox-file') return INBOX_FILE_SLOT.test(v);
+  if (slot.kind === 'sha256') return /^[0-9a-f]{64}$/.test(v);
   if (slot.kind === 'worker-name') return WORKER_NAME.test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
@@ -206,6 +207,8 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
                           ? `inbox-file ${INBOX_FILE_SOURCE}`
                         : s.kind === 'worker-name'
                           ? `worker-name ${WORKER_NAME_SOURCE}`
+                          : s.kind === 'sha256'
+                            ? 'sha256, 64 lowercase hex (a free line as shown)'
                         : `link, 1-${LINK_SLOT_CAP} characters, no control character; opened only by the link rule`;
       if (s.optional === true) desc[k] = `optional: ${desc[k] as string}`;
     }

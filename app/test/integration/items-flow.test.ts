@@ -168,12 +168,12 @@ test('a plan to read enters on the router\'s stage and leaves on plan approved; 
 test('a question and a worker waiting enter on their router lines and leave when the router removes or changes them; a router restart drops every router item and keeps what git proves', async (t) => {
   const w = world(t);
   routerApp(w.dir, 'set', 'question/merge-order', JSON.stringify({ headline: 'Merge W1 first?', lines: ['W2 builds on it.'], wu: 'E-A.W1' }));
-  routerApp(w.dir, 'set', 'worker/e-a-w2', JSON.stringify({ state: 'waiting', waiting: 'a permission prompt', session: 'abc-123', branch: 'wu/E-A/w2-writer' }));
+  routerApp(w.dir, 'set', 'worker/e-a-w2', JSON.stringify({ state: 'waiting', waiting: 'a permission prompt', session: 'd4b28810-1c2d-4e5f-8a9b-0c1d2e3f4a5b', branch: 'wu/E-A/w2-writer' }));
   let items = await w.list();
   assert.deepEqual(items.map((i) => `${i.kind}:${i.group}`), ['question:yours', 'worker:yours', 'task:yours']);
   const q = items[0] as Item;
   assert.deepEqual([q.why, q.text, q.wu, q.open], ['Merge W1 first?', ['W2 builds on it.'], 'E-A.W1', 'text']);
-  assert.equal(items[1]?.line, 'claude attach abc-123');
+  assert.equal(items[1]?.line, 'claude attach d4b28810', 'E-APPRUN.W1: the short id claude attach takes');
   routerApp(w.dir, 'del', 'question/merge-order');
   routerApp(w.dir, 'set', 'worker/e-a-w2', JSON.stringify({ state: 'busy', branch: 'wu/E-A/w2-writer' }));
   items = await w.list();

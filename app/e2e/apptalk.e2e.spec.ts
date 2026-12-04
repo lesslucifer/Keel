@@ -193,7 +193,7 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       await expect(win().getByText(/^Running since/)).toHaveCount(0);
     });
 
-    await step('4. A command\'s Done reaches the router as its answer', async () => {
+    await step('4. A free line\'s end reaches the router as the app\'s own run line (E-APPRUN.W3: no Done answer)', async () => {
       await main().close();
       rmSync(routerFiles(folder).exit, { force: true });
       app = await launchApp(envOf());
@@ -206,15 +206,15 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       w.put({
         schema: 'item/v2', code: 'run-tests', type: 'notice', name: 'Run the tests', description: [], status: 'waiting', badges: [], links: [],
         actions: [
-          { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test', folder: w.project, why: 'Check it once more.' },
-          { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
+          { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'true', folder: w.project, why: 'Check it once more.' },
         ],
         'needs-user': true,
       });
       await items();
       const run = item(win(), 'Run the tests');
-      await run.getByRole('button', { name: 'Done', exact: true }).click();
-      await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContain('Owner (app): run-tests test-end: Done');
+      await expect(run.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+      await run.getByRole('button', { name: 'Run', exact: true }).click();
+      await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/^App: run run-tests test ended: done exit 0 after \d+s; output .*\/run-tests-test-.*\.log$/));
       const r = readRunFile(routerFiles(folder).run);
       for (const p of [r?.claudePid, r?.pid]) if (p !== undefined && alive(p)) process.kill(p, 'SIGKILL');
     });

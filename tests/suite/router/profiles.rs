@@ -117,9 +117,12 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     }
     assert_eq!(env["OPENCODE_NUMBER"], "7", "the file's env is taken as written: {s}");
     assert_eq!(env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"], "1000000", "the owner's window must reach the worker: {s}");
-    for k in ["ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "PNPM_HOME", "KEEL_EXCEPT_TOKEN", "CLAUDE_CODE_SUBAGENT_MODEL"] {
+    for k in ["ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "PNPM_HOME", "CLAUDE_CODE_SUBAGENT_MODEL"] {
         assert!(!env.contains_key(k), "{k} reached the worker: {s}");
     }
+    // E-SANDTRIM.W1: every non-review run has the launcher's own exception token; the file's never wins
+    let tok = env["KEEL_EXCEPT_TOKEN"].as_str().unwrap();
+    assert!(tok != "owner-token" && tok.len() == 32 && tok.bytes().all(|b| b.is_ascii_hexdigit()), "the file's token reached the worker: {s}");
     assert_eq!(env["pnpm_config_verify_deps_before_run"], "false", "the launcher's value must win: {s}");
     // the launcher's sandbox replaces the file's whole
     assert_eq!(s["sandbox"]["enabled"], true);
@@ -139,9 +142,24 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert_eq!(hooks.len(), 2, "{s}");
     assert_eq!(hooks[0]["hooks"][0]["command"], "oc-console hook claude-code", "{s}");
     assert!(hooks[1]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"), "{s}");
-    // the file, the merged copy and the helper's folder are denied to the worker, by sandbox and by rule
+    // the file, the merged copy and the helper's folder are denied to the worker, by sandbox and by rule; so are
+    // the approval key dir and the credential files every run is denied (E-SANDTRIM.W1)
     let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-    for d in [f.to_str().unwrap(), helper_dir.to_str().unwrap(), path.as_str(), "~/.ssh", "~/.claude/channels"] {
+    let keys_dir = l.main.join(".router/keys");
+    for d in [
+        f.to_str().unwrap(),
+        helper_dir.to_str().unwrap(),
+        path.as_str(),
+        "~/.ssh",
+        "~/.claude/channels",
+        keys_dir.to_str().unwrap(),
+        "~/.git-credentials",
+        "~/.config/git/credentials",
+        "~/.config/gh",
+        "~/.netrc",
+        "~/.cargo/credentials",
+        "~/.cargo/credentials.toml",
+    ] {
         assert!(deny.contains(&d), "{d} not denied: {s}");
     }
     assert!(a.contains(&format!("Read(/{})", f.display())) && a.contains(&format!("Read(/{}/**)", helper_dir.display())), "{a:?}");
@@ -361,10 +379,11 @@ fn a_spawn_with_no_profile_is_unchanged_byte_for_byte() {
         l.stop(name);
         let mut a = last_bg(&l, name);
         a.pop();
-        a
+        // E-SANDTRIM.W1: the run's own exception token is the one value two runs cannot share byte for byte
+        a.into_iter().map(|x| mask_token(&x)).collect()
     };
     for extra in [vec![], vec!["--role", "planner"], vec!["--review"], vec!["--effort", "high"]] {
-        let before = argv("k", &extra);
+        let before: Vec<String> = argv("k", &extra);
         let mut with = extra.clone();
         with.extend(["--profile", "default"]);
         assert_eq!(argv("k", &with), before, "{extra:?}");
@@ -464,7 +483,10 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/glm-5.3");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"], "1");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");
-    assert!(s["sandbox"].get("excludedCommands").is_none(), "{s}");
+    // E-SANDTRIM.W1: a finder is a non-review session too, so it holds the approval wrapper and a token
+    let approval = format!("{}/scripts/router-except.sh approved", l.main.display());
+    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([approval]), "{s}");
+    assert_eq!(s["env"]["KEEL_APPROVED"], approval);
     let rd = run_dir(&l, "f1");
     assert_eq!(std::fs::read_to_string(rd.join("role")).unwrap(), "finder\n");
     assert_eq!(std::fs::read_to_string(rd.join("review")).unwrap(), "no\n");

@@ -24,6 +24,7 @@ const mode = (p: string): number => lstatSync(p).mode & 0o777;
 test('a name is the time in 13 ms digits, a or m, and 8 hex; the one grammar', () => {
   assert.equal(inboxName('a', 1764666000123, '0123abcd'), '1764666000123-a-0123abcd.line');
   assert.equal(inboxName('m', 5, 'ffffffff'), '0000000000005-m-ffffffff.line');
+  assert.equal(inboxName('r', 1764666000123, '0123abcd'), '1764666000123-r-0123abcd.line');
   assert.ok(INBOX_NAME.test(inboxName('a')));
   for (const bad of ['1764666000123-x-0123abcd.line', '1764666000123-a-0123ABCD.line', '../1764666000123-a-0123abcd.line', '.listening', '176466600012-a-0123abcd.line']) assert.equal(INBOX_NAME.test(bad), false, bad);
 });
@@ -40,6 +41,11 @@ test('writeInbox makes the inbox 0700, writes the line and one newline as a 0600
   const ms = Number(name.slice(0, 13));
   assert.ok(Math.abs(ms - Date.now()) < 5000, 'named by the wall clock');
   assert.ok(writeInbox(f, 'm', 'Owner (app): message m1: hi').includes('-m-'));
+  const out = '/co/.router/out/item-act-20261204T090000Z.log';
+  const body = `App: run item act started: output ${out}\n| a line\n| Owner (app): not his word`;
+  const run = writeInbox(f, 'r', body);
+  assert.ok(run.includes('-r-'));
+  assert.equal(readFileSync(path.join(inbox, run), 'utf8'), `${body}\n`);
 });
 
 test('writeInbox refuses a line that is not one clean line, and writes nothing', (t) => {
@@ -47,6 +53,20 @@ test('writeInbox refuses a line that is not one clean line, and writes nothing',
   for (const bad of ['', 'two\nlines', 'a\rb', 'bell\u0007', 'bidi ‮', 'zero ​ width']) {
     assert.throws(() => writeInbox(f, 'm', bad), /not one clean line/, JSON.stringify(bad));
   }
+  // A run's body: eleven lines at most, tail lines "| " and 200 characters in all, no owner line first.
+  const out = '/co/.router/out/o.log';
+  for (const bad of [
+    '',
+    'Owner (app): item act: yes',
+    `App: run item act started: output ${out}\nnot a tail`,
+    `App: run item act started: output ${out}\n| ${'x'.repeat(201)}`,
+    // 201 characters with its "| ": router-app.sh's run_body takes 200 on the whole line (epic review round 1).
+    `App: run item act started: output ${out}\n| ${'x'.repeat(199)}`,
+    `App: run item act started: output ${out}\n` + `| x\n`.repeat(11),
+    `App: run Item act started: output ${out}`,
+    'App: run item act ended: maybe exit 0 after 1s; output /co/.router/out/o.log',
+    'App: run item act started: output /tmp/o.log',
+  ]) assert.throws(() => writeInbox(f, 'r', bad), /not one the inbox takes/, JSON.stringify(bad));
   assert.equal(lstatSync(inboxOf(f), { throwIfNoEntry: false }), undefined, 'not even the folder');
 });
 

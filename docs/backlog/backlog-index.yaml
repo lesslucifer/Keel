@@ -42,8 +42,9 @@ files:
       (A29). A16 and A20 - A29 done by E-APPTALK; from its close: the owner's probe record of claude in a new folder (A30). From the E-APPWORK close: the live check of Workers and Attach (A31), fresher facts (A32), a worker field in item/v1 (A33), E-APPHIST's work field joined (A34).
       From E-APPHIST.W2, the owner's comment on its plan: your comments on an item, later (A35). From E-APPHIST's
       close: the serial helpers' per-chunk stdout decode (A36), local-app.html's missing snapshot (A37); from the
-      E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38).
-    next-free: A39
+      E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38). From the
+      E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40).
+    next-free: A41
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -61,6 +62,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
+  - rank: none
+    epic: E-APPRUN · your command buttons run in the app, and the router learns how they ended
+    status: "closed 2026-12-04: three parts W1 - W3 (W4 superseded by E-PROFENV); Attach types the short id; a listed command runs on one press and a free line after one Run, in a run terminal inside the window, and the app posts every run's end line to the router with no Done or Failed (DEC-96, DEC-87 and DEC-95 amended, UC-APP-6, -8, -11, UC-ROUTE-11, -12)"
+    rows: "local-app A26's end answer replaced; A39 and A40 added"
   - rank: none
     epic: E-REVMODEL · a review's finders on OpenCode Go, its verifiers on Sonnet; the router reloads its rules
     status: "closed 2026-12-02: one part W1; a review round is two launched sessions, the launcher carrying the finder's list to the review session (DEC-92, DEC-91 amended, UC-REV-5); a router session reloads its rules at every start and compaction (DEC-93, UC-ROUTE-13 amended, UC-ROUTE-14); the owner's live check follows the merge (R78)"

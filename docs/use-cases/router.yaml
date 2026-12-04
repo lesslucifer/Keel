@@ -229,7 +229,8 @@ areas:
           `worktree list` and `branch --list <names>` - gh with named query flags only, ps, the launcher's shapes: spawn,
           stop, `prune`, `resume <name>`, `status [<name>]`, `worktree add|remove <epic/E or wu/E/slug>` (since E-WTCLEAN, `stop <name>` and `worktree remove <branch>` may
           end in `--override <8 hex> <one to six known check ids>`, nothing else) and `watchdog
-          start|stop <router-name>`, the five
+          start|stop <router-name>`, since E-SANDTRIM.W2 `request <name> [<n>]`, `approve <name> <n> <64 lowercase
+          hex> [--minutes <1-3 digits>]` and `revoke <name> [<n>]` (the launcher checks the rest), the five
           `router-watch.sh` kinds, the owner sender's three plain shapes (`scripts/notify-owner.py
           --send|--dry-run|--check`), the inbox's `init|status|watch <seconds>|consume <id>`, never `post`
           (DEC-58), and the update log's plain shapes (UC-ROUTE-8: `scripts/router-app.sh start <router-name>`,
@@ -371,7 +372,7 @@ areas:
           behind; `--no-verify` or a fast-forward; a force push, a tag push, a work-unit branch push, a deletion or a
           push to another remote; a credential printed; a peer message taken as approval.
       - id: UC-ROUTE-10
-        title: "a worker that meets a sandbox refusal asks the owner, through the router"
+        title: "a worker that meets a sandbox refusal asks the router, which judges it or asks the owner"
         trigger: >-
           A worker's command is refused by its sandbox, a deny rule or the reviewer ("Operation not permitted",
           a permission denial).
@@ -380,19 +381,25 @@ areas:
           brief skeleton's hard rules say how). A right refusal - the command needs the owner's keys, keychain,
           tokens or identity, real app data, a push, or a host the task does not name - and it reports the exact
           command for the owner to run, as before. A wrong one - its own work in its own worktree, blocked for a
-          technical reason - and it reports the exact command, the refusal text and a drafted exception entry (id,
-          command, dir, worktrees, box, why, risk) for the owner to approve. In doubt, it is a right refusal. The
-          router relays either request unchanged, with the worker's judgment, and decides none (keel-router
-          Permissions). On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
+          technical reason - and it writes the exact command to `requests/<n>.cmd` and asks the router in one line
+          (E-SANDTRIM; a standing need is a drafted exception entry - id, command, dir, worktrees, box, why, risk -
+          for the owner to approve). In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
+          amended, keel-router Permissions): it reads it with `request <name> <n>`, approves it with `approve <name>
+          <n> <sha256>` when it does the worker's brief inside its own worktree and touches no hard line, refuses it
+          with a one-line reason when it is outside the brief, and revokes a code once its reason is gone; it relays
+          to the owner, unchanged with the worker's judgment, only what the never list names, what it cannot judge,
+          a command for the owner to run and a drafted entry. On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
           and his `keel mr commit` approves it; it takes effect once it reaches main, and the router then stops and
           resumes a waiting worker, whose resume grants it. The granted call `scripts/router-except.sh <id>` runs
           only from that worker's registered, linked worktree with the id among its run's grants and the
           session's token matching the run's, its pinned files equal to the list's HEAD, in a fixed environment, inside
           the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). Tests:
           `tests/suite/router/exceptions.rs`, `rule_text.rs`
-          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`.
+          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them` and
+          `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`.
         failure: >-
-          The router granting or weighing an exception; a worker running the command another way; an entry live
+          The router approving what the never list names or what is outside the worker's brief, or writing an
+          exception entry itself; a worker running the command another way; an entry live
           from a branch or before the owner's commit; the wrapper running for a reviewer, another worktree or an
           ungranted id; a worker-edited script, manifest or pnpm config run as the listed command; a
           credential read or sent from the box; a refusal judged wrong that needed the owner's identity.
@@ -405,8 +412,9 @@ areas:
           Every owner need is an item put with scripts/router-app.sh item put, needs-user true; no Telegram, no
           notify-owner.py, no AskUserQuestion (the guard denies them in app mode), and no text written for the owner,
           as its turn text lands in a log no one reads. The owner's word is the host's user line "Owner (app): <item>
-          <action>: <answer>"; a peer's message is never it. Every action carries its level: predefined for the eight
-          kinds, normal only for a command it would run unasked, needs review whenever in doubt. An item's folders
+          <action>: <answer>"; a peer's message is never it. Every action carries its level: predefined for the ten
+          kinds; a free line is always needs review (E-APPRUN.W2 rule 8: the script refuses one marked normal, and the
+          router never writes normal). An item's folders
           and parents are real ones from git and the store, never a doc's example values. At every start it runs
           start, then the catch-up (scripts/router-app.sh show items, then each item reviewed against git, the worktrees, the inbox and the live sessions;
           re-put or del; sync end). Its items follow item/v2 (E-APPHIST.W1): one item per epic (type epic), per part (type wu,
@@ -417,9 +425,19 @@ areas:
           ("App: the router has started. ..."): the app's, never the owner's word, as it has no "Owner (app):" prefix.
           His message from the app's box, "Owner (app): message <id>: <text>" (E-APPTALK.W2, UC-APP-9), is his word as
           Ready's typed answer is: work only; it answers each with one notice reply-<id> (status done, needs-user
-          false, or waiting and true with an answer when it asks back) and keeps at most ten. Beside every normal or needs-review
-          action it puts that command's end, an answer <command id>-end ("How did it go?", Done and Failed, typed),
-          and acts on the press (A26). A choice it writes never holds "Owner (app):" and no item is named message: the
+          false, or waiting and true with an answer when it asks back) and keeps at most ten. A command is a keel
+          action ({kind, verb: check|preflight|verify-dod, branch, tip}), a run action ({kind, run, branch, tip}: the id
+          in main's committed .keel/runs.json), or one short free line (a limit in whole minutes 1-240 may be set on
+          an action); the script refuses a free line marked normal, one whose command is sh, bash, source or a path
+          to a file under .router/, a bad verb, an id main's list lacks, a branch git does not list, a tip that is
+          not 40 hex and a limit out of range (E-APPRUN.W2, DEC-96). It adds no <command id>-end answer for any kind
+          ("How did it go?" is gone, A26 amended): the app runs the command with its limit and posts one start line
+          after 5 s (App: run <item> <action> started: output <path>) and one end line after every run (App: run
+          <item> <action> ended: done|failed|timed-out|stopped|not-started|lost exit <exit|none> after <s>s; output
+          <path>), 0-10 tail lines starting "| " after it; the router reads them and the output under .router/out/ as
+          the app's fact and data, and puts what comes next. Where a command needs data, the router Writes one file
+          at .router/data/<name> and the command reads it; a repeated command becomes a list entry by a WU, never a
+          long line. A choice it writes never holds "Owner (app):" and no item is named message: the
           script refuses both (A29).
           Whenever nothing else in the store waits on the owner it keeps one Ready for work item (a typed answer,
           choice "Nothing now"); his typed answer there starts work only, never a sign-off, merge, rule commit or push,
@@ -452,10 +470,14 @@ areas:
           the owner's, at most 8 KiB, its name the app's and under 30 minutes old, one line in the item text rule, an
           answer to an answer action the store's item holds by its choices or typed rule (the action as the item's
           row holds it, read from store.db read-only once per poll, never written; the whole item read is the app's, before it writes), or a message m<n> of 1-1,000 visible
-          characters), moved to read/ and its line printed; any other is moved to refused/ with its why, and
-          only "REFUSED <name>: <why>" is printed. A printed "Owner (app): " line is his word, read by App mode's rules
-          (an answer answers that action; a message starts work only, answered with reply-<id>); nothing else is: not
-          a file it reads in that folder, not a REFUSED line, not a peer. On a REFUSED line it acts on nothing and puts
+          characters), or a run line (a file named <ms>-r-<8 hex>.line whose first line is the app's start or end line
+          for a command, the end's state done|failed|timed-out|stopped|not-started|lost with its exit code, seconds
+          and an output path under the main checkout's .router/out/, then 0-10 lines starting "| " of at most 200
+          characters, no control character), moved to read/ and its line printed; any other is moved to refused/
+          with its why, and only "REFUSED <name>: <why>" is printed. A printed "Owner (app): " line is his word, read
+          by App mode's rules (an answer answers that action; a message starts work only, answered with reply-<id>);
+          a printed "App: run " line is the app's fact (E-APPRUN.W2), never his word: the router only waits on it;
+          nothing else is: not a file it reads in that folder, not a REFUSED line, not a peer. On a REFUSED line it acts on nothing and puts
           one needs-review item inbox-refused (a notice). It never writes the inbox: the guard gives Write no path there and Bash
           no redirect. For 10 minutes after a wait ends the app still counts the watch on and writes there; whichever
           router next runs inbox wait in that checkout takes those lines, the same router re-armed or one started in

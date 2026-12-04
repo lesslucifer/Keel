@@ -118,6 +118,11 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
             Some(p) if p.ends_with("router-worker.sh merge") => format!("{p} wu/E-X/w1-a 0123456789abcdef0123456789abcdef01234567"),
             Some(p) if p.ends_with("router-worker.sh sync") => format!("{p} epic/E-X"),
             Some(p) if p.ends_with("router-worker.sh push") => format!("{p} main"),
+            // E-SANDTRIM.W2: a worker's refused command read, approved and revoked
+            Some(p) if p.ends_with("router-worker.sh request") || p.ends_with("router-worker.sh revoke") => format!("{p} n 1"),
+            Some(p) if p.ends_with("router-worker.sh approve") => {
+                format!("{p} n 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --minutes 120")
+            }
             Some(p) if p.starts_with("scripts/") => format!("{p} n /w .router/briefs/n.md opus"),
             Some(p) => format!("{p} HEAD"),
             None => a.to_string(),
@@ -510,8 +515,27 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
         "/r/.router/app/notes/a.json",
         "/r/.router/app/notes/e-apphist-w1.json",
         &format!("/r/.router/app/notes/{}.json", "a".repeat(41)),
+        // E-APPRUN.W2 rule 9: the data a command reads, one flat folder
+        "/r/.router/data/fix.patch",
+        "/r/.router/data/a",
+        "/r/.router/data/a.b-c_d",
+        "/r/.router/data/_x",
+        &format!("/r/.router/data/{}", "a".repeat(64)),
     ] {
         assert_eq!(write(ok), None, "the guard refuses the draft {ok}");
+    }
+    for p in [
+        "/r/.router/data/",
+        "/r/.router/data/.hidden",
+        "/r/.router/data/a/b",
+        "/r/.router/data//a",
+        "/r/.router/data/../x",
+        "/r/.router/database/x",
+        "/r/x/.router/data/a",
+        "/other/.router/data/a",
+        &format!("/r/.router/data/{}", "a".repeat(65)),
+    ] {
+        assert!(write(p).is_some(), "router may Write {p:?}");
     }
     for p in [
         "/r/.router/app/state.json",
@@ -546,12 +570,14 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
     ] {
         assert!(write(p).is_some(), "router may Write {p:?}");
     }
-    assert!(
-        write("/r/.router/app/state.json")
-            .unwrap()
-            .contains("item drafts <checkout>/.router/app/items/<code>.json and note drafts <checkout>/.router/app/notes/<code>.json"),
-        "the Write deny message omits the drafts"
-    );
+    let why = write("/r/.router/app/state.json").unwrap();
+    for piece in [
+        "item drafts <checkout>/.router/app/items/<code>.json",
+        "note drafts <checkout>/.router/app/notes/<code>.json",
+        "command data <checkout>/.router/data/<name>",
+    ] {
+        assert!(why.contains(piece), "the Write deny message omits {piece:?}: {why}");
+    }
 }
 
 /// E-APPHIST.W1: sqlite3 stays outside the whitelist in any shape - the router reads the store only through
@@ -989,7 +1015,24 @@ fn settings_allow_exactly_the_launcher_shapes_the_guard_admits() {
     // E-WSANDBOX.W7 C10: prune, bare
     assert_eq!(
         modes,
-        ["spawn", "stop", "resume", "status", "status", "prune", "merge", "sync", "push", "watchdog start", "watchdog stop", "worktree add", "worktree remove"]
+        [
+            "spawn",
+            "stop",
+            "resume",
+            "status",
+            "status",
+            "prune",
+            "merge",
+            "sync",
+            "push",
+            "request",
+            "approve",
+            "revoke",
+            "watchdog start",
+            "watchdog stop",
+            "worktree add",
+            "worktree remove"
+        ]
     );
     assert_eq!(bash("scripts/router-worker.sh prune"), None, "the guard refuses the allowed prune");
     assert_eq!(bash("scripts/router-worker.sh status"), None, "the guard refuses the allowed bare status");
@@ -1098,6 +1141,9 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(scripts/router-worker.sh merge *)", "scripts/router-worker.sh merge epic/E-X 0123456789abcdef0123456789abcdef01234567"),
         ("Bash(scripts/router-worker.sh sync *)", "scripts/router-worker.sh sync epic/E-X"),
         ("Bash(scripts/router-worker.sh push *)", "scripts/router-worker.sh push epic/E-X"),
+        ("Bash(scripts/router-worker.sh request *)", "scripts/router-worker.sh request w1 3"),
+        ("Bash(scripts/router-worker.sh approve *)", "scripts/router-worker.sh approve w1 3 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
+        ("Bash(scripts/router-worker.sh revoke *)", "scripts/router-worker.sh revoke w1 3"),
         ("Bash(scripts/router-worker.sh resume *)", "scripts/router-worker.sh resume w1"),
         ("Bash(scripts/router-worker.sh status)", "scripts/router-worker.sh status"),
         ("Bash(scripts/router-worker.sh status *)", "scripts/router-worker.sh status w1"),
@@ -1227,8 +1273,8 @@ fn the_router_file_reads_stay_off_the_credential_stores() {
 /// E-APPLIVE.W2 (owner ruling 2026-11-30, option A): a headless router (claude -p, the app's host) has no
 /// one to answer a permission prompt, so its Writes are allowed in the settings - Edit rules, which cover
 /// Write ("use Edit(docs/**) in place of Write(docs/**)", code.claude.com/docs/en/permissions; a single
-/// leading / is the project's root). Exactly the guard's four Write targets, each line's example admitted
-/// by the guard, and every near miss denied by it.
+/// leading / is the project's root). Exactly the guard's five Write targets (E-APPRUN.W2 adds the command
+/// data folder), each line's example admitted by the guard, and every near miss denied by it.
 #[test]
 fn settings_allow_exactly_the_guards_write_targets() {
     let allow: Vec<String> =
@@ -1237,11 +1283,18 @@ fn settings_allow_exactly_the_guards_write_targets() {
     sorted.sort();
     assert_eq!(
         sorted,
-        ["Edit(/.router/app/items/*.json)", "Edit(/.router/app/notes/*.json)", "Edit(/.router/briefs/*.md)", "Edit(/.router/notify/owner.md)"],
+        [
+            "Edit(/.router/app/items/*.json)",
+            "Edit(/.router/app/notes/*.json)",
+            "Edit(/.router/briefs/*.md)",
+            "Edit(/.router/data/*)",
+            "Edit(/.router/notify/owner.md)"
+        ],
         "the non-Bash allow lines are exactly the guard's Write targets"
     );
     let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": format!("/r/{p}") }));
-    for ok in [".router/app/items/probe-1.json", ".router/app/notes/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md"] {
+    for ok in [".router/app/items/probe-1.json", ".router/app/notes/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md", ".router/data/fix.patch"]
+    {
         assert_eq!(write(ok), None, "the guard refuses {ok}");
     }
     for no in [
@@ -1251,6 +1304,10 @@ fn settings_allow_exactly_the_guards_write_targets() {
         ".router/app/store.db",
         ".router/app/store.db-journal",
         ".router/notify/other.md",
+        ".router/data/a/b",
+        ".router/data/.hidden",
+        ".router/data/../x",
+        ".router/database/x",
         ".claude/settings.json",
         "src/main.rs",
     ] {
@@ -1333,5 +1390,66 @@ fn guard_admits_a_spawn_with_a_profile_and_an_opencode_go_model() {
     }
     for cmd in ["scripts/router-worker.sh resume w1 --profile opengo", "scripts/router-worker.sh spawn w1 /x/wt b.md m --profile \"o\""] {
         assert!(bash(cmd).is_some(), "{cmd}");
+    }
+}
+
+/// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-6): the router reads, approves and revokes a worker's refused command in
+/// three plain shapes - a worker name, a request number of 1-4 digits, a lowercase sha256 and an optional
+/// --minutes of 1-3 digits; the launcher checks the rest. Every near miss is denied with the whitelist message.
+#[test]
+fn the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only() {
+    let sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    for ok in [
+        "scripts/router-worker.sh request w1".to_string(),
+        "scripts/router-worker.sh request w1 3".into(),
+        "scripts/router-worker.sh request e-sandtrim-w2-build 9999".into(),
+        format!("scripts/router-worker.sh approve w1 3 {sha}"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 240"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 1"),
+        "scripts/router-worker.sh revoke w1".into(),
+        "scripts/router-worker.sh revoke w1 3".into(),
+    ] {
+        assert_eq!(bash(&ok), None, "denied {ok:?}");
+    }
+    for no in [
+        format!("scripts/router-worker.sh approve w1 3 {}", sha.to_uppercase()),
+        format!("scripts/router-worker.sh approve w1 3 {}", &sha[..63]),
+        format!("scripts/router-worker.sh approve w1 3 {sha}0"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 1000"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes=240"),
+        format!("scripts/router-worker.sh approve w1 12345 {sha}"),
+        format!("scripts/router-worker.sh approve w1 {sha}"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} extra"),
+        format!("scripts/router-worker.sh approve W1 3 {sha}"),
+        format!("scripts/router-worker.sh approve 'w1' 3 {sha}"),
+        format!("scripts/router-worker.sh approve w1 3 \"{sha}\""),
+        "scripts/router-worker.sh approve w1 3 $SHA".to_string(),
+        format!("scripts/router-worker.sh approve w1 3 {sha}; git push"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} > x"),
+        "scripts/router-worker.sh request w1 12345".into(),
+        "scripts/router-worker.sh request w1 3 4".into(),
+        "scripts/router-worker.sh request".into(),
+        "scripts/router-worker.sh request w1 3 > x".into(),
+        "scripts/router-worker.sh request w1 3; rm -rf x".into(),
+        "scripts/router-worker.sh request 'w1'".into(),
+        "scripts/router-worker.sh request $W".into(),
+        "scripts/router-worker.sh revoke w1 3 extra".into(),
+        "scripts/router-worker.sh revoke w1 12345".into(),
+        "scripts/router-worker.sh revoke w1 --all".into(),
+        "scripts/router-worker.sh revoke w1 3 | sh".into(),
+    ] {
+        let why = bash(&no).unwrap_or_else(|| panic!("admitted {no:?}"));
+        assert!(why.contains("scripts/router-worker.sh request <name> [<n>]|approve <name> <n> <sha256> [--minutes <m>]|revoke <name> [<n>]"), "{no:?}: {why}");
+    }
+}
+
+/// E-SANDTRIM.W2: .claude/settings.json allows the three approval shapes by prefix; the guard bounds them.
+#[test]
+fn the_router_settings_allow_the_three_approval_shapes() {
+    let allow: Vec<String> = settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+    for m in ["request", "approve", "revoke"] {
+        let line = format!("Bash(scripts/router-worker.sh {m} *)");
+        assert_eq!(allow.iter().filter(|a| **a == line).count(), 1, "{line} missing or doubled");
     }
 }

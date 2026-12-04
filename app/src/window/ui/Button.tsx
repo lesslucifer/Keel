@@ -9,11 +9,13 @@ const LOOK = {
   plain: 'border-outline text-ink hover:bg-ink/hover',
 } as const;
 
-export function Button({ kind = 'plain', disabled, onClick, children }: { kind?: keyof typeof LOOK; disabled: boolean; onClick: () => void; children: ReactNode }) {
+export function Button({ kind = 'plain', disabled, onClick, children, autoFocus = false, dataCancel = false }: { kind?: keyof typeof LOOK; disabled: boolean; onClick: () => void; children: ReactNode; autoFocus?: boolean; dataCancel?: boolean }) {
   return (
     <button
       type="button"
       disabled={disabled}
+      autoFocus={autoFocus}
+      data-cancel={dataCancel ? 'true' : undefined}
       onClick={onClick}
       className={`inline-flex h-control shrink-0 cursor-pointer items-center rounded-pill border px-md font-ui text-ui focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled ${LOOK[kind]}`}
     >

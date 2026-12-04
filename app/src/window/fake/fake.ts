@@ -37,6 +37,7 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
   if (slot.kind === 'action-id') return new RegExp(ACTION_ID_SOURCE).test(v);
   if (slot.kind === 'message-id') return new RegExp(MESSAGE_SLOT_SOURCE).test(v);
   if (slot.kind === 'inbox-file') return new RegExp(INBOX_FILE_SOURCE).test(v);
+  if (slot.kind === 'sha256') return /^[0-9a-f]{64}$/.test(v);
   if (slot.kind === 'worker-name') return new RegExp(WORKER_NAME_SOURCE).test(v);
   return slot.kind === 'project-id' ? PROJECT_ID.test(v) : ITEM_ID.test(v);
 }
