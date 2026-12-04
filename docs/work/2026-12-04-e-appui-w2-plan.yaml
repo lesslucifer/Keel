@@ -1,0 +1,115 @@
+artifact: wu-plan
+status: ready
+id: E-APPUI.W2
+epic: E-APPUI
+title: "E-APPUI.W2: the skeleton of every panel and every kind of item"
+date: "2026-12-04"
+page: 2026-12-04-e-appui-w2-plan.html
+requirement: >-
+  One skeleton page, opened from disk, draws DEC-96's four-panel screen with
+  every root, tile and detail the app needs (epic, work unit, step, notice,
+  worker, the router, History, projects, the terminal) and every screen state,
+  each section named and filled with sample data, the W1 feedback layer on it;
+  a static check the builder runs proves its structure, and the owner's
+  browser check proves it opens, clicks through and round-trips feedback.
+maps-to: >-
+  E-APPUI (epic plan approved at aee2a07b), its W2 summary and its W2 expected
+  line; DEC-96 (docs/decisions/app.html: the four-panel screen, a fixed left of
+  cards, a pinnable detail and terminal, the graph first in the main), built
+  on E-APPUI.W1's v2-board page, sample data, feedback layer and check (W1
+  result, merged at 6b521df9).
+expected:
+  - "docs/work/e-appui-w2/skeleton.html opens from disk (file://) with no app and no server of ours, and draws DEC-96's screen: the fixed left of root cards, the main on Graph with a Board switch, the right detail sliding over and pinnable, the bottom terminal folded and pinnable."
+  - "Its Screen mode reaches every root kind by a click (epic, notice, Workers, History) and every item kind's tile and detail (epic, work unit, step, notice, worker, the router, a History row, a project); its All parts mode lays every kind's tile and detail side by side; its States mode switches the screen into each named state."
+  - "Every tile and detail marks its sections (data-section) and shows each section's name, so the owner judges what goes where; every detail follows one shape, actions first."
+  - "The builder's static check (check.mjs --static, jsdom, offline) passes in its own sandbox, and the owner's browser run (check.mjs) passes its three proofs: the page opens and clicks through, one feedback round-trips, the image is read."
+  - "The owner approves the skeleton, by comments on the page answered and resolved."
+test-plan:
+  unit: "none: the WU changes no code path (docs/work/ only; nothing under app/, src/, scripts/ or tests/)."
+  integration: >-
+    none gated (no code path); the proof is docs/work/e-appui-w2/check.mjs,
+    built from W1's check.mjs, its output pasted into the WU result. Two modes.
+    (a) `node docs/work/e-appui-w2/check.mjs --static`, run by the builder in
+    its own sandbox: jsdom from app/node_modules (createRequire on
+    app/package.json; nothing installed), runScripts dangerously, resources
+    usable, window.fetch stubbed to reject before the page parses (the
+    feedback layer then shows offline): skeleton.html loads with no script
+    error; the four [data-panel] regions are non-empty; the left holds one
+    card per sample root; a click on each root fills the main (an epic: graph
+    nodes for its parts, then Board columns; Workers: a tile per worker plus
+    the router; History: rows; the notice: its card); a click on each kind's
+    tile fills the right with a detail whose data-kind is that kind and whose
+    data-section list matches details.sections for it; All parts holds every
+    data-kind in details.kinds, tile and detail; each state in
+    details.states, picked in States mode, shows its data-state marker and
+    its words. The builder ran a jsdom load of W1's v2-board.html in this
+    sandbox on 2026-12-04 (four panels drawn, six roots; only the feedback
+    layer's fetch was missing), so this mode is expected to run there. (b)
+    `node docs/work/e-appui-w2/check.mjs`, run by the owner on his Mac (a
+    worker's sandbox refuses headless Chromium at launch, W1 result deviation
+    3): the static proof's steps again in the app's Playwright Chromium
+    (chromium_headless_shell-1234 by executablePath, as W1) at 1440x900, plus
+    the pins (detail pinned survives Esc and another root; unpinned closes on
+    Esc and on an outside press), a node drag, screenshots of each mode and
+    state in $TMPDIR; proof 2, the feedback round trip on
+    skeleton.html?htmldoc=<check doc> with check.png's path, read back by
+    curl, resolved, never deleted; proof 3, the image read.
+  e2e: "none: the epic's waiver, the epic changes no code (epic plan e2e-plan)."
+details:
+  files:
+    - "docs/work/e-appui-w2/skeleton.html: the one page, three modes (Screen, All parts, States) on a small switch in its top bar, and a 'Section names' toggle, on by default; its own data-htmldoc-id, minted by the builder (title 'Keel — E-APPUI.W2 skeleton')."
+    - "docs/work/e-appui-w2/sample-data.js: W1's sample-data.js copied and extended (below); W1's file stays as the record of what the owner picked."
+    - "docs/work/e-appui-w2/skeleton.css and skeleton.js: v2-board.html's frame, mockup.css and mockup.js, copied and grown into the skeleton's drawing; W1's files stay unchanged."
+    - "docs/work/e-appui-w2/check.mjs: the check, both modes; it reuses W1's check.png and W1's check doc (6b1181b29f34851f0dfb3948) for the round trip."
+    - "The feedback layer is loaded unchanged from ../e-appui-w1/feedback.js (one copy); if the skeleton needs a change in it, the builder makes it there and confirms W1's four pages still load (a jsdom load as in --static), or copies it into e-appui-w2/ and says why in the result."
+  look: "Skeleton, not style: v2's plain light look, system font; every section drawn inside a thin dashed outline with its name in a small label, so the page reads as what-goes-where. Colour only where a state needs it (a status badge, a problem in words). W3 styles."
+  rules:
+    - "Opens from disk: no build step, no local server, no package loaded by the page; relative links only."
+    - "A button shows the line it would run and its care level (predefined, normal, needs review), and runs nothing; a normal-level press types the line into the terminal panel without running it, as the app does; a needs-review press shows the dialog's folder, line and why."
+    - "Every worker's text in the sample data is drawn as text."
+    - "No path under app/, src/, scripts/ or tests/ changes."
+  kinds: [epic, wu, step, notice, worker, router, history-row, project, terminal]
+  sections:
+    tile: "type and code; name; status badge; stage; one description line; badges (gate, tests, review); who works on it; links; its buttons by care level (DEC-96: tiles carry description, links and buttons)."
+    detail-common: "header (type, code, name, status) · actions (data-section=actions, first) · what it is (description, stage, badges) · who (worker, Attach) · links (docs, code changes) · note (a box to the router or worker) · history (its timeline, newest first, the owner's presses and messages inside it) · related (epic, parts, depends on, needed by) · folded (review rounds, raw fields, closed by default)."
+    epic: "detail-common, plus parts (each part's code, status and wait), and its own buttons: Sign off the epic, Merge into main, Open plan or result."
+    wu: "detail-common; buttons Sign off then Merge, Code changes, Open result; a gate-failed or conflict state in words."
+    step: "detail-common, drawn only in an epic with no work units (the owner's rule of 2026-12-03); its commit is one button."
+    notice: "header, the router's headline and lines, its time, its link, and an answer when it asks (the router's choices as buttons, a free text box, Mark sent); no parts, no worker."
+    worker: "header (name, profile, model, state), actions (Attach, a note), what it does now (its activity line, last report, since when), its work unit and epic as links, the watchdog's last facts, a waiting permission in words, history."
+    router: "opened from the router chip at the top of the left: state in words (Not running, Starting, Running since, Lost, Stopped at, Started outside the app, Could not start), its buttons (Start router, Reconnect, Stop router, Stop the outside router), the run, last heard, the words claude wrote on a failed start; also a tile in the Workers main, first."
+    history-row: "in History's main: one row per piece of work: the time once, the type badge, code and name, what changed, its status (a gone item reads 'gone' with when, its last status faded), the owner's press or message on it as a sub-line in the same row, router starts as dividers; filters (time, kind, text) and Show more on top; its detail is the item's page: its timeline and related items."
+    project: "the project switch at the top of the left (the current project, a menu of projects each with its wait count, Add project); Project settings opens as a detail: tool paths, the test alert, counts, last change seen."
+    terminal: "the bottom panel: folded, a bar with the last line and what runs; open, tabs: Shell (the main folder), one per Attach session, Run (a pressed button's line, folder, time running, its words live, Stop), and a line typed for your Return (normal level). Pin and collapse. DEC-87 keeps the shell apart from the window that draws workers' text: the build epic keeps this panel isolated (epic Q4); the skeleton only draws it."
+  main-per-root:
+    epic: "Graph (default): the root as a node, a node per part, dependencies as dashed lines, nodes draggable; Board: the same parts in columns by status."
+    notice: "its one card, large; the detail opens on it."
+    workers: "Board by state (busy, waiting on you, idle, stuck), the router's tile first; Graph: each worker linked to its work unit."
+    history: "the log, newest first (no graph)."
+  states:
+    - "no-project: the left shows only Add project; the main explains."
+    - "router-off: the chip reads Not running with Start router; items the router told are hidden and a line says why; what git shows stays."
+    - "router-not-heard: live states grey, Attach off, a top line 'the router is not heard since <time>'."
+    - "empty-epic: an epic with no parts yet: the graph shows the root node and a line."
+    - "loading: the first read in progress."
+    - "read-error: a first read failed: why, as text."
+    - "run-in-progress: a pressed Sign off runs, its words live in the terminal's Run tab, Stop on."
+    - "run-failed: the run ended with keel's FAIL lines, in words."
+    - "gone-item: a detail of an item taken off the list: 'gone at <time>', last status faded, no buttons."
+  sample-data:
+    kept: "W1's project Keel, the router, epics E-APPUI (W1 in-review, W2 and W3 planning, W3 after W2), E-SANDTRIM (W1 merged, W2 to-sign, W3 building with a failed gate badge), E-DOCFIX (no work units, one step with its commit button), the notice, three workers, twelve History rows, the terminal lines."
+    added:
+      - "A second project, Trawler, with one wait, for the switch."
+      - "A question from the router, as a notice asking with two choices."
+      - "A gone item: E-OLDFIX.W1, taken off the list at 08:40, last status to-sign."
+      - "E-SANDTRIM.W3 with a merge conflict as well as its failed gate."
+      - "A fourth worker, stuck (no heartbeat for three ticks)."
+      - "Actions of all three care levels: predefined (Sign off, Merge), normal (a keel verify-dod line), needs review (a line with folder and why)."
+      - "History rows reshaped: the owner's press and message carried on their item's row; a router start as a divider; each row's type."
+      - "Terminal sessions: Shell, one Attach (Keel-SAND-trim), one Run (a Sign off in progress), one typed line."
+      - "The router's states, one per States-mode entry."
+  owner-run: "The owner runs `node docs/work/e-appui-w2/check.mjs` from the worktree's root on his Mac; the builder pastes his output into the result. The builder runs --static itself."
+  network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported with its command, never routed around."
+  decision-number-note: "E-APPRUN's W2 also added a DEC-96 on its branch; whichever epic reaches main second renumbers its record and the index. Not renumbered here."
+  feedback-reading: "The router reads the skeleton's comments as in W1: the page's data-htmldoc-id, GET /api/docs/<id>/comments, an 'image: <path>' last line read with the file tool; a worker that cannot see images gets the router's words."
+  not-in-w2: "Final styling, colours and day and night (W3); any app code; the router writing fewer items."

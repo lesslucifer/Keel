@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1211d49f34851f0dfb3a14">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI.W2: the skeleton of every panel and item (WU plan)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPUI.W2 · The skeleton: what goes on each panel</h1>
+      <p>Your chosen screen, with every kind of item in it, each part named, before any styling.</p>
+      <div class="meta">WU plan · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-appui-w2-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">You picked the screen: cards on the left, a graph in the middle, a detail and a terminal you can pin. The mockup shows only a few kinds of item. Workers, History, the router, projects, a question and a run in progress are not drawn yet, nor what each detail holds.</p>
+
+<h2 id="get">What you get</h2>
+<p data-c="get">One page, opened from disk, with three modes:</p>
+<ul data-c="get-modes">
+  <li><b>Screen:</b> your screen, every kind reachable by clicks.</li>
+  <li><b>All parts:</b> every tile and every detail side by side, for review in one scroll.</li>
+  <li><b>States:</b> the screen with no project, the router off or not heard, an empty epic, a load error, a run going or failed, a gone item.</li>
+</ul>
+<p data-c="get-look">Each section carries its name in a small label, so you judge what goes where. The look stays plain; styling is the third part. Comment as in the first part, screenshots too.</p>
+
+<h2 id="how">What each part shows</h2>
+<table data-c="how">
+  <thead><tr><th>Part</th><th>Where</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td>Epic, work unit, step</td><td>Nodes and tiles in the middle; detail on the right</td><td>Buttons first, then what it is, checks, who works on it, links, a note box, history, related items. A step appears only in an epic with no work units.</td></tr>
+    <tr><td>Notice or question</td><td>A card on the left</td><td>The router's words; for a question, its choices as buttons.</td></tr>
+    <tr><td>Workers</td><td>A card on the left; tiles by state in the middle</td><td>What each does now, its work unit, Attach. The router is the first tile.</td></tr>
+    <tr><td>The router</td><td>A status chip at the top left</td><td>Its state in words and its Start, Reconnect and Stop buttons.</td></tr>
+    <tr><td>History</td><td>A card on the left; a log in the middle</td><td>One row per piece of work, time once, its type, your press inside it; a gone item says gone.</td></tr>
+    <tr><td>Projects</td><td>A switch at the top left</td><td>Each project with its wait count; settings open as a detail.</td></tr>
+    <tr><td>Terminal</td><td>The bottom</td><td>Tabs: a shell, each attached session, a button's run; a line typed for your Return.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Where do the router and projects go?</td><td><b>Top of the left: a project switch and a router chip.</b> Both are always in view and open their detail on the right.</td></tr>
+    <tr><td>2</td><td>Workers and History in the middle: graph or not?</td><td><b>Workers on tiles by state, with a graph to their work units; History as a log.</b> A log has no links to draw.</td></tr>
+    <tr><td>3</td><td>Who runs the browser check?</td><td><b>You, as in the first part.</b> A worker's sandbox cannot start the browser. The builder runs a lighter check first, so your run should pass.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>The page opens from disk and every kind on the list above is drawn.</li>
+  <li>Each detail opens the same way: buttons first.</li>
+  <li>Each state shows its words.</li>
+  <li>The builder's light check and your browser check both pass.</li>
+  <li>You approve the skeleton through your comments.</li>
+</ul>
+<p>Exact facts for agents: the data file.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
