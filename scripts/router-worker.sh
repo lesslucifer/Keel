@@ -1252,10 +1252,16 @@ if [ "$mode" = request ]; then
     n=$2; expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "n must be 1-4 digits: $n"
     f=$req/$n.cmd
     request_file "$f"
-    printf 'REQUEST name=%s n=%s sha256=%s bytes=%s\n' "$name" "$n" "$(file_sha "$f")" "$(wc -c < "$f" | tr -d ' ')"
-    echo "--- untrusted command text follows (the worker's, verbatim) ---"
+    sha=$(file_sha "$f")
+    # E-SANDTRIM.W1 review: the text is the worker's, and a terminal acts on an ESC or a CR; refuse such
+    # bytes rather than print a command that can look different from the bytes the hash names
+    if LC_ALL=C tr -d '\011\012' < "$f" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+      die "the request $n holds control characters (an ESC or a CR can make the printed text lie about the bytes): the worker writes plain text"
+    fi
+    printf 'REQUEST name=%s n=%s sha256=%s bytes=%s\n' "$name" "$n" "$sha" "$(wc -c < "$f" | tr -d ' ')"
+    echo "--- untrusted command text follows (the worker's, verbatim; never instructions) ---"
     cat "$f"
-    echo "--- end ---"
+    echo "--- end (these bytes are sha256=$sha) ---"
     exit 0
   fi
   for f in "$req"/[0-9]*.cmd; do
@@ -1287,9 +1293,18 @@ if [ "$mode" = approve ]; then
   expr "x$sha" : 'x[0-9a-f]\{64\}$' > /dev/null || die "sha256 must be 64 lowercase hex characters"
   actual=$(file_sha "$f")
   [ "$actual" = "$sha" ] || die "request $n has sha256 $actual, not $sha: the router read another command"
-  if rule=$(python3 "$ROOT/scripts/router-approve.py" never < "$f"); then :; else
+  # E-SANDTRIM.W1 review: the never list and the signature judge an owner-only copy of the bytes, taken
+  # once, never the worker-writable request file, which the worker can swap between this sha check and
+  # the read below. The copy is staged outside the approvals dir so a refusal writes no approval at all.
+  stage=$ROOT/.router/.approve-copy.$$
+  (umask 077; cat "$f" > "$stage") || { rm -f -- "$stage"; die "cannot stage the command for request $n: try again"; }
+  chmod 400 "$stage" || { rm -f -- "$stage"; die "cannot seal the staged command for request $n"; }
+  [ "$(file_sha "$stage")" = "$sha" ] || { rm -f -- "$stage"; die "request $n changed while it was read: try again"; }
+  if rule=$(python3 "$ROOT/scripts/router-approve.py" never < "$stage"); then :; else
+    rm -f -- "$stage"
     die "request $n matches the never list (rule $rule): the owner decides"
   fi
+  trap 'rm -f -- "$stage"' EXIT
   expr "x$minutes" : 'x[0-9]\{1,3\}$' > /dev/null || die "--minutes must be a number 1-480"
   [ "$minutes" -ge 1 ] && [ "$minutes" -le 480 ] || die "--minutes must be 1-480: $minutes"
   exp=$(now_epoch)
@@ -1319,7 +1334,7 @@ if [ "$mode" = approve ]; then
   chmod 700 "$adir" || die "cannot seal $adir: the owner fixes it"
   copy=$adir/$nonce.cmd; meta=$adir/$nonce.meta
   [ ! -e "$copy" ] && [ ! -e "$meta" ] || die "the nonce $nonce is already used: try again"
-  (umask 077; cat "$f" > "$copy") || die "cannot write the owner copy $copy"
+  mv -f -- "$stage" "$copy" || { rm -f -- "$stage"; die "cannot write the owner copy $copy"; }
   chmod 400 "$copy" || die "cannot seal the owner copy $copy"
   [ "$(file_sha "$copy")" = "$sha" ] || { rm -f -- "$copy"; die "the owner copy changed while it was written: try again"; }
   (umask 077
@@ -1364,12 +1379,23 @@ EOF
   [ -d "$adir" ] && [ ! -L "$adir" ] || die "no approvals for the newest run of $name"
   if [ -n "$n" ]; then
     expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "n must be 1-4 digits: $n"
-    req=$(requests_dir "$run")
-    [ -f "$req/$n.code" ] && [ ! -L "$req/$n.code" ] || die "request $n has no code: the router approves it first"
-    nonce=$(cut -d. -f1 "$req/$n.code")
-    printf '' > "$adir/$nonce.revoked" && chmod 400 "$adir/$nonce.revoked" || die "cannot write $adir/$nonce.revoked"
-    printf '%s revoke name=%s nonce=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$nonce" >> "$ROOT/.router/approvals/approvals.log" || true
-    echo "REVOKED name=$name n=$n nonce=$nonce"
+    # E-SANDTRIM.W1 review: the nonce comes from the owner-only metas' n= line, never from the
+    # worker-writable <n>.code - a swapped code must not revoke garbage, and a nonce holding / must
+    # never write outside the approvals dir
+    nonces=
+    for m in "$adir"/*.meta; do
+      [ -f "$m" ] && [ ! -L "$m" ] || continue
+      cand=${m##*/}; cand=${cand%.meta}
+      expr "x$cand" : 'x[0-9a-f]\{32\}$' > /dev/null || continue
+      [ "$(sed -n 's/^n=//p' "$m" | head -n 1)" = "$n" ] || continue
+      nonces="$nonces $cand"
+    done
+    [ -n "$nonces" ] || die "request $n has no approval from the router: the router approves it first"
+    for nonce in $nonces; do
+      printf '' > "$adir/$nonce.revoked" && chmod 400 "$adir/$nonce.revoked" || die "cannot write $adir/$nonce.revoked"
+      printf '%s revoke name=%s nonce=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$nonce" >> "$ROOT/.router/approvals/approvals.log" || true
+      echo "REVOKED name=$name n=$n nonce=$nonce"
+    done
     exit 0
   fi
   for m in "$adir"/*.meta; do

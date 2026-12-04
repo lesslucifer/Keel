@@ -100,19 +100,28 @@ def main(argv):
         if len(argv) != 3:
             die("usage: router-approve.py newkey <path>")
         path = argv[2]
+        # a reader of the key never sees a half-written one: write a temp file, then link it into place
+        # (the link fails if the path exists, so an existing key is never replaced)
+        tmp = "%s.tmp.%d" % (path, os.getpid())
         try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            try:
+                os.write(fd, os.urandom(32).hex().encode("ascii"))
+                os.fchmod(fd, 0o400)
+            finally:
+                os.close(fd)
+            os.link(tmp, path)
         except FileExistsError:
             sys.stderr.write("router-approve: %s already exists\n" % path)
             sys.exit(2)
         except OSError as e:
             sys.stderr.write("router-approve: cannot make %s: %s\n" % (path, e))
             sys.exit(2)
-        try:
-            os.fchmod(fd, 0o400)
-            os.write(fd, os.urandom(32).hex().encode("ascii"))
         finally:
-            os.close(fd)
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
         return 0
     if cmd == "sign":
         if len(argv) != 3:
