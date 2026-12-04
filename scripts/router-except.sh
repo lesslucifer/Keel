@@ -208,7 +208,22 @@ if [ -n "$approved" ]; then
   [ -d "$adir" ] && [ ! -L "$adir" ] || die "no approvals for the newest run of $wt: the approval belongs to another run"
   meta=$adir/$nonce.meta
   [ -f "$meta" ] && [ ! -L "$meta" ] || die "this run's approvals hold no meta for the code's nonce"
-  [ "$(ls -ld "$meta" | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  # E-RUNFIX.W1: one mark after the mode cannot carry both @ and +, and macOS prints one mark; so on a Mac the
+  # ACL entries are read directly with ls -lde, and elsewhere ls -lde does not exist: ls -ld is read and its +
+  # mark is refused at character 11 below. router-worker.sh's settings-file check and router-approve.py's
+  # acl_lines read the same rule; keep the three matching.
+  if [ "$(uname -s)" = Darwin ]; then
+    meta_ls=$(ls -lde "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"
+  else
+    meta_ls=$(ls -ld "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"
+  fi
+  [ "$(printf '%s\n' "$meta_ls" | sed -n 1p | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  [ "$(printf '%s\n' "$meta_ls" | sed -n 1p | cut -c11)" != "+" ] || die "the meta $meta is open to others (an ACL entry): chmod -N it"
+  if [ "$(uname -s)" = Darwin ]; then
+    if printf '%s\n' "$meta_ls" | sed -n '2,$p' | grep -qE '^[[:space:]]*[0-9]+: '; then
+      die "the meta $meta is open to others (an ACL entry): chmod -N it"
+    fi
+  fi
   [ ! -e "$adir/$nonce.revoked" ] && [ ! -L "$adir/$nonce.revoked" ] || die "the router revoked this code"
   [ "$(sed -n 's/^n=//p' "$meta")" = "$n" ] || die "the code's request number is not the go file's"
   [ "$(wc -l < "$meta" | tr -d ' ')" = 9 ] || die "the meta is not the signed message's nine lines"

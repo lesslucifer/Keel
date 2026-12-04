@@ -240,10 +240,21 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
         refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others");
     }
     std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
-    // an ACL grant is refused too (ls marks it +)
+    // an ACL is refused even when an extended attribute makes ls print @ instead of + (test x17: the Keel app
+    // tags the file with com.apple.provenance, and macOS prints one mark, @ hiding +)
     if cfg!(target_os = "macos") {
+        assert!(common::cmd("xattr").args(["-w", "com.apple.provenance", "01"]).arg(&f).status().unwrap().success());
         assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(&f).status().unwrap().success());
-        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others (-rw-------+");
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "carries an ACL entry");
+        assert!(common::cmd("chmod").args(["-N"]).arg(&f).status().unwrap().success());
+        // the tag alone refuses nothing: the worker starts
+        let (ok, out) = l.run(&["spawn", "ok1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
+        assert!(ok, "a settings file with an extended attribute alone was refused: {out}");
+        l.stop("ok1");
+        assert!(common::cmd("xattr").args(["-d", "com.apple.provenance"]).arg(&f).status().unwrap().success());
+        // an ACL grant alone is refused too (ls marks it +)
+        assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(&f).status().unwrap().success());
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others (-rw-------");
         assert!(common::cmd("chmod").args(["-N"]).arg(&f).status().unwrap().success());
     }
     std::fs::rename(&f, f.with_extension("real")).unwrap();

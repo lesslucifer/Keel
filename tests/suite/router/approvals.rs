@@ -260,6 +260,58 @@ fn the_first_approve_makes_an_owner_only_key_and_an_unsafe_key_refuses() {
     assert!(!ok && out.contains("not a regular file"), "{out}");
 }
 
+/// Integration: an ACL entry on the key, its folder or the approved meta refuses the approval or the run - the
+/// mode bits (st_mode, cut -c1-10) see nothing, so the checks read the ACL entries directly.
+#[test]
+fn an_acl_on_the_key_its_folder_or_the_meta_refuses_the_approval() {
+    // chmod +a and chmod -N are BSD-only, so the case runs on a Mac as the profiles ACL case does.
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let l = launcher();
+    shims(&l);
+    spawn(&l, "a", &l.wt);
+    ask(&l.wt, "1", "printf 'ran\\n' >> runs.txt\n");
+    let (ok, out) = approve(&l, "a", &l.wt, "1");
+    assert!(ok, "{out}");
+    let kd = l.main.join(".router/keys");
+    let key = kd.join("approve.key");
+    let acl = |p: &Path| {
+        assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(p).status().unwrap().success());
+    };
+    let noacl = |p: &Path| {
+        assert!(common::cmd("chmod").args(["-N"]).arg(p).status().unwrap().success());
+    };
+    ask(&l.wt, "2", "true\n");
+    // an ACL on the key: approve refuses and writes no code
+    acl(&key);
+    let (ok, out) = approve(&l, "a", &l.wt, "2");
+    assert!(!ok && out.contains("carries an ACL entry") && out.contains("chmod -N"), "{out}");
+    assert!(!requests_in(&l.wt).join("2.code").exists(), "an ACL on the key still wrote a code");
+    noacl(&key);
+    // an ACL on the key's folder
+    acl(&kd);
+    let (ok, out) = approve(&l, "a", &l.wt, "2");
+    assert!(!ok && out.contains("carries an ACL entry") && out.contains("chmod -N"), "{out}");
+    assert!(!requests_in(&l.wt).join("2.code").exists(), "an ACL on the key folder still wrote a code");
+    noacl(&kd);
+    // an ACL on the approved meta: the wrapper refuses before the command runs
+    let (ok, out) = approve(&l, "a", &l.wt, "1");
+    assert!(ok, "{out}");
+    let nonce = field(&out, "nonce=").to_string();
+    let meta = l.main.join(format!(".router/approvals/{}/{nonce}.meta", run_dir(&l, "a").file_name().unwrap().to_str().unwrap()));
+    assert!(meta.exists(), "no meta at {meta:?}");
+    go(&l.wt, "1");
+    acl(&meta);
+    let (ok, out) = call(&l, &l.wt, &token(&l, "a"));
+    assert!(!ok && out.contains("is open to others (an ACL entry)") && out.contains("chmod -N"), "{out}");
+    assert!(!l.wt.join("runs.txt").exists(), "the command ran under a meta with an ACL");
+    noacl(&meta);
+    let (ok, out) = call(&l, &l.wt, &token(&l, "a"));
+    assert!(ok, "{out}");
+    assert_eq!(std::fs::read_to_string(l.wt.join("runs.txt")).unwrap(), "ran\n", "the command did not run after chmod -N");
+}
+
 /// Integration: the wrapper runs the owner's copy, not the request file the worker edits after approval; an
 /// approved command's output and exit are its own, and the request file's later text changes nothing.
 #[test]
