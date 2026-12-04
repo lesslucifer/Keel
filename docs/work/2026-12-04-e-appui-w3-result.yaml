@@ -25,7 +25,13 @@ outcome: >-
   one step: after the States pass ended on gone-item, that state's open detail
   outlived its view and blocked the next theme's click. Fixed in 0f2405c1: a
   mode change closes an open detail, the page's own top bar sits above the
-  app's detail overlay, and the static check asserts both.
+  app's detail overlay, and the static check asserts both. The second run
+  passed proofs 2 and 3 and stopped proof 1 at the outside press: that press
+  is at the top of the window, now the top bar above the overlay, so the
+  overlay no longer received it. Fixed in da57b5ed: a capture-phase
+  document pointerdown closes the detail whenever the press is outside it
+  (the top bar included) while the pressed control still runs; the static
+  check asserts both halves.
 deviations: >-
   (1) The plan's W2-assertion line says every W2 --static assertion is rerun;
   the bottom's tab-count assertion moved from two tabs to four because the
@@ -41,19 +47,30 @@ deviations: >-
   above the detail overlay (z 25 over z 20) so the world and the view stay
   switchable while a detail is open. The static check asserts the mode change
   closes the detail and reads both z-indexes from the CSS; the browser proof
-  closes the detail before each theme's screenshots.
+  closes the detail before each theme's screenshots. (5) The owner's second
+  browser run (2026-12-04T081132Z) found the next consequence: the proof's
+  outside press is at the top of the window, which the top bar now occupies
+  above the overlay, so the overlay's own pointerdown never fired and the
+  detail stayed open. Fixed in da57b5ed: a capture-phase document pointerdown
+  closes the detail for any press outside it, the top bar included, and the
+  pressed control still runs. The static check asserts a press on the top bar
+  closes the detail and a press inside it does not.
 evidence: >-
   acf90774 (docs/design/app-mockup.html, docs/design/app-mockup/{style.css,
   mockup.js,sample-data.js,feedback.js}, docs/work/e-appui-w3/check.mjs);
   b282830a (the first result pair); 0f2405c1 (a detail closes with its view,
-  the top bar above the overlay, both asserted by the static check); this
-  result pair's update commit (2026-12-04-e-appui-w3-result.{html,yaml}).
+  the top bar above the overlay, both asserted by the static check); da57b5ed
+  (an outside press on the top bar closes the detail, asserted statically);
+  this result pair's update commit (2026-12-04-e-appui-w3-result.{html,yaml}).
   The owner's run of `node docs/work/e-appui-w3/check.mjs` in the worktree
   (2026-12-04T075811Z, 41 s, exit 1) printed: `ok 2 feedback round trip`
   (comment 6b1272b99f34851f0dfb3ca7, resolved); `ok 3 image read`; `FAIL 1
   screen: locator.click: Timeout 30000ms exceeded ... [data-theme-btn="night"]
   ... <div id="popup-overlay" class="popup-overlay"> intercepts pointer
-  events`; 1 proof failed.
+  events`; 1 proof failed. The second run (2026-12-04T081132Z, 12 s, exit 1)
+  printed: `ok 2 feedback round trip` (comment 6b1275be9f34851f0dfb3cb2,
+  resolved); `ok 3 image read`; `FAIL 1 screen: popup: it did not close on an
+  outside press`; 1 proof failed.
   `node docs/work/e-appui-w3/check.mjs --static` printed: the four panels are
   non-empty; the left holds 3 epic cards in order, and no notice; a click on
   each epic fills the main with its parts, and no Board control; the right
@@ -107,6 +124,7 @@ details:
     request: "requests/1: /usr/local/bin/node docs/work/e-appui-w3/check.mjs — the router sends it to the owner; approved runs are broken until E-RUNFIX.W2 lands."
     owner-run: "Run `node docs/work/e-appui-w3/check.mjs` from /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPUI-w3-final. It opens docs/design/app-mockup.html in Playwright Chromium at 1440x900, proves the structure, the popup geometry, the pins, Esc and outside presses, a drag, and writes screenshots of Screen, All parts and each state in both themes to $TMPDIR; proof 2 round-trips a comment to https://htmldoc.wfomobile.com on the W1 check doc; proof 3 reads check.png."
     first-run: "2026-12-04T075811Z, exit 1 after 41 s: proofs 2 and 3 passed; proof 1 stopped when the gone-item detail outlived the States view and blocked [data-theme-btn=night]. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck-20261204T075811Z.log. Fixed in 0f2405c1."
+    second-run: "2026-12-04T081132Z, exit 1 after 12 s: proofs 2 and 3 passed; proof 1 stopped at 'popup: it did not close on an outside press' because the top bar now sits above the overlay and received the press. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck2-20261204T081132Z.log. Fixed in da57b5ed."
     network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported, never routed around."
   decision:
     number: none
