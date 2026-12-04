@@ -270,6 +270,20 @@ function checkStatic(dom, errors) {
   click(win, d.querySelector('[data-mode="screen"]'));
   ok('static  switching the view closes an open detail (no popup outlives its view)');
 
+  // an outside press closes the detail, including on the page's top bar (which
+  // sits above the overlay); a press inside the detail does not
+  click(win, d.querySelector('[data-panel="left"] .epic-card[data-root="E-APPUI"]'));
+  click(win, d.querySelector('[data-panel="main"] [data-tile="E-APPUI.W2"]'));
+  const overlayEl = d.getElementById('popup-overlay');
+  if (overlayEl.hidden) throw new Error('outside: the detail did not open');
+  const inside = d.querySelector('[data-panel="popup"] .header-text') || d.querySelector('[data-panel="popup"]');
+  inside.dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true, cancelable: true, view: win }));
+  if (overlayEl.hidden) throw new Error('outside: a press inside the detail closed it');
+  const topbarTitle = d.querySelector('.topbar .doc-title') || d.querySelector('.topbar');
+  topbarTitle.dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true, cancelable: true, view: win }));
+  if (!overlayEl.hidden) throw new Error('outside: a press on the page top bar did not close the detail');
+  ok('static  a press outside the detail closes it, on the top bar too; a press inside does not');
+
   // the CSS really centres the popup, widens it and draws no shadow or gradient
   const css = fs.readFileSync(CSS, 'utf8');
   const popupRule = /\.popup\s*\{([^}]*)\}/.exec(css);

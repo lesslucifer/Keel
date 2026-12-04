@@ -1017,9 +1017,15 @@
     if (!pinnedNotices) { rightOpen = false; renderRight(); }
     if (!pinnedBottom) { bottomOpen = false; renderBottom(); }
   });
-  overlay.addEventListener("pointerdown", function (ev) {
-    if (ev.target === overlay) closePopup();
-  });
+  // A press anywhere outside the detail closes it, including on the page's own
+  // top bar, which sits above the overlay (z-index 25 over 20) and so no longer
+  // delivers its presses to the overlay. Capture: the press closes the detail
+  // and its own control still runs.
+  document.addEventListener("pointerdown", function (ev) {
+    if (overlay.hidden) return;
+    if (ev.target && ev.target.closest && ev.target.closest(".popup")) return;
+    closePopup();
+  }, true);
   document.addEventListener("click", function (ev) {
     if (!overlay.hidden) return;
     if (ev.target.closest('[data-panel="right"]') || ev.target.closest("#pin-notices") || ev.target.closest("#fold-notices")) {
