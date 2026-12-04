@@ -35,8 +35,10 @@ evidence: >-
   Electron (test-plan's waiver). Docs touched: the plan pair and this result pair; no T2/T1 doc changed.
 distillation: >-
   nothing citable yet: the plan and this report are T3 and archive at the epic close; the durable facts
-  (the window checks its main part's build; no automatic dev restart exists in plugin-vite 8.0.1) are
-  carried by the epic plan, the plan pair and this report.
+  (the window checks its main part's build; under pnpm start plugin-vite 8.0.1's dev main build runs in a
+  subprocess with no restart channel, so the "restart Keel" line is the cure and a real restart is a
+  follow-up) are now recorded in the epic plan's W6 rows and expected list, and in the plan pair and this
+  report.
 follow-ups: >-
   E-RUNFIX (a later part, or a backlog row if the epic closes first): a working automatic restart under
   pnpm start needs plugin-vite to run the dev main build in Forge's own process or to expose a restart

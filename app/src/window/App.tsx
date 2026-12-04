@@ -19,7 +19,7 @@ import { WINDOW_BUILD, sameBuild } from './build.ts';
 
 const TITLE: Record<Screen, string> = { waits: 'Waits on you', history: 'History', workers: 'Workers', projects: 'Projects' };
 
-/** E-RUNFIX.W6: what a blocked window says; the hot restart is the cure, this line the backstop. */
+/** E-RUNFIX.W6: what a blocked window says; there is no automatic restart in this tree, so this line is the cure. */
 const MISMATCH = "This window is newer than Keel's main part: restart Keel";
 
 export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; windowBuild?: string } = {}) {

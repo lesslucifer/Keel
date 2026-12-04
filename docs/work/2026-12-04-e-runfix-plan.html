@@ -58,7 +58,7 @@
     <tr><td>The router approves a command</td><td>Refused, or a missing key</td><td>It runs</td></tr>
     <tr><td>It needs the internet</td><td>It fails</td><td>The router can grant it</td></tr>
     <tr><td>You push</td><td>A launcher test fails</td><td>It passes</td></tr>
-    <tr><td>You edit the running app</td><td>Run can fail</td><td>It restarts itself</td></tr>
+    <tr><td>You edit the running app</td><td>Run can fail</td><td>It says restart Keel and runs nothing</td></tr>
   </tbody>
 </table>
 
@@ -113,12 +113,12 @@
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · No file opened by ACL</td><td>The launcher, key and approval checks read a file's ACL directly.</td><td>Your push passes; the hole is closed.</td><td>—</td></tr>
+    <tr><td>W1 · No file opened by ACL</td><td>Its checks read a file's ACL directly.</td><td>Your push passes; the hole is closed.</td><td>—</td></tr>
     <tr><td>W2 · Approved runs run</td><td>The worker types the literal approval line, alone. A call from inside Claude's sandbox is refused, saying why.</td><td>No refusal, no "missing key".</td><td>W1</td></tr>
     <tr><td>W3 · Network on request</td><td>The router can approve with network. The code signs which.</td><td>Installs and browser checks work.</td><td>W2</td></tr>
     <tr><td>W4 · One Run button</td><td>A free line shows one Run, never focused.</td><td>One press; Enter runs nothing.</td><td>—</td></tr>
     <tr><td>W5 · The run panel</td><td>Runs show in a bottom panel with tabs and a fold.</td><td>The app stays usable.</td><td>W4</td></tr>
-    <tr><td>W6 · Same build</td><td>The app restarts after an edit, or says "restart Keel".</td><td>No failed Run after an edit.</td><td>—</td></tr>
+    <tr><td>W6 · Same build</td><td>The window says "restart Keel" after an edit (no automatic restart).</td><td>No failed Run after an edit.</td><td>—</td></tr>
   </tbody>
 </table>
 <div class="callout" data-c="isolation"><b>The panel stays isolated.</b> The run keeps its own page and process and takes no keys. The app's page sends only a rectangle, which the app checks. The page cannot draw over the run. W5 amends the terminal decision.</div>
