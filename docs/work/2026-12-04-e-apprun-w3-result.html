@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="b7c1e0a2d9f34c56a1b2c3d4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPRUN.W3 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPRUN.W3 · The app runs commands in its own terminals: result</h1>
+      <p>Every command runs inside Keel, and the router hears how it ended without you pressing anything.</p>
+      <div class="meta">v1 · 2026-12-04 · Keel</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Done. A check, a listed command or a free line runs in a terminal the app opens inside its window. The button lists it, running then ended with its exit code. Its output is kept in the main checkout's <code>.router/out/</code>. After five seconds a start line goes to the router; at the end an end line always does, with its code, seconds, file and last lines. A run past its limit posts timed-out; a quit posts stopped; a crash, lost at the next start. A free line shows Run and Cancel, and Run sends the line's fingerprint, so a changed line runs nothing. Sign-off, merge, rule commit and push run there too, after their dialogs. Nothing asks Done or Failed any more.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<table data-c="checklist">
+  <thead><tr><th>Check</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>A listed command runs on one press, no dialog, no second window, and the router gets its end line.</td><td><b>Met</b> in the integration tests; the in-window view is your live check.</td></tr>
+    <tr><td>The output file and its record are under <code>.router/out/</code>, the last 5 MB kept.</td><td><b>Met</b> in the unit tests.</td></tr>
+    <tr><td>A moved tip, a dirty tree or an unknown id runs nothing.</td><td><b>Met</b> in the tests; it is refused before a run starts.</td></tr>
+    <tr><td>A free line waits for Run; a stale fingerprint runs nothing; Cancel runs nothing.</td><td><b>Met</b> in the tests.</td></tr>
+    <tr><td>A limit stops it and posts timed-out; a quit posts stopped; a crash posts lost once.</td><td><b>Met</b> in the tests.</td></tr>
+    <tr><td>The end reaches a router outside the app as an inbox file, kept until its watch listens.</td><td><b>Met</b> in the tests against the real <code>inbox wait</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, run</h2>
+<ol data-c="example">
+  <li>A test puts a check button (branch, tip, limit 60) in a scratch repo; a press starts <code>keel check</code> in that worktree with no dialog.</li>
+  <li>The pty says <code>all green</code> and exits 0; the fake router receives the key's end line, with <code>| all green</code>.</li>
+  <li>A sign-off runs after its dialog, with no limit, and its quit stops it and posts <code>stopped exit 130</code>.</li>
+  <li>A free line with a wrong or missing fingerprint runs nothing; with the window's, it starts.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>A refused press posts no not-started line: there is no run and no output file to name.</li>
+  <li>The item keeps no "router not told yet" note; lines wait in the app folder and are tried again.</li>
+  <li>A rule commit's box is not prefilled: the router sends no message in a rule-commit action today.</li>
+  <li>The output file is trimmed to its bound at the end; the run list is text under the button, not clickable.</li>
+  <li>Different folders run side by side; the contract page's "one command at a time" is your rule page, unchanged.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>Your e2e run: <code>cd app &amp;&amp; pnpm e2e apprun.e2e.spec.ts</code>; your live check of the in-window terminal.</li>
+  <li>The router's one-step check of a keel or run button: the router's.</li>
+  <li>Later, if you want: the queue note, a not-started line, a prefilled commit message, a clickable run list.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

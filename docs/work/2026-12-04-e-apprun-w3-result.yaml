@@ -1,0 +1,72 @@
+artifact: wu-result
+status: ready
+id: E-APPRUN.W3
+epic: E-APPRUN
+title: "The app runs the router's commands in its own terminals and tells the router how they ended - result"
+date: "2026-12-04"
+page: 2026-12-04-e-apprun-w3-result.html
+outcome: >-
+  Delivered against the plan, with the deviations below. A keel (check, preflight, verify-dod), run (an id in
+  main's committed .keel/runs.json) or free line (always needs-review) starts a run terminal: a pty held by
+  terminal/views.ts, shown inside the main window as a WebContentsView of its own (DEC-87 amended), listed
+  under its button. Its output is teed to <main checkout>/.router/out/<item>-<action>-<UTC>.log (0600, the last
+  5 MB with a cut line, the newest 100 kept) beside a record the end completes; a start line is posted after 5 s
+  and an end line always (run/end.ts), through the app's router as one user line (a new run op) or the inbox
+  of a router outside the app as an -r- file, else kept in the app's queue (run/poster.ts, newest 20) and tried
+  again. A run past its limit is Ctrl-C'd, killed after 10 s and posts timed-out; one run per folder, different
+  folders side by side; a moved tip, a dirty tree or an id not in main's list opens nothing. Sign-off, waiver,
+  accept, merge, rule commit and push run there too after their dialogs; a sign-off has no limit. A quit stops
+  the runs and waits for their stopped lines; the next start posts lost for a record whose pid is gone, once.
+  A free line draws Run and Cancel (Cancel focused) under the item; Run sends the sha256 of the line and folder
+  it showed, and a changed line runs nothing. The typed-line needs-review path, the Mac review dialog and the
+  -end answer drawing are gone.
+deviations: >-
+  Each adaptation, and why: (1) A moved tip, an uncommitted tree or an unknown run id is refused at the press
+  before a run exists, so no not-started end line is posted (no output file to name); the plan's "posts
+  not-started" is not built - the refusal is the window's why. (2) The item's "the router has not been told
+  yet"/"told at <time>" note is not drawn; a line no router takes is queued (newest 20, app folder) and tried
+  on later posts, a run.get read at most every 15 s, and after a router starts (the next read). (3) A rule
+  commit's box is not prefilled from the router: the item shape carries no commit message and the router never
+  sends one in a rule-commit action; the box stays yours. (4) Run output is kept to the last 5 MB by trimming
+  the file when the run ends, not by trimming while it writes; the bound and the cut line are the plan's. (5)
+  The run list under a button is text (its line, state and time); clicking one does not focus its view - the
+  view is already in the window and its own Close closes it. (6) Different folders run side by side, as the W3
+  plan says; the contract page's sentence "one command at a time" is a rule-bearing page this WU does not edit
+  (the owner's rule commit decides). (7) Sign-off, merge and push keep today's checks, dialogs and waiver
+  steps; only where they run moved (a run terminal through the command seam). (8) runner.ts remains the
+  fallback for a Runs built without the command seam (the app always gives it), so old tests still run. (9)
+  contract.ts's INBOX_FILE_SOURCE admits r and writeInbox takes a run body (a start or end plus 10 "| " lines);
+  commands.ts gained head and show-runs reads; Line.program widened to a run entry's first word. (10) The
+  apprun Playwright spec proves the run, its list text, the output file and the fake router's end line; the
+  view itself is a WebContentsView Playwright cannot query, so its drawing is the owner's live check (DEC-73,
+  DEC-78).
+evidence: >-
+  Tests: app/test/unit/run-end.test.ts (new), terminals.test.ts (new), run-values.test.ts (keel and run
+  entries), inbox.test.ts (r bodies), live-items.test.ts, commands.test.ts, guards.test.ts; integration
+  run-records.test.ts (new), items-act.test.ts, items-store.test.ts, terminal.test.ts, router-run.serial.ts (a
+  run line as one user line), inbox-run.serial.ts (an r file while the watch listens, queued then written).
+  app/e2e/apprun.e2e.spec.ts (new) with the world it uses, and the existing items/applive/apptalk walks moved
+  to the free line's Run and the app's end line. Runs: pnpm typecheck clean; pnpm lint clean; node --test
+  test/unit 463 passed; test/integration/*.test.ts 297 passed; *.serial.ts 29 passed; pnpm test:window 296
+  passed. The Playwright e2e is the owner's command (below).
+distillation: >-
+  Nothing citable: W3 is app code and its tests. docs/app-contract.html, docs/local-app.html and the skills
+  were W2's rule-bearing pages and are unchanged here; the difference in (6) is left to the owner's rule
+  commit.
+follow-ups: >-
+  The owner's e2e run: cd app && pnpm e2e apprun.e2e.spec.ts. The router's one-step check of a keel or run
+  button (E-APPRUN.W2's follow-up) is the router's. A later WU may draw the queue's "not told yet" note, a
+  not-started end line with an output file, a rule commit's prefilled message (an item-shape change), and a
+  clickable run list that focuses a view.
+details:
+  page-id: "htmldoc id b7c1e0a2d9f34c56a1b2c3d4, minted by this WU locally (the htmldoc service was not asked); the page carries it as data-htmldoc-id."
+  files:
+    - app/src/main/run/end.ts (new: the start and end lines, the tail, the output bound, the record, a lost run)
+    - app/src/main/run/poster.ts (new: the app's router, the inbox, the queue)
+    - app/src/main/terminal/views.ts (new: run terminals over an injected pty)
+    - app/src/main/run/values.ts, run/run.ts, live/act.ts, handlers.ts, router/client.ts, router/host.ts, router/inbox.ts, commands.ts
+    - app/src/shared/contract.ts, shared/live.ts, shared/terminal.ts, preload/terminal-bridge.ts
+    - app/src/window/ui/LiveRow.tsx, ui/Button.tsx, ui/RunPanel.tsx (unchanged), fake/fixtures.ts, terminal/main.ts, terminal/styles.css, terminal/index.html (unchanged), main/index.ts
+    - app/test/unit/run-end.test.ts, terminals.test.ts; app/test/integration/run-records.test.ts
+    - app/e2e/apprun.e2e.spec.ts, items.e2e.spec.ts, applive.e2e.spec.ts, apptalk.e2e.spec.ts
+  e2e-command: "cd app && pnpm e2e apprun.e2e.spec.ts"
