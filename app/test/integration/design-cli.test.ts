@@ -179,3 +179,26 @@ test('a book missing its colours table is a BAD book, exit 1', (t) => {
   assert.equal(result.code, 1);
   assert.deepEqual(result.lines, ['BAD book colours-table not found in the rule book']);
 });
+
+test('a book table with an empty tbody is a BAD book, exit 1, so its checks cannot run on nothing', (t) => {
+  const empty = realBook().replace(/(<table data-c="colours-table">[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/, '$1$2');
+  const { paths } = repo(t, { 'docs/decisions/app-rules.html': empty });
+  const result = run([], paths);
+  assert.equal(result.code, 1);
+  assert.deepEqual(result.lines, ['BAD book colours-table has no rows in the rule book']);
+});
+
+test('a design JSON holding null is a doc-field red, not a crash', (t) => {
+  const { paths } = repo(t, { 'docs/work/2026-12-04-null-design.json': 'null' });
+  const result = run([], paths);
+  assert.equal(result.code, 1);
+  assert.ok(result.lines.includes('RED open  doc-field  2026-12-04-null-design.json  does not parse'), result.lines.join('\n'));
+});
+
+test('--doc on a null design JSON is a doc-field red, not a crash', (t) => {
+  const { dir, paths } = repo(t, { 'docs/work/2026-12-04-null-design.json': 'null' });
+  const file = path.join(dir, 'docs/work/2026-12-04-null-design.json');
+  const result = run(['--doc', file], paths);
+  assert.equal(result.code, 1);
+  assert.deepEqual(result.lines, [`RED  doc-field  ${file}  does not parse`, `design --doc: ${file} 1 red`]);
+});

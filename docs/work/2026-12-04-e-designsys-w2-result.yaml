@@ -15,6 +15,13 @@ deviations: >-
   docs/.snapshots/app-rules.html/2026-12-04T13-43-01.html before the edit. Nothing else differs: the 24 waived reds,
   the four modes, the messages, the tests and the rule-book edits are the plan's.
 evidence: >-
+  Review round 1 of 1 FAILED with 3 importants and 1 nit; all are fixed under a fix-PASS with a test that was red
+  before each fix. book.js refuses a table with an empty tbody as "BAD book <name> has no rows in the rule book";
+  stateColours now reads the colour after side and offset modifiers (border-t-problem, ring-offset-problem,
+  divide-x-problem) too; REQUIRED_STATES is pinned to the book's states row by a test; a null design JSON is a
+  doc-field "does not parse" red in the plain, --doc and --retire paths instead of a TypeError. Gates after the fix:
+  pnpm typecheck, pnpm lint, pnpm test:main (861 node tests green, 27 serial green), pnpm test:window (299 green),
+  keel check green, keel verify-doc exit 0, keel preflight green.
   app/design/: book.js, contract.js, registry.js, docs.js, waivers.js, check.js, waivers.json (24 reds); app/package.json
   (design script; lint ends with the checker); app/tsconfig.json (design/*.js); app/test/support/design-tree.ts; five
   unit tests (design-book, design-contract, design-docs, design-scan, design-waivers); three integration tests

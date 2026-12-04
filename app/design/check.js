@@ -61,11 +61,22 @@ function readDesignDocs(workDir) {
     .sort()
     .map((file) => {
       try {
-        return { file, json: JSON.parse(readFileSync(join(workDir, file), 'utf8')), error: null };
+        const json = JSON.parse(readFileSync(join(workDir, file), 'utf8'));
+        // A JSON that is not an object (null, an array, a scalar) is not a design doc.
+        if (json === null || typeof json !== 'object' || Array.isArray(json)) return { file, json: null, error: 'does not parse' };
+        return { file, json, error: null };
       } catch {
         return { file, json: null, error: 'does not parse' };
       }
     });
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isDesign(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**
@@ -308,6 +319,7 @@ function docCheck(file, paths) {
   } catch {
     return { lines: [`RED  doc-field  ${file}  does not parse`, `design --doc: ${file} 1 red`], code: 1 };
   }
+  if (!isDesign(doc)) return { lines: [`RED  doc-field  ${file}  does not parse`, `design --doc: ${file} 1 red`], code: 1 };
   const reds = doc.kind === 'part-design' ? partDesignProblems(doc, ctx) : screenDocProblems(doc, ctx);
   const lines = reds.map((red) => `RED  ${red.check}  ${file}  ${red.text}`);
   lines.push(reds.length === 0 ? `design --doc: ${file} green` : `design --doc: ${file} ${reds.length} red`);
@@ -336,6 +348,7 @@ function retireCheck(file, paths) {
   } catch {
     return { lines: [`RED  doc-field  ${file}  does not parse`, `design --retire: ${file} 1 red`], code: 1 };
   }
+  if (!isDesign(doc)) return { lines: [`RED  doc-field  ${file}  does not parse`, `design --retire: ${file} 1 red`], code: 1 };
 
   const proposals = Array.isArray(doc.proposals) ? doc.proposals.map(String) : [];
   const mine = new Map();

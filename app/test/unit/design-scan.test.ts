@@ -36,6 +36,14 @@ test('a token that only starts like a colour, and a plain word, are not matches'
   assert.deepEqual(stateColours(state('screens/A.tsx', 'text-settled reset'), book().colours, OWNERS), []);
 });
 
+test('side and offset forms of a state colour are red too: the colour anywhere in a utility counts', () => {
+  const reds = stateColours(state('screens/A.tsx', 'border-t-problem border-b-problem ring-offset-problem divide-x-problem'), book().colours, OWNERS);
+  assert.equal(reds.length, 1);
+  for (const cls of ['border-t-problem', 'border-b-problem', 'ring-offset-problem', 'divide-x-problem']) {
+    assert.ok((reds[0]?.text ?? '').includes(cls), cls);
+  }
+});
+
 test('indexExports reads named and star exports, capitalised only', () => {
   const source = `export { A, B } ${FROM} './A.tsx';\nexport * ${FROM} './C.tsx';\nexport { lower } ${FROM} './x.ts';\n`;
   assert.deepEqual(indexExports(source), ['A', 'B', 'C']);

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { OWNERS, readBook } from '../../design/book.js';
+import { OWNERS, REQUIRED_STATES, readBook } from '../../design/book.js';
 import { book, REPO } from '../support/design-tree.ts';
 
 const real = (): string => readFileSync(path.join(REPO, 'docs', 'decisions', 'app-rules.html'), 'utf8');
@@ -46,4 +46,22 @@ test('OWNERS holds exactly the book\'s colours, and each owner appears in that c
     const owners = OWNERS[colour as keyof typeof OWNERS];
     for (const name of owners) assert.ok(book().colourOwners[colour]?.includes(name), `${name} is not in ${colour}'s owner cell`);
   }
+});
+
+test('a book table with an empty tbody is refused, naming it, so its checks cannot run on nothing', () => {
+  const empty = real().replace(/(<table data-c="colours-table">[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/, '$1$2');
+  assert.throws(() => readBook(empty), /colours-table has no rows in the rule book/);
+});
+
+test('REQUIRED_STATES is pinned to the book\'s states row', () => {
+  const table = /<table data-c="design-doc-fields">([\s\S]*?)<\/table>/.exec(real())?.[1] ?? '';
+  const row = /<tr><td><code>states<\/code><\/td><td>([\s\S]*?)<\/td>/.exec(table)?.[1] ?? '';
+  const cell = row.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
+  const phrase = /at least (.+)$/.exec(cell)?.[1] ?? '';
+  const found = phrase
+    .replace(/ and /g, ', ')
+    .split(',')
+    .map((state) => state.trim().replace(/^an? /, '').replace(/\.$/, ''))
+    .filter(Boolean);
+  assert.deepEqual(found, [...REQUIRED_STATES]);
 });

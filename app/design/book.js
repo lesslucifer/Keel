@@ -49,9 +49,12 @@ function table(html, name) {
   if (!found) throw new Error(`${name} not found in the rule book`);
   const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(found[1] ?? '');
   if (!body) throw new Error(`${name} not found in the rule book`);
-  return [...(body[1] ?? '').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((row) =>
+  const rows = [...(body[1] ?? '').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((row) =>
     [...(row[1] ?? '').matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => text(cell[1] ?? '')),
   );
+  // An emptied table would make its check vacuous: refuse it as a bad book, never read [].
+  if (rows.length === 0) throw new Error(`${name} has no rows in the rule book`);
+  return rows;
 }
 
 /**

@@ -271,8 +271,10 @@ export function t1Imports(entries, sources) {
 export function stateColours(files, colours, owners) {
   /** @type {Red[]} */
   const reds = [];
+  // The colour may sit after side or offset modifiers (border-t-problem, ring-offset-problem,
+  // divide-x-problem): a state colour anywhere in a utility is a red.
   const pattern = new RegExp(
-    `\\b(?:[\\w-]+:)*(?:bg|text|border|ring|outline|fill|stroke|decoration|divide|from|via|to|shadow|accent|caret|placeholder)-(?:on-)?(${colours.join('|')})\\b`,
+    `\\b(?:[\\w-]+:)*(?:bg|text|border|ring|outline|fill|stroke|decoration|divide|from|via|to|shadow|accent|caret|placeholder)-(?:[\\w-]+-)*(?:on-)?(${colours.join('|')})\\b`,
     'g',
   );
   for (const file of files) {

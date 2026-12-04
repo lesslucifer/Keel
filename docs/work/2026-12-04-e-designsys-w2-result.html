@@ -36,7 +36,7 @@
 </ol>
 
 <h2 id="differs">What differs from the plan</h2>
-<p data-c="differs">Two existing tests changed, because the plan makes what they pin true: the guard now allows a test to import the checker's plain <code>.js</code> modules from inside <code>app/design/</code>, and the lint test expects the checker at the end of <code>pnpm lint</code>. The htmldoc in this checkout has no snapshot route, so the rule book was snapshotted by copying it before the edit. Everything else is the plan's.</p>
+<p data-c="differs">Two existing tests changed, because the plan makes what they pin true: the guard now allows a test to import the checker's plain <code>.js</code> modules from inside <code>app/design/</code>, and the lint test expects the checker at the end of <code>pnpm lint</code>. The htmldoc in this checkout has no snapshot route, so the rule book was snapshotted by copying it before the edit. Review round 1 failed with three importants and a nit: a table with an empty tbody, side and offset state colours, the states list drifting from the book, and a null design JSON; each is fixed with a test that was red before it.</p>
 
 <h2 id="left">What is left</h2>
 <p data-c="left">W3 takes the hand-drawn check, <code>--since</code> and the epic-end red for a design never retired; W4 the shots run and the parts page. The later build epic writes the contracts, the parts index and the problem-line part, and clears the 24 waived reds.</p>
