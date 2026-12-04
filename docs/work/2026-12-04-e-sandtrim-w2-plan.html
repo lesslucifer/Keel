@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1217bc9f34851f0dfb3a8b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-SANDTRIM.W2 plan</title>
+  <style>
+    .pic { width: 100%; max-width: 760px; height: auto; display: block; margin: 0.5rem 0 1rem; }
+    .pic text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+    .pic .lane { fill: var(--muted); font-weight: 600; }
+    .pic .box { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
+    .pic .go { fill: var(--paper); stroke: var(--ok); stroke-width: 2; }
+    .pic .stop { fill: var(--paper); stroke: var(--warn); stroke-width: 2; }
+    .pic .arrow { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#tip); }
+    .pic #tip path { fill: var(--accent); }
+  </style>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-SANDTRIM.W2 · The router judges a refused command; a finder never shares the builder's model</h1>
+      <p>The router's rules for the approval code, plus your two rulings on review models.</p>
+      <div class="meta">Draft v1 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<div class="diagram" data-c="picture">
+<svg class="pic" viewBox="0 0 760 290" role="img" aria-label="Two flows: a refused command, and a review's models">
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="lane" x="10" y="22">A refused command</text>
+  <rect class="box" x="10" y="35" width="150" height="54" rx="8"/>
+  <text x="22" y="58">Worker is refused</text><text x="22" y="77">and files it</text>
+  <rect class="box" x="215" y="35" width="170" height="54" rx="8"/>
+  <text x="227" y="58">Router reads it</text><text x="227" y="77">and judges</text>
+  <rect class="go" x="440" y="10" width="310" height="44" rx="8"/>
+  <text x="452" y="37">Fits the task: signed, it runs in the box</text>
+  <rect class="stop" x="440" y="70" width="310" height="44" rx="8"/>
+  <text x="452" y="97">Never list, or unsure: it comes to you</text>
+  <path class="arrow" d="M160,62 L213,62"/>
+  <path class="arrow" d="M385,55 L438,34"/>
+  <path class="arrow" d="M385,70 L438,92"/>
+  <text class="lane" x="10" y="160">A review</text>
+  <rect class="box" x="10" y="173" width="150" height="54" rx="8"/>
+  <text x="22" y="196">Builder</text><text x="22" y="215">on model A</text>
+  <rect class="go" x="215" y="173" width="170" height="54" rx="8"/>
+  <text x="227" y="196">Finder</text><text x="227" y="215">on model B</text>
+  <rect class="stop" x="440" y="173" width="310" height="54" rx="8"/>
+  <text x="452" y="196">Finder on model A:</text><text x="452" y="215">refused before it starts</text>
+  <path class="arrow" d="M160,200 L213,200"/>
+  <path class="arrow" d="M385,200 L438,200"/>
+  <text x="10" y="262">DeepSeek builds, GLM finds. Opus or GLM builds, DeepSeek finds.</text>
+</svg>
+</div>
+<p data-c="problem">The approval code exists, but the router's rules still say it decides nothing and must pass every refusal to you. And a review's finder can run on the same model that wrote the code, so it shares the builder's blind spots.</p>
+
+<h2 id="get">What you get</h2>
+<table data-c="get">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>A worker is refused a command</td><td>It reaches you</td><td>The router approves it, or refuses with a reason. You get only what it may never approve or cannot judge.</td></tr>
+    <tr><td>A finder starts</td><td>Any listed model</td><td>Never the builder's model. The tool refuses it.</td></tr>
+    <tr><td>A DeepSeek-built part is reviewed</td><td>No other cheap finder</td><td>GLM 5.3 finds.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>A refused worker writes the exact command to a file and asks the router in one line.</li>
+  <li>The router reads it. It approves only work in the worker's own folder that touches none of your hard lines.</li>
+  <li>Before a finder starts, the tool reads its records of who built that branch and on which model.</li>
+  <li>Same model: refused, naming the builder. For an epic, every part's builder counts.</li>
+  <li>No record (you wrote the code, say): the tool says so, and the router checks by hand.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<p data-c="makes">Three new router commands its guard lets through, the new rule in the router's instructions and the worker's, the finder check in the launcher, GLM 5.3 in the cheap profile, and the decision records. All are rule files: you commit them.</p>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>No builder record: start the finder anyway?</td><td><b>Yes, and say so.</b> Refusing would block every review of your own code.</td></tr>
+    <tr><td>2</td><td>Opus finder on your word for an Opus build?</td><td><b>Refused too.</b> You said "always".</td></tr>
+    <tr><td>3</td><td>May GLM also build or plan?</td><td><b>Only on your word.</b> The profile admits it; its instruction keeps GLM for finders.</td></tr>
+    <tr><td>4</td><td>Must the review session also differ from the builder?</td><td><b>Not now.</b> It runs on Sonnet, which builds nothing today.</td></tr>
+    <tr><td>5</td><td>An epic built on all three models: no finder left?</td><td><b>The router asks you.</b> Rare; adding a model is your commit.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>The router runs request, approve and revoke; anything wider is denied.</li>
+  <li>The router's rules no longer say it decides nothing.</li>
+  <li>A finder on the builder's model is refused; on another model it starts.</li>
+  <li>After the merge, one real GLM finder starts and writes its list.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
