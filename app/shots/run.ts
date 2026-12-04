@@ -359,8 +359,9 @@ async function selftest(flags: Flags): Promise<number> {
   try {
     launched = await launch();
     const page = launched.page;
-    const found: string[] = [];
+    const perWorld: Array<{ world: string; reds: string[] }> = [];
     for (const world of WORLDS) {
+      const found: string[] = [];
       const errors: string[] = [];
       const onConsole = (msg: ConsoleMessage): void => {
         if (msg.type() === 'error') errors.push(msg.text());
@@ -380,17 +381,20 @@ async function selftest(flags: Flags): Promise<number> {
       page.off('pageerror', onPageError);
       for (const red of probeReds(result)) found.push(`${red.check} ${red.subject}`);
       for (const message of errors) found.push(`console parts ${message.slice(0, 80)}`);
+      perWorld.push({ world: world.name, reds: [...new Set(found)].sort() });
     }
     await launched.app.close();
-    const unique = [...new Set(found)].sort();
     const expected = [...SELFTEST_EXPECTED].sort();
-    const missing = expected.filter((r) => !unique.includes(r));
-    const extra = unique.filter((r) => !expected.includes(r));
-    const ok = missing.length === 0 && extra.length === 0;
-    console.log(`selftest: ${unique.length} reds in both worlds`);
-    for (const red of unique) console.log(`  ${red}`);
-    if (missing.length > 0) console.log(`missing: ${missing.join(' | ')}`);
-    if (extra.length > 0) console.log(`unexpected: ${extra.join(' | ')}`);
+    let ok = true;
+    console.log(`selftest: ${expected.length} reds expected in each world`);
+    for (const { world, reds } of perWorld) {
+      const missing = expected.filter((r) => !reds.includes(r));
+      const extra = reds.filter((r) => !expected.includes(r));
+      if (missing.length > 0 || extra.length > 0) ok = false;
+      console.log(`  ${world}: ${reds.length} reds${missing.length === 0 && extra.length === 0 ? ' - exactly the four' : ''}`);
+      if (missing.length > 0) console.log(`  ${world} missing: ${missing.join(' | ')}`);
+      if (extra.length > 0) console.log(`  ${world} unexpected: ${extra.join(' | ')}`);
+    }
     return ok ? 0 : 1;
   } finally {
     if (launched !== null) await launched.app.close().catch(() => undefined);
