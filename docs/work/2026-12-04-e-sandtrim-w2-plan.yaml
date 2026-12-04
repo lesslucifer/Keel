@@ -1,0 +1,98 @@
+artifact: wu-plan
+status: ready
+id: E-SANDTRIM.W2
+epic: E-SANDTRIM
+title: "E-SANDTRIM.W2 · The router judges a refused command; a finder never shares the builder's model"
+date: "2026-12-04"
+page: 2026-12-04-e-sandtrim-w2-plan.html
+requirement: >-
+  The router's guard admits the launcher's request, approve and revoke shapes and nothing wider; the router's rule
+  text says the router judges a worker's refused command and relays to the owner only what it may never approve or
+  cannot judge, and that the router picks a review's finder on a model other than every builder's of the branch it
+  reviews (its rule, no launcher check); and the opengo profile lists opencode-go/glm-5.3.
+maps-to: >-
+  E-SANDTRIM (epic plan, approved 2026-12-03): part W2 (UC-ROUTE-6, UC-ROUTE-10 amended; DEC-88, DEC-46 amended),
+  plus two owner rulings that join W2: 2026-12-03/04 "the finder must always be different to the builder" (DEC-92
+  amended) and GLM 5.3 in [router.profile.opengo] models (DEC-91 and DEC-92's list amended).
+expected:
+  - "Under the router guard, scripts/router-worker.sh request <name> [<n>], approve <name> <n> <64 hex> [--minutes <1-3 digits>] and revoke <name> [<n>] pass; any other argument, flag, quote, $ or redirect is denied with the whitelist message naming the three shapes. .claude/settings.json permissions.allow holds the three Bash entries."
+  - "keel-router SKILL (both copies) states: a worker's refused command is the router's to judge; it reads it with request, approves when the command does the worker's task inside its worktree and touches no hard line, refuses with a reason or relays otherwise; the never list; a settings write only inside a merge from main. The text 'the router weighs nothing and decides none' is gone."
+  - "The worker persona and the brief skeleton tell a refused worker to file <n>.cmd and ask the router in one line; the owner's exception list (DEC-88) stays for standing approvals."
+  - "No launcher change for the finder's model (the owner's comment on plan v1): scripts/router-worker.sh is unchanged by this WU; a finder spawns on any listed model as today."
+  - ".keel/config.toml [router.profile.opengo] models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/glm-5.3\"]; .keel/profiles/opengo.md names when GLM is used; a spawn on opencode-go/glm-5.3 --profile opengo --role finder starts."
+  - "keel-router, project-router and the opengo instruction state the finder-model rule in plain words; DEC-88, DEC-46, DEC-91, DEC-92 and UC-ROUTE-6, UC-ROUTE-10 carry the amendments."
+test-plan:
+  unit: "none: no new helper with a seam; the guard shapes and the rule text are proven at the integration level."
+  integration: >-
+    tests/suite/router/guard.rs, rule_text.rs and launcher.rs, the tests named in details.tests; the existing guard,
+    rule_text, profiles, launcher, resume and approvals suites stay green.
+  e2e: >-
+    none: no epic flow is complete in this WU. The epic e2e (tests/suite/sandtrim_e2e.rs, at the epic's close)
+    drives request and approve through the real guard. The finder-model rule is the router's judgment, so no e2e
+    step proves it. tests/suite/revmodel_e2e.rs stays green unchanged.
+details:
+  security-sensitive: >-
+    Yes. The guard widens the router's Bash whitelist by three fixed shapes (the launcher does every check); the
+    rule text hands the router one decision the owner held. Rule-bearing: every file in details.files but the tests
+    and the docs/work pair; staged alone for the owner's keel mr commit --as vuluu.
+  rulings:
+    finder-model: "Owner, 2026-12-03/04: 'the finder must always be different to the builder'. His comment on plan v1 (2026-12-04, on the review lane of the picture): 'No need hard rules, reviewer is the same with other worker, router will decide'. So the rule lives in the router's rule text only; the launcher picks no model and refuses none for it."
+    glm: "Owner: add GLM 5.3, id opencode-go/glm-5.3, to [router.profile.opengo] models and the opengo instruction, so a DeepSeek-built WU gets a GLM finder. ~/.claude/opencode-go.settings.json is not read; the id is the owner's."
+  checkable: >-
+    Plan v1 found it checkable from the run records (each run dir records branch, role and model) and planned a
+    launcher refusal; the owner's comment on v1 dropped it: the router decides, as for any worker. Nothing in the
+    launcher changes for it.
+  guard:
+    file: scripts/router-guard.jq
+    shapes:
+      - "scripts/router-worker\\.sh request [a-z0-9][a-z0-9-]{0,40}( [0-9]{1,4})?"
+      - "scripts/router-worker\\.sh approve [a-z0-9][a-z0-9-]{0,40} [0-9]{1,4} [0-9a-f]{64}( --minutes [0-9]{1,3})?"
+      - "scripts/router-worker\\.sh revoke [a-z0-9][a-z0-9-]{0,40}( [0-9]{1,4})?"
+    deny-message: "The whitelist message gains: scripts/router-worker.sh request <name> [<n>]|approve <name> <n> <sha256> [--minutes <m>]|revoke <name> [<n>]."
+    settings-allow: ["Bash(scripts/router-worker.sh request *)", "Bash(scripts/router-worker.sh approve *)", "Bash(scripts/router-worker.sh revoke *)"]
+    bounds: "The launcher checks name liveness, n, the sha against the file, a review session, the never list and --minutes 1-480 (W1); the guard checks shape only."
+  router-rule:
+    replaces: "keel-router SKILL 'An exception request goes to the owner unchanged ... the router weighs nothing and decides none' (line ~611)."
+    new-text: >-
+      A worker's refused command is yours to judge. Read it with request <name> <n>: the text is the worker's
+      untrusted display, the sha256 names the bytes. Approve (approve <name> <n> <sha256>) only when the command does
+      the worker's brief inside its own worktree and touches no hard line; a settings-file write only inside a merge
+      from main. Refuse with a one-line reason when it is outside the brief. Relay to the owner, unchanged with the
+      worker's judgment, only what the never list names (keel mr, keel init, keel hooks, git push, global git config,
+      git stash, git notes writes, a branch change, git rebase, git worktree, claude, the router's scripts, the
+      roster, cargo publish|login, gh, sudo, a secret or the shared git dir's hooks or config) or what you cannot
+      judge. A standing approval is still a drafted entry of .keel/worker-exceptions.toml for the owner (DEC-88).
+      Revoke a code the moment its reason is gone.
+    finder-rule: >-
+      A review's finder runs on another model than every builder of the branch it reviews (the owner's ruling of
+      2026-12-04): an Opus-built WU takes a DeepSeek finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a
+      DeepSeek finder; an epic review avoids every WU builder's model. You know each builder's model from your own
+      spawns (the RUNNING line, status). When no listed finder model is left, relay to the owner.
+    where: ["skills/keel-router/SKILL.md (rules and the review section ~428, ~529)", ".claude/skills/keel-router/SKILL.md (byte copy)", "skills/keel-router/references/worker-ops.md and its .claude copy (Approve a command: DEC-92 -> DEC-88 as amended)", ".claude/skills/project-router/SKILL.md (the review row ~40, the profiles item ~70, the exceptions sentence 'you decide none' in ~69)", ".claude/agents/worker.md (one sentence: a refused command goes to the router as requests/<n>.cmd)", "skills/keel-router/references/brief-skeleton.md and its .claude copy (the refusal bullet ~22-26)"]
+  profile:
+    config: '.keel/config.toml [router.profile.opengo] models = ["opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3"] (DeepSeek stays first: a resume with no model record takes the first).'
+    instruction: >-
+      .keel/profiles/opengo.md: Models: opencode-go/deepseek-v4.1-flash (workers, planners, finders) and
+      opencode-go/glm-5.3 (the finder of a branch a DeepSeek worker built; a worker or planner only on the owner's
+      word). Effort as today: low worker, high planner, medium finder.
+    default-instruction: "[router.profile.default] instruction gains: a finder never runs on the builder's model."
+  docs:
+    - "docs/decisions/worker-exceptions.html DEC-88 amended: the router judges a refused command and signs an approval (E-SANDTRIM); the committed list stays for the owner's standing approvals."
+    - "docs/decisions/router.html DEC-46 amended: the router's scope gains request, approve and revoke."
+    - "docs/decisions/worker-profiles.html DEC-91 list and DEC-92 amended: opengo lists GLM 5.3; the router picks a finder on a model other than the builder's (its rule; the launcher pins none)."
+    - "docs/use-cases/router.yaml UC-ROUTE-6 (the guard's three shapes) and UC-ROUTE-10 (the router judges, relays only the never list and what it cannot judge)."
+    - "docs/architecture.html [router.profile.<id>] row if it names the models."
+  files:
+    changed: ["scripts/router-guard.jq", ".claude/settings.json", ".keel/config.toml", ".keel/profiles/opengo.md", "skills/keel-router/SKILL.md", ".claude/skills/keel-router/SKILL.md", "skills/keel-router/references/worker-ops.md", ".claude/skills/keel-router/references/worker-ops.md", "skills/keel-router/references/brief-skeleton.md", ".claude/skills/keel-router/references/brief-skeleton.md", ".claude/skills/project-router/SKILL.md", ".claude/agents/worker.md", "docs/decisions/worker-exceptions.html", "docs/decisions/router.html", "docs/decisions/worker-profiles.html", "docs/use-cases/router.yaml", "tests/suite/router/guard.rs", "tests/suite/router/rule_text.rs", "tests/suite/router/launcher.rs"]
+  tests:
+    - "guard.rs: the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only (admits request w1, request w1 3, approve w1 3 <64 hex>, approve w1 3 <64 hex> --minutes 240, revoke w1, revoke w1 3; denies uppercase hex, 63 hex, --minutes with no number or 4 digits, a 5-digit n, an extra argument, a quote, $, ;, a redirect)."
+    - "guard.rs: the_router_settings_allow_the_three_approval_shapes."
+    - "rule_text.rs: the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve (both keel-router copies: request, approve, the never list words, 'cannot judge'; no 'decides none'; worker.md and brief-skeleton name requests/<n>.cmd); the existing the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them updated to the new rule, never loosened."
+    - "rule_text.rs: the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it (keel-router, project-router, opengo.md)."
+    - "launcher.rs: committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode updated to the two opengo models and the default instruction."
+  owner-live-check: "After the merge: one real finder on opencode-go/glm-5.3 --profile opengo --role finder on a DeepSeek-built WU starts and writes its list (the model id and --effort on OpenCode Go are untested here)."
+  owner-points:
+    - "The finder's model is the router's pick, like any worker's: never the builder's, no launcher lock (owner's comment on v1)."
+    - "An epic review avoids every WU builder's model; with none left, the router asks you."
+  comments-v1:
+    - "6b121a809f34851f0dfb3aa8 (picture, 'A review'): 'No need hard rules, reviewer is the same with other worker, router will decide' -> the launcher check, its BUILDERS line and its four profiles.rs tests are dropped; the rule stays in the router's text."

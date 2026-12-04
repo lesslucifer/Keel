@@ -14,4 +14,11 @@ Do not use it for:
 - security-sensitive implementation, the router's own scripts, or work whose plan leaves design choices open;
 - anything that needs the owner's keys or data.
 
-Model: `opencode-go/deepseek-v4.1-flash`, the one the owner listed. Effort: low for a worker, high for a planner, medium for a finder.
+A finder never runs on the builder's model (the owner's ruling of 2026-12-04): the router picks a
+finder model other than every builder's of the branch it reviews - an Opus-built WU takes a DeepSeek
+finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a DeepSeek finder; an epic review avoids every
+WU builder's model, and with none left the router asks the owner.
+
+Models: `opencode-go/deepseek-v4.1-flash` (workers, planners, finders) and `opencode-go/glm-5.3` (the
+finder of a branch a DeepSeek worker built; a worker or planner only on the owner's word). Effort: low
+for a worker, high for a planner, medium for a finder.

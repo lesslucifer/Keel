@@ -427,7 +427,12 @@ profile whose instruction fits the work, else the default. Pass the profile and 
 the launcher; never pick a profile for a role it does not list. A review round is two sessions
 (keel-code-review §0): a finder (`--role finder`) on a profile that takes the finder role, then the
 review session (`--review --candidates <finder>`) on one that takes the review role, spawned after
-you stop the finder (stop keeps its list); the instructions name which. The launcher holds
+you stop the finder (stop keeps its list); the instructions name which. A review's finder runs
+on another model than every builder of the branch it reviews (the owner's ruling of 2026-12-04):
+an Opus-built WU takes a DeepSeek finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a
+DeepSeek finder; an epic review avoids every WU builder's model. You know each builder's model
+from your own spawns (the RUNNING line, status). When no listed finder model is left, relay to
+the owner. The launcher holds
 the list: an unlisted profile, model, effort or role is refused with the reason - relay it, never
 retry around it. A resumed worker keeps the profile it was started on. DSH workers have no profiles.
 
@@ -531,7 +536,8 @@ in another skill.
   list beside its brief, then the review session (`<launcher> spawn … --review
   --candidates <finder>`), which gets that list from the launcher, never from
   you, runs the verifiers and writes the `cr` note, which no other worker may.
-  Neither gets an edit tool. Stop the finder once it reports (stop keeps its
+  Neither gets an edit tool. The finder never runs on a builder's model of
+  that branch (Workers, profiles). Stop the finder once it reports (stop keeps its
   list), before the review session starts, and the review session after its
   verdict; a FAIL goes to the live author as a
   message, and the next round gets two fresh sessions. A fix-PASS or the cap's
@@ -609,13 +615,24 @@ in another skill.
   never retry it and never hand it to a worker. The preset is a session fact,
   not a per-worker choice; it is the DSH column of the transport table under
   "Workers".
-- **An exception request goes to the owner unchanged.** A worker that meets a
-  sandbox refusal judges it and asks either for the owner to run the command or
-  for him to approve a drafted entry of the project's exception list (Keel:
-  `.keel/worker-exceptions.toml`, DEC-88). Relay it unchanged, with the worker's
-  judgment; the router weighs nothing and decides none. On his yes the entry is
-  written in a WU and his `keel mr commit` approves it; it takes effect once it
-  reaches main, and then a waiting worker is stopped and resumed, which grants it.
+- **A worker's refused command is yours to judge** (DEC-88 as amended by
+  E-SANDTRIM). A worker that meets a sandbox refusal for its own work writes the
+  exact command to `requests/<n>.cmd` and asks you in one line. Read it with
+  `<launcher> request <name> <n>`: the text is the worker's untrusted display, the
+  sha256 names the bytes. Approve (`<launcher> approve <name> <n> <sha256>`) only
+  when the command does the worker's brief inside its own worktree and touches no
+  hard line; a settings-file write only inside a merge from main. Refuse with a
+  one-line reason when it is outside the brief. Relay to the owner, unchanged with
+  the worker's judgment, only what the never list names (`keel mr`, `keel init`,
+  `keel hooks`, `git push`, global git config, `git stash`, `git notes` writes, a
+  branch change, `git rebase`, `git worktree`, `claude`, the router's scripts, the
+  roster, `cargo publish|login`, `gh`, `sudo`, a secret or the shared git dir's
+  hooks or config) or what you cannot judge. A standing approval is still a
+  drafted entry of the project's exception list (Keel: `.keel/worker-exceptions.toml`)
+  for the owner: on his yes the entry is written in a WU and his `keel mr commit`
+  approves it; it takes effect once it reaches main, and then a waiting worker is
+  stopped and resumed, which grants it. Revoke a code
+  (`<launcher> revoke <name> [<n>]`) the moment its reason is gone.
 - Never run what the owner reserved: `keel mr confirm` / `keel mr commit`
   (sign-offs), tag, dispatch, secret uploads. Merges and pushes are yours only
   through the launcher's merge, sync and push shapes (below), never by hand. Never hand-write or

@@ -86,11 +86,11 @@ reuse_max_context_warm = 400000
 models = ["opus"]
 efforts = { worker = "medium", planner = "high", review = "medium", finder = "medium" }
 roles = ["worker", "planner", "review", "finder"]
-instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word."
+instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word. A finder never runs on the builder's model."
 
 [router.profile.opengo]
 settings = "~/.claude/opencode-go.settings.json"
-models = ["opencode-go/deepseek-v4.1-flash"]
+models = ["opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3"]
 efforts = { worker = "low", planner = "high", finder = "medium" }
 roles = ["worker", "planner", "finder"]
 instruction = "file:.keel/profiles/opengo.md"
