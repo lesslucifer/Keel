@@ -91,18 +91,27 @@ const WORKER = ITEM_ID;
 
 const CF = /\p{Cf}/u;
 
+/**
+ * Whether one code point (`ch` as `for…of` yields it) may stay in a clean line: W1's character rule (def clean)
+ * per character. Exported so a run's output can blank exactly what `clean` would refuse (E-APPRUN.W3: an end
+ * line's tail must pass shared/names.ts's reader, which calls `clean`).
+ */
+export function cleanChar(ch: string): boolean {
+  const c = ch.codePointAt(0) as number;
+  if (CF.test(ch)) return false;
+  if (c < 32 || (c >= 127 && c <= 159)) return false;
+  if ((c >= 8203 && c <= 8207) || (c >= 8232 && c <= 8238) || (c >= 8288 && c <= 8303)) return false;
+  if (c === 65279 || c === 65533 || c === 847 || c === 4447 || c === 4448 || c === 12644 || c === 65440) return false;
+  if ((c >= 65024 && c <= 65039) || (c >= 917760 && c <= 917999)) return false;
+  // A lone surrogate is no character at all (jq would never have one).
+  if (c >= 0xd800 && c <= 0xdfff) return false;
+  return true;
+}
+
 /** W1's character rule (def clean): no format character, no control, none of the blank fillers and selectors that draw as nothing. */
 export function clean(v: unknown): v is string {
-  if (typeof v !== 'string' || CF.test(v)) return false;
-  for (const ch of v) {
-    const c = ch.codePointAt(0) as number;
-    if (c < 32 || (c >= 127 && c <= 159)) return false;
-    if ((c >= 8203 && c <= 8207) || (c >= 8232 && c <= 8238) || (c >= 8288 && c <= 8303)) return false;
-    if (c === 65279 || c === 65533 || c === 847 || c === 4447 || c === 4448 || c === 12644 || c === 65440) return false;
-    if ((c >= 65024 && c <= 65039) || (c >= 917760 && c <= 917999)) return false;
-    // A lone surrogate is no character at all (jq would never have one).
-    if (c >= 0xd800 && c <= 0xdfff) return false;
-  }
+  if (typeof v !== 'string') return false;
+  for (const ch of v) if (!cleanChar(ch)) return false;
   return true;
 }
 
@@ -514,29 +523,6 @@ export function liveItem(view: LiveView, id: string): LiveItem | null {
 }
 
 // ---- The owner's messages and a command's end (E-APPTALK.W2) ----
-
-/** The suffix of the answer the router puts beside a command: <command id>-end, "How did it go?" (A26). */
-export const END_SUFFIX = '-end';
-
-/**
- * A command's end answer (A26): each predefined answer action whose id is <command id>-end, for a normal or
- * needs-review action <command id> on the same item, wherever either sits in the list. ends maps the command's id
- * to its answer; paired holds the answers so placed, drawn under their command and not among the other answers.
- * An -end with no such command (none, or a predefined one) is no end: drawn as any answer.
- */
-export function pairEnds(actions: readonly LiveAction[]): { ends: Map<string, LiveAction>; paired: Set<string> } {
-  const ends = new Map<string, LiveAction>();
-  const paired = new Set<string>();
-  const byId = new Map(actions.map((a) => [a.id, a]));
-  for (const a of actions) {
-    if (a.level !== 'predefined' || a.kind !== 'answer' || !a.id.endsWith(END_SUFFIX)) continue;
-    const command = byId.get(a.id.slice(0, -END_SUFFIX.length));
-    if (command === undefined || command.level === 'predefined') continue;
-    ends.set(command.id, a);
-    paired.add(a.id);
-  }
-  return { ends, paired };
-}
 
 /** The reply item's id for message `id` (the router's recipe, keel-router App mode): reply-<id>. The one copy. */
 export const replyItemId = (id: string): string => `reply-${id}`;

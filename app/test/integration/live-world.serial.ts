@@ -67,7 +67,6 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
     worktrees: async () => ({ why: 'no command runs in this test' }),
     run: async () => ({ done: false, why: 'no command runs in this test' }),
     terminal: async () => ({ done: true }),
-    review: async () => false,
     answer: routerAnswer(async () => w.project, (c, a) => r.answer(c, a)),
     open: async () => ({ done: true }),
   });

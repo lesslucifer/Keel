@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { copyFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ViewReader } from '../../src/main/reader/view.ts';
-import { Runs, type Confirm, type RunParts } from '../../src/main/run/run.ts';
-import { act, copyAnswer, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type Review } from '../../src/main/live/act.ts';
+import { Runs, folderOfBranch, headOfFolder, runsOfMain, type Confirm, type RunParts } from '../../src/main/run/run.ts';
+import { act, copyAnswer, lineHash, NO_ROUTER, noRouter, routerAnswer, openLink, readWorktrees, type ActParts, type AnswerFn, type TerminalRunAsk } from '../../src/main/live/act.ts';
 import type { LiveLinkTarget } from '../../src/shared/contract.ts';
 import { makeSignWorld, RULE_FILE, RULE_MESSAGE, SIGNER, TASK, UNIT, EPIC_BRANCH } from '../../e2e/sign-world.ts';
 import { afterStart, bareItem as bare, fakeClaude, onPath, routerApp, routerItem } from '../support/router.ts';
@@ -40,9 +40,9 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
   const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
   const reader = new ViewReader({ project: async () => ({ id: PROJECT, name: w.name, path: w.project }), git: async () => w.git, runOptions });
   const confirms: Confirm[] = [];
-  const reviews: Review[] = [];
+  const termRuns: TerminalRunAsk[] = [];
   const answers: Array<[string, string, unknown]> = [];
-  const said = { confirm: false, review: false };
+  const said = { confirm: false };
   const seen = { terminal: [] as Array<[string, string | null]>, opened: [] as LiveLinkTarget[] };
   const runs = new Runs(() => undefined);
   const runParts: RunParts = { appDir: w.appDir, project: { id: PROJECT, path: w.project }, git: w.git, keel: w.keel, runOptions, confirm: async (c) => (confirms.push(c), said.confirm), choose: async () => 0 };
@@ -53,7 +53,10 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
     worktrees: (main) => readWorktrees(w.git, main, runOptions),
     run: (kind, item, view, typed) => runs.start(kind, item, view, typed, runParts),
     terminal: async (folder, line) => (seen.terminal.push([folder, line]), { done: true }),
-    review: async (r) => (reviews.push(r), said.review),
+    command: (req) => (termRuns.push(req), { done: true }),
+    folderOf: (branch) => folderOfBranch({ project: { id: PROJECT, path: w.project }, git: w.git, runOptions }, branch),
+    headOf: (folder) => headOfFolder({ project: { id: PROJECT, path: w.project }, git: w.git, runOptions }, folder),
+    runsOf: (main) => runsOfMain({ project: { id: PROJECT, path: w.project }, git: w.git, runOptions }, main),
     answer,
     open: async (target) => (seen.opened.push(target), { done: true }),
   });
@@ -63,7 +66,7 @@ function itemsWorld(t: { after: (fn: () => void) => void }) {
   };
   /** E-APPHIST.W2: the project's record, as the app keeps it. */
   const record = () => recordAt(routerFolder(w.appDir, realpathSync(w.project)));
-  return { w, reader, confirms, reviews, answers, said, seen, runs, runParts, parts, put, record };
+  return { w, reader, confirms, termRuns, answers, said, seen, runs, runParts, parts, put, record };
 }
 
 
@@ -151,7 +154,7 @@ test('epic review round 1, the owner\'s bug: a rule-commit on a work unit branch
   assert.equal(x.runs.list().length, 1);
 });
 
-test('a free line asks first: the dialog shows its line, its folder and why; declined nothing runs, Run types it in the app\'s terminal; a folder gone is refused', async (t) => {
+test('a free line: its Run sends the sha256 of the line and folder it showed; a stale hash or a line changed since runs nothing; a folder gone is refused', async (t) => {
   const x = itemsWorld(t);
   const { w } = x;
   const scratch = path.join(w.root, 'scratch');
@@ -160,7 +163,7 @@ test('a free line asks first: the dialog shows its line, its folder and why; dec
     bare('cmds', {
       actions: [
         { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it once more.' },
-        { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target', folder: w.project, why: 'It deletes files; read it first.' },
+        { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target', folder: w.project, why: 'It deletes files; read it first.', limit: 5 },
         { id: 'gone', label: 'In the scratch', level: 'needs-review', line: 'ls', folder: scratch, why: 'Look.' },
       ],
     }),
@@ -169,23 +172,20 @@ test('a free line asks first: the dialog shows its line, its folder and why; dec
   // Every free line reads back as needs review (E-APPRUN.W2 rule 8: the router writes none as normal).
   const row = x.reader.view().live.rows.find((r) => r.id === 'cmds');
   assert.deepEqual(row?.acts.map((a) => [a.id, a.level, a.raised]), [['test', 'needs-review', null], ['clean', 'needs-review', null], ['gone', 'needs-review', null]]);
-  // The dialog shows the line, the folder and why; declined, nothing runs.
-  assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: false, why: 'cancelled: nothing ran' });
-  assert.deepEqual(x.reviews.at(-1), { title: 'Run the tests', line: 'cargo test -q', folder: w.folders.unit, why: 'Check it once more.', raised: null });
-  assert.equal(x.seen.terminal.length, 0);
-  // Run goes on: the terminal gets the folder and the line, no Return.
-  x.said.review = true;
-  assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: true });
-  assert.deepEqual(x.seen.terminal, [[w.folders.unit, 'cargo test -q']]);
-  assert.deepEqual(await act(p, { item: 'cmds', action: 'clean' }), { done: true });
-  assert.deepEqual(x.seen.terminal.at(-1), [w.project, 'git clean -fdx target']);
-  // A folder git worktree list no longer shows: refused before the dialog, nothing runs.
+  // No hash (a window that drew no line), a stale hash: nothing runs.
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'test' }), { done: false, why: 'the line or folder changed since it was shown: nothing ran, the list shows it as it is now' });
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'test', hash: 'a'.repeat(64) }), { done: false, why: 'the line or folder changed since it was shown: nothing ran, the list shows it as it is now' });
+  assert.equal(x.termRuns.length, 0);
+  // Run with the hash the window drew: a run terminal, the line in its folder, 30 minutes by default.
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'test', hash: lineHash('cargo test -q', w.folders.unit) }), { done: true });
+  assert.deepEqual([x.termRuns.at(-1)?.kind, x.termRuns.at(-1)?.line, x.termRuns.at(-1)?.folder, x.termRuns.at(-1)?.limitMin], ['line', 'cargo test -q', w.folders.unit, 30]);
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'clean', hash: lineHash('git clean -fdx target', w.project) }), { done: true });
+  assert.deepEqual([x.termRuns.at(-1)?.line, x.termRuns.at(-1)?.folder, x.termRuns.at(-1)?.limitMin], ['git clean -fdx target', w.project, 5]);
+  // A folder git worktree list no longer shows: refused before anything runs.
   w.gitIn(w.project, 'worktree', 'remove', '--force', scratch);
-  const reviews = x.reviews.length;
-  const n = x.seen.terminal.length;
-  assert.deepEqual(await act(p, { item: 'cmds', action: 'gone' }), { done: false, why: `${scratch} is no longer a folder of this project` });
-  assert.equal(x.reviews.length, reviews);
-  assert.equal(x.seen.terminal.length, n);
+  const n = x.termRuns.length;
+  assert.deepEqual(await act(p, { item: 'cmds', action: 'gone', hash: lineHash('ls', scratch) }), { done: false, why: `${scratch} is no longer a folder of this project` });
+  assert.equal(x.termRuns.length, n);
 });
 
 test('an answer reaches the answer function once, checked against the item\'s choices; with no router it is refused in W2\'s words and the item still waits', async (t) => {
@@ -333,9 +333,7 @@ test('E-APPHIST.W2: each press that runs or types something is kept in the proje
   x.said.confirm = true;
   assert.deepEqual(await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE }), { done: true });
   for (const end = Date.now() + 15_000; Date.now() < end && x.record().rows("SELECT * FROM presses WHERE state = 'started'", [], pressOfRow).length > 0; ) await new Promise((r) => setTimeout(r, 50));
-  // A needs-review line, Run pressed, typed for his Return; a terminal opened; a second commit with nothing staged refused by its checks.
-  x.said.review = true;
-  assert.deepEqual(await act(p, { item: 'w1-rules', action: 'test' }), { done: true });
+  // E-APPRUN.W3: a free line runs in a run terminal (items-act's own test); a terminal action opens one; a second commit with nothing staged is refused by its checks.
   assert.deepEqual(await act(p, { item: 'w1-rules', action: 'shell' }), { done: true });
   const refused = await act(p, { item: 'w1-rules', action: 'commit', text: RULE_MESSAGE });
   assert.equal(refused.done, false);
@@ -343,17 +341,16 @@ test('E-APPHIST.W2: each press that runs or types something is kept in the proje
   assert.deepEqual(rows.map((r) => [r.source, r.item, r.action, r.kind, r.level, r.state, r.exit, r.line, r.folder]), [
     ['screen', result.id, 'sign', 'sign', null, 'refused', null, null, null],
     ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'done', 0, rows[1]?.line ?? 'none', w.folders.unit],
-    ['item', 'w1-rules', 'test', 'needs-review', 'needs-review', 'typed', null, 'cargo test -q', w.folders.unit],
     ['item', 'w1-rules', 'shell', 'terminal', 'predefined', 'opened', null, null, w.folders.unit],
     ['item', 'w1-rules', 'commit', 'rule-commit', 'predefined', 'refused', null, null, null],
   ]);
   assert.match(rows[1]?.line ?? '', /keel mr commit -m/, 'the run\'s own line');
   assert.ok(rows.every((r) => r.ended !== null), 'every one ended');
   assert.equal(rows[0]?.why, 'cancelled: nothing ran');
-  assert.equal(rows[4]?.why, (refused as { why: string }).why);
+  assert.equal(rows[3]?.why, (refused as { why: string }).why);
   assert.ok(rows.slice(1).every((r) => r.store !== '' && r.item_seq !== null), 'an item press stamped by the store');
   assert.deepEqual([rows[0]?.store, rows[0]?.item_seq], ['', null], 'a screen press names no store item');
-  assert.deepEqual(seen, [[w.folders.unit, 'cargo test -q'], [w.folders.unit, null]]);
+  assert.deepEqual(seen, [[w.folders.unit, null]]);
 });
 
 test('A23: Copy puts on the clipboard exactly the line the host would write, after the answer\'s own checks; a bad answer, another action or no clipboard copies nothing', async (t) => {

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="b7c1e0a2d9f34c56a1b2c3d4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPRUN.W3 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPRUN.W3 · The app runs commands in its own terminals: result</h1>
+      <p>Every command runs inside Keel, and the router hears how it ended without you pressing anything.</p>
+      <div class="meta">v2 · 2026-12-04 · Keel</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Done. A keel check, a run entry or a free line runs in a terminal the app opens inside its window, listed under its button. Its input is closed; its output is kept under the main checkout's <code>.router/out/</code>, cut to the last 5 MB. A start line goes after five seconds and an end line always, through the app's router or the inbox. A limit posts timed-out, a quit stopped, a crash lost at the next start. Sign-off, merge, rule commit and push run there too, after their dialogs.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<table data-c="checklist">
+  <thead><tr><th>Check</th><th>Met?</th></tr></thead>
+  <tbody>
+    <tr><td>A listed command runs on one press, no dialog, and its end line reaches the router.</td><td><b>Met</b> in the integration tests; the view is your live check.</td></tr>
+    <tr><td>The output file and record sit under <code>.router/out/</code>, the last 5 MB kept while it writes and at its end; no two runs share a file.</td><td><b>Met</b> in the unit tests.</td></tr>
+    <tr><td>A moved tip, a dirty tree or an unknown id runs nothing; a free line waits for Run, and a stale fingerprint or Cancel runs nothing.</td><td><b>Met</b> in the tests.</td></tr>
+    <tr><td>A limit posts timed-out, a quit stopped, a crash lost once; a command that asks for input fails at once, its line offered.</td><td><b>Met</b> with a real <code>/bin/sh</code> closing stdin.</td></tr>
+    <tr><td>The end reaches a router outside the app as an inbox file, kept until its watch listens.</td><td><b>Met</b> against the real <code>inbox wait</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>A refused press posts no not-started line: no run, no file to name.</li>
+  <li>The queue's "not told yet" note is not drawn; lines wait in the app folder and are retried.</li>
+  <li>A rule commit's box is not prefilled; the run list is text, not clickable; different folders run side by side.</li>
+  <li>Input is closed by a fixed <code>/bin/sh</code> wrapper (nothing is expanded); <code>worktrees: app</code> means that worktree carries the entry's <code>dir</code>.</li>
+</ul>
+
+<h2 id="review">The review's fixes</h2>
+<p data-c="review">A closed view's run still ends; an end line posts before a quit, and a newer line drains the queue first; the tail follows <code>clean()</code>'s rule; lost runs cover every project; one resize listener serves all views; a failed spawn reaches the end note. The data file names each fix and test.</p>
+
+<h2 id="e2e-fix">Your e2e run's fix</h2>
+<p data-c="e2e-fix">Your e2e run caught three test-code bugs in the apprun walk: it never released the live world's held catch-up, so the start banner never cleared; it expected a run row to name the item and action id, while the plan's rows carry the label, command, state and time; and its Run locator matched every button holding "Run". All are fixed in the specs, whose Run and Cancel locators are now exact, and the app's code is unchanged.</p>
+
+<h2 id="left">What is left, and who takes it</h2>
+<ul data-c="left">
+  <li>Your e2e run: <code>cd app &amp;&amp; pnpm e2e apprun.e2e.spec.ts</code>; your live check of the in-window terminal.</li>
+  <li>The router's one-step check of a keel or run button: the router's.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

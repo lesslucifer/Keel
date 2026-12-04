@@ -111,10 +111,14 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     'staged-raw': Object.freeze(['-C', PROJECT, 'diff', '--cached', '--raw', '-z', '--no-abbrev', '--no-renames']),
     // W3: whether a folder is mid-merge (exit 0 and MERGE_HEAD's id), after a merge is stopped.
     'merge-head': Object.freeze(['-C', PROJECT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']),
+    // E-APPRUN.W3: the folder's HEAD, a full id (a keel or run action refuses a moved tip).
+    head: Object.freeze(['-C', PROJECT, 'rev-parse', 'HEAD']),
+    // E-APPRUN.W3: main's committed run list, as data (a run action names one of its ids).
+    'show-runs': Object.freeze(['-C', PROJECT, 'show', 'main:.keel/runs.json']),
   }),
 );
 
-export type CommandName = 'staged-raw' | 'status' | 'check-ref' | 'merge-head' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'staged-raw' | 'status' | 'check-ref' | 'merge-head' | 'head' | 'show-runs' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 

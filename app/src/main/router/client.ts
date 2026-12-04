@@ -223,6 +223,21 @@ export async function answerRouter(folder: string, ans: { item: string; action: 
   }
 }
 
+/**
+ * Send one of the app's run lines (a start, or an end and its tail; E-APPRUN.W3) as one user line; false when no
+ * router runs or the host refused it (the caller then keeps it in its queue, run/poster.ts).
+ */
+export async function runRouter(folder: string, text: string, startOf: StartOf = psStartAsync): Promise<{ ok: true } | { ok: false; why: string }> {
+  const run = await liveRun(routerFiles(folder).run, startOf);
+  if (run === null) return { ok: false, why: NO_ROUTER };
+  try {
+    const reply = await request(run.endpoint, { op: 'run', text });
+    return reply.op === 'status' ? { ok: true } : { ok: false, why: reply.why };
+  } catch (e) {
+    return { ok: false, why: (e as Error).message };
+  }
+}
+
 /** Send the owner's message (E-APPTALK.W2, A28); refused when no router runs (NO_ROUTER: nothing is queued). */
 export async function messageRouter(folder: string, msg: { id: string; text: string }, startOf: StartOf = psStartAsync): Promise<{ ok: true } | { ok: false; why: string }> {
   const run = await liveRun(routerFiles(folder).run, startOf);

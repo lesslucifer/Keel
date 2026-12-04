@@ -12,7 +12,7 @@ import { SCHEMA } from '../support/store-db.ts';
 import { LiveAlerts } from '../../src/main/alerter/alerts.ts';
 import { buildLive, clean, itemWhy, LIVE_CAPS, LIVE_FIELDS, LIVE_KINDS, LIVE_STATUSES, LIVE_TONES, LIVE_TYPES, OWNER_MARK, readItem } from '../../src/shared/live.ts';
 import { effectiveLevel } from '../../src/main/live/floor.ts';
-import { act, CATCHING_UP, type ActParts } from '../../src/main/live/act.ts';
+import { act, CATCHING_UP, lineHash, type ActParts, type TerminalRunAsk } from '../../src/main/live/act.ts';
 import { emptyView } from '../../src/main/reader/view.ts';
 import type { Change, LiveView, View } from '../../src/shared/contract.ts';
 import { appDir, bareItem as bare, contractExamples, itemHistory, onPath, routerApp, routerItem, routerProject, storeFile, withStore } from '../support/router.ts';
@@ -132,14 +132,14 @@ test('an item\'s changing status and badges redraw; the pill\'s colour is the st
 
 /** ActParts over a view built from `log`, recording what would run. */
 function recording(view: () => View, wts: string[]) {
-  const seen = { terminal: [] as Array<[string, string | null]>, opened: [] as string[], reviews: 0 };
+  const seen = { terminal: [] as Array<[string, string | null]>, opened: [] as string[], termRuns: [] as TerminalRunAsk[] };
   const parts: ActParts = {
     view,
     main: async () => wts[0] as string,
     worktrees: async () => wts,
     run: async () => ({ done: false, why: 'no git item in this world' }),
     terminal: async (folder, line) => (seen.terminal.push([folder, line]), { done: true }),
-    review: async () => (seen.reviews++, true),
+    command: (req) => (seen.termRuns.push(req), { done: true }),
     answer: async () => ({ done: false, why: 'no router' }),
     open: async (target) => (seen.opened.push(target.kind), { done: true }),
   };
@@ -161,16 +161,15 @@ test('start sets the sync mark: the banner is on, needs-review actions wait, pre
   const { parts, seen } = recording(() => ({ ...emptyView(), live }), [dir, wt]);
   assert.deepEqual(await act(parts, { item: 'more-kinds', action: 'test' }), { done: false, why: CATCHING_UP });
   assert.deepEqual(await act(parts, { item: 'more-kinds', action: 'clean' }), { done: false, why: CATCHING_UP });
-  assert.equal(seen.reviews, 0, 'no dialog while it waits');
   assert.deepEqual(await act(parts, { item: 'more-kinds', action: 'term' }), { done: true });
   assert.deepEqual(await act(parts, { item: 'linked', action: 'open' }), { done: true });
   assert.deepEqual(seen.opened, ['web']);
   routerApp(dir, 'sync', 'end');
   live = await drawn(log, [dir, wt]);
   assert.equal(live.catchingUp, null);
-  const done: Change = await act(parts, { item: 'more-kinds', action: 'test' });
+  const done: Change = await act(parts, { item: 'more-kinds', action: 'test', hash: lineHash('cargo test -q', wt) });
   assert.deepEqual(done, { done: true });
-  assert.deepEqual(seen.terminal.at(-1), [wt, 'cargo test -q']);
+  assert.deepEqual([seen.termRuns.at(-1)?.line, seen.termRuns.at(-1)?.folder], ['cargo test -q', wt]);
 });
 
 test('an items row broken by hand (an UPDATE, as no script would) is one problem line; the others still draw', async (t) => {

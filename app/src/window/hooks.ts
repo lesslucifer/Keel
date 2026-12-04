@@ -446,6 +446,10 @@ export function runStateText(run: Run, now: Date = new Date()): string {
       return `Stopped after ${time}.`;
     case 'not-started':
       return 'It did not start.';
+    case 'timed-out':
+      return `Stopped after ${time}: it passed its time limit.`;
+    case 'lost':
+      return 'Lost: the app stopped during it; its output was kept.';
   }
 }
 
