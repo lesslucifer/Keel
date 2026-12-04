@@ -75,7 +75,7 @@ rubric = ".keel/rubric.md"   # optional project-local rubric
 max_rounds = 1
 fix_blockers_from = 1
 
-[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91; the finder role and the sonnet profile: E-REVMODEL
+[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91; the finder role, the review role and the router's model pick: E-REVMODEL, E-RUNFIX.W7
 default_profile = "default"
 worker_permission_mode = "auto"
 watchdog_model = "haiku"
@@ -86,13 +86,13 @@ reuse_max_context_warm = 400000
 models = ["opus"]
 efforts = { worker = "medium", planner = "high", review = "medium", finder = "medium" }
 roles = ["worker", "planner", "review", "finder"]
-instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word. A finder never runs on the builder's model."
+instruction = "The default. Claude on Opus: high effort for a planner, medium for implementation. The router picks each worker's profile and model: a review's finders and its review session usually run on opengo, and Opus stands in only on the owner's word. A finder never runs on the builder's model."
 
 [router.profile.opengo]
 settings = "~/.claude/opencode-go.settings.json"
 models = ["opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3"]
-efforts = { worker = "low", planner = "high", finder = "medium" }
-roles = ["worker", "planner", "finder"]
+efforts = { worker = "low", planner = "high", finder = "medium", review = "medium" }
+roles = ["worker", "planner", "finder", "review"]
 instruction = "file:.keel/profiles/opengo.md"
 
 [router.profile.sonnet]

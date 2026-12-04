@@ -254,11 +254,14 @@ path with a real spawn, lessons K5):**
 One background session per router reports every live worker of the repository
 every 5 minutes, so a worker that goes idle without reporting, or never goes
 idle, reaches you without a heartbeat of your own.
-- `<launcher> watchdog start <your-name>` once the first worker of a fleet is
-  `RUNNING`: `RUNNING name=watchdog-<your-name> id=… session=… router=<your-name> model=… every=5m`
-  (or `DEAD` / `UNLISTED`, as for a worker). It refuses when you are not listed
-  under that name, when one is already running, or when the policy names no
-  watchdog model.
+- `<launcher> watchdog start <your-name> [--model <name>] [--profile <id>]` once
+  the first worker of a fleet is `RUNNING`: `RUNNING name=watchdog-<your-name> id=… session=… router=<your-name> model=… every=5m profile=<id>`
+  (or `DEAD` / `UNLISTED`, as for a worker). The flags run it on that profile's
+  provider (its settings file is merged in, owner-only; the model defaults to
+  the profile's first); with neither it runs on `[router] watchdog_model` on
+  Claude's own login. It refuses when you are not listed under that name, when
+  one is already running, when a named profile has no settings file, or when the
+  policy names no watchdog model.
 - `<launcher> watchdog stop <your-name>` when the last worker is retired:
   `STOPPED name=watchdog-<your-name> …`. It runs the worker `stop`, so its
   refusals are that `stop`'s and name the watchdog as a worker

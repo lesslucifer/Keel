@@ -1,9 +1,9 @@
-# Profile sonnet: the review session
+# Profile sonnet: a review session profile
 
 Claude on Sonnet at medium, on Claude's own login (no settings file).
 
-Use it for every review session (`--review`, the owner's ruling of 2026-12-02): it runs preflight, the
-verifiers on the finder session's list, the verdict and the cr note, and a fix-PASS or the cap's WAIVED
-note. Its finders run on opengo, in their own session, before it (`--review --candidates <finder>`).
+One review-session choice among the listed profiles. The router picks the review's model per case,
+the owner's word first: since 2026-12-04 it picks opengo's DeepSeek for the verdict while usage is
+short, and this profile stays listed for when the owner names it or the case fits.
 
 Do not use it for builds, plans, fixes or independent reads: those keep their own profiles.
