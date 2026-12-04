@@ -1,0 +1,112 @@
+artifact: wu-plan
+status: ready
+id: E-RUNFIX.W6
+epic: E-RUNFIX
+title: "E-RUNFIX.W6 · The window knows its main part"
+date: "2026-12-04"
+page: 2026-12-04-e-runfix-w6-plan.html
+requirement: >-
+  The window's build id is written by its own Vite config from the same helper the main part uses,
+  and when it differs from the build state.get reports the window shows one line, "This window is
+  newer than Keel's main part: restart Keel", and runs no action; under pnpm start a rebuilt main
+  bundle restarts the main part.
+maps-to: >-
+  The epic plan's W6 summary (E-RUNFIX, approved by the owner on 2026-12-04) and the owner's run of
+  2026-12-04 (problem e): a free line's Run failed with bad-args after an edit.
+expected:
+  - Under pnpm start, saving a main-part file rebuilds its bundle and restarts the main part; a free line's Run then works.
+  - A window whose build id differs from the main part's shows one line ("This window is newer than Keel's main part: restart Keel") and every control is off.
+  - A window and main part with the same build id, or either side reading "unknown", show no line and run actions as today.
+test-plan:
+  unit: >-
+    app/test-window/unit/build.test.ts (new): sameBuild says equal ids match, different ids do not,
+    and "unknown" on either side or both never blocks.
+  integration: >-
+    app/test-window/integration/build.test.tsx (new): App with a window build that differs from
+    sampleState().build shows the line (role="alert") and its controls are off; with the same build
+    it shows no line and leaves the controls on. No write request is asked in the mismatch case.
+  e2e: >-
+    none: a main-part edit, rebuild and restart needs pnpm start and the owner's Electron; no
+    Playwright walk can edit a source file and watch the app restart itself.
+details:
+  cause: >-
+    Under pnpm start (electron-forge start) Vite serves the window from source and watches the main
+    bundle, but Electron keeps running the main bundle it loaded at start, so an edit never reaches
+    the running main part. app/src/main/bridge.ts check() answers "bad-args" when a request's args
+    do not match its REQUESTS table (a missing or extra key), so a window changed ahead of the main
+    part fails its requests until Keel is relaunched. Only the main bundle defines __KEEL_BUILD__
+    today (app/vite.main.config.ts); the window defines none.
+  files:
+    changed:
+      - app/vite.renderer.config.ts
+      - app/forge.config.ts
+      - app/src/window/build.ts (new)
+      - app/src/window/env.d.ts
+      - app/src/window/App.tsx
+      - app/test-window/unit/build.test.ts (new)
+      - app/test-window/integration/build.test.tsx (new)
+    read-only:
+      - app/vite.main.config.ts (already defines __KEEL_BUILD__ from buildId(import.meta.dirname); no change)
+      - app/src/main/index.ts (declares __KEEL_BUILD__ and falls back to 'unknown'; Parts.build feeds state.get)
+      - app/src/window/hooks.ts (useAction's ActionView: busy turns every control off)
+      - app/test-window/support/stub-bridge.ts (makeStub, sampleState)
+  steps:
+    - >-
+      app/vite.renderer.config.ts: import { buildId } from './src/build/build-id.ts'; add
+      define: { __KEEL_BUILD__: JSON.stringify(buildId(app)) } to the exported config, where app is
+      import.meta.dirname. The same helper and expression as the main config, so both bundles carry
+      one id: the branch, the commit and " + changes" for an edited tree.
+    - >-
+      app/src/window/env.d.ts: add declare const __KEEL_BUILD__: string;. The file has no top-level
+      import or export, so the declaration is global to the window sources.
+    - >-
+      app/src/window/build.ts (new, pure, no imports): export const WINDOW_BUILD: string = typeof
+      __KEEL_BUILD__ === 'string' ? __KEEL_BUILD__ : 'unknown'; and export function sameBuild(window:
+      string, main: string): boolean { return window === 'unknown' || main === 'unknown' || window
+      === main; }. The typeof guard keeps Vitest, which defines none, at 'unknown' and never blocks.
+    - >-
+      app/src/window/App.tsx: add an optional windowBuild prop to App defaulting to WINDOW_BUILD (the
+      test seam; main.tsx passes nothing). Once state is read, const blocked = !sameBuild(windowBuild,
+      state.build). When blocked, draw one <p role="alert"> with the exact words "This window is
+      newer than Keel's main part: restart Keel" above the screens, and hand every screen an action
+      view of { ...action, busy: true, run: async () => null } so every control is off and no write
+      request is sent. Keep state.get and waiting.get (reads) and the header, footer and second-launch
+      line as they are.
+    - >-
+      app/forge.config.ts: add hotRestart: true to new VitePlugin({ ... }). @electron-forge/plugin-vite
+      8.0.1 reads forgeEnv.forgeConfig.hotRestart and adds its pluginHotRestart('restart') to every
+      main build (node_modules/@electron-forge/plugin-vite/src/config/vite.main.config.ts); on a
+      rebuilt main bundle it restarts the running app, and it does nothing when packaging. It works
+      with the custom vite.main.config.ts because the plugin's wrapper runs first and the user config
+      is merged over it.
+  tests:
+    unit: >-
+      app/test-window/unit/build.test.ts with vitest: sameBuild('a','a') is true; sameBuild('a','b')
+      is false; sameBuild('unknown','a'), sameBuild('a','unknown') and sameBuild('unknown','unknown')
+      are true.
+    integration: >-
+      app/test-window/integration/build.test.tsx: render <App windowBuild="window @ 11111111" /> over
+      makeStub() (sampleState's build is "main @ 0123abcd"); await the state; expect the alert line
+      and that a control a screen draws (a Run or action button) is disabled, and the stub's asks hold
+      no write name. Then render with windowBuild="main @ 0123abcd": no alert line, controls on. Use
+      test-window/support/stub-bridge.ts only.
+    e2e: >-
+      none: the restart is the owner's Electron check (pnpm start, edit a main file, the app restarts,
+      Run works); Playwright can drive the app but cannot rebuild and restart the main part.
+  owner-run: >-
+    In app/, pnpm start; when the window shows, edit a main-part file (a comment in
+    app/src/main/handlers.ts is enough) and save; the app restarts by itself. Then press Run on a free
+    line and it runs. The mismatch line needs two builds: run a window against a main part from
+    another build, or temporarily point one side at another checkout; the window says restart Keel and
+    its controls are off.
+  corrections:
+    - >-
+      The epic's details.files.W6 names app/test-window/integration/smoke.test.tsx, which does not
+      exist (the harness smoke test is app/test-window/unit/smoke.test.tsx). This plan puts the new
+      tests in build.test.ts and build.test.tsx.
+    - >-
+      The epic lists app/vite.main.config.ts among W6's files; it needs no change and is read only.
+  open-questions:
+    - "What does a mismatch do? One line and every control off. A relaunch would lose the owner's place, and the old main part would fail the same requests."
+    - "Does an unknown build id block the app? No: when git cannot name the build, the window behaves as today."
+    - "Is the line the cure? No: the hot restart is. The line is the backstop when a restart did not happen."
