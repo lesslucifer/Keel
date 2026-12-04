@@ -383,7 +383,10 @@ areas:
           command for the owner to run, as before. A wrong one - its own work in its own worktree, blocked for a
           technical reason - and it writes the exact command to `requests/<n>.cmd` and asks the router in one line
           (E-SANDTRIM; a standing need is a drafted exception entry - id, command, dir, worktrees, box, why, risk -
-          for the owner to approve). In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
+          for the owner to approve). On the router's approval the worker writes `<n>` to `requests/go` and types
+          the one line the start prompt printed, alone, from its worktree, nothing before or after it: a cd,
+          redirect or log belongs inside the request file, since Claude Code matches the exact string in the allow
+          rule and the sandbox exclusion. In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
           amended, keel-router Permissions): it reads it with `request <name> <n>`, approves it with `approve <name>
           <n> <sha256>` when it does the worker's brief inside its own worktree and touches no hard line, refuses it
           with a one-line reason when it is outside the brief, and revokes a code once its reason is gone; it relays
@@ -393,9 +396,14 @@ areas:
           resumes a waiting worker, whose resume grants it. The granted call `scripts/router-except.sh <id>` runs
           only from that worker's registered, linked worktree with the id among its run's grants and the
           session's token matching the run's, its pinned files equal to the list's HEAD, in a fixed environment, inside
-          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). Tests:
+          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). A call made inside Claude's
+          sandbox (`SANDBOX_RUNTIME=1`) is refused at once, before any key read, with the plain line "this call ran
+          inside Claude's sandbox: type the line exactly, alone"; a key whose read the sandbox denies says it cannot
+          be read, not that it is missing. Tests:
           `tests/suite/router/exceptions.rs`, `rule_text.rs`
-          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them` and
+          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`,
+          `tests/suite/router/approvals.rs`
+          `a_call_inside_claude_sandbox_refuses_before_any_key_read` and
           `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`.
         failure: >-
           The router approving what the never list names or what is outside the worker's brief, or writing an

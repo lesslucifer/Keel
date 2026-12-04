@@ -254,6 +254,26 @@ fn denied(a: &[String]) -> Vec<String> {
     a[i + 1..].iter().take_while(|x| !x.starts_with('-')).cloned().collect()
 }
 
+/// Integration (E-RUNFIX.W2): a listed exception's call made inside Claude's sandbox refuses at once with
+/// the same plain line, before the list or run lookup.
+#[test]
+fn a_listed_exception_inside_claude_sandbox_refuses_before_any_lookup() {
+    let l = launcher();
+    let outside = tempfile::tempdir().unwrap();
+    let o = common::cmd("sh")
+        .arg(l.wrapper())
+        .arg("app-e2e")
+        .current_dir(outside.path())
+        .env("HOME", l.state.join("home"))
+        .env("KEEL_EXCEPT_TOKEN", "00000000000000000000000000000000")
+        .env("SANDBOX_RUNTIME", "1")
+        .output()
+        .unwrap();
+    let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    assert!(!o.status.success() && out.contains("this call ran inside Claude's sandbox: type the line exactly, alone"), "{out}");
+    assert!(!out.contains("no registered worktree") && !out.contains("not on the list"), "the guard did not come first: {out}");
+}
+
 /// Integration (UC-ROUTE-5 amended): spawn gives a worker in an app worktree exactly the wrapper call of each
 /// entry on the list at the router checkout's HEAD whose kind is app - in excludedCommands, as an exact
 /// allowedTools entry and named in the env and the run dir; a worktree of another kind, a --review worker and
@@ -285,7 +305,12 @@ fn spawn_and_resume_grant_each_listed_exception_of_the_worktrees_kind_and_nothin
     assert_eq!(s["env"]["KEEL_EXCEPT"], w.as_str());
     assert_eq!(s["env"]["KEEL_APPROVED"], approved);
     assert_eq!(std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap(), "app-e2e app-install\n");
-    assert!(a.last().unwrap().contains("$KEEL_EXCEPTIONS"), "the start prompt does not name the granted exceptions");
+    let start = a.last().unwrap();
+    assert!(
+        start.contains(&format!("{w} app-e2e")) && start.contains(&format!("{w} app-install")),
+        "the start prompt does not print the granted exceptions as literal lines"
+    );
+    assert!(!start.contains("$KEEL_EXCEPTIONS"), "the start prompt names $KEEL_EXCEPTIONS");
 
     // another kind: the approval only
     let (ok, out) = l.run(&["spawn", "b", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
@@ -317,7 +342,8 @@ fn spawn_and_resume_grant_each_listed_exception_of_the_worktrees_kind_and_nothin
         serde_json::json!([approved, format!("{w} app-e2e"), format!("{w} app-install"), format!("{w} app-lint")]),
         "{s}"
     );
-    assert!(bg_argv(&l.state, "a").last().unwrap().contains("$KEEL_EXCEPTIONS"), "the resume prompt does not name the exceptions");
+    assert!(bg_argv(&l.state, "a").last().unwrap().contains(&format!("{w} app-lint")), "the resume prompt does not print the new exception as a literal line");
+    assert!(!bg_argv(&l.state, "a").last().unwrap().contains("$KEEL_EXCEPTIONS"), "the resume prompt names $KEEL_EXCEPTIONS");
 }
 
 /// Integration: every worker's env turns pnpm's pre-run install off; over a real hoisted app/node_modules the

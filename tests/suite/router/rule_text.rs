@@ -216,22 +216,24 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let launcher = read("scripts/router-worker.sh");
     for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
         let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
-        for said in ["judge it", "for the owner to run", "$blocksentence", "$installsentence", "$KEEL_EXCEPTIONS"] {
+        for said in ["judge it", "for the owner to run", "$blocksentence", "$exceptionsent", "$installsentence"] {
             assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
         }
+        assert!(!line.contains("$KEEL_APPROVED") && !line.contains("$KEEL_EXCEPT"), "the prompt {prompt:?} names a variable instead of the literal line");
     }
-    // the non-review sentence the prompts interpolate names the request file and the approval wrapper
+    // the non-review sentence the prompts interpolate names the request file and the literal approval line
     for said in [
         "$in/requests/",
         "write the exact command to",
         "<n>.cmd",
         "request <n>",
         "when it answers approved",
-        "$KEEL_APPROVED",
+        "type exactly this line, alone",
         "an install is a request like any other",
     ] {
         assert!(launcher.contains(said), "the launcher's prompts do not say {said:?}");
     }
+    assert!(!launcher.contains("$KEEL_APPROVED"), "the launcher still names $KEEL_APPROVED");
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
         for said in [
@@ -260,6 +262,88 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let pr = read(".claude/skills/project-router/SKILL.md");
     assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
     assert!(!has(&pr, "you decide none"), "project-router keeps the relay-only rule");
+}
+
+/// E-RUNFIX.W2: every text a worker or the router reads says the approved line is typed alone (a cd,
+/// redirect or log belongs inside the request file), the wrapper refuses a call made inside Claude's
+/// sandbox, a denied key read says denied, and the cr note is typed bare.
+#[test]
+fn the_approved_line_is_typed_alone_and_a_sandboxed_call_is_refused() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let launcher = read("scripts/router-worker.sh");
+    for said in [
+        "type exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file)",
+        "Your listed exceptions each run as exactly this line, alone",
+        "You have no listed exception.",
+    ] {
+        assert!(has(&launcher, said), "the launcher lacks {said:?}");
+    }
+    for base in ["skills/keel-router", ".claude/skills/keel-router"] {
+        let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
+        assert!(
+            has(&skeleton, "on its approval type the exact line the start prompt printed, alone, nothing before or after it (a cd, redirect or log belongs inside the request file)"),
+            "{base} brief skeleton"
+        );
+        let ops = read(&format!("{base}/references/worker-ops.md"));
+        assert!(
+            has(
+                &ops,
+                "types the exact line the start prompt printed, alone, nothing before or after it; a cd, redirect or log belongs inside the request file"
+            ),
+            "{base} worker-ops"
+        );
+        let skill = read(&format!("{base}/SKILL.md"));
+        let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
+        assert!(
+            has(perms, "the worker types the one line the start prompt printed, alone (no cd, redirect or log), so Claude Code's allow rule and the sandbox exclusion match it"),
+            "{base} Permissions"
+        );
+        for (name, doc) in [("brief-skeleton", &skeleton), ("worker-ops", &ops), ("SKILL", &skill)] {
+            assert!(!has(doc, "$KEEL_APPROVED"), "{base} {name} still names $KEEL_APPROVED");
+        }
+    }
+    let persona = read(".claude/agents/worker.md");
+    assert!(
+        has(&persona, "type the one line the start prompt printed, alone, nothing before or after it, from your worktree; a cd, redirect or log goes inside the request file"),
+        "the worker persona"
+    );
+    assert!(!has(&persona, "$KEEL_APPROVED"), "the persona names $KEEL_APPROVED");
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for said in [
+        "types that exact line alone (no cd, redirect or log",
+        "SANDBOX_RUNTIME=1",
+        "this call ran inside Claude's sandbox: type the line exactly, alone",
+        "scripts/router-except.sh approved",
+    ] {
+        assert!(has(&pr, said), "project-router lacks {said:?}");
+    }
+    let dec = read("docs/decisions/worker-exceptions.html");
+    let dec99 = dec.split("id=\"dec-99\"").nth(1).unwrap();
+    for said in [
+        "types the one literal line",
+        "&lt;router checkout&gt;/scripts/router-except.sh approved",
+        "alone, from its worktree",
+        "SANDBOX_RUNTIME=1",
+        "says it cannot be read, not that it is missing",
+    ] {
+        assert!(has(dec99, said), "DEC-99 lacks {said:?}");
+    }
+    assert!(!has(dec99, "$KEEL_APPROVED") && !has(dec99, "$KEEL_EXCEPT "), "DEC-99 still names a variable");
+    let uc = read("docs/use-cases/router.yaml");
+    let u10 = uc.split("id: UC-ROUTE-10").nth(1).unwrap().split("id: UC-ROUTE-11").next().unwrap();
+    for said in [
+        "types the one line the start prompt printed, alone",
+        "SANDBOX_RUNTIME=1",
+        "cannot be read, not that it is missing",
+        "a_call_inside_claude_sandbox_refuses_before_any_key_read",
+    ] {
+        assert!(has(u10, said), "UC-ROUTE-10 lacks {said:?}");
+    }
+    assert!(!has(u10, "$KEEL_APPROVED"), "UC-ROUTE-10 names $KEEL_APPROVED");
+    let sonnet = read(".keel/profiles/sonnet.md");
+    for said in ["one bare `keel notes write cr", "never a heredoc, `$(...)`, a cd or a redirect"] {
+        assert!(has(&sonnet, said), "the sonnet profile lacks {said:?}");
+    }
 }
 
 /// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-10): both keel-router copies say the router reads a refused command with

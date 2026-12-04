@@ -48,6 +48,9 @@ pub fn no_git_env(mut c: Command) -> Command {
     for k in GIT_LOCAL_ENV.iter().chain(&GIT_HOOK_ENV) {
         c.env_remove(k);
     }
+    // E-RUNFIX.W2: the suite itself runs inside Claude's sandbox, whose SANDBOX_RUNTIME=1 would make the
+    // wrapper refuse every call; only the guard's own cases set it, after this.
+    c.env_remove("SANDBOX_RUNTIME");
     hermetic(&mut c);
     c
 }

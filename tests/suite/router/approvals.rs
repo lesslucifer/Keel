@@ -86,6 +86,21 @@ fn call(l: &Launcher, cwd: &Path, token: &str) -> (bool, String) {
     (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
 }
 
+/// The wrapper's approved mode, run as a command Claude Code sandboxes (SANDBOX_RUNTIME=1).
+fn call_sandboxed(l: &Launcher, cwd: &Path, token: &str) -> (bool, String) {
+    let o = common::cmd("sh")
+        .arg(wrapper(l))
+        .arg("approved")
+        .current_dir(cwd)
+        .env("HOME", l.state.join("home"))
+        .env("TMPDIR", l.state.join("tmp"))
+        .env("KEEL_EXCEPT_TOKEN", token)
+        .env("SANDBOX_RUNTIME", "1")
+        .output()
+        .unwrap();
+    (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+}
+
 fn spawn(l: &Launcher, name: &str, wt: &Path) {
     let (ok, out) = l.run(&["spawn", name, wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
@@ -486,6 +501,57 @@ fn every_approval_and_run_is_logged_and_the_approval_alerts_the_app() {
     let (ok, out) = l.run(&["revoke", "a", "1"]);
     assert!(ok, "{out}");
     assert!(std::fs::read_to_string(&logp).unwrap().contains(&format!(" revoke name=a nonce={nonce}")), "revoke is not logged");
+}
+
+/// Integration (E-RUNFIX.W2): a call made inside Claude's sandbox refuses at once with the plain line
+/// naming the fix, before the run lookup or any key read; the same call outside the sandbox runs as today.
+#[test]
+fn a_call_inside_claude_sandbox_refuses_before_any_key_read() {
+    let l = launcher();
+    shims(&l);
+    // no run and no key: the refusal precedes the run lookup and makes no key
+    let outside = tempfile::tempdir().unwrap();
+    let (ok, out) = call_sandboxed(&l, outside.path(), "00000000000000000000000000000000");
+    assert!(!ok && out.contains("this call ran inside Claude's sandbox: type the line exactly, alone"), "{out}");
+    assert!(!out.contains("no worker run") && !out.contains("approval key"), "the guard did not come first: {out}");
+    assert!(!l.main.join(".router/keys").exists(), "a sandboxed call made the approval key");
+    // an approved, live run: the sandboxed call refuses and the command never runs
+    spawn(&l, "a", &l.wt);
+    ask(&l.wt, "1", "printf 'ran\\n' > ran.txt\n");
+    let (ok, out) = approve(&l, "a", &l.wt, "1");
+    assert!(ok, "{out}");
+    go(&l.wt, "1");
+    let tok = token(&l, "a");
+    let (ok, out) = call_sandboxed(&l, &l.wt, &tok);
+    assert!(!ok && out.contains("this call ran inside Claude's sandbox: type the line exactly, alone"), "{out}");
+    assert!(!l.wt.join("ran.txt").exists(), "a sandboxed call ran the approved command");
+    assert!(
+        !run_dir(&l, "a").join("exceptions.log").exists() || std::fs::read_to_string(run_dir(&l, "a").join("exceptions.log")).unwrap().is_empty(),
+        "a sandboxed call wrote the run log"
+    );
+    assert!(call(&l, &l.wt, &tok).0, "the same call outside the sandbox no longer runs");
+    assert_eq!(std::fs::read_to_string(l.wt.join("ran.txt")).unwrap(), "ran\n");
+}
+
+/// Unit (E-RUNFIX.W2): a key whose directory cannot be entered says it cannot be read (a sandbox denies it),
+/// not that it is missing; a genuinely missing key still says missing.
+#[test]
+fn a_denied_key_read_says_denied_and_a_missing_key_says_missing() {
+    let l = launcher();
+    let d = tempfile::tempdir().unwrap();
+    let outer = d.path().join("outer");
+    let kd = outer.join("keys");
+    std::fs::create_dir_all(&kd).unwrap();
+    std::fs::set_permissions(&kd, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    let key = kd.join("approve.key");
+    assert!(run_script(&l, &["newkey", key.to_str().unwrap()], b"").0);
+    std::fs::set_permissions(&outer, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let (ok, _, err) = run_script(&l, &["sign", key.to_str().unwrap()], b"keel-approve/v1\n");
+    std::fs::set_permissions(&outer, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    assert!(!ok && err.contains("cannot be read"), "a denied read is not named: {err}");
+    assert!(!err.contains("is missing"), "a denied read says missing: {err}");
+    let (ok, _, err) = run_script(&l, &["sign", kd.join("absent.key").to_str().unwrap()], b"keel-approve/v1\n");
+    assert!(!ok && err.contains("is missing"), "a missing key does not say missing: {err}");
 }
 
 /// Unit: sign and verify round-trip; a change of any one message line, and a mac of another key, refuse.
