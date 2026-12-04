@@ -246,7 +246,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
 
     await step('9. A free line: Run starts it in a run view inside Keel, its folder checked, and the proof file appears', async () => {
       const n = (await shown(main())).length;
-      await item(win(), LIVE_TITLES.result).getByRole('button', { name: 'Run' }).first().click();
+      await item(win(), LIVE_TITLES.result).getByRole('button', { name: 'Run', exact: true }).first().click();
       await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
       expect((await shown(main())).length).toBe(n);
       const out = path.join(w.project, '.router', 'out');
@@ -256,8 +256,8 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
     await step('10. A second free line: Cancel has the focus and runs nothing; Run runs it in its folder, no dialog', async () => {
       const result = item(win(), LIVE_TITLES.result);
       const n = (await shown(main())).length;
-      await expect(result.getByRole('button', { name: 'Cancel' }).first()).toBeFocused();
-      await result.getByRole('button', { name: 'Run' }).nth(1).click();
+      await expect(result.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeFocused();
+      await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
       await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
       expect((await shown(main())).length).toBe(n);
       const out = path.join(w.project, '.router', 'out');
@@ -268,7 +268,7 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       const result = item(win(), LIVE_TITLES.result);
       await expect(result.getByText(`Push the branch: ${PUSH_LINE}, in ${w.folders.unit}`)).toBeVisible();
       await expect(result.getByText(/it pushes/)).toBeVisible();
-      await expect(result.getByRole('button', { name: 'Run' }).nth(2)).toBeVisible();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).nth(2)).toBeVisible();
     });
 
     await step('12. The hand-broken item is one problem line; its child draws under it', async () => {

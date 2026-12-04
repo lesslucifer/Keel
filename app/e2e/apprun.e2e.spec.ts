@@ -117,7 +117,7 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await holdDialogs(main(), w, [w.keel, w.git, w.claude]);
       await expect(win().getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
       for (const tool of ['keel', 'git', 'claude']) {
-        await win().getByRole('group', { name: tool }).getByRole('button', { name: 'Choose…' }).click();
+        await win().getByRole('group', { name: tool, exact: true }).getByRole('button', { name: 'Choose…', exact: true }).click();
         await expect(win().getByText('Saved: Keel uses the chosen file.')).toBeVisible();
       }
       await win().getByRole('button', { name: 'Add a project…' }).click();
@@ -145,7 +145,7 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       const before = userLines(w).length;
       const dialogs = (await shown(main())).length;
       const windows = main().windows().length;
-      await item().getByRole('button', { name: 'Run the passing command' }).click();
+      await item().getByRole('button', { name: 'Run the passing command', exact: true }).click();
       // No macOS dialog and no second window: the run opens a view inside the main window.
       expect((await shown(main())).length).toBe(dialogs);
       expect(main().windows().length).toBe(windows);
@@ -156,19 +156,19 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
 
     await step('3. The failing command posts failed with its own exit code, and the list shows it ended exit 1', async () => {
       const before = userLines(w).length;
-      await item().getByRole('button', { name: 'Run the failing command' }).click();
+      await item().getByRole('button', { name: 'Run the failing command', exact: true }).click();
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/ended: failed exit 1 after \d+s; output /));
       await expect(item().getByText(/^Run the failing command: false: failed, exit 1 at /)).toBeVisible({ timeout: 30_000 });
     });
 
     await step('4. A free line: Run and Cancel under the item, Cancel focused and running nothing, Run running it in its folder', async () => {
       const proof = path.join(w.project, PROOF);
-      await expect(item().getByRole('button', { name: 'Cancel' })).toBeFocused();
-      await item().getByRole('button', { name: 'Cancel' }).click();
+      await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+      await item().getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(item().getByText('Cancelled: nothing ran.')).toBeVisible();
       expect(existsSync(proof)).toBe(false);
       const before = userLines(w).length;
-      await item().getByRole('button', { name: 'Run' }).click();
+      await item().getByRole('button', { name: 'Run', exact: true }).click();
       await expect.poll(() => existsSync(proof), { timeout: 30_000 }).toBe(true);
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} line ended: done exit 0 after \\d+s`)));
     });

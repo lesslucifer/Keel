@@ -70,8 +70,11 @@ evidence: >-
   owner's command (below). The owner's e2e run then failed at the apprun walk's step 1: the spec never
   released the live world's held catch-up, so the start banner never cleared; the spec now releases it.
   The next run failed at step 2: the spec expected a run's list row to name the item and action id, while
-  the plan's rows carry the action's label, the command, its state and time; the spec now expects those
-  (e2e test code only, app code unchanged), and every gate was re-run green on the new tip.
+  the plan's rows carry the action's label, the command, its state and time; the spec now expects those.
+  The third run failed at step 4: its Run locator matched every button whose name holds "Run" (the item's
+  History button included), so every Run and Cancel locator in the apprun walk is now exact, and the W3
+  lines of the items, applive and apptalk walks got the same exact names (e2e test code only, app code
+  unchanged), and every gate was re-run green on the new tip.
 distillation: >-
   Nothing citable: W3 is app code and its tests. docs/app-contract.html, docs/local-app.html and the skills
   were W2's rule-bearing pages and are unchanged here; the difference in (6) is left to the owner's rule

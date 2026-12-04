@@ -139,24 +139,24 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       w.router('start', 'keel-w3');
       await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
       const result = item(win(), TITLES.result);
-      await expect(result.getByRole('button', { name: 'Run' }).first()).toBeDisabled();
-      await expect(result.getByRole('button', { name: 'Cancel' }).first()).toBeDisabled();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeDisabled();
+      await expect(result.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeDisabled();
       await expect(result.getByRole('button', { name: 'Sign off…' })).toBeEnabled();
       w.router('sync', 'end');
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
-      await expect(result.getByRole('button', { name: 'Run' }).first()).toBeEnabled();
+      await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeEnabled();
     });
 
     await step('6. A free line: Cancel has the focus and runs nothing; Run starts it in a run view inside Keel, no dialog, and its output is kept in the main checkout\'s .router/out/', async () => {
       const result = item(win(), TITLES.result);
       const n = (await shown(main())).length;
-      const cancels = result.getByRole('button', { name: 'Cancel' });
+      const cancels = result.getByRole('button', { name: 'Cancel', exact: true });
       await expect(cancels.first()).toBeFocused();
       await cancels.nth(1).click();
       await expect(result.getByText('Cancelled: nothing ran.')).toBeVisible();
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
       // The second free line (Remove the scratch): Run, and the line runs in its folder.
-      await result.getByRole('button', { name: 'Run' }).nth(1).click();
+      await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
       await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
       // No dialog was shown, and the run's output file is under .router/out/.
       expect((await shown(main())).length).toBe(n);
@@ -166,7 +166,7 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
 
     await step('7. A second free line runs on Run in its own worktree, and its output file records it', async () => {
       const result = item(win(), TITLES.result);
-      await result.getByRole('button', { name: 'Run' }).first().click();
+      await result.getByRole('button', { name: 'Run', exact: true }).first().click();
       await expect.poll(() => (existsSync(path.join(w.folders.unit, NORMAL_PROOF)) ? readFileSync(path.join(w.folders.unit, NORMAL_PROOF), 'utf8').trim() : ''), { timeout: 30_000 }).toBe(w.folders.unit);
       const out = path.join(w.project, '.router', 'out');
       await expect.poll(() => readdirSync(out).filter((x) => x.endsWith('.log')).length, { timeout: 30_000 }).toBeGreaterThan(1);
