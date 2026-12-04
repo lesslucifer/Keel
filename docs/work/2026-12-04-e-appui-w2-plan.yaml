@@ -28,7 +28,7 @@ expected:
   - "Its Screen mode reaches every epic by a click, every notification, and every item kind's card, tile and popup (epic, work unit, step, notice, a project); its All parts mode lays every card, tile and popup side by side; its States mode switches the screen into each named state."
   - "Every card, tile and popup marks its sections (data-section) and shows each section's name, so the owner judges what goes where; the epic card, the notice card and the graph tile follow the section lists in details.sections (approved by the owner); every popup follows one order: buttons, links, what it is, who works on it, then History and related items folded."
   - "An amended DEC-96 (docs/decisions/app.html) is drafted to the changed screen, for the owner to commit as in W1; the builder never commits it."
-  - "The builder's static check (check.mjs --static, jsdom, offline) passes in its own sandbox, and the owner's browser run (check.mjs) passes its three proofs: the page opens and clicks through, one feedback round-trips, the image is read."
+  - "The builder's static check (check.mjs --static, jsdom, offline) passes in its own sandbox, and the builder's browser run (check.mjs), approved by the router once E-SANDTRIM is on main, passes its three proofs: the page opens and clicks through, one feedback round-trips, the image is read."
   - "The owner approves the skeleton, by comments on the page answered and resolved."
 test-plan:
   unit: "none: the WU changes no code path (docs/work/ only; nothing under app/, src/, scripts/ or tests/)."
@@ -55,9 +55,7 @@ test-plan:
     its words. The builder ran a jsdom load of W1's v2-board.html in this
     sandbox on 2026-12-04 (four panels drawn, six roots; only the feedback
     layer's fetch was missing), so this mode is expected to run there. (b)
-    `node docs/work/e-appui-w2/check.mjs`, run by the owner on his Mac (a
-    worker's sandbox refuses headless Chromium at launch, W1 result deviation
-    3): the static proof's steps again in the app's Playwright Chromium
+    `node docs/work/e-appui-w2/check.mjs`, run by the builder too (the owner's comment of 2026-12-04: not him): today a worker's sandbox refuses headless Chromium at launch (W1 result deviation 3), so the builder asks for it as a refused command and the router approves it once E-SANDTRIM (the router approves a refused command) is on main; until then the WU result waits for it: the static proof's steps again in the app's Playwright Chromium
     (chromium_headless_shell-1234 by executablePath, as W1) at 1440x900, plus
     the pins (the notifications panel and the terminals, pinned, survive Esc and
     another root; unpinned they close on Esc and on an outside press; the
@@ -115,7 +113,7 @@ details:
       - "Actions of all three care levels: predefined (Sign off, Merge), normal (a keel verify-dod line), needs review (a line with folder and why)."
       - "Terminal sessions: two shells, one Attach (Keel-SAND-trim), one Run (a Sign off in progress), one typed line."
       - "The router chip's states, one per States-mode entry."
-  owner-run: "The owner runs `node docs/work/e-appui-w2/check.mjs` from the worktree's root on his Mac; the builder pastes his output into the result. The builder runs --static itself."
+  browser-run: "The builder runs both: --static first, in its own sandbox; then `node docs/work/e-appui-w2/check.mjs` from the worktree's root, requested as a refused command (Chromium launch) for the router to approve under E-SANDTRIM's approve flow, never routed around; its output goes in the result. If E-SANDTRIM is not on main when the skeleton is ready, the WU result waits (decide row 5); the owner running it himself stays his choice, not the plan."
   network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported with its command, never routed around."
   decision-number-note: "E-APPRUN's W2 also added a DEC-96 on its branch; whichever epic reaches main second renumbers its record and the index. Not renumbered here."
   feedback-reading: "The router reads the skeleton's comments as in W1: the page's data-htmldoc-id, GET /api/docs/<id>/comments, an 'image: <path>' last line read with the file tool; a worker that cannot see images gets the router's words."
@@ -133,4 +131,5 @@ details:
     - "Round 2, 'LGTM' on the cards and on the tile: kept as drawn."
     - "Round 2, 'button first, links, description, workers, history and related folded, note to the worker skipped; any other information?' (popup): the popup follows that order, the note box is gone; decide row 1 proposes 'why it waits on you' and 'last changed'."
     - "Round 2, 'Browser check for what?' (decide row): the row now says what it is: a test that opens the skeleton in a real browser and clicks through it."
-  open-defaults: "decide rows on the page: 1 a popup also shows why it waits on you and when it last changed, branch and review rounds folded (proposed); 2 notices move from the left to the right list (yes); 3 the popup has no pin (no); 4 the builder drafts the DEC-96 amendment, the owner commits it; 5 the owner runs the browser test. Also read as defaults: 'earliest to oldest' means newest on top; the router chip stays at the top left with its state in words."
+    - "Round 3, 'It should be able to do that, not me, the router will be able to approve the command run after E-SANDTRIM' (decide row 5): the builder runs the browser test; the router approves its command once E-SANDTRIM is on main; the WU result waits for it until then (details.browser-run)."
+  open-defaults: "decide rows on the page: 1 a popup also shows why it waits on you and when it last changed, branch and review rounds folded (proposed); 2 notices move from the left to the right list (yes); 3 the popup has no pin (no); 4 the builder drafts the DEC-96 amendment, the owner commits it; 5 the builder runs the browser test, the router approving its command once E-SANDTRIM is on main; the result waits until then. Also read as defaults: 'earliest to oldest' means newest on top; the router chip stays at the top left with its state in words."
