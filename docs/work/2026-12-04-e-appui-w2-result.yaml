@@ -40,7 +40,9 @@ evidence: >-
   opens its centred, wide popup, sections in order; the .popup rule is fixed,
   centred and 88vw wide; the bottom holds two tabs, and + adds a third; All
   parts holds every kind (7) and every popup (5); each of the 9 states shows
-  its marker and its words; all static checks passed. No app/, src/, scripts/
+  its marker and its words; all static checks passed. The browser mode repeats
+  those steps in the app's Chromium (browserStructure) before the popup's real
+  geometry, the pins, the drag and the screenshots. No app/, src/, scripts/
   or tests/ path changed. DEC-96 in docs/decisions/app.html is amended and
   staged alone; the owner commits it (the exact line is in details.decision).
 distillation: >-

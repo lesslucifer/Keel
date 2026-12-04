@@ -238,8 +238,106 @@ function checkStatic(dom, errors) {
 
 /* ------------------------------------------------------------------ browser */
 
-function watchErrors(page) {
-  const errors = [];
+/* The static proof's steps again, in the real browser (the plan's proof 1). */
+async function browserStructure(page) {
+  return page.evaluate(() => {
+    const errs = [];
+    const K = window.KEEL_W2;
+    const d = document;
+    const sections = (n) => Array.prototype.slice.call(n.children)
+      .filter((c) => c.hasAttribute && c.hasAttribute('data-section'))
+      .map((c) => c.getAttribute('data-section'));
+    const eq = (a, b) => a.join(',') === b.join(',');
+    const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    const close = () => { const b = d.getElementById('popup-close'); if (b) click(b); };
+    const popupCheck = (kind, label) => {
+      const p = d.querySelector('[data-panel="popup"]');
+      if (!p || p.parentElement.hidden) { errs.push(`${label}: no open popup`); return null; }
+      if (p.getAttribute('data-kind') !== kind) errs.push(`${label}: data-kind ${p.getAttribute('data-kind')}, want ${kind}`);
+      if (p.getAttribute('data-centred') !== 'true') errs.push(`${label}: not marked centred`);
+      const w = p.getAttribute('data-width') || '';
+      const m = /^(\d+(?:\.\d+)?)vw$/.exec(w);
+      if (!m || Number(m[1]) <= 50) errs.push(`${label}: width ${w} is not wider than half the window`);
+      if (!eq(sections(p), K.sections[kind])) errs.push(`${label}: sections ${sections(p).join(',')}`);
+      return p;
+    };
+
+    for (const name of ['left', 'main', 'right', 'bottom']) {
+      const el = d.querySelector(`[data-panel="${name}"]`);
+      if (!el || !el.textContent.trim()) errs.push(`${name}: empty or missing`);
+    }
+    const epics = K.items.filter((it) => it.type === 'epic');
+    for (const epic of epics) {
+      const card = d.querySelector(`[data-panel="left"] .epic-card[data-root="${epic.code}"]`);
+      if (!card) { errs.push(`left: no card for ${epic.code}`); continue; }
+      if (!eq(sections(card), K.sections['card-epic'])) errs.push(`left: ${epic.code} sections ${sections(card).join(',')}`);
+      click(card);
+      const tiles = Array.prototype.slice.call(d.querySelectorAll('[data-panel="main"] [data-tile]')).map((n) => n.getAttribute('data-tile'));
+      if (!tiles.includes(epic.code)) errs.push(`main: ${epic.code} draws no root`);
+      for (const p of K.children(epic.code)) if (!tiles.includes(p.code)) errs.push(`main: ${epic.code} draws no ${p.code}`);
+    }
+    if (d.querySelector('[data-panel="main"] [data-view="board"]')) errs.push('main: a Board control is drawn');
+    if (Array.prototype.some.call(d.querySelectorAll('button'), (b) => /^board$/i.test(b.textContent.trim()))) errs.push('main: a Board button is drawn');
+
+    const notices = K.notices.slice().sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    const cards = d.querySelectorAll('[data-panel="right"] [data-notice]');
+    if (cards.length !== notices.length) errs.push(`right: ${cards.length} notice cards, want ${notices.length}`);
+    let last = null;
+    for (const card of cards) {
+      if (last !== null && String(last) < String(card.getAttribute('data-ts'))) errs.push('right: notices are not newest first');
+      last = card.getAttribute('data-ts');
+      if (!eq(sections(card), K.sections['card-notice'])) errs.push(`right: ${card.getAttribute('data-notice')} sections`);
+    }
+
+    const appui = K.item('E-APPUI');
+    click(d.querySelector('[data-panel="left"] .epic-card[data-root="E-APPUI"]'));
+    click(d.querySelector('[data-panel="main"] [data-tile="E-APPUI"]'));
+    popupCheck('epic', 'epic popup'); close();
+    click(d.querySelector('[data-panel="main"] [data-tile="E-APPUI.W2"]'));
+    popupCheck('wu', 'wu popup'); close();
+    click(d.querySelector('[data-panel="left"] .epic-card[data-root="E-DOCFIX"]'));
+    click(d.querySelector('[data-panel="main"] [data-tile="E-DOCFIX.S1"]'));
+    popupCheck('step', 'step popup'); close();
+    for (const n of notices) {
+      click(d.querySelector(`[data-panel="right"] [data-notice="${n.id}"]`));
+      popupCheck('notice', `notice popup ${n.id}`); close();
+    }
+    click(d.querySelector('#project-menu [data-project-settings]'));
+    popupCheck('project', 'project popup'); close();
+    void appui;
+
+    if (d.querySelectorAll('[data-term-tab]').length !== 2) errs.push('bottom: not two tabs');
+    const add = d.querySelector('[data-term-add]');
+    if (!add) errs.push('bottom: no + control');
+    else { click(add); if (d.querySelectorAll('[data-term-tab]').length !== 3) errs.push('bottom: + did not add a third tab'); }
+
+    click(d.querySelector('[data-mode="all"]'));
+    const all = d.getElementById('all-parts');
+    if (!all || all.hidden) errs.push('All parts: the mode did not open');
+    else {
+      for (const kind of K.kinds) if (!all.querySelector(`[data-kind="${kind}"]`)) errs.push(`All parts: no card or tile for ${kind}`);
+      for (const kind of K.popupKinds) {
+        const holder = all.querySelector(`[data-popup-for="${kind}"] [data-kind="${kind}"]`);
+        if (!holder) errs.push(`All parts: no ${kind} popup`);
+        else if (!eq(sections(holder), K.sections[kind])) errs.push(`All parts: ${kind} popup sections`);
+      }
+    }
+
+    click(d.querySelector('[data-mode="states"]'));
+    for (const s of K.states) {
+      const btn = d.querySelector(`[data-state-btn="${s}"]`);
+      if (!btn) { errs.push(`States: no button for ${s}`); continue; }
+      click(btn);
+      if (d.getElementById('app').getAttribute('data-state') !== s) errs.push(`States: ${s} marker`);
+      const banner = d.getElementById('state-banner');
+      if (!banner || banner.hidden || !banner.textContent.includes(K.stateInfo[s].words)) errs.push(`States: ${s} words`);
+    }
+    click(d.querySelector('[data-mode="screen"]'));
+    return errs;
+  });
+}
+
+function watchErrors(page) {  const errors = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
@@ -257,6 +355,12 @@ async function proof1(browser, chromium) {
   try {
     await page.goto(pageUrl(), { waitUntil: 'load' });
     await page.waitForTimeout(350);
+    if (errors.length) throw new Error(errors.join(' | '));
+    const structural = await browserStructure(page);
+    if (structural.length) throw new Error(structural.join(' | '));
+    // a fresh page for the geometry, the pins, the drag and the screenshots
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(300);
     if (errors.length) throw new Error(errors.join(' | '));
 
     for (const p of ['left', 'main', 'right', 'bottom']) {
