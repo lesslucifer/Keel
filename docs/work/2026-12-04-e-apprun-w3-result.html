@@ -41,6 +41,9 @@
 <h2 id="review">The review's fixes</h2>
 <p data-c="review">A closed view's run still ends; an end line posts before a quit, and a newer line drains the queue first; the tail follows <code>clean()</code>'s rule; lost runs cover every project; one resize listener serves all views; a failed spawn reaches the end note. The data file names each fix and test.</p>
 
+<h2 id="e2e-fix">Your e2e run's fix</h2>
+<p data-c="e2e-fix">Your e2e run caught a test-code bug: the apprun walk never released the live world's held catch-up, so the start banner never cleared; the spec now releases it, as the items, applive and apptalk walks do, and the app's code is unchanged.</p>
+
 <h2 id="left">What is left, and who takes it</h2>
 <ul data-c="left">
   <li>Your e2e run: <code>cd app &amp;&amp; pnpm e2e apprun.e2e.spec.ts</code>; your live check of the in-window terminal.</li>

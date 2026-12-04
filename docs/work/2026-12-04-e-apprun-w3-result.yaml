@@ -67,7 +67,9 @@ evidence: >-
   items/applive/apptalk walks moved to the free line's Run and the app's end line. Runs: pnpm typecheck clean;
   pnpm lint clean; node --test test/unit 474 passed; test/integration/*.test.ts 305 passed (1 skipped: fs.watch
   events, the owner's Mac); *.serial.ts 29 passed; pnpm test:window 296 passed. The Playwright e2e is the
-  owner's command (below).
+  owner's command (below). The owner's e2e run then failed at the apprun walk's step 1: the spec never
+  released the live world's held catch-up, so the start banner never cleared; the spec now releases it
+  (e2e test code only, app code unchanged), and every gate was re-run green on the new tip.
 distillation: >-
   Nothing citable: W3 is app code and its tests. docs/app-contract.html, docs/local-app.html and the skills
   were W2's rule-bearing pages and are unchanged here; the difference in (6) is left to the owner's rule

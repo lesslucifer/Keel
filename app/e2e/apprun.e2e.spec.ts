@@ -125,6 +125,9 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await win().getByRole('button', { name: 'Start router' }).click();
       await expect(win().getByText(/^Running since \d\d:\d\d\.$/)).toBeVisible({ timeout: 30_000 });
       await items();
+      // The live world's fake holds its catch-up until released: the banner first, then sync end clears it.
+      await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
+      w.releaseCatchUp();
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
     });
 
