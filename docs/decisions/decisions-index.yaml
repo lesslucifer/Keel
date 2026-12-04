@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-96
+next-free: DEC-100
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -373,7 +373,7 @@ records:
     file: app.html
     status: live
   - id: DEC-88
-    title: "Sandbox exceptions: a committed list the owner approves, granted by worktree kind; a worker judges a refusal and asks, the router relays"
+    title: "Sandbox exceptions: a committed list the owner approves, granted by worktree kind; a refused worker asks the router, which judges or relays"
     file: worker-exceptions.html
     status: live
   - id: DEC-89
@@ -401,4 +401,8 @@ records:
   - id: DEC-95
     title: "The app shows the router's workers from the watchdog's store lines only, and Attach types the line and never sends input"
     file: app.html
+    status: live
+  - id: DEC-99
+    title: "The router's approval code: one command, one worker, signed with a key only the launcher reads, run in a box that keeps the owner's hard lines"
+    file: worker-exceptions.html
     status: live

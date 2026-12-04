@@ -1,4 +1,4 @@
-//! E-SANDTRIM.W1 (DEC-92): the router's approval code - the fixed request / approve / revoke steps over a live
+//! E-SANDTRIM.W1 (DEC-99): the router's approval code - the fixed request / approve / revoke steps over a live
 //! worker's request file, the HMAC-SHA256 code bound to the command bytes, the worker, its session, worktree and
 //! branch, the expiry and the nonce, and the wrapper that runs the owner's copy outside Claude Code's sandbox in
 //! the "approved" box only when every check holds. Unit tests drive scripts/router-approve.py itself.
