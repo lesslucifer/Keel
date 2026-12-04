@@ -1,0 +1,164 @@
+artifact: wu-plan
+status: ready
+id: E-RUNFIX.W5
+epic: E-RUNFIX
+title: "E-RUNFIX.W5 · The run panel"
+date: "2026-12-05"
+page: 2026-12-05-e-runfix-w5-plan.html
+requirement: >-
+  A command the app runs shows its terminal in a panel docked at the bottom of the main window, not over it:
+  a bar with one tab per open run, a fold, and a height the owner drags (40% of the window at first, at least
+  156 px, at most 80%), while the screens above keep their clicks, Enter and focus. The run keeps its own page,
+  preload, sandbox, context isolation and CSP, and takes no keys. The window's page sends the main part only
+  run.dock {run, x, y, width, height} with whole numbers; the main part refuses any other shape, clamps the
+  rectangle to the window's content area with a 120 px minimum stage, shows that run's view and hides the rest,
+  and hides all on a folded panel (height 0). ViewFitter is replaced by the dock, RunPanel's inline place is
+  removed, DEC-87 and UC-APP-6 are amended, and docs/local-app.html and docs/app-contract.html are updated.
+maps-to: >-
+  The epic plan's W5 summary (E-RUNFIX, owner-approved 2026-12-04) and its wu-expected; the owner's ask (3) and
+  his decision: bottom panel, tabs, foldable, the item view stays usable; epic open question 2 (at the bottom,
+  full width, folded to a bar when no run is open, one tab per run, height dragged); W4's w5-handoff (W5 takes
+  over the run's place, replaces ViewFitter and RunPanel's inline place); UC-APP-6 amended; DEC-87 amended.
+expected:
+  - "Window: a run shows in a panel docked at the bottom of the main window - a bar with one tab per open run, a Fold/Show button and a drag handle - and the screens above shrink and scroll; their buttons still take clicks while the panel is open."
+  - "Window: the panel is 40% of the window height on the first run and opens on that run's tab; the top edge drags between 156 px and 80% of the window; Fold keeps the bar and hides the stage, Show brings it back; a Run pressed while folded opens the panel and selects the new run."
+  - "Window: a new run selects its tab; an ended run keeps its tab and its end state while its view is open; when its item leaves the store the existing close rule closes the view, its tab goes, and the newest remaining run shows, or the bar with none."
+  - "Isolation: the window's page sends only run.dock {run, x, y, width, height}; an extra or missing key is refused bad-args, a value that is not a whole number 0-999999999 or a run id that is not one is refused bad-slot:<key>, and a run with no open view answers done:false with why; the main part clamps the rectangle to the window's content area with a 120 px minimum stage, keeps one view visible and hides the rest, and height 0 hides all."
+  - "Isolation: the run view keeps its own page (app://terminal/index.html), its terminal preload, sandbox, context isolation, nodeIntegration off and TERMINAL_CSP; the dock changes only its bounds and visibility; no key reaches its pty (its input stays closed); neither page reaches the other's DOM."
+  - "The item keeps one line of its run's state and no run words, Stop... or hand-off under it; the panel's bar carries the selected run's Stop... (run.stop with its id) and, when it needs input, Run it in Keel's terminal...; the app never focuses the run view, and Enter on a fresh item still runs nothing."
+  - "DEC-87 is amended and UC-APP-6 amended; docs/local-app.html and docs/app-contract.html are updated, rule-bearing, and land by the owner's keel mr commit."
+test-plan:
+  unit: >-
+    Main, app/test/unit/dock.test.ts (new; it replaces app/test/unit/fit.test.ts): clampDock with a window of
+    1200x800 - a rectangle past the right and bottom edges lands inside (x 1300, y 900, w 500, h 400 becomes
+    x 700, y 400, w 500, h 400), a stage height of 40 becomes 120 (y 700 becomes 680), a window shorter than
+    120 keeps its own height; Dock.add leaves a new view hidden; show shows only that view at the clamped
+    bounds and hides another; show with height 0 hides every view; a window resize re-clamps the last
+    rectangle (shown 0,400,1200,400 at 1200x800, then 900x500 gives 0,100,900,400); a destroyed view is
+    skipped; one resize listener per window however many views.
+    Window, app/test-window/unit/dock.test.ts (new): dockRect(1024, 768, null, false) is
+    {x:0,y:497,width:1024,height:271} (40% of 768 is 307; the 36 px bar leaves a 271 px stage at y 497);
+    dockRect(1024, 768, 357, false) is {x:0,y:447,width:1024,height:321}; a 100 px panel clamps to 156
+    (stage 120, y 648); a 900 px panel clamps to 80% (614; stage 578, y 190); dockRect with folded true is
+    null; every value is a whole number.
+    Main, app/test/unit/bridge.test.ts: the 'whole' slot takes only decimal digits, 1-9 of them ('0' and
+    '999999999' pass; '-1', '1.5', ' 1', '', '1a', '1000000000', a control character and a non-string fail).
+  integration: >-
+    Main, app/test/integration/bridge.test.ts: the wire contract is now 41 request names, with run.dock's five
+    whole slots and run.stop's optional run slot; the good run.dock call {run:'500',x:'0',y:'497',
+    width:'1024',height:'271'} reaches its handler; an extra key {folded:'yes'} is bad-args; a float height
+    '271.5', a negative x '-1' and a non-numeric run 'five' are bad-slot:height, bad-slot:x and bad-slot:run;
+    a missing height is bad-args; run.stop {project, run:'500'} passes.
+    Main, app/test/integration/handlers.test.ts: 'run.dock' turns the five strings into numbers and calls
+    parts.dock(500, {x:0,y:497,width:1024,height:271}); a parts.dock refusing an unknown run answers
+    done:false with its why; 'run.stop' with a run id reaches parts.stop(project, '500').
+    Window, app/test-window/integration/runs.test.tsx (rewritten): one run '500' (item 'run-it', view true)
+    draws the region 'Run panel' with one tab 'run-it · running' and asks run.dock {run:'500',x:'0',y:'497',
+    width:'1024',height:'271'}; two runs draw two tabs and clicking the older '499' (item 'build-it') asks
+    run.dock for it; Fold asks {run:'499',x:'0',y:'0',width:'0',height:'0'}, the button reads Show and the
+    stage reads 'Show to see the run.'; Show asks the rectangle again; a pointer drag 50 px up asks height
+    '321' at y '447'; a Merge... button above still asks run.merge while the panel is open; Stop... asks
+    run.stop {project:'p0a1b2c3d', run:'500'}; the old 'The run' region, 'Its words' and a Cancel button are
+    gone; a run.changed without the selected run drops its tab and selects the newest remaining; with no runs
+    the bar says 'No run'.
+  e2e: >-
+    The owner's command, never a worker's: cd app && pnpm e2e (backlog R74). app/e2e/apprun.e2e.spec.ts is
+    extended, hermetic on the live world: after step 2's passing run the panel's region 'Run panel' shows one
+    tab matching /^run-it / and, once the run ends, 'run-it · done'; step 3's failing run adds a second tab
+    while the first stays, and its press proves the item above still takes a click; Fold shows 'Show' and
+    'Show to see the run.', Show clears it; a mouse drag of the separator 100 px up moves the bar's top by
+    100 px (its bounding box). The run view's drawing is not queryable by Playwright (it is a
+    WebContentsView; DEC-73, DEC-78): the owner's pnpm start check looks at the words.
+details:
+  read-at: "eda798a3 (epic/E-RUNFIX tip, W4 merged); the code read 2026-12-05."
+  decisions:
+    - "The panel is the window's bottom band, full width, drawn by the window's page; the build line stays just above it. A bar (36 px) holds one tab per open run of the listed project, the Fold/Show button and the drag handle; the run view fills the stage under the bar. Reason: the page keeps its layout (header, nav, main, footer, panel) and the panel's geometry needs no measure of the footer; the epic's open question 2 chose the bottom, full width and a bar when no run is open."
+    - "The panel opens at 40% of the window height, dragged between 36+120 px and 80%; the height is kept for the window's life, not across launches. Reason: 40% shows a useful number of lines and leaves the list usable; no new storage is worth a preference."
+    - "A new run selects its tab and opens the panel; Fold is the owner's to press. Reason: a Run press's feedback is its words; hiding them would look like nothing happened."
+    - "Fold sends height 0; the main part hides every run view and keeps no rectangle. Any positive height is clamped up to 120 px, so a visible stage is never 0. Reason: the page sends only one dock shape, and a height is the natural on/off; a separate fold request would add a second way to say the same thing."
+    - "Tabs come from run.get's runs whose view is open: index.ts's merge marks the RunTerminals entries view:true and the Runs records view:false (a run whose view the close rule closed). The bar's tab is the run's item (its kind when empty) and a state word; its title is the line and folder. Reason: a tab must not name a view that is gone; the item's one-line state still shows a closed run's end."
+    - "A run's tab and view follow the existing close rule, unchanged: only ended runs are pruned; an ended run whose item left the store closes, else the newest ten ended per project stay. A git-item run (no live code) closes at its end on the next run.get; its item keeps the one-line end state. Reason: the close rule is the store's truth; W5 moves the run's place, it does not change when a run leaves."
+    - "RunPanel's inline place is removed from ItemRow, LiveRow, UnitScreen and Waits; a new RunLine draws the run's line, folder and state in one or two lines (no words, no Stop..., no hand-off). Those controls move to the panel's bar for the selected run: Stop... sends run.stop {project, run}, whose run slot is optional (today's project-wide stop stays when it is absent); the hand-off keeps terminal.handoff {project} and its existing per-project lookup. Reason: moving the terminal must not remove the owner's controls; the page draws no run words."
+    - "The app never focuses a run view: makeView adds it hidden, the dock only sets bounds and visibility, and nothing calls webContents.focus(). A click inside the stage focuses the run's page, whose key input is refused (views.ts input() returns false, rule 3), so no key reaches the pty; the page above keeps its own focus after a dock, a tab, a fold or a drag."
+  files:
+    new:
+      - "app/src/main/terminal/dock.ts: Bounds, DockWindow, DockView, DOCK_MIN_HEIGHT = 120, clampDock(content, rect), and class Dock (add hides a new view; show(win, id, rect) clamps, shows one, hides the rest, returns whether the run had a live view; hide() hides all; fit(win) re-clamps the last rectangle on a resize; bind(win) adds one resize listener per window; remove(id) on destroy)."
+      - "app/src/window/dock.ts: DOCK_BAR = 36, DOCK_MIN_PANEL = 156, DOCK_MAX = 0.8, defaultDockHeight(windowHeight) = Math.round(0.4 * windowHeight), and dockRect(windowWidth, windowHeight, panelHeight, folded) returning {x:0, y: height - total + BAR, width, height: total - BAR} with whole numbers, total clamped to [156, 0.8 * height], or null when folded."
+      - "app/src/window/ui/RunDock.tsx: the bar (tabs, Fold/Show, Stop..., the hand-off), the drag handle (pointer events, one send per animation frame and one on release), and the stage placeholder ('Show to see the run.' when folded, 'No run' in the bar when none); it uses useRuns() and asks run.dock directly through the bridge (a refusal is ignored), and reads action for Stop... and the hand-off."
+      - "app/src/window/ui/RunLine.tsx: one line of a run for the item (its line or folder, and runStateText); no words, no controls."
+      - "app/test/unit/dock.test.ts (renames and replaces app/test/unit/fit.test.ts)."
+      - "app/test-window/unit/dock.test.ts."
+    changed:
+      - "app/src/main/index.ts: remove ViewFitter and runViews; const runDock = new Dock(log); makeView registers the new view with runDock.add(contents.id, view) (hidden), binds the window, and removes it in destroy; no fit to the full window on start. The parts gain dock(run, rect) and stop(project, run?): the dock handler takes the live window and answers done:false, 'that run's view is not open' for an unknown run; stop finds the named run in runTerms.list(project) and stops that one (else today's newest), still after one confirm. run.get's merge marks the RunTerminals runs view:true and the Runs records view:false."
+      - "app/src/main/bridge.ts: slotAccepts gains kind 'whole' (/^\\d{1,9}$/)."
+      - "app/src/main/handlers.ts: 'run.dock' (Number() on the five slots, then parts.dock) and 'run.stop' passing args.run; Parts.dock(run: number, rect: {x:number;y:number;width:number;height:number}): Promise<Change> and stop(project: string, run?: string)."
+      - "app/src/shared/contract.ts: RequestName adds 'run.dock'; Slot gains 'whole'; RUN_DOCK_SLOT entries and run.stop's optional run: WHOLE_SLOT; Run gains view?: boolean ('its run view is open (W5): the panel draws a tab for it'); contract()'s description for the kind; the answers table adds run.dock: Change."
+      - "app/src/window/App.tsx: render {state === null ? null : <RunDock action={liveAction} />} as the last band, after the footer."
+      - "app/src/window/screens/ItemRow.tsx, app/src/window/ui/LiveRow.tsx, app/src/window/screens/UnitScreen.tsx, app/src/window/screens/Waits.tsx: drop the RunPanel import and drawing; draw RunLine where the run's state was shown (Waits' loose section keeps one line; UnitScreen's Row keeps one line)."
+      - "app/test/integration/bridge.test.ts, app/test/integration/handlers.test.ts, app/test/unit/bridge.test.ts, app/test-window/integration/runs.test.tsx, app/e2e/apprun.e2e.spec.ts."
+      - "docs/decisions/app.html: DEC-87 amended: a command's run terminal shows in the bottom panel described above; the window's page sends only the run and a rectangle the main part clamps; the run's page draws inside it and the app's page cannot draw over it; the item screens stay usable."
+      - "docs/use-cases/app.yaml: UC-APP-6's expected gains the docked panel's sentence (one tab per open run, fold, drag, the rectangle-only request, input closed); docs/local-app.html's 'Run a command' paragraph and docs/app-contract.html's screen/run paragraphs say the run shows in the bottom panel."
+    deleted:
+      - "app/src/main/terminal/fit.ts (ViewFitter; the Dock replaces it)."
+      - "app/src/window/ui/RunPanel.tsx (its controls move to the panel's bar; its state line becomes RunLine)."
+    read-only:
+      - "app/src/main/terminal/views.ts: unchanged; RunTerminals still makes each run view through the injected makeView, and input() still returns false for every sender."
+      - "app/src/preload/bridge.ts: unchanged; ask() passes every checked name, run.dock included."
+      - "app/src/main/window-options.ts: TERMINAL_PAGE and TERMINAL_CSP unchanged; serveApp's terminal branch still serves the view's page under that CSP."
+      - "app/e2e/term-screen.ts and the terminal page: unchanged (the view's drawing is not the e2e's)."
+  steps:
+    - "dock.ts: clampDock content=win.getContentBounds(); width = min(max(1, rect.width), max(1, content.width)); height = min(max(rect.height, 120), max(1, content.height)); x = min(max(0, rect.x), max(1, content.width) - width); y = min(max(0, rect.y), max(1, content.height) - height). Dock.show(win, id, rect) returns false when the view is missing or destroyed; rect.height === 0 calls hide() and returns true; otherwise it clamps, setBounds, setVisible(true) on that view, setVisible(false) on the others, and keeps {id, rect} for a resize. Every call is wrapped so a gone view or window never throws."
+    - "index.ts makeView: after win.contentView.addChildView(view), call runDock.add(contents.id, view) - which hides it - and runDock.bind(win); delete runFitter.fit(win) (a new view must never appear at the full window). In the viewLike destroy, call runDock.remove(contents.id)."
+    - "index.ts parts: dock: (run, rect) => a live window and runDock.show(win, run, rect) ? DONE : {done:false, why: \"that run's view is not open\"}; stop: (project, run) => when run is given, the live running run of that id in runTerms.list(project) (confirm with its folder and line, then runTerms.stop(run)); not running or unknown answers notDone('that run is not going'); without run, today's path unchanged."
+    - "Window: RunDock selects the newest view run (runs.find(r => r.view) since run.get is newest first), unfolds when a view run id it has not seen appears, drops a selected id that is no longer view:true (newest remaining, or folded with none), and sends run.dock after render: {run, x:'0'|'0', ...} from dockRect(window.innerWidth, window.innerHeight, panelHeight, folded), or {run, x:'0', y:'0', width:'0', height:'0'} when folded. It sends once per render change, once per animation frame during a drag and once on release, and again on window resize. A refusal is ignored."
+    - "Window: the drag handle is role=separator, aria-label 'Resize the run panel', onPointerDown/onPointerMove/onPointerUp with the start height and clientY; the height clamps to [156, 0.8 * innerHeight]. The fold button's words are Fold (aria-expanded true) and Show (false). Tabs are buttons named '<label> · <stateWord>' with title '<line> in <folder>'; the bar is a region named 'Run panel'."
+    - "Bridge: 'run.dock': frozenTable({run: WHOLE_SLOT, x: WHOLE_SLOT, y: WHOLE_SLOT, width: WHOLE_SLOT, height: WHOLE_SLOT}); 'run.stop': {project: PROJECT_SLOT, run: OPTIONAL_WHOLE}. slotAccepts: kind 'whole' -> /^\\d{1,9}$/ (before the generic SLOT_CAP path). contract(): 'whole, decimal digits 0-999999999'."
+  behaviour:
+    - "The bar is always at the window's bottom, 36 px, with the tabs in creation order (oldest left) and the selected one marked aria-pressed; the Fold/Show button on the right; Stop... and Run it in Keel's terminal... next to it when the selected run allows them. With no run it reads 'No run' and hides Fold."
+    - "The stage under the bar is the native view's rectangle: x 0, y = innerHeight - panel + 36, width = innerWidth, height = panel - 36. The page's main area shrinks by the panel's height and scrolls; nothing is covered; the page draws an empty stage (the view covers it)."
+    - "Focus: docking, folding, a tab click and a drag leave the page's focus where it was (a tab click focuses the tab, as any button); no element in a row takes focus on draw; Enter on a fresh item still runs nothing (W4). A click in the stage focuses the run's page only; its key input is refused by views.ts, so no key reaches the pty."
+    - "Ends: a run that ends keeps its tab and view (its header says ended, exit N; the tab's state word changes) until the close rule closes it; then the tab goes, and the newest remaining run is selected (folded if the owner had folded and none remains). A run's start: the tab appears and is selected; the panel opens."
+  isolation:
+    - "makeView's webPreferences stay exactly as today: preload terminal_preload.cjs, sandbox true, contextIsolation true, nodeIntegration false, webviewTag false; the page stays app://terminal/index.html under TERMINAL_CSP (serveApp's terminal branch). The dock changes only setBounds and setVisible."
+    - "The window's page reaches no run page: run.dock carries five strings; the page gets no channel to a run view. The run page reaches the main part only on its own frame (views.ts sessionOf + senderRefusal) for size, ack, a link and Close; its input is always false."
+    - "The run page cannot draw over the app: it is a WebContentsView child, drawn above the page only inside its bounds; the dock keeps it inside the window's content area (clamped). The page cannot draw over the run: a child view draws above the page."
+  contract:
+    - "run.dock's args are strings on the wire (the bridge's slots), converted with Number() in the handler; run ids are Electron contents ids (digits). run.stop's run slot is optional so an older window's call and today's project-wide stop still pass."
+    - "Run.view is optional on the wire and in the type: an absent value means not dockable (the window's tests and a run without a view)."
+  corrections:
+    - "The epic's W5 wu-expected names app/test/integration/run.test.ts for the dock's show/hide; that file tests the fixed commands. The dock's clamp/show/hide is app/test/unit/dock.test.ts and its request boundary is app/test/integration/bridge.test.ts and handlers.test.ts."
+    - "The epic's file list names app/src/preload/bridge.ts; it needs no change."
+    - "The epic's wu-expected calls a float and a negative size 'bad-args'; through the slot they are bad-slot:<key> (an extra or missing key is bad-args)."
+  owner-runs:
+    electron: >-
+      cd app && pnpm start, on a project with a run: press Run; the panel opens at the bottom and the words draw
+      inside it, the item above stays clickable; press Run on another item: a second tab; click each tab; drag
+      the top edge up and down; Fold and Show; fold, then press Run: the panel opens on the new run; while a run
+      goes, press Enter on a fresh item: nothing runs; when a run ends its tab keeps the end state; let the
+      router move the item on and the tab goes. cd app && pnpm e2e (apprun, backlog R74) runs the extended walk.
+  rule-bearing: >-
+    docs/local-app.html and docs/app-contract.html match .keel/config.toml's rule_bearing "docs/*.html": the
+    builder edits them in the W5 branch and the owner lands them with keel mr commit. docs/decisions/app.html
+    and docs/use-cases/app.yaml are not rule-bearing and land in the W5 commit with the code.
+  distillation: >-
+    DEC-87 amended (docs/decisions/app.html); UC-APP-6 amended (docs/use-cases/app.yaml); docs/local-app.html
+    and docs/app-contract.html rule-bearing (the owner's keel mr commit). No new decision. The plan and result
+    pairs are T3, archived at the epic's close.
+  result-plan: >-
+    The result page reports the bottom band, the bar with tabs and Fold/Show, the drag, the 40%/156 px/80%
+    amounts, the rectangle-only request and the clamp, the tests' pass counts, the owner's pnpm start look and
+    the apprun walk, the rule-bearing pages staged, and the DEC-87/UC-APP-6 amendments.
+  deviations-to-expect:
+    - "Playwright cannot query the native WebContentsView: the e2e proves the panel's bar, fold, drag and the router's end lines, not the words drawn inside; the owner's pnpm start look is the proof of the drawing (DEC-73, DEC-78)."
+    - "A git-item run's view closes at its end by the existing close rule (its item is never a live code), so its tab goes then; its one-line end state stays on the item. The close rule itself is unchanged."
+    - "The hand-off is still looked up per project (Runs.handoff), not per tab; the button offers the project's last run that needed input, as today."
+    - "The build line stays just above the panel (the panel is the window's last band); the panel's height is not kept across launches."
+  no-review: >-
+    No independent review of the native parts: the WebContentsView's bounds and visibility in a real window,
+    the drawing inside the dock, and the focus behavior when the owner clicks the stage are the owner's
+    pnpm start check; the code paths are covered by the dock's unit tests, the request boundary tests and the
+    window integration tests.
+  not-in-w5: >-
+    Moving Terminal and Attach into the panel (E-APPUI); the four-panel layout; a change to the close rule;
+    a per-run hand-off; persisting the panel's height or its tab order; any change to a run's pty, output file,
+    start/end lines or the 30-minute limit.
