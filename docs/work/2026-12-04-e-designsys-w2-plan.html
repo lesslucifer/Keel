@@ -88,10 +88,10 @@
 <table data-c="makes">
   <thead><tr><th>What</th><th>For whom</th></tr></thead>
   <tbody>
-    <tr><td>The checker: a full run, a doc check, a retire check, the parts list</td><td>Agents, lint, keel check</td></tr>
+    <tr><td>The checker: full run, doc check, retire check, parts list</td><td>Agents, lint, keel check</td></tr>
     <tr><td>The waiver list: today's 24 gaps, each with a reason</td><td>You: the gaps, in one place</td></tr>
     <tr><td>Tests: each check red on a broken case, green on the rule book's examples</td><td>Reviewers</td></tr>
-    <tr><td>The rule book: a table of every check, and "kept" on each choice</td><td>Agents reading a red</td></tr>
+    <tr><td>The rule book: every check in a table</td><td>Agents reading a red</td></tr>
   </tbody>
 </table>
 
@@ -99,11 +99,11 @@
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Today's waived gaps: 14 or 24?</td><td><b>24.</b> The signed rule book counts the 10 files drawing the problem text. 14 hides the biggest colour gap.</td></tr>
+    <tr><td>1</td><td>Today's waived gaps: 14 or 24?</td><td><b>24.</b> The signed rule book counts the 10 files drawing the problem text.</td></tr>
     <tr><td>2</td><td>Does keel check run it?</td><td><b>Yes,</b> through a test keel check already runs. No config change, so no sign-off line from you.</td></tr>
     <tr><td>3</td><td>How does the checker see a choice's why was kept?</td><td><b>A "kept" line</b> on each choice at retirement, naming its decision record, contract line or rule. The book needs one field to read.</td></tr>
-    <tr><td>4</td><td>A built part whose design is still open: red every run?</td><td><b>No,</b> only when the design lags the code. Else every check fails between the build and your review.</td></tr>
-    <tr><td>5</td><td>May a design doc use a part with no contract?</td><td><b>No.</b> A part is chosen by its contract; until the later epic writes them, a design proposes.</td></tr>
+    <tr><td>4</td><td>A new part is built, but its design file waits for your review before it is filed away. Should the checker fail while it waits?</td><td><b>No,</b> only if the file and the built part disagree. Failing blocks every commit until you review. A file left behind is caught at the epic's end (W3).</td></tr>
+    <tr><td>5</td><td>May a design doc use a part with no contract?</td><td><b>No.</b> A part is chosen by its contract; until then, a design proposes.</td></tr>
   </tbody>
 </table>
 
@@ -111,7 +111,7 @@
 <ul data-c="know">
   <li>Lint prints 24 waived reds and passes.</li>
   <li>Remove one waiver: lint and keel check fail, naming it.</li>
-  <li>The rule book's examples pass the doc check; each broken copy fails on its one gap.</li>
+  <li>The rule book's examples pass; each broken copy fails on its gap.</li>
   <li>No window file changes; every old test passes.</li>
 </ul>
 
