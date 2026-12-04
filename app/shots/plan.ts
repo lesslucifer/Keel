@@ -6,6 +6,9 @@ import { SCENARIO_NAMES, VIEW_NAMES } from '../src/window/fake/fixtures.ts';
 
 export const PAGE = 'browser.html';
 
+/** The selftest's page, built from app/test-window/shots-fixtures/. */
+export const SELFTEST_PAGE = 'bad.html';
+
 export interface World {
   readonly name: string;
   readonly scheme: 'light' | 'dark';
@@ -127,6 +130,11 @@ export function partsUrlOf(world: World, port: number): string {
 /** A picture's path relative to the run's folder: `<world>/parts.png`. */
 export function partsFileOf(world: World): string {
   return `${world.name}/parts.png`;
+}
+
+/** The selftest page's URL on the local server: the planted bad page, never browser.html. */
+export function selftestUrlOf(world: World, port: number): string {
+  return `http://127.0.0.1:${port}/${SELFTEST_PAGE}?page=parts&scheme=${world.scheme}`;
 }
 
 /** The screen a red's or waiver's subject names (`<screen> ...`), or null. */

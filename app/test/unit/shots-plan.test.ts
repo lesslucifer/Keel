@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENARIO_NAMES, VIEW_NAMES } from '../../src/window/fake/fixtures.ts';
-import { STATES, SCREENS, WORLDS, PAGE, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, urlOf } from '../../shots/plan.ts';
+import { PAGE, SELFTEST_PAGE, STATES, SCREENS, WORLDS, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, selftestUrlOf, urlOf } from '../../shots/plan.ts';
 
 test('the states are every scenario once and every waiting view on one-project once: 17', () => {
   assert.deepEqual(STATES.map((s) => s.name), [...SCENARIO_NAMES, ...VIEW_NAMES.map((v) => `view-${v}`)]);
@@ -36,6 +36,14 @@ test('a cell\'s URL carries the state\'s query and the world\'s scheme; the part
   const [cell] = cells(parseArgs(['--world', 'night', '--state', 'view-items', '--screen', 'history']));
   assert.equal(urlOf(cell!, 41234), `http://127.0.0.1:41234/${PAGE}?state=one-project&view=items&scheme=dark`);
   assert.equal(partsUrlOf(WORLDS[0]!, 41234), `http://127.0.0.1:41234/${PAGE}?page=parts&scheme=light`);
+});
+
+test('the selftest URL opens the planted bad page, never browser.html: the fixture build has no browser.html (the 404 the owner hit)', () => {
+  assert.equal(SELFTEST_PAGE, 'bad.html');
+  for (const world of WORLDS) {
+    assert.equal(selftestUrlOf(world, 41234), `http://127.0.0.1:41234/${SELFTEST_PAGE}?page=parts&scheme=${world.scheme}`);
+    assert.notEqual(selftestUrlOf(world, 41234), partsUrlOf(world, 41234));
+  }
 });
 
 test('a bad flag, a bad screen, state or world throws naming the valid ones; the good flags are read', () => {

@@ -15,7 +15,7 @@ import type { ConsoleMessage, ElectronApplication, Locator, Page } from '@playwr
 import { build as viteBuild } from 'vite';
 import { judge, readWaivers, summaryLine, type Check, type Red, type Waiver } from './judge.ts';
 import { probe, type ProbeResult } from './probe.ts';
-import { PAGE, WORLDS, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, urlOf, type Cell, type Flags } from './plan.ts';
+import { PAGE, SELFTEST_PAGE, WORLDS, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, selftestUrlOf, urlOf, type Cell, type Flags } from './plan.ts';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_ROOT = path.join(APP_ROOT, '.vite', 'shots');
@@ -353,7 +353,7 @@ async function fullRun(flags: Flags): Promise<number> {
 async function selftest(flags: Flags): Promise<number> {
   const stamp = `${stampOf(new Date())}-selftest`;
   const outDir = path.join(OUT_ROOT, stamp);
-  if (!flags.noBuild) await buildPage(SELFTEST_ROOT, 'bad.html', SELFTEST_BUILD);
+  if (!flags.noBuild) await buildPage(SELFTEST_ROOT, SELFTEST_PAGE, SELFTEST_BUILD);
   const server = await serve(SELFTEST_BUILD);
   let launched: { app: ElectronApplication; page: Page } | null = null;
   try {
@@ -370,7 +370,7 @@ async function selftest(flags: Flags): Promise<number> {
       };
       page.on('console', onConsole);
       page.on('pageerror', onPageError);
-      await page.goto(partsUrlOf(world, server.port), { waitUntil: 'load', timeout: 15000 });
+      await page.goto(selftestUrlOf(world, server.port), { waitUntil: 'load', timeout: 15000 });
       const settled = await settle(page);
       const result = settled.timedOut ? { unstyled: [], bare: [], empty: ['parts main'] } : await page.evaluate(probe, { label: 'parts', parts: true });
       const target = path.join(outDir, partsFileOf(world));
