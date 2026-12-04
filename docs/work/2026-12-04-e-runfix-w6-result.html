@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="0f4d7c2a9b1e6358a2c4e71b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W6 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W6 · The window knows its main part</h1>
+      <p>The window now carries its own build mark, and a mismatch says restart Keel instead of failing a Run.</p>
+      <div class="meta">Result · 2026-12-04 · Keel · T3 WU result · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">The window is built with its own build mark, from the same helper the main part uses: the branch, the commit, and a note when the folder has edits. Once the state is read, the window compares its mark with the main part's. When they differ it shows one line, "This window is newer than Keel's main part: restart Keel", and turns every control off, so no request reaches the old main part. An unknown mark on either side never blocks. Under pnpm start, a rebuilt main part now restarts by itself, so the two stay in step and the line is the backstop.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<ul data-c="checklist">
+  <li><b>Your run, not yet taken:</b> in <code>app/</code>, <code>pnpm start</code>; edit a comment in <code>app/src/main/handlers.ts</code> and save: the app restarts, then a free line's Run works.</li>
+  <li><b>Met:</b> a window from another build shows the line, and its controls are off; the integration test asks no write request.</li>
+  <li><b>Met:</b> the window tests pass, for a mismatch and for a match (301 tests), and typecheck, lint, the main-part tests and <code>keel check</code> are green.</li>
+</ul>
+
+<h2 id="example">The main case, run for real</h2>
+<ol data-c="example">
+  <li>The test draws the real App with the window's mark at <code>window @ 11111111</code>, over a main part reporting <code>main @ 0123abcd</code>.</li>
+  <li>The page shows one alert line with those exact words.</li>
+  <li>The Terminal button is disabled, and the stub's list of asks holds reads only, never a write.</li>
+  <li>With the window's mark at <code>main @ 0123abcd</code>, no alert shows and the button is on.</li>
+</ol>
+
+<h2 id="differences">Differences from the plan</h2>
+<p data-c="differences">None. The files, the rule and the tests are the plan's; the plan's own e2e waiver stands: only pnpm start and your Electron can rebuild and restart the main part.</p>
+
+<h2 id="left">What is left</h2>
+<p data-c="left">Your restart check above. It belongs to this WU's sign-off; nothing is deferred to a later part.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+artifact: wu-result
+status: ready
+id: E-RUNFIX.W6
+epic: E-RUNFIX
+title: "E-RUNFIX.W6 · The window knows its main part — result"
+date: "2026-12-04"
+page: 2026-12-04-e-runfix-w6-result.html
+outcome: >-
+  delivered: the window is built with its own id from buildId() (vite.renderer.config.ts's
+  __KEEL_BUILD__, beside the main part's), compares it with state.get's build through sameBuild, and on
+  a mismatch shows one line and hands every screen an action view with busy: true and run returning
+  null, so no write is sent; an 'unknown' id on either side blocks nothing. forge.config.ts's VitePlugin
+  has hotRestart: true, so under pnpm start a rebuilt main bundle restarts the main part.
+deviations: >-
+  none
+evidence: >-
+  Commits: 7598d775 (plan), 565f8ca8 (code: app/vite.renderer.config.ts, app/forge.config.ts,
+  app/src/window/build.ts, app/src/window/env.d.ts, app/src/window/App.tsx, and the two test files).
+  Tests added: app/test-window/unit/build.test.ts (sameBuild: equal ids match, different ids do not,
+  'unknown' on either or both never blocks) and app/test-window/integration/build.test.tsx (the real
+  App with windowBuild 'window @ 11111111' over sampleState's 'main @ 0123abcd' shows one role="alert"
+  line and a disabled Terminal button with no write request among the stub's asks; windowBuild
+  'main @ 0123abcd' shows no alert and the button is enabled). Gates: pnpm typecheck, pnpm lint,
+  pnpm test:main (29 pass), pnpm test:window (301 pass), keel check green. No e2e: a main-part edit,
+  rebuild and restart needs pnpm start and the owner's Electron (test-plan's waiver).
+  Docs touched: this result pair only; no T2/T1 doc changed, the plan's cause and files stay true.
+distillation: >-
+  nothing citable yet: the plan and this report are T3 and archive at the epic close; the durable fact
+  (the window checks its main part's build; hotRestart is on) is already carried by the epic plan and
+  these two docs.
+follow-ups: >-
+  none beyond the owner's run; the restart check (pnpm start in app/, edit a comment in
+  app/src/main/handlers.ts, save: the app restarts) is the owner's and belongs to this WU's sign-off,
+  not a later one.
