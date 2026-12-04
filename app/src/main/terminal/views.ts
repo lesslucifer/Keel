@@ -323,7 +323,12 @@ export class RunTerminals {
     chmodSync(dir, 0o700);
   }
 
-  /** The newest OUTPUT_KEEP output files kept; the older ones go with their records. */
+  /**
+   * The newest OUTPUT_KEEP output files kept (with the one about to start); the oldest by time go first, with
+   * their records. Never a live run's file, nor one whose record has no end yet (a run in another app, or a run
+   * lost to a crash whose lost line is not posted): epic review round 1, views.ts:327 - by name, a run whose
+   * item sorts first lost its file while it ran.
+   */
   private pruneFiles(main: string): void {
     const dir = path.join(main, '.router', 'out');
     let names: string[];
@@ -332,9 +337,30 @@ export class RunTerminals {
     } catch {
       return;
     }
-    names.sort();
-    for (const n of names.slice(0, Math.max(0, names.length - (OUTPUT_KEEP - 1)))) {
-      for (const f of [n, n.replace(/\.log$/, '.json')]) {
+    const over = names.length - (OUTPUT_KEEP - 1);
+    if (over <= 0) return;
+    const live = new Set([...this.sessions.values(), ...this.closing.values()].filter((s) => !s.ended).map((s) => path.basename(s.outputPath)));
+    const gone: Array<{ name: string; at: number }> = [];
+    for (const name of names) {
+      if (live.has(name)) continue;
+      const rec = path.join(dir, name.replace(/\.log$/, '.json'));
+      try {
+        const r = parseRecord(readFileSync(rec, 'utf8'));
+        if (r !== null && r.ended === undefined) continue;
+      } catch {
+        // no record: the file alone goes
+      }
+      let at = 0;
+      try {
+        at = statSync(path.join(dir, name)).mtimeMs;
+      } catch {
+        continue;
+      }
+      gone.push({ name, at });
+    }
+    gone.sort((a, b) => a.at - b.at || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const { name } of gone.slice(0, over)) {
+      for (const f of [name, name.replace(/\.log$/, '.json')]) {
         try {
           rmSync(path.join(dir, f));
         } catch {

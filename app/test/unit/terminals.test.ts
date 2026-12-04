@@ -4,12 +4,12 @@
 // per folder, the close rule, and a lost run posted once at the next start.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RunTerminals, type RunViewLike } from '../../src/main/terminal/views.ts';
 import type { PtyLike, SpawnPty } from '../../src/main/terminal/host.ts';
 import { TERM_EXIT, TERM_HEAD, TERM_OUTPUT } from '../../src/shared/terminal.ts';
-import { OUTPUT_CAP, recordPath, startRecord, recordText } from '../../src/main/run/end.ts';
+import { OUTPUT_CAP, OUTPUT_KEEP, recordPath, startRecord, recordText } from '../../src/main/run/end.ts';
 import type { Run } from '../../src/shared/contract.ts';
 import { tempDir } from '../support/fs.ts';
 
@@ -331,4 +331,37 @@ test('recoverLostEvery posts the lost line of every project, not the first alone
   }
   assert.equal(w.terms.recoverLostEvery([w.main, second]), 2);
   assert.deepEqual(w.posted.filter((l) => l.includes('ended: lost')).map((l) => l.split(' ')[2]).sort(), ['one', 'two']);
+});
+
+test('the output files kept: the oldest by time go first, never a live run\'s file or a record with no end yet (epic review round 1, views.ts:327)', (t) => {
+  const w = world(t);
+  const out = path.join(w.main, '.router', 'out');
+  // A live run whose name sorts first.
+  const live = w.start({ item: 'aaa' });
+  const liveOut = live.run?.outputPath as string;
+  // A record with no end (a run lost to a crash, not yet posted), its name sorting early and its file the oldest.
+  const lost = path.join(out, 'aab-act-20200101T000000Z.log');
+  writeFileSync(lost, 'lost words\n');
+  writeFileSync(recordPath(lost), recordText(startRecord({ item: 'aab', action: 'act', kind: 'keel', folder: w.work, started: new Date('2020-01-01T00:00:00Z'), pid: 999_999 })));
+  utimesSync(lost, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'));
+  // Ended, posted runs, oldest first by time while their names sort the other way.
+  const ended = (n: number) => path.join(out, `zz${String(200 - n).padStart(3, '0')}-act-20261204T000000Z.log`);
+  for (let n = 0; n < OUTPUT_KEEP + 10; n++) {
+    const f = ended(n);
+    writeFileSync(f, `run ${String(n)}\n`);
+    const r = startRecord({ item: 'zz', action: 'act', kind: 'keel', folder: w.work, started: new Date('2026-12-04T00:00:00Z'), pid: 999_999 });
+    writeFileSync(recordPath(f), recordText({ ...r, ended: '2026-12-04T00:00:01.000Z', state: 'done', code: 0, seconds: 1, sent: true }));
+    const at = new Date(Date.parse('2026-12-01T00:00:00Z') + n * 60_000);
+    utimesSync(f, at, at);
+  }
+  const other = path.join(w.dir, 'other');
+  mkdirSync(other);
+  assert.equal(w.start({ folder: other, item: 'bbb' }).done, true);
+  const logs = readdirSync(out).filter((n) => n.endsWith('.log'));
+  assert.ok(existsSync(liveOut) && existsSync(recordPath(liveOut)), 'the live run keeps its file and record');
+  assert.ok(existsSync(lost) && existsSync(recordPath(lost)), 'the record with no end keeps its file');
+  assert.equal(logs.length, OUTPUT_KEEP);
+  // 112 files before the new one: the 13 oldest ended ones went, with their records; the 14th stays.
+  for (let n = 0; n < 13; n++) assert.ok(!existsSync(ended(n)) && !existsSync(recordPath(ended(n))), `ended ${String(n)} went`);
+  assert.ok(existsSync(ended(13)));
 });
