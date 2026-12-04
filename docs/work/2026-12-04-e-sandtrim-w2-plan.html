@@ -20,7 +20,7 @@
     <div class="inner">
       <h1>E-SANDTRIM.W2 · The router judges a refused command; a finder never shares the builder's model</h1>
       <p>The router's rules for the approval code, plus your two rulings on review models.</p>
-      <div class="meta">Draft v1 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
+      <div class="meta">Draft v2 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
     </div>
   </header>
   <main>
@@ -47,7 +47,7 @@
   <rect class="go" x="215" y="173" width="170" height="54" rx="8"/>
   <text x="227" y="196">Finder</text><text x="227" y="215">on model B</text>
   <rect class="stop" x="440" y="173" width="310" height="54" rx="8"/>
-  <text x="452" y="196">Finder on model A:</text><text x="452" y="215">refused before it starts</text>
+  <text x="452" y="196">The router picks the finder's model,</text><text x="452" y="215">never A: its rule, not a lock</text>
   <path class="arrow" d="M160,200 L213,200"/>
   <path class="arrow" d="M385,200 L438,200"/>
   <text x="10" y="262">DeepSeek builds, GLM finds. Opus or GLM builds, DeepSeek finds.</text>
@@ -60,7 +60,7 @@
   <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
   <tbody>
     <tr><td>A worker is refused a command</td><td>It reaches you</td><td>The router approves it, or refuses with a reason. You get only what it may never approve or cannot judge.</td></tr>
-    <tr><td>A finder starts</td><td>Any listed model</td><td>Never the builder's model. The tool refuses it.</td></tr>
+    <tr><td>A finder starts</td><td>Any listed model</td><td>The router picks a model other than the builder's.</td></tr>
     <tr><td>A DeepSeek-built part is reviewed</td><td>No other cheap finder</td><td>GLM 5.3 finds.</td></tr>
   </tbody>
 </table>
@@ -69,23 +69,20 @@
 <ol data-c="how">
   <li>A refused worker writes the exact command to a file and asks the router in one line.</li>
   <li>The router reads it. It approves only work in the worker's own folder that touches none of your hard lines.</li>
-  <li>Before a finder starts, the tool reads its records of who built that branch and on which model.</li>
-  <li>Same model: refused, naming the builder. For an epic, every part's builder counts.</li>
-  <li>No record (you wrote the code, say): the tool says so, and the router checks by hand.</li>
+  <li>A finder is a worker like any other: the router picks its model, as it does for a builder.</li>
+  <li>Its rule: never the model that built the part. For an epic, every part's builder counts.</li>
 </ol>
 
 <h2 id="makes">What it makes</h2>
-<p data-c="makes">Three new router commands its guard lets through, the new rule in the router's instructions and the worker's, the finder check in the launcher, GLM 5.3 in the cheap profile, and the decision records. All are rule files: you commit them.</p>
+<p data-c="makes">Three new router commands its guard lets through, the new rules in the router's instructions and the worker's, GLM 5.3 in the cheap profile, and the decision records. No launcher check on a finder's model. All are rule files: you commit them.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>No builder record: start the finder anyway?</td><td><b>Yes, and say so.</b> Refusing would block every review of your own code.</td></tr>
-    <tr><td>2</td><td>Opus finder on your word for an Opus build?</td><td><b>Refused too.</b> You said "always".</td></tr>
-    <tr><td>3</td><td>May GLM also build or plan?</td><td><b>Only on your word.</b> The profile admits it; its instruction keeps GLM for finders.</td></tr>
-    <tr><td>4</td><td>Must the review session also differ from the builder?</td><td><b>Not now.</b> It runs on Sonnet, which builds nothing today.</td></tr>
-    <tr><td>5</td><td>An epic built on all three models: no finder left?</td><td><b>The router asks you.</b> Rare; adding a model is your commit.</td></tr>
+    <tr><td>1</td><td>May GLM also build or plan?</td><td><b>Only on your word.</b> The profile admits it; its instruction keeps GLM for finders.</td></tr>
+    <tr><td>2</td><td>Must the review session also differ from the builder?</td><td><b>Not now.</b> It runs on Sonnet, which builds nothing today.</td></tr>
+    <tr><td>3</td><td>An epic built on all three models: no finder left?</td><td><b>The router asks you.</b> Rare; adding a model is your commit.</td></tr>
   </tbody>
 </table>
 
@@ -93,7 +90,7 @@
 <ul data-c="done">
   <li>The router runs request, approve and revoke; anything wider is denied.</li>
   <li>The router's rules no longer say it decides nothing.</li>
-  <li>A finder on the builder's model is refused; on another model it starts.</li>
+  <li>The router's rules say a finder runs on a model other than the builder's.</li>
   <li>After the merge, one real GLM finder starts and writes its list.</li>
 </ul>
 
