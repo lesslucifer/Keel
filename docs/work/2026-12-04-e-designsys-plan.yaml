@@ -1,0 +1,126 @@
+artifact: epic-plan
+status: ready
+id: E-DESIGNSYS
+title: "Keel's window parts get tiers, contracts and reuse checks, and a worker looks before you do"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-plan.html
+intent: >-
+  Agents draw most of Keel's window, and nothing tells them which parts exist or when to reuse one: today's
+  screens hand-draw 10 buttons and folds beside the shared parts, and no worker looks at the window before the
+  owner does. The owner's answers on the questions page (2026-12-04) keep Keel's look exactly as it is and ask for
+  Trawler's structural system instead: each part has a tier and a written contract, checks keep screens reusing
+  the parts, a rule book adapted from Trawler's says what every screen must respect, and a worker screenshots the
+  window in day and night before handing a change to the owner. Now, because the redesign's build epic will draw
+  many new parts and should start on this structure.
+owner-changes:
+  - {when: "An agent needs a button, a fold or a row", today: "It may draw its own inside the screen", after: "It takes the part the contracts name; a hand-drawn control in a screen fails the lint"}
+  - {when: "An agent wonders which part to use", today: "Only the code to read", after: "Each part's contract says its tier, when to use it, when not and what to use instead"}
+  - {when: "A new part is added", today: "Nothing checks it", after: "Tests refuse a part without a complete contract, and a contract naming a part that does not exist"}
+  - {when: "A worker changes the window", today: "You are the first to see it", after: "The worker screenshots every screen and the parts page, day and night, and looks before handing it over"}
+  - {when: "You check a change", today: "You start the app and click around", after: "You get the screenshots, and a parts page in browser mode, then check by hand as before"}
+use-cases:
+  - "none: a process epic for the app's code. UC-APP-1 to UC-APP-11 keep their behaviour and their look."
+expected:
+  - Every part in app/src/window/ui carries a complete contract (summary, tier, use, avoid, states, made of), and a test refuses a part without one.
+  - The parts index exports exactly the parts with a contract, each mounts on its own, and every part a contract names exists.
+  - No screen draws a button, input, fold or text area itself; the lint refuses one, and today's 10 are moved onto parts with no visible change.
+  - A worker runs one command that saves screenshots of every screen and the parts page in day and night, and prints where they are.
+  - The rule book is a Keel doc, and a decision record says how the parts are tiered and checked.
+non-goals:
+  - "Any change to Keel's look: colours, fonts, sizes, day and night all stay (the owner's answer to Q1)."
+  - Porting any Trawler component, or Trawler's Warp tokens and fonts.
+  - Pixel-by-pixel comparison against saved pictures.
+  - Trawler's design runs, mockup checks, design-review note and design merge-gate check.
+  - Anything in the keel tool, its templates or the shared skills other projects get (the owner's answer to Q5).
+wu-summaries:
+  - wu: E-DESIGNSYS.W1
+    wu-summary: >-
+      The rule book and the tiers. Each of the 13 parts in app/src/window/ui gets a contract block (summary, @tier
+      with its reason, @use, @avoid, @states, @madeof), read by a registry reader ported from Trawler's
+      scripts/design-registry.mjs. Tests: every part has one complete block; the index exports exactly the
+      registry; each part mounts alone; each @madeof part really renders inside it; every name a contract cites
+      resolves. The rule book (adapted, see details) lands as a Keel doc, with a decision record.
+    wu-maps-to: "The owner's answers to Q1, Q6 and Q8 on the questions page; DEC-71 (Trawler's patterns), extended."
+    wu-expected: >-
+      Unit: the registry reader accepts a complete block and refuses each missing or empty tag and a second block.
+      Integration: the collection tests pass over the real parts, and fail on a fixture part with no contract, an
+      index export with no contract, and a contract naming a part that does not exist.
+    wu-deps: none
+  - wu: E-DESIGNSYS.W2
+    wu-summary: >-
+      Reuse held. A lint rule refuses a raw button, input, details or textarea outside app/src/window/ui, and a
+      screen importing a part other than through the parts index. The parts the screens lack are added with
+      contracts, in Keel's look (a nav item, a text-style action, a fold), and the 10 hand-drawn controls in
+      Nav, History, Projects and UnitScreen move onto them with no visible change.
+    wu-maps-to: "The owner's answer to Q1 (how to reuse, and ensure the reusability); Trawler DEC-30 (gap parts are registry entries)."
+    wu-expected: >-
+      Integration: the lint refuses each raw control in a screen fixture and passes the moved screens; the
+      screens' existing tests pass unchanged; the new parts pass W1's collection tests. Unit: the lint helper.
+    wu-deps: [E-DESIGNSYS.W1]
+  - wu: E-DESIGNSYS.W3
+    wu-summary: >-
+      Looking before delivering. A parts page in browser mode mounts every registry part in each of its states,
+      from the contracts. One app script (pnpm shots) builds browser mode, opens every screen on the fake data
+      and the parts page, in day and in night, saves the screenshots to a temp folder and prints their paths and
+      any element left unstyled. Keel's own docs (docs/local-app.html and the project's agent instructions) say a
+      worker runs it and looks at the pictures before handing a window change to the owner. First step: prove
+      headless Chromium runs inside a worker's sandbox; if it is refused, the exact command and a drafted
+      exception go to the owner.
+    wu-maps-to: "The owner's answer to Q9: a manual check, and a worker that can run Playwright and screenshot the look before delivering."
+    wu-expected: >-
+      Integration: the shots run saves one picture per screen and world plus the parts page, and names a fixture
+      element left unstyled. E2E: a worker session runs it in its sandbox and reads the pictures. Unit: the
+      screen and world list.
+    wu-deps: [E-DESIGNSYS.W1]
+e2e-plan: >-
+  In a worker's worktree, no network: add a part with no contract and a screen with a raw button; the tests and
+  the lint refuse both and name them. Remove them; everything passes. Then run the shots command: it saves the
+  day and night pictures of every screen and the parts page and prints their paths, and the worker reads them.
+  The owner opens the parts page in browser mode and checks by hand.
+distillation-plan:
+  - "docs/local-app.html: a section on the parts - the tiers, the contract, the reuse rule and the shots command."
+  - "A new Keel T2 doc for the app's rule book (path settled in W1, beside the decisions), absorbing the adapted rules."
+  - "docs/decisions/app.html: one record - the window's parts are tiered, carry their contract and are checked; lineage Trawler DEC-16, DEC-17, DEC-30."
+  - "docs/backlog/local-app.yaml: L8 (design specimens) closed by W3's parts page."
+open-questions:
+  - "Which of Trawler's rules does Keel keep? Six, adapted (details.rules); the rest are tied to Warp's look, to a proxy's data or to Trawler's design process."
+  - "Where does 'look before delivering' live? In Keel's own docs and agent instructions, not in the shared keel-workflow skill: the owner's answer to Q5 keeps it to this project."
+  - "What if a worker's sandbox refuses the headless browser? W3 stops at its first step and reports the command and a drafted exception for the owner to approve."
+  - "Does the screenshot run fail on an unstyled element? No: it names it and saves the pictures; the worker and the owner judge."
+details:
+  owner-answers:
+    source: "docs/work/2026-12-04-e-designsys-questions.html, htmldoc 6b1213539f34851f0dfb3a24, six comments resolved 2026-12-04"
+    Q1: "Keep all of Keel's appearance; migrate the component tiering, how to reuse and how reuse is ensured. Technical, not design."
+    Q5: "Targeted at the Keel project only; not for other projects using keel."
+    Q6: "No component port; only the structural system."
+    Q8: "The main thing; adapt the rules rather than take Trawler's whole set."
+    Q9: "Manual check, and a worker must run Playwright and screenshot to verify look and feel before delivering."
+    Q10: "In parallel with the redesign or after; nothing to do with its mockups."
+    uncommented: "Q2, Q3, Q4, Q7 are settled by Q1 (no change to look, themes, fonts or styles), not by my earlier picks. DEC-71/72 need no reversal."
+  tiers:
+    T1: "A primitive: no Keel knowledge, props in, markup out. Likely Button, Pill, Row, Section, TextBox, Path, Linked."
+    T2: "Owns one Keel mapping or policy (a state to its colour and words, a worker's line). Likely Badge, ItemRow, LiveRow, WorkerLine."
+    T3: "A panel one screen composes; outside the registry, no contract required. Likely RunPanel, Messages."
+    T4: "A screen (app/src/window/screens); outside the registry."
+    note: "W1 settles each part's tier; the list above is a first reading of the code. Registry = T1 and T2, as in Trawler."
+  rules:
+    kept:
+      - "closed-tokens: colour, spacing, type and radius only from the token config (already DEC-72; the rule book cites it)."
+      - "colour-plus-words: colour is never the only channel; a tinted state carries its words (Keel's badges already do)."
+      - "one-meaning-per-colour: each colour token has one fixed meaning, and one part owns its mapping (set, found, missing, warn, problem)."
+      - "keyboard-parity: every pointer action has a keyboard path, from a small key table."
+      - "never-cut-silently: a long value (a path, a message) wraps, or its cut is visible and the whole stays one act away."
+      - "one-word-per-thing: a short lexicon of the window's words (wait, worker, epic, part, notice) and the words it never uses."
+    dropped:
+      - "zero-accent, uppercase-mute-labels: Warp's look."
+      - "mono-for-wire-data, wire-order-preserved, data-wire: a proxy's captured payloads."
+      - "overflow-declared and the mockup Tier-1 predicates: Trawler's design-run documents."
+      - "the design-review skill, design/v1 note and 9-design gate check: a keel feature, out by Q5 and Q8."
+      - "the design-allow pragma: Keel's lint has needed none; added only if a part needs one."
+  files:
+    W1: ["app/src/window/ui/*.tsx (contract blocks)", "app/src/window/ui/index.ts (new parts index)", "app/scripts or app/test-window/support: registry and citations readers, ported from Trawler scripts/design-registry.mjs and design-citations.mjs", "app/test-window/integration/collection.test.tsx", "the rule-book doc", "docs/decisions/app.html"]
+    W2: ["app/eslint-rules/ (raw-control and import rules)", "app/test-window/lint-fixtures/", "app/src/window/ui (new parts)", "app/src/window/screens/Nav.tsx, History.tsx, Projects.tsx"]
+    W3: ["app/src/window (parts page in browser mode)", "app/e2e or app/scripts: the shots runner", "app/package.json (a shots script; no new dependency, Playwright is already a dev dependency)", "docs/local-app.html", "AGENTS.md or CLAUDE.md (project instructions)"]
+  hand-drawn-controls-today: "10 raw controls in app/src/window/screens (grep '<button|<input|<details|<textarea', 2026-12-04): Nav.tsx 4, History.tsx 4, Projects.tsx 1 (a details fold), UnitScreen.tsx 1."
+  sandbox-probe: "A headless Chromium probe from the planner's sandbox on 2026-12-04 was denied by the session's permission check before it ran; Chromium 1234 is in ~/Library/Caches/ms-playwright. W3 proves it in a worker first."
+  trawler-sources: ["ui/src/components/*.tsx TSDoc", "scripts/design-registry.mjs", "scripts/design-citations.mjs", "ui/src/components/collection.test.tsx", "ui/eslint-rules/", "docs/design-rules/design-rules-index.html", "DEC-16, DEC-17, DEC-30"]

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1218389f34851f0dfb3a9c">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-DESIGNSYS: the window's parts, tiered and reused (epic plan)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-DESIGNSYS · The window's parts get tiers, contracts and reuse checks</h1>
+      <p>Trawler's structure, not its look: every part says what it is for, screens must reuse parts, and a worker looks at the window before you do.</p>
+      <div class="meta">Epic plan · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-designsys-plan.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<div class="diagram" data-c="picture">
+<svg viewBox="0 0 640 250" width="100%" role="img" aria-label="Four tiers: screens are built from panels, panels from Keel parts, Keel parts from basic parts, all on Keel's tokens" style="max-width:640px;font-family:inherit">
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="10" y="10" width="420" height="40" rx="6"/>
+    <rect x="10" y="66" width="420" height="40" rx="6"/>
+    <rect x="10" y="122" width="420" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="10" y="178" width="420" height="40" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <path d="M220 50 V64 M220 106 V120 M220 162 V176" marker-end="url(#a)"/>
+    <path d="M446 122 H458 V218 H446" stroke="var(--accent)" stroke-width="2"/>
+  </g>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker></defs>
+  <g fill="currentColor" font-size="13">
+    <text x="22" y="35"><tspan font-weight="600">T4 screen</tspan> · Projects, History, Workers</text>
+    <text x="22" y="91"><tspan font-weight="600">T3 panel</tspan> · one screen's block: RunPanel</text>
+    <text x="22" y="147"><tspan font-weight="600">T2 Keel part</tspan> · knows Keel: Badge, WorkerLine</text>
+    <text x="22" y="203"><tspan font-weight="600">T1 basic part</tspan> · knows nothing: Button, Row</text>
+    <text x="232" y="61" font-size="11">built from</text>
+    <text x="466" y="160" font-size="12">each has a contract;</text>
+    <text x="466" y="176" font-size="12">screens must reuse them</text>
+    <text x="22" y="242" font-size="12">Keel's colours, fonts and sizes stay exactly as they are.</text>
+  </g>
+</svg>
+<div class="caption">The tiers. A screen never draws its own button: it takes one from below.</div>
+</div>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Agents draw most of the window. Nothing tells them which parts exist or when to reuse one, so screens draw their own: today 10 hand-drawn buttons and folds sit beside the shared ones. And no worker looks at the window before you do.</p>
+
+<h2 id="changes">What changes for you</h2>
+<table data-c="changes">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>An agent needs a button or a fold</td><td>It may draw its own</td><td>It takes a part; a hand-drawn one fails the check</td></tr>
+    <tr><td>An agent picks a part</td><td>Only the code to read</td><td>The part's contract says when to use it, and what instead</td></tr>
+    <tr><td>A part is added</td><td>Nothing checks it</td><td>A part without a contract fails the tests</td></tr>
+    <tr><td>A worker changes the window</td><td>You see it first</td><td>The worker screenshots it, day and night, and looks first</td></tr>
+    <tr><td>You check a change</td><td>You start the app</td><td>You get the pictures and a parts page, then check by hand</td></tr>
+  </tbody>
+</table>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Part</td><td>A shared piece of the window, such as a button or a row.</td></tr>
+    <tr><td>Tier</td><td>How much a part knows: nothing (T1), Keel (T2), one screen (T3), or it is a screen (T4).</td></tr>
+    <tr><td>Contract</td><td>A short note in the part's code: its tier, when to use it, when not, its states and what it is made of.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Rule book, tiers, contracts"] --> W2["W2 Screens reuse parts"]
+  W1 --> W3["W3 Look before delivering"]
+</pre>
+<div class="caption">An arrow means "starts after". W2 and W3 can run side by side.</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Rule book, tiers, contracts</td><td>A contract on each of the 13 parts; tests that refuse a missing or wrong one; the adapted rule book and a decision record.</td><td>Every part says what it is for.</td><td>—</td></tr>
+    <tr><td>W2 · Screens reuse parts</td><td>A check that refuses a hand-drawn control in a screen; the few missing parts, in Keel's look; today's 10 moved onto them.</td><td>No visible change; no more one-off controls.</td><td>W1</td></tr>
+    <tr><td>W3 · Look before delivering</td><td>A parts page in browser mode; one command that screenshots every screen and that page, day and night.</td><td>Pictures before you look; a page to check by hand.</td><td>W1</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Which Trawler rules does Keel keep?</td><td><b>Six, adapted:</b> tokens only; colour always with words; one meaning per colour; every click has a key; long values never cut silently; one word per thing. <b>Dropped:</b> Warp's look rules, the proxy's data rules, the design-run and design-gate process.</td></tr>
+    <tr><td>2</td><td>Where does "look before delivering" live?</td><td><b>In Keel's own docs and agent notes,</b> not the shared workflow skill. You kept this to Keel.</td></tr>
+    <tr><td>3</td><td>What if a worker's sandbox refuses the browser?</td><td><b>W3 stops first and asks you</b> to approve an exception.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>A new part without a contract fails the tests, naming it.</li>
+  <li>A button drawn inside a screen fails the check.</li>
+  <li>The window looks exactly as it does today.</li>
+  <li>A worker hands you day and night pictures of every screen.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>Any change to Keel's look, or any Trawler component.</li>
+  <li>Pixel-by-pixel picture comparison.</li>
+  <li>Anything in the keel tool or for other projects.</li>
+  <li>The redesign's mockups.</li>
+</ul>
+<p data-c="agents">For agents: the data file holds the tiers, the rules kept and dropped, files per part, tests and the distillation plan.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
