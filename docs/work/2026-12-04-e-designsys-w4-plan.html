@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b124cbd9f34851f0dfb3bca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-DESIGNSYS.W4: look first (WU plan)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-DESIGNSYS.W4 · Look first</h1>
+      <p>A worker sees every screen as pictures, day and night, before it hands over window work.</p>
+      <div class="meta">WU plan v1 · 2026-12-04 · Keel · T3 · data file 2026-12-04-e-designsys-w4-plan.yaml beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">Today you are the first to see a changed screen. Tests check behaviour, not looks: a cut path, a night colour or a stray default button slips through. A worker cannot open a browser: its sandbox refuses Chromium (tried today: Playwright's, Chrome and the app's own).</p>
+
+<h2 id="get">What you get</h2>
+<div class="diagram" data-c="run">
+<svg viewBox="0 0 700 190" width="100%" role="img" aria-label="The shots run: build browser mode, open every screen in every fake state in day and night, take a picture and run four checks, save a folder with an index page" style="max-width:700px;font-family:inherit">
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="10" y="60" width="120" height="60" rx="6"/>
+    <rect x="160" y="20" width="200" height="140" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="390" y="20" width="140" height="60" rx="6"/>
+    <rect x="390" y="100" width="140" height="60" rx="6"/>
+    <rect x="560" y="60" width="130" height="60" rx="6"/>
+    <path d="M130 90 H160 M360 50 H390 M360 130 H390 M530 50 L560 80 M530 130 L560 100"/>
+  </g>
+  <g fill="currentColor" font-size="12">
+    <text x="22" y="86" font-weight="600">Build</text>
+    <text x="22" y="104">browser mode</text>
+    <text x="172" y="42" font-weight="600">For each picture</text>
+    <text x="172" y="66">6 screens</text>
+    <text x="172" y="86">× 17 fake states</text>
+    <text x="172" y="106">× day and night</text>
+    <text x="172" y="126">+ the parts page</text>
+    <text x="172" y="148">no network</text>
+    <text x="402" y="46" font-weight="600">Picture</text>
+    <text x="402" y="64">one per screen</text>
+    <text x="402" y="126" font-weight="600">Four checks</text>
+    <text x="402" y="144">red, or waived</text>
+    <text x="572" y="86" font-weight="600">Folder</text>
+    <text x="572" y="104">index page</text>
+  </g>
+</svg>
+<div class="caption">The four checks: a class with no style, a bare browser button, a console error, an empty box. No pixel baselines.</div>
+</div>
+<p data-c="parts">A <b>parts page</b> in browser mode lists every part. Today each says "No contract yet (waived)": the later epic adds each part's states. One new fake state has long names and paths, so wrapping shows.</p>
+
+<h2 id="how">How a worker runs it</h2>
+<div class="diagram" data-c="lane">
+<svg viewBox="0 0 700 120" width="100%" role="img" aria-label="The worker asks, the router approves, the approved box runs shots, the worker reads the pictures; if refused, you run it" style="max-width:700px;font-family:inherit">
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="10" y="20" width="130" height="44" rx="6"/>
+    <rect x="190" y="20" width="130" height="44" rx="6"/>
+    <rect x="370" y="20" width="130" height="44" rx="6"/>
+    <rect x="550" y="20" width="140" height="44" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="370" y="76" width="130" height="36" rx="6" stroke-dasharray="4 3"/>
+    <path d="M140 42 H190 M320 42 H370 M500 42 H550 M500 94 L550 60"/>
+  </g>
+  <g fill="currentColor" font-size="12">
+    <text x="22" y="47">Worker asks</text>
+    <text x="202" y="47">Router approves</text>
+    <text x="382" y="47">Approved box runs</text>
+    <text x="562" y="47">Worker reads pictures</text>
+    <text x="382" y="99">Refused? You run it</text>
+  </g>
+</svg>
+</div>
+<ol data-c="example">
+  <li>A worker changes Projects.</li>
+  <li>It asks to run the shots; the router approves.</li>
+  <li>It reads Projects in every state, day and night, and the parts page.</li>
+  <li>A night picture shows a cut path; it fixes it and runs again.</li>
+  <li>Its result lists the pictures it read. You look too.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<table data-c="makes">
+  <thead><tr><th>What</th><th>For whom</th></tr></thead>
+  <tbody>
+    <tr><td>The shots run and its self-test</td><td>Workers, you</td></tr>
+    <tr><td>The parts page, the long-names state</td><td>You, in browser mode</td></tr>
+    <tr><td>A line each in the app guide, the agent rules, the router's brief rule</td><td>Every worker; your commit</td></tr>
+    <tr><td>A decision record</td><td>Anyone asking why</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Which browser takes the pictures?</td><td><b>The app's own,</b> inside Electron. Installed, same engine as the window, no download.</td></tr>
+    <tr><td>2</td><td>Where do pictures go?</td><td><b>A git-ignored folder in the worktree.</b> The approved box deletes its temp folder after a good run.</td></tr>
+    <tr><td>3</td><td>A standing exception, so no approval each run?</td><td><b>Not now.</b> One approval covers reruns for two hours.</td></tr>
+    <tr><td>4</td><td>One waiver list or two?</td><td><b>Two, folded into one at the epic's close.</b> This part must not wait for the checker's.</td></tr>
+    <tr><td>5</td><td>Which pictures must a worker read?</td><td><b>Every state of each screen it changed, both worlds, and the parts page.</b> 206 is too many; the index shows the rest.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>One run on today's code saves the pictures and exits clean, every red waived with a reason.</li>
+  <li>The self-test finds its four planted faults, and nothing else.</li>
+  <li>A worker reads the pictures and describes them in its result.</li>
+  <li>The parts page opens in browser mode.</li>
+  <li>The three rule lines are in, by your commit.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
