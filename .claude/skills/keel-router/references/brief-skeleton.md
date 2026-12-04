@@ -22,8 +22,11 @@ No questions mid-run: decide reversible choices with a stated recommendation, or
 - A permission denial or "Operation not permitted" is never routed around: stop and judge it. A right refusal (the
   command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not
   name): report the exact command for the owner to run. A wrong one (your own work in your own worktree, blocked for a
-  technical reason): report the exact command, the refusal text and a drafted exception entry (id, command, dir,
-  worktrees, box, why, risk) for the owner to approve. In doubt, it is a right refusal. The router only relays.
+  technical reason): write the exact command to `requests/<n>.cmd` (the requests dir the launcher names) and ask the
+  router in one line, `request <n>: <why>`; on its approval run `$KEEL_APPROVED`. The router judges it: it approves,
+  refuses with a reason, or relays to the owner what the never list names or it cannot judge. A standing approval is a
+  drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve. In doubt, it is a
+  right refusal.
 - Stay on your worktree's branch: never switch, check out, stash, rebase, push, or touch git config, notes or hooks.
 - Your shell runs in a sandbox: give every network command a timeout (a host outside it makes the command wait).
 - <the project's machine-safety rules from its project-router skill: temp HOME, held ports, real data dirs>

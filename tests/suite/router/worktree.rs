@@ -552,12 +552,27 @@ fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() 
     std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
     let wt = l.main.parent().unwrap().join("main-E-X-h");
     let path = wtcopy_stubs(&l, &wt);
+    // B54: a fresh script pays the host's first-exec scan, seconds under the suite's parallel tests, so
+    // a bound ends before the stub writes its pids. Pay that scan before the bound starts (as warm_scripts
+    // does for the watch), so the test-only bound stays short and the budget pays only the two hangs.
+    for n in ["pnpm", "cargo"] {
+        let o = common::cmd(l.state.join("bin").join(n))
+            .env("PATH", &path)
+            .env("STUB_STATE", &l.state)
+            .env("TMPDIR", tmp.to_str().unwrap())
+            .env("pnpm_config_store_dir", "")
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{n} stub: {}", String::from_utf8_lossy(&o.stderr));
+    }
     std::fs::write(l.state.join("pnpm-hang"), "").unwrap();
+    // B54: the stub must start within the bound (under load it was killed before it wrote its pids).
     let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", ""), ("KEEL_LAUNCHER_BOUND", "1")];
     let t = Instant::now();
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/h"], &env);
     assert!(ok, "{out}");
-    assert!(t.elapsed() < Duration::from_secs(20), "{:?}", t.elapsed());
+    // B54: hang guard, not the behaviour.
+    assert!(t.elapsed() < Duration::from_secs(60), "{:?}", t.elapsed());
     assert!(out.contains("router-worker: pnpm install in the main checkout timed out after 1 s; skipped"), "{out}");
     assert!(out.contains("router-worker: the seed store refresh timed out after 1 s; skipped"), "{out}");
     assert!(!out.contains("failed"), "{out}");

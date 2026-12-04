@@ -11,6 +11,7 @@ use tempfile::TempDir;
 
 use crate::common;
 
+mod approvals;
 mod e2e;
 mod exceptions;
 mod file_guard;
@@ -75,6 +76,8 @@ fn settings() -> serde_json::Value {
 
 /// Upper bound on any wait for another process; a hung script fails the test instead of hanging it.
 const BOUND: Duration = Duration::from_secs(10);
+/// B54: hang guard, not the behaviour - the whole-flow tests' steps get a wider bound than BOUND.
+pub(crate) const E2E_BOUND: Duration = Duration::from_secs(60);
 pub(crate) fn git(d: &Path, a: &[&str]) -> Output {
     let o = common::as_tester(common::cmd("git").args(["-c", "core.hooksPath=/dev/null"]).args(a).current_dir(d)).output().unwrap();
     assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
@@ -178,6 +181,7 @@ fn build_launcher(base: &Path) {
     std::fs::copy(root().join("scripts/router-file-guard.sh"), main.join("scripts/router-file-guard.sh")).unwrap();
     std::fs::copy(root().join("scripts/router-app.sh"), main.join("scripts/router-app.sh")).unwrap();
     std::fs::copy(root().join("scripts/router-except.sh"), main.join("scripts/router-except.sh")).unwrap();
+    std::fs::copy(root().join("scripts/router-approve.py"), main.join("scripts/router-approve.py")).unwrap();
     std::fs::write(main.join(".gitignore"), ".router/\n/target/\napp/node_modules\n").unwrap();
     std::fs::create_dir_all(main.join(".claude/agents")).unwrap();
     std::fs::write(main.join(".claude/agents/worker.md"), "---\nname: worker\n---\nworker\n").unwrap();
@@ -381,9 +385,20 @@ fn worker_argv(state: &Path, name: &str) -> Vec<String> {
 }
 
 /// The Read rules every worker gets after the Bash denies (E-WMODE, DEC-37): the sandbox's denyRead
-/// paths. The edit tools get no path rule (review round 2, H1): the worker file guard bounds them.
-const WORKER_READ_DENIES: [&str; 2] = ["Read(~/.ssh/**)", "Read(~/.claude/channels/**)"];
-
+/// paths, and (E-SANDTRIM.W1) the router's approval key and the six credential files.
+fn worker_read_denies(router: &str) -> Vec<String> {
+    vec![
+        "Read(~/.ssh/**)".into(),
+        "Read(~/.claude/channels/**)".into(),
+        format!("Read(/{router}/.router/keys/**)"),
+        "Read(~/.git-credentials)".into(),
+        "Read(~/.config/git/credentials)".into(),
+        "Read(~/.config/gh/**)".into(),
+        "Read(~/.netrc)".into(),
+        "Read(~/.cargo/credentials)".into(),
+        "Read(~/.cargo/credentials.toml)".into(),
+    ]
+}
 /// The main checkout of the repository whose worktree is `dir`, as git lists it.
 fn main_of(dir: &Path) -> String {
     let list = String::from_utf8(git(dir, &["worktree", "list", "--porcelain"]).stdout).unwrap();
@@ -443,12 +458,14 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
     let mut deny = bash_pairs(WORKER_DENIES);
     deny.extend(["Bash(git --git-dir=*)", "Bash(git --work-tree=*)"].map(String::from));
     deny.extend(WORKER_SHELL_DENIES.map(String::from));
-    deny.extend(WORKER_READ_DENIES.map(String::from));
+    deny.extend(worker_read_denies(router));
     if review {
         allow.extend(bash_pairs(["keel notes write cr"]));
         deny.extend(bash_pairs(["git add", "git commit"]));
         deny.extend(["Edit", "Write", "NotebookEdit"].map(String::from));
     } else {
+        // E-SANDTRIM.W1: every run but --review may ask for and run an approval
+        allow.push(format!("Bash({router}/scripts/router-except.sh approved)"));
         deny.extend(bash_pairs(["keel notes write cr"]));
     }
     assert_eq!(list("--allowedTools"), allow, "{name}: allow list");
@@ -469,6 +486,13 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
 /// The value after `flag` in an argv.
 pub(crate) fn option(a: &[String], flag: &str) -> String {
     a[a.iter().position(|x| x == flag).unwrap() + 1].clone()
+}
+
+/// E-SANDTRIM.W1: every non-review run mints its own exception token (the run dir keeps only its sha256), so
+/// two argvs of the same shape differ in exactly that one value. Mask it to compare the rest.
+pub(crate) fn mask_token(s: &str) -> String {
+    let re = regex::Regex::new(r#""KEEL_EXCEPT_TOKEN":"[0-9a-f]{32}""#).unwrap();
+    re.replace_all(s, r#""KEEL_EXCEPT_TOKEN":"<tok>""#).into_owned()
 }
 
 /// The settings object claude is given: the inline `--settings` JSON, or the owner-only file a profile's
@@ -503,6 +527,12 @@ pub(crate) fn scrub_run_settings(v: &serde_json::Value) -> serde_json::Value {
 /// An argv with each run's own merged settings path stood in (see `scrub`).
 pub(crate) fn scrub_argv(a: &[String]) -> Vec<String> {
     a.iter().map(|x| scrub(x)).collect()
+}
+
+/// What a resume must rebuild of a run's settings: the settings object with its run's merged settings path
+/// stood in (E-PROFENV) and its own exception token masked (E-SANDTRIM.W1), as compact JSON.
+pub(crate) fn rebuilt_settings(a: &[String]) -> String {
+    mask_token(&scrub_run_settings(&settings_of(a)).to_string())
 }
 
 /// Bounded wait for a condition another process brings about.
@@ -590,13 +620,18 @@ fn stop_shims(dir: &Path) {
 }
 
 /// A command bounded by BOUND: a hung script fails the test instead of hanging it. Returns whether it succeeded, then stdout then stderr.
-pub(crate) fn bounded(mut c: Command) -> (bool, String) {
+pub(crate) fn bounded(c: Command) -> (bool, String) {
+    bounded_within(c, BOUND)
+}
+
+/// B54: `bounded` with a caller-chosen hang guard, for a flow whose steps legitimately outlast BOUND under load.
+pub(crate) fn bounded_within(mut c: Command, bound: Duration) -> (bool, String) {
     let mut p = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     let t = Instant::now();
     while p.try_wait().unwrap().is_none() {
-        if t.elapsed() > BOUND {
+        if t.elapsed() > bound {
             p.kill().unwrap();
-            panic!("{c:?}: no result within {BOUND:?}");
+            panic!("{c:?}: no result within {bound:?}");
         }
         std::thread::sleep(Duration::from_millis(20));
     }

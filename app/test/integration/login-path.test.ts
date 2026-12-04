@@ -69,7 +69,9 @@ async function zshWith(t: { after: (fn: () => void) => void }, escape: boolean) 
   const pidFile = path.join(dir, 'holder');
   endHolder(t, pidFile);
   writeFileSync(path.join(home, '.zshrc'), `export PATH=/opt/keel-test/bin:/usr/bin:/bin\n${holder(pidFile, escape)}\n`);
-  const r = await bounded(8_000, 'readLoginPath', readLoginPath({ shell: '/bin/zsh', source: { HOME: home } }));
+  // B54: hang guard, not the behaviour - the real zsh gets 15 s here; the product's 5 s default is tested by the
+  // hanging-shell test above, which passes 500 and asserts the 0.5 s message.
+  const r = await bounded(18_000, 'readLoginPath', readLoginPath({ shell: '/bin/zsh', source: { HOME: home }, timeoutMs: 15_000 }));
   return { r, pidFile };
 }
 
@@ -81,6 +83,7 @@ test('a .zshrc whose background job left the process group (setpgrp) still gives
 test('a .zshrc that leaves a plain background job holding the output gives the PATH, and the job is not killed', async (t) => {
   const { r, pidFile } = await zshWith(t, false);
   assert.deepEqual(r, { entries: ['/opt/keel-test/bin', '/usr/bin', '/bin'], source: 'login-shell', reason: null });
-  assert.ok(await within(3_000, () => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== ''), 'the background job never started');
+  // B54: hang guard, not the behaviour.
+  assert.ok(await within(15_000, () => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== ''), 'the background job never started');
   assert.ok(alive(Number(readFileSync(pidFile, 'utf8'))), "the owner's background job was killed");
 });

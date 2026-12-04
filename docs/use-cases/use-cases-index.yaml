@@ -131,7 +131,7 @@ use-cases:
     title: "after the owner's sign-off, the router merges and pushes"
     file: router.yaml
   - id: UC-ROUTE-10
-    title: "a worker that meets a sandbox refusal asks the owner, through the router"
+    title: "a worker that meets a sandbox refusal asks the router, which judges it or asks the owner"
     file: router.yaml
   - id: UC-ROUTE-11
     title: "a router started by the app works for the app only and marks each action's level"
