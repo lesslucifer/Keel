@@ -93,6 +93,11 @@ function serve(dir: string): Promise<{ port: number; close: () => Promise<void> 
         return;
       }
       if (rel === '/') rel = `/${PAGE}`;
+      // Chromium asks for a favicon for an http page; an empty answer keeps that 404 out of the console reds.
+      if (rel === '/favicon.ico') {
+        res.writeHead(204).end();
+        return;
+      }
       const file = path.resolve(dir, `.${rel}`);
       if (!file.startsWith(dir + path.sep)) {
         res.writeHead(403).end();
