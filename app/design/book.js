@@ -7,19 +7,25 @@
 /**
  * @typedef {{word: string, never: string | null}} Word
  * @typedef {{contract: string, screenDesign: unknown, partDesign: unknown}} Examples
- * @typedef {{colours: string[], colourOwners: Record<string, string>, words: Word[], rules: string[],
+ * @typedef {{colours: string[], colourOwners: Record<string, string[]>, words: Word[], rules: string[],
  *   contractFields: string[], screenFields: string[], partFields: string[], t0: string[], checks: string[],
  *   examples: Examples}} Book
  */
 
-/** The parts allowed to draw each state colour; an empty list means no part owns it yet. */
-export const OWNERS = {
-  set: ['Pill', 'Badge'],
-  found: ['Pill', 'Badge'],
-  missing: ['Pill', 'Badge'],
-  warn: ['Pill'],
-  problem: [],
-};
+/**
+ * The part names an Owner part cell allows, before any parenthetical note: 'Pill, Badge (…)' is
+ * both, and 'none yet (…)' or '—' is none. The book's cell is the one source.
+ * @param {string} cell
+ * @returns {string[]}
+ */
+function ownerParts(cell) {
+  const head = cell.split('(')[0]?.trim() ?? '';
+  if (head === '' || head === '—' || /^none\b/i.test(head)) return [];
+  return head
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+}
 
 /** The states every screen design must show. */
 export const REQUIRED_STATES = ['empty', 'busy', 'error', 'long value'];
@@ -98,14 +104,14 @@ function jsonExample(html, name) {
  */
 export function readBook(html) {
   const colours = [];
-  /** @type {Record<string, string>} */
+  /** @type {Record<string, string[]>} */
   const colourOwners = {};
   for (const row of table(html, 'colours-table')) {
     const cell = row[0] ?? '';
     if (/^every other colour/.test(cell)) continue;
     const colour = cell.split(/\s+/)[0] ?? '';
     colours.push(colour);
-    colourOwners[colour] = row[2] ?? '';
+    colourOwners[colour] = ownerParts(row[2] ?? '');
   }
 
   const words = table(html, 'words-table').map((row) => {

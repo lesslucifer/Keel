@@ -71,6 +71,14 @@ test('a waiver with an empty reason is bad and the run fails', (t) => {
   assert.ok(result.lines.includes('BAD waiver  1  reason is empty'));
 });
 
+test('a malformed waivers.json is a BAD waiver red, not a stack trace', (t) => {
+  const { paths } = repo(t, { ...bare(), 'app/design/waivers.json': '{"check": ' });
+  const result = run([], paths);
+  assert.equal(result.code, 1);
+  assert.ok(result.lines.includes('BAD waiver  1  waivers.json does not parse'), result.lines.join('\n'));
+  assert.equal(result.lines.at(-1), 'design: 1 red, 0 waived, 1 open, 0 stale waivers, 0 design docs');
+});
+
 function fullTree(t: { after: (fn: () => void) => void }, extra: Record<string, string>): { dir: string; paths: Paths } {
   const found = book();
   const contract = found.examples.contract;

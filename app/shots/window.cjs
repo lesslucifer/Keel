@@ -2,8 +2,9 @@
 // the run's local server serves. Playwright drives it through _electron and takes the pictures. It is
 // not the app: no preload, no Node in the page, no app:// scheme, and every navigation off the run's
 // loopback origin (and the first about:blank) is refused. Width and height are the shipped window's
-// (src/main/window-options.ts). paintWhenInitiallyHidden keeps a hidden window painting, so a
-// screenshot is the screen and not a blank page.
+// (src/main/window-options.ts), pinned to windowOptions() by test/unit/window-shots.test.ts.
+// paintWhenInitiallyHidden keeps a hidden window painting, so a screenshot is the screen and not a
+// blank page.
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');

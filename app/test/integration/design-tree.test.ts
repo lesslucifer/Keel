@@ -5,7 +5,6 @@ import path from 'node:path';
 import { CHECKS, PATHS, run } from '../../design/check.js';
 import { TAGS } from '../../design/contract.js';
 import { PART_FIELDS, SCREEN_FIELDS } from '../../design/docs.js';
-import { OWNERS } from '../../design/book.js';
 import { book, REPO } from '../support/design-tree.ts';
 
 const noContract = (name: string) => `RED waived  no-contract  ${name}  built before the rule book; its contract comes with the build epic`;
@@ -80,8 +79,11 @@ test('the book and the checker agree on the contract tags, the two field lists, 
   assert.deepEqual(book().screenFields, SCREEN_FIELDS);
   assert.deepEqual(book().partFields, PART_FIELDS);
   assert.deepEqual(book().checks, CHECKS);
-  assert.deepEqual(Object.keys(OWNERS), book().colours);
-  for (const colour of book().colours) {
-    for (const name of OWNERS[colour as keyof typeof OWNERS]) assert.ok(book().colourOwners[colour]?.includes(name), `${name} is not in ${colour}'s owner cell`);
-  }
+  assert.deepEqual(book().colourOwners, {
+    set: ['Pill', 'Badge'],
+    found: ['Pill', 'Badge'],
+    missing: ['Pill', 'Badge'],
+    warn: ['Pill'],
+    problem: [],
+  });
 });

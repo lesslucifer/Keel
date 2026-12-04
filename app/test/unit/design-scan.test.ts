@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handDrawn, indexExports, refusals, stateColours, t1Imports } from '../../design/registry.js';
 import type { Entry } from '../../design/contract.js';
-import { OWNERS } from '../../design/book.js';
 import { book } from '../support/design-tree.ts';
 
 // Spelled apart, so the guards' import reader does not take a sample for this file's own import.
@@ -11,7 +10,7 @@ const FROM = 'from';
 const state = (path: string, text: string) => [{ path, text }];
 
 test('a problem-colour class in a screen is red, naming problem and that no part owns it', () => {
-  const reds = stateColours(state('screens/A.tsx', '<p className="m-0 font-medium text-problem">'), book().colours, OWNERS);
+  const reds = stateColours(state('screens/A.tsx', '<p className="m-0 font-medium text-problem">'), book().colours, book().colourOwners);
   assert.equal(reds.length, 1);
   assert.equal(reds[0]?.check, 'state-colour');
   assert.equal(reds[0]?.subject, 'screens/A.tsx');
@@ -21,23 +20,30 @@ test('a problem-colour class in a screen is red, naming problem and that no part
 });
 
 test('the colour fills in their owner parts are green', () => {
-  assert.deepEqual(stateColours(state('ui/Pill.tsx', 'bg-set text-on-set'), book().colours, OWNERS), []);
-  assert.deepEqual(stateColours(state('ui/Badge.tsx', 'bg-set text-on-set'), book().colours, OWNERS), []);
+  assert.deepEqual(stateColours(state('ui/Pill.tsx', 'bg-set text-on-set'), book().colours, book().colourOwners), []);
+  assert.deepEqual(stateColours(state('ui/Badge.tsx', 'bg-set text-on-set'), book().colours, book().colourOwners), []);
 });
 
 test('warn drawn by another part is red: only Pill owns it', () => {
-  const reds = stateColours(state('ui/Badge.tsx', 'hover:bg-warn'), book().colours, OWNERS);
+  const reds = stateColours(state('ui/Badge.tsx', 'hover:bg-warn'), book().colours, book().colourOwners);
   assert.equal(reds.length, 1);
   assert.match(reds[0]?.text ?? '', /warn/);
   assert.match(reds[0]?.text ?? '', /only Pill/);
 });
 
+test('the owners the gate uses are exactly the book cell, both ways: add one and it passes, remove one and it reds', () => {
+  const plus = { ...book().colourOwners, warn: ['Pill', 'Badge'] };
+  assert.deepEqual(stateColours(state('ui/Badge.tsx', 'hover:bg-warn'), book().colours, plus), []);
+  const minus = { ...book().colourOwners, warn: ['Pill'] };
+  assert.equal(stateColours(state('ui/Badge.tsx', 'hover:bg-warn'), book().colours, minus).length, 1);
+});
+
 test('a token that only starts like a colour, and a plain word, are not matches', () => {
-  assert.deepEqual(stateColours(state('screens/A.tsx', 'text-settled reset'), book().colours, OWNERS), []);
+  assert.deepEqual(stateColours(state('screens/A.tsx', 'text-settled reset'), book().colours, book().colourOwners), []);
 });
 
 test('side and offset forms of a state colour are red too: the colour anywhere in a utility counts', () => {
-  const reds = stateColours(state('screens/A.tsx', 'border-t-problem border-b-problem ring-offset-problem divide-x-problem'), book().colours, OWNERS);
+  const reds = stateColours(state('screens/A.tsx', 'border-t-problem border-b-problem ring-offset-problem divide-x-problem'), book().colours, book().colourOwners);
   assert.equal(reds.length, 1);
   for (const cls of ['border-t-problem', 'border-b-problem', 'ring-offset-problem', 'divide-x-problem']) {
     assert.ok((reds[0]?.text ?? '').includes(cls), cls);

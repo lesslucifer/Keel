@@ -9,10 +9,10 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entry } from './contract.js';
 import { account, HANDOFF_CHECKS, parseDeleted, parseNameStatus } from './handoff.js';
-import { OWNERS, readBook } from './book.js';
+import { readBook } from './book.js';
 import { partDesignProblems, retireProblems, screenDocProblems } from './docs.js';
 import { partChecks, readParts, redirectsOf } from './registry.js';
-import { readWaivers } from './waivers.js';
+import { applyWaivers, readWaivers } from './waivers.js';
 
 /**
  * @typedef {{check: string, subject?: string, text: string}} Red
@@ -232,7 +232,7 @@ function plain(paths) {
     pkgJson,
     tracked: trackedFiles(paths),
     colours: book.colours,
-    owners: OWNERS,
+    owners: book.colourOwners,
     partDesigns: ctx.partDesigns,
     t0: book.t0,
   });
@@ -245,9 +245,21 @@ function plain(paths) {
   /** @type {{n: number, why: string}[]} */
   let bad = [];
   if (existsSync(paths.WAIVERS)) {
-    const read = readWaivers(JSON.parse(readFileSync(paths.WAIVERS, 'utf8')));
-    waivers = read.waivers;
-    bad = read.bad;
+    /** @type {unknown} */
+    let parsed;
+    let readIt = true;
+    try {
+      parsed = JSON.parse(readFileSync(paths.WAIVERS, 'utf8'));
+    } catch {
+      // A malformed file is a BAD waiver, like every other parse failure: a red, never a stack trace.
+      bad = [{ n: 1, why: 'waivers.json does not parse' }];
+      readIt = false;
+    }
+    if (readIt) {
+      const read = readWaivers(parsed);
+      waivers = read.waivers;
+      bad = read.bad;
+    }
   } else {
     bad = [{ n: 1, why: 'waivers.json is missing' }];
   }
@@ -256,18 +268,13 @@ function plain(paths) {
   const lines = [];
   let waited = 0;
   let opened = 0;
-  /** @type {Map<string, import('./waivers.js').Waiver[]>} */
-  const spare = new Map();
-  for (const waiver of waivers) {
-    const key = `${waiver.check}\u0000${waiver.subject}`;
-    if (!spare.has(key)) spare.set(key, []);
-    spare.get(key)?.push(waiver);
-  }
+  const paired = applyWaivers(partReds, waivers);
+  const reasonOf = new Map(paired.waived.map(({ red, reason }) => [red, reason]));
   for (const red of partReds) {
-    const waiver = spare.get(`${red.check}\u0000${red.subject}`)?.shift();
-    if (waiver) {
+    const reason = reasonOf.get(red);
+    if (reason !== undefined) {
       waited += 1;
-      lines.push(`RED waived  ${red.check}  ${red.subject ?? ''}  ${waiver.reason}`);
+      lines.push(`RED waived  ${red.check}  ${red.subject ?? ''}  ${reason}`);
     } else {
       opened += 1;
       lines.push(`RED open  ${red.check}  ${red.subject ?? ''}  ${red.text}`);
@@ -291,7 +298,7 @@ function plain(paths) {
     }
   }
 
-  const stale = [...spare.values()].flat();
+  const stale = paired.stale;
   for (const waiver of stale) lines.push(`STALE waiver  ${waiver.check}  ${waiver.subject}  nothing is red here: remove the waiver`);
   for (const badWaiver of bad) lines.push(`BAD waiver  ${badWaiver.n}  ${badWaiver.why}`);
 
@@ -439,56 +446,118 @@ function sinceCheck(base, epicEnd, paths) {
   const atBase = new Set(git(['ls-tree', '-r', '--name-only', mergeBase, '--', 'docs/work']).split('\n').filter(Boolean));
   const atTip = new Set(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', 'docs/work']).split('\n').filter(Boolean));
   const statusOf = new Map(changed.map((change) => [change.path, change.status]));
+
+  /**
+   * Read several git object specs — `HEAD:<path>`, `<sha>^:<path>` — in one `git cat-file --batch`
+   * call, never one `git show` per file. A missing object maps to null.
+   * @param {string[]} specs
+   * @returns {Map<string, string | null>}
+   */
+  const readBlobs = (specs) => {
+    /** @type {Map<string, string | null>} */
+    const blobs = new Map();
+    const unique = [...new Set(specs)];
+    if (unique.length === 0) return blobs;
+    const raw = execFileSync('git', ['-C', paths.REPO, 'cat-file', '--batch'], { input: `${unique.join('\n')}\n`, maxBuffer: 64 * 1024 * 1024 });
+    let at = 0;
+    for (const spec of unique) {
+      const lineEnd = raw.indexOf(0x0a, at);
+      if (lineEnd < 0) break;
+      const header = raw.toString('utf8', at, lineEnd);
+      if (header.endsWith(' missing')) {
+        blobs.set(spec, null);
+        at = lineEnd + 1;
+        continue;
+      }
+      const size = Number(header.split(' ')[2] ?? '');
+      const start = lineEnd + 1;
+      if (Number.isFinite(size)) {
+        blobs.set(spec, raw.toString('utf8', start, start + size));
+        at = start + size + 1;
+      } else {
+        blobs.set(spec, null);
+        at = start;
+      }
+    }
+    return blobs;
+  };
+
+  /** @param {string} path @returns {string} */
+  const fileOf = (path) => path.replace(/.*\//, '');
+  const tipDesigns = [...atTip].filter((path) => path.endsWith('-design.json')).sort();
+
+  // A design or hand-off list the range deleted is read at its last state, from the parent of the
+  // newest commit that deleted it.
+  const deleted = parseDeleted(git(['log', '--no-renames', '--diff-filter=D', '--name-only', '--format=commit %H', `${mergeBase}..HEAD`, '--', 'docs/work']));
+  const seen = new Set();
+  /** @type {{sha: string, path: string}[]} */
+  const deletedDesigns = [];
+  /** @type {{sha: string, path: string}[]} */
+  const deletedHandoffs = [];
+  for (const found of deleted) {
+    if (atTip.has(found.path) || seen.has(found.path)) continue;
+    seen.add(found.path);
+    if (found.path.endsWith('-design.json')) deletedDesigns.push(found);
+    else if (found.path.endsWith('-handoff.json')) deletedHandoffs.push(found);
+  }
+  const changedHandoffs = changed.filter(
+    (change) => (change.status === 'A' || change.status === 'M') && change.path.startsWith('docs/work/') && change.path.endsWith('-handoff.json'),
+  );
+
+  const blobs = readBlobs([
+    ...tipDesigns.map((path) => `HEAD:${path}`),
+    ...deletedDesigns.map((found) => `${found.sha}^:${found.path}`),
+    ...deletedHandoffs.map((found) => `${found.sha}^:${found.path}`),
+    ...changedHandoffs.map((change) => `HEAD:${change.path}`),
+  ]);
   /** @param {string} spec @returns {any} */
-  const show = (spec) => {
+  const jsonAt = (spec) => {
+    const text = blobs.get(spec);
+    if (text === null || text === undefined) return null;
     try {
-      return JSON.parse(git(['show', spec]));
+      return JSON.parse(text);
     } catch {
       return null;
     }
   };
 
   /** @type {import('./handoff.js').Design[]} */
-  const designs = [];
-  for (const path of [...atTip].sort()) {
-    if (!path.endsWith('-design.json')) continue;
-    designs.push({ file: path.replace(/.*\//, ''), path, json: show(`HEAD:${path}`), retired: false, added: !atBase.has(path), inRange: statusOf.has(path) });
+  const designs = tipDesigns.map((path) => ({
+    file: fileOf(path),
+    path,
+    json: jsonAt(`HEAD:${path}`),
+    retired: false,
+    added: !atBase.has(path),
+    inRange: statusOf.has(path),
+  }));
+  for (const found of deletedDesigns) {
+    designs.push({ file: fileOf(found.path), path: found.path, json: jsonAt(`${found.sha}^:${found.path}`), retired: true, added: !atBase.has(found.path), inRange: true });
   }
 
-  // A design or hand-off list the range deleted is read at its last state, from the parent of the
-  // newest commit that deleted it.
-  const deleted = parseDeleted(git(['log', '--no-renames', '--diff-filter=D', '--name-only', '--format=commit %H', `${mergeBase}..HEAD`, '--', 'docs/work']));
-  const seen = new Set();
   /** @type {import('./handoff.js').Handoff[]} */
-  const handoffs = [];
-  for (const found of deleted) {
-    if (atTip.has(found.path) || seen.has(found.path)) continue;
-    seen.add(found.path);
-    const file = found.path.replace(/.*\//, '');
-    if (found.path.endsWith('-design.json')) {
-      designs.push({ file, path: found.path, json: show(`${found.sha}^:${found.path}`), retired: true, added: !atBase.has(found.path), inRange: true });
-    } else if (found.path.endsWith('-handoff.json')) {
-      handoffs.push({ file, path: found.path, json: show(`${found.sha}^:${found.path}`) });
-    }
-  }
-
-  for (const change of changed) {
-    if (change.status !== 'A' && change.status !== 'M') continue;
-    if (!change.path.startsWith('docs/work/') || !change.path.endsWith('-handoff.json')) continue;
-    handoffs.push({ file: change.path.replace(/.*\//, ''), path: change.path, json: show(`HEAD:${change.path}`) });
-  }
+  const handoffs = [
+    ...deletedHandoffs.map((found) => ({ file: fileOf(found.path), path: found.path, json: jsonAt(`${found.sha}^:${found.path}`) })),
+    ...changedHandoffs.map((change) => ({ file: fileOf(change.path), path: change.path, json: jsonAt(`HEAD:${change.path}`) })),
+  ];
 
   /** @type {Set<string>} */
   const contracted = new Set();
   if (epicEnd) {
+    const added = [];
     for (const design of designs) {
       if (!design.added) continue;
       const json = design.json;
       if (json === null || typeof json !== 'object' || json.kind !== 'part-design' || typeof json.name !== 'string') continue;
+      added.push({ name: json.name, spec: `HEAD:app/src/window/ui/${json.name}.tsx` });
+    }
+    const sources = readBlobs(added.map((item) => item.spec));
+    for (const { name, spec } of added) {
+      const text = sources.get(spec);
+      if (text === null || text === undefined) continue;
       try {
-        if (entry(git(['show', `HEAD:app/src/window/ui/${json.name}.tsx`]), json.name) !== null) contracted.add(json.name);
+        if (entry(text, name) !== null) contracted.add(name);
       } catch {
-        // A missing file or a refused contract: the part has no complete contract.
+        // A refused contract: the part has no complete contract.
       }
     }
   }

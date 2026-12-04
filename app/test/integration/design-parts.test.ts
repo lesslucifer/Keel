@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { OWNERS } from '../../design/book.js';
 import { partChecks } from '../../design/registry.js';
 import type { Red } from '../../design/registry.js';
 import { book, tree } from '../support/design-tree.ts';
@@ -49,7 +48,7 @@ function run(t: { after: (fn: () => void) => void }, files: Record<string, strin
     pkgJson,
     tracked: [],
     colours: book().colours,
-    owners: OWNERS,
+    owners: book().colourOwners,
     partDesigns,
     t0: book().t0,
   });

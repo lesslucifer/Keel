@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { OWNERS, REQUIRED_STATES, readBook } from '../../design/book.js';
+import { REQUIRED_STATES, readBook } from '../../design/book.js';
 import { book, REPO } from '../support/design-tree.ts';
 
 const real = (): string => readFileSync(path.join(REPO, 'docs', 'decisions', 'app-rules.html'), 'utf8');
@@ -46,12 +46,19 @@ for (const [kind, name] of missing) {
   });
 }
 
-test('OWNERS holds exactly the book\'s colours, and each owner appears in that colour\'s owner cell', () => {
-  assert.deepEqual(Object.keys(OWNERS), book().colours);
-  for (const colour of book().colours) {
-    const owners = OWNERS[colour as keyof typeof OWNERS];
-    for (const name of owners) assert.ok(book().colourOwners[colour]?.includes(name), `${name} is not in ${colour}'s owner cell`);
-  }
+test('the book\'s Owner part cell is the one source of the colour owners, in both directions', () => {
+  assert.deepEqual(readBook(real()).colourOwners, {
+    set: ['Pill', 'Badge'],
+    found: ['Pill', 'Badge'],
+    missing: ['Pill', 'Badge'],
+    warn: ['Pill'],
+    problem: [],
+  });
+  const withCell = (colour: string, owners: string): string =>
+    real().replace(new RegExp(`(<tr><td>${colour} \\([^)]*\\)</td><td>[^<]*</td><td>)[^<]*(</td></tr>)`), `$1${owners}$2`);
+  assert.deepEqual(readBook(withCell('warn', 'Pill, Badge')).colourOwners.warn, ['Pill', 'Badge']);
+  assert.deepEqual(readBook(withCell('set', 'Pill')).colourOwners.set, ['Pill']);
+  assert.deepEqual(readBook(withCell('problem', 'none yet (later)')).colourOwners.problem, []);
 });
 
 test('a book table with an empty tbody is refused, naming it, so its checks cannot run on nothing', () => {
