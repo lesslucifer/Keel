@@ -412,9 +412,10 @@ async function proof1(browser, chromium) {
     if (!(await page.locator('[data-panel="right"]').evaluate((el) => el.classList.contains('right-folded')))) throw new Error('unpinned notices did not close on Esc');
     if (!(await page.locator('[data-panel="bottom"]').evaluate((el) => el.classList.contains('folded')))) throw new Error('unpinned terminals did not fold on Esc');
     await page.locator('#fold-notices').click();
-    await page.locator('#fold-bottom').click();
     await page.mouse.click(700, 8);
     if (!(await page.locator('[data-panel="right"]').evaluate((el) => el.classList.contains('right-folded')))) throw new Error('unpinned notices did not close on an outside press');
+    await page.locator('#fold-bottom').click();
+    await page.mouse.click(700, 8);
     if (!(await page.locator('[data-panel="bottom"]').evaluate((el) => el.classList.contains('folded')))) throw new Error('unpinned terminals did not close on an outside press');
 
     // a node drags

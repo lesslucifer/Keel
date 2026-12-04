@@ -393,7 +393,7 @@
   }
 
   function makeDraggable(node, key, it) {
-    var start = { x: 0, y: 0 }, sx = 0, sy = 0, moved = 0, dragging = false;
+    var start = { x: 0, y: 0 }, sx = 0, sy = 0, moved = 0, dragging = false, suppressClick = false;
     var w = Number(node.dataset.w), h = Number(node.dataset.h);
     node.addEventListener("pointerdown", function (ev) {
       if (ev.button !== 0) return;
@@ -413,6 +413,7 @@
       function up() {
         node.classList.remove("dragging");
         dragging = false;
+        suppressClick = moved >= 4;
         node.removeEventListener("pointermove", move);
         node.removeEventListener("pointerup", up);
         node.removeEventListener("pointercancel", up);
@@ -425,9 +426,11 @@
       node.addEventListener("pointerup", up);
       node.addEventListener("pointercancel", up);
     });
-    // A plain click (from a keyboard or a host without pointer events) opens the detail.
+    // A plain click (keyboard, or a host without pointer events) opens the detail,
+    // but the click a finished drag leaves behind must not.
     node.addEventListener("click", function (ev) {
       if (ev.target.closest("button")) return;
+      if (suppressClick) { suppressClick = false; return; }
       if (dragging) return;
       openItemPopup(it ? it.type : "epic", it || SAMPLE.item(pickedEpic));
     });
@@ -936,7 +939,10 @@
   overlay.addEventListener("pointerdown", function (ev) {
     if (ev.target === overlay) closePopup();
   });
-  document.addEventListener("pointerdown", function (ev) {
+  // An outside press closes an unpinned panel. On click, not pointerdown: a
+  // re-render while the button's gesture is in flight (the right panel folding
+  // as the bottom's Pin is pressed) could otherwise swallow that button's click.
+  document.addEventListener("click", function (ev) {
     if (!overlay.hidden) return;
     if (ev.target.closest('[data-panel="right"]') || ev.target.closest("#pin-notices") || ev.target.closest("#fold-notices")) {
       // inside the right panel: not an outside press
