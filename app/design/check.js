@@ -7,6 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { entry } from './contract.js';
+import { account, HANDOFF_CHECKS, parseDeleted, parseNameStatus } from './handoff.js';
 import { OWNERS, readBook } from './book.js';
 import { partDesignProblems, retireProblems, screenDocProblems } from './docs.js';
 import { partChecks, readParts, redirectsOf } from './registry.js';
@@ -46,9 +48,37 @@ const PART_ORDER = [
   'unresolved',
   't1-imports',
   'state-colour',
+  'hand-drawn',
   'part-design-open',
   'part-drift',
 ];
+
+/** The screen design, part design and retire checks, in the book's checks-table order. */
+const DOC_ORDER = [
+  'doc-field',
+  'doc-given',
+  'doc-part',
+  'doc-proposal',
+  'doc-states',
+  'doc-keys',
+  'doc-words',
+  'doc-colour',
+  'doc-rules',
+  'doc-built',
+  'pd-field',
+  'pd-contract',
+  'pd-avoid',
+  'pd-dropped',
+  'pd-doc',
+  'retire-status',
+  'retire-unbuilt',
+  'retire-fork',
+];
+
+/** Every check id, in the order the book's checks table lists them. */
+export const CHECKS = [...PART_ORDER, ...DOC_ORDER, ...HANDOFF_CHECKS];
+
+const USAGE = 'usage: design [--doc <file> | --retire <file> | --parts | --since <base> [--epic-end]]';
 
 /**
  * @param {string} workDir
@@ -152,7 +182,9 @@ export function run(argv, paths = PATHS) {
   if (mode === '--parts' && argv.length === 1) return partsList(paths);
   if (mode === '--doc' && argv.length === 2) return docCheck(absolute(argv[1] ?? ''), paths);
   if (mode === '--retire' && argv.length === 2) return retireCheck(absolute(argv[1] ?? ''), paths);
-  return { lines: [], code: 2, stderr: ['usage: design [--doc <file> | --retire <file> | --parts]'] };
+  if (mode === '--since' && argv.length === 2 && argv[1]) return sinceCheck(argv[1], false, paths);
+  if (mode === '--since' && argv.length === 3 && argv[1] && argv[2] === '--epic-end') return sinceCheck(argv[1], true, paths);
+  return { lines: [], code: 2, stderr: [USAGE] };
 }
 
 /**
@@ -202,6 +234,7 @@ function plain(paths) {
     colours: book.colours,
     owners: OWNERS,
     partDesigns: ctx.partDesigns,
+    t0: book.t0,
   });
   /** @param {Red} a @param {Red} b @returns {number} */
   const order = (a, b) => PART_ORDER.indexOf(a.check) - PART_ORDER.indexOf(b.check) || ((a.subject ?? '') < (b.subject ?? '') ? -1 : (a.subject ?? '') > (b.subject ?? '') ? 1 : 0);
@@ -378,6 +411,90 @@ function retireCheck(file, paths) {
   for (const [, design] of mine) lines.push(`archive  docs/work/${design.file}`);
   lines.push('then: git rm them, keel notes write doc --distill (skill keel-distill)');
   return { lines, code: 0 };
+}
+
+/**
+ * Read the commits from the merge base of a base to HEAD and account for every changed screen or
+ * part file; with epicEnd, also judge every design file the range added.
+ * @param {string} base
+ * @param {boolean} epicEnd
+ * @param {Paths} paths
+ * @returns {Result}
+ */
+function sinceCheck(base, epicEnd, paths) {
+  /** @param {string[]} args @returns {string} */
+  const git = (args) => execFileSync('git', ['-C', paths.REPO, ...args], { encoding: 'utf8' });
+  try {
+    git(['rev-parse', '--verify', '--quiet', `${base}^{commit}`]);
+  } catch {
+    return { lines: [], code: 2, stderr: [`design --since: ${base} is not a commit`] };
+  }
+  let mergeBase;
+  try {
+    mergeBase = git(['merge-base', base, 'HEAD']).trim();
+  } catch {
+    return { lines: [], code: 2, stderr: [`design --since: ${base} shares no history with HEAD`] };
+  }
+  const changed = parseNameStatus(git(['diff', '--name-status', '--no-renames', mergeBase, 'HEAD']));
+  const atBase = new Set(git(['ls-tree', '-r', '--name-only', mergeBase, '--', 'docs/work']).split('\n').filter(Boolean));
+  const atTip = new Set(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', 'docs/work']).split('\n').filter(Boolean));
+  const statusOf = new Map(changed.map((change) => [change.path, change.status]));
+  /** @param {string} spec @returns {any} */
+  const show = (spec) => {
+    try {
+      return JSON.parse(git(['show', spec]));
+    } catch {
+      return null;
+    }
+  };
+
+  /** @type {import('./handoff.js').Design[]} */
+  const designs = [];
+  for (const path of [...atTip].sort()) {
+    if (!path.endsWith('-design.json')) continue;
+    designs.push({ file: path.replace(/.*\//, ''), path, json: show(`HEAD:${path}`), retired: false, added: !atBase.has(path), inRange: statusOf.has(path) });
+  }
+
+  // A design or hand-off list the range deleted is read at its last state, from the parent of the
+  // newest commit that deleted it.
+  const deleted = parseDeleted(git(['log', '--no-renames', '--diff-filter=D', '--name-only', '--format=commit %H', `${mergeBase}..HEAD`, '--', 'docs/work']));
+  const seen = new Set();
+  /** @type {import('./handoff.js').Handoff[]} */
+  const handoffs = [];
+  for (const found of deleted) {
+    if (atTip.has(found.path) || seen.has(found.path)) continue;
+    seen.add(found.path);
+    const file = found.path.replace(/.*\//, '');
+    if (found.path.endsWith('-design.json')) {
+      designs.push({ file, path: found.path, json: show(`${found.sha}^:${found.path}`), retired: true, added: !atBase.has(found.path), inRange: true });
+    } else if (found.path.endsWith('-handoff.json')) {
+      handoffs.push({ file, path: found.path, json: show(`${found.sha}^:${found.path}`) });
+    }
+  }
+
+  for (const change of changed) {
+    if (change.status !== 'A' && change.status !== 'M') continue;
+    if (!change.path.startsWith('docs/work/') || !change.path.endsWith('-handoff.json')) continue;
+    handoffs.push({ file: change.path.replace(/.*\//, ''), path: change.path, json: show(`HEAD:${change.path}`) });
+  }
+
+  /** @type {Set<string>} */
+  const contracted = new Set();
+  if (epicEnd) {
+    for (const design of designs) {
+      if (!design.added) continue;
+      const json = design.json;
+      if (json === null || typeof json !== 'object' || json.kind !== 'part-design' || typeof json.name !== 'string') continue;
+      try {
+        if (entry(git(['show', `HEAD:app/src/window/ui/${json.name}.tsx`]), json.name) !== null) contracted.add(json.name);
+      } catch {
+        // A missing file or a refused contract: the part has no complete contract.
+      }
+    }
+  }
+
+  const result = account({ base, epicEnd, changed, designs, handoffs, contracted });
+  return { lines: result.lines, code: result.code };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

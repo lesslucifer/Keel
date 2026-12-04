@@ -8,7 +8,8 @@
  * @typedef {{word: string, never: string | null}} Word
  * @typedef {{contract: string, screenDesign: unknown, partDesign: unknown}} Examples
  * @typedef {{colours: string[], colourOwners: Record<string, string>, words: Word[], rules: string[],
- *   contractFields: string[], screenFields: string[], partFields: string[], examples: Examples}} Book
+ *   contractFields: string[], screenFields: string[], partFields: string[], t0: string[], checks: string[],
+ *   examples: Examples}} Book
  */
 
 /** The parts allowed to draw each state colour; an empty list means no part owns it yet. */
@@ -119,6 +120,18 @@ export function readBook(html) {
   const contractFields = table(html, 'contract-fields').map((row) => row[0] ?? '');
   const screenFields = table(html, 'design-doc-fields').map((row) => row[0] ?? '');
   const partFields = table(html, 'part-design-fields').map((row) => row[0] ?? '');
+  const tiers = table(html, 'tiers-table');
+  const t0Row = tiers.find((row) => row[0] === 'T0');
+  if (!t0Row) throw new Error('tiers-table T0 row not found in the rule book');
+  // The cell reads 'a native element: button, input, select, textarea, details': the tags after ': '.
+  const t0 = (t0Row[1] ?? '')
+    .split(': ')
+    .slice(1)
+    .join(': ')
+    .split(', ')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  const checks = table(html, 'checks-table').map((row) => row[0] ?? '');
 
   return {
     colours,
@@ -128,6 +141,8 @@ export function readBook(html) {
     contractFields,
     screenFields,
     partFields,
+    t0,
+    checks,
     examples: {
       contract: example(html, 'example-contract'),
       screenDesign: jsonExample(html, 'example-screen-design'),

@@ -14,6 +14,7 @@ export const WAIVABLE = [
   'unresolved',
   't1-imports',
   'state-colour',
+  'hand-drawn',
 ];
 
 /**

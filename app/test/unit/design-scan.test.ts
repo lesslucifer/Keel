@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { indexExports, refusals, stateColours, t1Imports } from '../../design/registry.js';
+import { handDrawn, indexExports, refusals, stateColours, t1Imports } from '../../design/registry.js';
 import type { Entry } from '../../design/contract.js';
 import { OWNERS } from '../../design/book.js';
 import { book } from '../support/design-tree.ts';
@@ -42,6 +42,30 @@ test('side and offset forms of a state colour are red too: the colour anywhere i
   for (const cls of ['border-t-problem', 'border-b-problem', 'ring-offset-problem', 'divide-x-problem']) {
     assert.ok((reds[0]?.text ?? '').includes(cls), cls);
   }
+});
+
+const T0 = ['button', 'input', 'select', 'textarea', 'details'];
+
+test('a screen drawing four buttons and a fold is one hand-drawn red, tags in first-seen order', () => {
+  const text = '<button type="button">a</button><button>b</button><details><summary>c</summary></details><button>d</button><button>e</button>';
+  const reds = handDrawn([{ path: 'screens/A.tsx', text }], T0);
+  assert.equal(reds.length, 1);
+  assert.equal(reds[0]?.check, 'hand-drawn');
+  assert.equal(reds[0]?.subject, 'screens/A.tsx');
+  assert.equal(reds[0]?.text, 'screens/A.tsx draws 5 native controls (button 4, details 1): a screen is built from parts; use one from the parts list or propose one');
+});
+
+test('a capitalised or longer tag and a tag inside a comment are not native controls; input and select are', () => {
+  const text = '<Button /><buttons>x</buttons> /* <button> */ <input/> <select\n';
+  const reds = handDrawn([{ path: 'screens/A.tsx', text }], T0);
+  assert.equal(reds.length, 1);
+  assert.equal(reds[0]?.text, 'screens/A.tsx draws 2 native controls (input 1, select 1): a screen is built from parts; use one from the parts list or propose one');
+});
+
+test('one native control reads "control", and only a screen file is read', () => {
+  assert.match(handDrawn([{ path: 'screens/A.tsx', text: '<details>' }], T0)[0]?.text ?? '', /draws 1 native control \(details 1\)/);
+  assert.deepEqual(handDrawn([{ path: 'ui/Pill.tsx', text: '<button>' }], T0), []);
+  assert.deepEqual(handDrawn([{ path: 'screens/sub/A.tsx', text: '<button>' }], T0), []);
 });
 
 test('indexExports reads named and star exports, capitalised only', () => {
