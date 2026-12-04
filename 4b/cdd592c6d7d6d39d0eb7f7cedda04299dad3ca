@@ -1,0 +1,1 @@
+{"schema":"doc/v1","tip":"4bcdd592c6d7d6d39d0eb7f7cedda04299dad3ca","base":"5ac50331a0e8dcca9ef7a85d84819e261eb91376","branch":"epic/E-SANDTRIM","committer":"vuluu <quangvu.luu92@gmail.com>","timestamp":1796358709,"changes":[{"path":"docs/decisions/worker-exceptions.html","tier":"T2"}]}
