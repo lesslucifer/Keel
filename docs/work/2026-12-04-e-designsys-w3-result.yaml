@@ -1,0 +1,95 @@
+artifact: wu-result
+status: ready
+id: E-DESIGNSYS.W3
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W3 result: reuse and hand-off"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w3-result.html
+outcome: delivered
+deviations: >-
+  Two test diffs are not in details.test-changes, both forced by what the plan makes true. app/test/unit/design-waivers.test.ts
+  pinned the waiver count at 24; the 4 hand-drawn waivers make it 28, so it asserts 28. The book/checker agreement
+  test (readBook(real).checks equals check.js CHECKS) landed in commit 4 with the rule-book rows it reads, not in
+  commit 3: it cannot be green before the book has the six rows. Commit 3 still exports CHECKS and pins --since HEAD.
+  The htmldoc snapshot route is not in this checkout, so docs/decisions/app-rules.html was copied to
+  docs/.snapshots/app-rules.html/2026-12-04T07-31-05.html before its first edit; the copy was removed before the tip
+  so the tree stays clean, and the pre-edit file is the one at 6138571b. The three rule-bearing lines are staged in
+  details.rule-bearing and not written (W4 is not merged). Nothing else differs from the plan.
+evidence: >-
+  Commits: 30391427 (the hand-drawn check), 63f13307 (handoff.js and its unit tests), f7ee391e (--since and
+  --epic-end, the support helpers and the integration tests), b80c33ae (the rule book), and the result pair.
+  Code: app/design/handoff.js (new, pure); book.js (t0, checks); registry.js (handDrawn, partChecks t0); check.js
+  (hand-drawn in PART_ORDER, the --since mode, CHECKS, the usage line, sinceCheck over git); waivers.js and
+  waivers.json (hand-drawn and 4 rows). Tests: app/test/unit/design-handoff.test.ts (new, 20 cases);
+  design-scan.test.ts, design-book.test.ts, design-waivers.test.ts and design-parts.test.ts gained cases;
+  app/test/integration/design-since.test.ts (new, one repository and ten branches); design-tree.test.ts (28 lines,
+  --since HEAD, the checks agreement) and design-cli.test.ts (the usage line and the --since forms); support
+  design-tree.ts gained repo(), commit() and paths(). Docs: docs/decisions/app-rules.html. Gates at the tip:
+  pnpm -C app typecheck green; pnpm -C app lint green, ending with 28 waived reds and exit 0; pnpm -C app test:main
+  899 node tests (898 pass, 1 pre-existing skip) plus 27 serial, 0 fail; pnpm -C app test:window 299 passed;
+  keel check green; keel verify-doc docs/decisions/app-rules.html exit 0.
+distillation: >-
+  docs/decisions/app-rules.html (T2) now holds the hand-off's three halves, the hand-drawn and five handoff-* checks,
+  the hand-off list's format and the --since output shapes. The checker itself is code; the WU plan and this result
+  are T3 and archive with the epic.
+follow-ups: >-
+  The three rule-bearing lines go in after W4 (wu/E-DESIGNSYS/w4-look) is merged into epic/E-DESIGNSYS and the
+  router has merged the epic tip into this branch: the owner applies them in the same keel mr commit.
+  E-DESIGNSYS.W4 adds the shots run and the parts page. The later build epic writes the contracts, the parts index
+  and the problem-line part, and clears the 28 waived reds.
+details:
+  commits:
+    - "30391427 feat(E-DESIGNSYS.W3): the hand-drawn check"
+    - "63f13307 feat(E-DESIGNSYS.W3): the hand-off accounting (handoff.js)"
+    - "f7ee391e feat(E-DESIGNSYS.W3): pnpm design --since <base> [--epic-end]"
+    - "b80c33ae docs(E-DESIGNSYS.W3): the rule book loses every W3 mark and gains the three halves, six checks and the --since output"
+  commits-rule-bearing:
+    - "6 (not made): the three instruction lines, alone, the owner's keel mr commit after W4 merges"
+  gates:
+    typecheck: "pnpm -C app typecheck: green"
+    lint: "pnpm -C app lint: green, ends with 28 waived reds, exit 0"
+    test-main: "pnpm -C app test:main: 899 node tests (898 pass, 1 skipped pre-existing), 27 serial, 0 fail"
+    test-window: "pnpm -C app test:window: 299 passed (26 files)"
+    keel-check: "keel check: green (rust stage green; app stage runs the design tests)"
+    verify-doc: "keel verify-doc docs/decisions/app-rules.html: exit 0, under the 5,000-word cap"
+    since-tip: "pnpm -C app design --since epic/E-DESIGNSYS: 0 screen or part files changed, 0 design files; green"
+  run:
+    plain: |
+      RED waived  no-contract  Badge  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Button  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  ItemRow  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Linked  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  LiveRow  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Messages  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Path  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Pill  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Row  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  RunPanel  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Section  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  TextBox  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  WorkerLine  built before the rule book; its contract comes with the build epic
+      RED waived  no-index  ui/index.ts  screens import parts by file today; the parts index comes with the build epic
+      RED waived  state-colour  App.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/History.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Items.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Projects.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/UnitScreen.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Waits.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Workers.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  ui/LiveRow.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  ui/Messages.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  ui/RunPanel.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  hand-drawn  screens/History.tsx  4 raw text-action buttons, drawn before the rule book; the text action part comes with the build epic
+      RED waived  hand-drawn  screens/Nav.tsx  4 raw nav buttons, drawn before the rule book; the nav item part comes with the build epic
+      RED waived  hand-drawn  screens/Projects.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic
+      RED waived  hand-drawn  screens/UnitScreen.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic
+      design: 28 red, 28 waived, 0 open, 0 stale waivers, 0 design docs
+    since: |
+      since epic/E-DESIGNSYS: 0 screen or part files changed, 0 design files
+      design --since epic/E-DESIGNSYS: green
+  rule-bearing:
+    state: "staged, not written: each extends a line W4 adds; write after the router merges epic/E-DESIGNSYS into this branch, in the owner's keel mr commit"
+    agents: "AGENTS.md, W4's window-work bullet: append ', and `pnpm -C app design --since <epic branch>` green, its output pasted in the WU result'."
+    local-app: "docs/local-app.html, W4's paragraph data-c=\"design-look\": append 'It also runs <code>pnpm design --since &lt;base&gt;</code>: every screen or part file the WU changed is built by a design doc or explained in its hand-off list, and the output goes in the WU result; at the epic's close, <code>--epic-end</code> also names any design left unbuilt or not retired.'"
+    router: ".claude/skills/project-router/SKILL.md, W4's 'Briefs:' sentence: append 'and the hand-off accounting (`pnpm -C app design --since <epic branch>`) in the WU result; at a window epic's close, `pnpm -C app design --since main --epic-end` in the epic result.' The worker's sandbox denies .claude/skills: the owner applies this patch before the same commit."
+  snapshot: "docs/.snapshots/app-rules.html/2026-12-04T07-31-05.html (copied before the first edit; removed before the tip)"
