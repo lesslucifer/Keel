@@ -1,0 +1,19 @@
+[
+  {
+    "id": "app-e2e",
+    "label": "Run the app's e2e",
+    "argv": ["pnpm", "e2e"],
+    "dir": "app",
+    "worktrees": "app",
+    "why": "The owner's own end-to-end command: builds the app's e2e bundle and runs Playwright in app/.",
+    "limit": 30
+  },
+  {
+    "id": "app-install",
+    "label": "Install the app's packages",
+    "argv": ["pnpm", "install", "--frozen-lockfile"],
+    "dir": "app",
+    "worktrees": "app",
+    "why": "The install a worker relays to the owner when a dependency changes; --frozen-lockfile keeps the lockfile as committed."
+  }
+]

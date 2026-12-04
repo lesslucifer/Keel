@@ -87,7 +87,9 @@ elif .tool_name == "Write" then
       or ($p == $d + "/.router/notify/owner.md")
       or (($p | startswith($d + "/.router/app/items/")) and ($p | ltrimstr($d + "/.router/app/items/") | test("\\A[a-z0-9][a-z0-9-]{0,40}\\.json\\z")))
       or (($p | startswith($d + "/.router/app/notes/")) and ($p | ltrimstr($d + "/.router/app/notes/") | test("\\A[a-z0-9][a-z0-9-]{0,40}\\.json\\z")))
-    then empty else deny("Write only worker briefs <checkout>/.router/briefs/<name>.md, the owner body <checkout>/.router/notify/owner.md, item drafts <checkout>/.router/app/items/<code>.json and note drafts <checkout>/.router/app/notes/<code>.json") end
+      # E-APPRUN.W2 rule 9: the data a command reads, one flat folder; the name has no "/" so it cannot climb out.
+      or (($p | startswith($d + "/.router/data/")) and ($p | ltrimstr($d + "/.router/data/") | test("\\A[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}\\z")))
+    then empty else deny("Write only worker briefs <checkout>/.router/briefs/<name>.md, the owner body <checkout>/.router/notify/owner.md, item drafts <checkout>/.router/app/items/<code>.json, note drafts <checkout>/.router/app/notes/<code>.json and command data <checkout>/.router/data/<name>") end
 elif .tool_name == "Skill" then
   if (.tool_input.skill // "" | IN(skills[])) then empty else deny("Skill only \(skills | join(", "))") end
 # Any message to a named worker (DEC-42): an idle subscription or content that steers a live worker.
