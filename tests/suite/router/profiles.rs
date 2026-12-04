@@ -85,9 +85,28 @@ fn a_listed_profile_and_model_start_claude_with_only_the_provider_keys_and_every
     assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
     assert_eq!(s["hooks"]["PreToolUse"].as_array().unwrap().len(), 1);
     assert!(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"));
-    let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    let deny: Vec<String> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    // E-SANDTRIM.W1 adds the approval key dir and the credential files to every run's denyRead; the profile
+    // then appends its settings file and helper folder (sorted by jq's unique)
     let helper_dir = home.join(".local/share/oc/cli");
-    assert_eq!(deny, ["~/.ssh", "~/.claude/channels", f.to_str().unwrap(), helper_dir.to_str().unwrap()], "{s}");
+    let mut want: Vec<String> = [
+        "~/.ssh",
+        "~/.claude/channels",
+        l.main.join(".router/keys").to_str().unwrap(),
+        "~/.git-credentials",
+        "~/.config/git/credentials",
+        "~/.config/gh",
+        "~/.netrc",
+        "~/.cargo/credentials",
+        "~/.cargo/credentials.toml",
+    ]
+    .iter()
+    .map(|x| x.to_string())
+    .collect();
+    let mut extra = vec![f.to_str().unwrap().to_string(), helper_dir.to_str().unwrap().to_string()];
+    extra.sort();
+    want.extend(extra);
+    assert_eq!(deny, want, "{s}");
     assert!(a.contains(&format!("Read(/{})", f.display())) && a.contains(&format!("Read(/{}/**)", helper_dir.display())), "{a:?}");
     // every limit of today: the same options in the same order, the same grant and deny lists but the two Read rules
     let (ok, out) = l.run(&["spawn", "d1", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
@@ -280,10 +299,11 @@ fn a_spawn_with_no_profile_is_unchanged_byte_for_byte() {
         l.stop(name);
         let mut a = last_bg(&l, name);
         a.pop();
-        a
+        // E-SANDTRIM.W1: the run's own exception token is the one value two runs cannot share byte for byte
+        a.into_iter().map(|x| mask_token(&x)).collect()
     };
     for extra in [vec![], vec!["--role", "planner"], vec!["--review"], vec!["--effort", "high"]] {
-        let before = argv("k", &extra);
+        let before: Vec<String> = argv("k", &extra);
         let mut with = extra.clone();
         with.extend(["--profile", "default"]);
         assert_eq!(argv("k", &with), before, "{extra:?}");
@@ -383,7 +403,10 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/glm-5.3");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"], "1");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");
-    assert!(s["sandbox"].get("excludedCommands").is_none(), "{s}");
+    // E-SANDTRIM.W1: a finder is a non-review session too, so it holds the approval wrapper and a token
+    let approval = format!("{}/scripts/router-except.sh approved", l.main.display());
+    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([approval]), "{s}");
+    assert_eq!(s["env"]["KEEL_APPROVED"], approval);
     let rd = run_dir(&l, "f1");
     assert_eq!(std::fs::read_to_string(rd.join("role")).unwrap(), "finder\n");
     assert_eq!(std::fs::read_to_string(rd.join("review")).unwrap(), "no\n");

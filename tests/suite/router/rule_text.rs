@@ -203,19 +203,31 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
     assert!(has(&pr, "router, through `scripts/router-worker.sh merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
 }
 
-/// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10): the worker's refusal rule is in the launcher's start and resume prompts
-/// and in the brief skeleton - a right refusal, the owner runs the command; a wrong one, the owner approves a
-/// drafted list entry - keel-router's Permissions has the relay rule and no grant checklist, and DEC-88 and
-/// project-router name the list and the wrapper.
+/// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10), E-SANDTRIM.W1: the worker's refusal rule is in the launcher's start and
+/// resume prompts - a request file and the approval wrapper for the worker's own work, the owner's command for a
+/// refusal - and in the brief skeleton; keel-router's Permissions has the relay rule and no grant checklist, and
+/// DEC-88 and project-router name the list and the wrapper.
 #[test]
 fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     let launcher = read("scripts/router-worker.sh");
     for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
         let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
-        for said in ["judge it", "for the owner to run", "drafted exception entry", "for the owner to approve", "in doubt", "$KEEL_EXCEPTIONS"] {
+        for said in ["judge it", "for the owner to run", "$blocksentence", "$installsentence", "$KEEL_EXCEPTIONS"] {
             assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
         }
+    }
+    // the non-review sentence the prompts interpolate names the request file and the approval wrapper
+    for said in [
+        "$in/requests/",
+        "write the exact command to",
+        "<n>.cmd",
+        "request <n>",
+        "when it answers approved",
+        "$KEEL_APPROVED",
+        "an install is a request like any other",
+    ] {
+        assert!(launcher.contains(said), "the launcher's prompts do not say {said:?}");
     }
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));

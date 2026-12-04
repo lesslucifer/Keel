@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="7d0b1c56e2a94af308c61b70">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-SANDTRIM.W1 result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-SANDTRIM.W1 · The approval code</h1>
+      <p>A signed code for one exact command, and the box that runs it.</p>
+      <div class="meta">Ready · 2026-12-03 · Keel · T3 WU result · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">The router can now say yes to a worker's refused command. It reads the command file, signs a code for that exact copy, and the worker runs it through a checker in a stricter box of Keel's. Workers lose read of the signing key and of six token files.</p>
+
+<h2 id="checks">How you'll know it worked</h2>
+<table data-c="checks">
+  <thead><tr><th>Check</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Request prints the command as untrusted text with its hash</td><td>Met</td></tr>
+    <tr><td>Approve prints the code line and writes only owner-only files</td><td>Met</td></tr>
+    <tr><td>Every refusal runs nothing and names its reason</td><td>Met</td></tr>
+    <tr><td>The wrapper runs the approved command, in the worktree root, in the approved box</td><td>Met</td></tr>
+    <tr><td>Wrong code, expiry, withdrawal, another run or branch refuses</td><td>Met</td></tr>
+    <tr><td>A stop and resume voids the old approval; a code reruns until it expires</td><td>Met</td></tr>
+    <tr><td>Every non-review worker holds the approval grant; a review session holds none</td><td>Met</td></tr>
+    <tr><td>The key dir and the six token files are unreadable to workers</td><td>Met</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">The main case, run</h2>
+<ol data-c="example">
+  <li>A live worker writes its refused command to <code>requests/1.cmd</code>.</li>
+  <li>The router runs <code>request</code>: it prints the hash and the command bytes framed as untrusted text.</li>
+  <li>The router runs <code>approve</code> with that hash: it keeps a copy only you can write and returns the code line.</li>
+  <li>The worker writes <code>1</code> to <code>go</code> and runs <code>$KEEL_APPROVED</code>: the command runs, its exit and output come back.</li>
+  <li>The run log gains the approved line; the app shows the approval.</li>
+</ol>
+
+<h2 id="diffs">Differences from the plan</h2>
+<ul data-c="diffs">
+  <li>The never list has 16 rules; the plan's count said 15 and its list holds 16.</li>
+  <li>Three test files and two skill files the plan did not name needed edits: the request sentence in the prompts, the per-run token a resume mints, the finder's grant, the ops reference, the rule-file list.</li>
+  <li>A spawn-time bug of mine: the excluded list was built without <code>jq -n</code>, so every spawn failed; fixed.</li>
+  <li>One more test the plan did not name, the whost e2e, expected a resume's settings byte-equal and a no-profile spawn unchanged; both now mask or strip W1's grant (702b6068).</li>
+  <li>The independent review's round 1 found three importants; all are fixed with regression tests (d5537049, rule files 08a5524c): approve never-checks and signs one staged owner copy pinned by its sha, so a swap cannot outrun it and a refusal writes nothing; request refuses ESC/CR text and repeats the sha after it; revoke by number reads the nonce from the owner-only metas, never the worker's code. Both ops copies now say the never list is best effort — the approved box is the bound — and a request's text is an untrusted display.</li>
+</ul>
+
+<h2 id="left">What is left, and who takes it</h2>
+<p data-c="left">W2 takes the guard's three shapes and the route document's amendment. Two end-to-end tests and one hung-install test time out on this machine with the old launcher too; they are load-bound, backlog B54, and belong to the router to rerun on an idle host.</p>
+
+  </main>
+</body>
+</html>
