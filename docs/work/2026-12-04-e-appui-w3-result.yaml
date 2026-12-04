@@ -1,0 +1,168 @@
+artifact: wu-result
+status: ready
+id: E-APPUI.W3
+epic: E-APPUI
+title: "E-APPUI.W3: the final mockup, day and night (result)"
+date: "2026-12-04"
+page: 2026-12-04-e-appui-w3-result.html
+outcome: >-
+  delivered: docs/design/app-mockup.html opens from disk (file://) and draws
+  W2's whole screen on W2's sample data in the 2026-11-22 look: white canvas
+  and black ink by day, near-black and off-white by night; New York section
+  heads, the system sans, mono for paths and terminals; 12px cards on a 1px
+  hairline, no shadow, no gradient; one solid pill per card, every other action
+  outline; every status a word on a pill whose fill repeats it and every
+  problem in the problem colour. A Day / Night / Mac switch (Mac by default);
+  Screen, All parts and States kept; All parts draws every part twice, day
+  beside night, with every status badge and a button at rest, hover, pressed,
+  off and focused; Section names off by default with a toggle; W1's feedback
+  pill on the page from the copy in its folder. The bottom opens the two
+  shells, the Attach session and the Run session as tabs. `node
+  docs/work/e-appui-w3/check.mjs --static` passes in this sandbox, including
+  every text pair at 4.5:1 and every button edge at 3:1 in both themes. The
+  browser run is requested for the owner's machine; this sandbox refuses
+  Chromium. The owner's first run passed proofs 2 and 3 and stopped proof 1 at
+  one step: after the States pass ended on gone-item, that state's open detail
+  outlived its view and blocked the next theme's click. Fixed in 0f2405c1: a
+  mode change closes an open detail, the page's own top bar sits above the
+  app's detail overlay, and the static check asserts both. The second run
+  passed proofs 2 and 3 and stopped proof 1 at the outside press: that press
+  is at the top of the window, now the top bar above the overlay, so the
+  overlay no longer received it. Fixed in da57b5ed: a capture-phase
+  document pointerdown closes the detail whenever the press is outside it
+  (the top bar included) while the pressed control still runs; the static
+  check asserts both halves. The third run passed proofs 2 and 3 and stopped
+  proof 1 on a console 404: the mockup's htmldoc id was a random id never
+  registered, so feedback.js's comments GET (the page's only network call)
+  returned 404, and the console filter matched "htmldoc" only in the message
+  text, which a failed resource does not carry. Fixed in 69ea29da: the id is
+  now minted by POST /api/docs (6b1279039f34851f0dfb3ccd, title "Keel — the
+  app's screen, final mockup"), the page carries an inline empty favicon, and
+  the check ignores the feedback layer's own calls by request URL and prints
+  the failing URL with any console error. The fourth run passed all three
+  proofs, and the owner then approved the page as it is, so no design change
+  is made.
+deviations: >-
+  (1) The plan's W2-assertion line says every W2 --static assertion is rerun;
+  the bottom's tab-count assertion moved from two tabs to four because the
+  plan's parts line opens the Attach and Run sessions as tabs (Term 1, Term 2,
+  the attach session, Run, +). The + still adds one. (2) The bottom's four tabs
+  are drawn open by default (openTerms); the skeleton opened two. Everything
+  else matches W2's structure: the same data-section ids, kinds, popups,
+  states and hooks. (3) No app, src, scripts or tests path changed; the page
+  imports nothing from app/. (4) The owner's browser run (2026-12-04T075811Z)
+  found a real defect: the States pass ends on gone-item, whose detail popup
+  opened and outlived the view, covering the next theme's controls. Fixed in
+  0f2405c1: setMode() closes an open detail, and the page's top bar now sits
+  above the detail overlay (z 25 over z 20) so the world and the view stay
+  switchable while a detail is open. The static check asserts the mode change
+  closes the detail and reads both z-indexes from the CSS; the browser proof
+  closes the detail before each theme's screenshots. (5) The owner's second
+  browser run (2026-12-04T081132Z) found the next consequence: the proof's
+  outside press is at the top of the window, which the top bar now occupies
+  above the overlay, so the overlay's own pointerdown never fired and the
+  detail stayed open. Fixed in da57b5ed: a capture-phase document pointerdown
+  closes the detail for any press outside it, the top bar included, and the
+  pressed control still runs. The static check asserts a press on the top bar
+  closes the detail and a press inside it does not. (6) The owner's third
+  browser run (2026-12-04T082339Z) found the page's htmldoc id had been minted
+  as a random string and never registered, so feedback.js's GET of the page's
+  comments 404'd and surfaced as a console error. Fixed in 69ea29da: the id is
+  minted by POST /api/docs (6b1279039f34851f0dfb3ccd), an inline empty favicon
+  removes any favicon request, and watchErrors now filters the feedback
+  layer's own calls by their request URL (not the console text) and prints the
+  failing URL. Every resource the page requests is checked served: the four
+  local files exist, the comments GET of the minted id answers 200, and the
+  only other request the page can make is a typed image path, not on load.
+  (7) The fourth browser run (2026-12-04T082918Z, 8 s, exit 0) passed all
+  three proofs (22 screenshots). The owner approved the mockup as it is
+  (2026-12-04); the owner's one open comment asks for a bigger tile in the main
+  board, a design change, so it is not taken here and is recorded as a follow-up.
+evidence: >-
+  acf90774 (docs/design/app-mockup.html, docs/design/app-mockup/{style.css,
+  mockup.js,sample-data.js,feedback.js}, docs/work/e-appui-w3/check.mjs);
+  b282830a (the first result pair); 0f2405c1 (a detail closes with its view,
+  the top bar above the overlay, both asserted by the static check); da57b5ed
+  (an outside press on the top bar closes the detail, asserted statically);
+  69ea29da (the htmldoc id minted by POST /api/docs, an inline favicon, and
+  watchErrors naming the request URL); this result pair's update commit
+  (2026-12-04-e-appui-w3-result.{html,yaml}). The fourth browser run passed
+  all three proofs (2026-12-04T082918Z); the owner approved the page as it is
+  (2026-12-04).
+  The owner's run of `node docs/work/e-appui-w3/check.mjs` in the worktree
+  (2026-12-04T075811Z, 41 s, exit 1) printed: `ok 2 feedback round trip`
+  (comment 6b1272b99f34851f0dfb3ca7, resolved); `ok 3 image read`; `FAIL 1
+  screen: locator.click: Timeout 30000ms exceeded ... [data-theme-btn="night"]
+  ... <div id="popup-overlay" class="popup-overlay"> intercepts pointer
+  events`; 1 proof failed. The second run (2026-12-04T081132Z, 12 s, exit 1)
+  printed: `ok 2 feedback round trip` (comment 6b1275be9f34851f0dfb3cb2,
+  resolved); `ok 3 image read`; `FAIL 1 screen: popup: it did not close on an
+  outside press`; 1 proof failed. The third run (2026-12-04T082339Z, 8 s,
+  exit 1) printed: `ok 2 feedback round trip` (comment 6b1278929f34851f0dfb3cbe,
+  resolved); `ok 3 image read`; `FAIL 1 screen: console: Failed to load
+  resource: the server responded with a status of 404 ()`; 1 proof failed.
+  The 404 was the feedback layer's GET of the mockup's own comments: the
+  random id answered 404 (`curl` confirmed), while the W2 skeleton's and the
+  W1 check doc's ids answered 200.
+  `node docs/work/e-appui-w3/check.mjs --static` printed: the four panels are
+  non-empty; the left holds 3 epic cards in order, and no notice; a click on
+  each epic fills the main with its parts, and no Board control; the right
+  holds 5 notice cards, newest first; each kind's tile or notice card opens its
+  centred, wide popup, sections in order; the .popup rule is fixed, centred,
+  88vw wide (max 960px), with no shadow or gradient; the bottom holds four tabs
+  (two shells, attach, Run), and + adds a fifth; Section names are off by
+  default and a toggle shows them; the theme switch: Mac by default, Day and
+  Night override it; All parts holds every kind (7) and every popup (5), day
+  beside night; All parts shows every status badge (14) with its word; All
+  parts shows a button at rest, hover, pressed, off and focused; each of the 9
+  states shows its marker and its words; every text pair reaches 4.5:1 and
+  every button edge 3:1, day and night (14 pairs); the page loads no remote
+  resource but feedback.js's own server calls; all static checks passed.
+  `node docs/work/e-appui-w3/check.mjs` in this sandbox printed: `note: using
+  the installed headless shell chromium_headless_shell-1234`; `FAIL 1 screen:
+  headless Chromium did not launch in this sandbox — ... MachPortRendezvousServer
+  ... Permission denied (1100)`; `FAIL 2 feedback round trip: not run`;
+  `ok 3 image read (docs/work/e-appui-w1/check.png, 160x80 PNG)`; exit 2.
+distillation: >-
+  nothing citable: docs/design/app-mockup.html is the epic's tracked output
+  (T1: docs/* one segment does not match docs/design/, and docs/*.html is one
+  segment, so it is a plain tracked page checked by verify-doc for links and
+  Mermaid labels only). The trial pages, check and result are T3 under
+  docs/work/e-appui-w3/, archived at the epic's close. The look's values live
+  in style.css and app/src/window/styles.css today.
+follow-ups: >-
+  The owner's one open comment on the mockup (a bigger tile in the main board
+  shows all of an item) is a design change and is not taken here: the owner
+  approved the page as it is. If wanted, it belongs to a later WU; the design
+  system's rules and screenshots are E-DESIGNSYS's. No backlog row opened.
+details:
+  pages:
+    mockup: { file: docs/design/app-mockup.html, htmldoc-id: "6b1279039f34851f0dfb3ccd", title: "Keel — the app's screen, final mockup", minted: "POST https://htmldoc.wfomobile.com/api/docs, 2026-12-04T08:25:39Z" }
+    result-page: { htmldoc-id: "5e0820cbb72eccaa22090dd5" }
+    check-doc: { reused: "Keel — E-APPUI.W1 feedback check", htmldoc-id: "6b1181b29f34851f0dfb3948" }
+  files:
+    - "docs/design/app-mockup.html — the one page, its own htmldoc id, three modes, Day / Night / Mac, Section names off."
+    - "docs/design/app-mockup/style.css — the look: day and night tokens at the top, then every part; new values marked 'new'."
+    - "docs/design/app-mockup/mockup.js — the drawing, grown from W2's skeleton.js; presses run nothing."
+    - "docs/design/app-mockup/sample-data.js — W2's sample-data.js copied, plus details.badges (KEEL_W3.badges)."
+    - "docs/design/app-mockup/feedback.js — a copy of W1's feedback.js."
+    - "docs/work/e-appui-w3/check.mjs — --static (jsdom) and the browser run; reuses W1's check.png and check doc."
+  look:
+    tokens: "The plan's details.look.colours-day and colours-night, as hex in style.css; the type, spacing, shape and weights from tailwind.config.js."
+    contrast: "12 text pairs at 4.5:1 and 2 edges at 3:1, day and night; the closest is on-missing on missing at 4.80 in both themes."
+    added: "panel widths 300/340, folded bottom height, the dim (day ink 45%, night black 60%), graph part/dep lines, a picked card or tile as a 2px primary edge, a focus ring (day #1640be, night #c4d6ff), the terminal ground/text (day #f6f6f7/#111111, night #161616/#f4f4f6), popup width min(88vw,960px); each marked 'new' in style.css."
+  check:
+    static: "`node docs/work/e-appui-w3/check.mjs --static` — all static checks passed (exit 0). jsdom from app/node_modules, fetch rejected before parse, no script error."
+    browser: "`node docs/work/e-appui-w3/check.mjs` from the worktree root, in this sandbox — exit 2: headless Chromium refused at launch (MachPortRendezvousServer: Permission denied); proofs 1 and 2 did not run; proof 3 passed."
+    request: "requests/1: /usr/local/bin/node docs/work/e-appui-w3/check.mjs — the router's approved command; four runs, and the fourth passed all three proofs."
+    owner-run: "Run `node docs/work/e-appui-w3/check.mjs` from /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPUI-w3-final. It opens docs/design/app-mockup.html in Playwright Chromium at 1440x900, proves the structure, the popup geometry, the pins, Esc and outside presses, a drag, and writes screenshots of Screen, All parts and each state in both themes to $TMPDIR; proof 2 round-trips a comment to https://htmldoc.wfomobile.com on the W1 check doc; proof 3 reads check.png."
+    first-run: "2026-12-04T075811Z, exit 1 after 41 s: proofs 2 and 3 passed; proof 1 stopped when the gone-item detail outlived the States view and blocked [data-theme-btn=night]. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck-20261204T075811Z.log. Fixed in 0f2405c1."
+    second-run: "2026-12-04T081132Z, exit 1 after 12 s: proofs 2 and 3 passed; proof 1 stopped at 'popup: it did not close on an outside press' because the top bar now sits above the overlay and received the press. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck2-20261204T081132Z.log. Fixed in da57b5ed."
+    third-run: "2026-12-04T082339Z, exit 1 after 8 s: proofs 2 and 3 passed; proof 1 stopped on a console 404 from the unregistered mockup id's comments GET. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck3-20261204T082339Z.log. Fixed in 69ea29da; the minted id answers 200."
+    fourth-run: "2026-12-04T082918Z, exit 0 after 8 s: all three proofs passed (proof 1 with 22 screenshots, proof 2 comment 6b1279e59f34851f0dfb3cda resolved, proof 3 check.png 160x80). Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck4-20261204T082918Z.log."
+    network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported, never routed around."
+  decision:
+    number: none
+    why: "DEC-96 holds the screen and the 2026-11-22 look is recorded in docs/local-app.html; the plan's details.dec-note says W3 adds no number."
+  owner-comments:
+    - { id: "6b127ade9f34851f0dfb3cea", at: "2026-12-04T08:33:34Z", section: "main", author: "manager", status: "open", text: "the tile in the main board should be bigger to be able to show all information of an item", answer: "not taken: the owner approved the page as it is; a bigger tile is a design change for a later WU, recorded as a follow-up" }
