@@ -9,7 +9,7 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPUI.W1 · Your screen, three ways, and comments inside them</h1>
-      <p>Variant 2 is your pick; its three comments are answered, and the check waits on one more run.</p>
+      <p>You picked the revised Board screen: a fixed left, pinnable panels, and the graph first in the main. DEC-96 is written and waits on your commit line.</p>
       <div class="meta">WU result · 2026-12-03 · Keel · T3 · its data file, 2026-12-03-e-appui-w1-result.yaml, sits beside this page</div>
     </div>
   </header>
@@ -17,32 +17,32 @@
 
 <h2 id="happened">What happened</h2>
 <p data-c="happened">The three variants are built: Grid, Board and Rows, each a page you open from disk, plus an index that explains them and how to comment. They draw your four panels from one invented sample project. A button shows the line it would run; nothing runs.</p>
-<p data-c="run">You ran the check on your machine. The feedback round trip passed and so did the image proof. The page proof found three faults. Two were mine: the Grid and Board tiles showed a part's name but not its code, so no tile read E-SANDTRIM.W1; they now show the full name. One was the check's: the Rows rail hides its root names until you hover, and the check read them without hovering; it now hovers first.</p>
-<p data-c="pick">You then picked variant 2 and left three comments. The left keeps fixed but is wider, and each root is a card with a summary line and its wait badge; the main panel gains a Graph view beside the board, one node per part, dependencies dashed, every node draggable; the right detail and the bottom terminal collapse and pin. All three comments have a reply and are resolved.</p>
+<p data-c="run">Your runs and your comments shaped variant 2. The page proof first found three faults (two page, one check), then one more on the rerun: the open detail slid over the tile the check pressed. All are fixed. Your four comments — the pick, the graph, the left rows, the main tiles' own description, links and buttons — each have a reply and are resolved.</p>
+<p data-c="pick">The screen now: a fixed left of cards; a main panel that opens on a draggable graph, dependencies dashed, Board one switch away, and roomy tiles carrying the item's words; a right detail and a bottom terminal that collapse and pin. Your decision is DEC-96 in docs/decisions/app.html, staged alone for your `keel mr commit`.</p>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
-  <li>Each mockup opens from disk with all four panels: met; your run passed the panel checks for all three.</li>
-  <li>Clicking an epic, then a tile, fills the panels: the epic click passed; the tile step waits on your rerun.</li>
-  <li>A comment with an image path comes back to the router: met; your run saved and resolved one.</li>
-  <li>Variant 2 pins its panels and drags its graph: built; no browser here, so your next run is the first look.</li>
-  <li>You pick a variant: variant 2, said plainly in your comment.</li>
+  <li>Each mockup opens from disk with all four panels: met on your runs.</li>
+  <li>Clicking an epic, then a tile, fills the panels: the graph opens the detail on a node press.</li>
+  <li>A comment with an image path comes back to the router: met; your first run saved and resolved one.</li>
+  <li>Variant 2 pins its panels, drags its graph, and its tiles carry description, links and buttons: built; the next run is their first browser check.</li>
+  <li>You pick a variant: picked, and the decision record is drafted as DEC-96.</li>
 </ul>
 
 <h2 id="case">The main case, in steps</h2>
 <ol data-c="case">
   <li>Open the index page, then variant 2.</li>
-  <li>Click a root on the left; its parts fill the middle. Switch to Graph to see the relations and drag a node.</li>
-  <li>Click a part; its detail slides over. Pin it, or close it with Esc.</li>
+  <li>Click a root on the left; its parts fill the middle as a graph. Drag a node. Switch to Board for columns.</li>
+  <li>Click a part; its detail slides over. Pin it, or close it with Esc or a press outside.</li>
   <li>Press Feedback, press a block's comment bubble, type your words; paste an image's path if you want one. Save.</li>
   <li>The router reads it, opens the image from the path, and replies.</li>
 </ol>
 
 <h2 id="differs">What differs from the plan</h2>
-<p data-c="differs">Your run and your comments changed W1: the tile fault, the check's hover fault, and the graph view beside the board, which the plan did not name. The exact causes are in the data file. This sandbox still refuses a browser, so the rerun is yours.</p>
+<p data-c="differs">The graph view, roomier tiles and pinning came from your comments, not the plan; so did the rule that a press outside an open detail closes it. The exact causes of each failed proof are in the data file. This sandbox still refuses a browser, so the rerun is yours.</p>
 
 <h2 id="left">What is left</h2>
-<p data-c="left">Rerun the check. Say whether the graph should open by default instead of the board. The router writes the decision record after that; the skeleton is the next part.</p>
+<p data-c="left">Run the DEC-96 commit line (the file is staged), rerun the check, and comment on a tile if it should show more. The skeleton is the next part.</p>
 
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
