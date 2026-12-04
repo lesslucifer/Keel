@@ -13,16 +13,22 @@ outcome: >-
   terminals as tabs that fold and pin, and an item's detail a big popup centred
   over the dimmed screen with its sections in the owner's order. It carries
   Screen, All parts and States modes and a Section names toggle on by default.
-  The builder's static check passes in this sandbox; the browser run waits for
-  E-SANDTRIM on main; DEC-96 is amended in place and staged for the owner's
-  commit, never committed here.
+  The builder's static check passes in this sandbox. The browser run was
+  approved by the router (request 1) and ran through $KEEL_APPROVED, but the
+  approved box has no outbound network: the page's feedback fetch failed DNS,
+  proof 1 stopped on that console error before its screen steps, proof 2 timed
+  out, proof 3 passed. The exact output is in details.check.browser-run; it was
+  not routed around. DEC-96 is amended in place and committed by the owner as
+  1bbc90fa8e2aed812ca1886e83ad2e3ffd99235f.
 deviations: >-
-  (1) The browser run did not run here: this sandbox refuses headless Chromium
-  at launch (the exact refusal and command are in details.browser-run). Per the
-  plan the WU result waits for it until E-SANDTRIM is on main; the router then
-  approves the refused command and the builder runs it. (2) The plan's data
-  file gained details.section-ids, the exact form of the details.sections
-  prose: the ids every card, tile and popup draws, mirrored in
+  (1) The browser run did not produce its screen proofs: this sandbox refuses
+  headless Chromium at launch, and the approved box that ran it has no outbound
+  network (DEC-99 says it should), so the page's only external load — the
+  feedback layer's GET to https://htmldoc.wfomobile.com — failed DNS, proof 1
+  stopped on that console error before browserStructure and the screenshots,
+  and proof 2's POST never reached. Both errors are recorded exactly. (2) The
+  plan's data file gained details.section-ids, the exact form of the
+  details.sections prose: the ids every card, tile and popup draws, mirrored in
   sample-data.js KEEL_W2.sections and asserted by check.mjs --static. It adds
   no requirement. (3) E-APPUI.W2's sample status is planning (the plan's
   sample-data kept line), although the plan page's tile picture shows it
@@ -30,30 +36,30 @@ deviations: >-
   popup for epic, work unit, step, notice and project, the kinds the plan
   names as popups; router-chip and terminal have no detail, as drawn.
 evidence: >-
-  Commits 5161dbda93b17562e2ff7a8b09044c8a5b9713d9 (the skeleton page, sample-data.js, skeleton.css,
-  skeleton.js, check.mjs, and the plan data file's section-ids), d4664857 (this
-  result pair) and 106f52a2 (folded, the bottom keeps its tabs, pin and Open
-  control and shows its last line), fae9f2c7 (the browser proof repeats the
-  static steps first). `node docs/work/e-appui-w2/check.mjs --static` printed: the four
+  Commits 5161dbda93b17562e2ff7a8b09044c8a5b9713d9 (the skeleton page,
+  sample-data.js, skeleton.css, skeleton.js, check.mjs, and the plan data
+  file's section-ids), d4664857 (this result pair), 106f52a2 (folded, the
+  bottom keeps its tabs, pin and Open control and shows its last line),
+  fae9f2c7 (the browser proof repeats the static steps first), and the owner's
+  1bbc90fa8e2aed812ca1886e83ad2e3ffd99235f (DEC-96, Reviewed-By username
+  vuluu). `node docs/work/e-appui-w2/check.mjs --static` printed: the four
   panels are non-empty; the left holds 3 epic cards in order, and no notice; a
   click on each epic fills the main with its parts, and no Board control; the
   right holds 5 notice cards, newest first; each kind's tile or notice card
   opens its centred, wide popup, sections in order; the .popup rule is fixed,
   centred and 88vw wide; the bottom holds two tabs, and + adds a third; All
   parts holds every kind (7) and every popup (5); each of the 9 states shows
-  its marker and its words; all static checks passed. The browser mode repeats
-  those steps in the app's Chromium (browserStructure) before the popup's real
-  geometry, the pins, the drag and the screenshots. No app/, src/, scripts/
-  or tests/ path changed. DEC-96 in docs/decisions/app.html is amended and
-  staged alone; the owner commits it (the exact line is in details.decision).
+  its marker and its words; all static checks passed. No app/, src/, scripts/
+  or tests/ path changed.
 distillation: >-
   nothing citable: these are T3 working files under docs/work/e-appui-w2/,
   archived at the epic's close; the changed screen is DEC-96 in
-  docs/decisions/app.html, amended in place and staged for the owner's commit.
+  docs/decisions/app.html, amended in place and committed by the owner as
+  1bbc90fa.
 follow-ups: >-
-  The browser run waits on E-SANDTRIM: once it is on main, the router approves
-  the refused command `node docs/work/e-appui-w2/check.mjs` from the worktree's
-  root and the builder runs it, its output going into this result. E-APPUI.W3
+  The approved box's outbound network (DEC-99) or how the browser run gets one:
+  the router and the owner decide; until then proof 1's screen steps and proof
+  2 stay unproven, with the exact errors in details.check.browser-run. E-APPUI.W3
   takes the styling. No backlog row is opened.
 details:
   pages:
@@ -66,18 +72,17 @@ details:
     - "docs/work/e-appui-w2/skeleton.css — v2's frame, sections in dashed outlines with names."
     - "docs/work/e-appui-w2/skeleton.js — draws all three modes; presses run nothing."
     - "docs/work/e-appui-w2/check.mjs — --static (jsdom) and the browser run; it reuses W1's check.png and check doc."
-    - "docs/decisions/app.html — DEC-96 amended in place (staged; the owner commits it)."
+    - "docs/decisions/app.html — DEC-96 amended in place; committed by the owner as 1bbc90fa."
   check:
     static: "`node docs/work/e-appui-w2/check.mjs --static` — all static checks passed (exit 0). jsdom from app/node_modules, fetched rejected before parse, no script error."
-    browser: "`node docs/work/e-appui-w2/check.mjs` — exit 2: headless Chromium refused by the sandbox."
-    refused-command: "from the worktree root: node docs/work/e-appui-w2/check.mjs"
-    refusal: "[pid=97522][err] [1204/120635.711453:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.97522: Permission denied (1100); proof 3 passed (W1 check.png, 160x80)."
-    waiting-on: "E-SANDTRIM on main: it gives the router the approval flow for a refused command; until then this result waits, as details.browser-run and decide row 5 say."
+    browser-first: "`node docs/work/e-appui-w2/check.mjs` from the worktree root, in this sandbox — exit 2: headless Chromium refused at launch: [pid=69790][err] [1204/125341.175722:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.69790: Permission denied (1100); proof 3 passed."
+    request: "requests/1: /usr/local/bin/node docs/work/e-appui-w2/check.mjs — approved by the router (nonce 720d0f02…, expires 06:55Z) and run with $KEEL_APPROVED (router-except.sh approved)."
+    browser-run: "exit 1 under the approved box; exact output: `note: using the installed headless shell chromium_headless_shell-1234` / `FAIL 1  screen: console: Failed to load resource: net::ERR_NAME_NOT_RESOLVED` / `FAIL 2  feedback round trip: page.waitForResponse: Timeout 15000ms exceeded while waiting for event \"response\"` / `ok   3  image read            ok (docs/work/e-appui-w1/check.png, 160x80)` / `2 proof(s) failed` / `router-except: the run's temp dir is kept: /private/tmp/keel-ex.IAIRK1`."
+    why: "The approved box's seatbelt profile (router-except.sh 'approved') allows only localhost, so DNS and the htmldoc host are unreachable. The page's only external load is feedback.js's GET; proof 1 stops at its load-error guard before browserStructure and the screenshots (the kept temp dir holds no PNG), and proof 2's POST never reached. DEC-99 says the approved box has outbound network: the box used does not. Not routed around."
   decision:
     file: docs/decisions/app.html
     id: DEC-96
-    staged: "docs/decisions/app.html staged alone, uncommitted; the builder never runs keel mr."
-    owner-command: "keel mr commit -m \"DEC-96: the screen amended to the owner's 2026-12-04 changes - graph only, epics alone on the left, a notifications list on the right, a centred detail popup, several terminals\" --as vuluu"
+    committed: "1bbc90fa8e2aed812ca1886e83ad2e3ffd99235f by the owner (Reviewed-By: username vuluu), on 882e3584; `keel mr commit -m \"DEC-96: the screen amended to the owner's 2026-12-04 changes - graph only, epics alone on the left, a notifications list on the right, a centred detail popup, several terminals\" --as vuluu`."
   owner-comments:
-    - "Round 3 (2026-12-04): the builder runs the browser test, not the owner; the router approves its command once E-SANDTRIM is on main (obeyed: the builder ran it once and recorded the refusal; the result waits)."
-  network: "The page and the check reach https://htmldoc.wfomobile.com only."
+    - "Round 3 (2026-12-04): the builder runs the browser test, not the owner; the router approves its command once E-SANDTRIM is on main (obeyed: request 1 was approved and run; the box's missing network left proofs 1 and 2 failed, recorded, not routed around)."
+  network: "The page and the check reach https://htmldoc.wfomobile.com only; the approved box reached nothing."
