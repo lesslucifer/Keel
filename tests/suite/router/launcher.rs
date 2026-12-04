@@ -262,10 +262,10 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
             "models = [\"opus\"]",
             "efforts = { worker = \"medium\", planner = \"high\", review = \"medium\", finder = \"medium\" }",
             "roles = [\"worker\", \"planner\", \"review\", \"finder\"]",
-            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word.\"",
+            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word. A finder never runs on the builder's model.\"",
             "[router.profile.opengo]",
             "settings = \"~/.claude/opencode-go.settings.json\"",
-            "models = [\"opencode-go/deepseek-v4.1-flash\"]",
+            "models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/glm-5.3\"]",
             "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\" }",
             "roles = [\"worker\", \"planner\", \"finder\"]",
             "instruction = \"file:.keel/profiles/opengo.md\"",
@@ -279,6 +279,31 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
     assert!(root().join(".keel/profiles/opengo.md").is_file() && root().join(".keel/profiles/sonnet.md").is_file());
     let project_router = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     assert!(project_router.contains("`worker_permission_mode = \"auto\"`"), "project-router does not state the committed worker mode");
+}
+
+/// E-SANDTRIM.W2: the committed opengo profile lists GLM 5.3 beside DeepSeek (DeepSeek first: a resume with no
+/// model record takes the first), and a finder on opencode-go/glm-5.3 starts at the finder's level; the launcher
+/// pins no finder model against the builder's (the router's rule, the owner's comment on plan v1).
+#[test]
+fn a_finder_on_the_committed_opengo_profile_starts_on_glm_5_3() {
+    let config = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
+    let router: String = config
+        .lines()
+        .skip_while(|l| !l.starts_with("[router]"))
+        .take_while(|l| !l.starts_with('[') || l.starts_with("[router"))
+        .map(|l| l.replace("~/.claude/opencode-go.settings.json", "~/.claude/oc.settings.json") + "\n")
+        .collect();
+    assert!(router.contains("models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/glm-5.3\"]"), "{router}");
+    let l = launcher();
+    super::profiles::with_profiles(&l, &router);
+    let wt = l.wt.to_str().unwrap();
+    let (ok, out) = l.run(&["spawn", "g1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
+    assert!(ok && out.contains(" effort=medium ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    let a = super::profiles::last_bg(&l, "g1");
+    assert_eq!(option(&a, "--model"), "opencode-go/glm-5.3");
+    let (ok, out) =
+        l.run(&["spawn", "d1", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opencode-go/deepseek-v4.1-flash", "--profile", "opengo", "--role", "finder"]);
+    assert!(ok && out.trim_end().ends_with(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
 }
 
 /// E-ROUTERFIX.W1: workers were refused cargo/keel, and the launcher hardcoded acceptEdits. The grant

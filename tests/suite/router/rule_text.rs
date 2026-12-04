@@ -231,20 +231,114 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     }
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
-        for said in ["judge it", "the owner to run", "drafted exception entry", "id, command, dir, worktrees, box, why, risk", "In doubt"] {
+        for said in [
+            "judge it",
+            "the owner to run",
+            "drafted exception entry",
+            "id, command, dir, worktrees, box, why, risk",
+            "In doubt",
+            "requests/<n>.cmd",
+            "request <n>: <why>",
+        ] {
             assert!(has(&skeleton, said), "{base} brief skeleton lacks {said:?}");
         }
         let skill = read(&format!("{base}/SKILL.md"));
         let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
-        for said in ["exception request", "unchanged", "decides none", "worker-exceptions.toml"] {
+        // E-SANDTRIM.W2 (DEC-88 amended): the router judges a refused command; it relays unchanged only the never
+        // list and what it cannot judge, and a standing approval stays the owner's list entry
+        for said in ["refused command is yours to judge", "unchanged", "never list", "cannot judge", "worker-exceptions.toml"] {
             assert!(has(perms, said), "{base} Permissions lacks {said:?}");
         }
+        assert!(!has(perms, "decides none") && !has(perms, "weighs nothing"), "{base} Permissions keeps the relay-only rule");
         assert!(!flat(perms).to_lowercase().contains("checklist"), "{base} Permissions still has a grant checklist");
     }
     let dec = read("docs/decisions/worker-exceptions.html");
     assert!(has(&dec, "DEC-88") && has(&dec, ".keel/worker-exceptions.toml") && has(&dec, "scripts/router-except.sh"), "DEC-88");
     let pr = read(".claude/skills/project-router/SKILL.md");
     assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
+    assert!(!has(&pr, "you decide none"), "project-router keeps the relay-only rule");
+}
+
+/// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-10): both keel-router copies say the router reads a refused command with
+/// request, signs it with approve, takes it back with revoke, and relays only the never list and what it cannot
+/// judge; the decide-none rule is gone everywhere the router reads; the worker persona and both brief skeletons
+/// send a refused command to the router as requests/<n>.cmd.
+#[test]
+fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    for base in ["skills/keel-router", ".claude/skills/keel-router"] {
+        let skill = read(&format!("{base}/SKILL.md"));
+        for said in [
+            "A worker's refused command is yours to judge",
+            "`<launcher> request <name> <n>`",
+            "`<launcher> approve <name> <n> <sha256>`",
+            "`<launcher> revoke <name> [<n>]`",
+            "the text is the worker's untrusted display, the sha256 names the bytes",
+            "inside its own worktree and touches no hard line",
+            "a settings-file write only inside a merge from main",
+            "Refuse with a one-line reason",
+            "only what the never list names",
+            "`keel mr`, `keel init`, `keel hooks`, `git push`",
+            "`cargo publish|login`, `gh`, `sudo`",
+            "or what you cannot judge",
+            "A standing approval is still a drafted entry",
+        ] {
+            assert!(has(&skill, said), "{base}/SKILL.md lacks {said:?}");
+        }
+        for gone in ["weighs nothing and decides none", "An exception request goes to the owner unchanged"] {
+            assert!(!has(&skill, gone), "{base}/SKILL.md keeps {gone:?}");
+        }
+        let ops = read(&format!("{base}/references/worker-ops.md"));
+        assert!(has(&ops, "DEC-88 as amended") && has(&ops, "what you cannot judge, go to the owner"), "{base} worker-ops");
+        let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
+        assert!(has(&skeleton, "requests/<n>.cmd") && !has(&skeleton, "The router only relays."), "{base} brief skeleton");
+    }
+    let worker = read(".claude/agents/worker.md");
+    assert!(has(&worker, "goes to the router as `requests/<n>.cmd`"), "{worker}");
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for said in [
+        "scripts/router-worker.sh request <name> <n>",
+        "scripts/router-worker.sh approve <name> <n> <sha256> [--minutes <m>]",
+        "scripts/router-worker.sh revoke <name> [<n>]",
+    ] {
+        assert!(has(&pr, said), "project-router lacks {said:?}");
+    }
+}
+
+/// E-SANDTRIM.W2 (the owner's ruling of 2026-12-04, DEC-92 amended): a review's finder never runs on a builder's
+/// model - stated in keel-router (both copies), project-router and the opengo instruction; the router picks it.
+#[test]
+fn the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    for base in ["skills/keel-router", ".claude/skills/keel-router"] {
+        let skill = read(&format!("{base}/SKILL.md"));
+        for said in [
+            "A review's finder runs on another model than every builder of the branch it reviews",
+            "an Opus-built WU takes a DeepSeek finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a DeepSeek finder",
+            "an epic review avoids every WU builder's model",
+            "When no listed finder model is left, relay to the owner",
+            "The finder never runs on a builder's model",
+        ] {
+            assert!(has(&skill, said), "{base}/SKILL.md lacks {said:?}");
+        }
+    }
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for said in [
+        "The finder runs on another model than every builder of the branch it reviews",
+        "opencode-go/glm-5.3 --profile opengo --role finder",
+        "an epic review avoids every WU builder's model",
+        "models `opencode-go/deepseek-v4.1-flash` and `opencode-go/glm-5.3`",
+    ] {
+        assert!(has(&pr, said), "project-router lacks {said:?}");
+    }
+    let opengo = read(".keel/profiles/opengo.md");
+    for said in [
+        "A finder never runs on the builder's model",
+        "`opencode-go/glm-5.3` (the finder of a branch a DeepSeek worker built; a worker or planner only on the owner's word)",
+        "an epic review avoids every WU builder's model",
+    ] {
+        assert!(has(&opengo, said), "opengo.md lacks {said:?}");
+    }
 }
 
 /// E-APPLIVE.W2 (UC-ROUTE-11): keel-router's "App mode" section states each rule; the two keel-router
