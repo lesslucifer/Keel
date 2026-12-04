@@ -19,6 +19,12 @@ test('the real book gives the colours, rules, words, contract fields and three e
   assert.equal((found.examples.partDesign as { kind: string }).kind, 'part-design');
 });
 
+test('the real book gives the T0 tags from its tiers row, and refuses a book without that row', () => {
+  assert.deepEqual(readBook(real()).t0, ['button', 'input', 'select', 'textarea', 'details']);
+  const noT0 = real().replace(/<tr><td>T0<\/td>[\s\S]*?<\/tr>/, '');
+  assert.throws(() => readBook(noT0), /tiers-table T0 row not found in the rule book/);
+});
+
 const missing = [
   ['table', 'colours-table'],
   ['table', 'words-table'],

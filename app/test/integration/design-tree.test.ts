@@ -36,10 +36,14 @@ const TODAY = [
   stateColour('ui/LiveRow.tsx'),
   stateColour('ui/Messages.tsx'),
   stateColour('ui/RunPanel.tsx'),
-  'design: 24 red, 24 waived, 0 open, 0 stale waivers, 0 design docs',
+  'RED waived  hand-drawn  screens/History.tsx  4 raw text-action buttons, drawn before the rule book; the text action part comes with the build epic',
+  'RED waived  hand-drawn  screens/Nav.tsx  4 raw nav buttons, drawn before the rule book; the nav item part comes with the build epic',
+  'RED waived  hand-drawn  screens/Projects.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic',
+  'RED waived  hand-drawn  screens/UnitScreen.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic',
+  'design: 28 red, 28 waived, 0 open, 0 stale waivers, 0 design docs',
 ];
 
-test('the real tree gives exactly today\'s 24 waived reds, 0 open and 0 stale', () => {
+test('the real tree gives exactly today\'s 28 waived reds, 0 open and 0 stale', () => {
   const result = run([], PATHS);
   assert.deepEqual(result.lines, TODAY);
   assert.equal(result.code, 0);

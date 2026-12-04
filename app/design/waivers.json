@@ -22,5 +22,9 @@
   { "check": "state-colour", "subject": "screens/Workers.tsx", "reason": "draws the problem colour, whose owner part comes with the build epic" },
   { "check": "state-colour", "subject": "ui/LiveRow.tsx", "reason": "draws the problem colour, whose owner part comes with the build epic" },
   { "check": "state-colour", "subject": "ui/Messages.tsx", "reason": "draws the problem colour, whose owner part comes with the build epic" },
-  { "check": "state-colour", "subject": "ui/RunPanel.tsx", "reason": "draws the problem colour, whose owner part comes with the build epic" }
+  { "check": "state-colour", "subject": "ui/RunPanel.tsx", "reason": "draws the problem colour, whose owner part comes with the build epic" },
+  { "check": "hand-drawn", "subject": "screens/History.tsx", "reason": "4 raw text-action buttons, drawn before the rule book; the text action part comes with the build epic" },
+  { "check": "hand-drawn", "subject": "screens/Nav.tsx", "reason": "4 raw nav buttons, drawn before the rule book; the nav item part comes with the build epic" },
+  { "check": "hand-drawn", "subject": "screens/Projects.tsx", "reason": "a raw fold (details), drawn before the rule book; the fold part comes with the build epic" },
+  { "check": "hand-drawn", "subject": "screens/UnitScreen.tsx", "reason": "a raw fold (details), drawn before the rule book; the fold part comes with the build epic" }
 ]

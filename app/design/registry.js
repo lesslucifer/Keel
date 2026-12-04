@@ -337,8 +337,42 @@ function driftField(part, design) {
 }
 
 /**
+ * A screen that draws its own native control, counted by its opening tags after its /* *\/ comments
+ * are removed. The tag list is the rule book's T0 row (book.js t0), never written here; the match
+ * is case-sensitive, so a part (<Button>) is not a native tag.
+ * @param {{path: string, text: string}[]} files
+ * @param {string[]} t0
+ * @returns {Red[]}
+ */
+export function handDrawn(files, t0) {
+  /** @type {Red[]} */
+  const reds = [];
+  if (t0.length === 0) return reds;
+  const pattern = new RegExp(`<(${t0.join('|')})(?=[\\s>/])`, 'g');
+  for (const file of files) {
+    if (!/^screens\/[^/]+\.tsx$/.test(file.path)) continue;
+    const source = file.text.replace(/\/\*[\s\S]*?\*\//g, '');
+    /** @type {Map<string, number>} */
+    const counts = new Map();
+    for (const found of source.matchAll(pattern)) {
+      const tag = found[1] ?? '';
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    if (counts.size === 0) continue;
+    const n = [...counts.values()].reduce((sum, count) => sum + count, 0);
+    const list = [...counts].map(([tag, count]) => `${tag} ${count}`).join(', ');
+    reds.push({
+      check: 'hand-drawn',
+      subject: file.path,
+      text: `${file.path} draws ${n} native control${n === 1 ? '' : 's'} (${list}): a screen is built from parts; use one from the parts list or propose one`,
+    });
+  }
+  return reds;
+}
+
+/**
  * @param {{uiDir: string, windowDir: string, pkgJson: any, tracked: string[], colours: string[],
- *   owners: Record<string, string[]>, partDesigns: Map<string, PartDesign>}} input
+ *   owners: Record<string, string[]>, partDesigns: Map<string, PartDesign>, t0?: string[]}} input
  * @returns {Red[]}
  */
 export function partChecks(input) {
@@ -370,6 +404,7 @@ export function partChecks(input) {
     .sort()
     .map((path) => ({ path, text: readFileSync(join(windowDir, path), 'utf8') }));
   reds.push(...stateColours(files, colours, owners));
+  reds.push(...handDrawn(files, input.t0 ?? []));
 
   for (const part of parts.entries) {
     const design = partDesigns.get(part.name);

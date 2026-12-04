@@ -46,6 +46,7 @@ const PART_ORDER = [
   'unresolved',
   't1-imports',
   'state-colour',
+  'hand-drawn',
   'part-design-open',
   'part-drift',
 ];
@@ -202,6 +203,7 @@ function plain(paths) {
     colours: book.colours,
     owners: OWNERS,
     partDesigns: ctx.partDesigns,
+    t0: book.t0,
   });
   /** @param {Red} a @param {Red} b @returns {number} */
   const order = (a, b) => PART_ORDER.indexOf(a.check) - PART_ORDER.indexOf(b.check) || ((a.subject ?? '') < (b.subject ?? '') ? -1 : (a.subject ?? '') > (b.subject ?? '') ? 1 : 0);
