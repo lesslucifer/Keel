@@ -6,29 +6,40 @@ title: "E-RUNFIX.W6 · The window knows its main part — result"
 date: "2026-12-04"
 page: 2026-12-04-e-runfix-w6-result.html
 outcome: >-
-  delivered: the window is built with its own id from buildId() (vite.renderer.config.ts's
+  deviated: the window is built with its own id from buildId() (vite.renderer.config.ts's
   __KEEL_BUILD__, beside the main part's), compares it with state.get's build through sameBuild, and on
   a mismatch shows one line and hands every screen an action view with busy: true and run returning
-  null, so no write is sent; an 'unknown' id on either side blocks nothing. forge.config.ts's VitePlugin
-  has hotRestart: true, so under pnpm start a rebuilt main bundle restarts the main part.
+  null, so no write is sent; an 'unknown' id on either side blocks nothing. The automatic restart the
+  approved plan expected is dropped: it has no working route in this tree. forge.config.ts's
+  hotRestart: true was tried and removed — plugin-vite 8.0.1's dev main build runs in a forked watch
+  subprocess fed only {build, renderer} (dist/VitePlugin.js serializableConfig), so its hot-restart
+  plugin is never attached, and requestAppRestart's handler is registered only in Forge's process
+  (core/dist/api/start.js setAppRestartHandler), never in that subprocess. The plan and this report now
+  make the line the cure; a real restart needs an upstream fix or a supported restart channel.
 deviations: >-
-  none
+  (1) The automatic hot restart is dropped, with the cause above; the approved plan's expectation and
+  owner run were rewritten to say so, and the epic takes the follow-up. (2) Review round 1 fixed an
+  omission: Messages' Tell the router Send and box, and Show older, were not gated by the mismatch and
+  could still send live.message; they are now off on action.busy, covered by an Items test.
 evidence: >-
-  Commits: 7598d775 (plan), 565f8ca8 (code: app/vite.renderer.config.ts, app/forge.config.ts,
-  app/src/window/build.ts, app/src/window/env.d.ts, app/src/window/App.tsx, and the two test files).
-  Tests added: app/test-window/unit/build.test.ts (sameBuild: equal ids match, different ids do not,
-  'unknown' on either or both never blocks) and app/test-window/integration/build.test.tsx (the real
-  App with windowBuild 'window @ 11111111' over sampleState's 'main @ 0123abcd' shows one role="alert"
-  line and a disabled Terminal button with no write request among the stub's asks; windowBuild
-  'main @ 0123abcd' shows no alert and the button is enabled). Gates: pnpm typecheck, pnpm lint,
-  pnpm test:main (29 pass), pnpm test:window (301 pass), keel check green. No e2e: a main-part edit,
-  rebuild and restart needs pnpm start and the owner's Electron (test-plan's waiver).
-  Docs touched: this result pair only; no T2/T1 doc changed, the plan's cause and files stay true.
+  Commits: 7598d775 (plan), 565f8ca8 (code: app/vite.renderer.config.ts, app/src/window/build.ts,
+  app/src/window/env.d.ts, app/src/window/App.tsx, app/forge.config.ts before hotRestart was removed,
+  and the two test files), 4d135f0a (result pair v1), and this round 1 fix commit on the same branch
+  (Messages.tsx, App-side tests, the plan and this report). Tests: app/test-window/unit/build.test.ts
+  (sameBuild: equal ids match, different ids do not, 'unknown' on either or both never blocks);
+  app/test-window/integration/build.test.tsx (mismatch over the every-kind fixture: one role="alert"
+  line, Terminal button disabled, no write among the stub's asks; match: no line, button on; mismatch
+  over the Items fixture: the Tell the router box disabled and Send disabled even with text in it, no
+  live.message; match: box on, no line). Gates after round 1: pnpm typecheck, pnpm lint, pnpm test:main,
+  pnpm test:window, keel check. No e2e: a main-part edit and relaunch needs pnpm start and the owner's
+  Electron (test-plan's waiver). Docs touched: the plan pair and this result pair; no T2/T1 doc changed.
 distillation: >-
-  nothing citable yet: the plan and this report are T3 and archive at the epic close; the durable fact
-  (the window checks its main part's build; hotRestart is on) is already carried by the epic plan and
-  these two docs.
+  nothing citable yet: the plan and this report are T3 and archive at the epic close; the durable facts
+  (the window checks its main part's build; no automatic dev restart exists in plugin-vite 8.0.1) are
+  carried by the epic plan, the plan pair and this report.
 follow-ups: >-
-  none beyond the owner's run; the restart check (pnpm start in app/, edit a comment in
-  app/src/main/handlers.ts, save: the app restarts) is the owner's and belongs to this WU's sign-off,
-  not a later one.
+  E-RUNFIX (a later part, or a backlog row if the epic closes first): a working automatic restart under
+  pnpm start needs plugin-vite to run the dev main build in Forge's own process or to expose a restart
+  channel to its watch subprocess; until then the window's line and the owner's relaunch are the cure.
+  The owner's Electron check (pnpm start in app/, edit a comment in app/src/main/handlers.ts, save: no
+  restart — the recorded limit; relaunch, then a free line's Run works) belongs to this WU's sign-off.

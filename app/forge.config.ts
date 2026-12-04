@@ -73,9 +73,6 @@ const config: ForgeConfig = {
         { name: 'main_window', config: 'vite.renderer.config.ts' },
         { name: 'terminal_window', config: 'vite.terminal.config.ts' },
       ],
-      // E-RUNFIX.W6: under pnpm start a rebuilt main bundle restarts the main part, so an edit reaches the
-      // running app and a free line's Run works; packaging is untouched.
-      hotRestart: true,
     }),
     new FusesPlugin(fuses),
   ],

@@ -8,15 +8,17 @@ page: 2026-12-04-e-runfix-w6-plan.html
 requirement: >-
   The window's build id is written by its own Vite config from the same helper the main part uses,
   and when it differs from the build state.get reports the window shows one line, "This window is
-  newer than Keel's main part: restart Keel", and runs no action; under pnpm start a rebuilt main
-  bundle restarts the main part.
+  newer than Keel's main part: restart Keel", and runs no action. An automatic restart under pnpm
+  start is not available in this tree: plugin-vite 8.0.1 builds the dev main part in a watch
+  subprocess that never registers Forge's restart handler, so hotRestart there is a no-op. The line
+  is the cure until a later part can provide a real restart.
 maps-to: >-
   The epic plan's W6 summary (E-RUNFIX, approved by the owner on 2026-12-04) and the owner's run of
   2026-12-04 (problem e): a free line's Run failed with bad-args after an edit.
 expected:
-  - Under pnpm start, saving a main-part file rebuilds its bundle and restarts the main part; a free line's Run then works.
-  - A window whose build id differs from the main part's shows one line ("This window is newer than Keel's main part: restart Keel") and every control is off.
+  - A window whose build id differs from the main part's shows one line ("This window is newer than Keel's main part: restart Keel") and every control, the Tell the router box and Send included, is off, so no write is sent.
   - A window and main part with the same build id, or either side reading "unknown", show no line and run actions as today.
+  - Recorded limit: saving a main-part file under pnpm start does not restart the main part in this tree; the owner restarts Keel by hand, as the line says.
 test-plan:
   unit: >-
     app/test-window/unit/build.test.ts (new): sameBuild says equal ids match, different ids do not,
@@ -24,7 +26,9 @@ test-plan:
   integration: >-
     app/test-window/integration/build.test.tsx (new): App with a window build that differs from
     sampleState().build shows the line (role="alert") and its controls are off; with the same build
-    it shows no line and leaves the controls on. No write request is asked in the mismatch case.
+    it shows no line and leaves the controls on. No write request is asked in the mismatch case. The
+    same over the Items fixture (its live store present): the Tell the router box is disabled and
+    Send stays disabled even with text in the box, and no live.message is asked.
   e2e: >-
     none: a main-part edit, rebuild and restart needs pnpm start and the owner's Electron; no
     Playwright walk can edit a source file and watch the app restart itself.
@@ -39,7 +43,6 @@ details:
   files:
     changed:
       - app/vite.renderer.config.ts
-      - app/forge.config.ts
       - app/src/window/build.ts (new)
       - app/src/window/env.d.ts
       - app/src/window/App.tsx
@@ -73,12 +76,13 @@ details:
       request is sent. Keep state.get and waiting.get (reads) and the header, footer and second-launch
       line as they are.
     - >-
-      app/forge.config.ts: add hotRestart: true to new VitePlugin({ ... }). @electron-forge/plugin-vite
-      8.0.1 reads forgeEnv.forgeConfig.hotRestart and adds its pluginHotRestart('restart') to every
-      main build (node_modules/@electron-forge/plugin-vite/src/config/vite.main.config.ts); on a
-      rebuilt main bundle it restarts the running app, and it does nothing when packaging. It works
-      with the custom vite.main.config.ts because the plugin's wrapper runs first and the user config
-      is merged over it.
+      No forge.config.ts change: hotRestart: true was tried and removed. plugin-vite 8.0.1's dev main
+      build runs in a forked watch subprocess fed only {build, renderer} (dist/VitePlugin.js
+      serializableConfig), so forgeEnv.forgeConfig.hotRestart never turns on pluginHotRestart there;
+      and even a plugin attached in vite.main.config.ts could not restart, because
+      requestAppRestart's handler is registered only in Forge's own process (core/dist/api/start.js
+      setAppRestartHandler), never in the watch subprocess. An upstream fix or a supported restart
+      IPC is a later part's work; this part's line is the cure.
   tests:
     unit: >-
       app/test-window/unit/build.test.ts with vitest: sameBuild('a','a') is true; sameBuild('a','b')
@@ -95,10 +99,11 @@ details:
       Run works); Playwright can drive the app but cannot rebuild and restart the main part.
   owner-run: >-
     In app/, pnpm start; when the window shows, edit a main-part file (a comment in
-    app/src/main/handlers.ts is enough) and save; the app restarts by itself. Then press Run on a free
-    line and it runs. The mismatch line needs two builds: run a window against a main part from
-    another build, or temporarily point one side at another checkout; the window says restart Keel and
-    its controls are off.
+    app/src/main/handlers.ts is enough) and save: the app does not restart by itself in this tree
+    (the recorded limit); quit Keel and launch it again, then press Run on a free line and it runs.
+    The mismatch line needs two builds: run a window against a main part from another build, or
+    temporarily point one side at another checkout; the window says restart Keel and every control,
+    the Tell the router box and Send included, is off.
   corrections:
     - >-
       The epic's details.files.W6 names app/test-window/integration/smoke.test.tsx, which does not
@@ -106,7 +111,15 @@ details:
       tests in build.test.ts and build.test.tsx.
     - >-
       The epic lists app/vite.main.config.ts among W6's files; it needs no change and is read only.
+    - >-
+      Review round 1: forge.config.ts's hotRestart was removed and the plan now makes the line the
+      cure; plugin-vite 8.0.1's dev main build runs in a watch subprocess that cannot reach Forge's
+      restart handler (see details.steps), so no automatic restart exists in this tree.
+    - >-
+      Review round 1: Messages' Send and Tell the router box asked live.message directly and were
+      not gated by the mismatch; both, and Show older, are now off on action.busy, with an Items
+      integration test.
   open-questions:
     - "What does a mismatch do? One line and every control off. A relaunch would lose the owner's place, and the old main part would fail the same requests."
     - "Does an unknown build id block the app? No: when git cannot name the build, the window behaves as today."
-    - "Is the line the cure? No: the hot restart is. The line is the backstop when a restart did not happen."
+    - "Is the line the cure? In this tree, yes: plugin-vite 8.0.1's dev watch subprocess cannot reach Forge's restart handler, so no automatic restart exists here; a working restart is a later part's work and the line is what the owner gets now."
