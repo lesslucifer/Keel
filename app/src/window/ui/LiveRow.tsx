@@ -2,11 +2,11 @@
 // status pill, the pill in the status's list colour; a meta line with Waits on you (needs-user) first, then its
 // badges (a former tag is a neutral badge); its description, one line each;
 // its links as underlined words; its actions as outline buttons by their level, a free line's line and folder
-// in small grey type under them, with Run and Cancel (Cancel focused) and its run terminals (E-APPRUN.W3). A broken item is one problem line in its place. Every value is React text,
+// in small grey type under them, with one Run (never focused, E-RUNFIX.W4) and its run terminals (E-APPRUN.W3). A broken item is one problem line in its place. Every value is React text,
 // never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
 // E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
 // under its command, not among the item's other answers. E-APPHIST.W2: a History link opens the item's History page.
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, Run } from '../../shared/contract.ts';
 import type { WorkerRow } from '../../shared/workers.ts';
 import { visible } from '../../shared/hidden.ts';
@@ -54,14 +54,6 @@ function runFor(actions: readonly LiveAction[], runs: readonly Run[]): Run | nul
 export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '', onHistory, workers = [] }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string; onHistory?: ((code: string) => void) | undefined; workers?: readonly WorkerRow[] }) {
   const { busy, run } = action;
   const [typed, setTyped] = useState<Record<string, string>>({});
-  // E-APPRUN.W3: a free line's Cancel (it runs nothing); kept at the top, whatever the row draws.
-  const [cancelled, setCancelled] = useState<Record<string, boolean>>({});
-  // E-APPRUN.W3: a free line's Cancel has the focus; after a redraw too, so Enter runs nothing.
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const cancel = rowRef.current?.querySelector('button[data-cancel="true"]');
-    if (cancel instanceof HTMLElement) cancel.focus();
-  });
   if (row.item === null) {
     return (
       <p role="alert" className="m-0 py-row font-medium text-problem">
@@ -81,9 +73,8 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   const going = runs.some((r) => r.state === 'running');
   const mine = runFor(item.actions, runs);
   const commands = item.actions.filter((a): a is Extract<LiveAction, { line: string }> => a.level !== 'predefined');
-  // E-APPRUN.W3: a free line's Run sends the sha256 of the line and folder it showed; Cancel runs nothing.
+  // E-APPRUN.W3: a free line's Run sends the sha256 of the line and folder it showed.
   const runLine = (a: Extract<LiveAction, { line: string }>) => {
-    setCancelled((c) => ({ ...c, [a.id]: false }));
     void lineHash(a.line, a.folder).then((hash) => run({ name: 'live.act', args: { item: item.code, action: a.id, hash } }));
   };
 
@@ -114,7 +105,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   };
 
   const buttons = item.actions.flatMap((a) => {
-    // E-APPRUN.W3: a free line is drawn under the item with Run and Cancel, never among the buttons.
+    // E-APPRUN.W3: a free line is drawn under the item with one Run, never among the buttons.
     if (a.level !== 'predefined') return [];
     const look = act(a);
     if (a.level === 'predefined' && a.kind === 'answer') return [answerBox(a)];
@@ -150,7 +141,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   });
 
   return (
-    <div ref={rowRef} role="group" aria-labelledby={`live-${item.code}`} className="flex flex-col gap-half py-row">
+    <div role="group" aria-labelledby={`live-${item.code}`} className="flex flex-col gap-half py-row">
       <div className="flex flex-wrap items-center gap-xs">
         <span id={`live-${item.code}`} className="text-body-lg font-ui text-ink">
           {visible(item.name)}
@@ -218,10 +209,6 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
               <Button disabled={busy || catchingUp} onClick={() => runLine(a)}>
                 Run
               </Button>
-              <Button autoFocus dataCancel disabled={busy || catchingUp} onClick={() => setCancelled((c) => ({ ...c, [a.id]: true }))}>
-                Cancel
-              </Button>
-              {cancelled[a.id] === true ? <span className="text-ui-sm text-ink-secondary">Cancelled: nothing ran.</span> : null}
             </div>
             {itsRuns.length > 0 ? (
               <div className="flex flex-col gap-half" aria-label={visible(`Runs of ${a.label}`)}>

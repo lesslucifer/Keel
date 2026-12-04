@@ -3,8 +3,8 @@
 // router (the fake claude in its app mode) started by the app. The walk: a run action's one press opens a run
 // terminal inside the window (no dialog, no second window) and the button lists it, then its exit code; the
 // output file is under the main checkout's .router/out/; the fake router gets the app's end line; the failing
-// command posts failed with its code; a free line shows Run and Cancel (Cancel focused) and runs one only on
-// Run. The run view itself is a WebContentsView inside the main window, which Playwright cannot query; the
+// command posts failed with its code; a free line shows one Run (never focused) under its line, folder and why,
+// and runs only on it. The run view itself is a WebContentsView inside the main window, which Playwright cannot query; the
 // owner's live check proves it draws (DEC-73, DEC-78). The owner's command, never a worker's: cd app && pnpm e2e.
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -161,14 +161,16 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await expect(item().getByText(/^Run the failing command: false: failed, exit 1 at /)).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('4. A free line: Run and Cancel under the item, Cancel focused and running nothing, Run running it in its folder', async () => {
+    await step('4. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {
       const proof = path.join(w.project, PROOF);
-      await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
-      await item().getByRole('button', { name: 'Cancel', exact: true }).click();
-      await expect(item().getByText('Cancelled: nothing ran.')).toBeVisible();
+      await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+      const run = item().getByRole('button', { name: 'Run', exact: true });
+      await expect(run).toHaveCount(1);
+      // The plan's contract: nothing on the row holds the focus, History and every other control included.
+      expect(await item().evaluate((el) => el.contains(document.activeElement))).toBe(false);
       expect(existsSync(proof)).toBe(false);
       const before = userLines(w).length;
-      await item().getByRole('button', { name: 'Run', exact: true }).click();
+      await run.click();
       await expect.poll(() => existsSync(proof), { timeout: 30_000 }).toBe(true);
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} line ended: done exit 0 after \\d+s`)));
     });

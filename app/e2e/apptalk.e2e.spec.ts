@@ -212,7 +212,7 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       });
       await items();
       const run = item(win(), 'Run the tests');
-      await expect(run.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+      await expect(run.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
       await run.getByRole('button', { name: 'Run', exact: true }).click();
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/^App: run run-tests test ended: done exit 0 after \d+s; output .*\/run-tests-test-.*\.log$/));
       const r = readRunFile(routerFiles(folder).run);
