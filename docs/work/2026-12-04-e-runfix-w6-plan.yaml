@@ -30,8 +30,9 @@ test-plan:
     same over the Items fixture (its live store present): the Tell the router box is disabled and
     Send stays disabled even with text in the box, and no live.message is asked.
   e2e: >-
-    none: a main-part edit, rebuild and restart needs pnpm start and the owner's Electron; no
-    Playwright walk can edit a source file and watch the app restart itself.
+    none: the mismatch line needs two builds; the owner edits a main file under pnpm start, sees no
+    automatic restart (the recorded limit), relaunches, then Run works; no Playwright walk can edit a
+    source file and relaunch the app.
 details:
   cause: >-
     Under pnpm start (electron-forge start) Vite serves the window from source and watches the main
@@ -95,8 +96,9 @@ details:
       no write name. Then render with windowBuild="main @ 0123abcd": no alert line, controls on. Use
       test-window/support/stub-bridge.ts only.
     e2e: >-
-      none: the restart is the owner's Electron check (pnpm start, edit a main file, the app restarts,
-      Run works); Playwright can drive the app but cannot rebuild and restart the main part.
+      none: the restart does not exist in this tree; the owner's Electron check is pnpm start, edit a
+      main file, no automatic restart, relaunch, then Run works; Playwright can drive the app but
+      cannot rebuild and relaunch the main part.
   owner-run: >-
     In app/, pnpm start; when the window shows, edit a main-part file (a comment in
     app/src/main/handlers.ts is enough) and save: the app does not restart by itself in this tree
