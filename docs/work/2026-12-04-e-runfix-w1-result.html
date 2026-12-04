@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="fc1a6ad089e6eeca5e71754c">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W1 WU result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W1 · No file opened by an access list</h1>
+      <p>The launcher, the approval helper and the meta check now read an access list instead of guessing it from one mark.</p>
+      <div class="meta">T3 WU result · 2026-12-04 · Keel · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">A settings file, the approval key, its folder and the meta are now refused whenever an access list opens them, whatever tag the file also carries. The tests were red on the old code and are green on the fix. The owner's commit is in. Nothing was pushed.</p>
+
+<h2 id="checks">The plan's checks</h2>
+<ul data-c="checks">
+  <li><b>Met.</b> A tagged settings file with an access list is refused; before the fix it started a worker.</li>
+  <li><b>Met.</b> A tag alone still starts the worker, so the app's own files keep working.</li>
+  <li><b>Met.</b> An access list on the key, its folder or the meta refuses; before the fix the approval signed and the wrapper ran.</li>
+  <li><b>Met.</b> Each refusal names the fix, <code>chmod -N</code>.</li>
+</ul>
+
+<h2 id="case">The main case, run for real</h2>
+<ol data-c="case">
+  <li>A 0600 settings file gets the app's tag and an access list that lets everyone read.</li>
+  <li>Before the fix, a spawn started the worker, because the tag's mark hid the access list.</li>
+  <li>After the fix, the spawn refuses before anything starts, naming the entry line and the fix.</li>
+  <li>The access list is removed; the spawn with the tag alone starts, and the worker stops cleanly.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<p data-c="diff">Only one, in the test's order: the tag is removed before the access-list-alone case, so that case still sees the mode mark, as planned. The code and the messages are exactly the plan's.</p>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>Your push runs the tag test on your Mac; it must pass.</li>
+  <li>A worker whose call is denied the key's read still reports it as missing; the next part fixes that.</li>
+</ul>
+<p>For agents: the commit, the tests, the gates, the preflight and each check's risk point are in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
