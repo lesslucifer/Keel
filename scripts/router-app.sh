@@ -264,12 +264,35 @@ def target:
   elif .kind == "web" then only(["kind", "url"]) and needs(["url"]) and (.url | web)
   else false end;
 def link: type == "object" and (.label | str(1; 40)) and (del(.label) | target);
-def kinds: ["sign-off", "merge", "rule-commit", "push", "open", "answer", "terminal", "attach"];
+def kinds: ["sign-off", "merge", "rule-commit", "push", "open", "answer", "terminal", "attach", "keel", "run"];
 def takes: {"sign-off": "branch (wu/E-<CODE>/<slug> or epic/E-<CODE>) and tip (40 hex)",
   merge: "branch (a work unit, task or epic) and tip (40 hex)", "rule-commit": "branch (a work unit, task or epic)",
   push: "nothing", open: "link (a doc, diff or web link without label)",
   answer: "prompt (1-200), choices (0-4 distinct of 1-24) and typed (true|false), with a choice or typed true",
-  terminal: "folder (the main checkout or one of its worktrees)", attach: "worker ([a-z0-9][a-z0-9-]{0,40})"};
+  terminal: "folder (the main checkout or one of its worktrees)", attach: "worker ([a-z0-9][a-z0-9-]{0,40})",
+  keel: "verb (check|preflight|verify-dod), branch (main, an epic or a work unit branch git lists), tip (40 hex) and an optional limit (1-240 minutes)",
+  run: "run (an id in the .keel/runs.json committed on main), branch (main, an epic or a work unit branch git lists) and tip (40 hex)"};
+def limit_ok: type == "number" and floor == . and . >= 1 and . <= 240;
+def keel_branch: whole("main|" + epic + "|" + unit + "(?:_[a-z0-9][a-z0-9-]{0,40})?");
+# One argv word of a run: a plain word, never a quote, a backslash, "$" or a control character.
+def run_word: type == "string" and test("\\A[A-Za-z0-9._/:@%,+=~^-]+\\z");
+# One .keel/runs.json entry (E-APPRUN.W2): the committed list on main is what a run action may name.
+def run_entry:
+  only(["id", "label", "argv", "dir", "worktrees", "why", "limit"]) and needs(["id", "label", "argv", "dir", "worktrees", "why"])
+  and (.id | whole("[a-z0-9][a-z0-9-]{0,31}"))
+  and (.label | str(1; 40))
+  and (.argv | type == "array" and length >= 1 and length <= 16 and all(.[]; run_word))
+  and (.dir | whole("[A-Za-z0-9._/-]+") and length <= 200 and (split("/") | all(.[]; . != "" and . != "." and . != "..")))
+  and (.worktrees | whole("any|app"))
+  and (.why | str(1; 200))
+  and (if has("limit") then (.limit | limit_ok) else true end);
+# Rule 9: the command itself is inline; sh, bash, source or a path to a file under .router/ as the first word
+# of any command in the line is refused (a read of .router/data/x.json as input passes).
+def runs_script:
+  [splits("[;&|\\n]")] | any(.[];
+    (gsub("^\\s+"; "") as $c
+     | ($c | if test("\\S") then capture("^(?<w>\\S+)").w else "" end) as $w
+     | ($w | test("^(sh|bash|source)$")) or ($w | test("(^|/)\\.router/"))));
 def predefined($folders):
   if .kind == "sign-off" then only(["kind", "branch", "tip"]) and needs(["branch", "tip"]) and (.branch | whole(epic + "|" + unit)) and (.tip | tip)
   elif .kind == "merge" then only(["kind", "branch", "tip"]) and needs(["branch", "tip"]) and (.branch | branch) and (.tip | tip)
@@ -281,6 +304,17 @@ def predefined($folders):
     and ((.choices | length) > 0 or .typed)
   elif .kind == "terminal" then only(["kind", "folder"]) and needs(["folder"]) and (.folder | IN($folders[]))
   elif .kind == "attach" then only(["kind", "worker"]) and needs(["worker"]) and (.worker | whole(item_id))
+  elif .kind == "keel" then only(["kind", "verb", "branch", "tip", "limit"]) and needs(["verb", "branch", "tip"])
+    and (.verb | IN("check", "preflight", "verify-dod"))
+    and (.branch | keel_branch) and (.branch as $b | $branches | index($b) != null)
+    and (.tip | tip)
+    and (if has("limit") then (.limit | limit_ok) else true end)
+  elif .kind == "run" then only(["kind", "run", "branch", "tip"]) and needs(["run", "branch", "tip"])
+    and (.run | whole("[a-z0-9][a-z0-9-]{0,31}"))
+    and ($runs | type == "array" and all(.[]; run_entry))
+    and (. as $a | ($runs | map(.id) | index($a.run)) != null)
+    and (.branch | keel_branch) and (.branch as $b | $branches | index($b) != null)
+    and (.tip | tip)
   else false end;
 def action($i; $folders):
   if (type == "object" | not) then "action \($i) is not an object"
@@ -294,11 +328,14 @@ def action($i; $folders):
       "action \($i): a choice must not hold the owner'"'"'s prefix Owner (app):"
     elif ok(del(.id, .label, .level) | predefined($folders)) | not then "action \($i): \(.kind) takes \(takes[.kind])"
     else null end
-  elif ok(only(["id", "label", "level", "line", "folder", "why"]) and needs(["line", "folder", "why"])) | not then
-    "action \($i): a \(.level) action is {id, label, level, line, folder, why}"
+  elif ok(only(["id", "label", "level", "line", "folder", "why", "limit"]) and needs(["line", "folder", "why"])) | not then
+    "action \($i): a \(.level) action is {id, label, level, line, folder, why, limit?}"
+  elif .level == "normal" then "action \($i): a free line is always needs-review, never normal (the router never marks its own line normal)"
   elif ok(.line | str(1; 1000)) | not then "action \($i): line must be 1-1000 visible characters"
+  elif .line | runs_script then "action \($i): the command is inline, never sh, bash, source or a file under .router/; a file holds only data the command reads"
   elif ok(.folder | IN($folders[])) | not then "action \($i): folder must be the main checkout or one of its worktrees (git worktree list)"
   elif ok(.why | str(1; 400)) | not then "action \($i): why must be 1-400 visible characters"
+  elif has("limit") and (ok(.limit | limit_ok) | not) then "action \($i): limit must be whole minutes 1-240"
   else null end;
 def required: fields - ["parent", "deps", "alert"];
 def problem($id; $folders):
@@ -355,8 +392,36 @@ def said: clean and (blank | not) and length >= 1 and length <= 1000;
 def answer_of($items; $item; $action):
   [($items[$item] // {}) | objects | .item | objects | .actions | arrays | .[]
    | objects | select(.id == $action and .level == "predefined" and .kind == "answer")][0];
+# The run line the app writes (E-APPRUN.W2, rules 2, 11 and the app rule): its output is under the main
+# checkout .router/out/, never a path a name could climb out of.
+def out_path:
+  type == "string" and length <= 400
+  and startswith($root + "/.router/out/")
+  and (.[($root | length) + 1:] | split("/") | all(.[]; . != "" and . != "." and . != ".."));
+def run_body:
+  (.[:-1] | split("\n")) as $ls
+  | if ($ls | length) > 11 then "ERR it holds more than eleven lines"
+    elif ($ls | any(.[]; clean | not)) then "ERR it holds a control or format character, or bytes that are not UTF-8"
+    elif ($ls[1:] | any(.[]; (startswith("| ") | not) or (length > 200))) then
+      "ERR a tail line is not \"| \" and at most 200 characters"
+    elif ($ls[0] | startswith("Owner (app): ")) then "ERR an owner line in a file named for a run"
+    elif ($ls[0] | startswith("App: run ") | not) then "ERR it is not a run line"
+    else ($ls[0][9:] | [capture("\\A(?<item>[a-z0-9][a-z0-9-]{0,40}) (?<action>[a-z0-9][a-z0-9-]{0,24}) (?<rest>.*)\\z")] | first) as $p
+      | if $p == null then "ERR it is not a start or end line"
+        elif ($p.rest | startswith("started: output ")) then
+          ($p.rest[16:]) as $out
+          | if ($out | out_path) then "OK \($ls | join("\n"))" else "ERR its output is not under \($root)/.router/out/" end
+        elif ($p.rest | startswith("ended: ")) then
+          ($p.rest[7:] | [capture("\\A(?<state>done|failed|timed-out|stopped|not-started|lost) exit (?<code>none|[0-9]{1,3}) after (?<secs>[0-9]{1,9})s; output (?<out>.*)\\z")] | first) as $e
+          | if $e == null then "ERR it is not an end line: ended: <state> exit <0-255|none> after <seconds>s; output <path>"
+            elif ($e.code != "none" and (($e.code | tonumber) > 255)) then "ERR the exit code is over 255"
+            elif ($e.out | out_path | not) then "ERR its output is not under \($root)/.router/out/"
+            else "OK \($ls | join("\n"))" end
+        else "ERR it is not a start or end line" end
+    end;
 (($store[0] // {}) | if type == "object" and (.items | type) == "object" then .items else {} end) as $items
 | if (endswith("\n") | not) then "ERR it does not end with a newline"
+  elif $kind == "r" then run_body
   elif (.[:-1] | contains("\n")) then "ERR it holds more than one line"
   elif (.[:-1] | clean | not) then "ERR it holds a control or format character, or bytes that are not UTF-8"
   elif (.[:-1] | startswith("Owner (app): ") | not) then "ERR it is not an owner line"
@@ -416,7 +481,7 @@ inbox_folder() {
     inbox_dir "$p" 700
   done
 }
-inbox_name_ok() { expr "$1" : '[0-9]\{13\}-[am]-[0-9a-f]\{8\}\.line$' >/dev/null; }
+inbox_name_ok() { expr "$1" : '[0-9]\{13\}-[amr]-[0-9a-f]\{8\}\.line$' >/dev/null; }
 # Refuse one file: moved to refused/ with its why beside it; one line names it, never its content.
 inbox_refuse() {
   f=$1 name=$2 why=$3
@@ -435,7 +500,7 @@ inbox_take() {
   f=$1 name=$2
   if [ -L "$f" ]; then inbox_refuse "$f" "$name" "it is a symlink"; return; fi
   if [ ! -f "$f" ]; then inbox_refuse "$f" "$name" "it is not a regular file"; return; fi
-  inbox_name_ok "$name" || { inbox_refuse "$f" "$name" "its name is not <ms>-<a|m>-<8 hex>.line"; return; }
+  inbox_name_ok "$name" || { inbox_refuse "$f" "$name" "its name is not <ms>-<a|m|r>-<8 hex>.line"; return; }
   # The name's seconds in base 10: a leading 0 would read as octal in $(( )) (review round 1, I1).
   secs=${name%%-*} secs=${secs%???}
   while [ "${secs#0}" != "$secs" ]; do secs=${secs#0}; done
@@ -456,7 +521,7 @@ inbox_take() {
   if [ -L "$f" ] || [ "$st_ino" != "$ino" ]; then exec 4<&-; inbox_refuse "$f" "$name" "it changed while it was opened"; return; fi
   kind=${name#*-} kind=${kind%%-*}
   inbox_store_now
-  out=$(head -c 8193 <&4 | jq -R -s -r --arg kind "$kind" --slurpfile store /dev/fd/5 "$texts$inbox_line" 5<<STORE
+  out=$(head -c 8193 <&4 | jq -R -s -r --arg kind "$kind" --arg root "$root" --slurpfile store /dev/fd/5 "$texts$inbox_line" 5<<STORE
 $inbox_store
 STORE
   ) || out="ERR it could not be read"
@@ -468,11 +533,14 @@ STORE
   [ "$st_mode" = 600 ] || { inbox_refuse "$f" "$name" "it is not 0600"; return; }
   [ "$st_links" = 1 ] || { inbox_refuse "$f" "$name" "it has more than one link"; return; }
   case "$out" in
-    "OK Owner (app): "*) ;;
+    "OK Owner (app): "*|"OK App: run "*) ;;
     ERR\ *) inbox_refuse "$f" "$name" "${out#ERR }"; return ;;
     *) inbox_refuse "$f" "$name" "it could not be read"; return ;;
   esac
-  case "$out" in *"$nl"*) inbox_refuse "$f" "$name" "it holds more than one line"; return ;; esac
+  # A run line carries its 0-10 "| " tail lines; an owner line is one line (the -r- body is the one exception).
+  if [ "$kind" != r ]; then
+    case "$out" in *"$nl"*) inbox_refuse "$f" "$name" "it holds more than one line"; return ;; esac
+  fi
   # The move is the ack: a wait that loses it to another prints nothing.
   [ ! -e "$INBOX/read/$name" ] && [ ! -L "$INBOX/read/$name" ] || { inbox_refuse "$f" "$name" "a file of that name was already read"; return; }
   mv "$f" "$INBOX/read/$name" 2>/dev/null || return 0
@@ -672,7 +740,13 @@ case "$change" in
     open_draft items 8192
     folders=$(git -C "$ROOT" worktree list --porcelain | jq -R -s -c '[split("\n")[] | select(startswith("worktree ")) | .[9:]]') \
       || fail "cannot list the worktrees of $ROOT"
-    item=$(head -c 8193 <&3 | jq -R -s -r --arg id "$id" --argjson folders "$folders" "$item_check") \
+    # E-APPRUN.W2: a keel or run action names a branch git lists; a run names an id in main's committed list.
+    branches=$(git -C "$ROOT" branch --format='%(refname:short)' 2>/dev/null | jq -R -s -c 'split("\n") | map(select(length > 0))') \
+      || fail "cannot list the branches of $ROOT"
+    runs=$(git -C "$ROOT" show main:.keel/runs.json 2>/dev/null | jq -c 'if type == "array" then . else [] end' 2>/dev/null) \
+      || runs='[]'
+    [ -n "$runs" ] || runs='[]'
+    item=$(head -c 8193 <&3 | jq -R -s -r --arg id "$id" --argjson folders "$folders" --argjson branches "$branches" --argjson runs "$runs" "$item_check") \
       || fail "jq could not check $DRAFT"
     exec 3<&-
     case "$item" in

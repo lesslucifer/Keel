@@ -206,7 +206,7 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       w.put({
         schema: 'item/v2', code: 'run-tests', type: 'notice', name: 'Run the tests', description: [], status: 'waiting', badges: [], links: [],
         actions: [
-          { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test', folder: w.project, why: 'Check it once more.' },
+          { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test', folder: w.project, why: 'Check it once more.' },
           { id: 'test-end', label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true },
         ],
         'needs-user': true,

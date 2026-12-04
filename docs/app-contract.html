@@ -179,8 +179,8 @@ flowchart LR
   <thead><tr><th>Level</th><th>Carries</th><th>The app (W3)</th></tr></thead>
   <tbody>
     <tr><td><code>predefined</code></td><td><code>kind</code> from the list below, and that kind's values only</td><td>one press; a sign-off or merge resolves to the item git shows for that branch and tip, a rule commit to the item for that branch, a push to main's; each runs today's checked button, its confirm included; no such item runs nothing. A sign-off whose review is not a PASS signs nothing: it opens that unit's screen 3, where the waiver steps are</td></tr>
-    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>one press: the folder checked against <code>git worktree list</code> now, then the app's terminal opens there with the line typed, without Return: you read it and press Return to run it, and can stop it there</td></tr>
-    <tr><td><code>needs-review</code></td><td>the same three</td><td>first the Mac's own dialog with the line, the folder, the router's why and any reason the app raised it; Cancel is the default; only Run goes on, as a normal action: the line typed, without Return</td></tr>
+    <tr><td><code>normal</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400)</td><td>refused for a free line (E-APPRUN.W2 rule 8): the router never marks its own line normal, and item put refuses it with why. The level stays in the format for a future app-side default, unused today</td></tr>
+    <tr><td><code>needs-review</code></td><td><code>line</code> (1-1,000), <code>folder</code>, <code>why</code> (1-400), and an optional <code>limit</code> (whole minutes 1-240)</td><td>first the Mac's own dialog with the line, the folder, the router's why and any reason the app raised it; Cancel is the default; only Run goes on: the app runs the line in that folder with the limit (30 minutes when it is absent) and posts its end line (below); there is no end answer to press</td></tr>
   </tbody>
 </table>
 <p>A <code>folder</code> is the main checkout or one of its worktrees, exactly as <code>git worktree list</code> names it when the item is put; the app checks it again at the press.</p>
@@ -192,17 +192,26 @@ flowchart LR
     <tr data-kind="rule-commit"><td><code>rule-commit</code></td><td><code>branch</code></td><td><code>keel mr commit</code> of the staged rule files, with the message the owner types (R5)</td></tr>
     <tr data-kind="push"><td><code>push</code></td><td>none</td><td>main to its remote (R7)</td></tr>
     <tr data-kind="open"><td><code>open</code></td><td><code>link</code>: a link as above, without a label</td><td>opens it</td></tr>
-    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), none holding <code>Owner (app):</code>, and <code>typed</code></td><td>its choices as buttons and, when typed, a box; an answer of id <code>&lt;command id&gt;-end</code> beside a normal or needs-review action of that id is that command's end ("How did it go?", Done or Failed), drawn right under the command (E-APPTALK.W2); the answer is checked against the item and goes to the app's router as one line (W2); while no router runs it is refused, "The router is not running: start it to answer.", and the item keeps waiting; its state shows under the item (sending, sent at a time, or not sent with why), and while a router started outside the app runs, the refusal names its pid and carries the line to type in its terminal, with Copy (E-APPTALK.W1), unless its inbox watch is on: then the answer goes into its inbox and shows sent there, then read, or refused with why (E-APPTALK.W3)</td></tr>
+    <tr data-kind="answer"><td><code>answer</code></td><td><code>prompt</code> (1-200), <code>choices</code> (0-4 of 1-24), none holding <code>Owner (app):</code>, and <code>typed</code></td><td>its choices as buttons and, when typed, a box; a command has no end answer (E-APPRUN.W2 rule 4: the app posts the end line itself, so the router never adds an <code>&lt;command id&gt;-end</code> answer); the answer is checked against the item and goes to the app's router as one line (W2); while no router runs it is refused, "The router is not running: start it to answer.", and the item keeps waiting; its state shows under the item (sending, sent at a time, or not sent with why), and while a router started outside the app runs, the refusal names its pid and carries the line to type in its terminal, with Copy (E-APPTALK.W1), unless its inbox watch is on: then the answer goes into its inbox and shows sent there, then read, or refused with why (E-APPTALK.W3)</td></tr>
     <tr data-kind="terminal"><td><code>terminal</code></td><td><code>folder</code></td><td>the app's terminal window in that folder</td></tr>
     <tr data-kind="attach"><td><code>attach</code></td><td><code>worker</code></td><td>the app's terminal in the main checkout with <code>claude attach</code> and the first 8 hex of the session the router's worker value names (the id <code>claude attach</code> takes) typed, without Return; with none, refused</td></tr>
+    <tr data-kind="keel"><td><code>keel</code></td><td><code>verb</code> (<code>check</code>, <code>preflight</code> or <code>verify-dod</code>), <code>branch</code> (main, an epic or a work unit branch <code>git branch</code> lists) and <code>tip</code> (40 hex); an optional <code>limit</code> (1-240 minutes)</td><td>the app builds that check for the branch and tip, runs it in that branch's worktree, refuses when HEAD is not the tip, and posts its start and end lines (below)</td></tr>
+    <tr data-kind="run"><td><code>run</code></td><td><code>run</code> (an id in <code>.keel/runs.json</code> as main commits it), <code>branch</code> (a branch <code>git branch</code> lists) and <code>tip</code></td><td>the app runs that entry's <code>argv</code> in its <code>dir</code>, with the entry's limit (30 minutes when it sets none), and posts its start and end lines (below); the store checks the id against main's list at the put, and a work branch's own list never counts</td></tr>
   </tbody>
 </table>
 
+<h3 id="runs">A command's run (E-APPRUN.W2)</h3>
+<p data-c="runs">Every command an item asks for (a <code>keel</code> action, a <code>run</code> action, a free line, a sign-off, a rule commit, a merge or a push) runs with a time limit (the action's or the list entry's; 30 minutes by default), input closed, and writes its output to a file under the main checkout's <code>.router/out/</code>. The router adds no redirect and never waits for typing. After five seconds of running the app posts one start line, and at the end it always posts one end line, then 0-10 tail lines starting <code>| </code>:</p>
+<pre data-c="run-lines">App: run &lt;item&gt; &lt;action&gt; started: output &lt;path&gt;
+App: run &lt;item&gt; &lt;action&gt; ended: done|failed|timed-out|stopped|not-started|lost exit &lt;0-255|none&gt; after &lt;seconds&gt;s; output &lt;path&gt;
+| &lt;the output's last lines, at most 200 characters each&gt;</pre>
+<p>The end words: <code>done</code> and <code>failed</code> by the exit code; <code>timed-out</code> when the limit passed (Ctrl-C, then a kill); <code>stopped</code> when the app quit during the run; <code>not-started</code> when it refused to start; <code>lost</code> when the app crashed, posted at its next start. A run that ends within five seconds sends only its end line. These lines are the app's fact, never the owner's word: they never start <code>Owner (app):</code>, and a tail line starts <code>| </code>. The app runs one command at a time; a second waits in the queue.</p>
+
 <h3 id="sync">Catching up</h3>
-<p data-c="sync">While the router state's <code>sync_since</code> is set, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Normal and needs-review actions wait; predefined ones stay, as their values are re-read from git at the press; links open.</p>
+<p data-c="sync">While the router state's <code>sync_since</code> is set, the router is reviewing its items after a start (or after <code>sync begin</code>). The app shows a banner, "The router is catching up since …: commands wait; sign-offs and links work.", and marks each item <i>checking</i>. Needs-review actions wait (a free line is always needs-review, E-APPRUN.W2 rule 8); predefined ones stay, as their values are re-read from git at the press, and so do the run commands already queued; links open.</p>
 
 <h3 id="floor">The app's floor (W3)</h3>
-<p>The router marks each level; the app reads every normal line again and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, a single <code>&amp;</code> or a newline. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
+<p>The router marks each level; the app reads every free line again (the router writes none as <code>normal</code>: E-APPRUN.W2 rule 8) and raises it to needs review, with its reason on the item and in the dialog, when the line holds any of these, in any segment after <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, a single <code>&amp;</code> or a newline. It never lowers a level, and never re-levels a predefined action, whose line the app builds itself.</p>
 <ul data-c="floor">
   <li data-floor="keel mr"><code>keel mr</code>: it signs or commits</li>
   <li data-floor="git push"><code>git push</code>, <span data-floor="git tag"><code>git tag</code></span>, <span data-floor="git config"><code>git config</code></span>, <span data-floor="git notes"><code>git notes</code></span></li>
@@ -262,7 +271,7 @@ flowchart LR
     <span class="pill info">to-read</span> <span class="pill info">W1</span> <span class="pill info">Waits on you</span>
     <p class="muted">Six open points, each on a stated default.</p>
     <div><a>Plan</a> · <a>Issue</a></div>
-    <div><span class="btn">Approve or change</span><span class="btn">Open the plan</span><span class="btn">Terminal</span><span class="btn">Attach</span></div>
+    <div><span class="btn">Approve or change</span><span class="btn">Open the plan</span><span class="btn">Terminal</span><span class="btn">Attach</span><span class="btn">Run keel check</span><span class="btn">Run app-e2e</span></div>
   </div>
 <pre data-example="e-applive-w1">{
   "schema": "item/v2",
@@ -281,7 +290,9 @@ flowchart LR
     {"id": "answer", "label": "Approve or change", "level": "predefined", "kind": "answer", "prompt": "Approve the W1 plan?", "choices": ["Approve", "Change"], "typed": true},
     {"id": "open", "label": "Open the plan", "level": "predefined", "kind": "open", "link": {"kind": "doc", "path": "docs/work/2026-11-30-e-applive-w1-plan.html", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"}},
     {"id": "terminal", "label": "Terminal", "level": "predefined", "kind": "terminal", "folder": "/Users/you/keel-E-APPLIVE-w1"},
-    {"id": "attach", "label": "Attach", "level": "predefined", "kind": "attach", "worker": "e-applive-w1"}
+    {"id": "attach", "label": "Attach", "level": "predefined", "kind": "attach", "worker": "e-applive-w1"},
+    {"id": "check", "label": "Run keel check", "level": "predefined", "kind": "keel", "verb": "check", "branch": "main", "tip": "1f6e67a468a578a259e4681fc0244646490efbba", "limit": 60},
+    {"id": "e2e", "label": "Run app-e2e", "level": "predefined", "kind": "run", "run": "app-e2e", "branch": "main", "tip": "1f6e67a468a578a259e4681fc0244646490efbba"}
   ],
   "needs-user": true,
   "deps": [],
@@ -296,8 +307,8 @@ flowchart LR
     <span class="pill warn">to-sign</span> <span class="pill info">W2</span> <span class="pill good">review passed</span>
     <p class="muted">Every check met; nothing left. After W1 (its <code>deps</code>).</p>
     <div><a>Result</a> · <a>Changes</a></div>
-    <div><span class="btn">Sign off</span><span class="btn">Merge</span><span class="btn normal">Run the tests</span><span class="btn needs-review">Remove the scratch</span></div>
-    <p class="muted">Remove the scratch: git clean -fdx target/applive, in /Users/you/keel. Why: it deletes files; read it first.</p>
+    <div><span class="btn">Sign off</span><span class="btn">Merge</span><span class="btn needs-review">Run the tests</span><span class="btn needs-review">Remove the scratch</span></div>
+    <p class="muted">Run the tests: cargo test -q router_items, in /Users/you/keel-E-APPLIVE-w1, with 30 minutes. Remove the scratch: git clean -fdx target/applive, in /Users/you/keel. Why: it deletes files; read it first.</p>
   </div>
 <pre data-example="e-applive-w2">{
   "schema": "item/v2",
@@ -315,7 +326,7 @@ flowchart LR
   "actions": [
     {"id": "sign", "label": "Sign off", "level": "predefined", "kind": "sign-off", "branch": "wu/E-APPLIVE/w2-router", "tip": "0123456789abcdef0123456789abcdef01234567"},
     {"id": "merge", "label": "Merge", "level": "predefined", "kind": "merge", "branch": "wu/E-APPLIVE/w2-router", "tip": "0123456789abcdef0123456789abcdef01234567"},
-    {"id": "test", "label": "Run the tests", "level": "normal", "line": "cargo test -q router_items", "folder": "/Users/you/keel-E-APPLIVE-w1", "why": "Check the unit once more before it merges."},
+    {"id": "test", "label": "Run the tests", "level": "needs-review", "line": "cargo test -q router_items", "folder": "/Users/you/keel-E-APPLIVE-w1", "why": "Check the unit once more before it merges.", "limit": 30},
     {"id": "clean", "label": "Remove the scratch", "level": "needs-review", "line": "git clean -fdx target/applive", "folder": "/Users/you/keel", "why": "It deletes files; read it first."}
   ],
   "needs-user": true,
@@ -330,7 +341,7 @@ flowchart LR
   <tbody>
     <tr><td>claude's arguments</td><td><code>-p --input-format stream-json --output-format stream-json --verbose --setting-sources project,local --strict-mcp-config --append-system-prompt "You run in app mode: follow keel-router 'App mode'." -n router-&lt;key&gt;</code>, in the main checkout, fixed: nothing the owner or a worker types reaches them. No model flag; the project's <code>"agent": "router"</code> setting applies. <code>&lt;key&gt;</code> is the project's key, 12 hex of the sha256 of the main checkout's real path: the router's fixed name, the one workers report to.</td></tr>
     <tr><td>Its environment</td><td>the owner's login-shell environment, Electron's own variables left out, plus <code>KEEL_ROUTER_MODE=app</code>: the guard denies AskUserQuestion and <code>notify-owner.py</code> under it.</td></tr>
-    <tr><td>Its writes</td><td>a headless session answers no permission prompt, so <code>.claude/settings.json</code> allows the guard's four Write targets as Edit lines: <code>Edit(/.router/app/items/*.json)</code>, <code>Edit(/.router/app/notes/*.json)</code>, <code>Edit(/.router/briefs/*.md)</code>, <code>Edit(/.router/notify/owner.md)</code>. Like the allow lines above, they apply to every session in the project, not the router alone; a worker still cannot write them, as its sandbox keeps it from the main checkout's <code>.router/</code>.</td></tr>
+    <tr><td>Its writes</td><td>a headless session answers no permission prompt, so <code>.claude/settings.json</code> allows the guard's five Write targets as Edit lines: <code>Edit(/.router/app/items/*.json)</code>, <code>Edit(/.router/app/notes/*.json)</code>, <code>Edit(/.router/briefs/*.md)</code>, <code>Edit(/.router/data/*)</code> (E-APPRUN.W2: the data a command reads) and <code>Edit(/.router/notify/owner.md)</code>. Like the allow lines above, they apply to every session in the project, not the router alone; a worker still cannot write them, as its sandbox keeps it from the main checkout's <code>.router/</code>.</td></tr>
     <tr><td>Its folder</td><td><code>&lt;app folder&gt;/router/&lt;key&gt;/</code>, 0700, the key 12 hex of the sha256 of the main checkout's real path: <code>run.json</code> (the host's pid and start time, claude's, the session, where it listens), <code>r.sock</code> (0600; refused over 103 bytes), <code>out.jsonl</code> (claude's output, 0600, rotated once at 8 MiB; the app shows none of it), <code>app.db</code> (the app's record, <a href="#record">below</a>; E-APPHIST.W2: in place of <code>messages.jsonl</code> and the app folder's <code>sent.json</code>, which are never read again and are left as they are), <code>exit.json</code> (<code>{code, signal, at, early, said}</code>: <code>early</code> when claude ended by itself in its first 30 s, <code>said</code> the lines it wrote to its error output then, at most 5 of 300 characters), <code>inbox/</code> (the owner's inbox, 0700, <a href="#inbox">below</a>; E-APPTALK.W3), <code>start.lock</code> (a dead holder's lock is moved aside and checked before it is taken, so of two starts one holds it; a third start in the instant between a mistaken move and its link back can still lose one, and one Keel at a time leaves only the probe helper beside the app).</td></tr>
   </tbody>
 </table>

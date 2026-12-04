@@ -313,7 +313,7 @@ fn a_step_written_by_others_or_not_yours_is_refused() {
 /// with its why beside it, and leaves the inbox clean.
 fn refused(i: &Inbox, name: &str, why: &str) {
     let o = i.once();
-    let shown = if regex::Regex::new(r"^[0-9]{13}-[am]-[0-9a-f]{8}\.line$").unwrap().is_match(name) { name } else { "a file" };
+    let shown = if regex::Regex::new(r"^[0-9]{13}-[amr]-[0-9a-f]{8}\.line$").unwrap().is_match(name) { name } else { "a file" };
     assert_eq!(out(&o), format!("REFUSED {shown}: {why}\n"), "{}", err(&o));
     assert_eq!(o.status.code(), Some(0), "a refusal wakes the router");
     assert!(!out(&o).contains("SECRET"));
@@ -372,7 +372,7 @@ fn a_name_off_the_grammar_too_old_or_in_the_future_is_refused() {
     let i = Inbox::new();
     for n in ["hello.line", "1764666000000-a-0000000g.line", "1764666000000-x-00000000.line", "176466600000-m-00000000.line"] {
         i.put(n, b"Owner (app): message m1: SECRET\n");
-        refused(&i, n, "its name is not <ms>-<a|m>-<8 hex>.line");
+        refused(&i, n, "its name is not <ms>-<a|m|r>-<8 hex>.line");
     }
     let n = Inbox::name_at('m', 1, 31 * 60 * 1000);
     i.put(&n, b"Owner (app): message m1: SECRET\n");
@@ -420,6 +420,89 @@ fn a_line_off_the_owner_grammar_is_refused() {
     i.put(&name, format!("Owner (app): message m1: {}\n", "é".repeat(1000)).as_bytes());
     let o = i.once();
     assert_eq!(out(&o), format!("Owner (app): message m1: {}\n", "é".repeat(1000)));
+}
+
+#[test]
+fn a_run_start_line_a_run_end_line_and_their_tail_print_and_move_to_read() {
+    let i = Inbox::new();
+    let m = i.main().display().to_string();
+    let started = Inbox::name_at('r', 1, 2000);
+    i.put(&started, format!("App: run plan go started: output {m}/.router/out/go.log\n").as_bytes());
+    let ended = Inbox::name_at('r', 2, 1000);
+    i.put(&ended, format!("App: run plan go ended: timed-out exit none after 240s; output {m}/.router/out/go.log\n| one\n| two\n").as_bytes());
+    let o = i.once();
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert_eq!(
+        out(&o),
+        format!(
+            "App: run plan go started: output {m}/.router/out/go.log\nApp: run plan go ended: timed-out exit none after 240s; output {m}/.router/out/go.log\n| one\n| two\n"
+        )
+    );
+    // One line each, moved whole: the tail lines travel with the end line's file.
+    assert_eq!(names(&i.inbox().join("read")), vec![started, ended]);
+    assert_eq!(names(&i.inbox().join("refused")), Vec::<String>::new());
+}
+
+#[test]
+fn an_end_line_with_ten_tail_lines_prints_and_one_with_eleven_is_refused() {
+    let i = Inbox::new();
+    let m = i.main().display().to_string();
+    let ten = Inbox::name_at('r', 1, 1000);
+    i.put(&ten, format!("App: run plan go ended: done exit 7 after 3s; output {m}/.router/out/a\n{}", "| t\n".repeat(10)).as_bytes());
+    let o = i.once();
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(out(&o).starts_with("App: run plan go ended: done exit 7 after 3s; output "), "{}", out(&o));
+    assert_eq!(out(&o).matches("\n| t").count(), 10);
+    let eleven = Inbox::name_at('r', 2, 0);
+    i.put(&eleven, format!("App: run plan go ended: done exit 0 after 1s; output {m}/.router/out/a\n{}", "| t\n".repeat(11)).as_bytes());
+    // The ten-line file is already in read/, so refuse the eleventh here rather than through the helper.
+    let o = i.once();
+    assert_eq!(out(&o), format!("REFUSED {eleven}: it holds more than eleven lines\n"));
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(std::fs::symlink_metadata(i.inbox().join("refused").join(&eleven)).is_ok(), "moved to refused/");
+}
+
+#[test]
+fn a_run_line_off_the_grammar_is_refused() {
+    let i = Inbox::new();
+    let m = i.main().display().to_string();
+    let not_under = format!("its output is not under {m}/.router/out/");
+    let cases: Vec<(String, &str)> = vec![
+        ("Owner (app): plan go: Yes\n".into(), "an owner line in a file named for a run"),
+        ("Run the app\n".into(), "it is not a run line"),
+        ("App: run plan go\n".into(), "it is not a start or end line"),
+        (format!("App: run plan go jumped: output {m}/.router/out/a\n"), "it is not a start or end line"),
+        (format!("App: run plan go started: {m}/.router/out/a\n"), "it is not a start or end line"),
+        ("App: run plan go started: output /tmp/a\n".to_string(), &not_under),
+        (format!("App: run plan go started: output {m}/.router/out/../a\n"), &not_under),
+        (format!("App: run plan go started: output {m}/.router/data/a\n"), &not_under),
+        (
+            format!("App: run plan go ended: weird exit 0 after 1s; output {m}/.router/out/a\n"),
+            "it is not an end line: ended: <state> exit <0-255|none> after <seconds>s; output <path>",
+        ),
+        (format!("App: run plan go ended: done exit 256 after 1s; output {m}/.router/out/a\n"), "the exit code is over 255"),
+        (
+            "App: run plan go ended: stopped exit 3 after 1s\n".to_string(),
+            "it is not an end line: ended: <state> exit <0-255|none> after <seconds>s; output <path>",
+        ),
+        (format!("App: run plan go started: output {m}/.router/out/a\n|a\n"), "a tail line is not \"| \" and at most 200 characters"),
+        (format!("App: run plan go started: output {m}/.router/out/a\n| {}\n", "x".repeat(201)), "a tail line is not \"| \" and at most 200 characters"),
+        (format!("App: run plan go started: output {m}/.router/out/a\n| a\tb\n"), "it holds a control or format character, or bytes that are not UTF-8"),
+        (format!("App: run plan go started: output {m}/.router/out/a"), "it does not end with a newline"),
+    ];
+    for (n, (bytes, why)) in cases.iter().enumerate() {
+        let name = Inbox::name_at('r', n as u32, 0);
+        i.put(&name, bytes.as_bytes());
+        refused(&i, &name, why);
+    }
+    // A file named for a message holds a run line: it is not an owner line either way.
+    let name = Inbox::name_at('m', 90, 0);
+    i.put(&name, format!("App: run plan go started: output {m}/.router/out/a\n").as_bytes());
+    refused(&i, &name, "it is not an owner line");
+    // A run line in an answer file is not an owner line either.
+    let name = Inbox::name_at('a', 91, 0);
+    i.put(&name, format!("App: run plan go started: output {m}/.router/out/a\n").as_bytes());
+    refused(&i, &name, "it is not an owner line");
 }
 
 #[test]

@@ -23,7 +23,14 @@ function store(t: { after: (fn: () => void) => void }): { dir: string; wt: strin
   const dir = routerProject(t, 'items-store');
   const git = realGit();
   for (const [k, v] of [['user.name', 'w3'], ['user.email', 'w3@example.invalid'], ['commit.gpgsign', 'false']]) sh(git, dir, ['config', k as string, v as string]);
-  sh(git, dir, ['commit', '-q', '--allow-empty', '-m', 'base']);
+  // Main commits the run list (E-APPRUN.W2): a run action names an id it holds.
+  mkdirSync(path.join(dir, '.keel'), { recursive: true });
+  writeFileSync(
+    path.join(dir, '.keel', 'runs.json'),
+    JSON.stringify([{ id: 'app-e2e', label: 'Run the app e2e', argv: ['pnpm', 'e2e'], dir: 'app', worktrees: 'any', why: 'The owner end-to-end command.' }]),
+  );
+  sh(git, dir, ['add', '.keel/runs.json']);
+  sh(git, dir, ['commit', '-q', '-m', 'base']);
   const wt = path.join(path.dirname(dir), 'proj-w1');
   sh(git, dir, ['worktree', 'add', '-q', '-b', 'wu/E-A/w1-x', wt]);
   routerApp(dir, 'start', 'keel-w3');
@@ -61,7 +68,7 @@ function more(main: string, wt: string): Record<string, unknown> {
     actions: [
       { id: 'term', label: 'Terminal', level: 'predefined', kind: 'terminal', folder: wt },
       { id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker: 'e-a-w1' },
-      { id: 'test', label: 'Run the tests', level: 'normal', line: 'cargo test -q', folder: wt, why: 'Check it.' },
+      { id: 'test', label: 'Run the tests', level: 'needs-review', line: 'cargo test -q', folder: wt, why: 'Check it.' },
       { id: 'clean', label: 'Clean', level: 'needs-review', line: 'git clean -fdx target', folder: main, why: 'It deletes files.' },
     ],
   });
@@ -88,9 +95,9 @@ test('every contract-page example and an item of each level and predefined kind,
   // The examples' tree: the epic, and its two parts under it (the result to sign, a warn, before the plan to read, an info).
   const ids = v.rows.map((r) => [r.id, r.depth]);
   assert.deepEqual(ids.filter(([id]) => String(id).startsWith('e-applive')), [['e-applive', 0], ['e-applive-w2', 1], ['e-applive-w1', 1]]);
-  // The example's needs-review action stays needs review; its normal one stays normal.
+  // Both of the example's free lines are needs review (E-APPRUN.W2 rule 8: a free line is never normal).
   const result = v.rows.find((r) => r.id === 'e-applive-w2');
-  assert.deepEqual(result?.acts.map((a) => [a.id, a.level]), [['sign', 'predefined'], ['merge', 'predefined'], ['test', 'normal'], ['clean', 'needs-review']]);
+  assert.deepEqual(result?.acts.map((a) => [a.id, a.level]), [['sign', 'predefined'], ['merge', 'predefined'], ['test', 'needs-review'], ['clean', 'needs-review']]);
   // The part's alert is in its history, one row, and not on the item.
   const history = itemHistory(dir, 'e-applive-w1');
   assert.deepEqual(history.map((h) => [h.kind, h.by]), [['alert', 'router']]);
@@ -139,7 +146,7 @@ function recording(view: () => View, wts: string[]) {
   return { parts, seen };
 }
 
-test('start sets the sync mark: the banner is on, normal and needs-review actions wait, predefined ones and links still act; sync end clears it', async (t) => {
+test('start sets the sync mark: the banner is on, needs-review actions wait, predefined ones and links still act; sync end clears it', async (t) => {
   const { dir, wt } = store(t);
   routerItem(dir, more(dir, wt));
   routerItem(dir, bare('linked', { actions: [{ id: 'open', label: 'Open', level: 'predefined', kind: 'open', link: { kind: 'web', url: 'https://example.com/' } }] }));
@@ -285,7 +292,7 @@ test("the changelog's norm is item/v2's own field list but schema, code and aler
 
 /** The drift corpus: item/v2 drafts, good and bad, each judged by the real script and by shared/live.ts. A folder an action names is the one thing the script judges alone (git worktree list), so each uses the worktree. */
 function corpus(wt: string): Array<[string, Record<string, unknown>]> {
-  const act = (over: Record<string, unknown>) => [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: wt, why: 'w', ...over }];
+  const act = (over: Record<string, unknown>) => [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: wt, why: 'w', ...over }];
   const long = (n: number) => 'x'.repeat(n);
   const many = (n: number, f: (i: number) => unknown) => Array.from({ length: n }, (_, i) => f(i));
   const tip = 'a'.repeat(40);
@@ -348,8 +355,16 @@ function corpus(wt: string): Array<[string, Record<string, unknown>]> {
     ['a sign-off with a short tip', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'sign-off', branch: 'wu/E-A/w1', tip: 'abc' }] }],
     ['an answer with no choice and not typed', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'answer', prompt: 'p', choices: [], typed: false }] }],
     ['an answer choice with the owner mark', { actions: [{ id: 'x', label: 'X', level: 'predefined', kind: 'answer', prompt: 'p', choices: ['Owner (app): go'], typed: false }] }],
-    ['a normal action with no why', { actions: [{ id: 'x', label: 'X', level: 'normal', line: 'ls', folder: wt }] }],
-    ['a normal action line of 1001', { actions: act({ line: long(1001) }) }],
+    ['a needs-review action with no why', { actions: [{ id: 'x', label: 'X', level: 'needs-review', line: 'ls', folder: wt }] }],
+    ['an action marked normal', { actions: act({ level: 'normal' }) }],
+    ['a needs-review line that runs sh', { actions: act({ line: 'sh run.sh' }) }],
+    ['a needs-review line that runs a .router file', { actions: act({ line: 'bash .router/data/x.sh' }) }],
+    ['a needs-review line that reads a .router data file', { actions: act({ line: 'jq . .router/data/x.json' }) }],
+    ['a limit of 0', { actions: act({ limit: 0 }) }],
+    ['a limit over 240', { actions: act({ limit: 241 }) }],
+    ['a run action', { actions: [{ id: 'r', label: 'R', level: 'predefined', kind: 'run', run: 'app-e2e', branch: 'main', tip }] }],
+    ['a keel action', { actions: [{ id: 'k', label: 'K', level: 'predefined', kind: 'keel', verb: 'check', branch: 'main', tip, limit: 60 }] }],
+    ['a needs-review action line of 1001', { actions: act({ line: long(1001) }) }],
     ['actions with one id twice', { actions: [...act({}), ...act({})] }],
     ['7 actions', { actions: many(7, (i) => ({ id: `a${i}`, label: 'X', level: 'predefined', kind: 'push' })) }],
     ['needs-user as a string', { 'needs-user': 'yes' }],

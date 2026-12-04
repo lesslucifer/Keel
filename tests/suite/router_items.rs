@@ -16,7 +16,7 @@ fn root() -> &'static Path {
 /// item/v2's keys, as docs/app-contract.html's field table lists them.
 const FIELDS: [&str; 13] = ["schema", "code", "type", "parent", "name", "description", "status", "badges", "links", "actions", "needs-user", "deps", "alert"];
 /// The predefined kinds, the tones and the statuses, as the page lists them.
-const KINDS: [&str; 8] = ["sign-off", "merge", "rule-commit", "push", "open", "answer", "terminal", "attach"];
+const KINDS: [&str; 10] = ["sign-off", "merge", "rule-commit", "push", "open", "answer", "terminal", "attach", "keel", "run"];
 const TONES: [&str; 5] = ["neutral", "info", "good", "warn", "bad"];
 const STATUSES: [&str; 12] =
     ["planning", "to-read", "approved", "building", "in-review", "to-sign", "merged", "waiting", "blocked", "failed", "done", "closed"];
@@ -43,7 +43,11 @@ impl Store {
         let s = Store { d };
         let path = s.path();
         git(&main, &path, &["init", "-q", "-b", "main"]);
-        git(&main, &path, &["commit", "-q", "--allow-empty", "-m", "init"]);
+        // E-APPRUN.W2: main's committed run list, the shipped one, so a run action can name app-e2e.
+        std::fs::create_dir_all(main.join(".keel")).unwrap();
+        std::fs::write(main.join(".keel/runs.json"), std::fs::read(root().join(".keel/runs.json")).unwrap()).unwrap();
+        git(&main, &path, &["add", ".keel/runs.json"]);
+        git(&main, &path, &["commit", "-q", "-m", "init"]);
         git(&main, &path, &["worktree", "add", "-q", "-b", "wu/E-X/w1", "../wt"]);
         s
     }
@@ -258,18 +262,21 @@ fn rich(code: &str) -> serde_json::Value {
     })
 }
 
-/// The two predefined kinds `rich` has no slot for, and the two command levels, as notices.
+/// The kinds `rich` has no slot for (terminal, attach, keel and run) and the free line, as notices.
 fn others(folders: &[String]) -> Vec<serde_json::Value> {
     let mut terminal = notice("terminal-attach");
     terminal["actions"] = serde_json::json!([
         {"id": "terminal", "label": "Terminal", "level": "predefined", "kind": "terminal", "folder": folders[1]},
         {"id": "attach", "label": "Attach", "level": "predefined", "kind": "attach", "worker": "e-applive-w1"}
     ]);
-    let mut normal = notice("normal");
-    normal["actions"] = serde_json::json!([{"id": "test", "label": "Run the tests", "level": "normal", "line": "cargo test -q router_items", "folder": folders[1], "why": "Check W1 before its review."}]);
+    let mut commands = notice("keel-run");
+    commands["actions"] = serde_json::json!([
+        {"id": "check", "label": "Check the tip", "level": "predefined", "kind": "keel", "verb": "check", "branch": "wu/E-X/w1", "tip": TIP},
+        {"id": "e2e", "label": "Run the app e2e", "level": "predefined", "kind": "run", "run": "app-e2e", "branch": "main", "tip": TIP}
+    ]);
     let mut review = notice("needs-review");
     review["actions"] = serde_json::json!([{"id": "clean", "label": "Remove the scratch", "level": "needs-review", "line": "git clean -fdx target/applive", "folder": folders[0], "why": "It deletes files; read it first."}]);
-    vec![terminal, normal, review]
+    vec![terminal, commands, review]
 }
 
 /// Every (JSON pointer, value) in `v`, objects and arrays too, `v` itself first.
@@ -349,8 +356,9 @@ fn a_valid_item_of_each_type_is_stored_as_checked() {
     assert_eq!((path("e-x"), s.row("e-x")["parent_id"].clone()), ("[]".to_string(), serde_json::Value::Null));
     assert_eq!((path("plan"), s.row("plan")["parent_id"].as_i64()), (format!("[{}]", id("e-x")), Some(id("e-x"))));
     assert_eq!(path("note-under-wu"), format!("[{},{}]", id("e-x"), id("plan")));
-    assert_eq!(path("normal"), "[]");
-    let mut want: Vec<String> = ["e-x", "e-x-w0", "plan", "e-x-close", "note-under-wu", "terminal-attach", "normal", "needs-review"].map(String::from).to_vec();
+    assert_eq!(path("keel-run"), "[]");
+    let mut want: Vec<String> =
+        ["e-x", "e-x-w0", "plan", "e-x-close", "note-under-wu", "terminal-attach", "keel-run", "needs-review"].map(String::from).to_vec();
     want.sort();
     assert_eq!(s.codes(), want);
     // an alert is a history event, never on the item: one row of kind alert, by router, its text the alert as JSON
@@ -359,7 +367,7 @@ fn a_valid_item_of_each_type_is_stored_as_checked() {
         s.rows("SELECT name FROM pragma_table_info('items') ORDER BY cid").iter().map(|r| r["name"].as_str().unwrap().to_string()).collect();
     assert!(!cols.iter().any(|c| c.contains("alert")), "the item has an alert column: {cols:?}");
     // creation order is the id order
-    let ids: Vec<i64> = ["e-x", "e-x-w0", "plan", "e-x-close", "note-under-wu", "terminal-attach", "normal", "needs-review"].iter().map(|c| id(c)).collect();
+    let ids: Vec<i64> = ["e-x", "e-x-w0", "plan", "e-x-close", "note-under-wu", "terminal-attach", "keel-run", "needs-review"].iter().map(|c| id(c)).collect();
     assert!(ids.windows(2).all(|w| w[0] < w[1]), "{ids:?}");
 }
 
@@ -469,22 +477,34 @@ fn named_refusals_say_why() {
         i
     };
     let normal = serde_json::json!({"id": "n", "label": "N", "level": "normal", "line": "ls", "folder": f[0], "why": "look"});
+    let free = serde_json::json!({"id": "n", "label": "N", "level": "needs-review", "line": "ls", "folder": f[0], "why": "look"});
     let cases: Vec<(serde_json::Value, &str)> = vec![
-        (action(with(&normal, "", |a| drop(a.as_object_mut().unwrap().remove("level")))), "no level"),
-        (action(with(&normal, "/level", |l| *l = "safe".into())), "level must be predefined|normal|needs-review"),
+        (action(with(&free, "", |a| drop(a.as_object_mut().unwrap().remove("level")))), "no level"),
+        (action(with(&free, "/level", |l| *l = "safe".into())), "level must be predefined|normal|needs-review"),
         (
             action(serde_json::json!({"id": "p", "label": "P", "level": "predefined", "kind": "deploy"})),
-            "a predefined kind must be one of sign-off|merge|rule-commit|push|open|answer|terminal|attach",
+            "a predefined kind must be one of sign-off|merge|rule-commit|push|open|answer|terminal|attach|keel|run",
         ),
         (action(serde_json::json!({"id": "p", "label": "P", "level": "predefined", "kind": "push", "line": "git push"})), "push takes nothing"),
         (
-            action(with(&normal, "", |a| drop(a.as_object_mut().unwrap().insert("kind".into(), "push".into())))),
-            "a normal action is {id, label, level, line, folder, why}",
+            action(with(&free, "", |a| drop(a.as_object_mut().unwrap().insert("kind".into(), "push".into())))),
+            "a needs-review action is {id, label, level, line, folder, why, limit?}",
         ),
-        (action(with(&normal, "", |a| drop(a.as_object_mut().unwrap().remove("why")))), "a normal action is"),
-        (action(with(&normal, "/folder", |x| *x = "/tmp".into())), "folder must be the main checkout or one of its worktrees"),
-        (action(with(&normal, "/folder", |x| *x = "main".into())), "folder must be"),
-        (action(with(&normal, "/folder", |x| *x = format!("{}/", f[0]).into())), "folder must be"),
+        (action(with(&free, "", |a| drop(a.as_object_mut().unwrap().remove("why")))), "a needs-review action is"),
+        (action(normal.clone()), "a free line is always needs-review, never normal"),
+        // E-APPRUN.W2 rule 2: the free line's own limit is whole minutes 1-240 when given
+        (action(with(&free, "", |o| drop(o.as_object_mut().unwrap().insert("limit".into(), 0.into())))), "limit must be whole minutes 1-240"),
+        (action(with(&free, "", |o| drop(o.as_object_mut().unwrap().insert("limit".into(), 241.into())))), "limit must be whole minutes 1-240"),
+        (action(with(&free, "", |o| drop(o.as_object_mut().unwrap().insert("limit".into(), 1.5.into())))), "limit must be whole minutes 1-240"),
+        (action(with(&free, "", |o| drop(o.as_object_mut().unwrap().insert("limit".into(), "30".into())))), "limit must be whole minutes 1-240"),
+        (action(with(&free, "/line", |l| *l = "sh .router/briefs/x.md".into())), "the command is inline"),
+        (action(with(&free, "/line", |l| *l = "bash app/x.sh".into())), "the command is inline"),
+        (action(with(&free, "/line", |l| *l = "source env.sh".into())), "the command is inline"),
+        (action(with(&free, "/line", |l| *l = ".router/briefs/x.md".into())), "the command is inline"),
+        (action(with(&free, "/line", |l| *l = "git apply p.diff && sh .router/briefs/x.md".into())), "the command is inline"),
+        (action(with(&free, "/folder", |x| *x = "/tmp".into())), "folder must be the main checkout or one of its worktrees"),
+        (action(with(&free, "/folder", |x| *x = "main".into())), "folder must be"),
+        (action(with(&free, "/folder", |x| *x = format!("{}/", f[0]).into())), "folder must be"),
         (
             action(serde_json::json!({"id": "a", "label": "A", "level": "predefined", "kind": "answer", "prompt": "?", "choices": [], "typed": false})),
             "answer takes",
@@ -603,7 +623,7 @@ fn named_refusals_say_why() {
         let it = with(&notice("chars"), "/name", |t| *t = format!("Sign {c}off").into());
         assert!(s.put_refused(&it).contains("name must be"), "{name} passed");
         let mut line = notice("chars");
-        line["actions"] = serde_json::json!([{"id": "n", "label": "N", "level": "normal", "line": format!("echo a{c}b"), "folder": f[0], "why": "w"}]);
+        line["actions"] = serde_json::json!([{"id": "n", "label": "N", "level": "needs-review", "line": format!("echo a{c}b"), "folder": f[0], "why": "w"}]);
         assert!(s.put_refused(&line).contains("line must be"), "{name} passed in a command line");
         let desc = with(&notice("chars"), "/description", |d| *d = serde_json::json!([format!("a{c}b")]));
         assert!(s.put_refused(&desc).contains("description must be"), "{name} passed in the description");
@@ -616,6 +636,141 @@ fn named_refusals_say_why() {
     s.write_draft("anon", with(&notice("anon"), "", |i| drop(i.as_object_mut().unwrap().remove("code"))).to_string().as_bytes());
     assert!(s.refused(&["item", "put", "anon"]).contains("missing: code"));
     assert_eq!(s.codes(), ["doc", "e-x", "e-x-w0", "web"]);
+}
+
+/// E-APPRUN.W2 (rules 2, 7 and 8): the keel kind takes each of its three verbs, a branch git lists and a 40-hex tip,
+/// with an optional limit of 1-240 minutes; the run kind takes an id in the .keel/runs.json committed on main (a work
+/// branch's own list does not count) and a branch git lists; each refusal names why and writes nothing.
+#[test]
+fn the_keel_and_run_kinds_check_the_verb_the_branch_the_tip_the_limit_and_mains_list() {
+    let s = started();
+    let f = s.folders();
+    git(&s.main(), &s.path(), &["branch", "epic/E-X"]);
+    let branches = ["main", "wu/E-X/w1", "epic/E-X"];
+    let ac = |a: serde_json::Value| {
+        let mut i = notice("act");
+        i["actions"] = serde_json::json!([a]);
+        i
+    };
+    let keel = |verb: &str, branch: &str, extra: serde_json::Value| {
+        let mut a = serde_json::json!({"id": "k", "label": "K", "level": "predefined", "kind": "keel", "verb": verb, "branch": branch, "tip": TIP});
+        if let Some(o) = extra.as_object() {
+            for (k, v) in o {
+                a[k] = v.clone();
+            }
+        }
+        ac(a)
+    };
+    let run = |id: &str, branch: &str, extra: serde_json::Value| {
+        let mut a = serde_json::json!({"id": "r", "label": "R", "level": "predefined", "kind": "run", "run": id, "branch": branch, "tip": TIP});
+        if let Some(o) = extra.as_object() {
+            for (k, v) in o {
+                a[k] = v.clone();
+            }
+        }
+        ac(a)
+    };
+    // valid: each verb on each listed branch; a limit at both ends
+    for (i, verb) in ["check", "preflight", "verify-dod"].iter().enumerate() {
+        s.put(&with(&keel(verb, branches[i], serde_json::json!({})), "/code", |c| *c = format!("k{i}").into()));
+    }
+    for limit in [1, 240] {
+        let mut it = keel("check", "main", serde_json::json!({"limit": limit}));
+        it["code"] = format!("l{limit}").into();
+        s.put(&it);
+    }
+    // valid runs: the shipped list's two entries, on the branches it allows
+    s.put(&with(&run("app-e2e", "main", serde_json::json!({})), "/code", |c| *c = "r0".into()));
+    s.put(&with(&run("app-install", "wu/E-X/w1", serde_json::json!({})), "/code", |c| *c = "r1".into()));
+    // a run id only a work branch's list holds is not in main's list
+    let wt = s.d.path().join("wt");
+    let mut own: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(s.main().join(".keel/runs.json")).unwrap()).unwrap();
+    own.as_array_mut().unwrap().push(serde_json::json!({
+        "id": "branch-only", "label": "Only here", "argv": ["true"], "dir": "app", "worktrees": "any", "why": "A list the branch committed."
+    }));
+    std::fs::write(wt.join(".keel/runs.json"), own.to_string()).unwrap();
+    git(&wt, &s.path(), &["add", ".keel/runs.json"]);
+    git(&wt, &s.path(), &["commit", "-q", "-m", "a branch-only entry"]);
+    assert!(s.put_refused(&run("branch-only", "wu/E-X/w1", serde_json::json!({}))).contains("run takes"));
+    // refusals, each naming the kind and what it takes
+    for (verb, branch, extra) in [
+        ("build", "main", serde_json::json!({})),
+        ("check", "epic/E-Y", serde_json::json!({})),
+        ("check", "refs/heads/main", serde_json::json!({})),
+        ("check", "main", serde_json::json!({"limit": 0})),
+        ("check", "main", serde_json::json!({"limit": 241})),
+        ("check", "main", serde_json::json!({"limit": 1.5})),
+        ("check", "main", serde_json::json!({"limit": "30"})),
+        ("check", "main", serde_json::json!({"extra": 1})),
+    ] {
+        let out = s.put_refused(&keel(verb, branch, extra));
+        assert!(out.contains("keel takes"), "{verb} {branch}: {out}");
+    }
+    for (id, branch, extra) in [
+        ("no-such-run", "main", serde_json::json!({})),
+        ("Nope", "main", serde_json::json!({})),
+        ("app-e2e", "epic/E-Y", serde_json::json!({})),
+        ("app-e2e", "main", serde_json::json!({"limit": 30})),
+        ("app-e2e", "main", serde_json::json!({"extra": 1})),
+    ] {
+        let out = s.put_refused(&run(id, branch, extra));
+        assert!(out.contains("run takes"), "{id} {branch}: {out}");
+    }
+    // a 7-hex tip is refused for both kinds
+    for kind in [&mut keel("check", "main", serde_json::json!({})), &mut run("app-e2e", "main", serde_json::json!({}))] {
+        kind["actions"][0]["tip"] = "0123456".into();
+        assert!(s.put_refused(kind).contains("takes"));
+    }
+    // a free line that reads .router/data as input passes; one that runs a file there does not
+    let line = |l: &str| {
+        let mut i = notice("free");
+        i["actions"] = serde_json::json!([{"id": "f", "label": "F", "level": "needs-review", "line": l, "folder": f[0], "why": "w"}]);
+        i
+    };
+    s.put(&line("git apply p.diff < .router/data/fix.patch"));
+    assert!(s.put_refused(&line("sh .router/data/fix.sh")).contains("the command is inline"));
+    // rule 2: the free line may carry its own limit, whole minutes 1-240
+    let limited = |m: serde_json::Value| {
+        let mut i = notice("lim");
+        i["actions"] = serde_json::json!([{"id": "f", "label": "F", "level": "needs-review", "line": "ls", "folder": f[0], "why": "w", "limit": m}]);
+        i
+    };
+    s.put(&limited(serde_json::json!(30)));
+    assert!(s.put_refused(&limited(serde_json::json!(0))).contains("limit must be whole minutes 1-240"));
+    assert!(s.put_refused(&limited(serde_json::json!(241))).contains("limit must be whole minutes 1-240"));
+    // a list entry main commits in a broken form makes every run refused
+    let s2 = started();
+    std::fs::write(s2.main().join(".keel/runs.json"), r#"[{"id": "short", "label": "S"}]"#).unwrap();
+    git(&s2.main(), &s2.path(), &["add", ".keel/runs.json"]);
+    git(&s2.main(), &s2.path(), &["commit", "-q", "-m", "a broken entry"]);
+    assert!(s2.put_refused(&run("short", "main", serde_json::json!({}))).contains("run takes"));
+}
+
+/// E-APPRUN.W2: .keel/runs.json holds app-e2e and app-install, and every entry is one the script's own check takes.
+#[test]
+fn the_committed_runs_list_names_app_e2e_and_app_install_and_the_script_takes_it() {
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join(".keel/runs.json")).unwrap()).unwrap();
+    let arr = v.as_array().unwrap();
+    let ids: Vec<&str> = arr.iter().map(|e| e["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["app-e2e", "app-install"], "{v}");
+    assert_eq!(arr[0]["argv"], serde_json::json!(["pnpm", "e2e"]));
+    assert_eq!(arr[0]["dir"], "app");
+    assert_eq!(arr[0]["worktrees"], "app");
+    assert_eq!(arr[1]["argv"], serde_json::json!(["pnpm", "install", "--frozen-lockfile"]));
+    assert_eq!(arr[1]["dir"], "app");
+    assert_eq!(arr[1]["worktrees"], "app");
+    // the real script, whose main commits this very file, takes a run action for every entry
+    let s = started();
+    let actions: Vec<serde_json::Value> = ids
+        .iter()
+        .enumerate()
+        .map(
+            |(i, id)| serde_json::json!({"id": format!("r{i}"), "label": "Run", "level": "predefined", "kind": "run", "run": id, "branch": "main", "tip": TIP}),
+        )
+        .collect();
+    let mut it = notice("act");
+    it["actions"] = serde_json::json!(actions);
+    s.put(&it);
 }
 
 /// The store's items judge a put: the parent must be on Items, a wu or step goes under an epic, a dep is a wu of the same
@@ -1343,7 +1498,7 @@ fn the_contract_page_examples_pass_the_script_and_its_lists_are_item_v2s() {
     let types: Vec<String> = seen.iter().map(|c| s.row(c)["type"].as_str().unwrap().to_string()).collect();
     assert!(types.contains(&"epic".to_string()) && types.contains(&"wu".to_string()), "{types:?}");
     assert!(seen.iter().any(|c| s.row(c)["deps"].as_str().unwrap() != "[]"), "no example shows a dependency");
-    for k in KINDS.iter().chain(&["normal", "needs-review"]) {
+    for k in KINDS.iter().chain(&["needs-review"]) {
         assert!(kinds_seen.iter().any(|x| x == k), "no example shows {k}");
     }
     let local = std::fs::read_to_string(root().join("docs/local-app.html")).unwrap();
@@ -1473,9 +1628,10 @@ fn item_put_refuses_the_code_message_and_a_choice_holding_the_owners_prefix() {
     assert_eq!(s.codes(), vec!["ask".to_string(), "messages".to_string(), "reply-m12".to_string()]);
 }
 
-/// The Reply recipe's example is one item reply-<id>, a notice, not waiting on the owner; the Command ran recipe's example
-/// pairs each command with its <id>-end answer (Done, Failed, typed); the Refused call's command carries its end too; each
-/// is put by the real script. The Item note recipe's draft passes the note check and its two commands are the guard's shapes.
+/// The Reply recipe's example is one item reply-<id>, a notice, not waiting on the owner; the Command ran and Refused call
+/// recipes hold free lines, always needs-review, with no <id>-end answer (E-APPRUN.W2 rule 4: the app posts the end);
+/// each is put by the real script. The Item note recipe's draft passes the note check and its two commands are the guard's
+/// shapes.
 #[test]
 fn the_reply_and_command_ran_recipes_examples_are_put_by_the_real_script() {
     let doc = std::fs::read_to_string(root().join("skills/keel-router/references/commands.md")).unwrap();
@@ -1501,15 +1657,14 @@ fn the_reply_and_command_ran_recipes_examples_are_put_by_the_real_script() {
         assert!(!commands.is_empty(), "{title} has a command");
         for c in commands {
             let cid = c["id"].as_str().unwrap();
-            assert!(cid.len() <= 21, "{title}: {cid} leaves no room for its end");
-            let end = actions.iter().find(|a| a["id"] == format!("{cid}-end").as_str()).unwrap_or_else(|| panic!("{title}: {cid} has no end"));
-            assert_eq!((end["level"].as_str(), end["kind"].as_str(), end["typed"].as_bool()), (Some("predefined"), Some("answer"), Some(true)));
-            assert_eq!(end["prompt"], "How did it go?");
-            assert_eq!(end["choices"], serde_json::json!(["Done", "Failed"]));
+            assert!(!cid.ends_with("-end"), "{title}: {cid} is an end step (rule 4: the app posts the end)");
+            assert_eq!(c["level"], "needs-review", "{title}: {cid} is not needs-review (rule 8)");
         }
+        assert!(actions.iter().all(|a| a["kind"] != "answer" || a["prompt"] != "How did it go?"), "{title} still asks the owner how the command went");
         let text = it.to_string().replace("<main checkout>", &f[0]).replace("<worktree>", &f[1]);
         s.put(&serde_json::from_str(&text).unwrap());
     }
+    assert!(!doc.contains("How did it go?"), "commands.md still asks 'How did it go?'");
     assert_eq!(s.codes().len(), 3);
     // the Item note recipe: its draft is a note the script takes, and each command is one the guard admits
     let at = doc.find("### Item note and worker tie").expect("commands.md has no Item note and worker tie recipe");

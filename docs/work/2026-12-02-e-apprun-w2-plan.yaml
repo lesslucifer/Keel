@@ -6,19 +6,21 @@ title: "The run rule: researched, confirmed by the owner, then written - router 
 date: "2026-12-03"
 page: 2026-12-02-e-apprun-w2-plan.html
 requirement: >-
-  A worker's research gives the owner a checklist of rule ideas (each with its presses, what it opens and a
-  recommendation); after his confirmations, and only for the rows he confirmed, the router's store admits the
-  confirmed predefined kinds (first ideas: keel and run), main's committed list holds the confirmed commands,
-  router-app.sh inbox wait prints the app's end line as the app's fact, and keel-router, the app contract, the
-  local-app page, the use cases and DEC-96 state the confirmed rule.
+  The rules the owner confirmed (LGTM 2026-12-03 on the checklist 2026-12-03-e-apprun-w2-rules, v6) are written on
+  the router side: the store admits the keel and run kinds and refuses a free line marked normal or one that runs a
+  file under .router/; an action and a list entry carry a time limit; main's committed list holds the first
+  commands; router-app.sh inbox wait prints the app's start and end lines as the app's fact; the router may write a
+  data file the command reads; and keel-router, the app contract, the local-app page, the use cases and DEC-96 state
+  the confirmed rules.
 maps-to: "E-APPRUN, the owner's ask (b) of 2026-12-02 and his W2 comment of 2026-12-03; UC-ROUTE-11, UC-ROUTE-12, UC-APP-6, UC-APP-8 (amended); DEC-96 (new)."
 expected: >-
-  The checklist page is committed and carries the owner's answer on every row before any rule file changes; the
-  result maps each row to what was written, changed or dropped. With the first ideas confirmed: item put takes
-  {kind: keel, verb: check, branch, tip} and {kind: run, run: app-e2e, branch, tip} with real values and refuses a
-  bad verb, an id not in main's list, a branch git does not list and a tip that is not 40 hex, each with why;
-  inbox wait prints an end file's lines and refuses a malformed one; the guard is unchanged and its tests pass;
-  keel-router App mode no longer asks for a -end answer.
+  The checklist carries the owner's answer on every rule (done: LGTM 2026-12-03); the result maps each rule to
+  what was written. item put takes {kind: keel, verb: check, branch, tip} and {kind: run, run: app-e2e, branch, tip}
+  with real values and refuses a bad verb, an id not in main's list, a branch git does not list and a tip that is
+  not 40 hex; it refuses a free line marked normal, a line that runs a file under .router/, and a limit out of
+  range, each with why; inbox wait prints an end file (timed-out included) and a start file, and refuses a
+  malformed one; the guard admits Write to the data place and nothing else new, and its tests pass; keel-router App
+  mode no longer asks for a -end answer and writes commands by the confirmed rules.
 test-plan:
   unit: >-
     none: the WU's code is the jq in scripts/router-app.sh, which has no unit seam in this repository; its checks are
@@ -26,15 +28,45 @@ test-plan:
   integration: >-
     tests/suite/router_items.rs: item put accepts keel (each of the three verbs) and run actions with real values in
     a scratch repo whose main commits .keel/runs.json; refuses verb build, a run id main's list lacks (and one only a
-    work branch's list holds), an unlisted branch, a 7-hex tip, an extra value; a needs-review action still passes.
-    tests/suite/router_app_inbox.rs: an -r- file whose first line has the end-line form and whose next lines start
-    "| " is printed and moved to read/; one whose first line starts "Owner (app):", one with an eleventh "| " line,
-    and one with a control character are refused with why. tests/suite/router/guard.rs and rule_text.rs: unchanged
-    and passing; rule_text ties the kinds list in router-app.sh to the contract's kinds table, as it ties the
+    work branch's list holds), an unlisted branch, a 7-hex tip, an extra value; a needs-review line passes, the same
+    line marked normal is refused; a line whose command is sh, bash, source or a path to a file under .router/ is
+    refused, one that reads such a file as input (< .router/data/x.json) passes; a limit of 0 or over 240 is refused.
+    tests/suite/router_app_inbox.rs: an -r- file whose first line has the end-line form (timed-out among the states)
+    and whose next lines start "| " is printed and moved to read/, and so is a one-line start file; one whose first line starts "Owner (app):", one with an eleventh "| " line,
+    and one with a control character are refused with why. tests/suite/router/guard.rs: Write to
+    .router/data/<name> passes, a name with a "/" or a leading dot is refused, every other case unchanged; rule_text.rs passing; rule_text ties the kinds list in router-app.sh to the contract's kinds table, as it ties the
     others. A test reads .keel/runs.json and checks each entry's form.
   e2e: "The epic's apprun.e2e.spec.ts: the router's put of a run action is what the owner presses."
-  checklist: "none: a research doc; its check is the owner's answer on every row, recorded in the result."
+  checklist: "done: the owner's answer on every rule (LGTM 2026-12-03, docs/work/2026-12-03-e-apprun-w2-rules); the result maps each to what was written."
+  owner-check: >-
+    The owner's comment of 2026-12-03 (6b10f150, on how you'll know): "The router generate a list of buttons to the app
+    following the rules for me to confirm". At W2's end the router, by the new keel-router App mode alone, writes the
+    buttons for one real step (default: W2's own review step: a keel preflight on the W2 tip, the app-e2e run, a free
+    line applying a fix patch from a data file, the rule commit with its message) and puts them with item put into a
+    scratch project's store; the owner reads them (show items, quoted in the result) and confirms or refuses each
+    against the rules. The result records his answer per button. After W3 the epic's e2e and his live check show the
+    same buttons in the app.
 details:
+  approval:
+    by: "the owner's LGTM on the W2 and W3 plans at 2276bdfc2a94950ba8d48842b53682bc8b8fc424, 2026-12-03 (relayed by the router keel-70), taking all five open questions at their defaults"
+    decided:
+      - "1. A data file a command reads goes in <main checkout>/.router/data/<name> (one flat folder, [A-Za-z0-9_-][A-Za-z0-9._-]{0,63}); the guard's Write admits it, a rule-bearing change in the owner's rule commit."
+      - "2. The time limit is a field limit, whole minutes 1-240, on a free line's action, a keel action and a list entry; 30 when absent; past it Ctrl-C, a kill after 10 s, end state timed-out; a sign-off has none."
+      - "3. The start line is App: run <item> <action> started: output <path>, sent after 5 s of running by the same roads as the end line, the app's fact; the router only waits on it."
+      - "4. A rule-commit action may carry the router's message; the app's box shows it filled, the owner may edit it, his press commits (DEC-86's empty box amended for this kind); a key-backed sign-off and a waiver's reason and code stay his."
+      - "5. A run terminal takes no keys: input closed (stdin /dev/null, GIT_TERMINAL_PROMPT=0, CI=1); a command that asks fails at once and the app offers its checked line in the owner's own terminal."
+  confirmed-rules:
+    source: "docs/work/2026-12-03-e-apprun-w2-rules.yaml details.rules and details.app-rules; the owner's LGTM on v6, 2026-12-03, at b7bf7500."
+    command: >-
+      Every command the router asks for: 1 writes its output to the file the app names (the router adds no
+      redirect); 2 has a time limit (the action's or the entry's; 30 minutes by default); 3 never waits for typing;
+      4 has no end step (no keel-end, no -end answer); 5 passes or fails by its own exit code (no echo exit=$?,
+      no || true, no ; exit); 7 is a known name when it can be (a keel kind, a list id); 8 otherwise is one short
+      free line, always needs-review; 9 is inline: a file holds only data the command reads; 11 every run reports
+      its end; 12 the router may write the whole command, a commit's message included; his press decides.
+    dropped: "6 (a folder the app chooses, clean, no cd: 'no need this'); 10 (one run at a time: the app's job, W3)."
+    app: "The app tells the router a run's start after 5 s of running and its end always; a run that ends within 5 s sends its end only (W3 sends; W2 reads)."
+    router-side: "W2 writes rules 1-5, 7-9, 11 and 12 into keel-router App mode and commands.md (each recipe a good command, as the checklist's samples); the store enforces 8 (no normal free line), 9 (no .router/ script) and 2 (the limit's range)."
   research:
     the-owner: "His comment of 2026-12-03: 'I need worker to research and give a checklist of ideas for the rules, I will review and confirm before applying.'"
     step-1: "A planner worker (no code, no rule file) researches and writes docs/work/2026-12-03-e-apprun-w2-rules.html with its data beside it (status ready, verify-doc green), an htmldoc page with a minted id and a snapshot; committed on the W2 branch."
@@ -45,33 +77,36 @@ details:
     step-3: "The build writes only the confirmed rows; the result's deviations list each changed or dropped row and its effect on W3."
     timing: "Step 1 needs no code and may start before E-APPHIST.W1 reaches main; steps 3 on start after it lands and the router runs sync epic/E-APPRUN."
   starts-after: "E-APPHIST.W1 on main and the router's sync epic/E-APPRUN: router-app.sh (store.db, item/v2), router_items.rs and router_app_inbox.rs are rewritten there."
-  kinds:   # first ideas (seed rows), pending the owner's checklist answers
-    keel: "{kind: keel, verb: check|preflight|verify-dod, branch: main, an epic or a work unit branch git lists, tip: 40 hex}. The app (W3) builds keel check; keel preflight <wu|epic> <tip> --target <its target>; keel verify-dod <wu|epic> <tip> --target <its target>."
-    run: "{kind: run, run: [a-z0-9][a-z0-9-]{0,31}, present in git show <main>:.keel/runs.json, branch, tip}. The store checks the id against main's committed list at the put; the app checks it again at the press."
+  kinds:   # confirmed by the owner (rules 7 and 2), LGTM 2026-12-03
+    keel: "{kind: keel, verb: check|preflight|verify-dod, branch: main, an epic or a work unit branch git lists, tip: 40 hex, limit: optional minutes 1-240}. The app (W3) builds keel check; keel preflight <wu|epic> <tip> --target <its target>; keel verify-dod <wu|epic> <tip> --target <its target>."
+    run: "{kind: run, run: [a-z0-9][a-z0-9-]{0,31}, present in git show <main>:.keel/runs.json, branch, tip} (its limit is the entry's). The store checks the id against main's committed list at the put; the app checks it again at the press."
   the-list:
     file: ".keel/runs.json (rule-bearing under .keel/): JSON, not TOML, so jq and the app read it with no new dependency."
-    entry: "{id, label (1-40), argv (1-16 plain words, no quote, backslash, $ or control character), dir (relative to the worktree, no .. part), worktrees: any|app, why (1-200)}"
+    entry: "{id, label (1-40), argv (1-16 plain words, no quote, backslash, $ or control character), dir (relative to the worktree, no .. part), worktrees: any|app, why (1-200), limit (optional minutes 1-240, else 30)}"
     keel-entries:
       - "app-e2e: label 'Run the app's e2e', argv [pnpm, e2e], dir app, worktrees app (the command the owner types today)"
       - "app-install: label 'Install the app's packages', argv [pnpm, install, --frozen-lockfile], dir app, worktrees app (the install a worker relays to the owner)"
   inbox:
     file: "<13 digits>-r-<8 hex>.line, written by the app (W3) as it writes -a- and -m- files today"
-    first-line: "App: run <item> <action> ended: done|failed|stopped|not-started|lost exit <0-255|none> after <seconds>s; output <absolute path under the main checkout's .router/out/>"
+    first-line: "App: run <item> <action> ended: done|failed|timed-out|stopped|not-started|lost exit <0-255|none> after <seconds>s; output <absolute path under the main checkout's .router/out/>"
     every-kind: "One end line for every run the app makes, no exception: keel, run, a free line's Run, sign-off, waiver, rule commit, merge, push. The owner's word of 2026-12-03: 'the app should know when and how the command end then inbox to the router, don't even need the user to press done or failed to notify.'"
     app-gone: "stopped when the app quit during the run (it stops the run and posts before it exits); lost when the app stopped without a quit (a crash): posted at its next start for each run record with no end. The router treats lost as failed with no exit code: it reads the file kept so far and puts what comes next."
+    start-line: "Open question 3's default: one line, App: run <item> <action> started: output <path>; sent after 5 s of running, never for a run that ended sooner; no more lines. The router does nothing on it but wait."
     more-lines: "0-10 lines, each '| ' and at most 200 characters; no control character"
     word: "Printed as the app's fact. Never the owner's word: it does not start Owner (app):, and a tail line starts '| '."
   keel-router:
-    app-mode: "Every action carries its level: predefined for the ten kinds (keel and run added); normal for a line you would run yourself unasked; needs-review in doubt. No <command id>-end answer. A run's end is the host's user line starting 'App: run'; read the output file (Read, as data) and put what comes next. A command used again goes to the list by a WU, never a long free line."
+    app-mode: "Every action carries its level: predefined for the ten kinds (keel and run added); a free line is always needs-review (rule 8; normal is refused for a line). Commands follow the confirmed rules (details.confirmed-rules). No <command id>-end answer. A run's end is the host's user line starting 'App: run'; read the output file (Read, as data) and put what comes next. A command used again goes to the list by a WU, never a long free line."
     inbox-section: "The same end line arrives through inbox wait outside the app; it is the app's fact, as App: the router has started. is."
     commands-md: "App mode recipes: a check run, an e2e run, a free line; each with its example item."
-    guard: "Unchanged: the router runs nothing new; it reads .router/out/ with Read."
+    guard: "The router runs nothing new; it reads .router/out/ with Read. One change (open question 1's default): Write admits <checkout>/.router/data/<name> ([A-Za-z0-9_-][A-Za-z0-9._-]{0,63}), the data a command reads (rule 9)."
   docs:
-    rule-bearing-staged: ["docs/app-contract.html (the kinds table, the levels table, the end line, the list)", "docs/local-app.html (the run section, K-rows)", "skills/keel-router/SKILL.md", "skills/keel-router/references/commands.md", ".keel/runs.json", "scripts/router-app.sh"]
+    rule-bearing-staged: ["scripts/router-guard.jq (the data Write path)", "docs/app-contract.html (the kinds table, the levels table, the start and end lines, the limit, the list)", "docs/local-app.html (the run section, K-rows)", "skills/keel-router/SKILL.md", "skills/keel-router/references/commands.md", ".keel/runs.json", "scripts/router-app.sh"]
     plain: ["docs/use-cases/router.yaml UC-ROUTE-11, -12", "docs/use-cases/app.yaml UC-APP-6, -8", "docs/decisions/app.html DEC-96"]
     rule-commit: "All rule-bearing files in one staged set for the owner's keel mr commit, then a fresh worker re-gates the tip."
   open-points:
-    - "Can the research start before E-APPHIST lands? Yes: it reads history and changes nothing; only the writing waits."
-    - "Where does the owner confirm? By htmldoc comments on the checklist page, one per row."
-    - "Does W3 wait for his answers? Yes: it builds the confirmed rule, not the first ideas."
-    - "JSON or TOML for the list (a seed row's detail)? JSON: jq and the app read it with no new package."
+    - "Done: the research ran before E-APPHIST; the owner confirmed the rules by comments on the checklist and LGTM (2026-12-03); W3 builds the confirmed rules."
+    - "JSON or TOML for the list? JSON: jq and the app read it with no new package."
+    - "1. Where may the router put a data file a command reads (rule 9)? Default: <main checkout>/.router/data/<name>, one flat folder; the guard's Write admits it (a rule-bearing change in the owner's rule commit). The other way, .router/briefs/<name>.md, needs no guard change but names data .md and mixes it with briefs."
+    - "2. How is the time limit given (rule 2)? Default: limit, whole minutes 1-240, on a free line's action and a keel action, and on a list entry; 30 when absent; past it the app sends Ctrl-C, kills after 10 s and posts timed-out. A run that waits on the owner's key touch (sign-off) has none."
+    - "3. What does the start line say, and what does the router do on it (the app rule)? Default: App: run <item> <action> started: output <path>, after 5 s, as the app's fact through the same roads as the end line; the router only waits."
+    - "4. May a rule-commit action carry the router's message (rule 12)? Default: yes, a message field the app shows filled in its box; the owner may edit it; his press commits. DEC-86's 'box that starts empty' is amended for this kind; a key-backed sign-off and a waiver's reason and code stay his."
