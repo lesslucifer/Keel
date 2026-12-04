@@ -203,7 +203,7 @@ body:not(.show-sections) .sec-label { display: none; }
 .term .fail { color: #ff9a9a; }
 .term-typed { padding: 5px 12px; border-top: 1px solid #33333a; color: #a9a9b2; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; display: flex; justify-content: space-between; gap: 8px; }
 .term-typed .ret { color: #d6d6db; }
-[data-panel="bottom"].folded .term-body, [data-panel="bottom"].folded .term-tabs { display: none; }
+[data-panel="bottom"].folded .term-body, [data-panel="bottom"].folded .term-typed { display: none; }
 [data-panel="bottom"].folded .fold-bar { display: flex; }
 .fold-bar { display: none; align-items: center; gap: 8px; padding: 9px 12px; color: #a9a9b2; font-size: 12px; cursor: pointer; }
 

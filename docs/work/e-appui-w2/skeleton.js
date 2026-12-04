@@ -589,9 +589,10 @@
       el("span", { class: "ret", text: "Return (yours)" })
     ]);
     bottomPanel.appendChild(typed);
+    var foldedSession = sessionById(activeTerm);
     bottomPanel.appendChild(el("div", { class: "fold-bar", onclick: function () { bottomOpen = true; renderBottom(); } }, [
-      el("span", { text: "Terminals folded" }),
-      el("span", { text: (sessionById(activeTerm) || {}).label || "" })
+      el("span", { text: "Terminals folded · " + (foldedSession ? foldedSession.label : "") }),
+      el("span", { text: foldedSession ? foldedSession.lines[foldedSession.lines.length - 1] : "" })
     ]));
     bottomPanel.classList.toggle("open", bottomOpen);
     bottomPanel.classList.toggle("folded", !bottomOpen);
