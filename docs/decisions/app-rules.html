@@ -28,7 +28,7 @@
     <tr><td>a missing part's design, until it is built</td><td>its part design, <code>docs/work/&lt;date&gt;-part-&lt;Name&gt;-design.json</code></td></tr>
     <tr><td>why a design choice was made, after the build</td><td>a decision record (a DEC), or a reason citing a contract tag or a rule slug</td></tr>
     <tr><td>a known gap in today's code</td><td>the waiver list, <code>app/design/waivers.json</code></td></tr>
-    <tr><td>why an undesigned file changed</td><td>the WU's hand-off list (W3)</td></tr>
+    <tr><td>why an undesigned file changed</td><td>the WU's hand-off list, <code>docs/work/&lt;date&gt;-&lt;wu-slug&gt;-handoff.json</code></td></tr>
   </tbody>
 </table>
 
@@ -82,10 +82,10 @@
     <tr><td>1</td><td>Load</td><td>Read this book and the parts list (<code>pnpm design --parts</code>). Both are frozen until the design is built.</td><td>A reading step; the design doc's <code>rules</code> answers show it (W1)</td></tr>
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
-    <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check (W3)</td></tr>
+    <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
     <tr><td>5</td><td>Look</td><td><code>pnpm shots</code>: every screen in every state, day and night; compare each picture with the design doc's states; fix what is off before handing over. A worker runs it from its worktree as <code>$KEEL_EXCEPT shots</code> (a standing exception, no asking; if it fails, the owner runs <code>pnpm shots</code>).</td><td><code>pnpm shots</code>; the WU result lists the pictures it read</td></tr>
     <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
-    <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code> (W3)</td></tr>
+    <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
     <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
   </tbody>
 </table>
@@ -112,7 +112,7 @@
     <tr><td>T1</td><td>a basic part that knows nothing of Keel</td><td><code>app/src/window/ui/&lt;Name&gt;.tsx</code></td><td>react and other T1 parts only</td></tr>
     <tr><td>T2</td><td>a Keel part: owns one Keel mapping or policy (a state to its colour and words)</td><td><code>app/src/window/ui/&lt;Name&gt;.tsx</code></td><td>T1 and T2 parts, hooks</td></tr>
     <tr><td>T3</td><td>a panel one screen composes; built locally, reuse waived, still has a contract when in <code>ui/</code></td><td><code>app/src/window/ui</code> or beside its screen</td><td>T1 to T3</td></tr>
-    <tr><td>T4</td><td>a screen</td><td><code>app/src/window/screens/&lt;Name&gt;.tsx</code></td><td>parts through the parts index only; never a T0 element (W3's hand-drawn check)</td></tr>
+    <tr><td>T4</td><td>a screen</td><td><code>app/src/window/screens/&lt;Name&gt;.tsx</code></td><td>parts through the parts index only; never a T0 element (the hand-drawn check reads the T0 row)</td></tr>
   </tbody>
 </table>
 
@@ -183,7 +183,7 @@
     <tr><td><code>proposals</code></td><td><code>[part names]</code> — each has a part design</td><td>reuse or propose</td></tr>
     <tr><td><code>blocked-on</code></td><td><code>[{missing, whose-call, meanwhile}]</code> or <code>"none"</code></td><td>gaps escalate, never invented</td></tr>
     <tr><td><code>decisions</code></td><td><code>[{choice, rejected, why}]</code> — what code cannot hold; moves to a decision record at retirement; <b>kept</b>, added at retirement: the DEC, or the contract tag or rule slug the why now lives in</td><td>the why survives</td></tr>
-    <tr><td><code>builds</code></td><td><code>[file paths]</code> the design produces or changes</td><td>the hand-off (W3)</td></tr>
+    <tr><td><code>builds</code></td><td><code>[file paths]</code> the design produces or changes</td><td>the hand-off: a screen or part file is built by this list</td></tr>
     <tr><td><code>review</code></td><td><code>[{said, moved, contract}]</code> — the owner's calls; empty until he reviews</td><td>the human's calls recorded</td></tr>
   </tbody>
 </table>
@@ -254,10 +254,12 @@
 
 <h2 id="handoff">The hand-off</h2>
 <ul data-c="handoff-list">
-  <li>Every screen or part file the WU changed is built by a design doc (its <code>builds</code> list) or explained in one line in the hand-off list.</li>
-  <li>A part design is built or dropped with a reason by the epic's end.</li>
-  <li>The accounting is <code>pnpm design --since &lt;base&gt;</code> output, pasted in the WU result (W3).</li>
+  <li>A new screen or part is built by a ready or built design doc's <code>builds</code> list; a hand-off row never explains one.</li>
+  <li>Every other changed or deleted screen or part file is built by such a doc or explained by one row, never both.</li>
+  <li>At the epic's end every part design the epic added is built or dropped with a reason, and every design file it added is retired.</li>
   <li>The hand-off list is <code>docs/work/&lt;date&gt;-&lt;wu-slug&gt;-handoff.json</code>: <code>[{path, why}]</code>, one row per changed screen or part file no design doc's <code>builds</code> list names; <code>why</code> is one line.</li>
+  <li>The accounting reads commits, never the working tree: commit first. It reads a retired design from history, so run it before retiring and it still holds after.</li>
+  <li>The WU result pastes <code>pnpm design --since &lt;base&gt;</code>; the epic result pastes <code>--epic-end</code>. Screens and parts are the <code>.tsx</code> files directly in <code>screens/</code> and <code>ui/</code>.</li>
 </ul>
 
 <h2 id="retire">Retiring a design</h2>
@@ -287,9 +289,9 @@
 <table data-c="workflow-held">
   <thead><tr><th>What the workflow holds</th><th>Held by</th></tr></thead>
   <tbody>
-    <tr><td>Build from parts: no T0 element in a screen</td><td>the hand-drawn check (W3)</td></tr>
+    <tr><td>Build from parts: no T0 element in a screen</td><td>the hand-drawn check</td></tr>
     <tr><td>A part has a complete contract</td><td>the part checks</td></tr>
-    <tr><td>Every changed screen or part file is designed or explained</td><td><code>pnpm design --since</code> (W3)</td></tr>
+    <tr><td>Every changed screen or part file is designed or explained</td><td><code>pnpm design --since</code></td></tr>
     <tr><td>A worker looks before handing over</td><td>the shots run (<code>pnpm shots</code>)</td></tr>
   </tbody>
 </table>
@@ -369,12 +371,13 @@
   <li>Every waived red prints on every run, with its reason.</li>
   <li>A waiver no red needs fails (stale), so a fixed gap must leave the list.</li>
   <li>A red no waiver names fails.</li>
-  <li>Only the part checks are waivable: no-contract, bad-contract, no-index, index-mismatch, madeof-unknown, madeof-tier, unresolved, t1-imports, state-colour.</li>
+  <li>Only the part checks are waivable: no-contract, bad-contract, no-index, index-mismatch, madeof-unknown, madeof-tier, unresolved, t1-imports, state-colour, hand-drawn.</li>
+  <li>The 10 raw controls in Nav, History, Projects and UnitScreen are the 4 hand-drawn waivers.</li>
   <li>A waiver with no reason, an unknown check, a duplicate, or the wrong shape prints as BAD waiver and fails.</li>
 </ul>
 
 <h2 id="checks">What the checker reports</h2>
-<p data-c="checks-what"><code>pnpm design</code> reads every part in <code>app/src/window/ui</code>, every design doc and part design in <code>docs/work</code>, and this book's tables. It runs four ways: plain (every part, every design doc not in draft), <code>--doc &lt;file&gt;</code> (one doc, any status), <code>--retire &lt;file&gt;</code> (may this design retire?), and <code>--parts</code> (the parts list). It runs at the end of <code>pnpm lint</code> and inside <code>keel check</code>.</p>
+<p data-c="checks-what"><code>pnpm design</code> reads every part in <code>app/src/window/ui</code>, every design doc and part design in <code>docs/work</code>, and this book's tables. It runs five ways: plain (every part, every design doc not in draft), <code>--doc &lt;file&gt;</code> (one doc, any status), <code>--retire &lt;file&gt;</code> (may this design retire?), <code>--parts</code> (the parts list), and <code>--since &lt;base&gt; [--epic-end]</code> (the hand-off accounting; it needs a base, so it runs at step 7 and is not in <code>pnpm lint</code> or <code>keel check</code>). The first four run at the end of <code>pnpm lint</code> and inside <code>keel check</code>.</p>
 <table data-c="checks-table">
   <thead><tr><th>Check</th><th>Red when</th><th>Holds</th></tr></thead>
   <tbody>
@@ -387,6 +390,7 @@
     <tr><td><code>unresolved</code></td><td>a contract cites a name or path the tree cannot reach</td><td>contract (Trawler DEC-35)</td></tr>
     <tr><td><code>t1-imports</code></td><td>a T1 part imports anything but react and other T1 parts</td><td>tiers</td></tr>
     <tr><td><code>state-colour</code></td><td>a file draws a state colour its owner parts do not include</td><td>one-meaning-per-colour; colours</td></tr>
+    <tr><td><code>hand-drawn</code></td><td>a screen file draws a native button, input, select, textarea or details</td><td>tiers (T4: never a T0 element); step 4 build; part principles</td></tr>
     <tr><td><code>part-design-open</code></td><td>a built part's part design is still draft or ready</td><td>retire (a built part with an open part design is red); step 8</td></tr>
     <tr><td><code>part-drift</code></td><td>a built part's contract differs from its built part design</td><td>part-design (written once in the design, then in code)</td></tr>
     <tr><td><code>doc-field</code></td><td>a field is missing, empty, not in the format, or a row lacks a key</td><td>design-doc (field table)</td></tr>
@@ -407,6 +411,11 @@
     <tr><td><code>retire-status</code></td><td>the design's status is not built</td><td>retire step 3</td></tr>
     <tr><td><code>retire-unbuilt</code></td><td>a proposed part is neither built nor dropped with a reason</td><td>retire step 2</td></tr>
     <tr><td><code>retire-fork</code></td><td>a decision or fork has no kept, or its kept cites nothing</td><td>retire step 1 (the why survives); Trawler DEC-16</td></tr>
+    <tr><td><code>handoff-new</code></td><td>a new screen or part file is not built by a ready or built design doc's builds list</td><td>hand-off (the added half)</td></tr>
+    <tr><td><code>handoff-uncovered</code></td><td>a changed or deleted screen or part file is neither built nor explained</td><td>hand-off (the touched half); step 7</td></tr>
+    <tr><td><code>handoff-row</code></td><td>a hand-off row is malformed, names a file the range does not change, or gives a second answer</td><td>hand-off (the list's format; one answer per file)</td></tr>
+    <tr><td><code>handoff-unbuilt</code></td><td>a part design the epic added is draft or ready at the epic's end, or built with no complete contract</td><td>hand-off (the downstream half; Trawler components-unbuilt)</td></tr>
+    <tr><td><code>handoff-unretired</code></td><td>a design file the epic added is still in docs/work at the epic's end</td><td>retire</td></tr>
   </tbody>
 </table>
 <pre data-c="checks-output">RED waived  &lt;check&gt;  &lt;subject&gt;  &lt;the waiver's reason&gt;
@@ -415,6 +424,11 @@ STALE waiver  &lt;check&gt;  &lt;subject&gt;  nothing is red here: remove the wa
 BAD waiver  &lt;index from 1&gt;  &lt;why&gt;
 BAD book  &lt;what not found in the rule book&gt;
 design: &lt;r&gt; red, &lt;w&gt; waived, &lt;o&gt; open, &lt;s&gt; stale waivers, &lt;d&gt; design docs</pre>
+<pre data-c="since-output">since &lt;base&gt;: &lt;n&gt; screen or part files changed, &lt;d&gt; design files
+design  &lt;file&gt;  &lt;kind&gt;  &lt;status&gt;[  retired]
+new|changed|deleted  &lt;path&gt;  built by &lt;doc file&gt; | explained: &lt;why&gt;
+RED  &lt;check&gt;  &lt;subject&gt;  &lt;message&gt;
+design --since &lt;base&gt;[ --epic-end]: green | &lt;n&gt; red</pre>
 <p data-c="checks-exit">It exits 0 when nothing is open, stale or bad; 1 otherwise; 2 on a usage error.</p>
 
 <h2 id="grows">How this book grows</h2>

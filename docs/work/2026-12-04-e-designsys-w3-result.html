@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1270a59f34851f0dfb3c60">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-DESIGNSYS.W3 result: reuse and hand-off</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-DESIGNSYS.W3 · Reuse and hand-off</h1>
+      <p>A screen that draws its own control is red, every changed screen or part answers for itself, and no design is left behind at the epic's end.</p>
+      <div class="meta">WU result · 2026-12-04 · Keel · T3 · its data file, 2026-12-04-e-designsys-w3-result.yaml, sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">The checker has a sixth red and a fifth mode. A <code>.tsx</code> file directly in <code>screens/</code> that draws a native <b>button</b>, <b>input</b>, <b>select</b>, <b>textarea</b> or <b>details</b> is one red per file; today's 10 raw controls in four screens are 4 waivers, so the plain run prints 28 waived reds and exits 0. <code>pnpm design --since &lt;base&gt; [--epic-end]</code> reads the commits and prints each changed screen or part file as built by a ready or built design doc or explained by one hand-off row; a new file only by a design doc; at the epic's end an unbuilt or unretired design is red. No window file changed; the rule book lost every "W3" mark and gained the three halves, six checks and the <code>--since</code> output shapes.</p>
+
+<h2 id="know">How you'll know it worked</h2>
+<ul data-c="know">
+  <li>Lint prints 28 waived reds and passes: met.</li>
+  <li>A test screen with its own button fails, naming it; a part (<code>&lt;Button&gt;</code>) is not red: met.</li>
+  <li>In a test repository a changed screen with no design or reason fails; a ready design doc or one hand-off row passes; a new file only by a design doc; a retired design still covers; a bad row fails: met.</li>
+  <li>This WU's own run is green: met, below.</li>
+  <li>The rule book is under 5,000 words, verify-doc exits 0, and its checks table matches the checker's list: met.</li>
+  <li>No window file changes; every old test passes, two updated where the plan sets what they pin: met.</li>
+</ul>
+
+<h2 id="case">The main case, run for real</h2>
+<ol data-c="case">
+  <li><code>pnpm -C app design</code> prints 28 "RED waived" lines (W2's 24, then 4 hand-drawn: 4 buttons in Nav, 4 in History, one fold each in Projects and UnitScreen).</li>
+  <li>Its last line reads <code>design: 28 red, 28 waived, 0 open, 0 stale waivers, 0 design docs</code>; it exits 0.</li>
+  <li><code>pnpm -C app design --since epic/E-DESIGNSYS</code> prints <code>since epic/E-DESIGNSYS: 0 screen or part files changed, 0 design files</code> and <code>design --since epic/E-DESIGNSYS: green</code>; it exits 0.</li>
+  <li>In a throwaway repository a changed screen with no design or row prints <code>RED handoff-uncovered</code> and exits 1; with one row with a why it prints <code>changed … explained: a label word</code> and is green.</li>
+</ol>
+
+<h2 id="differs">What differs from the plan</h2>
+<p data-c="differs">Two tests changed beyond the plan's list because the plan makes what they pin true: the waiver count is now 28, and the book/checker agreement test landed with the rule-book rows it reads. The checkout has no htmldoc snapshot route, so the book was copied to <code>docs/.snapshots/</code> before its edit and the copy removed before the tip. The three rule-bearing lines are staged in the data file and wait for W4. Round 1's important fixed: two hand-off files for one screen is a <code>handoff-row</code> red.</p>
+
+<h2 id="left">What is left</h2>
+<p data-c="left">The three instruction lines wait for W4 to merge and the router to bring the epic tip here, then your <code>keel mr</code> commit. W4 adds the shots run and parts page; the later build epic writes the contracts, the parts index and the problem-line part and clears the 28 waived reds.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
