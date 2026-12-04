@@ -1,0 +1,332 @@
+artifact: wu-plan
+status: ready
+id: E-DESIGNSYS.W2
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W2 · The checker: pnpm design reads the parts, the design docs and the rule book, prints today's gaps as waived reds on every run, and fails on a new red or a waiver nothing needs"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w2-plan.html
+requirement: >-
+  app/design/ holds a pure-node checker, run as pnpm -C app design, at the end of pnpm -C app lint, and by keel
+  check through a node test in app/test, that reads every part in app/src/window/ui, every design doc and part
+  design in docs/work and the rule book's tables, runs the checks in details.checks, prints each red with its check
+  id, and exits 1 on a red no waiver names, a waiver no red needs, or a bad waiver; app/design/waivers.json holds
+  today's 24 reds (details.waivers.today), each with a reason; --doc checks one design doc or part design, --retire
+  says whether a screen design doc may retire, --parts prints the parts list; every check is proven red on a bad
+  case and green on the rule book's own filled examples; no file under app/src/window changes.
+maps-to: >-
+  E-DESIGNSYS (epic plan v2, 6b88573d, approved by the owner 2026-12-04), part W2: its wu-summary and wu-expected,
+  with two deviations named in details.deviations-from-epic (24 waived reds, not 14; keel check runs the checker
+  through a test, not a new stage). The rule book docs/decisions/app-rules.html (W1, 412bab32, DEC-97): every
+  'W2' mark in it - the contract checks, the design doc and part design checks, --retire, --parts, the state-colour
+  check, the waiver list. Epic trawler-mapping rows S4, S5, S10, S11, S12, S13, P1, F2, F4, F5, F6, F7, F9, F11,
+  R1, R2. No use case changes.
+expected:
+  - "pnpm -C app design prints exactly the 24 lines of details.run.today (13 no-contract, 1 no-index, 10 state-colour, each 'RED waived' with its reason), then 'design: 24 red, 24 waived, 0 open, 0 stale waivers, 0 design docs', and exits 0."
+  - "pnpm -C app lint ends with that same output and exits 0; it exits 1 when the checker does."
+  - "Adding a part file with no contract, or deleting one waiver, prints 'RED open' for it and exits 1; adding a waiver nothing needs prints 'STALE waiver' and exits 1; a waiver with an empty reason or an unknown check prints 'BAD waiver' and exits 1."
+  - "pnpm -C app design --doc <file> on the rule book's screen design example (written to a file) prints 'design --doc: <file> green' and exits 0 given a parts list with WorkerLine, Pill and Button and the book's part design beside it; with any one item removed it names that item's check and exits 1."
+  - "pnpm -C app design --retire <file> refuses (exit 1, naming each) a proposed part with no built contract and no drop, a decision or fork with no kept line, and a status other than built; it passes and prints the files to archive when all are met."
+  - "pnpm -C app design --parts prints {\"parts\": [], \"waived\": [the 13 part names]} today."
+  - "keel check's app stage runs app/test/integration/design-tree.test.ts, so a new red on the real tree fails keel check; .keel/config.toml is not changed."
+  - "pnpm -C app typecheck passes; pnpm -C app test:window passes with the new madeof test; every existing test passes unchanged; git diff --stat -- app/src/window is empty."
+  - "docs/decisions/app-rules.html gains the checks table and the kept line (details.rule-book-edits), loses every 'W2' mark that this WU makes true, and stays under its 5,000-word cap; keel verify-doc on it exits 0."
+test-plan:
+  unit: >-
+    node:test, pure functions on strings and objects, in app/test/unit/design-contract.test.ts,
+    design-book.test.ts, design-docs.test.ts, design-scan.test.ts and design-waivers.test.ts. The green case of
+    each is the rule book's own filled example, read from the book by app/design/book.js; each bad case is that
+    example with one thing removed or changed, and names exactly one check and its message. Cases:
+    details.tests.unit.
+  integration: >-
+    node:test in app/test/integration/design-parts.test.ts (part checks over temporary ui/ trees, one bad tree per
+    check and one good tree), design-cli.test.ts (run() over a temporary repo layout: plain, --doc, --retire,
+    --parts, waivers open, waived, stale and bad) and design-tree.test.ts (the real tree gives exactly the 24
+    waived reds, 0 open, 0 stale; the real CLI spawned exits 0 with the summary line; the book's tables and the
+    checker's constants agree). Vitest in app/test-window/integration/madeof.test.tsx: a part's @madeof members
+    really render inside it (spies), over three fixture parts. Cases: details.tests.integration.
+  e2e: >-
+    none: W2 changes no screen and no flow a person runs. The proof the process runs is pnpm design's output on
+    today's code, pasted in the WU result; the epic's e2e plays the whole workflow, --doc and --retire included,
+    at the epic's close.
+details:
+  owner-words:
+    epic: "Epic plan v2 approved 2026-12-04. W2 = 'the checker ... the waiver list holding today's reds, each with a reason, printed on every run'."
+    w1-comment: "'if the process makes current code red, add a waiver, but it should show red as evidence the process runs' (W1 plan v3, section scope)."
+  deviations-from-epic:
+    - what: "24 waived reds today, not 14."
+      why: "The rule book (W1, signed) gives the problem colour one owner part that does not exist yet and says the 10 files that draw it 'print as waived reds in W2'. 13 no-contract + 1 no-index + 10 state-colour = 24. Open question 1."
+    - what: "keel check runs the checker through a node test in app/test, not a new [[check.stage]]."
+      why: "The app stage already runs node --test over app/test/**/*.test.ts and reruns on any app/ or docs/ change. A test that runs the checker on the real tree needs no .keel/config.toml change, so no rule-bearing commit and no Reviewed-By. Answers epic open question 4 more cheaply. Open question 2."
+  scope:
+    in:
+      - "app/design/ (new): book.js, contract.js, registry.js, docs.js, waivers.js, check.js, waivers.json"
+      - "app/package.json: the design script; lint gains the checker at its end"
+      - "app/tsconfig.json: include gains design/*.js"
+      - "app/test/unit/design-*.test.ts, app/test/integration/design-*.test.ts, app/test/support/design-tree.ts"
+      - "app/test-window/integration/madeof.test.tsx, app/test-window/support/specimens.tsx, app/test-window/design-fixtures/{Box,Card,Liar}.tsx"
+      - "docs/decisions/app-rules.html: details.rule-book-edits"
+    out:
+      - "any file under app/src/window (the later build epic)"
+      - "the hand-drawn check and pnpm design --since (W3)"
+      - "pnpm shots and the parts page (W4)"
+      - ".keel/config.toml, AGENTS.md, docs/local-app.html (no change; W4 writes the docs)"
+      - "any new dependency (none needed)"
+  rule-bearing: >-
+    None. app/ and docs/decisions/ are not in rule_bearing; .keel/config.toml is not changed. If the owner rejects
+    open question 2 and wants a [[check.stage]] instead, that commit touches .keel/ and needs his Reviewed-By line
+    (keel mr commit), and the stage is: name = "design", run = "node app/design/check.js", budget = "5s",
+    paths = ["app/", "docs/work/", "docs/decisions/app-rules.html"].
+  build-order:
+    - "1. Snapshot docs/decisions/app-rules.html (htmldoc) before its first edit."
+    - "2. app/design/book.js and design-book.test.ts: read the book's tables and examples. Green before anything else: every later test reads the book through it."
+    - "3. contract.js and design-contract.test.ts (ported from Trawler scripts/design-registry.mjs: tagsOf, tierBlocks, entry)."
+    - "4. registry.js, design-scan.test.ts and design-parts.test.ts (ported from Trawler scripts/design-registry.mjs registry() and scripts/design-citations.mjs)."
+    - "5. docs.js and design-docs.test.ts."
+    - "6. waivers.js, design-waivers.test.ts; check.js, waivers.json, design-cli.test.ts, design-tree.test.ts."
+    - "7. package.json scripts, tsconfig include; pnpm -C app typecheck, lint, test:main; node --test the new files."
+    - "8. madeof.test.tsx with its fixtures and specimens.tsx; pnpm -C app test:window."
+    - "9. The rule book edits (details.rule-book-edits); keel verify-doc docs/decisions/app-rules.html."
+    - "10. The WU result pair; paste the real pnpm design output in it."
+  run:
+    where: "app/ in this worktree. No network, no install: node_modules is present; nothing new is added."
+    commands:
+      - "pnpm -C app design                      # every part, every design doc not in draft, the waivers"
+      - "pnpm -C app design --doc <path>         # one screen design doc or part design, any status"
+      - "pnpm -C app design --retire <path>      # may this screen design doc retire?"
+      - "pnpm -C app design --parts              # the parts list as JSON (step 1 of the workflow)"
+      - "node app/design/check.js                # the same, from the repository root (keel check's cwd)"
+    paths: "check.js resolves everything from its own file (import.meta.dirname): APP = app/, REPO = app/.., UI = app/src/window/ui, WINDOW = app/src/window, WORK = docs/work, BOOK = docs/decisions/app-rules.html, INDEX = docs/decisions/decisions-index.yaml, WAIVERS = app/design/waivers.json. Never from the cwd."
+    usage-errors: "an unknown flag, or --doc/--retire with no path: print 'usage: design [--doc <file> | --retire <file> | --parts]' to stderr, exit 2."
+    today: |
+      RED waived  no-contract  Badge  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Button  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  ItemRow  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Linked  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  LiveRow  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Messages  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Path  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Pill  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Row  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  RunPanel  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  Section  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  TextBox  built before the rule book; its contract comes with the build epic
+      RED waived  no-contract  WorkerLine  built before the rule book; its contract comes with the build epic
+      RED waived  no-index  ui/index.ts  screens import parts by file today; the parts index comes with the build epic
+      RED waived  state-colour  App.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/History.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Items.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Projects.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/UnitScreen.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Waits.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  screens/Workers.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  ui/LiveRow.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  ui/Messages.tsx  draws the problem colour, whose owner part comes with the build epic
+      RED waived  state-colour  ui/RunPanel.tsx  draws the problem colour, whose owner part comes with the build epic
+      design: 24 red, 24 waived, 0 open, 0 stale waivers, 0 design docs
+    measured: "2026-12-04 on 64e03036: ls app/src/window/ui (13 .tsx, no index.ts, no /** */ block with @tier in any); grep of the state-colour pattern (details.checks.part state-colour) over app/src/window: the four fills only in ui/Badge.tsx and ui/Pill.tsx (their owners), text-problem in the 10 files above. The builder re-measures at its start: epic/E-APPUI or another merge may add parts or screens; the list then changes in waivers.json, this run block and the real-tree test together, and the result names it."
+  output:
+    order: "Reds sorted by the check's order in details.checks (part checks first, then design docs by file name), then by subject. Waived and open lines interleave in that order; STALE and BAD lines follow; the summary is last."
+    lines:
+      waived: "RED waived  <check>  <subject>  <the waiver's reason>"
+      open: "RED open  <check>  <subject>  <the red's message>"
+      stale: "STALE waiver  <check>  <subject>  nothing is red here: remove the waiver"
+      bad: "BAD waiver  <index from 1>  <why>  (why: 'reason is empty' | 'check <id> is not waivable' | 'duplicate of waiver <n>' | 'not {check, subject, reason}')"
+      bad-book: "BAD book  <why>  (the book is missing, or a table or example the checker reads is not found)"
+      summary: "design: <r> red, <w> waived, <o> open, <s> stale waivers, <d> design docs"
+    separator: "two spaces between columns; every line to stdout; nothing else printed."
+    exit: "0 when open = 0, stale = 0, no BAD line; else 1. Usage error: 2."
+    doc-mode: "--doc prints 'RED  <check>  <file>  <message>' per red (no waivers apply), then 'design --doc: <file> green' (exit 0) or 'design --doc: <file> <n> red' (exit 1)."
+    retire-mode: "--retire runs every --doc check on the screen design doc and each of its part designs, then the retire checks; prints reds as --doc does, then either 'design --retire: <file> <n> red' (exit 1) or 'design --retire: <file> may retire' and one line 'archive  <path>' per file (the doc, then its part designs), then 'then: git rm them, keel notes write doc --distill (skill keel-distill)' (exit 0)."
+    parts-mode: "--parts prints one line of JSON: {\"parts\": [entry...], \"waived\": [names of ui/ files with no contract or a broken one]}, entry = {name, file, summary, tier, why, use, avoid, states, madeof, redirects}, sorted by name; exit 0 (it is a reading step, not a check)."
+  checks:
+    note: "Every check is one id, one 'red when', one message shape and the rule-book section (h2 id) or rule slug it holds. Subject: a part's name, a path relative to app/src/window, or a design doc's file name. 'waivable' means waivers.json may name it; only today's code's checks are."
+    part:
+      - {id: no-contract, red-when: "a .tsx in ui/ (not index.ts) has no /** */ block carrying @tier", message: "<Name> has no contract: no /** */ block with @tier", holds: "contract ('No part, no contract'); step 4 build", waivable: true}
+      - {id: bad-contract, red-when: "the contract reader refuses the block (details.functions.contract-js entry messages)", message: "the reader's message, verbatim", holds: "contract (its field table and rules)", waivable: true}
+      - {id: no-index, red-when: "app/src/window/ui/index.ts does not exist", message: "ui/index.ts does not exist: screens have no parts index", subject: "ui/index.ts", holds: "tiers (T4: parts through the parts index only); step 4 build", waivable: true}
+      - {id: index-mismatch, red-when: "the index exports a capitalised name that is no contracted part, or a contracted part is not exported; read from its export lines (export { A, B } from './A.tsx'; export * from './X.tsx' counts as X), never imported", message: "<Name> is exported by ui/index.ts but has no contract | <Name> has a contract but ui/index.ts does not export it", holds: "step 4 build; tiers", waivable: true}
+      - {id: madeof-unknown, red-when: "an @madeof item's first word is not a contracted part, or is the part itself", message: "<Name> @madeof names <X>, which is not a part with a contract | <Name> @madeof names itself", holds: "contract (@madeof)", waivable: true}
+      - {id: madeof-tier, red-when: "an @madeof member's tier is above the part's own (T1 < T2 < T3)", message: "<Name> (<T>) is made of <X> (<T'>): a part is made of parts at or below its tier", holds: "contract (@madeof at or below its tier); tiers", waivable: true}
+      - {id: unresolved, red-when: "a contract cites a two-hump name or a file path the tree cannot reach (Trawler design-citations.mjs: declared or imported in app/src/window, a dependency in app/package.json, or a git-tracked path or basename)", message: "<Name> cites <X>, which nothing in the tree declares, imports or tracks", holds: "contract ('Every name or path a contract cites must exist', Trawler DEC-35)", waivable: true}
+      - {id: t1-imports, red-when: "a part whose @tier is T1 imports anything but 'react', 'react/…' or './<X>.tsx' where X is a contracted T1 part (import type counts)", message: "<Name> is T1 but imports <spec>: a T1 part imports only react and other T1 parts", holds: "tiers (T1 may use react and other T1 parts only)", waivable: true}
+      - {id: state-colour, red-when: "a file under app/src/window (SOURCE_GLOBS of window-sources.js: scripts, html and styles.css) holds a state-colour class of a colour whose owner parts do not include that file's part. Class pattern: /\\b(?:[\\w-]+:)*(?:bg|text|border|ring|outline|fill|stroke|decoration|divide|from|via|to|shadow|accent|caret|placeholder)-(?:on-)?(<colour>)\\b/ for each colour token of the book's colours table. Owners: OWNERS in book.js (set, found, missing: Pill, Badge; warn: Pill; problem: none yet). One red per file, listing its distinct classes.", message: "<path> draws <class, class>: only <owners, or 'no part yet'> may draw <colour>", holds: "one-meaning-per-colour; colours table", waivable: true}
+      - {id: part-design-open, red-when: "a part in ui/ has a complete contract and a part design for it in docs/work (any status) is still draft or ready", message: "<Name> is built but its part design <file> is still <status>: mark it built", holds: "retire ('a built part with an open part design is red'); step 8", waivable: false}
+      - {id: part-drift, red-when: "a part design in docs/work with status built and its part's contract in code differ in summary, tier, use, avoid, states or madeof (whitespace folded)", message: "<Name>'s contract in code differs from its part design <file> at <field>", holds: "part-design ('the contract is written once in the design, then in the part's code')", waivable: false}
+    screen-design:
+      - {id: doc-field, red-when: "a field of the format is missing or empty, a field is not in the format, kind is not screen-design, status is not draft|ready|built, or a row lacks one of its keys (given: input, answer, how; elements: what, part, fit, states; states: state, shown-by; overflow: zone, scrolls, cap; keys: action, keys; words: word, in-table; colours: colour, meaning; blocked-on: missing, whose-call, meanwhile; decisions: choice, rejected, why; review: said, moved, contract). 'none' or [] is an answer only for not-given, colours, proposals, blocked-on, decisions, review.", message: "<field> is missing | <field> is empty | <field> is not a field of a screen design doc | <field>[<n>].<key> is missing | kind must be \"screen-design\" | status reads \"<s>\": draft, ready or built", holds: "design-doc (field table)"}
+      - {id: doc-given, red-when: "a given row's answer is not used|unused|blocked, its how is empty, or a row is blocked while blocked-on is none", message: "given \"<input>\" answers \"<a>\": used, unused or blocked | given \"<input>\" has no how | given \"<input>\" is blocked but blocked-on is none", holds: "principles ('an input is never designed away in silence'); design-doc given"}
+      - {id: doc-part, red-when: "an element's part is neither proposed:<Name> nor a contracted part, or reads hand-drawn", message: "element \"<what>\" uses <X>, which is not a part with a contract | element \"<what>\" is hand-drawn: use a part or propose one", holds: "principles (reuse or propose); step 2"}
+      - {id: doc-proposal, red-when: "an element proposes <X> that proposals does not list; proposals lists <X> no element proposes; or <X> has no part design docs/work/*-part-<X>-design.json", message: "element \"<what>\" proposes <X>, but proposals does not list it | proposals lists <X>, but no element proposes it | <X> is proposed but has no part design", holds: "step 3 part design; part-design"}
+      - {id: doc-states, red-when: "states lacks a row whose state is exactly empty, busy, error or long value", message: "states lacks \"<s>\"", holds: "never-cut-silently (long value); design-doc states"}
+      - {id: doc-keys, red-when: "a pressed element has no keys row whose action equals its what; a keys row's action names no element; a keys row's keys is empty. An element is pressed when its part takes an on… prop: a contracted part whose file matches /\\bon[A-Z]\\w*\\??\\s*:/, or a proposed part whose part design has a prop named /^on[A-Z]/.", message: "element \"<what>\" is pressed (<Part> takes <onX>) but keys has no row for it | keys row \"<action>\" names no element | keys row \"<action>\" has no keys", holds: "keyboard-parity"}
+      - {id: doc-words, red-when: "a word marked in-table yes is not a word of the book's words table, or any word is one of the table's never words, or in-table is not yes|proposed", message: "word \"<w>\" is not in the words table: mark it proposed | word \"<w>\" is a never word: use \"<word>\" | word \"<w>\" in-table reads \"<x>\": yes or proposed", holds: "one-word-per-thing; words table"}
+      - {id: doc-colour, red-when: "a colour row's colour is not a token of the book's colours table, or its meaning is empty", message: "colour \"<c>\" is not in the colours table | colour \"<c>\" has no meaning", holds: "one-meaning-per-colour; colour-plus-words; colours table"}
+      - {id: doc-rules, red-when: "rules lacks one of the book's six rule slugs, answers one with an empty sentence, or names a slug the book does not have", message: "rules lacks <slug> | rules <slug> is empty | rules answers <x>, which is not a rule of the book", holds: "rules (all six)"}
+      - {id: doc-built, red-when: "status is built and review is empty, or a builds path does not exist (relative to the repository)", message: "status is built but review is empty | status is built but builds names <path>, which does not exist", holds: "review ('may not be empty when a design doc is marked built'); step 6"}
+    part-design:
+      - {id: pd-field, red-when: "as doc-field, for the part design's fields (kind part-design; status draft|ready|built|dropped; rows: tier: tier, why; drivers: need, consequence; behaviour: rule, why; states: state, shown-by; forks: choice, rejected, why; props: name, why; avoid: where, instead; for: wu, design-doc). 'none' or [] only for forks and props; dropped-why only when status is dropped.", message: "as doc-field, naming the part design", holds: "part-design (field table)"}
+      - {id: pd-contract, red-when: "the contract text fails the reader (after contractOfDesign splits its tags onto lines), names another part, or its @tier differs from tier.tier", message: "contract: <reader message> | contract names <X> but the part design is <name> | contract @tier <T> differs from tier <T'>", holds: "part-design (contract 'complete by the contract rules'); contract"}
+      - {id: pd-avoid, red-when: "an avoid row's instead is empty or names neither a contracted part nor a part some design doc proposes", message: "avoid \"<where>\" names no instead | avoid \"<where>\" sends to <X>, which is neither a part nor proposed", holds: "contract (@avoid names what to use instead, by exact name)"}
+      - {id: pd-dropped, red-when: "status is dropped with an empty dropped-why, or dropped-why is set while status is not dropped", message: "status is dropped but dropped-why is empty | dropped-why is set but status is <s>", holds: "part-design status; hand-off (built or dropped with a reason)"}
+      - {id: pd-doc, red-when: "for.design-doc names a file not in docs/work", message: "for.design-doc names <f>, which is not in docs/work", holds: "part-design for"}
+    retire:
+      - {id: retire-status, red-when: "the screen design doc's status is not built (doc-built covers an empty review)", message: "status is <s>: a design retires only when built", holds: "retire step 3"}
+      - {id: retire-unbuilt, red-when: "a proposed part is neither built (ui/<X>.tsx has a complete contract and its part design's status is built) nor dropped with a reason", message: "<X> is proposed but not built: ui/<X>.tsx has no complete contract | <X> is built but its part design is still <status> | <X> has no part design", holds: "retire step 2"}
+      - {id: retire-fork, red-when: "a decisions row of the screen design doc, or a forks row of a part design not dropped, has no kept, or its kept cites nothing: a DEC-<n> that decisions-index.yaml lists (a line '  - id: DEC-<n>'), or '@<tag>' (tier, use, avoid, states, madeof) beside a contracted part's name, or one of the book's rule slugs", message: "decision \"<choice>\" has no kept: name the DEC, contract tag or rule it now lives in | fork \"<choice>\" in <file> has no kept | kept \"<k>\" cites DEC-<n>, which decisions-index.yaml does not list | kept \"<k>\" cites no DEC, contract tag or rule slug", holds: "retire step 1 (the why survives); Trawler DEC-16"}
+    which-run:
+      plain: "all part checks; every docs/work/*-design.json whose status is not draft: a screen design doc (kind screen-design) gets the screen-design checks, a part design (kind part-design, file *-part-*-design.json) the part-design checks; a JSON that does not parse is a red doc-field 'does not parse'. Waivers apply to part checks only."
+      doc: "the file's kind decides; any status, draft included, so an agent sees every gap while it writes."
+      retire: "the screen design doc and each part design its proposals name (found by name in docs/work); --doc checks first, then retire-*."
+  waivers:
+    file: app/design/waivers.json
+    shape: "[{\"check\": \"<id>\", \"subject\": \"<subject>\", \"reason\": \"<one line>\"}]: a JSON array, one object per waived red, in the order of details.run.today."
+    rules:
+      - "A waiver names exactly one red by check and subject."
+      - "Its reason is required; an empty one is BAD."
+      - "Its check must be waivable (details.checks.part with waivable true; W3 adds hand-drawn); any other check, or a duplicate, is BAD."
+      - "A waived red prints on every run, with its reason: the red is the evidence the process runs."
+      - "A waiver no red needs is STALE and fails, so a fixed gap must leave the list in the same change."
+      - "A red no waiver names is RED open and fails."
+      - "Nothing outside waivers.json silences a red: no pragma, no file left out of the registry (Trawler's silent waiver is rejected, DEC-97)."
+    today: "24, exactly the subjects and reasons of details.run.today: no-contract for the 13 parts; no-index for ui/index.ts; state-colour for the 10 files."
+  functions:
+    book-js: >-
+      app/design/book.js, // @ts-check, pure (no node: import). readBook(html) => {colours: string[], words:
+      {word, never: string|null}[], rules: string[], contractFields: string[], screenFields: string[], partFields:
+      string[], examples: {contract: string, screenDesign: object, partDesign: object}}; throws Error('<what> not
+      found in the rule book') when a table or example is missing. Tables by <table data-c="X">: colours-table,
+      words-table, rules-table, contract-fields, design-doc-fields, part-design-fields; rows are tbody <tr>, cells
+      <td>, tags stripped, entities (&lt; &gt; &amp; &quot; &#39;) unescaped, whitespace folded. A colour token is
+      the colour cell's first word; the row starting 'every other colour' is skipped. A word is the word cell up to
+      ' ('; never is the never cell up to ' (', null for '—'. A rule is the slug cell. Fields are each first cell.
+      Examples by <pre data-c="example-contract|example-screen-design|example-part-design">, unescaped; the two
+      JSON ones parsed. OWNERS = {set: ['Pill', 'Badge'], found: ['Pill', 'Badge'], missing: ['Pill', 'Badge'],
+      warn: ['Pill'], problem: []}; REQUIRED_STATES = ['empty', 'busy', 'error', 'long value'].
+    contract-js: >-
+      app/design/contract.js, // @ts-check, pure. Ported from Trawler scripts/design-registry.mjs. TAGS = ['tier',
+      'use', 'avoid', 'states', 'madeof']; tagsOf(body); tierBlocks(source); entry(source, name) => {name,
+      summary, tier: 'T1'|'T2'|'T3', why, use, avoid, states, madeof: string[]} | null (null when no block has
+      @tier), throwing exactly: '<name>: <n> blocks declare @tier - a part has one contract'; '<name>: the
+      contract opens with no summary line'; '<name>: the summary must open with "<name> — "'; '<name>: @<tag> is
+      missing'; '<name>: @<tag> is empty'; '<name>: @<tag> is not a contract tag'; '<name>: @tier reads "<text>"
+      - it must open with T1, T2 or T3'. madeof: '—' (optionally followed by text) reads []; else split on ' · ',
+      each item's first word. A line continued on the next comment line joins with one space. split(text) splits
+      use, avoid and states on ' · '. contractOfDesign(text): puts each ' @<word>' of a one-line /** */ onto its
+      own line, so a part design's contract reads with entry().
+    registry-js: >-
+      app/design/registry.js, // @ts-check, node:fs only (plus node:child_process in check.js for git).
+      readParts(uiDir) => {entries: Entry[], waived: string[], broken: {name, error}[], sources: Map<name,
+      string>} (never throws: no block -> waived; a throw -> broken, and waived too for --parts);
+      indexExports(source) => string[]; indexMismatch(exports, entries); madeofProblems(entries);
+      reachable(windowDir, pkgJson, tracked: string[]) and refusals(block, tree) and unresolved(entries, sources,
+      tree), ported from Trawler scripts/design-citations.mjs with its NAME and PATH patterns; t1Imports(entries,
+      sources); stateColours(files: {path, text}[], colours, owners) => Red[]; partChecks({uiDir, windowDir,
+      pkgJson, tracked, colours, owners, partDesigns}) => Red[], where Red = {check, subject, text}.
+    docs-js: >-
+      app/design/docs.js, // @ts-check, pure. screenDocProblems(doc, ctx) => Red[]; partDesignProblems(pd, ctx)
+      => Red[]; retireProblems(doc, partDesigns, ctx) => Red[]. ctx = {book (readBook's result), parts:
+      Map<name, Entry>, pressable: (name) => string|null (the first on… prop of a contracted part, else null),
+      partDesigns: Map<name, {file, json}>, proposedAnywhere: Set<name>, workFiles: Set<basename>, exists:
+      (repoPath) => boolean, decisionIds: Set<'DEC-n'>}. Each Red's subject is the doc's file name; check.js
+      fills it.
+    waivers-js: >-
+      app/design/waivers.js, // @ts-check, pure. readWaivers(json) => {waivers, bad: {n, why}[]};
+      applyWaivers(reds, waivers) => {waived: {red, reason}[], open: Red[], stale: Waiver[]}; WAIVABLE =
+      ['no-contract', 'bad-contract', 'no-index', 'index-mismatch', 'madeof-unknown', 'madeof-tier',
+      'unresolved', 't1-imports', 'state-colour'].
+    check-js: >-
+      app/design/check.js, // @ts-check. export function run(argv, paths) => {lines: string[], code: 0|1|2}
+      (paths as in details.run.paths, overridable for tests; tracked: string[] | undefined, read from 'git -C
+      <repo> ls-files' when undefined). Main guard (process.argv[1] is this file): print lines, exit code. Reads
+      the book first: a throw prints 'BAD book <message>' and exits 1.
+  rule-book-edits:
+    - "Snapshot app-rules.html (htmldoc POST /api/docs/<id>/snapshots) before the first edit."
+    - "A new h2 id=checks 'What the checker reports', after #waivers: one sentence (pnpm design, its four modes, where it runs: pnpm lint and keel check); a table data-c=checks-table, one row per check in details.checks: id, red when (plain words, short), holds (section or slug); then the five output line shapes (details.output.lines) in a <pre data-c=checks-output>."
+    - "#design-doc field table, decisions row, and #part-design field table, forks row: add 'kept, added at retirement: the DEC, or the contract tag or rule slug, the why now lives in'."
+    - "#design-doc field table, keys row: add 'an element is pressed when its part takes an on… prop'."
+    - "#retire: 'Held by' line: --retire refuses a decision or fork with no kept (retire-fork), an unbuilt proposed part (retire-unbuilt), a status not built (retire-status); 'a built part with an open part design is red' names part-design-open and part-drift."
+    - "#waivers: drop '(W2 creates it)'; add the waivable checks, BAD waiver, and that only part checks are waivable."
+    - "Drop every '(W2)' and 'from W2' mark this WU makes true (in #what, #steps, #contract, #review, #retire, #rules, #colours); keep W3 and W4 marks."
+    - "#colours: the measured line says the 10 problem-colour files are the state-colour waivers."
+    - "keel verify-doc docs/decisions/app-rules.html: exit 0, under 5,000 words (3,461 before; about 3,900 after)."
+  tests:
+    support:
+      design-tree: "app/test/support/design-tree.ts: tree(files: Record<string, string>) => dir (mkdtempSync under os.tmpdir(), parents created, cleaned by t.after); book() => readBook of the real docs/decisions/app-rules.html, read once."
+      ctx: "app/test/support/design-tree.ts also: ctxFromBook() => a ctx whose parts are WorkerLine (the book's contract example), Pill and Button (minimal complete contracts, T1), whose partDesigns hold the book's part design example as 2026-12-04-part-ConfirmButton-design.json, whose workFiles hold it and 2026-12-04-workers-design.json, and whose exists() says yes to both builds paths."
+    unit:
+      design-book.test.ts:
+        - "readBook on the real book: colours ['set', 'found', 'missing', 'warn', 'problem']; rules are the six slugs in the book's order; words include {word: 'work unit', never: 'task'} and {word: 'worker', never: null}; contractFields ['summary', '@tier', '@use', '@avoid', '@states', '@madeof']; the three examples present and the two JSON ones parse."
+        - "readBook on the book with its colours table removed throws 'colours-table not found in the rule book' (one it.each over the six tables and three examples)."
+        - "Object.keys(OWNERS) equals readBook(real).colours; each OWNERS name appears in that colour's owner cell."
+      design-contract.test.ts:
+        - "entry on the book's contract example: name WorkerLine, tier T2, why 'owns how a worker's state shows', madeof ['Pill', 'Button'], states 'busy · waiting · stuck · gone · Attach shown or not'."
+        - "a source with no /** */ block carrying @tier reads null."
+        - "it.each, each refused with its exact message: two @tier blocks; no summary; a summary not opening 'WorkerLine — '; each of the five tags missing; each empty; @anatomy added; @tier T4; @tier one."
+        - "a tag continued on the next comment line joins with one space; '@madeof — a leaf' reads []."
+        - "contractOfDesign on the book's part design example's contract, then entry: ConfirmButton, T1, madeof ['Button']."
+      design-docs.test.ts:
+        - "screenDocProblems(the book's screen design example, ctxFromBook()) is []; partDesignProblems(the book's part design example, ctxFromBook()) is []."
+        - "it.each over one-change cases of the screen example, each giving exactly one Red with its check and message: drop words (doc-field 'words is missing'); add 'colour' (doc-field 'not a field'); status 'done'; given[0].answer 'maybe' (doc-given); given[0].how '' (doc-given); given[1] blocked with blocked-on none (doc-given); elements[0].part 'Card' (doc-part); elements[0].part 'hand-drawn' (doc-part); proposals [] (doc-proposal, both directions); ctx without the part design (doc-proposal); drop the long value state (doc-states); keys [] (doc-keys: Stop pressed by ConfirmButton's onConfirm); keys row 'Go' (doc-keys: names no element); words worker in-table yes renamed 'task' (doc-words never); word 'Halt' in-table yes (doc-words); colours 'teal' (doc-colour); rules without keyboard-parity (doc-rules); rules plus 'zero-accent' (doc-rules); review [] with status built (doc-built); builds path absent (doc-built)."
+        - "it.each over one-change cases of the part design example: drop drivers (pd-field); forks 'none' is green; status dropped, no dropped-why (pd-dropped); dropped-why with status built (pd-dropped); contract with @states removed (pd-contract '@states is missing'); contract naming OtherButton (pd-contract); tier T2 vs contract T1 (pd-contract); avoid instead '' and 'Ghost' (pd-avoid); for.design-doc absent from workFiles (pd-doc)."
+        - "retireProblems: the screen example with a kept on its decision ('DEC-97'), the part design with a kept on its fork ('@avoid of ConfirmButton') and ConfirmButton contracted in ctx.parts gives []; without the decision's kept: retire-fork; kept 'DEC-999': retire-fork; kept 'because': retire-fork; ConfirmButton not in parts: retire-unbuilt; part design dropped with a reason and ConfirmButton absent: []; status ready: retire-status."
+      design-scan.test.ts:
+        - "stateColours: 'text-problem' in screens/A.tsx is red naming problem and 'no part yet'; 'bg-set text-on-set' in ui/Pill.tsx and ui/Badge.tsx is green; 'hover:bg-warn' in ui/Badge.tsx is red (warn's owner is Pill only); 'text-settled' and 'reset' are not matches."
+        - "indexExports: export { A, B } from './A.tsx' and export * from './C.tsx' read ['A', 'B', 'C']; a lower-case export is ignored."
+        - "refusals: a contract citing GhostTable and ghost.tsx over a tree without them refuses both; citing WorkerLine, Pill and react resolves."
+        - "t1Imports: a T1 source importing '../hooks.ts' or a type from '../../shared/contract.ts' is red; one importing 'react' and './Box.tsx' (Box T1) is green; './Card.tsx' (Card T2) is red."
+      design-waivers.test.ts:
+        - "applyWaivers: a red with its waiver is waived; a red without one is open; a waiver without a red is stale."
+        - "readWaivers: empty reason, unknown check, a doc-* check, a duplicate, a non-object: each BAD with its why; the real waivers.json reads with no BAD."
+    integration:
+      design-parts.test.ts:
+        - "a good tree (ui/Box.tsx T1 leaf, ui/Card.tsx T2 madeof Box, ui/index.ts exporting both, one screen using neither state colour): partChecks gives []."
+        - "one bad tree per part check, each giving exactly its red: Bare.tsx no block (no-contract); Pill.tsx with @avoid missing (bad-contract); no index.ts (no-index); index exporting Stray (index-mismatch); index lacking Card (index-mismatch); Card madeof Ghost (madeof-unknown); Card madeof Card (madeof-unknown); Box T1 madeof Card T2 (madeof-tier); Card @avoid 'use GhostTable' (unresolved); Box T1 importing '../hooks.ts' (t1-imports); screens/A.tsx with text-problem (state-colour)."
+        - "part-design-open: Card contracted and docs/work/…-part-Card-design.json status ready is red; status built with the same contract is green; status built with a different @states is part-drift."
+      design-cli.test.ts:
+        - "run([]) over a temporary repo (app/src/window/ui with Bare.tsx, docs/decisions/app-rules.html copied from the real one, decisions-index.yaml, app/design/waivers.json): with a waiver for Bare: 'RED waived' line, summary '1 red, 1 waived, 0 open', code 0; without it: 'RED open', code 1; plus a waiver for Ghost: 'STALE waiver', code 1; a waiver with reason '': 'BAD waiver  1  reason is empty', code 1."
+        - "run(['--doc', f]) with the book's screen example in docs/work and the part design beside it and WorkerLine, Pill, Button contracted in the tree: 'design --doc: <f> green', code 0; with words removed: 'RED  doc-field', code 1; a draft doc missing half its fields is checked fully by --doc and skipped by the plain run."
+        - "run(['--retire', f]): refused while ConfirmButton.tsx is absent (retire-unbuilt); passes once it exists with the part design's contract, both kept lines are set and DEC-97 is in the index; prints 'may retire' and two 'archive' lines."
+        - "run(['--parts']) over the good tree prints JSON with parts [Box, Card] and waived []; run(['--bogus']) is code 2."
+        - "a broken book (no colours table): 'BAD book colours-table not found in the rule book', code 1."
+      design-tree.test.ts:
+        - "run([]) on the real repository: lines equal details.run.today exactly (24 RED waived, the summary), code 0."
+        - "spawnSync(process.execPath, ['app/design/check.js'], {cwd: repo}): status 0, stdout's last line the summary; the same from cwd app/ with 'design/check.js'."
+        - "run(['--parts']) on the real repository: parts [] and waived the 13 names."
+        - "the book and the checker agree: TAGS against contract-fields, SCREEN_FIELDS against design-doc-fields, PART_FIELDS against part-design-fields, OWNERS against colours-table (also in design-book.test.ts, here on the copy check.js reads)."
+      madeof.test.tsx:
+        - "Vitest, jsdom. Fixtures app/test-window/design-fixtures/Box.tsx (T1 leaf), Card.tsx (T2, @madeof Box, renders <Box>), Liar.tsx (T2, @madeof Box, draws its own span). vi.mock of Box.tsx wraps Box in vi.fn; render Card: Box called; render Liar: Box not called, and madeofMissing(entry, spies) names Box."
+        - "the real tree: SPECIMENS in app/test-window/support/specimens.tsx has exactly the contracted parts' names (readParts of app/src/window/ui: none today, so {}); the later epic adds a specimen and a vi.mock spy per part as it writes each contract."
+      timing: "all node tests together under 2 s; the real-tree test reads about 30 files and runs git ls-files once."
+    keel-check: >-
+      keel check's app stage runs node --test 'app/test/**/*.test.ts' from the repository root, so the five
+      design-*.test.ts unit files and the three integration files run on every keel check whose diff touches app/
+      or docs/ (the stage's paths exclude only tests/suite and tests/common). design-tree.test.ts fails on any open
+      red, stale waiver, bad waiver or broken book on the real tree. madeof.test.tsx runs with pnpm test:window, by
+      hand (DEC-73).
+  risks:
+    - "epic/E-APPUI may add parts or screens before this WU merges. The builder re-measures at its start and at the end; a changed list moves waivers.json, details.run.today in the result and design-tree.test.ts together, and the result names it."
+    - "The book is now load-bearing: a rule-book edit that renames a table's data-c or drops an example makes every run 'BAD book'. That is the point (one source), and design-book.test.ts names the missing piece."
+    - "unresolved uses git ls-files: in a repository with no git (none of Keel's), tracked is empty and every path citation is refused; check.js passes tracked [] and the tests inject it."
+    - "A W3 or later edit of the screen design format changes SCREEN_FIELDS and the book's field table in the same commit; the drift test fails if only one moves."
+  open-questions:
+    - q: "Today's waived reds: 14 or 24?"
+      answer: "24: 13 parts with no contract, no parts index, and the 10 files that draw the problem colour."
+      why: "The signed rule book gives the problem colour one owner part, not yet built, and says its 10 files print as waived reds here. 14 would hide the largest colour gap."
+    - q: "Does keel check run the checker?"
+      answer: "Yes, through a test in app/test that keel check already runs; no change to .keel/config.toml, so no Reviewed-By."
+      why: "The app stage reruns on any app/ or docs/ change. A separate stage would add a rule-bearing commit for the same result."
+    - q: "Where does a design's why go at retirement, so the checker can see it moved?"
+      answer: "A kept line on each decision and fork: the DEC, contract tag or rule it now lives in. --retire refuses one without it."
+      why: "The book says --retire names each fork with no DEC or reason; without a field there is nothing to read. One line, added only at retirement."
+    - q: "A new part is built, but its design file (the part design) waits in docs/work for your review before it is retired. Should the checker fail while it waits?"
+      answer: "No: it fails only when the design file and the built part disagree - the file's status still draft or ready (part-design-open), or its contract differs from the code's (part-drift). A file never retired is W3's red at the epic's end."
+      why: "Retirement comes after your review (rule book step 8 after step 6). A red during the wait would fail every pnpm lint and keel check until you review."
+      reworded: "2026-12-04, the owner's comment 'I don't understand this' on the page's question 4: the question is restated as the wait between build and review."
+      example: "Asked for by the owner's second comment ('Still can't understand it, give me examples please'), on the page as data-c q4-example: Monday an agent writes the part design for a new Stop button (states idle and asking); Tuesday it builds ConfirmButton.tsx with its contract and marks the part design built; Friday the owner reviews and only then is the design retired (archived). Tuesday to Friday the plain run is quiet. It is red only on a mismatch: part-design-open if the part design is still draft or ready, part-drift if the built contract's @states reads idle · asking · done while the design says idle · asking. A design never retired is W3's red at the epic's end."
+    - q: "May a design doc cite a part with no contract yet?"
+      answer: "No: it is red; until the later epic writes contracts, every element is proposed."
+      why: "A part is fit by its @use and @avoid; without them the fit is a guess. No design runs before the later epic."
+  sources:
+    trawler-read-only: ["/Users/nguyenvanluong/Documents/proj/misc/Trawler/scripts/design-registry.mjs (tagsOf, tierBlocks, entry, registry, redirects)", "scripts/design-citations.mjs (NAME, PATH, declared, imported, identifiers, reachable, refusals, unresolved)", "scripts/design-vocabulary.mjs (derive, never transcribe)", "ui/src/components/collection.test.tsx (barrel = registry, specimens mount, made-of composes)"]
+    old-plan: "wu/E-DESIGNSYS/w1-tiers at 579aa5d6 (v4): its checker, function names, messages, waiver output and test list, reused here; its new-parts inside the design doc is replaced by part designs (W1)."
+    keel: ["docs/decisions/app-rules.html (W1)", "docs/work/2026-12-04-e-designsys-plan.yaml", "docs/work/2026-12-04-e-designsys-w1-plan.yaml", "app/package.json", "app/tsconfig.json", "app/vitest.config.ts", "app/window-sources.js", "app/eslint-rules/check-css.js", ".keel/config.toml ([[check.stage]] app)"]

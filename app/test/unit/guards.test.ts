@@ -65,9 +65,10 @@ function imports(text: string): string[] {
   return out;
 }
 
-test('every module a node test reaches imports only node: built-ins and relative .ts files inside app/, so keel check needs no package install', () => {
+test('every module a node test reaches imports only node: built-ins and relative files inside app/, so keel check needs no package install', () => {
   const queue = walk(path.join(APP, 'test')).filter((f) => f.endsWith('.ts'));
   const seen = new Set<string>();
+  const DESIGN = path.join(APP, 'design') + path.sep;
   while (queue.length > 0) {
     const f = queue.pop() as string;
     if (seen.has(f)) continue;
@@ -76,9 +77,13 @@ test('every module a node test reaches imports only node: built-ins and relative
       if (spec.startsWith('node:')) continue;
       const where = `${path.relative(APP, f)} imports ${spec}`;
       assert.ok(spec.startsWith('./') || spec.startsWith('../'), where);
-      assert.ok(spec.endsWith('.ts'), `${where} without its .ts`);
+      // The design checker's modules are plain JS that node runs unbuilt (app/design/*.js); every
+      // other reached module is the .ts node's type stripping reads.
+      const plain = spec.endsWith('.js');
+      assert.ok(spec.endsWith('.ts') || plain, `${where} without its .ts or .js`);
       const target = path.resolve(path.dirname(f), spec);
       assert.ok(target.startsWith(APP + path.sep), `${where}, which leaves app/`);
+      if (plain) assert.ok(target.startsWith(DESIGN), `${where}: a .js import is the design checker's only`);
       assert.ok(existsSync(target), `${where}, which does not exist`);
       queue.push(target);
     }
