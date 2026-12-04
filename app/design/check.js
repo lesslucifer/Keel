@@ -448,8 +448,18 @@ function sinceCheck(base, epicEnd, paths) {
   const statusOf = new Map(changed.map((change) => [change.path, change.status]));
 
   /**
+   * A spec that is safe on `git cat-file --batch`'s line-separated stdin: no newline, NUL or `..`
+   * path segment. A design doc's name is untrusted JSON, so `HEAD:…ui/<name>.tsx` is checked here
+   * before it is ever joined into the batch.
+   * @param {string} spec
+   * @returns {boolean}
+   */
+  const safeSpec = (spec) => !/[\n\r\0]/.test(spec) && !/(^|\/)\.\.(\/|$)/.test(spec);
+
+  /**
    * Read several git object specs — `HEAD:<path>`, `<sha>^:<path>` — in one `git cat-file --batch`
-   * call, never one `git show` per file. A missing object maps to null.
+   * call, never one `git show` per file. A missing or unsafe object maps to null; a batch git
+   * refuses falls back to a per-spec `git show` that is caught, so neither path throws.
    * @param {string[]} specs
    * @returns {Map<string, string | null>}
    */
@@ -458,9 +468,25 @@ function sinceCheck(base, epicEnd, paths) {
     const blobs = new Map();
     const unique = [...new Set(specs)];
     if (unique.length === 0) return blobs;
-    const raw = execFileSync('git', ['-C', paths.REPO, 'cat-file', '--batch'], { input: `${unique.join('\n')}\n`, maxBuffer: 64 * 1024 * 1024 });
+    const safe = unique.filter(safeSpec);
+    for (const spec of unique) if (!safeSpec(spec)) blobs.set(spec, null);
+    if (safe.length === 0) return blobs;
+    let raw;
+    try {
+      raw = execFileSync('git', ['-C', paths.REPO, 'cat-file', '--batch'], { input: `${safe.join('\n')}\n`, maxBuffer: 64 * 1024 * 1024 });
+    } catch {
+      // A spec the batch still refuses must not crash the run: read each one as before batching did.
+      for (const spec of safe) {
+        try {
+          blobs.set(spec, git(['show', spec]));
+        } catch {
+          blobs.set(spec, null);
+        }
+      }
+      return blobs;
+    }
     let at = 0;
-    for (const spec of unique) {
+    for (const spec of safe) {
       const lineEnd = raw.indexOf(0x0a, at);
       if (lineEnd < 0) break;
       const header = raw.toString('utf8', at, lineEnd);

@@ -149,6 +149,15 @@ test('design --since over one fixture repository, one branch per case', async (t
     assert.ok(dropped.lines.includes('design  2026-12-05-part-Stop-design.json  part-design  dropped  retired'), dropped.lines.join('\n'));
   });
 
+  await t.test('a part-design name embedding a newline and a ../ path is unbuilt, never a crash', () => {
+    checkout(dir, 'case7oddname');
+    commit(dir, { [PART]: partDesign({ status: 'built', name: 'Stop\nHEAD:../x' }) }, 'a built part design with an odd name');
+    const result = at('main', '--epic-end');
+    assert.equal(result.code, 1, result.lines.join('\n'));
+    assert.ok(result.lines.some((line) => line.startsWith('RED  handoff-unbuilt')), result.lines.join('\n'));
+    assert.equal(result.lines.at(-1), 'design --since main --epic-end: 1 red');
+  });
+
   await t.test('only the shell and the parts index change: 0 screen or part files, green', () => {
     checkout(dir, 'case8');
     commit(dir, { 'app/src/window/browser.tsx': 'export const b = 1;\n', 'app/src/window/ui/index.ts': 'export const x = 1;\n' }, 'shell and index');
