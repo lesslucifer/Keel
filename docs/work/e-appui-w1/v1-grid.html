@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1181af9f34851f0dfb3942">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI.W1 mockup: v1 grid</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="variant-v1">
+  <div class="app">
+    <header class="topbar">
+      <span class="project">Keel</span>
+      <span class="router"><span class="dot"></span><span id="router-state">Router running since 09:12</span></span>
+      <span class="spacer"></span>
+      <span class="page-title">Variant 1 · Grid</span>
+      <button class="switch" type="button" title="A mockup: the switch does nothing">Project · Keel</button>
+    </header>
+
+    <div class="screen">
+      <section data-panel="left" data-c="left" data-label="Left panel: roots">
+        <div class="panel-head"><span>Roots</span></div>
+        <ul class="roots" id="roots"></ul>
+      </section>
+
+      <section data-panel="main" data-c="main" data-label="Main panel: tiles">
+        <div class="panel-head"><span>Tiles</span><span id="main-caption"></span></div>
+        <div class="tiles" id="main-body"></div>
+      </section>
+
+      <section data-panel="right" data-c="right" data-label="Right panel: detail">
+        <div class="panel-head"><span>Detail</span></div>
+        <div id="right-body"></div>
+      </section>
+
+      <section data-panel="bottom" data-c="bottom" data-label="Bottom panel: terminal">
+        <div class="panel-head"><span>Terminal · keel</span><span>static sample</span></div>
+        <div id="bottom-body"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="sample-data.js"></script>
+  <script src="mockup.js"></script>
+  <script src="feedback.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var K = window.KEEL, S = K.sample;
+      var rootsEl = document.getElementById("roots");
+      var mainBody = document.getElementById("main-body");
+      var mainCaption = document.getElementById("main-caption");
+      var rightBody = document.getElementById("right-body");
+      var pickedRoot = null;
+
+      document.getElementById("bottom-body").appendChild(K.terminal());
+
+      function renderRoots() {
+        rootsEl.innerHTML = "";
+        K.roots().forEach(function (root) {
+          var count = K.waitCount(root);
+          if (root.kind === "workers") count = S.workers.filter(function (w) { return w.state === "waiting"; }).length;
+          var li = K.el("li", {
+            class: "root", role: "button", tabindex: "0", "data-root": root.code,
+            onclick: function () { pickRoot(root); }
+          }, [
+            K.el("span", { class: "code", text: root.label }),
+            K.el("span", { class: "kind", text: root.kind }),
+            count ? K.el("span", { class: "count", text: String(count), title: "waiting on you" }) : null
+          ]);
+          rootsEl.appendChild(li);
+        });
+      }
+
+      function clearPick() {
+        rootsEl.querySelectorAll(".root").forEach(function (n) { n.classList.remove("picked"); });
+      }
+
+      function pickRoot(root) {
+        pickedRoot = root;
+        clearPick();
+        var li = rootsEl.querySelector('[data-root="' + root.code + '"]');
+        if (li) li.classList.add("picked");
+        mainBody.innerHTML = "";
+        rightBody.innerHTML = "";
+        rightBody.appendChild(K.emptyDetail("Pick a tile to see its detail."));
+        mainCaption.textContent = root.kind === "history" ? S.history.length + " rows" : "";
+
+        function addTile(node) {
+          node.addEventListener("click", function () {
+            mainBody.querySelectorAll(".tile.picked").forEach(function (n) { n.classList.remove("picked"); });
+            node.classList.add("picked");
+            rightBody.innerHTML = "";
+            rightBody.appendChild(node._detail());
+          });
+          mainBody.appendChild(node);
+        }
+
+        if (root.kind === "epic" || root.kind === "notice") {
+          var subs = K.children(root.code);
+          if (!subs.length) subs = [K.item(root.code)];
+          subs.forEach(function (it) {
+            var node = K.tile(it);
+            node._detail = function () { return K.detail(it); };
+            addTile(node);
+          });
+          mainCaption.textContent = subs.length + (subs.length === 1 ? " part" : " parts");
+        } else if (root.kind === "workers") {
+          S.workers.forEach(function (w) {
+            var node = K.workerTile(w);
+            node._detail = function () { return K.workerDetail(w); };
+            addTile(node);
+          });
+          mainCaption.textContent = S.workers.length + " workers";
+        } else if (root.kind === "history") {
+          S.history.forEach(function (h) {
+            var node = K.historyTile(h);
+            node._detail = function () { return K.historyDetail(h); };
+            addTile(node);
+          });
+        }
+      }
+
+      renderRoots();
+      pickRoot(K.roots()[0]);
+    })();
+  </script>
+</body>
+</html>

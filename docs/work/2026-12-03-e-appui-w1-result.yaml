@@ -1,0 +1,109 @@
+artifact: wu-result
+status: ready
+id: E-APPUI.W1
+epic: E-APPUI
+title: "E-APPUI.W1: three layout variants and in-mockup feedback (result)"
+date: "2026-12-03"
+page: 2026-12-03-e-appui-w1-result.html
+outcome: >-
+  picked: the owner chose the four-panel screen from variant 2: a fixed left
+  of cards, a right detail and a bottom terminal that collapse and can be
+  pinned, and a main panel that opens on a draggable dependency graph, with
+  Board one switch away. The mockups, the sample data, the feedback layer and
+  the check are built; his four comments are answered and resolved; the
+  decision is DEC-96 in docs/decisions/app.html, committed by the owner as
+  33b88c74. His rerun after f25e5923 passed all three proofs, the new v2 steps
+  included (graph default, node drag, roomy tile, pins).
+deviations: >-
+  (1) The Grid and Board tiles dropped the item's code from their title (they
+  kept only the name after " — "), so the main panel showed no E-SANDTRIM.W1;
+  the tile now shows the full name, its code included. (2) The Rows rail
+  hides its root labels until hover by design, and the check read the left
+  panel's innerText without hovering; the check now hovers the left panel
+  first. (3) The builder's sandbox refuses headless Chromium at launch
+  (mach-port bootstrap Permission denied (1100)), so the builder could not run
+  proofs 1-2; the owner ran the check on his host instead. (4) The app's
+  Playwright 1.65.1 expects browser revision 1255, but this Mac has revision
+  1234; check.mjs uses the installed chromium_headless_shell-1234 by
+  executablePath (nothing installed). (5) The feedback layer posts to the
+  comment API directly, as the plan chose, not through htmldoc.js; the plan's
+  open question about htmldoc.js and the look stays untested. (6) The owner
+  picked variant 2 and asked for a graph of the relationships and roomier left
+  rows; the graph view beside the board is a view the plan did not name, added
+  on his comment. (7) He then asked for the main tiles to carry their
+  description, links and buttons and be bigger; both the board tiles and the
+  graph nodes now do. (8) The owner's rerun on eb937439 failed one proof: the
+  open detail panel slid over the main tile and intercepted the check's click
+  on it; an unpinned detail now closes on a press outside it, and the check
+  closes it before pressing a tile.
+evidence: >-
+  Commits 92a8d07e (pages, sample data, feedback layer, check), 20f1a9a7
+  (proof-1 fixes), b8add825 (variant 2 per the owner's comments), f25e5923
+  (graph default, roomy tiles, outside-press close, DEC-97 in the index), and
+  this result pair; the owner committed DEC-96 as 33b88c74 through keel mr
+  commit. The owner's first run, exit 1: "proof 1 index.html
+  ok"; "FAIL 1 v1-grid.html: main panel lacks E-SANDTRIM.W1"; "FAIL 1
+  v2-board.html: main panel lacks E-SANDTRIM.W1"; "FAIL 1 v3-rows.html: left
+  panel lacks E-APPUI"; "proof 2 feedback round trip ok (comment
+  6b1205d79f34851f0dfb395b, resolved)"; "proof 3 image read ok"; it used
+  chromium_headless_shell-1234. The owner's comments: 6b1208659f34851f0dfb3991
+  (index, variant 2 is the pick), 6b12088e9f34851f0dfb3996 (v2 main, a board
+  hides relationships; wants a draggable graph), 6b1208c19f34851f0dfb399b (v2
+  left, rows too small), 6b120bc99f34851f0dfb39dc (v2 main, the main tile
+  should show buttons, links and description and be bigger); each has a reply
+  and is resolved; none carried an image path. His second run on eb937439
+  failed only "proof 1 v2-board.html: locator.click: Timeout 30000ms exceeded"
+  on '[data-panel="main"] [data-tile="E-SANDTRIM.W2"] .title', the open
+  detail subtree intercepting pointer events; all other proofs passed. His
+  third run on 33b88c74, after f25e5923: all three proofs passed, proof 1 ok
+  on index, v1-grid, v2-board (graph default, node drag, roomy tile, pins)
+  and v3-rows, the round trip ok and the image ok. The builder's proof 3: check.png read at its absolute path, PNG signature,
+  160x80, and seen with its Read tool. No app/, src/, scripts/ or tests/ path
+  changed.
+distillation: >-
+  nothing citable: these are T3 working files under docs/work/e-appui-w1/,
+  archived at the epic's close; the chosen layout is DEC-96 in
+  docs/decisions/app.html, staged for the owner's commit.
+follow-ups: >-
+  The owner signed off on this screen with DEC-96; E-APPUI.W2 takes it as the
+  skeleton's layout. His check rerun passed all three proofs on 33b88c74, so
+  nothing waits on him in W1. An exception for headless Chromium in builders'
+  sandboxes would let future checks run without him; it is his call and was
+  drafted in the builder's report.
+details:
+  pages:
+    index: { file: docs/work/e-appui-w1/index.html, htmldoc-id: "6b1181ad9f34851f0dfb3940" }
+    v1-grid: { file: docs/work/e-appui-w1/v1-grid.html, htmldoc-id: "6b1181af9f34851f0dfb3942" }
+    v2-board: { file: docs/work/e-appui-w1/v2-board.html, htmldoc-id: "6b1181b09f34851f0dfb3944" }
+    v3-rows: { file: docs/work/e-appui-w1/v3-rows.html, htmldoc-id: "6b1181b19f34851f0dfb3946" }
+    check-doc: { title: "Keel — E-APPUI.W1 feedback check", htmldoc-id: "6b1181b29f34851f0dfb3948" }
+    result-page: { htmldoc-id: "6b1186049f34851f0dfb3951" }
+  decision:
+    file: docs/decisions/app.html
+    id: DEC-96
+    index: "docs/decisions/decisions-index.yaml next-free moved to DEC-97 (committed in f25e5923)"
+    committed: "33b88c74 on wu/E-APPUI/w1-mockups, by the owner: `keel mr commit -m 'DEC-96: the screen - a fixed left of cards, pinnable detail and terminal, and the graph first in the main' --as vuluu` (the builder staged the file alone; its session refuses keel mr, so the owner ran the line)"
+  check:
+    command: "node docs/work/e-appui-w1/check.mjs"
+    owner-run-1: "exit 1; proof 1 had three failures; proofs 2 and 3 passed"
+    owner-run-2: "on eb937439: only v2-board proof 1 failed, the open detail intercepting the click on a tile; all other proofs passed"
+    owner-run-3: "on 33b88c74: all three proofs passed, including the v2 graph default, the node drag, the roomy tile and the pins"
+    proof-1-failures: >-
+      v1-grid and v2-board: the tile title dropped the code (fixed: the full
+      name is drawn); v3-rows: the rail hides labels until hover, and the
+      check read innerText without hovering (fixed: the check hovers first);
+      the second run: the detail panel covered the tile (fixed: a press
+      outside an unpinned detail closes it, and the check closes it first).
+    proof-2: "ok on the owner's host; comment 6b1205d79f34851f0dfb395b on the check doc, resolved by the script, never deleted"
+    proof-3: "ok: check.png read and seen; both owner runs read it too"
+    proof-1-v2-additions: "the check asserts the graph is default, nodes and dashed dependency edges, a node drag, a roomy tile with description and an action, the detail pinned against Esc then unpinned and closed, and the terminal pinned; browser-unverified here (Chromium refused), so the owner's rerun runs them first"
+    builder-run: "blocked: headless Chromium refused by the builder's sandbox (mach_port_rendezvous_mac.cc:159, bootstrap_check_in, Permission denied (1100))"
+    screenshots: "the owner's runs wrote to his host's $TMPDIR; none is in this session's, so the failures were read from the code and his output, not the pictures"
+  owner-comments:
+    index-variant-v2: { id: "6b1208659f34851f0dfb3991", status: "resolved", text: "I pick 2 for the overal layout, left is fixed, right & bottom can be collapsed (but can also be pinned)", image: null }
+    v2-main-graph: { id: "6b12088e9f34851f0dfb3996", status: "resolved", text: "But I don't prefer a board. As it shows no relation ship between items. How about an interactable & dragable graph ?", image: null }
+    v2-left: { id: "6b1208c19f34851f0dfb399b", status: "resolved", text: "Fixed small rows look bad, follow the claude make the row / tile here bigger so we can add more important information.", image: null }
+    v2-main-tiles: { id: "6b120bc99f34851f0dfb39dc", status: "resolved", text: "It looks better now, but I want to display main information to the main tile item (like buttons, links & description), they can be bigger.", image: null }
+    images: "none: no comment carried an image path, so no image was read"
+  owners-pages: "Four of the owner's comments on index.html and v2-board.html were replied to and resolved at his router's request; nothing was deleted."
+  network: "The pages and the check reach https://htmldoc.wfomobile.com only."

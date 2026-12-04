@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1181b19f34851f0dfb3946">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI.W1 mockup: v3 rows</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="variant-v3">
+  <div class="app">
+    <header class="topbar">
+      <span class="project">Keel</span>
+      <span class="router"><span class="dot"></span><span>Router running since 09:12</span></span>
+      <span class="spacer"></span>
+      <span class="page-title">Variant 3 · Rows</span>
+      <button class="switch" type="button" title="A mockup: the switch does nothing">Project · Keel</button>
+    </header>
+
+    <div class="screen">
+      <section data-panel="left" data-c="left" data-label="Left panel: roots rail" id="rail">
+        <div class="panel-head"><span>Roots</span></div>
+        <ul class="roots" id="roots"></ul>
+      </section>
+
+      <section data-panel="main" data-c="main" data-label="Main panel: rows">
+        <div class="panel-head"><span id="main-title">Rows</span><span id="main-caption"></span></div>
+        <div class="rows" id="main-body"></div>
+      </section>
+
+      <section data-panel="right" data-c="right" data-label="Right panel: detail with tabs">
+        <div id="right-body"></div>
+      </section>
+
+      <section data-panel="bottom" data-c="bottom" data-label="Bottom panel: terminal tabs">
+        <div class="tabs" id="bottom-tabs"></div>
+        <div id="bottom-body"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="sample-data.js"></script>
+  <script src="mockup.js"></script>
+  <script src="feedback.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var K = window.KEEL, S = K.sample;
+      var rootsEl = document.getElementById("roots");
+      var mainBody = document.getElementById("main-body");
+      var mainCaption = document.getElementById("main-caption");
+      var mainTitle = document.getElementById("main-title");
+      var rightBody = document.getElementById("right-body");
+      var rail = document.getElementById("rail");
+      var bottomBody = document.getElementById("bottom-body");
+      var bottomTabs = document.getElementById("bottom-tabs");
+
+      rail.addEventListener("mouseenter", function () { document.body.style.setProperty("--left-w", "230px"); });
+      rail.addEventListener("mouseleave", function () { document.body.style.setProperty("--left-w", "64px"); });
+
+      /* bottom: a tab per session */
+      var sessions = [{ id: "router", label: "router", lines: S.terminal.slice(0, 4) }]
+        .concat(S.workers.map(function (w) {
+          return {
+            id: w.id, label: w.name.replace("Keel-", ""),
+            lines: ["$ keel attach " + w.id, "attached to " + w.item, "state: " + w.state, "$ _"]
+          };
+        }))
+        .concat([{ id: "shell", label: "shell", lines: ["$ git status --short", " M docs/work/e-appui-w1-check", "$ _"] }]);
+
+      function showSession(section) {
+        bottomTabs.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("on"); });
+        var tab = bottomTabs.querySelector('[data-session="' + section.id + '"]');
+        if (tab) tab.classList.add("on");
+        bottomBody.innerHTML = "";
+        bottomBody.appendChild(K.terminal(section.lines));
+      }
+
+      sessions.forEach(function (section) {
+        bottomTabs.appendChild(K.el("button", {
+          class: "tab", type: "button", "data-session": section.id, text: section.label,
+          onclick: function () { showSession(section); }
+        }));
+      });
+      showSession(sessions[0]);
+
+      function renderRoots() {
+        K.roots().forEach(function (root) {
+          rootsEl.appendChild(K.el("li", {
+            class: "root short", role: "button", tabindex: "0", "data-root": root.code,
+            title: root.label,
+            onclick: function () { pickRoot(root); }
+          }, [
+            K.el("span", { class: "code", text: root.label }),
+            K.el("span", { class: "kind", text: root.kind })
+          ]));
+        });
+      }
+
+      function pickRoot(root) {
+        rootsEl.querySelectorAll(".root").forEach(function (n) { n.classList.remove("picked"); });
+        var li = rootsEl.querySelector('[data-root="' + root.code + '"]');
+        if (li) li.classList.add("picked");
+        mainBody.innerHTML = "";
+        rightBody.innerHTML = "";
+        rightBody.appendChild(K.emptyDetail("Pick a row to see its detail."));
+        mainTitle.textContent = root.label;
+
+        var rows = [];
+        if (root.kind === "epic" || root.kind === "notice") {
+          var subs = K.children(root.code);
+          if (!subs.length) subs = [K.item(root.code)];
+          rows = subs.map(function (it) { return itemRow(it); });
+          mainCaption.textContent = subs.length + " rows";
+        } else if (root.kind === "workers") {
+          rows = S.workers.map(function (w) { return workerRow(w); });
+        } else if (root.kind === "history") {
+          rows = S.history.map(function (h) { return historyRow(h); });
+        }
+        rows.forEach(function (r) { mainBody.appendChild(r); });
+      }
+
+      function itemRow(it) {
+        var node = K.el("div", {
+          class: "row", role: "button", tabindex: "0", "data-tile": it.code,
+          "data-c": "row-" + it.code, "data-label": it.code + " row",
+          onclick: function (ev) {
+            if (ev.target.closest("[data-action]")) return;
+            mainBody.querySelectorAll(".row.picked").forEach(function (n) { n.classList.remove("picked"); });
+            node.classList.add("picked");
+            showDetail(it);
+          }
+        }, [
+          K.el("div", { class: "row-main" }, [
+            K.el("div", { class: "title" }, [
+              K.el("span", { class: "type", text: (K.TYPE_LABEL[it.type] || it.type) + " · " }),
+              K.el("span", { text: it.name })
+            ]),
+            K.el("div", { class: "meta", text: it.stage + " · " + it.code })
+          ]),
+          K.el("div", null, [K.statusBadge(it)]),
+          K.el("div", { class: "row-actions" }, (it.actions || []).map(function (a) { return K.actionButton(a); }))
+        ]);
+        node.style.gridTemplateColumns = "minmax(0,1fr) auto auto";
+        return node;
+      }
+
+      function workerRow(w) {
+        var node = K.el("div", {
+          class: "row", role: "button", tabindex: "0", "data-worker": w.id,
+          "data-c": "row-" + w.id, "data-label": w.name + " row",
+          onclick: function (ev) {
+            if (ev.target.closest("[data-action]")) return;
+            showDetailWorker(w);
+          }
+        }, [
+          K.el("div", { class: "row-main" }, [
+            K.el("div", { class: "title", text: w.name }),
+            K.el("div", { class: "meta", text: w.item + " · " + w.activity })
+          ]),
+          K.el("div", null, [K.badge(w.state, w.state === "busy" ? "info" : "warn")]),
+          K.el("div", { class: "row-actions" }, [K.actionButton({ id: "attach-" + w.id, label: "Attach", level: "normal", line: "keel attach " + w.id })])
+        ]);
+        node.style.gridTemplateColumns = "minmax(0,1fr) auto auto";
+        return node;
+      }
+
+      function historyRow(h) {
+        var node = K.el("div", {
+          class: "row", role: "button", tabindex: "0", "data-history": String(h.n),
+          "data-c": "row-history-" + h.n, "data-label": "History " + h.n + " row",
+          onclick: function () { showDetailHistory(h); }
+        }, [
+          K.el("div", { class: "row-main" }, [
+            K.el("div", { class: "title", text: h.title }),
+            K.el("div", { class: "meta", text: h.at + " · " + h.detail })
+          ]),
+          K.el("div", null, [K.badge(h.type, h.kind === "press" ? "warn" : h.kind === "router" ? "good" : "neutral")])
+        ]);
+        node.style.gridTemplateColumns = "minmax(0,1fr) auto";
+        return node;
+      }
+
+      /* right: wide, with tabs (actions, history, docs) */
+
+      var currentTab = "actions";
+
+      function showDetail(it) {
+        var tabs = [
+          ["actions", "Actions"],
+          ["history", "History"],
+          ["docs", "Docs"]
+        ];
+        rightBody.innerHTML = "";
+        var head = K.el("div", { class: "detail", style: "padding-bottom:0" }, [
+          K.el("div", { class: "tile-top" }, [K.el("span", { class: "type", text: K.TYPE_LABEL[it.type] }), K.statusBadge(it)]),
+          K.el("h2", { text: it.name }),
+          K.el("div", { class: "stage", text: it.stage, style: "color:var(--muted);font-size:12px" })
+        ]);
+        var tabBar = K.el("div", { class: "tabs" });
+        var body = K.el("div", { class: "detail", style: "padding-top:8px" });
+
+        function draw(tab) {
+          currentTab = tab;
+          tabBar.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("on"); });
+          var btn = tabBar.querySelector('[data-tab="' + tab + '"]');
+          if (btn) btn.classList.add("on");
+          body.innerHTML = "";
+          if (tab === "actions") {
+            body.appendChild(K.el("div", { class: "actions" }, (it.actions && it.actions.length)
+              ? it.actions.map(function (a) { return K.actionButton(a); })
+              : [K.el("span", { class: "empty", text: "None: this item waits on another." })]));
+          } else if (tab === "history") {
+            var rows = S.history.filter(function (h) { return h.item === it.code; });
+            if (!rows.length) body.appendChild(K.el("div", { class: "empty", text: "Nothing yet." }));
+            rows.forEach(function (h) {
+              body.appendChild(K.el("div", { style: "padding:5px 0;border-bottom:1px solid var(--line)" }, [
+                K.el("div", { class: "meta", style: "color:var(--muted);font-size:11px", text: h.at + " · " + h.type }),
+                K.el("div", { text: h.title })
+              ]));
+            });
+          } else {
+            (it.description || []).forEach(function (line) {
+              body.appendChild(K.el("p", { text: line, style: "margin:0 0 8px" }));
+            });
+            (it.links || []).forEach(function (l) {
+              body.appendChild(K.el("a", { href: l.path || "#", text: l.label, style: "display:block;color:var(--accent);padding:2px 0" }));
+            });
+          }
+        }
+
+        tabs.forEach(function (t) {
+          tabBar.appendChild(K.el("button", {
+            class: "tab", type: "button", "data-tab": t[0], text: t[1],
+            onclick: function () { draw(t[0]); }
+          }));
+        });
+        rightBody.appendChild(head);
+        rightBody.appendChild(tabBar);
+        rightBody.appendChild(body);
+        draw("actions");
+      }
+
+      function showDetailWorker(w) {
+        rightBody.innerHTML = "";
+        rightBody.appendChild(K.workerDetail(w));
+      }
+
+      function showDetailHistory(h) {
+        rightBody.innerHTML = "";
+        rightBody.appendChild(K.historyDetail(h));
+      }
+
+      renderRoots();
+      pickRoot(K.roots()[0]);
+    })();
+  </script>
+</body>
+</html>

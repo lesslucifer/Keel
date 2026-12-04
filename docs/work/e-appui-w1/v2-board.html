@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b1181b09f34851f0dfb3944">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPUI.W1 mockup: v2 board</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body class="variant-v2">
+  <div class="app">
+    <header class="topbar">
+      <span class="project">Keel</span>
+      <span class="router"><span class="dot"></span><span>Router running since 09:12</span></span>
+      <span class="spacer"></span>
+      <span class="page-title">Variant 2 · Board</span>
+      <button class="switch" type="button" title="A mockup: the switch does nothing">Project · Keel</button>
+    </header>
+
+    <div class="screen">
+      <section data-panel="left" data-c="left" data-label="Left panel: what waits, then roots">
+        <div class="panel-head"><span>Roots</span></div>
+        <div id="waits"></div>
+        <ul class="roots" id="roots"></ul>
+      </section>
+
+      <section data-panel="main" data-c="main" data-label="Main panel: board or graph">
+        <div class="panel-head">
+          <span>Main</span>
+          <span class="view-switch">
+            <button class="tab" type="button" data-view="board">Board</button>
+            <button class="tab on" type="button" data-view="graph">Graph</button>
+          </span>
+          <span id="main-caption"></span>
+        </div>
+        <div class="board" id="main-body"></div>
+      </section>
+
+      <section data-panel="right" data-c="right" data-label="Right panel: detail (slides over, pinnable)">
+        <div class="panel-head">
+          <span>Detail</span>
+          <span class="head-actions">
+            <button class="btn small" type="button" id="pin-detail" aria-pressed="false">Pin</button>
+            <button class="btn small" type="button" id="close-detail">Close (Esc)</button>
+          </span>
+        </div>
+        <div id="right-body"></div>
+      </section>
+      <button class="edge" type="button" id="right-toggle" title="Open the detail panel">Detail</button>
+
+      <section data-panel="bottom" data-c="bottom" data-label="Bottom panel: terminal (folds, pinnable)">
+        <div class="panel-head fold" id="fold">
+          <span>Terminal · keel</span>
+          <span class="head-actions">
+            <span id="fold-label">click to open</span>
+            <button class="btn small" type="button" id="pin-bottom" aria-pressed="false">Pin</button>
+          </span>
+        </div>
+        <div id="bottom-body"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="sample-data.js"></script>
+  <script src="mockup.js"></script>
+  <script src="feedback.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var K = window.KEEL, S = K.sample;
+      var rootsEl = document.getElementById("roots");
+      var waitsEl = document.getElementById("waits");
+      var mainBody = document.getElementById("main-body");
+      var mainCaption = document.getElementById("main-caption");
+      var viewSwitch = document.querySelector(".view-switch");
+      var rightPanel = document.querySelector('[data-panel="right"]');
+      var rightBody = document.getElementById("right-body");
+      var bottom = document.querySelector('[data-panel="bottom"]');
+      var pinDetail = document.getElementById("pin-detail");
+      var pinBottom = document.getElementById("pin-bottom");
+      var rightToggle = document.getElementById("right-toggle");
+      var pickedRoot = null;
+      var view = "graph";
+      var pinnedRight = false;
+      var pinnedBottom = false;
+      var graphEntries = [];
+      var positions = {};
+      var graphSvg = null;
+
+      document.getElementById("bottom-body").appendChild(K.terminal());
+
+      var STATUS_COLUMNS = [
+        ["planning", "Planning"], ["building", "Building"], ["in-review", "In review"],
+        ["to-sign", "To sign"], ["merged", "Merged"]
+      ];
+
+      /* One line of substance per root, so the left rows say more than a code. */
+      function summary(root) {
+        if (root.kind === "workers") {
+          var busy = S.workers.filter(function (w) { return w.state === "busy"; }).length;
+          return S.workers.length + " workers · " + busy + " busy · " + (S.workers.length - busy) + " waiting";
+        }
+        if (root.kind === "history") return S.history.length + " events";
+        var subs = K.children(root.code);
+        if (!subs.length) subs = [K.item(root.code)];
+        var counts = {};
+        subs.forEach(function (it) { counts[it.status] = (counts[it.status] || 0) + 1; });
+        var parts = Object.keys(counts).map(function (s) { return counts[s] + " " + s; });
+        return subs.length + (subs.length === 1 ? " part" : " parts") + " · " + parts.join(" · ");
+      }
+
+      function renderWaits() {
+        var items = K.waitingItems();
+        if (!items.length) return;
+        waitsEl.appendChild(K.el("div", { class: "waits", "data-c": "waits", "data-label": "What waits on you" }, [
+          K.el("h4", { text: "Waits on you · " + items.length }),
+          K.el("div", null, items.map(function (it) {
+            return K.el("div", {
+              class: "waits-row", role: "button", tabindex: "0",
+              onclick: function () { openDetail(it); }
+            }, [
+              K.el("div", { class: "waits-main" }, [
+                K.el("div", { class: "waits-title", text: it.name }),
+                K.el("div", { class: "waits-meta", text: it.stage })
+              ]),
+              K.el("span", { class: "badge warn", text: it.status })
+            ]);
+          }))
+        ]));
+      }
+
+      function renderRoots() {
+        K.roots().forEach(function (root) {
+          var waits = K.waitCount(root);
+          rootsEl.appendChild(K.el("li", {
+            class: "root", role: "button", tabindex: "0", "data-root": root.code,
+            onclick: function () { pickRoot(root); }
+          }, [
+            K.el("div", { class: "root-main" }, [
+              K.el("div", { class: "root-top" }, [
+                K.el("span", { class: "code", text: root.label }),
+                K.el("span", { class: "kind", text: root.kind })
+              ]),
+              K.el("div", { class: "root-meta", text: summary(root) })
+            ]),
+            waits ? K.el("span", { class: "count", text: waits + " wait" }) : null
+          ]));
+        });
+      }
+
+      function pickRoot(root) {
+        pickedRoot = root;
+        rootsEl.querySelectorAll(".root").forEach(function (n) { n.classList.remove("picked"); });
+        var li = rootsEl.querySelector('[data-root="' + root.code + '"]');
+        if (li) li.classList.add("picked");
+        if (!pinnedRight) closeDetail();
+        renderMain();
+      }
+
+      function entriesFor(root) {
+        if (root.kind === "workers") {
+          return S.workers.map(function (w) { return { code: w.id, kind: "worker", w: w }; });
+        }
+        if (root.kind === "history") {
+          return S.history.map(function (h) { return { code: "H" + h.n, kind: "history", h: h }; });
+        }
+        var subs = K.children(root.code);
+        if (!subs.length) subs = [K.item(root.code)];
+        return subs.map(function (it) { return { code: it.code, kind: "item", it: it }; });
+      }
+
+      function renderMain() {
+        mainBody.innerHTML = "";
+        if (!pickedRoot) return;
+        var entries = entriesFor(pickedRoot);
+        mainCaption.textContent = entries.length + (pickedRoot.kind === "history" ? " events" : pickedRoot.kind === "workers" ? " workers" : " items");
+        if (view === "graph") {
+          mainBody.className = "graph";
+          renderGraph(entries);
+        } else {
+          mainBody.className = "board";
+          renderBoard(entries);
+        }
+      }
+
+      function renderBoard(entries) {
+        var columns;
+        if (pickedRoot.kind === "workers") {
+          columns = [["busy", "Busy"], ["waiting", "Waiting"]];
+        } else if (pickedRoot.kind === "history") {
+          columns = [["item", "Items"], ["press", "Presses"], ["message", "Messages"], ["router", "Router"]];
+        } else {
+          columns = STATUS_COLUMNS;
+        }
+        var list = entries.map(function (e) {
+          return { key: e.kind === "item" ? e.it.status : (e.kind === "worker" ? e.w.state : e.h.kind), node: makeEntryNode(e) };
+        });
+        columns.forEach(function (col) {
+          var inCol = list.filter(function (e) { return e.key === col[0]; });
+          mainBody.appendChild(K.el("div", { class: "column", "data-c": "column-" + col[0], "data-label": col[1] + " column" }, [
+            K.el("h4", null, [K.el("span", { text: col[1] }), K.el("span", { text: String(inCol.length) })]),
+            K.el("div", null, inCol.map(function (e) { return e.node; }))
+          ]));
+        });
+      }
+
+      function makeEntryNode(entry) {
+        if (entry.kind === "worker") {
+          var wNode = K.workerTile(entry.w);
+          wNode.addEventListener("click", function (ev) {
+            if (ev.target.closest("[data-action]")) return;
+            showDetail(K.workerDetail(entry.w));
+          });
+          return wNode;
+        }
+        if (entry.kind === "history") {
+          var hNode = K.historyTile(entry.h);
+          hNode.addEventListener("click", function (ev) {
+            if (ev.target.closest("[data-action]")) return;
+            showDetail(K.historyDetail(entry.h));
+          });
+          return hNode;
+        }
+        var node = bigTile(entry.it);
+        node.addEventListener("click", function (ev) {
+          if (ev.target.closest("[data-action]")) return;
+          mainBody.querySelectorAll(".tile.picked").forEach(function (n) { n.classList.remove("picked"); });
+          node.classList.add("picked");
+          showDetail(K.detail(entry.it));
+        });
+        return node;
+      }
+
+      /* A roomier main tile: the item's own words, its links and its buttons,
+       * so the main panel says what the detail would, without a click. */
+      function bigTile(it) {
+        var desc = (it.description || []).slice(0, 2);
+        var links = it.links || [];
+        var actions = it.actions || [];
+        var foot = actions.map(function (a) { return K.actionButton(a); })
+          .concat((it.badges || []).map(function (b) { return K.badge(b.text, b.tone); }));
+        return K.el("div", {
+          class: "tile big", role: "button", tabindex: "0",
+          "data-tile": it.code, "data-c": "tile-" + it.code, "data-label": it.code,
+          "aria-label": it.code + " " + it.name
+        }, [
+          K.el("div", { class: "tile-top" }, [
+            K.el("span", { class: "type", text: K.TYPE_LABEL[it.type] || it.type }),
+            K.statusBadge(it)
+          ]),
+          K.el("div", { class: "title", text: it.name }),
+          K.el("div", { class: "stage", text: it.stage }),
+          desc.length ? K.el("div", { class: "big-desc" }, desc.map(function (line) {
+            return K.el("div", { text: line });
+          })) : null,
+          links.length ? K.el("div", { class: "big-links" }, links.map(function (l) {
+            return K.el("span", { class: "mock-link", title: l.label + " · " + (l.tip || ""), text: l.label });
+          })) : null,
+          foot.length ? K.el("div", { class: "tile-foot" }, foot) : null
+        ]);
+      }
+
+      /* ---- the graph view: a node per item, an edge per relation ---- */
+
+      var NODE_W = 210, NODE_H = 116, NODE_GAP = 142;
+
+      function entryTitle(entry) {
+        if (entry.kind === "worker") return { title: entry.w.name, meta: entry.w.item + " · " + entry.w.state };
+        if (entry.kind === "history") return { title: entry.h.title, meta: entry.h.at + " · " + entry.h.type };
+        return { title: entry.it.code, meta: entry.it.name.replace(/^.*? — /, "") + " · " + entry.it.status };
+      }
+
+      function renderGraph(entries) {
+        graphEntries = entries;
+        positions = {};
+        var svgNS = "http://www.w3.org/2000/svg";
+        graphSvg = document.createElementNS(svgNS, "svg");
+        graphSvg.setAttribute("class", "graph-edges");
+        mainBody.appendChild(graphSvg);
+
+        positions.__root = { x: 24, y: 24 };
+        entries.forEach(function (entry, i) {
+          positions[entry.code] = { x: 320, y: 24 + i * NODE_GAP };
+        });
+
+        var rootNode = makeGraphNode("__root", pickedRoot.label, summary(pickedRoot), null, true);
+        rootNode.classList.add("picked");
+        mainBody.appendChild(rootNode);
+        place(rootNode, positions.__root);
+
+        entries.forEach(function (entry) {
+          var t = entryTitle(entry);
+          var node = makeGraphNode(entry.code, t.title, t.meta, entry);
+          node.setAttribute("data-tile", entry.code);
+          if (entry.kind === "item") {
+            var first = (entry.it.description || [])[0];
+            if (first) node.appendChild(K.el("div", { class: "desc", text: first }));
+            if (entry.it.actions && entry.it.actions.length) {
+              node.appendChild(K.el("div", { class: "tile-foot" }, [K.actionButton(entry.it.actions[0])]));
+            }
+          }
+          mainBody.appendChild(node);
+          place(node, positions[entry.code]);
+        });
+
+        drawEdges();
+        sizeGraphSvg();
+        mainBody.appendChild(K.el("div", { class: "hint", text: "Drag a node to rearrange · the dashed lines are dependencies" }));
+      }
+
+      function place(node, pos) {
+        node.style.left = pos.x + "px";
+        node.style.top = pos.y + "px";
+      }
+
+      function makeGraphNode(key, title, meta, entry, isRoot) {
+        var node = K.el("div", { class: "graph-node" + (isRoot ? " root" : ""), "data-node": key, title: title }, [
+          K.el("div", { class: "title", text: title }),
+          K.el("div", { class: "meta", text: meta })
+        ]);
+        var start = { x: 0, y: 0 }, moved = 0;
+        node.addEventListener("pointerdown", function (ev) {
+          if (ev.button !== 0) return;
+          if (ev.target.closest("button, a, .mock-link")) return;
+          start = { x: positions[key].x, y: positions[key].y };
+          var sx = ev.clientX, sy = ev.clientY;
+          moved = 0;
+          node.setPointerCapture(ev.pointerId);
+          node.classList.add("dragging");
+          function move(e) {
+            var dx = e.clientX - sx, dy = e.clientY - sy;
+            moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+            positions[key] = { x: Math.max(0, start.x + dx), y: Math.max(0, start.y + dy) };
+            place(node, positions[key]);
+            drawEdges();
+            sizeGraphSvg();
+          }
+          function up() {
+            node.classList.remove("dragging");
+            node.removeEventListener("pointermove", move);
+            node.removeEventListener("pointerup", up);
+            node.removeEventListener("pointercancel", up);
+            if (moved < 4 && entry) pickEntry(entry, node);
+          }
+          node.addEventListener("pointermove", move);
+          node.addEventListener("pointerup", up);
+          node.addEventListener("pointercancel", up);
+        });
+        return node;
+      }
+
+      function pickEntry(entry, node) {
+        mainBody.querySelectorAll(".graph-node.picked").forEach(function (n) { n.classList.remove("picked"); });
+        node.classList.add("picked");
+        if (entry.kind === "worker") showDetail(K.workerDetail(entry.w));
+        else if (entry.kind === "history") showDetail(K.historyDetail(entry.h));
+        else showDetail(K.detail(entry.it));
+      }
+
+      function edge(a, b, cls) {
+        var ax = positions[a].x + NODE_W, ay = positions[a].y + NODE_H / 2;
+        var bx = positions[b].x, by = positions[b].y + NODE_H / 2;
+        var dx = Math.max(40, (bx - ax) / 2);
+        var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", "M" + ax + "," + ay + " C" + (ax + dx) + "," + ay + " " + (bx - dx) + "," + by + " " + bx + "," + by);
+        if (cls) p.setAttribute("class", cls);
+        graphSvg.appendChild(p);
+      }
+
+      function drawEdges() {
+        if (!graphSvg) return;
+        graphSvg.innerHTML = "";
+        if (positions.__root) {
+          graphEntries.forEach(function (entry) { edge("__root", entry.code); });
+        }
+        graphEntries.forEach(function (entry) {
+          if (entry.kind !== "item" || !entry.it.deps) return;
+          entry.it.deps.forEach(function (dep) {
+            var hit = graphEntries.filter(function (e) { return e.code === dep; })[0];
+            if (hit) edge(dep, entry.code, "dep");
+          });
+        });
+      }
+
+      function sizeGraphSvg() {
+        if (!graphSvg) return;
+        var maxX = 0, maxY = 0;
+        Object.keys(positions).forEach(function (key) {
+          maxX = Math.max(maxX, positions[key].x + NODE_W);
+          maxY = Math.max(maxY, positions[key].y + NODE_H);
+        });
+        graphSvg.setAttribute("width", String(maxX + 40));
+        graphSvg.setAttribute("height", String(maxY + 40));
+      }
+
+      /* ---- the right and bottom panels: they collapse, and they pin ---- */
+
+      function showDetail(content) {
+        rightBody.innerHTML = "";
+        rightBody.appendChild(content);
+        rightPanel.classList.add("open");
+      }
+
+      function closeDetail() {
+        if (pinnedRight) return;
+        rightPanel.classList.remove("open");
+      }
+
+      function syncPins() {
+        pinDetail.textContent = pinnedRight ? "Pinned" : "Pin";
+        pinDetail.setAttribute("aria-pressed", pinnedRight ? "true" : "false");
+        rightPanel.classList.toggle("pinned", pinnedRight);
+        pinBottom.textContent = pinnedBottom ? "Pinned" : "Pin";
+        pinBottom.setAttribute("aria-pressed", pinnedBottom ? "true" : "false");
+        bottom.classList.toggle("pinned", pinnedBottom);
+        document.body.classList.toggle("bottom-pinned", pinnedBottom);
+      }
+
+      function togglePinRight() {
+        pinnedRight = !pinnedRight;
+        if (pinnedRight) rightPanel.classList.add("open");
+        syncPins();
+      }
+
+      function togglePinBottom() {
+        pinnedBottom = !pinnedBottom;
+        if (pinnedBottom) bottom.classList.add("open");
+        syncPins();
+      }
+
+      function openDetail(it) {
+        var rootCode = it.parent || it.code;
+        var root = K.roots().filter(function (r) { return r.code === rootCode; })[0];
+        if (root) {
+          pickRoot(root);
+          showDetail(K.detail(it));
+        }
+      }
+
+      document.getElementById("close-detail").addEventListener("click", function () {
+        pinnedRight = false;
+        syncPins();
+        rightPanel.classList.remove("open");
+      });
+      pinDetail.addEventListener("click", togglePinRight);
+      rightToggle.addEventListener("click", function () {
+        rightPanel.classList.add("open");
+        if (!rightBody.firstChild) showDetail(K.emptyDetail("Pick a tile or a node to see its detail."));
+      });
+      document.getElementById("fold").addEventListener("click", function () {
+        if (bottom.classList.contains("open")) {
+          if (pinnedBottom) { pinnedBottom = false; syncPins(); return; }
+          bottom.classList.remove("open");
+        } else {
+          bottom.classList.add("open");
+        }
+      });
+      pinBottom.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        togglePinBottom();
+      });
+      viewSwitch.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-view]");
+        if (!btn) return;
+        view = btn.getAttribute("data-view");
+        viewSwitch.querySelectorAll("[data-view]").forEach(function (b) {
+          b.classList.toggle("on", b === btn);
+        });
+        renderMain();
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") closeDetail();
+      });
+      // A press outside an open, unpinned detail closes it, so the panel never
+      // stays in the way of the tile the next press picks.
+      document.addEventListener("pointerdown", function (ev) {
+        if (!rightPanel.classList.contains("open") || pinnedRight) return;
+        if (ev.target.closest('[data-panel="right"]') || ev.target.closest("#right-toggle")) return;
+        rightPanel.classList.remove("open");
+      });
+
+      renderWaits();
+      renderRoots();
+      pickRoot(K.roots()[0]);
+    })();
+  </script>
+</body>
+</html>
