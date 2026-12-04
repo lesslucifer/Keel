@@ -149,9 +149,12 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
         "(allow network* (local unix-socket (subpath \"/w t\")) (local unix-socket (subpath \"/tmp/x\")) (remote unix-socket (subpath \"/w t\")) (remote unix-socket (subpath \"/tmp/x\")))\n",
         "(allow file-write* (subpath \"/w t\") (subpath \"/tmp/x\") (subpath \"/ph\") (literal \"/dev/null\") (literal \"/dev/ptmx\") (regex #\"^/dev/ttys[0-9]+$\") (literal \"/dev/tty\"))\n",
         "(deny file-write* (literal \"/w t/.git\") (subpath \"/w t/.claude\"))\n",
-        "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (subpath \"/h/.kube\") (literal \"/h/.netrc\") (literal \"/h/.git-credentials\") (literal \"/h/.gitconfig\") (literal \"/h/.npmrc\") (literal \"/h/.pypirc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\") (subpath \"/h/Library/Application Support\"))\n",
+        "(deny file-read* (subpath \"/h/.ssh\") (subpath \"/h/.claude\") (literal \"/h/.claude.json\") (subpath \"/h/.config\") (subpath \"/h/.gnupg\") (subpath \"/h/.aws\") (subpath \"/h/.docker\") (subpath \"/h/.kube\") (literal \"/h/.netrc\") (literal \"/h/.git-credentials\") (literal \"/h/.gitconfig\") (literal \"/h/.npmrc\") (literal \"/h/.pypirc\") (literal \"/h/.cargo/credentials\") (literal \"/h/.cargo/credentials.toml\") (subpath \"/h/Library/Keychains\") (subpath \"/h/Library/Cookies\") (subpath \"/h/Library/Application Support\") (subpath \"@KEYS@\"))\n",
         "(deny mach-lookup (global-name-regex #\"^com\\.apple\\.lsd\\.\") (global-name \"com.apple.coreservices.appleevents\") (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name-regex #\"^com\\.apple\\.(security|secd|trustd)\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.pboard\"))\n",
     );
+    // epic review round 1 (important 2): every box denies the approval key dir, as the approved box does
+    let keel = keel.replace("@KEYS@", &format!("{}/.router/keys", l.main.display()));
+    let keel = keel.as_str();
     assert_eq!(profile("keel", "/ph"), (true, keel.to_string()));
     let deny = keel.lines().find(|x| x.starts_with("(deny mach-lookup")).unwrap();
     assert!(!deny.contains("launchservicesd"), "W2: launchservicesd must be reachable: {deny}");
@@ -214,9 +217,10 @@ fn the_approved_box_profile_holds_exactly_its_rules() {
                 gd.replace('.', "\\.")
             ));
         } else if line.starts_with("(deny file-read* ") {
-            // the read deny's last rule gains the approval key, before the deny's own closing paren
-            let bar = line.strip_suffix(')').unwrap_or(line);
-            want.push_str(&format!("{bar} (subpath \"{}/.router/keys\"))\n", l.main.display()));
+            // the read deny is keel's, the approval key dir included (every box denies it)
+            assert!(line.ends_with(&format!(" (subpath \"{}/.router/keys\"))", l.main.display())), "{line}");
+            want.push_str(line);
+            want.push('\n');
         } else if line == "(allow network-outbound (remote ip \"*:*\"))" {
             // keel-net's outbound allow is not the approved box's (details.box: no network beyond localhost)
             continue;

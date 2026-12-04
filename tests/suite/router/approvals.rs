@@ -592,3 +592,50 @@ fn approve_judges_the_owner_copy_and_revoke_by_number_never_reads_the_workers_co
     let (ok, out) = l.run(&["revoke", "a", "9"]);
     assert!(!ok && out.contains("no approval from the router"), "{out}");
 }
+
+/// Epic review round 1 (important 1): approve writes the code's temp file in the owner-only approvals dir, never in
+/// the worker-writable requests dir, so a symlink the worker plants at the old temp name (`.<n>.code.<pid>`) cannot
+/// make the router truncate or seal a file it can write. The launcher's pid is known before it runs: a shell prints
+/// its own pid, waits on a fifo while the symlink is planted, then execs the launcher in that same process.
+#[test]
+fn approve_never_writes_through_a_symlink_planted_in_the_requests_dir() {
+    let l = launcher();
+    shims(&l);
+    spawn(&l, "a", &l.wt);
+    ask(&l.wt, "1", "printf 'ok\\n'\n");
+    let sha = sha_of(&requests_in(&l.wt).join("1.cmd"));
+    let victim = l.state.join("victim.txt");
+    std::fs::write(&victim, "precious\n").unwrap();
+    std::fs::set_permissions(&victim, std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    let fifo = l.state.join("go.fifo");
+    assert!(common::cmd("mkfifo").arg(&fifo).status().unwrap().success());
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let mut p = common::cmd("sh")
+        .args(["-c", "echo $$; read x < \"$0\"; exec sh scripts/router-worker.sh approve a 1 \"$1\"", fifo.to_str().unwrap(), &sha])
+        .current_dir(&l.main)
+        .env("ROUTER_CLAUDE", &l.stub)
+        .env("STUB_STATE", &l.state)
+        .env("HOME", l.state.join("home"))
+        .env("XDG_CONFIG_HOME", l.state.join("home/.config"))
+        .env("TMPDIR", &tmp)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = std::io::BufReader::new(p.stdout.take().unwrap());
+    let mut pid = String::new();
+    std::io::BufRead::read_line(&mut out, &mut pid).unwrap();
+    let trap = requests_in(&l.wt).join(format!(".1.code.{}", pid.trim()));
+    std::os::unix::fs::symlink(&victim, &trap).unwrap();
+    std::fs::write(&fifo, "go\n").unwrap();
+    let mut rest = String::new();
+    std::io::Read::read_to_string(&mut out, &mut rest).unwrap();
+    let o = p.wait_with_output().unwrap();
+    assert!(o.status.success() && rest.starts_with("APPROVED name=a n=1 "), "{rest}{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "precious\n", "the router wrote through the planted symlink");
+    assert_eq!(mode_of(&victim), 0o644, "the router sealed the planted symlink's target");
+    let code = requests_in(&l.wt).join("1.code");
+    assert!(!std::fs::symlink_metadata(&code).unwrap().file_type().is_symlink());
+    assert!(std::fs::read_to_string(&code).unwrap().starts_with(&format!("{}.", field(&rest, "nonce="))), "the code is not the approval's");
+}
