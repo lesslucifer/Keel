@@ -35,47 +35,40 @@
     <div class="inner">
       <h1>E-APPUI.W2 · The skeleton: what goes where</h1>
       <p>Your chosen screen, with your changes and every kind of item drawn in it, before any styling.</p>
-      <div class="meta">WU plan · draft 3, your comments of 2026-12-04 in · Keel · T3 · its data file, 2026-12-04-e-appui-w2-plan.yaml, sits beside this page</div>
+      <div class="meta">WU plan · draft 4, your second round of comments in · Keel · T3 · its data file, 2026-12-04-e-appui-w2-plan.yaml, sits beside this page</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">You picked the screen, then changed it: graph only, the detail as a popup, the right side for the router, several terminals. The cards and tiles have no design yet.</p>
+<p data-c="problem">You picked the screen, then changed it twice: graph only, an item's detail as a big popup, notifications on the right, several terminals. Router and worker management wait for later.</p>
 
 <h2 id="screen">Your screen, every part labelled</h2>
 <div class="diagram" data-c="screen-picture">
 <svg class="wf" viewBox="0 0 960 600" role="img" aria-label="The four-panel screen with six numbered parts">
   <rect class="frame" x="1" y="1" width="958" height="598" rx="12"/>
-  <!-- left: epics and notices -->
+  <!-- left: epics -->
   <rect class="panel" x="12" y="12" width="200" height="430" rx="8"/>
   <rect class="card" x="22" y="22" width="180" height="30" rx="6"/><text x="32" y="42">Keel ▾ · Router on</text>
   <rect class="pick" x="22" y="64" width="180" height="60" rx="8"/><text class="hd" x="32" y="86">E-APPUI</text><text class="sm" x="32" y="108">3 parts · 1 waits</text>
   <rect class="card" x="22" y="134" width="180" height="60" rx="8"/><text class="hd" x="32" y="156">E-SANDTRIM</text><text class="sm" x="32" y="178">3 parts · 2 wait</text>
-  <rect class="warn" x="22" y="204" width="180" height="60" rx="8"/><text class="hd" x="32" y="226">Question</text><text class="sm" x="32" y="248">asks you</text>
-  <rect class="card" x="22" y="274" width="180" height="60" rx="8"/><text class="hd" x="32" y="296">E-DOCFIX</text><text class="sm" x="32" y="318">1 step</text>
+  <rect class="card" x="22" y="204" width="180" height="60" rx="8"/><text class="hd" x="32" y="226">E-DOCFIX</text><text class="sm" x="32" y="248">1 step</text>
   <!-- main: graph only -->
   <rect class="panel" x="222" y="12" width="470" height="430" rx="8"/>
-  <path class="edge" d="M320 222 L370 95 M320 222 L370 222 M320 222 L370 345"/>
-  <path class="dep" d="M435 255 L435 312"/>
-  <rect class="card" x="236" y="200" width="84" height="44" rx="8"/><text class="hd" x="246" y="227">E-APPUI</text>
-  <rect class="card" x="370" y="62" width="130" height="66" rx="8"/><text class="hd" x="380" y="86">W1</text><text class="sm" x="380" y="106">merged</text>
-  <rect class="pick" x="370" y="189" width="130" height="66" rx="8"/><text class="hd" x="380" y="213">W2</text><text class="sm" x="380" y="233">building</text>
-  <rect class="card" x="370" y="312" width="130" height="66" rx="8"/><text class="hd" x="380" y="336">W3</text><text class="sm" x="380" y="356">after W2</text>
-  <!-- popup detail -->
-  <rect class="over" x="470" y="150" width="210" height="170" rx="8"/>
-  <text class="hd" x="482" y="172">W2 detail</text><text x="660" y="172">✕</text>
-  <rect class="sec" x="482" y="182" width="186" height="26" rx="4"/><text class="sm" x="488" y="199">Buttons</text>
-  <rect class="sec" x="482" y="214" width="186" height="26" rx="4"/><rect class="sec" x="482" y="246" width="186" height="26" rx="4"/><rect class="sec" x="482" y="278" width="186" height="26" rx="4"/>
-  <!-- right: router management -->
+  <path class="edge" d="M330 222 L420 95 M330 222 L420 222 M330 222 L420 345"/>
+  <path class="dep" d="M495 255 L495 312"/>
+  <rect class="card" x="246" y="200" width="84" height="44" rx="8"/><text class="hd" x="256" y="227">E-APPUI</text>
+  <rect class="card" x="420" y="62" width="150" height="66" rx="8"/><text class="hd" x="430" y="86">W1</text><text class="sm" x="430" y="106">merged</text>
+  <rect class="pick" x="420" y="189" width="150" height="66" rx="8"/><text class="hd" x="430" y="213">W2</text><text class="sm" x="430" y="233">building</text>
+  <rect class="card" x="420" y="312" width="150" height="66" rx="8"/><text class="hd" x="430" y="336">W3</text><text class="sm" x="430" y="356">after W2</text>
+  <!-- right: notifications, newest on top -->
   <rect class="panel" x="702" y="12" width="246" height="430" rx="8"/>
-  <text class="hd" x="716" y="38">Router · running</text><text x="922" y="38">📌</text>
-  <rect class="btn" x="716" y="50" width="56" height="22" rx="11"/><text x="728" y="66">Stop</text>
-  <text x="716" y="100">Workers · History</text>
-  <rect class="card" x="716" y="112" width="218" height="40" rx="6"/><text x="726" y="136">sand-trim · busy · W3</text>
-  <rect class="card" x="716" y="160" width="218" height="40" rx="6"/><text x="726" y="184">appui-w2 · busy · W2</text>
-  <rect class="warn" x="716" y="208" width="218" height="40" rx="6"/><text x="726" y="232">old-1 · stuck</text>
-  <rect class="sec" x="716" y="380" width="218" height="48" rx="6"/><text class="sm" x="726" y="408">Note to the router</text>
+  <text class="hd" x="716" y="38">Notifications</text><text x="922" y="38">📌</text>
+  <rect class="warn" x="716" y="54" width="218" height="56" rx="8"/><text class="sm" x="726" y="72">Question · 10:12</text><text x="726" y="96">Merge E-SANDTRIM first?</text>
+  <rect class="card" x="716" y="120" width="218" height="56" rx="8"/><text class="sm" x="726" y="138">Merged · 09:40</text><text x="726" y="162">E-APPUI.W1</text>
+  <rect class="card" x="716" y="186" width="218" height="56" rx="8"/><text class="sm" x="726" y="204">Gate failed · 09:20</text><text x="726" y="228">E-SANDTRIM.W3</text>
+  <g class="faded"><rect class="card" x="716" y="252" width="218" height="56" rx="8"/><rect class="card" x="716" y="318" width="218" height="56" rx="8"/></g>
+  <text class="sm" x="726" y="400">older ↓</text>
   <!-- bottom: terminals -->
   <rect class="panel" x="12" y="452" width="936" height="136" rx="8"/>
   <rect class="pick" x="22" y="462" width="56" height="24" rx="6"/><text x="30" y="479">Term 1</text>
@@ -88,8 +81,8 @@
   <!-- numbers -->
   <circle class="num" cx="212" cy="37" r="11"/><text class="num-t" x="208" y="41">1</text>
   <circle class="num" cx="212" cy="170" r="11"/><text class="num-t" x="208" y="174">2</text>
-  <circle class="num" cx="345" cy="160" r="11"/><text class="num-t" x="341" y="164">3</text>
-  <circle class="num" cx="470" cy="150" r="11"/><text class="num-t" x="466" y="154">4</text>
+  <circle class="num" cx="375" cy="160" r="11"/><text class="num-t" x="371" y="164">3</text>
+  <circle class="num" cx="570" cy="189" r="11"/><text class="num-t" x="566" y="193">4</text>
   <circle class="num" cx="702" cy="22" r="11"/><text class="num-t" x="698" y="26">5</text>
   <circle class="num" cx="320" cy="474" r="11"/><text class="num-t" x="316" y="478">6</text>
 </svg>
@@ -97,15 +90,15 @@
 <table class="legend" data-c="screen-legend">
   <tbody>
     <tr><td>1 Top left</td><td>Project switch and the router's state.</td></tr>
-    <tr><td>2 Left, fixed</td><td>One card per epic, and per notice from the router.</td></tr>
-    <tr><td>3 Middle</td><td>The picked epic as a graph, no board. Lines show what depends on what.</td></tr>
-    <tr><td>4 Popup</td><td>Click a tile: its detail pops up. Esc closes it.</td></tr>
-    <tr><td>5 Right</td><td>Router management: the router, its workers, History. Folds; pin keeps it.</td></tr>
+    <tr><td>2 Left, fixed</td><td>One card per epic.</td></tr>
+    <tr><td>3 Middle</td><td>The picked epic as a graph. Lines show what depends on what.</td></tr>
+    <tr><td>4 A tile</td><td>Click it: its detail opens as a big popup in the middle of the screen.</td></tr>
+    <tr><td>5 Right</td><td>Notifications from the router, newest on top. Folds; pin keeps it.</td></tr>
     <tr><td>6 Bottom</td><td>Terminals, as many as you open, a tab each. Folds; pin keeps it.</td></tr>
   </tbody>
 </table>
 
-<h2 id="cards">The cards on the left</h2>
+<h2 id="cards">The cards: an epic on the left, a notice on the right</h2>
 <div class="diagram" data-c="cards-picture">
 <svg class="wf" viewBox="0 0 960 210" role="img" aria-label="An epic card and a notice card, each section labelled">
   <!-- epic card -->
@@ -138,48 +131,40 @@
   <rect class="sec" x="70" y="196" width="170" height="54" rx="4"/><text x="78" y="228">Plan · Result · Changes</text>
   <rect class="sec" x="246" y="196" width="184" height="54" rx="4"/><rect class="btn-solid" x="256" y="210" width="80" height="26" rx="13"/><text class="on-solid" x="270" y="228">Sign off</text><rect class="btn" x="344" y="210" width="40" height="26" rx="13"/><text x="356" y="228">⋯</text>
   <text class="lb" x="520" y="40">kind, code, status</text><text class="lb" x="520" y="76">name</text><text class="lb" x="520" y="112">one line: what it is</text><text class="lb" x="520" y="148">checks</text><text class="lb" x="520" y="182">who works on it</text><text class="lb" x="520" y="214">links; its main button, the rest under ⋯</text>
-  <text x="520" y="250">Click: the detail pops up. Drag: it moves.</text>
+  <text x="520" y="250">Click: its popup opens. Drag: the tile moves.</text>
 </svg>
 </div>
 
-<h2 id="opens">What opens: the popup and the router panel</h2>
+<h2 id="opens">What opens: the detail, a big popup</h2>
 <div class="diagram" data-c="opens-picture">
-<svg class="wf" viewBox="0 0 960 320" role="img" aria-label="The detail popup and the router panel, each section labelled">
-  <!-- popup -->
-  <rect class="over" x="10" y="10" width="440" height="300" rx="10"/>
-  <text class="hd" x="24" y="36">W2 · The skeleton · building</text><text x="426" y="36">✕</text>
-  <rect class="sec" x="24" y="48" width="412" height="36" rx="4"/><rect class="btn-solid" x="32" y="56" width="70" height="20" rx="10"/><text class="on-solid" x="42" y="71">Sign off</text><rect class="btn" x="110" y="56" width="56" height="20" rx="10"/><text x="120" y="71">Merge</text><text class="sm" x="180" y="71">buttons first</text>
-  <rect class="sec" x="24" y="90" width="412" height="26" rx="4"/><text class="sm" x="32" y="107">What it is · checks</text>
-  <rect class="sec" x="24" y="122" width="412" height="26" rx="4"/><text class="sm" x="32" y="139">Who works on it · Attach</text>
-  <rect class="sec" x="24" y="154" width="412" height="26" rx="4"/><text class="sm" x="32" y="171">Links</text>
-  <rect class="sec" x="24" y="186" width="412" height="26" rx="4"/><text class="sm" x="32" y="203">Note to the worker</text>
-  <rect class="sec" x="24" y="218" width="412" height="26" rx="4"/><text class="sm" x="32" y="235">History, your presses inside</text>
-  <rect class="sec" x="24" y="250" width="412" height="24" rx="4"/><text class="sm" x="32" y="266">Related items</text>
-  <rect class="sec" x="24" y="280" width="412" height="22" rx="4"/><text class="sm" x="32" y="295">Folded ▸</text>
-  <!-- router panel -->
-  <rect class="panel" x="500" y="10" width="450" height="300" rx="10"/>
-  <text class="hd" x="514" y="36">Router · running since 09:12</text><text x="926" y="36">📌</text>
-  <rect class="sec" x="514" y="48" width="422" height="36" rx="4"/><rect class="btn" x="522" y="56" width="50" height="20" rx="10"/><text x="532" y="71">Stop</text><rect class="btn" x="580" y="56" width="80" height="20" rx="10"/><text x="590" y="71">Reconnect</text>
-  <text class="hd" x="514" y="108">Workers</text><text class="sm" x="580" y="108">History</text>
-  <rect class="card" x="514" y="118" width="422" height="32" rx="6"/><text x="524" y="139">sand-trim · busy · W3</text><rect class="btn" x="860" y="124" width="66" height="20" rx="10"/><text x="870" y="139">Attach</text>
-  <rect class="card" x="514" y="156" width="422" height="32" rx="6"/><text x="524" y="177">appui-w2 · busy · W2</text><rect class="btn" x="860" y="162" width="66" height="20" rx="10"/><text x="870" y="177">Attach</text>
-  <rect class="warn" x="514" y="194" width="422" height="32" rx="6"/><text x="524" y="215">old-1 · stuck, no heartbeat</text>
-  <rect class="sec" x="514" y="240" width="422" height="56" rx="4"/><text class="sm" x="522" y="272">Note to the router</text>
+<svg class="wf" viewBox="0 0 960 400" role="img" aria-label="The detail as a big popup in the middle of the screen, its sections in order">
+  <g class="faded">
+    <rect class="frame" x="1" y="1" width="958" height="398" rx="12"/>
+    <rect class="panel" x="12" y="12" width="150" height="290" rx="8"/><rect class="panel" x="172" y="12" width="610" height="290" rx="8"/><rect class="panel" x="792" y="12" width="156" height="290" rx="8"/><rect class="panel" x="12" y="312" width="936" height="76" rx="8"/>
+  </g>
+  <rect class="over" x="110" y="30" width="740" height="340" rx="12"/>
+  <text class="hd" x="130" y="60">WORK UNIT · E-APPUI.W2 · The skeleton of every panel · building</text><text x="822" y="60">✕</text>
+  <rect class="sec" x="130" y="76" width="700" height="44" rx="4"/><text class="lb" x="140" y="103">1</text><rect class="btn-solid" x="160" y="86" width="80" height="24" rx="12"/><text class="on-solid" x="174" y="103">Sign off</text><rect class="btn" x="248" y="86" width="60" height="24" rx="12"/><text x="260" y="103">Merge</text><rect class="btn" x="316" y="86" width="110" height="24" rx="12"/><text x="328" y="103">Code changes</text>
+  <rect class="sec" x="130" y="128" width="700" height="36" rx="4"/><text class="lb" x="140" y="151">2</text><text x="160" y="151">Plan · Result · Changes</text>
+  <rect class="sec" x="130" y="172" width="700" height="56" rx="4"/><text class="lb" x="140" y="195">3</text><text x="160" y="195">One page drawing every item, no styling.</text><text class="sm" x="160" y="215">stage: building · gate ✓ · tests ✓ · review –</text>
+  <rect class="sec" x="130" y="236" width="700" height="44" rx="4"/><text class="lb" x="140" y="263">4</text><text x="160" y="263">● appui-w2 · busy</text><rect class="btn" x="300" y="246" width="66" height="24" rx="12"/><text x="310" y="263">Attach</text>
+  <rect class="sec" x="130" y="288" width="700" height="66" rx="4"/><text class="lb" x="140" y="311">5</text><text x="160" y="311">History ▸</text><text x="160" y="337">Related items ▸</text><text class="sm" x="300" y="324">folded until you open them</text>
 </svg>
 </div>
 <p data-c="kinds">Also drawn: a step (rare), a tile with its commit button; the project switch, with Settings.</p>
 
 <h2 id="modes">How you'll look through the skeleton</h2>
-<p data-c="modes-note">Nothing to do here now. The built page has three views: <b>Screen</b> to click through, <b>All parts</b> on one scroll, <b>States</b> for each odd case (router off, load error, gone item). Plain look; buttons run nothing. Comment as before.</p>
+<p data-c="modes-note">Nothing to do here now. The built page has three views: <b>Screen</b> to click through, <b>All parts</b> on one scroll, <b>States</b> for each odd case. Plain look; buttons run nothing.</p>
 
 <h2 id="decide">What you decide</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Workers and History move into the router panel?</td><td><b>Yes.</b> The left then holds only epics and questions.</td></tr>
-    <tr><td>2</td><td>Can the popup be pinned?</td><td><b>No.</b> A popup is a quick look.</td></tr>
-    <tr><td>3</td><td>Your changes alter the screen you chose. Who updates its record?</td><td><b>The builder drafts it; you commit it,</b> as before.</td></tr>
-    <tr><td>4</td><td>Who runs the browser check?</td><td><b>You.</b> A worker cannot start one.</td></tr>
+    <tr><td>1</td><td>Anything else in a detail?</td><td><b>Two lines:</b> why it waits on you; when it last changed. Branch and review rounds go folded.</td></tr>
+    <tr><td>2</td><td>Notices leave the left for the right panel?</td><td><b>Yes.</b> The left then holds only epics.</td></tr>
+    <tr><td>3</td><td>Can the popup be pinned?</td><td><b>No.</b> Esc closes it.</td></tr>
+    <tr><td>4</td><td>Who updates the screen's record?</td><td><b>The builder drafts; you commit,</b> as before.</td></tr>
+    <tr><td>5</td><td>Who runs the browser test? It opens this skeleton in a real browser and clicks through it.</td><td><b>You:</b> one command. A worker cannot start a browser.</td></tr>
   </tbody>
 </table>
 
