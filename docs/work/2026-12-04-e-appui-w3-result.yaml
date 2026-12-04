@@ -39,7 +39,9 @@ outcome: >-
   now minted by POST /api/docs (6b1279039f34851f0dfb3ccd, title "Keel — the
   app's screen, final mockup"), the page carries an inline empty favicon, and
   the check ignores the feedback layer's own calls by request URL and prints
-  the failing URL with any console error.
+  the failing URL with any console error. The fourth run passed all three
+  proofs, and the owner then approved the page as it is, so no design change
+  is made.
 deviations: >-
   (1) The plan's W2-assertion line says every W2 --static assertion is rerun;
   the bottom's tab-count assertion moved from two tabs to four because the
@@ -72,6 +74,10 @@ deviations: >-
   failing URL. Every resource the page requests is checked served: the four
   local files exist, the comments GET of the minted id answers 200, and the
   only other request the page can make is a typed image path, not on load.
+  (7) The fourth browser run (2026-12-04T082918Z, 8 s, exit 0) passed all
+  three proofs (22 screenshots). The owner approved the mockup as it is
+  (2026-12-04); the owner's one open comment asks for a bigger tile in the main
+  board, a design change, so it is not taken here and is recorded as a follow-up.
 evidence: >-
   acf90774 (docs/design/app-mockup.html, docs/design/app-mockup/{style.css,
   mockup.js,sample-data.js,feedback.js}, docs/work/e-appui-w3/check.mjs);
@@ -80,7 +86,9 @@ evidence: >-
   (an outside press on the top bar closes the detail, asserted statically);
   69ea29da (the htmldoc id minted by POST /api/docs, an inline favicon, and
   watchErrors naming the request URL); this result pair's update commit
-  (2026-12-04-e-appui-w3-result.{html,yaml}).
+  (2026-12-04-e-appui-w3-result.{html,yaml}). The fourth browser run passed
+  all three proofs (2026-12-04T082918Z); the owner approved the page as it is
+  (2026-12-04).
   The owner's run of `node docs/work/e-appui-w3/check.mjs` in the worktree
   (2026-12-04T075811Z, 41 s, exit 1) printed: `ok 2 feedback round trip`
   (comment 6b1272b99f34851f0dfb3ca7, resolved); `ok 3 image read`; `FAIL 1
@@ -123,10 +131,10 @@ distillation: >-
   docs/work/e-appui-w3/, archived at the epic's close. The look's values live
   in style.css and app/src/window/styles.css today.
 follow-ups: >-
-  The owner's browser run again at the final tip (the fixed detail/view
-  lifecycle, 0f2405c1), then the owner's comment round on the page; the builder
-  answers and resolves each comment and, if a comment asks for a change, names
-  it as a deviation in this result. No backlog row opened.
+  The owner's one open comment on the mockup (a bigger tile in the main board
+  shows all of an item) is a design change and is not taken here: the owner
+  approved the page as it is. If wanted, it belongs to a later WU; the design
+  system's rules and screenshots are E-DESIGNSYS's. No backlog row opened.
 details:
   pages:
     mockup: { file: docs/design/app-mockup.html, htmldoc-id: "6b1279039f34851f0dfb3ccd", title: "Keel — the app's screen, final mockup", minted: "POST https://htmldoc.wfomobile.com/api/docs, 2026-12-04T08:25:39Z" }
@@ -146,13 +154,15 @@ details:
   check:
     static: "`node docs/work/e-appui-w3/check.mjs --static` — all static checks passed (exit 0). jsdom from app/node_modules, fetch rejected before parse, no script error."
     browser: "`node docs/work/e-appui-w3/check.mjs` from the worktree root, in this sandbox — exit 2: headless Chromium refused at launch (MachPortRendezvousServer: Permission denied); proofs 1 and 2 did not run; proof 3 passed."
-    request: "requests/1: /usr/local/bin/node docs/work/e-appui-w3/check.mjs — the router sends it to the owner; approved runs are broken until E-RUNFIX.W2 lands."
+    request: "requests/1: /usr/local/bin/node docs/work/e-appui-w3/check.mjs — the router's approved command; four runs, and the fourth passed all three proofs."
     owner-run: "Run `node docs/work/e-appui-w3/check.mjs` from /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPUI-w3-final. It opens docs/design/app-mockup.html in Playwright Chromium at 1440x900, proves the structure, the popup geometry, the pins, Esc and outside presses, a drag, and writes screenshots of Screen, All parts and each state in both themes to $TMPDIR; proof 2 round-trips a comment to https://htmldoc.wfomobile.com on the W1 check doc; proof 3 reads check.png."
     first-run: "2026-12-04T075811Z, exit 1 after 41 s: proofs 2 and 3 passed; proof 1 stopped when the gone-item detail outlived the States view and blocked [data-theme-btn=night]. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck-20261204T075811Z.log. Fixed in 0f2405c1."
     second-run: "2026-12-04T081132Z, exit 1 after 12 s: proofs 2 and 3 passed; proof 1 stopped at 'popup: it did not close on an outside press' because the top bar now sits above the overlay and received the press. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck2-20261204T081132Z.log. Fixed in da57b5ed."
     third-run: "2026-12-04T082339Z, exit 1 after 8 s: proofs 2 and 3 passed; proof 1 stopped on a console 404 from the unregistered mockup id's comments GET. Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck3-20261204T082339Z.log. Fixed in 69ea29da; the minted id answers 200."
+    fourth-run: "2026-12-04T082918Z, exit 0 after 8 s: all three proofs passed (proof 1 with 22 screenshots, proof 2 comment 6b1279e59f34851f0dfb3cda resolved, proof 3 check.png 160x80). Log: /Users/nguyenvanluong/Documents/proj/misc/Keel/.router/out/e-appui-w3-browsercheck4-20261204T082918Z.log."
     network: "The page and the check reach https://htmldoc.wfomobile.com only; a refusal is reported, never routed around."
   decision:
     number: none
     why: "DEC-96 holds the screen and the 2026-11-22 look is recorded in docs/local-app.html; the plan's details.dec-note says W3 adds no number."
-  owner-comments: []
+  owner-comments:
+    - { id: "6b127ade9f34851f0dfb3cea", at: "2026-12-04T08:33:34Z", section: "main", author: "manager", status: "open", text: "the tile in the main board should be bigger to be able to show all information of an item", answer: "not taken: the owner approved the page as it is; a bigger tile is a design change for a later WU, recorded as a follow-up" }
