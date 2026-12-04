@@ -31,9 +31,16 @@ deviations: >-
   commit .keel/runs.json on main before a run button is put (the store reads main's committed list); (7) the keel
   fixture in router_items' deep sweep drops its optional limit (the sweep expects every present key required);
   (8) the guard's Write deny message now names the three folders (items, notes, data), so its test checks the three
-  phrases; (9) docs say five Write targets, not four. None of these changes a confirmed rule's meaning.
+  phrases; (9) docs say five Write targets, not four; (10) the app's item check (app/src/shared/live.ts) and its fixtures are
+  brought in line with the new contract in commit 9ceacac4, since the contract page's examples now carry keel and run
+  actions and a needs-review line's limit: LIVE_KINDS, TAKES and the reader take what router-app.sh takes, a free line
+  marked normal and a line running sh, bash, source or a file under .router/ are refused in its words, the -end answer
+  test leaves with rule 4, and the e2e fixtures (app/e2e/applive-world.ts, apptalk.e2e.spec.ts, items-world.ts) move to
+  needs-review but were not run here (W3 rewrites those flows: running commands, the start and end lines, the limit
+  kill). None of these changes a confirmed rule's meaning.
 evidence: >-
-  Commit 31720274 (tests/suite/router_items.rs, router_app_inbox.rs, router/guard.rs, router/rule_text.rs,
+  Commit 9ceacac4 (app/src/shared/live.ts and the app's unit, integration and e2e fixtures), after the tree's app stage
+  went green: pnpm typecheck and lint clean, node --test app/test/** 741 passed 0 failed (1 skipped). Commit 31720274 (tests/suite/router_items.rs, router_app_inbox.rs, router/guard.rs, router/rule_text.rs,
   docs/use-cases/router.yaml, docs/use-cases/app.yaml, docs/decisions/app.html) with test/v1 notes after this result;
   this result commit with its notes. Rule-bearing, staged alone for the owner's keel mr commit: scripts/router-app.sh,
   scripts/router-guard.jq, docs/app-contract.html, docs/local-app.html, skills/keel-router/SKILL.md and
@@ -45,9 +52,8 @@ evidence: >-
   (budget 25 s), and app red with it; alone, router_items::every_broken_field_is_refused_and_writes_nothing passed
   (7.5 s, its parallel run hit "stat: /dev/fd/3: Bad file descriptor") and
   revmodel_e2e::epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_the_router_reloads passed;
-  the failures left alone are init::every_keel_router_file_equals_its_self_hosted_copy (the two copies hold different
-  files: the sandbox will not let this worker delete the leftover .claude/skills/keel-router/.w2-probe),
-  settings_allow_exactly_the_guards_write_targets (the owner's settings line), notify_owner's Telegram refusal (no
+  the failures left alone then were init::every_keel_router_file_equals_its_self_hosted_copy and
+  settings_allow_exactly_the_guards_write_targets (both waited on the owner's rule commit, which settled them), notify_owner's Telegram refusal (no
   network here), and router::worktree's hung-pnpm test and router::e2e's worktree add (both time out or miss their
   stub files in this sandbox; scripts/router-worker.sh is untouched by this WU).
 distillation: >-
