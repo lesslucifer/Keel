@@ -32,6 +32,10 @@ fn router_guard_admits_the_two_watchdog_shapes_in_plain_words_only() {
         assert_eq!(bash(ok), None, "guard denied {ok:?}");
     }
     let long = format!("scripts/router-worker.sh watchdog start {}", "a".repeat(33));
+    let model81 = "a".repeat(81);
+    // the model word is one rule in the guard and the launcher: 80 characters at most (E-RUNFIX.W7 review)
+    let model80 = "a".repeat(80);
+    assert_eq!(bash(&format!("scripts/router-worker.sh watchdog start r1 --model {model80}")), None, "guard denied a 80-character model");
     for no in [
         "scripts/router-worker.sh watchdog",
         "scripts/router-worker.sh watchdog start",
@@ -52,6 +56,7 @@ fn router_guard_admits_the_two_watchdog_shapes_in_plain_words_only() {
         "scripts/router-worker.sh watchdog restart r1",
         "scripts/router-worker.sh watchdogx start r1",
         long.as_str(),
+        &format!("scripts/router-worker.sh watchdog start r1 --model {model81}"),
     ] {
         assert!(bash(no).is_some(), "guard allowed {no:?}");
     }
@@ -180,13 +185,18 @@ fn watchdog_start_refuses_a_bad_name_an_unlisted_router_and_a_second_start() {
     let l = watchdog_launcher();
     let path = l.fast_path();
     let long = "a".repeat(33);
+    let model81 = "a".repeat(81);
     for (args, why) in [
         (vec!["watchdog", "start", "R1"], "bad router name"),
         (vec!["watchdog", "start", long.as_str()], "bad router name"),
         (vec!["watchdog", "start"], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
         (vec!["watchdog", "restart", "r1"], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
         (vec!["watchdog", "start", "r1", "--model"], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        // an explicitly empty value is refused, never read as absent (E-RUNFIX.W7 review)
+        (vec!["watchdog", "start", "r1", "--model", ""], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        (vec!["watchdog", "start", "r1", "--profile", ""], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
         (vec!["watchdog", "start", "r1", "--model", "Opus"], "model must be a plain model name"),
+        (vec!["watchdog", "start", "r1", "--model", model81.as_str()], "at most 80 characters"),
         (
             vec!["watchdog", "start", "r1", "--model", "haiku", "--model", "opus"],
             "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>",
@@ -233,6 +243,9 @@ fn watchdog_starts_on_a_profile_model_with_an_owner_only_merged_settings() {
     assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic", "{s}");
     assert!(s["hooks"]["UserPromptSubmit"].is_array() && s["hooks"]["PreToolUse"].is_array(), "{s}");
     assert_eq!(s["env"].get("ANTHROPIC_MODEL"), None, "the profile's model reaches env: {s}");
+    // E-RUNFIX.W7 review: the file's sandbox is dropped whole, as the worker's overlay replaces it, so the
+    // profile's own sandbox (enabled:false, any allowWrite) never reaches the watchdog's copy
+    assert_eq!(s.get("sandbox"), None, "the profile's sandbox reaches the watchdog: {s}");
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&v).unwrap().permissions().mode() & 0o777, 0o600, "{v}");
@@ -243,6 +256,11 @@ fn watchdog_starts_on_a_profile_model_with_an_owner_only_merged_settings() {
     // the model defaults to the profile's first when --model is absent
     let (ok, out) = l.run(&["watchdog", "start", "r1", "--profile", "opengo"]);
     assert!(ok && out.contains("model=opencode-go/glm-5.3"), "{out}");
+    assert!(l.run(&["watchdog", "stop", "r1"]).0);
+    // the model word's 80-character boundary: the guard and the launcher admit the same one
+    let model80 = "a".repeat(80);
+    let (ok, out) = l.run(&["watchdog", "start", "r1", "--profile", "opengo", "--model", &model80]);
+    assert!(ok && out.contains(&format!("model={model80}")), "{out}");
     assert!(l.run(&["watchdog", "stop", "r1"]).0);
 }
 

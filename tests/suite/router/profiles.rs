@@ -282,6 +282,9 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a env.FOO that is not a string");
     write("{\"env\": {}, \"cleanupPeriodDays\": \"often\"}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a cleanupPeriodDays that is not a whole number");
+    // E-RUNFIX.W7 review: both overlays remove the file's sandbox, but a wrongly typed one is still refused
+    write("{\"env\": {}, \"sandbox\": false}");
+    refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a sandbox that is not an object");
     write("{\"env\": {}, \"permissions\": {\"allow\": \"Bash\"}}");
     refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "has a permissions.allow that is not a list");
     write("{\"env\": {}, \"apiKeyHelper\": \"oc-console key\"}");
