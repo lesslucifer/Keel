@@ -48,6 +48,7 @@
   <li>Three test files and two skill files the plan did not name needed edits: the request sentence in the prompts, the per-run token a resume mints, the finder's grant, the ops reference, the rule-file list.</li>
   <li>A spawn-time bug of mine: the excluded list was built without <code>jq -n</code>, so every spawn failed; fixed.</li>
   <li>One more test the plan did not name, the whost e2e, expected a resume's settings byte-equal and a no-profile spawn unchanged; both now mask or strip W1's grant (702b6068).</li>
+  <li>The independent review's round 1 found three importants; all are fixed with regression tests (d5537049, rule files 08a5524c): approve never-checks and signs one staged owner copy pinned by its sha, so a swap cannot outrun it and a refusal writes nothing; request refuses ESC/CR text and repeats the sha after it; revoke by number reads the nonce from the owner-only metas, never the worker's code. Both ops copies now say the never list is best effort — the approved box is the bound — and a request's text is an untrusted display.</li>
 </ul>
 
 <h2 id="left">What is left, and who takes it</h2>
