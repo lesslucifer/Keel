@@ -112,7 +112,7 @@ pub(crate) fn stub_claude(stub: &Path) {
         "#!/bin/sh\nS=$STUB_STATE\nprintf '%s ' \"$PWD\" >> \"$S/calls\"; printf '[%s]' \"$@\" >> \"$S/calls\"; echo >> \"$S/calls\"\n",
         "env | grep '^GIT_' >> \"$S/git-env\"\n",
         "st= p=; for a in \"$@\"; do [ \"$p\" != --settings ] || st=$a; p=$a; done\n",
-        "[ -z \"$st\" ] || printf '%s' \"$st\" | jq -r '.env // {} | to_entries[] | select(.key | test(\"^(PNPM_HOME|pnpm_config_)\")) | \"\\(.key)=\\(.value)\"' >> \"$S/pnpm-env\"\n",
+        "[ -z \"$st\" ] || { if [ -f \"$st\" ]; then jq -r '.env // {} | to_entries[] | select(.key | test(\"^(PNPM_HOME|pnpm_config_)\")) | \"\\(.key)=\\(.value)\"' \"$st\" >> \"$S/pnpm-env\"; else printf '%s' \"$st\" | jq -r '.env // {} | to_entries[] | select(.key | test(\"^(PNPM_HOME|pnpm_config_)\")) | \"\\(.key)=\\(.value)\"' >> \"$S/pnpm-env\"; fi; }\n",
         "[ -s \"$S/sessions.json\" ] || echo '[]' > \"$S/sessions.json\"\n",
         "case \"$1\" in\n",
         "  agents) if [ -e \"$S/agents-ok\" ]; then k=$(cat \"$S/agents-ok\"); [ \"$k\" -gt 0 ] || { echo 'Error: no supervisor' >&2; exit 1; }; echo $((k - 1)) > \"$S/agents-ok\"; fi\n",
@@ -469,6 +469,40 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
 /// The value after `flag` in an argv.
 pub(crate) fn option(a: &[String], flag: &str) -> String {
     a[a.iter().position(|x| x == flag).unwrap() + 1].clone()
+}
+
+/// The settings object claude is given: the inline `--settings` JSON, or the owner-only file a profile's
+/// merged settings name (E-PROFENV).
+pub(crate) fn settings_of(a: &[String]) -> serde_json::Value {
+    let v = option(a, "--settings");
+    let text = if v.trim_start().starts_with('{') { v } else { std::fs::read_to_string(&v).unwrap() };
+    serde_json::from_str(&text).unwrap()
+}
+
+/// `x` with each run's own merged settings path (a run dir's settings.json) replaced by `RUN/settings.json`: a
+/// resume runs in a fresh run dir, so two runs of one worker differ there and nowhere else (E-PROFENV).
+fn scrub(x: &str) -> String {
+    let mut out = x.to_string();
+    while let Some(i) = out.find("/.router/runs/") {
+        let Some(j) = out[i..].find("settings.json") else { break };
+        out.replace_range(i..i + j + "settings.json".len(), "RUN/settings.json");
+    }
+    out
+}
+
+/// A settings object with its own run's merged settings path stood in (see `scrub`).
+pub(crate) fn scrub_run_settings(v: &serde_json::Value) -> serde_json::Value {
+    match v {
+        serde_json::Value::String(s) => serde_json::Value::String(scrub(s)),
+        serde_json::Value::Array(a) => serde_json::Value::Array(a.iter().map(scrub_run_settings).collect()),
+        serde_json::Value::Object(o) => serde_json::Value::Object(o.iter().map(|(k, v)| (k.clone(), scrub_run_settings(v))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// An argv with each run's own merged settings path stood in (see `scrub`).
+pub(crate) fn scrub_argv(a: &[String]) -> Vec<String> {
+    a.iter().map(|x| scrub(x)).collect()
 }
 
 /// Bounded wait for a condition another process brings about.

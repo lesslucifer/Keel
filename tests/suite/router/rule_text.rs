@@ -28,7 +28,9 @@ fn one_effort_policy_is_stated_in_the_skills_as_the_launcher_enforces_it() {
         "`high` for a planner",
         "--profile <id> [--role worker|planner|finder] [--review [--candidates <finder>]]",
         ".keel/profiles/opengo.md",
-        "never its hooks",
+        "runs the worker on the whole settings file",
+        "OVERRIDDEN profile=",
+        "`CLAUDE_CODE_MAX_CONTEXT_TOKENS`",
     ] {
         assert!(has(&project_router, line), "project-router does not state {line}");
     }

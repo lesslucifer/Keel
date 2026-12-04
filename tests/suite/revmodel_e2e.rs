@@ -96,7 +96,11 @@ fn epic_e2e_a_review_round_runs_finders_on_opengo_and_verifiers_on_sonnet_and_th
     };
     let w = wt.to_str().unwrap();
     let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
-    let settings_of = |name: &str| -> serde_json::Value { serde_json::from_str(&option(&bg(&state, name), "--settings")).unwrap() };
+    let settings_of = |name: &str| -> serde_json::Value {
+        let v = option(&bg(&state, name), "--settings");
+        let text = if v.trim_start().starts_with('{') { v } else { std::fs::read_to_string(&v).unwrap() };
+        serde_json::from_str(&text).unwrap()
+    };
     let denied = |name: &str, t: &str| bg(&state, name).iter().skip_while(|x| *x != "--disallowedTools").any(|x| x == t);
 
     // 1 · the finder session on the committed opengo profile: OpenCode Go, medium, read-only, subagents pinned
