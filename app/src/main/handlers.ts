@@ -79,7 +79,7 @@ export interface Parts {
    * `inOpens` runs a doc or diff open in the Opens' queue (the epic review, I1): it copies and writes under the
    * app folder as Open does, so it never races item.open, unit.changes or a project's removal.
    */
-  liveAct(args: { item: string; action: string; choice?: string; text?: string }, inOpens: InOpens): Promise<Change>;
+  liveAct(args: { item: string; action: string; choice?: string; text?: string; hash?: string }, inOpens: InOpens): Promise<Change>;
   /** W3: a press on a router item's link (live/act.ts openLink), its open in the Opens' queue (I1). */
   liveLink(args: { item: string; index: string }, inOpens: InOpens): Promise<Change>;
   /** E-APPTALK.W1, A23: an answer's line on the clipboard (live/act.ts copyAnswer), checked as live.act checks it. */
@@ -356,9 +356,10 @@ export function makeHandlers(parts: Parts): Handlers {
     // open); a predefined action calls today's run path from inside it, never through runOn's queue again.
     'live.act': (args) =>
       dialogs(() => {
-        const a: { item: string; action: string; choice?: string; text?: string } = { item: args.item as string, action: args.action as string };
+        const a: { item: string; action: string; choice?: string; text?: string; hash?: string } = { item: args.item as string, action: args.action as string };
         if (args.choice !== undefined) a.choice = args.choice;
         if (args.text !== undefined) a.text = args.text;
+        if (args.hash !== undefined) a.hash = args.hash;
         return parts.liveAct(a, opens);
       }),
     'live.link': (args) => dialogs(() => parts.liveLink({ item: args.item as string, index: args.index as string }, opens)),

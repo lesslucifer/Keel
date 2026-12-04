@@ -75,7 +75,7 @@ export interface AnswerRow {
 
 /** Where a press stands: started (a run going), refused by its checks, typed in a terminal for the owner's Return, a terminal opened, or a run's end. */
 export type PressState = 'started' | 'refused' | 'typed' | 'opened' | Exclude<RunState, 'running'>;
-export const PRESS_STATES: readonly PressState[] = Object.freeze(['started', 'refused', 'typed', 'opened', 'done', 'failed', 'stopped', 'not-started']);
+export const PRESS_STATES: readonly PressState[] = Object.freeze(['started', 'refused', 'typed', 'opened', 'done', 'failed', 'stopped', 'not-started', 'timed-out', 'lost']);
 
 /** A press as the record keeps it. */
 export interface PressRow {

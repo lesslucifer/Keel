@@ -2,7 +2,8 @@
 // claude with the fixed arguments (args.ts) in the main checkout, holds its input and output pipes, and
 // listens for the app on one socket in the router's folder (0700; the socket 0600). The protocol is
 // newline-delimited JSON, one client at a time (a new one replaces the old):
-//   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: message, id, text} | {op: stop}
+//   from the app:  {op: status} | {op: answer, item, action, choice? | text?} | {op: message, id, text}
+//                  | {op: run, text} (E-APPRUN.W3: the app's run start and end lines, and their tail) | {op: stop}
 //                  (E-APPTALK.W2: the owner's probe sends its say as a message too; there is no say op)
 //   from the host: {op: status, state, pid, session, since, lastOutputAt, problem} | {op: refused, why}
 // problem: what claude wrote to its error output in its first 30 s, while it has written no output line (A24).
@@ -19,6 +20,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { buildAnswer, buildMessage, userLine } from './answer.ts';
+import { runBodyWhy } from '../run/end.ts';
 import { readStore } from '../reader/log.ts';
 import { routerEnv, routerFiles, START_TEXT } from './args.ts';
 import { psStart, writeRunFile, type Endpoint, type RunFile } from './run-file.ts';
@@ -259,6 +261,26 @@ export function runHost(cfg: HostConfig): Promise<number | null> {
           })
           .catch(() => send(sock, { op: 'refused', why: 'the store could not be read' }))
           .finally(() => settle(sock));
+        return;
+      }
+      case 'run': {
+        // E-APPRUN.W3: one of the app's run lines (a start or an end and its 0-10 "| " tail lines), checked
+        // here again as scripts/router-app.sh checks an -r- file, written as one user line at once.
+        if (state !== 'running') {
+          send(sock, { op: 'refused', why: 'the router is stopping' });
+          return;
+        }
+        if (typeof req.text !== 'string') {
+          send(sock, { op: 'refused', why: 'a run line is one text' });
+          return;
+        }
+        const why = runBodyWhy(req.text);
+        if (why !== null) {
+          send(sock, { op: 'refused', why });
+          return;
+        }
+        child.stdin?.write(userLine(req.text));
+        send(sock, status());
         return;
       }
       case 'message': {

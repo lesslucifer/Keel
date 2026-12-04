@@ -36,7 +36,6 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
     worktrees: (m) => readWorktrees(w.git, m, runOptions),
     run: async () => ({ done: false, why: 'not here' }),
     terminal: async (folder, line, from) => (terminal.push([folder, line, from]), { done: true }),
-    review: async () => false,
     answer: async () => ({ done: false, why: 'not here' }),
     open: async () => ({ done: false, why: 'not here' }),
     log: (l) => void logged.push(l),

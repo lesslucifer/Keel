@@ -9,8 +9,8 @@
 // with its own preload and page (app://terminal/), their channels answered only for their own frame; a
 // clicked link by the link rule (terminal/links.ts) after a dialog. Checked live on the owner's Mac.
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, session, shell, type OpenDialogOptions, type WebContents } from 'electron';
-import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, session, shell, WebContentsView, type OpenDialogOptions, type WebContents } from 'electron';
+import { accessSync, constants, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -26,7 +26,7 @@ import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
 import { Watcher } from './watcher/watch.ts';
 import { Alerter, Focus, heldSink, LiveAlerts, type AlertSink } from './alerter/alerts.ts';
-import { act, attachWorker, copyAnswer, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type Review } from './live/act.ts';
+import { act, attachWorker, copyAnswer, routerAnswer, openLink as openLiveLink, queuedOpen, readWorktrees, type ActParts, type TerminalRunAsk } from './live/act.ts';
 import { linkTarget } from '../shared/live.ts';
 import { openLink, schemeText } from './alerter/link.ts';
 import { fileSink, openFileSink, seamsOf } from './alerter/seams.ts';
@@ -42,12 +42,17 @@ import { loadSettings } from './settings.ts';
 import { toolState } from './tools.ts';
 import { RouterApp } from './router/app.ts';
 import { hostProgram, hostScript } from './router/host-program.ts';
-import { Runs, terminalFolder, type Confirm, type RunParts } from './run/run.ts';
+import { Runs, folderOfBranch, headOfFolder, runsOfMain, terminalFolder, type CommandStart, type CommandStarter, type Confirm, type RunParts } from './run/run.ts';
+import { RunTerminals, type RunViewLike } from './terminal/views.ts';
+import { RunPoster } from './run/poster.ts';
+import { runRouter } from './router/client.ts';
+import { psStartAsync } from './router/run-file.ts';
+import { inboxArmed, writeInbox } from './router/inbox.ts';
 import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
 import { openClicked, pageRoots } from './terminal/links.ts';
 import { makeLog, traceValue } from './log.ts';
-import { TERM_ACK, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
+import { TERM_ACK, TERM_CLOSE, TERM_INPUT, TERM_LINK, TERM_SIZE } from '../shared/terminal.ts';
 
 /** Whether `file` is a regular file this user may run (the router host's node, B1). */
 function isExecutable(file: string): boolean {
@@ -101,6 +106,23 @@ if (seams.appDir !== null) {
 const log = makeLog(app.isPackaged, process.env, (text) => process.stdout.write(text));
 
 let mainWindow: BrowserWindow | null = null;
+
+/** E-APPRUN.W3: the run terminals (terminal/views.ts) and where their lines go (run/poster.ts). */
+let runTerms: RunTerminals | null = null;
+let runPoster: RunPoster | null = null;
+/** The run views open in the main window, by their contents id: set to the window's content bounds on a resize. */
+const runViews = new Map<number, WebContentsView>();
+/** When the queued run lines were last tried (at most every 15 s: no connect storm while no router runs). */
+let lastFlush = 0;
+
+/** Where a project's lines post: the checkout's real path names its router folder. */
+function projectReal(checkout: string): string {
+  try {
+    return realpathSync(checkout);
+  } catch {
+    return checkout;
+  }
+}
 /** mainWindow's life: painted (until then it is not shown, so no blank window flashes), and whether its renderer is gone. */
 let mainLife = windowLife();
 let started = false;
@@ -251,34 +273,6 @@ async function confirmRun(c: Confirm): Promise<boolean> {
   return r.response === 1;
 }
 
-/**
- * E-APPLIVE.W3, a needs-review action: the Mac's own dialog, Cancel the default; the line, its folder, the
- * router's why and, when the app raised the level, the floor's reason. True only on Type it: the line is then
- * typed into the app's terminal, never run until the owner presses Return there (his ruling of 2026-11-30).
- */
-async function confirmReview(r: Review): Promise<boolean> {
-  const w = liveWindow();
-  const options = {
-    type: 'warning' as const,
-    buttons: ['Cancel', 'Type it'],
-    defaultId: 0,
-    cancelId: 0,
-    noLink: true,
-    title: plain(`Review before it is typed: ${r.title}`, 200),
-    message: plain(`Review before it is typed: ${r.title}`, 200),
-    detail: plain(`Type it puts this line in Keel's terminal; it runs only when you press Return there.\n\nLine:\n${r.line}\n\nIn:\n${r.folder}\n\nThe router says:\n${r.why}${r.raised === null ? '' : `\n\nThe app asks you to review this: ${r.raised}`}`, 4000),
-  };
-  if (w !== null) {
-    if (w.isMinimized()) w.restore();
-    w.show();
-    w.focus();
-  }
-  log(`dialog: review "${r.title}" opened; folder ${r.folder}; line ${r.line}`);
-  const answer = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
-  log(`dialog: review "${r.title}" answered ${answer.response === 1 ? 'Type it' : 'Cancel'}`);
-  return answer.response === 1;
-}
-
 /** W3: a choice among a few values (a signer, an archived result), each a button; null when cancelled. */
 async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
   const w = liveWindow();
@@ -395,6 +389,93 @@ async function start(): Promise<void> {
   const loginPath = await prepare(appDir, (toolDirs) => readLoginPath({ toolDirs }));
   // The terminal's shell: his login PATH, the app's environment otherwise (Electron's own variables left out).
   terminals.setEnv(shellEnv(process.env, loginPath.entries));
+  // E-APPRUN.W3: every run's lines go to the app's router, else the outside router's inbox, else a queue (run/poster.ts).
+  runPoster = new RunPoster({
+    appDir,
+    send: async (checkout, text) => (await runRouter(routerFolder(appDir, projectReal(checkout)), text)).ok,
+    armed: (checkout) => inboxArmed(routerFolder(appDir, projectReal(checkout)), psStartAsync),
+    writeInbox: (checkout, text) => void writeInbox(routerFolder(appDir, projectReal(checkout)), 'r', text),
+  });
+  // E-APPRUN.W3: the run terminals, each a view inside the main window over a real pty; input closed.
+  runTerms = new RunTerminals({
+    spawn: (file, args, o) => (spawner ??= realSpawn())(file, args, o),
+    shell: loginShell((() => {
+      try {
+        return userInfo().shell;
+      } catch {
+        return null;
+      }
+    })()),
+    env: shellEnv(process.env, loginPath.entries),
+    pages: termPages,
+    log,
+    post: (text, checkout) => {
+      // The poster posts in order and keeps what no router takes; it never throws into the run.
+      void runPoster?.post(checkout, text).catch(() => undefined);
+    },
+    changed: () => {
+      push('run.changed');
+      void watcher?.kick();
+    },
+    makeView: (title, closed) => {
+      const view = new WebContentsView({
+        webPreferences: {
+          preload: path.join(__dirname, 'terminal_preload.cjs'),
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          webviewTag: false,
+        },
+      });
+      const win = liveWindow();
+      if (win === null) throw new Error('the main window is not open');
+      runViews.set(view.webContents.id, view);
+      win.contentView.addChildView(view);
+      const bounds = win.getContentBounds();
+      view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+      win.on('resize', () => {
+        if (view.webContents.isDestroyed()) return;
+        const b = win.getContentBounds();
+        view.setBounds({ x: 0, y: 0, width: b.width, height: b.height });
+      });
+      const contents = view.webContents;
+      contents.on('did-finish-load', () => {
+        log(`run view ${contents.id}: page loaded (${contents.getURL()})`);
+        runTerms?.pageLoaded(contents.id);
+      });
+      contents.on('did-fail-load', (_e, code, description, url) => log(`run view ${contents.id}: page failed to load ${url}: ${code} ${description}`));
+      contents.on('preload-error', (_e, preload, error) => log(`run view ${contents.id}: preload ${preload} failed: ${error.message}`));
+      contents.on('render-process-gone', (_e, details) => log(`run view ${contents.id}: its renderer is gone (${details.reason})`));
+      contents.loadURL(termDevServer ?? TERMINAL_PAGE).catch((e: unknown) => {
+        if (!contents.isDestroyed()) log(`run view ${contents.id}: its page could not load: ${e instanceof Error ? e.message : String(e)}`);
+      });
+      const viewLike: RunViewLike = {
+        contentsId: contents.id,
+        isDestroyed: () => contents.isDestroyed(),
+        send: (channel, value) => contents.send(channel, value),
+        focus: () => contents.focus(),
+        destroy: () => {
+          try {
+            win.contentView.removeChildView(view);
+          } catch {
+            // gone
+          }
+          runViews.delete(contents.id);
+          if (!contents.isDestroyed()) contents.close();
+          closed();
+        },
+      };
+      log(`run view ${contents.id}: opened (${title})`);
+      return viewLike;
+    },
+  });
+  // E-APPRUN.W3: a record left with no end whose pid is gone is a run lost to the crash; post it once, now.
+  try {
+    const listed = (await loadProjects(appDir)).value.projects[0];
+    if (listed !== undefined) runTerms.recoverLost(listed.path);
+  } catch {
+    // no project yet
+  }
   const alerter = new Alerter({
     appDir,
     sink: alertSink(),
@@ -495,8 +576,18 @@ async function start(): Promise<void> {
   const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }, from?: PressFrom) => {
     const u = await unitParts(view);
     if (typeof u === 'string') return { done: false, why: u };
-    const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log };
+    const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log, command: commandStarter, main: u.project.path };
     return recordRun(presses, u.project.path, kind, item, from, (onEnd) => runs.start(kind, item, view, typed, runParts, onEnd));
+  };
+  // E-APPRUN.W3: every run in a run terminal: the line's words are checked, then the view, output file and lines.
+  const commandStarter: CommandStarter = {
+    start: (req: CommandStart) => {
+      if (runTerms === null) return { done: false, why: 'run terminals are not available' };
+      return runTerms.start({ project: req.project, main: req.main, item: req.item, action: req.action, kind: req.kind, label: req.label, folder: req.folder, program: req.program, args: req.args, limitMin: req.limitMin, branch: req.branch, ...(req.onEnd === undefined ? {} : { onEnd: req.onEnd }) });
+    },
+    stop: (id) => void runTerms?.stop(id),
+    stopAll: () => runTerms?.stopAll(),
+    running: (project) => runTerms?.list(project).some((r) => r.state === 'running') ?? false,
   };
   // E-APPLIVE.W3: what a press on a router item needs; the answer goes to the app's router (W2), refused while none runs.
   const actParts: ActParts = {
@@ -516,7 +607,22 @@ async function start(): Promise<void> {
       const u = await unitParts(reader.view());
       return typeof u === 'string' ? terminals.open(folder, line) : recordTerminal(presses, u.project.path, folder, line, from, () => terminals.open(folder, line));
     },
-    review: confirmReview,
+    command: async (req: TerminalRunAsk) => {
+      if (runTerms === null) return { done: false, why: 'run terminals are not available' };
+      return runTerms.start({ project: req.project, main: req.main, item: req.item, action: req.action, kind: req.kind, label: req.label, folder: req.folder, ...(req.line === undefined ? {} : { line: req.line }), ...(req.program === undefined ? {} : { program: req.program }), ...(req.args === undefined ? {} : { args: req.args }), limitMin: req.limitMin, branch: req.branch });
+    },
+    folderOf: async (branch) => {
+      const u = await unitParts(reader.view());
+      return typeof u === 'string' ? { why: u } : folderOfBranch({ project: u.project, git: u.git, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }) }, branch);
+    },
+    headOf: async (folder) => {
+      const u = await unitParts(reader.view());
+      return typeof u === 'string' ? { why: u } : headOfFolder({ project: u.project, git: u.git, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }) }, folder);
+    },
+    runsOf: async (main) => {
+      const u = await unitParts(reader.view());
+      return typeof u === 'string' ? { why: u } : runsOfMain({ project: u.project, git: u.git, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }) }, main);
+    },
     answer: routerAnswer(async () => {
       const u = await unitParts(reader.view());
       return typeof u === 'string' ? { why: u } : u.project.path;
@@ -616,8 +722,39 @@ async function start(): Promise<void> {
     },
     // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
     run: runCommand,
-    stop: (project) => runs.stop(project, confirmRun),
-    runs: () => ({ runs: runs.list(reader.view().project?.id ?? null) }),
+    stop: async (project) => {
+      // E-APPRUN.W3: the project's live run terminal first (a keel check, a run entry, a free line), else today's.
+      const live = runTerms?.list(project).find((r) => r.state === 'running');
+      if (live?.id !== undefined && runTerms !== null) {
+        const yes = await confirmRun({ title: 'Stop the run', folder: live.folder, line: live.line, detail: 'Stop interrupts it as Ctrl-C would. A merge stopped half-way leaves git mid-merge.' });
+        if (!yes) return { done: false, why: 'cancelled: it still runs' };
+        runTerms.stop(live.id);
+        return { done: true };
+      }
+      return runs.stop(project, confirmRun);
+    },
+    // E-APPRUN.W3: the run terminals and today's runs, each once (a sign-off started there is in both).
+    runs: () => {
+      const view = reader.view();
+      // E-APPRUN.W3: the close rule - an ended run whose item left the list, or past the newest ten, loses its view.
+      runTerms?.prune(view.live.rows.map((r) => r.item?.code).filter((c): c is string => c !== undefined));
+      // A run's line no router took yet is tried again when the window next reads its runs (E-APPRUN.W3).
+      if ((runPoster?.pending().length ?? 0) > 0 && Date.now() - lastFlush > 15_000) {
+        lastFlush = Date.now();
+        void runPoster?.flush();
+      }
+      const project = view.project?.id ?? null;
+      const all = [...(runTerms?.list(project) ?? []), ...runs.list(project)];
+      const seen = new Set<string>();
+      const merged = all.filter((r) => {
+        const key = r.id ?? `${r.project}/${r.item}/${r.kind}/${r.startedAt}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      merged.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+      return { runs: merged };
+    },
     // E-APPSIGN.W4: the app's terminal, in a folder the main part found; the window named an item or a project.
     terminal: async (item, view) => {
       const u = await unitParts(view);
@@ -646,10 +783,20 @@ async function start(): Promise<void> {
     attachWorker: (name) => attachWorker(actParts, actParts.view(), name, { item: name, action: 'attach', kind: 'attach' }),
   });
   // The terminal windows' channels: each answered only for a terminal window's own frame (terminals checks the sender).
-  ipcMain.on(TERM_INPUT, (event, data) => void terminals.input(event, data));
-  ipcMain.on(TERM_SIZE, (event, value) => void terminals.size(event, value));
-  ipcMain.on(TERM_ACK, (event, count) => void terminals.ack(event, count));
-  ipcMain.handle(TERM_LINK, async (event, url) => (terminals.allowed(event) ? clicked(url) : { done: false, why: 'refused' }));
+  // A terminal window's frame reaches its own shell; a run view's own frame reaches its run terminal (E-APPRUN.W3).
+  ipcMain.on(TERM_INPUT, (event, data) => {
+    if (!terminals.input(event, data)) runTerms?.input(event, data);
+  });
+  ipcMain.on(TERM_SIZE, (event, value) => {
+    if (!terminals.size(event, value)) runTerms?.size(event, value);
+  });
+  ipcMain.on(TERM_ACK, (event, count) => {
+    if (!terminals.ack(event, count)) runTerms?.ack(event, count);
+  });
+  ipcMain.on(TERM_CLOSE, (event) => {
+    if (runTerms?.allowed(event) === true) runTerms.close(event.sender.id);
+  });
+  ipcMain.handle(TERM_LINK, async (event, url) => (terminals.allowed(event) || runTerms?.allowed(event) === true ? clicked(url) : { done: false, why: 'refused' }));
   // Every request and its answer in the trace, but for the three the window polls (unless refused or failed).
   const answer = dispatcher(expected, handlers);
   const QUIET = new Set(['state.get', 'waiting.get', 'run.get']);
@@ -690,18 +837,22 @@ if (!app.requestSingleInstanceLock()) {
   // W3: quitting while a run goes asks first; on Quit anyway the run goes on, the owner's (no group kill).
   let quitAsked = false;
   app.on('before-quit', (event) => {
-    if (quitAsked || !runs.running()) return;
+    if (quitAsked || !(runs.running() || (runTerms?.running() ?? false))) return;
     event.preventDefault();
     const choice = dialog.showMessageBoxSync({ type: 'warning', buttons: ['Keep Keel open', 'Stop it and quit'], defaultId: 0, cancelId: 0, noLink: true, message: 'A command still runs. Stop it and quit Keel?', detail: 'It is interrupted as Ctrl-C would. A merge stopped half-way leaves git mid-merge in its folder.' });
     if (choice === 1) {
       quitAsked = true;
       runs.stopAll();
-      app.quit();
+      runTerms?.stopAll();
+      // Let every stopped run's end line out before the app goes (E-APPRUN.W3: a quit posts stopped).
+      void runTerms?.whenIdle().then(() => app.quit());
+      if (runTerms === null) app.quit();
     }
   });
   // W4: quitting hangs up every terminal's shell, as closing its window does.
   app.on('will-quit', () => {
     terminals.closeAll();
+    runTerms?.closeAll();
     // E-APPHIST.W2: the records' connections, each closed once.
     closeRecords();
   });

@@ -31,3 +31,16 @@ export const TERM_INPUT_CAP = 65_536;
 /** A terminal's size bounds, in cells. */
 export const TERM_COLS = Object.freeze({ min: 2, max: 1000 });
 export const TERM_ROWS = Object.freeze({ min: 1, max: 500 });
+
+/** A run terminal's header: its command (or line), its folder and its state ("running", "ended, exit 0", ...), to its own view only. */
+export const TERM_HEAD = 'keel:term-head';
+
+/** A run terminal's header as plain data. */
+export interface TermHead {
+  label: string;
+  folder: string;
+  state: string;
+}
+
+/** A run view's Close: the owner closes it (the file and the record stay); only a run view may send it. */
+export const TERM_CLOSE = 'keel:term-close';

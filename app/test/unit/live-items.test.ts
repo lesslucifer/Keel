@@ -405,18 +405,7 @@ test('readItem refuses an answer whose choice holds "Owner (app):", in item put\
   assert.ok(readItem(named, 'ask').ok, 'the rule is the choices\' only');
 });
 
-test('W2, pairEnds: an answer <command>-end pairs with its normal or needs-review command wherever either sits; an -end with no such command is no end', async () => {
-  const { pairEnds } = await import('../../src/shared/live.ts');
-  const ans = (id: string): LiveAction => ({ id, label: 'How did it go?', level: 'predefined', kind: 'answer', prompt: 'How did it go?', choices: ['Done', 'Failed'], typed: true });
-  const cmd = (id: string, level: 'normal' | 'needs-review' = 'normal'): LiveAction => ({ id, label: id, level, line: 'cargo test', folder: MAIN, why: 'Check it.' });
-  const r = pairEnds([ans('test-end'), cmd('test'), cmd('clean', 'needs-review'), ans('clean-end'), ans('push-end'), { id: 'push', label: 'Push', level: 'predefined', kind: 'push' }, ans('gone-end')]);
-  assert.deepEqual([...r.ends.entries()].map(([k, v]) => [k, v.id]), [['test', 'test-end'], ['clean', 'clean-end']]);
-  assert.deepEqual([...r.paired].sort(), ['clean-end', 'test-end']);
-  // A command whose -end is not an answer: nothing pairs.
-  const other = pairEnds([cmd('test'), { id: 'test-end', label: 'x', level: 'predefined', kind: 'push' }, cmd('x-end')]);
-  assert.equal(other.ends.size, 0);
-  assert.equal(pairEnds([]).paired.size, 0);
-});
+
 
 test('W2, pairReplies: a top-level reply-<id> of a kept message, with its children, goes to that message; any other row stays in order', async () => {
   const { pairReplies } = await import('../../src/shared/live.ts');
