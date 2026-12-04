@@ -8,7 +8,7 @@
 // 10 ended per project, or the owner's close). One run per folder; different folders run side by side.
 // The pty is behind an injected spawn: keel check installs nothing native, so its tests inject one.
 
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
+import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import type { Change, Run, RunKind, RunState } from '../../shared/contract.ts';
 import { TERM_EXIT, TERM_HEAD, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_COLS, TERM_ROWS } from '../../shared/terminal.ts';
@@ -38,6 +38,7 @@ import {
   type RunRecord,
   type EndState,
 } from '../run/end.ts';
+import { closedLineArgs, closedProgramArgv } from '../run/values.ts';
 
 /** A run view as the host sees it (Electron's WebContentsView inside the main window). */
 export interface RunViewLike {
@@ -61,8 +62,8 @@ export interface RunTerminalsParts {
   makeView(title: string, closed: () => void): RunViewLike;
   /** The page(s) a run view may send from. */
   pages: readonly string[];
-  /** Post a run's line (start or end, with its tail) for `checkout`: the app's router in app mode, the inbox outside it. */
-  post(text: string, checkout: string): void;
+  /** Post a run's line (start or end, with its tail) for `checkout`: the app's router in app mode, the inbox outside it. A promise when the road is async (the poster): finishing and quitting wait for it. */
+  post(text: string, checkout: string): void | Promise<unknown>;
   /** The window's runs changed: read them again. */
   changed?: () => void;
   /** The unpackaged run's trace. */
@@ -91,7 +92,7 @@ export interface RunStart {
   /** A program run with no shell (keel, git, an entry's argv). */
   program?: string;
   args?: readonly string[];
-  /** A free line, run in the owner's login shell: -l -c <line>. */
+  /** A free line, run in the owner's login shell with its input closed: -l -c "exec 0</dev/null" <line>. */
   line?: string;
   /** The limit in whole minutes; null: none (a sign-off waits on a key's touch). */
   limitMin: number | null;
@@ -108,6 +109,9 @@ export const ENDED_KEPT = 10;
 export const WORDS_CAP = 200_000;
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+/** A run's output file is kept under this many bytes while it writes; past it, it is cut to OUTPUT_CAP at once (E-APPRUN.W3 review round 1, finding 6). */
+const TRIM_AT = 2 * 5 * 1024 * 1024;
 
 interface Session {
   id: number;
@@ -130,8 +134,8 @@ interface Session {
   killTimer: NodeJS.Timeout | null;
   unacked: number;
   paused: boolean;
-  /** The owner asked its view closed, or the close rule did. */
-  closing: boolean;
+  /** The bytes written to the output file so far (the run's bound is kept while it writes). */
+  bytes: number;
 }
 
 /** The state a run's end shows in its view's header. */
@@ -144,6 +148,10 @@ function headState(s: Session): string {
 export class RunTerminals {
   private readonly parts: RunTerminalsParts;
   private readonly sessions = new Map<number, Session>();
+  /** Runs whose view the owner closed while they still go: they count as running until their pty ends. */
+  private readonly closing = new Map<number, Session>();
+  /** The lines being posted: a quit waits for them (E-APPRUN.W3 review round 1, finding 2). */
+  private readonly pending = new Set<Promise<unknown>>();
 
   constructor(parts: RunTerminalsParts) {
     this.parts = parts;
@@ -165,14 +173,14 @@ export class RunTerminals {
       .map((s) => ({ ...s.run, output: s.words.length > 16_000 ? s.words.slice(-16_000) : s.words, cut: s.words.length > 16_000 }));
   }
 
-  /** Whether any run is going (quitting asks first). */
+  /** Whether any run is going (quitting asks first), a closed view's run until its pty ends. */
   running(): boolean {
-    return [...this.sessions.values()].some((s) => !s.ended);
+    return [...this.sessions.values()].some((s) => !s.ended) || this.closing.size > 0;
   }
 
-  /** The run whose folder is `folder` and still goes, for "a run is going here: …"; or null. */
+  /** The run whose folder is `folder` and still goes, for "a run is going here: …"; or null. A closed view's run still holds its folder until it ends. */
   runningIn(folder: string): Run | null {
-    for (const s of this.sessions.values()) if (!s.ended && s.run.folder === folder) return s.run;
+    for (const s of [...this.sessions.values(), ...this.closing.values()]) if (!s.ended && s.run.folder === folder) return s.run;
     return null;
   }
 
@@ -208,7 +216,21 @@ export class RunTerminals {
     id = view.contentsId;
     let fd: number | null = null;
     try {
-      fd = openSync(out, 'w', 0o600);
+      // 'wx': a run started in the same second as another never truncates its file (review round 1's nit).
+      try {
+        fd = openSync(out, 'wx', 0o600);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        const base = out.replace(/\.log$/, '');
+        for (let n = 2; n <= 100; n++) {
+          out = `${base}-${String(n)}.log`;
+          if (!existsSync(out)) {
+            fd = openSync(out, 'wx', 0o600);
+            break;
+          }
+        }
+        if (fd === null) throw e;
+      }
       chmodSync(out, 0o600);
     } catch (e) {
       this.destroyQuietly(view);
@@ -236,25 +258,31 @@ export class RunTerminals {
       note: '',
       needsInput: false,
     };
-    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, closing: false };
+    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0 };
     this.sessions.set(id, s);
     if (req.onEnd !== undefined) this.onEndOf.set(id, req.onEnd);
     try {
       const cols = TERM_COLS.min + 78;
       const rows = 30;
-      const pty = req.line !== undefined ? this.parts.spawn(this.parts.shell, ['-l', '-c', req.line], { cwd: req.folder, env: { ...this.parts.env, CI: '1', GIT_TERMINAL_PROMPT: '0' }, cols, rows }) : this.parts.spawn(req.program as string, [...(req.args ?? [])], { cwd: req.folder, env: { ...this.parts.env, CI: '1', GIT_TERMINAL_PROMPT: '0' }, cols, rows });
+      const env = { ...this.parts.env, CI: '1', GIT_TERMINAL_PROMPT: '0' };
+      // Input closed (rule 3): node-pty hands the child its tty as stdin, so a fixed wrapper re-execs the
+      // program (or runs the line) with stdin from /dev/null; a command that asks fails at once.
+      const spawn = req.line !== undefined ? { program: this.parts.shell, args: closedLineArgs(req.line) } : closedProgramArgv(req.program as string, req.args ?? []);
+      const pty = this.parts.spawn(spawn.program, spawn.args, { cwd: req.folder, env, cols, rows });
       s.pty = pty;
       this.header(s);
       pty.onData((d) => this.onData(s, d));
       pty.onExit((code) => this.finish(s, code, null));
     } catch (e) {
-      this.finish(s, null, (e as Error).message);
+      // A run that never started still ends (its end line and its record); after the app has set its own
+      // record, so its end note reaches run.ts (review round 1's nit).
+      queueMicrotask(() => this.finish(s, null, (e as Error).message));
     }
     const limit = req.limitMin ?? (req.kind === 'sign' || req.kind === 'waive' || req.kind === 'waive-confirm' || req.kind === 'accept' ? null : DEFAULT_LIMIT_MIN);
     s.startTimer = setTimeout(() => {
       s.startTimer = null;
       if (s.ended) return;
-      this.pushLine(s, `${startLine(req.item, req.action, out)}`);
+      void this.postLine(s, `${startLine(req.item, req.action, out)}`);
     }, this.parts.startAfterMs ?? 5_000);
     s.startTimer.unref?.();
     if (limit !== null) {
@@ -268,16 +296,8 @@ export class RunTerminals {
         } catch {
           // gone
         }
-        s.killTimer = setTimeout(() => {
-          s.killTimer = null;
-          if (s.ended) return;
-          try {
-            s.pty?.kill('SIGKILL');
-          } catch {
-            // gone
-          }
-        }, this.parts.killAfterMs ?? KILL_AFTER_MS);
-        s.killTimer.unref?.();
+        // The kill after the grace, with the same fallback finish (a pty that reports no exit is not left running).
+        this.escalate(s);
       }, limit * (this.parts.minuteMs ?? 60_000));
       s.limitTimer.unref?.();
     }
@@ -340,7 +360,10 @@ export class RunTerminals {
       if (s.words.length > WORDS_CAP) s.words = s.words.slice(s.words.length - WORDS_CAP);
       if (s.fd !== null) {
         try {
-          writeSync(s.fd, clean);
+          // Every write names its position: a cut leaves the file and the count in step.
+          writeSync(s.fd, clean, s.bytes, 'utf8');
+          s.bytes += Buffer.byteLength(clean, 'utf8');
+          if (s.bytes > TRIM_AT) this.boundWhileRunning(s);
         } catch (e) {
           this.log(`run ${s.id}: its output file could not be written: ${(e as Error).message}`);
         }
@@ -378,6 +401,9 @@ export class RunTerminals {
       endedAt: s.endedAt.toISOString(),
       state: state as RunState,
       code,
+      // The words reach the window's own record (run.ts notes reads them: a run that needed input offers its line).
+      output: s.words.length > 16_000 ? s.words.slice(-16_000) : s.words,
+      cut: s.words.length > 16_000,
       note: startError !== null ? `It could not start (${startError}).` : s.timedOut ? 'Past its time limit: it was stopped.' : s.stopped ? 'You stopped it.' : '',
     };
     this.trimOutput(s);
@@ -389,16 +415,25 @@ export class RunTerminals {
       }
       s.fd = null;
     }
-    const sent = true;
-    const rec = endRecord(s.record, { state, code, seconds, ended: s.endedAt, sent });
+    // The record says sent once the post itself settles (a quit waits for it: whenIdle); until then false.
+    const rec = endRecord(s.record, { state, code, seconds, ended: s.endedAt, sent: false });
     s.record = rec;
     this.writeRecord(s.outputPath, rec);
     this.header(s);
     this.send(s, TERM_EXIT, code);
     const tail = tailLines(s.words).slice(-TAIL_LINES);
-    this.pushLine(s, endLine({ item: s.run.item, action: s.run.action ?? 'run', state, code, seconds, outputPath: s.outputPath, tail }));
+    void this.postLine(s, endLine({ item: s.run.item, action: s.run.action ?? 'run', state, code, seconds, outputPath: s.outputPath, tail })).then((sent) => {
+      if (s.record === rec) {
+        s.record = { ...rec, sent };
+        this.writeRecord(s.outputPath, s.record);
+      }
+    });
     this.log(`run ${s.id}: ended ${state}, exit ${code === null ? 'none' : String(code)}`);
+    // The window's own record hears of the end even when the view was closed first (review round 1's blocker):
+    // onEnd runs here, on the pty's exit, never in close().
     this.onEndOf.get(s.id)?.(s.run);
+    this.onEndOf.delete(s.id);
+    this.closing.delete(s.id);
     this.parts.changed?.();
     s.pty = null;
   }
@@ -418,11 +453,38 @@ export class RunTerminals {
     }
   }
 
-  private pushLine(s: Session, text: string): void {
+  /** Post one of a run's lines, tracked so a quit can wait for it; never throws into the run. True: delivered or kept. */
+  private postLine(s: Session, text: string): Promise<boolean> {
+    let p: Promise<boolean>;
     try {
-      this.parts.post(text, s.checkout);
+      p = Promise.resolve(this.parts.post(text, s.checkout)).then((v) => v !== false, (e: unknown) => {
+        this.log(`run ${s.id}: its line could not be posted: ${(e as Error).message}`);
+        return false;
+      });
     } catch (e) {
       this.log(`run ${s.id}: its line could not be posted: ${(e as Error).message}`);
+      p = Promise.resolve(false);
+    }
+    this.pending.add(p);
+    void p.finally(() => this.pending.delete(p));
+    return p;
+  }
+
+  /** The output file cut to its bound while the run goes (the file never grows past TRIM_AT). */
+  private boundWhileRunning(s: Session): void {
+    if (s.fd === null) return;
+    try {
+      const text = readFileSync(s.outputPath, 'utf8');
+      const kept = fileText(text);
+      if (kept === text) {
+        s.bytes = Buffer.byteLength(text, 'utf8');
+        return;
+      }
+      ftruncateSync(s.fd, 0);
+      writeSync(s.fd, kept, 0, 'utf8');
+      s.bytes = Buffer.byteLength(kept, 'utf8');
+    } catch (e) {
+      this.log(`run ${s.id}: its output file could not be kept to its bound: ${(e as Error).message}`);
     }
   }
 
@@ -535,28 +597,47 @@ export class RunTerminals {
         // gone
       }
       // A shell that does not end on SIGINT is killed after the same 10 s; quitting waits for no view.
-      setTimeout(() => {
-        if (s.ended) return;
-        try {
-          s.pty?.kill('SIGKILL');
-        } catch {
-          // gone
-        }
-      }, this.parts.killAfterMs ?? KILL_AFTER_MS).unref?.();
+      this.escalate(s);
     }
   }
 
-  /** Wait until no run goes (its end posted), or `ms` passes: quitting lets the stopped lines out first. */
+  /**
+   * Past its grace, SIGKILL; if the pty still reports no exit, the run ends (stopped) so the record is never
+   * left 'running' and a quit is never held (E-APPRUN.W3 review round 1, findings 2 and 4).
+   */
+  private escalate(s: Session): void {
+    if (s.killTimer !== null) return;
+    const grace = this.parts.killAfterMs ?? KILL_AFTER_MS;
+    s.killTimer = setTimeout(() => {
+      s.killTimer = null;
+      if (s.ended) return;
+      try {
+        s.pty?.kill('SIGKILL');
+      } catch {
+        // gone
+      }
+      s.killTimer = setTimeout(() => {
+        s.killTimer = null;
+        if (!s.ended) this.finish(s, null, null);
+      }, grace);
+      s.killTimer.unref?.();
+    }, grace);
+    s.killTimer.unref?.();
+  }
+
+  /** Wait until no run goes and every line is posted (or `ms` passes): quitting lets the stopped lines out first. */
   whenIdle(ms = 3_000): Promise<void> {
     const done = Date.now() + ms;
     return new Promise((resolve) => {
-      const t = setInterval(() => {
-        if (!this.running() || Date.now() >= done) {
+      const check = (): void => {
+        if ((!this.running() && this.pending.size === 0) || Date.now() >= done) {
           clearInterval(t);
           resolve();
         }
-      }, 20);
+      };
+      const t = setInterval(check, 10);
       t.unref?.();
+      check();
     });
   }
 
@@ -565,19 +646,24 @@ export class RunTerminals {
     for (const id of [...this.sessions.keys()]) this.close(id);
   }
 
-  /** The owner's close (or the close rule): a live run is interrupted, the view destroyed, the file kept. */
+  /**
+   * The owner's close (or the close rule): a live run is hung up (SIGHUP, then a kill) but still ends through
+   * finish() — its end line posts and the window's record hears of it (review round 1's blocker). The view is
+   * destroyed, the file kept.
+   */
   close(id: number): void {
     const s = this.sessions.get(id);
     if (s === undefined) return;
     this.sessions.delete(id);
-    this.onEndOf.delete(id);
-    if (!s.ended && s.pty !== null) {
+    if (!s.ended) {
       s.stopped = true;
+      this.closing.set(id, s);
       try {
-        s.pty.kill('SIGHUP');
+        s.pty?.kill('SIGHUP');
       } catch {
         // gone
       }
+      this.escalate(s);
     }
     if (s.fd !== null) {
       try {
@@ -589,7 +675,8 @@ export class RunTerminals {
     }
     if (s.startTimer !== null) clearTimeout(s.startTimer);
     if (s.limitTimer !== null) clearTimeout(s.limitTimer);
-    if (s.killTimer !== null) clearTimeout(s.killTimer);
+    s.startTimer = s.limitTimer = null;
+    // s.killTimer stays: the hang-up's escalation owns it, and finish cancels it.
     this.destroyQuietly(s.view);
     this.log(`run ${id}: view closed`);
     this.parts.changed?.();
@@ -662,6 +749,16 @@ export class RunTerminals {
       }
       lost++;
     }
+    return lost;
+  }
+
+  /**
+   * At the app's next start, for every listed project (not only the first): each record with no end whose pid
+   * is gone posts its lost line once (E-APPRUN.W3 review round 1, finding 8).
+   */
+  recoverLostEvery(mains: Iterable<string>): number {
+    let lost = 0;
+    for (const main of mains) lost += this.recoverLost(main);
     return lost;
   }
 

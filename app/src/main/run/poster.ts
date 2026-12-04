@@ -75,11 +75,14 @@ export class RunPoster {
 
   /**
    * Post `text` for `checkout`: the app's router, else the outside router's inbox, else the queue. Lines are
-   * posted in the order they were made; a failure keeps the line for the next try.
+   * posted in the order they were made: a new line never overtakes one still queued, so any queued line is
+   * tried (and drained, oldest first) before this one (E-APPRUN.W3 review round 1, finding 7). A failure keeps
+   * the line for the next try.
    */
   post(checkout: string, text: string): Promise<boolean> {
     const run = async (): Promise<boolean> => {
       if (text.length > LINE_CAP) return false;
+      if (this.queue.length > 0) await this.drain();
       if (await this.trySend(checkout, text)) return true;
       if (await this.tryInbox(checkout, text)) return true;
       this.enqueue({ checkout, text, at: (this.parts.now?.() ?? new Date()).toISOString() });
@@ -92,29 +95,32 @@ export class RunPoster {
 
   /** Try every queued line again, oldest first (after a router starts, or the wait listens). */
   flush(checkout?: string): Promise<number> {
-    const run = async (): Promise<number> => {
-      let sent = 0;
-      const left: Queued[] = [];
-      for (const q of this.queue) {
-        if (checkout === undefined || q.checkout === checkout) {
-          if (await this.trySend(q.checkout, q.text)) {
-            sent++;
-            continue;
-          }
-          if (await this.tryInbox(q.checkout, q.text)) {
-            sent++;
-            continue;
-          }
-        }
-        left.push(q);
-      }
-      this.queue = left.slice(-OUTBOX_KEEP);
-      this.persist();
-      return sent;
-    };
+    const run = async (): Promise<number> => this.drain(checkout);
     const next = this.tail.then(run, run);
     this.tail = next.catch(() => 0);
     return next;
+  }
+
+  /** The queue drained in order, without joining the tail (the caller already holds it). */
+  private async drain(checkout?: string): Promise<number> {
+    let sent = 0;
+    const left: Queued[] = [];
+    for (const q of this.queue) {
+      if (checkout === undefined || q.checkout === checkout) {
+        if (await this.trySend(q.checkout, q.text)) {
+          sent++;
+          continue;
+        }
+        if (await this.tryInbox(q.checkout, q.text)) {
+          sent++;
+          continue;
+        }
+      }
+      left.push(q);
+    }
+    this.queue = left.slice(-OUTBOX_KEEP);
+    this.persist();
+    return sent;
   }
 
   private async trySend(checkout: string, text: string): Promise<boolean> {

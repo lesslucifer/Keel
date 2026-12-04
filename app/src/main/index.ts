@@ -44,6 +44,7 @@ import { RouterApp } from './router/app.ts';
 import { hostProgram, hostScript } from './router/host-program.ts';
 import { Runs, folderOfBranch, headOfFolder, runsOfMain, terminalFolder, type CommandStart, type CommandStarter, type Confirm, type RunParts } from './run/run.ts';
 import { RunTerminals, type RunViewLike } from './terminal/views.ts';
+import { ViewFitter, type FitView } from './terminal/fit.ts';
 import { RunPoster } from './run/poster.ts';
 import { runRouter } from './router/client.ts';
 import { psStartAsync } from './router/run-file.ts';
@@ -111,7 +112,9 @@ let mainWindow: BrowserWindow | null = null;
 let runTerms: RunTerminals | null = null;
 let runPoster: RunPoster | null = null;
 /** The run views open in the main window, by their contents id: set to the window's content bounds on a resize. */
-const runViews = new Map<number, WebContentsView>();
+const runViews = new Map<number, FitView>();
+/** One resize listener per window fits every run view (finding 10). */
+const runFitter = new ViewFitter(runViews, log);
 /** When the queued run lines were last tried (at most every 15 s: no connect storm while no router runs). */
 let lastFlush = 0;
 
@@ -409,10 +412,9 @@ async function start(): Promise<void> {
     env: shellEnv(process.env, loginPath.entries),
     pages: termPages,
     log,
-    post: (text, checkout) => {
-      // The poster posts in order and keeps what no router takes; it never throws into the run.
-      void runPoster?.post(checkout, text).catch(() => undefined);
-    },
+    // The poster posts in order and keeps what no router takes; it never throws into the run. Its promise is
+    // handed back so a finish (and a quit) can wait for the line to land or be queued (finding 2).
+    post: (text, checkout) => runPoster?.post(checkout, text).catch(() => false),
     changed: () => {
       push('run.changed');
       void watcher?.kick();
@@ -431,13 +433,9 @@ async function start(): Promise<void> {
       if (win === null) throw new Error('the main window is not open');
       runViews.set(view.webContents.id, view);
       win.contentView.addChildView(view);
-      const bounds = win.getContentBounds();
-      view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
-      win.on('resize', () => {
-        if (view.webContents.isDestroyed()) return;
-        const b = win.getContentBounds();
-        view.setBounds({ x: 0, y: 0, width: b.width, height: b.height });
-      });
+      // One resize listener per window, not one per run (finding 10): past ten runs Node warned MaxListeners.
+      runFitter.bind(win);
+      runFitter.fit(win);
       const contents = view.webContents;
       contents.on('did-finish-load', () => {
         log(`run view ${contents.id}: page loaded (${contents.getURL()})`);
@@ -469,10 +467,11 @@ async function start(): Promise<void> {
       return viewLike;
     },
   });
-  // E-APPRUN.W3: a record left with no end whose pid is gone is a run lost to the crash; post it once, now.
+  // E-APPRUN.W3: a record left with no end whose pid is gone is a run lost to the crash; post it once, now,
+  // for every listed project (finding 8: not the first alone).
   try {
-    const listed = (await loadProjects(appDir)).value.projects[0];
-    if (listed !== undefined) runTerms.recoverLost(listed.path);
+    const projects = (await loadProjects(appDir)).value.projects;
+    if (projects.length > 0) runTerms.recoverLostEvery(projects.map((p) => p.path));
   } catch {
     // no project yet
   }
@@ -623,6 +622,8 @@ async function start(): Promise<void> {
       const u = await unitParts(reader.view());
       return typeof u === 'string' ? { why: u } : runsOfMain({ project: u.project, git: u.git, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }) }, main);
     },
+    // A keel press runs the configured keel path, as a sign-off does (review round 1's nit).
+    program: async (name) => (name === 'keel' ? ((await keelOf({ appDir, loginPath })()) ?? name) : name),
     answer: routerAnswer(async () => {
       const u = await unitParts(reader.view());
       return typeof u === 'string' ? { why: u } : u.project.path;

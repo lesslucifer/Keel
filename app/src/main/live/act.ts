@@ -15,6 +15,7 @@
 // While the router catches up (the store's sync mark), free lines wait.
 
 import { createHash } from 'node:crypto';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Change, Item, LiveAction, LiveItem, LiveLinkTarget, RunKind, View } from '../../shared/contract.ts';
 import { answerWhy, linkTarget, liveItem, NO_ROUTER, type AnswerInput } from '../../shared/live.ts';
@@ -91,6 +92,8 @@ export interface ActParts {
   headOf?(folder: string): Promise<string | { why: string }>;
   /** main's committed .keel/runs.json, read now (git show main:.keel/runs.json); or why not. */
   runsOf?(main: string): Promise<RunEntry[] | { why: string }>;
+  /** The configured program for a run's first word (keel's chosen path, E-APPRUN.W3's nit): the same one a sign-off runs. */
+  program?(name: string): Promise<string>;
 }
 
 /** What a run terminal starts (terminal/views.ts RunStart, in this module's words). */
@@ -232,17 +235,28 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
         } catch (e) {
           return notDone((e as Error).message);
         }
-        parts.log?.(`keel ${a.verb} in ${folder}: ${line.program} ${line.args.join(' ')}`);
-        return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'keel', label: a.label, folder, program: line.program, args: line.args, limitMin: limitMinutes(a.limit), branch: a.branch });
+        // The configured keel path, as a sign-off runs it (review round 1's nit): never a bare name off the PATH.
+        const program = parts.program !== undefined ? await parts.program(line.program) : line.program;
+        parts.log?.(`keel ${a.verb} in ${folder}: ${program} ${line.args.join(' ')}`);
+        return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'keel', label: a.label, folder, program, args: line.args, limitMin: limitMinutes(a.limit), branch: a.branch });
       }
       if (parts.runsOf === undefined) return notDone('run entries are not available');
       const list = await parts.runsOf(main);
       if (!Array.isArray(list)) return notDone(list.why);
       const entry = findRun(list, a.run);
       if (entry === null) return notDone(`${a.run} is not an id in main's .keel/runs.json: nothing ran`);
+      // The entry's worktrees kind: an `app` entry runs only where the worktree carries the app (its dir).
+      let carriesApp = true;
+      if (entry.worktrees === 'app') {
+        try {
+          carriesApp = (await stat(path.join(folder, entry.dir))).isDirectory();
+        } catch {
+          carriesApp = false;
+        }
+      }
       let line;
       try {
-        line = entryLine(entry, folder);
+        line = entryLine(entry, folder, carriesApp);
       } catch (e) {
         return notDone((e as Error).message);
       }

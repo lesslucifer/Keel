@@ -4,12 +4,13 @@
 // per folder, the close rule, and a lost run posted once at the next start.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RunTerminals, type RunViewLike } from '../../src/main/terminal/views.ts';
-import type { PtyLike } from '../../src/main/terminal/host.ts';
+import type { PtyLike, SpawnPty } from '../../src/main/terminal/host.ts';
 import { TERM_EXIT, TERM_HEAD, TERM_OUTPUT } from '../../src/shared/terminal.ts';
-import { recordPath, startRecord, recordText } from '../../src/main/run/end.ts';
+import { OUTPUT_CAP, recordPath, startRecord, recordText } from '../../src/main/run/end.ts';
+import type { Run } from '../../src/shared/contract.ts';
 import { tempDir } from '../support/fs.ts';
 
 const PAGE = 'app://terminal/index.html';
@@ -52,7 +53,13 @@ async function until(ok: () => boolean, ms = 3000): Promise<void> {
   assert.fail('timed out');
 }
 
-function world(t: { after: (fn: () => void) => void }) {
+interface WorldOpts {
+  post?: (text: string) => void | Promise<unknown>;
+  spawn?: SpawnPty;
+  now?: () => Date;
+}
+
+function world(t: { after: (fn: () => void) => void }, opts: WorldOpts = {}) {
   const dir = tempDir(t, 'runs');
   const main = path.join(dir, 'main');
   mkdirSync(path.join(main, '.router', 'out'), { recursive: true, mode: 0o700 });
@@ -63,11 +70,11 @@ function world(t: { after: (fn: () => void) => void }) {
   const posted: string[] = [];
   let next = 50;
   const terms = new RunTerminals({
-    spawn: (file, args, o) => {
+    spawn: opts.spawn ?? ((file, args, o) => {
       const p = new FakePty(file, args, o.cwd, o.env);
       ptys.push(p);
       return p;
-    },
+    }),
     shell: '/bin/zsh',
     env: { PATH: '/usr/bin:/bin' },
     pages: [PAGE],
@@ -76,10 +83,11 @@ function world(t: { after: (fn: () => void) => void }) {
       views.push(v);
       return { contentsId: v.id, isDestroyed: () => v.destroyed, send: (c, x) => void v.sent.push([c, x]), focus: () => undefined, destroy: () => void (v.destroyed = true) };
     },
-    post: (text) => void posted.push(text),
+    post: (text) => (opts.post === undefined ? void posted.push(text) : opts.post(text)),
     startAfterMs: 15,
     minuteMs: 20,
     killAfterMs: 20,
+    ...(opts.now === undefined ? {} : { now: opts.now }),
   });
   const from = (id: number, url = PAGE) => ({ sender: { id }, senderFrame: { url, parent: null } });
   const start = (over: Record<string, unknown> = {}) => terms.start({ project: 'p00000001', main, item: 'item', action: 'act', kind: 'keel', label: 'Run keel check', folder: work, program: '/bin/echo', args: ['hi'], limitMin: 30, ...over });
@@ -92,7 +100,8 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   assert.equal(r.done, true);
   const p = w.ptys[0];
   assert.ok(p !== undefined);
-  assert.deepEqual([p.file, p.args, p.cwd], ['/bin/echo', ['hi'], w.work]);
+  // Input is closed: a fixed sh wrapper re-execs the program with stdin from /dev/null (finding 5).
+  assert.deepEqual([p.file, p.args, p.cwd], ['/bin/sh', ['-c', 'exec "$0" "$@" < /dev/null', '/bin/echo', 'hi'], w.work]);
   assert.equal(p.env.CI, '1');
   assert.equal(p.env.GIT_TERMINAL_PROMPT, '0');
   const view = w.views[0];
@@ -202,4 +211,124 @@ test('a record with no end whose pid is gone posts its lost line once at the nex
   assert.equal((JSON.parse(readFileSync(recordPath(out), 'utf8')) as Record<string, unknown>).lostSent, true);
   assert.equal(TERM_EXIT, 'keel:term-exit');
   assert.equal(TERM_OUTPUT, 'keel:term-out');
+});
+
+test('closing a live run\'s view still ends it: SIGHUP, the end line posts, onEnd hears it, the record is not left running', async (t) => {
+  const w = world(t);
+  const ended: Run[] = [];
+  const r = w.start({ item: 'closer', onEnd: (x: Run) => ended.push(x) });
+  assert.equal(r.done, true);
+  const out = r.run?.outputPath as string;
+  const p = w.ptys[0] as FakePty;
+  const v = w.views[0] as { id: number };
+  w.terms.close(v.id);
+  assert.deepEqual(p.killed, ['SIGHUP']);
+  assert.equal(w.terms.list().length, 0, 'its view is gone');
+  // Its run holds the folder until the pty ends: no second run starts there (finding 4).
+  assert.ok(w.terms.runningIn(w.work) !== null);
+  assert.equal(w.start({ item: 'other' }).done, false);
+  p.say('half done\n');
+  p.end(0);
+  await until(() => ended.length === 1);
+  // The owner closed it, so its end is stopped (the state closed wins over the exit code).
+  assert.equal(ended[0]?.state, 'stopped');
+  const end = w.posted.find((l) => l.includes('ended: stopped'));
+  assert.ok(end !== undefined && end.includes('| half done'), end);
+  const rec = JSON.parse(readFileSync(recordPath(out), 'utf8')) as Record<string, unknown>;
+  assert.deepEqual([rec.state, rec.code], ['stopped', 0]);
+  assert.equal(w.terms.runningIn(w.work), null);
+});
+
+test('a closed run whose pty ignores SIGHUP and SIGKILL still ends (stopped) rather than staying running for ever', async (t) => {
+  const w = world(t);
+  const ended: Run[] = [];
+  const r = w.start({ item: 'stubborn', onEnd: (x: Run) => ended.push(x) });
+  const p = w.ptys[0] as FakePty;
+  w.terms.close(w.views[0]?.id ?? -1);
+  await until(() => p.killed.includes('SIGKILL'));
+  // No exit event ever comes from this pty; the fallback completes the record.
+  await until(() => ended.length === 1);
+  assert.equal(ended[0]?.state, 'stopped');
+  assert.ok(w.posted.some((l) => l.includes('ended: stopped')));
+  assert.equal(w.terms.running(), false);
+  assert.equal(w.terms.runningIn(w.work), null);
+  assert.ok(r.done);
+});
+
+test('an end line\'s post is awaited: whenIdle waits for it, and the record says sent once it lands', async (t) => {
+  let release!: () => void;
+  const gate = new Promise<boolean>((res) => (release = () => res(true)));
+  const w = world(t, { post: () => gate });
+  const r = w.start({ item: 'awaited' });
+  const out = r.run?.outputPath as string;
+  w.ptys[0]?.end(0);
+  await wait(10);
+  let settled = false;
+  const idle = w.terms.whenIdle(1_000).then(() => {
+    settled = true;
+  });
+  await wait(40);
+  assert.equal(settled, false, 'whenIdle waits for the post to settle');
+  release();
+  await idle;
+  await wait(10);
+  assert.equal(settled, true);
+  const rec = JSON.parse(readFileSync(recordPath(out), 'utf8')) as Record<string, unknown>;
+  assert.deepEqual([rec.state, rec.sent], ['done', true]);
+});
+
+test('the output file is kept to its bound while the run writes, not only at its end', (t) => {
+  const w = world(t);
+  const r = w.start();
+  const out = r.run?.outputPath as string;
+  assert.ok(existsSync(out));
+  // One chunk past 2× the cap: onData writes it, then cuts the file at once.
+  (w.ptys[0] as FakePty).say('x'.repeat(2 * OUTPUT_CAP + 4_096));
+  const size = statSync(out).size;
+  assert.ok(size <= OUTPUT_CAP + 200, `the file grew to ${String(size)} bytes`);
+  assert.ok(readFileSync(out, 'utf8').startsWith('[... '));
+});
+
+test('two runs in one second never share an output file: the second takes a suffix', (t) => {
+  const at = new Date('2026-12-04T09:08:07Z');
+  const w = world(t, { now: () => at });
+  const a = path.join(w.dir, 'a');
+  const b = path.join(w.dir, 'b');
+  mkdirSync(a);
+  mkdirSync(b);
+  const r1 = w.start({ folder: a });
+  const r2 = w.start({ folder: b });
+  const p1 = r1.run?.outputPath as string;
+  const p2 = r2.run?.outputPath as string;
+  assert.notEqual(p1, p2);
+  assert.ok(existsSync(p1) && existsSync(p2));
+  assert.equal(p2, p1.replace(/\.log$/, '-2.log'));
+});
+
+test('a run whose pty does not start ends not-started, posts it and reaches its onEnd', async (t) => {
+  const w = world(t, {
+    spawn: () => {
+      throw new Error('no pty here');
+    },
+  });
+  const ended: Run[] = [];
+  const r = w.start({ item: 'nostart', onEnd: (x: Run) => ended.push(x) });
+  assert.equal(r.done, true);
+  await until(() => ended.length === 1);
+  assert.equal(ended[0]?.state, 'not-started');
+  assert.ok(w.posted.some((l) => l.includes('ended: not-started')));
+});
+
+test('recoverLostEvery posts the lost line of every project, not the first alone', (t) => {
+  const w = world(t);
+  const second = path.join(w.dir, 'main2');
+  mkdirSync(path.join(second, '.router', 'out'), { recursive: true, mode: 0o700 });
+  for (const [main, item] of [[w.main, 'one'], [second, 'two']] as const) {
+    const out = path.join(main, '.router', 'out', `${item}-act-20261204T090000Z.log`);
+    writeFileSync(out, 'kept\n', { mode: 0o600 });
+    const rec = startRecord({ item, action: 'act', kind: 'keel', folder: w.work, started: new Date('2026-12-04T09:00:00Z'), pid: 999_999 });
+    writeFileSync(recordPath(out), recordText(rec), { mode: 0o600 });
+  }
+  assert.equal(w.terms.recoverLostEvery([w.main, second]), 2);
+  assert.deepEqual(w.posted.filter((l) => l.includes('ended: lost')).map((l) => l.split(' ')[2]).sort(), ['one', 'two']);
 });

@@ -179,7 +179,7 @@ test('epic review round 1 nit (run.ts:374): the commit dialog marks a zero-width
 });
 
 // ---- E-APPRUN.W3: the keel and run kinds' argv, and a list entry's ----
-import { entryLine, findRun, keelLine, limitMinutes, readRunsList, runEntryWhy, type RunEntry } from '../../src/main/run/values.ts';
+import { closedLineArgs, closedProgramArgv, entryLine, findRun, keelLine, limitMinutes, readRunsList, runEntryWhy, type RunEntry } from '../../src/main/run/values.ts';
 
 test('a keel action: check in the branch\'s folder; preflight and verify-dod measure a work unit or an epic, with --target for a work unit', () => {
   assert.deepEqual(keelLine('check', 'main', TIP, '/f'), { program: 'keel', args: ['check'], folder: '/f' });
@@ -207,4 +207,17 @@ test('a list entry: the app\'s committed runs list reads as data; a bad entry is
   assert.equal(limitMinutes(undefined), 30);
   assert.equal(limitMinutes(5), 5);
   assert.throws(() => limitMinutes(0));
+});
+
+test('a run entry\'s worktrees kind is enforced: an app entry runs only where the worktree carries the app', () => {
+  const app: RunEntry = { id: 'app-e2e', label: 'Run the app\'s e2e', argv: ['pnpm', 'e2e'], dir: 'app', worktrees: 'app', why: 'Its e2e.' };
+  assert.deepEqual(entryLine(app, '/co/wt', true), { program: 'pnpm', args: ['e2e'], folder: '/co/wt/app' });
+  assert.throws(() => entryLine(app, '/co/wt', false), /carries the app/);
+  // An any entry runs where the app is not checked out too.
+  assert.deepEqual(entryLine({ ...app, worktrees: 'any' }, '/co/wt', false), { program: 'pnpm', args: ['e2e'], folder: '/co/wt/app' });
+});
+
+test('a run\'s input is closed: a fixed sh re-execs the program (or the line) with stdin from /dev/null, and neither expands an argument', () => {
+  assert.deepEqual(closedProgramArgv('/bin/echo', ['a b', '$HOME', ';', 'rm']), { program: '/bin/sh', args: ['-c', 'exec "$0" "$@" < /dev/null', '/bin/echo', 'a b', '$HOME', ';', 'rm'] });
+  assert.deepEqual(closedLineArgs('pnpm e2e'), ['-l', '-c', 'exec 0</dev/null\npnpm e2e']);
 });

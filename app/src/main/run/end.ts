@@ -8,7 +8,7 @@
 // scripts/router-app.sh's run_body is the one reader: an item and an action in shared/names.ts's grammar, at
 // most eleven lines, a tail line at most 200 characters, the output under the main checkout's .router/out/.
 
-import { clean } from '../../shared/live.ts';
+import { clean, cleanChar } from '../../shared/live.ts';
 import { ACTION_ID_SOURCE, NAME_SOURCE } from '../../shared/names.ts';
 
 /** What a run's end says: its exit code, or a state the code cannot tell (a limit, a quit, a crash). */
@@ -39,20 +39,24 @@ export const DEFAULT_LIMIT_MIN = 30;
 export const RUN_ITEM = new RegExp(`^${NAME_SOURCE}$`);
 export const RUN_ACTION = new RegExp(ACTION_ID_SOURCE);
 
-/** The control and format characters a run's output may not show: they are drawn as a space. */
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g;
-
 /**
  * A terminal's output as the file keeps it: cursor, colour and screen escapes gone, a carriage return turned
- * into the line break it drew, and every other control character a space. Lines stay lines.
+ * into the line break it drew, and every character `clean` would refuse (a control, a format character, a
+ * replacement character, a variation selector, a line separator…) drawn as a space. A line break stays; a tab
+ * is a space too (clean refuses it). The rule is `cleanChar` itself, so a tail line can never hold a character
+ * runBodyWhy refuses (E-APPRUN.W3 review round 1's blocker: a stuck end line retried forever).
  */
 export function cleanOutput(text: string): string {
   // OSC (a title, a hyperlink) ends at BEL or ST; CSI and the simple two-byte escapes go too.
   const noEscapes = text
     .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '')
     .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
-    .replace(/\u001b[@-Z\\-_]/g, '');
-  return noEscapes.replace(/\r\n?/g, '\n').replace(CONTROL, ' ');
+    .replace(/\u001b[@-Z\\-_]/g, '')
+    .replace(/\r\n?/g, '\n');
+  let kept = '';
+  // A tab is blanked too: clean() refuses it (a control), so a kept tab would make an end line the inbox refuses.
+  for (const ch of noEscapes) kept += ch === '\n' || cleanChar(ch) ? ch : ' ';
+  return kept;
 }
 
 /** One line cut to TAIL_CHARS characters (code points), never split mid-character. */

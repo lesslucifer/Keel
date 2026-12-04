@@ -206,16 +206,32 @@ export const findRun = (list: readonly RunEntry[], id: string): RunEntry | null 
 
 /**
  * A run action's line: the entry's argv, its program the first word, in the branch's worktree joined with the
- * entry's dir. `folder` is the branch's folder git worktree list names; `app` whether that folder carries the
- * app (an `app` entry runs only where the app is committed).
+ * entry's dir. `folder` is the branch's folder git worktree list names. An `app` entry runs only in a worktree
+ * that carries the app: `carriesApp` says whether `folder`/`dir` is there (checked at the press, where a
+ * failed stat is the truth) — the wrong kind of worktree opens nothing.
  */
-export function entryLine(entry: RunEntry, folder: string): Line {
+export function entryLine(entry: RunEntry, folder: string, carriesApp = true): Line {
   const why = runEntryWhy(entry);
   if (why !== null) throw new Error(why);
   folderOk(folder);
+  if (entry.worktrees === 'app' && !carriesApp) throw new Error(`${entry.id} runs only in a worktree that carries the app, and ${folder} has no ${entry.dir}: nothing ran`);
   const [program, ...args] = entry.argv;
   if (program === undefined) throw new Error('the entry names no program');
   return { program, args, folder: path.join(folder, entry.dir) };
+}
+
+/**
+ * The argv that runs `program` with its input closed (E-APPRUN.W3, rule 3): node-pty hands the child its tty
+ * as stdin, so a fixed `sh` wrapper re-execs the program itself with stdin from /dev/null. The program and its
+ * arguments stay one argv — the wrapper expands nothing (E-APPRUN.W3 review round 1, finding 5).
+ */
+export function closedProgramArgv(program: string, args: readonly string[]): { program: string; args: string[] } {
+  return { program: '/bin/sh', args: ['-c', 'exec "$0" "$@" < /dev/null', program, ...args] };
+}
+
+/** The owner's login shell with a free line, its input closed: `exec 0</dev/null`, then the line (values.ts is pure; the shell runs as it always did). */
+export function closedLineArgs(line: string): string[] {
+  return ['-l', '-c', `exec 0</dev/null\n${line}`];
 }
 
 /** Where a keel check measures: an epic against main, a work unit (or a task of one) against its epic. */

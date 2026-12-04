@@ -102,6 +102,8 @@ function world(t: { after: (fn: () => void) => void }) {
     command: (req) => starter.start({ project: req.project, main: req.main, item: req.item, action: req.action, kind: req.kind, label: req.label, folder: req.folder, program: req.program as string, args: req.args ?? [], limitMin: req.limitMin, branch: req.branch }),
     folderOf: (branch) => folderOfBranch({ project: { id: PROJECT, path: w.project }, git: w.git, runOptions }, branch),
     headOf: (folder) => headOfFolder({ project: { id: PROJECT, path: w.project }, git: w.git, runOptions }, folder),
+    // The configured keel path, as a sign-off runs it (review round 1's nit).
+    program: async (name) => (name === 'keel' ? '/opt/keel/keel' : name),
     answer: async () => ({ done: false, why: 'no router' }),
     open: async () => ({ done: true }),
   });
@@ -119,7 +121,8 @@ test('a keel action opens a run terminal in the worktree with no dialog and its 
   assert.equal((await act(x.parts(), { item: 'check-it', action: 'check' })).done, true);
   const p = x.ptys[0];
   assert.ok(p !== undefined);
-  assert.deepEqual([p.file, p.args, p.cwd], ['keel', ['check'], x.w.folders.unit], 'the built argv on the login PATH');
+  // Input closed: a fixed sh wrapper around the configured keel path and its argv (finding 5 and the nit).
+  assert.deepEqual([p.file, p.args.slice(0, 2), p.args.slice(2), p.cwd], ['/bin/sh', ['-c', 'exec "$0" "$@" < /dev/null'], ['/opt/keel/keel', 'check'], x.w.folders.unit]);
   assert.equal(x.confirms.length, 0, 'no dialog for a listed command');
   const run = x.terms.list(PROJECT)[0];
   assert.equal(run?.kind, 'keel');
@@ -128,6 +131,25 @@ test('a keel action opens a run terminal in the worktree with no dialog and its 
   await until(() => x.lines.some((l) => l.includes('ended: done')));
   const end = x.lines.find((l) => l.includes('ended: done')) as string;
   assert.match(end, /^App: run check-it check ended: done exit 0 after \d+s; output .*\.router\/out\/check-it-check-.*\.log\n\| all green$/);
+});
+
+test('a sign-off whose output asks for a passphrase fails and offers its checked line in the owner\'s terminal (input closed)', async (t) => {
+  const x = world(t);
+  x.w.review(x.w.folders.unit);
+  await x.put(bare('w1-result', { 'needs-user': true, actions: [{ id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip: x.w.tip(UNIT.branch) }] }));
+  const item = x.reader.view().items.find((i) => i.kind === 'result');
+  assert.ok(item !== undefined);
+  x.said.confirm = true;
+  assert.equal((await x.runs.start('sign', item, x.reader.view(), {}, x.runParts)).done, true);
+  const p = x.ptys[0] as FakePty;
+  p.say('Enter passphrase for key /Users/you/.ssh/id_ed25519:\n');
+  p.end(1);
+  await until(() => x.runs.list(PROJECT).some((r) => r.state !== 'running'));
+  await wait(50);
+  const run = x.runs.list(PROJECT)[0];
+  assert.equal(run?.state, 'failed');
+  assert.equal(run?.needsInput, true, 'the words say it needed input');
+  assert.match(run?.note ?? '', /run its line in a terminal/);
 });
 
 test('a moved tip opens nothing and posts nothing: the worktree\'s HEAD must be the tip the action names', async (t) => {

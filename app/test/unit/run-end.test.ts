@@ -16,6 +16,7 @@ import {
   outputPath,
   parseRecord,
   recordPath,
+  runBodyWhy,
   runCode,
   secondsBetween,
   startLine,
@@ -100,6 +101,17 @@ test('the output is kept to its last 5 MB, cut on a character\'s edge, the cut s
   assert.ok(b.startsWith('[... '));
   assert.ok(Buffer.byteLength(b.split('\n').slice(1).join('\n'), 'utf8') <= OUTPUT_CAP);
   assert.ok(!b.includes('�'));
+});
+
+test('the output is cleaned by clean()\'s own rule: a tail line never holds a character the inbox reader refuses', () => {
+  // The form, format and control characters the first review round let through: U+FFFD, U+00AD, U+FE0F, U+2028,
+  // BEL, a tab, and a lone surrogate are all blanked.
+  const raw = `ok�­️ \u0007\t\ud800end`;
+  assert.equal(cleanOutput(raw), `ok${' '.repeat(7)}end`);
+  assert.equal(cleanOutput('‮reversed'), ' reversed');
+  const text = endLine({ item: 'item', action: 'act', state: 'done', code: 0, seconds: 1, outputPath: OUT, tail: tailLines(raw) });
+  assert.equal(runBodyWhy(text), null, JSON.stringify(text));
+  assert.deepEqual(tailLines(raw), [`| ok${' '.repeat(7)}end`]);
 });
 
 test('the record at a start and its end; a record with no end and a dead pid is a lost run, read once', () => {
