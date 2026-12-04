@@ -261,6 +261,15 @@ function checkStatic(dom, errors) {
   closePopup(d);
   ok('static  each kind\'s tile or notice card opens its centred, wide popup, sections in order');
 
+  // a detail belongs to the view that opened it: switching the view closes it
+  click(win, d.querySelector('[data-panel="left"] .epic-card[data-root="E-APPUI"]'));
+  click(win, d.querySelector('[data-panel="main"] [data-tile="E-APPUI.W2"]'));
+  if (d.getElementById('popup-overlay').hidden) throw new Error('views: the detail did not open');
+  click(win, d.querySelector('[data-mode="all"]'));
+  if (!d.getElementById('popup-overlay').hidden) throw new Error('views: the detail outlived the view that opened it');
+  click(win, d.querySelector('[data-mode="screen"]'));
+  ok('static  switching the view closes an open detail (no popup outlives its view)');
+
   // the CSS really centres the popup, widens it and draws no shadow or gradient
   const css = fs.readFileSync(CSS, 'utf8');
   const popupRule = /\.popup\s*\{([^}]*)\}/.exec(css);
@@ -270,7 +279,12 @@ function checkStatic(dom, errors) {
   }
   if (/box-shadow/.test(popupRule[1])) throw new Error('css: the popup has a shadow');
   if (/gradient\(/.test(css)) throw new Error('css: a gradient is drawn');
-  ok('static  the .popup rule is fixed, centred, 88vw wide (max 960px), with no shadow or gradient');
+  const topbarRule = /\.topbar\s*\{([^}]*)\}/.exec(css);
+  const overlayRule = /\.popup-overlay\s*\{([^}]*)\}/.exec(css);
+  const zOf = (rule) => Number(((rule && /z-index:\s*(\d+)/.exec(rule[1])) || [])[1] || 0);
+  if (!topbarRule || !overlayRule) throw new Error('css: no .topbar or .popup-overlay rule');
+  if (!(zOf(topbarRule) > zOf(overlayRule))) throw new Error(`css: the page's top bar (z ${zOf(topbarRule)}) is not above the detail overlay (z ${zOf(overlayRule)})`);
+  ok('static  the .popup rule is fixed, centred, 88vw wide (max 960px), no shadow or gradient; the top bar sits above it');
 
   // bottom: the sample sessions draw as tabs, and + adds one
   const tabs = d.querySelectorAll('[data-term-tab]');
@@ -556,6 +570,9 @@ async function proof1(browser) {
     // screenshots: Screen, All parts and each state, once per theme
     let shots = 0;
     for (const theme of ['day', 'night']) {
+      // The States pass ends on gone-item, which opens its detail; close it so
+      // it neither covers the next theme's controls nor blurs its screenshot.
+      await page.keyboard.press('Escape');
       await page.locator(`[data-theme-btn="${theme}"]`).click();
       await page.locator('[data-mode="screen"]').click();
       await page.waitForTimeout(150);

@@ -175,6 +175,9 @@
   }
 
   function setMode(m) {
+    // A detail belongs to the view it opened in: changing the view closes it,
+    // so no popup outlives the mode that drew it.
+    closePopup();
     mode = m;
     renderTopbar();
     renderStage();

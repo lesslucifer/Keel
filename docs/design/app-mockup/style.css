@@ -124,6 +124,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .topbar {
   display: flex; align-items: center; gap: 12px; padding: 8px 12px;
   background: var(--canvas); border-bottom: 1px dashed var(--edge);
+  /* new: the page's own controls stay above the app's detail overlay (z-index
+   * 20), so the world and the view can be switched while a detail is open. */
+  position: relative; z-index: 25;
 }
 .topbar .page-label {
   font-size: 12px; line-height: 17px; letter-spacing: 0.02em;
