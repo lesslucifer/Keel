@@ -3,8 +3,10 @@
 // work unit and a task in folders of their own, the real keel (target/debug) and real git - and a temp app
 // folder (KEEL_APP_DIR). Every macOS dialog the main part shows is answered inside the test by Playwright's
 // hold on the main process (dialog.showMessageBox replaced there, each dialog recorded); the app gains no
-// switch that confirms for it. The walk: Merge task… refused, then confirmed, its words with a link; the
-// link opened after its dialog; a command typed in Keel's terminal runs in the project's folder; screen 3
+// switch that confirms for it. The walk: Merge task… refused, then confirmed, its words kept in its output file
+// (E-APPRUN.W3: a run's words show in a run view inside the window, which Playwright cannot query, and its links
+// are judged there as in Keel's terminal - test/integration/terminal.test.ts 'links: …'; the view's drawing is
+// the owner's live check); a command typed in Keel's terminal runs in the project's folder; screen 3
 // and Code changes; Commit… of a staged rule file with a typed message; Sign off… landing the sign-off (the
 // path the owner saw do nothing at W4's live check); Merge…; Sign off the epic…, Merge into main…, Push…;
 // a second launch said in the window; the build in the footer. Each item leaves on its own source.
@@ -13,7 +15,7 @@
 
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,7 +100,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
         throw e;
       }
     });
-  /** The run panel's state line, once it says the run ended with exit 0. */
+  /** The run panel's state line (the project's last run), once it says the run ended with exit 0. */
   const endedOk = async () => {
     await expect(win().getByRole('region', { name: 'The run' }).first().getByText(/^Ended after .*: exit 0\.$/).first()).toBeVisible({ timeout: 90_000 });
   };
@@ -141,33 +143,18 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await expect(win().getByRole('region', { name: 'The run' })).toHaveCount(0);
     });
 
-    await step('3. Merge task…, confirmed: its words appear with the https address as a link (ftp stays text); the task leaves', async () => {
+    await step('3. Merge task…, confirmed: it runs in a run view, not as words in the window; its output file under the main checkout\'s .router/out/ holds both addresses; the task leaves', async () => {
       const before = w.tip(UNIT.branch);
       await answerNext(main(), 'Merge the task');
       await item(win(), 'Task into its work unit').getByRole('button', { name: 'Merge task…' }).click();
       await endedOk();
       await expect(item(win(), 'Task into its work unit')).toHaveCount(0);
       expect(w.tip(UNIT.branch)).not.toBe(before);
-      const words = win().getByRole('region', { name: 'The run' }).first().getByLabel('Its words');
-      await expect(words).toContainText(OTHER_SCHEME);
-      await expect(words.getByRole('button', { name: LINK, exact: true })).toBeVisible();
-      await expect(words.getByRole('button', { name: OTHER_SCHEME })).toHaveCount(0);
-    });
-
-    await step('4. The link clicked: its dialog shows the address and the site; Cancel opens nothing; Open in browser opens it', async () => {
-      const words = win().getByRole('region', { name: 'The run' }).first().getByLabel('Its words');
-      const n = (await shown(main())).length;
-      await answerNext(main(), 'Cancel');
-      await words.getByRole('button', { name: LINK, exact: true }).click();
-      await expect.poll(async () => (await shown(main())).length).toBe(n + 1);
-      const box = (await shown(main()))[n] as Shown;
-      expect(box.title).toBe('Open a link');
-      expect(box.detail).toContain(LINK);
-      expect(box.detail).toContain('example.com');
-      expect(sinkLines(w.openSink)).toEqual([]);
-      await answerNext(main(), 'Open in browser');
-      await words.getByRole('button', { name: LINK, exact: true }).click();
-      await expect.poll(() => sinkLines(w.openSink).map((l) => l.url)).toEqual([LINK]);
+      // E-APPRUN.W3: the words are drawn in the run's own view (DEC-87 amended), never in the main page.
+      await expect(win().getByRole('region', { name: 'The run' }).first().getByLabel('Its words')).toHaveCount(0);
+      const out = path.join(w.project, '.router', 'out');
+      const logs = (): string[] => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).map((x) => readFileSync(path.join(out, x), 'utf8')) : []);
+      await expect.poll(() => logs().some((t) => t.includes(LINK) && t.includes(OTHER_SCHEME)), { timeout: 30_000 }).toBe(true);
     });
 
     await step('5. Terminal in the main folder: a command typed there runs in the project\'s folder (a real shell)', async () => {
@@ -221,6 +208,8 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       expect(w.gitIn(w.project, 'log', '-1', '--format=%s', UNIT.branch).trim()).toBe(RULE_MESSAGE);
       await win().getByRole('button', { name: 'Back to the list' }).click();
       await expect(item(win(), 'Result to sign')).toHaveCount(0);
+      // E-APPRUN.W3: a run's terminal must end before a press in its folder starts another.
+      await endedOk();
     });
 
     await step('8. Reviewed again; Sign off… from its row: the dialog names the epic\'s folder and keel\'s full line; the sign-off lands; Result to merge', async () => {
@@ -236,6 +225,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       expect(box.detail).toContain(`mr confirm wu ${tip} --as ${SIGNER} --target ${EPIC_BRANCH} --report ${UNIT.report}`);
       await expect(item(win(), 'Result to merge')).toBeVisible({ timeout: 90_000 });
       expect(w.hasNote('mr', UNIT.branch)).toBe(true);
+      await endedOk();
     });
 
     await step('9. Merge…: the unit merged into its epic; it leaves', async () => {
@@ -243,6 +233,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await item(win(), 'Result to merge').getByRole('button', { name: 'Merge…' }).click();
       await expect(item(win(), 'Result to merge')).toHaveCount(0, { timeout: 90_000 });
       expect(w.gitIn(w.project, 'merge-base', '--is-ancestor', UNIT.branch, EPIC_BRANCH)).toBe('');
+      await endedOk();
     });
 
     await step('10. The epic closed and reviewed: Sign off the epic…, Merge into main…, Push…: main at the upstream; each item leaves', async () => {
@@ -251,9 +242,11 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await answerNext(main(), 'Sign off the epic');
       await item(win(), 'Epic result to sign').getByRole('button', { name: 'Sign off the epic…' }).click();
       await expect(item(win(), 'Epic result to merge')).toBeVisible({ timeout: 90_000 });
+      await endedOk();
       await answerNext(main(), 'Merge into main');
       await item(win(), 'Epic result to merge').getByRole('button', { name: 'Merge into main…' }).click();
       await expect(item(win(), 'Main not pushed')).toBeVisible({ timeout: 120_000 });
+      await endedOk();
       await answerNext(main(), 'Push main');
       await item(win(), 'Main not pushed').getByRole('button', { name: 'Push…' }).click();
       await expect(item(win(), 'Main not pushed')).toHaveCount(0, { timeout: 120_000 });
@@ -282,7 +275,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
 
     await step('Throughout: no content-policy refusal or page error; every dialog answered was one the test queued', async () => {
       expect(refusals).toEqual([]);
-      expect((await shown(main())).map((s) => s.answered)).toEqual(['Cancel', 'Merge the task', 'Cancel', 'Open in browser', 'Commit the rule files', 'Sign off the work unit', 'Merge the work unit', 'Sign off the epic', 'Merge into main', 'Push main']);
+      expect((await shown(main())).map((s) => s.answered)).toEqual(['Cancel', 'Merge the task', 'Commit the rule files', 'Sign off the work unit', 'Merge the work unit', 'Sign off the epic', 'Merge into main', 'Push main']);
     });
   } finally {
     if (app !== null) await (app as ElectronApplication).close().catch(() => undefined);
