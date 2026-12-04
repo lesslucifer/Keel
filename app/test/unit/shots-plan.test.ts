@@ -1,0 +1,55 @@
+// The shots matrix (shots/plan.ts): every scenario and viewing state appears once, the six screens and
+// the two worlds are the ones the run opens, and a cell's file name and URL are fixed here so the run
+// and this test agree.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SCENARIO_NAMES, VIEW_NAMES } from '../../src/window/fake/fixtures.ts';
+import { STATES, SCREENS, WORLDS, PAGE, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, urlOf } from '../../shots/plan.ts';
+
+test('the states are every scenario once and every waiting view on one-project once: 17', () => {
+  assert.deepEqual(STATES.map((s) => s.name), [...SCENARIO_NAMES, ...VIEW_NAMES.map((v) => `view-${v}`)]);
+  assert.equal(STATES.length, 17);
+  assert.equal(new Set(STATES.map((s) => s.name)).size, 17);
+  assert.deepEqual(STATES.slice(0, SCENARIO_NAMES.length).map((s) => s.query), SCENARIO_NAMES.map((n) => `state=${n}`));
+  for (const v of VIEW_NAMES) assert.equal(STATES.find((s) => s.name === `view-${v}`)?.query, `state=one-project&view=${v}`);
+});
+
+test('the six screens and the two worlds, each world with its scheme', () => {
+  assert.deepEqual(SCREENS.map((s) => s.name), ['waits', 'history', 'history-item', 'workers', 'projects', 'unit']);
+  assert.deepEqual(WORLDS.map((w) => [w.name, w.scheme]), [['day', 'light'], ['night', 'dark']]);
+});
+
+test('the full matrix is 17 x 6 x 2, and the flags narrow it by world, state and screen', () => {
+  const all = parseArgs([]);
+  assert.equal(cells(all).length, 17 * 6 * 2);
+  const one = cells(parseArgs(['--world', 'night', '--state', 'one-project', '--screen', 'waits', '--screen', 'projects']));
+  assert.deepEqual(one.map((c) => `${c.world.name}/${c.screen.name}/${c.state.name}`), ['night/waits/one-project', 'night/projects/one-project']);
+});
+
+test('a cell\'s picture is <world>/<screen>--<state>.png, and the parts picture is <world>/parts.png', () => {
+  const [first] = cells(parseArgs(['--world', 'day', '--state', 'one-project', '--screen', 'waits']));
+  assert.equal(fileOf(first!), 'day/waits--one-project.png');
+  assert.equal(partsFileOf(WORLDS[1]!), 'night/parts.png');
+});
+
+test('a cell\'s URL carries the state\'s query and the world\'s scheme; the parts URL the page and scheme', () => {
+  const [cell] = cells(parseArgs(['--world', 'night', '--state', 'view-items', '--screen', 'history']));
+  assert.equal(urlOf(cell!, 41234), `http://127.0.0.1:41234/${PAGE}?state=one-project&view=items&scheme=dark`);
+  assert.equal(partsUrlOf(WORLDS[0]!, 41234), `http://127.0.0.1:41234/${PAGE}?page=parts&scheme=light`);
+});
+
+test('a bad flag, a bad screen, state or world throws naming the valid ones; the good flags are read', () => {
+  assert.throws(() => parseArgs(['--nope']), /unknown flag .*--screen/);
+  assert.throws(() => parseArgs(['--screen', 'chats']), /screens: waits, history/);
+  assert.throws(() => parseArgs(['--state', 'all']), /states: one-project/);
+  assert.throws(() => parseArgs(['--world', 'dawn']), /worlds: day, night/);
+  assert.throws(() => parseArgs(['--world']), /takes a value/);
+  assert.deepEqual(parseArgs(['--no-build', '--selftest', '--screen', 'unit']), { screens: ['unit'], states: [], world: null, noBuild: true, selftest: true });
+});
+
+test('a red\'s subject names its screen, or parts; anything else names none', () => {
+  assert.equal(screenOfSubject('history-item main'), 'history-item');
+  assert.equal(screenOfSubject('parts Empty:default'), 'parts');
+  assert.equal(screenOfSubject('nonsense'), null);
+  assert.equal(screenOfSubject(''), null);
+});

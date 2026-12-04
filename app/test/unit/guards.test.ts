@@ -202,8 +202,11 @@ function fakeImporters(): string[] {
     .map((f) => path.relative(APP, f));
 }
 
-test('only src/window/browser.tsx (and app/test-window/, outside this walk) imports src/window/fake/; the window\'s tests do, so the fake exists', () => {
-  assert.deepEqual(fakeImporters().filter((f) => f !== path.join('src', 'window', 'browser.tsx')), []);
+test('only src/window/browser.tsx (and app/test-window/, outside this walk) imports src/window/fake/; the shots matrix reads the fake\'s names; the window\'s tests do, so the fake exists', () => {
+  // shots/plan.ts (outside this walk) takes the scenario and view names from the fake, and its node test
+  // reaches the fake through it: names only, never a module the window draws with.
+  const allowed = new Set([path.join('src', 'window', 'browser.tsx'), path.join('test', 'unit', 'shots-plan.test.ts')]);
+  assert.deepEqual(fakeImporters().filter((f) => !allowed.has(f)), []);
   assert.ok(existsSync(path.join(FAKE, 'fake.ts')), 'src/window/fake/fake.ts is missing');
   const windowTests = walk(path.join(APP, 'test-window')).filter((f) => /\.(ts|tsx)$/.test(f));
   assert.ok(windowTests.some((f) => imports(readFileSync(f, 'utf8')).some((s) => s.includes('/window/fake/'))), 'no window test imports the fake');
@@ -261,11 +264,15 @@ function globsModules(text: string): boolean {
   return /\bimport\s*\.\s*meta\s*\.\s*glob/.test(text);
 }
 
-test('no file in the window globs modules in, so the static walk above sees every import the shipped page makes', () => {
+test('no file the shipped page reaches globs modules in, so the static walk above sees every import it makes', () => {
+  const shipped = new Set(staticGraph(path.join(WINDOW, 'main.tsx')));
   const globbers = walk(WINDOW)
     .filter((f) => /\.(ts|tsx)$/.test(f) && globsModules(readFileSync(f, 'utf8')))
     .map((f) => path.relative(APP, f));
-  assert.deepEqual(globbers, []);
+  assert.deepEqual(globbers.filter((f) => shipped.has(f)), []);
+  // The one globber: the parts page lists src/window/ui/*.tsx names without loading them (W4); the
+  // shipped page never reaches it (the test above holds that), so the static walk still sees all it makes.
+  assert.deepEqual(globbers, [path.join('src', 'window', 'fake', 'parts.tsx')]);
 });
 
 test('the glob reader sees import.meta.glob in each spacing, and not a word that merely contains it', () => {

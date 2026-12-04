@@ -6,7 +6,7 @@ import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, Tool, ToolState
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
 
-export const SCENARIO_NAMES = Object.freeze(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow'] as const);
+export const SCENARIO_NAMES = Object.freeze(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow', 'long-values'] as const);
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 
 export interface Scenario {
@@ -289,6 +289,24 @@ export function noProjectView(): View {
   };
 }
 
+// ---- long-values (E-DESIGNSYS.W4): names, paths and commands long enough to wrap, and one 60-plus
+// character run with no space in it (a path), so a wrap and a cut both show in the pictures. ----
+
+const LONG_PROJECT_PATH = '/Users/you/code/archive/2026-11-and-12/design-system/window/keel-design-system-and-window-parts-rework';
+const LONG_TOOL_PATH = '/Users/you/.local/share/keel-design-system-and-window-parts-rework/tools/bin/claude';
+const LONG_TITLE = 'Result to sign: the design system, the parts page, every screen’s design doc and the window’s rules, read end to end before the window changes';
+const LONG_LINE = 'keel mr confirm wu 0f1e2d3c4b5a69788796a5b4c3d2e1f001234567 --as vuluu --note /Users/you/code/keel-design-system-and-window-parts-rework-notes-2026-12-04/a-very-long-note-file-name.md';
+
+/** The items view with one name and one command long enough to wrap. */
+function longValuesView(): View {
+  const v = JSON.parse(JSON.stringify(VIEWS.items)) as View;
+  const named = v.items.find((i) => i.open === 'text') ?? v.items[0];
+  if (named !== undefined) named.title = LONG_TITLE;
+  const lined = v.items.find((i) => i !== named && i.line === null) ?? v.items[1];
+  if (lined !== undefined) lined.line = LONG_LINE;
+  return v;
+}
+
 export const SCENARIOS: Readonly<Record<ScenarioName, Scenario>> = Object.freeze({
   'one-project': { state: base(), answers: 'answer', delayMs: 0, view: liveView() },
   'no-project': { state: with_((s) => (s.projects = [])), answers: 'answer', delayMs: 0, view: noProjectView() },
@@ -310,6 +328,15 @@ export const SCENARIOS: Readonly<Record<ScenarioName, Scenario>> = Object.freeze
   refusing: { state: base(), answers: 'refuse', delayMs: 0, view: liveView() },
   failing: { state: base(), answers: 'fail', delayMs: 0, view: liveView() },
   slow: { state: base(), answers: 'answer', delayMs: 800, view: liveView() },
+  'long-values': {
+    state: with_((s) => {
+      s.projects = [{ id: 'p1a2b3c4d', path: LONG_PROJECT_PATH, name: 'keel-design-system-and-window-parts-rework' }];
+      s.tools.claude = { path: LONG_TOOL_PATH, source: 'path', problem: null };
+    }),
+    answers: 'answer',
+    delayMs: 0,
+    view: longValuesView(),
+  },
 });
 
 /** The scenario a ?state= value names; anything else is the default, one-project. */
