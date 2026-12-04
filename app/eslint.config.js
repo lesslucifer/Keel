@@ -11,7 +11,7 @@ import vocabulary from './eslint-rules/vocabulary.js';
 import { SCRIPT_GLOBS } from './window-sources.js';
 
 export default [
-  { ignores: ['.vite/**', 'out/**', 'node_modules/**', 'test-window/lint-fixtures/**'] },
+  { ignores: ['.vite/**', 'out/**', 'node_modules/**', 'test-window/lint-fixtures/**', 'test-window/shots-fixtures/**'] },
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   {
     files: SCRIPT_GLOBS,

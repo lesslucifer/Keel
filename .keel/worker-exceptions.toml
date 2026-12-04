@@ -10,5 +10,21 @@
 #   pin        optional: files (space-separated) that must equal this list's HEAD, or be absent as there
 #   why, risk  what the owner approved
 
-# No entry (owner ruling 2026-11-30, option B): app-e2e was listed and failed four probe runs in the box, so
-# the app e2e stays the owner's command; making it a worker's is backlog R74. The list stays, empty, as the framework.
+# app-e2e stays the owner's command (R74). shots and shots-selftest (E-DESIGNSYS.W4): the browser-mode pictures, no
+# app main part, no git, no network.
+
+[shots]
+command = "node shots/run.ts"
+dir = "app"
+worktrees = "app"
+box = "keel"
+why = "A worker looks at every screen in every fake state, day and night, before handing over window work (DEC-100, the owner's comment on the W4 plan 2026-12-04: no asking)"
+risk = "The worker's own build script and Electron run in Keel's box: writes only the worktree, a private temp and its pnpm home, loopback only, no credential read; a worker could change shots/run.ts to run something else inside the same box"
+
+[shots-selftest]
+command = "node shots/run.ts --selftest"
+dir = "app"
+worktrees = "app"
+box = "keel"
+why = "Proves the four shots checks on a planted bad page (DEC-100)"
+risk = "As shots"

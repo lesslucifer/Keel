@@ -17,6 +17,7 @@ Never produce work estimates (effort, timelines, sizing).
 - Write self-documenting code. Avoid comments unless essential: names and
   structure carry intent; a comment earns its place only when the *why* cannot
   be expressed in code.
+- Window work (`app/src/window/`) follows `docs/decisions/app-rules.html`: a design doc before code, screens built from parts, and before handing over, `$KEEL_EXCEPT shots` run (the sandbox refuses Chromium; Keel's box runs it) and the pictures read, and `pnpm -C app design --since <epic branch>` green, its output pasted in the WU result.
 
 ## Testing (mandatory — no change lands without its test)
 

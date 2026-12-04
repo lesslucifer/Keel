@@ -33,6 +33,19 @@ test('the page says it runs on fixtures, names the scenario and links each one',
   expect(within(nav).getByRole('link', { name: 'tool-missing' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('?page=parts draws the parts page in place of the banner and the app', () => {
+  render(<BrowserApp search="?page=parts" />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Parts' })).toBeInTheDocument();
+  expect(screen.queryByText('Browser mode: fixtures, not your Mac')).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument();
+});
+
+test('any other ?page draws the app, and the banner\'s Parts link keeps the forced world', async () => {
+  render(<BrowserApp search="?page=nope&scheme=dark" />);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Waits on you' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Parts' })).toHaveAttribute('href', '?page=parts&scheme=dark');
+});
+
 test('?scheme=dark and ?scheme=light force one world on the page\'s root; no ?scheme= follows the Mac', () => {
   const { unmount } = render(<BrowserApp search="?state=tool-missing&scheme=dark" />);
   expect(document.documentElement.dataset.scheme).toBe('dark');

@@ -512,18 +512,6 @@ open:
       The owner's replan of E-APPLIST, 2026-11-20 (DEC-74).
     taken-by: "no epic yet"
 
-  - id: L8
-    title: "Design specimens for the window"
-    status: later
-    problem: >-
-      Agents draw most of the window. If they keep redrawing the same component a different way, the closed tokens
-      alone will not stop it.
-    proposal: >-
-      Specimen pages and short design-run docs, as Trawler keeps, added only if that happens.
-    source: >-
-      The owner's replan of E-APPLIST, 2026-11-20; Trawler's specimens and design-run docs.
-    taken-by: "no epic yet"
-
   - id: L9
     title: "Tray, menu and login item"
     status: later
@@ -536,8 +524,29 @@ open:
       The owner's replan of E-APPLIST, 2026-11-20 (DEC-77).
     taken-by: "no epic yet"
 
+  - id: L10
+    title: "Build on the window's parts: contracts, the parts index, the missing parts, the hand-drawn controls"
+    status: later
+    problem: >-
+      E-DESIGNSYS wrote the design workflow (docs/decisions/app-rules.html, DEC-97) and checked today's window
+      against it, but built nothing on today's parts: 13 parts have no contract, ui/index.ts is not a parts index,
+      10 controls are drawn inside screens, and 28 reds print on every run as waived.
+    proposal: >-
+      The later build epic the plan named (details.later-epic): settle each part's tier and write its contract; the
+      parts index, with screens importing through it; the missing parts (a nav item, a text action, a fold) each
+      from a part design; move the 10 hand-drawn controls onto parts; split WorkerLine.tsx, fold Badge onto Pill,
+      and a problem-line part. Done when the waiver list is empty. W4's two fixture gaps go with it: the Items
+      screen's screen-3 words, and an item page for the first History row.
+    source: >-
+      E-DESIGNSYS's plan, 2026-12-04 (details.later-epic), from the owner's v3 comment: the process now, the build
+      in a later epic.
+    taken-by: "no epic yet: the owner orders it"
+
 
 closed:
+  - id: L8
+    title: "Design specimens for the window"
+    closed: "done by E-DESIGNSYS.W4: the parts page in browser mode (?page=parts) and pnpm shots; specimens come with the later epic's contracts (DEC-100)"
   - id: A28
     title: "Write to the router at any time from the app"
     closed: "done by E-APPTALK (W2, W3): a message box on Items; each message kept with its state, shown sent, read and answered, the router's reply-m<n> drawn under it; to a router outside the app through its inbox watch (DEC-90, UC-APP-9, UC-ROUTE-11, UC-ROUTE-12)"
