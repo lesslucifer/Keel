@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { BridgeProvider } from './bridge.ts';
 import { makeFakeBridge } from './fake/fake.ts';
+import { PartsPage } from './fake/parts.tsx';
 import { SCENARIO_NAMES, VIEW_NAMES, scenarioOf, viewOf, type ViewName } from './fake/fixtures.ts';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -30,12 +31,18 @@ function hrefOf(state: string, scheme: Scheme | null, view: ViewName | null = nu
 const CURRENT = 'font-medium text-ink';
 const LINK = 'text-ink underline';
 
-/** The window's App on the fake bridge of the scenario `search` names, under a fixed banner. */
+/** A link to the parts page, keeping the forced world. */
+function partsHrefOf(scheme: Scheme | null): string {
+  return `?page=parts${scheme === null ? '' : `&scheme=${scheme}`}`;
+}
+
+/** The window's App on the fake bridge of the scenario `search` names, under a fixed banner; ?page=parts draws the parts page in their place. */
 export function BrowserApp({ search }: { search: string }) {
   const params = new URLSearchParams(search);
   const scenario = scenarioOf(params.get('state'));
   const scheme = schemeOf(params.get('scheme'));
   const view = viewOf(params.get('view'));
+  const parts = params.get('page') === 'parts';
   const bridge = useMemo(() => makeFakeBridge(scenario, { view }), [scenario, view]);
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -43,35 +50,42 @@ export function BrowserApp({ search }: { search: string }) {
     else root.dataset.scheme = scheme;
   }, [scheme]);
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-sm bg-card px-xxl py-xs text-ui-sm text-ink-secondary">
-        <span className="font-medium text-ink">Browser mode: fixtures, not your Mac</span>
-        <nav aria-label="Fixture states" className="flex flex-wrap gap-sm">
-          {SCENARIO_NAMES.map((name) => (
-            <a key={name} href={hrefOf(name, scheme, view)} aria-current={name === scenario ? 'page' : undefined} className={name === scenario ? CURRENT : LINK}>
-              {name}
+    <BridgeProvider bridge={bridge}>
+      {parts ? (
+        <PartsPage />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-sm bg-card px-xxl py-xs text-ui-sm text-ink-secondary">
+            <span className="font-medium text-ink">Browser mode: fixtures, not your Mac</span>
+            <a className={LINK} href={partsHrefOf(scheme)}>
+              Parts
             </a>
-          ))}
-        </nav>
-        <nav aria-label="Fixture views" className="flex flex-wrap gap-sm">
-          {[null, ...VIEW_NAMES].map((id) => (
-            <a key={id ?? 'own'} href={hrefOf(scenario, scheme, id)} aria-current={id === view ? 'page' : undefined} className={id === view ? CURRENT : LINK}>
-              {id ?? 'its own view'}
-            </a>
-          ))}
-        </nav>
-        <nav aria-label="Appearance" className="flex flex-wrap gap-sm">
-          {[null, ...SCHEMES].map((id) => (
-            <a key={id ?? 'mac'} href={hrefOf(scenario, id, view)} aria-current={id === scheme ? 'page' : undefined} className={id === scheme ? CURRENT : LINK}>
-              {id === null ? 'Follow the Mac' : id === 'light' ? 'Light' : 'Dark'}
-            </a>
-          ))}
-        </nav>
-      </div>
-      <BridgeProvider bridge={bridge}>
-        <App />
-      </BridgeProvider>
-    </>
+            <nav aria-label="Fixture states" className="flex flex-wrap gap-sm">
+              {SCENARIO_NAMES.map((name) => (
+                <a key={name} href={hrefOf(name, scheme, view)} aria-current={name === scenario ? 'page' : undefined} className={name === scenario ? CURRENT : LINK}>
+                  {name}
+                </a>
+              ))}
+            </nav>
+            <nav aria-label="Fixture views" className="flex flex-wrap gap-sm">
+              {[null, ...VIEW_NAMES].map((id) => (
+                <a key={id ?? 'own'} href={hrefOf(scenario, scheme, id)} aria-current={id === view ? 'page' : undefined} className={id === view ? CURRENT : LINK}>
+                  {id ?? 'its own view'}
+                </a>
+              ))}
+            </nav>
+            <nav aria-label="Appearance" className="flex flex-wrap gap-sm">
+              {[null, ...SCHEMES].map((id) => (
+                <a key={id ?? 'mac'} href={hrefOf(scenario, id, view)} aria-current={id === scheme ? 'page' : undefined} className={id === scheme ? CURRENT : LINK}>
+                  {id === null ? 'Follow the Mac' : id === 'light' ? 'Light' : 'Dark'}
+                </a>
+              ))}
+            </nav>
+          </div>
+          <App />
+        </>
+      )}
+    </BridgeProvider>
   );
 }
 
