@@ -365,3 +365,23 @@ test('the output files kept: the oldest by time go first, never a live run\'s fi
   for (let n = 0; n < 13; n++) assert.ok(!existsSync(ended(n)) && !existsSync(recordPath(ended(n))), `ended ${String(n)} went`);
   assert.ok(existsSync(ended(13)));
 });
+
+test('the bound cuts by bytes as written: the cut line counts every byte left out across cuts, and an end past the cap cuts once more (epic review round 1, views.ts:474 and :409)', async (t) => {
+  const w = world(t);
+  const out = w.start().run?.outputPath as string;
+  const p = w.ptys[0] as FakePty;
+  // First cut: past 2× the cap, the file keeps its last OUTPUT_CAP bytes.
+  p.say('a'.repeat(2 * OUTPUT_CAP + 4_096));
+  // Second cut: the earlier cut line is not output, and the count goes on from the first cut's.
+  p.say('b'.repeat(OUTPUT_CAP + 10));
+  const [first, ...rest] = readFileSync(out, 'utf8').split('\n');
+  assert.equal(first, `[... ${String(2 * OUTPUT_CAP + 4_106)} earlier bytes left out]`);
+  assert.equal(rest.join('\n'), 'b'.repeat(OUTPUT_CAP));
+  // An end past the cap but under the running bound: cut at the end, the count still whole.
+  p.say('c'.repeat(100));
+  p.end(0);
+  await until(() => w.posted.length > 0);
+  const [head, ...body] = readFileSync(out, 'utf8').split('\n');
+  assert.equal(head, `[... ${String(2 * OUTPUT_CAP + 4_206)} earlier bytes left out]`);
+  assert.equal(body.join('\n'), `${'b'.repeat(OUTPUT_CAP - 100)}${'c'.repeat(100)}`);
+});

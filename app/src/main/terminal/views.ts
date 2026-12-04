@@ -8,7 +8,7 @@
 // 10 ended per project, or the owner's close). One run per folder; different folders run side by side.
 // The pty is behind an injected spawn: keel check installs nothing native, so its tests inject one.
 
-import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import type { Change, Run, RunKind, RunState } from '../../shared/contract.ts';
 import { TERM_EXIT, TERM_HEAD, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_COLS, TERM_ROWS } from '../../shared/terminal.ts';
@@ -20,7 +20,7 @@ import {
   DEFAULT_LIMIT_MIN,
   endLine,
   endRecord,
-  fileText,
+  OUTPUT_CAP,
   isLost,
   KILL_AFTER_MS,
   lostEnd,
@@ -136,6 +136,10 @@ interface Session {
   paused: boolean;
   /** The bytes written to the output file so far (the run's bound is kept while it writes). */
   bytes: number;
+  /** Output bytes left out of the file by its cuts so far (the cut line's count). */
+  left: number;
+  /** The bytes of the cut line at the file's head (0: no cut yet). */
+  head: number;
 }
 
 /** The state a run's end shows in its view's header. */
@@ -216,16 +220,17 @@ export class RunTerminals {
     id = view.contentsId;
     let fd: number | null = null;
     try {
-      // 'wx': a run started in the same second as another never truncates its file (review round 1's nit).
+      // 'wx+': a run started in the same second as another never truncates its file (review round 1's nit); read
+      // too, so a cut reads back only the bytes it keeps (epic review round 1, views.ts:474).
       try {
-        fd = openSync(out, 'wx', 0o600);
+        fd = openSync(out, 'wx+', 0o600);
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         const base = out.replace(/\.log$/, '');
         for (let n = 2; n <= 100; n++) {
           out = `${base}-${String(n)}.log`;
           if (!existsSync(out)) {
-            fd = openSync(out, 'wx', 0o600);
+            fd = openSync(out, 'wx+', 0o600);
             break;
           }
         }
@@ -258,7 +263,7 @@ export class RunTerminals {
       note: '',
       needsInput: false,
     };
-    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0 };
+    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0, left: 0, head: 0 };
     this.sessions.set(id, s);
     if (req.onEnd !== undefined) this.onEndOf.set(id, req.onEnd);
     try {
@@ -467,13 +472,14 @@ export class RunTerminals {
   /** Each run's own onEnd, kept apart from the Run the window draws. */
   private readonly onEndOf = new Map<number, (run: Run) => void>();
 
-  /** The output file kept to its last 5 MB, the cut said on its first line. */
+  /** At the end, the output file kept to its last 5 MB, the cut said on its first line; a file under the cap is never read (epic review round 1, views.ts:409). */
   private trimOutput(s: Session): void {
+    if (s.fd === null) return;
     try {
-      if (!existsSync(s.outputPath)) return;
-      const text = readFileSync(s.outputPath, 'utf8');
-      const kept = fileText(text);
-      if (kept !== text) writeFileSync(s.outputPath, kept, { mode: 0o600 });
+      const size = fstatSync(s.fd).size;
+      if (size - s.head <= OUTPUT_CAP) return;
+      s.bytes = size;
+      this.cutToCap(s);
     } catch (e) {
       this.log(`run ${s.id}: its output file could not be kept to its bound: ${(e as Error).message}`);
     }
@@ -498,20 +504,36 @@ export class RunTerminals {
 
   /** The output file cut to its bound while the run goes (the file never grows past TRIM_AT). */
   private boundWhileRunning(s: Session): void {
-    if (s.fd === null) return;
     try {
-      const text = readFileSync(s.outputPath, 'utf8');
-      const kept = fileText(text);
-      if (kept === text) {
-        s.bytes = Buffer.byteLength(text, 'utf8');
-        return;
-      }
-      ftruncateSync(s.fd, 0);
-      writeSync(s.fd, kept, 0, 'utf8');
-      s.bytes = Buffer.byteLength(kept, 'utf8');
+      this.cutToCap(s);
     } catch (e) {
       this.log(`run ${s.id}: its output file could not be kept to its bound: ${(e as Error).message}`);
     }
+  }
+
+  /**
+   * The file cut to its last OUTPUT_CAP bytes of output, by bytes as written (the output was cleaned on its way
+   * in): only the kept bytes are read back, off a UTF-8 continuation byte so no character is cut in two, behind
+   * one cut line counting every byte left out so far. Epic review round 1 (views.ts:474): the whole file was
+   * read, cleaned again and rewritten on the main thread.
+   */
+  private cutToCap(s: Session): void {
+    if (s.fd === null) return;
+    const content = s.bytes - s.head;
+    if (content <= OUTPUT_CAP) return;
+    const from = s.bytes - OUTPUT_CAP;
+    const buf = Buffer.alloc(OUTPUT_CAP);
+    const got = readSync(s.fd, buf, 0, OUTPUT_CAP, from);
+    let skip = 0;
+    while (skip < got && ((buf[skip] as number) & 0xc0) === 0x80) skip++;
+    const kept = buf.subarray(skip, got);
+    s.left += content - kept.length;
+    const head = Buffer.from(`[... ${String(s.left)} earlier bytes left out]\n`, 'utf8');
+    ftruncateSync(s.fd, 0);
+    writeSync(s.fd, head, 0, head.length, 0);
+    writeSync(s.fd, kept, 0, kept.length, head.length);
+    s.head = head.length;
+    s.bytes = head.length + kept.length;
   }
 
   private send(s: Session, channel: string, value: unknown): void {
