@@ -1,0 +1,398 @@
+artifact: wu-plan
+status: ready
+id: E-DESIGNSYS.W1
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W1 · The rule book: Keel's design workflow written down - its eight steps, the formats a designer fills, six rules each named with the check that will hold it, the colours, words and keys tables - and DEC-97"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w1-plan.html
+requirement: >-
+  docs/decisions/app-rules.html exists as one T2 htmldoc page under its 5,000-word cap and holds every section in
+  details.rule-book.sections - where a fact lives, the eight steps, the tiers, the part contract, the screen design
+  doc, the part design, the review list, the hand-off list, the retire order, the waiver list, six rules each with
+  why, binds and the check that holds it (today's or the WU that brings it), the colours, words and keys tables, the
+  design and part principles, and how the book grows - with one filled example of each JSON format; DEC-97 records
+  the choice in docs/decisions/app.html and decisions-index.yaml; no other file changes.
+maps-to: >-
+  E-DESIGNSYS (epic plan v2, 6b88573d, approved by the owner 2026-12-04), part W1: its wu-summary and wu-expected
+  unchanged; details.workflow, details.formats, details.tiers, details.rules and every trawler-mapping row whose wu
+  names W1 (S1, S2, S3, S6, S7, S9, S10, P1, P2, P3, P4, P5, P6, F1, F2, F4, F5, F6, F7, F10, F12, F13, F15, H1, R1,
+  G1). The owner's comments on W1 plan v1 to v3 (details.owner-words). No use case changes.
+expected:
+  - "docs/decisions/app-rules.html exists with a minted data-htmldoc-id, a snapshot taken after creation, and every section in details.rule-book.sections as an h2 or h3 with the stable id given there."
+  - "keel verify-doc docs/decisions/app-rules.html docs/decisions/app.html exits 0 (the book under 5,000 words, its links resolve; app.html still under 5,000)."
+  - "The coverage loop in details.verify prints no MISSING line: every step name, every format field name, every rule slug and every check id this plan lists appears in the book's visible text."
+  - "Each of the six rules in the book names what holds it, and each holder is either a check that runs today (named) or a check marked with the WU that brings it (W2, W3, W4); no rule says 'held by' nothing."
+  - "Each of the five formats (part contract, screen design doc, part design, hand-off list, waiver list) has a field table and one filled example; the two JSON examples parse with node -e 'JSON.parse(...)'."
+  - "docs/decisions/app.html holds DEC-97 (choice, why, rejected) under a new h2 for E-DESIGNSYS; decisions-index.yaml lists DEC-97 and next-free is the highest next-free on any live branch, and never below DEC-98 (DEC-100 on 2026-12-04, from epic/E-SANDTRIM)."
+  - "git diff --stat main...HEAD lists only docs/decisions/app-rules.html, docs/decisions/app.html, docs/decisions/decisions-index.yaml and this plan's and result's pairs; no file under app/ changes."
+test-plan:
+  unit: "none: W1 writes docs only; no code exists to test. The formats it defines are proven by W2's unit tests (the contract reader, the doc checker), which read the book's examples."
+  integration: "none: docs only. W2's integration tests take the book's two JSON examples as their green fixtures, so a book and a checker that disagree go red there."
+  e2e: "none: docs only; the epic's e2e plays the whole workflow at its close. W1's proof is keel verify-doc green and the coverage loop (details.verify) printing no MISSING, pasted in the WU result."
+  verify: "details.verify: keel verify-doc, the coverage loop, JSON.parse on the examples, git diff --stat."
+details:
+  owner-words:
+    epic-approval: "The owner approved epic plan v2 (6b88573d) on 2026-12-04: the design workflow at the centre; W1 = the rule book plus DEC-97."
+    w1-comments-carried:
+      - "v1 'get': 'How about the design flow and restriction that the reusability, interaction and rules are considered by the AI agent during the design? Are they adapted and in which WU?' - here: details.rule-book.sections 'steps' and 'rules', each naming the WU whose check holds it."
+      - "v2 'change': 'did you check the Trawler code? Make it easier to understand, more visual.' - here: the page opens with two pictures; the book opens with the workflow picture."
+      - "v3 'scope': 'No need to build the design for current components yet ... it should red as an evidence for the process running.' - here: W1 builds nothing; the book's waiver section says today's gaps print as waived reds (W2 implements)."
+      - "v3 'how': 'How about the restriction of design doc, design doc retire rule, design doc format? ... a design doc with all considered parts (even human don't read it, but it's an important checklist for AI agent).' - here: details.formats.screen-design, details.retire, the review list."
+  old-plan:
+    source: "wu/E-DESIGNSYS/w1-tiers at 579aa5d6 (v4), htmldoc 6b12348b9f34851f0dfb3ae6; three owner comments, all resolved."
+    taken: ["the contract's tag rules (details.formats.contract.rules)", "the six rules' why lines", "the colours table rows", "the words and keys seeds", "DEC-97's draft, rewritten for the workflow", "the Trawler hard-rule mapping (details.rules.trawler)"]
+    left-to-w2: ["app/design/*.js, the part checks, the waiver logic and output, the tests and fixtures, the package.json and tsconfig changes"]
+    superseded: ["the six design steps (now eight)", "new-parts inside the design doc (now a part design per part, epic row P1)", "the retire order without forks or the review list (now R1)"]
+  scope:
+    in: ["docs/decisions/app-rules.html (new, T2)", "DEC-97 in docs/decisions/app.html", "docs/decisions/decisions-index.yaml (DEC-97, next-free)"]
+    out: ["any file under app/ (W2, W3, W4 and the later epic)", "docs/local-app.html, AGENTS.md, the project-router brief (W4)", "the waiver list file itself (W2)", "contracts on today's parts (the later epic)"]
+  rule-book:
+    file: docs/decisions/app-rules.html
+    tier: "T2 beside the decisions; [docs.caps] docs/decisions/*.html = 5000 words; aim under 3,500. Not rule-bearing (rule_bearing matches docs/*.html, not docs/decisions/); open question 2."
+    htmldoc: "Mint its id (POST https://htmldoc.wfomobile.com/api/docs, curl -m 20), the htmldoc skeleton, h2/h3 direct children of <main> with the ids below, data-c on each table and example, snapshot right after creating."
+    shape: "Pictures first: the workflow SVG (the epic page's, reused) opens the book. Tables over prose. Each section opens with one sentence saying what it is for. Plain words; slugs and check ids in <code>."
+    truth-rule: "The book is true on the day W1 merges: a check that does not exist yet is written 'from W2' (or W3, W4), never as if it ran. W2, W3 and W4 each drop their 'from' marks as they land (epic distillation-plan)."
+    sections:
+      - {id: what, title: "What this is", holds: "One sentence: the rules and formats an agent follows to design Keel's window. The 'where a fact lives' table (details.where-facts-live). Keel's look is not here: it is tailwind.config.js and styles.css (DEC-72).", from: [S1]}
+      - {id: steps, title: "The design workflow", holds: "The workflow picture, then the eight steps as a table: step, what the agent does, what holds it (details.steps). Then 'one WU or two' (H1): design and build may share a WU; the design doc is committed and green before the screen's code; a large screen may take a design WU and a build WU in one epic; no design leaves its epic unbuilt.", from: [F1, F10, F11, H1]}
+      - {id: principles, title: "How an agent designs", holds: "The nine design principles (details.principles.design), one line each.", from: [F12, F2, F6]}
+      - {id: tiers, title: "Tiers", holds: "T0 to T4 (details.tiers), with where each lives and what it may import or use.", from: [S9]}
+      - {id: contract, title: "The part contract", holds: "Its format and rules (details.formats.contract), one filled example, and 'no part, no contract: a printed red from W2'.", from: [S10, P5]}
+      - {id: part-principles, title: "Part principles", holds: "The six part principles (details.principles.part), each with its Trawler source.", from: [P6]}
+      - {id: design-doc, title: "The screen design doc", holds: "When, where, status flow, the field table (details.formats.screen-design), what each field must answer, the filled example (details.examples.screen-design).", from: [F2, F4, F5, F6, F7, F15]}
+      - {id: part-design, title: "The part design", holds: "When (a design doc proposes a part), the field table (details.formats.part-design), 'every spec has a why; a fork shows what lost', how it compiles to the contract, the filled example (details.examples.part-design).", from: [P1, P2, P3, P4, P5]}
+      - {id: review, title: "Your review", holds: "Where the owner looks (the shots pictures, browser mode; W4), the review list's row (said, moved, contract), that the human judges hierarchy, grouping, words and idiom, that a cut-value escape is declared here, and that the list may not be empty when a design doc is marked built.", from: [F7, F8, P4]}
+      - {id: handoff, title: "The hand-off", holds: "What it accounts for: every screen or part file the WU changed is built by a design doc (its builds list) or explained in the hand-off list (details.formats.hand-off-list); a part design is built or dropped with a reason by the epic's end; the accounting is pnpm design --since <base> output, from W3.", from: [H2, H3, H4, H6, H7, H8]}
+      - {id: retire, title: "Retiring a design", holds: "The order (details.retire), why it is the only order that loses nothing, and that a new word, key, colour meaning or rule found in a design goes into this book in the same session.", from: [R1, R2, G1]}
+      - {id: rules, title: "Six rules", holds: "One row per rule (details.rules.kept): slug, rule, why, binds, held by. Then 'dropped from Trawler' in one line each (details.rules.dropped).", from: [S2, F13, F15]}
+      - {id: colours, title: "Colours", holds: "The colours table (details.tables.colours): colour, its one meaning, its owner part. A pointer to tailwind.config.js for every other colour (chrome, no meaning).", from: [S3]}
+      - {id: words, title: "Words", holds: "The words table (details.tables.words): word, means, never.", from: [S3]}
+      - {id: keys, title: "Keys", holds: "The keys table (details.tables.keys): action, keys, where it is today.", from: [S3]}
+      - {id: waivers, title: "Waivers", holds: "Today's code breaks this book; each break is a red that prints, with its reason, on every run, until the later epic fixes it. The waiver list's format (details.formats.waivers) and its three rules (a reason is required; a waiver no red needs fails; a red no waiver names fails). The file comes with W2.", from: [S4, S5]}
+      - {id: grows, title: "How this book grows", holds: "details.lifecycle: slugs never renamed; frozen during a design; grows by a design's proposals and at retirement; binds axis.", from: [S6, S7, G1]}
+  where-facts-live:
+    - {fact: "a rule, a vocabulary (colour meaning, word, key), a format, a step", lives: "this book"}
+    - {fact: "a colour, size, font or radius value", lives: "app/tailwind.config.js and app/src/window/styles.css (DEC-72)"}
+    - {fact: "what a part is for, its tier, states and members", lives: "its contract, in its code"}
+    - {fact: "the parts list", lives: "emitted by pnpm design --parts (W2), never stored"}
+    - {fact: "a screen's design, while it is designed and built", lives: "its design doc, docs/work/<date>-<screen>-design.json"}
+    - {fact: "a missing part's design, until it is built", lives: "its part design, docs/work/<date>-part-<Name>-design.json"}
+    - {fact: "why a design choice was made, after the build", lives: "a decision record (a DEC), or a reason citing a contract tag or a rule slug"}
+    - {fact: "a known gap in today's code", lives: "the waiver list, app/design/waivers.json (W2)"}
+    - {fact: "why an undesigned file changed", lives: "the WU's hand-off list (W3)"}
+  steps:
+    - {n: 1, name: "Load", does: "Read this book and the parts list (pnpm design --parts); both are frozen until the design is built.", held-by: "a reading step; the design doc's rules answers show it", wu: W1}
+    - {n: 2, name: "Design doc", does: "Write the screen's design doc: every input answered, every element given a part by its contract (@avoid first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.", held-by: "pnpm design --doc, green before the screen's code", wu: W2}
+    - {n: 3, name: "Part design", does: "For each proposed part: its drivers, behaviour, states, forks with what lost, props and the contract it compiles to.", held-by: "pnpm design --doc", wu: W2}
+    - {n: 4, name: "Build", does: "Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.", held-by: "the part checks (W2); the hand-drawn check (W3)", wu: "W2, W3"}
+    - {n: 5, name: "Look", does: "pnpm shots: every screen in every state, day and night; compare each picture with the design doc's states; fix what is off before handing over.", held-by: "the shots run; the WU result lists the pictures", wu: W4}
+    - {n: 6, name: "Your review", does: "The owner looks at the pictures or browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.", held-by: "the review list may not be empty when status is built (pnpm design --doc)", wu: W2}
+    - {n: 7, name: "Hand-off", does: "Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.", held-by: "pnpm design --since <base>", wu: W3}
+    - {n: 8, name: "Retire", does: "Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.", held-by: "pnpm design --retire; a built part with an open part design is red", wu: W2}
+  principles:
+    design:
+      - "Reuse or propose: fit a part by its @use and @avoid, reading @avoid first; forcing a part past its @avoid is a new part."
+      - "Never re-decide what a part owns: its states, tones, words and focus."
+      - "Compose; never re-type a part's classes in a screen."
+      - "An input is never designed away in silence: every given input is used, unused with a reason, or blocked."
+      - "A gap escalates to blocked-on; it is never invented in place."
+      - "Cite parts by name and rules by slug."
+      - "Lists are short: one row, one fact."
+      - "Edit in one batch, check once, fix, check again."
+      - "The human judges hierarchy, grouping, words and idiom; the checks judge the rest."
+    part:
+      - {p: "One small-control box: controls differ by word, tone and affordance, never by shape.", source: "Trawler DEC-18"}
+      - {p: "Logic lives where its inputs live: a pure mapping inside the part, app state outside it.", source: "Trawler DEC-20"}
+      - {p: "A part states an obligation it cannot enforce; its users discharge it.", source: "Trawler DEC-20"}
+      - {p: "A prop needs a truthful source and a real user; when one is warranted, default to the cheap failure.", source: "Trawler DEC-21"}
+      - {p: "A thing copied drifts, and a default nobody picked is unreadable: a gap becomes a part, not a hand-roll.", source: "Trawler DEC-30"}
+      - {p: "Looking alike is not sharing a contract.", source: "Trawler DEC-30"}
+  tiers:
+    - {tier: T0, is: "a native element: button, input, select, textarea, details", lives: "only inside a T1 part", may-use: "-"}
+    - {tier: T1, is: "a basic part that knows nothing of Keel", lives: "app/src/window/ui/<Name>.tsx", may-use: "react and other T1 parts only"}
+    - {tier: T2, is: "a Keel part: owns one Keel mapping or policy (a state to its colour and words)", lives: "app/src/window/ui/<Name>.tsx", may-use: "T1 and T2 parts, hooks"}
+    - {tier: T3, is: "a panel one screen composes; built locally, reuse waived, still has a contract when in ui/", lives: "app/src/window/ui or beside its screen", may-use: "T1 to T3"}
+    - {tier: T4, is: "a screen", lives: "app/src/window/screens/<Name>.tsx", may-use: "parts through the parts index only; never a T0 element (W3's hand-drawn check)"}
+  formats:
+    contract:
+      where: "One /** */ block directly above the part's exported function in app/src/window/ui/<Name>.tsx."
+      fields:
+        - {field: "summary", rule: "the first line, opening '<Name> — '"}
+        - {field: "@tier", rule: "T1, T2 or T3, then ' — ' and why"}
+        - {field: "@use", rule: "where it fits, plain words; items split by ' · '"}
+        - {field: "@avoid", rule: "where it does not fit, each naming what to use instead, by exact name"}
+        - {field: "@states", rule: "every state it shows, split by ' · '"}
+        - {field: "@madeof", rule: "the parts it renders, split by ' · ', each at or below its tier; '—' for a leaf"}
+      rules:
+        - "One block per file carries @tier; a file in ui/ is one part, named by its file."
+        - "Only these six lines. No @anatomy: Keel's look stays in code and tokens (questions page Q1). A seventh tag is refused (W2)."
+        - "A line may continue on the next comment line."
+        - "Every name or path a contract cites must exist (W2's citation check, Trawler DEC-35)."
+        - "Never quote a Tailwind class or bracketed value: Tailwind scans comments and the CSS check fails on a class off the list."
+      example: |
+        /**
+         * WorkerLine — one worker under an item: its state, name and quiet time.
+         * @tier T2 — owns how a worker's state shows
+         * @use under an item, one line per worker
+         * @avoid the Workers screen's own row — use Row
+         * @states busy · waiting · stuck · gone · Attach shown or not
+         * @madeof Pill · Button
+         */
+      example-note: "Illustrative: no part gets a contract in this epic. The book says so under the example."
+      checks-from-w2: ["no-contract", "bad-contract", "no-index", "index-mismatch", "madeof-unknown", "madeof-tier", "unresolved", "t1-imports", "state-colour", "part-design-open"]
+    screen-design:
+      where: "docs/work/<date>-<screen>-design.json. T3: archived at retirement by keel-distill. JSON: the app has no YAML parser, a new dependency is the owner's; keel verify-doc ignores .json."
+      when: "Before any code of a WU that adds or changes a screen; the WU plan's data file names it."
+      status: "draft -> ready (pnpm design --doc green; code may start) -> built (review list not empty, builds list complete; retire may run)."
+      fields:
+        - {field: kind, holds: "\"screen-design\"", answers: "-", none-ok: false}
+        - {field: screen, holds: "the screen's name, as its file in app/src/window/screens", answers: "-", none-ok: false}
+        - {field: for, holds: "{wu, use-cases: [..]}", answers: "-", none-ok: false}
+        - {field: status, holds: "draft | ready | built", answers: "-", none-ok: false}
+        - {field: given, holds: "[{input, answer: used | unused | blocked, how}] - every data field and action the screen is handed", answers: "an input is never designed away in silence", none-ok: false}
+        - {field: not-given, holds: "[what the screen needs that no input gives] or \"none\"", answers: "gaps escalate", none-ok: true}
+        - {field: elements, holds: "[{what, part: <Name> | proposed:<Name>, fit: the @use line it fits, states: [..]}] in reading order; 'hand-drawn' is never a part", answers: "reuse or propose", none-ok: false}
+        - {field: states, holds: "[{state, shown-by}] - at least empty, busy, error and a long value", answers: "never-cut-silently", none-ok: false}
+        - {field: overflow, holds: "[{zone, scrolls: yes | no, cap}] - which zone scrolls, each unbounded list's cap", answers: "overflow declared (Trawler's rule, kept as an item)", none-ok: false}
+        - {field: keys, holds: "[{action, keys}] - one per pressed element, from the keys table or proposed", answers: "keyboard-parity", none-ok: false}
+        - {field: words, holds: "[{word, in-table: yes | proposed}]", answers: "one-word-per-thing", none-ok: false}
+        - {field: colours, holds: "[{colour, meaning}] - each from the colours table", answers: "one-meaning-per-colour, colour-plus-words", none-ok: true}
+        - {field: rules, holds: "{closed-tokens, colour-plus-words, one-meaning-per-colour, keyboard-parity, never-cut-silently, one-word-per-thing}: each answered in a sentence", answers: "all six", none-ok: false}
+        - {field: proposals, holds: "[part names] - each has a part design", answers: "reuse or propose", none-ok: true}
+        - {field: blocked-on, holds: "[{missing, whose-call, meanwhile}] or \"none\"", answers: "gaps escalate, never invented", none-ok: true}
+        - {field: decisions, holds: "[{choice, rejected, why}] - what code cannot hold; moves to a decision record at retirement", answers: "the why survives", none-ok: true}
+        - {field: builds, holds: "[file paths] the design produces or changes", answers: "the hand-off (W3)", none-ok: false}
+        - {field: review, holds: "[{said, moved, contract}] - the owner's calls; empty until he reviews", answers: "the human's calls recorded", none-ok: true}
+      checks-from-w2: ["doc-field (a field missing or empty)", "doc-given (an input with no answer, or blocked with no how)", "doc-part (an element whose part is neither in the parts list nor proposed)", "doc-proposal (a proposed part with no part design)", "doc-states (empty, busy, error or a long value missing)", "doc-keys (a pressed element with no keys row)", "doc-colour (a colour not in the colours table)", "doc-rules (a rule unanswered)", "doc-built (status built with an empty review list)"]
+    part-design:
+      where: "docs/work/<date>-part-<Name>-design.json, one per proposed part. T3, archived at retirement."
+      status: "draft -> ready -> built (the part exists with a complete contract) | dropped (with a reason)."
+      fields:
+        - {field: kind, holds: "\"part-design\""}
+        - {field: name, holds: "the part's name, as its file will be"}
+        - {field: for, holds: "{wu, design-doc: the screen design doc that proposed it}"}
+        - {field: status, holds: "draft | ready | built | dropped"}
+        - {field: summary, holds: "one line: what it is"}
+        - {field: tier, holds: "{tier: T1 | T2 | T3, why}"}
+        - {field: drivers, holds: "[{need, consequence}] - what forces this part to exist and what that forces on it"}
+        - {field: behaviour, holds: "[{rule, why}]"}
+        - {field: states, holds: "[{state, shown-by}]"}
+        - {field: forks, holds: "[{choice, rejected, why}] - every option that lost, and why; moves to a decision record at retirement"}
+        - {field: props, holds: "[{name, why}] - each with a truthful source and a real user"}
+        - {field: contract, holds: "the /** */ block it compiles to, as text, complete by the contract rules"}
+        - {field: use, holds: "[where it fits]"}
+        - {field: avoid, holds: "[{where, instead}] - what to use instead, by name"}
+        - {field: dropped-why, holds: "a reason, when status is dropped; else absent"}
+      dropped-from-trawler: "anatomy, tokens and the live specimen: the look stays in code; the parts page (W4) shows the part built."
+      approval: "None by default: the agent's checklist; the owner sees the built part in the pictures (epic open question 5)."
+    hand-off-list:
+      where: "docs/work/<date>-<wu-slug>-handoff.json, beside the WU plan; archived with it."
+      shape: "[{path, why}] - one row per changed screen or part file no design doc's builds list names; why is one line."
+      check: "pnpm design --since <base> (W3)"
+    waivers:
+      where: "app/design/waivers.json (W2 creates it)."
+      shape: "[{check, subject, reason}]"
+      rules: ["A reason is required; an empty one is refused.", "Every waived red prints on every run, with its reason.", "A waiver no red needs fails (stale), so a fixed gap must leave the list.", "A red no waiver names fails."]
+  retire:
+    when: "In the WU that builds the screen, after the owner's review and before the WU result."
+    order:
+      - "1. Every fork and decision (the design doc's decisions, each part design's forks) goes into a decision record, or into a one-line reason citing a contract tag or a rule slug when it is that small."
+      - "2. Every proposed part is built with a complete contract, or its part design is dropped with a reason."
+      - "3. The review list is not empty; status is built."
+      - "4. Then the design doc and its part designs are archived: git rm, keel notes write doc --distill (skill keel-distill)."
+      - "5. In the same session: a new word, key, colour meaning or rule the design found goes into this book."
+    why: "Trawler DEC-16: archiving first loses the why; the contract and the decision record are the only places it can live after."
+    held-by: "pnpm design --retire <doc> refuses steps 2 and 3 (W2); step 1 is the reviewer's, with --retire naming each fork that has no DEC or reason cited; a built part with an open part design is red (W2)."
+  rules:
+    kept:
+      - {slug: closed-tokens, rule: "Colour, spacing, type and radius come only from Keel's token config.", why: "Tailwind drops an unknown class silently; agents would invent a size per screen.", binds: both, held-by: "the vocabulary lint and the CSS check, today (DEC-72)"}
+      - {slug: colour-plus-words, rule: "Colour never says a thing alone: every tinted state carries its words.", why: "A colour-blind reader, a screen reader and a grey picture must all read it.", binds: both, held-by: "the contrast test, today (text on each fill); the design doc's rules answer (W2); the pictures (W4)"}
+      - {slug: one-meaning-per-colour, rule: "Each state colour has one meaning, and only its owner part draws it.", why: "Blue that means 'set' here and 'error' there teaches nothing.", binds: both, held-by: "the state-colour check (W2); the design doc's colours, from the table (W2)"}
+      - {slug: keyboard-parity, rule: "Every pointer action has a key path, from the keys table.", why: "The owner drives the window from the keyboard too, and a picture cannot show a key.", binds: both, held-by: "the design doc's keys, one per pressed element (W2); your review (W4)"}
+      - {slug: never-cut-silently, rule: "A long value wraps; if it is ever cut, the cut shows and the whole is one act away; any escape is declared in the review list.", why: "A cut path or command can be the wrong one.", binds: both, held-by: "the design doc's long-value state (W2); the long-value pictures (W4)"}
+      - {slug: one-word-per-thing, rule: "Each thing has one word, from the words table, and never one of its never-words.", why: "Two words for one thing read as two things.", binds: screen, held-by: "the design doc's words (W2); your review (W4)"}
+    workflow-held:
+      - {what: "Build from parts: no T0 element in a screen", held-by: "the hand-drawn check (W3)"}
+      - {what: "A part has a complete contract", held-by: "the part checks (W2)"}
+      - {what: "Every changed screen or part file is designed or explained", held-by: "pnpm design --since (W3)"}
+      - {what: "A worker looks before handing over", held-by: "the shots run (W4)"}
+    dropped:
+      - "zero-accent, uppercase-mute-labels: Warp's look, not Keel's."
+      - "mono-for-wire-data, wire-order-preserved, data-wire: a proxy's captured payloads; Keel has none."
+      - "overflow-declared as a rule: kept as the design doc's overflow item."
+      - "Trawler's soft rules: Trawler cut them itself (its DEC-53)."
+    trawler: "colour-tokens-only, spacing-scale, type-tokens-only, radius-tokens -> closed-tokens; colour-plus-text -> colour-plus-words; keyboard-parity kept; wrap-not-truncate -> never-cut-silently; the chromatic meanings table -> one-meaning-per-colour; the lexicon -> one-word-per-thing."
+  tables:
+    colours:
+      - {colour: "set (blue)", means: "information: set in Keel; an item's info tone", owner: "Pill (Badge too, until the later epic folds Badge onto Pill)"}
+      - {colour: "found (green)", means: "good: found on the PATH; an item's good tone", owner: "Pill (Badge too, as above)"}
+      - {colour: "missing (red)", means: "bad: missing; an item's bad tone", owner: "Pill (Badge too, as above)"}
+      - {colour: "warn (amber)", means: "warn: an item's warn tone", owner: "Pill"}
+      - {colour: "problem (red text)", means: "a problem, a fallback or an error, always in words", owner: "a problem-line part the later epic builds (open question 1); today 10 files draw it (App.tsx, History, Items, Projects, UnitScreen, Waits, Workers, LiveRow, Messages, RunPanel) and print as waived reds in W2"}
+      - {colour: "every other colour (canvas, card, line, edge, ink, ink-secondary, primary, outline)", means: "chrome: no meaning", owner: "none; values in tailwind.config.js (DEC-72)"}
+    colours-measured: "grep of bg-/text-/border- set, found, missing, warn, problem under app/src/window on 2026-12-04: the four fills only in Badge.tsx and Pill.tsx; text-problem in the 10 files listed."
+    words:
+      how: "The builder reads every user-visible string in app/src/window/screens, ui and App.tsx and fills one row per thing named. 'never' lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none invented. A clash found today is recorded as never and left in the code (the later epic changes text; open question 3)."
+      seed: ["item", "wait (Waits on you)", "worker", "epic", "work unit", "run", "router", "project", "result", "plan", "review", "waiver", "sign", "merge", "Attach", "message", "answer", "press"]
+      columns: "word · means · never"
+    keys:
+      how: "The builder reads every handler in app/src/window and every native control the screens use; one row per pattern seen, with where it is today. A pattern no screen has yet is not added."
+      seed:
+        - {action: "move between controls", keys: "Tab / Shift-Tab", where: "every native button and field"}
+        - {action: "press the focused button or link", keys: "Return or Space", where: "Button, and the raw buttons in Nav, History, Projects, UnitScreen"}
+        - {action: "send a message box", keys: "Return (not while composing text)", where: "TextBox onEnter"}
+        - {action: "open or close a fold", keys: "Return or Space on its summary", where: "the raw details in History and UnitScreen"}
+  lifecycle:
+    - "A slug is never renamed: a rule that changes keeps its slug or is marked deprecated with a pointer, so a past design doc's citation still means what it meant."
+    - "The book is frozen while a design is open: a design reads the book as it was at step 1; a change found during it lands at retirement (step 8)."
+    - "It grows two ways: a design's proposals (a new word, key, colour meaning or rule) at its retirement, and any epic's distillation that surfaces, locks or contradicts a design convention."
+    - "Each rule says what it binds: a screen, a part, or both."
+    - "A change to this book is a normal commit; it names the design doc that brought it (open question 2)."
+  examples:
+    rule: "Each example is a <pre data-c=\"example-<format>\"> block in the book holding the JSON exactly, so W2's tests can read it and the book and the checker cannot drift. Illustrative: the Workers screen's Stop that asks first, the epic page's example; nothing is built from it."
+    screen-design: |
+      {"kind": "screen-design", "screen": "Workers", "for": {"wu": "E-EXAMPLE.W1", "use-cases": ["UC-APP-11"]},
+       "status": "built",
+       "given": [{"input": "worker rows", "answer": "used", "how": "one WorkerLine each"},
+                 {"input": "stop action", "answer": "used", "how": "Stop, which asks first"}],
+       "not-given": "none",
+       "elements": [{"what": "a worker", "part": "WorkerLine", "fit": "one line per worker", "states": ["busy", "stuck"]},
+                    {"what": "Stop", "part": "proposed:ConfirmButton", "fit": "an act that cannot be undone", "states": ["idle", "asking"]}],
+       "states": [{"state": "empty", "shown-by": "No workers"}, {"state": "busy", "shown-by": "the list as of its last line"},
+                  {"state": "error", "shown-by": "a problem line in words"}, {"state": "long value", "shown-by": "a long name wraps"}],
+       "overflow": [{"zone": "the list", "scrolls": "yes", "cap": "none: one row per live worker"}],
+       "keys": [{"action": "Stop", "keys": "Return or Space; Escape cancels the ask"}],
+       "words": [{"word": "Stop", "in-table": "proposed"}, {"word": "worker", "in-table": "yes"}],
+       "colours": [{"colour": "missing", "meaning": "bad: the worker is stuck"}],
+       "rules": {"closed-tokens": "tokens only", "colour-plus-words": "stuck is a word on the pill",
+                 "one-meaning-per-colour": "missing means bad only", "keyboard-parity": "Stop has keys",
+                 "never-cut-silently": "names wrap", "one-word-per-thing": "Stop, never Kill"},
+       "proposals": ["ConfirmButton"], "blocked-on": "none",
+       "decisions": [{"choice": "ask before stopping", "rejected": "undo after", "why": "a stopped session cannot be resumed"}],
+       "builds": ["app/src/window/screens/Workers.tsx", "app/src/window/ui/ConfirmButton.tsx"],
+       "review": [{"said": "Stop goes right", "moved": "Stop to the row's end", "contract": "WorkerLine @madeof"}]}
+    part-design: |
+      {"kind": "part-design", "name": "ConfirmButton", "for": {"wu": "E-EXAMPLE.W1", "design-doc": "2026-12-04-workers-design.json"},
+       "status": "built", "summary": "a button that asks once before an act that cannot be undone",
+       "tier": {"tier": "T1", "why": "knows nothing of Keel: a label, a question, an act"},
+       "drivers": [{"need": "Stop cannot be undone", "consequence": "the press asks first"}],
+       "behaviour": [{"rule": "the first press shows the question beside the button", "why": "no dialog: the window has none"}],
+       "states": [{"state": "idle", "shown-by": "the label"}, {"state": "asking", "shown-by": "the question, Yes and Cancel"}],
+       "forks": [{"choice": "ask inline", "rejected": "a dialog", "why": "one small-control box; no dialog part exists"}],
+       "props": [{"name": "label", "why": "the act's word, from the words table"}, {"name": "onConfirm", "why": "the act"}],
+       "contract": "/** ConfirmButton — a button that asks once before an act that cannot be undone. @tier T1 — knows nothing of Keel @use an act that cannot be undone @avoid an act that can — use Button @states idle · asking @madeof Button */",
+       "use": ["an act that cannot be undone"], "avoid": [{"where": "an act that can be undone", "instead": "Button"}]}
+  decision:
+    id: DEC-97
+    next-free-check: >-
+      Read on 2026-12-04 over every local branch (git for-each-ref refs/heads, then git show <b>:docs/decisions/decisions-index.yaml):
+      DEC-97 is used nowhere. main and most branches: next-free DEC-96; epic/E-APPUI: next-free DEC-97 (it took DEC-96);
+      epic/E-SANDTRIM: DEC-99 taken, next-free DEC-100 (its commit 171f37bb says DEC-96 to DEC-98 are taken elsewhere).
+      The builder re-reads every live branch before writing, takes DEC-97 if still free (else the lowest free number,
+      reported in the result), and sets next-free to the highest next-free seen, never below DEC-98 (DEC-100 today).
+    side-finding: "DEC-96 is used twice: epic/E-APPRUN (a command the app runs has no end answer) and epic/E-APPUI (the four-panel screen). Not W1's to fix; reported to the router."
+    where: "docs/decisions/app.html: a new h2 id=designsys 'E-DESIGNSYS: how the window is designed' after the E-APPWORK section, one h3 id=dec-97 and a table (Choice, Why, Rejected) like DEC-95's; snapshot app.html (htmldoc) before the edit."
+    title: "DEC-97 · Keel designs its window by a workflow adapted from Trawler: a rule book, a design doc per screen before code, a part design per missing part, the owner's calls recorded, a hand-off, and a retire order that keeps the why; today's gaps print as waived reds"
+    choice: >-
+      An agent designing or changing a screen follows docs/decisions/app-rules.html: it loads the book and the parts
+      list, writes the screen's design doc (a JSON checklist) before code, writes a part design for each part none
+      fits, builds from parts only, screenshots every screen day and night before handing over, records the owner's
+      calls in the design doc, accounts for every changed screen or part file in the hand-off, and retires the design
+      in DEC-16's order (Trawler's): the why into a decision record, the contract complete, then archive. Six rules
+      and three tables (colours, words, keys) bind every design. Checks that hold each step come in W2 to W4; today's
+      code's gaps print as waived reds on every run until a later epic fixes them. Keel's look (DEC-72) is unchanged.
+    why: >-
+      Agents design most of the window and followed no process: they coded first, drew controls in screens, and
+      decided states, keys and words on the spot; the owner was the first to see the result. Trawler's workflow
+      solved this; the owner asked for it adapted to Keel, with the process first and the building later, and
+      today's code red with a waiver as evidence the process runs (2026-12-04).
+    rejected: >-
+      Building structure on today's parts first (the approved plan at 8179c271, replaced on the owner's request).
+      Trawler's look, components, mounted mockup documents, design/v1 note and merge gate. A silent waiver (a file
+      left out of the registry). YAML design docs (no parser without a new dependency). A design doc page for the
+      owner by default.
+    lineage: "Trawler DEC-14, DEC-15, DEC-16, DEC-17, DEC-25, DEC-30, DEC-35, DEC-53; Keel DEC-71, DEC-72."
+    index-entry: "{id: DEC-97, title: <the title above>, file: app.html, status: live}"
+  verify:
+    commands:
+      - "keel verify-doc docs/decisions/app-rules.html docs/decisions/app.html docs/work/<this plan and the result>"
+      - "the coverage loop below: prints MISSING <term> for any term not in the book's visible text"
+      - "node -e on each <pre data-c=example-*> JSON block: JSON.parse succeeds"
+      - "git diff --stat main...HEAD: only the files in details.scope.in and the plan/result pairs"
+    coverage-loop: |
+      txt=$(sed -e 's/<[^>]*>/ /g' docs/decisions/app-rules.html)
+      while IFS= read -r t; do printf '%s' "$txt" | grep -qF -- "$t" || echo "MISSING $t"; done <<'EOF'
+      Load
+      Design doc
+      Part design
+      Build
+      Look
+      Your review
+      Hand-off
+      Retire
+      T0
+      T1
+      T2
+      T3
+      T4
+      @tier
+      @use
+      @avoid
+      @states
+      @madeof
+      given
+      not-given
+      elements
+      states
+      overflow
+      keys
+      words
+      colours
+      rules
+      proposals
+      blocked-on
+      decisions
+      builds
+      review
+      drivers
+      behaviour
+      forks
+      props
+      contract
+      dropped-why
+      closed-tokens
+      colour-plus-words
+      one-meaning-per-colour
+      keyboard-parity
+      never-cut-silently
+      one-word-per-thing
+      waivers.json
+      handoff.json
+      pnpm design --doc
+      pnpm design --since
+      pnpm design --retire
+      pnpm design --parts
+      pnpm shots
+      DEC-97
+      EOF
+    snapshots: "htmldoc snapshot of app-rules.html right after creating it, and of app.html before the DEC-97 edit."
+  open-questions:
+    - q: "Does the red problem text count as a state colour with one owner?"
+      answer: "Yes: its owner is a problem-line part the later epic builds; the 10 files that draw it today print as waived reds once W2's colour check runs."
+      why: "It is the colour the window uses most, in 10 files; leaving it out would hide the biggest gap of one-meaning-per-colour."
+      if-no: "The colours table says problem has no owner part; W2's state-colour check covers the four fills only."
+    - q: "Does a change to the rule book need your Reviewed-By line?"
+      answer: "No: it grows at each design's retirement, and you see the change in that WU's result and diff."
+      why: "docs/decisions/ is not rule-bearing today; making it so would stop every design's step 8 for your line. Reversible by adding the path to rule_bearing."
+    - q: "When today's screens use two words for one thing, which wins?"
+      answer: "The one used more; the other goes in the never column, and the code keeps it until the later epic."
+      why: "W1 changes no code; recording the clash makes it visible."
+    - q: "Where do the filled examples live?"
+      answer: "Inside the book, as exact JSON blocks W2's tests read."
+      why: "One copy: the book and the checker cannot drift. Agent-side; not on the page."
+  risks:
+    - "The book is written before its checks exist: a format detail W2 finds unworkable is changed in the book by W2, in the same commit as the check, and named in W2's result."
+    - "epic/E-APPUI may add screens and parts before this epic merges: the book's tables are measured on the epic branch at the builder's start and re-read at W2."
+  sources:
+    trawler-read-only: ["/Users/nguyenvanluong/Documents/proj/misc/Trawler/docs/design-rules/design-rules-index.html (vocabularies, hard rules, lifecycle)", "docs/component-design.html (sections, skeleton, TSDoc compile, review loop)", "docs/design-flow.html", "the DECs in the epic's trawler-mapping.read"]
+    keel: ["app/tailwind.config.js", "app/src/window/ui/*.tsx", "app/src/window/screens/*.tsx", "app/test-window/unit/contrast.test.ts", "docs/decisions/app.html", "docs/decisions/decisions-index.yaml", "docs/work/2026-12-04-e-designsys-plan.yaml"]
