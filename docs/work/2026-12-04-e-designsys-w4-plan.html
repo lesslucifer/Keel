@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-DESIGNSYS.W4 · Look first</h1>
       <p>A worker sees every screen as pictures, day and night, before it hands over window work.</p>
-      <div class="meta">WU plan v1 · 2026-12-04 · Keel · T3 · data file 2026-12-04-e-designsys-w4-plan.yaml beside this page</div>
+      <div class="meta">WU plan v2 · 2026-12-04 · Keel · T3 · data file 2026-12-04-e-designsys-w4-plan.yaml beside this page</div>
     </div>
   </header>
   <main>
@@ -46,37 +46,44 @@
     <text x="572" y="104">index page</text>
   </g>
 </svg>
-<div class="caption">The four checks: a class with no style, a bare browser button, a console error, an empty box. No pixel baselines.</div>
+<div class="caption">Checks: a class with no style, a bare button, a console error, an empty box. No pixel baselines.</div>
 </div>
-<p data-c="parts">A <b>parts page</b> in browser mode lists every part. Today each says "No contract yet (waived)": the later epic adds each part's states. One new fake state has long names and paths, so wrapping shows.</p>
+<p data-c="parts">A <b>parts page</b> in browser mode lists every part; today each says "No contract yet (waived)". A new fake state has long names, so wrapping shows.</p>
 
 <h2 id="how">How a worker runs it</h2>
 <div class="diagram" data-c="lane">
-<svg viewBox="0 0 700 120" width="100%" role="img" aria-label="The worker asks, the router approves, the approved box runs shots, the worker reads the pictures; if refused, you run it" style="max-width:700px;font-family:inherit">
+<svg viewBox="0 0 700 120" width="100%" role="img" aria-label="The worker runs shots itself, through its standing exception, in Keel's box, and reads the pictures; until the exception is live, the router approves each run" style="max-width:700px;font-family:inherit">
   <g fill="none" stroke="currentColor" stroke-width="1.2">
-    <rect x="10" y="20" width="130" height="44" rx="6"/>
-    <rect x="190" y="20" width="130" height="44" rx="6"/>
-    <rect x="370" y="20" width="130" height="44" rx="6"/>
-    <rect x="550" y="20" width="140" height="44" rx="6" stroke="var(--accent)" stroke-width="2"/>
-    <rect x="370" y="76" width="130" height="36" rx="6" stroke-dasharray="4 3"/>
-    <path d="M140 42 H190 M320 42 H370 M500 42 H550 M500 94 L550 60"/>
+    <rect x="10" y="20" width="150" height="44" rx="6"/>
+    <rect x="210" y="20" width="150" height="44" rx="6"/>
+    <rect x="410" y="20" width="150" height="44" rx="6" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="210" y="76" width="200" height="36" rx="6" stroke-dasharray="4 3"/>
+    <path d="M160 42 H210 M360 42 H410"/>
   </g>
   <g fill="currentColor" font-size="12">
-    <text x="22" y="47">Worker asks</text>
-    <text x="202" y="47">Router approves</text>
-    <text x="382" y="47">Approved box runs</text>
-    <text x="562" y="47">Worker reads pictures</text>
-    <text x="382" y="99">Refused? You run it</text>
+    <text x="22" y="47">Worker runs shots</text>
+    <text x="222" y="47">Keel's box, no network</text>
+    <text x="422" y="47">Worker reads pictures</text>
+    <text x="222" y="99">Until live: router approves</text>
   </g>
 </svg>
+<div class="caption">No asking: shots is a standing exception, live once your commit of it reaches main.</div>
 </div>
 <ol data-c="example">
   <li>A worker changes Projects.</li>
-  <li>It asks to run the shots; the router approves.</li>
+  <li>It runs the shots itself.</li>
   <li>It reads Projects in every state, day and night, and the parts page.</li>
   <li>A night picture shows a cut path; it fixes it and runs again.</li>
   <li>Its result lists the pictures it read. You look too.</li>
 </ol>
+<table data-c="tool">
+  <thead><tr><th>Who drives the browser</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td><b>A Playwright script</b> (shots)</td><td><b>Chosen.</b> Same pictures every run, minutes, no tokens; the worker that built the screen reads them.</td></tr>
+    <tr><td>An agent clicking a live browser</td><td>No: a worker has no browser tool, needs a Chromium download, and takes a new path each time.</td></tr>
+    <tr><td>A second agent that only reads the pictures</td><td>Later, if workers miss things: fresh eyes, one more session per part.</td></tr>
+  </tbody>
+</table>
 
 <h2 id="makes">What it makes</h2>
 <table data-c="makes">
@@ -84,7 +91,7 @@
   <tbody>
     <tr><td>The shots run and its self-test</td><td>Workers, you</td></tr>
     <tr><td>The parts page, the long-names state</td><td>You, in browser mode</td></tr>
-    <tr><td>A line each in the app guide, the agent rules, the router's brief rule</td><td>Every worker; your commit</td></tr>
+    <tr><td>The standing exception; a line each in the app guide, agent rules and router rules</td><td>Every worker; your commit</td></tr>
     <tr><td>A decision record</td><td>Anyone asking why</td></tr>
   </tbody>
 </table>
@@ -95,7 +102,7 @@
   <tbody>
     <tr><td>1</td><td>Which browser takes the pictures?</td><td><b>The app's own,</b> inside Electron. Installed, same engine as the window, no download.</td></tr>
     <tr><td>2</td><td>Where do pictures go?</td><td><b>A git-ignored folder in the worktree.</b> The approved box deletes its temp folder after a good run.</td></tr>
-    <tr><td>3</td><td>A standing exception, so no approval each run?</td><td><b>Not now.</b> One approval covers reruns for two hours.</td></tr>
+    <tr><td>3</td><td>Make the exception live before the epic merges?</td><td><b>Yes:</b> after its first approved run passes, you commit the same entry on main.</td></tr>
     <tr><td>4</td><td>One waiver list or two?</td><td><b>Two, folded into one at the epic's close.</b> This part must not wait for the checker's.</td></tr>
     <tr><td>5</td><td>Which pictures must a worker read?</td><td><b>Every state of each screen it changed, both worlds, and the parts page.</b> 206 is too many; the index shows the rest.</td></tr>
   </tbody>
@@ -103,11 +110,11 @@
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
-  <li>One run on today's code saves the pictures and exits clean, every red waived with a reason.</li>
+  <li>A run on today's code exits clean, every red waived with a reason.</li>
   <li>The self-test finds its four planted faults, and nothing else.</li>
   <li>A worker reads the pictures and describes them in its result.</li>
   <li>The parts page opens in browser mode.</li>
-  <li>The three rule lines are in, by your commit.</li>
+  <li>A worker runs shots without asking.</li>
 </ul>
 
   </main>
