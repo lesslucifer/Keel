@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b126b559f34851f0dfb3c65">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX epic plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX · Fixes to the run path, the sandbox and the launcher</h1>
+      <p>Your ask of 2026-12-04, "init a fix epic to fix those things", made into a plan.</p>
+      <div class="meta">Draft v1 · 2026-12-04 · Keel · T3 epic plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<div class="diagram" data-c="picture">
+<svg viewBox="0 0 640 230" width="100%" role="img" aria-label="Today a run covers the window; after, it sits in a panel at the bottom" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="640" height="230" rx="10" fill="#161b22"/>
+  <text x="160" y="24" fill="#e6edf3" font-size="15" font-family="sans-serif" text-anchor="middle">Today</text>
+  <rect x="20" y="36" width="280" height="176" rx="6" fill="#2d3846" stroke="#8b98a9" stroke-width="1.5"/>
+  <rect x="34" y="50" width="252" height="18" rx="3" fill="#465569"/>
+  <rect x="34" y="74" width="252" height="18" rx="3" fill="#465569"/>
+  <rect x="20" y="36" width="280" height="176" rx="6" fill="#05080c" fill-opacity="0.93" stroke="#f0883e" stroke-width="2"/>
+  <text x="160" y="118" fill="#7ee787" font-size="13" font-family="monospace" text-anchor="middle">$ keel check …</text>
+  <text x="160" y="146" fill="#f0883e" font-size="13" font-family="sans-serif" text-anchor="middle">covers the app</text>
+  <text x="480" y="24" fill="#e6edf3" font-size="15" font-family="sans-serif" text-anchor="middle">After</text>
+  <rect x="340" y="36" width="280" height="176" rx="6" fill="#2d3846" stroke="#8b98a9" stroke-width="1.5"/>
+  <rect x="354" y="50" width="252" height="18" rx="3" fill="#465569"/>
+  <rect x="354" y="74" width="252" height="18" rx="3" fill="#465569"/>
+  <rect x="354" y="98" width="252" height="18" rx="3" fill="#465569"/>
+  <rect x="340" y="132" width="280" height="80" rx="0" fill="#05080c" stroke="#3fb950" stroke-width="2"/>
+  <rect x="348" y="138" width="56" height="16" rx="3" fill="#2f6f3e"/>
+  <rect x="410" y="138" width="56" height="16" rx="3" fill="#30363d"/>
+  <text x="376" y="150" fill="#e6edf3" font-size="10" font-family="sans-serif" text-anchor="middle">run 1</text>
+  <text x="438" y="150" fill="#e6edf3" font-size="10" font-family="sans-serif" text-anchor="middle">run 2</text>
+  <text x="480" y="184" fill="#7ee787" font-size="13" font-family="monospace" text-anchor="middle">$ keel check …</text>
+  <text x="480" y="204" fill="#3fb950" font-size="12" font-family="sans-serif" text-anchor="middle">run panel</text>
+</svg>
+<div class="caption">A run's terminal today, and after W5.</div>
+</div>
+<ul data-c="problem">
+  <li>A run's terminal covers the whole app until you close it.</li>
+  <li>A free line shows Run and Cancel. One button did the job.</li>
+  <li>A worker's approved command does not run: Claude's reviewer refuses it, or the key is "missing".</li>
+  <li>The approved box has no internet, so an approved install fails.</li>
+  <li>The launcher passes a settings file opened to everyone if it also carries a file tag. That broke your push.</li>
+</ul>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>A free line waits</td><td>Run and Cancel</td><td>One Run button</td></tr>
+    <tr><td>A command runs</td><td>It covers the window</td><td>It runs in a bottom panel; items stay usable</td></tr>
+    <tr><td>The router approves a command</td><td>Refused, or a missing key</td><td>It runs</td></tr>
+    <tr><td>It needs the internet</td><td>It fails</td><td>The router can grant it</td></tr>
+    <tr><td>You push</td><td>A launcher test fails</td><td>It passes</td></tr>
+    <tr><td>You edit the running app</td><td>Run can fail</td><td>It restarts itself</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Example: a worker needs a package</h2>
+<ol data-c="example">
+  <li>The sandbox refuses a worker's install.</li>
+  <li>It writes the command to a request file and tells the router.</li>
+  <li>The router approves it, with network.</li>
+  <li>The worker types the one approval line, alone.</li>
+  <li>The install runs in Keel's box and reaches the registry.</li>
+</ol>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Free line</td><td>A command the router wrote, not one from the app's list.</td></tr>
+    <tr><td>Approval line</td><td>The one fixed line a worker types to run what the router approved.</td></tr>
+    <tr><td>Box</td><td>Keel's own sandbox for an approved command.</td></tr>
+    <tr><td>ACL</td><td>An extra rule on a file that can open it to other users.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<svg viewBox="0 0 640 200" width="100%" role="img" aria-label="Build order: W1 then W2 then W3; W4 then W5; W6 alone" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="640" height="200" rx="10" fill="#161b22"/>
+  <rect x="16" y="20" width="176" height="44" rx="6" fill="#3b2a52" stroke="#bc8cff" stroke-width="1.5"/>
+  <text x="104" y="47" fill="#f0e6ff" font-size="13" font-family="sans-serif" text-anchor="middle">W1 No file opened by ACL</text>
+  <rect x="232" y="20" width="176" height="44" rx="6" fill="#3b2a52" stroke="#bc8cff" stroke-width="1.5"/>
+  <text x="320" y="47" fill="#f0e6ff" font-size="13" font-family="sans-serif" text-anchor="middle">W2 Approved runs run</text>
+  <rect x="448" y="20" width="176" height="44" rx="6" fill="#3b2a52" stroke="#bc8cff" stroke-width="1.5"/>
+  <text x="536" y="47" fill="#f0e6ff" font-size="13" font-family="sans-serif" text-anchor="middle">W3 Network on request</text>
+  <line x1="192" y1="42" x2="226" y2="42" stroke="#c9d1d9" stroke-width="2"/>
+  <polygon points="232,42 224,37 224,47" fill="#c9d1d9"/>
+  <line x1="408" y1="42" x2="442" y2="42" stroke="#c9d1d9" stroke-width="2"/>
+  <polygon points="448,42 440,37 440,47" fill="#c9d1d9"/>
+  <rect x="16" y="84" width="176" height="44" rx="6" fill="#1f3a5f" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="104" y="111" fill="#e6f1ff" font-size="13" font-family="sans-serif" text-anchor="middle">W4 One Run button</text>
+  <rect x="232" y="84" width="176" height="44" rx="6" fill="#3b2a52" stroke="#bc8cff" stroke-width="1.5"/>
+  <text x="320" y="111" fill="#f0e6ff" font-size="13" font-family="sans-serif" text-anchor="middle">W5 The run panel</text>
+  <line x1="192" y1="106" x2="226" y2="106" stroke="#c9d1d9" stroke-width="2"/>
+  <polygon points="232,106 224,101 224,111" fill="#c9d1d9"/>
+  <rect x="16" y="148" width="176" height="44" rx="6" fill="#1f3a5f" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="104" y="175" fill="#e6f1ff" font-size="13" font-family="sans-serif" text-anchor="middle">W6 Same build</text>
+  <rect x="448" y="148" width="14" height="14" rx="3" fill="#3b2a52" stroke="#bc8cff" stroke-width="1.5"/>
+  <text x="470" y="160" fill="#c9d1d9" font-size="12" font-family="sans-serif">built by Opus</text>
+  <rect x="448" y="172" width="14" height="14" rx="3" fill="#1f3a5f" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="470" y="184" fill="#c9d1d9" font-size="12" font-family="sans-serif">any worker</text>
+</svg>
+<div class="caption">An arrow means "starts after". Two lanes run side by side.</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · No file opened by ACL</td><td>The launcher, key and approval checks read a file's ACL directly.</td><td>Your push passes; the hole is closed.</td><td>—</td></tr>
+    <tr><td>W2 · Approved runs run</td><td>The worker types the literal approval line, alone. A call from inside Claude's sandbox is refused, saying why.</td><td>No refusal, no "missing key".</td><td>W1</td></tr>
+    <tr><td>W3 · Network on request</td><td>The router can approve with network. The code signs which.</td><td>Installs and browser checks work.</td><td>W2</td></tr>
+    <tr><td>W4 · One Run button</td><td>A free line shows one Run, never focused.</td><td>One press; Enter runs nothing.</td><td>—</td></tr>
+    <tr><td>W5 · The run panel</td><td>Runs show in a bottom panel with tabs and a fold.</td><td>The app stays usable.</td><td>W4</td></tr>
+    <tr><td>W6 · Same build</td><td>The app restarts after an edit, or says "restart Keel".</td><td>No failed Run after an edit.</td><td>—</td></tr>
+  </tbody>
+</table>
+<div class="callout" data-c="isolation"><b>The panel stays isolated.</b> The run keeps its own page and process and takes no keys. The app's page sends only a rectangle, which the app checks. The page cannot draw over the run. W5 amends the terminal decision.</div>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>A free line: one press, or one button that opens the Mac dialog?</td><td><b>One press.</b> The line and folder show beside it.</td></tr>
+    <tr><td>2</td><td>Where is the panel?</td><td><b>Bottom, with tabs, foldable.</b> The new layout puts terminals there.</td></tr>
+    <tr><td>3</td><td>Do Terminal and Attach move into it now?</td><td><b>No.</b> The layout epic moves them.</td></tr>
+    <tr><td>4</td><td>Network for every approved command?</td><td><b>Only when granted.</b> An open box could send files anywhere.</td></tr>
+    <tr><td>5</td><td>Is W6 in this epic?</td><td><b>Yes.</b> It is small, and it broke a Run.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>One Run press runs a free line in the bottom panel; the items stay clickable.</li>
+  <li>A real worker's approved command runs, with no refusal and no key error.</li>
+  <li>An approved install with network works; without, it cannot.</li>
+  <li>Your push passes; a settings file with a tag and an ACL is refused.</li>
+</ul>
+
+<h2 id="you-run">What you run</h2>
+<ul data-c="you-run">
+  <li>The commit of each rule change.</li>
+  <li>W4–W6 in the app, then its walk test.</li>
+  <li>The push.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>Terminal and Attach in the panel.</li>
+  <li>The four-panel layout.</li>
+  <li>A per-site network list for the box.</li>
+  <li>Packaging.</li>
+</ul>
+<p>For agents: the causes as read from the code, files, tests, the end-to-end test and the distillation plan are in the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

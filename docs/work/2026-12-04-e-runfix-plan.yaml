@@ -1,0 +1,212 @@
+artifact: epic-plan
+status: ready
+id: E-RUNFIX
+title: "E-RUNFIX · Fixes to the run path, the sandbox and the launcher"
+date: "2026-12-04"
+page: 2026-12-04-e-runfix-plan.html
+intent: >-
+  The owner's ask of 2026-12-04 ("init a fix epic to fix those things"). Four things hurt today. A free line in the
+  app shows Run and Cancel, Cancel focused: two buttons where one did. A run opens a terminal view drawn over the
+  whole window, hiding the app until it is closed. A worker's approved command does not run: Claude Code's
+  reviewer refused two, one stopped on "the approval key is missing" though the router had printed APPROVED, and
+  the approved box has no outbound network, so an approved install or a browser check fails. And the launcher's
+  owner-only check of a profile's settings file reads one mark of ls, so a file an ACL opens to everyone passes
+  when it also carries an extended attribute; the test that should catch it failed only in the owner's push. After
+  this epic: one Run press, the run in a panel docked at the bottom of the window, an approved command that runs
+  (with network when the router grants it), and a launcher that refuses any ACL.
+owner-changes:
+  - {when: "A free line waits on an item", today: "Run and Cancel, Cancel focused", after: "One Run button"}
+  - {when: "A command runs", today: "Its terminal covers the whole window until you close it", after: "It runs in a panel at the bottom; the items stay in view and usable"}
+  - {when: "A worker's refused command is approved", today: "Claude's reviewer refuses it, or it stops on a missing key", after: "It runs on the router's yes"}
+  - {when: "An approved command needs the internet", today: "It fails: no name resolves", after: "The router can grant network with the approval"}
+  - {when: "You push", today: "A launcher test fails on files the Keel app tagged", after: "It passes, and the launcher refuses an ACL whatever other mark a file carries"}
+  - {when: "You edit the app under pnpm start", today: "Run can fail with bad-args (old main part)", after: "The main part restarts; a mismatch says restart Keel"}
+use-cases:
+  - "UC-APP-8, amended: a free line is one inline Run press (W4)"
+  - "UC-APP-6, amended: a run shows in the run panel docked in the window, not over it (W5)"
+  - "UC-ROUTE-10, amended: the approved call is one literal line, alone; the router may grant network (W2, W3)"
+expected:
+  - "A free line on an item shows one Run button; one press runs it; Enter on a fresh item runs nothing."
+  - "A run's terminal shows in a panel at the bottom of the main window; the items above it stay visible and take clicks; the panel folds to a bar and holds one tab per open run."
+  - "The panel's page sends only a rectangle and a run id; the main part clamps the rectangle to the window and refuses any other shape; no key reaches a run."
+  - "A live worker's approved command runs with no Claude Code refusal and no key error; run inside the sandbox, the wrapper refuses at once with a plain line naming the fix."
+  - "An approval made with --net runs in a box with outbound network; one without has none; the code signs which."
+  - "With an extended attribute and an ACL on the profile's settings file, the launcher refuses it on every Mac; the approval key and meta checks refuse an ACL too."
+  - "Under pnpm start, a main-part edit restarts the main part; a window whose build differs from the main part's says restart Keel and runs nothing."
+  - "The e2e test and keel check pass; the owner's push passes."
+non-goals:
+  - "Moving the Terminal and Attach shells into the panel (the E-APPUI build epic, under the rule W5 writes)."
+  - "The four-panel layout of E-APPUI."
+  - "Removing the approval code, the box's hard lines or the never list."
+  - "A network allow list per host for the approved box."
+  - "Packaging and the packaged app's updates."
+wu-summaries:
+  - wu: E-RUNFIX.W1
+    wu-summary: >-
+      Opus-built, security. The launcher's owner-only check of the profile settings file reads ACL entries directly
+      on Darwin (ls -lde: any line after the first is an ACL entry; no reliance on the one mark ls prints, where @
+      hides +); the same test for the approval meta in router-except.sh (today cut -c1-10, blind to any ACL) and for
+      the key and its folder in router-approve.py's read_key. Test x17 adds an extended attribute before chmod +a,
+      so it is red today on every Mac, then green.
+    wu-maps-to: "The launcher hole found 2026-12-04 (the owner's push failed); DEC-91 (worker profiles), DEC-99 (the key)."
+    wu-expected: >-
+      Integration: tests/suite/router/profiles.rs refuses a settings file with an xattr plus an ACL, with an ACL
+      alone, and accepts one with an xattr alone (com.apple.provenance as the Keel app writes it);
+      tests/suite/router/approvals.rs refuses a key, key folder or meta with an ACL. Unit: none (shell; the cases
+      are the integration tests).
+    wu-deps: none
+  - wu: E-RUNFIX.W2
+    wu-summary: >-
+      Opus-built, security. The approved call runs. Cause, read from the code: the launcher grants the exact string
+      "<router checkout>/scripts/router-except.sh approved" in the session's excludedCommands and --allowedTools,
+      but the start prompt and the persona tell the worker to run $KEEL_APPROVED; that unexpanded text, or the call
+      inside "cd app && … > log", matches neither, so it either runs inside Claude Code's sandbox (whose denyRead
+      holds .router/keys: read_key's lstat fails and is reported as "the file is missing") or goes to the auto-mode
+      reviewer as an unsandboxed command it has no rule for ("Undermining Oversight"). Fix: the launcher's start and
+      resume prompts print the literal line; the persona and keel-router say it is typed alone, nothing before or
+      after, from the worktree, and that the cd, redirects and log belong inside the request file (which runs in the
+      box); the same for $KEEL_EXCEPT <id>; the wrapper refuses at once when SANDBOX_RUNTIME=1 with "this call ran
+      inside Claude's sandbox: type the line exactly, alone"; read_key tells a denied read from a missing file. A
+      review session's keel notes write cr is typed bare (its allow rules are Bash(keel notes write cr) and
+      Bash(keel notes write cr *)), its text from a file argument, never a heredoc or $(...).
+    wu-maps-to: "The owner's ask (problems b and c); UC-ROUTE-10 (amended); DEC-99 (amended)."
+    wu-expected: >-
+      Integration: router-except.sh approved with SANDBOX_RUNTIME=1 refuses before any key read, naming the fix;
+      read_key on an unreadable key says unreadable, not missing; the spawn and resume prompts hold the literal
+      path and no $KEEL_APPROVED (rule_text.rs, launcher.rs, resume.rs). Live (router): a real worker on this
+      branch files a harmless request, the router approves, the worker types the line and it runs, no refusal, no
+      key error; a review session writes a fix-PASS note bare. Unit: the read_key cases in Python.
+    wu-deps: [E-RUNFIX.W1]
+  - wu: E-RUNFIX.W3
+    wu-summary: >-
+      Opus-built, security. Network for an approved run, by the router's choice per approval: approve <name> <n>
+      <sha256> [--minutes <m>] [--net]; the meta's box line reads approved or approved-net (signed); the wrapper
+      checks it and, for approved-net, adds (allow network-outbound (remote ip "*:*")) after the box's rules, the
+      loopback ports listening at start still denied (Claude Code's filtering proxies among them). The never list
+      and every hard line stay. The keel-router skill says when the router grants --net (a package install, a
+      browser check, a named host the task needs) and that it never grants it for a command that reads outside the
+      worktree. DEC-99 amended (today it says no outbound network; E-SANDTRIM's plan had promised installs with
+      network).
+    wu-maps-to: "The owner's ask (problem a); DEC-99 (amended); UC-ROUTE-10 (amended)."
+    wu-expected: >-
+      Integration: the approved-net profile holds the outbound allow and the port denies, the approved one does
+      not (exceptions.rs, approvals.rs); a code whose meta box was changed from approved to approved-net fails its
+      mac; approve refuses --net twice or a bad flag. Live (router): an approved pnpm add in an app worktree
+      reaches the registry. Unit: none.
+    wu-deps: [E-RUNFIX.W2]
+  - wu: E-RUNFIX.W4
+    wu-summary: >-
+      One Run button for a free line. LiveRow draws the line, folder, why and floor reason as today, then one Run
+      button, not focused (so Enter on a fresh item runs nothing), and no Cancel and no "Cancelled" words; a press
+      sends the line's sha256 as today and the main part checks it again. The app contract's needs-review row and
+      UC-APP-8 lose the Cancel and the stale macOS-dialog words.
+    wu-maps-to: "The owner's ask (2); UC-APP-8 (amended); DEC-96 unchanged."
+    wu-expected: >-
+      Window integration (Vitest, app/test-window/integration/items.test.tsx): a free line shows one Run button,
+      none focused, no Cancel; a press sends live.act with the hash. Main integration (items-act.test.ts): a
+      changed line or folder is still refused. Unit: none (no new logic).
+    wu-deps: none
+  - wu: E-RUNFIX.W5
+    wu-summary: >-
+      Opus-built, security (it moves the isolation boundary of DEC-87). The run panel: the window's page reserves a
+      panel at the bottom of the main window (a bar with one tab per open run, a fold, a height the owner drags,
+      default 40% of the window) and shrinks the screens above it, so nothing is covered. The page sends the main
+      part only run.dock {run, x, y, width, height} (whole numbers); the main part checks the run is a live run
+      view, clamps the rectangle to the window's content area with a minimum height, shows that run's view there
+      and hides the others (setVisible), and hides all when folded. The view stays its own WebContentsView with its
+      own page, preload, sandbox and context isolation; its input stays closed; the main page never reaches its
+      words or its pty; a child view draws over the page, so the page cannot draw over it. ViewFitter (fit.ts) is
+      replaced by the dock's fitter. DEC-87 amended; docs/local-app.html and docs/app-contract.html updated.
+    wu-maps-to: "The owner's ask (3); UC-APP-6 (amended); DEC-87 (amended)."
+    wu-expected: >-
+      Unit (app/test/unit/fit.test.ts, renamed dock.test.ts): the clamp, the minimum height, a folded panel, a
+      resize. Main integration (bridge.test.ts, run.test.ts): run.dock with an extra key, a float, a negative size or
+      an unknown run is refused bad-args; a dock shows one view and hides the rest. Window integration
+      (runs.test.tsx): the panel's tabs, fold and drag; the screens above keep their clicks. E2e: the owner's
+      Playwright walk app/e2e/apprun.e2e.spec.ts, extended. Owner's Electron run.
+    wu-deps: [E-RUNFIX.W4]
+  - wu: E-RUNFIX.W6
+    wu-summary: >-
+      The window knows its main part. vite.renderer.config.ts defines the same build id as the main part; the window
+      compares it with state.get's build and, on a mismatch, shows one line ("This window is newer than Keel's main
+      part: restart Keel") and runs no action; under pnpm start, the forge vite setup restarts the main part when its
+      bundle is rebuilt (the template's hot-restart plugin), so the mismatch rarely shows.
+    wu-maps-to: "The owner's run of 2026-12-04 (problem e): a free line's Run failed with bad-args after an edit."
+    wu-expected: >-
+      Window integration (Vitest): a mismatched build shows the line and disables actions; a matching one does not.
+      Unit: the comparison ('unknown' never blocks). Owner's Electron run: edit a main file under pnpm start, the
+      main part restarts, Run works.
+    wu-deps: none
+e2e-plan: >-
+  Two halves and three live checks. (1) Rust, tests/suite/runfix_e2e.rs in a scratch repo with a fake claude: a
+  settings file with an xattr and an ACL is refused at spawn; a worker run files a request, the router's approve
+  with and without --net signs approved-net and approved, the wrapper's profile holds the outbound allow only for
+  the first, a call with SANDBOX_RUNTIME=1 is refused with its plain line, and the spawn prompt names the literal
+  line. (2) App, the owner's Playwright walk app/e2e/apprun.e2e.spec.ts extended: one Run press runs a free line,
+  its run shows in the bottom panel, an item above it still takes a click, folding hides the view, a second run adds
+  a tab. Live: (a) the router: a real worker on this branch gets one approval with --net (a pnpm add in a scratch app
+  folder) and one without, both run with no refusal; a review session writes a fix-PASS note; (b) the owner:
+  pnpm start, a run docks, resize and fold, a main-part edit restarts it; (c) the owner's push passes test x17.
+distillation-plan:
+  - "docs/decisions/worker-exceptions.html: DEC-99 amended (the literal call, the sandbox refusal, --net and approved-net, ACL checks of the key and meta)."
+  - "docs/decisions/app.html: DEC-87 amended (the run panel docked, its isolation, the page's rectangle only)."
+  - "docs/decisions/worker-profiles.html: DEC-91's settings-file check reads ACL entries."
+  - "docs/use-cases/app.yaml UC-APP-6 and UC-APP-8; docs/use-cases/router.yaml UC-ROUTE-10."
+  - "docs/local-app.html (run section) and docs/app-contract.html (needs-review row): rule-bearing, the owner's keel mr commit."
+  - "keel-router references worker-ops.md and brief-skeleton.md (both copies), .claude/agents/worker.md and the project-router skill: rule-bearing."
+open-questions:
+  - "A free line: one Run press with no dialog, or one button that opens the Mac dialog as before E-APPRUN? One Run press: the line, folder and why are already shown beside it; the button is never focused, so Enter cannot run it."
+  - "Where does the run panel sit? At the bottom, full width, folded to a bar when no run is open, one tab per run, height dragged: the E-APPUI design puts terminals there too."
+  - "Do Terminal and Attach move into the panel now? No: they take keys and are not what hurt; the E-APPUI build epic moves them under the rule W5 writes."
+  - "Network for an approved command: per approval or always? Per approval (--net), the router's choice, signed into the code: most approved commands need none, and an open box could send worktree files anywhere."
+  - "Is the build check (W6) in this epic? Yes: it is small, and the bad-args it prevents broke a Run."
+  - "Who builds W1-W3 and W5? Opus at high effort: router scripts and isolation; W4 and W6 on the default profile."
+details:
+  verified-at: "c222873b (main = epic/E-RUNFIX tip); each problem read from the code 2026-12-04."
+  facts:
+    a-network: >-
+      scripts/router-except.sh profile(): every box allows only localhost and its unix sockets; keel-net alone adds
+      (allow network-outbound (remote ip "*:*")); approved adds nothing. DEC-99's text says "no outbound network",
+      matching the code: the brief's claim that DEC-99 grants network is not what the doc says. The gap is the
+      E-SANDTRIM plan's answer 2 ("an install ... runs in the box with network") and the launcher's sentence "an
+      install is a request like any other", which no approved install can meet.
+    b-classifier: >-
+      router-worker.sh:1950-1956,2049: excludedCommands and --allowedTools hold the exact string "<ROOT>/scripts/
+      router-except.sh approved"; the start and resume prompts (2087) say "run $KEEL_APPROVED". Transcripts were not
+      read (the auto-mode reviewer refused this planner's grep of ~/.claude/projects); the cause is inferred from
+      the rule shapes and is proven by W2's live check.
+    c-key: >-
+      Both sides use $ROOT/.router/keys/approve.key with ROOT the main checkout (approve: router-worker.sh:1313-1322
+      makes the folder 0700 and the key by newkey; verify: router-except.sh:221). A worker session's sandbox denyRead
+      holds $ROOT/.router/keys (router-worker.sh:1987, --arg rk); a call that runs sandboxed reaches the verify and
+      read_key maps every OSError on the key's lstat to "the file is missing" (router-approve.py read_key). Probe in
+      this session: lstat of a denyRead folder succeeds (metadata), so the folder check passes and the file check
+      fails, matching the reported line exactly.
+    d-acl: >-
+      router-worker.sh:1659-1660 sf_mode=$(ls -ld | cut -c1-11) accepts "-rw-------@"; macOS ls prints one mark
+      after the mode, @ before +. router-except.sh:211 checks the meta with cut -c1-10 (no ACL seen at all).
+      router-approve.py read_key checks st_mode only. tests/suite/router/profiles.rs:243-247 (chmod +a, expects
+      "-rw-------+") goes red where the file also has com.apple.provenance.
+    e-build: >-
+      vite.main.config.ts defines __KEEL_BUILD__; the renderer defines none; state.get returns build (contract.ts
+      235); main/bridge.ts:95 answers bad-args for any key set the old main does not know (the free line's hash).
+  files:
+    W1: [scripts/router-worker.sh, scripts/router-except.sh, scripts/router-approve.py, tests/suite/router/profiles.rs, tests/suite/router/approvals.rs, docs/decisions/worker-profiles.html]
+    W2: [scripts/router-worker.sh, scripts/router-except.sh, scripts/router-approve.py, .claude/agents/worker.md, .claude/skills/keel-router/references/worker-ops.md, .claude/skills/keel-router/references/brief-skeleton.md, skills/keel-router/references/worker-ops.md, skills/keel-router/references/brief-skeleton.md, .keel/profiles/sonnet.md, tests/suite/router/rule_text.rs, tests/suite/router/launcher.rs, tests/suite/router/resume.rs, tests/suite/router/approvals.rs, docs/decisions/worker-exceptions.html, docs/use-cases/router.yaml]
+    W3: [scripts/router-worker.sh, scripts/router-except.sh, .claude/skills/keel-router/references/worker-ops.md, skills/keel-router/references/worker-ops.md, tests/suite/router/exceptions.rs, tests/suite/router/approvals.rs, docs/decisions/worker-exceptions.html]
+    W4: [app/src/window/ui/LiveRow.tsx, app/src/window/ui/Button.tsx, app/src/main/live/act.ts, app/test-window/integration/items.test.tsx, docs/app-contract.html, docs/use-cases/app.yaml]
+    W5: [app/src/main/index.ts, app/src/main/terminal/fit.ts, app/src/main/terminal/views.ts, app/src/main/bridge.ts, app/src/main/handlers.ts, app/src/shared/contract.ts, app/src/preload/bridge.ts, app/src/window/App.tsx, app/src/window/ui/RunDock.tsx, app/test/unit/fit.test.ts, app/test/unit/bridge.test.ts, app/test/integration/run.test.ts, app/test-window/integration/runs.test.tsx, app/e2e/apprun.e2e.spec.ts, docs/decisions/app.html, docs/local-app.html, docs/app-contract.html, docs/use-cases/app.yaml]
+    W6: [app/vite.renderer.config.ts, app/vite.main.config.ts, app/forge.config.ts, app/src/window/App.tsx, app/src/window/env.d.ts, app/test-window/integration/smoke.test.tsx]
+  builders:
+    opus-built: [E-RUNFIX.W1, E-RUNFIX.W2, E-RUNFIX.W3, E-RUNFIX.W5]
+    default-profile: [E-RUNFIX.W4, E-RUNFIX.W6]
+  rule-bearing: >-
+    scripts/router-worker.sh, scripts/router-except.sh, scripts/router-approve.py (W1-W3); .claude/agents/worker.md,
+    .claude/skills/ and skills/ keel-router references, .keel/profiles/sonnet.md (W2, W3); docs/local-app.html and
+    docs/app-contract.html (W4, W5). Each lands by the owner's keel mr commit; the decision and use-case files are not
+    rule-bearing. The project-router skill (.claude/skills/project-router) is patched in W2's commit.
+  owner-runs:
+    electron: "W4, W5, W6: pnpm start in the epic worktree's app (a free line, a run docked, resize, fold, a main-part edit), and the Playwright walk pnpm e2e (apprun.e2e.spec.ts)."
+    terminal: "The keel mr commit of each rule-bearing change; the push after the epic merge (test x17 on his machine, where the Keel app tags files)."
+    router: "W2 and W3's live checks: a real worker's approvals with and without --net, and a review session's fix-PASS note."
+  order: "W1 first: it unblocks the owner's push. W2 then W3 (same scripts). W4 then W5 (LiveRow, the run's place). W6 any time. Two lanes: W1-W2-W3 and W4-W5, W6 beside them."
