@@ -1,0 +1,23 @@
+artifact: wu-result
+status: ready
+id: E-DESIGNSYS.W1
+epic: E-DESIGNSYS
+title: "E-DESIGNSYS.W1 result: the rule book"
+date: "2026-12-04"
+page: 2026-12-04-e-designsys-w1-result.html
+outcome: delivered
+deviations: >-
+  DEC-97 was free on every live branch and was taken as planned. next-free is DEC-100, the highest pointer on a
+  live branch (main, after E-SANDTRIM merged), never below DEC-98. The E-APPUI branch still points next-free at
+  DEC-97 but holds no DEC-97 record; reported to the router to reconcile before either branch mints DEC-97.
+evidence: >-
+  docs/decisions/app-rules.html (new T2 page, minted htmldoc id 6b1247929f34851f0dfb3bac, snapped after creation);
+  DEC-97 in docs/decisions/app.html (app.html snapped before the edit); docs/decisions/decisions-index.yaml (DEC-97,
+  next-free DEC-100); keel verify-doc exits 0 on app-rules.html and app.html; the plan's coverage loop printed no
+  MISSING line; both example JSON blocks parse; git diff touches no file under app/.
+distillation: >-
+  DEC-97 in app.html; the rule book is the T2 home of the design workflow. W2 to W4 keep it current as each check lands.
+follow-ups: >-
+  E-DESIGNSYS.W2 takes the checker, the doc and part checks and the waiver list this book names; W3 the hand-drawn
+  and hand-off checks; W4 the shots run and the parts page. The later build epic clears the waived reds. The router
+  reconciles the E-APPUI branch's DEC-97 pointer.
