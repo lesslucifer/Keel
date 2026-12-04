@@ -474,18 +474,6 @@ open:
       The owner's replan of E-APPLIST, 2026-11-20 (DEC-74).
     taken-by: "no epic yet"
 
-  - id: L8
-    title: "Design specimens for the window"
-    status: later
-    problem: >-
-      Agents draw most of the window. If they keep redrawing the same component a different way, the closed tokens
-      alone will not stop it.
-    proposal: >-
-      Specimen pages and short design-run docs, as Trawler keeps, added only if that happens.
-    source: >-
-      The owner's replan of E-APPLIST, 2026-11-20; Trawler's specimens and design-run docs.
-    taken-by: "no epic yet"
-
   - id: L9
     title: "Tray, menu and login item"
     status: later
@@ -500,6 +488,9 @@ open:
 
 
 closed:
+  - id: L8
+    title: "Design specimens for the window"
+    closed: "done by E-DESIGNSYS.W4: the parts page in browser mode (?page=parts) and pnpm shots; specimens come with the later epic's contracts (DEC-100)"
   - id: A28
     title: "Write to the router at any time from the app"
     closed: "done by E-APPTALK (W2, W3): a message box on Items; each message kept with its state, shown sent, read and answered, the router's reply-m<n> drawn under it; to a router outside the app through its inbox watch (DEC-90, UC-APP-9, UC-ROUTE-11, UC-ROUTE-12)"
