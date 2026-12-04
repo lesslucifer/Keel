@@ -9,7 +9,7 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded, calls, decision, git, option, root, stub_claude, KEYS_ROUTER};
+use crate::router::{bounded, calls, decision, git, mask_token, option, root, stub_claude, KEYS_ROUTER};
 
 /// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
 fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
@@ -158,7 +158,9 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert!(ok && out.contains(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
     let r = bg(&state, "oc");
     assert_eq!(option(&r, "--resume"), sid);
-    assert_eq!(option(&r, "--settings"), option(&a, "--settings"));
+    // E-SANDTRIM.W1: a resume is a run of its own, so it mints its own exception token; the token's own
+    // binding is asserted where the run dir is at hand, and the rest of the settings must be byte-equal.
+    assert_eq!(mask_token(&option(&r, "--settings")), mask_token(&option(&a, "--settings")));
     let (ok, out) = router("scripts/router-worker.sh stop oc");
     assert!(ok, "{out}");
 
@@ -184,5 +186,37 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         v.pop(); // the prompt names the brief copy, a fresh random dir per run
         v.into_iter().map(|x| x.replace(n, "N")).collect::<Vec<_>>()
     };
-    assert_eq!(strip(bg(&state, "k1"), "k1"), strip(bg(&state, "k2"), "k2"), "a spawn with no profile changed");
+    // E-SANDTRIM.W1: every non-review run now carries the approval grant (excludedCommands, the wrapper in
+    // --allowedTools, KEEL_APPROVED, its own exception token and env), the key dir and six token files in
+    // denyRead. Strip exactly those, in both argvs, so what a no-profile spawn was before W1 still compares.
+    let w1_stripped = |v: Vec<String>| {
+        v.into_iter()
+            .filter(|a| {
+                // the wrapper W1 grants in --allowedTools, and the Read denies W1 adds beside the base's two
+                !a.contains("/scripts/router-except.sh approved)")
+                    && !(a.starts_with("Read(") && !["Read(~/.ssh/**)", "Read(~/.claude/channels/**)"].contains(&a.as_str()))
+            })
+            .map(|a| {
+                if !a.starts_with("{\"sandbox\"") {
+                    return a;
+                }
+                let mut s: serde_json::Value = serde_json::from_str(&a).unwrap();
+                if let Some(d) = s["sandbox"]["filesystem"]["denyRead"].as_array_mut() {
+                    d.truncate(2); // the base's two; W1 appends the key dir and the six token files
+                }
+                s["sandbox"].as_object_mut().unwrap().remove("excludedCommands");
+                if let Some(env) = s["env"].as_object_mut() {
+                    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_APPROVED"] {
+                        env.remove(k);
+                    }
+                }
+                serde_json::to_string(&s).unwrap()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        w1_stripped(strip(bg(&state, "k1"), "k1")),
+        w1_stripped(strip(bg(&state, "k2"), "k2")),
+        "a spawn with no profile changed beyond W1's approval grant"
+    );
 }
