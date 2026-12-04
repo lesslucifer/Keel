@@ -151,14 +151,14 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       expect(main().windows().length).toBe(windows);
       await expect.poll(() => logs(w).filter((n) => n.startsWith(`${ITEM}-pass-`)).length, { timeout: 30_000 }).toBe(1);
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} pass ended: done exit 0 after \\d+s; output .*${ITEM}-pass-.*\\.log$`)));
-      await expect(item().getByText(new RegExp(`${ITEM} pass.*ended, exit 0`))).toBeVisible({ timeout: 30_000 });
+      await expect(item().getByText(/^Run the passing command: true: ended, exit 0 at /)).toBeVisible({ timeout: 30_000 });
     });
 
     await step('3. The failing command posts failed with its own exit code, and the list shows it ended exit 1', async () => {
       const before = userLines(w).length;
       await item().getByRole('button', { name: 'Run the failing command' }).click();
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/ended: failed exit 1 after \d+s; output /));
-      await expect(item().getByText(/runtest-fail.*failed, exit 1/)).toBeVisible({ timeout: 30_000 });
+      await expect(item().getByText(/^Run the failing command: false: failed, exit 1 at /)).toBeVisible({ timeout: 30_000 });
     });
 
     await step('4. A free line: Run and Cancel under the item, Cancel focused and running nothing, Run running it in its folder', async () => {

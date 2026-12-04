@@ -42,7 +42,7 @@
 <p data-c="review">A closed view's run still ends; an end line posts before a quit, and a newer line drains the queue first; the tail follows <code>clean()</code>'s rule; lost runs cover every project; one resize listener serves all views; a failed spawn reaches the end note. The data file names each fix and test.</p>
 
 <h2 id="e2e-fix">Your e2e run's fix</h2>
-<p data-c="e2e-fix">Your e2e run caught a test-code bug: the apprun walk never released the live world's held catch-up, so the start banner never cleared; the spec now releases it, as the items, applive and apptalk walks do, and the app's code is unchanged.</p>
+<p data-c="e2e-fix">Your e2e run caught two test-code bugs: the apprun walk never released the live world's held catch-up, so the start banner never cleared; and it expected a run's list row to name the item and action id, while the plan's list rows carry the button's label, the command, its state and time. Both are fixed in the spec, as the items, applive and apptalk walks already did, and the app's code is unchanged.</p>
 
 <h2 id="left">What is left, and who takes it</h2>
 <ul data-c="left">
