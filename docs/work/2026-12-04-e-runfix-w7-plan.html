@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b12792b9f34851f0dfb3cd1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-RUNFIX.W7 plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-RUNFIX.W7 · The router picks the model</h1>
+      <p>The launcher stops gating the model; the watchdog can take a profile.</p>
+      <div class="meta">Draft v3 · 2026-12-04 · Keel · T3 WU plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">The launcher treats the config's profile lists as a gate. It refuses a model, role or level the profile does not name, so the router cannot make the situational choice you asked for: a review on DeepSeek needed a patch. The watchdog has the same wall: its model name cannot carry a slash and it gets no provider settings, so running it on DeepSeek when you ask is impossible today.</p>
+
+<h2 id="get">What you get</h2>
+<ul data-c="get">
+  <li>The gate is gone: a session starts on the model and level the router picks. The config's lists guide the pick and give the default level.</li>
+  <li>A review starts on DeepSeek because the router picks it.</li>
+  <li>The watchdog takes a model and a profile, so you can ask the router for one on DeepSeek. Its default stays Haiku.</li>
+  <li>The safety checks stay: the profile and its settings file, the sandbox, the note grant, the no-edit rules, the finders' list, the mode.</li>
+</ul>
+
+<h2 id="how">How it works</h2>
+<ol data-c="how">
+  <li>The router passes the profile and the model, and a role or level when the case needs one.</li>
+  <li>The launcher checks the profile, the settings file and the tools. It no longer compares the model, role or level with the lists; when no level is given it takes the role's default from the profile.</li>
+  <li>The review session stays read-only: preflight, the verifiers on the finders' list, the verdict, the note.</li>
+  <li>For the watchdog, the router names a model and a profile; the launcher merges that profile's settings and starts it.</li>
+</ol>
+
+<h2 id="makes">What it makes</h2>
+<ul data-c="makes">
+  <li>A launcher change: the gate dropped and the watchdog flags added, with the router guard's word list.</li>
+  <li>The profile list: the DeepSeek profile takes the review role at medium; both instructions say when each profile fits.</li>
+  <li>The router's skills and four decision records say the model is the router's pick.</li>
+  <li>Tests: what now starts and what still refuses.</li>
+</ul>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Drop the model, role and level gate?</td><td><b>Yes, as you said.</b> The lists guide and give defaults; only unsafe or malformed input refuses.</td></tr>
+    <tr><td>2</td><td>Let the watchdog take a profile?</td><td><b>Yes: a model and a profile on the start line.</b> Without them it runs as today, on Haiku and Claude's login.</td></tr>
+    <tr><td>3</td><td>Delete the Sonnet profile?</td><td><b>No: keep it listed as one review-session choice.</b> Deleting it is a wider change and loses a named fallback.</td></tr>
+    <tr><td>4</td><td>Keep the default level in the config?</td><td><b>Yes.</b> A review takes its medium from the profile, so the router need not name it every time.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>The policy tests show any plain model and level starting; a malformed model, a bad level and an unlisted profile still refuse.</li>
+  <li>The review test starts its verdict on DeepSeek, with the finders' list copied in.</li>
+  <li>The watchdog test starts one on a profile's provider, and as today with no flags.</li>
+  <li>The whole test suite passes.</li>
+  <li>Live: a real review round and a watchdog start on DeepSeek; you sign the change.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

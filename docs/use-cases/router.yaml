@@ -154,8 +154,9 @@ areas:
           security checks, the main and the router's checkout and an unreadable session list never yield. The worker reports by `SendMessage` to the
           router its brief names and stays alive; a follow-up task is the router's message; a `notify_when_idle`
           subscription is an optional extra. A watchdog (DEC-45) reports every live worker to the router every 5
-          minutes: `watchdog start|stop <router-name>` runs one background session `watchdog-<router-name>` on `[router]
-          watchdog_model` with local settings only and an inline agent whose only tools are `SendMessage` and
+          minutes: `watchdog start <router-name> [--model <name>] [--profile <id>]|stop <router-name>` runs one background session `watchdog-<router-name>` on `[router]
+          watchdog_model` (or, with the flags, on that profile's provider: its settings file merged into an owner-only
+          copy) with local settings only and an inline agent whose only tools are `SendMessage` and
           `CronCreate`; its prompt hook `watchdog facts` marks an idle worker `DONE` and a blocked one, or one busy with
           a transcript quiet 15 minutes, `STUCK`, keeps its whole output under 9000 bytes, and stops the watchdog once
           the router is gone; `spawn` refuses `watchdog` names. Every worker is granted the gate commands (`cargo
@@ -199,7 +200,7 @@ areas:
           these tools, is dated, and says to re-check the host's tool list. On every host a dispatch first writes the
           brief file `<checkout>/.router/briefs/<name>.md` and reads it back; on DSH the prompt is that same text, so a
           restart still finds what was dispatched. A Claude Code worker cannot post (its sandbox does not reach the
-          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review worker stays on the default profile.
+          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review's finder and review session name theirs too, and the router picks (opengo's DeepSeek is Keel's current pick for the verdict, E-RUNFIX.W7).
         failure: >-
           A worker started in the router's checkout or main, without its persona, with the user's settings, an MCP
           server, an inherited `GIT_*` or outside the sandbox; a stopped worker revived without every launch flag,
@@ -507,10 +508,10 @@ areas:
           `.keel/config.toml` at HEAD holds `[router] default_profile` and one `[router.profile.<id>]` table each:
           settings (a `~/` path, none for the default), models, efforts (a level per role), roles and an instruction
           (text, or a committed file under `.keel/profiles/`). The router reads the profiles and their instructions
-          before a spawn, the owner's word first, and passes `--profile <id>` with a model that profile lists.
-          `scripts/router-worker.sh spawn` checks the model, the role (`--review` is the review role; `--role finder` the
-          finder role, E-REVMODEL, DEC-92) and the effort
-          against that profile, writes the whole settings file with the launcher's guarded settings over it (its sandbox
+          before a spawn, the owner's word first, and passes `--profile <id>` and the model the router picks.
+          `scripts/router-worker.sh spawn` checks a plain model word, the role (`--review` is the review role; `--role finder` the
+          finder role, E-REVMODEL, DEC-92) and Claude Code's five levels; the profile's lists guide and give the
+          defaults, never a gate (E-RUNFIX.W7). It writes the whole settings file with the launcher's guarded settings over it (its sandbox
           replacing the file's whole, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
           the file's `model`, `permissions.defaultMode`, the switches `disableAllHooks`, `allowManagedHooksOnly` and
           `allowManagedPermissionRulesOnly` (the first two would silence the file guard, the last its rules),
@@ -534,7 +535,7 @@ areas:
           (`CLAUDE_CODE_SUBAGENT_MODEL`, `_FORCE`, `CLAUDE_CODE_SUBAGENT_EFFORT`). Tests: `tests/suite/router/profiles.rs`,
           `tests/suite/router/resume.rs`, `tests/suite/revmodel_e2e.rs`.
         failure: >-
-          A worker started on a profile, model, role or effort the list does not allow; a settings file that is a
+          A worker started on an unlisted profile, an unsafe settings file or a malformed model or effort; a settings file that is a
           symlink, not the user's, readable by others or of a shape Claude Code's settings schema does not take (a
           wrongly typed key, `false` for an object, a non-string `env` value - Claude Code would drop the merged file
           whole, its sandbox and file guard with it) used; a guarded value taken from the file (its sandbox, model,

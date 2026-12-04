@@ -161,12 +161,20 @@ fn resume_refuses_what_it_cannot_rebuild_before_any_start() {
     std::fs::write(snap.join("brief.md"), "do another thing\n").unwrap();
     refused(&["resume", "b1"], "no longer matches its sha256");
 
+    // E-RUNFIX.W7: a recorded level the list no longer names still resumes; the level itself is judged
     spawn_and_stop(&l, "e1", &l.wt, &[]);
     let kept = commit_edited_config(&l, |c| {
         c.replace("worker_efforts = [\"low\", \"high\"]", "worker_efforts = [\"high\"]")
             .replace("worker_default_effort = \"low\"", "worker_default_effort = \"high\"")
     });
-    refused(&["resume", "e1"], "effort must be one of: high ([router] worker_efforts in .keel/config.toml): spawn a fresh worker");
+    let (ok, out) = l.run(&["resume", "e1"]);
+    assert!(ok && out.contains(" effort=low "), "{out}");
+    l.stop("e1");
+    // a recorded level that is no level at all refuses, naming the fix
+    let run = runs_of(&l, "e1", "resume")[0].clone();
+    std::fs::set_permissions(run.join("effort"), std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    std::fs::write(run.join("effort"), "ultracode\n").unwrap();
+    refused(&["resume", "e1"], "effort must be one of: low medium high xhigh max: spawn a fresh worker");
     l.commit_config(Some(&kept));
 
     spawn_and_stop(&l, "m1", &l.wt, &[]);
@@ -310,7 +318,7 @@ fn the_reuse_ceilings_are_two_digit_keys_given_together_warm_not_below_cold() {
     {
         l.commit_config(Some(&base.replace("reuse_max_context_cold = 200000\nreuse_max_context_warm = 400000\n", bad)));
         let (ok, out) = spawn(&format!("s{}", i + 1));
-        assert!(!ok && out.contains("no worker policy"), "{bad:?}: {out}");
+        assert!(!ok && out.contains("the worker policy in .keel/config.toml at HEAD of"), "{bad:?}: {out}");
     }
     l.commit_config(Some(&base.replace("reuse_max_context_warm = 400000", "reuse_max_context_warm = 200000")));
     assert!(spawn("s9").0, "warm equal to cold is admitted");
@@ -532,14 +540,23 @@ fn resume_rebuilds_on_the_recorded_profile_or_refuses_when_the_list_drops_it() {
         l.commit_config(Some(&config_with_router(PROFILES_ROUTER)));
     };
     refused("g1", &PROFILES_ROUTER.replace("[router.profile.opengo]", "[router.profile.other]"), "no profile opengo in .keel/config.toml at HEAD");
-    refused("g2", &PROFILES_ROUTER.replace(", \"opencode-go/kimi-k3\"]", "]"), "model must be one of: opencode-go/glm-5.3 ([router.profile.opengo] models");
-    refused(
+    // E-RUNFIX.W7: the model and role lists guide, they do not gate; the recorded model and level resume
+    let resumes = |name: &str, router: &str, want: &str| {
+        spawn(name, &[]);
+        l.commit_config(Some(&config_with_router(router)));
+        let (ok, out) = l.run(&["resume", name]);
+        assert!(ok && out.contains(want), "{out}");
+        l.stop(name);
+        l.commit_config(Some(&config_with_router(PROFILES_ROUTER)));
+    };
+    resumes("g2", &PROFILES_ROUTER.replace(", \"opencode-go/kimi-k3\"]", "]"), " model=opencode-go/kimi-k3");
+    resumes(
         "g3",
         &PROFILES_ROUTER.replace(
             "efforts = { worker = \"low\", planner = \"high\" }\nroles = [\"worker\", \"planner\"]",
             "efforts = { planner = \"high\" }\nroles = [\"planner\"]",
         ),
-        "profile opengo does not take the worker role",
+        " effort=low ",
     );
 
     // a run recorded before E-WHOST (no profile, no role file) resumes on the list's default

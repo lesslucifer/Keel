@@ -21,12 +21,21 @@ fn guard_to(to: &str, event: &serde_json::Value) -> Option<String> {
 
 #[test]
 fn router_guard_admits_the_two_watchdog_shapes_in_plain_words_only() {
-    for ok in
-        ["scripts/router-worker.sh watchdog start r1", "scripts/router-worker.sh watchdog stop r1", "scripts/router-worker.sh watchdog start keel-e-router3-63"]
-    {
+    for ok in [
+        "scripts/router-worker.sh watchdog start r1",
+        "scripts/router-worker.sh watchdog stop r1",
+        "scripts/router-worker.sh watchdog start keel-e-router3-63",
+        "scripts/router-worker.sh watchdog start r1 --model opencode-go/hy4-flash --profile opengo",
+        "scripts/router-worker.sh watchdog start r1 --profile opengo --model opencode-go/hy4-flash",
+        "scripts/router-worker.sh watchdog start r1 --model haiku",
+    ] {
         assert_eq!(bash(ok), None, "guard denied {ok:?}");
     }
     let long = format!("scripts/router-worker.sh watchdog start {}", "a".repeat(33));
+    let model81 = "a".repeat(81);
+    // the model word is one rule in the guard and the launcher: 80 characters at most (E-RUNFIX.W7 review)
+    let model80 = "a".repeat(80);
+    assert_eq!(bash(&format!("scripts/router-worker.sh watchdog start r1 --model {model80}")), None, "guard denied a 80-character model");
     for no in [
         "scripts/router-worker.sh watchdog",
         "scripts/router-worker.sh watchdog start",
@@ -38,14 +47,20 @@ fn router_guard_admits_the_two_watchdog_shapes_in_plain_words_only() {
         "scripts/router-worker.sh watchdog start -r1",
         "scripts/router-worker.sh watchdog start \"r1\"",
         "scripts/router-worker.sh watchdog start $USER",
+        "scripts/router-worker.sh watchdog start r1 --model",
+        "scripts/router-worker.sh watchdog start r1 --model Opus",
+        "scripts/router-worker.sh watchdog start r1 --profile Bad",
+        "scripts/router-worker.sh watchdog start r1 --bogus x",
+        "scripts/router-worker.sh watchdog start r1 --model a b",
         "scripts/router-worker.sh watchdog facts r1",
         "scripts/router-worker.sh watchdog restart r1",
         "scripts/router-worker.sh watchdogx start r1",
         long.as_str(),
+        &format!("scripts/router-worker.sh watchdog start r1 --model {model81}"),
     ] {
         assert!(bash(no).is_some(), "guard allowed {no:?}");
     }
-    assert!(bash("scripts/router-worker.sh watchdog facts r1").unwrap().contains("watchdog start|stop <router-name>"));
+    assert!(bash("scripts/router-worker.sh watchdog facts r1").unwrap().contains("watchdog start <router-name> [--model <name>] [--profile <id>]"));
 }
 
 #[test]
@@ -170,11 +185,24 @@ fn watchdog_start_refuses_a_bad_name_an_unlisted_router_and_a_second_start() {
     let l = watchdog_launcher();
     let path = l.fast_path();
     let long = "a".repeat(33);
+    let model81 = "a".repeat(81);
     for (args, why) in [
         (vec!["watchdog", "start", "R1"], "bad router name"),
         (vec!["watchdog", "start", long.as_str()], "bad router name"),
-        (vec!["watchdog", "start"], "watchdog start|stop <router-name>"),
-        (vec!["watchdog", "restart", "r1"], "watchdog start|stop <router-name>"),
+        (vec!["watchdog", "start"], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        (vec!["watchdog", "restart", "r1"], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        (vec!["watchdog", "start", "r1", "--model"], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        // an explicitly empty value is refused, never read as absent (E-RUNFIX.W7 review)
+        (vec!["watchdog", "start", "r1", "--model", ""], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        (vec!["watchdog", "start", "r1", "--profile", ""], "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>"),
+        (vec!["watchdog", "start", "r1", "--model", "Opus"], "model must be a plain model name"),
+        (vec!["watchdog", "start", "r1", "--model", model81.as_str()], "at most 80 characters"),
+        (
+            vec!["watchdog", "start", "r1", "--model", "haiku", "--model", "opus"],
+            "watchdog start <router-name> [--model <name>] [--profile <id>] | stop <router-name>",
+        ),
+        (vec!["watchdog", "start", "r1", "--profile", "nope"], "no profile nope in .keel/config.toml at HEAD"),
+        (vec!["watchdog", "start", "r1", "--profile", "default"], "profile default has no settings file"),
         (vec!["watchdog", "start", "r2"], "router r2 is not listed"),
         (vec!["watchdog", "stop", "r1"], "worker watchdog-r1 is not running"),
         (vec!["spawn", "watchdog", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"], "the name watchdog is reserved"),
@@ -201,6 +229,42 @@ fn watchdog_start_refuses_a_bad_name_an_unlisted_router_and_a_second_start() {
 }
 
 #[test]
+fn watchdog_starts_on_a_profile_model_with_an_owner_only_merged_settings() {
+    use super::profiles::{with_profiles, PROFILES_ROUTER};
+    let l = launcher();
+    let _f = with_profiles(&l, PROFILES_ROUTER);
+    l.set_sessions(&[router_row(&l)]);
+    let (ok, out) = l.run(&["watchdog", "start", "r1", "--model", "opencode-go/glm-5.3", "--profile", "opengo"]);
+    assert!(ok && out.contains("model=opencode-go/glm-5.3") && out.contains("profile=opengo"), "{out}");
+    let (dir, a) = watchdog_argv_with(&l.state, "r1", "opencode-go/glm-5.3");
+    assert_eq!(dir, l.main.to_str().unwrap(), "started outside the router checkout");
+    let v = option(&a, "--settings");
+    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&v).unwrap()).unwrap();
+    assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic", "{s}");
+    assert!(s["hooks"]["UserPromptSubmit"].is_array() && s["hooks"]["PreToolUse"].is_array(), "{s}");
+    assert_eq!(s["env"].get("ANTHROPIC_MODEL"), None, "the profile's model reaches env: {s}");
+    // E-RUNFIX.W7 review: the file's sandbox is dropped whole, as the worker's overlay replaces it, so the
+    // profile's own sandbox (enabled:false, any allowWrite) never reaches the watchdog's copy
+    assert_eq!(s.get("sandbox"), None, "the profile's sandbox reaches the watchdog: {s}");
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&v).unwrap().permissions().mode() & 0o777, 0o600, "{v}");
+    }
+    let (ok, out) = l.run(&["watchdog", "stop", "r1"]);
+    assert!(ok, "{out}");
+    assert!(!std::path::Path::new(&v).exists(), "the merged settings outlived the watchdog");
+    // the model defaults to the profile's first when --model is absent
+    let (ok, out) = l.run(&["watchdog", "start", "r1", "--profile", "opengo"]);
+    assert!(ok && out.contains("model=opencode-go/glm-5.3"), "{out}");
+    assert!(l.run(&["watchdog", "stop", "r1"]).0);
+    // the model word's 80-character boundary: the guard and the launcher admit the same one
+    let model80 = "a".repeat(80);
+    let (ok, out) = l.run(&["watchdog", "start", "r1", "--profile", "opengo", "--model", &model80]);
+    assert!(ok && out.contains(&format!("model={model80}")), "{out}");
+    assert!(l.run(&["watchdog", "stop", "r1"]).0);
+}
+
+#[test]
 fn worker_policy_reads_an_optional_watchdog_model() {
     let l = launcher();
     let wt = l.wt.to_str().unwrap();
@@ -208,6 +272,7 @@ fn worker_policy_reads_an_optional_watchdog_model() {
     for (config, spawns, watchdog) in [
         (WATCHDOG_POLICY.to_string(), true, true),
         (base.clone(), true, false),
+        (format!("{base}watchdog_model = \"opencode-go/hy4-flash\"\n"), true, true),
         (format!("{WATCHDOG_POLICY}watchdog_model = \"opus\"\n"), false, false),
         (format!("{base}watchdog_model = haiku\n"), false, false),
         (format!("{base}watchdog_model = \"Haiku\"\n"), false, false),
@@ -220,7 +285,7 @@ fn worker_policy_reads_an_optional_watchdog_model() {
         let (ok, out) = l.run(&["watchdog", "start", "r1"]);
         assert_eq!(ok, watchdog, "{config}: {out}");
         if !spawns {
-            assert!(out.contains("no worker policy"), "{config}: {out}");
+            assert!(out.contains("the worker policy in .keel/config.toml at HEAD of"), "{config}: {out}");
         }
     }
 }
