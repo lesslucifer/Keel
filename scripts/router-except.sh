@@ -59,7 +59,7 @@ read_list() {
       done_entry()
       id = substr($0, 2, length($0) - 2)
       if (length(id) > 41) bad("an id is at most 41 characters")
-      if (id == "list" || id == "profile") bad("the id " id " is reserved")
+      if (id == "list" || id == "profile" || id == "approved") bad("the id " id " is reserved")
       if (id in seen) bad("duplicate id " id)
       seen[id] = 1; next
     }
@@ -75,6 +75,15 @@ read_list() {
     END { if (err) exit 2; done_entry(); printf "%s", out }'
 }
 
+# A path as a seatbelt regex: every regex metacharacter escaped with a backslash.
+re_escape() {
+  printf '%s' "$1" | sed \
+    -e 's/\\/\\\\/g' -e 's/\./\\./g' -e 's/\[/\\[/g' -e 's/\]/\\]/g' \
+    -e 's/(/\\(/g' -e 's/)/\\)/g' -e 's/{/\\{/g' -e 's/}/\\}/g' \
+    -e 's/\*/\\*/g' -e 's/+/\\+/g' -e 's/?/\\?/g' -e 's/\^/\\^/g' \
+    -e 's/\$/\\$/g' -e 's/|/\\|/g'
+}
+
 # The box's profile. Seatbelt applies the last matching rule, so the denies come last.
 profile() {
   [ $# -ge 4 ] || die "profile <box> <worktree> <tmp> <pnpm home> [<port>...]"
@@ -82,8 +91,16 @@ profile() {
   for p in "$w" "$t" "$ph" "$HOME"; do case "$p" in *[\"\\]*|*"
 "*) die "a path holds a quote, a backslash or a newline: $p";; esac; done
   for p in "$@"; do expr "x$p" : 'x[0-9]\{1,5\}$' > /dev/null || die "a port is a number: $p"; done
-  case "$b" in keel|keel-net) ;; *) die "box $b has no profile";; esac
+  case "$b" in keel|keel-net|approved) ;; *) die "box $b has no profile";; esac
   phw=; [ -z "$ph" ] || phw=" (subpath \"$ph\")"
+  # the approved box may write the shared git dir (a merge), so it needs its path and a regex form
+  gd= gre= hre=
+  if [ "$b" = approved ]; then
+    gd=$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)" 2>/dev/null && pwd -P) || die "cannot resolve this repository's git dir"
+    case "$gd" in *[\"\\]*|*"
+"*) die "a path holds a quote, a backslash or a newline: $gd";; esac
+    gre=$(re_escape "$gd"); hre=$(re_escape "$HOME")
+  fi
   cat <<EOF
 (version 1)
 (deny default)
@@ -98,23 +115,40 @@ profile() {
 (allow network* (local unix-socket (subpath "$w")) (local unix-socket (subpath "$t")) (remote unix-socket (subpath "$w")) (remote unix-socket (subpath "$t")))
 EOF
   [ "$b" != keel-net ] || echo '(allow network-outbound (remote ip "*:*"))'
-  cat <<EOF
+  if [ "$b" = approved ]; then
+    cat <<EOF
+(allow file-write* (subpath "$w") (subpath "$t")$phw (literal "/dev/null") (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+\$") (literal "/dev/tty") (subpath "$gd") (subpath "$HOME/.cargo/registry") (subpath "$HOME/.cargo/git") (regex #"^$hre/\.cargo/\.(package-cache|global-cache)\$"))
+(deny file-write* (literal "$w/.git") (literal "$gd/config") (subpath "$gd/hooks") (subpath "$gd/keel-hooks") (subpath "$gd/info") (literal "$gd/commondir") (literal "$gd/config.worktree") (regex #"^$gre/worktrees/[^/]+/(commondir|gitdir|config\.worktree)\$"))
+(deny file-read* (subpath "$HOME/.ssh") (subpath "$HOME/.claude") (literal "$HOME/.claude.json") (subpath "$HOME/.config") (subpath "$HOME/.gnupg") (subpath "$HOME/.aws") (subpath "$HOME/.docker") (subpath "$HOME/.kube") (literal "$HOME/.netrc") (literal "$HOME/.git-credentials") (literal "$HOME/.gitconfig") (literal "$HOME/.npmrc") (literal "$HOME/.pypirc") (literal "$HOME/.cargo/credentials") (literal "$HOME/.cargo/credentials.toml") (subpath "$HOME/Library/Keychains") (subpath "$HOME/Library/Cookies") (subpath "$HOME/Library/Application Support") (subpath "$ROOT/.router/keys"))
+(deny mach-lookup (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
+EOF
+  else
+    cat <<EOF
 (allow file-write* (subpath "$w") (subpath "$t")$phw (literal "/dev/null") (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+\$") (literal "/dev/tty"))
 (deny file-write* (literal "$w/.git") (subpath "$w/.claude"))
 (deny file-read* (subpath "$HOME/.ssh") (subpath "$HOME/.claude") (literal "$HOME/.claude.json") (subpath "$HOME/.config") (subpath "$HOME/.gnupg") (subpath "$HOME/.aws") (subpath "$HOME/.docker") (subpath "$HOME/.kube") (literal "$HOME/.netrc") (literal "$HOME/.git-credentials") (literal "$HOME/.gitconfig") (literal "$HOME/.npmrc") (literal "$HOME/.pypirc") (literal "$HOME/.cargo/credentials") (literal "$HOME/.cargo/credentials.toml") (subpath "$HOME/Library/Keychains") (subpath "$HOME/Library/Cookies") (subpath "$HOME/Library/Application Support"))
 (deny mach-lookup (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
 EOF
+  fi
   if [ $# -gt 0 ]; then
     printf '(deny network-outbound'; for p in "$@"; do printf ' (remote ip "localhost:%s")' "$p"; done; printf ')\n'
   fi
+  # the approved box cannot start a nested Claude Code (a command must not hand itself the agent's tools)
+  [ "$b" != approved ] || printf '%s\n' "(deny process-exec (literal \"$HOME/.local/bin/claude\") (subpath \"$HOME/.local/share/claude\"))"
 }
 
 case "${1:-}" in
   list) [ $# -eq 1 ] || die "list takes no argument"; read_list; exit 0;;
   profile) shift; profile "$@"; exit 0;;
 esac
-[ $# -eq 1 ] && expr "x$1" : "x${id_re#^}" > /dev/null || die "usage: $0 <id> (one listed id, nothing else)"
-id=$1
+approved=
+if [ "${1:-}" = approved ]; then
+  [ $# -eq 1 ] || die "approved takes no argument"
+  approved=1; id=approved
+else
+  [ $# -eq 1 ] && expr "x$1" : "x${id_re#^}" > /dev/null || die "usage: $0 <id> (one listed id, nothing else)"
+  id=$1
+fi
 
 # the caller's worktree: the longest registered worktree path holding pwd -P
 here=$(pwd -P)
@@ -150,12 +184,53 @@ run=$(for d in "$ROOT"/.router/runs/*/; do
   [ -z "$ts" ] || printf '%s %s\n' "$ts" "$d"
 done | sort | tail -1 | cut -d' ' -f2-)
 [ -n "$run" ] || die "no worker run in $wt: the launcher grants exceptions at spawn and resume"
-case " $(cat "$run/exceptions" 2>/dev/null) " in *" $id "*) ;; *) die "$id is not granted to this worker's run ($run): it is granted at spawn or resume once its entry is on the list at main";; esac
+[ -n "$approved" ] || case " $(cat "$run/exceptions" 2>/dev/null) " in *" $id "*) ;; *) die "$id is not granted to this worker's run ($run): it is granted at spawn or resume once its entry is on the list at main";; esac
 
 # the grant is bound to its run: the session's token (set by the launcher in its env) must hash to the run's
 tok=${KEEL_EXCEPT_TOKEN:-}
 expr "x$tok" : 'x[0-9a-f]\{32\}$' > /dev/null || die "no exception token in this session (KEEL_EXCEPT_TOKEN): run it from the granted worker's own session"
 [ "$(printf '%s' "$tok" | shasum -a 256 | cut -d' ' -f1)" = "$(cat "$run/token.sha256" 2>/dev/null)" ] || die "this session's token is not the run's in $wt: an exception runs only in its own worker's worktree"
+# approved: the router's signed code for one of this run's requests; every check here precedes any run
+if [ -n "$approved" ]; then
+  [ "$(cat "$run/review" 2>/dev/null)" != yes ] || die "this run is a review session: a reviewer gets no approval"
+  bc=$(cat "$run/brief-copy" 2>/dev/null) || bc=
+  case "$bc" in "$wt"/.router-brief.*) ;; *) die "this run records no brief copy in $wt: the worker is stopped (the approval belongs to a live run)";; esac
+  [ -d "$bc/requests" ] && [ ! -L "$bc/requests" ] || die "no requests dir in the run's brief copy: the worker's run is gone"
+  req=$bc/requests
+  [ -f "$req/go" ] && [ ! -L "$req/go" ] || die "no go file: after the router approves, the worker writes <n> to $req/go"
+  n=$(cat "$req/go" 2>/dev/null) || n=
+  expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "the go file holds no request number (1-4 digits): $req/go"
+  [ -f "$req/$n.code" ] && [ ! -L "$req/$n.code" ] || die "no code for request $n: the router approves it first"
+  code=$(cat "$req/$n.code" 2>/dev/null) || code=
+  expr "x$code" : 'x[0-9a-f]\{32\}\.[0-9]\{1,12\}\.[0-9a-f]\{64\}$' > /dev/null || die "the code for request $n is not nonce.expiry.mac"
+  nonce=${code%%.*}; rest=${code#*.}; cexpires=${rest%%.*}; mac=${rest#*.}
+  adir=$ROOT/.router/approvals/${run##*/}
+  [ -d "$adir" ] && [ ! -L "$adir" ] || die "no approvals for the newest run of $wt: the approval belongs to another run"
+  meta=$adir/$nonce.meta
+  [ -f "$meta" ] && [ ! -L "$meta" ] || die "this run's approvals hold no meta for the code's nonce"
+  [ "$(ls -ld "$meta" | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  [ ! -e "$adir/$nonce.revoked" ] && [ ! -L "$adir/$nonce.revoked" ] || die "the router revoked this code"
+  [ "$(sed -n 's/^n=//p' "$meta")" = "$n" ] || die "the code's request number is not the go file's"
+  [ "$(wc -l < "$meta" | tr -d ' ')" = 9 ] || die "the meta is not the signed message's nine lines"
+  [ "$(sed -n 's/=.*//p' "$meta" | tr '\n' ' ')" = "name session worktree branch box n sha256 expires nonce " ] || die "the meta is not the signed message's keys, in order"
+  { printf 'keel-approve/v1\n'; cat "$meta"; } | python3 "$ROOT/scripts/router-approve.py" verify "$ROOT/.router/keys/approve.key" "$mac" || die "the code's mac does not verify (or the approval key is unsafe): the owner fixes it"
+  now=$(date +%s); [ ! -f "$ROOT/.router/approve-now" ] || now=$(cat "$ROOT/.router/approve-now")
+  expr "x$now" : 'x[0-9]\{1,12\}$' > /dev/null || die "the clock is not epoch seconds: $now"
+  [ "$(sed -n 's/^expires=//p' "$meta")" = "$cexpires" ] || die "the code's expiry is not the signed one"
+  [ "$cexpires" -gt "$now" ] 2>/dev/null || die "the code expired at $cexpires: the worker requests again"
+  m_name=$(sed -n 's/^name=//p' "$meta"); m_session=$(sed -n 's/^session=//p' "$meta"); m_worktree=$(sed -n 's/^worktree=//p' "$meta")
+  m_branch=$(sed -n 's/^branch=//p' "$meta"); m_box=$(sed -n 's/^box=//p' "$meta"); m_sha=$(sed -n 's/^sha256=//p' "$meta")
+  [ "$m_name" = "$(cat "$run/name" 2>/dev/null)" ] || die "the code is for $m_name, not this run's worker"
+  [ "$m_session" = "$(cat "$run/session" 2>/dev/null)" ] || die "the code is for another session"
+  [ "$m_worktree" = "$(cat "$run/worktree" 2>/dev/null)" ] || die "the code is for another worktree"
+  [ "$m_box" = approved ] || die "the code is not for the approved box"
+  branch=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null) || branch=
+  [ "$m_branch" = "$branch" ] || die "the worktree is on $branch, not the approved branch $m_branch"
+  copy=$adir/$nonce.cmd
+  [ -f "$copy" ] && [ ! -L "$copy" ] || die "this run's approvals hold no owner copy for the code"
+  [ "$(shasum -a 256 "$copy" | cut -d' ' -f1)" = "$m_sha" ] || die "the owner copy is not the command the router approved"
+  box=approved dir=. cmd= pin= kind=
+else
 list=$(read_list) || die "the list at HEAD of $ROOT cannot be read"
 entry=$(printf '%s\n' "$list" | awk -F '\t' -v i="$id" '$1 == i')
 [ -n "$entry" ] || die "$id is not on the list at HEAD of $ROOT"
@@ -165,6 +240,7 @@ EOF
 if [ "$kind" = app ]; then
   [ -d "$wt/app" ] && [ ! -L "$wt/app" ] && [ "$(cd -P "$wt/app" && pwd -P)" = "$wt/app" ] || die "$wt has no real app directory"
   [ -d "$wt/app/node_modules" ] && [ ! -L "$wt/app/node_modules" ] || die "no app install in $wt/app: the owner runs the install (no worker exception installs)"
+fi
 fi
 d_abs=$wt; [ "$dir" = . ] || d_abs=$wt/$dir
 cd "$d_abs" 2>/dev/null && [ "$(pwd -P)" = "$d_abs" ] || die "the entry's dir $dir is not a real directory inside $wt"
@@ -200,6 +276,13 @@ ph=$(cat "$run/pnpm-home" 2>/dev/null) || ph=
 set -- env -i "HOME=$HOME" "PATH=$path" "TMPDIR=$tmp/" "MAC_CHROMIUM_TMPDIR=$tmp" "xcrun_db=$tmp/xcrun_db" \
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "XDG_CONFIG_HOME=$tmp/xdg" "USER=${USER:-}" "LANG=en_US.UTF-8" pnpm_config_verify_deps_before_run=false
 [ -z "$ph" ] || set -- "$@" "pnpm_config_store_dir=$ph/store"
+# an approved command commits as the worktree's configured user: read here, outside the box, and only when set
+if [ -n "$approved" ]; then
+  an=$(git -C "$wt" config user.name 2>/dev/null) || an=
+  ae=$(git -C "$wt" config user.email 2>/dev/null) || ae=
+  [ -z "$an" ] || set -- "$@" "GIT_AUTHOR_NAME=$an" "GIT_COMMITTER_NAME=$an"
+  [ -z "$ae" ] || set -- "$@" "GIT_AUTHOR_EMAIL=$ae" "GIT_COMMITTER_EMAIL=$ae"
+fi
 rc=0
 if [ "$box" = none ]; then
   "$@" /bin/sh -c "$cmd" || rc=$?
@@ -217,8 +300,16 @@ else
   # the profile goes inline: no file a worker could swap between its writing and its reading
   # shellcheck disable=SC2086
   prof=$(profile "$box" "$wt" "$tmp" "$ph" $ports)
-  "$@" KEEL_BOXED=1 "$sbx" -p "$prof" /bin/sh -c "$cmd" || rc=$?
+  if [ -n "$approved" ]; then
+    "$@" KEEL_BOXED=1 "$sbx" -p "$prof" /bin/sh "$copy" || rc=$?
+  else
+    "$@" KEEL_BOXED=1 "$sbx" -p "$prof" /bin/sh -c "$cmd" || rc=$?
+  fi
 fi
 if [ "$rc" = 0 ]; then rm -rf -- "$tmp"; else echo "router-except: the run's temp dir is kept: $tmp" >&2; fi
-printf '%s worker=%s id=%s exit=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$run/name" 2>/dev/null)" "$id" "$rc" >> "$run/exceptions.log" || echo "router-except: could not write $run/exceptions.log" >&2
+if [ -n "$approved" ]; then
+  printf '%s worker=%s approved=%s n=%s exit=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$run/name" 2>/dev/null)" "$nonce" "$n" "$rc" >> "$run/exceptions.log" || echo "router-except: could not write $run/exceptions.log" >&2
+else
+  printf '%s worker=%s id=%s exit=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$run/name" 2>/dev/null)" "$id" "$rc" >> "$run/exceptions.log" || echo "router-except: could not write $run/exceptions.log" >&2
+fi
 exit "$rc"
