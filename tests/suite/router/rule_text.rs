@@ -548,8 +548,9 @@ fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_
 }
 
 /// E-REVMODEL (the owner's rulings of 2026-12-02): every text the router and a reviewer read says a review round is
-/// two sessions - finders on opengo, the review session on sonnet, the list carried by the launcher - and that the
-/// router reloads its workflow at every start and compaction; the two copies of each shipped skill agree.
+/// two sessions - finders and the review session's verdict both on opengo (E-RUNFIX.W7), the list carried by the
+/// launcher - and that the router reloads its workflow at every start and compaction; the two copies of each
+/// shipped skill agree, and the model, role and level are the router's pick, never a gate.
 #[test]
 fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
@@ -586,6 +587,7 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
         "gets that list from the launcher, never from you",
         "**Reload first, every time** (the owner's rule of 2026-12-02)",
         "load this skill in full, then project-router in full",
+        "the profile's models, roles and levels are guidance and defaults",
     ] {
         assert!(has(&keel_router, said), "keel-router does not state {said}");
     }
@@ -597,8 +599,10 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     let project_router = read(".claude/skills/project-router/SKILL.md");
     for said in [
         "opencode-go/deepseek-v4.1-flash --profile opengo --role finder",
-        "sonnet --profile sonnet --review --candidates <finder>",
-        "`sonnet` (E-REVMODEL): Claude on `sonnet`, `medium`, the review role only",
+        "opencode-go/deepseek-v4.1-flash --profile opengo --review --candidates <finder>",
+        "one review-session choice, listed but unused since E-RUNFIX.W7",
+        "The launcher refuses an unlisted profile, an unsafe settings file and a malformed model or effort",
+        "watchdog start <your-name> [--model <name>] [--profile <id>]",
         "`scripts/router-reload.sh` as a `SessionStart` hook on `startup|resume|clear|compact`",
     ] {
         assert!(has(&project_router, said), "project-router does not state {said}");
@@ -613,14 +617,15 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     );
     let opengo = read(".keel/profiles/opengo.md");
     assert!(has(&opengo, "for every review's finders") && !has(&opengo, "the profile takes no review role"), "{opengo}");
+    assert!(has(&opengo, "for a review session when the router") && !has(&opengo, "Do not use it for: a review's verifiers"), "{opengo}");
     assert!(has(&opengo, "Everything a finder reads goes to OpenCode Go"), "{opengo}");
     assert!(has(&skeleton, "| Review session with no list: fix-PASS or cap step (`spawn … --review`, no `--candidates`, no finder) |"));
     assert!(has(&read("skills/keel-router/references/worker-ops.md"), "stop keeps the `candidates.json` it wrote in its run dir"));
-    assert!(has(&read(".keel/profiles/sonnet.md"), "Use it for every review session"));
+    assert!(has(&read(".keel/profiles/sonnet.md"), "One review-session choice among the listed profiles"));
     let config = read(".keel/config.toml");
     for said in [
         "[router.profile.sonnet]\nmodels = [\"sonnet\"]\nefforts = { review = \"medium\" }\nroles = [\"review\"]",
-        "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\" }\nroles = [\"worker\", \"planner\", \"finder\"]",
+        "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\", review = \"medium\" }\nroles = [\"worker\", \"planner\", \"finder\", \"review\"]",
     ] {
         assert!(config.contains(said), "the config does not hold {said}");
     }

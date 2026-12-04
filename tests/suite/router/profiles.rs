@@ -212,23 +212,23 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
     refused(&["--profile", "nope"], "opus", "no profile nope in .keel/config.toml at HEAD; the list: default opengo");
     refused(&["--profile", "Bad"], "opus", "profile must be a profile id");
     refused(&["--profile", "opengo", "--profile", "opengo"], "opencode-go/glm-5.3", "[--profile <id>]");
-    refused(
-        &["--profile", "opengo"],
-        "opus",
-        "model must be one of: opencode-go/glm-5.3 opencode-go/kimi-k3 ([router.profile.opengo] models in .keel/config.toml)",
-    );
-    refused(&["--profile", "opengo"], "opencode-go/glm", "model must be one of:");
-    refused(&[], "opencode-go/glm-5.3", "model must be one of: opus ([router.profile.default] models");
-    refused(
-        &["--profile", "opengo", "--review"],
-        "opencode-go/glm-5.3",
-        "profile opengo does not take the review role; it takes: worker planner ([router.profile.opengo] roles",
-    );
-    refused(
-        &["--profile", "opengo", "--effort", "medium"],
-        "opencode-go/glm-5.3",
-        "effort must be one of: low high ([router.profile.opengo] efforts in .keel/config.toml)",
-    );
+    // E-RUNFIX.W7: the model, role and level are the router's pick - the profile's lists only guide and default
+    let mut m = 0;
+    let mut started = |extra: &[&str], model: &str| {
+        m += 1;
+        let name = format!("s{m}");
+        let mut args = vec!["spawn", name.as_str(), wt, ".router/briefs/b.md", model];
+        args.extend(extra);
+        let (ok, out) = l.run(&args);
+        assert!(ok, "{args:?}: {out}");
+        l.stop(&name);
+    };
+    started(&["--profile", "opengo"], "opus");
+    started(&["--profile", "opengo"], "opencode-go/glm");
+    started(&[], "opencode-go/glm-5.3");
+    started(&["--profile", "opengo", "--effort", "medium"], "opencode-go/glm-5.3");
+    // a role with no level in the profile needs one named
+    refused(&["--profile", "opengo", "--review"], "opencode-go/glm-5.3", "profile opengo lists no review effort: pass --effort");
     // the settings file: a symlink, readable by others, missing, not JSON
     let keep = std::fs::read_to_string(&f).unwrap();
     std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o640)).unwrap();
@@ -433,7 +433,7 @@ fn a_malformed_profile_list_refuses_the_whole_policy() {
     ] {
         l.commit_config(Some(&config_with_router(&bad)));
         let (ok, out) = l.run(&["spawn", "m", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
-        assert!(!ok && out.contains("no worker policy"), "{why}: {out}");
+        assert!(!ok && out.contains("the worker policy in .keel/config.toml at HEAD of"), "{why}: {out}");
     }
     assert_eq!(l.starts("m"), 0);
 }
@@ -583,7 +583,7 @@ fn a_review_refuses_a_finders_list_it_cannot_vouch_for_and_starts_nothing() {
     }
     refused(&["--profile", "sonnet", "--candidates", "f2"], "sonnet", "--candidates <finder> belongs to a --review session");
     refused(&["--profile", "opengo", "--review", "--role", "finder"], "opencode-go/glm-5.3", "a finder session and the review session are two sessions");
-    refused(&["--profile", "sonnet", "--role", "finder"], "sonnet", "profile sonnet does not take the finder role");
+    refused(&["--profile", "sonnet", "--role", "finder"], "sonnet", "profile sonnet lists no finder effort: pass --effort");
     refused(&with(&review, "Bad"), "sonnet", "bad name");
     refused(&with(&review, "nobody"), "sonnet", "no run of the finder nobody");
     refused(&with(&review, "w1"), "sonnet", "w1 is not a finder: its run's role is worker");
@@ -640,7 +640,7 @@ fn the_finder_role_and_its_level_come_together() {
     ] {
         l.commit_config(Some(&config_with_router(&bad)));
         let (ok, out) = l.run(&["spawn", "m", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
-        assert!(!ok && out.contains("no worker policy"), "{why}: {out}");
+        assert!(!ok && out.contains("the worker policy in .keel/config.toml at HEAD of"), "{why}: {out}");
     }
     assert_eq!(l.starts("m"), 0);
 }
