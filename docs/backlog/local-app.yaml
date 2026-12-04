@@ -429,6 +429,18 @@ open:
       rule-bearing contract, so this is a rule commit.
     source: "E-APPRUN plan, open question on the short id; E-APPRUN.W1 result, follow-ups; the epic close, 2026-12-04."
     taken-by: "unowned: the router's next epic, only if the CLI's job id changes"
+  - id: A41
+    title: "The main board's tile shows all of an item"
+    status: "open: the owner's comment on the final mockup, 2026-12-04"
+    problem: >-
+      On the approved four-panel screen (DEC-101) a main tile carries the item's kind, code and status, its name, a
+      description line, its checks, who works on it, its links and its main button, the rest under an ellipsis. The
+      owner's comment of 2026-12-04 asks for a bigger tile that shows all of an item's information at once.
+    proposal: >-
+      A design change to the main tile, settled with the owner when the app's build epic starts: a bigger tile, or a
+      compact tile that opens its whole information without the ellipsis.
+    source: "E-APPUI.W3 result, the owner's open comment 6b127ade9f34851f0dfb3cea; the E-APPUI close, 2026-12-04."
+    taken-by: "unowned: the app's build epic takes it, if the owner orders it"
   - id: L2
     title: "Alerts when you are away"
     status: later
