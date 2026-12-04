@@ -40,8 +40,7 @@
     <text x="22" y="135">The rule book's tables</text>
     <text x="22" y="185">The waiver list</text>
     <text x="262" y="100" font-weight="600" font-size="13">The checker</text>
-    <text x="262" y="120">every run, every gap</text>
-    <text x="482" y="40" font-weight="600">Known gap, waived</text>
+        <text x="482" y="40" font-weight="600">Known gap, waived</text>
     <text x="482" y="58">printed with its reason; passes</text>
     <text x="482" y="103" font-weight="600">New gap</text>
     <text x="482" y="121">fails, naming it</text>
@@ -49,7 +48,7 @@
     <text x="482" y="184">fails: the fix must drop it</text>
   </g>
 </svg>
-<div class="caption">It runs at the end of the app's lint, in every keel check, and by hand.</div>
+<div class="caption">Runs in lint, keel check, and by hand.</div>
 </div>
 
 <div class="diagram" data-c="steps">
@@ -76,10 +75,9 @@
 
 <h2 id="how">How it works</h2>
 <ol data-c="how">
-  <li>You run the app's lint. It prints 24 waived reds, each with its reason: 13 parts with no contract, no parts list, 10 files drawing the red problem text.</li>
-  <li>It passes: the reds prove the process runs.</li>
-  <li>A worker adds a part with no contract. A new red: lint and keel check fail, naming it.</li>
-  <li>The later epic writes a contract. Its waiver now covers nothing: the run fails until it goes.</li>
+  <li>You run the app's lint. It prints 24 waived reds, each with its reason, and passes: the reds prove the process runs.</li>
+  <li>A worker adds a part with no contract: lint and keel check fail, naming it.</li>
+  <li>A gap is fixed: the run fails until its waiver goes too.</li>
   <li>An agent writes a design doc. The doc check names each gap ("Stop has no keys") until green. Then code may start.</li>
   <li>The retire check refuses until every part is built and every choice's why has a home.</li>
 </ol>
@@ -100,12 +98,19 @@
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
     <tr><td>1</td><td>Today's waived gaps: 14 or 24?</td><td><b>24.</b> The signed rule book counts the 10 files drawing the problem text.</td></tr>
-    <tr><td>2</td><td>Does keel check run it?</td><td><b>Yes,</b> through a test keel check already runs. No config change, so no sign-off line from you.</td></tr>
-    <tr><td>3</td><td>How does the checker see a choice's why was kept?</td><td><b>A "kept" line</b> on each choice at retirement, naming its decision record, contract line or rule. The book needs one field to read.</td></tr>
-    <tr><td>4</td><td>A new part is built, but its design file waits for your review before it is filed away. Should the checker fail while it waits?</td><td><b>No,</b> only if the file and the built part disagree. Failing blocks every commit until you review. A file left behind is caught at the epic's end (W3).</td></tr>
+    <tr><td>2</td><td>Does keel check run it?</td><td><b>Yes,</b> through a test it already runs; no config change.</td></tr>
+    <tr><td>3</td><td>How does the checker see a choice's why was kept?</td><td><b>A "kept" line</b> on each choice, naming where its why now lives.</td></tr>
+    <tr><td>4</td><td>Should the checker fail while a built part's design file waits for your review? Example below.</td><td><b>No,</b> only when the file and the part disagree.</td></tr>
     <tr><td>5</td><td>May a design doc use a part with no contract?</td><td><b>No.</b> A part is chosen by its contract; until then, a design proposes.</td></tr>
   </tbody>
 </table>
+<ol data-c="q4-example">
+  <li>Monday: an agent designs a new Stop button. Its design file says: two looks, plain and asking.</li>
+  <li>Tuesday: it builds the button. The design file stays until you review.</li>
+  <li>Friday: you review; only then is the file filed away.</li>
+  <li>Until Friday the checker stays quiet: failing would block every commit. It fails only if they disagree, say the button has a third look.</li>
+  <li>A file never filed away fails at the epic's end (W3).</li>
+</ol>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
