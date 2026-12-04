@@ -9,8 +9,11 @@ outcome: >-
   deviated: the three variant pages, the index, the shared sample data, the
   feedback layer and the check script are built and committed. The owner ran
   the check on his host; its proof 1 exposed two page faults and one check
-  fault, all fixed in 20f1a9a7, while proofs 2 and 3 passed. Proof 1 waits on
-  the owner's rerun.
+  fault, all fixed in 20f1a9a7, while proofs 2 and 3 passed. He then picked
+  variant 2 and left three comments on the mockups; all three are addressed in
+  b8add825 (bigger left rows, a draggable dependency graph beside the board,
+  right and bottom panels that collapse and pin) and replied to and resolved
+  on the comment server. Proof 1 waits on the owner's next rerun.
 deviations: >-
   (1) The Grid and Board tiles dropped the item's code from their title (they
   kept only the name after " — "), so the main panel showed no E-SANDTRIM.W1;
@@ -24,30 +27,40 @@ deviations: >-
   1234; check.mjs uses the installed chromium_headless_shell-1234 by
   executablePath (nothing installed). (5) The feedback layer posts to the
   comment API directly, as the plan chose, not through htmldoc.js; the plan's
-  open question about htmldoc.js and the look stays untested.
+  open question about htmldoc.js and the look stays untested. (6) The owner
+  picked variant 2 and asked for a graph of the relationships and roomier left
+  rows; the graph view beside the board is a view the plan did not name, added
+  on his comment.
 evidence: >-
   Commits 92a8d07e (pages, sample data, feedback layer, check), 20f1a9a7
-  (proof-1 fixes), and this result pair; 10 files under
-  docs/work/e-appui-w1/. The owner's run, exit 1: "proof 1 index.html ok";
-  "FAIL 1 v1-grid.html: main panel lacks E-SANDTRIM.W1"; "FAIL 1 v2-board.html:
-  main panel lacks E-SANDTRIM.W1"; "FAIL 1 v3-rows.html: left panel lacks
-  E-APPUI"; "proof 2 feedback round trip ok (comment
-  6b1205d79f34851f0dfb395b, resolved)"; "proof 3 image read ok"; it used
-  chromium_headless_shell-1234. The builder's proof 3: check.png read at its
-  absolute path, PNG signature, 160x80, and seen with its Read tool (a blue
-  rectangle with a light band whose left end is green). No app/, src/,
-  scripts/ or tests/ path changed.
+  (proof-1 fixes), b8add825 (variant 2 per the owner's comments), and this
+  result pair; 11 files under docs/work/e-appui-w1/. The owner's run, exit 1:
+  "proof 1 index.html ok"; "FAIL 1 v1-grid.html: main panel lacks
+  E-SANDTRIM.W1"; "FAIL 1 v2-board.html: main panel lacks E-SANDTRIM.W1";
+  "FAIL 1 v3-rows.html: left panel lacks E-APPUI"; "proof 2 feedback round
+  trip ok (comment 6b1205d79f34851f0dfb395b, resolved)"; "proof 3 image read
+  ok"; it used chromium_headless_shell-1234. His three comments:
+  6b1208659f34851f0dfb3991 (index, variant 2 is the pick; left fixed, right and
+  bottom collapse and pin), 6b12088e9f34851f0dfb3996 (v2 main, a board hides
+  relationships; wants an interactive draggable graph), and
+  6b1208c19f34851f0dfb399b (v2 left, rows too small for useful information);
+  each has a reply and is resolved. None carried an image path. The builder's
+  proof 3: check.png read at its absolute path, PNG signature, 160x80, and
+  seen with its Read tool (a blue rectangle with a light band whose left end
+  is green). No app/, src/, scripts/ or tests/ path changed.
 distillation: >-
   nothing citable: these are T3 working files under docs/work/e-appui-w1/,
   archived at the epic's close; the chosen layout goes to a decision record
-  only after the owner's pick.
+  only after the owner confirms the refined variant 2.
 follow-ups: >-
   The owner reruns `node docs/work/e-appui-w1/check.mjs` from the worktree
-  root; proof 1 should now pass. The owner picks a variant; the decision
-  record in docs/decisions/app.html is written after that pick, not in this
-  WU, and E-APPUI.W2 takes the chosen variant. An exception for headless
-  Chromium in builders' sandboxes would let future checks run; it is the
-  owner's call and was drafted in the builder's report.
+  root; proof 1 should now pass and also exercises the graph view and the
+  panel pins. He says whether the graph should replace the board as the
+  default view. The owner confirms the pick; the decision record in
+  docs/decisions/app.html is written after that, not in this WU, and
+  E-APPUI.W2 takes the chosen variant. An exception for headless Chromium in
+  builders' sandboxes would let future checks run; it is the owner's call and
+  was drafted in the builder's report.
 details:
   pages:
     index: { file: docs/work/e-appui-w1/index.html, htmldoc-id: "6b1181ad9f34851f0dfb3940" }
@@ -65,7 +78,13 @@ details:
       check read innerText without hovering (fixed: the check hovers first).
     proof-2: "ok on the owner's host; comment 6b1205d79f34851f0dfb395b on the check doc, resolved by the script, never deleted"
     proof-3: "ok: check.png read and seen; the owner's run read it too"
+    proof-1-v2-additions: "the check now also switches v2 to the graph (nodes and dashed dependency edges), drags a node, pins the detail against Esc, unpins it, and pins the terminal open; browser-unverified here (Chromium refused), so the owner's rerun runs them first"
     builder-run: "blocked: headless Chromium refused by the builder's sandbox (mach_port_rendezvous_mac.cc:159, bootstrap_check_in, Permission denied (1100))"
     screenshots: "the owner's run wrote to his host's $TMPDIR; none is in this session's, so the failures were read from the code, not the pictures"
-  owners-pages: "No comment was posted to, edited or resolved on any of the owner's mockup pages; the only doc written to is the check doc 6b1181b29f34851f0dfb3948."
+  owner-comments:
+    index-variant-v2: { id: "6b1208659f34851f0dfb3991", status: "resolved", text: "I pick 2 for the overal layout, left is fixed, right & bottom can be collapsed (but can also be pinned)", image: null }
+    v2-main: { id: "6b12088e9f34851f0dfb3996", status: "resolved", text: "But I don't prefer a board. As it shows no relation ship between items. How about an interactable & dragable graph ?", image: null }
+    v2-left: { id: "6b1208c19f34851f0dfb399b", status: "resolved", text: "Fixed small rows look bad, follow the claude make the row / tile here bigger so we can add more important information.", image: null }
+    images: "none: no comment carried an image path, so no image was read"
+  owners-pages: "Three of the owner's comments on index.html and v2-board.html were replied to and resolved at his router's request; nothing was deleted."
   network: "The pages and the check reach https://htmldoc.wfomobile.com only."
