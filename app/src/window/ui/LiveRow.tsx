@@ -1,16 +1,16 @@
 // One router item on the Items screen (E-APPLIVE.W3; the W3 design's places; E-APPHIST.W1, item/v2): its name and
 // status pill, the pill in the status's list colour; a meta line with Waits on you (needs-user) first, then its
 // badges (a former tag is a neutral badge); its description, one line each;
-// its links as underlined words; its actions as outline buttons by their level, a command's line and folder
-// in small grey type under them. A broken item is one problem line in its place. Every value is React text,
+// its links as underlined words; its actions as outline buttons by their level, a free line's line and folder
+// in small grey type under them, with Run and Cancel (Cancel focused) and its run terminals (E-APPRUN.W3). A broken item is one problem line in its place. Every value is React text,
 // never markup, and passes visible(); a press names the item and the action only (live.act, live.link).
 // E-APPTALK.W2 (A26): a command's end answer (<command id>-end, "How did it go?", Done or Failed) is drawn right
 // under its command, not among the item's other answers. E-APPHIST.W2: a History link opens the item's History page.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, Run } from '../../shared/contract.ts';
 import type { WorkerRow } from '../../shared/workers.ts';
 import { visible } from '../../shared/hidden.ts';
-import { ANSWER_CAP, LIVE_STATUS_TONES, NO_ROUTER, pairEnds } from '../../shared/live.ts';
+import { ANSWER_CAP, LIVE_STATUS_TONES, NO_ROUTER } from '../../shared/live.ts';
 import { deliveryText, type AnswerArgs } from '../../shared/router.ts';
 import { deliveryKey, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
@@ -22,13 +22,27 @@ import { WorkerLines } from './WorkerLine.tsx';
 /** The tone pill lives in Pill.tsx (E-APPWORK.W2: the worker line draws it too); re-exported for the screens that read it here. */
 export { Pill };
 
-/** A predefined act that opens a confirm (today's dialog) ends its words with an ellipsis. */
+/** A predefined act that opens a confirm (a sign-off, merge, rule commit or push) ends its words with an ellipsis. */
 const CONFIRMS = new Set(['sign-off', 'merge', 'rule-commit', 'push']);
+
+/** The sha256 of a free line as this page drew it: its line and folder, a NUL between (live/act.ts lineHash). */
+async function lineHash(line: string, folder: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${line}\u0000${folder}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 /** The words on an action's button: its label, with … when a dialog comes first. */
 export function buttonWords(a: LiveAction, act: LiveAct): string {
   const dialog = (a.level === 'predefined' && CONFIRMS.has(a.kind)) || act.level === 'needs-review';
   return dialog ? `${visible(a.label)}…` : visible(a.label);
+}
+
+/** E-APPRUN.W3: a run terminal in one line under its button: its line, its state and its time. */
+function runWords(r: Run): string {
+  const state = r.state === 'running' ? 'running' : r.state === 'done' ? `ended, exit ${r.code ?? 0}` : r.state === 'timed-out' ? 'stopped at its limit' : r.state === 'lost' ? 'lost to a crash' : `${r.state}${r.code === null ? '' : `, exit ${r.code}`}`;
+  const time = new Date(r.startedAt).toLocaleTimeString();
+  return `${r.line === '' ? r.folder : r.line}: ${state} at ${time}`;
 }
 
 /** The run that belongs under the item: one on a branch a predefined action names. */
@@ -40,6 +54,14 @@ function runFor(actions: readonly LiveAction[], runs: readonly Run[]): Run | nul
 export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = '', onHistory, workers = [] }: { row: Row; action: ActionView; catchingUp: boolean; onUnit?: ((id: string) => void) | undefined; runs?: readonly Run[]; project?: string; onHistory?: ((code: string) => void) | undefined; workers?: readonly WorkerRow[] }) {
   const { busy, run } = action;
   const [typed, setTyped] = useState<Record<string, string>>({});
+  // E-APPRUN.W3: a free line's Cancel (it runs nothing); kept at the top, whatever the row draws.
+  const [cancelled, setCancelled] = useState<Record<string, boolean>>({});
+  // E-APPRUN.W3: a free line's Cancel has the focus; after a redraw too, so Enter runs nothing.
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const cancel = rowRef.current?.querySelector('button[data-cancel="true"]');
+    if (cancel instanceof HTMLElement) cancel.focus();
+  });
   if (row.item === null) {
     return (
       <p role="alert" className="m-0 py-row font-medium text-problem">
@@ -59,7 +81,11 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   const going = runs.some((r) => r.state === 'running');
   const mine = runFor(item.actions, runs);
   const commands = item.actions.filter((a): a is Extract<LiveAction, { line: string }> => a.level !== 'predefined');
-  const { ends, paired } = pairEnds(item.actions);
+  // E-APPRUN.W3: a free line's Run sends the sha256 of the line and folder it showed; Cancel runs nothing.
+  const runLine = (a: Extract<LiveAction, { line: string }>) => {
+    setCancelled((c) => ({ ...c, [a.id]: false }));
+    void lineHash(a.line, a.folder).then((hash) => run({ name: 'live.act', args: { item: item.code, action: a.id, hash } }));
+  };
 
   const answerBox = (a: Extract<LiveAction, { kind: 'answer' }>) => {
     const text = typed[a.id] ?? '';
@@ -88,8 +114,8 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   };
 
   const buttons = item.actions.flatMap((a) => {
-    // A command's end answer is drawn under its command (A26).
-    if (paired.has(a.id)) return [];
+    // E-APPRUN.W3: a free line is drawn under the item with Run and Cancel, never among the buttons.
+    if (a.level !== 'predefined') return [];
     const look = act(a);
     if (a.level === 'predefined' && a.kind === 'answer') return [answerBox(a)];
     if (a.level === 'predefined' && a.kind === 'rule-commit') {
@@ -124,7 +150,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   });
 
   return (
-    <div role="group" aria-labelledby={`live-${item.code}`} className="flex flex-col gap-half py-row">
+    <div ref={rowRef} role="group" aria-labelledby={`live-${item.code}`} className="flex flex-col gap-half py-row">
       <div className="flex flex-wrap items-center gap-xs">
         <span id={`live-${item.code}`} className="text-body-lg font-ui text-ink">
           {visible(item.name)}
@@ -163,30 +189,53 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
         </div>
       ) : null}
       {item.actions.length > 0 ? <div className="flex flex-wrap gap-xs pt-half">{buttons}</div> : null}
+      {item.actions.filter((a) => a.level === 'predefined' && (a.kind === 'keel' || a.kind === 'run')).map((a) => {
+        const its = runs.filter((r) => r.action === a.id);
+        return its.length === 0 ? null : (
+          <div key={`term:${a.id}`} className="flex flex-col gap-half" aria-label={visible(`Runs of ${a.label}`)}>
+            {its.slice(0, 3).map((r) => (
+              <span key={r.id ?? `${r.startedAt}:${r.state}`} className="text-ui-sm text-ink-secondary">
+                {visible(`${a.label}: ${runWords(r)}`)}
+              </span>
+            ))}
+          </div>
+        );
+      })}
       {commands.map((a) => {
         const look = act(a);
+        const itsRuns = runs.filter((r) => r.action === a.id);
         return (
           <div key={`cmd:${a.id}`} className="flex flex-col gap-half">
             <span className="break-all font-mono text-ui-sm text-ink-secondary">
-              {visible(`${a.label}: ${a.line}, in ${a.folder}`)}
+              {visible(`${a.label}: ${a.line}, in ${a.folder}${a.limit === undefined ? '' : `, up to ${a.limit} minutes`}`)}
             </span>
             {look.level === 'needs-review' ? (
               <span className="text-ui-sm text-ink-secondary">
                 {visible(look.raised === null ? `Review first. The router says: ${a.why}` : `Review first. The app asks you to review this: ${look.raised}. The router says: ${a.why}`)}
               </span>
             ) : null}
-            {(() => {
-              const end = ends.get(a.id);
-              return end !== undefined && end.level === 'predefined' && end.kind === 'answer' ? (
-                <div aria-label={visible(`After ${a.label}`)} className="border-l border-edge pl-md">
-                  {answerBox(end)}
-                </div>
-              ) : null;
-            })()}
+            <div className="flex flex-wrap items-center gap-xs">
+              <Button disabled={busy || catchingUp} onClick={() => runLine(a)}>
+                Run
+              </Button>
+              <Button autoFocus dataCancel disabled={busy || catchingUp} onClick={() => setCancelled((c) => ({ ...c, [a.id]: true }))}>
+                Cancel
+              </Button>
+              {cancelled[a.id] === true ? <span className="text-ui-sm text-ink-secondary">Cancelled: nothing ran.</span> : null}
+            </div>
+            {itsRuns.length > 0 ? (
+              <div className="flex flex-col gap-half" aria-label={visible(`Runs of ${a.label}`)}>
+                {itsRuns.slice(0, 3).map((r) => (
+                  <span key={r.id ?? `${r.startedAt}:${r.state}`} className="text-ui-sm text-ink-secondary">
+                    {visible(runWords(r))}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         );
       })}
-      {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">A command opens Keel's terminal with its line typed; it runs when you press Return there.</span> : null}
+      {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Run opens a terminal inside Keel; its output is kept in the main checkout's .router/out/, and the router is told when it started and how it ended.</span> : null}
       {catchingUp && commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Commands wait while the router catches up.</span> : null}
       {mine === null ? null : <RunPanel run={mine} action={action} />}
       {mark === undefined ? null : (

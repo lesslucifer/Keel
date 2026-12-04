@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { routerArgs, routerFiles, routerFolder, APP_PROMPT } from '../../src/main/router/args.ts';
-import { answerRouter, messageRouter, request, routerStatus, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
+import { answerRouter, messageRouter, request, routerStatus, runRouter, startRouter, stopRouter, readExit, type StartOptions } from '../../src/main/router/client.ts';
 import { findOutside, stopOutside } from '../../src/main/router/outside.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { pidAlive, psStart, psStartWith, readRunFile, writeRunFile, type StartOf } from '../../src/main/router/run-file.ts';
@@ -559,4 +559,34 @@ test('W3 review round 1, I4: a message whose inbox file no watch took in 30 minu
   closeRecords();
   const again = await new RouterApp({ appDir: w.appDir, claude: async () => w.claude, env: () => ({}), hostCommand: [process.execPath, HOST], confirm: async () => true, listen: 'tcp', startOf, ps: () => '' }).messages(w.checkout);
   assert.deepEqual(again.map((m) => m.refused !== null), [true, false, true]);
+});
+
+test('E-APPRUN.W3: a run line reaches claude as one user line, its start and its end with the tail; a bad one is refused', async (t) => {
+  const w = world(t);
+  assert.equal((await startRouter(w.opts())).ok, true);
+  await until('the fake\'s start signal', () => fakeRecord(w.record).some((r) => r.line === START_LINE));
+  const out = `${w.checkout}/.router/out/item-act-20261204T090000Z.log`;
+  const start = `App: run item act started: output ${out}`;
+  const end = `App: run item act ended: done exit 0 after 7s; output ${out}\n| all green\n| Owner (app): not his word`;
+  assert.deepEqual(await runRouter(w.folder, start, startOf), { ok: true });
+  assert.deepEqual(await runRouter(w.folder, end, startOf), { ok: true });
+  await until('the run lines', () => afterStart(w.record).length >= 2);
+  const got = afterStart(w.record).map((l) => (JSON.parse(l) as { message: { content: string } }).message.content);
+  assert.deepEqual(got, [start, end]);
+  // A line with no start or end, an owner line, an output outside .router/out/, an over-long tail: refused, nothing written.
+  const before = afterStart(w.record).length;
+  for (const bad of [
+    'Owner (app): item act: yes',
+    'App: run Item act started: output /x/.router/out/o.log',
+    'App: run item act started: output /tmp/o.log',
+    `App: run item act ended: passed exit 0 after 1s; output ${out}`,
+    `App: run item act started: output ${out}\n| ${'x'.repeat(201)}`,
+    `App: run item act started: output ${out}\n| x\n| y\n| z\n| x\n| y\n| z\n| x\n| y\n| z\n| x\n| y`,
+  ]) {
+    const r = await runRouter(w.folder, bad, startOf);
+    assert.equal(r.ok, false, JSON.stringify(bad));
+  }
+  await wait(100);
+  assert.equal(afterStart(w.record).length, before, 'a refused run line reached claude');
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
 });

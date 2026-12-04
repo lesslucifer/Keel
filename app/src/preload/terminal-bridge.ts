@@ -4,7 +4,7 @@
 // hand their callback the value alone, never Electron's event. The main part checks the sender of each:
 // only a terminal window's frame reaches its own shell. The main window's preload has none of these.
 
-import { TERM_ACK, TERM_EXIT, TERM_INPUT, TERM_LINK, TERM_OUTPUT, TERM_SIZE } from '../shared/terminal.ts';
+import { TERM_ACK, TERM_CLOSE, TERM_EXIT, TERM_HEAD, TERM_INPUT, TERM_LINK, TERM_OUTPUT, TERM_SIZE, type TermHead } from '../shared/terminal.ts';
 
 type Listener = (event: unknown, value: unknown) => void;
 
@@ -22,6 +22,10 @@ export interface TermBridge {
   ack(count: number): void;
   onOutput(callback: (data: string) => void): void;
   onExit(callback: (code: number | null) => void): void;
+  /** E-APPRUN.W3: a run view's header (its command, folder and state); a plain terminal window never gets one. */
+  onHead(callback: (head: TermHead) => void): void;
+  /** E-APPRUN.W3: close a run view (the file and the record stay); a plain terminal window has no close here. */
+  close(): void;
 }
 
 export function makeTermBridge(ipc: TermIpcLike): TermBridge {
@@ -40,5 +44,14 @@ export function makeTermBridge(ipc: TermIpcLike): TermBridge {
     onExit: (callback: (code: number | null) => void): void => {
       ipc.on(TERM_EXIT, (_e, v) => callback(typeof v === 'number' ? v : null));
     },
+    onHead: (callback: (head: TermHead) => void): void => {
+      ipc.on(TERM_HEAD, (_e, v) => {
+        if (typeof v === 'object' && v !== null) {
+          const h = v as { label?: unknown; folder?: unknown; state?: unknown };
+          if (typeof h.label === 'string' && typeof h.folder === 'string' && typeof h.state === 'string') callback({ label: h.label, folder: h.folder, state: h.state });
+        }
+      });
+    },
+    close: (): void => ipc.send(TERM_CLOSE, null),
   });
 }

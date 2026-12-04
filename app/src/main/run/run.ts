@@ -17,8 +17,36 @@ import { visible } from '../../shared/hidden.ts';
 import { ProjectRunner, runRoster, runStaged, type Captured, type CommandName, type RunOptions } from '../commands.ts';
 import { parseRefs, parseRemote, parseWorktrees } from '../reader/git.ts';
 import { archivedResults, resultPageAt, type OpenParts } from '../open/open.ts';
-import { commitLine, FULL_TIP, identities, mergeLine, neededInput, pushLine, readRoster, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
+import { commitLine, FULL_TIP, identities, mergeLine, neededInput, pushLine, readRoster, readRunsList, runEntryWhy, type RunEntry, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
 import { runEnv, startRun, type Running } from './runner.ts';
+import { runCode } from './end.ts';
+
+/**
+ * E-APPRUN.W3: the folder git worktree list names for `branch`, with nothing uncommitted (unless `dirtyOk`), for a
+ * keel or run action's press; or why not. The same check run.ts's own runs make.
+ */
+export async function folderOfBranch(parts: Pick<RunParts, 'project' | 'git' | 'runOptions' | 'runner'>, branch: string, dirtyOk = false): Promise<string | { why: string }> {
+  return new Checks(parts as RunParts).folderOf(branch, dirtyOk);
+}
+
+/** E-APPRUN.W3: the folder's HEAD now, a full commit id, or why not. */
+export async function headOfFolder(parts: Pick<RunParts, 'project' | 'git' | 'runOptions' | 'runner'>, folder: string): Promise<string | { why: string }> {
+  const r = await new Checks(parts as RunParts).read('head', { project: folder });
+  if (typeof r === 'string') return { why: r };
+  if (r.startError !== null || r.timedOut || r.code !== 0 || r.cut) return { why: 'git could not read the folder\'s HEAD' };
+  const tip = r.stdout.trim();
+  return FULL_TIP.test(tip) ? tip : { why: 'the folder\'s HEAD is not a full commit id' };
+}
+
+/** E-APPRUN.W3: main's committed .keel/runs.json, read now; or why not (no file, or not a list this app reads). */
+export async function runsOfMain(parts: Pick<RunParts, 'project' | 'git' | 'runOptions' | 'runner'>, main: string): Promise<RunEntry[] | { why: string }> {
+  const r = await new Checks(parts as RunParts).read('show-runs', { project: main });
+  if (typeof r === 'string') return { why: r };
+  if (r.startError !== null || r.timedOut || r.cut || r.code !== 0) return { why: "main has no .keel/runs.json this app can read" };
+  const list = readRunsList(r.stdout);
+  if (list === null) return { why: "main's .keel/runs.json is not a list this app reads" };
+  return list;
+}
 
 /** The most of a run's words kept: the last this many characters. */
 export const RUN_OUTPUT_CAP = 200_000;
@@ -58,6 +86,39 @@ export interface RunParts {
   choose(title: string, message: string, options: readonly string[]): Promise<number | null>;
   /** The unpackaged run's trace (log.ts): each step of a run, and why it stopped (E-APPSIGN.W4, the owner's live check). */
   log?: (line: string) => void;
+  /**
+   * E-APPRUN.W3: every run's terminal (terminal/views.ts). When given, a run starts there - its output file, its
+   * record, its start and end lines and its view - instead of runner.ts's child process, and `main` is the main
+   * checkout whose .router/out/ keeps them. Absent: runner.ts, as E-APPSIGN.W3 had it.
+   */
+  command?: CommandStarter;
+  /** The main checkout the run's output file and record go under (with `command`). */
+  main?: string;
+}
+
+/** A run a command starter starts: the line's words, its folder, and the run as the window should see its end. */
+export interface CommandStart {
+  project: string;
+  main: string;
+  item: string;
+  action: string;
+  kind: RunKind;
+  label: string;
+  folder: string;
+  program: string;
+  args: readonly string[];
+  /** The limit in whole minutes; null: none (a sign-off waits on a key's touch). */
+  limitMin: number | null;
+  branch: string | null;
+  onEnd?: (run: Run) => void;
+}
+
+/** The run terminals a run starts in (terminal/views.ts RunTerminals, behind an injected pty). */
+export interface CommandStarter {
+  start(req: CommandStart): Change & { run?: Run };
+  stop(id: string): void;
+  stopAll(): void;
+  running(project: string): boolean;
 }
 
 /** A line a run needed input for, kept for the app's terminal (W4): its program, arguments and folder. */
@@ -440,6 +501,8 @@ interface Record_ {
 export class Runs {
   private readonly records = new Map<string, Record_>();
   /** The projects whose run is being checked or confirmed: a second click finds the project busy. */
+  /** E-APPRUN.W3: the run terminals every run started here goes through, or null (runner.ts). */
+  private command: CommandStarter | null = null;
   private readonly preparing = new Set<string>();
   private readonly push: () => void;
   private readonly now: () => Date;
@@ -489,6 +552,7 @@ export class Runs {
    */
   async start(kind: RunKind, item: Item, view: View, typed: Typed, parts: RunParts, onEnd?: (run: Run) => void): Promise<Change> {
     const project = parts.project.id;
+    this.command = parts.command ?? null;
     const log = (line: string) => parts.log?.(`run ${kind} ${item.id}: ${line}`);
     const refuse = (why: string): Change => {
       log(`not run: ${why}`);
@@ -525,7 +589,8 @@ export class Runs {
       log('confirmed; checking again');
       const again = await plan.again();
       if (again !== null) return refuse(again);
-      this.begin(project, item, kind, plan, line, parts, c, onEnd);
+      const began = await this.begin(project, item, kind, plan, line, parts, c, onEnd);
+      if (!began.done) return began;
       log('started');
       return DONE;
     } catch (e) {
@@ -536,8 +601,38 @@ export class Runs {
     }
   }
 
-  private begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): void {
+  private async begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): Promise<Change> {
     const run: Run = { project, item: item.id, branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
+    if (parts.command !== undefined && parts.main !== undefined) {
+      const notes = async (ended: Run): Promise<void> => {
+        const extra: string[] = [];
+        if (ended.state === 'stopped') extra.push('You stopped it.');
+        if (kind === 'merge' && ended.state !== 'done' && (await c.midMerge(plan.line.folder).catch(() => false))) {
+          extra.push(`git is mid-merge in ${plan.line.folder}: finish the merge there, or undo it with git merge --abort.`);
+        }
+        if (ended.state === 'stopped' && (kind === 'sign' || kind === 'waive-confirm' || kind === 'accept' || kind === 'commit')) {
+          extra.push(kind === 'commit' ? 'Check whether the commit landed: the list and screen 3 show the branch as it is at their next read.' : 'Check whether the sign-off landed: the item moves to Result to merge if it did.');
+        }
+        if (ended.state === 'failed' && neededInput(ended.output)) {
+          extra.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
+        }
+        const done: Run = { ...ended, note: [ended.note, ...extra].filter((n) => n !== '').join(' '), needsInput: ended.state === 'failed' && neededInput(ended.output) };
+        const rec = this.records.get(project);
+        if (rec !== undefined && rec.run.item === done.item) this.records.set(project, { ...rec, run: done });
+        parts.log?.(`run ${kind} ${item.id}: ended ${done.state}, exit ${String(done.code)}${done.note === '' ? '' : `; ${done.note}`}`);
+        onEnd?.({ ...done });
+        this.push();
+      };
+      const started = parts.command.start({ project, main: parts.main, item: runCode(item.id, 41), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, onEnd: (ended) => void notes(ended) });
+      if (!started.done) {
+        parts.log?.(`run ${kind} ${item.id}: not run: ${started.why}`);
+        return started;
+      }
+      const shownRun = started.run ?? run;
+      this.records.set(project, { run: shownRun, words: new Words(), running: null, handoff: null });
+      this.push();
+      return DONE;
+    }
     const record: Record_ = { run, words: new Words(), running: null, handoff: null };
     this.records.set(project, record);
     const running = startRun(plan.program, plan.line.args, runEnv(parts.runOptions.path, parts.runOptions.source), plan.line.folder, (text) => {
@@ -576,22 +671,30 @@ export class Runs {
       onEnd?.({ ...run });
       this.push();
     });
+    return DONE;
   }
 
   /** Stop every run at once, with no confirm: quitting with Quit anyway (review round 1 nit, index.ts:369), so no run is left detached. */
-  stopAll(): void {
+  stopAll(parts?: RunParts): void {
     for (const r of this.records.values()) r.running?.stop();
+    parts?.command?.stopAll();
   }
 
   /** Stop the project's run, after one confirm. */
   async stop(project: string, confirm: (c: Confirm) => Promise<boolean>): Promise<Change> {
     const r = this.records.get(project);
-    if (r === undefined || r.run.state !== 'running' || r.running === null) return notDone('nothing runs in this project');
+    if (r === undefined || r.run.state !== 'running') return notDone('nothing runs in this project');
     const yes = await confirm({ title: 'Stop the run', folder: r.run.folder, line: r.run.line, detail: 'Stop interrupts it as Ctrl-C would. A merge stopped half-way leaves git mid-merge.' });
     if (!yes) return notDone('cancelled: it still runs');
-    if (r.running === null) return notDone('it had already ended');
-    r.running.stop();
-    return DONE;
+    if (r.running !== null) {
+      r.running.stop();
+      return DONE;
+    }
+    if (r.run.id !== undefined && this.command !== null) {
+      this.command.stop(r.run.id);
+      return DONE;
+    }
+    return notDone('it had already ended');
   }
 }
 

@@ -26,6 +26,8 @@ const SLOTS: Record<string, Record<string, string>> = {
   'check-ref': { project: '/p', ref: 'refs/heads/epic/E-APPLIST' },
   'merge-head': { project: '/p' },
   'staged-raw': { project: '/p' },
+  head: { project: '/p' },
+  'show-runs': { project: '/p' },
 };
 
 test('epic review round 2: who may sign is keel\'s own read - keel mr roster confirm <full tip> --target <main|epic>, or commit; a bad value builds nothing', () => {
@@ -49,7 +51,7 @@ test('every fixed command starts with -c core.fsmonitor=false --no-optional-lock
 });
 
 test('the fixed commands of W7 are exactly the plan\'s three lines and, for a git older than 2.45, the promisor read; W5 adds four reads; E-APPSIGN.W2 four for screen 3', () => {
-  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'check-ref', 'commit-time', 'common-dir', 'has-config', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merge-head', 'merged', 'note-of', 'promisor-config', 'refs', 'staged-raw', 'status', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
+  assert.deepEqual(Object.keys(COMMANDS).sort(), ['blob', 'check-ref', 'commit-time', 'common-dir', 'has-config', 'head', 'ls-docs', 'main-name', 'main-remote', 'merge-base', 'merge-head', 'merged', 'note-of', 'promisor-config', 'refs', 'show-runs', 'staged-raw', 'status', 'toplevel', 'unit-diff', 'unit-files', 'unit-log', 'worktrees']);
   assert.deepEqual(argv('promisor-config', { project: '/Users/me/Keel' }, true), [
     '-c', 'core.fsmonitor=false', '--no-optional-locks', '-C', '/Users/me/Keel', 'config', '--get-regexp', '^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$',
   ]);

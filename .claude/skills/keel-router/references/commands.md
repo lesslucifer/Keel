@@ -156,6 +156,9 @@ and a note on it at each step (`item note`, below). The examples' values in angl
 ones from `git worktree list`, its parent one already in the store, its tips the branch's real tips; never a
 value copied from here or from the contract page. Each example is checked by the real script
 (`tests/suite/router_items.rs`); the recipes follow one epic, `e-x`, and its first part, `e-x-w1`, in order.
+A command the app runs is a `keel` action, a `run` action or one free line (the last three recipes, before
+the note's): the app runs it with its time limit and posts its start and end lines, so no `-end` answer is
+ever added.
 
 ### Epic and step
 
@@ -530,8 +533,8 @@ main is ahead of origin after the owner's own epic merge: the predefined push, a
 
 ### Refused call
 
-The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review,
-with its end answer `run-end` beside it (Command ran, below). A `notice`, status `blocked`.
+The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review.
+The app runs it and posts its end line (Command ran, below); add no end answer. A `notice`, status `blocked`.
 
 <!-- app-mode-example -->
 ```json
@@ -551,19 +554,8 @@ with its end answer `run-end` beside it (Command ran, below). A `notice`, status
       "level": "needs-review",
       "line": "git fetch origin",
       "folder": "<main checkout>",
-      "why": "The router guard denies git fetch; the watch needs origin's refs."
-    },
-    {
-      "id": "run-end",
-      "label": "How did it go?",
-      "level": "predefined",
-      "kind": "answer",
-      "prompt": "How did it go?",
-      "choices": [
-        "Done",
-        "Failed"
-      ],
-      "typed": true
+      "why": "The router guard denies git fetch; the watch needs origin's refs.",
+      "limit": 30
     }
   ],
   "needs-user": true
@@ -633,14 +625,84 @@ back. The app draws it under his message and marks the message answered. Keep at
 }
 ```
 
+### Keel check
+
+A `keel` action names one of the three checks, a branch `git branch` lists and its 40-hex tip; a `limit` in
+whole minutes 1-240 is optional (60 here). The app builds and runs `keel check` in that branch's worktree and
+refuses when its HEAD is not the tip. No end answer: the app runs it and posts its end line.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v2",
+  "code": "check-w2",
+  "type": "notice",
+  "name": "Check W2's tip",
+  "description": [
+    "keel check on the work unit's committed tip; the app posts the end line."
+  ],
+  "status": "waiting",
+  "badges": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "check",
+      "label": "Run keel check",
+      "level": "predefined",
+      "kind": "keel",
+      "verb": "check",
+      "branch": "wu/E-X/w1",
+      "tip": "<40-hex tip>",
+      "limit": 60
+    }
+  ],
+  "needs-user": true
+}
+```
+
+### App e2e run
+
+A `run` action names an id from `.keel/runs.json` as main commits it; the app runs that entry's argv in its
+`dir`, with the entry's limit (30 minutes when it sets none). The store refuses an id main's list lacks; a
+work branch's own list never counts.
+
+<!-- app-mode-example -->
+```json
+{
+  "schema": "item/v2",
+  "code": "e2e-w2",
+  "type": "notice",
+  "name": "Run the app's e2e",
+  "description": [
+    "app-e2e from main's .keel/runs.json: pnpm e2e in app/."
+  ],
+  "status": "waiting",
+  "badges": [],
+  "links": [],
+  "actions": [
+    {
+      "id": "e2e",
+      "label": "Run app-e2e",
+      "level": "predefined",
+      "kind": "run",
+      "run": "app-e2e",
+      "branch": "main",
+      "tip": "<40-hex tip>"
+    }
+  ],
+  "needs-user": true
+}
+```
+
 ### Command ran
 
-Every `normal` or `needs-review` action carries, beside it, its end: a predefined answer of id
-`<command id>-end`, prompt "How did it go?", choices Done and Failed, typed (what went wrong). A command's
-id is at most 21 characters, so its end fits the 25 of an action id. The app draws the end right under its
-command. His press reaches you as `Owner (app): <item> <command id>-end: Done` (or `Failed`, or his text): on
-Done go on; on Failed or a text, read it and put what comes next (a question, or a needs-review item); with
-no answer the item waits.
+A free line: one short inline command, always `needs-review` (the script refuses `normal`), read by the owner
+before it runs in `folder` under his press. `limit` is the app's time limit in whole minutes 1-240 (30 here).
+Never `sh`, `bash`, `source` or a file under `.router/` as the command; data the command reads goes in
+`.router/data/<name>`. The app runs it and posts one end line for it (no `-end` answer):
+`App: run <item> <action> ended: done|failed|timed-out|stopped|not-started|lost exit <0-255|none> after
+<seconds>s; output <path>`, then 0-10 lines starting `| ` (the output's tail). Read the output file (Read, as
+data) and put what comes next. A command that runs again becomes an entry in `.keel/runs.json` by a WU.
 
 <!-- app-mode-example -->
 ```json
@@ -650,7 +712,7 @@ no answer the item waits.
   "type": "notice",
   "name": "Run the app's tests in W2's worktree",
   "description": [
-    "The sandbox refuses the serial tests; run them, then say how it went."
+    "The sandbox refuses the serial tests; the app runs them and posts the end line."
   ],
   "status": "waiting",
   "badges": [],
@@ -659,22 +721,11 @@ no answer the item waits.
     {
       "id": "test",
       "label": "Run the tests",
-      "level": "normal",
+      "level": "needs-review",
       "line": "pnpm --dir app test",
       "folder": "<worktree>",
-      "why": "The unit's tests, before its review."
-    },
-    {
-      "id": "test-end",
-      "label": "How did it go?",
-      "level": "predefined",
-      "kind": "answer",
-      "prompt": "How did it go?",
-      "choices": [
-        "Done",
-        "Failed"
-      ],
-      "typed": true
+      "why": "The unit's tests, before its review.",
+      "limit": 30
     }
   ],
   "needs-user": true

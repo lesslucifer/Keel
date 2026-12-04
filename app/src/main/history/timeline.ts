@@ -119,6 +119,10 @@ export function pressEnd(p: PressRow): string {
       return 'Stopped';
     case 'not-started':
       return `It could not start${p.why === null ? '' : `: ${p.why}`}`;
+    case 'timed-out':
+      return 'Stopped past its time limit';
+    case 'lost':
+      return 'Lost: the app stopped during it';
   }
 }
 

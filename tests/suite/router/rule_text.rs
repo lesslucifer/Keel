@@ -111,7 +111,8 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
     current.extend([".claude/skills/project-router/SKILL.md".to_string(), ".claude/agents/router.md".to_string()]);
     for f in &current {
         let body = read(f);
-        for retired in ["router-worker.sh wait", "<launcher> wait", ".router/out", "never message", "never revived", "has no resume", "No resume"] {
+        // E-APPRUN.W2 brings `.router/out/` back as the app run's output folder (the app's, never a worker's).
+        for retired in ["router-worker.sh wait", "<launcher> wait", "never message", "never revived", "has no resume", "No resume"] {
             assert!(!has(&body, retired), "{f} names the retired {retired:?}");
         }
     }
@@ -393,8 +394,21 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "it starts work only; a sign-off, a merge, a rule commit or a push still needs its own item",
         "one item `reply-<id>`",
         "Keep at most ten reply items",
-        "`<command id>-end`",
-        "choices `Done` and `Failed`",
+        // E-APPRUN.W2: the confirmed rules - the kinds, the free line's level, the time limit,
+        // the inline command and its data file, the app's start and end lines, and no -end answer.
+        "`predefined` for the ten kinds",
+        "a free line is always `needs-review`",
+        "`keel` action is `{kind, verb: check|preflight|verify-dod, branch, tip}`",
+        "optional `limit` in whole minutes 1-240",
+        "`run` action is `{kind, run, branch, tip}`",
+        "an id in `.keel/runs.json` as main commits it",
+        "never `sh`, `bash`, `source` or a path to a file under `.router/`",
+        "Write `.router/data/<name>`",
+        "never `<command id>-end`, never `How did it go?`",
+        "`App: run <item> <action> started: output <path>`",
+        "`App: run <item> <action> ended:",
+        "done|failed|timed-out|stopped|not-started|lost",
+        "never start `Owner (app):`",
         "never holds `Owner (app):`",
         "no item is named `message`",
         // E-APPTALK.W3, W2's review point (c): an answer-shaped text inside a message stays a message.
@@ -415,6 +429,8 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
         "### Refused call",
         "### Ready for work",
         "### Reply",
+        "### Keel check",
+        "### App e2e run",
         "### Command ran",
         "### Epic and step",
         "### Item note and worker tie",

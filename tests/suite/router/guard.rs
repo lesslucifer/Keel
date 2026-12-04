@@ -515,8 +515,27 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
         "/r/.router/app/notes/a.json",
         "/r/.router/app/notes/e-apphist-w1.json",
         &format!("/r/.router/app/notes/{}.json", "a".repeat(41)),
+        // E-APPRUN.W2 rule 9: the data a command reads, one flat folder
+        "/r/.router/data/fix.patch",
+        "/r/.router/data/a",
+        "/r/.router/data/a.b-c_d",
+        "/r/.router/data/_x",
+        &format!("/r/.router/data/{}", "a".repeat(64)),
     ] {
         assert_eq!(write(ok), None, "the guard refuses the draft {ok}");
+    }
+    for p in [
+        "/r/.router/data/",
+        "/r/.router/data/.hidden",
+        "/r/.router/data/a/b",
+        "/r/.router/data//a",
+        "/r/.router/data/../x",
+        "/r/.router/database/x",
+        "/r/x/.router/data/a",
+        "/other/.router/data/a",
+        &format!("/r/.router/data/{}", "a".repeat(65)),
+    ] {
+        assert!(write(p).is_some(), "router may Write {p:?}");
     }
     for p in [
         "/r/.router/app/state.json",
@@ -551,12 +570,14 @@ fn router_guard_admits_item_drafts_and_the_item_and_sync_words_only() {
     ] {
         assert!(write(p).is_some(), "router may Write {p:?}");
     }
-    assert!(
-        write("/r/.router/app/state.json")
-            .unwrap()
-            .contains("item drafts <checkout>/.router/app/items/<code>.json and note drafts <checkout>/.router/app/notes/<code>.json"),
-        "the Write deny message omits the drafts"
-    );
+    let why = write("/r/.router/app/state.json").unwrap();
+    for piece in [
+        "item drafts <checkout>/.router/app/items/<code>.json",
+        "note drafts <checkout>/.router/app/notes/<code>.json",
+        "command data <checkout>/.router/data/<name>",
+    ] {
+        assert!(why.contains(piece), "the Write deny message omits {piece:?}: {why}");
+    }
 }
 
 /// E-APPHIST.W1: sqlite3 stays outside the whitelist in any shape - the router reads the store only through
@@ -1252,8 +1273,8 @@ fn the_router_file_reads_stay_off_the_credential_stores() {
 /// E-APPLIVE.W2 (owner ruling 2026-11-30, option A): a headless router (claude -p, the app's host) has no
 /// one to answer a permission prompt, so its Writes are allowed in the settings - Edit rules, which cover
 /// Write ("use Edit(docs/**) in place of Write(docs/**)", code.claude.com/docs/en/permissions; a single
-/// leading / is the project's root). Exactly the guard's four Write targets, each line's example admitted
-/// by the guard, and every near miss denied by it.
+/// leading / is the project's root). Exactly the guard's five Write targets (E-APPRUN.W2 adds the command
+/// data folder), each line's example admitted by the guard, and every near miss denied by it.
 #[test]
 fn settings_allow_exactly_the_guards_write_targets() {
     let allow: Vec<String> =
@@ -1262,11 +1283,18 @@ fn settings_allow_exactly_the_guards_write_targets() {
     sorted.sort();
     assert_eq!(
         sorted,
-        ["Edit(/.router/app/items/*.json)", "Edit(/.router/app/notes/*.json)", "Edit(/.router/briefs/*.md)", "Edit(/.router/notify/owner.md)"],
+        [
+            "Edit(/.router/app/items/*.json)",
+            "Edit(/.router/app/notes/*.json)",
+            "Edit(/.router/briefs/*.md)",
+            "Edit(/.router/data/*)",
+            "Edit(/.router/notify/owner.md)"
+        ],
         "the non-Bash allow lines are exactly the guard's Write targets"
     );
     let write = |p: &str| guard("router", "Write", serde_json::json!({ "file_path": format!("/r/{p}") }));
-    for ok in [".router/app/items/probe-1.json", ".router/app/notes/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md"] {
+    for ok in [".router/app/items/probe-1.json", ".router/app/notes/probe-1.json", ".router/briefs/w1.md", ".router/notify/owner.md", ".router/data/fix.patch"]
+    {
         assert_eq!(write(ok), None, "the guard refuses {ok}");
     }
     for no in [
@@ -1276,6 +1304,10 @@ fn settings_allow_exactly_the_guards_write_targets() {
         ".router/app/store.db",
         ".router/app/store.db-journal",
         ".router/notify/other.md",
+        ".router/data/a/b",
+        ".router/data/.hidden",
+        ".router/data/../x",
+        ".router/database/x",
         ".claude/settings.json",
         "src/main.rs",
     ] {

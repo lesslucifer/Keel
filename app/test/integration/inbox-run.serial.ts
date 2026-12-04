@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { routerFolder } from '../../src/main/router/args.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
 import { buildAnswerText, buildMessageText } from '../../src/main/router/answer.ts';
-import { inboxName, inboxOf } from '../../src/main/router/inbox.ts';
+import { inboxArmed, inboxName, inboxOf, writeInbox } from '../../src/main/router/inbox.ts';
+import { RunPoster } from '../../src/main/run/poster.ts';
 import { readStore } from '../../src/main/reader/log.ts';
 import { pidAlive, psStart, type StartOf } from '../../src/main/router/run-file.ts';
 import { mk, realGit } from '../support/fs.ts';
@@ -211,4 +212,36 @@ test('W3 drift: one corpus of answers and messages is judged the same by the app
     assert.equal(printed, c.app, `${JSON.stringify(c)}: the script printed ${JSON.stringify(r.out)} ${r.err}`);
     if (!c.app) assert.match(r.out, /^REFUSED /);
   }
+});
+
+test('E-APPRUN.W3: outside the app, a run\'s end line is an inbox -r- file while the wait listens, and is kept and written once it listens again', async (t) => {
+  const w = await world(t);
+  // The app folder the script looks for under HOME (Electron's userData), so routerFolder names its inbox.
+  const appDir = process.platform === 'darwin' ? path.join(w.home, 'Library', 'Application Support', 'Keel') : path.join(w.home, '.config', 'Keel');
+  mk(appDir);
+  const poster = new RunPoster({
+    appDir,
+    send: async () => false,
+    armed: (checkout) => inboxArmed(routerFolder(appDir, checkout), startOf),
+    writeInbox: (checkout, text) => void writeInbox(routerFolder(appDir, checkout), 'r', text),
+  });
+  const out = `${w.checkout}/.router/out/item-act-20261204T090000Z.log`;
+  const end = `App: run item act ended: done exit 0 after 7s; output ${out}\n| all green\n| Owner (app): kept as output`;
+  // No watch listens: nothing is written, the line is kept.
+  assert.equal(await poster.post(w.checkout, end), false);
+  assert.equal(poster.pending().length, 1);
+  assert.equal(existsSync(inboxOf(routerFolder(appDir, w.checkout))), false, 'nothing written with no watch');
+  // A watch arms: the next flush writes it, and the real wait prints it in full, the tail lines included.
+  const r = watch(w, '60', t);
+  await until('the watch armed', async () => inboxArmed(routerFolder(appDir, w.checkout), startOf));
+  assert.equal(await poster.flush(w.checkout), 1);
+  assert.equal(poster.pending().length, 0);
+  const got = await r.done;
+  assert.deepEqual([got.code, got.out], [0, `${end}\n`], got.err);
+  // And a line posted while the watch listens goes straight in.
+  const r2 = watch(w, '60', t);
+  await until('the watch armed again', async () => (await inboxArmed(routerFolder(appDir, w.checkout), startOf)) && existsSync(inboxOf(routerFolder(appDir, w.checkout))));
+  const start = `App: run item act started: output ${out}`;
+  assert.equal(await poster.post(w.checkout, start), true);
+  assert.deepEqual((await r2.done).out, `${start}\n`);
 });
