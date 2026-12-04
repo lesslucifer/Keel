@@ -429,7 +429,12 @@ function sinceCheck(base, epicEnd, paths) {
   } catch {
     return { lines: [], code: 2, stderr: [`design --since: ${base} is not a commit`] };
   }
-  const mergeBase = git(['merge-base', base, 'HEAD']).trim();
+  let mergeBase;
+  try {
+    mergeBase = git(['merge-base', base, 'HEAD']).trim();
+  } catch {
+    return { lines: [], code: 2, stderr: [`design --since: ${base} shares no history with HEAD`] };
+  }
   const changed = parseNameStatus(git(['diff', '--name-status', '--no-renames', mergeBase, 'HEAD']));
   const atBase = new Set(git(['ls-tree', '-r', '--name-only', mergeBase, '--', 'docs/work']).split('\n').filter(Boolean));
   const atTip = new Set(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', 'docs/work']).split('\n').filter(Boolean));

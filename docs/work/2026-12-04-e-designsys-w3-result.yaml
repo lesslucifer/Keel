@@ -45,6 +45,14 @@ details:
     - "b80c33ae docs(E-DESIGNSYS.W3): the rule book loses every W3 mark and gains the three halves, six checks and the --since output"
   commits-rule-bearing:
     - "6 (not made): the three instruction lines, alone, the owner's keel mr commit after W4 merges"
+  review-fix: >-
+    Round 1's one important (two hand-off files answering the same screen gave no red) is fixed in the
+    commit that carries this line: a path answered in more than one hand-off file is a handoff-row red,
+    and neither answer is used. A base sharing no history with HEAD now exits 2 instead of a stack
+    trace. Nits 1 (// comments and strings in handDrawn) and 2 (git-quoted names) stay waived: each is
+    loud and waivable, and a fix risks a quiet wrong pass. Gates rerun green at this tip: typecheck;
+    lint (28 waived); test:main 902 node tests (901 pass, 1 pre-existing skip) plus 27 serial, 0 fail;
+    test:window 299; keel check.
   gates:
     typecheck: "pnpm -C app typecheck: green"
     lint: "pnpm -C app lint: green, ends with 28 waived reds, exit 0"

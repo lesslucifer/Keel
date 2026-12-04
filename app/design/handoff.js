@@ -145,6 +145,24 @@ export function account(input) {
     for (const row of read.rows) rows.push({ file: handoff.file, path: row.path, why: row.why });
   }
 
+  // One answer per file: a path answered by rows in more than one hand-off list is a handoff-row
+  // red, and neither answer explains it (a second answer is never picked silently).
+  /** @type {Map<string, string[]>} */
+  const answerFiles = new Map();
+  for (const row of rows) {
+    const files = answerFiles.get(row.path) ?? [];
+    if (!files.includes(row.file)) files.push(row.file);
+    answerFiles.set(row.path, files);
+  }
+  /** @type {Set<string>} */
+  const secondAnswer = new Set();
+  for (const [path, files] of answerFiles) {
+    if (files.length < 2) continue;
+    secondAnswer.add(path);
+    const sorted = [...files].sort(byFile);
+    reds.push({ check: 'handoff-row', subject: sorted[1] ?? '', text: `${path} is answered in more than one hand-off file (${sorted.join(', ')}): one answer per file` });
+  }
+
   const surfaces = changed.filter((change) => surfaceOf(change.path) !== null);
   const statusOf = new Map(surfaces.map((change) => [change.path, change.status]));
 
@@ -185,6 +203,7 @@ export function account(input) {
   /** @type {string[]} */
   const fileLines = [];
   for (const change of [...surfaces].sort((a, b) => byFile(a.path, b.path))) {
+    if (secondAnswer.has(change.path)) continue; // the handoff-row red stands in for this line
     const doc = coverage(change.path);
     const mine = rows.filter((row) => row.path === change.path);
     if (change.status === 'A') {

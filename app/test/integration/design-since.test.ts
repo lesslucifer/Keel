@@ -55,6 +55,23 @@ test('design --since over one fixture repository, one branch per case', async (t
     assert.equal(result.lines.at(-1), 'design --since main: green');
   });
 
+  await t.test('a screen answered in two hand-off files is handoff-row, one answer per file', () => {
+    checkout(dir, 'case2dup');
+    const second = 'docs/work/2026-12-05-w9b-handoff.json';
+    commit(
+      dir,
+      { [A]: `${screenText}// one word\n`, [HANDOFF]: JSON.stringify([{ path: A, why: 'a label word' }]), [second]: JSON.stringify([{ path: A, why: 'another answer' }]) },
+      'two answers',
+    );
+    const result = at('main');
+    assert.equal(result.code, 1);
+    assert.ok(
+      result.lines.includes(`RED  handoff-row  2026-12-05-w9b-handoff.json  ${A} is answered in more than one hand-off file (2026-12-05-w9-handoff.json, 2026-12-05-w9b-handoff.json): one answer per file`),
+      result.lines.join('\n'),
+    );
+    assert.ok(!result.lines.some((line) => line.includes('explained:')), result.lines.join('\n'));
+  });
+
   await t.test('a ready design doc building the screen is green; a draft doc covers nothing', () => {
     checkout(dir, 'case3');
     commit(dir, { [A]: `${screenText}// one word\n`, [DESIGN]: screenDesign('ready', [A]) }, 'design and change A');
@@ -138,6 +155,15 @@ test('design --since over one fixture repository, one branch per case', async (t
     const result = at('main');
     assert.equal(result.code, 0);
     assert.deepEqual(result.lines, ['since main: 0 screen or part files changed, 0 design files', 'design --since main: green']);
+  });
+
+  await t.test('a base with no shared history exits 2, never a stack trace', () => {
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'checkout', '-q', '--orphan', 'island'], { cwd: dir });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'an island'], { cwd: dir });
+    execFileSync('git', ['checkout', '-q', 'main'], { cwd: dir });
+    const result = at('island');
+    assert.equal(result.code, 2);
+    assert.deepEqual(result.stderr, ['design --since: island shares no history with HEAD']);
   });
 
   await t.test('a bad base exits 2 naming it, and --epic-end or --since without its argument is the usage line', () => {

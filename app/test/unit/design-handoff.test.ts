@@ -110,6 +110,18 @@ test('a file both built and explained is handoff-row, keep one', () => {
   ]);
 });
 
+test('a screen answered by rows in two hand-off files is handoff-row, one answer per file', () => {
+  const result = run({
+    changed: [change('M', A)],
+    handoffs: [handoff([{ path: A, why: 'a label word' }], 'h1.json'), handoff([{ path: A, why: 'another answer' }], 'h2.json')],
+  });
+  assert.equal(result.code, 1);
+  assert.deepEqual(result.reds.map((red) => [red.check, red.subject, red.text]), [
+    ['handoff-row', 'h2.json', `${A} is answered in more than one hand-off file (h1.json, h2.json): one answer per file`],
+  ]);
+  assert.ok(!result.lines.some((line) => line.includes('explained:')), result.lines.join('\n'));
+});
+
 test('a new part is built by a doc and never explained by a row', () => {
   const byDoc = run({ changed: [change('A', C)], designs: [design({ json: { kind: 'screen-design', status: 'ready', builds: [C] } })] });
   assert.equal(byDoc.code, 0);
