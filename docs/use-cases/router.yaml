@@ -389,7 +389,9 @@ areas:
           redirect or log belongs inside the request file, since Claude Code matches the exact string in the allow
           rule and the sandbox exclusion. In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
           amended, keel-router Permissions): it reads it with `request <name> <n>`, approves it with `approve <name>
-          <n> <sha256>` when it does the worker's brief inside its own worktree and touches no hard line, refuses it
+          <n> <sha256> [--net]` when it does the worker's brief inside its own worktree and touches no hard line
+          (a command that needs the internet puts `# net: <why>` on its request's first line, the ask; --net is
+          refused without it, and the signed box line reads `approved` or `approved-net`), refuses it
           with a one-line reason when it is outside the brief, and revokes a code once its reason is gone; it relays
           to the owner, unchanged with the worker's judgment, only what the never list names, what it cannot judge,
           a command for the owner to run and a drafted entry. On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
@@ -403,9 +405,16 @@ areas:
           be read, not that it is missing. Tests:
           `tests/suite/router/exceptions.rs`, `rule_text.rs`
           `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`,
+          `the_approved_net_box_adds_outbound_and_keeps_the_port_denies` and
+          `the_network_grant_is_stated_where_the_router_reads_it`,
           `tests/suite/router/approvals.rs`
-          `a_call_inside_claude_sandbox_refuses_before_any_key_read` and
-          `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`.
+          `a_call_inside_claude_sandbox_refuses_before_any_key_read`,
+          `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`,
+          `approve_with_net_signs_the_network_box_and_the_wrapper_runs_in_the_network_profile`,
+          `approve_refuses_net_without_the_marker_and_a_repeated_or_unknown_flag`,
+          `a_changed_network_box_in_the_meta_fails_its_mac`,
+          `an_expired_or_revoked_net_code_grants_nothing` and
+          `approve_without_net_on_a_marked_request_approves_and_names_it`.
         failure: >-
           The router approving what the never list names or what is outside the worker's brief, or writing an
           exception entry itself; a worker running the command another way; an entry live

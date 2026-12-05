@@ -746,3 +746,28 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     assert!(has(sec, "while none has run for 10 minutes, the app shows him the line to type in your terminal instead"));
     assert!(has(&read(".claude/agents/router.md"), "scripts/router-app.sh inbox wait"), "router.md does not point at the inbox watch");
 }
+
+/// E-RUNFIX.W3: the router's guide and the two docs say how network is granted and that the code signs
+/// which box; a request's first line is the ask.
+#[test]
+fn the_network_grant_is_stated_where_the_router_reads_it() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let ops = read("skills/keel-router/references/worker-ops.md");
+    assert_eq!(ops, read(".claude/skills/keel-router/references/worker-ops.md"), "the two worker-ops copies differ");
+    for said in [
+        "# net: <why>",
+        "[--net]",
+        "box=approved-net",
+        "never for a command that reads outside its worktree",
+        "a marked request approved without it prints `NOTE",
+    ] {
+        assert!(has(&ops, said), "worker-ops does not state {said:?}");
+    }
+    let dec99 = read("docs/decisions/worker-exceptions.html");
+    assert!(has(&dec99, "no outbound network unless the router granted it"), "DEC-99 does not state the grant");
+    assert!(has(&dec99, "box=approved-net"), "DEC-99 does not name the signed box");
+    assert!(!has(&dec99, "with no outbound network: writes"), "DEC-99 still says the approved box never has network");
+    let uc = read("docs/use-cases/router.yaml");
+    assert!(has(&uc, "[--net]"), "UC-ROUTE-10 does not name the flag");
+    assert!(has(&uc, "# net: <why>"), "UC-ROUTE-10 does not name the ask");
+}
