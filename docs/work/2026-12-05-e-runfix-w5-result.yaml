@@ -22,8 +22,13 @@ evidence: >-
   Tests: app/test/unit/dock.test.ts (clampDock and Dock, replacing fit.test.ts), app/test-window/unit/dock.test.ts
   (dockRect), app/test/unit/bridge.test.ts (the whole slot), app/test/integration/bridge.test.ts (41 request
   names; run.dock's refusals), app/test/integration/handlers.test.ts (run.dock to parts.dock; run.stop's run),
-  app/test-window/integration/runs.test.tsx (rewritten), app/e2e/apprun.e2e.spec.ts (the panel, Fold/Show, the
-  drag; the owner runs pnpm e2e, backlog R74). Docs: docs/decisions/app.html (DEC-87 amended),
+  app/test-window/integration/runs.test.tsx (rewritten; 330 window tests in all), app/e2e/apprun.e2e.spec.ts (the panel,
+  Fold/Show, the drag; the owner runs pnpm e2e, backlog R74). Review round 1's fixes: Fold reserves the bar alone,
+  the stage takes the clamped dockRect height on a resize, tabs draw oldest left, a cancelled drag stops, pointer
+  moves coalesce to one run.dock per animation frame plus one on release, and one shared runs subscription feeds
+  the panel and the screens (tests for each). `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
+  design 2026-12-05-e-runfix-w5-design.json builds RunDock, RunLine, UnitScreen, Waits, ItemRow and LiveRow, and
+  the hand-off row explains RunPanel's removal. Docs: docs/decisions/app.html (DEC-87 amended),
   docs/use-cases/app.yaml (UC-APP-6 amended), docs/local-app.html and docs/app-contract.html (rule-bearing,
   staged for the owner's keel mr commit).
 distillation: >-

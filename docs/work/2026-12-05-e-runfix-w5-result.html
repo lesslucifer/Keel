@@ -16,14 +16,14 @@
   <main>
 
 <h2 id="happened">What happened</h2>
-<p data-c="happened">A command's run now shows in a panel at the bottom of the window instead of covering it. The bar holds a tab for each open run, Fold or Show, Stop… and, when it needs input, Run it in Keel's terminal…; its top edge drags between 156 px and 80% of the window, opening at 40%. The run draws inside the rectangle the main part clamps; nothing else draws over it, and it takes no keys. Each item keeps one line of its run's state.</p>
+<p data-c="happened">A command's run now shows in a panel at the bottom of the window instead of covering it. The bar holds a tab for each open run, Fold or Show, Stop… and, when it needs input, Run it in Keel's terminal…; its top edge drags between 156 px and 80% of the window, opening at 40%. The run draws inside the rectangle the main part clamps; nothing else draws over it, and it takes no keys. Each item keeps one line of its run's state. Review round 1's findings are fixed: Fold keeps the bar alone (no stage), the stage is re-clamped when the window resizes, tabs draw oldest left, a cancelled drag stops, several pointer moves in a frame send one request, and the panel and the screens share one runs subscription.</p>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
   <li>Press Run: the panel opens on that run's tab; an item above still takes a click; Enter on a fresh item runs nothing. Met in the window tests; the words inside the run's view are your pnpm start look.</li>
   <li>Two runs: two tabs; click one; Fold and Show; drag the top edge. Met in the window tests; the e2e walks it when you run pnpm e2e.</li>
   <li>A finished run keeps its tab; when its item leaves the list the close rule drops it and the newest remaining shows, or the bar. Met in the window tests; the close rule is unchanged.</li>
-  <li>The dock, bridge and window tests pass and keel check is green. Met; pnpm e2e and pnpm start are yours.</li>
+  <li>The dock, bridge and window tests pass and keel check is green. Met (the window's 330 tests and the main's); pnpm e2e and pnpm start are yours.</li>
 </ul>
 
 <h2 id="example">The main case, in steps</h2>
