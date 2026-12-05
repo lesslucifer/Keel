@@ -1,0 +1,6 @@
+[
+  {
+    "path": "app/src/window/ui/RunPanel.tsx",
+    "why": "removed by E-RUNFIX.W5: its one line is now RunLine, and its Stop... and hand-off are in the run panel's bar (RunDock)"
+  }
+]

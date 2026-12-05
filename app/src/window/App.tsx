@@ -6,7 +6,7 @@
 // so; a first read that fails says why, as text. No coloured band and no gradient: light and dark follow the Mac.
 
 import { useEffect, useRef, useState } from 'react';
-import { useAction, useAppState, useWaiting } from './hooks.ts';
+import { useAction, useAppState, useWaiting, RunsProvider } from './hooks.ts';
 import { Nav, type Screen } from './screens/Nav.tsx';
 import { Projects } from './screens/Projects.tsx';
 import { UnitScreen } from './screens/UnitScreen.tsx';
@@ -74,7 +74,8 @@ export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; win
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
+    <RunsProvider>
+      <div className="flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
       <header className="flex items-center gap-sm border-b border-edge bg-canvas px-xxl py-row">
         <span aria-hidden="true" className="h-sm w-sm shrink-0 rounded-mark bg-ink" />
         <span className="text-title font-ui text-ink">Keel</span>
@@ -118,6 +119,7 @@ export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; win
       {state === null ? null : <footer className="px-xxl pb-xl text-legal text-ink-secondary">{`Keel ${state.version} · build ${state.build}`}</footer>}
       {/* E-RUNFIX.W5: the run panel is the window's last band, under the build line. */}
       {state === null ? null : <RunDock action={liveAction} />}
-    </div>
+      </div>
+    </RunsProvider>
   );
 }

@@ -3,6 +3,12 @@
 // for, and a folded panel asks for nothing (height 0 is the page's fold). Every value is a whole number.
 import { expect, test } from 'vitest';
 import { DOCK_BAR, DOCK_MAX, DOCK_MIN_PANEL, defaultDockHeight, dockRect } from '../../src/window/dock.ts';
+import { DOCK_MIN_HEIGHT } from '../../src/main/terminal/dock.ts';
+
+test('the bar and the minimum stage have one binding: the least panel is the bar plus the dock\'s 120 px stage', () => {
+  expect(DOCK_MIN_PANEL).toBe(DOCK_BAR + DOCK_MIN_HEIGHT);
+  expect(DOCK_MIN_HEIGHT).toBe(120);
+});
 
 test('the panel opens at 40% of the window: a 36 px bar and a stage under it, at the bottom', () => {
   expect(defaultDockHeight(768)).toBe(307);

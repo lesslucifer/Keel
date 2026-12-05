@@ -1,14 +1,16 @@
-// The run panel (E-RUNFIX.W5): a bar at the window's bottom with one tab per open run, Fold or Show, Stop…
-// and the hand-off for the selected run, and a drag handle on its top edge; under it a stage the selected
-// run's native view fills. The page sends the main part only run.dock {run, x, y, width, height} with whole
-// numbers, on each change, during a drag and on a window resize; a refusal is ignored. The run's words are
-// drawn by its own page inside its rectangle, never here.
+// The run panel (E-RUNFIX.W5): a bar at the window's bottom with one tab per open run (oldest left), Fold or
+// Show, Stop… and the hand-off for the selected run, and a drag handle on its top edge; under it a stage the
+// selected run's native view fills, its exact height reserved by an empty canvas (the tokens have no pixel
+// scale). The page sends the main part only run.dock {run, x, y, width, height} with whole numbers: on each
+// change, once per animation frame during a drag and once on release, and on a window resize; a refusal is
+// ignored. Folded, the panel is the bar alone (height 0 hides every view); the run's words are drawn by its
+// own page inside its rectangle, never here.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Run } from '../../shared/contract.ts';
 import { visible } from '../../shared/hidden.ts';
 import { useBridge } from '../bridge.ts';
-import { DOCK_BAR, DOCK_MAX, DOCK_MIN_PANEL, defaultDockHeight, dockRect } from '../dock.ts';
-import { runStateText, useRuns, type ActionView } from '../hooks.ts';
+import { DOCK_MAX, DOCK_MIN_PANEL, defaultDockHeight, dockRect } from '../dock.ts';
+import { useRuns, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
 
 /** The tab's word for where a run stands. */
@@ -52,7 +54,9 @@ export function RunDock({ action }: { action: ActionView }) {
   const bridge = useBridge();
   const runs = useRuns();
   // A tab exists only for a run whose view is open (index.ts marks run terminals view:true, closed ones false).
+  // run.get is newest first; the bar draws them oldest left, and the newest is the selected default.
   const dockable = useMemo(() => runs.filter((r) => r.view === true), [runs]);
+  const tabs = useMemo(() => [...dockable].reverse(), [dockable]);
   const [height, setHeight] = useState(() => defaultDockHeight(window.innerHeight));
   const [folded, setFolded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -60,6 +64,8 @@ export function RunDock({ action }: { action: ActionView }) {
   const [tick, setTick] = useState(0);
   const seen = useRef<Set<string>>(new Set());
   const drag = useRef<{ y: number; height: number } | null>(null);
+  const frame = useRef<number | null>(null);
+  const pending = useRef<number | null>(null);
 
   // A new run's view selects its tab and opens the panel; the owner's Fold stays his to press.
   useEffect(() => {
@@ -102,6 +108,24 @@ export function RunDock({ action }: { action: ActionView }) {
   }, [bridge, selected, folded, height, tick]);
 
   const clampHeight = useCallback((h: number) => Math.round(Math.min(Math.max(h, DOCK_MIN_PANEL), DOCK_MAX * window.innerHeight)), []);
+  const cancelFrame = useCallback(() => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    pending.current = null;
+  }, []);
+  // One height per animation frame: many pointer moves in a frame are one render and one run.dock.
+  const scheduleHeight = useCallback((h: number) => {
+    pending.current = h;
+    if (frame.current !== null) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      const next = pending.current;
+      pending.current = null;
+      if (next !== null) setHeight(next);
+    });
+  }, []);
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     drag.current = { y: e.clientY, height };
     if (e.currentTarget.setPointerCapture !== undefined) e.currentTarget.setPointerCapture(e.pointerId);
@@ -110,32 +134,49 @@ export function RunDock({ action }: { action: ActionView }) {
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (d === null) return;
-    setHeight(clampHeight(d.height + (d.y - e.clientY)));
+    scheduleHeight(clampHeight(d.height + (d.y - e.clientY)));
     if (folded) setFolded(false);
   };
-  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+  // The drag ends on release or cancel: a cancel keeps the last height, a release takes the final one, and
+  // either way one send follows (a release just after a frame still sends the final rectangle).
+  const endDrag = (e: ReactPointerEvent<HTMLDivElement>, apply: boolean) => {
     const d = drag.current;
     drag.current = null;
+    cancelFrame();
     if (e.currentTarget.releasePointerCapture !== undefined) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (d !== null) setHeight(clampHeight(d.height + (d.y - e.clientY)));
+    if (d !== null && apply) setHeight(clampHeight(d.height + (d.y - e.clientY)));
+    setTick((n) => n + 1);
+  };
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => endDrag(e, true);
+  const onPointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => endDrag(e, false);
+  const onLostPointerCapture = () => {
+    drag.current = null;
+    cancelFrame();
   };
 
   const current = selected === null ? undefined : dockable.find((r) => r.id === selected);
-  // The stage's height is the panel height less the bar; the empty canvas reserves it in the page without a
-  // style (the tokens have no pixel scale), and the run's native view is drawn over it. With no run open the
-  // panel is the bar alone.
-  const stage = Math.max(0, height - DOCK_BAR);
+  const rect = dockRect(window.innerWidth, window.innerHeight, height, false);
   return (
     <div className="relative flex shrink-0 flex-col">
       {dockable.length === 0 ? null : (
-        <div role="separator" aria-label="Resize the run panel" aria-orientation="horizontal" className="absolute h-half w-full cursor-pointer" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} />
+        <div
+          role="separator"
+          aria-label="Resize the run panel"
+          aria-orientation="horizontal"
+          className="absolute h-half w-full cursor-pointer"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onLostPointerCapture={onLostPointerCapture}
+        />
       )}
       <div role="region" aria-label="Run panel" className="flex h-bar shrink-0 items-center gap-xs border-t border-edge bg-card px-md">
         <div className="flex min-w-0 flex-1 items-center gap-xs overflow-hidden">
           {dockable.length === 0 ? (
             <span className="text-ui-sm text-ink-secondary">No run</span>
           ) : (
-            dockable.map((run) => (
+            tabs.map((run) => (
               <button
                 key={run.id}
                 type="button"
@@ -151,6 +192,7 @@ export function RunDock({ action }: { action: ActionView }) {
               </button>
             ))
           )}
+          {folded && dockable.length > 0 ? <span className="text-ui-sm text-ink-secondary">Show to see the run.</span> : null}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-xs">
           {current === undefined || current.state !== 'running' ? null : (
@@ -170,10 +212,9 @@ export function RunDock({ action }: { action: ActionView }) {
           )}
         </div>
       </div>
-      {dockable.length === 0 ? null : (
-        <div className="relative">
-          {folded ? <span className="absolute px-md py-xs text-ui-sm text-ink-secondary">Show to see the run.</span> : null}
-          <canvas aria-hidden="true" width={window.innerWidth} height={stage} className="block" />
+      {folded || dockable.length === 0 || rect === null ? null : (
+        <div>
+          <canvas aria-hidden="true" width={window.innerWidth} height={Math.max(0, rect.height)} className="block" />
         </div>
       )}
     </div>

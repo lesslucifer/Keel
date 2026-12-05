@@ -12,7 +12,10 @@ import { BridgeProvider } from '../../src/window/bridge.ts';
 import { VIEWS, fakeUnit } from '../../src/window/fake/fixtures.ts';
 import { makeStub, ok } from '../support/stub-bridge.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
+});
 
 function draw(runs: Run[] = []) {
   const view: View = structuredClone(VIEWS['every-kind']);
@@ -55,6 +58,9 @@ const run = (over: Partial<Run>): Run => ({
 });
 
 const dockArgs = (stub: ReturnType<typeof makeStub>, n = 1) => stub.asks.filter((a) => a.name === 'run.dock').slice(-n);
+const dockCount = (stub: ReturnType<typeof makeStub>) => stub.asks.filter((a) => a.name === 'run.dock').length;
+/** The stage's exact height, reserved by the page's empty canvas (the native run view fills it). */
+const canvasHeight = (): string | null => document.querySelector('canvas')?.getAttribute('height') ?? null;
 
 test('one open run draws the panel with one tab, and the page asks for the 40% rectangle at the window\'s bottom', async () => {
   const { stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
@@ -73,13 +79,15 @@ test('two open runs draw two tabs; clicking the older asks the main part for its
   const panel = await screen.findByRole('region', { name: 'Run panel' });
   const newest = await within(panel).findByRole('button', { name: 'run-it · running' });
   await waitFor(() => expect(newest).toHaveAttribute('aria-pressed', 'true'));
+  // Oldest left: run.get is newest first, the bar draws the tabs the other way.
+  expect(within(panel).getAllByRole('button', { name: / · / }).map((b) => b.textContent)).toEqual(['build-it · done', 'run-it · running']);
   const older = within(panel).getByRole('button', { name: 'build-it · done' });
   await user.click(older);
   await waitFor(() => expect(older).toHaveAttribute('aria-pressed', 'true'));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
 });
 
-test('Fold sends height 0 for the selected run, reads Show, and the stage says Show to see the run.; Show asks the rectangle again', async () => {
+test('Fold is the bar alone (no stage); Show brings the 271 px stage back; both send the rectangle', async () => {
   const user = userEvent.setup();
   const { stub } = draw([
     run({ id: '500', item: 'run-it', state: 'running' }),
@@ -89,13 +97,16 @@ test('Fold sends height 0 for the selected run, reads Show, and the stage says S
   await within(panel).findByRole('button', { name: 'build-it · done' });
   await user.click(within(panel).getByRole('button', { name: 'build-it · done' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
+  expect(canvasHeight()).toBe('271');
   await user.click(within(panel).getByRole('button', { name: 'Fold' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '0', width: '0', height: '0' } }]));
   expect(within(panel).getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('Show to see the run.')).toBeInTheDocument();
+  expect(canvasHeight()).toBeNull();
   await user.click(within(panel).getByRole('button', { name: 'Show' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
   expect(screen.queryByText('Show to see the run.')).not.toBeInTheDocument();
+  expect(canvasHeight()).toBe('271');
 });
 
 test('a pointer drag 50 px up asks for a 321 px stage at y 447', async () => {
@@ -107,6 +118,86 @@ test('a pointer drag 50 px up asks for a 321 px stage at y 447', async () => {
   fireEvent.pointerMove(handle, { clientY: 650, pointerId: 1 });
   fireEvent.pointerUp(handle, { clientY: 650, pointerId: 1 });
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '447', width: '1024', height: '321' } }]));
+  expect(canvasHeight()).toBe('321');
+});
+
+test('a window resize after a drag re-clamps the stage: 357 px at 768 becomes 240 px at 300, the dock and the canvas in step', async () => {
+  const { stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  await within(panel).findByRole('button', { name: 'run-it · running' });
+  const handle = screen.getByRole('separator', { name: 'Resize the run panel' });
+  fireEvent.pointerDown(handle, { clientY: 700, pointerId: 1 });
+  fireEvent.pointerMove(handle, { clientY: 650, pointerId: 1 });
+  fireEvent.pointerUp(handle, { clientY: 650, pointerId: 1 });
+  await waitFor(() => expect(canvasHeight()).toBe('321'));
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
+  act(() => {
+    fireEvent(window, new Event('resize'));
+  });
+  await waitFor(() => expect(canvasHeight()).toBe('204'));
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '96', width: '1024', height: '204' } }]));
+});
+
+test('many pointer moves in one frame send one run.dock, and the release sends one more', async () => {
+  const { stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  await within(panel).findByRole('button', { name: 'run-it · running' });
+  await waitFor(() => expect(dockCount(stub)).toBe(1));
+  const handle = screen.getByRole('separator', { name: 'Resize the run panel' });
+  act(() => {
+    fireEvent.pointerDown(handle, { clientY: 700, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 660, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 620, pointerId: 1 });
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 40));
+  });
+  expect(dockCount(stub)).toBe(2);
+  expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '417', width: '1024', height: '351' } }]);
+  act(() => {
+    fireEvent.pointerUp(handle, { clientY: 620, pointerId: 1 });
+  });
+  await waitFor(() => expect(dockCount(stub)).toBe(3));
+  expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '417', width: '1024', height: '351' } }]);
+});
+
+test('a cancelled drag stops moving the panel; a later pointer move changes nothing', async () => {
+  const { stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  await within(panel).findByRole('button', { name: 'run-it · running' });
+  await waitFor(() => expect(dockCount(stub)).toBe(1));
+  const handle = screen.getByRole('separator', { name: 'Resize the run panel' });
+  act(() => {
+    fireEvent.pointerDown(handle, { clientY: 700, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 650, pointerId: 1 });
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 40));
+  });
+  expect(dockCount(stub)).toBe(2);
+  act(() => {
+    fireEvent.pointerCancel(handle, { clientY: 650, pointerId: 1 });
+  });
+  await waitFor(() => expect(dockCount(stub)).toBe(3));
+  const afterCancel = dockCount(stub);
+  act(() => {
+    fireEvent.pointerMove(handle, { clientY: 300, pointerId: 1 });
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 40));
+  });
+  expect(dockCount(stub)).toBe(afterCancel);
+});
+
+test('one run.changed asks run.get once, however many screens read the runs (the panel and Waits share one subscription)', async () => {
+  const { stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
+  await screen.findByRole('region', { name: 'Run panel' });
+  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'run.get').length).toBeGreaterThan(0));
+  const before = stub.asks.filter((a) => a.name === 'run.get').length;
+  await act(async () => {
+    stub.push('run.changed');
+  });
+  await waitFor(() => expect(stub.asks.filter((a) => a.name === 'run.get').length).toBe(before + 1));
 });
 
 test('the command buttons above stay usable while the panel is open; Stop… asks run.stop with the selected run', async () => {
