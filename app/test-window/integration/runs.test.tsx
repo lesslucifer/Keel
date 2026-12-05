@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import type { Item, Run, View } from '../../src/shared/contract.ts';
+import { runCode } from '../../src/shared/run.ts';
 import { App } from '../../src/window/App.tsx';
 import { BridgeProvider } from '../../src/window/bridge.ts';
 import { VIEWS, fakeUnit } from '../../src/window/fake/fixtures.ts';
@@ -247,4 +248,39 @@ test('with no open run the bar says No run and hides Fold', async () => {
   const panel = await screen.findByRole('region', { name: 'Run panel' });
   expect(within(panel).getByText('No run')).toBeInTheDocument();
   expect(within(panel).queryByRole('button', { name: /Fold|Show/ })).not.toBeInTheDocument();
+});
+
+test('a run from an item turns every button on it off, its command button reading Running… until the run ends', async () => {
+  const view: View = structuredClone(VIEWS['every-kind']);
+  const task = view.items.find((i) => i.kind === 'task') as Item;
+  const mine = run({ id: '700', item: runCode(task.id, 41), branch: task.branch, kind: 'merge', state: 'running' });
+  const { current, stub } = draw([mine]);
+  const row = await screen.findByRole('group', { name: 'Task into its work unit' });
+  // The command's own button shows its loading state; the row's other buttons are off while it runs.
+  const busy = await within(row).findByRole('button', { name: 'Running…' });
+  expect(busy).toBeDisabled();
+  expect(busy).toHaveAttribute('aria-busy', 'true');
+  expect(within(row).queryByRole('button', { name: 'Merge task…' })).not.toBeInTheDocument();
+  expect(within(row).getByRole('button', { name: 'Terminal' })).toBeDisabled();
+  const another = view.items.find((i) => i.kind === 'result') as Item;
+  expect(within(screen.getByRole('group', { name: another.title })).getByRole('button', { name: /^(Sign off…|Merge…)$/ })).not.toBeDisabled();
+  // The run ends: the button returns to normal and the row's buttons take clicks again.
+  current.runs = [{ ...mine, state: 'done', code: 0, endedAt: new Date().toISOString() }];
+  await act(async () => {
+    stub.push('run.changed');
+  });
+  await waitFor(() => expect(within(row).getByRole('button', { name: 'Merge task…' })).not.toBeDisabled());
+  expect(within(row).queryByRole('button', { name: 'Running…' })).not.toBeInTheDocument();
+  expect(within(row).getByRole('button', { name: 'Terminal' })).not.toBeDisabled();
+});
+
+test('parallel runs from different items draw one tab each, its title naming the item and the command, never the folder alone', async () => {
+  const a = run({ id: '500', item: 'run-it', line: 'git merge --no-ff wu/E-X/w1', folder: '/Users/owner/code/one', state: 'running' });
+  const b = run({ id: '501', item: 'build-it', line: 'keel check', folder: '/Users/owner/code/two', state: 'running' });
+  draw([a, b]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  const first = await within(panel).findByRole('button', { name: 'run-it · running' });
+  const second = await within(panel).findByRole('button', { name: 'build-it · running' });
+  expect(first).toHaveAttribute('title', 'run-it · git merge --no-ff wu/E-X/w1 in /Users/owner/code/one');
+  expect(second).toHaveAttribute('title', 'build-it · keel check in /Users/owner/code/two');
 });

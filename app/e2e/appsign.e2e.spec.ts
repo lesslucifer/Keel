@@ -100,9 +100,22 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
         throw e;
       }
     });
-  /** The run panel's state line (the project's last run), once it says the run ended with exit 0. */
-  const endedOk = async () => {
-    await expect(win().getByRole('region', { name: 'The run' }).first().getByText(/^Ended after .*: exit 0\.$/).first()).toBeVisible({ timeout: 90_000 });
+  /**
+   * The run panel's truth (E-RUNFIX.W5): run.get holds the command whose line carries `fragment`, and it ended
+   * with exit 0. Read through the page's own bridge, the same runs the dock draws its tabs from.
+   */
+  const endedOk = async (fragment: string) => {
+    await expect
+      .poll(
+        () =>
+          win().evaluate(async (word) => {
+            const bridge = (window as unknown as { keel: { ask: (name: string, args: Record<string, string>) => Promise<{ ok: boolean; value?: { runs: Array<{ line: string; state: string; code: number | null }> } }> } }).keel;
+            const r = await bridge.ask('run.get', {});
+            return r.ok && r.value !== undefined && r.value.runs.some((x) => x.line.includes(word) && x.state === 'done' && x.code === 0);
+          }, fragment),
+        { timeout: 90_000 },
+      )
+      .toBe(true);
   };
   try {
     await step('1. Launch on a temp app folder; keel and git chosen; the project added; Waits on you: the task, under Yours', async () => {
@@ -140,18 +153,20 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       expect(box.detail).toContain(TASK.branch);
       await expect(win().getByText(/cancelled: nothing ran/).first()).toBeVisible();
       await expect(item(win(), 'Task into its work unit')).toBeVisible();
-      await expect(win().getByRole('region', { name: 'The run' })).toHaveCount(0);
+      // No run started: the panel's bar says No run (E-RUNFIX.W5: the run shows in the bottom panel).
+      await expect(win().getByRole('region', { name: 'Run panel' }).getByText('No run')).toBeVisible();
     });
 
     await step('3. Merge task…, confirmed: it runs in a run view, not as words in the window; its output file under the main checkout\'s .router/out/ holds both addresses; the task leaves', async () => {
       const before = w.tip(UNIT.branch);
       await answerNext(main(), 'Merge the task');
       await item(win(), 'Task into its work unit').getByRole('button', { name: 'Merge task…' }).click();
-      await endedOk();
+      await endedOk(`merge --no-ff --no-edit ${TASK.branch}`);
       await expect(item(win(), 'Task into its work unit')).toHaveCount(0);
       expect(w.tip(UNIT.branch)).not.toBe(before);
-      // E-APPRUN.W3: the words are drawn in the run's own view (DEC-87 amended), never in the main page.
-      await expect(win().getByRole('region', { name: 'The run' }).first().getByLabel('Its words')).toHaveCount(0);
+      // E-RUNFIX.W5: the words are drawn in the run's own view, never in the main page; the panel holds its tab.
+      await expect(win().getByRole('region', { name: 'Run panel' })).toBeVisible();
+      await expect(win().getByLabel('Its words')).toHaveCount(0);
       const out = path.join(w.project, '.router', 'out');
       const logs = (): string[] => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).map((x) => readFileSync(path.join(out, x), 'utf8')) : []);
       await expect.poll(() => logs().some((t) => t.includes(LINK) && t.includes(OTHER_SCHEME)), { timeout: 30_000 }).toBe(true);
@@ -209,7 +224,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await win().getByRole('button', { name: 'Back to the list' }).click();
       await expect(item(win(), 'Result to sign')).toHaveCount(0);
       // E-APPRUN.W3: a run's terminal must end before a press in its folder starts another.
-      await endedOk();
+      await endedOk('mr commit -m');
     });
 
     await step('8. Reviewed again; Sign off… from its row: the dialog names the epic\'s folder and keel\'s full line; the sign-off lands; Result to merge', async () => {
@@ -225,7 +240,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       expect(box.detail).toContain(`mr confirm wu ${tip} --as ${SIGNER} --target ${EPIC_BRANCH} --report ${UNIT.report}`);
       await expect(item(win(), 'Result to merge')).toBeVisible({ timeout: 90_000 });
       expect(w.hasNote('mr', UNIT.branch)).toBe(true);
-      await endedOk();
+      await endedOk('mr confirm wu');
     });
 
     await step('9. Merge…: the unit merged into its epic; it leaves', async () => {
@@ -233,7 +248,7 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await item(win(), 'Result to merge').getByRole('button', { name: 'Merge…' }).click();
       await expect(item(win(), 'Result to merge')).toHaveCount(0, { timeout: 90_000 });
       expect(w.gitIn(w.project, 'merge-base', '--is-ancestor', UNIT.branch, EPIC_BRANCH)).toBe('');
-      await endedOk();
+      await endedOk(`merge --no-ff --no-edit ${UNIT.branch}`);
     });
 
     await step('10. The epic closed and reviewed: Sign off the epic…, Merge into main…, Push…: main at the upstream; each item leaves', async () => {
@@ -242,14 +257,15 @@ test('E-APPSIGN: a task, a rule file, a work unit and its epic signed, merged an
       await answerNext(main(), 'Sign off the epic');
       await item(win(), 'Epic result to sign').getByRole('button', { name: 'Sign off the epic…' }).click();
       await expect(item(win(), 'Epic result to merge')).toBeVisible({ timeout: 90_000 });
-      await endedOk();
+      await endedOk('mr confirm epic');
       await answerNext(main(), 'Merge into main');
       await item(win(), 'Epic result to merge').getByRole('button', { name: 'Merge into main…' }).click();
       await expect(item(win(), 'Main not pushed')).toBeVisible({ timeout: 120_000 });
-      await endedOk();
+      await endedOk(`merge --no-ff --no-edit ${EPIC_BRANCH}`);
       await answerNext(main(), 'Push main');
       await item(win(), 'Main not pushed').getByRole('button', { name: 'Push…' }).click();
       await expect(item(win(), 'Main not pushed')).toHaveCount(0, { timeout: 120_000 });
+      await endedOk('push --no-follow-tags');
       expect(w.upstreamMain()).toBe(w.tip('main'));
       await expect(win().getByRole('heading', { level: 2, name: 'Yours (0)' })).toBeVisible();
     });

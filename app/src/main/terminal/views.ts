@@ -5,7 +5,8 @@
 // under the main checkout's .router/out/ (the last 5 MB, the newest 100 files kept), writes a record beside it,
 // posts a start line after five seconds and an end line always (run/end.ts), stops a run at its limit (Ctrl-C,
 // then a kill after 10 s, timed-out) and closes a run's view by the close rule (its item gone, past the newest
-// 10 ended per project, or the owner's close). One run per folder; different folders run side by side.
+// 10 ended per project, or the owner's close). One run per item; different items run side by side, even in one
+// folder (E-RUNFIX.W5's owner feedback), and a finished run hangs its shell up so none outlives it.
 // The pty is behind an injected spawn: keel check installs nothing native, so its tests inject one.
 
 import { closeSync, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
@@ -182,6 +183,12 @@ export class RunTerminals {
     return [...this.sessions.values()].some((s) => !s.ended) || this.closing.size > 0;
   }
 
+  /** The run of `project`'s item `item` still going, for the per-item lock: one run at a time from an item, whatever its folder. */
+  runningOn(project: string, item: string): Run | null {
+    for (const s of [...this.sessions.values(), ...this.closing.values()]) if (!s.ended && s.run.project === project && s.run.item === item) return s.run;
+    return null;
+  }
+
   /** The run whose folder is `folder` and still goes, for "a run is going here: …"; or null. A closed view's run still holds its folder until it ends. */
   runningIn(folder: string): Run | null {
     for (const s of [...this.sessions.values(), ...this.closing.values()]) if (!s.ended && s.run.folder === folder) return s.run;
@@ -189,12 +196,13 @@ export class RunTerminals {
   }
 
   /**
-   * Start one run in its folder. Refused in the words the window shows when the folder has a live run
-   * (different folders run side by side), or the folder is not one a run opens in.
+   * Start one run in its folder. Refused in the words the window shows when the run's item has one going
+   * (E-RUNFIX.W5: the lock is per item, so different items run side by side even in one folder), or the folder
+   * is not one a run opens in.
    */
   start(req: RunStart): Change & { run?: Run } {
-    const busy = this.runningIn(req.folder);
-    if (busy !== null) return { done: false, why: `a run is going here: ${busy.line === '' ? busy.folder : busy.line}` };
+    const busy = this.runningOn(req.project, req.item);
+    if (busy !== null) return { done: false, why: `a run from this item is going: ${busy.line === '' ? busy.folder : busy.line}` };
     const folderWhy = this.folderWhy(req.folder);
     if (folderWhy !== null) return { done: false, why: folderWhy };
     const started = this.now();
@@ -466,6 +474,15 @@ export class RunTerminals {
     this.onEndOf.delete(s.id);
     this.closing.delete(s.id);
     this.parts.changed?.();
+    // A finished run leaves no shell running (E-RUNFIX.W5): a pty that reported no exit (the kill's fallback,
+    // a start that failed after a spawn) is hung up here, so the shell never outlives the run.
+    if (s.pty !== null) {
+      try {
+        s.pty.kill('SIGHUP');
+      } catch {
+        // gone
+      }
+    }
     s.pty = null;
   }
 

@@ -33,13 +33,15 @@ function stateWord(run: Run): string {
   }
 }
 
-/** A run's tab: its item (its kind when empty) and a state word; its title names the line and folder. */
+/** A run's tab: its item (its kind when empty) and a state word. */
 function tabLabel(run: Run): string {
   return run.item === '' ? run.kind : run.item;
 }
 
+/** A run's tab title: the item and the command it runs, then the folder (E-RUNFIX.W5: a title tells runs apart, never the folder alone). */
 function tabTitle(run: Run): string {
-  return run.line === '' ? run.folder : `${run.line} in ${run.folder}`;
+  const command = run.line === '' ? 'its command' : run.line;
+  return `${tabLabel(run)} · ${command} in ${run.folder}`;
 }
 
 /**

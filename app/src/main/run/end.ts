@@ -10,6 +10,7 @@
 
 import { clean, cleanChar } from '../../shared/live.ts';
 import { ACTION_ID_SOURCE, NAME_SOURCE } from '../../shared/names.ts';
+import { runCode } from '../../shared/run.ts';
 
 /** What a run's end says: its exit code, or a state the code cannot tell (a limit, a quit, a crash). */
 export type EndState = 'done' | 'failed' | 'timed-out' | 'stopped' | 'not-started' | 'lost';
@@ -168,14 +169,8 @@ export function utcStamp(at: Date): string {
   return `${String(at.getUTCFullYear()).padStart(4, '0')}${p(at.getUTCMonth() + 1)}${p(at.getUTCDate())}T${p(at.getUTCHours())}${p(at.getUTCMinutes())}${p(at.getUTCSeconds())}Z`;
 }
 
-/** `text` as a run code: lowercase, a letter or digit first, the other characters a dash, at most `cap`. */
-export function runCode(text: string, cap: number): string {
-  const slug = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return (slug === '' ? 'run' : slug).slice(0, cap);
-}
+// A run's code lives in shared/run.ts (the window computes the same code for its per-item lock).
+export { runCode } from '../../shared/run.ts';
 
 /** The output file's name: <item>-<action>-<UTC yyyymmddThhmmssZ>.log, both codes inside their grammar. */
 export function outputName(item: string, action: string, at: Date): string {

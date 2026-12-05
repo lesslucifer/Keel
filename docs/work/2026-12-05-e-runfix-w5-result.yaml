@@ -12,12 +12,18 @@ outcome: >-
   run.dock {run, x, y, width, height} in whole numbers; the main part refuses any other shape, clamps the
   rectangle to the window's content area with a 120 px minimum stage, shows that run's view and hides the rest,
   and hides all at height 0. The run keeps its own page, preload, sandbox, context isolation and CSP and takes
-  no keys; each item keeps one line of its run's state; RunPanel's inline place and ViewFitter are gone.
+  no keys; each item keeps one line of its run's state; RunPanel's inline place and ViewFitter are gone. The
+  owner's live check and e2e (review round 1, 7 of 8 green: appsign's old The run region) added: one run at a
+  time per item with every button on it off and the command's own button reading Running… while it runs, while
+  different items run side by side (the lock was per folder), each run's tab titled by its item and command; a
+  finished run hangs its shell up, and the app (never the command line) writes the log.
 deviations: >-
-  Supporting the closed design vocabulary (DEC-72): a 36 px "bar" spacing token was added, the window's root now
+  The per-item lock replaces E-APPRUN.W2's one-run-per-project rule (the owner's live check: parallel runs),
+  documented in DEC-86's entry, UC-APP-6, docs/local-app.html and docs/app-contract.html; the only other
+  difference is supporting the closed design vocabulary (DEC-72): a 36 px "bar" spacing token was added, the window's root now
   fills the viewport so the main area scrolls and the panel stays at the window's bottom, and the stage's exact
   height is reserved by an empty canvas whose width and height attributes are pixels (the vocabulary has no
-  pixel height scale and no inline style; a style is blocked by the packaged CSP). No behavioural deviation.
+  pixel height scale and no inline style; a style is blocked by the packaged CSP). No other behavioural deviation.
 evidence: >-
   Tests: app/test/unit/dock.test.ts (clampDock and Dock, replacing fit.test.ts), app/test-window/unit/dock.test.ts
   (dockRect), app/test/unit/bridge.test.ts (the whole slot), app/test/integration/bridge.test.ts (41 request
@@ -26,7 +32,13 @@ evidence: >-
   Fold/Show, the drag; the owner runs pnpm e2e, backlog R74). Review round 1's fixes: Fold reserves the bar alone,
   the stage takes the clamped dockRect height on a resize, tabs draw oldest left, a cancelled drag stops, pointer
   moves coalesce to one run.dock per animation frame plus one on release, and one shared runs subscription feeds
-  the panel and the screens (tests for each). `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
+  the panel and the screens (tests for each). The owner's live check and e2e: app/e2e/appsign.e2e.spec.ts waits on
+  run.get through the page's bridge for each command's exit 0 and asserts the dock where it asserted The run
+  region; the lock is per item (views.ts runningOn; the item's buttons off and its command's button Running… in
+  ItemRow, UnitScreen and LiveRow; RunDock's tab title names the item and command), the shell is hung up at a
+  run's end, and the log is the app's (tests: terminals.test.ts's per-item lock, parallel items in one folder,
+  no redirect and the end's SIGHUP; run-buttons; runs.test.tsx and items.test.tsx; 333 window tests in all).
+  `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
   design 2026-12-05-e-runfix-w5-design.json builds RunDock, RunLine, UnitScreen, Waits, ItemRow and LiveRow, and
   the hand-off row explains RunPanel's removal. Docs: docs/decisions/app.html (DEC-87 amended),
   docs/use-cases/app.yaml (UC-APP-6 amended), docs/local-app.html and docs/app-contract.html (rule-bearing,

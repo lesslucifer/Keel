@@ -16,7 +16,7 @@
   <main>
 
 <h2 id="happened">What happened</h2>
-<p data-c="happened">A command's run now shows in a panel at the bottom of the window instead of covering it. The bar holds a tab for each open run, Fold or Show, Stop… and, when it needs input, Run it in Keel's terminal…; its top edge drags between 156 px and 80% of the window, opening at 40%. The run draws inside the rectangle the main part clamps; nothing else draws over it, and it takes no keys. Each item keeps one line of its run's state. Review round 1's findings are fixed: Fold keeps the bar alone (no stage), the stage is re-clamped when the window resizes, tabs draw oldest left, a cancelled drag stops, several pointer moves in a frame send one request, and the panel and the screens share one runs subscription.</p>
+<p data-c="happened">A command's run now shows in a panel at the bottom of the window instead of covering it. The bar holds a tab for each open run, Fold or Show, Stop… and, when it needs input, Run it in Keel's terminal…; its top edge drags between 156 px and 80% of the window, opening at 40%. The run draws inside the rectangle the main part clamps; nothing else draws over it, and it takes no keys. Each item keeps one line of its run's state. Review round 1's fixes hold: Fold keeps the bar alone, a resize re-clamps the stage, tabs draw oldest left, a cancelled drag stops, moves coalesce to one request a frame, and the panel and screens share one subscription. Your live check added: one run per item (its buttons off, its command reading Running…) while items run side by side, each tab titled by item and command; a finished run leaves no shell, and the app writes the log.</p>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
@@ -27,10 +27,10 @@
 </ul>
 
 <h2 id="example">The main case, in steps</h2>
-<p data-c="example">In the window tests: a run with an open view asks run.dock {500, 0, 497, 1024, 271} for a 1024×768 window; Fold asks height 0 with its run; a drag 50 px up asks {0, 447, 1024, 321}; two tabs show, and clicking the older asks for it. On your Mac: cd app && pnpm start, press Run; the panel opens at the bottom and the words draw inside it; press Run on another item for a second tab; Fold and Show; drag the top edge up and down; Enter on a fresh item runs nothing; when a run ends its tab keeps the end state.</p>
+<p data-c="example">In the window tests: a run with an open view asks run.dock {500, 0, 497, 1024, 271} for a 1024×768 window; Fold asks height 0 with its run; a drag 50 px up asks {0, 447, 1024, 321}; two tabs show, and clicking the older asks for it. On your Mac: cd app && pnpm start, press Run; the panel opens at the bottom; press Run on another item for a second tab; Fold and Show; drag the top edge; when a run ends its tab keeps the end state.</p>
 
 <h2 id="differences">Differences from the plan</h2>
-<p data-c="differences">One, in how the page reserves the stage: the closed design vocabulary has no pixel height scale and no inline style (a style is blocked by the packaged CSP), so the stage's rectangle is reserved by an empty canvas's width and height attributes, a 36 px bar token was added, and the window's root fills the viewport with the main area scrolling. The behaviour is the plan's.</p>
+<p data-c="differences">Two. The lock is per item now, not one run per project (parallel items), as the documents say. The other: the closed vocabulary has no pixel scale or inline style (the CSP blocks one), so an empty canvas's width and height reserve the stage, a 36 px bar token was added, and the window's root fills the viewport.</p>
 
 <h2 id="left">What is left</h2>
 <p data-c="left">Nothing in this part. The drawing inside the run's view, the focus on a click in it and the drag's feel are your pnpm start look; the extended walk is your pnpm e2e (backlog R74).</p>

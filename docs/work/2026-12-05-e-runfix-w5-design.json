@@ -37,7 +37,7 @@
     },
     {
       "state": "busy",
-      "shown-by": "a tab reads running; Stop… and the hand-off are off while a request is out"
+      "shown-by": "a tab reads running and Stop… and the hand-off are off while a request is out; the running command's own button reads Running… and every other button on its item is off (E-RUNFIX.W5's per-item lock)"
     },
     {
       "state": "error",
@@ -62,9 +62,18 @@
   ],
   "keys": [],
   "words": [
-    { "word": "run", "in-table": "yes" },
-    { "word": "press", "in-table": "yes" },
-    { "word": "screen", "in-table": "yes" }
+    {
+      "word": "run",
+      "in-table": "yes"
+    },
+    {
+      "word": "press",
+      "in-table": "yes"
+    },
+    {
+      "word": "screen",
+      "in-table": "yes"
+    }
   ],
   "colours": "none",
   "rules": {
@@ -84,7 +93,8 @@
     "app/src/window/screens/UnitScreen.tsx",
     "app/src/window/screens/Waits.tsx",
     "app/src/window/ui/ItemRow.tsx",
-    "app/src/window/ui/LiveRow.tsx"
+    "app/src/window/ui/LiveRow.tsx",
+    "app/src/window/ui/Button.tsx"
   ],
   "review": "none"
 }
