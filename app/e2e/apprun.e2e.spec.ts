@@ -98,6 +98,8 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
     await expect(win().getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
   };
   const item = () => win().getByRole('group', { name: 'Run it', exact: true });
+  // E-RUNFIX.W5: the run panel at the window's bottom; a tab per open run (the run's item and its state word).
+  const panel = () => win().getByRole('region', { name: 'Run panel' });
   const step = (title: string, body: () => Promise<void>) =>
     test.step(title, async () => {
       try {
@@ -152,16 +154,40 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await expect.poll(() => logs(w).filter((n) => n.startsWith(`${ITEM}-pass-`)).length, { timeout: 30_000 }).toBe(1);
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} pass ended: done exit 0 after \\d+s; output .*${ITEM}-pass-.*\\.log$`)));
       await expect(item().getByText(/^Run the passing command: true: ended, exit 0 at /)).toBeVisible({ timeout: 30_000 });
+      // E-RUNFIX.W5: the run shows in the bottom panel; its tab keeps the end while the view is open.
+      await expect(panel().getByRole('button', { name: /^run-it / })).toHaveCount(1, { timeout: 30_000 });
+      await expect(panel().getByRole('button', { name: 'run-it · done' })).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('3. The failing command posts failed with its own exit code, and the list shows it ended exit 1', async () => {
+    await step('3. The failing command posts failed with its own exit code, the list shows it ended exit 1, and the panel adds a second tab while the first stays', async () => {
       const before = userLines(w).length;
       await item().getByRole('button', { name: 'Run the failing command', exact: true }).click();
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/ended: failed exit 1 after \d+s; output /));
       await expect(item().getByText(/^Run the failing command: false: failed, exit 1 at /)).toBeVisible({ timeout: 30_000 });
+      // The panel's press above proves the item under it still takes a click; its two runs keep two tabs.
+      await expect(panel().getByRole('button', { name: /^run-it · / })).toHaveCount(2, { timeout: 30_000 });
+      await expect(panel().getByRole('button', { name: 'run-it · failed' })).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('4. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {
+    await step('4. Fold shows Show and the stage says Show to see the run.; Show clears it; dragging the separator 100 px up moves the bar up 100 px', async () => {
+      const bar = panel();
+      const before = await bar.boundingBox();
+      if (before === null) throw new Error('the run panel has no box');
+      await bar.getByRole('button', { name: 'Fold' }).click();
+      await expect(bar.getByRole('button', { name: 'Show' })).toBeVisible();
+      await expect(win().getByText('Show to see the run.')).toBeVisible();
+      await bar.getByRole('button', { name: 'Show' }).click();
+      await expect(win().getByText('Show to see the run.')).toHaveCount(0);
+      const handle = await win().getByRole('separator', { name: 'Resize the run panel' }).boundingBox();
+      if (handle === null) throw new Error('the drag handle has no box');
+      await win().mouse.move(handle.x + handle.width / 2, handle.y + 2);
+      await win().mouse.down();
+      await win().mouse.move(handle.x + handle.width / 2, handle.y + 2 - 100, { steps: 5 });
+      await win().mouse.up();
+      await expect.poll(async () => (await bar.boundingBox())?.y ?? before.y, { timeout: 10_000 }).toBeLessThan(before.y - 90);
+    });
+
+    await step('5. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {
       const proof = path.join(w.project, PROOF);
       await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
       const run = item().getByRole('button', { name: 'Run', exact: true });

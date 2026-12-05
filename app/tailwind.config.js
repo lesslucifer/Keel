@@ -78,6 +78,8 @@ export default {
       badge: '22px',
       // A button's height: a small pill, sized for a window.
       control: '32px',
+      // E-RUNFIX.W5: the run panel's bar, above the native run view at the window's bottom.
+      bar: '36px',
     },
     // The scales Tailwind derives from spacing, each declared (the lint empties an undeclared one):
     // padding and gap draw on the spacing tokens, height on them and full; the others hold only what the window uses.

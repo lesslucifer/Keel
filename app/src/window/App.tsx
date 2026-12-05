@@ -14,6 +14,7 @@ import { Waits } from './screens/Waits.tsx';
 import { Items } from './screens/Items.tsx';
 import { History } from './screens/History.tsx';
 import { Workers } from './screens/Workers.tsx';
+import { RunDock } from './ui/RunDock.tsx';
 import { workerRows } from '../shared/workers.ts';
 import { WINDOW_BUILD, sameBuild } from './build.ts';
 
@@ -73,14 +74,14 @@ export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; win
   };
 
   return (
-    <div className="flex min-h-full flex-col bg-canvas text-body text-ink">
+    <div className="flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
       <header className="flex items-center gap-sm border-b border-edge bg-canvas px-xxl py-row">
         <span aria-hidden="true" className="h-sm w-sm shrink-0 rounded-mark bg-ink" />
         <span className="text-title font-ui text-ink">Keel</span>
         {state === null ? null : <span className="text-ui-sm text-ink-secondary">{project === undefined ? 'No project' : project.name}</span>}
       </header>
       {state === null ? null : <Nav screen={screen} yours={waiting.view === null || waiting.view.project === null ? null : waiting.view.counts.yours} items={live ? (waiting.view?.live.waiting ?? 0) : null} workers={workerCount} onPick={pick} />}
-      <main className="mx-auto flex w-full max-w-column flex-1 flex-col gap-xxl px-xxl py-xxl">
+      <main className="mx-auto flex w-full max-w-column flex-1 flex-col gap-xxl overflow-auto px-xxl py-xxl">
         <h1 className="m-0 font-serif text-heading font-regular text-ink">{screen === 'waits' && unit !== null ? 'Work unit' : screen === 'waits' && live ? 'Items' : TITLE[screen]}</h1>
         {blocked ? (
           <p role="alert" className="m-0 font-medium text-problem">
@@ -115,6 +116,8 @@ export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; win
         </p>
       )}
       {state === null ? null : <footer className="px-xxl pb-xl text-legal text-ink-secondary">{`Keel ${state.version} · build ${state.build}`}</footer>}
+      {/* E-RUNFIX.W5: the run panel is the window's last band, under the build line. */}
+      {state === null ? null : <RunDock action={liveAction} />}
     </div>
   );
 }

@@ -21,8 +21,8 @@ function draw(handlers: Parameters<typeof makeStub>[0] = {}): Stub {
   return stub;
 }
 
-/** The asks screen 6 made: the frame's own waiting.get (W6, for the tab's count) and the Router card's router.status (E-APPLIVE.W2) left out. */
-const own = (stub: Stub) => stub.asks.filter((a) => a.name !== 'waiting.get' && a.name !== 'router.status');
+/** The asks screen 6 made: the frame's own waiting.get (W6, for the tab's count), the run panel's run.get (W5) and the Router card's router.status (E-APPLIVE.W2) left out. */
+const own = (stub: Stub) => stub.asks.filter((a) => a.name !== 'waiting.get' && a.name !== 'router.status' && a.name !== 'run.get');
 const names = (stub: Stub) => own(stub).map((a) => a.name);
 
 const ready = () => screen.findByRole('heading', { name: 'Project' });

@@ -14,7 +14,7 @@ import { ANSWER_CAP, LIVE_STATUS_TONES, NO_ROUTER } from '../../shared/live.ts';
 import { deliveryText, type AnswerArgs } from '../../shared/router.ts';
 import { deliveryKey, type ActionView } from '../hooks.ts';
 import { Button } from './Button.tsx';
-import { RunPanel } from './RunPanel.tsx';
+import { RunLine } from './RunLine.tsx';
 import { TextBox } from './TextBox.tsx';
 import { Pill } from './Pill.tsx';
 import { WorkerLines } from './WorkerLine.tsx';
@@ -224,7 +224,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
       })}
       {commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Run opens a terminal inside Keel; its output is kept in the main checkout's .router/out/, and the router is told when it started and how it ended.</span> : null}
       {catchingUp && commands.length > 0 ? <span className="text-ui-sm text-ink-secondary">Commands wait while the router catches up.</span> : null}
-      {mine === null ? null : <RunPanel run={mine} action={action} />}
+      {mine === null ? null : <RunLine run={mine} />}
       {mark === undefined ? null : (
         <div className="flex flex-col gap-half">
           <p role="status" className={`m-0 font-medium ${mark.state === 'not-sent' || mark.state === 'refused' ? 'text-problem' : 'text-ink'}`}>

@@ -31,7 +31,7 @@ function draw(runs: Run[] = []) {
   return { stub, view };
 }
 
-const run = (over: Partial<Run>): Run => ({ project: 'p0a1b2c3d', item: '', branch: null, kind: 'sign', line: 'keel mr confirm wu x', folder: '/Users/owner/code/keel-epic', startedAt: new Date(Date.now() - 5000).toISOString(), endedAt: new Date().toISOString(), state: 'failed', code: 1, output: '', cut: false, note: '', needsInput: false, ...over });
+const run = (over: Partial<Run>): Run => ({ id: '500', project: 'p0a1b2c3d', item: '', branch: null, kind: 'sign', line: 'keel mr confirm wu x', folder: '/Users/owner/code/keel-epic', startedAt: new Date(Date.now() - 5000).toISOString(), endedAt: new Date().toISOString(), state: 'failed', code: 1, output: '', cut: false, note: '', needsInput: false, ...over });
 
 test('Terminal names the item; Terminal in the main folder names the project; neither sends a folder or a line', async () => {
   const user = userEvent.setup();
@@ -46,16 +46,14 @@ test('Terminal names the item; Terminal in the main folder names the project; ne
   expect(stub.asks.at(-1)).toEqual({ name: 'terminal.project', args: { project: view.project?.id } });
 });
 
-test('a run that needed input offers its line in Keel\'s terminal by the project alone; its http(s) addresses are links, other schemes text', async () => {
+test('a run that needed input offers its line in Keel\'s terminal by the project alone, from the run panel\'s bar', async () => {
   const user = userEvent.setup();
-  const { stub } = draw([run({ needsInput: true, output: 'see https://example.com/help. and javascript:alert(1)\n' })]);
-  const panel = await screen.findByRole('region', { name: 'The run' });
+  const { stub } = draw([run({ needsInput: true, view: true })]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  await within(panel).findByRole('button', { name: "Run it in Keel's terminal…" });
   await user.click(within(panel).getByRole('button', { name: "Run it in Keel's terminal…" }));
-  expect(stub.asks.at(-1)).toEqual({ name: 'terminal.handoff', args: { project: 'p0a1b2c3d' } });
+  expect(stub.asks).toContainEqual({ name: 'terminal.handoff', args: { project: 'p0a1b2c3d' } });
   expect(await screen.findByText("Opened Keel's terminal with the line typed: check it, then press Return there to run it.")).toBeInTheDocument();
-  await user.click(within(panel).getByRole('button', { name: 'https://example.com/help' }));
-  expect(stub.asks.at(-1)).toEqual({ name: 'link.open', args: { link: 'https://example.com/help' } });
-  expect(within(panel).queryByRole('button', { name: /javascript/ })).toBeNull();
 });
 
 test("the owner's live check: a request's outcome shows beside the row that asked, and while it waits the row says so", async () => {

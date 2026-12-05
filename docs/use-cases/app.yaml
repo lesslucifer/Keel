@@ -149,6 +149,13 @@ areas:
           (an injected pty: senders, folders, the typed line, the link rule on a real app folder), handlers.test.ts,
           bridge.test.ts; app/test/unit/terminal.test.ts, guards.test.ts; the window's terminal.test.tsx (Vitest, by
           hand, DEC-73). The real pty and xterm.js drawing are the epic test's and the owner's live check.
+          E-RUNFIX.W5: a run's view shows inside the main window's bottom run panel, not over the whole window: a
+          bar with one tab per open run, Fold or Show, and a top edge the owner drags between 156 px and 80% of the
+          window, and the items above stay clickable. The panel's page sends only run.dock {run, x, y, width,
+          height} of whole numbers; the main part refuses any other shape, clamps the rectangle to the window's
+          content area with a 120 px minimum stage, shows that run's view and hides the rest, and hides every view
+          at height 0 (a folded panel, the stage's placeholder shown); the run draws inside its rectangle only, and
+          no key reaches its pty.
         failure: >-
           The main window, another window or a subframe writing to a shell; a typed line that runs without his Return;
           a terminal in a folder the main part did not check; a link opening with no dialog, opening an address other

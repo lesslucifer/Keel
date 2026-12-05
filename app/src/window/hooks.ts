@@ -54,6 +54,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'run.push': STARTED,
   'run.commit': STARTED,
   'run.stop': 'Stop sent: the run is interrupted as Ctrl-C would.',
+  'run.dock': 'Done.',
   'item.open': 'Opened in your browser.',
   'item.changed': 'Opened in your browser, showing what changed.',
   'unit.changes': 'The code changes opened in your browser.',

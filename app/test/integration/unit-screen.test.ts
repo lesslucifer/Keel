@@ -201,6 +201,7 @@ test('through the bridge: an unknown item id is refused by the handlers and noth
     changes: (i, v) => writeChanges(i, v.git, w.parts),
     run: stub,
     stop: stub,
+    dock: stub,
     runs: () => ({ runs: [] }),
     terminal: stub,
     terminalProject: stub,

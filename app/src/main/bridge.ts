@@ -41,6 +41,8 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** Whether `v` is a value `slot` allows: a string, not empty, within the cap, no control character, then the slot's own rule. */
 export function slotAccepts(slot: Slot, v: unknown): boolean {
+  // E-RUNFIX.W5: a whole number 0-999999999 on the wire: 1-9 decimal digits, nothing else.
+  if (slot.kind === 'whole') return typeof v === 'string' && /^\d{1,9}$/.test(v);
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
   if (slot.kind === 'answer') return answerTextOk(v);
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
@@ -193,6 +195,8 @@ export function contract(): { requests: Record<string, Record<string, string>>; 
               ? `item-id ${ITEM_ID_SOURCE}`
               : s.kind === 'typed'
                 ? `typed by the owner, 1-${TYPED_SLOT_CAP} characters, one line, no hidden character, not starting with -`
+                : s.kind === 'whole'
+                  ? 'whole, decimal digits 0-999999999'
                 : s.kind === 'answer'
                   ? `an answer, 1-${ANSWER_CAP} visible characters by the item rule (no control or format character); matched against the item, never an argument`
                 : s.kind === 'code'
