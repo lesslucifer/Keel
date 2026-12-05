@@ -37,7 +37,7 @@ const TODAY = [
   'RED waived  hand-drawn  screens/Nav.tsx  4 raw nav buttons, drawn before the rule book; the nav item part comes with the build epic',
   'RED waived  hand-drawn  screens/Projects.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic',
   'RED waived  hand-drawn  screens/UnitScreen.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic',
-  'design: 26 red, 26 waived, 0 open, 0 stale waivers, 0 design docs',
+  'design: 26 red, 26 waived, 0 open, 0 stale waivers, 1 design docs',
 ];
 
 test('the real tree gives exactly today\'s 26 waived reds, 0 open and 0 stale', () => {
