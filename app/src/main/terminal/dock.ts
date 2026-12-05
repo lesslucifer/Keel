@@ -5,6 +5,8 @@
 // window re-clamps the last rectangle, so a run never draws outside the window. Pure enough to test: a window is
 // anything with `on` and `getContentBounds`, a view anything with `webContents`, `setBounds` and `setVisible`.
 
+import { STAGE_MIN_HEIGHT } from '../../shared/dock.ts';
+
 /** A rectangle as Electron's setBounds takes it. */
 export interface Bounds {
   x: number;
@@ -13,8 +15,8 @@ export interface Bounds {
   height: number;
 }
 
-/** The least height the run's stage keeps (W5): a visible stage is never 0. */
-export const DOCK_MIN_HEIGHT = 120;
+/** The least height the run's stage keeps (W5): the window's panel geometry reads the same shared number. */
+export const DOCK_MIN_HEIGHT = STAGE_MIN_HEIGHT;
 
 /** The window's part this needs. */
 export interface DockWindow {

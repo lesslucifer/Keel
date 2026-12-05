@@ -497,9 +497,41 @@ interface Record_ {
   handoff: Handoff | null;
 }
 
+/** The ended records kept per project: the newest this many, as the run terminals keep their ended ten. A
+ * running record is never dropped. */
+export const RUNS_KEPT = 10;
+
+/**
+ * The key of `project`'s run from `item`, the identity every layer uses (epic review round 1, finding 3): the
+ * shared run code (shared/run.ts), never the raw item id. The run terminals refuse a second run on that code
+ * (views.ts runningOn) and the window matches by it, so a lossy code that brings two raw ids together is one
+ * identity here too: they share the lock instead of each layer disagreeing about which item is busy.
+ */
+export const runKeyOf = (project: string, item: string): string => `${project}\u0000${runCode(item, 41)}`;
+
+/** The keys of the ended records past the newest `RUNS_KEPT` in their project; a running record is never chosen
+ * (E-RUNFIX epic review round 1, finding 4: records were only ever added). */
+export function trimEnded<T extends { run: Pick<Run, 'project' | 'state' | 'startedAt'> }>(records: Iterable<readonly [string, T]>): string[] {
+  const ended = new Map<string, Array<readonly [string, T]>>();
+  for (const entry of records) {
+    const run = entry[1].run;
+    if (run.state === 'running') continue;
+    const list = ended.get(run.project) ?? [];
+    list.push(entry);
+    ended.set(run.project, list);
+  }
+  const drop: string[] = [];
+  for (const list of ended.values()) {
+    if (list.length <= RUNS_KEPT) continue;
+    list.sort((a, b) => Date.parse(b[1].run.startedAt) - Date.parse(a[1].run.startedAt));
+    for (const entry of list.slice(RUNS_KEPT)) drop.push(entry[0]);
+  }
+  return drop;
+}
+
 /** The runs, E-RUNFIX.W5's per-item lock: one run at a time from an item, different items side by side. */
 export class Runs {
-  /** A record per project and item (the key is `keyOf`): a second command on the same item finds it busy. */
+  /** A record per project and item code (the key is `runKeyOf`): a second command on the same item finds it busy. */
   private readonly records = new Map<string, Record_>();
   /** E-APPRUN.W3: the run terminals every run started here goes through, or null (runner.ts). */
   private command: CommandStarter | null = null;
@@ -514,9 +546,14 @@ export class Runs {
     this.now = now;
   }
 
-  /** The record key of `project`'s item: a project and an item never share a run. */
+  /** The record key of `project`'s item: a project and an item never share a run (the shared code, never the raw id). */
   private static keyOf(project: string, item: string): string {
-    return `${project}\u0000${item}`;
+    return runKeyOf(project, item);
+  }
+
+  /** Drop the ended records past RUNS_KEPT in their project: the run.get reply stops growing with every item ever run. */
+  private pruneEnded(): void {
+    for (const key of trimEnded(this.records.entries())) this.records.delete(key);
   }
 
   /**
@@ -615,7 +652,8 @@ export class Runs {
 
   private async begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): Promise<Change> {
     const key = Runs.keyOf(project, item.id);
-    const run: Run = { project, item: item.id, branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
+    // The run's item is the shared code, the identity RunTerminals.runningOn and the window match on (finding 3).
+    const run: Run = { project, item: runCode(item.id, 41), branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
     if (parts.command !== undefined && parts.main !== undefined) {
       const notes = async (ended: Run): Promise<void> => {
         const extra: string[] = [];
@@ -632,6 +670,7 @@ export class Runs {
         const done: Run = { ...ended, note: [ended.note, ...extra].filter((n) => n !== '').join(' '), needsInput: ended.state === 'failed' && neededInput(ended.output) };
         const rec = this.records.get(key);
         if (rec !== undefined && rec.run.item === done.item) this.records.set(key, { ...rec, run: done });
+        this.pruneEnded();
         parts.log?.(`run ${kind} ${item.id}: ended ${done.state}, exit ${String(done.code)}${done.note === '' ? '' : `; ${done.note}`}`);
         onEnd?.({ ...done });
         this.push();
@@ -680,6 +719,7 @@ export class Runs {
         notes.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
       }
       if (notes.length > 0) run.note = [run.note, ...notes].filter((n) => n !== '').join(' ');
+      this.pruneEnded();
       parts.log?.(`run ${kind} ${item.id}: ended ${run.state}, exit ${String(run.code)}${run.note === '' ? '' : `; ${run.note}`}`);
       onEnd?.({ ...run });
       this.push();

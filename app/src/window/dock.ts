@@ -1,13 +1,16 @@
 // The run panel's geometry in the window's page (E-RUNFIX.W5): a bar DOCK_BAR high at the window's bottom,
 // above it a stage the run's native view fills. The page sends the main part only the selected run's id and
 // this rectangle of whole numbers; the main part clamps it. The panel opens at 40% of the window height; its
-// top edge drags between a 36 px bar plus a 120 px stage and 80% of the window. Folded, it sends height 0.
+// top edge drags between a 36 px bar plus a stage of STAGE_MIN_HEIGHT and 80% of the window. Folded, it sends
+// height 0.
+
+import { STAGE_MIN_HEIGHT } from '../shared/dock.ts';
 
 /** The bar's height: one tab per open run, Fold or Show, Stop… and the hand-off, and the drag handle. */
 export const DOCK_BAR = 36;
 
-/** The least panel height: the bar and a 120 px stage. */
-export const DOCK_MIN_PANEL = DOCK_BAR + 120;
+/** The least panel height: the bar and the least stage, from the one shared number the main part clamps to. */
+export const DOCK_MIN_PANEL = DOCK_BAR + STAGE_MIN_HEIGHT;
 
 /** The most the panel may take: 80% of the window's height. */
 export const DOCK_MAX = 0.8;

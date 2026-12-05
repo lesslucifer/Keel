@@ -5,6 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clampDock, Dock, DOCK_MIN_HEIGHT, type DockView, type DockWindow } from '../../src/main/terminal/dock.ts';
+import { DOCK_BAR, DOCK_MIN_PANEL } from '../../src/window/dock.ts';
+import { STAGE_MIN_HEIGHT } from '../../src/shared/dock.ts';
 
 function windowOf(width = 1200, height = 800) {
   const listeners: Array<() => void> = [];
@@ -26,6 +28,14 @@ function viewOf(record: { shown: Array<[number, boolean]>; bounds: Array<[number
     setBounds: (b) => void record.bounds.push([id, b]),
   };
 }
+
+// Epic review round 1 (finding 6): the least stage is one shared number, not two independent 120s. keel check
+// runs this file (app/test/unit), unlike the window's own vitest dock test, so the tie is guarded here.
+test('the least stage is one shared constant: the main clamp and the window panel derive from it', () => {
+  assert.equal(STAGE_MIN_HEIGHT, 120);
+  assert.equal(DOCK_MIN_HEIGHT, STAGE_MIN_HEIGHT, 'the main clamp has its own stage minimum');
+  assert.equal(DOCK_MIN_PANEL, DOCK_BAR + STAGE_MIN_HEIGHT, 'the window panel has its own stage minimum');
+});
 
 test('clampDock keeps a rectangle inside the content, a 120 px stage, and a window shorter than that keeps its own height', () => {
   assert.equal(DOCK_MIN_HEIGHT, 120);

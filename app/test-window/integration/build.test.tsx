@@ -1,9 +1,9 @@
 // E-RUNFIX.W6: a window built ahead of the main part (its build differs from state.get's) says so on one
 // line and turns every control off, so a request the old main part cannot take (bad-args) is never sent;
 // the same build leaves the line away and the controls on.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import type { View } from '../../src/shared/contract.ts';
+import type { Run, View } from '../../src/shared/contract.ts';
 import { App } from '../../src/window/App.tsx';
 import { BridgeProvider } from '../../src/window/bridge.ts';
 import { VIEWS } from '../../src/window/fake/fixtures.ts';
@@ -41,6 +41,44 @@ test('a window build that differs from the main part shows one line and turns ev
   const line = await screen.findByRole('alert');
   expect(line).toHaveTextContent("This window is newer than Keel's main part: restart Keel");
   expect(await screen.findByRole('button', { name: 'Terminal in the main folder' })).toBeDisabled();
+  expect(stub.names().filter((name) => !READS.has(name))).toEqual([]);
+});
+
+/** A running run with its view open: the run panel would send run.dock for it if the window were not blocked. */
+const openRun: Run = {
+  project: 'p0a1b2c3d',
+  item: 'run-it',
+  branch: null,
+  kind: 'merge',
+  line: '/usr/bin/git merge --no-ff --no-edit wu/E-X/w1',
+  folder: '/Users/owner/code/keel',
+  startedAt: new Date(Date.now() - 5000).toISOString(),
+  endedAt: null,
+  state: 'running',
+  code: null,
+  output: '',
+  cut: false,
+  note: '',
+  needsInput: false,
+  view: true,
+};
+
+test('a blocked window with an open run sends no run.dock and leaves the run panel inert', async () => {
+  const view: View = structuredClone(VIEWS['every-kind']);
+  // run.get is present and answers a live run, so the no-write assertion is about the dock, not a missing read.
+  const stub = makeStub({ 'waiting.get': () => ok(structuredClone(view)), 'run.get': () => ok({ runs: [structuredClone(openRun)] }) });
+  render(
+    <BridgeProvider bridge={stub.bridge}>
+      <App windowBuild={'window @ 11111111'} />
+    </BridgeProvider>,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent("This window is newer than Keel's main part: restart Keel");
+  const tab = await screen.findByRole('button', { name: /run-it/ });
+  expect(tab).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Fold' })).toBeDisabled();
+  // Let the mount effects settle, then nothing but reads was asked: in particular no run.dock.
+  await waitFor(() => expect(stub.names()).toContain('run.get'));
+  expect(stub.names()).not.toContain('run.dock');
   expect(stub.names().filter((name) => !READS.has(name))).toEqual([]);
 });
 

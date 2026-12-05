@@ -275,6 +275,44 @@ fn the_first_approve_makes_an_owner_only_key_and_an_unsafe_key_refuses() {
     assert!(!ok && out.contains("not a regular file"), "{out}");
 }
 
+/// Epic review round 1 (finding 5): the fail-closed ACL entry rule has one implementation, router-approve.py's
+/// `acl` subcommand; router-worker.sh's settings-file check and router-except.sh's meta check call it instead of
+/// carrying a copy that could drift (a one-sided divergence was already fixed in this epic, c8d41096).
+#[test]
+fn the_acl_entry_rule_has_one_implementation_the_shell_checks_call() {
+    let worker = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    let exc = std::fs::read_to_string(root().join("scripts/router-except.sh")).unwrap();
+    for (name, s) in [("router-worker.sh", &worker), ("router-except.sh", &exc)] {
+        assert!(s.contains("router-approve.py\" acl"), "{name} does not call the shared ACL check");
+        assert!(!s.contains("grep -qE '^[[:space:]]*[0-9]+: '"), "{name} still carries its own ACL entry regex");
+        assert!(!s.contains("cut -c11"), "{name} still reads the ACL + mark itself");
+    }
+}
+
+/// Epic review round 1 (finding 5): the one implementation reports an ACL entry line, says nothing without an
+/// entry, and fails closed when ls cannot answer.
+#[test]
+fn router_approve_acl_reports_entries_and_fails_closed() {
+    let py = root().join("scripts/router-approve.py");
+    let dir = tempfile::tempdir().unwrap();
+    let f = dir.path().join("plain");
+    std::fs::write(&f, "x").unwrap();
+    let acl = |args: &[&str]| {
+        let o = common::cmd("python3").arg(&py).args(args).output().unwrap();
+        (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string())
+    };
+    let (ok, out) = acl(&["acl", f.to_str().unwrap()]);
+    assert!(ok && out.is_empty(), "a file without an entry printed {out:?}");
+    if cfg!(target_os = "macos") {
+        assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(&f).status().unwrap().success());
+        let (ok, out) = acl(&["acl", f.to_str().unwrap()]);
+        assert!(ok && !out.is_empty() && out.contains("everyone"), "the acl subcommand missed an entry: {out:?}");
+        assert!(common::cmd("chmod").args(["-N"]).arg(&f).status().unwrap().success());
+    }
+    let (ok, _) = acl(&["acl", dir.path().join("missing").to_str().unwrap()]);
+    assert!(!ok, "acl did not fail closed when ls could not read the file");
+}
+
 /// Integration: an ACL entry on the key, its folder or the approved meta refuses the approval or the run - the
 /// mode bits (st_mode, cut -c1-10) see nothing, so the checks read the ACL entries directly.
 #[test]

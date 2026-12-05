@@ -118,7 +118,7 @@ export function App({ start, windowBuild = WINDOW_BUILD }: { start?: Screen; win
       )}
       {state === null ? null : <footer className="px-xxl pb-xl text-legal text-ink-secondary">{`Keel ${state.version} · build ${state.build}`}</footer>}
       {/* E-RUNFIX.W5: the run panel is the window's last band, under the build line. */}
-      {state === null ? null : <RunDock action={liveAction} />}
+      {state === null ? null : <RunDock action={liveAction} blocked={blocked} />}
       </div>
     </RunsProvider>
   );

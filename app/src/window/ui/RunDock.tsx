@@ -1,7 +1,7 @@
 // The run panel (E-RUNFIX.W5): a bar at the window's bottom with one tab per OPEN run (oldest left), Fold or
 // Show, Stop… for the shown run, the hand-off when a run needed input, and a drag handle on its top edge; under
-// it a stage the shown run's native view fills, its exact height reserved by an empty canvas (the tokens have no
-// pixel scale). The page sends the main part only run.dock {run, x, y, width, height} with whole numbers: on each
+// it a stage the shown run's native view fills, its exact height reserved by an empty plain block (the tokens have
+// no pixel scale; a canvas would reallocate a backing bitmap on every drag frame for nothing). The page sends the main part only run.dock {run, x, y, width, height} with whole numbers: on each
 // change, once per animation frame during a drag and once on release, and on a window resize; a refusal is
 // ignored. Folded, the panel is the bar alone (height 0 hides every view); the run's words are drawn by its own
 // page inside its rectangle, never here.
@@ -44,7 +44,7 @@ const hideArgs = (run: string) => ({ run, x: '0', y: '0', width: '0', height: '0
  * @states no run · folded · one open run · several open runs · running
  * @madeof —
  */
-export function RunDock({ action }: { action: ActionView }) {
+export function RunDock({ action, blocked = false }: { action: ActionView; blocked?: boolean }) {
   const bridge = useBridge();
   const runs = useRuns();
   // A tab exists only for an open run: running, with its view up (index.ts marks a run terminal's run view by
@@ -94,8 +94,10 @@ export function RunDock({ action }: { action: ActionView }) {
   }, []);
 
   // One send per change of the shown run, the fold, the height and a window resize. With no open run, the last
-  // shown run is asked for height 0, so no view stays up after the last tab goes.
+  // shown run is asked for height 0, so no view stays up after the last tab goes. A blocked window (E-RUNFIX.W6)
+  // sends nothing: run.dock is a write the older main part may not take (epic review round 1, finding 2).
   useEffect(() => {
+    if (blocked) return;
     if (shown === null) {
       const gone = lastShown.current;
       if (gone === null) return;
@@ -109,7 +111,7 @@ export function RunDock({ action }: { action: ActionView }) {
       ? hideArgs(shown)
       : { run: shown, x: String(rect.x), y: String(rect.y), width: String(rect.width), height: String(rect.height) };
     void bridge.ask('run.dock', args).catch(() => undefined);
-  }, [bridge, shown, folded, height, tick]);
+  }, [bridge, shown, folded, height, tick, blocked]);
 
   const clampHeight = useCallback((h: number) => Math.round(Math.min(Math.max(h, DOCK_MIN_PANEL), DOCK_MAX * window.innerHeight)), []);
   const cancelFrame = useCallback(() => {
@@ -131,6 +133,7 @@ export function RunDock({ action }: { action: ActionView }) {
     });
   }, []);
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (blocked) return;
     drag.current = { y: e.clientY, height };
     if (e.currentTarget.setPointerCapture !== undefined) e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -184,6 +187,7 @@ export function RunDock({ action }: { action: ActionView }) {
               <button
                 key={run.id}
                 type="button"
+                disabled={blocked}
                 aria-pressed={run.id === shown}
                 title={visible(tabTitle(run))}
                 className={`shrink-0 cursor-pointer truncate text-ui-sm underline ${run.id === shown ? 'text-ink' : 'text-ink-secondary'}`}
@@ -210,16 +214,17 @@ export function RunDock({ action }: { action: ActionView }) {
             </Button>
           )}
           {open.length === 0 ? null : (
-            <button type="button" aria-expanded={!folded} className="cursor-pointer text-ui-sm text-ink underline" onClick={() => setFolded((f) => !f)}>
+            <button type="button" disabled={blocked} aria-expanded={!folded} className="cursor-pointer text-ui-sm text-ink underline" onClick={() => setFolded((f) => !f)}>
               {folded ? 'Show' : 'Fold'}
             </button>
           )}
         </div>
       </div>
       {stageRect === null ? null : (
-        <div>
-          <canvas aria-hidden="true" width={window.innerWidth} height={Math.max(0, stageRect.height)} className="block" />
-        </div>
+        // An empty SVG reserves the stage's exact height from its layout attributes; a canvas would reallocate a
+        // multi-MB backing bitmap on every drag frame while drawing nothing (epic review round 1, finding 7).
+        // Not a div: a div's height needs an inline style, which the packaged content policy blocks.
+        <svg data-stage="run" aria-hidden="true" width="100%" height={Math.max(0, stageRect.height)} className="block" />
       )}
     </div>
   );

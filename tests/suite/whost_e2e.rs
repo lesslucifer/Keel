@@ -57,6 +57,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         "scripts/router-file-guard.sh",
         "scripts/router-app.sh",
         "scripts/router-except.sh",
+        // the one ACL implementation the profile check calls (epic review round 1, finding 5)
+        "scripts/router-approve.py",
         ".claude/settings.json",
         ".claude/agents/worker.md",
         ".keel/config.toml",

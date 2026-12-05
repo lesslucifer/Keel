@@ -71,8 +71,11 @@ const ended = (over: Partial<Run>): Run =>
 
 const dockArgs = (stub: ReturnType<typeof makeStub>, n = 1) => stub.asks.filter((a) => a.name === 'run.dock').slice(-n);
 const dockCount = (stub: ReturnType<typeof makeStub>) => stub.asks.filter((a) => a.name === 'run.dock').length;
-/** The stage's exact height, reserved by the page's empty canvas (the native run view fills it). */
-const canvasHeight = (): string | null => document.querySelector('canvas')?.getAttribute('height') ?? null;
+/** The stage's exact height, reserved by the page's plain placeholder block (the native run view fills it). */
+const stageHeight = (): string | null => {
+  const el = document.querySelector<SVGElement>('[data-stage="run"]');
+  return el === null ? null : el.getAttribute('height');
+};
 const hideArgs = (id: string) => ({ run: id, x: '0', y: '0', width: '0', height: '0' });
 const stageArgs = (id: string, y = '497', height = '271') => ({ run: id, x: '0', y, width: '1024', height });
 
@@ -82,6 +85,18 @@ test('one open run draws the panel with one tab, and the page asks for the 40% r
   const tab = await within(panel).findByRole('button', { name: 'run-it · running' });
   await waitFor(() => expect(tab).toHaveAttribute('aria-pressed', 'true'));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('500') }]));
+});
+
+test('the stage placeholder is an empty SVG, not a canvas: no backing bitmap is reallocated per drag frame', async () => {
+  draw([run({ id: '500', item: 'run-it', state: 'running' })]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  await within(panel).findByRole('button', { name: 'run-it · running' });
+  await waitFor(() => expect(stageHeight()).toBe('271'));
+  // A canvas with width/height attributes reallocated a multi-MB bitmap on every drag frame while nothing drew.
+  expect(document.querySelector('canvas')).toBeNull();
+  const stage = document.querySelector('[data-stage="run"]');
+  expect(stage?.tagName.toLowerCase()).toBe('svg');
+  expect(stage?.getAttribute('aria-hidden')).toBe('true');
 });
 
 test('two open runs draw two tabs; clicking the older asks the main part for its run\'s stage', async () => {
@@ -100,7 +115,7 @@ test('two open runs draw two tabs; clicking the older asks the main part for its
   await waitFor(() => expect(older).toHaveAttribute('aria-pressed', 'true'));
   // A live run's tab always asks for its stage: never a blank stage.
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('499') }]));
-  expect(canvasHeight()).toBe('271');
+  expect(stageHeight()).toBe('271');
 });
 
 test('Fold is the bar alone (no stage); Show brings the shown live run\'s stage back; each tab selects a live stage', async () => {
@@ -111,19 +126,19 @@ test('Fold is the bar alone (no stage); Show brings the shown live run\'s stage 
   ]);
   const panel = await screen.findByRole('region', { name: 'Run panel' });
   await within(panel).findByRole('button', { name: 'build-it · running' });
-  await waitFor(() => expect(canvasHeight()).toBe('271'));
+  await waitFor(() => expect(stageHeight()).toBe('271'));
   await user.click(within(panel).getByRole('button', { name: 'Fold' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: hideArgs('500') }]));
   expect(within(panel).getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('Show to see the run.')).toBeInTheDocument();
-  expect(canvasHeight()).toBeNull();
+  expect(stageHeight()).toBeNull();
   // Unfolded, each remaining tab shows its own live stage, never a blank one.
   await user.click(within(panel).getByRole('button', { name: 'Show' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('500') }]));
-  expect(canvasHeight()).toBe('271');
+  expect(stageHeight()).toBe('271');
   await user.click(within(panel).getByRole('button', { name: 'build-it · running' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('499') }]));
-  expect(canvasHeight()).toBe('271');
+  expect(stageHeight()).toBe('271');
 });
 
 test('a pointer drag 50 px up asks for a 321 px stage at y 447', async () => {
@@ -135,7 +150,7 @@ test('a pointer drag 50 px up asks for a 321 px stage at y 447', async () => {
   fireEvent.pointerMove(handle, { clientY: 650, pointerId: 1 });
   fireEvent.pointerUp(handle, { clientY: 650, pointerId: 1 });
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('500', '447', '321') }]));
-  expect(canvasHeight()).toBe('321');
+  expect(stageHeight()).toBe('321');
 });
 
 test('a window resize after a drag re-clamps the stage: 357 px at 768 becomes 240 px at 300, the dock and the canvas in step', async () => {
@@ -146,12 +161,12 @@ test('a window resize after a drag re-clamps the stage: 357 px at 768 becomes 24
   fireEvent.pointerDown(handle, { clientY: 700, pointerId: 1 });
   fireEvent.pointerMove(handle, { clientY: 650, pointerId: 1 });
   fireEvent.pointerUp(handle, { clientY: 650, pointerId: 1 });
-  await waitFor(() => expect(canvasHeight()).toBe('321'));
+  await waitFor(() => expect(stageHeight()).toBe('321'));
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
   act(() => {
     fireEvent(window, new Event('resize'));
   });
-  await waitFor(() => expect(canvasHeight()).toBe('204'));
+  await waitFor(() => expect(stageHeight()).toBe('204'));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('500', '96', '204') }]));
 });
 
@@ -254,7 +269,7 @@ test('a run.changed that ends the shown run drops its tab and shows the newest r
   // The other running run is shown: the end never hides it and never folds the panel.
   expect(within(panel).getByRole('button', { name: 'Fold' })).toHaveAttribute('aria-expanded', 'true');
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('499') }]));
-  expect(canvasHeight()).toBe('271');
+  expect(stageHeight()).toBe('271');
 });
 
 test('the owner\'s walk: Fold while two runs go, the older ends while folded, Show shows only the running run\'s stage, and the bar is there', async () => {
@@ -267,7 +282,7 @@ test('the owner\'s walk: Fold while two runs go, the older ends while folded, Sh
   await within(panel).findByRole('button', { name: 'build-it · running' });
   await user.click(within(panel).getByRole('button', { name: 'Fold' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: hideArgs('500') }]));
-  expect(canvasHeight()).toBeNull();
+  expect(stageHeight()).toBeNull();
   // The older run ends while the panel is folded: no tab of a finished run, and the folded panel stays folded.
   current.runs = [run({ id: '500', item: 'run-it', state: 'running' }), ended({ id: '499', item: 'build-it' })];
   await act(async () => {
@@ -278,11 +293,11 @@ test('the owner\'s walk: Fold while two runs go, the older ends while folded, Sh
   // Unfold: the running run's stage, never the finished one, and the bar with its one running tab.
   await user.click(within(panel).getByRole('button', { name: 'Show' }));
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('500') }]));
-  expect(canvasHeight()).toBe('271');
+  expect(stageHeight()).toBe('271');
   expect(screen.getByRole('region', { name: 'Run panel' })).toBeInTheDocument();
   expect(within(panel).getAllByRole('button', { name: / · / }).map((b) => b.textContent)).toEqual(['run-it · running']);
   await user.click(within(panel).getByRole('button', { name: 'run-it · running' }));
-  expect(canvasHeight()).toBe('271');
+  expect(stageHeight()).toBe('271');
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: stageArgs('500') }]));
 });
 
@@ -299,7 +314,7 @@ test('one run Folded at once, ended while folded: no finished terminal, no stale
   });
   // The end asks the last shown view to hide; no finished tab survives and the bar is the empty one.
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: hideArgs('500') }]));
-  expect(canvasHeight()).toBeNull();
+  expect(stageHeight()).toBeNull();
   expect(within(panel).queryAllByRole('button', { name: / · / })).toHaveLength(0);
   expect(within(panel).getByText('No run')).toBeInTheDocument();
   expect(within(panel).queryByRole('button', { name: /^(Fold|Show)$/ })).not.toBeInTheDocument();
@@ -320,7 +335,7 @@ test('all runs end: the view is asked to hide, the tabs go, the bar returns to N
     stub.push('run.changed');
   });
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: hideArgs('501') }]));
-  expect(canvasHeight()).toBeNull();
+  expect(stageHeight()).toBeNull();
   expect(within(panel).queryAllByRole('button', { name: / · / })).toHaveLength(0);
   expect(within(panel).getByText('No run')).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Run panel' })).toBeInTheDocument();
@@ -368,11 +383,11 @@ test('parallel runs from different items draw one tab each, its title naming the
   expect(second).toHaveAttribute('title', 'build-it · keel check in /Users/owner/code/two');
 });
 
-test('an ended run closes its view with no click: the page asks height 0 and draws no canvas, and its tab goes with its view', async () => {
+test('an ended run closes its view with no click: the page asks height 0 and draws no stage, and its tab goes with its view', async () => {
   const { current, stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
   const panel = await screen.findByRole('region', { name: 'Run panel' });
   await within(panel).findByRole('button', { name: 'run-it · running' });
-  await waitFor(() => expect(canvasHeight()).toBe('271'));
+  await waitFor(() => expect(stageHeight()).toBe('271'));
   // The end arrives on run.changed (the main part destroyed the view itself); the ended run comes back with no
   // open view. No tab is clicked.
   current.runs = [ended({ id: '500', item: 'run-it' })];
@@ -380,7 +395,7 @@ test('an ended run closes its view with no click: the page asks height 0 and dra
     stub.push('run.changed');
   });
   await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: hideArgs('500') }]));
-  expect(canvasHeight()).toBeNull();
+  expect(stageHeight()).toBeNull();
   expect(within(panel).queryByRole('button', { name: 'run-it · done' })).not.toBeInTheDocument();
   expect(within(panel).getByText('No run')).toBeInTheDocument();
 });

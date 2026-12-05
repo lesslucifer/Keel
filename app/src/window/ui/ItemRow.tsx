@@ -61,10 +61,10 @@ export function commandKind(item: Item): RunKind | null {
   return null;
 }
 
-/** The runs that belong to an item: those the main part started from it (its id, or the run code shared/run.ts gives). */
+/** The runs that belong to an item: those the main part started from it, by the one shared run code (shared/run.ts) every layer keys by. */
 export function runsOfItem(item: Item, runs: readonly Run[]): Run[] {
   const code = runCode(item.id, 41);
-  return runs.filter((r) => r.item === item.id || r.item === code);
+  return runs.filter((r) => r.item === code);
 }
 
 /** The run that belongs under an item: started from it (one item is locked to one run, E-RUNFIX.W5). */

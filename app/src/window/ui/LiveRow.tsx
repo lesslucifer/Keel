@@ -65,9 +65,9 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
     void run({ name: 'live.act', args }, { answer: { project, args, words: 'choice' in extra ? extra.choice : extra.text } });
   };
   const mark = action.marks.get(deliveryKey(project, item.code));
-  // E-RUNFIX.W5's per-item lock: the runs the main part started from this item, by its code (shared/run.ts).
+  // E-RUNFIX.W5's per-item lock: the runs the main part started from this item, by the one shared run code (shared/run.ts).
   const code = runCode(item.code, 41);
-  const itemRuns = runs.filter((r) => r.item === item.code || r.item === code);
+  const itemRuns = runs.filter((r) => r.item === code);
   const runningRun = itemRuns.find((r) => r.state === 'running') ?? null;
   const locked = runningRun !== null;
   const mine = itemRuns[0] ?? null;
