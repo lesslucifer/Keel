@@ -1,0 +1,6 @@
+[
+  {
+    "path": "app/src/window/ui/Messages.tsx",
+    "why": "E-RUNFIX.W6 build mismatch: the Tell the router box, Send and Show older are disabled while the window is blocked, so a window built ahead of the main part sends no live.message; the look is unchanged and the part composes the design book's TextBox and Button"
+  }
+]
