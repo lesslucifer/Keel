@@ -16,21 +16,27 @@ outcome: >-
   owner's live check and e2e (review round 1, 7 of 8 green: appsign's old The run region) added: one run at a
   time per item with every button on it off and the command's own button reading Running… while it runs, while
   different items run side by side (the lock was per folder), each run's tab titled by its item and command; a
-  finished run hangs its shell up and closes its own terminal view (no terminal is left to close; the dock
-  keeps its tab and end state with no stage), and the app (never the command line) writes the log.
+  finished run hangs its shell up and closes its own terminal view, and the app (never the command line) writes
+  the log. The owner's second live check made the dock one state: only a running run has a tab, a finished run's
+  tab goes with its view, the shown run is always a live one (no blank stage), a run's end never folds the panel
+  or hides another running run's stage, Fold or Show is the owner's alone, and the hand-off stays in the bar by
+  project.
 deviations: >-
   The per-item lock replaces E-APPRUN.W2's one-run-per-project rule (the owner's live check: parallel runs),
-  documented in DEC-86's entry, UC-APP-6, docs/local-app.html and docs/app-contract.html; the only other
-  difference is supporting the closed design vocabulary (DEC-72): a 36 px "bar" spacing token was added, the window's root now
-  fills the viewport so the main area scrolls and the panel stays at the window's bottom, and the stage's exact
-  height is reserved by an empty canvas whose width and height attributes are pixels (the vocabulary has no
-  pixel height scale and no inline style; a style is blocked by the packaged CSP). No other behavioural deviation.
+  documented in DEC-86's entry, UC-APP-6, docs/local-app.html and docs/app-contract.html; supporting the closed
+  design vocabulary (DEC-72): a 36 px "bar" spacing token was added, the window's root now fills the viewport so
+  the main area scrolls and the panel stays at the window's bottom, and the stage's exact height is reserved by
+  an empty canvas whose width and height attributes are pixels (the vocabulary has no pixel height scale and no
+  inline style; a style is blocked by the packaged CSP); and the owner's second live check: a finished run has
+  no tab (the tab leaves with its view, not at the close rule alone), and the hand-off is the bar's by-project
+  control, since an ended run has no tab to own it. No other behavioural deviation.
 evidence: >-
   Tests: app/test/unit/dock.test.ts (clampDock and Dock, replacing fit.test.ts), app/test-window/unit/dock.test.ts
   (dockRect), app/test/unit/bridge.test.ts (the whole slot), app/test/integration/bridge.test.ts (41 request
   names; run.dock's refusals), app/test/integration/handlers.test.ts (run.dock to parts.dock; run.stop's run),
-  app/test-window/integration/runs.test.tsx (rewritten; 330 window tests in all), app/e2e/apprun.e2e.spec.ts (the panel,
-  Fold/Show, the drag; the owner runs pnpm e2e, backlog R74). Review round 1's fixes: Fold reserves the bar alone,
+  app/test-window/integration/runs.test.tsx (rewritten again for the owner's second live check: the scenarios
+  below), app/e2e/apprun.e2e.spec.ts (the panel, Fold/Show, the drag, a finished run's tab gone; the owner runs
+  pnpm e2e, backlog R74). Review round 1's fixes: Fold reserves the bar alone,
   the stage takes the clamped dockRect height on a resize, tabs draw oldest left, a cancelled drag stops, pointer
   moves coalesce to one run.dock per animation frame plus one on release, and one shared runs subscription feeds
   the panel and the screens (tests for each). The owner's live check and e2e: app/e2e/appsign.e2e.spec.ts waits on
@@ -38,9 +44,12 @@ evidence: >-
   region; the lock is per item (views.ts runningOn; the item's buttons off and its command's button Running… in
   ItemRow, UnitScreen and LiveRow; RunDock's tab title names the item and command), the shell is hung up at a
   run's end, and the log is the app's (tests: terminals.test.ts's per-item lock, parallel items in one folder,
-  no redirect and the end's SIGHUP; run-buttons; runs.test.tsx and items.test.tsx, including an ended run's
-  destroyed view and its tab with no stage, the view closing with no click through run.changed, and the bar
-  with only ended runs and one tab each; 335 window tests in all).
+  no redirect and the end's SIGHUP; run-buttons; items.test.tsx; terminals.test.ts proves a finished run's view
+  is destroyed and its run is no longer dockable while another item's run stays open; runs.test.tsx walks the
+  owner's scenarios - Fold while two run, the older ending, Show showing only the running one; one run Folded
+  and ended while folded, leaving no tab, no canvas and the empty bar; the shown run ending while another runs,
+  which is shown (a 271 px stage, never a hide); all runs ending back to 'No run'; a finished run never drawing
+  a tab and every tab asking a live stage; 338 window tests in all).
   `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
   design 2026-12-05-e-runfix-w5-design.json builds RunDock, RunLine, UnitScreen, Waits, ItemRow and LiveRow, and
   the hand-off row explains RunPanel's removal. Docs: docs/decisions/app.html (DEC-87 amended),
@@ -58,7 +67,7 @@ details:
   decisions:
     - "The dock (app/src/main/terminal/dock.ts) owns the run views: add hides a new view, show clamps the page's rectangle, shows one and hides the rest, height 0 hides all, one resize listener per window."
     - "The page's geometry (app/src/window/dock.ts): DOCK_BAR 36, DOCK_MIN_PANEL 156, DOCK_MAX 0.8, defaultDockHeight 40% rounded; dockRect returns the stage and null when folded."
-    - "RunDock sends run.dock once per change, during a drag and on a resize; a refusal is ignored. Its tabs are the runs whose view is open (index.ts marks run terminals view:true, Runs records view:false)."
+    - "RunDock sends run.dock once per change, during a drag and on a resize; a refusal is ignored. Its tabs are the open runs alone (a running run; views.ts marks a run view: !ended, a finished run's view destroyed at its end); the shown run is the owner's choice while open, else the newest; the bar, stage and aria-pressed derive from it; the hand-off is the bar's by project."
   tests:
     unit: "app/test/unit/dock.test.ts; app/test-window/unit/dock.test.ts; app/test/unit/bridge.test.ts (whole)."
     integration: "app/test/integration/bridge.test.ts; app/test/integration/handlers.test.ts; app/test-window/integration/runs.test.tsx."

@@ -751,10 +751,11 @@ async function start(): Promise<void> {
         void runPoster?.flush();
       }
       const project = view.project?.id ?? null;
-      // E-RUNFIX.W5: a run terminal's run has its view open (the panel draws its tab); a Runs record's has not
-      // (the close rule closed its view; the item keeps its one line).
+      // E-RUNFIX.W5: a run terminal's run says whether its view is open (a running one is); the panel draws a
+      // tab for an open run alone, so a finished run's tab goes with its view. A Runs record never has a view
+      // (the item keeps its one line); runTerms' entries come first, so a run in both keeps the terminal's flag.
       const all = [
-        ...(runTerms?.list(project) ?? []).map((r) => ({ ...r, view: true })),
+        ...(runTerms?.list(project) ?? []),
         ...runs.list(project).map((r) => ({ ...r, view: false })),
       ];
       const seen = new Set<string>();

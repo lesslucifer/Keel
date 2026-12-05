@@ -141,7 +141,7 @@ interface Session {
   left: number;
   /** The bytes of the cut line at the file's head (0: no cut yet). */
   head: number;
-  /** The run ended and closed its own view (E-RUNFIX.W5): the dock keeps its tab, no terminal is left. */
+  /** The run ended and closed its own view (E-RUNFIX.W5): its tab goes with the view, no terminal is left. */
   viewGone: boolean;
 }
 
@@ -172,12 +172,16 @@ export class RunTerminals {
     this.parts.log?.(line);
   }
 
-  /** The runs the window draws, this project's (newest first) or the listed one's when `project` is given. */
+  /**
+   * The runs the window draws, this project's (newest first) or the listed one's when `project` is given.
+   * `view` says whether the run's view is open: a finished run destroyed its own view (finish), so only a
+   * running run is dockable; an ended run stays here for its item's one line of end state (E-RUNFIX.W5).
+   */
   list(project?: string | null): Run[] {
     return [...this.sessions.values()]
       .filter((s) => project === undefined || s.run.project === project)
       .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
-      .map((s) => ({ ...s.run, output: s.words.length > 16_000 ? s.words.slice(-16_000) : s.words, cut: s.words.length > 16_000 }));
+      .map((s) => ({ ...s.run, output: s.words.length > 16_000 ? s.words.slice(-16_000) : s.words, cut: s.words.length > 16_000, view: !s.ended }));
   }
 
   /** Whether any run is going (quitting asks first), a closed view's run until its pty ends. */
@@ -475,8 +479,8 @@ export class RunTerminals {
     this.onEndOf.get(s.id)?.(s.run);
     this.onEndOf.delete(s.id);
     this.closing.delete(s.id);
-    // E-RUNFIX.W5: a finished run closes its own terminal view (the dock keeps its tab and end state); the view's
-    // closed callback sees viewGone and leaves the session for the tab.
+    // E-RUNFIX.W5: a finished run closes its own terminal view, so its tab goes with it (the dock shows open runs);
+    // the view's closed callback sees viewGone and leaves the session only for its item's line of end state.
     s.viewGone = true;
     if (!s.view.isDestroyed()) this.destroyQuietly(s.view);
     this.parts.changed?.();
@@ -725,7 +729,7 @@ export class RunTerminals {
   close(id: number): void {
     const s = this.sessions.get(id);
     if (s === undefined) return;
-    // The run closed its own view when it ended: its tab stays until the close rule drops it.
+    // The run closed its own view when it ended: nothing is left to close.
     if (s.viewGone) return;
     this.sessions.delete(id);
     if (!s.ended) {

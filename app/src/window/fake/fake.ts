@@ -96,7 +96,8 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
     const at = new Date().toISOString();
     const project = state.projects[0]?.id ?? 'p00000000';
-    runs.splice(0, runs.length, { project, item: i.id, branch: i.branch, kind, line: `fake: the ${kind} line for ${i.branch ?? i.id}`, folder: '/Users/owner/code/keel', startedAt: at, endedAt: at, state: 'done', code: 0, output: `fake: ${kind} ran\n`, cut: false, note: '', needsInput: false, view: true });
+    // The fake run ends at once: its view went with its end, so no tab (E-RUNFIX.W5).
+    runs.splice(0, runs.length, { project, item: i.id, branch: i.branch, kind, line: `fake: the ${kind} line for ${i.branch ?? i.id}`, folder: '/Users/owner/code/keel', startedAt: at, endedAt: at, state: 'done', code: 0, output: `fake: ${kind} ran\n`, cut: false, note: '', needsInput: false, view: false });
     runChanged();
     return DONE;
   };

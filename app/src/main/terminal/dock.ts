@@ -87,17 +87,19 @@ export class Dock {
    * live view; every call is wrapped so a gone view or window never throws.
    */
   show(win: DockWindow, id: number, rect: Bounds): boolean {
+    // A folded panel (height 0) hides every view, named run or not: the run the page last showed may have ended
+    // and taken its view with it, and no other view may stay up (E-RUNFIX.W5).
+    if (rect.height === 0) {
+      this.hide();
+      this.last.delete(win);
+      return true;
+    }
     const view = this.views.get(id);
     if (view === undefined) return false;
     try {
       if (view.webContents.isDestroyed()) return false;
     } catch {
       return false;
-    }
-    if (rect.height === 0) {
-      this.hide();
-      this.last.delete(win);
-      return true;
     }
     let bounds: Bounds;
     try {

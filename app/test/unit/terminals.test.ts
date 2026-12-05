@@ -112,14 +112,17 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   p.say('\u001b[32mok\u001b[0m\r\n');
   const run = w.terms.list('p00000001')[0];
   assert.ok(run?.outputPath !== undefined && existsSync(run.outputPath));
+  // An open run's view is up: run.get marks it dockable (E-RUNFIX.W5).
+  assert.equal(run?.view, true);
   p.end(0);
   await until(() => w.posted.length > 0);
   assert.equal(readFileSync(run.outputPath, 'utf8'), 'ok\n');
   // A finished run leaves no shell running: the pty is hung up as its run ends (E-RUNFIX.W5's owner feedback).
   assert.ok(p.killed.includes('SIGHUP'), 'the run\'s shell outlived its run');
-  // And no terminal is left to close: its view is destroyed, while the dock keeps the run's tab and end state.
+  // And no terminal is left to close: its view is destroyed, and the run leaves the open set (its tab goes with
+  // the view; the item keeps its one line of end state).
   assert.equal(view.destroyed, true);
-  assert.deepEqual(w.terms.list().map((x) => [x.item, x.state]), [['item', 'done']]);
+  assert.deepEqual(w.terms.list().map((x) => [x.item, x.state, x.view]), [['item', 'done', false]]);
   const [end] = w.posted;
   assert.ok(end !== undefined);
   assert.match(end, /^App: run item act ended: done exit 0 after \d+s; output .*\.router\/out\/item-act-.*\.log\n\| ok$/);
@@ -129,6 +132,27 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   const rec = JSON.parse(readFileSync(recordPath(run.outputPath), 'utf8')) as Record<string, unknown>;
   assert.deepEqual([rec.item, rec.action, rec.kind, rec.state, rec.code], ['item', 'act', 'keel', 'done', 0]);
   assert.deepEqual(w.terms.list().map((x) => x.state), ['done']);
+});
+
+test('a finished run leaves the open set: its view is destroyed and its run reports view false, while another item\'s run stays open', async (t) => {
+  const w = world(t);
+  assert.equal(w.start({ item: 'a' }).done, true);
+  assert.equal(w.start({ item: 'b' }).done, true);
+  const [pa, pb] = w.ptys;
+  assert.ok(pa !== undefined && pb !== undefined);
+  assert.deepEqual([...w.terms.list()].sort((x, y) => (x.item < y.item ? -1 : 1)).map((x) => [x.item, x.state, x.view]), [['a', 'running', true], ['b', 'running', true]]);
+  const aView = w.views[0];
+  const bView = w.views[1];
+  assert.ok(aView !== undefined && bView !== undefined);
+  pa.end(0);
+  await until(() => w.terms.list().some((x) => x.item === 'a' && x.state === 'done'));
+  assert.equal(aView.destroyed, true, 'the finished run\'s view stayed up');
+  assert.equal(bView.destroyed, false, 'the other running run\'s view was closed with it');
+  // The window's runs keep the finished run's end state (the item's one line) with no open view, and only the
+  // running run is dockable.
+  assert.deepEqual([...w.terms.list()].sort((x, y) => (x.item < y.item ? -1 : 1)).map((x) => [x.item, x.state, x.view]), [['a', 'done', false], ['b', 'running', true]]);
+  pb.end(0);
+  await until(() => w.terms.list().every((x) => x.state === 'done'));
 });
 
 test('a run past five seconds sends its start line first; a run past its limit is Ctrl-C\'d, then killed, and ends timed-out', async (t) => {
