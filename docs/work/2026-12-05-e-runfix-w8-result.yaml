@@ -23,13 +23,18 @@ deviations:
   - >-
     `keel check`'s rust stage ran over its 25 s budget (113 s) and printed a warning; the stage itself is green and
     the run ended "check green". The overrun comes from the full 757-test suite on this machine, not from the change.
+  - >-
+    Review round 1 nit, fixed on this result's tip: `no_live_rule_or_instruction_names_glm` first scanned a
+    hand-picked seven-file list plus top-level `templates/*`. It now also covers the worker persona
+    (`.claude/agents/worker.md`), every file under both `skills/keel-router/references/` trees, and every file under
+    `templates/`, nested ones included. No file newly covered names GLM, so the test still passes.
 evidence:
   tests:
     - >-
       tests/suite/router/rule_text.rs: the finder test pins the new sentences in both keel-router copies,
-      project-router and opengo.md; new `no_live_rule_or_instruction_names_glm` scans the live set (`.keel/`,
-      both keel-router copies, project-router, the router persona, every file under `templates/`) and fails on
-      `glm` in any case.
+      project-router and opengo.md; new `no_live_rule_or_instruction_names_glm` scans the live set (`.keel/`, both
+      keel-router copies, both personas, every reference file under the two keel-router skill trees, and every file
+      under `templates/`, recursively) and fails on `glm` in any case.
     - >-
       tests/suite/router/launcher.rs: the committed-section expectation reads the new opengo list;
       `a_finder_on_the_committed_opengo_profile_starts_on_hy4_flash` starts a finder on hy4-flash at medium (the
@@ -46,8 +51,10 @@ evidence:
     - docs/decisions/worker-profiles.html (staged; DEC-91 and DEC-92 amended, not rewritten)
     - docs/use-cases/router.yaml (committed; UC-ROUTE-13 gains the finder model)
   commits:
-    - 597a38df docs(E-RUNFIX.W8): plan — every finder on hy4-flash, no GLM
-    - 2045f6e8 fix(E-RUNFIX.W8): every finder on hy4-flash — pins and use case
+    - "597a38df docs(E-RUNFIX.W8): plan — every finder on hy4-flash, no GLM"
+    - "2045f6e8 fix(E-RUNFIX.W8): every finder on hy4-flash — pins and use case"
+    - "37138725 E-RUNFIX.W8: every finder on opencode-go/hy4-flash, GLM removed (the owner's rule-file commit)"
+    - "this tip: fix(E-RUNFIX.W8): widen the no-GLM live scan (review round 1 nit)"
   gates:
     - "cargo test --test suite rule_text: 16 passed"
     - "cargo test --test suite router::launcher: 23 passed"

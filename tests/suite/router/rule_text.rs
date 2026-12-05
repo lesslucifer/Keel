@@ -429,9 +429,23 @@ fn the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it()
     }
 }
 
+/// Every file under `dir`, relative to the repository root, recursively.
+fn files_under(root: &std::path::Path, dir: &str, out: &mut Vec<String>) {
+    for e in std::fs::read_dir(root.join(dir)).unwrap() {
+        let p = e.unwrap().path();
+        let rel = format!("{dir}/{}", p.file_name().unwrap().to_str().unwrap());
+        if p.is_dir() {
+            files_under(root, &rel, out);
+        } else {
+            out.push(rel);
+        }
+    }
+}
+
 /// E-RUNFIX.W8 (the owner's ruling of 2026-12-04: GLM is too expensive and used nowhere): the live rules and
 /// instructions name no GLM. The historical decision text and the tests' fixture model words may still name it;
-/// the policy the router reads may not.
+/// the policy the router reads may not. The live set is every instruction, not a hand-picked list: both personas,
+/// the skills' reference files, and every file under `templates/`, nested ones too (review nit).
 #[test]
 fn no_live_rule_or_instruction_names_glm() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
@@ -440,6 +454,7 @@ fn no_live_rule_or_instruction_names_glm() {
         ".keel/profiles/opengo.md",
         ".keel/profiles/sonnet.md",
         ".claude/agents/router.md",
+        ".claude/agents/worker.md",
         "skills/keel-router/SKILL.md",
         ".claude/skills/keel-router/SKILL.md",
         ".claude/skills/project-router/SKILL.md",
@@ -447,11 +462,8 @@ fn no_live_rule_or_instruction_names_glm() {
     .iter()
     .map(|s| s.to_string())
     .collect();
-    for e in std::fs::read_dir(root().join("templates")).unwrap() {
-        let p = e.unwrap().path();
-        if p.is_file() {
-            live.push(format!("templates/{}", p.file_name().unwrap().to_str().unwrap()));
-        }
+    for dir in ["templates", "skills/keel-router/references", ".claude/skills/keel-router/references"] {
+        files_under(root(), dir, &mut live);
     }
     for p in live {
         assert!(!read(&p).to_lowercase().contains("glm"), "{p} names GLM in a live rule or instruction");
