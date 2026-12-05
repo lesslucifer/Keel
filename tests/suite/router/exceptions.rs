@@ -527,24 +527,43 @@ fn a_pinned_file_that_differs_from_head_refuses_and_the_committed_list_pins_its_
     assert!(!ok && out.contains("app/.pnpmfile.cjs exists but not at HEAD"), "{out}");
 }
 
-/// Integration (owner ruling 2026-11-30, option B): the committed list holds no entry - app-e2e stays the owner's
-/// command - and the empty list is still valid: the reader takes it with no line, and spawn in an app worktree
-/// grants no listed exception (the approval wrapper only, no KEEL_EXCEPTIONS ids, an empty run-dir exceptions file).
+/// Integration (E-DESIGNSYS.W4, DEC-100; owner ruling 2026-11-30, option B for the app e2e; E-SANDTRIM.W1's
+/// approval call): the committed list is valid and grants exactly the entries it holds - today the two shots
+/// entries (`shots`, `shots-selftest`) - beside the one approval wrapper call every run gets; no app-e2e entry
+/// remains (the app e2e stays the owner's command, R74). Before the owner's commit adds the two entries, the
+/// same test holds the empty list: the reader takes it with no line and only the approval is granted.
 #[test]
-fn the_committed_list_is_empty_valid_and_grants_nothing() {
+fn the_committed_list_is_valid_and_grants_exactly_its_entries() {
     let l = launcher();
     std::fs::create_dir_all(l.wt.join("app")).unwrap();
     let list = std::fs::read_to_string(root().join(".keel/worker-exceptions.toml")).unwrap();
-    assert!(!list.lines().any(|r| r.trim_start().starts_with('[')), "the committed list holds an entry: {list}");
+    let ids: Vec<String> = list
+        .lines()
+        .filter_map(|r| r.trim().strip_prefix('[').and_then(|r| r.strip_suffix(']')).map(str::to_string))
+        .filter(|id| !id.is_empty() && id.chars().next().is_some_and(|c| c.is_ascii_lowercase()))
+        .collect();
+    assert!(ids.is_empty() || ids == ["shots", "shots-selftest"], "the committed list holds other entries: {list}");
+    assert!(!list.contains("[app-e2e]"), "the app e2e is the owner's command (R74): {list}");
     l.commit_list(&list);
     let (ok, out) = read_list(&l);
-    assert!(ok && out.is_empty(), "the empty list: {out}");
+    assert!(ok, "{out}");
+    let w = l.wrapper();
+    let calls: Vec<String> = ids.iter().map(|id| format!("{w} {id}")).collect();
+    let lines: Vec<String> =
+        ids.iter().map(|id| format!("{id}\tapp\tkeel\tapp\t{}\t", if id == "shots" { "node shots/run.ts" } else { "node shots/run.ts --selftest" })).collect();
+    assert_eq!(out, if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }, "the list's lines");
     let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(ok, "{out}");
     let s = settings_of(&bg_argv(&l.state, "a"));
-    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([format!("{} approved", l.wrapper())]), "{s}");
-    assert_eq!(s["env"]["KEEL_EXCEPTIONS"], "", "{s}");
-    assert_eq!(std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap(), "\n");
+    let approval = format!("{w} approved");
+    let mut excluded = vec![approval.clone()];
+    excluded.extend(calls.iter().cloned());
+    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!(excluded), "{s}");
+    assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
+    assert_eq!(s["env"]["KEEL_EXCEPTIONS"], ids.join(" "));
+    assert_eq!(s["env"]["KEEL_APPROVED"], approval);
+    let exceptions = std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap();
+    assert_eq!(exceptions, if ids.is_empty() { "\n".to_string() } else { format!("{}\n", ids.join(" ")) });
 }
 
 /// Review round 2 (H3): every TCP port listening at the run's start - Claude Code's filtering proxies, other sessions'

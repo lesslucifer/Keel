@@ -764,10 +764,11 @@ fn assert_init_is_a_noop(c: &Path) {
     let o = keel_in(c, &["init"], "");
     let t = text(&o);
     assert!(o.status.success(), "{t}");
-    // Keel's rule_bearing differs from the default by design, and its project-router is filled in
-    // (E-ROUTER.W3), so those two are the expected "kept"; every other status line (after the
-    // header, up to "hooks installed") is unchanged
-    let kept = ["  kept      .keel/config.toml", "  kept      .claude/skills/project-router/SKILL.md"];
+    // Keel's rule_bearing differs from the default by design, its project-router is filled in
+    // (E-ROUTER.W3), and AGENTS.md carries Keel's window-work bullet (E-DESIGNSYS.W4), so those three
+    // are the expected "kept"; every other status line (after the header, up to "hooks installed") is
+    // unchanged
+    let kept = ["  kept      .keel/config.toml", "  kept      .claude/skills/project-router/SKILL.md", "  kept      AGENTS.md"];
     for l in t.lines().skip(1).take_while(|l| !l.starts_with("hooks installed")) {
         assert!(l.starts_with("  unchanged") || kept.iter().any(|k| l.starts_with(k)), "init is not a no-op on Keel's own tree: {l:?}\n{t}");
     }

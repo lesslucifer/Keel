@@ -15,5 +15,23 @@
     "dir": "app",
     "worktrees": "app",
     "why": "The install a worker relays to the owner when a dependency changes; --frozen-lockfile keeps the lockfile as committed."
+  },
+  {
+    "id": "shots",
+    "label": "Run the shots",
+    "argv": ["pnpm", "shots"],
+    "dir": "app",
+    "worktrees": "app",
+    "why": "Every screen in every fake state, day and night, as pictures, plus the parts page; four checks (DEC-100, E-DESIGNSYS.W4).",
+    "limit": 15
+  },
+  {
+    "id": "shots-selftest",
+    "label": "Run the shots selftest",
+    "argv": ["node", "shots/run.ts", "--selftest"],
+    "dir": "app",
+    "worktrees": "app",
+    "why": "Proves the four shots checks on a page planted with four faults (DEC-100, E-DESIGNSYS.W4).",
+    "limit": 5
   }
 ]

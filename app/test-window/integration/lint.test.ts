@@ -93,7 +93,7 @@ test('the real eslint.config.js has inline config off, and pnpm lint fails on an
   expect(result?.messages.filter((m) => m.ruleId === 'design/vocabulary').map((m) => m.messageId)).toEqual(['offlist']);
   expect(result?.warningCount ?? 0).toBeGreaterThan(0);
   const pkg = JSON.parse(readFileSync(path.join(APP, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
-  expect(pkg.scripts.lint).toBe('eslint -c eslint.config.js --max-warnings 0 . && node eslint-rules/check-css.js');
+  expect(pkg.scripts.lint).toBe('eslint -c eslint.config.js --max-warnings 0 . && node eslint-rules/check-css.js && node design/check.js');
 });
 
 test('class=, a prop ending in ClassName and a spread object\'s className are each read; an unreadable spread is reported', async () => {

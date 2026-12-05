@@ -49,7 +49,7 @@ root = "docs/"
 
 [docs.tiers]
 T0 = ["AGENTS.md", "CLAUDE.md"]
-T1 = ["docs/*"]
+T1 = ["docs/*", "docs/design/**"]
 T2 = ["docs/use-cases/**", "docs/decisions/**", "docs/backlog/**"]
 T3 = ["docs/work/**", "docs/.archive/**"]
 

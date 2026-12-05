@@ -65,9 +65,10 @@ function imports(text: string): string[] {
   return out;
 }
 
-test('every module a node test reaches imports only node: built-ins and relative .ts files inside app/, so keel check needs no package install', () => {
+test('every module a node test reaches imports only node: built-ins and relative files inside app/, so keel check needs no package install', () => {
   const queue = walk(path.join(APP, 'test')).filter((f) => f.endsWith('.ts'));
   const seen = new Set<string>();
+  const DESIGN = path.join(APP, 'design') + path.sep;
   while (queue.length > 0) {
     const f = queue.pop() as string;
     if (seen.has(f)) continue;
@@ -76,9 +77,13 @@ test('every module a node test reaches imports only node: built-ins and relative
       if (spec.startsWith('node:')) continue;
       const where = `${path.relative(APP, f)} imports ${spec}`;
       assert.ok(spec.startsWith('./') || spec.startsWith('../'), where);
-      assert.ok(spec.endsWith('.ts'), `${where} without its .ts`);
+      // The design checker's modules are plain JS that node runs unbuilt (app/design/*.js); every
+      // other reached module is the .ts node's type stripping reads.
+      const plain = spec.endsWith('.js');
+      assert.ok(spec.endsWith('.ts') || plain, `${where} without its .ts or .js`);
       const target = path.resolve(path.dirname(f), spec);
       assert.ok(target.startsWith(APP + path.sep), `${where}, which leaves app/`);
+      if (plain) assert.ok(target.startsWith(DESIGN), `${where}: a .js import is the design checker's only`);
       assert.ok(existsSync(target), `${where}, which does not exist`);
       queue.push(target);
     }
@@ -202,8 +207,11 @@ function fakeImporters(): string[] {
     .map((f) => path.relative(APP, f));
 }
 
-test('only src/window/browser.tsx (and app/test-window/, outside this walk) imports src/window/fake/; the window\'s tests do, so the fake exists', () => {
-  assert.deepEqual(fakeImporters().filter((f) => f !== path.join('src', 'window', 'browser.tsx')), []);
+test('only src/window/browser.tsx (and app/test-window/, outside this walk) imports src/window/fake/; the shots matrix reads the fake\'s names; the window\'s tests do, so the fake exists', () => {
+  // shots/plan.ts (outside this walk) takes the scenario and view names from the fake, and its node test
+  // reaches the fake through it: names only, never a module the window draws with.
+  const allowed = new Set([path.join('src', 'window', 'browser.tsx'), path.join('test', 'unit', 'shots-plan.test.ts')]);
+  assert.deepEqual(fakeImporters().filter((f) => !allowed.has(f)), []);
   assert.ok(existsSync(path.join(FAKE, 'fake.ts')), 'src/window/fake/fake.ts is missing');
   const windowTests = walk(path.join(APP, 'test-window')).filter((f) => /\.(ts|tsx)$/.test(f));
   assert.ok(windowTests.some((f) => imports(readFileSync(f, 'utf8')).some((s) => s.includes('/window/fake/'))), 'no window test imports the fake');
@@ -261,11 +269,15 @@ function globsModules(text: string): boolean {
   return /\bimport\s*\.\s*meta\s*\.\s*glob/.test(text);
 }
 
-test('no file in the window globs modules in, so the static walk above sees every import the shipped page makes', () => {
+test('no file the shipped page reaches globs modules in, so the static walk above sees every import it makes', () => {
+  const shipped = new Set(staticGraph(path.join(WINDOW, 'main.tsx')));
   const globbers = walk(WINDOW)
     .filter((f) => /\.(ts|tsx)$/.test(f) && globsModules(readFileSync(f, 'utf8')))
     .map((f) => path.relative(APP, f));
-  assert.deepEqual(globbers, []);
+  assert.deepEqual(globbers.filter((f) => shipped.has(f)), []);
+  // The one globber: the parts page lists src/window/ui/*.tsx names without loading them (W4); the
+  // shipped page never reaches it (the test above holds that), so the static walk still sees all it makes.
+  assert.deepEqual(globbers, [path.join('src', 'window', 'fake', 'parts.tsx')]);
 });
 
 test('the glob reader sees import.meta.glob in each spacing, and not a word that merely contains it', () => {

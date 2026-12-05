@@ -43,15 +43,17 @@ files:
       From E-APPHIST.W2, the owner's comment on its plan: your comments on an item, later (A35). From E-APPHIST's
       close: the serial helpers' per-chunk stdout decode (A36), local-app.html's missing snapshot (A37); from the
       E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38). From the
-      E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40).
-    next-free: A41
+      E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40). From the
+      E-APPUI close: the main board's tile shows all of an item (A41).
+    next-free: A42
   - letter: L
     file: local-app.yaml
     scope: >-
       The local app's later needs: message the router (L1, done by E-APPLIVE for the app's router), alerts when away (L2), a home other than GitHub (L3),
       DeepSeek Harness (L4); E-GHSETUP's install script re-pointed (L5). From E-APPLIST's replan: the window's tests
-      in keel check (L6), a dev middleware (L7), design specimens (L8), tray, menu and login item (L9).
-    next-free: L10
+      in keel check (L6), a dev middleware (L7), design specimens (L8, done by E-DESIGNSYS), tray, menu and login
+      item (L9); from the E-DESIGNSYS close: the build epic on today's parts (L10).
+    next-free: L11
   - letter: D
     file: dsh.yaml
     scope: >-
