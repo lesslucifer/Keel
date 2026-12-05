@@ -180,7 +180,7 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       const running = panel().getByRole('button', { name: 'run-it · running' });
       await expect(running).toBeVisible({ timeout: 30_000 });
       await expect(running).toHaveAttribute('aria-pressed', 'true');
-      expect(await win().locator('canvas').count()).toBe(1);
+      await expect(win().locator('[data-stage="run"]')).toBeVisible({ timeout: 30_000 });
       const bar = panel();
       const before = await bar.boundingBox();
       if (before === null) throw new Error('the run panel has no box');
@@ -201,7 +201,7 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await panel().getByRole('button', { name: 'Stop…' }).click();
       await expect(panel().getByRole('button', { name: /^run-it · / })).toHaveCount(0, { timeout: 30_000 });
       await expect(panel().getByText('No run')).toBeVisible({ timeout: 30_000 });
-      await expect.poll(() => win().locator('canvas').count(), { timeout: 10_000 }).toBe(0);
+      await expect.poll(() => win().locator('[data-stage="run"]').count(), { timeout: 10_000 }).toBe(0);
     });
 
     await step('5. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {
