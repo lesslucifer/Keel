@@ -99,7 +99,7 @@ areas:
           are several). It builds the line (keel mr confirm wu|epic <tip> --as <id> [--target <epic>] --report <page>
           [--waive-review <reason> [--confirm-waiver <code>] | --accept-waiver <code>], or git merge --no-ff --no-edit
           <branch>), shows the folder and the full line in a macOS dialog, checks again after his confirm, and runs it
-          with no shell, no timeout and no input, one run per project. keel's or git's words show under the item as
+          with no shell, no timeout and no input, one run per item (different items side by side, even in one folder). keel's or git's words show under the item as
           they arrive, with the time it has run and how it ended; Stop… asks once, then interrupts it as Ctrl-C would,
           and a merge stopped half-way says git is mid-merge. A run that needs a passphrase, a password or a PIN fails
           at once and keeps its checked line for a terminal; a key he touches signs. The reason and the code are what

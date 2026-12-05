@@ -37,11 +37,11 @@
     },
     {
       "state": "busy",
-      "shown-by": "a tab reads running; Stop… and the hand-off are off while a request is out"
+      "shown-by": "a tab reads running; Stop… and the bar's hand-off are off while a request is out; the running command's own button reads Running… and every other button on its item is off (E-RUNFIX.W5's per-item lock)"
     },
     {
       "state": "error",
-      "shown-by": "a failed run's tab reads failed and its line reads ended exit N"
+      "shown-by": "a finished run leaves no tab; its item's line reads ended exit N, and a run that needed input keeps the hand-off in the bar"
     },
     {
       "state": "long value",
@@ -52,7 +52,7 @@
     {
       "zone": "the bar's tabs",
       "scrolls": "no: a tab truncates, the full line in its title",
-      "cap": "one tab per open run; the close rule keeps at most ten ended per project"
+      "cap": "one tab per open run; a finished run's view is destroyed at its end, so its tab goes with it"
     },
     {
       "zone": "the stage",
@@ -62,9 +62,18 @@
   ],
   "keys": [],
   "words": [
-    { "word": "run", "in-table": "yes" },
-    { "word": "press", "in-table": "yes" },
-    { "word": "screen", "in-table": "yes" }
+    {
+      "word": "run",
+      "in-table": "yes"
+    },
+    {
+      "word": "press",
+      "in-table": "yes"
+    },
+    {
+      "word": "screen",
+      "in-table": "yes"
+    }
   ],
   "colours": "none",
   "rules": {
@@ -84,7 +93,8 @@
     "app/src/window/screens/UnitScreen.tsx",
     "app/src/window/screens/Waits.tsx",
     "app/src/window/ui/ItemRow.tsx",
-    "app/src/window/ui/LiveRow.tsx"
+    "app/src/window/ui/LiveRow.tsx",
+    "app/src/window/ui/Button.tsx"
   ],
   "review": "none"
 }

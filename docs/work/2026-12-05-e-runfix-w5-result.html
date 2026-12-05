@@ -16,24 +16,24 @@
   <main>
 
 <h2 id="happened">What happened</h2>
-<p data-c="happened">A command's run now shows in a panel at the bottom of the window instead of covering it. The bar holds a tab for each open run, Fold or Show, Stop… and, when it needs input, Run it in Keel's terminal…; its top edge drags between 156 px and 80% of the window, opening at 40%. The run draws inside the rectangle the main part clamps; nothing else draws over it, and it takes no keys. Each item keeps one line of its run's state. Review round 1's findings are fixed: Fold keeps the bar alone (no stage), the stage is re-clamped when the window resizes, tabs draw oldest left, a cancelled drag stops, several pointer moves in a frame send one request, and the panel and the screens share one runs subscription.</p>
+<p data-c="happened">A command's run shows in a panel at the bottom of the window instead of covering it: a bar with a tab per open run, Fold or Show, Stop…, and Run it in Keel's terminal… when a run needed input; its top edge drags between 156 px and 80%, opening at 40%. The run draws inside the rectangle the main part clamps; nothing draws over it and it takes no keys; each item keeps one line of its run's state. The dock is one state: only a running run has a tab, so no tab gives a blank stage; the shown run is a live one; a run's end never folds the panel or hides another running run's stage, and Fold or Show is yours. A finished run closes its shell and view by itself and its tab goes with it. Your first live check added one run per item with parallel items, each tab titled by item and command; review round 1's fixes hold (in the data file).</p>
 
 <h2 id="know">How you'll know it worked</h2>
 <ul data-c="know">
-  <li>Press Run: the panel opens on that run's tab; an item above still takes a click; Enter on a fresh item runs nothing. Met in the window tests; the words inside the run's view are your pnpm start look.</li>
-  <li>Two runs: two tabs; click one; Fold and Show; drag the top edge. Met in the window tests; the e2e walks it when you run pnpm e2e.</li>
-  <li>A finished run keeps its tab; when its item leaves the list the close rule drops it and the newest remaining shows, or the bar. Met in the window tests; the close rule is unchanged.</li>
-  <li>The dock, bridge and window tests pass and keel check is green. Met (the window's 330 tests and the main's); pnpm e2e and pnpm start are yours.</li>
+  <li>Press Run: the panel opens on that tab; an item above still clicks; Enter on a fresh item runs nothing. Met in the window tests; the words are your pnpm start look.</li>
+  <li>Two runs: two tabs; click one; Fold and Show; drag the top edge; fold while one runs, let the other end, Show shows the running one. Met in the window tests; your pnpm e2e walks it.</li>
+  <li>A finished run's shell and view close by themselves and its tab goes; the newest running run shows, or the bar. Met in the window and main tests.</li>
+  <li>The dock, bridge and window tests pass and keel check is green. Met (338 window tests and the main's); pnpm e2e and pnpm start are yours.</li>
 </ul>
 
 <h2 id="example">The main case, in steps</h2>
-<p data-c="example">In the window tests: a run with an open view asks run.dock {500, 0, 497, 1024, 271} for a 1024×768 window; Fold asks height 0 with its run; a drag 50 px up asks {0, 447, 1024, 321}; two tabs show, and clicking the older asks for it. On your Mac: cd app && pnpm start, press Run; the panel opens at the bottom and the words draw inside it; press Run on another item for a second tab; Fold and Show; drag the top edge up and down; Enter on a fresh item runs nothing; when a run ends its tab keeps the end state.</p>
+<p data-c="example">In the window tests: a run with an open view asks run.dock {500, 0, 497, 1024, 271} for a 1024×768 window; Fold asks height 0 with its run; a drag 50 px up asks {0, 447, 1024, 321}; two tabs show and clicking the older asks its stage. On your Mac: cd app && pnpm start, press Run; the panel opens; a second item gives a second tab; Fold and Show; drag; a finished run closes itself and its tab goes.</p>
 
 <h2 id="differences">Differences from the plan</h2>
-<p data-c="differences">One, in how the page reserves the stage: the closed design vocabulary has no pixel height scale and no inline style (a style is blocked by the packaged CSP), so the stage's rectangle is reserved by an empty canvas's width and height attributes, a 36 px bar token was added, and the window's root fills the viewport with the main area scrolling. The behaviour is the plan's.</p>
+<p data-c="differences">Three. The lock is per item now, not one run per project. The closed vocabulary has no pixel scale or inline style (the CSP blocks one): an empty canvas reserves the stage, a 36 px bar token was added, and the root fills the viewport. Your second live check: a finished run has no tab, and the hand-off stays in the bar by project, not per tab.</p>
 
 <h2 id="left">What is left</h2>
-<p data-c="left">Nothing in this part. The drawing inside the run's view, the focus on a click in it and the drag's feel are your pnpm start look; the extended walk is your pnpm e2e (backlog R74).</p>
+<p data-c="left">Nothing in this part. The view's drawing, the focus on a click in it and the drag's feel are your pnpm start look; the walk is your pnpm e2e (backlog R74).</p>
 
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>

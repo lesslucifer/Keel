@@ -5,7 +5,8 @@
 // under the main checkout's .router/out/ (the last 5 MB, the newest 100 files kept), writes a record beside it,
 // posts a start line after five seconds and an end line always (run/end.ts), stops a run at its limit (Ctrl-C,
 // then a kill after 10 s, timed-out) and closes a run's view by the close rule (its item gone, past the newest
-// 10 ended per project, or the owner's close). One run per folder; different folders run side by side.
+// 10 ended per project, or the owner's close). One run per item; different items run side by side, even in one
+// folder (E-RUNFIX.W5's owner feedback), and a finished run hangs its shell up so none outlives it.
 // The pty is behind an injected spawn: keel check installs nothing native, so its tests inject one.
 
 import { closeSync, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
@@ -140,6 +141,8 @@ interface Session {
   left: number;
   /** The bytes of the cut line at the file's head (0: no cut yet). */
   head: number;
+  /** The run ended and closed its own view (E-RUNFIX.W5): its tab goes with the view, no terminal is left. */
+  viewGone: boolean;
 }
 
 /** The state a run's end shows in its view's header. */
@@ -169,17 +172,27 @@ export class RunTerminals {
     this.parts.log?.(line);
   }
 
-  /** The runs the window draws, this project's (newest first) or the listed one's when `project` is given. */
+  /**
+   * The runs the window draws, this project's (newest first) or the listed one's when `project` is given.
+   * `view` says whether the run's view is open: a finished run destroyed its own view (finish), so only a
+   * running run is dockable; an ended run stays here for its item's one line of end state (E-RUNFIX.W5).
+   */
   list(project?: string | null): Run[] {
     return [...this.sessions.values()]
       .filter((s) => project === undefined || s.run.project === project)
       .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
-      .map((s) => ({ ...s.run, output: s.words.length > 16_000 ? s.words.slice(-16_000) : s.words, cut: s.words.length > 16_000 }));
+      .map((s) => ({ ...s.run, output: s.words.length > 16_000 ? s.words.slice(-16_000) : s.words, cut: s.words.length > 16_000, view: !s.ended }));
   }
 
   /** Whether any run is going (quitting asks first), a closed view's run until its pty ends. */
   running(): boolean {
     return [...this.sessions.values()].some((s) => !s.ended) || this.closing.size > 0;
+  }
+
+  /** The run of `project`'s item `item` still going, for the per-item lock: one run at a time from an item, whatever its folder. */
+  runningOn(project: string, item: string): Run | null {
+    for (const s of [...this.sessions.values(), ...this.closing.values()]) if (!s.ended && s.run.project === project && s.run.item === item) return s.run;
+    return null;
   }
 
   /** The run whose folder is `folder` and still goes, for "a run is going here: …"; or null. A closed view's run still holds its folder until it ends. */
@@ -189,12 +202,13 @@ export class RunTerminals {
   }
 
   /**
-   * Start one run in its folder. Refused in the words the window shows when the folder has a live run
-   * (different folders run side by side), or the folder is not one a run opens in.
+   * Start one run in its folder. Refused in the words the window shows when the run's item has one going
+   * (E-RUNFIX.W5: the lock is per item, so different items run side by side even in one folder), or the folder
+   * is not one a run opens in.
    */
   start(req: RunStart): Change & { run?: Run } {
-    const busy = this.runningIn(req.folder);
-    if (busy !== null) return { done: false, why: `a run is going here: ${busy.line === '' ? busy.folder : busy.line}` };
+    const busy = this.runningOn(req.project, req.item);
+    if (busy !== null) return { done: false, why: `a run from this item is going: ${busy.line === '' ? busy.folder : busy.line}` };
     const folderWhy = this.folderWhy(req.folder);
     if (folderWhy !== null) return { done: false, why: folderWhy };
     const started = this.now();
@@ -263,7 +277,7 @@ export class RunTerminals {
       note: '',
       needsInput: false,
     };
-    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0, left: 0, head: 0 };
+    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0, left: 0, head: 0, viewGone: false };
     this.sessions.set(id, s);
     if (req.onEnd !== undefined) this.onEndOf.set(id, req.onEnd);
     try {
@@ -465,7 +479,20 @@ export class RunTerminals {
     this.onEndOf.get(s.id)?.(s.run);
     this.onEndOf.delete(s.id);
     this.closing.delete(s.id);
+    // E-RUNFIX.W5: a finished run closes its own terminal view, so its tab goes with it (the dock shows open runs);
+    // the view's closed callback sees viewGone and leaves the session only for its item's line of end state.
+    s.viewGone = true;
+    if (!s.view.isDestroyed()) this.destroyQuietly(s.view);
     this.parts.changed?.();
+    // A finished run leaves no shell running (E-RUNFIX.W5): a pty that reported no exit (the kill's fallback,
+    // a start that failed after a spawn) is hung up here, so the shell never outlives the run.
+    if (s.pty !== null) {
+      try {
+        s.pty.kill('SIGHUP');
+      } catch {
+        // gone
+      }
+    }
     s.pty = null;
   }
 
@@ -702,6 +729,8 @@ export class RunTerminals {
   close(id: number): void {
     const s = this.sessions.get(id);
     if (s === undefined) return;
+    // The run closed its own view when it ended: nothing is left to close.
+    if (s.viewGone) return;
     this.sessions.delete(id);
     if (!s.ended) {
       s.stopped = true;
@@ -741,7 +770,10 @@ export class RunTerminals {
     for (const s of ended) {
       const n = (keep.get(s.run.project) ?? 0) + 1;
       keep.set(s.run.project, n);
-      if (!live.has(s.run.item) || n > ENDED_KEPT) this.close(s.id);
+      if (!live.has(s.run.item) || n > ENDED_KEPT) {
+        s.viewGone = true;
+        this.sessions.delete(s.id);
+      }
     }
   }
 

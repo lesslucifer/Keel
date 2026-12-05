@@ -3,10 +3,10 @@
 // place in words and tones; a child under its parent, waiting items first; the buttons by level and their
 // words; a command's line and folder as text; the catch-up banner and the waiting buttons; the problem line;
 // an answer's choices and its box; Items in the nav in place of Waits on you; each press its exact request.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
-import type { OwnerMessage, View } from '../../src/shared/contract.ts';
+import type { OwnerMessage, Run, View } from '../../src/shared/contract.ts';
 import { buildLive } from '../../src/shared/live.ts';
 import { App } from '../../src/window/App.tsx';
 import { BridgeProvider } from '../../src/window/bridge.ts';
@@ -535,3 +535,40 @@ test('W4: a free line draws one Run under it, never focused, and no Cancel; a pr
   });
 });
 
+
+test('a run from a live item turns every button on it off, its own command reading Running… until the run ends', async () => {
+  const running: Run = {
+    project: 'p0a1b2c3d',
+    item: 'run-tests',
+    action: 'test',
+    branch: null,
+    kind: 'run',
+    line: 'cargo test -q',
+    folder: '/Users/you/code/keel',
+    startedAt: new Date(Date.now() - 3000).toISOString(),
+    endedAt: null,
+    state: 'running',
+    code: null,
+    output: '',
+    cut: false,
+    note: '',
+    needsInput: false,
+    view: true,
+  };
+  const current = { runs: [running] };
+  const stub = talk({ 'run.get': () => ok({ runs: structuredClone(current.runs) }) });
+  await ready();
+  const row = item('Run the tests on W2');
+  const busy = await within(row).findByRole('button', { name: 'Running…' });
+  expect(busy).toBeDisabled();
+  expect(busy).toHaveAttribute('aria-busy', 'true');
+  for (const b of within(row).getAllByRole('button')) expect(b).toBeDisabled();
+  expect(within(row).getByText(/^cargo test -q · Running for /)).toBeInTheDocument();
+  current.runs = [{ ...running, state: 'done', code: 0, endedAt: new Date().toISOString() }];
+  await act(async () => {
+    stub.push('run.changed');
+  });
+  await waitFor(() => expect(within(row).getByRole('button', { name: 'Run' })).not.toBeDisabled());
+  expect(within(row).queryByRole('button', { name: 'Running…' })).not.toBeInTheDocument();
+  expect(within(row).getByText(/^cargo test -q · Ended after .*: exit 0\.$/)).toBeInTheDocument();
+});

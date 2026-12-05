@@ -100,8 +100,10 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   assert.equal(r.done, true);
   const p = w.ptys[0];
   assert.ok(p !== undefined);
-  // Input is closed: a fixed sh wrapper re-execs the program with stdin from /dev/null (finding 5).
+  // Input is closed: a fixed sh wrapper re-execs the program with stdin from /dev/null (finding 5). The command
+  // carries no output redirect and no tee: the app writes the log itself (E-RUNFIX.W5's owner feedback).
   assert.deepEqual([p.file, p.args, p.cwd], ['/bin/sh', ['-c', 'exec "$0" "$@" < /dev/null', '/bin/echo', 'hi'], w.work]);
+  assert.ok(!/[>|]/.test(p.args.join(' ')), `the command redirects or tees: ${p.args.join(' ')}`);
   assert.equal(p.env.CI, '1');
   assert.equal(p.env.GIT_TERMINAL_PROMPT, '0');
   const view = w.views[0];
@@ -110,9 +112,17 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   p.say('\u001b[32mok\u001b[0m\r\n');
   const run = w.terms.list('p00000001')[0];
   assert.ok(run?.outputPath !== undefined && existsSync(run.outputPath));
+  // An open run's view is up: run.get marks it dockable (E-RUNFIX.W5).
+  assert.equal(run?.view, true);
   p.end(0);
   await until(() => w.posted.length > 0);
   assert.equal(readFileSync(run.outputPath, 'utf8'), 'ok\n');
+  // A finished run leaves no shell running: the pty is hung up as its run ends (E-RUNFIX.W5's owner feedback).
+  assert.ok(p.killed.includes('SIGHUP'), 'the run\'s shell outlived its run');
+  // And no terminal is left to close: its view is destroyed, and the run leaves the open set (its tab goes with
+  // the view; the item keeps its one line of end state).
+  assert.equal(view.destroyed, true);
+  assert.deepEqual(w.terms.list().map((x) => [x.item, x.state, x.view]), [['item', 'done', false]]);
   const [end] = w.posted;
   assert.ok(end !== undefined);
   assert.match(end, /^App: run item act ended: done exit 0 after \d+s; output .*\.router\/out\/item-act-.*\.log\n\| ok$/);
@@ -122,6 +132,27 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   const rec = JSON.parse(readFileSync(recordPath(run.outputPath), 'utf8')) as Record<string, unknown>;
   assert.deepEqual([rec.item, rec.action, rec.kind, rec.state, rec.code], ['item', 'act', 'keel', 'done', 0]);
   assert.deepEqual(w.terms.list().map((x) => x.state), ['done']);
+});
+
+test('a finished run leaves the open set: its view is destroyed and its run reports view false, while another item\'s run stays open', async (t) => {
+  const w = world(t);
+  assert.equal(w.start({ item: 'a' }).done, true);
+  assert.equal(w.start({ item: 'b' }).done, true);
+  const [pa, pb] = w.ptys;
+  assert.ok(pa !== undefined && pb !== undefined);
+  assert.deepEqual([...w.terms.list()].sort((x, y) => (x.item < y.item ? -1 : 1)).map((x) => [x.item, x.state, x.view]), [['a', 'running', true], ['b', 'running', true]]);
+  const aView = w.views[0];
+  const bView = w.views[1];
+  assert.ok(aView !== undefined && bView !== undefined);
+  pa.end(0);
+  await until(() => w.terms.list().some((x) => x.item === 'a' && x.state === 'done'));
+  assert.equal(aView.destroyed, true, 'the finished run\'s view stayed up');
+  assert.equal(bView.destroyed, false, 'the other running run\'s view was closed with it');
+  // The window's runs keep the finished run's end state (the item's one line) with no open view, and only the
+  // running run is dockable.
+  assert.deepEqual([...w.terms.list()].sort((x, y) => (x.item < y.item ? -1 : 1)).map((x) => [x.item, x.state, x.view]), [['a', 'done', false], ['b', 'running', true]]);
+  pb.end(0);
+  await until(() => w.terms.list().every((x) => x.state === 'done'));
 });
 
 test('a run past five seconds sends its start line first; a run past its limit is Ctrl-C\'d, then killed, and ends timed-out', async (t) => {
@@ -158,16 +189,17 @@ test('a run terminal takes no keys from any frame; its size goes to its own pty;
   assert.deepEqual(p.written, []);
 });
 
-test('one run per folder: a second press there shows the running one; another folder runs beside it', (t) => {
+test('one run per item: a second press on it shows the running one, while another item runs beside it in the same folder', (t) => {
   const w = world(t);
   assert.equal(w.start().done, true);
   const again = w.start();
   assert.equal(again.done, false);
-  assert.match(again.done === false ? again.why : '', /a run is going here: \/bin\/echo hi/);
-  const other = path.join(w.dir, 'wt2');
-  mkdirSync(other);
-  assert.equal(w.start({ folder: other, item: 'other' }).done, true);
+  assert.match(again.done === false ? again.why : '', /a run from this item is going: \/bin\/echo hi/);
+  // E-RUNFIX.W5's owner feedback: the lock is per item, never per folder.
+  assert.equal(w.start({ item: 'other' }).done, true);
   assert.equal(w.ptys.length, 2);
+  assert.equal(w.terms.runningOn('p00000001', 'item')?.state, 'running');
+  assert.ok(w.terms.runningIn(w.work) !== null);
 });
 
 test('the close rule: a run whose item left the store, or past the newest ten ended in its project, loses its view; the file stays', async (t) => {
@@ -224,9 +256,9 @@ test('closing a live run\'s view still ends it: SIGHUP, the end line posts, onEn
   w.terms.close(v.id);
   assert.deepEqual(p.killed, ['SIGHUP']);
   assert.equal(w.terms.list().length, 0, 'its view is gone');
-  // Its run holds the folder until the pty ends: no second run starts there (finding 4).
+  // Its run holds its item until the pty ends: no second run starts from it (finding 4; E-RUNFIX.W5's per-item lock).
   assert.ok(w.terms.runningIn(w.work) !== null);
-  assert.equal(w.start({ item: 'other' }).done, false);
+  assert.equal(w.start({ item: 'closer' }).done, false);
   p.say('half done\n');
   p.end(0);
   await until(() => ended.length === 1);
@@ -289,7 +321,7 @@ test('the output file is kept to its bound while the run writes, not only at its
   assert.ok(readFileSync(out, 'utf8').startsWith('[... '));
 });
 
-test('two runs in one second never share an output file: the second takes a suffix', (t) => {
+test('two runs in one second never share an output file: the second takes a suffix', async (t) => {
   const at = new Date('2026-12-04T09:08:07Z');
   const w = world(t, { now: () => at });
   const a = path.join(w.dir, 'a');
@@ -297,6 +329,9 @@ test('two runs in one second never share an output file: the second takes a suff
   mkdirSync(a);
   mkdirSync(b);
   const r1 = w.start({ folder: a });
+  // One run per item: the same item's second run starts once the first ended, in the same second.
+  (w.ptys[0] as FakePty).end(0);
+  await until(() => w.terms.list()[0]?.state === 'done');
   const r2 = w.start({ folder: b });
   const p1 = r1.run?.outputPath as string;
   const p2 = r2.run?.outputPath as string;

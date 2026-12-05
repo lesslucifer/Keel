@@ -16,7 +16,7 @@
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">A run's terminal covers the whole window until you close it. The list, its buttons and whatever you were reading are hidden while it runs.</p>
+<p data-c="problem">A run's terminal covers the whole window until you close it, hiding the list, its buttons and whatever you were reading.</p>
 
 <h2 id="for-you">What you get</h2>
 <table data-c="for-you">
@@ -25,19 +25,19 @@
     <tr><td>A command runs</td><td>It covers the window</td><td>It runs in a bottom panel; the items above stay clickable</td></tr>
     <tr><td>Another run</td><td>It covers the window too</td><td>One tab per open run; the selected one shows</td></tr>
     <tr><td>You need the room</td><td>You close the run</td><td>Fold to the bar, Show to bring it back</td></tr>
-    <tr><td>The run ends</td><td>It stays until you close it</td><td>Its tab keeps the end; its item leaving the list closes it</td></tr>
+    <tr><td>The run ends</td><td>It stays until you close it</td><td>Its shell and view close by themselves; its tab goes, and a running run shows, or the bar</td></tr>
   </tbody>
 </table>
 
 <h2 id="how">How it works</h2>
-<p data-c="how">The window keeps a bottom band: a bar with a tab per open run, Fold or Show, and a drag handle. The screens above shrink and scroll, so nothing is covered. It opens at 40% of the window; its top edge drags between 156 px and 80%.</p>
-<p>The run stays its own sandboxed page and process, with no input. The window's page sends only the selected run's id and a rectangle of whole numbers; the main part clamps it, keeps it at least 120 px high, shows that run and hides the rest, and hides all when folded. The run draws inside its rectangle only; the page cannot overdraw it.</p>
-<p>The app never focuses the run; its keys go nowhere. A new run opens the panel on its tab; a finished run keeps its tab until the close rule closes it (its item left the list); then the newest remaining shows, or the bar. Each item keeps one line of state; the words and Stop… are in the bar.</p>
+<p data-c="how">The window keeps a bottom band: a bar with a tab per open run, Fold or Show, and a drag handle. The screens above shrink and scroll. It opens at 40% of the window; its top edge drags between 156 px and 80%.</p>
+<p>The run stays its own sandboxed page and process, with no input. The page sends only the selected run's id and a rectangle of whole numbers; the main part clamps it, keeps a 120 px stage, shows that run and hides the rest, and hides all when folded. The run draws inside its rectangle only.</p>
+<p>The app never focuses the run; its keys go nowhere. A new run opens the panel on its tab. A finished run closes its own view and its tab goes; the newest running run shows, or the bar. Only a running run has a tab: no blank stage, and a run's end never folds the panel or hides another running run's stage. Each item keeps one line; the words and Stop… are in the bar.</p>
 
 <h2 id="work">What this part makes</h2>
 <ul data-c="work">
-  <li>A bottom dock and its bar: tabs, fold, drag.</li>
-  <li>The one rectangle request, clamped in the main part.</li>
+  <li>A bottom dock and bar: tabs, fold, drag.</li>
+  <li>One rectangle request, clamped in the main.</li>
   <li>One line of state on each item; the inline run panel removed.</li>
 </ul>
 
@@ -45,21 +45,21 @@
 <table data-c="decide">
   <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Where is the panel?</td><td><b>Bottom, full width, with a bar when no run is open.</b> The items stay in view.</td></tr>
-    <tr><td>2</td><td>Do the run's words stay under the item?</td><td><b>No: one line of state.</b> The panel is the place.</td></tr>
-    <tr><td>3</td><td>Does a Run press open a folded panel?</td><td><b>Yes, on the new run.</b> Its words are the press's result.</td></tr>
-    <tr><td>4</td><td>A run ends, or its item leaves?</td><td><b>The tab keeps the end while the view is open; the close rule closes it; the newest remaining shows, or the bar.</b></td></tr>
+    <tr><td>1</td><td>Where is the panel?</td><td><b>Bottom, full width; a bar when no run is open.</b> The items stay in view.</td></tr>
+    <tr><td>2</td><td>Do the run's words stay under the item?</td><td><b>No: one line.</b> The panel is the place.</td></tr>
+    <tr><td>3</td><td>Does a Run press open a folded panel?</td><td><b>Yes, on the new run.</b> Its words are the result.</td></tr>
+    <tr><td>4</td><td>A run ends, or its item leaves?</td><td><b>The finished run's view closes itself; its tab goes; the newest running run shows, or the bar.</b></td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
-  <li>Press Run: the panel opens with the words; an item above still clicks; Enter on a fresh item runs nothing.</li>
+  <li>Press Run: the panel opens; an item above still clicks; Enter on a fresh item runs nothing.</li>
   <li>Two runs: two tabs; click one; Fold and Show; drag the top edge.</li>
-  <li>A finished run keeps its tab; its item leaving the list closes it.</li>
-  <li>The dock, bridge and window tests pass; keel check is green; you run pnpm e2e and look in pnpm start.</li>
+  <li>A finished run's shell and view close by themselves, its tab goes, and the panel shows a running run or the bar; Fold or Show is yours alone.</li>
+  <li>The dock, bridge and window tests pass; keel check is green; you run pnpm e2e and pnpm start.</li>
 </ul>
-<p>For agents: the request, clamp amounts, files, tests and your Electron steps are in the data file.</p>
+<p>For agents: the request, clamp, files, tests and your Electron steps are in the data file.</p>
 
   </main>
   <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>

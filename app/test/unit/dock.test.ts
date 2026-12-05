@@ -67,6 +67,19 @@ test('show with height 0 hides every view: the folded panel keeps no rectangle',
   assert.equal(record.bounds.length, before, 'a folded panel keeps no rectangle for a resize');
 });
 
+test('show with height 0 hides every view even for a run whose view has gone: a finished run\'s id still folds the rest', () => {
+  const record = { shown: [] as Array<[number, boolean]>, bounds: [] as Array<[number, unknown]> };
+  const dock = new Dock();
+  const { win } = windowOf();
+  dock.add(1, viewOf(record, 1));
+  dock.add(2, viewOf(record, 2));
+  dock.show(win, 2, { x: 0, y: 400, width: 1200, height: 400 });
+  dock.remove(1);
+  const before = record.shown.length;
+  assert.equal(dock.show(win, 1, { x: 0, y: 0, width: 0, height: 0 }), true, 'a folded panel names the run the page last showed, which may be gone');
+  assert.deepEqual(record.shown.slice(before), [[2, false]], 'the other run\'s view stayed up over the folded panel');
+});
+
 test('a resize re-clamps the last rectangle to the smaller window', () => {
   const record = { shown: [] as Array<[number, boolean]>, bounds: [] as Array<[number, unknown]> };
   const dock = new Dock();
