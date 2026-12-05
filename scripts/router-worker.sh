@@ -1461,7 +1461,7 @@ newest_runs() {
 last_run() { newest_runs | awk -v n="$1" '$1 == n { sub(/^[^ ]+ /, ""); print; exit }'; }
 
 # ---- E-SANDTRIM.W1: the router approves one of a live worker's commands -----------------------
-# request <name> [<n>], approve <name> <n> <sha256> [--minutes <m>], revoke <name> [<n>].
+# request <name> [<n>], approve <name> <n> <sha256> [--minutes <m>] [--net], revoke <name> [<n>].
 # The request files live in the run's brief copy, requests/<n>.cmd; go holds the n the worker runs;
 # <n>.code holds nonce.expires.mac. The owner-only copies and their metas live in .router/approvals/
 # <run dir name>/, which the wrapper (scripts/router-except.sh approved) reads and checks.
@@ -1529,12 +1529,21 @@ if [ "$mode" = request ]; then
   exit 0
 fi
 if [ "$mode" = approve ]; then
-  [ $# -ge 3 ] && [ $# -le 5 ] || die "approve <name> <n> <sha256> [--minutes <m>]"
-  worker_name "$1"; name=$1; n=$2; sha=$3; shift 3; minutes=120
-  if [ $# -gt 0 ]; then
-    [ $# -eq 2 ] && [ "$1" = --minutes ] || die "approve <name> <n> <sha256> [--minutes <m>]"
-    minutes=$2
-  fi
+  [ $# -ge 3 ] && [ $# -le 6 ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
+  worker_name "$1"; name=$1; n=$2; sha=$3; shift 3; minutes=120; net= mins=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --minutes)
+        [ -z "$mins" ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
+        [ $# -ge 2 ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
+        minutes=$2; mins=1; shift 2;;
+      --net)
+        [ -z "$net" ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
+        net=1; shift;;
+      *) die "approve <name> <n> <sha256> [--minutes <m>] [--net]";;
+    esac
+  done
+  box=approved; [ -z "$net" ] || box=approved-net
   live_run "$name"
   [ "$(cat "$lr_run/review" 2>/dev/null)" != yes ] || die "worker $name runs a review session: a reviewer gets no approval"
   expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "n must be 1-4 digits: $n"
@@ -1555,6 +1564,12 @@ if [ "$mode" = approve ]; then
     die "request $n matches the never list (rule $rule): the owner decides"
   fi
   trap 'rm -f -- "$stage"' EXIT
+  # E-RUNFIX.W3: the ask. A request's first line "# net: <why>" asks for network; it is a shell comment
+  # in the approved bytes, so the owner copy runs unchanged. --net refuses a request that does not ask;
+  # an ask approved without --net runs with no network and the approval says so.
+  ask=
+  if sed -n 1p "$stage" | LC_ALL=C grep -q '^# net: [ -~]\{1,200\}$'; then ask=1; fi
+  [ -z "$net" ] || [ -n "$ask" ] || die "request $n does not ask for network: --net needs its first line to be '# net: <why>'; the worker writes it, and the router approves that text"
   expr "x$minutes" : 'x[0-9]\{1,3\}$' > /dev/null || die "--minutes must be a number 1-480"
   [ "$minutes" -ge 1 ] && [ "$minutes" -le 480 ] || die "--minutes must be 1-480: $minutes"
   exp=$(now_epoch)
@@ -1592,7 +1607,7 @@ if [ "$mode" = approve ]; then
    printf 'session=%s\n' "$lr_sid"
    printf 'worktree=%s\n' "$wt"
    printf 'branch=%s\n' "$branch"
-   printf 'box=approved\n'
+   printf 'box=%s\n' "$box"
    printf 'n=%s\n' "$n"
    printf 'sha256=%s\n' "$sha"
    printf 'expires=%s\n' "$expires"
@@ -1611,10 +1626,11 @@ if [ "$mode" = approve ]; then
   log=$aroot/approvals.log
   [ -e "$log" ] || { (umask 077; : > "$log") || die "cannot make $log"; }
   chmod 600 "$log" 2>/dev/null || true
-  printf '%s approve name=%s n=%s nonce=%s sha256=%s expires=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$n" "$nonce" "$sha" "$iso" >> "$log" || die "cannot write $log"
+  printf '%s approve name=%s n=%s nonce=%s sha256=%s expires=%s box=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$n" "$nonce" "$sha" "$iso" "$box" >> "$log" || die "cannot write $log"
   alert=$(jq -n -c --arg h "Router approved a command for $name" --arg c "$(head -c 200 "$f" | tr '\n' ' ')" --arg e "expires $iso" '{headline: $h, lines: [($c[0:200]), $e]}' 2>/dev/null) || alert=
   [ -z "$alert" ] || sh "$ROOT/scripts/router-app.sh" alert "$alert" > /dev/null 2>&1 || echo "router-worker: the app alert failed; the approval stands" >&2
-  echo "APPROVED name=$name n=$n nonce=$nonce expires=$iso sha256=$sha"
+  [ -z "$ask" ] || [ -n "$net" ] || echo "NOTE name=$name n=$n the request asks for network; this approval grants none (revoke it and approve with --net to grant it)"
+  echo "APPROVED name=$name n=$n nonce=$nonce expires=$iso sha256=$sha box=$box"
   exit 0
 fi
 if [ "$mode" = revoke ]; then
