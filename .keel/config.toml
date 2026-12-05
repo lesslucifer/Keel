@@ -90,7 +90,7 @@ instruction = "The default. Claude on Opus: high effort for a planner, medium fo
 
 [router.profile.opengo]
 settings = "~/.claude/opencode-go.settings.json"
-models = ["opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3"]
+models = ["opencode-go/deepseek-v4.1-flash", "opencode-go/hy4-flash"]
 efforts = { worker = "low", planner = "high", finder = "medium", review = "medium" }
 roles = ["worker", "planner", "finder", "review"]
 instruction = "file:.keel/profiles/opengo.md"
