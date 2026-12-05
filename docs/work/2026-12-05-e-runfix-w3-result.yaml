@@ -1,0 +1,71 @@
+artifact: wu-result
+status: ready
+id: E-RUNFIX.W3
+epic: E-RUNFIX
+title: "E-RUNFIX.W3 · Network on request — result"
+date: "2026-12-05"
+page: 2026-12-05-e-runfix-w3-result.html
+outcome: >-
+  Delivered. `approve <name> <n> <sha256> [--minutes <m>] [--net]` parses each flag once and
+  refuses a repeat or an unknown flag with that usage line. The request's first line
+  "# net: <1-200 printable ASCII>" is the ask; `--net` refuses a request without it, and a marked
+  request approved without `--net` still approves and prints the NOTE that it grants none. `--net`
+  signs `box=approved-net` in the meta, whose HMAC already covers the box line; the wrapper maps
+  only `approved` and `approved-net` and builds `approved-net` as its approved profile plus one
+  `(allow network-outbound (remote ip "*:*"))`, with the loopback port deny last; the run log
+  names the box. The never list, the box's read and write denies and every hard line are
+  unchanged. Both worker-ops copies, DEC-99 and UC-ROUTE-10 carry the rule.
+deviations: >-
+  Four, none behavioural beyond one line's position. (1) The profile's process-exec deny now sits
+  before the port deny, so the port deny is the last line as the plan's test says; the two rule
+  classes do not interact in seatbelt, and the existing profile tests stay green. (2) The
+  `.claude/skills` copy of worker-ops was written by two approved `cp` requests (2 and 3): the
+  worker's sandbox denies writes there, and the rule_text and self-hosting tests compare the
+  copies. (3) The plan's test (a) put the APPROVED line at the very end of the output; in tests
+  the app-alert failure line follows it on stderr, so the test reads the APPROVED line itself.
+  (4) The plan's DEC-99 negative phrase was "seatbelt box with no outbound network"; the new
+  sentence keeps those words before "unless", so the test pins "with no outbound network: writes"
+  instead. The live check is not run here (a nested box cannot apply); it is the router's and the
+  owner's step.
+evidence: >-
+  Commits: 6d65c304 (the merge of epic/E-RUNFIX 739cbb61 into this branch, no conflicts) and
+  b9dfd46f (the non-rule part: tests/suite/router/approvals.rs, exceptions.rs, rule_text.rs,
+  docs/decisions/worker-exceptions.html, docs/use-cases/router.yaml), plus the commit that
+  carries this pair. The four rule-bearing files (scripts/router-worker.sh,
+  scripts/router-except.sh and both worker-ops copies) are staged for the owner's `keel mr
+  commit`, never committed by the worker. Tests added: the_approved_net_box_adds_outbound_and_keeps_the_port_denies;
+  approve_with_net_signs_the_network_box_and_the_wrapper_runs_in_the_network_profile;
+  approve_refuses_net_without_the_marker_and_a_repeated_or_unknown_flag;
+  a_changed_network_box_in_the_meta_fails_its_mac; an_expired_or_revoked_net_code_grants_nothing;
+  approve_without_net_on_a_marked_request_approves_and_names_it;
+  the_network_grant_is_stated_where_the_router_reads_it. `cargo test`: 763 passed, 0 failed (the
+  full suite, with the four rule files staged); `cargo fmt --check` and `cargo clippy
+  --all-targets -D warnings` clean; `sh -n` on both scripts clean. The live check (an approved
+  `pnpm add` reaches the registry; the same command without `--net` cannot resolve a name) is the
+  router's and the owner's.
+distillation: >-
+  DEC-99 in docs/decisions/worker-exceptions.html carries the grant, the marker, the signed box
+  line, the approved-net profile and the residual risk; UC-ROUTE-10 in docs/use-cases/router.yaml
+  carries the router's rule and names the tests; both worker-ops copies carry the router's
+  procedure. No new decision record. The T3 pair is archived at epic close.
+follow-ups: >-
+  The router's live check and the owner's `keel mr commit` of the four staged files, then the WU
+  review and sign-off. tests/suite/runfix_e2e.rs, named by the epic's e2e plan, is still absent
+  (the W3 plan's open point): the epic result or a later WU must take it, and the epic result
+  must not claim it exists. Adding the --net sentence to keel-router SKILL.md (both copies) is a
+  follow-up only if the owner asks; worker-ops is the procedure the router reads (the plan's open
+  point).
+details:
+  decisions:
+    - "Per approval, never per worker: the meta's box line is the only place network lives, and the MAC covers it."
+    - "The ask is the request's own first line, part of the signed bytes; --net requires it, and a plain approval of a marked request prints NOTE name=… n=… instead of refusing."
+    - "approved-net is approved plus one outbound allow; the port deny stays last; the worker's own Claude sandbox is untouched."
+    - "The grant dies with the code: expiry and revoke are checked before the box is chosen; no state survives a run."
+    - "The never list is unchanged and runs before signing; the box's read/write denies are identical in approved-net; the residual (a readable file can be sent out) is the router's judgment, per command, short and revocable."
+  files:
+    - "scripts/router-worker.sh: the flag loop, the marker check, printf box=%s in the meta, the APPROVED box= and the NOTE line, the approvals.log box=."
+    - "scripts/router-except.sh: profile() accepts approved-net (ab/bnet flags, the outbound line after the unix-socket allow, the port deny last), the meta box case, the run log box=."
+    - "skills/keel-router/references/worker-ops.md and .claude/skills/keel-router/references/worker-ops.md: the ask, --net, when to grant it and never for a read outside the worktree, the box= and NOTE lines."
+    - "docs/decisions/worker-exceptions.html (DEC-99) and docs/use-cases/router.yaml (UC-ROUTE-10)."
+    - "tests/suite/router/approvals.rs, exceptions.rs, rule_text.rs."
+  staging: "The two scripts and both worker-ops copies are staged and left so for the owner's keel mr commit; the tests, DEC-99 and UC-ROUTE-10 are committed."
