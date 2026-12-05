@@ -377,12 +377,9 @@ profile_file_check() {
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
   [ -f "$sf" ] || die "profile $prof_id: no settings file $prof_settings (a regular file)$advice"
   [ -O "$sf" ] || die "profile $prof_id: its settings file $prof_settings is not this user's$advice"
-  # E-RUNFIX.W1: macOS prints one mark after the mode, and @ hides + on a file that also carries an extended
-  # attribute (the Keel app tags files with com.apple.provenance), so on a Mac the ACL entries are read directly
-  # with ls -lde, never the mark. Elsewhere ls -lde does not exist: ls -ld is read, and its + mark is refused by
-  # the accepted list below. router-except.sh and router-approve.py's acl_lines read the same rule; keep the
-  # three matching. An ACL entry line begins with spaces, a number and a colon; a wrapped path's continuation
-  # does not.
+  # E-RUNFIX.W1 and epic review round 1 (finding 5): the ACL entries are one rule, scripts/router-approve.py's
+  # acl subcommand (ls -lde on a Mac, so @ never hides +; ls -ld's + elsewhere), which this check, router-except.sh's
+  # meta check and the key check all call - never a fourth copy. The mode is read here for the accepted list.
   if [ "$(uname -s)" = Darwin ]; then
     sf_ls=$(ls -lde "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
   else
@@ -390,11 +387,8 @@ profile_file_check() {
   fi
   sf_mode=$(printf '%s\n' "$sf_ls" | sed -n 1p | cut -c1-11)
   case "$sf_mode" in "-r--------"|"-rw-------"|"-r-------- "|"-rw------- "|"-r--------@"|"-rw-------@") ;; *) die "profile $prof_id: its settings file $prof_settings is open to others ($sf_mode; owner-only, no ACL): chmod 600 it$advice";; esac
-  if [ "$(uname -s)" = Darwin ]; then
-    if printf '%s\n' "$sf_ls" | sed -n '2,$p' | grep -qE '^[[:space:]]*[0-9]+: '; then
-      die "profile $prof_id: its settings file $prof_settings carries an ACL entry (owner-only, no ACL): chmod -N it$advice"
-    fi
-  fi
+  sf_acl=$(python3 "$ROOT/scripts/router-approve.py" acl "$sf") || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
+  [ -z "$sf_acl" ] || die "profile $prof_id: its settings file $prof_settings carries an ACL entry (owner-only, no ACL): chmod -N it$advice"
   sf_dir=$(cd -P "$(dirname "$sf")" 2>/dev/null && pwd -P) || die "profile $prof_id: cannot resolve the folder of $prof_settings"
   home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P) || die "cannot resolve the home folder $HOME"
   [ "$sf_dir/$(basename "$sf")" = "$home_real/${prof_settings#"~/"}" ] || die "profile $prof_id: its settings file $prof_settings lies behind a symlinked folder$advice"

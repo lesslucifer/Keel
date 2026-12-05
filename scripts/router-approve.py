@@ -8,6 +8,9 @@ wrapper checks before it runs anything outside Claude Code's sandbox:
     sign <keyfile>         stdin: the message bytes; stdout: its 64-hex HMAC-SHA256, no newline
     verify <keyfile> <mac> exit 0 when the MAC verifies, else 1
     never                  stdin: a command; exit 1 and print the rule id on the first match
+    acl <path>             stdout: one line per ACL entry on <path>, empty when none; exit 2 when ls cannot say.
+                           The one implementation of the fail-closed ACL rule: router-worker.sh's settings check
+                           and router-except.sh's meta check call it, so the three can never drift apart.
 
 The key never reaches argv or env: only its path is passed. Before every sign
 and verify the key's directory must be a real directory owned by this user with
@@ -62,8 +65,9 @@ def die(why):
 def acl_lines(path, why):
     """The ACL entry lines ls prints after the mode (the mode's + mark on other systems); dies, fail closed,
     when ls cannot say. On Darwin the entries are read directly (ls -lde: one mark cannot carry both @ and +);
-    elsewhere ls has no -e, so ls -ld is read and its + mark refuses. router-worker.sh's settings-file check
-    and router-except.sh's meta check read the same rule; keep the three matching."""
+    elsewhere ls has no -e, so ls -ld is read and its + mark refuses. The one implementation of this rule: the
+    `acl` subcommand exposes it, and the key check, router-worker.sh's settings-file check and router-except.sh's
+    meta check all call it (epic review round 1, finding 5), so no copy can drift."""
     try:
         args = ["ls", "-lde", path] if sys.platform == "darwin" else ["ls", "-ld", path]
         r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
@@ -184,7 +188,14 @@ def main(argv):
                 sys.stdout.write(rule)
                 return 1
         return 0
-    die("usage: router-approve.py newkey <path> | sign <keyfile> | verify <keyfile> <mac> | never")
+    if cmd == "acl":
+        if len(argv) != 3:
+            die("usage: router-approve.py acl <path>")
+        lines = acl_lines(argv[2], "the ACL of %s cannot be read" % argv[2])
+        for line in lines:
+            sys.stdout.write(line + "\n")
+        return 0
+    die("usage: router-approve.py newkey <path> | sign <keyfile> | verify <keyfile> <mac> | never | acl <path>")
 
 
 if __name__ == "__main__":
