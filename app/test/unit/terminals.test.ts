@@ -117,6 +117,9 @@ test('a run starts the argv in its folder, tees its output to the file with esca
   assert.equal(readFileSync(run.outputPath, 'utf8'), 'ok\n');
   // A finished run leaves no shell running: the pty is hung up as its run ends (E-RUNFIX.W5's owner feedback).
   assert.ok(p.killed.includes('SIGHUP'), 'the run\'s shell outlived its run');
+  // And no terminal is left to close: its view is destroyed, while the dock keeps the run's tab and end state.
+  assert.equal(view.destroyed, true);
+  assert.deepEqual(w.terms.list().map((x) => [x.item, x.state]), [['item', 'done']]);
   const [end] = w.posted;
   assert.ok(end !== undefined);
   assert.match(end, /^App: run item act ended: done exit 0 after \d+s; output .*\.router\/out\/item-act-.*\.log\n\| ok$/);

@@ -16,7 +16,8 @@ outcome: >-
   owner's live check and e2e (review round 1, 7 of 8 green: appsign's old The run region) added: one run at a
   time per item with every button on it off and the command's own button reading Running… while it runs, while
   different items run side by side (the lock was per folder), each run's tab titled by its item and command; a
-  finished run hangs its shell up, and the app (never the command line) writes the log.
+  finished run hangs its shell up and closes its own terminal view (no terminal is left to close; the dock
+  keeps its tab and end state with no stage), and the app (never the command line) writes the log.
 deviations: >-
   The per-item lock replaces E-APPRUN.W2's one-run-per-project rule (the owner's live check: parallel runs),
   documented in DEC-86's entry, UC-APP-6, docs/local-app.html and docs/app-contract.html; the only other
@@ -37,7 +38,8 @@ evidence: >-
   region; the lock is per item (views.ts runningOn; the item's buttons off and its command's button Running… in
   ItemRow, UnitScreen and LiveRow; RunDock's tab title names the item and command), the shell is hung up at a
   run's end, and the log is the app's (tests: terminals.test.ts's per-item lock, parallel items in one folder,
-  no redirect and the end's SIGHUP; run-buttons; runs.test.tsx and items.test.tsx; 333 window tests in all).
+  no redirect and the end's SIGHUP; run-buttons; runs.test.tsx and items.test.tsx, including an ended run's
+  destroyed view and its tab with no stage; 333 window tests in all).
   `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
   design 2026-12-05-e-runfix-w5-design.json builds RunDock, RunLine, UnitScreen, Waits, ItemRow and LiveRow, and
   the hand-off row explains RunPanel's removal. Docs: docs/decisions/app.html (DEC-87 amended),

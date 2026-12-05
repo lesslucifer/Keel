@@ -85,10 +85,12 @@ test('two open runs draw two tabs; clicking the older asks the main part for its
   const older = within(panel).getByRole('button', { name: 'build-it · done' });
   await user.click(older);
   await waitFor(() => expect(older).toHaveAttribute('aria-pressed', 'true'));
-  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
+  // An ended run's view closed itself when it ended: its tab stays, with no stage (height 0 hides every view).
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '0', width: '0', height: '0' } }]));
+  expect(canvasHeight()).toBeNull();
 });
 
-test('Fold is the bar alone (no stage); Show brings the 271 px stage back; both send the rectangle', async () => {
+test('Fold is the bar alone (no stage); Show brings the 271 px stage back; an ended run keeps its tab with no stage', async () => {
   const user = userEvent.setup();
   const { stub } = draw([
     run({ id: '500', item: 'run-it', state: 'running' }),
@@ -97,15 +99,19 @@ test('Fold is the bar alone (no stage); Show brings the 271 px stage back; both 
   const panel = await screen.findByRole('region', { name: 'Run panel' });
   await within(panel).findByRole('button', { name: 'build-it · done' });
   await user.click(within(panel).getByRole('button', { name: 'build-it · done' }));
-  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
+  // E-RUNFIX.W5's owner feedback: an ended run leaves no terminal; its tab keeps the end state.
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '0', width: '0', height: '0' } }]));
+  expect(canvasHeight()).toBeNull();
+  await user.click(within(panel).getByRole('button', { name: 'run-it · running' }));
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024', height: '271' } }]));
   expect(canvasHeight()).toBe('271');
   await user.click(within(panel).getByRole('button', { name: 'Fold' }));
-  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '0', width: '0', height: '0' } }]));
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '0', width: '0', height: '0' } }]));
   expect(within(panel).getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('Show to see the run.')).toBeInTheDocument();
   expect(canvasHeight()).toBeNull();
   await user.click(within(panel).getByRole('button', { name: 'Show' }));
-  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024', height: '271' } }]));
   expect(screen.queryByText('Show to see the run.')).not.toBeInTheDocument();
   expect(canvasHeight()).toBe('271');
 });
@@ -240,7 +246,7 @@ test('a run.changed that closes the selected run drops its tab and selects the n
   });
   await waitFor(() => expect(within(panel).queryByRole('button', { name: /^run-it / })).not.toBeInTheDocument());
   await waitFor(() => expect(within(panel).getByRole('button', { name: 'build-it · done' })).toHaveAttribute('aria-pressed', 'true'));
-  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '497', width: '1024', height: '271' } }]));
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '0', width: '0', height: '0' } }]));
 });
 
 test('with no open run the bar says No run and hides Fold', async () => {

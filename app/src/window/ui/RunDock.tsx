@@ -99,15 +99,20 @@ export function RunDock({ action }: { action: ActionView }) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // One send per change of the selected run, the height or the fold, and per window resize.
+  const current = selected === null ? undefined : dockable.find((r) => r.id === selected);
+  // An ended run's view closed itself when it ended: its tab keeps the end state, and no stage is reserved
+  // (E-RUNFIX.W5's owner feedback: no terminal left behind). Height 0 hides every view.
+  const stageOpen = current !== undefined && current.state === 'running';
+
+  // One send per change of the selected run, the height, the fold, the run's state, and per window resize.
   useEffect(() => {
     if (selected === null) return;
-    const rect = dockRect(window.innerWidth, window.innerHeight, height, folded);
+    const rect = stageOpen ? dockRect(window.innerWidth, window.innerHeight, height, folded) : null;
     const args = rect === null
       ? { run: selected, x: '0', y: '0', width: '0', height: '0' }
       : { run: selected, x: String(rect.x), y: String(rect.y), width: String(rect.width), height: String(rect.height) };
     void bridge.ask('run.dock', args).catch(() => undefined);
-  }, [bridge, selected, folded, height, tick]);
+  }, [bridge, selected, folded, height, tick, stageOpen]);
 
   const clampHeight = useCallback((h: number) => Math.round(Math.min(Math.max(h, DOCK_MIN_PANEL), DOCK_MAX * window.innerHeight)), []);
   const cancelFrame = useCallback(() => {
@@ -156,7 +161,6 @@ export function RunDock({ action }: { action: ActionView }) {
     cancelFrame();
   };
 
-  const current = selected === null ? undefined : dockable.find((r) => r.id === selected);
   const rect = dockRect(window.innerWidth, window.innerHeight, height, false);
   return (
     <div className="relative flex shrink-0 flex-col">
@@ -214,7 +218,7 @@ export function RunDock({ action }: { action: ActionView }) {
           )}
         </div>
       </div>
-      {folded || dockable.length === 0 || rect === null ? null : (
+      {folded || !stageOpen || rect === null ? null : (
         <div>
           <canvas aria-hidden="true" width={window.innerWidth} height={Math.max(0, rect.height)} className="block" />
         </div>

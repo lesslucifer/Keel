@@ -141,6 +141,8 @@ interface Session {
   left: number;
   /** The bytes of the cut line at the file's head (0: no cut yet). */
   head: number;
+  /** The run ended and closed its own view (E-RUNFIX.W5): the dock keeps its tab, no terminal is left. */
+  viewGone: boolean;
 }
 
 /** The state a run's end shows in its view's header. */
@@ -271,7 +273,7 @@ export class RunTerminals {
       note: '',
       needsInput: false,
     };
-    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0, left: 0, head: 0 };
+    const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0, left: 0, head: 0, viewGone: false };
     this.sessions.set(id, s);
     if (req.onEnd !== undefined) this.onEndOf.set(id, req.onEnd);
     try {
@@ -473,6 +475,10 @@ export class RunTerminals {
     this.onEndOf.get(s.id)?.(s.run);
     this.onEndOf.delete(s.id);
     this.closing.delete(s.id);
+    // E-RUNFIX.W5: a finished run closes its own terminal view (the dock keeps its tab and end state); the view's
+    // closed callback sees viewGone and leaves the session for the tab.
+    s.viewGone = true;
+    if (!s.view.isDestroyed()) this.destroyQuietly(s.view);
     this.parts.changed?.();
     // A finished run leaves no shell running (E-RUNFIX.W5): a pty that reported no exit (the kill's fallback,
     // a start that failed after a spawn) is hung up here, so the shell never outlives the run.
@@ -719,6 +725,8 @@ export class RunTerminals {
   close(id: number): void {
     const s = this.sessions.get(id);
     if (s === undefined) return;
+    // The run closed its own view when it ended: its tab stays until the close rule drops it.
+    if (s.viewGone) return;
     this.sessions.delete(id);
     if (!s.ended) {
       s.stopped = true;
@@ -758,7 +766,10 @@ export class RunTerminals {
     for (const s of ended) {
       const n = (keep.get(s.run.project) ?? 0) + 1;
       keep.set(s.run.project, n);
-      if (!live.has(s.run.item) || n > ENDED_KEPT) this.close(s.id);
+      if (!live.has(s.run.item) || n > ENDED_KEPT) {
+        s.viewGone = true;
+        this.sessions.delete(s.id);
+      }
     }
   }
 
