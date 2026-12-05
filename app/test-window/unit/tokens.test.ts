@@ -109,8 +109,8 @@ test('shapes and depth: 12px cards, pills for every button and badge, a 3px bran
   expect(config.theme?.boxShadow).toEqual({ none: 'none' });
 });
 
-test('spacing is the 8px scale, a 4px half step, mx3a\'s 14px row, and the control heights', () => {
-  expect(config.theme?.spacing).toEqual({ 0: '0px', px: '1px', half: '4px', xs: '8px', sm: '12px', row: '14px', md: '16px', lg: '20px', xl: '24px', xxl: '32px', huge: '40px', badge: '22px', control: '32px' });
+test('spacing is the 8px scale, a 4px half step, mx3a\'s 14px row, the control heights and the run panel\'s bar', () => {
+  expect(config.theme?.spacing).toEqual({ 0: '0px', px: '1px', half: '4px', xs: '8px', sm: '12px', row: '14px', md: '16px', lg: '20px', xl: '24px', xxl: '32px', huge: '40px', badge: '22px', control: '32px', bar: '36px' });
 });
 
 test('no gradient anywhere: no background-image and no gradient-stop scale, and no gradient in styles.css', () => {

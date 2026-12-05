@@ -1,0 +1,50 @@
+artifact: wu-result
+status: ready
+id: E-RUNFIX.W5
+epic: E-RUNFIX
+title: "E-RUNFIX.W5 · The run panel"
+date: "2026-12-05"
+page: 2026-12-05-e-runfix-w5-result.html
+outcome: >-
+  Delivered: a command's run shows in the main window's bottom run panel, not over the whole window - a bar
+  with a tab per open run, Fold or Show, Stop… and the hand-off for the selected run, and a top edge the owner
+  drags between 156 px and 80%, so the items above stay usable. The window's page sends only
+  run.dock {run, x, y, width, height} in whole numbers; the main part refuses any other shape, clamps the
+  rectangle to the window's content area with a 120 px minimum stage, shows that run's view and hides the rest,
+  and hides all at height 0. The run keeps its own page, preload, sandbox, context isolation and CSP and takes
+  no keys; each item keeps one line of its run's state; RunPanel's inline place and ViewFitter are gone.
+deviations: >-
+  Supporting the closed design vocabulary (DEC-72): a 36 px "bar" spacing token was added, the window's root now
+  fills the viewport so the main area scrolls and the panel stays at the window's bottom, and the stage's exact
+  height is reserved by an empty canvas whose width and height attributes are pixels (the vocabulary has no
+  pixel height scale and no inline style; a style is blocked by the packaged CSP). No behavioural deviation.
+evidence: >-
+  Tests: app/test/unit/dock.test.ts (clampDock and Dock, replacing fit.test.ts), app/test-window/unit/dock.test.ts
+  (dockRect), app/test/unit/bridge.test.ts (the whole slot), app/test/integration/bridge.test.ts (41 request
+  names; run.dock's refusals), app/test/integration/handlers.test.ts (run.dock to parts.dock; run.stop's run),
+  app/test-window/integration/runs.test.tsx (rewritten; 330 window tests in all), app/e2e/apprun.e2e.spec.ts (the panel,
+  Fold/Show, the drag; the owner runs pnpm e2e, backlog R74). Review round 1's fixes: Fold reserves the bar alone,
+  the stage takes the clamped dockRect height on a resize, tabs draw oldest left, a cancelled drag stops, pointer
+  moves coalesce to one run.dock per animation frame plus one on release, and one shared runs subscription feeds
+  the panel and the screens (tests for each). `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
+  design 2026-12-05-e-runfix-w5-design.json builds RunDock, RunLine, UnitScreen, Waits, ItemRow and LiveRow, and
+  the hand-off row explains RunPanel's removal. Docs: docs/decisions/app.html (DEC-87 amended),
+  docs/use-cases/app.yaml (UC-APP-6 amended), docs/local-app.html and docs/app-contract.html (rule-bearing,
+  staged for the owner's keel mr commit).
+distillation: >-
+  DEC-87 amended (docs/decisions/app.html); UC-APP-6 amended (docs/use-cases/app.yaml); docs/local-app.html and
+  docs/app-contract.html updated (rule-bearing, the owner lands them). No new decision. The plan and result pairs
+  are T3, archived at the epic's close.
+follow-ups: >-
+  None. The native run view's drawing, the focus on a click in its stage and the drag's feel are the owner's
+  pnpm start check (no review covers native parts); the extended walk is the owner's pnpm e2e (backlog R74).
+details:
+  read-at: "eda798a3 (epic/E-RUNFIX tip, W4 merged); the build at 12f2fb3a on wu/E-RUNFIX/w5-run-panel."
+  decisions:
+    - "The dock (app/src/main/terminal/dock.ts) owns the run views: add hides a new view, show clamps the page's rectangle, shows one and hides the rest, height 0 hides all, one resize listener per window."
+    - "The page's geometry (app/src/window/dock.ts): DOCK_BAR 36, DOCK_MIN_PANEL 156, DOCK_MAX 0.8, defaultDockHeight 40% rounded; dockRect returns the stage and null when folded."
+    - "RunDock sends run.dock once per change, during a drag and on a resize; a refusal is ignored. Its tabs are the runs whose view is open (index.ts marks run terminals view:true, Runs records view:false)."
+  tests:
+    unit: "app/test/unit/dock.test.ts; app/test-window/unit/dock.test.ts; app/test/unit/bridge.test.ts (whole)."
+    integration: "app/test/integration/bridge.test.ts; app/test/integration/handlers.test.ts; app/test-window/integration/runs.test.tsx."
+    e2e: "app/e2e/apprun.e2e.spec.ts extended; the owner runs it."

@@ -69,6 +69,7 @@ function world(t: { after: (fn: () => void) => void }) {
       mark: async () => ({ done: true }),
       run: async () => ({ done: false, why: 'not run here' }),
       stop: async () => ({ done: false, why: 'not run here' }),
+      dock: async () => ({ done: false, why: 'not here' }),
       runs: () => ({ runs: [] }),
       terminal: async () => ({ done: false, why: 'not opened here' }),
       terminalProject: async () => ({ done: false, why: 'not opened here' }),

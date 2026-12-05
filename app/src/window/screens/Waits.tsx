@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import type { Item, ItemGroup, View } from '../../shared/contract.ts';
 import { useRuns, type ActionView } from '../hooks.ts';
 import { ItemRow, runOf } from '../ui/ItemRow.tsx';
-import { RunPanel } from '../ui/RunPanel.tsx';
+import { RunLine } from '../ui/RunLine.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -75,7 +75,7 @@ export function Waits({ view, error, action, focus, onRead }: { view: View | nul
         <Section title="Your last run">
           {loose.map((r) => (
             <Row key={r.startedAt}>
-              <RunPanel run={r} action={action} />
+              <RunLine run={r} />
             </Row>
           ))}
         </Section>

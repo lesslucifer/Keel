@@ -44,7 +44,7 @@ import { RouterApp } from './router/app.ts';
 import { hostProgram, hostScript } from './router/host-program.ts';
 import { Runs, folderOfBranch, headOfFolder, runsOfMain, terminalFolder, type CommandStart, type CommandStarter, type Confirm, type RunParts } from './run/run.ts';
 import { RunTerminals, type RunViewLike } from './terminal/views.ts';
-import { ViewFitter, type FitView } from './terminal/fit.ts';
+import { Dock } from './terminal/dock.ts';
 import { RunPoster } from './run/poster.ts';
 import { runRouter } from './router/client.ts';
 import { psStartAsync } from './router/run-file.ts';
@@ -111,10 +111,8 @@ let mainWindow: BrowserWindow | null = null;
 /** E-APPRUN.W3: the run terminals (terminal/views.ts) and where their lines go (run/poster.ts). */
 let runTerms: RunTerminals | null = null;
 let runPoster: RunPoster | null = null;
-/** The run views open in the main window, by their contents id: set to the window's content bounds on a resize. */
-const runViews = new Map<number, FitView>();
-/** One resize listener per window fits every run view (finding 10). */
-const runFitter = new ViewFitter(runViews, log);
+/** The run views open in the main window, shown only inside the panel's rectangle (E-RUNFIX.W5: the dock). */
+const runDock = new Dock(log);
 /** When the queued run lines were last tried (at most every 15 s: no connect storm while no router runs). */
 let lastFlush = 0;
 
@@ -431,11 +429,10 @@ async function start(): Promise<void> {
       });
       const win = liveWindow();
       if (win === null) throw new Error('the main window is not open');
-      runViews.set(view.webContents.id, view);
       win.contentView.addChildView(view);
-      // One resize listener per window, not one per run (finding 10): past ten runs Node warned MaxListeners.
-      runFitter.bind(win);
-      runFitter.fit(win);
+      // E-RUNFIX.W5: the dock takes the new view hidden (never the full window) and binds its one resize listener.
+      runDock.add(view.webContents.id, view);
+      runDock.bind(win);
       const contents = view.webContents;
       contents.on('did-finish-load', () => {
         log(`run view ${contents.id}: page loaded (${contents.getURL()})`);
@@ -458,7 +455,7 @@ async function start(): Promise<void> {
           } catch {
             // gone
           }
-          runViews.delete(contents.id);
+          runDock.remove(contents.id);
           if (!contents.isDestroyed()) contents.close();
           closed();
         },
@@ -723,9 +720,11 @@ async function start(): Promise<void> {
     },
     // E-APPSIGN.W3: the owner's commands on the listed project, each checked, confirmed and run by run/run.ts.
     run: runCommand,
-    stop: async (project) => {
+    stop: async (project, run) => {
       // E-APPRUN.W3: the project's live run terminal first (a keel check, a run entry, a free line), else today's.
-      const live = runTerms?.list(project).find((r) => r.state === 'running');
+      // E-RUNFIX.W5: a named run must be going; without one, today's path (the project's newest).
+      const live = run === undefined ? runTerms?.list(project).find((r) => r.state === 'running') : runTerms?.list(project).find((r) => r.id === run && r.state === 'running');
+      if (run !== undefined && live === undefined) return { done: false, why: 'that run is not going' };
       if (live?.id !== undefined && runTerms !== null) {
         const yes = await confirmRun({ title: 'Stop the run', folder: live.folder, line: live.line, detail: 'Stop interrupts it as Ctrl-C would. A merge stopped half-way leaves git mid-merge.' });
         if (!yes) return { done: false, why: 'cancelled: it still runs' };
@@ -733,6 +732,11 @@ async function start(): Promise<void> {
         return { done: true };
       }
       return runs.stop(project, confirmRun);
+    },
+    // E-RUNFIX.W5: the run panel asks for one run's rectangle; the dock clamps it, shows that view, hides the rest.
+    dock: (run, rect) => {
+      const win = liveWindow();
+      return win !== null && runDock.show(win, run, rect) ? { done: true } : { done: false, why: "that run's view is not open" };
     },
     // E-APPRUN.W3: the run terminals and today's runs, each once (a sign-off started there is in both).
     runs: () => {
@@ -745,7 +749,12 @@ async function start(): Promise<void> {
         void runPoster?.flush();
       }
       const project = view.project?.id ?? null;
-      const all = [...(runTerms?.list(project) ?? []), ...runs.list(project)];
+      // E-RUNFIX.W5: a run terminal's run has its view open (the panel draws its tab); a Runs record's has not
+      // (the close rule closed its view; the item keeps its one line).
+      const all = [
+        ...(runTerms?.list(project) ?? []).map((r) => ({ ...r, view: true })),
+        ...runs.list(project).map((r) => ({ ...r, view: false })),
+      ];
       const seen = new Set<string>();
       const merged = all.filter((r) => {
         const key = r.id ?? `${r.project}/${r.item}/${r.kind}/${r.startedAt}`;

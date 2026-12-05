@@ -15,7 +15,7 @@ import { Path } from '../ui/Path.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
 import { commandOf, runOf } from '../ui/ItemRow.tsx';
-import { RunPanel } from '../ui/RunPanel.tsx';
+import { RunLine } from '../ui/RunLine.tsx';
 import { TextBox } from '../ui/TextBox.tsx';
 
 function Commits({ commits }: { commits: UnitCommit[] }) {
@@ -156,7 +156,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
         </Row>
         {mine === null ? null : (
           <Row>
-            <RunPanel run={mine} action={action} />
+            <RunLine run={mine} />
           </Row>
         )}
         {it.line === null ? null : (

@@ -13,7 +13,7 @@ import { Badge } from './Badge.tsx';
 import { Button } from './Button.tsx';
 import { Path } from './Path.tsx';
 import { Row } from './Row.tsx';
-import { RunPanel } from './RunPanel.tsx';
+import { RunLine } from './RunLine.tsx';
 import { AttachButton, WorkerLines } from './WorkerLine.tsx';
 import type { WorkerRow } from '../../shared/workers.ts';
 
@@ -131,7 +131,7 @@ export function ItemRow({ item, action, focused, onRead, runs = [], workers = []
           ))}
         </ul>
       ) : null}
-      {mine === null ? null : <RunPanel run={mine} action={action} />}
+      {mine === null ? null : <RunLine run={mine} />}
       {action.subject === item.id && action.note !== '' ? (
         <p role="status" className="m-0 font-medium text-ink">
           {visible(action.note)}
