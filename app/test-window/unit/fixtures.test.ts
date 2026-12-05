@@ -29,8 +29,8 @@ function problems(s: AppState): string[] {
   return out;
 }
 
-test('the scenarios are exactly the seven the browser mode offers', () => {
-  expect([...SCENARIO_NAMES]).toEqual(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow']);
+test('the scenarios are exactly the eight the browser mode offers', () => {
+  expect([...SCENARIO_NAMES]).toEqual(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow', 'long-values']);
   expect(Object.keys(SCENARIOS).sort()).toEqual([...SCENARIO_NAMES].sort());
 });
 
@@ -135,11 +135,27 @@ test('each view says what it shows: live is heard with stages and an alert, no-r
   expect(VIEWS.focus.focus).toMatchObject({ wu: expect.stringMatching(WU) });
 });
 
-test('each scenario carries a view: no-project the view with no project, every other the live view', () => {
+test('each scenario carries a view: no-project the view with no project, long-values its long name and command, every other the live view', () => {
   for (const name of SCENARIO_NAMES) {
     if (name === 'no-project') expect(SCENARIOS[name].view.project, name).toBeNull();
+    else if (name === 'long-values') expect(SCENARIOS[name].view, name).not.toEqual(VIEWS.live);
     else expect(SCENARIOS[name].view, name).toEqual(VIEWS.live);
   }
+});
+
+test('long-values passes the contract\'s shapes and its name, path and command are long enough to wrap', () => {
+  const s = SCENARIOS['long-values'].state;
+  expect(problems(s)).toEqual([]);
+  const v = SCENARIOS['long-values'].view;
+  expect(viewProblems(v)).toEqual([]);
+  expect(s.projects[0]?.path.length).toBeGreaterThan(90);
+  expect(s.projects[0]?.name).toBe('keel-design-system-and-window-parts-rework');
+  expect(s.tools.claude.path?.length).toBeGreaterThan(70);
+  const title = v.items.find((i) => i.title.length > 120);
+  expect(title).toBeDefined();
+  const command = v.items.find((i) => (i.line ?? '').length > 120);
+  expect(command).toBeDefined();
+  expect((command?.line ?? '').split(/\s+/).some((run) => run.length >= 60)).toBe(true);
 });
 
 test('every-kind holds each item kind in its group, nothing-waits holds none, and ?view= names a view or none', () => {

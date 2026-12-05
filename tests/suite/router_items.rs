@@ -746,19 +746,28 @@ fn the_keel_and_run_kinds_check_the_verb_the_branch_the_tip_the_limit_and_mains_
     assert!(s2.put_refused(&run("short", "main", serde_json::json!({}))).contains("run takes"));
 }
 
-/// E-APPRUN.W2: .keel/runs.json holds app-e2e and app-install, and every entry is one the script's own check takes.
+/// E-APPRUN.W2, extended by E-DESIGNSYS.W4: .keel/runs.json holds app-e2e, app-install and the two shots
+/// entries, and every entry is one the script's own check takes.
 #[test]
-fn the_committed_runs_list_names_app_e2e_and_app_install_and_the_script_takes_it() {
+fn the_committed_runs_list_names_the_app_runs_and_the_shots_and_the_script_takes_it() {
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join(".keel/runs.json")).unwrap()).unwrap();
     let arr = v.as_array().unwrap();
     let ids: Vec<&str> = arr.iter().map(|e| e["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["app-e2e", "app-install"], "{v}");
+    assert_eq!(ids, ["app-e2e", "app-install", "shots", "shots-selftest"], "{v}");
     assert_eq!(arr[0]["argv"], serde_json::json!(["pnpm", "e2e"]));
     assert_eq!(arr[0]["dir"], "app");
     assert_eq!(arr[0]["worktrees"], "app");
     assert_eq!(arr[1]["argv"], serde_json::json!(["pnpm", "install", "--frozen-lockfile"]));
     assert_eq!(arr[1]["dir"], "app");
     assert_eq!(arr[1]["worktrees"], "app");
+    assert_eq!(arr[2]["argv"], serde_json::json!(["pnpm", "shots"]));
+    assert_eq!(arr[2]["dir"], "app");
+    assert_eq!(arr[2]["worktrees"], "app");
+    assert_eq!(arr[2]["limit"], 15);
+    assert_eq!(arr[3]["argv"], serde_json::json!(["node", "shots/run.ts", "--selftest"]));
+    assert_eq!(arr[3]["dir"], "app");
+    assert_eq!(arr[3]["worktrees"], "app");
+    assert_eq!(arr[3]["limit"], 5);
     // the real script, whose main commits this very file, takes a run action for every entry
     let s = started();
     let actions: Vec<serde_json::Value> = ids
