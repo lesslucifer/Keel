@@ -1,7 +1,7 @@
 //! E-REVMODEL's epic test (the owner's rulings of 2026-12-02), in a scratch repository made by
 //! scripts/router-scratch.sh, with no network: the real launcher behind the real router guard as
 //! .claude/settings.json wires it, this repository's committed profile list, and a fake claude behind ROUTER_CLAUDE.
-//! A review round runs as two sessions - the finder on OpenCode Go (the router's pick: GLM here) and the review
+//! A review round runs as two sessions - the finder on OpenCode Go (the policy's finder model: hy4-flash here) and the review
 //! session on OpenCode Go's DeepSeek at medium (E-RUNFIX.W7) - with the finders' list carried by the launcher; and
 //! the router's reload hook fires for a router, not a worker.
 compiled!();
@@ -104,13 +104,13 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
     };
     let denied = |name: &str, t: &str| bg(&state, name).iter().skip_while(|x| *x != "--disallowedTools").any(|x| x == t);
 
-    // 1 · the finder session on the committed opengo profile: OpenCode Go, GLM (the router's pick this week), medium,
+    // 1 · the finder session on the committed opengo profile: OpenCode Go, hy4-flash (the policy's finder model), medium,
     // read-only, subagents pinned
-    let (ok, out) = spawn("find1", "opencode-go/glm-5.3 --profile opengo --role finder");
-    assert!(ok && out.contains(" effort=medium ") && out.contains(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    let (ok, out) = spawn("find1", "opencode-go/hy4-flash --profile opengo --role finder");
+    assert!(ok && out.contains(" effort=medium ") && out.contains(" profile=opengo model=opencode-go/hy4-flash"), "{out}");
     let f = settings_of("find1");
     assert_eq!(f["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
-    assert_eq!(f["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/glm-5.3");
+    assert_eq!(f["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/hy4-flash");
     assert_eq!(f["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");
     for t in ["Bash(keel notes write)", "Bash(keel notes write *)", "Bash(git commit)", "Edit", "Write"] {
         assert!(denied("find1", t), "the finder may {t}");
@@ -152,7 +152,7 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
     let rfolder = std::fs::read_to_string(rrun.join("brief-copy")).unwrap();
     assert_eq!(std::fs::read_to_string(Path::new(rfolder.trim()).join("candidates.json")).unwrap(), list);
     let txt = std::fs::read_to_string(Path::new(rfolder.trim()).join("finder.txt")).unwrap();
-    assert!(txt.starts_with("finder=find1 profile=opengo model=opencode-go/glm-5.3 effort=medium tip="), "{txt}");
+    assert!(txt.starts_with("finder=find1 profile=opengo model=opencode-go/hy4-flash effort=medium tip="), "{txt}");
     let (ok, out) = router("scripts/router-worker.sh stop rev1");
     assert!(ok, "{out}");
 

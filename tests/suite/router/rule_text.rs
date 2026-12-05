@@ -392,18 +392,18 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
     }
 }
 
-/// E-SANDTRIM.W2 (the owner's ruling of 2026-12-04, DEC-92 amended): a review's finder never runs on a builder's
-/// model - stated in keel-router (both copies), project-router and the opengo instruction; the router picks it.
+/// E-SANDTRIM.W2 (the owner's ruling of 2026-12-04, DEC-92 amended), narrowed by E-RUNFIX.W8 (the owner's ruling
+/// of 2026-12-04: every finder on hy4-flash, GLM used nowhere): the finder model is stated in keel-router (both
+/// copies), project-router and the opengo instruction; the router picks it.
 #[test]
 fn the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skill = read(&format!("{base}/SKILL.md"));
         for said in [
-            "A review's finder runs on another model than every builder of the branch it reviews",
-            "an Opus-built WU takes a DeepSeek finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a DeepSeek finder",
-            "an epic review avoids every WU builder's model",
-            "When no listed finder model is left, relay to the owner",
+            "A review's finder runs on `opencode-go/hy4-flash`",
+            "never on a builder's model: hy4-flash differs from DeepSeek and from Opus",
+            "A branch built on hy4-flash leaves no listed finder model, so relay to the owner",
             "The finder never runs on a builder's model",
         ] {
             assert!(has(&skill, said), "{base}/SKILL.md lacks {said:?}");
@@ -411,20 +411,50 @@ fn the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it()
     }
     let pr = read(".claude/skills/project-router/SKILL.md");
     for said in [
-        "The finder runs on another model than every builder of the branch it reviews",
-        "opencode-go/glm-5.3 --profile opengo --role finder",
-        "an epic review avoids every WU builder's model",
-        "models `opencode-go/deepseek-v4.1-flash` and `opencode-go/glm-5.3`",
+        "The finder runs on `opencode-go/hy4-flash`, never on a builder's model of the branch it reviews",
+        "opencode-go/hy4-flash --profile opengo --role finder",
+        "a branch built on hy4-flash leaves no listed finder model, and with none left you ask the owner",
+        "models `opencode-go/deepseek-v4.1-flash` and `opencode-go/hy4-flash`",
     ] {
         assert!(has(&pr, said), "project-router lacks {said:?}");
     }
     let opengo = read(".keel/profiles/opengo.md");
     for said in [
         "A finder never runs on the builder's model",
-        "`opencode-go/glm-5.3` (the finder of a branch a DeepSeek worker built; a worker or planner only on the owner's word)",
-        "an epic review avoids every WU builder's model",
+        "every review's finder runs on `opencode-go/hy4-flash`, which differs from DeepSeek and from Opus",
+        "`opencode-go/hy4-flash` (every review's finder; a worker or planner only on the owner's word)",
+        "A branch built on hy4-flash leaves no listed finder model, and the router asks the owner",
     ] {
         assert!(has(&opengo, said), "opengo.md lacks {said:?}");
+    }
+}
+
+/// E-RUNFIX.W8 (the owner's ruling of 2026-12-04: GLM is too expensive and used nowhere): the live rules and
+/// instructions name no GLM. The historical decision text and the tests' fixture model words may still name it;
+/// the policy the router reads may not.
+#[test]
+fn no_live_rule_or_instruction_names_glm() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let mut live: Vec<String> = [
+        ".keel/config.toml",
+        ".keel/profiles/opengo.md",
+        ".keel/profiles/sonnet.md",
+        ".claude/agents/router.md",
+        "skills/keel-router/SKILL.md",
+        ".claude/skills/keel-router/SKILL.md",
+        ".claude/skills/project-router/SKILL.md",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for e in std::fs::read_dir(root().join("templates")).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_file() {
+            live.push(format!("templates/{}", p.file_name().unwrap().to_str().unwrap()));
+        }
+    }
+    for p in live {
+        assert!(!read(&p).to_lowercase().contains("glm"), "{p} names GLM in a live rule or instruction");
     }
 }
 
@@ -682,7 +712,7 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     assert!(has(&read("skills/keel-router/references/worker-ops.md"), "[--review [--candidates <finder>]]"));
     let project_router = read(".claude/skills/project-router/SKILL.md");
     for said in [
-        "opencode-go/deepseek-v4.1-flash --profile opengo --role finder",
+        "opencode-go/hy4-flash --profile opengo --role finder",
         "opencode-go/deepseek-v4.1-flash --profile opengo --review --candidates <finder>",
         "one review-session choice, listed but unused since E-RUNFIX.W7",
         "The launcher refuses an unlisted profile, an unsafe settings file and a malformed model or effort",
