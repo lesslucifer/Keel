@@ -1,0 +1,85 @@
+artifact: wu-result
+status: ready
+id: E-RUNFIX.W8
+epic: E-RUNFIX
+title: "E-RUNFIX.W8 · Every finder on hy4-flash; no GLM anywhere"
+date: "2026-12-05"
+page: 2026-12-05-e-runfix-w8-result.html
+outcome: >-
+  Delivered against the requirement: no live rule or instruction names GLM, the opengo profile lists
+  `opencode-go/deepseek-v4.1-flash` and `opencode-go/hy4-flash`, a finder starts on hy4-flash at medium, the two
+  keel-router copies and project-router state the rule, and the pinning tests plus a no-GLM live-set test hold it.
+  The rule-bearing files are staged, not committed: the owner's `keel mr commit` is the sign-off step.
+deviations:
+  - >-
+    The plan named the finder pins in one rule_text.rs test; a second test in the same file,
+    `the_review_split_and_the_router_reload_are_stated_where_they_are_read`, also pinned the finder recipe
+    (`... --profile opengo --role finder`). It was updated to hy4-flash too. Reason: it is the same text pin; the
+    plan's test-plan said every pin moves.
+  - >-
+    `docs/decisions/worker-profiles.html` is not matched by the config's `docs/*.html` rule-bearing glob (`*` stays
+    inside a segment), yet the plan and the router put it in the owner's commit set because it is a decision
+    record. It is therefore staged with the rule files rather than committed with the build.
+  - >-
+    `keel check`'s rust stage ran over its 25 s budget (113 s) and printed a warning; the stage itself is green and
+    the run ended "check green". The overrun comes from the full 757-test suite on this machine, not from the change.
+  - >-
+    Review round 1 nit, fixed on this result's tip: `no_live_rule_or_instruction_names_glm` first scanned a
+    hand-picked seven-file list plus top-level `templates/*`. It now also covers the worker persona
+    (`.claude/agents/worker.md`), every file under both `skills/keel-router/references/` trees, and every file under
+    `templates/`, nested ones included. No file newly covered names GLM, so the test still passes.
+evidence:
+  tests:
+    - >-
+      tests/suite/router/rule_text.rs: the finder test pins the new sentences in both keel-router copies,
+      project-router and opengo.md; new `no_live_rule_or_instruction_names_glm` scans the live set (`.keel/`, both
+      keel-router copies, both personas, every reference file under the two keel-router skill trees, and every file
+      under `templates/`, recursively) and fails on `glm` in any case.
+    - >-
+      tests/suite/router/launcher.rs: the committed-section expectation reads the new opengo list;
+      `a_finder_on_the_committed_opengo_profile_starts_on_hy4_flash` starts a finder on hy4-flash at medium (the
+      DeepSeek leg stays).
+    - >-
+      tests/suite/revmodel_e2e.rs: the review round's finder session, its subagent pin and its `finder.txt` line
+      use `opencode-go/hy4-flash`; the review session stays on DeepSeek.
+  docs:
+    - .keel/config.toml (staged)
+    - .keel/profiles/opengo.md (staged)
+    - skills/keel-router/SKILL.md (staged)
+    - .claude/skills/keel-router/SKILL.md (staged, byte-identical)
+    - .claude/skills/project-router/SKILL.md (staged)
+    - docs/decisions/worker-profiles.html (staged; DEC-91 and DEC-92 amended, not rewritten)
+    - docs/use-cases/router.yaml (committed; UC-ROUTE-13 gains the finder model)
+  commits:
+    - "597a38df docs(E-RUNFIX.W8): plan — every finder on hy4-flash, no GLM"
+    - "2045f6e8 fix(E-RUNFIX.W8): every finder on hy4-flash — pins and use case"
+    - "37138725 E-RUNFIX.W8: every finder on opencode-go/hy4-flash, GLM removed (the owner's rule-file commit)"
+    - "this tip: fix(E-RUNFIX.W8): widen the no-GLM live scan (review round 1 nit)"
+  gates:
+    - "cargo test --test suite rule_text: 16 passed"
+    - "cargo test --test suite router::launcher: 23 passed"
+    - "cargo test --test suite revmodel_e2e: 2 passed"
+    - "cargo test --test suite init: 36 passed (the self-hosting copies match once the rule files are staged)"
+    - "keel check: green (rust 757 passed; rust stage past its 25 s budget, a warning)"
+distillation: >-
+  The durable rule lives in T2: DEC-91 and DEC-92 in `docs/decisions/worker-profiles.html` carry the
+  amended-by E-RUNFIX.W8 line, and UC-ROUTE-13 in `docs/use-cases/router.yaml` names the finder model. The live
+  policy is `.keel/`, the two keel-router copies and project-router. The T3 plan and this result are archived at
+  the epic's close.
+follow-ups: >-
+  none: the owner's `keel mr commit` over the staged rule files is the sign-off step; no other WU or backlog row
+  takes anything.
+details:
+  staged_for_owner:
+    - .keel/config.toml
+    - .keel/profiles/opengo.md
+    - skills/keel-router/SKILL.md
+    - .claude/skills/keel-router/SKILL.md
+    - .claude/skills/project-router/SKILL.md
+    - docs/decisions/worker-profiles.html
+  owner_commit: >-
+    keel mr commit -m "E-RUNFIX.W8: every finder on opencode-go/hy4-flash, GLM removed" --as <owner-id>
+  example_run:
+    - "cargo test --test suite revmodel_e2e ran the real launcher in a scratch repo behind the router guard: spawn find1 opencode-go/hy4-flash --profile opengo --role finder printed RUNNING ... profile=opengo model=opencode-go/hy4-flash effort=medium."
+    - "The finder's merged settings carried the OpenCode Go base URL and CLAUDE_CODE_SUBAGENT_MODEL=opencode-go/hy4-flash at medium; Edit, Write and keel notes write were denied."
+    - "The finder's list was kept on stop, and the review session started on opencode-go/deepseek-v4.1-flash with candidates=1 and the finder.txt line naming hy4-flash."

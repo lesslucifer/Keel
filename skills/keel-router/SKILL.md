@@ -450,11 +450,10 @@ sessions (keel-code-review §0): a finder (`--role finder`), then the review ses
 --candidates <finder>`), each on the profile whose settings carry the provider you pick, spawned
 after you stop the finder (stop keeps its list); the instructions say when each profile fits. A
 review's finder runs
-on another model than every builder of the branch it reviews (the owner's ruling of 2026-12-04):
-an Opus-built WU takes a DeepSeek finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a
-DeepSeek finder; an epic review avoids every WU builder's model. You know each builder's model
-from your own spawns (the RUNNING line, status). When no listed finder model is left, relay to
-the owner. The launcher refuses
+on `opencode-go/hy4-flash` (the owner's ruling of 2026-12-04), never on a builder's model: hy4-flash
+differs from DeepSeek and from Opus. You know each builder's model from your own spawns (the RUNNING
+line, status). A branch built on hy4-flash leaves no listed finder model, so relay to the owner.
+The launcher refuses
 an unlisted profile, an unsafe settings file and a malformed model or effort, naming the reason -
 relay it, never retry around it; the model, role and level are your pick for the case. A resumed
 worker keeps the profile it was started on. DSH workers have no profiles.

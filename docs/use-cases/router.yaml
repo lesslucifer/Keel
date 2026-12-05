@@ -520,7 +520,8 @@ areas:
           before a spawn, the owner's word first, and passes `--profile <id>` and the model the router picks.
           `scripts/router-worker.sh spawn` checks a plain model word, the role (`--review` is the review role; `--role finder` the
           finder role, E-REVMODEL, DEC-92) and Claude Code's five levels; the profile's lists guide and give the
-          defaults, never a gate (E-RUNFIX.W7). It writes the whole settings file with the launcher's guarded settings over it (its sandbox
+          defaults, never a gate (E-RUNFIX.W7). A review's finder runs on `opencode-go/hy4-flash`, never a builder's
+          model (DEC-92 as amended by E-RUNFIX.W8). It writes the whole settings file with the launcher's guarded settings over it (its sandbox
           replacing the file's whole, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
           the file's `model`, `permissions.defaultMode`, the switches `disableAllHooks`, `allowManagedHooksOnly` and
           `allowManagedPermissionRulesOnly` (the first two would silence the file guard, the last its rules),
