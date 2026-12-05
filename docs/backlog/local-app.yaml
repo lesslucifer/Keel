@@ -441,6 +441,20 @@ open:
       compact tile that opens its whole information without the ellipsis.
     source: "E-APPUI.W3 result, the owner's open comment 6b127ade9f34851f0dfb3cea; the E-APPUI close, 2026-12-04."
     taken-by: "unowned: the app's build epic takes it, if the owner orders it"
+  - id: A42
+    title: "A working automatic restart for the dev main part under pnpm start"
+    status: "open: E-RUNFIX.W6's follow-up; the epic closed first"
+    problem: >-
+      Under pnpm start, plugin-vite 8.0.1 builds the dev main part in a subprocess with no restart channel, so the
+      main part cannot restart itself when its bundle rebuilds. Until Keel is relaunched, a window of another build
+      shows "This window is newer than Keel's main part: restart Keel" and turns every control off (UC-APP-12), so a
+      run after an edit waits on the owner's relaunch.
+    proposal: >-
+      Run the dev main build in Forge's own process, or expose a restart channel to its watch subprocess, so an edit
+      restarts the main part and the restart line is not needed under pnpm start. Until then the line and the owner's
+      relaunch are the cure.
+    source: "E-RUNFIX.W6 result, follow-ups; the E-RUNFIX close, 2026-12-05."
+    taken-by: "unowned: a later E-RUNFIX part, or the app's build epic (A5)"
   - id: L2
     title: "Alerts when you are away"
     status: later

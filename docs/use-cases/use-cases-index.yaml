@@ -39,7 +39,7 @@ areas:
     file: app.yaml
     scope: >-
       the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); one work unit
-      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the project's router started, found again and stopped from the app (UC-APP-7, E-APPLIVE.W2); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3); your messages to the router and its replies (UC-APP-9, E-APPTALK.W2); the work history (UC-APP-10, E-APPHIST.W2); the router's workers and Attach (UC-APP-11, E-APPWORK.W2)
+      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the project's router started, found again and stopped from the app (UC-APP-7, E-APPLIVE.W2); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3); your messages to the router and its replies (UC-APP-9, E-APPTALK.W2); the work history (UC-APP-10, E-APPHIST.W2); the router's workers and Attach (UC-APP-11, E-APPWORK.W2); the window's build guard (UC-APP-12, E-RUNFIX.W6)
   - area: UC-DSH
     file: dsh.yaml
     scope: >-
@@ -173,6 +173,9 @@ use-cases:
     title: "you look back at the work: every item, gone ones too, what was done on it and what you did"
   - id: UC-APP-11
     title: "you see the router's workers and attach to one; an item shows its worker"
+    file: app.yaml
+  - id: UC-APP-12
+    title: "the window refuses to act on a build newer than Keel's main part"
     file: app.yaml
   - id: UC-DSH-1
     title: "init gives DSH the skills through one shared root"

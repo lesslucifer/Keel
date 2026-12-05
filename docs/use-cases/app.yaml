@@ -375,3 +375,19 @@ areas:
           A state word other than the watchdog's rule; old facts shown as current; an Attach that sends Return, takes
           a session or line from the window, or opens a terminal for a worker gone from the store; a worker's text
           drawn as a link, markup or a button; the app sending a worker anything or reading a transcript.
+      - id: UC-APP-12
+        title: "the window refuses to act on a build newer than Keel's main part"
+        trigger: >-
+          The window starts and its own build mark, branch @ commit and whether the folder has changes, read from the
+          same helper the main part uses, differs from the main part's mark in state.get (E-RUNFIX.W6).
+        expected: >-
+          The window shows one line, "This window is newer than Keel's main part: restart Keel", and turns every
+          control off (the Terminal button, its actions, the Tell the router box, Send and Show older), so no run,
+          sign-off, merge, commit or message reaches the older main part. With the same build, or an unknown mark on
+          either side, there is no line and the controls stay on. There is no automatic restart under pnpm start:
+          plugin-vite 8.0.1's dev main build runs in a subprocess with no restart channel, so the line and the
+          owner's relaunch are the cure, and a working restart is backlog A42. Tests:
+          app/test-window/integration/build.test.tsx; the owner's pnpm start run.
+        failure: >-
+          A control that acts on a main part of another build; a mismatch that runs anything or sends a message; a
+          matching or unknown build that blocks.

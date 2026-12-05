@@ -44,8 +44,9 @@ files:
       close: the serial helpers' per-chunk stdout decode (A36), local-app.html's missing snapshot (A37); from the
       E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38). From the
       E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40). From the
-      E-APPUI close: the main board's tile shows all of an item (A41).
-    next-free: A42
+      E-APPUI close: the main board's tile shows all of an item (A41); from the E-RUNFIX close: a working automatic
+      restart for the dev main part under pnpm start (A42).
+    next-free: A43
   - letter: L
     file: local-app.yaml
     scope: >-
