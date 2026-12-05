@@ -57,6 +57,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         "scripts/router-file-guard.sh",
         "scripts/router-app.sh",
         "scripts/router-except.sh",
+        // the one ACL implementation the profile check calls (epic review round 1, finding 5)
+        "scripts/router-approve.py",
         ".claude/settings.json",
         ".claude/agents/worker.md",
         ".keel/config.toml",
@@ -153,13 +155,12 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert_eq!(option(&a, "--setting-sources"), "project,local");
     assert!(a.contains(&"--strict-mcp-config".to_string()));
 
-    // 2 · refused, nothing started: an off-list model, a review on opengo, a symlinked settings file
+    // 2 · refused, nothing started: a malformed model, a symlinked settings file
     let starts = || calls(&state).iter().filter(|(_, a)| a[0] == "--bg").count();
     let before = starts();
-    let (ok, out) = spawn("x1", "opus --profile opengo");
-    assert!(!ok && out.contains("model must be one of: opencode-go/deepseek-v4.1-flash"), "{out}");
-    let (ok, out) = spawn("x2", "opencode-go/deepseek-v4.1-flash --profile opengo --review");
-    assert!(!ok && out.contains("profile opengo does not take the review role"), "{out}");
+    // E-RUNFIX.W7: the model is the router's pick; only its form is judged
+    let (ok, out) = spawn("x1", "Opus --profile opengo");
+    assert!(!ok && out.contains("model must be a plain model name"), "{out}");
     std::fs::rename(&settings, home.join("real.json")).unwrap();
     std::os::unix::fs::symlink(home.join("real.json"), &settings).unwrap();
     let (ok, out) = spawn("x3", "opencode-go/deepseek-v4.1-flash --profile opengo");
@@ -167,6 +168,20 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     std::fs::remove_file(&settings).unwrap();
     std::fs::rename(home.join("real.json"), &settings).unwrap();
     assert_eq!(starts(), before, "a refusal started a session");
+
+    // 2b · E-RUNFIX.W7: a review on the committed opengo profile starts at medium, on the router's model,
+    // on the provider's settings, with the cr grant and no edit tool
+    let (ok, out) = spawn("rev", "opencode-go/deepseek-v4.1-flash --profile opengo --review");
+    assert!(ok && out.contains(" effort=medium ") && out.contains(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
+    let ra = bg(&state, "rev");
+    let rs = settings_of(&ra);
+    assert_eq!(rs["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic");
+    assert!(rs.get("apiKeyHelper").is_some(), "the review lost the provider's key helper: {rs}");
+    assert_eq!(rs["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/deepseek-v4.1-flash");
+    assert!(ra.iter().take_while(|x| *x != "--disallowedTools").any(|x| x == "Bash(keel notes write cr)"), "{ra:?}");
+    assert!(ra.iter().skip_while(|x| *x != "--disallowedTools").any(|x| x == "Edit"), "{ra:?}");
+    let (ok, _) = router("scripts/router-worker.sh stop rev");
+    assert!(ok);
 
     // 3 · stop, then resume: rebuilt on the same profile and model, with the same settings file content
     let (ok, out) = router("scripts/router-worker.sh stop oc");

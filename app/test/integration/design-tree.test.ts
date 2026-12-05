@@ -20,7 +20,6 @@ const TODAY = [
   noContract('Path'),
   noContract('Pill'),
   noContract('Row'),
-  noContract('RunPanel'),
   noContract('Section'),
   noContract('TextBox'),
   noContract('WorkerLine'),
@@ -34,15 +33,14 @@ const TODAY = [
   stateColour('screens/Workers.tsx'),
   stateColour('ui/LiveRow.tsx'),
   stateColour('ui/Messages.tsx'),
-  stateColour('ui/RunPanel.tsx'),
   'RED waived  hand-drawn  screens/History.tsx  4 raw text-action buttons, drawn before the rule book; the text action part comes with the build epic',
   'RED waived  hand-drawn  screens/Nav.tsx  4 raw nav buttons, drawn before the rule book; the nav item part comes with the build epic',
   'RED waived  hand-drawn  screens/Projects.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic',
   'RED waived  hand-drawn  screens/UnitScreen.tsx  a raw fold (details), drawn before the rule book; the fold part comes with the build epic',
-  'design: 28 red, 28 waived, 0 open, 0 stale waivers, 0 design docs',
+  'design: 26 red, 26 waived, 0 open, 0 stale waivers, 0 design docs',
 ];
 
-test('the real tree gives exactly today\'s 28 waived reds, 0 open and 0 stale', () => {
+test('the real tree gives exactly today\'s 26 waived reds, 0 open and 0 stale', () => {
   const result = run([], PATHS);
   assert.deepEqual(result.lines, TODAY);
   assert.equal(result.code, 0);
@@ -66,12 +64,12 @@ test('the real CLI spawned from app/ with design/check.js exits 0', () => {
   assert.equal(found.stdout.trimEnd().split('\n').at(-1), TODAY.at(-1));
 });
 
-test('--parts on the real tree: no contracted parts, the 13 files with no contract waived', () => {
+test('--parts on the real tree: the two contracted parts, the 12 files with no contract waived', () => {
   const result = run(['--parts'], PATHS);
   assert.equal(result.code, 0);
   const parsed = JSON.parse(result.lines[0] ?? '{}');
-  assert.deepEqual(parsed.parts, []);
-  assert.deepEqual(parsed.waived, ['Badge', 'Button', 'ItemRow', 'Linked', 'LiveRow', 'Messages', 'Path', 'Pill', 'Row', 'RunPanel', 'Section', 'TextBox', 'WorkerLine']);
+  assert.deepEqual(parsed.parts.map((part: { name: string }) => part.name), ['RunDock', 'RunLine']);
+  assert.deepEqual(parsed.waived, ['Badge', 'Button', 'ItemRow', 'Linked', 'LiveRow', 'Messages', 'Path', 'Pill', 'Row', 'Section', 'TextBox', 'WorkerLine']);
 });
 
 test('the book and the checker agree on the contract tags, the two field lists, the colour owners and every check', () => {

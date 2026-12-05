@@ -58,8 +58,10 @@ export interface Parts {
   reread?(): Promise<void>;
   /** E-APPSIGN.W3: check, confirm and start one of the owner's commands on an item `view` lists (run/run.ts Runs.start). */
   run(kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }): Promise<Change>;
-  /** W3: Stop… the project's run, after one confirm. */
-  stop(project: string): Promise<Change>;
+  /** W3: Stop… the run's terminal after one confirm (the named run, else the project's newest). */
+  stop(project: string, run?: string): Promise<Change>;
+  /** E-RUNFIX.W5: show the run's view in the panel's clamped rectangle (height 0 folds it); false when it is not open. */
+  dock(run: number, rect: { x: number; y: number; width: number; height: number }): Promise<Change> | Change;
   /** W3: the runs as they stand. */
   runs(): Runs;
   /** E-APPSIGN.W4: open the app's terminal window in the item's folder (an item `view` lists). */
@@ -336,7 +338,9 @@ export function makeHandlers(parts: Parts): Handlers {
     'run.merge': (args) => runOn('merge', args),
     'run.push': (args) => runOn('push', args),
     'run.commit': (args) => runOn('commit', args),
-    'run.stop': (args) => dialogs(() => parts.stop(args.project as string)),
+    'run.stop': (args) => dialogs(() => parts.stop(args.project as string, args.run)),
+    // E-RUNFIX.W5: the panel's one request; the five whole slots become the run's id and its rectangle.
+    'run.dock': (args) => parts.dock(Number(args.run), { x: Number(args.x), y: Number(args.y), width: Number(args.width), height: Number(args.height) }),
     // Not queued: the runs are held in memory.
     'run.get': () => parts.runs(),
 

@@ -9,7 +9,7 @@
 //    app's terminal in a folder git worktree list names now; attach types claude attach with the worker's
 //    session in the main checkout, for the owner's Return; answer goes to the one answer function, checked first.
 //  - a free line (always needs-review, E-APPRUN.W2 rule 8): the window draws the line, folder and why under the
-//    item with Run and Cancel (Cancel focused); Run sends its sha256, and the app checks the line and folder
+//    item with one Run (E-RUNFIX.W4; no Cancel); Run sends its sha256, and the app checks the line and folder
 //    again, then runs it in a run terminal (E-APPRUN.W3; no Mac dialog, no typing).
 //  - keel and run: the branch's worktree, HEAD checked at the tip, then the built argv in a run terminal.
 // While the router catches up (the store's sync mark), free lines wait.
@@ -29,7 +29,7 @@ import { isUnitBranch, wuOfBranch } from '../../shared/names.ts';
 import type { PressFrom, TerminalFrom } from '../history/presses.ts';
 import { shortSession } from '../../shared/workers.ts';
 import { entryLine, findRun, keelLine, limitMinutes, readRunsList, type RunEntry } from '../run/values.ts';
-import { runCode } from '../run/end.ts';
+import { itemRunCode, runCode } from '../run/end.ts';
 
 /** The paths git worktree list --porcelain gives in `main` now (the main checkout first); or why not. */
 export async function readWorktrees(git: string, main: string, runOptions: Omit<RunOptions, 'before245' | 'timeoutMs'>, runner?: ProjectRunner): Promise<string[] | { why: string }> {
@@ -238,7 +238,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
         // The configured keel path, as a sign-off runs it (review round 1's nit): never a bare name off the PATH.
         const program = parts.program !== undefined ? await parts.program(line.program) : line.program;
         parts.log?.(`keel ${a.verb} in ${folder}: ${program} ${line.args.join(' ')}`);
-        return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'keel', label: a.label, folder, program, args: line.args, limitMin: limitMinutes(a.limit), branch: a.branch });
+        return parts.command({ project, main, item: itemRunCode(item.code), action: runCode(a.id, 25), kind: 'keel', label: a.label, folder, program, args: line.args, limitMin: limitMinutes(a.limit), branch: a.branch });
       }
       if (parts.runsOf === undefined) return notDone('run entries are not available');
       const list = await parts.runsOf(main);
@@ -261,7 +261,7 @@ async function predefined(parts: ActParts, view: View, item: LiveItem, a: Extrac
         return notDone((e as Error).message);
       }
       parts.log?.(`run ${a.run} in ${line.folder}: ${line.program} ${line.args.join(' ')}`);
-      return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'run', label: a.label, folder: line.folder, program: line.program, args: line.args, limitMin: limitMinutes(entry.limit), branch: a.branch });
+      return parts.command({ project, main, item: itemRunCode(item.code), action: runCode(a.id, 25), kind: 'run', label: a.label, folder: line.folder, program: line.program, args: line.args, limitMin: limitMinutes(entry.limit), branch: a.branch });
     }
   }
 }
@@ -330,7 +330,7 @@ export async function act(parts: ActParts, args: { item: string; action: string;
   if (typeof main !== 'string') return notDone(main.why);
   const project = view.project?.id ?? '';
   log(`running the free line in ${a.folder}: ${a.line}`);
-  return parts.command({ project, main, item: runCode(item.code, 41), action: runCode(a.id, 25), kind: 'line', label: a.label, folder: a.folder, line: a.line, limitMin: limitMinutes(a.limit), branch: item.code });
+  return parts.command({ project, main, item: itemRunCode(item.code), action: runCode(a.id, 25), kind: 'line', label: a.label, folder: a.folder, line: a.line, limitMin: limitMinutes(a.limit), branch: item.code });
 }
 
 /** A press on a link (live.link): the link at `index` on `item`, opened by its kind. */

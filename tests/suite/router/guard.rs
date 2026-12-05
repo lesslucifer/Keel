@@ -1393,9 +1393,11 @@ fn guard_admits_a_spawn_with_a_profile_and_an_opencode_go_model() {
     }
 }
 
-/// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-6): the router reads, approves and revokes a worker's refused command in
-/// three plain shapes - a worker name, a request number of 1-4 digits, a lowercase sha256 and an optional
-/// --minutes of 1-3 digits; the launcher checks the rest. Every near miss is denied with the whitelist message.
+/// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-6) and E-RUNFIX.W3: the router reads, approves and revokes a worker's
+/// refused command in three plain shapes - a worker name, a request number of 1-4 digits, a lowercase sha256, an
+/// optional --minutes of 1-3 digits and an optional --net in either order; the launcher checks the rest. The
+/// network ask a request's first line makes is only runnable through the router's own `approve ... --net`, so the
+/// guard must admit it (epic review round 1, finding 1). Every near miss is denied with the whitelist message.
 #[test]
 fn the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only() {
     let sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -1406,6 +1408,10 @@ fn the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only() {
         format!("scripts/router-worker.sh approve w1 3 {sha}"),
         format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 240"),
         format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 1"),
+        // E-RUNFIX.W3: a network ask, with and without a limit, in either order
+        format!("scripts/router-worker.sh approve w1 3 {sha} --net"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 120 --net"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --net --minutes 120"),
         "scripts/router-worker.sh revoke w1".into(),
         "scripts/router-worker.sh revoke w1 3".into(),
     ] {
@@ -1418,6 +1424,12 @@ fn the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only() {
         format!("scripts/router-worker.sh approve w1 3 {sha} --minutes"),
         format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 1000"),
         format!("scripts/router-worker.sh approve w1 3 {sha} --minutes=240"),
+        // E-RUNFIX.W3 near misses: --net is a bare flag, once, never with a value or a repeat
+        format!("scripts/router-worker.sh approve w1 3 {sha} --net --net"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --net=1"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --net --net --minutes 120"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 120 --minutes 120 --net"),
+        format!("scripts/router-worker.sh approve w1 3 {sha} --minutes 120 --net extra"),
         format!("scripts/router-worker.sh approve w1 12345 {sha}"),
         format!("scripts/router-worker.sh approve w1 {sha}"),
         format!("scripts/router-worker.sh approve w1 3 {sha} extra"),
@@ -1440,7 +1452,10 @@ fn the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only() {
         "scripts/router-worker.sh revoke w1 3 | sh".into(),
     ] {
         let why = bash(&no).unwrap_or_else(|| panic!("admitted {no:?}"));
-        assert!(why.contains("scripts/router-worker.sh request <name> [<n>]|approve <name> <n> <sha256> [--minutes <m>]|revoke <name> [<n>]"), "{no:?}: {why}");
+        assert!(
+            why.contains("scripts/router-worker.sh request <name> [<n>]|approve <name> <n> <sha256> [--minutes <m>] [--net]|revoke <name> [<n>]"),
+            "{no:?}: {why}"
+        );
     }
 }
 

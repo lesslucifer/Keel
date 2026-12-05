@@ -11,6 +11,13 @@ const own = (url = PAGE): EventLike => ({ sender: { id: 7 }, senderFrame: { url,
 const TOOL: Slot = { kind: 'enum', values: TOOL_NAMES };
 const ID: Slot = { kind: 'project-id' };
 
+test('a whole slot takes only decimal digits, 1-9 of them (E-RUNFIX.W5: the run panel\'s numbers)', () => {
+  const WHOLE: Slot = { kind: 'whole' };
+  for (const v of ['0', '999999999', '500', '1024']) assert.ok(slotAccepts(WHOLE, v), v);
+  for (const v of ['-1', '1.5', ' 1', '', '1a', '1000000000', '1\u0007', '\u0000', '0x10', '1e3', ' 500 ', '+1']) assert.ok(!slotAccepts(WHOLE, v), JSON.stringify(v));
+  for (const v of [0, 500, null, undefined, true, ['1'], { v: '1' }, new String('1')]) assert.ok(!slotAccepts(WHOLE, v), String(v));
+});
+
 test('an enum slot takes exactly its values and nothing near them', () => {
   for (const v of ['keel', 'git', 'claude']) assert.ok(slotAccepts(TOOL, v), v);
   for (const v of ['Keel', 'git ', ' git', 'gi', 'gitx', 'git\n', 'git\u0000', '', 'claude;', 'keel/../git', '__proto__', 'constructor', 'toString']) {

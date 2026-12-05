@@ -4,7 +4,7 @@
 // inside the test by Playwright's hold on the main process; the app gains no switch that confirms for it. The
 // walk: every place drawn and Items in the nav; the doc link opens the committed page; an answer is refused while
 // no router runs and the item still waits; the sync mark's banner and its waiting commands; a needs-review
-// command runs nothing on Cancel and runs on Run; a normal command runs on one press in the app's terminal;
+// command shows one Run (nothing focused) and runs on it; a normal command runs on one press in the app's terminal;
 // Sign off… runs the checked path in the temp repository; the broken item's problem line.
 // The owner's command, never a worker's (his ruling of 2026-11-30, R74): cd app && pnpm e2e -- items.e2e.spec.ts.
 // test/integration/e2e-world.test.ts reads the same world through the main part in keel check.
@@ -140,20 +140,16 @@ test('E-APPLIVE.W3: the Items screen - every place, the doc link, an answer with
       await expect(win().getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeVisible({ timeout: 30_000 });
       const result = item(win(), TITLES.result);
       await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeDisabled();
-      await expect(result.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeDisabled();
       await expect(result.getByRole('button', { name: 'Sign off…' })).toBeEnabled();
       w.router('sync', 'end');
       await expect(win().getByText(/^The router is catching up since/)).toHaveCount(0, { timeout: 30_000 });
       await expect(result.getByRole('button', { name: 'Run', exact: true }).first()).toBeEnabled();
     });
 
-    await step('6. A free line: Cancel has the focus and runs nothing; Run starts it in a run view inside Keel, no dialog, and its output is kept in the main checkout\'s .router/out/', async () => {
+    await step('6. A free line: one Run, nothing focused; it starts in a run view inside Keel, no dialog, and its output is kept in the main checkout\'s .router/out/', async () => {
       const result = item(win(), TITLES.result);
       const n = (await shown(main())).length;
-      const cancels = result.getByRole('button', { name: 'Cancel', exact: true });
-      await expect(cancels.first()).toBeFocused();
-      await cancels.nth(1).click();
-      await expect(result.getByText('Cancelled: nothing ran.')).toBeVisible();
+      await expect(result.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
       expect(existsSync(path.join(w.project, REVIEW_PROOF))).toBe(false);
       // The second free line (Remove the scratch): Run, and the line runs in its folder.
       await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();

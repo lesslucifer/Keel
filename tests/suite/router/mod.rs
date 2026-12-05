@@ -808,8 +808,13 @@ fn watchdog_launcher() -> Launcher {
     l
 }
 
-/// The argv of the watchdog session the stub started for `router`, checked option by option.
+/// The argv of the watchdog session the stub started for `router` on the policy's model, checked option by option.
 fn watchdog_argv(state: &Path, router: &str) -> (String, Vec<String>) {
+    watchdog_argv_with(state, router, "haiku")
+}
+
+/// The argv of the watchdog session the stub started for `router`, with `model` as its `--model`.
+fn watchdog_argv_with(state: &Path, router: &str, model: &str) -> (String, Vec<String>) {
     let name = format!("watchdog-{router}");
     let (dir, a) = calls(state)
         .into_iter()
@@ -836,7 +841,7 @@ fn watchdog_argv(state: &Path, router: &str) -> (String, Vec<String>) {
     assert_eq!(option(&a, "-n"), name);
     assert_eq!(option(&a, "--setting-sources"), "local");
     assert_eq!(option(&a, "--agent"), "watchdog");
-    assert_eq!(option(&a, "--model"), "haiku");
+    assert_eq!(option(&a, "--model"), model);
     assert_eq!(option(&a, "--autocompact"), "100k");
     let list = |flag: &str| -> Vec<String> {
         let i = a.iter().position(|x| x == flag).unwrap();

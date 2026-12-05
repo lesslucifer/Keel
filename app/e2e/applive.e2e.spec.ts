@@ -253,10 +253,10 @@ test('E-APPLIVE: the epic\'s walk - an outside router stopped, Start router with
       await expect.poll(() => (existsSync(out) ? readdirSync(out).filter((x) => x.endsWith('.log')).length : 0), { timeout: 30_000 }).toBeGreaterThan(0);
     });
 
-    await step('10. A second free line: Cancel has the focus and runs nothing; Run runs it in its folder, no dialog', async () => {
+    await step('10. A second free line: one Run under it, no Cancel; Run runs it in its folder, no dialog', async () => {
       const result = item(win(), LIVE_TITLES.result);
       const n = (await shown(main())).length;
-      await expect(result.getByRole('button', { name: 'Cancel', exact: true }).first()).toBeFocused();
+      await expect(result.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
       await result.getByRole('button', { name: 'Run', exact: true }).nth(1).click();
       await expect.poll(() => existsSync(path.join(w.project, REVIEW_PROOF)), { timeout: 30_000 }).toBe(true);
       expect((await shown(main())).length).toBe(n);

@@ -3,10 +3,10 @@
 // place in words and tones; a child under its parent, waiting items first; the buttons by level and their
 // words; a command's line and folder as text; the catch-up banner and the waiting buttons; the problem line;
 // an answer's choices and its box; Items in the nav in place of Waits on you; each press its exact request.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
-import type { OwnerMessage, View } from '../../src/shared/contract.ts';
+import type { OwnerMessage, Run, View } from '../../src/shared/contract.ts';
 import { buildLive } from '../../src/shared/live.ts';
 import { App } from '../../src/window/App.tsx';
 import { BridgeProvider } from '../../src/window/bridge.ts';
@@ -113,7 +113,7 @@ test('buttons by level: predefined and needs review say … for their dialog; no
   draw(VIEWS.items);
   await ready();
   const result = item('W1 result: sign off, then merge');
-  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run', 'Cancel', 'Run', 'Cancel']);
+  expect(within(result).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Result', 'Sign off…', 'Run', 'Run']);
   expect(within(result).getByText('Run the tests: cargo test -q router_items, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(result).getByText('Remove the scratch: git clean -fdx target/applive, in /Users/you/code/keel')).toBeInTheDocument();
   expect(within(result).getByText('Review first. The router says: It deletes files; read it first.')).toBeInTheDocument();
@@ -121,7 +121,7 @@ test('buttons by level: predefined and needs review say … for their dialog; no
   const raised = item('W2: the fix is ready');
   expect(within(raised).getByText('Push the branch: git push origin wu/E-APPLIVE/w2-router, in /Users/you/code/keel-w5')).toBeInTheDocument();
   expect(within(raised).getByText('Review first. The app asks you to review this: it pushes. The router says: Share the fix.')).toBeInTheDocument();
-  expect(within(raised).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Run', 'Cancel']);
+  expect(within(raised).getAllByRole('button').map((b) => b.textContent)).toEqual(['History', 'Run']);
 });
 
 test('each press sends exactly its item and action, or its link\'s place; the answer\'s choices and its box', async () => {
@@ -157,7 +157,6 @@ test('while the router catches up: the banner, and the normal and needs-review b
   expect(screen.getByText(/^The router is catching up since .+: commands wait; sign-offs and links work\.$/)).toBeInTheDocument();
   const result = item('W1 result: sign off, then merge');
   expect(within(result).getAllByRole('button', { name: 'Run' })[0]).toBeDisabled();
-  expect(within(result).getAllByRole('button', { name: 'Cancel' })[0]).toBeDisabled();
   expect(within(result).getByRole('button', { name: 'Sign off…' })).toBeEnabled();
   expect(within(result).getByRole('button', { name: 'Result' })).toBeEnabled();
   expect(within(result).getByText('Commands wait while the router catches up.')).toBeInTheDocument();
@@ -516,14 +515,17 @@ test('W2: five messages show, the rest behind Show older', async () => {
   expect(shown()).toHaveLength(5);
 });
 
-test('W3: a free line draws Run and Cancel (Cancel focused) under it, and no end answer; Run sends its sha256', async () => {
+test('W4: a free line draws one Run under it, never focused, and no Cancel; a press sends its sha256', async () => {
   const stub = talk({ 'live.act': () => ok({ done: true }) });
   await ready();
   const row = item('Run the tests on W2');
   expect(within(row).queryByText('How did it go?')).toBeNull();
-  const cancel = within(row).getByRole('button', { name: 'Cancel' });
+  expect(within(row).queryByRole('button', { name: 'Cancel' })).toBeNull();
+  expect(within(row).getAllByRole('button', { name: 'Run' })).toHaveLength(1);
   const run = within(row).getByRole('button', { name: 'Run' });
-  expect(document.activeElement?.textContent).toBe('Cancel');
+  // The plan's contract: nothing on the row holds the focus (Run, History, the links and every button), so
+  // Enter on a fresh item runs nothing.
+  expect(row.contains(document.activeElement)).toBe(false);
   await userEvent.click(run);
   await waitFor(() => {
     const a = stub.asks.filter((x) => x.name === 'live.act').at(-1) as { name: string; args: Record<string, string> };
@@ -533,3 +535,40 @@ test('W3: a free line draws Run and Cancel (Cancel focused) under it, and no end
   });
 });
 
+
+test('a run from a live item turns every button on it off, its own command reading Running… until the run ends', async () => {
+  const running: Run = {
+    project: 'p0a1b2c3d',
+    item: 'run-tests',
+    action: 'test',
+    branch: null,
+    kind: 'run',
+    line: 'cargo test -q',
+    folder: '/Users/you/code/keel',
+    startedAt: new Date(Date.now() - 3000).toISOString(),
+    endedAt: null,
+    state: 'running',
+    code: null,
+    output: '',
+    cut: false,
+    note: '',
+    needsInput: false,
+    view: true,
+  };
+  const current = { runs: [running] };
+  const stub = talk({ 'run.get': () => ok({ runs: structuredClone(current.runs) }) });
+  await ready();
+  const row = item('Run the tests on W2');
+  const busy = await within(row).findByRole('button', { name: 'Running…' });
+  expect(busy).toBeDisabled();
+  expect(busy).toHaveAttribute('aria-busy', 'true');
+  for (const b of within(row).getAllByRole('button')) expect(b).toBeDisabled();
+  expect(within(row).getByText(/^cargo test -q · Running for /)).toBeInTheDocument();
+  current.runs = [{ ...running, state: 'done', code: 0, endedAt: new Date().toISOString() }];
+  await act(async () => {
+    stub.push('run.changed');
+  });
+  await waitFor(() => expect(within(row).getByRole('button', { name: 'Run' })).not.toBeDisabled());
+  expect(within(row).queryByRole('button', { name: 'Running…' })).not.toBeInTheDocument();
+  expect(within(row).getByText(/^cargo test -q · Ended after .*: exit 0\.$/)).toBeInTheDocument();
+});

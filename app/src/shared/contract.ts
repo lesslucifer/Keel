@@ -37,7 +37,7 @@ export const ITEM_ID_SOURCE = `^(?:${ITEM_KINDS.join('|')})/[A-Za-z0-9._-]{1,41}
  * (E-APPLIVE.W3) a router item's or action's id (router-app.sh's grammar, shared/names.ts). No slot
  * takes a path, a command, a commit or a line.
  */
-export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' } | { readonly kind: 'worker-name' } | { readonly kind: 'sha256' }) & {
+export type Slot = ({ readonly kind: 'enum'; readonly values: readonly string[] } | { readonly kind: 'project-id' } | { readonly kind: 'item-id' } | { readonly kind: 'typed' } | { readonly kind: 'code' } | { readonly kind: 'link' } | { readonly kind: 'live-id' } | { readonly kind: 'action-id' } | { readonly kind: 'answer' } | { readonly kind: 'message-id' } | { readonly kind: 'inbox-file' } | { readonly kind: 'worker-name' } | { readonly kind: 'sha256' } | { readonly kind: 'whole' }) & {
   /** E-APPLIVE.W3: a slot the call may leave out (an answer's choice or its text); every other slot is required. */
   readonly optional?: true;
 };
@@ -73,6 +73,9 @@ export const INBOX_FILE_SOURCE = '^[0-9]{13}-[amr]-[0-9a-f]{8}\\.line$';
 const INBOX_FILE_SLOT: Slot = Object.freeze({ kind: 'inbox-file' });
 /** E-APPRUN.W3: the sha256 of a free line as the window drew it (live.act), 64 lowercase hex. */
 const SHA256_SLOT: Slot = Object.freeze({ kind: 'sha256', optional: true });
+/** E-RUNFIX.W5: a whole number 0-999999999 on the wire (the run's id and a rectangle's edge), 1-9 decimal digits. */
+const WHOLE_SLOT: Slot = Object.freeze({ kind: 'whole' });
+const OPTIONAL_WHOLE: Slot = Object.freeze({ kind: 'whole', optional: true });
 /** E-APPWORK.W2: a worker's name (shared/names.ts WORKER_NAME_SOURCE), checked by the bridge. */
 const WORKER_SLOT: Slot = Object.freeze({ kind: 'worker-name' });
 const LINK_INDEX: Slot = Object.freeze({ kind: 'enum', values: Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7']) });
@@ -95,7 +98,7 @@ const HISTORY_RANGE_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_R
 const HISTORY_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_KINDS });
 const HISTORY_LIMIT_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_LIMITS });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.dock' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -135,8 +138,11 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'run.push': frozenTable<Slot>({ item: ITEM_SLOT }),
   // Commit… (R5): the rule files staged in a work unit's folder (K5), with the message he typed.
   'run.commit': frozenTable<Slot>({ item: ITEM_SLOT, message: TYPED_SLOT }),
-  // Stop…: asks once, then interrupts the project's run as Ctrl-C would.
-  'run.stop': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  // Stop…: asks once, then interrupts the run's terminal as Ctrl-C would (the named run; the project's newest without one).
+  'run.stop': frozenTable<Slot>({ project: PROJECT_SLOT, run: OPTIONAL_WHOLE }),
+  // E-RUNFIX.W5: the run panel's one request - the selected run's id and the rectangle its view fills; the main
+  // part clamps the rectangle, shows that run's view and hides the rest, and hides all for height 0.
+  'run.dock': frozenTable<Slot>({ run: WHOLE_SLOT, x: WHOLE_SLOT, y: WHOLE_SLOT, width: WHOLE_SLOT, height: WHOLE_SLOT }),
   // The runs as they stand: each one's line, folder, words so far and state.
   'run.get': frozenTable<Slot>({}),
   // E-APPSIGN.W4, the app's terminal: a window of its own, in the item's folder (git worktree list), the project's
@@ -520,6 +526,7 @@ export interface Replies {
   'run.push': Change;
   'run.commit': Change;
   'run.stop': Change;
+  'run.dock': Change;
   'run.get': Runs;
   'terminal.open': Change;
   'terminal.project': Change;
@@ -658,6 +665,8 @@ export interface Run {
   note: string;
   /** The run needed input a button's run cannot give: its same line is offered in a terminal (E-APPSIGN.W4). */
   needsInput: boolean;
+  /** E-RUNFIX.W5: its run view is open (the panel draws a tab for it); absent means not dockable. */
+  view?: boolean;
 }
 
 /** run.get's value: the listed project's run (its newest), if any. */

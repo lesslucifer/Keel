@@ -14,8 +14,8 @@ import { Button } from '../ui/Button.tsx';
 import { Path } from '../ui/Path.tsx';
 import { Row } from '../ui/Row.tsx';
 import { Section } from '../ui/Section.tsx';
-import { commandOf, runOf } from '../ui/ItemRow.tsx';
-import { RunPanel } from '../ui/RunPanel.tsx';
+import { commandKind, commandOf, runOf } from '../ui/ItemRow.tsx';
+import { RunLine } from '../ui/RunLine.tsx';
 import { TextBox } from '../ui/TextBox.tsx';
 
 function Commits({ commits }: { commits: UnitCommit[] }) {
@@ -82,8 +82,10 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
   const red = unit.gate.checks.filter((c) => c.verdict === 'red');
   const command = commandOf(it);
   const toSign = it.title === 'Result to sign';
-  const going = runs.some((r) => r.state === 'running');
   const mine = runOf(it, runs);
+  // E-RUNFIX.W5's per-item lock: a run from this item turns every control here off; its own command button shows Running….
+  const locked = mine !== null && mine.state === 'running';
+  const runningKind = locked ? mine.kind : null;
   const waived = unit.gate.checks.filter((c) => c.waivers.length > 0);
   return (
     <div className="flex flex-col gap-xxl">
@@ -95,13 +97,13 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
           label="Read before you sign"
           actions={
             <>
-              <Button disabled={busy} onClick={() => void run({ name: 'item.open', args: { item: it.id } })}>
+              <Button disabled={busy || locked} onClick={() => void run({ name: 'item.open', args: { item: it.id } })}>
                 Open the result
               </Button>
-              <Button disabled={busy} onClick={() => void run({ name: 'item.changed', args: { item: it.id } })}>
+              <Button disabled={busy || locked} onClick={() => void run({ name: 'item.changed', args: { item: it.id } })}>
                 What changed
               </Button>
-              <Button disabled={busy} onClick={() => void run({ name: 'unit.changes', args: { item: it.id } })}>
+              <Button disabled={busy || locked} onClick={() => void run({ name: 'unit.changes', args: { item: it.id } })}>
                 Code changes
               </Button>
             </>
@@ -113,7 +115,7 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
           <Row
             label="Then"
             actions={
-              <Button disabled={busy || going} onClick={() => void run(command.request)}>
+              <Button disabled={busy || locked} busy={runningKind !== null && commandKind(it) === runningKind} onClick={() => void run(command.request)}>
                 {command.words}
               </Button>
             }
@@ -128,18 +130,18 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
                 ? 'The review was waived. Sign off… shows the waiver and its code in keel\'s words; type that code here to accept it.'
                 : 'To waive the review yourself: type why, show the waiver, then type the code keel shows.'}
             </span>
-            <TextBox label="Why the review is waived" value={reason} onChange={setReason} disabled={busy || going} />
+            <TextBox label="Why the review is waived" value={reason} onChange={setReason} disabled={busy || locked} />
             <div className="flex flex-wrap gap-xs">
-              <Button disabled={busy || going || reason.trim() === ''} onClick={() => void run({ name: 'run.waive', args: { item: it.id, reason } })}>
+              <Button disabled={busy || locked || reason.trim() === ''} busy={runningKind === 'waive'} onClick={() => void run({ name: 'run.waive', args: { item: it.id, reason } })}>
                 Show the waiver…
               </Button>
             </div>
-            <TextBox label="The code keel showed" value={code} onChange={setCode} disabled={busy || going} />
+            <TextBox label="The code keel showed" value={code} onChange={setCode} disabled={busy || locked} />
             <div className="flex flex-wrap gap-xs">
-              <Button disabled={busy || going || reason.trim() === '' || code.trim() === ''} onClick={() => void run({ name: 'run.waive-confirm', args: { item: it.id, reason, code: code.trim() } })}>
+              <Button disabled={busy || locked || reason.trim() === '' || code.trim() === ''} busy={runningKind === 'waive-confirm'} onClick={() => void run({ name: 'run.waive-confirm', args: { item: it.id, reason, code: code.trim() } })}>
                 Confirm the waiver…
               </Button>
-              <Button disabled={busy || going || code.trim() === ''} onClick={() => void run({ name: 'run.accept', args: { item: it.id, code: code.trim() } })}>
+              <Button disabled={busy || locked || code.trim() === ''} busy={runningKind === 'accept'} onClick={() => void run({ name: 'run.accept', args: { item: it.id, code: code.trim() } })}>
                 Accept the waiver…
               </Button>
             </div>
@@ -147,16 +149,16 @@ export function UnitScreen({ item, action, onBack }: { item: string; action: Act
         ) : null}
         <Row label="Rule files">
           <span className="text-ui-sm text-ink-secondary">Commits the rule-bearing files staged in this work unit's folder, with your message and your Reviewed-By trailer.</span>
-          <TextBox label="Your commit message" value={message} onChange={setMessage} disabled={busy || going} />
+          <TextBox label="Your commit message" value={message} onChange={setMessage} disabled={busy || locked} />
           <div className="flex">
-            <Button disabled={busy || going || message.trim() === ''} onClick={() => void run({ name: 'run.commit', args: { item: it.id, message } })}>
+            <Button disabled={busy || locked || message.trim() === ''} busy={runningKind === 'commit'} onClick={() => void run({ name: 'run.commit', args: { item: it.id, message } })}>
               Commit…
             </Button>
           </div>
         </Row>
         {mine === null ? null : (
           <Row>
-            <RunPanel run={mine} action={action} />
+            <RunLine run={mine} />
           </Row>
         )}
         {it.line === null ? null : (

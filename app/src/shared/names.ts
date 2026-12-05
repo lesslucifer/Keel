@@ -17,6 +17,8 @@ export const WU_SOURCE = `${EPIC_SOURCE}\\.W${UNIT_NUMBER}`;
 export const WU_ID = new RegExp(`^${WU_SOURCE}$`);
 /** A question's or a worker's name in a router key; router-app.sh's item id and the router's -n name. */
 export const NAME_SOURCE = '[a-z0-9][a-z0-9-]{0,40}';
+/** The cap of a run's item code, which is a name: NAME_SOURCE's max (41). Every layer cuts an item or a live item id to this, never its own 41 (epic review round 2, finding 2; run-identity.test.ts holds it to NAME_SOURCE). */
+export const RUN_CODE_CAP = 41;
 const KEY_NAME = NAME_SOURCE;
 /** A whole name or item id. */
 export const NAME = new RegExp(`^${NAME_SOURCE}$`);

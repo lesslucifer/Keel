@@ -38,6 +38,7 @@ function recorded() {
     'run.push': h('run.push'),
     'run.commit': h('run.commit'),
     'run.stop': h('run.stop'),
+    'run.dock': h('run.dock'),
     'run.get': h('run.get'),
     'terminal.open': h('terminal.open'),
     'terminal.project': h('terminal.project'),
@@ -89,6 +90,9 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['run.push', { item: 'push/main@0f1e2d3' }],
   ['run.commit', { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'chore: the roster gains a key, as I typed it' }],
   ['run.stop', { project: 'p00c0ffee' }],
+  ['run.stop', { project: 'p00c0ffee', run: '500' }],
+  // E-RUNFIX.W5: the run panel's one request, five whole numbers on the wire.
+  ['run.dock', { run: '500', x: '0', y: '497', width: '1024', height: '271' }],
   ['run.get', {}],
   ['terminal.open', { item: 'result/E-APPSIGN.W4@0f1e2d3' }],
   ['terminal.project', { project: 'p00c0ffee' }],
@@ -134,7 +138,7 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['workers.attach', { project: 'p00c0ffee', name: '0' }],
 ];
 
-test('the wire contract is locked: two channels, forty request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, forty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -150,7 +154,8 @@ test('the wire contract is locked: two channels, forty request names with their 
       'run.merge': { item: `item-id ${ITEM}` },
       'run.push': { item: `item-id ${ITEM}` },
       'run.sign': { item: `item-id ${ITEM}` },
-      'run.stop': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'run.stop': { project: 'project-id ^p[0-9a-f]{8}$', run: 'optional: whole, decimal digits 0-999999999' },
+      'run.dock': { run: 'whole, decimal digits 0-999999999', x: 'whole, decimal digits 0-999999999', y: 'whole, decimal digits 0-999999999', width: 'whole, decimal digits 0-999999999', height: 'whole, decimal digits 0-999999999' },
       'run.waive': { item: `item-id ${ITEM}`, reason: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
       'run.waive-confirm': { item: `item-id ${ITEM}`, reason: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -', code: 'code ^[0-9a-f]{12}$' },
       'projects.remove': { project: 'project-id ^p[0-9a-f]{8}$' },
@@ -226,6 +231,12 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'run.waive-confirm', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: 'ok', code: '0123456789AB' } }, 'bad-slot:code'],
     [own, { name: 'run.accept', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', code: '0123456789ab --x' } }, 'bad-slot:code'],
     [own, { name: 'run.stop', args: { project: '/Users/owner/code' } }, 'bad-slot:project'],
+    // E-RUNFIX.W5: run.dock takes five whole numbers; a float, a negative, a non-numeric and a missing one are refused.
+    [own, { name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024', height: '271', folded: 'yes' } }, 'bad-args'],
+    [own, { name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024', height: '271.5' } }, 'bad-slot:height'],
+    [own, { name: 'run.dock', args: { run: '500', x: '-1', y: '497', width: '1024', height: '271' } }, 'bad-slot:x'],
+    [own, { name: 'run.dock', args: { run: 'five', x: '0', y: '497', width: '1024', height: '271' } }, 'bad-slot:run'],
+    [own, { name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024' } }, 'bad-args'],
     // E-APPSIGN.W4: the terminal requests name an item or a project, never a folder or a line; a link has no control character.
     [own, { name: 'terminal.open', args: { item: '/Users/owner/code' } }, 'bad-slot:item'],
     [own, { name: 'terminal.open', args: { item: 'result/E-APPSIGN.W4@0f1e2d3', line: 'echo hi' } }, 'bad-args'],

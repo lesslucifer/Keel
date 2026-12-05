@@ -27,6 +27,8 @@ const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function slotAccepts(slot: Slot, v: unknown): boolean {
+  // E-RUNFIX.W5: a whole number 0-999999999 on the wire: 1-9 decimal digits.
+  if (slot.kind === 'whole') return typeof v === 'string' && /^\d{1,9}$/.test(v);
   if (slot.kind === 'typed') return typeof v === 'string' && v.length <= TYPED_SLOT_CAP && typedWhy(v, 'text') === null;
   if (slot.kind === 'answer') return answerTextOk(v);
   if (slot.kind === 'code') return typeof v === 'string' && new RegExp(CODE_SOURCE).test(v);
@@ -94,7 +96,8 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
     const at = new Date().toISOString();
     const project = state.projects[0]?.id ?? 'p00000000';
-    runs.splice(0, runs.length, { project, item: i.id, branch: i.branch, kind, line: `fake: the ${kind} line for ${i.branch ?? i.id}`, folder: '/Users/owner/code/keel', startedAt: at, endedAt: at, state: 'done', code: 0, output: `fake: ${kind} ran\n`, cut: false, note: '', needsInput: false });
+    // The fake run ends at once: its view went with its end, so no tab (E-RUNFIX.W5).
+    runs.splice(0, runs.length, { project, item: i.id, branch: i.branch, kind, line: `fake: the ${kind} line for ${i.branch ?? i.id}`, folder: '/Users/owner/code/keel', startedAt: at, endedAt: at, state: 'done', code: 0, output: `fake: ${kind} ran\n`, cut: false, note: '', needsInput: false, view: false });
     runChanged();
     return DONE;
   };
@@ -209,6 +212,8 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'run.push': ({ item }) => fakeRun('push', item as string),
     'run.commit': ({ item }) => fakeRun('commit', item as string),
     'run.stop': () => notDone('nothing runs in this project'),
+    // E-RUNFIX.W5: the browser mode has no native run view; the panel's request changes nothing.
+    'run.dock': () => DONE,
     'run.get': () => ({ runs: structuredClone(runs) }),
     'item.mark': ({ item, sent: mark }) => {
       const i = listed(item as string);

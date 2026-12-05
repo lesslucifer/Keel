@@ -30,7 +30,8 @@ export interface Args {
   'run.merge': { item: string };
   'run.push': { item: string };
   'run.commit': { item: string; message: string };
-  'run.stop': { project: string };
+  'run.stop': { project: string; run?: string };
+  'run.dock': { run: string; x: string; y: string; width: string; height: string };
   'run.get': Record<string, never>;
   'terminal.open': { item: string };
   'terminal.project': { project: string };

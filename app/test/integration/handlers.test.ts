@@ -37,7 +37,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as string[], terminals: [] as string[], links: [] as string[] };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as Array<[string, string | undefined]>, docks: [] as Array<[number, { x: number; y: number; width: number; height: number }]>, terminals: [] as string[], links: [] as string[] };
   const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     router: noRouter,
@@ -59,7 +59,8 @@ function world(t: { after: (fn: () => void) => void }) {
     mark: async (item, sent) => { seen.marked.push([item.id, sent]); return { done: true }; },
     reread: async () => { seen.rereads++; },
     run: async (kind, item, _view, typed) => { seen.runs.push([kind, item.id, JSON.stringify(typed)]); return { done: true }; },
-    stop: async (project) => { seen.stops.push(project); return { done: true }; },
+    stop: async (project, run) => { seen.stops.push([project, run]); return { done: true }; },
+    dock: (run, rect) => { seen.docks.push([run, rect]); return run === 999 ? { done: false, why: "that run's view is not open" } : { done: true }; },
     runs: () => ({ runs: [] }),
     terminal: async (item) => { seen.terminals.push(`item:${item.id}`); return { done: true }; },
     terminalProject: async (project) => { seen.terminals.push(`project:${project}`); return { done: true }; },
@@ -674,6 +675,18 @@ test('E-APPTALK.W2: router.messages, live.message and live.copy-message reach th
   // A text the bridge refuses never reaches the handler.
   assert.deepEqual(await w.call('live.message', { project: id, text: 'two\nlines' }), { ok: false, refused: 'bad-slot:text' });
   assert.equal(seen.length, 3);
+});
+
+test('E-RUNFIX.W5: run.dock turns the five strings into numbers and reaches parts.dock; a run with no view answers done:false with its why; run.stop passes the run\'s id', async (t) => {
+  const w = world(t);
+  assert.deepEqual(await w.call('run.dock', { run: '500', x: '0', y: '497', width: '1024', height: '271' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.docks, [[500, { x: 0, y: 497, width: 1024, height: 271 }]]);
+  assert.deepEqual(await w.call('run.dock', { run: '999', x: '0', y: '0', width: '0', height: '0' }), { ok: true, value: { done: false, why: "that run's view is not open" } });
+  assert.deepEqual(await w.call('run.stop', { project: 'p0a1b2c3d', run: '500' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.stops, [['p0a1b2c3d', '500']]);
+  // A value off the whole rule never reaches the handler.
+  assert.deepEqual(await w.call('run.dock', { run: '500', x: '0', y: '0', width: '0', height: '0.5' }), { ok: false, refused: 'bad-slot:height' });
+  assert.deepEqual(w.seen.docks.length, 2);
 });
 
 test('E-APPWORK.W2: workers.attach reaches the attach part with the worker\'s name for the listed project only; a name off the grammar or an extra slot never reaches it', async (t) => {

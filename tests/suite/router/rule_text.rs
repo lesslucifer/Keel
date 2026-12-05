@@ -216,22 +216,24 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let launcher = read("scripts/router-worker.sh");
     for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
         let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
-        for said in ["judge it", "for the owner to run", "$blocksentence", "$installsentence", "$KEEL_EXCEPTIONS"] {
+        for said in ["judge it", "for the owner to run", "$blocksentence", "$exceptionsent", "$installsentence"] {
             assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
         }
+        assert!(!line.contains("$KEEL_APPROVED") && !line.contains("$KEEL_EXCEPT"), "the prompt {prompt:?} names a variable instead of the literal line");
     }
-    // the non-review sentence the prompts interpolate names the request file and the approval wrapper
+    // the non-review sentence the prompts interpolate names the request file and the literal approval line
     for said in [
         "$in/requests/",
         "write the exact command to",
         "<n>.cmd",
         "request <n>",
         "when it answers approved",
-        "$KEEL_APPROVED",
+        "type exactly this line, alone",
         "an install is a request like any other",
     ] {
         assert!(launcher.contains(said), "the launcher's prompts do not say {said:?}");
     }
+    assert!(!launcher.contains("$KEEL_APPROVED"), "the launcher still names $KEEL_APPROVED");
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
         for said in [
@@ -260,6 +262,88 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let pr = read(".claude/skills/project-router/SKILL.md");
     assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
     assert!(!has(&pr, "you decide none"), "project-router keeps the relay-only rule");
+}
+
+/// E-RUNFIX.W2: every text a worker or the router reads says the approved line is typed alone (a cd,
+/// redirect or log belongs inside the request file), the wrapper refuses a call made inside Claude's
+/// sandbox, a denied key read says denied, and the cr note is typed bare.
+#[test]
+fn the_approved_line_is_typed_alone_and_a_sandboxed_call_is_refused() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let launcher = read("scripts/router-worker.sh");
+    for said in [
+        "type exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file)",
+        "Your listed exceptions each run as exactly this line, alone",
+        "You have no listed exception.",
+    ] {
+        assert!(has(&launcher, said), "the launcher lacks {said:?}");
+    }
+    for base in ["skills/keel-router", ".claude/skills/keel-router"] {
+        let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
+        assert!(
+            has(&skeleton, "on its approval type the exact line the start prompt printed, alone, nothing before or after it (a cd, redirect or log belongs inside the request file)"),
+            "{base} brief skeleton"
+        );
+        let ops = read(&format!("{base}/references/worker-ops.md"));
+        assert!(
+            has(
+                &ops,
+                "types the exact line the start prompt printed, alone, nothing before or after it; a cd, redirect or log belongs inside the request file"
+            ),
+            "{base} worker-ops"
+        );
+        let skill = read(&format!("{base}/SKILL.md"));
+        let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
+        assert!(
+            has(perms, "the worker types the one line the start prompt printed, alone (no cd, redirect or log), so Claude Code's allow rule and the sandbox exclusion match it"),
+            "{base} Permissions"
+        );
+        for (name, doc) in [("brief-skeleton", &skeleton), ("worker-ops", &ops), ("SKILL", &skill)] {
+            assert!(!has(doc, "$KEEL_APPROVED"), "{base} {name} still names $KEEL_APPROVED");
+        }
+    }
+    let persona = read(".claude/agents/worker.md");
+    assert!(
+        has(&persona, "type the one line the start prompt printed, alone, nothing before or after it, from your worktree; a cd, redirect or log goes inside the request file"),
+        "the worker persona"
+    );
+    assert!(!has(&persona, "$KEEL_APPROVED"), "the persona names $KEEL_APPROVED");
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for said in [
+        "types that exact line alone (no cd, redirect or log",
+        "SANDBOX_RUNTIME=1",
+        "this call ran inside Claude's sandbox: type the line exactly, alone",
+        "scripts/router-except.sh approved",
+    ] {
+        assert!(has(&pr, said), "project-router lacks {said:?}");
+    }
+    let dec = read("docs/decisions/worker-exceptions.html");
+    let dec99 = dec.split("id=\"dec-99\"").nth(1).unwrap();
+    for said in [
+        "types the one literal line",
+        "&lt;router checkout&gt;/scripts/router-except.sh approved",
+        "alone, from its worktree",
+        "SANDBOX_RUNTIME=1",
+        "says it cannot be read, not that it is missing",
+    ] {
+        assert!(has(dec99, said), "DEC-99 lacks {said:?}");
+    }
+    assert!(!has(dec99, "$KEEL_APPROVED") && !has(dec99, "$KEEL_EXCEPT "), "DEC-99 still names a variable");
+    let uc = read("docs/use-cases/router.yaml");
+    let u10 = uc.split("id: UC-ROUTE-10").nth(1).unwrap().split("id: UC-ROUTE-11").next().unwrap();
+    for said in [
+        "types the one line the start prompt printed, alone",
+        "SANDBOX_RUNTIME=1",
+        "cannot be read, not that it is missing",
+        "a_call_inside_claude_sandbox_refuses_before_any_key_read",
+    ] {
+        assert!(has(u10, said), "UC-ROUTE-10 lacks {said:?}");
+    }
+    assert!(!has(u10, "$KEEL_APPROVED"), "UC-ROUTE-10 names $KEEL_APPROVED");
+    let sonnet = read(".keel/profiles/sonnet.md");
+    for said in ["one bare `keel notes write cr", "never a heredoc, `$(...)`, a cd or a redirect"] {
+        assert!(has(&sonnet, said), "the sonnet profile lacks {said:?}");
+    }
 }
 
 /// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-10): both keel-router copies say the router reads a refused command with
@@ -308,18 +392,18 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
     }
 }
 
-/// E-SANDTRIM.W2 (the owner's ruling of 2026-12-04, DEC-92 amended): a review's finder never runs on a builder's
-/// model - stated in keel-router (both copies), project-router and the opengo instruction; the router picks it.
+/// E-SANDTRIM.W2 (the owner's ruling of 2026-12-04, DEC-92 amended), narrowed by E-RUNFIX.W8 (the owner's ruling
+/// of 2026-12-04: every finder on hy4-flash, GLM used nowhere): the finder model is stated in keel-router (both
+/// copies), project-router and the opengo instruction; the router picks it.
 #[test]
 fn the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skill = read(&format!("{base}/SKILL.md"));
         for said in [
-            "A review's finder runs on another model than every builder of the branch it reviews",
-            "an Opus-built WU takes a DeepSeek finder, a DeepSeek-built WU a GLM finder, a GLM-built WU a DeepSeek finder",
-            "an epic review avoids every WU builder's model",
-            "When no listed finder model is left, relay to the owner",
+            "A review's finder runs on `opencode-go/hy4-flash`",
+            "never on a builder's model: hy4-flash differs from DeepSeek and from Opus",
+            "A branch built on hy4-flash leaves no listed finder model, so relay to the owner",
             "The finder never runs on a builder's model",
         ] {
             assert!(has(&skill, said), "{base}/SKILL.md lacks {said:?}");
@@ -327,20 +411,62 @@ fn the_finder_runs_on_another_model_than_the_builder_where_the_router_reads_it()
     }
     let pr = read(".claude/skills/project-router/SKILL.md");
     for said in [
-        "The finder runs on another model than every builder of the branch it reviews",
-        "opencode-go/glm-5.3 --profile opengo --role finder",
-        "an epic review avoids every WU builder's model",
-        "models `opencode-go/deepseek-v4.1-flash` and `opencode-go/glm-5.3`",
+        "The finder runs on `opencode-go/hy4-flash`, never on a builder's model of the branch it reviews",
+        "opencode-go/hy4-flash --profile opengo --role finder",
+        "a branch built on hy4-flash leaves no listed finder model, and with none left you ask the owner",
+        "models `opencode-go/deepseek-v4.1-flash` and `opencode-go/hy4-flash`",
     ] {
         assert!(has(&pr, said), "project-router lacks {said:?}");
     }
     let opengo = read(".keel/profiles/opengo.md");
     for said in [
         "A finder never runs on the builder's model",
-        "`opencode-go/glm-5.3` (the finder of a branch a DeepSeek worker built; a worker or planner only on the owner's word)",
-        "an epic review avoids every WU builder's model",
+        "every review's finder runs on `opencode-go/hy4-flash`, which differs from DeepSeek and from Opus",
+        "`opencode-go/hy4-flash` (every review's finder; a worker or planner only on the owner's word)",
+        "A branch built on hy4-flash leaves no listed finder model, and the router asks the owner",
     ] {
         assert!(has(&opengo, said), "opengo.md lacks {said:?}");
+    }
+}
+
+/// Every file under `dir`, relative to the repository root, recursively.
+fn files_under(root: &std::path::Path, dir: &str, out: &mut Vec<String>) {
+    for e in std::fs::read_dir(root.join(dir)).unwrap() {
+        let p = e.unwrap().path();
+        let rel = format!("{dir}/{}", p.file_name().unwrap().to_str().unwrap());
+        if p.is_dir() {
+            files_under(root, &rel, out);
+        } else {
+            out.push(rel);
+        }
+    }
+}
+
+/// E-RUNFIX.W8 (the owner's ruling of 2026-12-04: GLM is too expensive and used nowhere): the live rules and
+/// instructions name no GLM. The historical decision text and the tests' fixture model words may still name it;
+/// the policy the router reads may not. The live set is every instruction, not a hand-picked list: both personas,
+/// the skills' reference files, and every file under `templates/`, nested ones too (review nit).
+#[test]
+fn no_live_rule_or_instruction_names_glm() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let mut live: Vec<String> = [
+        ".keel/config.toml",
+        ".keel/profiles/opengo.md",
+        ".keel/profiles/sonnet.md",
+        ".claude/agents/router.md",
+        ".claude/agents/worker.md",
+        "skills/keel-router/SKILL.md",
+        ".claude/skills/keel-router/SKILL.md",
+        ".claude/skills/project-router/SKILL.md",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for dir in ["templates", "skills/keel-router/references", ".claude/skills/keel-router/references"] {
+        files_under(root(), dir, &mut live);
+    }
+    for p in live {
+        assert!(!read(&p).to_lowercase().contains("glm"), "{p} names GLM in a live rule or instruction");
     }
 }
 
@@ -548,8 +674,9 @@ fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_
 }
 
 /// E-REVMODEL (the owner's rulings of 2026-12-02): every text the router and a reviewer read says a review round is
-/// two sessions - finders on opengo, the review session on sonnet, the list carried by the launcher - and that the
-/// router reloads its workflow at every start and compaction; the two copies of each shipped skill agree.
+/// two sessions - finders and the review session's verdict both on opengo (E-RUNFIX.W7), the list carried by the
+/// launcher - and that the router reloads its workflow at every start and compaction; the two copies of each
+/// shipped skill agree, and the model, role and level are the router's pick, never a gate.
 #[test]
 fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
@@ -586,6 +713,7 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
         "gets that list from the launcher, never from you",
         "**Reload first, every time** (the owner's rule of 2026-12-02)",
         "load this skill in full, then project-router in full",
+        "the profile's models, roles and levels are guidance and defaults",
     ] {
         assert!(has(&keel_router, said), "keel-router does not state {said}");
     }
@@ -596,9 +724,11 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     assert!(has(&read("skills/keel-router/references/worker-ops.md"), "[--review [--candidates <finder>]]"));
     let project_router = read(".claude/skills/project-router/SKILL.md");
     for said in [
-        "opencode-go/deepseek-v4.1-flash --profile opengo --role finder",
-        "sonnet --profile sonnet --review --candidates <finder>",
-        "`sonnet` (E-REVMODEL): Claude on `sonnet`, `medium`, the review role only",
+        "opencode-go/hy4-flash --profile opengo --role finder",
+        "opencode-go/deepseek-v4.1-flash --profile opengo --review --candidates <finder>",
+        "one review-session choice, listed but unused since E-RUNFIX.W7",
+        "The launcher refuses an unlisted profile, an unsafe settings file and a malformed model or effort",
+        "watchdog start <your-name> [--model <name>] [--profile <id>]",
         "`scripts/router-reload.sh` as a `SessionStart` hook on `startup|resume|clear|compact`",
     ] {
         assert!(has(&project_router, said), "project-router does not state {said}");
@@ -613,14 +743,15 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
     );
     let opengo = read(".keel/profiles/opengo.md");
     assert!(has(&opengo, "for every review's finders") && !has(&opengo, "the profile takes no review role"), "{opengo}");
+    assert!(has(&opengo, "for a review session when the router") && !has(&opengo, "Do not use it for: a review's verifiers"), "{opengo}");
     assert!(has(&opengo, "Everything a finder reads goes to OpenCode Go"), "{opengo}");
     assert!(has(&skeleton, "| Review session with no list: fix-PASS or cap step (`spawn … --review`, no `--candidates`, no finder) |"));
     assert!(has(&read("skills/keel-router/references/worker-ops.md"), "stop keeps the `candidates.json` it wrote in its run dir"));
-    assert!(has(&read(".keel/profiles/sonnet.md"), "Use it for every review session"));
+    assert!(has(&read(".keel/profiles/sonnet.md"), "One review-session choice among the listed profiles"));
     let config = read(".keel/config.toml");
     for said in [
         "[router.profile.sonnet]\nmodels = [\"sonnet\"]\nefforts = { review = \"medium\" }\nroles = [\"review\"]",
-        "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\" }\nroles = [\"worker\", \"planner\", \"finder\"]",
+        "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\", review = \"medium\" }\nroles = [\"worker\", \"planner\", \"finder\", \"review\"]",
     ] {
         assert!(config.contains(said), "the config does not hold {said}");
     }
@@ -656,4 +787,29 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     assert!(!has(sec, "never typed into your terminal"), "the inbox section's opening contradicts the line to type");
     assert!(has(sec, "while none has run for 10 minutes, the app shows him the line to type in your terminal instead"));
     assert!(has(&read(".claude/agents/router.md"), "scripts/router-app.sh inbox wait"), "router.md does not point at the inbox watch");
+}
+
+/// E-RUNFIX.W3: the router's guide and the two docs say how network is granted and that the code signs
+/// which box; a request's first line is the ask.
+#[test]
+fn the_network_grant_is_stated_where_the_router_reads_it() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let ops = read("skills/keel-router/references/worker-ops.md");
+    assert_eq!(ops, read(".claude/skills/keel-router/references/worker-ops.md"), "the two worker-ops copies differ");
+    for said in [
+        "# net: <why>",
+        "[--net]",
+        "box=approved-net",
+        "never for a command that reads outside its worktree",
+        "a marked request approved without it prints `NOTE",
+    ] {
+        assert!(has(&ops, said), "worker-ops does not state {said:?}");
+    }
+    let dec99 = read("docs/decisions/worker-exceptions.html");
+    assert!(has(&dec99, "no outbound network unless the router granted it"), "DEC-99 does not state the grant");
+    assert!(has(&dec99, "box=approved-net"), "DEC-99 does not name the signed box");
+    assert!(!has(&dec99, "with no outbound network: writes"), "DEC-99 still says the approved box never has network");
+    let uc = read("docs/use-cases/router.yaml");
+    assert!(has(&uc, "[--net]"), "UC-ROUTE-10 does not name the flag");
+    assert!(has(&uc, "# net: <why>"), "UC-ROUTE-10 does not name the ask");
 }

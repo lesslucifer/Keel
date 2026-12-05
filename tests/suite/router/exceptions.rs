@@ -239,6 +239,45 @@ fn the_approved_box_profile_holds_exactly_its_rules() {
     assert!(!o.status.success(), "a quote in a path reached the approved profile");
 }
 
+/// E-RUNFIX.W3: approved-net is the approved box plus one outbound allow, after the unix-socket allow and
+/// before the file-write rules; the port deny stays last, so every TCP port listening at the run's start is
+/// out of reach (Claude Code's filtering proxies among them), and the approved box has no outbound at all.
+#[test]
+fn the_approved_net_box_adds_outbound_and_keeps_the_port_denies() {
+    let l = launcher();
+    let prof = |b: &str, ports: &[&str]| {
+        let o = common::cmd("sh").arg(l.wrapper()).args(["profile", b, "/w t", "/tmp/x", "/ph"]).args(ports).env("HOME", "/h").output().unwrap();
+        (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr))
+    };
+    let outbound = "(allow network-outbound (remote ip \"*:*\"))";
+    let (ok, approved) = prof("approved", &[]);
+    assert!(ok, "{approved}");
+    assert!(!approved.contains(outbound), "the approved box gained outbound network: {approved}");
+    let (ok, net) = prof("approved-net", &[]);
+    assert!(ok, "{net}");
+    let mut want = String::new();
+    let mut inserted = false;
+    for line in approved.lines() {
+        want.push_str(line);
+        want.push('\n');
+        if line.starts_with("(allow network* (local unix-socket ") {
+            want.push_str(outbound);
+            want.push('\n');
+            inserted = true;
+        }
+    }
+    assert!(inserted, "the approved profile lost its unix-socket allow: {approved}");
+    assert_eq!(net, want, "approved-net is not approved plus the one outbound allow");
+    let (ok, net_ports) = prof("approved-net", &["52963", "7000"]);
+    assert!(ok, "{net_ports}");
+    assert_eq!(net_ports, format!("{want}(deny network-outbound (remote ip \"localhost:52963\") (remote ip \"localhost:7000\"))\n"));
+    let (ok, approved_ports) = prof("approved", &["52963"]);
+    assert!(ok, "{approved_ports}");
+    assert!(approved_ports.trim_end().ends_with("(deny network-outbound (remote ip \"localhost:52963\"))"), "{approved_ports}");
+    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "approved-net", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
+    assert!(!o.status.success(), "a quote in a path reached the approved-net profile");
+}
+
 /// The --settings sandbox's excludedCommands and the session's env, from a worker's argv.
 fn settings_of(a: &[String]) -> serde_json::Value {
     serde_json::from_str(&option(a, "--settings")).unwrap()
@@ -252,6 +291,26 @@ fn allowed(a: &[String]) -> Vec<String> {
 fn denied(a: &[String]) -> Vec<String> {
     let i = a.iter().position(|x| x == "--disallowedTools").unwrap();
     a[i + 1..].iter().take_while(|x| !x.starts_with('-')).cloned().collect()
+}
+
+/// Integration (E-RUNFIX.W2): a listed exception's call made inside Claude's sandbox refuses at once with
+/// the same plain line, before the list or run lookup.
+#[test]
+fn a_listed_exception_inside_claude_sandbox_refuses_before_any_lookup() {
+    let l = launcher();
+    let outside = tempfile::tempdir().unwrap();
+    let o = common::cmd("sh")
+        .arg(l.wrapper())
+        .arg("app-e2e")
+        .current_dir(outside.path())
+        .env("HOME", l.state.join("home"))
+        .env("KEEL_EXCEPT_TOKEN", "00000000000000000000000000000000")
+        .env("SANDBOX_RUNTIME", "1")
+        .output()
+        .unwrap();
+    let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    assert!(!o.status.success() && out.contains("this call ran inside Claude's sandbox: type the line exactly, alone"), "{out}");
+    assert!(!out.contains("no registered worktree") && !out.contains("not on the list"), "the guard did not come first: {out}");
 }
 
 /// Integration (UC-ROUTE-5 amended): spawn gives a worker in an app worktree exactly the wrapper call of each
@@ -285,7 +344,12 @@ fn spawn_and_resume_grant_each_listed_exception_of_the_worktrees_kind_and_nothin
     assert_eq!(s["env"]["KEEL_EXCEPT"], w.as_str());
     assert_eq!(s["env"]["KEEL_APPROVED"], approved);
     assert_eq!(std::fs::read_to_string(run_dir(&l, "a").join("exceptions")).unwrap(), "app-e2e app-install\n");
-    assert!(a.last().unwrap().contains("$KEEL_EXCEPTIONS"), "the start prompt does not name the granted exceptions");
+    let start = a.last().unwrap();
+    assert!(
+        start.contains(&format!("{w} app-e2e")) && start.contains(&format!("{w} app-install")),
+        "the start prompt does not print the granted exceptions as literal lines"
+    );
+    assert!(!start.contains("$KEEL_EXCEPTIONS"), "the start prompt names $KEEL_EXCEPTIONS");
 
     // another kind: the approval only
     let (ok, out) = l.run(&["spawn", "b", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
@@ -317,7 +381,8 @@ fn spawn_and_resume_grant_each_listed_exception_of_the_worktrees_kind_and_nothin
         serde_json::json!([approved, format!("{w} app-e2e"), format!("{w} app-install"), format!("{w} app-lint")]),
         "{s}"
     );
-    assert!(bg_argv(&l.state, "a").last().unwrap().contains("$KEEL_EXCEPTIONS"), "the resume prompt does not name the exceptions");
+    assert!(bg_argv(&l.state, "a").last().unwrap().contains(&format!("{w} app-lint")), "the resume prompt does not print the new exception as a literal line");
+    assert!(!bg_argv(&l.state, "a").last().unwrap().contains("$KEEL_EXCEPTIONS"), "the resume prompt names $KEEL_EXCEPTIONS");
 }
 
 /// Integration: every worker's env turns pnpm's pre-run install off; over a real hoisted app/node_modules the

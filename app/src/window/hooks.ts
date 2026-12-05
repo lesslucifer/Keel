@@ -3,7 +3,7 @@
 // view, asked on mount and again on each waiting.changed; useAction runs one request at a time and
 // says its outcome. Every text here is shown as React text, never as markup.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type HistoryItem, type HistoryKind, type HistoryLimit, type HistoryList, type HistoryRange, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
@@ -54,6 +54,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'run.push': STARTED,
   'run.commit': STARTED,
   'run.stop': 'Stop sent: the run is interrupted as Ctrl-C would.',
+  'run.dock': 'Done.',
   'item.open': 'Opened in your browser.',
   'item.changed': 'Opened in your browser, showing what changed.',
   'unit.changes': 'The code changes opened in your browser.',
@@ -356,12 +357,13 @@ export function useUnit(item: string | null): UnitView {
 }
 
 /** E-APPSIGN.W3: the runs as the main part holds them, asked on mount and on each run.changed; the newest ask wins. */
-export function useRuns(): Run[] {
+function useOwnRuns(active: boolean): Run[] {
   const bridge = useBridge();
   const [runs, setRuns] = useState<Run[]>([]);
   const latest = useRef(0);
 
   useEffect(() => {
+    if (!active) return undefined;
     let live = true;
     const refresh = async () => {
       const mine = (latest.current += 1);
@@ -380,9 +382,24 @@ export function useRuns(): Run[] {
       live = false;
       off();
     };
-  }, [bridge]);
+  }, [bridge, active]);
 
   return runs;
+}
+
+/** One run subscription for the window (E-RUNFIX.W5): the run panel and the screens share it, so one run.changed asks run.get once. */
+const RunsContext = createContext<Run[] | null>(null);
+
+export function RunsProvider({ children }: { children: ReactNode }) {
+  const runs = useOwnRuns(true);
+  return createElement(RunsContext.Provider, { value: runs }, children);
+}
+
+/** The runs, shared from the nearest RunsProvider; with none, this component's own subscription. */
+export function useRuns(): Run[] {
+  const shared = useContext(RunsContext);
+  const own = useOwnRuns(shared === null);
+  return shared ?? own;
 }
 
 /**

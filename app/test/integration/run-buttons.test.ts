@@ -153,7 +153,7 @@ test('Merge… merges the signed unit into its epic in the epic\'s folder, as gi
   assert.equal(rev(w.proj, 'epic/E-A^2'), tip, 'a merge commit, never a fast-forward');
 });
 
-test('a moved tip, a dirty folder, a target with no roster and a second run in the project each run nothing and say why', async (t) => {
+test('a moved tip, a dirty folder, a target with no roster and a second run from the same item each run nothing and say why', async (t) => {
   const w = world(t);
   const item = await w.unitItem();
   // A moved tip: a commit after the list was drawn.
@@ -184,13 +184,13 @@ test('a moved tip, a dirty folder, a target with no roster and a second run in t
   const dirty = await w.runs.start('merge', now, w.view([now]), {}, w.parts);
   assert.match((dirty as { why: string }).why, /uncommitted changes/);
   sh(GIT, w.epic, ['checkout', '--', 'README']);
-  // A second run in the project while one is being confirmed.
+  // A second run from the same item while the first is being confirmed (E-RUNFIX.W5's per-item lock).
   let release!: (v: boolean) => void;
   const slow: RunParts = { ...w.parts, confirm: () => new Promise<boolean>((r) => (release = r)) };
   const first = w.runs.start('merge', now, w.view([now]), {}, slow);
   await within(5_000, () => release !== undefined);
   const second = await w.runs.start('merge', now, w.view([now]), {}, w.parts);
-  assert.match((second as { why: string }).why, /a run is going in this project/);
+  assert.match((second as { why: string }).why, /a run from this item is going/);
   release(false);
   await first;
 });

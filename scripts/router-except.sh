@@ -32,6 +32,13 @@
 set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 die() { echo "router-except: $*" >&2; exit 2; }
+# E-RUNFIX.W2: Claude Code sets SANDBOX_RUNTIME=1 in a command it runs inside its sandbox (never in an
+# excluded one). A sandboxed call cannot nest a box or write the run log, and its denyRead hides the key, so it
+# is refused before the run lookup and any key read, naming the fix. list and profile run nothing and read no
+# key; the launcher and the tests use them inside the sandbox.
+if [ "${SANDBOX_RUNTIME:-}" = 1 ] && [ "${1:-}" != list ] && [ "${1:-}" != profile ]; then
+  die "this call ran inside Claude's sandbox: type the line exactly, alone (nothing before or after it; a cd, redirect or log belongs inside the request file)"
+fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 LIST=.keel/worker-exceptions.toml
 id_re='^[a-z][a-z0-9-]\{0,40\}$'
@@ -91,11 +98,15 @@ profile() {
   for p in "$w" "$t" "$ph" "$HOME"; do case "$p" in *[\"\\]*|*"
 "*) die "a path holds a quote, a backslash or a newline: $p";; esac; done
   for p in "$@"; do expr "x$p" : 'x[0-9]\{1,5\}$' > /dev/null || die "a port is a number: $p"; done
-  case "$b" in keel|keel-net|approved) ;; *) die "box $b has no profile";; esac
+  case "$b" in keel|keel-net|approved|approved-net) ;; *) die "box $b has no profile";; esac
+  # E-RUNFIX.W3: approved-net is the approved box plus one outbound allow. ab selects the approved rules,
+  # bnet the boxes that reach the host.
+  ab=; case "$b" in approved|approved-net) ab=1;; esac
+  bnet=; case "$b" in keel-net|approved-net) bnet=1;; esac
   phw=; [ -z "$ph" ] || phw=" (subpath \"$ph\")"
   # the approved box may write the shared git dir (a merge), so it needs its path and a regex form
   gd= gre= hre=
-  if [ "$b" = approved ]; then
+  if [ -n "$ab" ]; then
     gd=$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)" 2>/dev/null && pwd -P) || die "cannot resolve this repository's git dir"
     case "$gd" in *[\"\\]*|*"
 "*) die "a path holds a quote, a backslash or a newline: $gd";; esac
@@ -114,8 +125,8 @@ profile() {
 (allow network* (remote ip "localhost:*"))
 (allow network* (local unix-socket (subpath "$w")) (local unix-socket (subpath "$t")) (remote unix-socket (subpath "$w")) (remote unix-socket (subpath "$t")))
 EOF
-  [ "$b" != keel-net ] || echo '(allow network-outbound (remote ip "*:*"))'
-  if [ "$b" = approved ]; then
+  [ -z "$bnet" ] || echo '(allow network-outbound (remote ip "*:*"))'
+  if [ -n "$ab" ]; then
     cat <<EOF
 (allow file-write* (subpath "$w") (subpath "$t")$phw (literal "/dev/null") (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+\$") (literal "/dev/tty") (subpath "$gd") (subpath "$HOME/.cargo/registry") (subpath "$HOME/.cargo/git") (regex #"^$hre/\.cargo/\.(package-cache|global-cache)\$"))
 (deny file-write* (literal "$w/.git") (literal "$gd/config") (subpath "$gd/hooks") (subpath "$gd/keel-hooks") (subpath "$gd/info") (literal "$gd/commondir") (literal "$gd/config.worktree") (regex #"^$gre/worktrees/[^/]+/(commondir|gitdir|config\.worktree)\$"))
@@ -130,11 +141,11 @@ EOF
 (deny mach-lookup (global-name-regex #"^com\.apple\.lsd\.") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name-regex #"^com\.apple\.(security|secd|trustd)") (global-name "com.apple.pasteboard.1") (global-name "com.apple.pboard"))
 EOF
   fi
+  # the approved box cannot start a nested Claude Code (a command must not hand itself the agent's tools)
+  [ -z "$ab" ] || printf '%s\n' "(deny process-exec (literal \"$HOME/.local/bin/claude\") (subpath \"$HOME/.local/share/claude\"))"
   if [ $# -gt 0 ]; then
     printf '(deny network-outbound'; for p in "$@"; do printf ' (remote ip "localhost:%s")' "$p"; done; printf ')\n'
   fi
-  # the approved box cannot start a nested Claude Code (a command must not hand itself the agent's tools)
-  [ "$b" != approved ] || printf '%s\n' "(deny process-exec (literal \"$HOME/.local/bin/claude\") (subpath \"$HOME/.local/share/claude\"))"
 }
 
 case "${1:-}" in
@@ -208,7 +219,17 @@ if [ -n "$approved" ]; then
   [ -d "$adir" ] && [ ! -L "$adir" ] || die "no approvals for the newest run of $wt: the approval belongs to another run"
   meta=$adir/$nonce.meta
   [ -f "$meta" ] && [ ! -L "$meta" ] || die "this run's approvals hold no meta for the code's nonce"
-  [ "$(ls -ld "$meta" | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  # E-RUNFIX.W1 and epic review round 1 (finding 5): the ACL entries are one rule, scripts/router-approve.py's
+  # acl subcommand (ls -lde on a Mac, so @ never hides +; ls -ld's + elsewhere), which this check, router-worker.sh's
+  # settings-file check and the key check all call - never a copy. The mode is read here for the owner-only line.
+  if [ "$(uname -s)" = Darwin ]; then
+    meta_ls=$(ls -lde "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"
+  else
+    meta_ls=$(ls -ld "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"
+  fi
+  [ "$(printf '%s\n' "$meta_ls" | sed -n 1p | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
+  meta_acl=$(python3 "$ROOT/scripts/router-approve.py" acl "$meta") || die "the meta $meta: its mode and ACL cannot be read"
+  [ -z "$meta_acl" ] || die "the meta $meta is open to others (an ACL entry): chmod -N it"
   [ ! -e "$adir/$nonce.revoked" ] && [ ! -L "$adir/$nonce.revoked" ] || die "the router revoked this code"
   [ "$(sed -n 's/^n=//p' "$meta")" = "$n" ] || die "the code's request number is not the go file's"
   [ "$(wc -l < "$meta" | tr -d ' ')" = 9 ] || die "the meta is not the signed message's nine lines"
@@ -223,13 +244,13 @@ if [ -n "$approved" ]; then
   [ "$m_name" = "$(cat "$run/name" 2>/dev/null)" ] || die "the code is for $m_name, not this run's worker"
   [ "$m_session" = "$(cat "$run/session" 2>/dev/null)" ] || die "the code is for another session"
   [ "$m_worktree" = "$(cat "$run/worktree" 2>/dev/null)" ] || die "the code is for another worktree"
-  [ "$m_box" = approved ] || die "the code is not for the approved box"
+  case "$m_box" in approved|approved-net) box=$m_box;; *) die "the code is not for the approved box";; esac
   branch=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null) || branch=
   [ "$m_branch" = "$branch" ] || die "the worktree is on $branch, not the approved branch $m_branch"
   copy=$adir/$nonce.cmd
   [ -f "$copy" ] && [ ! -L "$copy" ] || die "this run's approvals hold no owner copy for the code"
   [ "$(shasum -a 256 "$copy" | cut -d' ' -f1)" = "$m_sha" ] || die "the owner copy is not the command the router approved"
-  box=approved dir=. cmd= pin= kind=
+  dir=. cmd= pin= kind=
 else
 list=$(read_list) || die "the list at HEAD of $ROOT cannot be read"
 entry=$(printf '%s\n' "$list" | awk -F '\t' -v i="$id" '$1 == i')
@@ -308,7 +329,7 @@ else
 fi
 if [ "$rc" = 0 ]; then rm -rf -- "$tmp"; else echo "router-except: the run's temp dir is kept: $tmp" >&2; fi
 if [ -n "$approved" ]; then
-  printf '%s worker=%s approved=%s n=%s exit=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$run/name" 2>/dev/null)" "$nonce" "$n" "$rc" >> "$run/exceptions.log" || echo "router-except: could not write $run/exceptions.log" >&2
+  printf '%s worker=%s approved=%s n=%s exit=%s box=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$run/name" 2>/dev/null)" "$nonce" "$n" "$rc" "$box" >> "$run/exceptions.log" || echo "router-except: could not write $run/exceptions.log" >&2
 else
   printf '%s worker=%s id=%s exit=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$run/name" 2>/dev/null)" "$id" "$rc" >> "$run/exceptions.log" || echo "router-except: could not write $run/exceptions.log" >&2
 fi

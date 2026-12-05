@@ -39,10 +39,8 @@ fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
         (vec!["spawn", "n", main, brief, "opus"], "may not run in"),
         (vec!["spawn", "n", "/tmp", brief, "opus"], "not a registered worktree"),
         (vec!["spawn", "-n", wt, brief, "opus"], "bad name"),
-        (vec!["spawn", "n", wt, brief, "gpt"], "model must be opus ([router] worker_model in .keel/config.toml)"),
-        (vec!["spawn", "n", wt, brief, "sonnet"], "model must be opus ([router] worker_model in .keel/config.toml)"),
-        (vec!["spawn", "n", wt, brief, "haiku"], "model must be opus ([router] worker_model in .keel/config.toml)"),
-        (vec!["spawn", "n", wt, brief, "fable"], "model must be opus ([router] worker_model in .keel/config.toml)"),
+        (vec!["spawn", "n", wt, brief, "a b"], "model must be a plain model name"),
+        (vec!["spawn", "n", wt, brief, "-x"], "model must be a plain model name"),
         (vec!["spawn", "n", wt, "scripts/router-worker.sh", "opus"], "file must be a .md under"),
     ] {
         let (ok, out) = l.run(&args);
@@ -149,11 +147,7 @@ fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
     for (config, what) in policy_refusals {
         l.commit_config(config.as_deref());
         let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus"]);
-        assert!(
-            !ok && out
-                .contains("no worker policy: [router] worker_model / worker_efforts / worker_default_effort / planner_effort in .keel/config.toml at HEAD of"),
-            "{what}: {out}"
-        );
+        assert!(!ok && out.contains("the worker policy in .keel/config.toml at HEAD of"), "{what}: {out}");
         assert_eq!(l.starts("q"), 0, "{what}: started a worker");
     }
 
@@ -165,30 +159,26 @@ fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
     )
     .unwrap();
     git(&l.main, &["add", ".keel"]);
+    // E-RUNFIX.W7: the model is the router's pick, so a spawn starts on it; the committed default effort
+    // (low) still governs, never the staged one (max)
     let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet"]);
-    assert!(!ok && out.contains("model must be opus"), "{out}");
-    let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus", "--effort", "max"]);
-    assert!(!ok && out.contains("effort must be one of: low high"), "{out}");
-
-    // the launcher enforces whatever the committed policy says; it hardcodes no model
-    l.commit_config(Some("[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"high\"]\nworker_default_effort = \"high\"\nplanner_effort = \"high\"\n"));
-    let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus"]);
-    assert!(!ok && out.contains("model must be sonnet ([router] worker_model"), "{out}");
-    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet"]);
-    assert!(ok && out.contains(" effort=high "), "{out}");
+    assert!(ok && out.contains(" effort=low "), "the committed default, not the staged one: {out}");
     l.stop("q");
-
-    // the accepted efforts are the committed list, not a built-in one: narrowed, low is refused;
-    // widened, max is accepted
-    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet", "--effort", "low"]);
-    assert!(!ok && out.contains("effort must be one of: high ("), "{out}");
-    l.commit_config(Some(
-        "[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"high\", \"max\"]\nworker_default_effort = \"high\"\nplanner_effort = \"high\"\n",
-    ));
-    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet", "--effort", "max"]);
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus", "--effort", "max"]);
     assert!(ok && out.contains(" effort=max "), "{out}");
     l.stop("q");
-    assert_eq!(option(&worker_argv(&l.state, "q"), "--effort"), "max");
+
+    // the launcher takes the model the router names, even when the policy names another
+    l.commit_config(Some("[router]\nworker_model = \"sonnet\"\nworker_efforts = [\"high\"]\nworker_default_effort = \"high\"\nplanner_effort = \"high\"\n"));
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus"]);
+    assert!(ok && out.contains(" model=opus") && out.contains(" effort=high "), "{out}");
+    l.stop("q");
+
+    // any of Claude Code's five levels is accepted, whatever the profile lists
+    let (ok, out) = l.run(&["spawn", "q", wt, brief, "sonnet", "--effort", "low"]);
+    assert!(ok && out.contains(" effort=low "), "{out}");
+    l.stop("q");
+    assert_eq!(option(&worker_argv(&l.state, "q"), "--effort"), "low");
 
     // the worker's default is worker_default_effort, and a planner's is planner_effort, neither the
     // list's first entry, read from HEAD on a branch other than main
@@ -227,10 +217,10 @@ fn launcher_refuses_unsafe_targets_and_runs_one_worker_per_name() {
         assert!(ok && out.contains(&format!(" effort={effort} ")), "{out}");
         l.stop("q");
     }
-    // an effort matches a whole list entry, never part of one
-    for part in ["med", "igh", "low medium"] {
+    // only Claude Code's five levels are accepted, whole (E-RUNFIX.W7)
+    for part in ["med", "igh", "low medium", "ultracode"] {
         let (ok, out) = l.run(&["spawn", "q", wt, brief, "opus-4.5", "--effort", part]);
-        assert!(!ok && out.contains("effort must be one of: low medium xhigh ("), "{part}: {out}");
+        assert!(!ok && out.contains("effort must be one of: low medium high xhigh max"), "{part}: {out}");
     }
 }
 
@@ -252,7 +242,7 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
     assert_eq!(
         section,
         [
-            "[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91; the finder role and the sonnet profile: E-REVMODEL",
+            "[router]   # read by scripts/router-worker.sh, not by the CLI (DEC-39); the worker profiles: E-WHOST, DEC-91; the finder role, the review role and the router's model pick: E-REVMODEL, E-RUNFIX.W7",
             "default_profile = \"default\"",
             "worker_permission_mode = \"auto\"",
             "watchdog_model = \"haiku\"",
@@ -262,12 +252,12 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
             "models = [\"opus\"]",
             "efforts = { worker = \"medium\", planner = \"high\", review = \"medium\", finder = \"medium\" }",
             "roles = [\"worker\", \"planner\", \"review\", \"finder\"]",
-            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation. A review's finders and its review session run on opengo and sonnet; Opus stands in for either only on the owner's word. A finder never runs on the builder's model.\"",
+            "instruction = \"The default. Claude on Opus: high effort for a planner, medium for implementation. The router picks each worker's profile and model: a review's finders and its review session usually run on opengo, and Opus stands in only on the owner's word. A finder never runs on the builder's model.\"",
             "[router.profile.opengo]",
             "settings = \"~/.claude/opencode-go.settings.json\"",
-            "models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/glm-5.3\"]",
-            "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\" }",
-            "roles = [\"worker\", \"planner\", \"finder\"]",
+            "models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/hy4-flash\"]",
+            "efforts = { worker = \"low\", planner = \"high\", finder = \"medium\", review = \"medium\" }",
+            "roles = [\"worker\", \"planner\", \"finder\", \"review\"]",
             "instruction = \"file:.keel/profiles/opengo.md\"",
             "[router.profile.sonnet]",
             "models = [\"sonnet\"]",
@@ -281,11 +271,11 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
     assert!(project_router.contains("`worker_permission_mode = \"auto\"`"), "project-router does not state the committed worker mode");
 }
 
-/// E-SANDTRIM.W2: the committed opengo profile lists GLM 5.3 beside DeepSeek (DeepSeek first: a resume with no
-/// model record takes the first), and a finder on opencode-go/glm-5.3 starts at the finder's level; the launcher
-/// pins no finder model against the builder's (the router's rule, the owner's comment on plan v1).
+/// E-SANDTRIM.W2, narrowed by E-RUNFIX.W8: the committed opengo profile lists hy4-flash beside DeepSeek (DeepSeek
+/// first: a resume with no model record takes the first), and a finder on opencode-go/hy4-flash starts at the
+/// finder's level; the launcher pins no finder model against the builder's (the router's rule, plan v1).
 #[test]
-fn a_finder_on_the_committed_opengo_profile_starts_on_glm_5_3() {
+fn a_finder_on_the_committed_opengo_profile_starts_on_hy4_flash() {
     let config = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
     let router: String = config
         .lines()
@@ -293,14 +283,14 @@ fn a_finder_on_the_committed_opengo_profile_starts_on_glm_5_3() {
         .take_while(|l| !l.starts_with('[') || l.starts_with("[router"))
         .map(|l| l.replace("~/.claude/opencode-go.settings.json", "~/.claude/oc.settings.json") + "\n")
         .collect();
-    assert!(router.contains("models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/glm-5.3\"]"), "{router}");
+    assert!(router.contains("models = [\"opencode-go/deepseek-v4.1-flash\", \"opencode-go/hy4-flash\"]"), "{router}");
     let l = launcher();
     super::profiles::with_profiles(&l, &router);
     let wt = l.wt.to_str().unwrap();
-    let (ok, out) = l.run(&["spawn", "g1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo", "--role", "finder"]);
-    assert!(ok && out.contains(" effort=medium ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
+    let (ok, out) = l.run(&["spawn", "g1", wt, ".router/briefs/b.md", "opencode-go/hy4-flash", "--profile", "opengo", "--role", "finder"]);
+    assert!(ok && out.contains(" effort=medium ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/hy4-flash"), "{out}");
     let a = super::profiles::last_bg(&l, "g1");
-    assert_eq!(option(&a, "--model"), "opencode-go/glm-5.3");
+    assert_eq!(option(&a, "--model"), "opencode-go/hy4-flash");
     let (ok, out) =
         l.run(&["spawn", "d1", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opencode-go/deepseek-v4.1-flash", "--profile", "opengo", "--role", "finder"]);
     assert!(ok && out.trim_end().ends_with(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
@@ -344,11 +334,9 @@ fn launcher_starts_a_worker_as_a_background_session_with_the_grant_and_a_validat
         (vec!["--permission-mode"], "[--permission-mode plan|acceptEdits|auto]"),
         (vec!["--bogus", "x"], "[--permission-mode plan|acceptEdits|auto]"),
         (vec!["--permission-mode", "plan", "x"], "[--permission-mode plan|acceptEdits|auto]"),
-        (vec!["--effort", "medium"], "effort must be one of: low high ([router] worker_efforts in .keel/config.toml)"),
-        (vec!["--effort", "max"], "effort must be one of: low high"),
-        (vec!["--effort", "ultracode"], "effort must be one of: low high"),
-        (vec!["--effort", "medium high"], "effort must be one of: low high"),
-        (vec!["--effort", ""], "effort must be one of: low high"),
+        (vec!["--effort", "ultracode"], "effort must be one of: low medium high xhigh max"),
+        (vec!["--effort", "medium high"], "effort must be one of: low medium high xhigh max"),
+        (vec!["--effort", ""], "effort must be one of: low medium high xhigh max"),
         (vec!["--role", "bogus"], "role must be worker|planner"),
         (vec!["--role", "planner", "--effort", "low"], "give --role or --effort, not both"),
         (vec!["--effort"], "[--effort <level>]"),
@@ -368,6 +356,14 @@ fn launcher_starts_a_worker_as_a_background_session_with_the_grant_and_a_validat
         let (ok, out) = l.run(&args);
         assert!(!ok && out.contains(why), "{extra:?} not refused for {why}: {out}");
         assert_eq!(l.starts(&name), 0, "{extra:?} started a worker");
+    }
+
+    // E-RUNFIX.W7: any of the five levels starts; the profile's list only gives the default
+    for effort in ["medium", "max"] {
+        let name = format!("e-{effort}");
+        let (ok, out) = l.run(&["spawn", &name, wt, brief, "opus", "--effort", effort]);
+        assert!(ok && out.contains(&format!(" effort={effort} ")), "{out}");
+        l.stop(&name);
     }
 
     // E-WMODE.W1: with no option the mode is the committed policy's (the fixture copies Keel's: auto)
@@ -508,7 +504,7 @@ fn a_permission_mode_outside_the_accepted_set_or_wider_than_the_policy_is_refuse
         assert!(brief_copies(&l.wt).is_empty(), "{extra:?} left a brief copy");
     };
     let set = "worker_permission_mode must be one of: plan acceptEdits auto ([router] in .keel/config.toml)";
-    let malformed = "no worker policy: [router]";
+    let malformed = "the worker policy in .keel/config.toml at HEAD of";
 
     // a well-formed committed value outside the set: refused by name, whatever the option asks
     for bad in ["bypassPermissions", "dontAsk", "default", "Auto", "acceptedits", "AcceptEdits", "planning"] {
@@ -768,12 +764,14 @@ fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
             "{prompt}"
         );
         assert!(prompt.contains("give every network command a timeout"), "{prompt}");
-        // E-SANDTRIM.W1: a non-review worker may ask the router for an approval
+        // E-SANDTRIM.W1, E-RUNFIX.W2: a non-review worker may ask the router for an approval, and the
+        // prompt prints the literal line Claude Code's allow rule and sandbox exclusion match
         assert!(
             prompt.contains("write the exact command to")
                 && prompt.contains("requests/<n>.cmd")
                 && prompt.contains("when it answers approved")
-                && prompt.contains("run $KEEL_APPROVED")
+                && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.main.display()))
+                && !prompt.contains("$KEEL_APPROVED")
                 && prompt.contains("an install is a request like any other"),
             "the prompt does not carry the request sentence: {prompt}"
         );

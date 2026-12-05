@@ -3,8 +3,8 @@
 // router (the fake claude in its app mode) started by the app. The walk: a run action's one press opens a run
 // terminal inside the window (no dialog, no second window) and the button lists it, then its exit code; the
 // output file is under the main checkout's .router/out/; the fake router gets the app's end line; the failing
-// command posts failed with its code; a free line shows Run and Cancel (Cancel focused) and runs one only on
-// Run. The run view itself is a WebContentsView inside the main window, which Playwright cannot query; the
+// command posts failed with its code; a free line shows one Run (never focused) under its line, folder and why,
+// and runs only on it. The run view itself is a WebContentsView inside the main window, which Playwright cannot query; the
 // owner's live check proves it draws (DEC-73, DEC-78). The owner's command, never a worker's: cd app && pnpm e2e.
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -18,6 +18,7 @@ import { readRunFile } from '../src/main/router/run-file.ts';
 const PAGE = /^app:\/\/keel\//;
 const PASS = 'runtest-pass';
 const FAIL = 'runtest-fail';
+const SLOW = 'runtest-slow';
 const PROOF = 'apprun-proof';
 const ITEM = 'run-it';
 
@@ -73,6 +74,7 @@ function commitRuns(w: LiveWorld): void {
     JSON.stringify([
       { id: PASS, label: 'Run the passing command', argv: ['true'], dir: 'scripts', worktrees: 'any', why: 'A short run that passes.' },
       { id: FAIL, label: 'Run the failing command', argv: ['false'], dir: 'scripts', worktrees: 'any', why: 'A short run that fails.', limit: 5 },
+      { id: SLOW, label: 'Run a while', argv: ['/bin/sleep', '30'], dir: 'scripts', worktrees: 'any', why: 'A run that keeps going until it is stopped.', limit: 1 },
     ]),
   );
   w.gitIn(w.project, 'add', '.keel/runs.json');
@@ -98,6 +100,9 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
     await expect(win().getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
   };
   const item = () => win().getByRole('group', { name: 'Run it', exact: true });
+  // E-RUNFIX.W5: the run panel at the window's bottom; a tab per OPEN run (running, its view up), Fold or Show.
+  // A finished run's view is destroyed at its end, so its tab goes with it and the bar says No run.
+  const panel = () => win().getByRole('region', { name: 'Run panel' });
   const step = (title: string, body: () => Promise<void>) =>
     test.step(title, async () => {
       try {
@@ -138,6 +143,7 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
         actions: [
           { id: 'pass', label: 'Run the passing command', level: 'predefined', kind: 'run', run: PASS, branch: 'main', tip },
           { id: 'fail', label: 'Run the failing command', level: 'predefined', kind: 'run', run: FAIL, branch: 'main', tip },
+          { id: 'slow', label: 'Run a while', level: 'predefined', kind: 'run', run: SLOW, branch: 'main', tip },
           { id: 'line', label: 'Write a proof', level: 'needs-review', line: `touch ${PROOF}`, folder: w.project, why: 'It writes a file; read it first.' },
         ],
       }));
@@ -152,23 +158,62 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await expect.poll(() => logs(w).filter((n) => n.startsWith(`${ITEM}-pass-`)).length, { timeout: 30_000 }).toBe(1);
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} pass ended: done exit 0 after \\d+s; output .*${ITEM}-pass-.*\\.log$`)));
       await expect(item().getByText(/^Run the passing command: true: ended, exit 0 at /)).toBeVisible({ timeout: 30_000 });
+      // E-RUNFIX.W5's owner feedback: the finished run's shell and view closed themselves, so no tab stays
+      // and the bar is back to No run.
+      await expect(panel().getByRole('button', { name: /^run-it · / })).toHaveCount(0, { timeout: 30_000 });
+      await expect(panel().getByText('No run')).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('3. The failing command posts failed with its own exit code, and the list shows it ended exit 1', async () => {
+    await step('3. The failing command posts failed with its own exit code, the list shows it ended exit 1, and no tab of a finished run stays', async () => {
       const before = userLines(w).length;
       await item().getByRole('button', { name: 'Run the failing command', exact: true }).click();
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(/ended: failed exit 1 after \d+s; output /));
       await expect(item().getByText(/^Run the failing command: false: failed, exit 1 at /)).toBeVisible({ timeout: 30_000 });
+      // The panel's press above proves the item under it still takes a click; neither finished run keeps a tab.
+      await expect(panel().getByRole('button', { name: /^run-it · / })).toHaveCount(0, { timeout: 30_000 });
+      await expect(panel().getByText('No run')).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('4. A free line: Run and Cancel under the item, Cancel focused and running nothing, Run running it in its folder', async () => {
+    await step('4. A running run: its tab and stage; Fold shows Show and the stage says Show to see the run., Show clears it; dragging the separator 100 px up moves the bar up 100 px; Stop… closes its terminal and its tab goes with it', async () => {
+      // A run that keeps going: its tab is selected and its stage is the panel's.
+      await item().getByRole('button', { name: 'Run a while', exact: true }).click();
+      const running = panel().getByRole('button', { name: 'run-it · running' });
+      await expect(running).toBeVisible({ timeout: 30_000 });
+      await expect(running).toHaveAttribute('aria-pressed', 'true');
+      await expect(win().locator('[data-stage="run"]')).toBeVisible({ timeout: 30_000 });
+      const bar = panel();
+      const before = await bar.boundingBox();
+      if (before === null) throw new Error('the run panel has no box');
+      await bar.getByRole('button', { name: 'Fold' }).click();
+      await expect(bar.getByRole('button', { name: 'Show' })).toBeVisible();
+      await expect(win().getByText('Show to see the run.')).toBeVisible();
+      await bar.getByRole('button', { name: 'Show' }).click();
+      await expect(win().getByText('Show to see the run.')).toHaveCount(0);
+      const handle = await win().getByRole('separator', { name: 'Resize the run panel' }).boundingBox();
+      if (handle === null) throw new Error('the drag handle has no box');
+      await win().mouse.move(handle.x + handle.width / 2, handle.y + 2);
+      await win().mouse.down();
+      await win().mouse.move(handle.x + handle.width / 2, handle.y + 2 - 100, { steps: 5 });
+      await win().mouse.up();
+      await expect.poll(async () => (await bar.boundingBox())?.y ?? before.y, { timeout: 10_000 }).toBeLessThan(before.y - 90);
+      // Stop… ends it: its terminal closes, so its tab goes with it and the stage goes (no finished tab stays).
+      await answerNext(main(), 'Stop the run');
+      await panel().getByRole('button', { name: 'Stop…' }).click();
+      await expect(panel().getByRole('button', { name: /^run-it · / })).toHaveCount(0, { timeout: 30_000 });
+      await expect(panel().getByText('No run')).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => win().locator('[data-stage="run"]').count(), { timeout: 10_000 }).toBe(0);
+    });
+
+    await step('5. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {
       const proof = path.join(w.project, PROOF);
-      await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
-      await item().getByRole('button', { name: 'Cancel', exact: true }).click();
-      await expect(item().getByText('Cancelled: nothing ran.')).toBeVisible();
+      await expect(item().getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+      const run = item().getByRole('button', { name: 'Run', exact: true });
+      await expect(run).toHaveCount(1);
+      // The plan's contract: nothing on the row holds the focus, History and every other control included.
+      expect(await item().evaluate((el) => el.contains(document.activeElement))).toBe(false);
       expect(existsSync(proof)).toBe(false);
       const before = userLines(w).length;
-      await item().getByRole('button', { name: 'Run', exact: true }).click();
+      await run.click();
       await expect.poll(() => existsSync(proof), { timeout: 30_000 }).toBe(true);
       await expect.poll(() => userLines(w).slice(before), { timeout: 30_000 }).toContainEqual(expect.stringMatching(new RegExp(`^App: run ${ITEM} line ended: done exit 0 after \\d+s`)));
     });

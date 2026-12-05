@@ -154,8 +154,9 @@ areas:
           security checks, the main and the router's checkout and an unreadable session list never yield. The worker reports by `SendMessage` to the
           router its brief names and stays alive; a follow-up task is the router's message; a `notify_when_idle`
           subscription is an optional extra. A watchdog (DEC-45) reports every live worker to the router every 5
-          minutes: `watchdog start|stop <router-name>` runs one background session `watchdog-<router-name>` on `[router]
-          watchdog_model` with local settings only and an inline agent whose only tools are `SendMessage` and
+          minutes: `watchdog start <router-name> [--model <name>] [--profile <id>]|stop <router-name>` runs one background session `watchdog-<router-name>` on `[router]
+          watchdog_model` (or, with the flags, on that profile's provider: its settings file merged into an owner-only
+          copy) with local settings only and an inline agent whose only tools are `SendMessage` and
           `CronCreate`; its prompt hook `watchdog facts` marks an idle worker `DONE` and a blocked one, or one busy with
           a transcript quiet 15 minutes, `STUCK`, keeps its whole output under 9000 bytes, and stops the watchdog once
           the router is gone; `spawn` refuses `watchdog` names. Every worker is granted the gate commands (`cargo
@@ -199,7 +200,7 @@ areas:
           these tools, is dated, and says to re-check the host's tool list. On every host a dispatch first writes the
           brief file `<checkout>/.router/briefs/<name>.md` and reads it back; on DSH the prompt is that same text, so a
           restart still finds what was dispatched. A Claude Code worker cannot post (its sandbox does not reach the
-          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review worker stays on the default profile.
+          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review's finder and review session name theirs too, and the router picks (opengo's DeepSeek is Keel's current pick for the verdict, E-RUNFIX.W7).
         failure: >-
           A worker started in the router's checkout or main, without its persona, with the user's settings, an MCP
           server, an inherited `GIT_*` or outside the sandbox; a stopped worker revived without every launch flag,
@@ -383,9 +384,14 @@ areas:
           command for the owner to run, as before. A wrong one - its own work in its own worktree, blocked for a
           technical reason - and it writes the exact command to `requests/<n>.cmd` and asks the router in one line
           (E-SANDTRIM; a standing need is a drafted exception entry - id, command, dir, worktrees, box, why, risk -
-          for the owner to approve). In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
+          for the owner to approve). On the router's approval the worker writes `<n>` to `requests/go` and types
+          the one line the start prompt printed, alone, from its worktree, nothing before or after it: a cd,
+          redirect or log belongs inside the request file, since Claude Code matches the exact string in the allow
+          rule and the sandbox exclusion. In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
           amended, keel-router Permissions): it reads it with `request <name> <n>`, approves it with `approve <name>
-          <n> <sha256>` when it does the worker's brief inside its own worktree and touches no hard line, refuses it
+          <n> <sha256> [--net]` when it does the worker's brief inside its own worktree and touches no hard line
+          (a command that needs the internet puts `# net: <why>` on its request's first line, the ask; --net is
+          refused without it, and the signed box line reads `approved` or `approved-net`), refuses it
           with a one-line reason when it is outside the brief, and revokes a code once its reason is gone; it relays
           to the owner, unchanged with the worker's judgment, only what the never list names, what it cannot judge,
           a command for the owner to run and a drafted entry. On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
@@ -393,10 +399,22 @@ areas:
           resumes a waiting worker, whose resume grants it. The granted call `scripts/router-except.sh <id>` runs
           only from that worker's registered, linked worktree with the id among its run's grants and the
           session's token matching the run's, its pinned files equal to the list's HEAD, in a fixed environment, inside
-          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). Tests:
+          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). A call made inside Claude's
+          sandbox (`SANDBOX_RUNTIME=1`) is refused at once, before any key read, with the plain line "this call ran
+          inside Claude's sandbox: type the line exactly, alone"; a key whose read the sandbox denies says it cannot
+          be read, not that it is missing. Tests:
           `tests/suite/router/exceptions.rs`, `rule_text.rs`
-          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them` and
-          `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`.
+          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`,
+          `the_approved_net_box_adds_outbound_and_keeps_the_port_denies` and
+          `the_network_grant_is_stated_where_the_router_reads_it`,
+          `tests/suite/router/approvals.rs`
+          `a_call_inside_claude_sandbox_refuses_before_any_key_read`,
+          `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`,
+          `approve_with_net_signs_the_network_box_and_the_wrapper_runs_in_the_network_profile`,
+          `approve_refuses_net_without_the_marker_and_a_repeated_or_unknown_flag`,
+          `a_changed_network_box_in_the_meta_fails_its_mac`,
+          `an_expired_or_revoked_net_code_grants_nothing` and
+          `approve_without_net_on_a_marked_request_approves_and_names_it`.
         failure: >-
           The router approving what the never list names or what is outside the worker's brief, or writing an
           exception entry itself; a worker running the command another way; an entry live
@@ -499,10 +517,11 @@ areas:
           `.keel/config.toml` at HEAD holds `[router] default_profile` and one `[router.profile.<id>]` table each:
           settings (a `~/` path, none for the default), models, efforts (a level per role), roles and an instruction
           (text, or a committed file under `.keel/profiles/`). The router reads the profiles and their instructions
-          before a spawn, the owner's word first, and passes `--profile <id>` with a model that profile lists.
-          `scripts/router-worker.sh spawn` checks the model, the role (`--review` is the review role; `--role finder` the
-          finder role, E-REVMODEL, DEC-92) and the effort
-          against that profile, writes the whole settings file with the launcher's guarded settings over it (its sandbox
+          before a spawn, the owner's word first, and passes `--profile <id>` and the model the router picks.
+          `scripts/router-worker.sh spawn` checks a plain model word, the role (`--review` is the review role; `--role finder` the
+          finder role, E-REVMODEL, DEC-92) and Claude Code's five levels; the profile's lists guide and give the
+          defaults, never a gate (E-RUNFIX.W7). A review's finder runs on `opencode-go/hy4-flash`, never a builder's
+          model (DEC-92 as amended by E-RUNFIX.W8). It writes the whole settings file with the launcher's guarded settings over it (its sandbox
           replacing the file's whole, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
           the file's `model`, `permissions.defaultMode`, the switches `disableAllHooks`, `allowManagedHooksOnly` and
           `allowManagedPermissionRulesOnly` (the first two would silence the file guard, the last its rules),
@@ -526,7 +545,7 @@ areas:
           (`CLAUDE_CODE_SUBAGENT_MODEL`, `_FORCE`, `CLAUDE_CODE_SUBAGENT_EFFORT`). Tests: `tests/suite/router/profiles.rs`,
           `tests/suite/router/resume.rs`, `tests/suite/revmodel_e2e.rs`.
         failure: >-
-          A worker started on a profile, model, role or effort the list does not allow; a settings file that is a
+          A worker started on an unlisted profile, an unsafe settings file or a malformed model or effort; a settings file that is a
           symlink, not the user's, readable by others or of a shape Claude Code's settings schema does not take (a
           wrongly typed key, `false` for an object, a non-string `env` value - Claude Code would drop the merged file
           whole, its sandbox and file guard with it) used; a guarded value taken from the file (its sandbox, model,

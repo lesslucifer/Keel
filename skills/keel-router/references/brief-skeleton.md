@@ -23,7 +23,8 @@ No questions mid-run: decide reversible choices with a stated recommendation, or
   command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not
   name): report the exact command for the owner to run. A wrong one (your own work in your own worktree, blocked for a
   technical reason): write the exact command to `requests/<n>.cmd` (the requests dir the launcher names) and ask the
-  router in one line, `request <n>: <why>`; on its approval run `$KEEL_APPROVED`. The router judges it: it approves,
+  router in one line, `request <n>: <why>`; on its approval type the exact line the start prompt printed, alone,
+  nothing before or after it (a cd, redirect or log belongs inside the request file). The router judges it: it approves,
   refuses with a reason, or relays to the owner what the never list names or it cannot judge. A standing approval is a
   drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve. In doubt, it is a
   right refusal.

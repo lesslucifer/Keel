@@ -99,7 +99,7 @@ areas:
           are several). It builds the line (keel mr confirm wu|epic <tip> --as <id> [--target <epic>] --report <page>
           [--waive-review <reason> [--confirm-waiver <code>] | --accept-waiver <code>], or git merge --no-ff --no-edit
           <branch>), shows the folder and the full line in a macOS dialog, checks again after his confirm, and runs it
-          with no shell, no timeout and no input, one run per project. keel's or git's words show under the item as
+          with no shell, no timeout and no input, one run per item (different items side by side, even in one folder). keel's or git's words show under the item as
           they arrive, with the time it has run and how it ended; Stop… asks once, then interrupts it as Ctrl-C would,
           and a merge stopped half-way says git is mid-merge. A run that needs a passphrase, a password or a PIN fails
           at once and keeps its checked line for a terminal; a key he touches signs. The reason and the code are what
@@ -149,6 +149,13 @@ areas:
           (an injected pty: senders, folders, the typed line, the link rule on a real app folder), handlers.test.ts,
           bridge.test.ts; app/test/unit/terminal.test.ts, guards.test.ts; the window's terminal.test.tsx (Vitest, by
           hand, DEC-73). The real pty and xterm.js drawing are the epic test's and the owner's live check.
+          E-RUNFIX.W5: a run's view shows inside the main window's bottom run panel, not over the whole window: a
+          bar with one tab per open run, Fold or Show, and a top edge the owner drags between 156 px and 80% of the
+          window, and the items above stay clickable. The panel's page sends only run.dock {run, x, y, width,
+          height} of whole numbers; the main part refuses any other shape, clamps the rectangle to the window's
+          content area with a 120 px minimum stage, shows that run's view and hides the rest, and hides every view
+          at height 0 (a folded panel, the stage's placeholder shown); the run draws inside its rectangle only, and
+          no key reaches its pty.
         failure: >-
           The main window, another window or a subframe writing to a shell; a typed line that runs without his Return;
           a terminal in a folder the main part did not check; a link opening with no dialog, opening an address other
@@ -252,9 +259,10 @@ areas:
           not-started or lost, its exit code, seconds and output path, then 0-10 tail lines as "| " data) through the
           app's router (UC-APP-7) or the inbox (UC-ROUTE-12), and reads the output as data only. A choice holding
           "Owner (app):" and the item id "message" are refused by item put and by the app's reader alike (A29, A28).
-          A free line (always needs review: the store refuses normal, E-APPRUN.W2 rule 8): a macOS dialog first, the
-          line, the folder, the router's why and any floor reason, Cancel the default; only Run goes on, and the
-          command runs as above with its limit (30 minutes when it sets none). While the store catches up a banner
+          A free line (always needs review: the store refuses normal, E-APPRUN.W2 rule 8): one Run press under its
+          line, folder, the router's why and any floor reason, never focused so Enter on a fresh item runs nothing;
+          no dialog and no Cancel (E-RUNFIX.W4). The command runs as above with its limit (30 minutes when it sets
+          none). While the store catches up a banner
           says so; needs-review commands wait, predefined actions, runs already started and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
           script and reader, the drift test), items-act.test.ts (real keel and git, today's run path), bridge.test.ts,
           e2e-world.test.ts; the join through the real router host and a fake claude in items-act.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.
@@ -367,3 +375,19 @@ areas:
           A state word other than the watchdog's rule; old facts shown as current; an Attach that sends Return, takes
           a session or line from the window, or opens a terminal for a worker gone from the store; a worker's text
           drawn as a link, markup or a button; the app sending a worker anything or reading a transcript.
+      - id: UC-APP-12
+        title: "the window refuses to act on a build newer than Keel's main part"
+        trigger: >-
+          The window starts and its own build mark, branch @ commit and whether the folder has changes, read from the
+          same helper the main part uses, differs from the main part's mark in state.get (E-RUNFIX.W6).
+        expected: >-
+          The window shows one line, "This window is newer than Keel's main part: restart Keel", and turns every
+          control off (the Terminal button, its actions, the Tell the router box, Send and Show older), so no run,
+          sign-off, merge, commit or message reaches the older main part. With the same build, or an unknown mark on
+          either side, there is no line and the controls stay on. There is no automatic restart under pnpm start:
+          plugin-vite 8.0.1's dev main build runs in a subprocess with no restart channel, so the line and the
+          owner's relaunch are the cure, and a working restart is backlog A42. Tests:
+          app/test-window/integration/build.test.tsx; the owner's pnpm start run.
+        failure: >-
+          A control that acts on a main part of another build; a mismatch that runs anything or sends a message; a
+          matching or unknown build that blocks.

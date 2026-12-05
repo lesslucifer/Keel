@@ -19,7 +19,7 @@ import { parseRefs, parseRemote, parseWorktrees } from '../reader/git.ts';
 import { archivedResults, resultPageAt, type OpenParts } from '../open/open.ts';
 import { commitLine, FULL_TIP, identities, mergeLine, neededInput, pushLine, readRoster, readRunsList, runEntryWhy, type RunEntry, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
 import { runEnv, startRun, type Running } from './runner.ts';
-import { runCode } from './end.ts';
+import { itemRunCode, runCode } from './end.ts';
 
 /**
  * E-APPRUN.W3: the folder git worktree list names for `branch`, with nothing uncommitted (unless `dirtyOk`), for a
@@ -497,12 +497,51 @@ interface Record_ {
   handoff: Handoff | null;
 }
 
-/** The runs: one per project at a time, its state and words for the window. */
+/** The ended records kept per project: the newest this many, as the run terminals keep their ended ten. A
+ * running record is never dropped. */
+export const RUNS_KEPT = 10;
+
+/**
+ * The key of `project`'s run from `item`, the identity every layer uses (epic review round 1, finding 3): the
+ * shared run code (shared/run.ts), never the raw item id. The run terminals refuse a second run on that code
+ * (views.ts runningOn) and the window matches by it, so a lossy code that brings two raw ids together is one
+ * identity here too: they share the lock instead of each layer disagreeing about which item is busy.
+ */
+export const runKeyOf = (project: string, item: string): string => `${project}\u0000${itemRunCode(item)}`;
+
+/** The keys of the ended records past the newest `RUNS_KEPT` in their project; a running record is never chosen
+ * (E-RUNFIX epic review round 1, finding 4: records were only ever added).
+ *
+ * Ordered by when a record ENDED, not when it started, as the run terminals keep their ended ten (terminal/views.ts:
+ * a run is the newest by `endedAt`). A run that started long ago but just ended is the newest, not the oldest; and
+ * `keep`, the record whose own end reply is being drawn, is never chosen, so a prune cannot drop the run from the
+ * very reply that reports its end (epic review round 2, finding 1). */
+export function trimEnded<T extends { run: Pick<Run, 'project' | 'state' | 'startedAt' | 'endedAt'> }>(records: Iterable<readonly [string, T]>, keep?: string): string[] {
+  const ended = new Map<string, Array<readonly [string, T]>>();
+  for (const entry of records) {
+    const run = entry[1].run;
+    if (run.state === 'running') continue;
+    const list = ended.get(run.project) ?? [];
+    list.push(entry);
+    ended.set(run.project, list);
+  }
+  const drop: string[] = [];
+  for (const list of ended.values()) {
+    if (list.length <= RUNS_KEPT) continue;
+    const endedAt = (e: readonly [string, T]): number => Date.parse(e[1].run.endedAt ?? e[1].run.startedAt);
+    list.sort((a, b) => endedAt(b) - endedAt(a));
+    for (const entry of list.slice(RUNS_KEPT)) if (entry[0] !== keep) drop.push(entry[0]);
+  }
+  return drop;
+}
+
+/** The runs, E-RUNFIX.W5's per-item lock: one run at a time from an item, different items side by side. */
 export class Runs {
+  /** A record per project and item code (the key is `runKeyOf`): a second command on the same item finds it busy. */
   private readonly records = new Map<string, Record_>();
-  /** The projects whose run is being checked or confirmed: a second click finds the project busy. */
   /** E-APPRUN.W3: the run terminals every run started here goes through, or null (runner.ts). */
   private command: CommandStarter | null = null;
+  /** The project+item keys being checked or confirmed: a second click on one item finds it busy. */
   private readonly preparing = new Set<string>();
   private readonly push: () => void;
   private readonly now: () => Date;
@@ -513,15 +552,29 @@ export class Runs {
     this.now = now;
   }
 
+  /** The record key of `project`'s item: a project and an item never share a run (the shared code, never the raw id). */
+  private static keyOf(project: string, item: string): string {
+    return runKeyOf(project, item);
+  }
+
+  /**
+   * Drop the ended records past RUNS_KEPT in their project: the run.get reply stops growing with every item ever
+   * run. `keep` is the record whose own end this is: it stays for that reply, so its end is never pruned before
+   * the window reads it (epic review round 2, finding 1).
+   */
+  private pruneEnded(keep?: string): void {
+    for (const key of trimEnded(this.records.entries(), keep)) this.records.delete(key);
+  }
+
   /**
    * The runs the window draws: only `project`'s (the listed one; every project's when not given), each with
    * the last RUN_VIEW_CAP characters of its words (review round 1, run.ts:388: run.changed asks this up to
    * four times a second, never the whole output of every project).
    */
   list(project?: string | null): Run[] {
-    return [...this.records.entries()]
-      .filter(([id]) => project === undefined || project === id)
-      .map(([, r]) => {
+    return [...this.records.values()]
+      .filter((r) => project === undefined || r.run.project === project)
+      .map((r) => {
         const output = r.words.text();
         return { ...r.run, output: output.length > RUN_VIEW_CAP ? output.slice(output.length - RUN_VIEW_CAP) : output, cut: output.length > RUN_VIEW_CAP };
       });
@@ -532,9 +585,14 @@ export class Runs {
     return [...this.records.values()].some((r) => r.run.state === 'running');
   }
 
-  /** The project's last run that needed input, for the app's terminal (W4): its checked line. */
+  /** The project's newest run that needed input, for the app's terminal (W4): its checked line. */
   handoff(project: string): Handoff | null {
-    return this.records.get(project)?.handoff ?? null;
+    let found: Record_ | null = null;
+    for (const r of this.records.values()) {
+      if (r.run.project !== project || r.handoff === null) continue;
+      if (found === null || Date.parse(r.run.startedAt) > Date.parse(found.run.startedAt)) found = r;
+    }
+    return found?.handoff ?? null;
   }
 
   private soon(): void {
@@ -552,6 +610,7 @@ export class Runs {
    */
   async start(kind: RunKind, item: Item, view: View, typed: Typed, parts: RunParts, onEnd?: (run: Run) => void): Promise<Change> {
     const project = parts.project.id;
+    const key = Runs.keyOf(project, item.id);
     this.command = parts.command ?? null;
     const log = (line: string) => parts.log?.(`run ${kind} ${item.id}: ${line}`);
     const refuse = (why: string): Change => {
@@ -560,8 +619,8 @@ export class Runs {
     };
     log(`received (project ${project}, branch ${item.branch ?? 'none'}, tip ${item.tip ?? 'none'}, title "${item.title}")`);
     if (view.project === null || view.project.id !== project) return refuse('the list is of a project no longer listed');
-    if (this.preparing.has(project) || this.records.get(project)?.run.state === 'running') return refuse('a run is going in this project: wait for it to end, or Stop… it');
-    this.preparing.add(project);
+    if (this.preparing.has(key) || this.records.get(key)?.run.state === 'running') return refuse('a run from this item is going: wait for it to end, or Stop… it');
+    this.preparing.add(key);
     try {
       const why = applies(kind, item);
       if (why !== null) return refuse(why);
@@ -597,12 +656,14 @@ export class Runs {
       log(`failed: ${e instanceof Error ? e.message : String(e)}`);
       throw e;
     } finally {
-      this.preparing.delete(project);
+      this.preparing.delete(key);
     }
   }
 
   private async begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): Promise<Change> {
-    const run: Run = { project, item: item.id, branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
+    const key = Runs.keyOf(project, item.id);
+    // The run's item is the shared code, the identity RunTerminals.runningOn and the window match on (finding 3).
+    const run: Run = { project, item: itemRunCode(item.id), branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
     if (parts.command !== undefined && parts.main !== undefined) {
       const notes = async (ended: Run): Promise<void> => {
         const extra: string[] = [];
@@ -617,24 +678,25 @@ export class Runs {
           extra.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
         }
         const done: Run = { ...ended, note: [ended.note, ...extra].filter((n) => n !== '').join(' '), needsInput: ended.state === 'failed' && neededInput(ended.output) };
-        const rec = this.records.get(project);
-        if (rec !== undefined && rec.run.item === done.item) this.records.set(project, { ...rec, run: done });
+        const rec = this.records.get(key);
+        if (rec !== undefined && rec.run.item === done.item) this.records.set(key, { ...rec, run: done });
+        this.pruneEnded(key);
         parts.log?.(`run ${kind} ${item.id}: ended ${done.state}, exit ${String(done.code)}${done.note === '' ? '' : `; ${done.note}`}`);
         onEnd?.({ ...done });
         this.push();
       };
-      const started = parts.command.start({ project, main: parts.main, item: runCode(item.id, 41), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, onEnd: (ended) => void notes(ended) });
+      const started = parts.command.start({ project, main: parts.main, item: itemRunCode(item.id), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, onEnd: (ended) => void notes(ended) });
       if (!started.done) {
         parts.log?.(`run ${kind} ${item.id}: not run: ${started.why}`);
         return started;
       }
       const shownRun = started.run ?? run;
-      this.records.set(project, { run: shownRun, words: new Words(), running: null, handoff: null });
+      this.records.set(key, { run: shownRun, words: new Words(), running: null, handoff: null });
       this.push();
       return DONE;
     }
     const record: Record_ = { run, words: new Words(), running: null, handoff: null };
-    this.records.set(project, record);
+    this.records.set(key, record);
     const running = startRun(plan.program, plan.line.args, runEnv(parts.runOptions.path, parts.runOptions.source), plan.line.folder, (text) => {
       record.words.add(text);
       this.soon();
@@ -667,6 +729,7 @@ export class Runs {
         notes.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
       }
       if (notes.length > 0) run.note = [run.note, ...notes].filter((n) => n !== '').join(' ');
+      this.pruneEnded(key);
       parts.log?.(`run ${kind} ${item.id}: ended ${run.state}, exit ${String(run.code)}${run.note === '' ? '' : `; ${run.note}`}`);
       onEnd?.({ ...run });
       this.push();
@@ -680,10 +743,10 @@ export class Runs {
     parts?.command?.stopAll();
   }
 
-  /** Stop the project's run, after one confirm. */
+  /** Stop a project's run (the oldest still going, when several items run side by side), after one confirm. */
   async stop(project: string, confirm: (c: Confirm) => Promise<boolean>): Promise<Change> {
-    const r = this.records.get(project);
-    if (r === undefined || r.run.state !== 'running') return notDone('nothing runs in this project');
+    const r = [...this.records.values()].find((x) => x.run.project === project && x.run.state === 'running');
+    if (r === undefined) return notDone('nothing runs in this project');
     const yes = await confirm({ title: 'Stop the run', folder: r.run.folder, line: r.run.line, detail: 'Stop interrupts it as Ctrl-C would. A merge stopped half-way leaves git mid-merge.' });
     if (!yes) return notDone('cancelled: it still runs');
     if (r.running !== null) {
