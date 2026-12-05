@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-101
+next-free: DEC-102
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -50,10 +50,10 @@ pages:
     title: "Decisions: the local app's build"
     scope: >-
       How the local app's window is built, styled, tested and developed, what E-APPLIST leaves out, and how the app
-      and the router's update log were built, how its buttons and its terminal run the owner's commands, and how the
-      app runs the router and draws its items. Why the app exists and what it may do stays DEC-70, in
-      workflow-gates.html.
-    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs", "E-APPHIST: the router's store", "E-APPWORK: the workers in the app", "E-APPRUN: the run rule"]
+      and the router's update log were built, how its buttons and its terminal run the owner's commands, how the
+      app runs the router and draws its items, and the four-panel screen the owner picked. Why the app exists and
+      what it may do stays DEC-70, in workflow-gates.html.
+    topics: ["The window", "E-APPLIST's scope", "How E-APPLIST built it", "E-APPSIGN: the run path and the terminal", "E-APPLIVE: the router the app runs", "E-APPHIST: the router's store", "E-APPWORK: the workers in the app", "E-APPRUN: the run rule", "E-APPUI: the screen"]
   - file: worktrees.html
     title: "Decisions: worktrees"
     scope: >-
@@ -418,5 +418,9 @@ records:
     status: live
   - id: DEC-100
     title: "A worker looks at the window as pictures before handing over: pnpm shots draws every screen in every fake state, day and night, in Electron's own Chromium, and four checks judge each picture"
+    file: app.html
+    status: live
+  - id: DEC-101
+    title: "The four-panel screen: a fixed left of epics, the graph first in the main, a notification list on the right and a centred detail popup"
     file: app.html
     status: live
