@@ -3,6 +3,8 @@
 // the window computes the same code the main part stored on the run, so it can tell which runs belong to an
 // item without knowing the main part's code.
 
+import { RUN_CODE_CAP } from './names.ts';
+
 /**
  * The run code for `text`: lowercased, every run of characters outside a-z0-9 turned into one dash, the
  * dashes at either end dropped, and the result cut to `cap` characters ('run' when nothing is left).
@@ -14,3 +16,9 @@ export function runCode(text: string, cap: number): string {
     .replace(/^-+|-+$/g, '');
   return (slug === '' ? 'run' : slug).slice(0, cap);
 }
+
+/**
+ * The run code of an item or a live item's id: `runCode` at the shared cap (RUN_CODE_CAP, a name's max), so
+ * every layer names a run the same way and no site re-derives the 41 (epic review round 2, finding 2).
+ */
+export const itemRunCode = (text: string): string => runCode(text, RUN_CODE_CAP);

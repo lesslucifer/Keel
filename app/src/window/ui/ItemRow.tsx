@@ -6,7 +6,7 @@
 // of items holds no solid one (mx3a: one at most per card, and here each row is equal).
 import { useState } from 'react';
 import type { Item, Run, RunKind } from '../../shared/contract.ts';
-import { runCode } from '../../shared/run.ts';
+import { itemRunCode } from '../../shared/run.ts';
 import type { Request } from '../bridge.ts';
 import { visible } from '../../shared/hidden.ts';
 import { sinceText, type ActionView } from '../hooks.ts';
@@ -63,7 +63,7 @@ export function commandKind(item: Item): RunKind | null {
 
 /** The runs that belong to an item: those the main part started from it, by the one shared run code (shared/run.ts) every layer keys by. */
 export function runsOfItem(item: Item, runs: readonly Run[]): Run[] {
-  const code = runCode(item.id, 41);
+  const code = itemRunCode(item.id);
   return runs.filter((r) => r.item === code);
 }
 

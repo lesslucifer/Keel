@@ -19,7 +19,7 @@ import { parseRefs, parseRemote, parseWorktrees } from '../reader/git.ts';
 import { archivedResults, resultPageAt, type OpenParts } from '../open/open.ts';
 import { commitLine, FULL_TIP, identities, mergeLine, neededInput, pushLine, readRoster, readRunsList, runEntryWhy, type RunEntry, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
 import { runEnv, startRun, type Running } from './runner.ts';
-import { runCode } from './end.ts';
+import { itemRunCode, runCode } from './end.ts';
 
 /**
  * E-APPRUN.W3: the folder git worktree list names for `branch`, with nothing uncommitted (unless `dirtyOk`), for a
@@ -507,11 +507,16 @@ export const RUNS_KEPT = 10;
  * (views.ts runningOn) and the window matches by it, so a lossy code that brings two raw ids together is one
  * identity here too: they share the lock instead of each layer disagreeing about which item is busy.
  */
-export const runKeyOf = (project: string, item: string): string => `${project}\u0000${runCode(item, 41)}`;
+export const runKeyOf = (project: string, item: string): string => `${project}\u0000${itemRunCode(item)}`;
 
 /** The keys of the ended records past the newest `RUNS_KEPT` in their project; a running record is never chosen
- * (E-RUNFIX epic review round 1, finding 4: records were only ever added). */
-export function trimEnded<T extends { run: Pick<Run, 'project' | 'state' | 'startedAt'> }>(records: Iterable<readonly [string, T]>): string[] {
+ * (E-RUNFIX epic review round 1, finding 4: records were only ever added).
+ *
+ * Ordered by when a record ENDED, not when it started, as the run terminals keep their ended ten (terminal/views.ts:
+ * a run is the newest by `endedAt`). A run that started long ago but just ended is the newest, not the oldest; and
+ * `keep`, the record whose own end reply is being drawn, is never chosen, so a prune cannot drop the run from the
+ * very reply that reports its end (epic review round 2, finding 1). */
+export function trimEnded<T extends { run: Pick<Run, 'project' | 'state' | 'startedAt' | 'endedAt'> }>(records: Iterable<readonly [string, T]>, keep?: string): string[] {
   const ended = new Map<string, Array<readonly [string, T]>>();
   for (const entry of records) {
     const run = entry[1].run;
@@ -523,8 +528,9 @@ export function trimEnded<T extends { run: Pick<Run, 'project' | 'state' | 'star
   const drop: string[] = [];
   for (const list of ended.values()) {
     if (list.length <= RUNS_KEPT) continue;
-    list.sort((a, b) => Date.parse(b[1].run.startedAt) - Date.parse(a[1].run.startedAt));
-    for (const entry of list.slice(RUNS_KEPT)) drop.push(entry[0]);
+    const endedAt = (e: readonly [string, T]): number => Date.parse(e[1].run.endedAt ?? e[1].run.startedAt);
+    list.sort((a, b) => endedAt(b) - endedAt(a));
+    for (const entry of list.slice(RUNS_KEPT)) if (entry[0] !== keep) drop.push(entry[0]);
   }
   return drop;
 }
@@ -551,9 +557,13 @@ export class Runs {
     return runKeyOf(project, item);
   }
 
-  /** Drop the ended records past RUNS_KEPT in their project: the run.get reply stops growing with every item ever run. */
-  private pruneEnded(): void {
-    for (const key of trimEnded(this.records.entries())) this.records.delete(key);
+  /**
+   * Drop the ended records past RUNS_KEPT in their project: the run.get reply stops growing with every item ever
+   * run. `keep` is the record whose own end this is: it stays for that reply, so its end is never pruned before
+   * the window reads it (epic review round 2, finding 1).
+   */
+  private pruneEnded(keep?: string): void {
+    for (const key of trimEnded(this.records.entries(), keep)) this.records.delete(key);
   }
 
   /**
@@ -653,7 +663,7 @@ export class Runs {
   private async begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): Promise<Change> {
     const key = Runs.keyOf(project, item.id);
     // The run's item is the shared code, the identity RunTerminals.runningOn and the window match on (finding 3).
-    const run: Run = { project, item: runCode(item.id, 41), branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
+    const run: Run = { project, item: itemRunCode(item.id), branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
     if (parts.command !== undefined && parts.main !== undefined) {
       const notes = async (ended: Run): Promise<void> => {
         const extra: string[] = [];
@@ -670,12 +680,12 @@ export class Runs {
         const done: Run = { ...ended, note: [ended.note, ...extra].filter((n) => n !== '').join(' '), needsInput: ended.state === 'failed' && neededInput(ended.output) };
         const rec = this.records.get(key);
         if (rec !== undefined && rec.run.item === done.item) this.records.set(key, { ...rec, run: done });
-        this.pruneEnded();
+        this.pruneEnded(key);
         parts.log?.(`run ${kind} ${item.id}: ended ${done.state}, exit ${String(done.code)}${done.note === '' ? '' : `; ${done.note}`}`);
         onEnd?.({ ...done });
         this.push();
       };
-      const started = parts.command.start({ project, main: parts.main, item: runCode(item.id, 41), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, onEnd: (ended) => void notes(ended) });
+      const started = parts.command.start({ project, main: parts.main, item: itemRunCode(item.id), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, onEnd: (ended) => void notes(ended) });
       if (!started.done) {
         parts.log?.(`run ${kind} ${item.id}: not run: ${started.why}`);
         return started;
@@ -719,7 +729,7 @@ export class Runs {
         notes.push(`It needs input a button's run cannot give (a passphrase, a password or a PIN): run its line in a terminal, in ${plan.line.folder}: ${line}`);
       }
       if (notes.length > 0) run.note = [run.note, ...notes].filter((n) => n !== '').join(' ');
-      this.pruneEnded();
+      this.pruneEnded(key);
       parts.log?.(`run ${kind} ${item.id}: ended ${run.state}, exit ${String(run.code)}${run.note === '' ? '' : `; ${run.note}`}`);
       onEnd?.({ ...run });
       this.push();

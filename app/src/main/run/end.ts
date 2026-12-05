@@ -10,7 +10,7 @@
 
 import { clean, cleanChar } from '../../shared/live.ts';
 import { ACTION_ID_SOURCE, NAME_SOURCE } from '../../shared/names.ts';
-import { runCode } from '../../shared/run.ts';
+import { itemRunCode, runCode } from '../../shared/run.ts';
 
 /** What a run's end says: its exit code, or a state the code cannot tell (a limit, a quit, a crash). */
 export type EndState = 'done' | 'failed' | 'timed-out' | 'stopped' | 'not-started' | 'lost';
@@ -170,11 +170,11 @@ export function utcStamp(at: Date): string {
 }
 
 // A run's code lives in shared/run.ts (the window computes the same code for its per-item lock).
-export { runCode } from '../../shared/run.ts';
+export { itemRunCode, runCode } from '../../shared/run.ts';
 
 /** The output file's name: <item>-<action>-<UTC yyyymmddThhmmssZ>.log, both codes inside their grammar. */
 export function outputName(item: string, action: string, at: Date): string {
-  const i = runCode(item, 41);
+  const i = itemRunCode(item);
   const a = runCode(action, 25);
   if (!RUN_ITEM.test(i) || !RUN_ACTION.test(a)) throw new Error('the item or action cannot be a run code');
   return `${i}-${a}-${utcStamp(at)}.log`;

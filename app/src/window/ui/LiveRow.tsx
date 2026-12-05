@@ -8,7 +8,7 @@
 // under its command, not among the item's other answers. E-APPHIST.W2: a History link opens the item's History page.
 import { useState } from 'react';
 import type { LiveAct, LiveAction, LiveRow as Row, Run } from '../../shared/contract.ts';
-import { runCode } from '../../shared/run.ts';
+import { itemRunCode } from '../../shared/run.ts';
 import type { WorkerRow } from '../../shared/workers.ts';
 import { visible } from '../../shared/hidden.ts';
 import { ANSWER_CAP, LIVE_STATUS_TONES, NO_ROUTER } from '../../shared/live.ts';
@@ -66,7 +66,7 @@ export function LiveRow({ row, action, catchingUp, onUnit, runs = [], project = 
   };
   const mark = action.marks.get(deliveryKey(project, item.code));
   // E-RUNFIX.W5's per-item lock: the runs the main part started from this item, by the one shared run code (shared/run.ts).
-  const code = runCode(item.code, 41);
+  const code = itemRunCode(item.code);
   const itemRuns = runs.filter((r) => r.item === code);
   const runningRun = itemRuns.find((r) => r.state === 'running') ?? null;
   const locked = runningRun !== null;
