@@ -450,13 +450,15 @@ async function start(): Promise<void> {
         send: (channel, value) => contents.send(channel, value),
         focus: () => contents.focus(),
         destroy: () => {
+          // E-RUNFIX.W5: the run's own end takes its view out of the window here, never a click in the page.
+          runDock.remove(contents.id);
           try {
             win.contentView.removeChildView(view);
           } catch {
             // gone
           }
-          runDock.remove(contents.id);
           if (!contents.isDestroyed()) contents.close();
+          log(`run view ${contents.id}: closed`);
           closed();
         },
       };

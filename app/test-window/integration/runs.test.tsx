@@ -290,3 +290,38 @@ test('parallel runs from different items draw one tab each, its title naming the
   expect(first).toHaveAttribute('title', 'run-it · git merge --no-ff wu/E-X/w1 in /Users/owner/code/one');
   expect(second).toHaveAttribute('title', 'build-it · keel check in /Users/owner/code/two');
 });
+
+test('an ended run closes its view with no click: the page asks height 0 and draws no canvas, and its tab stays', async () => {
+  const { current, stub } = draw([run({ id: '500', item: 'run-it', state: 'running' })]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  await within(panel).findByRole('button', { name: 'run-it · running' });
+  await waitFor(() => expect(canvasHeight()).toBe('271'));
+  // The end arrives on run.changed (the main part destroyed the view itself); the ended run comes back with no
+  // open view, as the close rule reports it. No tab is clicked.
+  current.runs = [run({ id: '500', item: 'run-it', state: 'done', code: 0, endedAt: new Date().toISOString(), view: false })];
+  await act(async () => {
+    stub.push('run.changed');
+  });
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '0', width: '0', height: '0' } }]));
+  expect(canvasHeight()).toBeNull();
+  expect(within(panel).getByRole('button', { name: 'run-it · done' })).toBeInTheDocument();
+});
+
+test('the bar shows with only ended runs and one tab each; clicking an ended tab asks height 0 and draws no canvas', async () => {
+  const user = userEvent.setup();
+  const { stub } = draw([
+    run({ id: '500', item: 'run-it', state: 'done', code: 0, endedAt: new Date().toISOString(), view: false }),
+    run({ id: '499', item: 'build-it', state: 'failed', code: 1, endedAt: new Date().toISOString(), view: false }),
+  ]);
+  const panel = await screen.findByRole('region', { name: 'Run panel' });
+  expect(within(panel).queryByText('No run')).not.toBeInTheDocument();
+  const done = within(panel).getByRole('button', { name: 'run-it · done' });
+  const failed = within(panel).getByRole('button', { name: 'build-it · failed' });
+  expect(done).toBeInTheDocument();
+  expect(failed).toBeInTheDocument();
+  expect(canvasHeight()).toBeNull();
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '500', x: '0', y: '0', width: '0', height: '0' } }]));
+  await user.click(failed);
+  await waitFor(() => expect(dockArgs(stub, 1)).toEqual([{ name: 'run.dock', args: { run: '499', x: '0', y: '0', width: '0', height: '0' } }]));
+  expect(canvasHeight()).toBeNull();
+});

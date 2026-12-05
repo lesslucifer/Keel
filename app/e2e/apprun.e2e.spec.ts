@@ -18,6 +18,7 @@ import { readRunFile } from '../src/main/router/run-file.ts';
 const PAGE = /^app:\/\/keel\//;
 const PASS = 'runtest-pass';
 const FAIL = 'runtest-fail';
+const SLOW = 'runtest-slow';
 const PROOF = 'apprun-proof';
 const ITEM = 'run-it';
 
@@ -73,6 +74,7 @@ function commitRuns(w: LiveWorld): void {
     JSON.stringify([
       { id: PASS, label: 'Run the passing command', argv: ['true'], dir: 'scripts', worktrees: 'any', why: 'A short run that passes.' },
       { id: FAIL, label: 'Run the failing command', argv: ['false'], dir: 'scripts', worktrees: 'any', why: 'A short run that fails.', limit: 5 },
+      { id: SLOW, label: 'Run a while', argv: ['/bin/sleep', '30'], dir: 'scripts', worktrees: 'any', why: 'A run that keeps going until it is stopped.', limit: 1 },
     ]),
   );
   w.gitIn(w.project, 'add', '.keel/runs.json');
@@ -140,6 +142,7 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
         actions: [
           { id: 'pass', label: 'Run the passing command', level: 'predefined', kind: 'run', run: PASS, branch: 'main', tip },
           { id: 'fail', label: 'Run the failing command', level: 'predefined', kind: 'run', run: FAIL, branch: 'main', tip },
+          { id: 'slow', label: 'Run a while', level: 'predefined', kind: 'run', run: SLOW, branch: 'main', tip },
           { id: 'line', label: 'Write a proof', level: 'needs-review', line: `touch ${PROOF}`, folder: w.project, why: 'It writes a file; read it first.' },
         ],
       }));
@@ -169,7 +172,18 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await expect(panel().getByRole('button', { name: 'run-it · failed' })).toBeVisible({ timeout: 30_000 });
     });
 
-    await step('4. Fold shows Show and the stage says Show to see the run.; Show clears it; dragging the separator 100 px up moves the bar up 100 px', async () => {
+    await step('4. Ended runs keep their tabs with no stage; a running run: Fold shows Show and the stage says Show to see the run., Show clears it; dragging the separator 100 px up moves the bar up 100 px; Stop… closes its terminal and keeps its tab', async () => {
+      // E-RUNFIX.W5's owner feedback: an ended run closes its own terminal, so the bar shows and no stage
+      // (the page's empty canvas is absent) is reserved.
+      await expect(panel().getByRole('button', { name: 'run-it · done' })).toBeVisible();
+      await expect(panel().getByRole('button', { name: 'run-it · failed' })).toBeVisible();
+      await expect.poll(() => win().locator('canvas').count()).toBe(0);
+      // A run that keeps going: its tab is selected and its stage is the panel's.
+      await item().getByRole('button', { name: 'Run a while', exact: true }).click();
+      const running = panel().getByRole('button', { name: 'run-it · running' });
+      await expect(running).toBeVisible({ timeout: 30_000 });
+      await expect(running).toHaveAttribute('aria-pressed', 'true');
+      expect(await win().locator('canvas').count()).toBe(1);
       const bar = panel();
       const before = await bar.boundingBox();
       if (before === null) throw new Error('the run panel has no box');
@@ -185,6 +199,11 @@ test("E-APPRUN: the app runs a listed command and a free line inside its window,
       await win().mouse.move(handle.x + handle.width / 2, handle.y + 2 - 100, { steps: 5 });
       await win().mouse.up();
       await expect.poll(async () => (await bar.boundingBox())?.y ?? before.y, { timeout: 10_000 }).toBeLessThan(before.y - 90);
+      // Stop… ends it: its terminal closes, its tab keeps the end state, the stage goes.
+      await answerNext(main(), 'Stop the run');
+      await panel().getByRole('button', { name: 'Stop…' }).click();
+      await expect(panel().getByRole('button', { name: 'run-it · stopped' })).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => win().locator('canvas').count(), { timeout: 10_000 }).toBe(0);
     });
 
     await step('5. A free line: one Run under it, no Cancel, nothing focused; Run runs it in its folder', async () => {

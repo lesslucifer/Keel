@@ -57,7 +57,10 @@ export function RunDock({ action }: { action: ActionView }) {
   const runs = useRuns();
   // A tab exists only for a run whose view is open (index.ts marks run terminals view:true, closed ones false).
   // run.get is newest first; the bar draws them oldest left, and the newest is the selected default.
-  const dockable = useMemo(() => runs.filter((r) => r.view === true), [runs]);
+  // A tab for every run the dock knows: one whose view is open (running) and one that ended (its view closed
+  // itself) - the bar never vanishes while a run is there to show (E-RUNFIX.W5's owner feedback). Only a run
+  // with a view draws a stage; an ended one keeps its tab and its end state alone.
+  const dockable = useMemo(() => runs.filter((r) => r.view === true || r.state !== 'running'), [runs]);
   const tabs = useMemo(() => [...dockable].reverse(), [dockable]);
   const [height, setHeight] = useState(() => defaultDockHeight(window.innerHeight));
   const [folded, setFolded] = useState(false);
@@ -68,6 +71,8 @@ export function RunDock({ action }: { action: ActionView }) {
   const drag = useRef<{ y: number; height: number } | null>(null);
   const frame = useRef<number | null>(null);
   const pending = useRef<number | null>(null);
+  /** The last run whose view the page showed: when it leaves, the page still asks height 0 to hide it. */
+  const lastShown = useRef<string | null>(null);
 
   // A new run's view selects its tab and opens the panel; the owner's Fold stays his to press.
   useEffect(() => {
@@ -105,12 +110,15 @@ export function RunDock({ action }: { action: ActionView }) {
   const stageOpen = current !== undefined && current.state === 'running';
 
   // One send per change of the selected run, the height, the fold, the run's state, and per window resize.
+  // With no tab left, the last shown run is asked for height 0, so no view stays up after its tab goes.
   useEffect(() => {
-    if (selected === null) return;
-    const rect = stageOpen ? dockRect(window.innerWidth, window.innerHeight, height, folded) : null;
+    const shown = selected ?? lastShown.current;
+    if (shown === null) return;
+    if (selected !== null) lastShown.current = selected;
+    const rect = selected !== null && stageOpen ? dockRect(window.innerWidth, window.innerHeight, height, folded) : null;
     const args = rect === null
-      ? { run: selected, x: '0', y: '0', width: '0', height: '0' }
-      : { run: selected, x: String(rect.x), y: String(rect.y), width: String(rect.width), height: String(rect.height) };
+      ? { run: shown, x: '0', y: '0', width: '0', height: '0' }
+      : { run: shown, x: String(rect.x), y: String(rect.y), width: String(rect.width), height: String(rect.height) };
     void bridge.ask('run.dock', args).catch(() => undefined);
   }, [bridge, selected, folded, height, tick, stageOpen]);
 

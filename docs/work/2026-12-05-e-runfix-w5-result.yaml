@@ -39,7 +39,8 @@ evidence: >-
   ItemRow, UnitScreen and LiveRow; RunDock's tab title names the item and command), the shell is hung up at a
   run's end, and the log is the app's (tests: terminals.test.ts's per-item lock, parallel items in one folder,
   no redirect and the end's SIGHUP; run-buttons; runs.test.tsx and items.test.tsx, including an ended run's
-  destroyed view and its tab with no stage; 333 window tests in all).
+  destroyed view and its tab with no stage, the view closing with no click through run.changed, and the bar
+  with only ended runs and one tab each; 335 window tests in all).
   `pnpm -C app design --since epic/E-RUNFIX` is green: the new screen
   design 2026-12-05-e-runfix-w5-design.json builds RunDock, RunLine, UnitScreen, Waits, ItemRow and LiveRow, and
   the hand-off row explains RunPanel's removal. Docs: docs/decisions/app.html (DEC-87 amended),
