@@ -7,3 +7,4 @@ export { Link } from './Link.tsx';
 export { TextBox } from './TextBox.tsx';
 export { Section } from './Section.tsx';
 export { ProblemLine } from './ProblemLine.tsx';
+export { Card } from './Card.tsx';

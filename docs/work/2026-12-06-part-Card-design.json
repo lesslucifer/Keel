@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W3",
     "design-doc": "2026-12-06-board-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "a surface the owner presses to pick or open what it holds, drawn picked or not",
   "tier": {
     "tier": "T1",

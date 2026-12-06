@@ -4,7 +4,7 @@
 // mode and pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -25,6 +25,13 @@ const PIN = (
   <svg viewBox="0 0 12 12" className="h-sm w-sm" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
     <path d="M6 1v6M3 7h6M6 7v4" />
   </svg>
+);
+
+const CARD_TEXT = (
+  <>
+    <p className="m-0 text-body text-ink">E-APPBUILD</p>
+    <p className="m-0 text-ui-sm text-ink-secondary">W1 ✓ · W2 ✓ · W3 building</p>
+  </>
 );
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
@@ -110,6 +117,12 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       ),
       span: 2,
     },
+  ],
+  // A card holds text that reads, never a control; hover and focused are seen in browser mode and pressed by the test.
+  Card: [
+    { state: 'rest', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop}>{CARD_TEXT}</Card>, span: 2 },
+    { state: 'picked', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} picked>{CARD_TEXT}</Card>, span: 2 },
+    { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 4 },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [
