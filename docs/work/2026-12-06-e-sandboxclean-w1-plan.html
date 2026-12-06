@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="a41c07e2b95d3f6801c4e7aa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch E-SANDBOXCLEAN.W1</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-SANDBOXCLEAN.W1 · Chặn đường Bash tới khóa, token, git dir và dữ liệu router</h1>
+      <p>Anh duyệt phạm vi W1 ngày 2026-12-06; worker làm tiếp không chờ.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>Sandbox của worker đã tắt: lệnh shell đọc được <code>~/.ssh</code>, token, và ghi được hook git. Guard chỉ canh công cụ đọc/sửa tệp.</li>
+  <li>Chiều 2026-12-06 một test của worker chạy script router từ worktree và ghi vào store thật của checkout chính.</li>
+  <li>Bộ phân loại auto-mode chặn nhầm <code>keel notes write cr</code> của reviewer.</li>
+</ul>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Guard đọc cả lệnh Bash: nêu khóa, token, dữ liệu router, git dir dùng chung hay settings của worktree thì bị từ chối, kèm từ nào và vì sao.</li>
+  <li>Môi trường worker bỏ socket ssh-agent và token GitHub, có cờ <code>KEEL_WORKER=1</code>.</li>
+  <li>Bộ phân loại được dạy việc của Keel và việc phải từ chối.</li>
+  <li>Script ghi dữ liệu router từ chối worker; launcher kiểm hook git mỗi lần chạy.</li>
+</ul>
+
+<h2 id="how">Cách làm</h2>
+<ol data-c="how">
+  <li>Một chương trình jq nhỏ đọc chữ của lệnh: bỏ quote, mở <code>~</code>, <code>$HOME</code>, biến, <code>cd</code>, đường dẫn tương đối, rồi so với danh sách bảo vệ.</li>
+  <li>Biến môi trường đi qua settings của phiên (daemon không nhận env từ người gọi).</li>
+  <li><code>router-app.sh</code> và <code>router-inbox.sh</code> từ chối khi chạy từ worktree phụ hay phiên worker, trừ dự án tạm.</li>
+  <li>Launcher so thư mục hook với bản <code>keel hooks install</code> ghi.</li>
+</ol>
+
+<h2 id="makes">Làm ra gì</h2>
+<ul data-c="makes">
+  <li>Một chương trình jq mới và ba nhánh code trong script hiện có.</li>
+  <li>Bản ghi quyết định DEC-102, use case UC-ROUTE-15, một dòng luật test.</li>
+  <li>Test ở ba mức; không test nào chạm <code>.router/</code> thật.</li>
+</ul>
+
+<h2 id="decide">Anh quyết định</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, rồi lý do</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Kiểm hook git thế nào?</td><td><b>Trong launcher, không thêm lệnh Rust.</b> Đúng nghĩa "khớp bản keel viết"; giá là keel cũ hơn làm khác, anh chạy lại <code>keel hooks install</code>.</td></tr>
+    <tr><td>2</td><td>Từ chối script ở đâu?</td><td><b>Chỉ hai script ghi <code>.router/</code>.</b> Launcher đã bị chặn theo tên, và một router ở worktree phụ vẫn phải chạy nó.</td></tr>
+    <tr><td>3</td><td>Từ chỉ chứa thư mục bảo vệ?</td><td><b>Không chặn</b> (<code>grep -r x ~</code>): chặn thì <code>cd ~</code> cũng bị chặn. Ghi là phần còn hở.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">Làm sao biết đã xong</h2>
+<ul data-c="done">
+  <li>Lệnh đọc khóa, sửa hook git, ghi <code>.router/</code> thật bị từ chối kèm lý do; <code>cargo test</code>, <code>pnpm test</code>, chụp màn hình chạy thường.</li>
+  <li>Settings worker có cờ, env rỗng và autoMode; tệp profile không ghi đè được.</li>
+  <li>Script router từ chối từ worktree phụ, không tạo gì; dự án tạm vẫn ghi.</li>
+  <li>Hook git bị sửa thì spawn từ chối.</li>
+  <li>Mọi test xanh; code review mức cao.</li>
+</ul>
+<p>Chi tiết cho agent: tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
