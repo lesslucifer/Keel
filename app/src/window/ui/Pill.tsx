@@ -3,7 +3,7 @@
  * @tier T1 — a text and a tone; it knows nothing of Keel
  * @use a short label in a card, a row or a popup: a badge, a count, a state word
  * @avoid something the owner presses — use Button
- * @states outline · set · found · missing · warn · long value wraps
+ * @states outline · set · found · missing · warn · bold · long value wraps
  * @madeof —
  */
 export type PillTone = 'outline' | 'set' | 'found' | 'missing' | 'warn';

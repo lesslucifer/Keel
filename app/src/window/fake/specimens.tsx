@@ -36,7 +36,8 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'found', draw: () => <Pill text="found" tone="found" /> },
     { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
     { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
-    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 3 },
+    { state: 'bold', draw: () => <Pill text="Bold" tone="found" bold /> },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 2 },
   ],
   // The twelve statuses of item/v2 by their words, and a status the app does not know.
   StatusPill: [
