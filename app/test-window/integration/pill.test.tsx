@@ -28,7 +28,9 @@ test('each filled tone carries its own fill and its own words colour; no other t
 test('outline is the default and has no fill, only an edge', () => {
   render(<Pill text="plain" />);
   const box = screen.getByText('plain');
-  expect(box.className).toContain('border-outline');
+  // A label is read, not pressed: the hairline edge, not the black ring an act has.
+  expect(box.className).toContain('border-edge');
+  expect(box.className).not.toContain('border-outline');
   expect(box.className).not.toMatch(/\bbg-/);
 });
 

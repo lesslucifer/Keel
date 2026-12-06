@@ -11,8 +11,8 @@ export interface Specimen {
   readonly state: string;
   /** Draws the part in that state; an empty draw is a red on the parts page. */
   readonly draw: () => ReactNode;
-  /** The box takes the page's whole width: a part that fills its box (a text box) would otherwise be cut at a narrow one. */
-  readonly wide?: boolean;
+  /** The box's width in cells of the page's four-cell row (default 1): a part that fills its box (a text box) would otherwise be cut at a narrow one, and every row of boxes should fill. */
+  readonly span?: 1 | 2 | 3 | 4;
 }
 
 /** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
@@ -36,12 +36,12 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'found', draw: () => <Pill text="found" tone="found" /> },
     { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
     { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
-    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, wide: true },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 3 },
   ],
   // The twelve statuses of item/v2 by their words, and a status the app does not know.
   StatusPill: [
     ...LIVE_STATUSES.map((status) => ({ state: status.replaceAll('-', ' '), draw: () => <StatusPill status={status} /> })),
-    { state: 'unknown', draw: () => <StatusPill status="on hold" /> },
+    { state: 'unknown', draw: () => <StatusPill status="on hold" />, span: 4 },
   ],
   // Hover, active and focused are not boxes: a picture cannot hover or press, and a page has one focus.
   Button: [
@@ -62,9 +62,10 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
           <p className="m-0 text-body text-ink">N-3 · Review passed</p>
         </Fold>
       ),
+      span: 4,
     },
     { state: 'folded', draw: () => <Fold title="Notices" open={false} onToggle={noop} /> },
-    { state: 'folded with last line', draw: () => <Fold title="Terminal" open={false} onToggle={noop} lastLine="npm test: 12 passed" />, wide: true },
+    { state: 'folded with last line', draw: () => <Fold title="Terminal" open={false} onToggle={noop} lastLine="npm test: 12 passed" />, span: 3 },
   ],
   Link: [
     {
@@ -74,14 +75,14 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
           Read <Link label="the plan" onOpen={noop} /> before you sign it off.
         </p>
       ),
-      wide: true,
+      span: 2,
     },
-    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} />, wide: true },
+    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} />, span: 2 },
   ],
   TextBox: [
-    { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} />, wide: true },
-    { state: 'filled', draw: () => <TextBox label="Answer" value="Merge it after the gate is green" onChange={noop} onEnter={noop} />, wide: true },
-    { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off />, wide: true },
+    { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} />, span: 2 },
+    { state: 'filled', draw: () => <TextBox label="Answer" value="Merge it after the gate is green" onChange={noop} onEnter={noop} />, span: 2 },
+    { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off />, span: 4 },
   ],
   Section: [
     {
@@ -96,16 +97,17 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
           </Section>
         </div>
       ),
+      span: 2,
     },
-    { state: 'without label', draw: () => <Section><p className="m-0 text-body text-ink">gate · tests</p></Section> },
+    { state: 'without label', draw: () => <Section><p className="m-0 text-body text-ink">gate · tests</p></Section>, span: 2 },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [
-    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red." detail="auth.spec.ts and gate.spec.ts failed." />, wide: true },
-    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files." detail="src/paths.ts and src/profile.ts." />, wide: true },
-    { state: 'read error', draw: () => <ProblemLine text="Could not read the store." detail="store.db is locked." />, wide: true },
-    { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." />, wide: true },
-    { state: 'lead only', draw: () => <ProblemLine text="The router is not running." />, wide: true },
-    { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} />, wide: true },
+    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red." detail="auth.spec.ts and gate.spec.ts failed." />, span: 2 },
+    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files." detail="src/paths.ts and src/profile.ts." />, span: 2 },
+    { state: 'read error', draw: () => <ProblemLine text="Could not read the store." detail="store.db is locked." />, span: 2 },
+    { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." />, span: 2 },
+    { state: 'lead only', draw: () => <ProblemLine text="The router is not running." />, span: 1 },
+    { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} />, span: 3 },
   ],
 });

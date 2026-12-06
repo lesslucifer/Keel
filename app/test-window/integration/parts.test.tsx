@@ -72,34 +72,41 @@ test('the specimens name only parts that have a file in ui/, and every UNDRAWABL
   for (const state of UNDRAWABLE) expect(listed.has(state), state).toBe(true);
 });
 
-test('a wide specimen takes the page\'s whole width and a plain one does not; every TextBox specimen is wide, so its text is not cut at a narrow box', () => {
-  const specimens: Record<string, readonly Specimen[]> = {
-    Wide: [{ state: 'a', draw: () => 'x', wide: true }],
-    Plain: [{ state: 'b', draw: () => 'y' }],
-  };
-  const { container, unmount } = render(<PartsPage specimens={specimens} />);
-  expect(container.querySelector('[data-specimen="Wide:a"]')?.closest('figure')?.className).toMatch(/\bw-full\b/);
-  expect(container.querySelector('[data-specimen="Plain:b"]')?.closest('figure')?.className).not.toMatch(/\bw-full\b/);
-  unmount();
-  const boxes = SPECIMENS.TextBox ?? [];
-  expect(boxes.length).toBeGreaterThan(0);
-  for (const box of boxes) expect(box.wide, box.state).toBe(true);
-});
-
-test('the specimens sit on a common cell grid: a narrow one is a cell wide, a wide one the whole row, and the frames are quiet hairlines', () => {
+test('a specimen\'s span is its width in cells, on a common grid, with quiet hairline frames, top-aligned', () => {
   const specimens: Record<string, readonly Specimen[]> = {
     Part: [
-      { state: 'narrow', draw: () => 'x' },
-      { state: 'wide', draw: () => 'y', wide: true },
+      { state: 'one', draw: () => 'x' },
+      { state: 'two', draw: () => 'x', span: 2 },
+      { state: 'three', draw: () => 'x', span: 3 },
+      { state: 'four', draw: () => 'x', span: 4 },
     ],
   };
   const { container } = render(<PartsPage specimens={specimens} />);
   const figure = (state: string): string => container.querySelector(`[data-specimen="Part:${state}"]`)?.closest('figure')?.className ?? '';
-  expect(figure('narrow')).toMatch(/\bw-cell\b/);
-  expect(figure('wide')).toMatch(/\bw-full\b/);
-  const frame = container.querySelector('[data-specimen="Part:narrow"]')?.className ?? '';
+  expect(figure('one')).toMatch(/\bw-cell\b/);
+  expect(figure('two')).toMatch(/\bw-cell2\b/);
+  expect(figure('three')).toMatch(/\bw-cell3\b/);
+  expect(figure('four')).toMatch(/\bw-full\b/);
+  const frame = container.querySelector('[data-specimen="Part:one"]')?.className ?? '';
   expect(frame).toContain('border-line');
   expect(frame).not.toContain('border-edge');
+  expect(frame).toContain('items-start');
+});
+
+test('on the real page every row of boxes fills the four-cell row (no orphan cell, no hole), and a TextBox box is at least two cells wide so its text is not cut', () => {
+  for (const [name, specimens] of Object.entries(SPECIMENS)) {
+    let used = 0;
+    for (const box of specimens) {
+      const span = box.span ?? 1;
+      if (used + span > 4) {
+        expect(used, `${name}: a row ends at ${used} cells before ${box.state}`).toBe(4);
+        used = 0;
+      }
+      used += span;
+    }
+    expect(used, `${name}: the last row has ${used} cells`).toBe(4);
+  }
+  for (const box of SPECIMENS.TextBox ?? []) expect(box.span ?? 1, box.state).toBeGreaterThanOrEqual(2);
 });
 
 test('the page opens with a jump list that names every part and links to its section', () => {

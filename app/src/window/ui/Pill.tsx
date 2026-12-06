@@ -10,7 +10,7 @@ export type PillTone = 'outline' | 'set' | 'found' | 'missing' | 'warn';
 
 /** Whole class strings, chosen by a lookup: every tone has the same edge, so the tones differ by fill only. */
 const TONE: Record<PillTone, string> = {
-  outline: 'border-outline text-ink-secondary',
+  outline: 'border-edge text-ink-secondary',
   set: 'border-set bg-set text-on-set',
   found: 'border-found bg-found text-on-found',
   missing: 'border-missing bg-missing text-on-missing',

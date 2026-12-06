@@ -73,6 +73,9 @@ test('solid and small change the fill and the size; every state has the same edg
   expect(solid).toContain('bg-primary');
   expect(rest).not.toContain('bg-primary');
   expect(small).toContain('text-legal');
+  // A small button has the Pill's box: padding and type, no fixed height.
+  expect(small).toContain('py-half');
+  expect(small).not.toMatch(/\b(h|min-h)-(badge|control)\b/);
   expect(rest).toContain('text-ui');
   for (const classes of [rest, solid, small, classesOf({ pressed: true }), classesOf({ off: true })]) expect(shape(classes)).toBe('rounded-pill border');
 });

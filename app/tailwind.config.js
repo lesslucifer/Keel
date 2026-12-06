@@ -95,10 +95,12 @@ export default {
       full: '100%',
       // The brand mark's side.
       sm: '12px',
-      // A round button's side (an icon-only Button is as wide as it is tall), and a parts-page cell.
+      // A round button's side (an icon-only Button is as wide as it is tall), and the parts page's cell and its two and three cell widths (a row of four cells and three gaps is the column).
       badge: '22px',
       control: '32px',
       cell: '152px',
+      cell2: '320px',
+      cell3: '488px',
     },
     minWidth: {
       0: '0px',

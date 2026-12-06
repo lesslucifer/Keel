@@ -37,7 +37,7 @@ const FILL = {
 } as const;
 const SIZE = {
   normal: 'min-h-control px-row py-half text-ui',
-  small: 'min-h-badge px-sm py-0 text-legal',
+  small: 'px-sm py-half text-legal',
   round: 'h-control w-control px-0 py-0 text-ui',
   smallRound: 'h-badge w-badge px-0 py-0 text-legal',
 } as const;

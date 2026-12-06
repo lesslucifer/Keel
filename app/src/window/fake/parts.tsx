@@ -10,11 +10,14 @@ const UI_FILES = Object.keys(import.meta.glob('../ui/*.tsx'))
   .map((path) => path.slice(path.lastIndexOf('/') + 1).replace(/\.tsx$/, ''))
   .sort();
 
+/** The width of a box by its span in cells: whole class strings, a lookup. */
+const WIDTH = { 1: 'w-cell', 2: 'w-cell2', 3: 'w-cell3', 4: 'w-full' } as const;
+
 function Box({ part, specimen }: { part: string; specimen: Specimen }) {
   return (
-    <figure className={`m-0 flex flex-col gap-xs ${specimen.wide ? 'w-full' : 'w-cell'}`}>
+    <figure className={`m-0 flex flex-col gap-xs ${WIDTH[specimen.span ?? 1]}`}>
       <figcaption className="text-legal text-ink-secondary">{specimen.state}</figcaption>
-      <div data-specimen={`${part}:${specimen.state}`} className="flex flex-1 items-center rounded-card border border-line bg-card px-md py-md">
+      <div data-specimen={`${part}:${specimen.state}`} className="flex flex-1 items-start rounded-card border border-line bg-card px-md py-md">
         {specimen.draw()}
       </div>
     </figure>
