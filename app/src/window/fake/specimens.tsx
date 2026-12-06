@@ -5,7 +5,8 @@
 import type { ReactNode } from 'react';
 import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox } from '../ui/index.ts';
+import type { TileData } from '../graph.ts';
+import { Button, Card, Fold, Graph, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -60,6 +61,63 @@ const root = (change: Partial<RootCardProps>) => {
   return <RootCard kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} parts={p.parts} waits={p.waits} workers={p.workers} problem={p.problem} picked={p.picked} onPick={p.onPick} />;
 };
 
+/** A tile's usual facts: a work unit that waits, with one of everything the picked specimen shows; each specimen changes the ones its state is about. */
+type TileProps = Parameters<typeof Tile>[0];
+const TILE: TileProps = {
+  kind: 'Work unit',
+  code: 'e-appbuild-w4',
+  status: 'to-sign',
+  name: 'W4: the graph in the middle area',
+  badges: [{ text: 'W4', tone: 'info' }, { text: 'app', tone: 'neutral' }],
+  waits: true,
+  description: ['The picked root is drawn as a graph.', 'Every tile shows all it has.'],
+  dependsOn: [{ name: 'W3: the board and its left pane', outside: false }],
+  workers: [{ name: 'e-appbuild-w4', word: 'Busy' }],
+  links: ['Plan', 'Changes'],
+  actions: [{ label: 'Sign off', care: 'none' }, { label: 'Run the tests', care: 'types the line' }, { label: 'Remove the scratch', care: 'asks first' }],
+  problem: null,
+  picked: true,
+  onPick: noop,
+  onOpenLink: noop,
+};
+const tile = (change: Partial<TileProps>) => {
+  const p = { ...TILE, ...change };
+  return <Tile kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} waits={p.waits} description={p.description} dependsOn={p.dependsOn} workers={p.workers} links={p.links} actions={p.actions} problem={p.problem} picked={p.picked} onPick={p.onPick} onOpenLink={p.onOpenLink} off={p.off} />;
+};
+const BARE: Partial<TileProps> = { badges: [], waits: false, description: [], dependsOn: [], workers: [], links: [], actions: [], picked: false };
+
+/** A graph tile with only the facts a specimen is about; the rest is empty. */
+const gt = (id: string, parent: string | null, change: Partial<TileData>): TileData => ({
+  id,
+  parent,
+  deps: [],
+  root: parent === null,
+  kind: parent === null ? 'Epic' : 'Work unit',
+  code: id,
+  status: 'building',
+  name: id,
+  badges: [],
+  waits: false,
+  description: [],
+  dependsOn: [],
+  workers: [],
+  links: [],
+  actions: [],
+  problem: null,
+  ...change,
+});
+const GRAPH_TILES: TileData[] = [
+  gt('e-demo', null, { name: 'E-DEMO: a small epic', description: ['Three parts, one after another.'], links: ['Epic plan'], actions: [{ label: 'Push main', care: 'none' }] }),
+  gt('e-demo-w1', 'e-demo', { name: 'W1: the base', status: 'merged' }),
+  gt('e-demo-w2', 'e-demo', { name: 'W2: the middle', deps: ['e-demo-w1'], dependsOn: [{ name: 'W1: the base', outside: false }], workers: [{ name: 'e-demo-w2', word: 'Busy' }], links: ['Changes'] }),
+  gt('e-demo-w3', 'e-demo', { name: 'W3: the end', status: 'to-sign', waits: true, deps: ['e-demo-w2'], dependsOn: [{ name: 'W2: the middle', outside: false }], actions: [{ label: 'Sign off', care: 'none' }, { label: 'Run the tests', care: 'asks first' }] }),
+];
+const graph = (change: { tiles?: TileData[]; moved?: Parameters<typeof Graph>[0]['moved']; off?: boolean }) => (
+  <div className="w-full overflow-x-auto">
+    <Graph tiles={change.tiles ?? GRAPH_TILES} moved={change.moved ?? {}} onMove={noop} onLayOut={noop} picked="e-demo-w2" onPick={noop} onOpenLink={noop} note="" focus={null} off={change.off ?? false} />
+  </div>
+);
+
 const SINCE = '2026-12-06T09:12:00+07:00';
 const RUNNING: RouterInfo = { state: 'running', since: SINCE, session: null, outside: [] };
 const HEARD = { heard: true, lastAt: '2026-12-06T09:58:00+07:00' };
@@ -89,7 +147,20 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
     { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
     { state: 'bold', draw: () => <Pill text="Bold" tone="found" bold /> },
-    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 2 },
+    {
+      state: 'compact',
+      draw: () => (
+        <div className="flex flex-col gap-xs">
+          <Pill text="Outline" compact />
+          <Pill text="Set" tone="set" compact />
+          <Pill text="Found" tone="found" compact />
+          <Pill text="Missing" tone="missing" compact />
+          <Pill text="Warn" tone="warn" compact bold />
+        </div>
+      ),
+      span: 2,
+    },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 4 },
   ],
   // The twelve statuses of item/v2 by their words, and a status the app does not know.
   StatusPill: [
@@ -167,7 +238,16 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
   Card: [
     { state: 'rest', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop}>{CARD_TEXT}</Card>, span: 2 },
     { state: 'picked', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} picked>{CARD_TEXT}</Card>, span: 2 },
-    { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 4 },
+    {
+      state: 'with a foot',
+      draw: () => (
+        <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} foot={<Link label="Epic plan" onOpen={noop} />}>
+          {CARD_TEXT}
+        </Card>
+      ),
+      span: 2,
+    },
+    { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 2 },
   ],
   RootCard: [
     { state: 'picked', draw: () => root({ picked: true, waits: 2, workers: 2 }), span: 2 },
@@ -184,6 +264,31 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       draw: () => root({ name: LONG, parts: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'].map((code) => ({ code, word: 'building' })) }),
       span: 2,
     },
+  ],
+  Tile: [
+    { state: 'picked', draw: () => tile({}), span: 2 },
+    { state: 'not picked', draw: () => tile({ picked: false }), span: 2 },
+    { state: 'waits on you', draw: () => tile({ ...BARE, waits: true, status: 'to-read', name: 'W5: the notices' }), span: 2 },
+    { state: 'with badges', draw: () => tile({ ...BARE, badges: [{ text: 'app', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: '4 parts', tone: 'info' }] }), span: 2 },
+    { state: 'with workers', draw: () => tile({ ...BARE, workers: [{ name: 'e-appbuild-w4', word: 'Busy' }, { name: 'e-appbuild-w4-fix', word: 'Stuck? quiet 18m' }] }), span: 2 },
+    { state: 'no worker', draw: () => tile({ ...BARE }), span: 2 },
+    { state: 'with links', draw: () => tile({ ...BARE, links: ['Plan', 'Changes', 'Issue'] }), span: 2 },
+    { state: 'no links', draw: () => tile({ ...BARE }), span: 2 },
+    { state: 'with actions', draw: () => tile({ ...BARE, actions: TILE.actions }), span: 2 },
+    { state: 'no actions', draw: () => tile({ ...BARE }), span: 2 },
+    { state: 'depends on', draw: () => tile({ ...BARE, dependsOn: [{ name: 'W2: the basic parts', outside: false }, { name: 'W1 of the other epic', outside: true }] }), span: 2 },
+    { state: 'with a problem', draw: () => tile({ ...BARE, kind: 'Item', code: 'e-appbuild-w9', status: null, name: 'e-appbuild-w9', problem: 'An item could not be read: e-appbuild-w9: its name is missing' }), span: 2 },
+    { state: 'off', draw: () => tile({ off: true }), span: 2 },
+    { state: 'long value wraps', draw: () => tile({ name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], workers: [{ name: LONG, word: 'Busy' }], links: [LONG], actions: [{ label: LONG, care: 'asks first' }] }), span: 2 },
+  ],
+  // Dragging is not a box: a drag needs a pointer held; the integration test drives it.
+  Graph: [
+    { state: 'laid out', draw: () => graph({}), span: 4 },
+    { state: 'one moved', draw: () => graph({ moved: { 'e-demo-w3': { x: 48, y: 560 } } }), span: 4 },
+    { state: 'no parts', draw: () => graph({ tiles: [GRAPH_TILES[0] as TileData] }), span: 4 },
+    { state: 'a dependency outside', draw: () => graph({ tiles: [GRAPH_TILES[0] as TileData, gt('e-demo-w1', 'e-demo', { name: 'W1: the base', dependsOn: [{ name: 'W9 of the other epic', outside: true }] })] }), span: 4 },
+    { state: 'long value wraps', draw: () => graph({ tiles: [GRAPH_TILES[0] as TileData, gt('e-demo-w1', 'e-demo', { name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], links: [LONG] }), gt('e-demo-w2', 'e-demo', { name: 'W2: the middle' })] }), span: 4 },
+    { state: 'off', draw: () => graph({ off: true }), span: 4 },
   ],
   RouterChip: [
     { state: 'running', draw: () => chip(RUNNING, { heard: HEARD }), span: 2 },

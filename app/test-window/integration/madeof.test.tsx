@@ -1,7 +1,7 @@
 // A part's @madeof members really render inside it: the Card fixture renders its Box (spied), the
 // Liar fixture only says it does, and madeofMissing names the member that never rendered. SPECIMENS
 // is exactly the contracted parts of the real ui/ folder, and each real part renders every part its
-// @madeof names (StatusPill its Pill, Fold its Button, RootCard its Card, Section, StatusPill, Pill and ProblemLine).
+// @madeof names (StatusPill its Pill, Fold its Button, RootCard its Card, Section, StatusPill, Pill and ProblemLine, Tile those and Link, Graph its Tile and Button).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,10 +15,12 @@ import { Card } from '../design-fixtures/Card.tsx';
 import { Liar } from '../design-fixtures/Liar.tsx';
 import { Button } from '../../src/window/ui/Button.tsx';
 import { Card as CardPart } from '../../src/window/ui/Card.tsx';
+import { Link } from '../../src/window/ui/Link.tsx';
 import { Pill } from '../../src/window/ui/Pill.tsx';
 import { ProblemLine } from '../../src/window/ui/ProblemLine.tsx';
 import { Section } from '../../src/window/ui/Section.tsx';
 import { StatusPill } from '../../src/window/ui/StatusPill.tsx';
+import { Tile } from '../../src/window/ui/Tile.tsx';
 import { madeofMissing, SPECIMENS } from '../support/specimens.tsx';
 
 vi.mock('../design-fixtures/Box.tsx', async (importOriginal) => {
@@ -29,6 +31,14 @@ vi.mock('../design-fixtures/Box.tsx', async (importOriginal) => {
 vi.mock('../../src/window/ui/Pill.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/Pill.tsx')>();
   return { ...actual, Pill: vi.fn(actual.Pill) };
+});
+vi.mock('../../src/window/ui/Tile.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/window/ui/Tile.tsx')>();
+  return { ...actual, Tile: vi.fn(actual.Tile) };
+});
+vi.mock('../../src/window/ui/Link.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/window/ui/Link.tsx')>();
+  return { ...actual, Link: vi.fn(actual.Link) };
 });
 vi.mock('../../src/window/ui/Card.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/Card.tsx')>();
@@ -80,9 +90,9 @@ test('SPECIMENS names exactly the contracted parts of the real ui folder', () =>
 
 test('every real part renders each part its @madeof names, and a leaf names none', () => {
   const parts = readParts(path.join(REPO, 'app', 'src', 'window', 'ui'));
-  const spies = { Pill: vi.mocked(Pill), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill) };
+  const spies = { Pill: vi.mocked(Pill), Link: vi.mocked(Link), Tile: vi.mocked(Tile), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill) };
   const made = parts.entries.filter((part) => part.madeof.length > 0).map((part) => part.name);
-  expect(made.sort()).toEqual(['Fold', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill']);
+  expect(made.sort()).toEqual(['Fold', 'Graph', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill', 'Tile']);
   for (const part of parts.entries) {
     vi.clearAllMocks();
     const draw = SPECIMENS[part.name];

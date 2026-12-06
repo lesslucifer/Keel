@@ -2,7 +2,7 @@
  * RootCard — one root item in the left pane (an epic, a work unit or a step with no parent): its kind, code, status, name, parts, waits and workers; pressed to pick it.
  * @tier T2 — owns how a root item reads in the left pane: which facts, in which order, in which words
  * @use one root item in the left pane: an epic, a work unit or a step with no parent
- * @avoid an item drawn in the graph — use Card · an item's status alone — use StatusPill
+ * @avoid an item drawn in the graph — use Tile · an item's status alone — use StatusPill
  * @states picked · not picked · nothing waits · N wait · workers · no workers · with badges · with a problem · no parts · long value wraps
  * @madeof Card · Section · StatusPill · Pill · ProblemLine
  */

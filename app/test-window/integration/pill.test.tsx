@@ -75,3 +75,43 @@ test('the text has room inside the edge: 16px at the sides and 6px above and bel
   expect(box.className).toContain('font-regular');
   expect(box.className).not.toContain('font-ui');
 });
+
+// The owner's W4 remark 2: the pills of a tile took too much room. Compact keeps the tone (a dot) and the words.
+test('compact draws a dot in the tone and the words beside it, with no fill, no edge and no padding on the label', () => {
+  for (const [tone, fill] of Object.entries(FILLED)) {
+    const { unmount } = render(<Pill text={`c-${tone}`} tone={tone as keyof typeof FILLED} compact />);
+    const label = screen.getByText(`c-${tone}`);
+    const dot = label.firstElementChild as HTMLElement;
+    expect(dot.className, tone).toContain(fill);
+    expect(dot).toHaveAttribute('aria-hidden', 'true');
+    expect(label.className, tone).not.toMatch(/\bbg-|\bborder\b|\bpx-|\bpy-|\bp-/);
+    expect(label.className, tone).toContain('text-ink');
+    for (const other of Object.values(FILLED).filter((f) => f !== fill)) expect(dot.className, `${tone} vs ${other}`).not.toContain(other);
+    unmount();
+  }
+});
+
+test('compact outline draws a hollow dot: an edge and no fill', () => {
+  render(<Pill text="plain" compact />);
+  const dot = screen.getByText('plain').firstElementChild as HTMLElement;
+  expect(dot.className).toContain('border-ink-secondary');
+  expect(dot.className).not.toMatch(/\bbg-/);
+});
+
+test('compact keeps bold, and a long text wraps beside its dot', () => {
+  const long = 'A long label that has to wrap over several lines beside its dot, never cut';
+  const { rerender } = render(<Pill text="Bold" tone="found" bold compact />);
+  expect(screen.getByText('Bold').className).toContain('font-medium');
+  rerender(<Pill text={long} tone="set" compact />);
+  const label = screen.getByText(long);
+  expect(label.className).toContain('break-words');
+  expect(label.className).not.toMatch(/truncate|overflow-hidden|text-ellipsis|whitespace-nowrap/);
+});
+
+test('without compact the pill is as in W2: a fill, an edge and padding, and no dot', () => {
+  render(<Pill text="same" tone="set" />);
+  const box = screen.getByText('same');
+  expect(box.className).toContain('bg-set');
+  expect(box.className).toContain('px-md');
+  expect(box.firstElementChild).toBeNull();
+});

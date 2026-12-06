@@ -59,7 +59,7 @@ test('a cell\'s picture is <world>/<screen>--<state>.png, and the parts picture 
 
 test('a cell\'s URL carries the state\'s query and the world\'s scheme; the parts URL the page and scheme', () => {
   const [cell] = cells(parseArgs(['--world', 'night', '--state', 'view-items', '--screen', 'frame']));
-  assert.equal(urlOf(cell!, 41234), `http://127.0.0.1:41234/${PAGE}?state=one-project&view=items&scheme=dark`);
+  assert.equal(urlOf(cell!, 41234), `http://127.0.0.1:41234/${PAGE}?state=one-project&view=items&scheme=dark&banner=off`);
   assert.equal(partsUrlOf(WORLDS[0]!, 41234), `http://127.0.0.1:41234/${PAGE}?page=parts&scheme=light`);
 });
 

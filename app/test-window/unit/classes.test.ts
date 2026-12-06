@@ -152,7 +152,7 @@ test('the scales Tailwind derives from spacing are closed too: no default fracti
 });
 
 test('the members the window draws from those scales stay legal', () => {
-  for (const cls of ['w-full', 'min-w-0', 'min-h-full', 'mx-auto', 'm-0', 'h-control', 'h-badge', 'p-xs', 'px-xxl', 'pt-xs', 'pl-xl', 'gap-sm', 'gap-half', 'inset-0', 'min-w-middle', 'min-h-0', 'w-grip', 'border-thick', 'cursor-col-resize', 'cursor-row-resize']) expect(classify(cls), cls).toEqual({ legal: true });
+  for (const cls of ['w-full', 'min-w-0', 'min-h-full', 'mx-auto', 'm-0', 'h-control', 'h-badge', 'p-xs', 'px-xxl', 'pt-xs', 'pl-xl', 'gap-sm', 'gap-half', 'inset-0', 'min-w-middle', 'min-h-0', 'w-grip', 'border-thick', 'cursor-col-resize', 'cursor-row-resize', 'cursor-grabbing', 'w-dot', 'h-xs']) expect(classify(cls), cls).toEqual({ legal: true });
 });
 
 // ---- Review round 2: honest code is not refused ----

@@ -46,12 +46,11 @@
     <tr><td><code>RouterChip</code></td><td>T2</td><td>W3</td><td><code>routerChip</code></td><td>not read, running, running with a problem, not heard, starting, not running, stopped, could not start, lost, outside, off</td></tr>
     <tr><td><code>ProjectSwitch</code></td><td>T2</td><td>W3</td><td><code>projectSwitch</code></td><td>one project, no project, adding, add refused, long value wraps</td></tr>
     <tr><td><code>RootCard</code></td><td>T2</td><td>W3</td><td><code>epicCard</code></td><td>picked, not picked, nothing waits, N wait, workers, no workers, with badges, with a problem, no parts, long value wraps</td></tr>
-    <tr><td><code>Card</code></td><td>T1</td><td>W3</td><td>không có (thêm ở W3)</td><td>rest, picked, hover, focused, long value wraps</td></tr>
+    <tr><td><code>Card</code></td><td>T1</td><td>W3</td><td>không có (thêm ở W3)</td><td>rest, picked, hover, focused, with a foot, long value wraps</td></tr>
     <tr><td><code>Splitter</code></td><td>T1</td><td>W3</td><td>không có (thêm ở W3)</td><td>rest, hover, dragging, focused, at least, at most, vertical, horizontal</td></tr>
-    <tr><td><code>Graph</code></td><td>T3</td><td>W4</td><td><code>renderMain</code></td><td>normal, empty-epic, router-off, router-not-heard, run-failed, dragging</td></tr>
-    <tr><td><code>Tile</code></td><td>T2</td><td>W4</td><td><code>tile</code></td><td>every status, with problem, no worker, no links, long name</td></tr>
-    <tr><td><code>ActionRow</code></td><td>T2</td><td>W4</td><td><code>actionRow</code></td><td>no action, one action, many actions (more), care: none, care: types the line, care: asks first, busy</td></tr>
-    <tr><td><code>CheckPills</code></td><td>T2</td><td>W4</td><td><code>checkPills</code></td><td>gate, tests, review: pass, fail, none</td></tr>
+    <tr><td><code>Graph</code></td><td>T3</td><td>W4</td><td><code>renderMain</code></td><td>laid out, one moved, dragging, no parts, a dependency outside, long value wraps, off</td></tr>
+    <tr><td><code>Tile</code></td><td>T2</td><td>W4</td><td><code>tile</code></td><td>picked, not picked, waits on you, with badges, with workers, no worker, with links, no links, with actions, no actions, depends on, with a problem, off, long value wraps</td></tr>
+    <tr><td><code>ActionRow</code></td><td>T2</td><td>W6</td><td><code>actionRow</code></td><td>no action, one action, many actions (more), care: none, care: types the line, care: asks first, busy</td></tr>
     <tr><td><code>Notices</code></td><td>T3</td><td>W5</td><td><code>renderRight</code></td><td>list, router-off (items hidden), pinned, folded, show more</td></tr>
     <tr><td><code>NoticeCard</code></td><td>T2</td><td>W5</td><td><code>noticeCard</code></td><td>question with choices, notice with Seen, router-fed, no link</td></tr>
     <tr><td><code>Popup</code></td><td>T1</td><td>W6</td><td><code>popupShell</code></td><td>open, closed, Esc closes</td></tr>
@@ -60,7 +59,7 @@
     <tr><td><code>TerminalTabs</code></td><td>T3</td><td>W7</td><td><code>renderBottom</code></td><td>tabs, add, active tab, run in progress with Stop, folded, pinned, typed line</td></tr>
   </tbody>
 </table>
-<p data-c="modules-note">Mọi hàm trong mockup thuộc đúng một module, trừ 14 hàm không dựng (công tắc ngày đêm, chế độ xem, trang part và trạng thái của mockup; thay bằng browser mode và shots). Bảng đầy đủ, từng hàm và lý do, ở tệp dữ liệu; <code>app/test/integration/modules-table.test.ts</code> giữ bảng khớp với mockup.</p>
+<p data-c="modules-note">Mọi hàm trong mockup thuộc đúng một module, trừ 16 hàm không dựng (công tắc ngày đêm, chế độ xem, trang part và trạng thái của mockup; thay bằng browser mode và shots). Bảng đầy đủ, từng hàm và lý do, ở tệp dữ liệu; <code>app/test/integration/modules-table.test.ts</code> giữ bảng khớp với mockup.</p>
 
 <h2 id="decide">Anh quyết</h2>
 <table data-c="decide">

@@ -106,6 +106,8 @@ export default {
       cell3: '488px',
       // E-APPBUILD.W3: a Splitter's grip, the strip the owner grabs between two panes.
       grip: '6px',
+      // E-APPBUILD.W4: the dot of a compact pill (its height is the 8px spacing step).
+      dot: '8px',
     },
     // A button's least width, so a short label or a lone icon never makes a speck: normal and small.
     minWidth: {
@@ -209,6 +211,8 @@ export default {
       pointer: 'pointer',
       'col-resize': 'col-resize',
       'row-resize': 'row-resize',
+      // E-APPBUILD.W4: a tile held by the pointer while the owner drags it.
+      grabbing: 'grabbing',
     },
   },
   plugins: [],

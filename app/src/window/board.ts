@@ -38,13 +38,18 @@ export interface RootCardData {
 
 const KIND_WORD: Record<'epic' | 'wu' | 'step', string> = { epic: 'Epic', wu: 'Work unit', step: 'Step' };
 
+/** The kind word of an item: Epic, Work unit or Step; Item for a row that could not be read, whose type nobody knows. */
+export function kindWord(item: LiveItem | null): string {
+  return item === null || item.type === 'notice' ? 'Item' : KIND_WORD[item.type];
+}
+
 /** A part's code short: the parent's prefix dropped, and a letter and digits (w2) in capitals. */
 export function shortCode(code: string, parent: string): string {
   const rest = code.startsWith(`${parent}-`) ? code.slice(parent.length + 1) : code;
   return /^[a-z]\d+$/i.test(rest) ? rest.toUpperCase() : rest;
 }
 
-const waitsOn = (item: LiveItem | null): boolean => item !== null && (item['needs-user'] || item.status === 'to-sign');
+export const waitsOn = (item: LiveItem | null): boolean => item !== null && (item['needs-user'] || item.status === 'to-sign');
 
 function partOf(row: LiveRow, parent: string): PartEntry {
   if (row.item === null) return { code: shortCode(row.id, parent), word: 'unreadable' };
@@ -75,7 +80,7 @@ export function rootCards(view: View, workers: readonly WorkerRow[]): RootCardDa
       const item = root.item;
       return {
         id: root.id,
-        kind: item === null ? 'Item' : item.type === 'notice' ? 'Item' : KIND_WORD[item.type],
+        kind: kindWord(item),
         code: item?.code ?? root.id,
         status: item?.status ?? null,
         name: item?.name ?? '',
