@@ -20,6 +20,7 @@
   <li>Sandbox của worker đã tắt, nhưng mọi thứ dựng quanh nó vẫn còn: ngoại lệ, đường xin duyệt lệnh, kho pnpm riêng, luật và tài liệu nói worker "chạy trong sandbox".</li>
   <li>Phần lớn nay là mã chết hoặc nói sai.</li>
   <li>Lỗ hổng: lệnh shell của worker đọc được khóa SSH, token và ghi được hook git. Guard hôm nay chỉ canh công cụ đọc/sửa tệp.</li>
+  <li>Đã xảy ra: chiều nay một lần chạy, nghi là test của worker, ghi vào dữ liệu thật của app trong checkout chính.</li>
 </ul>
 
 <h2 id="for-you">Anh thấy gì khác</h2>
@@ -29,7 +30,7 @@
     <tr><td>Worker gặp lệnh bị từ chối</td><td>Xin duyệt, router ký, chạy trong hộp riêng</td><td>Worker báo lệnh và lý do; anh hoặc router chạy</td></tr>
     <tr><td>Worker chụp màn hình app</td><td>Qua một ngoại lệ, đúng một dòng</td><td>Chạy thẳng như mọi lệnh</td></tr>
     <tr><td>Worker cài gói</td><td>Kho riêng, cấm cài trên bản ấm</td><td>Như anh cài</td></tr>
-    <tr><td>Lệnh shell chạm khóa, token, hook git</td><td>Không gì chặn</td><td>Bị chặn và nêu lý do; phần còn hở ghi thành quyết định</td></tr>
+    <tr><td>Lệnh shell chạm khóa, token, hook git, dữ liệu router</td><td>Không gì chặn</td><td>Bị chặn và nêu lý do; phần còn hở ghi thành quyết định</td></tr>
     <tr><td>Anh đọc luật, quyết định</td><td>Còn nói có sandbox</td><td>Không còn; quyết định cũ ghi đã thay bằng gì</td></tr>
   </tbody>
 </table>
@@ -53,19 +54,15 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Chặn đường tới khóa"] --> W2["W2 Gỡ ngoại lệ và duyệt lệnh"]
-  W2 --> W3["W3 Gỡ khối sandbox và kho pnpm riêng"]
-  W3 --> W4["W4 Luật và tài liệu"]
+  W1["W1 Chặn đường tới khóa"] --> W2["W2 Gỡ mọi thứ của sandbox"]
 </pre>
-<div class="caption">Mũi tên nghĩa là "bắt đầu sau". W1 làm ngay; W2–W4 sau khi E-APPBUNDLE vào main.</div>
+<div class="caption">Mũi tên nghĩa là "bắt đầu sau". W1 làm ngay; W2 sau khi E-APPBUNDLE vào main.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Phần</th><th>Làm gì</th><th>Anh được gì</th><th>Sau</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Chặn đường tới khóa</td><td>Guard xét cả lệnh shell; bỏ biến token khỏi môi trường worker; dạy bộ phân loại việc của Keel; ghi quyết định về phần còn hở.</td><td>Lỗ hổng đóng ở mức làm được; hết hai lỗi bộ phân loại hôm nay.</td><td>—</td></tr>
-    <tr><td>W2 · Gỡ ngoại lệ và duyệt lệnh</td><td>Xóa hộp ngoại lệ, khóa duyệt, ba lệnh request/approve/revoke.</td><td>Ít việc hơn cho router; worker chạy thẳng.</td><td>W1</td></tr>
-    <tr><td>W3 · Gỡ khối sandbox</td><td>Settings chỉ còn "tắt"; bỏ kho pnpm riêng; lời mở worker hết câu sandbox.</td><td>Mã gọn; cài gói như thường.</td><td>W2</td></tr>
-    <tr><td>W4 · Luật và tài liệu</td><td>Skill, persona, quyết định, use case, trang tài liệu; một test cấm câu "chạy trong sandbox" quay lại.</td><td>Luật nói đúng sự thật.</td><td>W1–W3</td></tr>
+    <tr><td>W1 · Chặn đường tới khóa</td><td>Guard xét cả lệnh shell; bỏ biến token khỏi môi trường worker; script và test của worker không ghi được dữ liệu router của checkout chính; dạy bộ phân loại việc của Keel; ghi quyết định về phần còn hở.</td><td>Lỗ hổng đóng ở mức làm được.</td><td>—</td></tr>
+    <tr><td>W2 · Gỡ mọi thứ của sandbox</td><td>Ba bước: xóa ngoại lệ và đường duyệt lệnh; settings chỉ còn "tắt", bỏ kho pnpm riêng, lời mở hết câu sandbox; sửa skill, quyết định, use case, tài liệu, thêm test cấm câu "chạy trong sandbox" quay lại.</td><td>Mã gọn, router ít việc, luật nói đúng sự thật.</td><td>W1</td></tr>
   </tbody>
 </table>
 
@@ -84,9 +81,9 @@ flowchart LR
 <h2 id="done">Làm sao biết đã xong</h2>
 <ul data-c="done">
   <li>Worker mới khởi chạy: settings chỉ còn "sandbox tắt" và guard; lời mở không nhắc sandbox.</li>
-  <li>Lệnh shell đọc khóa SSH hay sửa hook git bị chặn, kèm lý do; build, test, chụp màn hình chạy bình thường.</li>
+  <li>Lệnh shell đọc khóa SSH, sửa hook git hay ghi dữ liệu router của checkout chính bị chặn, kèm lý do; build, test, chụp màn hình chạy bình thường.</li>
   <li>Một lần chạy thật trên repo nháp: worker chụp màn hình thẳng; reviewer ghi kết quả review không bị chặn.</li>
-  <li>Toàn bộ test xanh; mỗi phần và cả epic qua code review.</li>
+  <li>Mọi test xanh; mỗi phần và cả epic qua code review.</li>
 </ul>
 
 <h2 id="not">Không thuộc epic này</h2>
