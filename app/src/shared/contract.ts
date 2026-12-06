@@ -147,8 +147,8 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'run.get': frozenTable<Slot>({}),
   // E-APPSIGN.W4, the app's terminal: a window of its own, in the item's folder (git worktree list), the project's
   // main folder, or the folder of the run that needed input with its checked line typed (never run until Return).
-  // E-APPBUNDLE.W5: terminal.hooks opens it in the project's folder with `keel hooks install --force` typed, for a project
-  // another tool's hooks keep out of the gate: the owner reads the line and presses Return himself (DEC-87).
+  // E-APPBUNDLE.W5: terminal.hooks opens it in the project's folder with `keel hooks install` typed (`--force` added where another
+  // tool's hooks are in the way), for a project git does not gate: the owner reads the line and presses Return himself (DEC-87).
   // The window names the item or project only; the terminal window alone sends keystrokes, to its own shell.
   'terminal.open': frozenTable<Slot>({ item: ITEM_SLOT }),
   'terminal.project': frozenTable<Slot>({ project: PROJECT_SLOT }),

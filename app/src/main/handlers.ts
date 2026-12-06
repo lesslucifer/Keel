@@ -44,8 +44,8 @@ export interface Parts {
   confirm(c: Confirm): Promise<boolean>;
   /** E-APPBUNDLE.W5: a native message carrying keel's own words, one OK button. */
   inform(title: string, text: string): Promise<void>;
-  /** E-APPBUNDLE.W5: open the app's terminal in the listed project's folder with `keel hooks install --force` typed, never run. */
-  terminalHooks(project: string): Promise<Change>;
+  /** E-APPBUNDLE.W5: open the app's terminal in the listed project's folder with `keel hooks install` typed (`--force` added when another tool's hooks are in the way), never run. */
+  terminalHooks(project: string, force: boolean): Promise<Change>;
   /** The main part's file dialog for `tool`: an absolute path, or null when cancelled. */
   chooseFile(tool: Tool): Promise<string | null>;
   /** One test notification, and what became of it. */
@@ -221,18 +221,32 @@ export function makeHandlers(parts: Parts): Handlers {
     const settings = (await loadSettings(appDir)).value;
     const projects = (await loadProjects(appDir)).value.projects;
     const tools = await toolStates(settings, parts.loginPath.entries, projects.map((p) => p.path), parts.keelFirst ?? []);
-    // E-APPBUNDLE.W5: a project whose git does not run Keel's hooks is shown as not gated (read now, so installing them clears it).
-    const git = tools.git.problem === null ? tools.git.path : null;
-    const listed = git === null ? projects : await Promise.all(projects.map(async (p) => ((await hooksState(p.path, git, runOpts())) === 'other' ? { ...p, warning: NOT_GATED } : p)));
-    return { projects: listed, tools };
+    return { projects, tools };
+  }
+
+  /** The usable git of a read, or null. */
+  const gitOf = (tools: Awaited<ReturnType<typeof read>>['tools']): string | null => (tools.git.problem === null ? tools.git.path : null);
+
+  /**
+   * E-APPBUNDLE.W5: a project whose git does not run Keel's hooks is shown as not gated, read at each state.get so installing them
+   * clears the mark. Outside `queue`: each read spawns git (up to its timeout), and nothing slow may hold the queue.
+   */
+  async function markNotGated(projects: AppState['projects'], git: string | null): Promise<AppState['projects']> {
+    if (git === null) return projects;
+    return Promise.all(
+      projects.map(async (p) => {
+        const state = await hooksState(p.path, git, runOpts());
+        return state === 'other' || state === 'unset' ? { ...p, warning: NOT_GATED } : p;
+      }),
+    );
   }
 
   return {
-    'state.get': () =>
-      queue(async (): Promise<AppState> => {
-        const { projects, tools } = await read();
-        return { version: parts.version, build: parts.build, secondLaunch: parts.secondLaunch(), packaged: parts.packaged, path: parts.loginPath, tools, projects };
-      }),
+    'state.get': async (): Promise<AppState> => {
+      const { projects, tools } = await queue(read);
+      const listed = await markNotGated(projects, gitOf(tools));
+      return { version: parts.version, build: parts.build, secondLaunch: parts.secondLaunch(), packaged: parts.packaged, path: parts.loginPath, tools, projects: listed };
+    },
 
     // Refused before the dialog when the list is full or git is unusable: the owner picks nothing for nothing.
     // After the dialog, git is read again (a setting may have changed while it was open); the folder's git
@@ -367,7 +381,18 @@ export function makeHandlers(parts: Parts): Handlers {
       return parts.terminal(item, view);
     },
     'terminal.project': (args) => parts.terminalProject(args.project as string),
-    'terminal.hooks': (args) => parts.terminalHooks(args.project as string),
+    // The line is the state's, read now: --force only where another tool's hooks are in the way (a plain install refuses those).
+    'terminal.hooks': async (args): Promise<Change> => {
+      const { projects, tools } = await queue(read);
+      const project = projects.find((p) => p.id === args.project);
+      const git = gitOf(tools);
+      if (project === undefined) return notDone('that project is not the listed one');
+      if (git === null) return notDone('git was not found: choose it in the settings first');
+      const state = await hooksState(project.path, git, runOpts());
+      if (state === 'keel') return notDone('Keel\'s hooks are already installed here');
+      if (state === 'unknown') return notDone('git did not say whose hooks run here');
+      return parts.terminalHooks(project.id, state === 'other');
+    },
     // Review round 1 nit (handlers.ts:288): only the listed project's hand-off, as terminal.project in index.ts.
     'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.

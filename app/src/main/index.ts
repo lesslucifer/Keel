@@ -22,6 +22,7 @@ import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
 import { routerFolder, type KeelParts } from './router/args.ts';
 import { keelCandidates, keelFolder, linkKeel, type FolderFacts } from './keel-folder.ts';
+import { keelPath } from './keel-layout.ts';
 import { ALERT_BODY, ALERT_TITLE, testAlert } from './alert.ts';
 import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
@@ -595,7 +596,7 @@ async function start(): Promise<void> {
       const bin = await keelOf({ appDir, loginPath, keelFirst })();
       if (bin === null) return { why: 'keel was not found: open the Keel app from its install, or choose keel in the settings' };
       try {
-        const agents = await readFile(path.join(folder, 'settings', 'agents.json'), 'utf8');
+        const agents = await readFile(keelPath(folder, 'agents'), 'utf8');
         return { folder, bin, agents };
       } catch {
         return { why: `the Keel folder ${folder} has no settings/agents.json: reinstall Keel, or run keel bundle write` };
@@ -824,10 +825,10 @@ async function start(): Promise<void> {
       const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
       return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path);
     },
-    terminalHooks: async (id) => {
+    terminalHooks: async (id, force) => {
       if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
       const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
-      return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path, 'keel hooks install --force');
+      return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path, force ? 'keel hooks install --force' : 'keel hooks install');
     },
     handoff: async (id) => {
       // Review round 1 nit (handlers.ts:288): only the listed project, as terminalProject.

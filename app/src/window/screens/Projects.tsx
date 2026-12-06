@@ -167,7 +167,7 @@ export function Projects({ state, action, error, waiting = null, onShowWaits = (
             }
           >
             <span className="font-medium text-problem">{project.warning}</span>
-            <span className="text-ink-secondary">Another tool's git hooks run here, so Keel's gate does not. The terminal opens with keel hooks install --force typed; it replaces those hooks, so read it and press Return yourself.</span>
+            <span className="text-ink-secondary">Git does not run Keel's hooks here, so Keel's gate does not. The terminal opens with keel hooks install typed, and --force added where another tool's hooks are in the way (it replaces them); read it and press Return yourself.</span>
           </Row>
         )}
         {project === undefined ? null : <ListField waiting={waiting} onShowWaits={onShowWaits} />}

@@ -75,6 +75,7 @@ test('setupStep: no policy anywhere offers keel init; a policy only in the tree 
   assert.deepEqual(setupStep(facts({ committed: false, inTree: true })), { step: 'commit' });
   assert.deepEqual(setupStep(facts({ pinLine: 'keel: refused - this project needs Keel 9.0 or newer' })), { step: 'update', line: 'keel: refused - this project needs Keel 9.0 or newer' });
   assert.deepEqual(setupStep(facts({ hooks: 'other' })), { step: 'hooks' });
+  assert.deepEqual(setupStep(facts({ hooks: 'unset' })), { step: 'hooks' }, 'no hooks at all: install them');
   assert.deepEqual(setupStep(facts()), { step: 'add' });
   assert.deepEqual(setupStep(facts({ hooks: 'unknown' })), { step: 'add' }, 'with no keel to run, nothing is offered');
 });

@@ -12,6 +12,7 @@ import path from 'node:path';
 import type { Change } from '../../shared/contract.ts';
 import { TERM_COLS, TERM_EXIT, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
+import { childEnv } from '../env.ts';
 import type { Log } from '../log.ts';
 import { keelFirst } from '../router/args.ts';
 
@@ -69,11 +70,7 @@ interface Session {
 
 /** The environment a terminal's shell gets: the app's own, his login PATH, the app's keel folder first, a terminal's TERM; Electron's own variables left out. */
 export function shellEnv(base: Readonly<Record<string, string | undefined>>, loginPath: readonly string[], keelDir?: string): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(base)) {
-    if (v === undefined || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
-    env[k] = v;
-  }
+  const env = childEnv(base);
   if (loginPath.length > 0) env.PATH = loginPath.join(':');
   // E-APPBUNDLE.W5: the app's keel leads, so `keel claude` and `keel router session` typed here are the app's own.
   if (keelDir !== undefined) env.PATH = keelFirst(keelDir, env.PATH);

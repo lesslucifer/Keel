@@ -144,8 +144,8 @@ export interface SetupFacts {
   inTree: boolean;
   /** keel's refusal line when the committed policy pins a Keel newer than the app's, else null. */
   pinLine: string | null;
-  /** core.hooksPath is Keel's (<git dir>/keel-hooks); 'unknown' when the app cannot ask keel to fix it anyway. */
-  hooks: 'keel' | 'other' | 'unknown';
+  /** core.hooksPath is Keel's (<git dir>/keel-hooks), unset, another tool's, or unknown (setup.ts hooksState): nothing is offered when unknown. */
+  hooks: 'keel' | 'unset' | 'other' | 'unknown';
 }
 
 /** The one step Add project takes next: set the folder up, say what to commit, say what to update, install the hooks, or add it. */
@@ -154,7 +154,7 @@ export type SetupStep = { step: 'init' } | { step: 'commit' } | { step: 'update'
 export function setupStep(f: SetupFacts): SetupStep {
   if (!f.committed) return f.inTree ? { step: 'commit' } : { step: 'init' };
   if (f.pinLine !== null) return { step: 'update', line: f.pinLine };
-  if (f.hooks === 'other') return { step: 'hooks' };
+  if (f.hooks === 'other' || f.hooks === 'unset') return { step: 'hooks' };
   return { step: 'add' };
 }
 

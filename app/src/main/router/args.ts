@@ -7,6 +7,8 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { ROUTER_NAME } from '../../shared/names.ts';
+import { childEnv } from '../env.ts';
+import { keelPath } from '../keel-layout.ts';
 
 /** The environment variable that marks a router the app started. */
 export const MODE_VAR = 'KEEL_ROUTER_MODE';
@@ -33,7 +35,7 @@ export const SOCKET_PATH_CAP = 103;
 export interface KeelParts {
   folder: string;
   bin: string;
-  /** The text of <folder>/settings/agents.json, handed to --agents as it is. */
+  /** The text of the folder's agents file (keel-layout.ts), handed to --agents as it is. */
   agents: string;
 }
 
@@ -53,8 +55,8 @@ export function routerArgs(name?: string, keel?: KeelParts): string[] {
   ];
   if (keel !== undefined) {
     args.push(
-      '--plugin-dir', path.join(keel.folder, 'plugin'),
-      '--settings', path.join(keel.folder, 'settings', 'router.json'),
+      '--plugin-dir', keelPath(keel.folder, 'plugin'),
+      '--settings', keelPath(keel.folder, 'routerSettings'),
       '--agents', keel.agents,
       '--agent', 'router',
     );
@@ -73,11 +75,7 @@ export function routerArgs(name?: string, keel?: KeelParts): string[] {
  * folder, so the router's hooks read the very folder its flags came from, never another version or none (review M1).
  */
 export function routerEnv(base: Readonly<Record<string, string | undefined>>, keel?: Pick<KeelParts, 'bin' | 'folder'>): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(base)) {
-    if (v === undefined || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
-    env[k] = v;
-  }
+  const env = childEnv(base);
   env[MODE_VAR] = MODE_APP;
   if (keel !== undefined) {
     env.PATH = keelFirst(path.dirname(keel.bin), env.PATH);

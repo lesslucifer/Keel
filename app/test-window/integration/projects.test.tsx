@@ -376,10 +376,10 @@ test('E-APPBUNDLE.W5: a project git does not gate shows "not gated: hooks not in
   await ready();
   const row = screen.getByRole('group', { name: 'Not gated' });
   expect(within(row).getByText('not gated: hooks not installed')).toBeInTheDocument();
-  expect(within(row).getByText(/keel hooks install --force typed/)).toBeInTheDocument();
+  expect(within(row).getByText(/keel hooks install typed, and --force added where another tool's hooks are in the way/)).toBeInTheDocument();
   await userEvent.click(within(row).getByRole('button', { name: 'Open the terminal…' }));
   expect(own(stub).slice(1)).toEqual([{ name: 'terminal.hooks', args: { project: 'p0a1b2c3d' } }]);
-  expect(await screen.findByRole('status')).toHaveTextContent("Opened Keel's terminal with keel hooks install --force typed");
+  expect(await screen.findByRole('status')).toHaveTextContent("Opened Keel's terminal with keel hooks install typed (with --force where another tool's hooks are in the way");
   cleanup();
   draw();
   await ready();

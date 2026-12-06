@@ -34,14 +34,31 @@ async function real(p: string): Promise<string | null> {
   }
 }
 
-/** Whether the folder's git runs Keel's hooks (core.hooksPath is <git dir>/keel-hooks), or another tool's or none. */
-export async function hooksState(dir: string, git: string, opts: Omit<RunOptions, 'before245'>): Promise<'keel' | 'other' | 'unknown'> {
+/** A path's components as keel compares them (Rust's Path equality): the empty and `.` ones left out, `..` kept, never resolved on disk. */
+function components(p: string): string[] {
+  return p.split('/').filter((c) => c !== '' && c !== '.');
+}
+
+/**
+ * Whether the folder's git runs Keel's hooks, by keel's own rule (src/main.rs keel_hooks_dir, is_keel_path): the value of
+ * core.hooksPath equals, component by component and without touching the disk, `<real common git dir>/keel-hooks`.
+ * A relative value is never Keel's (keel compares it as written). `unset` is the key absent (git config exits 1): nothing
+ * is installed and nothing of another tool's is in the way; `other` is a value that is not Keel's; `unknown` is git
+ * failing or not answering, where nothing is offered.
+ */
+export async function hooksState(dir: string, git: string, opts: Omit<RunOptions, 'before245'>): Promise<'keel' | 'unset' | 'other' | 'unknown'> {
   const r = await run(git, 'hooks-path', { project: dir }, opts);
   if (r.timedOut || r.startError !== null) return 'unknown';
-  if (r.code !== 0) return 'other';
+  if (r.code === 1) return 'unset';
+  if (r.code !== 0) return 'unknown';
   const value = r.stdout.trim();
-  const wanted = await real(path.join(dir, '.git', 'keel-hooks'));
-  return wanted !== null && value !== '' && (await real(value)) === wanted ? 'keel' : 'other';
+  const common = await run(git, 'common-dir', { project: dir }, opts);
+  if (common.timedOut || common.startError !== null || common.code !== 0) return 'unknown';
+  const gitDir = await real(path.resolve(dir, common.stdout.trim()));
+  if (gitDir === null) return 'unknown';
+  const keel = components(path.join(gitDir, 'keel-hooks'));
+  const mine = components(value);
+  return path.isAbsolute(value) && mine.length === keel.length && mine.every((c, i) => c === keel[i]) ? 'keel' : 'other';
 }
 
 async function treeHoldsPolicy(dir: string): Promise<boolean> {

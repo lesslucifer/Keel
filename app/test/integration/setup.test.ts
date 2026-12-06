@@ -3,7 +3,8 @@
 // --force, shows keel's refusals as printed, and adds nothing a step wrote into until its commit is made.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { setupProject, hooksState, NOT_GATED, type SetupParts } from '../../src/main/setup.ts';
 import type { Confirm } from '../../src/main/run/run.ts';
@@ -141,7 +142,7 @@ test('a project pinning a newer Keel shows both versions and the upgrade line as
 test('a clone whose git does not run Keel\'s hooks: asks, runs keel hooks install, and adds the project; the line is never --force', async (t) => {
   const w = world(t);
   const repo = w.repo('nohooks', 'committed');
-  assert.equal(await hooksState(repo, GIT, w.parts().opts), 'other');
+  assert.equal(await hooksState(repo, GIT, w.parts().opts), 'unset', 'no core.hooksPath at all: nothing installed, nobody else\'s in the way');
   assert.deepEqual(await setupProject(repo, w.parts()), { ok: true, path: repo });
   assert.deepEqual([w.confirms[0]?.title, w.confirms[0]?.folder, w.confirms[0]?.line], ['Install Keel hooks', repo, 'keel hooks install']);
   assert.deepEqual(w.ran().map((l) => l.replace(repo, '<r>')), ['<r> mr roster commit', '<r> hooks install']);
@@ -158,6 +159,7 @@ test('a clone whose git does not run Keel\'s hooks: asks, runs keel hooks instal
 test('keel\'s refusal of the hooks is shown word for word, the project is still added, and its hooks read as not Keel\'s (the row says not gated)', async (t) => {
   const w = world(t);
   const repo = w.repo('husky', 'committed');
+  sh(GIT, repo, ['config', 'core.hooksPath', '.husky/_']);
   w.flag('refuse-hooks');
   assert.deepEqual(await setupProject(repo, w.parts()), { ok: true, path: repo });
   assert.equal(w.informs.length, 1);
@@ -184,4 +186,38 @@ test('the checks that stood still refuse a folder that is not a main checkout, b
   assert.deepEqual(await setupProject(plain, w.parts()), { ok: false, why: 'not a git checkout' });
   assert.deepEqual(await setupProject(path.join(w.dir, 'nowhere'), w.parts()), { ok: false, why: 'not found' });
   assert.deepEqual([w.ran(), w.confirms.length], [[], 0]);
+});
+
+test('hooksState follows keel\'s rule: core.hooksPath equals <real git dir>/keel-hooks component by component, read as written, never resolved', async (t) => {
+  const w = world(t);
+  const repo = w.repo('rule', 'committed');
+  const opts = w.parts().opts;
+  const wanted = path.join(repo, '.git', 'keel-hooks');
+  const state = async (value: string | null) => {
+    if (value === null) spawnSync(GIT, ['-C', repo, 'config', '--unset-all', 'core.hooksPath']);
+    else sh(GIT, repo, ['config', 'core.hooksPath', value]);
+    return hooksState(repo, GIT, opts);
+  };
+  assert.equal(await state(null), 'unset');
+  // keel's own value, with no keel-hooks folder on disk (keel compares the string, not the folder)
+  assert.equal(await state(wanted), 'keel');
+  assert.equal(await state(`${wanted}/`), 'keel', 'a trailing slash');
+  assert.equal(await state(`${repo}/.git/./keel-hooks`), 'keel', 'a ./ segment');
+  assert.equal(await state(`${repo}//.git/keel-hooks`), 'keel', 'a doubled slash');
+  // not keel's, whatever the disk says
+  assert.equal(await state(`${repo}/.git/../.git/keel-hooks`), 'other', 'a .. segment is not resolved');
+  assert.equal(await state('.git/keel-hooks'), 'other', 'a relative value is read as written, never against the app\'s own folder');
+  assert.equal(await state('/somewhere/.husky/_'), 'other');
+  assert.equal(await state(''), 'other', 'set but empty');
+  // a symlink to the very folder resolves to it on disk, but keel reads the string and refuses it (guard D)
+  mkdirSync(wanted, { recursive: true });
+  symlinkSync(wanted, path.join(w.dir, 'hooks-link'));
+  assert.equal(await state(path.join(w.dir, 'hooks-link')), 'other', 'a symlinked path is not keel\'s string');
+  assert.equal(await state(wanted), 'keel');
+});
+
+test('hooksState says unknown, not other, when git cannot answer', async (t) => {
+  const w = world(t);
+  const repo = w.repo('lost', 'committed');
+  assert.equal(await hooksState(repo, path.join(w.dir, 'no-such-git'), w.parts().opts), 'unknown');
 });

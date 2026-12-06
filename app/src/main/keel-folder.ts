@@ -5,6 +5,8 @@
 
 import path from 'node:path';
 import { capture } from './commands.ts';
+import { childEnv } from './env.ts';
+import { keelPath } from './keel-layout.ts';
 
 export interface FolderFacts {
   packaged: boolean;
@@ -23,17 +25,12 @@ export function keelFolder(f: FolderFacts): string {
 
 /** The keels the app tries before the login PATH, in order: the folder's own, then the one `keel link` keeps in ~/.keel. */
 export function keelCandidates(folder: string, home: string): string[] {
-  return [path.join(folder, 'bin', 'keel'), path.join(home, '.keel', 'bin', 'keel')];
+  return [keelPath(folder, 'bin'), path.join(home, '.keel', 'bin', 'keel')];
 }
 
 /** The environment `keel link` runs in: the app's own, less KEEL_HOME (the folder is the binary's own) and Electron's and npm's variables. */
 export function linkEnv(base: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(base)) {
-    if (v === undefined || k === 'KEEL_HOME' || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
-    env[k] = v;
-  }
-  return env;
+  return childEnv(base, ['KEEL_HOME']);
 }
 
 export const LINK_TIMEOUT_MS = 30_000;
@@ -46,7 +43,7 @@ export type LinkResult = { ran: false } | { ran: true; ok: true } | { ran: true;
  */
 export async function linkKeel(f: FolderFacts): Promise<LinkResult> {
   if (!f.packaged) return { ran: false };
-  const keel = path.join(f.resourcesPath, 'keel', 'bin', 'keel');
+  const keel = keelPath(path.join(f.resourcesPath, 'keel'), 'bin');
   const r = await capture(keel, ['link'], linkEnv(f.env), LINK_TIMEOUT_MS);
   if (r.startError !== null) return { ran: true, ok: false, why: `${keel} did not start: ${r.startError}` };
   if (r.timedOut) return { ran: true, ok: false, why: `${keel} link did not answer in ${LINK_TIMEOUT_MS / 1000} s` };
