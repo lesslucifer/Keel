@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a small label: one short text and one tone",
   "tier": {
     "tier": "T1",
@@ -85,6 +85,10 @@
       "shown-by": "the amber fill and its words"
     },
     {
+      "state": "bold",
+      "shown-by": "the same label in the medium weight, for a word that must stand out"
+    },
+    {
       "state": "long value wraps",
       "shown-by": "a long text wrapping on several lines inside the pill"
     }
@@ -140,7 +144,7 @@
       "why": "a label that must stand out; its user is StatusPill"
     }
   ],
-  "contract": "/** Pill — a small label: one short text and one tone, always in words. @tier T1 — a text and a tone; it knows nothing of Keel @use a short label in a card, a row or a popup: a badge, a count, a state word @avoid something the owner presses — use Button @states outline · set · found · missing · warn · long value wraps @madeof — */",
+  "contract": "/** Pill — a small label: one short text and one tone, always in words. @tier T1 — a text and a tone; it knows nothing of Keel @use a short label in a card, a row or a popup: a badge, a count, a state word @avoid something the owner presses — use Button @states outline · set · found · missing · warn · bold · long value wraps @madeof — */",
   "use": [
     "a short label in a card, a row or a popup: a badge, a count, a state word"
   ],

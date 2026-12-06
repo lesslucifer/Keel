@@ -45,6 +45,7 @@
         "found",
         "missing",
         "warn",
+        "bold",
         "long value wraps"
       ]
     },
@@ -379,6 +380,11 @@
       "said": "status vẫn nên giữ chữ in đậm + capitalized",
       "moved": "StatusPill draws its word Capitalised ('To read') and bold; Pill gains a bold prop",
       "contract": "StatusPill and Pill behaviour; one-word-per-thing (the words table keeps the lower-case router words)"
+    },
+    {
+      "said": "design critic (sub-agent, round 5): satisfied; the bold Pill has no box on the page",
+      "moved": "Pill's contract lists bold and the page draws it in one cell, with the long sample in two",
+      "contract": "Pill @states"
     }
   ]
 }
