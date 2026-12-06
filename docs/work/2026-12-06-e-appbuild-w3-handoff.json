@@ -1,0 +1,6 @@
+[
+ {
+  "path": "app/src/window/ui/StatusPill.tsx",
+  "why": "one export added (pillTone, the item-tone map StatusPill already held) so RootCard draws an item's badges in the same tones; its contract and states are unchanged (E-APPBUILD.W3)"
+ }
+]
