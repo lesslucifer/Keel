@@ -83,7 +83,7 @@
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
     <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
-    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away. The banner marks the active choice, says what is showing and where to look for the choice just made, switches in place and frames the region that changed; day and night are two links; <code>?banner=off</code> hides the banner (the shots run). No screenshot: the owner tries each state himself, and the WU result gives him the command and the address.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
+    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away. The banner marks the active choice, says what is showing and where to look for the choice just made, switches in place and frames the region that changed; day and night are two links; <code>?banner=off</code> hides the banner (the shots run). Browser mode is the owner's look; the worker's check is the shots run, its pictures read. The WU result gives the owner the command and the address.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
     <tr><td>6</td><td>Your review</td><td>The owner looks in browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
     <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
@@ -102,7 +102,6 @@
   <li>A size the owner drags is a number, not a class: it is the width or height attribute of an empty <code>svg</code> that holds the room (a Splitter's pane lies over it), never a <code>style</code> attribute, which the lint and the content policy refuse. A dragged tile's place is the same: the <code>x</code> and <code>y</code> of its svg <code>foreignObject</code>. A drag is read on the window, not through one element's pointer capture, which the browser can take away.</li>
   <li>Lists are short: one row, one fact.</li>
   <li>Edit in one batch, check once, fix, check again.</li>
-  <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
 </ul>
 
 <h2 id="tiers">Tiers</h2>
@@ -249,7 +248,6 @@
   <li>Each call is one row: <code>said</code>, <code>moved</code>, and <code>contract</code> (the contract it hit).</li>
   <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
   <li>A cut-value escape is declared here, in the review list, never detected.</li>
-  <li>The review list may not be empty when a design doc is marked built (<code>pnpm design --doc</code>).</li>
   <li>Back to step 2 or 4 until you say done.</li>
 </ul>
 
@@ -272,7 +270,7 @@
   <li>Then the design doc and its part designs are archived: <code>git rm</code>, <code>keel notes write doc --distill</code> (skill keel-distill).</li>
   <li>In the same session, a new word, key, colour meaning or rule the design found goes into this book.</li>
 </ol>
-<p data-c="retire-why">This is the only order that loses nothing: archiving first loses the why, which lives only in the contract and the decision record (Trawler DEC-16).</p>
+<p data-c="retire-why">This is the only order that loses nothing: archiving first loses the why, which can live after only in the contract and the decision record (Trawler DEC-16).</p>
 <p data-c="retire-held">Held by <code>pnpm design --retire</code>: it refuses a decision or fork with no <code>kept</code> (retire-fork), an unbuilt proposed part (retire-unbuilt), a status not built (retire-status); a built part with an open part design is red (part-design-open and part-drift).</p>
 
 <h2 id="rules">Six rules</h2>
@@ -296,7 +294,7 @@
     <tr><td>The owner looks at every state before a design is built</td><td>browser mode (<code>pnpm -C app dev:browser</code>) and the review list</td></tr>
   </tbody>
 </table>
-<p data-c="rules-trawler">Trawler mapping: its token rules became <code>closed-tokens</code>, colour-plus-text <code>colour-plus-words</code>, wrap-not-truncate <code>never-cut-silently</code>, the chromatic table <code>one-meaning-per-colour</code>, the lexicon <code>one-word-per-thing</code>; keyboard-parity is kept.</p>
+<p data-c="rules-trawler">Trawler mapping: colour-tokens-only, spacing-scale, type-tokens-only and radius-tokens became <code>closed-tokens</code>, colour-plus-text <code>colour-plus-words</code>, wrap-not-truncate <code>never-cut-silently</code>, the chromatic table <code>one-meaning-per-colour</code>, the lexicon <code>one-word-per-thing</code>; keyboard-parity is kept.</p>
 <ul data-c="rules-dropped">
   <li>Dropped: <code>zero-accent</code>, <code>uppercase-mute-labels</code> (Warp's look); <code>mono-for-wire-data</code>, <code>wire-order-preserved</code>, <code>data-wire</code> (a proxy's payloads); <code>overflow-declared</code> as a rule (kept as the design doc's overflow item); Trawler's soft rules (Trawler DEC-53).</li>
 </ul>
@@ -316,7 +314,7 @@
 <p data-c="colours-measured">Measured 2026-12-06: the four fills are drawn only in Pill.tsx and <code>text-problem</code> only in ProblemLine.tsx; no state-colour waiver is left.</p>
 
 <h2 id="words">Words</h2>
-<p data-c="words-how">One row per thing the window names, read from <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code>. The never column lists only a second word the text really uses for the same thing, or one the router's docs reserve. The twelve status words are the router's, lower case here; the window draws each Capitalised and bold (<code>To read</code>). Added by E-APPBUILD.W3 (the project, the router's acts and states, the card's empty phrases; the states are <code>routerCard</code>'s in <code>app/src/shared/router.ts</code>) and by E-APPBUILD.W4 (a tile's words).</p>
+<p data-c="words-how">One row per thing the window names, read from <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code>. The never column lists only a second word the text uses for the same thing, or one the router's docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic. The twelve status words are the router's, lower case here; the window draws each Capitalised and bold (<code>To read</code>). Added by E-APPBUILD.W3 (the project, the router's acts and states, the card's empty phrases; the states are <code>routerCard</code>'s) and by W4 (a tile's words).</p>
 <table data-c="words-table">
   <thead><tr><th>Word</th><th>Means</th><th>Never</th></tr></thead>
   <tbody>
@@ -374,7 +372,7 @@
     <tr><td>Not heard</td><td>the router's state laid over a running one whose log has been silent for 15 minutes</td><td>—</td></tr>
     <tr><td>Not read</td><td>the router's state before the first answer</td><td>—</td></tr>
     <tr><td>Nothing waits</td><td>a card's words when neither the item nor a part waits on you</td><td>—</td></tr>
-    <tr><td>No parts yet</td><td>a card's words for an item with no part</td><td>—</td></tr>
+    <tr><td>No parts yet</td><td>a card's or the graph's words for an item with no part</td><td>—</td></tr>
     <tr><td>Depends on</td><td>a tile's line naming what the item depends on</td><td>—</td></tr>
     <tr><td>outside this graph</td><td>a dependency that is not a tile of the graph</td><td>—</td></tr>
     <tr><td>No worker</td><td>a tile's words for an item with no worker</td><td>—</td></tr>
