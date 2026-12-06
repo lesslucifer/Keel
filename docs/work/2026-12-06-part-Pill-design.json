@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a small label: one short text and one tone",
   "tier": {
     "tier": "T1",
@@ -61,6 +61,10 @@
     {
       "rule": "a pill may be bold (the medium weight 600), for a word that must stand out; otherwise the regular weight",
       "why": "StatusPill's words must read as strongly as a button's (owner review 2026-12-06); Pill stays the one place a label's weight is decided"
+    },
+    {
+      "rule": "the text sits inside the edge with 16px at the sides and 6px above and below (a one-line pill is about 31px tall)",
+      "why": "the owner could not see the first padding change (12 and 4); he asked for a clearly roomier outer wrap (owner review 2026-12-06)"
     }
   ],
   "states": [
@@ -128,6 +132,11 @@
       "choice": "a bold prop on Pill",
       "rejected": "a weight chosen by StatusPill's own classes",
       "why": "Pill owns how a label looks; StatusPill only chooses"
+    },
+    {
+      "choice": "px-md (16px) and a new 6px spacing token (snug) above and below",
+      "rejected": "the 12px and 4px of the first change, and the 8px step above and below",
+      "why": "12 and 4 was too subtle to notice; 8px above and below made the pill as tall as a button"
     }
   ],
   "props": [

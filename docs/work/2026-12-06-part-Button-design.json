@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "one pressed control: a label and one act, the same box in every state",
   "tier": {
     "tier": "T1",
@@ -91,8 +91,8 @@
       "why": "one box: it differs by content, not by shape"
     },
     {
-      "rule": "the side padding is the 14px row step, as the mockup draws it",
-      "why": "16px read wider than the mockup's button and made rows of buttons loose"
+      "rule": "the side padding is the 20px step for a normal button and the 16px step for a small one",
+      "why": "a larger button needs air at its sides; the mockup's 14px was for its 32px button"
     },
     {
       "rule": "an icon-only button is as wide as it is tall (32px, or 22px small): a true circle",
@@ -103,11 +103,11 @@
       "why": "a 22px button beside a 27px pill read as an error; one small-control box (Trawler DEC-18)"
     },
     {
-      "rule": "every size has a least size: the normal button is at least 88px wide and 32px tall, the small one 64px wide and 28px tall; a longer label grows it",
-      "why": "a button the width of a three-letter word is hard to hit and ugly (owner review)"
+      "rule": "every size has a least size a person notices: the normal button is at least 104px wide and 36px tall, the small one 80px wide and 32px tall; a longer label grows it",
+      "why": "a button the width of a three-letter word is hard to hit and ugly, and the first sizes (88x32 and 64x28) were too subtle to see (owner review 2026-12-06)"
     },
     {
-      "rule": "icon only is a circle at the least height of its size: 32px, or 28px small",
+      "rule": "icon only is a circle at the least height of its size: 36px, or 32px small",
       "why": "it keeps the one box shape, and a circle needs equal sides"
     }
   ],
@@ -194,7 +194,7 @@
       "why": "the pill's box is padding and type; two ways to reach nearly the same height drift apart"
     },
     {
-      "choice": "least sizes as tokens: min-h compact (28) and min-w button (88) and small (64), spacing and width compact (28)",
+      "choice": "least sizes as tokens: min-h bar (36) and control (32), min-w button (104) and button-small (80), width bar (36) and control (32) for the circles",
       "rejected": "padding that happens to reach the size",
       "why": "the closed vocabulary holds sizes as tokens, and padding cannot promise a least width"
     }

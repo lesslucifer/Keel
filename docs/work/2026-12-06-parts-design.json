@@ -385,6 +385,11 @@
       "said": "design critic (sub-agent, round 5): satisfied; the bold Pill has no box on the page",
       "moved": "Pill's contract lists bold and the page draws it in one cell, with the long sample in two",
       "contract": "Pill @states"
+    },
+    {
+      "said": "W2 có follow theo đúng feedback không vậy? ngoài cái vụ capitalize ra không thấy khác gì (too subtle: remarks 1, 4 and 6)",
+      "moved": "Button sizes are clearly bigger (normal 104x36, small 80x32, circles 36 and 32); Pill padding 16px at the sides and 6px above and below; TextBox in the thin weight (200); ProblemLine underline and StatusPill bold Capitalised kept",
+      "contract": "Button, Pill and TextBox behaviour; closed-tokens"
     }
   ]
 }

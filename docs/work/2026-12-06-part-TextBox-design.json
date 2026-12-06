@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a one-line box the owner types into; Return sends, not while composing",
   "tier": {
     "tier": "T1",
@@ -53,6 +53,10 @@
     {
       "rule": "the box has the hairline edge and the canvas ground, as the mockup's free text, so it reads as a field set into its card",
       "why": "a black pill the width of the page was the heaviest thing on it; the focus ring (primary) still shows where the owner is"
+    },
+    {
+      "rule": "the typed text and the placeholder are in the thin weight (200), visibly lighter than a control's label (500)",
+      "why": "the owner could not see the first change (300) beside a button's label; thin is the lightest weight the system face draws legibly at 14px"
     }
   ],
   "states": [
@@ -98,6 +102,11 @@
       "choice": "the edge colour for the box's border",
       "rejected": "the outline colour (black)",
       "why": "the owner's mockup draws a free text on the hairline; the heavy ring is for acts"
+    },
+    {
+      "choice": "the thin weight (200), a new token",
+      "rejected": "the light weight (300), which he did not notice, and a quieter colour for the text",
+      "why": "weight is the owner's word (light); a quieter colour would make the typed words read as a placeholder"
     }
   ],
   "props": [
