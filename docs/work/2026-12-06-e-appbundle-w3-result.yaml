@@ -1,0 +1,47 @@
+artifact: wu-result
+status: ready
+id: E-APPBUNDLE.W3
+epic: E-APPBUNDLE
+title: "W3 · Kết quả: keel claude, hook tài liệu im lặng ngoài dự án Keel, và dòng import trong CLAUDE.md"
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w3-result.html
+outcome: >-
+  Deviated (một chỗ nhỏ, xem deviations) và chưa trọn: phần mã và bài kiểm đã xong, hai lần chạy claude
+  thật cần tài khoản của chủ dự án chưa chạy. `keel claude [args]` chạy claude --plugin-dir
+  <KEEL_HOME hoặc ~/.keel/app>/plugin cộng nguyên tham số của người dùng, ở bất kỳ thư mục nào, bằng
+  exec (giữ TTY, tín hiệu, mã thoát); thiếu thư mục plugin hoặc thiếu claude thì thoát 1 với một dòng
+  sửa và không gọi gì. DOC_POST và DOC_STOP (dùng chung cho bộ plugin lẫn .claude/settings.json hôm
+  nay) thoát 0 im lặng trừ khi thư mục hiện tại nằm trong repo git có HEAD commit .keel/config.toml;
+  ở đó chặn tài liệu đỏ như cũ. DOC_STOP nhận cả agent_type keel:router. keel init ghi một dòng
+  @~/.keel/app/keel.md vào CLAUDE.md (tạo tệp với @AGENTS.md trước nếu chưa có, giữ nguyên mọi byte
+  khác, chạy lại không đổi byte), và dòng git add của nó có CLAUDE.md. cargo test: 218 đơn vị + 793
+  tích hợp đạt.
+deviations:
+  - "Hook DOC_POST xét dự án Keel từ thư mục hiện tại của hook, không từ thư mục chứa tệp vừa ghi như kế hoạch ghi (cd \"$(dirname \"$1\")\"): bản đầu làm đúng kế hoạch thì bài kiểm cho thấy keel verify-doc (cũng chạy ở thư mục hiện tại) báo \"not inside a git repository\" thành tài liệu đỏ giả khi phiên mở ngoài git mà ghi vào một repo Keel. Cùng một thư mục cho cả guard và verify-doc thì hai bước nhất quán; hook của Claude chạy ở thư mục dự án nên trường hợp thường không đổi."
+  - "keel claude --help in cách dùng của keel (mọi lệnh keel đều trả lời --help, và bài kiểm help.rs buộc mỗi lệnh có một hàng): ai muốn trợ giúp của chính claude gõ claude --help. Đổi được bằng một ngoại lệ như của hook nếu chủ dự án muốn."
+  - "Tạo tiến trình claude qua crate::no_git_env (bỏ biến GIT_* kế thừa) vì bài kiểm every_keel_spawn_strips_gits_env bắt buộc mọi lệnh keel sinh ra đều qua đó; kế hoạch không nói."
+  - "keel init ghi CLAUDE.md trước bước cài git hook (kế hoạch: sau khi ghi các tệp) để tệp vẫn được ghi khi hook bị từ chối."
+  - "Bài cũ phải đổi vì repo vừa keel init chưa là dự án Keel cho tới khi commit chính sách: settings_merge, init_twice_produces_the_same_tree_and_keeps_user_edits, hai bài hook của verify_doc.rs và docsplit_e2e.rs nay commit chính sách (helper common::commit_paths) trước khi mong hook chặn; self-hosting assert_init_is_a_noop chấp nhận dòng \"wrote CLAUDE.md\" (repo Keel chưa có CLAUDE.md tới W5) rồi chạy lại và đòi unchanged. Các bài mới không thay đổi hành vi nào khác."
+  - "Tiêu chí test 10 của kế hoạch (keel guide) giữ nguyên bài của W1 guide_prints_the_index_and_every_skill_path_in_it_exists, chỉ thêm một xác nhận trong claude.rs rằng keel.md mà dòng import trỏ tới có trong thư mục xuất."
+  - "Ghi nhận phê duyệt của chủ dự án vào details.approval của kế hoạch W3 không làm được trong phiên này: bộ phân loại tự động từ chối bản ghi (không tự xác minh được lời duyệt). Router ghi hoặc xác nhận."
+evidence:
+  tests_added:
+    - "src/claude.rs mod tests (8 bài): a_new_claude_md_is_the_import_line_after_agents_when_the_project_has_one; an_existing_claude_md_keeps_every_byte_and_gains_the_line_at_the_end; a_claude_md_with_the_line_is_left_alone; a_line_inside_a_code_fence_is_not_an_import; running_the_result_again_changes_nothing; the_plugin_is_in_keel_home_else_under_the_linked_app; the_user_arguments_follow_the_plugin_flag_word_for_word; claude_is_the_first_executable_file_of_that_name_on_the_path."
+    - "src/main.rs mod tests: the_doc_hooks_stay_silent_outside_a_committed_keel_project (mới); harness_hooks_exit_0_on_a_foreign_keel_as_on_a_missing_one (sửa: dòng kiểm dự án đứng trước lời gọi verify-doc); doc_stop_tells_the_router_once_and_holds_every_other_session (nay chạy trong repo tạm có chính sách đã commit, thêm agent_type keel:router)."
+    - "src/init.rs mod tests: claude_md_pulls_agents_md_in_only_by_a_line_of_its_own. src/help.rs: hàng CLAUDE trong TABLE, LINES và SOURCES (bài guard phân phối đọc claude.rs)."
+    - "tests/suite/claude.rs (mới, 8 bài tích hợp): keel_claude_runs_claude_with_the_plugin_flag_and_the_users_arguments_from_any_folder; without_keel_home_the_plugin_is_under_the_linked_app; keel_claude_refuses_without_a_plugin_folder_or_without_claude_and_calls_nothing; the_plugin_declares_both_doc_hooks_and_ships_their_scripts; the_doc_hooks_hold_a_red_doc_in_a_committed_keel_project_and_pass_a_green_one; the_doc_hooks_are_silent_where_no_keel_policy_is_committed (ba hình: repo không chính sách, chính sách mới stage, ngoài git; cả hai hook); init_writes_the_import_line_once_after_agents_and_a_rerun_changes_no_byte; init_keeps_an_existing_claude_md_and_adds_only_the_line."
+    - "tests/common/mod.rs: commit_paths. tests/suite/main.rs: mod claude."
+  docs_touched:
+    - "docs/work/2026-12-06-e-appbundle-w3-result.html và .yaml (báo cáo này)."
+  run:
+    - "cargo test: 218 đơn vị đạt; bộ tích hợp 793 bài, đạt (lần đầu 1 bài đỏ - hook ghi tài liệu chạy từ thư mục ngoài git - sửa theo deviations đầu rồi chạy lại)."
+    - "Chứng minh thủ công (a) và (b) bằng claude thật: CHƯA CHẠY, cần tài khoản của chủ dự án. Lệnh chính xác nằm trong báo cáo của worker gửi router."
+distillation: "nothing citable: W3 is a slice of the epic plan; docs/install.html, docs/local-app.html and docs/architecture.html get the truth at epic close (epic distillation-plan)."
+follow-ups:
+  - "E-APPBUNDLE.W3 (người dùng chạy): hai lần chứng minh claude thật (a) keel claude nạp skill và hook, (b) claude gõ tay nạp keel.md qua dòng import; nếu hỏng thì dùng phương án dự phòng trong risks của kế hoạch W3, ghi kết quả vào báo cáo này."
+  - "E-APPBUNDLE.W4: router và worker mở claude qua keel claude hoặc --settings/--agent từ thư mục Keel."
+  - "E-APPBUNDLE.W5: keel migrate gọi claude::write_claude_md; chuyển CLAUDE.md của chính repo Keel (assert_init_is_a_noop trong tests/suite/init.rs hết cần ngoại lệ CLAUDE.md); gỡ mục hook tài liệu khỏi .claude/settings.json của dự án cài kiểu cũ."
+details:
+  files:
+    - "src/claude.rs (mới), src/main.rs (mod claude, dispatch, macro keel_project!, DOC_POST, DOC_STOP), src/help.rs, src/init.rs."
+    - "tests/suite/claude.rs (mới), tests/suite/main.rs, tests/common/mod.rs, tests/suite/init.rs, tests/suite/verify_doc.rs, tests/suite/docsplit_e2e.rs."
