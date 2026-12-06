@@ -6,7 +6,7 @@
 // still works; Start router and Add project sending their requests and showing the answer.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { KeelBridge } from '../../src/preload/bridge.ts';
 import type { RouterInfo, View } from '../../src/shared/contract.ts';
 import { workerRows } from '../../src/shared/workers.ts';
@@ -20,6 +20,17 @@ import { deferred, makeStub, ok, sampleState } from '../support/stub-bridge.ts';
 import type { Answer, AppState } from '../../src/shared/contract.ts';
 
 const now = () => Promise.resolve();
+
+// A wide, tall window, so the panes open at their own sizes (the narrow-window tests set their own width).
+const JSDOM_SIZE = { width: window.innerWidth, height: window.innerHeight };
+beforeEach(() => {
+  window.innerWidth = 1600;
+  window.innerHeight = 900;
+});
+afterEach(() => {
+  window.innerWidth = JSDOM_SIZE.width;
+  window.innerHeight = JSDOM_SIZE.height;
+});
 
 function Screen({ windowBuild }: { windowBuild?: string }) {
   return <Board app={useAppState()} windowBuild={windowBuild} />;
@@ -164,16 +175,16 @@ test('the left edge: Right and Left move it by 16 px, Shift by 64, and it stops 
   onFake();
   await screen.findAllByRole('button', { name: CARD });
   const left = edge('Resize the left pane');
-  expect(left).toHaveAttribute('aria-valuenow', '300');
+  expect(left).toHaveAttribute('aria-valuenow', '360');
   left.focus();
   await user.keyboard('{ArrowRight}');
-  expect(left).toHaveAttribute('aria-valuenow', '316');
+  expect(left).toHaveAttribute('aria-valuenow', '376');
   await user.keyboard('{Shift>}{ArrowLeft}{/Shift}');
-  expect(left).toHaveAttribute('aria-valuenow', '252');
+  expect(left).toHaveAttribute('aria-valuenow', '312');
   await user.keyboard('{Home}');
-  expect(left).toHaveAttribute('aria-valuenow', '240');
+  expect(left).toHaveAttribute('aria-valuenow', '200');
   await user.keyboard('{ArrowLeft}');
-  expect(left).toHaveAttribute('aria-valuenow', '240');
+  expect(left).toHaveAttribute('aria-valuenow', '200');
 });
 
 test('the right edge grows toward the start: Left makes the right pane larger; the bottom edge: Up makes the bottom pane larger', async () => {
@@ -181,15 +192,34 @@ test('the right edge grows toward the start: Left makes the right pane larger; t
   onFake();
   await screen.findAllByRole('button', { name: CARD });
   const right = edge('Resize the right pane');
-  expect(right).toHaveAttribute('aria-valuenow', '320');
+  expect(right).toHaveAttribute('aria-valuenow', '400');
   right.focus();
   await user.keyboard('{ArrowLeft}');
-  expect(right).toHaveAttribute('aria-valuenow', '336');
+  expect(right).toHaveAttribute('aria-valuenow', '416');
   const bottom = edge('Resize the bottom pane');
   const before = Number(bottom.getAttribute('aria-valuenow'));
   bottom.focus();
   await user.keyboard('{ArrowUp}');
   expect(Number(bottom.getAttribute('aria-valuenow'))).toBe(before + 16);
+});
+
+test('the bottom pane opens at a quarter of the window\'s height', async () => {
+  onFake();
+  await screen.findAllByRole('button', { name: CARD });
+  expect(edge('Resize the bottom pane')).toHaveAttribute('aria-valuenow', '225');
+});
+
+test('at the main part\'s opening window, 820 px, both side panes fit beside a middle of exactly 360 px', async () => {
+  window.innerWidth = 820;
+  window.innerHeight = 520;
+  onFake();
+  await screen.findAllByRole('button', { name: CARD });
+  const left = Number(edge('Resize the left pane').getAttribute('aria-valuenow'));
+  const right = Number(edge('Resize the right pane').getAttribute('aria-valuenow'));
+  expect(left + right).toBe(820 - 360);
+  expect(left).toBeGreaterThanOrEqual(200);
+  expect(right).toBeGreaterThanOrEqual(220);
+  expect(edge('Resize the bottom pane')).toHaveAttribute('aria-valuenow', '156');
 });
 
 test('the bottom edge stops between the dock\'s least panel and 80% of the window', async () => {
@@ -223,9 +253,9 @@ test('dragging the left edge with the pointer changes its size and holds it at t
   onFake();
   await screen.findAllByRole('button', { name: CARD });
   const left = edge('Resize the left pane');
-  fireEvent.pointerDown(left, { clientX: 300, pointerId: 1 });
-  fireEvent.pointerMove(left, { clientX: 330, pointerId: 1 });
-  expect(left).toHaveAttribute('aria-valuenow', '330');
+  fireEvent.pointerDown(left, { clientX: 360, pointerId: 1 });
+  fireEvent.pointerMove(left, { clientX: 390, pointerId: 1 });
+  expect(left).toHaveAttribute('aria-valuenow', '390');
   fireEvent.pointerMove(left, { clientX: 9000, pointerId: 1 });
   expect(Number(left.getAttribute('aria-valuenow'))).toBe(Number(left.getAttribute('aria-valuemax')));
   fireEvent.pointerUp(left, { pointerId: 1 });
@@ -241,22 +271,22 @@ test('a narrow window shrinks the side panes toward their least sizes before the
     window.innerWidth = 700;
     window.dispatchEvent(new Event('resize'));
   });
-  expect(left).toHaveAttribute('aria-valuenow', '240');
-  expect(right).toHaveAttribute('aria-valuenow', '260');
+  expect(left).toHaveAttribute('aria-valuenow', '200');
+  expect(right).toHaveAttribute('aria-valuenow', '220');
   act(() => {
     window.innerWidth = wide;
     window.dispatchEvent(new Event('resize'));
   });
-  expect(left).toHaveAttribute('aria-valuenow', '300');
-  expect(right).toHaveAttribute('aria-valuenow', '320');
+  expect(left).toHaveAttribute('aria-valuenow', '360');
+  expect(right).toHaveAttribute('aria-valuenow', '400');
 });
 
 test('the panes\' sizes are widths and heights of a spacer, never an inline style', async () => {
   onFake();
   await screen.findAllByRole('button', { name: CARD });
   expect(document.querySelectorAll('[style]')).toHaveLength(0);
-  expect(pane('Left pane').previousElementSibling).toHaveAttribute('width', '300');
-  expect(pane('Right pane').previousElementSibling).toHaveAttribute('width', '320');
+  expect(pane('Left pane').previousElementSibling).toHaveAttribute('width', '360');
+  expect(pane('Right pane').previousElementSibling).toHaveAttribute('width', '400');
 });
 
 test('no project: No project and Add project, no router, no card, and the middle says to add one', async () => {

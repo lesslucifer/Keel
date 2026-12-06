@@ -40,9 +40,9 @@ test('E-APPBUILD.W3: the window opens on the Board: no tab row, four regions, th
       await expect(page.getByRole('tablist')).toHaveCount(0);
       await expect(page.getByRole('separator')).toHaveCount(3);
 
-      // A wide window, so the left pane has room to grow: in a narrow one it sits at its least size.
+      // A wide window, so the left pane has room to grow: in the opening 820 px window it is held near its least size.
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
-      await expect.poll(() => page.getByRole('separator', { name: 'Resize the left pane' }).getAttribute('aria-valuemax')).not.toBe('240');
+      await expect.poll(async () => Number(await page.getByRole('separator', { name: 'Resize the left pane' }).getAttribute('aria-valuemax'))).toBeGreaterThan(300);
       const before = await leftWidth(page);
       const box = await page.getByRole('separator', { name: 'Resize the left pane' }).boundingBox();
       if (box === null) throw new Error('the left edge has no box');

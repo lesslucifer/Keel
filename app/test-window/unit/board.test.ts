@@ -180,16 +180,16 @@ describe('paneBounds', () => {
   const wide = { width: 1400, height: 900 };
   const none = { left: null, right: null, bottom: null };
 
-  test('the panes open at 300, 320 and 40% of the window, inside their limits', () => {
+  test('the panes open at 360, 400 and a quarter of the window\'s height, inside their limits', () => {
     const b = paneBounds(wide, none);
-    expect(b.left).toEqual({ size: 300, min: 240, max: 480 });
-    expect(b.right).toEqual({ size: 320, min: 260, max: 520 });
-    expect(b.bottom).toEqual({ size: 360, min: DOCK_MIN_PANEL, max: 720 });
+    expect(b.left).toEqual({ size: 360, min: 200, max: 480 });
+    expect(b.right).toEqual({ size: 400, min: 220, max: 520 });
+    expect(b.bottom).toEqual({ size: 225, min: DOCK_MIN_PANEL, max: 720 });
   });
 
   test('a size is held between its least and its most', () => {
-    expect(paneBounds(wide, { left: 100, right: 900, bottom: 5000 })).toMatchObject({ left: { size: 240 }, right: { size: 520 }, bottom: { size: 720 } });
-    expect(paneBounds(wide, { left: 1000, right: 10, bottom: 1 })).toMatchObject({ left: { size: 480 }, right: { size: 260 }, bottom: { size: DOCK_MIN_PANEL } });
+    expect(paneBounds(wide, { left: 100, right: 900, bottom: 5000 })).toMatchObject({ left: { size: 200 }, right: { size: 520 }, bottom: { size: 720 } });
+    expect(paneBounds(wide, { left: 1000, right: 10, bottom: 1 })).toMatchObject({ left: { size: 480 }, right: { size: 220 }, bottom: { size: DOCK_MIN_PANEL } });
   });
 
   test('the middle keeps 360: the side panes shrink toward their least sizes first, each by its share, and the most of one leaves room for the other', () => {
@@ -207,6 +207,15 @@ describe('paneBounds', () => {
     expect(b.right.size).toBe(RIGHT_LIMITS.min);
     expect(b.left.max).toBe(LEFT_LIMITS.min);
     expect(b.right.max).toBe(RIGHT_LIMITS.min);
+  });
+
+  test('at the main part\'s opening window, 820 by 520, the side panes share the 460 px beside the middle by their slack and the middle is exactly 360; the bottom opens at its least', () => {
+    const b = paneBounds({ width: 820, height: 520 }, none);
+    expect(b.left.size + b.right.size).toBe(820 - MIDDLE_MIN);
+    expect(b.left.size).toBeGreaterThanOrEqual(LEFT_LIMITS.min);
+    expect(b.right.size).toBeGreaterThanOrEqual(RIGHT_LIMITS.min);
+    expect([b.left.size, b.right.size]).toEqual([219, 241]);
+    expect(b.bottom.size).toBe(DOCK_MIN_PANEL);
   });
 
   test('a small window never makes the bottom pane\'s most smaller than its least', () => {

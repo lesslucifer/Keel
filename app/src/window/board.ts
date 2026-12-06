@@ -5,7 +5,7 @@
 import type { GitWorktree, LiveItem, LiveRow, LiveTone, RouterInfo, View } from '../shared/contract.ts';
 import { clockOf, routerCard, type RouterButton, type RouterTone } from '../shared/router.ts';
 import { tiedTo, type WorkerRow } from '../shared/workers.ts';
-import { DOCK_MAX, DOCK_MIN_PANEL, defaultDockHeight } from './dock.ts';
+import { DOCK_MAX, DOCK_MIN_PANEL } from './dock.ts';
 
 export interface PartEntry {
   /** The part's short code: W2 for e-appbuild-w2 under e-appbuild. */
@@ -127,8 +127,11 @@ export function routerChipOf(info: RouterInfo | null, heard: Heard | null, start
 
 /** The middle never gets narrower than this: tailwind.config.js's min-w-middle is the same number. */
 export const MIDDLE_MIN = 360;
-export const LEFT_LIMITS = Object.freeze({ min: 240, max: 480, open: 300 });
-export const RIGHT_LIMITS = Object.freeze({ min: 260, max: 520, open: 320 });
+/** The side panes open wide; their least sizes are low enough that the main part's 820 px window (460 px beside the middle) holds both. */
+export const LEFT_LIMITS = Object.freeze({ min: 200, max: 480, open: 360 });
+export const RIGHT_LIMITS = Object.freeze({ min: 220, max: 520, open: 400 });
+/** The bottom pane opens at this share of the window's height, never under the dock's least panel. */
+export const BOTTOM_OPEN = 0.25;
 
 /** What the owner dragged each pane to; null is a pane never dragged, which opens at its own size. */
 export interface PaneSizes {
@@ -153,10 +156,10 @@ export interface Bounds {
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
 /**
- * Each pane's size, least and most for a window. The side panes open at 300 and 320 and stay between 240 and 480
- * and 260 and 520; the middle keeps MIDDLE_MIN, so when both do not fit the side panes shrink toward their least
+ * Each pane's size, least and most for a window. The side panes open at 360 and 400 and stay between 200 and 480
+ * and 220 and 520; the middle keeps MIDDLE_MIN, so when both do not fit the side panes shrink toward their least
  * sizes first (each by its share of what it can give), and below that the middle scrolls sideways. The bottom
- * pane stands from the dock's bar and least stage to 80% of the window; it opens at 40%.
+ * pane stands from the dock's bar and least stage to 80% of the window; it opens at a quarter of the window's height.
  */
 export function paneBounds(window: { width: number; height: number }, sizes: PaneSizes): Bounds {
   let left = clamp(sizes.left ?? LEFT_LIMITS.open, LEFT_LIMITS.min, LEFT_LIMITS.max);
@@ -175,6 +178,6 @@ export function paneBounds(window: { width: number; height: number }, sizes: Pan
   return {
     left: { size: left, min: LEFT_LIMITS.min, max: Math.max(LEFT_LIMITS.min, Math.min(LEFT_LIMITS.max, room - right)) },
     right: { size: right, min: RIGHT_LIMITS.min, max: Math.max(RIGHT_LIMITS.min, Math.min(RIGHT_LIMITS.max, room - left)) },
-    bottom: { size: clamp(sizes.bottom ?? defaultDockHeight(window.height), DOCK_MIN_PANEL, bottomMax), min: DOCK_MIN_PANEL, max: bottomMax },
+    bottom: { size: clamp(sizes.bottom ?? Math.round(BOTTOM_OPEN * window.height), DOCK_MIN_PANEL, bottomMax), min: DOCK_MIN_PANEL, max: bottomMax },
   };
 }
