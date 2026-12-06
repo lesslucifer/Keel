@@ -146,4 +146,7 @@ test('the shell: his login shell (an absolute path, else /bin/zsh) on his login 
   const env = shellEnv({ HOME: '/h', PATH: '/usr/bin', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--require x', npm_config_x: '1', LANG: '' }, ['/opt/homebrew/bin', '/usr/bin']);
   assert.deepEqual(env, { HOME: '/h', PATH: '/opt/homebrew/bin:/usr/bin', LANG: 'en_US.UTF-8', TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Keel' });
   assert.equal(shellEnv({ PATH: '/usr/bin' }, []).PATH, '/usr/bin');
+  // E-APPBUNDLE.W5: the app's keel folder leads the PATH (once), so `keel claude` typed in a terminal is the app's keel.
+  assert.equal(shellEnv({ PATH: '/usr/bin' }, ['/opt/homebrew/bin', '/k/bin', '/usr/bin'], '/k/bin').PATH, '/k/bin:/opt/homebrew/bin:/usr/bin');
+  assert.equal(shellEnv({ PATH: '/usr/bin' }, [], '/k/bin').PATH, '/k/bin:/usr/bin');
 });

@@ -87,7 +87,7 @@ fn init_project() -> (TempDir, TempDir) {
     write(p, "README", "a project keel adopted\n");
     git(p, &["add", "-A"]);
     git(p, &["commit", "-q", "--no-verify", "-m", "base: the policy and the roster"]);
-    ok(keel(p, &["init"], ""));
+    ok(keel(p, &["init", "--codex-dsh"], ""));
     git(p, &["add", "-A"]);
     git(p, &["commit", "-q", "--no-verify", "-m", "keel init"]);
     let remote = TempDir::new().unwrap();

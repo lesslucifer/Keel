@@ -12,8 +12,11 @@ makes the merge itself fail. Project policy (code paths, lint/test commands,
 main branch, doc tiers, signer tiers) lives in `.keel/config.toml`; this skill
 is the rule, the config fits it to the project.
 
-New repo: run `keel init` once (config, `AGENTS.md`, Codex files, docs
-skeleton, hooks), then follow the bootstrap and `keel mr setup` lines it prints.
+New repo: run `keel init` once (config, the docs skeleton, one import line in
+the host's index file, hooks; `--agents-md` adds `AGENTS.md`, `--codex-dsh` the skill
+copies and Codex files), then follow the bootstrap and `keel mr setup` lines it
+prints. The skills themselves come from the app's Keel folder. A repo set up the
+old way: `keel migrate`, then sign the commit it stages.
 
 ## 1 · Levels, branches, ids
 
@@ -120,7 +123,9 @@ cannot tell a real destination from an invented one.
 `distill`) → archive commit (`git rm` every T3 doc, keep the files in
 `docs/.archive/`, a page and its data file together) with
 `keel notes write doc --distill …` (one per pair) → epic result report, its
-page and data file, in `docs/.archive/` → epic test note (e2e) → `keel preflight epic <tip>` →
+page and data file, in `docs/.archive/` → epic test note (e2e) → raise Keel's own version by one minor, once
+per epic (`Cargo.toml` and `app/package.json`; `cargo build` brings `Cargo.lock` along): a policy's
+`[keel] requires` is that version → `keel preflight epic <tip>` →
 epic-scope review vs main → `keel verify-dod epic <tip>` → the human runs
 `keel mr confirm epic <tip> --as <id> --report docs/.archive/<the epic-result page>`
 → the human merges into main and pushes. (An epic sign-off passes

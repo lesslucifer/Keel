@@ -63,3 +63,39 @@ test('HEAD commits .keel/config.toml only as a regular file: ls-tree shows mode 
     assert.equal(commitsConfig(out), false, JSON.stringify(out));
   }
 });
+
+// E-APPBUNDLE.W5: Add project's one step, decided from the facts alone.
+import { pinRefusal, setupStep, type SetupFacts } from '../../src/main/projects.ts';
+import { SETUP_LINES, COMMANDS } from '../../src/main/commands.ts';
+
+const facts = (f: Partial<SetupFacts> = {}): SetupFacts => ({ committed: true, inTree: true, pinLine: null, hooks: 'keel', ...f });
+
+test('setupStep: no policy anywhere offers keel init; a policy only in the tree says commit it; a pin too new says update; foreign hooks offer the install; else add', () => {
+  assert.deepEqual(setupStep(facts({ committed: false, inTree: false })), { step: 'init' });
+  assert.deepEqual(setupStep(facts({ committed: false, inTree: true })), { step: 'commit' });
+  assert.deepEqual(setupStep(facts({ pinLine: 'keel: refused - this project needs Keel 9.0 or newer' })), { step: 'update', line: 'keel: refused - this project needs Keel 9.0 or newer' });
+  assert.deepEqual(setupStep(facts({ hooks: 'other' })), { step: 'hooks' });
+  assert.deepEqual(setupStep(facts({ hooks: 'unset' })), { step: 'hooks' }, 'no hooks at all: install them');
+  assert.deepEqual(setupStep(facts()), { step: 'add' });
+  assert.deepEqual(setupStep(facts({ hooks: 'unknown' })), { step: 'add' }, 'with no keel to run, nothing is offered');
+});
+
+test('setupStep: a pin that is too new is judged before the hooks, and an uncommitted policy before everything else', () => {
+  assert.equal(setupStep(facts({ pinLine: 'x', hooks: 'other' })).step, 'update');
+  assert.equal(setupStep(facts({ committed: false, inTree: true, pinLine: 'x', hooks: 'other' })).step, 'commit');
+});
+
+test('the pin refusal is keel\'s own text from "keel: refused" on, with its upgrade line; any other failure or a success is none', () => {
+  const said = 'keel: refused - this project needs Keel 0.9 or newer ([keel] requires = "0.9" in .keel/config.toml at HEAD); this keel is 0.2.0, so it ran nothing\n  upgrade: install the newer Keel.app';
+  assert.equal(pinRefusal({ code: 1, stdout: '', stderr: `${said}\n` }), said);
+  assert.equal(pinRefusal({ code: 1, stdout: '', stderr: `noise\n${said}\n` }), said);
+  assert.equal(pinRefusal({ code: 0, stdout: '', stderr: said }), null);
+  assert.equal(pinRefusal({ code: 1, stdout: '', stderr: 'keel: no .keel/config.toml\n' }), null);
+  assert.equal(pinRefusal({ code: null, stdout: '', stderr: '' }), null);
+});
+
+test('the lines the app runs in a project are keel init and keel hooks install, never with -f or --force; the hooks path is read by one fixed git line', () => {
+  assert.deepEqual(SETUP_LINES, { init: ['init'], hooks: ['hooks', 'install'] });
+  for (const line of Object.values(SETUP_LINES)) assert.ok(!line.some((a) => a === '-f' || a === '--force'));
+  assert.deepEqual(COMMANDS['hooks-path']?.slice(2), ['config', '--get', 'core.hooksPath']);
+});

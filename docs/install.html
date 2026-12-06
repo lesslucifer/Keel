@@ -8,7 +8,7 @@
 </head>
 <body>
 <h1>Installing Keel</h1>
-<p>Keel is one binary, <code>keel</code>. It carries the gate and the rules (the skills). There is no Claude Code plugin or marketplace entry. Unix only (macOS, Linux): the CLI and its hooks use <code>sh</code> and Unix file permissions.</p>
+<p>Keel is one binary, <code>keel</code>. It carries the gate. The rules (the skills, the router, the doc check) come from the Keel folder the macOS app carries (<a href="#app">the local app</a>, DEC-102); a project holds none of them. There is no marketplace entry. Unix only (macOS, Linux): the CLI and its hooks use <code>sh</code> and Unix file permissions.</p>
 
 <h2>1. Install the binary</h2>
 <p>Pick one channel (prebuilt binaries for macOS and Linux, arm64 and x86_64; stable releases only, from tags <code>vX.Y.Z</code>):</p>
@@ -26,26 +26,26 @@ cargo install --git https://github.com/lesslucifer/Keel                         
 
 <h2>3. Adopt a repo</h2>
 <pre>cd your-repo
-keel init
+keel init                                # or: the app's Add a project, which asks first and runs it
 keel mr setup --as &lt;identity&gt; [--key &lt;path&gt;]   # the human owner only: writes .keel/mr-allowed
-git add .keel AGENTS.md .claude/skills .claude/settings.json .codex .agents .gitignore
+git add .keel CLAUDE.md .gitignore       # the lines init prints; add AGENTS.md when you ran init --agents-md
 git commit --no-verify -m "keel init"   # once, to land the policy and the signer roster on main
-keel hooks install                       # once per clone (hooks live in the git dir, untracked)</pre>
-<p><code>keel init</code> writes the files listed in <a href="architecture.html#init">architecture: What setup installs</a>. Its harness hooks exit 0 until <code>keel hooks install</code> has run, so editing still works in such a clone, but it is not gated: <code>keel preflight</code> and <code>keel verify-dod wu|epic</code> fail <code>0·hooks</code>, and <code>keel check</code> warns.</p>
+keel hooks install                       # once per clone (init runs it; hooks live in the git dir, untracked)</pre>
+<p><code>keel init</code> writes the policy, the docs folders, the ignore lines and one import line in <code>CLAUDE.md</code> (<code>--agents-md</code> adds <code>AGENTS.md</code>), as listed in <a href="architecture.html#init">architecture: What setup installs</a>; the skills and the router come from the Keel folder. Its harness hooks exit 0 until <code>keel hooks install</code> has run, so editing still works in such a clone, but it is not gated: <code>keel preflight</code> and <code>keel verify-dod wu|epic</code> fail <code>0·hooks</code>, and <code>keel check</code> warns.</p>
 
-<p><strong>DeepSeek Harness.</strong> A DSH session and every worktree read the six <code>keel-*</code> skills through <code>.agents/skills</code>, the link init plants; anything else already there is kept and reported (DEC-53). Two host plugins install once per DSH profile, never into the repo. Run these two lines as printed:</p>
+<p><strong>DeepSeek Harness and Codex.</strong> Run <code>keel init --codex-dsh</code>: it also writes the skill copies, <code>.keel/skills.lock</code>, the project router, <code>.codex/hooks.json</code> and the Claude doc hooks, as before. A DSH session and every worktree read the six <code>keel-*</code> skills through <code>.agents/skills</code>, the link init plants; anything else already there is kept and reported (DEC-53). Two host plugins install once per DSH profile, never into the repo. Run these two lines as printed:</p>
 <pre>dsh plugin --profile &lt;name&gt; add &lt;path&gt;/dsh-auto-review        # permissions: Always Auto Review decides each call
 dsh plugin --profile &lt;name&gt; add &lt;path&gt;/dsh-worker-workspace   # a worker session rooted in one worktree</pre>
 <p>Auto Review is the permission preset every Keel DSH session runs under: a medium call runs, a high-risk call is denied, and a denial is final. The worker plugin gives the router a session per worktree whose report is its transcript (UC-DSH-1 – UC-DSH-4, DEC-55, DEC-56).</p>
 <p><b>No doc gate on DSH yet.</b> init's hand-off prints a third line, for <code>dsh-doc-gate</code>; that plugin does not exist (backlog D1), so do not run it. Until it ships, run <code>keel verify-doc</code> before you rely on a doc.</p>
 
 <h2>4. Upgrade</h2>
-<p>Install a newer binary, then re-run <code>keel init</code> in each project and commit the result, <code>.keel/skills.lock</code> included. A skill file you never edited still matches its lock hash, so init upgrades it without asking (DEC-3). For any other differing file it asks <code>Overwrite? [y/N]</code> and says whether the file is committed. Missing files are created; files you added inside a <code>keel-*</code> directory are listed as <code>extra</code> and left alone.</p>
-<p>Scripts and CI must pass <code>-f</code> / <code>--force</code>: without it, end of input means "no", so an unattended run updates nothing. <code>-f</code> touches only <code>.claude/skills/keel-*</code>; the config, <code>AGENTS.md</code>, <code>.codex/hooks.json</code> and <code>project-router</code> are never overwritten.</p>
+<p>Install the newer Keel.app and open it once: it points <code>~/.keel</code> at its Keel folder, and the skills, the router, the doc check and the keel that git's hooks run all change together. Nothing is committed in a project for it. A project that pins a newer Keel (<code>[keel] requires</code> in <code>.keel/config.toml</code>) is refused by <code>keel</code> and by Add a project, with both versions and this step.</p>
+<p><strong>A project set up the old way</strong> (Keel's skill copies in <code>.claude/skills</code>, <code>.keel/skills.lock</code>, the doc hooks in <code>.claude/settings.json</code>) moves with <code>keel migrate</code>, run in its main checkout with a clean index. It removes each copy nobody edited and the two doc-hook entries (a plain <code>claude</code> then has no doc check: start it as <code>keel claude</code>), adds the <code>CLAUDE.md</code> line and the pin, and stages that for you; sign it with the <code>keel mr commit</code> line it prints. An edited copy, <code>project-router</code>, every other setting and the signer list stay. A project with <code>.agents/skills</code> (DeepSeek Harness) keeps its copies and the lock. Run again, it says <code>nothing to migrate</code>.</p>
 <p><code>keel init</code> and <code>keel hooks install</code> never replace another hook manager: init writes its files, then exits non-zero with Keel's hooks not installed. You decide, then run <code>keel hooks install --force</code> (init's <code>-f</code> does not imply it).</p>
 
 <h2 id="app">The local app (macOS, optional)</h2>
-<p>The app alerts you at your desk and lists what waits on you (<a href="local-app.html">local-app.html</a>). It is built from this repository's <code>app/</code> folder, once per version; nothing installs it for you.</p>
+<p>The app alerts you at your desk, lists what waits on you and runs your router (<a href="local-app.html">local-app.html</a>). It carries the Keel folder (DEC-102): <code>pnpm make</code> builds keel for the Mac's architecture (a Rust toolchain, and the target for the other architecture if you build it) and writes the folder into <code>Keel.app/Contents/Resources/keel</code>. It is built from this repository's <code>app/</code> folder, once per version; nothing installs it for you.</p>
 <pre>cd app
 pnpm install --frozen-lockfile   # pnpm 11.18.0, as package.json pins; Node 24 or later
 pnpm make                        # Vite's bundles, the packaged Keel.app, signed ad-hoc, and a zip</pre>
@@ -54,8 +54,8 @@ pnpm make                        # Vite's bundles, the packaged Keel.app, signed
 <ol>
 <li><b>Signature.</b> With <code>KEEL_SIGN_IDENTITY</code> unset, the app is signed ad-hoc. That is enough for macOS alerts on your own Mac: Apple's paid membership is not needed (backlog <code>local-app</code> A3). Set it to a named identity only to sign with a certificate.</li>
 <li><b>Install.</b> Quit any running Keel (it keeps running with its window closed: Keel &gt; Quit Keel, or Cmd-Q). Copy <code>out/Keel-darwin-&lt;arch&gt;/Keel.app</code> to <code>/Applications</code>, replacing the old one, and open it.</li>
-<li><b>First launch.</b> On Projects, Add your project's main checkout (a repository whose <code>HEAD</code> commits <code>.keel/config.toml</code>). Send a test alert. If it does not show, allow it in System Settings &gt; Notifications &gt; Keel.</li>
-<li><b>Where it keeps its files.</b> <code>~/Library/Application Support/Keel</code>: settings, the project list, the alerts shown, your marks and the copies Open makes. It writes nothing into a project.</li>
+<li><b>First launch.</b> The app runs <code>keel link</code> (it points <code>~/.keel/bin/keel</code> and <code>~/.keel/app</code> at its folder; a refusal is one message). On Projects, Add your project's main checkout: with no policy it asks, then runs <code>keel init</code> (commit what it wrote, then Add again); a project whose git hooks are not Keel's gets <code>keel hooks install</code> after you confirm it (DEC-103). Send a test alert. If it does not show, allow it in System Settings &gt; Notifications &gt; Keel.</li>
+<li><b>Where it keeps its files.</b> <code>~/Library/Application Support/Keel</code>: settings, the project list, the alerts shown, your marks and the copies Open makes. It writes into a project only by running <code>keel init</code> or <code>keel hooks install</code> after you confirm the line.</li>
 </ol>
 <p>Working on the app: <code>pnpm start</code> runs it unpackaged (its alerts are filed under Notifications &gt; Electron), <code>pnpm dev:browser</code> draws the window on a fake bridge, and <code>pnpm test:main</code>, <code>test:window</code>, <code>lint</code>, <code>typecheck</code> and <code>e2e</code> are its checks.</p>
 

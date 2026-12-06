@@ -61,7 +61,13 @@ fn installed_git_hook_without_keel_on_path_refuses_and_points_to_install_channel
     let p = d.path();
     assert!(keel(p, &["hooks", "install"]).status.success());
     let hooks = String::from_utf8(run("git", p, &["config", "core.hooksPath"]).stdout).unwrap();
-    let o = cmd(Path::new(hooks.trim()).join("pre-commit")).current_dir(p).env("PATH", common::real_git_first("/usr/bin:/bin")).output().unwrap();
+    let home = TempDir::new().unwrap();
+    let o = cmd(Path::new(hooks.trim()).join("pre-commit"))
+        .current_dir(p)
+        .env("HOME", home.path())
+        .env("PATH", common::real_git_first("/usr/bin:/bin"))
+        .output()
+        .unwrap();
     assert_eq!(o.status.code(), Some(1), "{}", text(&o));
     let t = text(&o);
     assert!(t.contains("cargo install --git https://github.com/lesslucifer/Keel"), "{t}");

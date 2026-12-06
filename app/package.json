@@ -1,7 +1,7 @@
 {
   "name": "keel-app",
   "productName": "Keel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Keel's local app: the owner's alerts and list.",
   "type": "module",

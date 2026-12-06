@@ -37,12 +37,15 @@ fn file_guard(wt: &Path, home: &Path, event: &serde_json::Value) -> Option<Strin
 fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither_ssh_nor_channels() {
     let d = TempDir::new().unwrap();
     let base = d.path().canonicalize().unwrap();
-    let (wt, home, out) = (base.join("wt"), base.join("home"), base.join("out"));
+    let (main, wt, home, out) = (base.join("main"), base.join("wt"), base.join("home"), base.join("out"));
+    std::fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q"]);
+    git(&main, &["commit", "-q", "--allow-empty", "-m", "base"]);
+    git(&main, &["worktree", "add", "-q", "../wt", "-b", "w"]);
     for dir in [wt.join("sub"), wt.join(".claude/agents"), home.join(".ssh"), home.join(".claude/channels"), out.clone()] {
         std::fs::create_dir_all(dir).unwrap();
     }
     for (f, body) in [
-        (wt.join(".git"), "gitdir: /x/.git/worktrees/wt\n"),
         (wt.join("a.txt"), "a"),
         (wt.join(".claude/settings.json"), "{}"),
         (wt.join(".claude/agents/worker.md"), "w"),
@@ -66,8 +69,9 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
         std::fs::create_dir_all(home.join(p).parent().unwrap()).unwrap();
         std::fs::write(home.join(p), "x").unwrap();
     }
-    // the approval key is the router checkout's; the guard denies its path whether or not a file is there
-    let keys = root().join(".router/keys");
+    // the approval key is the main checkout's, found from the worktree the guard is given; the guard denies its path
+    // whether or not a file is there
+    let keys = main.join(".router/keys");
     let w = |p: &str| format!("{}/{p}", wt.display());
     let h = |p: &str| format!("{}/{p}", home.display());
     let o = |p: &str| format!("{}/{p}", out.display());
@@ -133,7 +137,8 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
         assert!(guard(read(p)).is_some_and(|r| r.contains("is not readable to a worker")), "Read {p}");
         assert!(guard(ev("Grep", serde_json::json!({"pattern": "*", "path": p}))).is_some_and(|r| r.contains("is not readable to a worker")), "Grep {p}");
     }
-    assert!(guard(ev("Grep", serde_json::json!({"pattern": "*", "path": root().join(".router/keys")}))).is_some(), "a search over the approval key's dir");
+    assert!(guard(ev("Grep", serde_json::json!({"pattern": "*", "path": keys}))).is_some(), "a search over the approval key's dir");
+    assert!(guard(ev("Grep", serde_json::json!({"pattern": "*", "path": main}))).is_some(), "a search over the main checkout");
     // searches: not in them, and not over a directory holding them
     let search = |tool: &str, input: serde_json::Value| guard(ev(tool, input));
     assert_eq!(search("Grep", serde_json::json!({"pattern": "x"})), None, "Grep in the cwd");
@@ -170,6 +175,7 @@ fn worker_file_guard_lets_the_file_tools_edit_only_the_worktree_and_read_neither
         c.arg(root().join("scripts/router-file-guard.sh"))
             .arg("--router")
             .arg(&home)
+            .current_dir(&main)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
@@ -267,15 +273,16 @@ fn launcher_passes_every_worker_the_file_guard_and_refuses_worktrees_it_cannot_b
         std::fs::create_dir_all(dir.join(".router/briefs")).unwrap();
         std::fs::write(dir.join(".router/briefs/b.md"), "do the thing\n").unwrap();
         let dir = dir.to_path_buf();
-        let (stub, state) = (l.stub.clone(), l.state.clone());
+        let (stub, state, k) = (l.stub.clone(), l.state.clone(), l.k.clone());
         // the fixture's own TMPDIR, as Launcher::cmd gives it (E-CHECKFAST.W4, G)
         let tmp = state.join("tmp");
         std::fs::create_dir_all(&tmp).unwrap();
         move |args: &[&str]| {
-            let o = common::cmd("sh")
-                .arg("scripts/router-worker.sh")
+            let o = common::cmd(env!("CARGO_BIN_EXE_keel"))
+                .args(["router", "worker"])
                 .args(args)
                 .current_dir(&dir)
+                .env("KEEL_HOME", &k)
                 .env("ROUTER_CLAUDE", &stub)
                 .env("STUB_STATE", &state)
                 .env("HOME", state.join("home"))
@@ -526,5 +533,104 @@ fn worker_file_guard_refuses_the_owners_inbox() {
             );
             assert!(file_guard(&wt, &home, &ev("Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"}))).is_some(), "Edit {p}");
         }
+    }
+}
+
+/// E-APPBUNDLE.W4: the guard lives in the Keel folder, so the approval keys it keeps from every reader are found through
+/// git from the working directory: the main checkout's `.router/keys` and the toplevel's, whichever the session runs in -
+/// the router's checkout (here a linked worktree) or a worker's worktree. With no git at all it fails closed.
+#[test]
+fn the_file_guard_closes_the_keys_of_the_main_checkout_the_router_s_toplevel_and_every_worktree_but_a_worker_s_own() {
+    let l = launcher();
+    let home = l.state.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let ask = |dir: &Path, mode: &[&str], file: &Path| -> Option<String> {
+        let ev = serde_json::json!({"agent_type": "router", "tool_name": "Read", "tool_input": {"file_path": file}, "cwd": dir});
+        let mut p = common::cmd("sh")
+            .arg(l.k.join("scripts/router-file-guard.sh"))
+            .args(mode)
+            .arg(&home)
+            .current_dir(dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut p.stdin.take().unwrap(), ev.to_string().as_bytes()).unwrap();
+        decision(&ev, p.wait_with_output().unwrap())
+    };
+    let ok = l.main.join("README");
+    std::fs::write(&ok, "x").unwrap();
+    for (dir, mode) in [(&l.main, vec!["--router"]), (&l.wt2, vec!["--router"]), (&l.wt2, vec![]), (&l.wt, vec![])] {
+        let mode: Vec<&str> = if mode.is_empty() { vec![dir.to_str().unwrap()] } else { mode };
+        for keys in [l.main.join(".router/keys/approve.key"), l.wt2.join(".router/keys/approve.key"), l.wt.join(".router/keys/approve.key")] {
+            // the router closes the main checkout's keys and its own toplevel's; a worker closes every worktree's but its
+            // own, which holds none (a router in a linked worktree keeps its keys there: the linked-router layout)
+            let in_scope = if mode == ["--router"] { keys.starts_with(&l.main) || keys.starts_with(dir) } else { !keys.starts_with(dir) };
+            if in_scope {
+                assert!(ask(dir, &mode, &keys).is_some_and(|r| r.contains(".router/keys")), "{dir:?} {mode:?} read {keys:?}");
+            }
+        }
+        assert_eq!(ask(dir, &mode, &ok), None, "{dir:?} {mode:?} was denied an ordinary read");
+    }
+    // outside any checkout there is nothing to close and no way to tell: refused, never passed
+    let outside = TempDir::new().unwrap();
+    let mut p = common::cmd("sh")
+        .arg(l.k.join("scripts/router-file-guard.sh"))
+        .args(["--router"])
+        .arg(&home)
+        .current_dir(outside.path())
+        .env("GIT_CEILING_DIRECTORIES", outside.path().parent().unwrap())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        &mut p.stdin.take().unwrap(),
+        serde_json::json!({"agent_type": "router", "tool_name": "Read", "tool_input": {"file_path": ok}}).to_string().as_bytes(),
+    )
+    .unwrap();
+    let o = p.wait_with_output().unwrap();
+    assert_eq!(o.status.code(), Some(2), "{o:?}");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("cannot find the project's checkout"), "{o:?}");
+}
+
+/// E-APPBUNDLE review round 1 (blocker): the worker guard closes the main checkout's `.router/keys` from the worktree it is
+/// given, not from the git of the hook's working directory: a worker that makes a nested repository and runs from it
+/// reads, searches and globs the key as before - denied.
+#[test]
+fn the_worker_file_guard_closes_the_main_checkout_s_keys_from_a_nested_repository_too() {
+    let l = launcher();
+    let home = l.state.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let nested = l.wt.join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    git(&nested, &["init", "-q"]);
+    let keys = l.main.join(".router/keys");
+    std::fs::create_dir_all(&keys).unwrap();
+    let key = keys.join("approve.key");
+    std::fs::write(&key, "k").unwrap();
+    for (tool, input) in [
+        ("Read", serde_json::json!({"file_path": key})),
+        ("Grep", serde_json::json!({"pattern": "k", "path": keys})),
+        ("Glob", serde_json::json!({"pattern": "*", "path": keys})),
+        ("Grep", serde_json::json!({"pattern": "k", "path": l.main})),
+        ("Read", serde_json::json!({"file_path": l.wt2.join(".router/keys/approve.key")})),
+        ("Grep", serde_json::json!({"pattern": "k", "path": l.wt2})),
+    ] {
+        let ev = serde_json::json!({"tool_name": tool, "tool_input": input, "cwd": nested});
+        let mut p = common::cmd("sh")
+            .arg(l.k.join("scripts/router-file-guard.sh"))
+            .arg(&l.wt)
+            .arg(&home)
+            .current_dir(&nested)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut p.stdin.take().unwrap(), ev.to_string().as_bytes()).unwrap();
+        assert!(decision(&ev, p.wait_with_output().unwrap()).is_some_and(|r| r.contains(".router/keys")), "{tool} from a nested repository");
     }
 }

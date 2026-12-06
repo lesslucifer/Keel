@@ -296,32 +296,32 @@ fn router_guard_admits_exactly_the_two_override_shapes() {
     let jq = std::fs::read_to_string(root().join("scripts/router-guard.jq")).unwrap();
     assert!(jq.contains(&format!("( ({}))", ids.join("|"))), "the guard's id list is not the launcher's {ids:?}");
     for ok in [
-        "scripts/router-worker.sh stop w1".to_string(),
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-reported busy-stuck".into(),
-        "scripts/router-worker.sh worktree remove epic/E-X --override 3f9a1c07 dirty-not-needed".into(),
-        format!("scripts/router-worker.sh worktree remove wu/E-X/w1-a --override 0123abcd {}", ids[..6].join(" ")),
+        "keel router worker stop w1".to_string(),
+        "keel router worker stop w1 --override 3f9a1c07 busy-reported busy-stuck".into(),
+        "keel router worker worktree remove epic/E-X --override 3f9a1c07 dirty-not-needed".into(),
+        format!("keel router worker worktree remove wu/E-X/w1-a --override 0123abcd {}", ids[..6].join(" ")),
     ] {
         assert_eq!(bash(&ok), None, "guard denied {ok:?}");
     }
     for no in [
-        "scripts/router-worker.sh stop w1 --override",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c0 busy-stuck",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07a busy-stuck",
-        "scripts/router-worker.sh stop w1 --override 3F9A1C07 busy-stuck",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-nope",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-stuck \"x\"",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-stuck; id",
-        "scripts/router-worker.sh stop w1 --override 3f9a1c07 busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck",
-        "scripts/router-worker.sh stop w1 --force",
-        "scripts/router-worker.sh stop W1",
-        "scripts/router-worker.sh worktree remove epic/E-X --override 3f9a1c07",
-        "scripts/router-worker.sh worktree remove epic/E-X --override  3f9a1c07 dirty-not-needed",
-        "scripts/router-worker.sh worktree remove epic/E-X --override 3f9a1c07 dirty-not-needed --force",
-        "scripts/router-worker.sh worktree add epic/E-X --override 3f9a1c07 dirty-not-needed",
-        "scripts/router-worker.sh worktree remove epic/E-X --override=3f9a1c07 dirty-not-needed",
+        "keel router worker stop w1 --override",
+        "keel router worker stop w1 --override 3f9a1c07",
+        "keel router worker stop w1 --override 3f9a1c0 busy-stuck",
+        "keel router worker stop w1 --override 3f9a1c07a busy-stuck",
+        "keel router worker stop w1 --override 3F9A1C07 busy-stuck",
+        "keel router worker stop w1 --override 3f9a1c07 busy-nope",
+        "keel router worker stop w1 --override 3f9a1c07 busy-stuck \"x\"",
+        "keel router worker stop w1 --override 3f9a1c07 busy-stuck; id",
+        "keel router worker stop w1 --override 3f9a1c07 busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck busy-stuck",
+        "keel router worker stop w1 --force",
+        "keel router worker stop W1",
+        "keel router worker worktree remove epic/E-X --override 3f9a1c07",
+        "keel router worker worktree remove epic/E-X --override  3f9a1c07 dirty-not-needed",
+        "keel router worker worktree remove epic/E-X --override 3f9a1c07 dirty-not-needed --force",
+        "keel router worker worktree add epic/E-X --override 3f9a1c07 dirty-not-needed",
+        "keel router worker worktree remove epic/E-X --override=3f9a1c07 dirty-not-needed",
     ] {
         assert!(bash(no).is_some(), "guard allowed {no:?}");
     }
-    assert!(bash("scripts/router-worker.sh stop w1 --override").unwrap().contains("stop <name> [--override <8-hex code> <check-id>...]"));
+    assert!(bash("keel router worker stop w1 --override").unwrap().contains("stop <name> [--override <8-hex code> <check-id>...]"));
 }

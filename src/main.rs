@@ -1,14 +1,19 @@
+mod bundle;
 mod check;
+mod claude;
 mod gate;
 mod help;
 mod init;
+mod migrate;
 mod mr;
 mod notes;
 mod notes_docs;
 mod notes_read;
 mod notes_shapes;
 mod one_part;
+mod pin;
 mod review;
+mod router;
 mod verify_doc;
 mod verify_doc_data;
 mod verify_doc_page;
@@ -38,6 +43,9 @@ struct Config {
     tests: TestsCfg,
     #[serde(default)]
     mr: MrCfg,
+    #[serde(default)]
+    #[allow(dead_code)]
+    keel: pin::KeelCfg,
 }
 /// Signer tiers this project accepts from .keel/mr-allowed (Q10: configurable, Trawler's three by default),
 /// and whether a WU/epic sign-off must attest a result report.
@@ -114,6 +122,7 @@ struct Tiers {
 fn load_config(repo: &Path) -> Result<Config, String> {
     let path = repo.join(".keel/config.toml");
     let text = std::fs::read_to_string(&path).map_err(|_| format!("keel: no .keel/config.toml in {}\n  run `keel init` to create one", repo.display()))?;
+    pin::check(&text, "in the folder")?;
     toml::from_str(&text).map_err(|e| format!("keel: bad .keel/config.toml: {e}"))
 }
 
@@ -125,6 +134,7 @@ fn load_config_at_head(repo: &Path) -> Result<Config, String> {
     let text = git(repo, &["show", "HEAD:.keel/config.toml"], &[]).map_err(|_| {
         "keel: merge refused - the target (HEAD) has no committed .keel/config.toml, so there is no policy to judge this merge\n  fix -> land .keel/config.toml on the target first, outside the gated merge".to_string()
     })?;
+    pin::check(&text, "at HEAD")?;
     toml::from_str(&text).map_err(|e| format!("keel: bad .keel/config.toml at HEAD: {e}"))
 }
 
@@ -149,6 +159,7 @@ fn load_config_committed(repo: &Path) -> Result<Config, String> {
     if bootstrap {
         eprintln!("keel: HEAD commits no .keel/config.toml - bootstrap: the staged .keel/config.toml judges this commit");
     }
+    pin::check(&text, if bootstrap { "staged" } else { "at HEAD" })?;
     toml::from_str(&text).map_err(|e| {
         if bootstrap {
             format!("keel: bad .keel/config.toml staged: {e}\n  fix -> correct .keel/config.toml, git add it, then commit again")
@@ -178,8 +189,12 @@ pub(crate) fn validate(cfg: &Config) -> Result<(), String> {
 /// cherry-pick, rebase, revert, a fast-forward and `--no-verify` run no pre-commit hook, so a bad file
 /// can still arrive through them (HEAD_CONFIG_FIX then applies; a bad schedule on a target is red
 /// 0·review-cap at preflight and refused by the cr writer).
-fn staged_config_refusal(staged: Option<&str>) -> Option<String> {
+/// `raising`: `keel mr commit` raises a pin below what the keys need, so that refusal is left to it.
+fn staged_config_refusal(staged: Option<&str>, raising: bool) -> Option<String> {
     let text = staged?;
+    if let Some(refusal) = pin::staged_refusal(text, raising) {
+        return Some(refusal);
+    }
     let why = match toml::from_str::<Config>(text) {
         Err(e) => format!("does not parse: {e}"),
         Ok(cfg) => format!("is refused: {}", validate(&cfg).and_then(|()| review::policy_in(text).map(drop)).err()?),
@@ -190,11 +205,22 @@ fn staged_config_refusal(staged: Option<&str>) -> Option<String> {
     ))
 }
 
+/// The policy file every loader reads, relative to the repository.
+pub(crate) const POLICY: &str = ".keel/config.toml";
+
+/// The policy as staged, when the index changes it; None when it does not, or git cannot show it. The one reading of
+/// the staged policy: the commit checks, `keel mr commit`'s pin raise and the migration take it from here.
+pub(crate) fn staged_policy(repo: &Path) -> Result<Option<String>, String> {
+    if git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", POLICY], &[])?.is_empty() {
+        return Ok(None);
+    }
+    let show = ["show", &format!(":{POLICY}")];
+    Ok(git_raw(repo, &show, None).ok().and_then(|o| ok_bytes(&show, o).ok()).map(|b| String::from_utf8_lossy(&b).into_owned()))
+}
+
 /// `staged_config_refusal` for the commit being made, read from the index git is committing.
-fn check_staged_config(repo: &Path) -> Result<(), String> {
-    let changed = !git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", ".keel/config.toml"], &[])?.is_empty();
-    let staged = if changed { git(repo, &["show", ":.keel/config.toml"], &[]).ok() } else { None };
-    staged_config_refusal(staged.as_deref()).map_or(Ok(()), Err)
+fn check_staged_config(repo: &Path, raising: bool) -> Result<(), String> {
+    staged_config_refusal(staged_policy(repo)?.as_deref(), raising).map_or(Ok(()), Err)
 }
 
 /// The policy of a commit being made (`hook pre-commit`, `keel mr commit`): HEAD's committed rules
@@ -202,7 +228,14 @@ fn check_staged_config(repo: &Path) -> Result<(), String> {
 /// `hook commit-msg` takes `load_config_committed` alone: pre-commit has run the check before it.
 fn load_config_for_commit(repo: &Path) -> Result<Config, String> {
     let cfg = load_config_committed(repo)?;
-    check_staged_config(repo)?;
+    check_staged_config(repo, false)?;
+    Ok(cfg)
+}
+
+/// `load_config_for_commit` for `keel mr commit`, which raises a staged pin that is below what its keys need.
+fn load_config_for_mr_commit(repo: &Path) -> Result<Config, String> {
+    let cfg = load_config_committed(repo)?;
+    check_staged_config(repo, true)?;
     Ok(cfg)
 }
 
@@ -434,11 +467,30 @@ macro_rules! install_page {
 pub(crate) const KEEL_MARK: &str = keel_mark!();
 pub(crate) const INSTALL_PAGE: &str = install_page!();
 
-/// Open point 6: a `keel` on PATH whose `--version` lacks KEEL_MARK is another program (or a Keel
-/// built before 2026-11-10, which printed no marker).
+/// The running keel, in `$keel`: the app's fixed link first, then PATH (E-APPBUNDLE.W1). A hook
+/// calls one Keel version, the one the app installed, before whatever a shell happens to find.
+macro_rules! keel_pick {
+    () => {
+        r#"keel_link="$HOME/.keel/bin/keel"
+if [ -x "$keel_link" ]; then keel="$keel_link"; else
+"#
+    };
+}
+
+/// Open point 6: a keel whose `--version` lacks KEEL_MARK is another program (or a Keel built
+/// before 2026-11-10, which printed no marker) - whichever of the link or PATH it came from.
 macro_rules! keel_guard {
     ($or:expr) => {
-        concat!("keel --version </dev/null 2>/dev/null | grep -q '^", keel_mark!(), "' || ", $or)
+        concat!("\"$keel\" --version </dev/null 2>/dev/null | grep -q '^", keel_mark!(), "' || ", $or)
+    };
+}
+
+/// E-APPBUNDLE.W3: the doc hooks run in every session the plugin is loaded in, so they stay silent outside
+/// a Keel project: a git repo whose HEAD commits `.keel/config.toml` (the gate's own definition; a policy
+/// only staged does not count yet). `$dir` is the folder to judge from.
+macro_rules! keel_project {
+    ($dir:literal) => {
+        concat!("(cd \"", $dir, "\" && git rev-parse --show-toplevel >/dev/null 2>&1 && git cat-file -e HEAD:.keel/config.toml 2>/dev/null) || exit 0")
     };
 }
 
@@ -446,16 +498,19 @@ macro_rules! git_shim {
     ($exec:literal) => {
         concat!(
             "#!/bin/sh\n",
+            r#"if [ -L "$HOME/.keel/bin/keel" ] && [ ! -e "$HOME/.keel/bin/keel" ]; then echo "keel: $HOME/.keel/bin/keel is a broken link - the Keel app was moved or removed; open the Keel app to repair it" >&2; exit 1; fi
+"#,
+            keel_pick!(),
             r#"command -v keel >/dev/null 2>&1 || { echo "keel: binary not on PATH; install it (cargo install --git https://github.com/lesslucifer/Keel) or run: git config --unset core.hooksPath" >&2; echo "keel: prebuilt binaries, npm and Homebrew: "#,
             install_page!(),
             r#"" >&2; exit 1; }"#,
-            "\n",
+            "\nkeel=keel\nfi\n",
             keel_guard!(concat!(
-                r#"{ echo "keel: $(command -v keel) is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: "#,
+                r#"{ echo "keel: $keel is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: "#,
                 install_page!(),
                 r#"" >&2; exit 1; }"#
             )),
-            "\nexec keel ",
+            "\nexec \"$keel\" ",
             $exec,
             "\n"
         )
@@ -471,9 +526,11 @@ const PRE_PUSH: &str = git_shim!(r#"hook pre-push "$1""#);
 // apply_patch carries patch text in tool_input.command, whose "*** Add/Update File:"
 // headers name the targets. Red -> exit 2 + stderr (fed back / turn refused). Needs jq.
 // ponytail: the Codex shape is best-effort (Trawler's), not verified against Codex docs.
-const DOC_POST: &str = concat!(
-    r#"#!/bin/sh
-command -v keel >/dev/null 2>&1 || exit 0
+pub(crate) const DOC_POST: &str = concat!(
+    "#!/bin/sh\n",
+    keel_pick!(),
+    "command -v keel >/dev/null 2>&1 || exit 0\nkeel=keel\nfi\n",
+    r#"
 paths=$(jq -r 'if (.tool_input.file_path? // "") != "" then .tool_input.file_path
   else (.tool_input.command? // "") | split("\n")[]
     | select(test("^\\*\\*\\* (Add|Update|Delete) File: |^\\*\\*\\* Move to: "))
@@ -488,8 +545,10 @@ done
 [ $# -gt 0 ] || exit 0
 "#,
     keel_guard!("exit 0"),
+    "\n",
+    keel_project!("."),
     r#"
-out=$(keel verify-doc "$@" 2>&1) && exit 0
+out=$("$keel" verify-doc "$@" 2>&1) && exit 0
 printf '%s\n' "$out" >&2
 exit 2
 "#
@@ -498,18 +557,22 @@ exit 2
 // The turn-end hook holds a red doc. A router never edits a doc (E-WSANDBOX.W7 C5, owner 2026-11-28): it is
 // told once per turn end to send the worker that owns the doc, and its turn ends once the hook already
 // held it (stop_hook_active). It is known by agent_type, else by its transcript's agentSetting.
-const DOC_STOP: &str = concat!(
-    "#!/bin/sh\ncommand -v keel >/dev/null 2>&1 || exit 0\n",
+pub(crate) const DOC_STOP: &str = concat!(
+    "#!/bin/sh\n",
+    keel_pick!(),
+    "command -v keel >/dev/null 2>&1 || exit 0\nkeel=keel\nfi\n",
     keel_guard!("exit 0"),
+    "\n",
+    keel_project!("."),
     r#"
-out=$(keel verify-doc 2>&1) && exit 0
+out=$("$keel" verify-doc 2>&1) && exit 0
 in=$(cat 2>/dev/null) || in=
 who=$(printf '%s' "$in" | jq -r '.agent_type // empty' 2>/dev/null) || who=
 if [ -z "$who" ]; then
   t=$(printf '%s' "$in" | jq -r '.transcript_path // empty' 2>/dev/null) || t=
   [ -z "$t" ] || [ ! -f "$t" ] || who=$(head -n 20 "$t" | jq -r 'select(.agentSetting) | .agentSetting' 2>/dev/null | head -n 1)
 fi
-if [ "$who" = router ]; then
+if [ "$who" = router ] || [ "$who" = keel:router ]; then
   [ "$(printf '%s' "$in" | jq -r '.stop_hook_active == true' 2>/dev/null)" != true ] || exit 0
   printf 'A doc is red: send the worker that owns it to fix it; you never edit a doc.\n%s\n' "$out" >&2
   exit 2
@@ -855,13 +918,26 @@ fn run() -> Result<i32, String> {
     if let ["doc-roles", paths @ ..] = args.as_slice() {
         return doc_roles(paths);
     }
+    // The Keel folder's commands read only what the binary embeds: the app runs them from anywhere. `router` runs a
+    // script of this keel's own folder, which finds its project through git (E-APPBUNDLE.W4).
+    match args.as_slice() {
+        ["bundle", "write", dir] => return bundle::write(Path::new(dir)),
+        ["link"] => return bundle::link(),
+        ["guide"] => return bundle::guide(),
+        ["router", rest @ ..] => return router::run(rest),
+        _ => {}
+    }
+    // Runs claude with the Keel plugin from any folder, a repository or not (E-APPBUNDLE.W3).
+    if let ["claude", rest @ ..] = args.as_slice() {
+        return claude::run(rest);
+    }
     let repo = repo_root()?;
     match args.as_slice() {
-        ["init", flags @ ..] => match flags {
-            [] => init::run(&repo, false),
-            ["--force"] | ["-f"] => init::run(&repo, true),
-            _ => Err("usage: keel init [--force | -f]".into()),
+        ["init", flags @ ..] => match init::Opts::parse(flags) {
+            Some(opts) => init::run(&repo, opts),
+            None => Err(help::INIT.into()),
         },
+        ["migrate"] => migrate::run(&repo),
         ["hooks", "install"] => hooks_install(&repo, false),
         ["hooks", "install", "--force"] => hooks_install(&repo, true),
         ["lint"] => lint(&repo, &load_config(&repo)?),
@@ -881,13 +957,13 @@ fn run() -> Result<i32, String> {
         ["verify-dod", "hook"] => gate::verify_dod(&repo, &load_config_at_head(&repo)?, &["hook"]),
         ["verify-dod", rest @ ..] => gate::verify_dod(&repo, &load_config(&repo)?, rest),
         ["preflight", rest @ ..] => gate::preflight_cmd(&repo, &load_config(&repo)?, rest),
-        ["mr", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
+        ["mr", "commit", ..] => mr::run(&repo, &load_config_for_mr_commit(&repo)?, &args[1..]),
         // K5: the rule files a `keel mr commit` would judge, by the same committed rules.
         ["mr", "staged", ..] => mr::run(&repo, &load_config_committed(&repo)?, &args[1..]),
         // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
         ["mr", "roster", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
         ["mr", rest @ ..] => mr::run(&repo, &load_config(&repo)?, rest),
-        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
+        _ => Err("usage: keel <init [-f] [--agents-md] [--codex-dsh] | migrate | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool|session|check> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
     }
 }
 
@@ -902,8 +978,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        caps_problem, commit_check, compile_caps, hook_conflicts, hooks_problem_of, in_docs, no_git_env, path_cap, CommitCheck, Config, RepoRel, ReportPolicy,
-        COMMIT_MSG, DOC_POST, DOC_STOP, GIT_HOOK_ENV, GIT_LOCAL_ENV, INSTALL_PAGE, KEEL_MARK, PRE_COMMIT, PRE_MERGE_COMMIT, PRE_PUSH,
+        caps_problem, commit_check, compile_caps, git, hook_conflicts, hooks_problem_of, in_docs, no_git_env, path_cap, staged_policy, CommitCheck, Config,
+        RepoRel, ReportPolicy, COMMIT_MSG, DOC_POST, DOC_STOP, GIT_HOOK_ENV, GIT_LOCAL_ENV, INSTALL_PAGE, KEEL_MARK, POLICY, PRE_COMMIT, PRE_MERGE_COMMIT,
+        PRE_PUSH,
     };
     use std::ffi::OsStr;
     use std::path::Path;
@@ -1018,27 +1095,47 @@ mod tests {
 
     #[test]
     fn git_shims_guard_a_missing_keel_with_both_install_hints_then_exec_their_hook() {
+        let broken = r#"if [ -L "$HOME/.keel/bin/keel" ] && [ ! -e "$HOME/.keel/bin/keel" ]; then echo "keel: $HOME/.keel/bin/keel is a broken link - the Keel app was moved or removed; open the Keel app to repair it" >&2; exit 1; fi"#;
+        let pick = r#"keel_link="$HOME/.keel/bin/keel""#;
+        let taken = r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#;
         let missing = format!(
             r#"command -v keel >/dev/null 2>&1 || {{ echo "keel: binary not on PATH; install it (cargo install --git https://github.com/lesslucifer/Keel) or run: git config --unset core.hooksPath" >&2; echo "keel: prebuilt binaries, npm and Homebrew: {INSTALL_PAGE}" >&2; exit 1; }}"#
         );
         let foreign = format!(
-            r#"{}{{ echo "keel: $(command -v keel) is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: {INSTALL_PAGE}" >&2; exit 1; }}"#,
+            r#"{}{{ echo "keel: $keel is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: {INSTALL_PAGE}" >&2; exit 1; }}"#,
             foreign_guard()
         );
         for (shim, exec) in [
-            (PRE_COMMIT, "exec keel hook pre-commit"),
-            (PRE_MERGE_COMMIT, "exec keel verify-dod hook"),
-            (COMMIT_MSG, "exec keel hook commit-msg \"$1\""),
-            (PRE_PUSH, "exec keel hook pre-push \"$1\""),
+            (PRE_COMMIT, "exec \"$keel\" hook pre-commit"),
+            (PRE_MERGE_COMMIT, "exec \"$keel\" verify-dod hook"),
+            (COMMIT_MSG, "exec \"$keel\" hook commit-msg \"$1\""),
+            (PRE_PUSH, "exec \"$keel\" hook pre-push \"$1\""),
         ] {
-            assert_eq!(shim.lines().collect::<Vec<_>>(), ["#!/bin/sh", missing.as_str(), foreign.as_str(), exec], "{shim}");
+            let want = ["#!/bin/sh", broken, pick, taken, missing.as_str(), "keel=keel", "fi", foreign.as_str(), exec];
+            assert_eq!(shim.lines().collect::<Vec<_>>(), want, "{shim}");
             assert!(shim.ends_with('\n'));
         }
     }
 
     /// The shims' grep and Keel's own `--version` share one marker (open point 6).
     fn foreign_guard() -> String {
-        format!("keel --version </dev/null 2>/dev/null | grep -q '^{KEEL_MARK}' || ")
+        format!("\"$keel\" --version </dev/null 2>/dev/null | grep -q '^{KEEL_MARK}' || ")
+    }
+
+    #[test]
+    fn a_staged_pin_is_refused_when_above_this_keel_or_below_its_keys_unless_mr_commit_is_raising_it() {
+        let good = "[check]\nlint = \"true\"\ntest = \"true\"\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n";
+        let pinned = |v: &str| format!("[keel]\nrequires = \"{v}\"\n{good}");
+        assert_eq!(super::staged_config_refusal(Some(&pinned("0.2")), false), None);
+        let new = super::staged_config_refusal(Some(&pinned("99.0")), false).expect("above this keel");
+        assert!(new.contains("needs Keel 99.0 or newer") && new.contains("upgrade ->"), "{new}");
+        assert!(super::staged_config_refusal(Some(&pinned("99.0")), true).is_some(), "mr commit never lands a pin it cannot read");
+        let low = super::staged_config_refusal(Some(&pinned("0.1")), false).expect("below its own key");
+        assert!(low.contains("keys need Keel 0.2"), "{low}");
+        assert_eq!(super::staged_config_refusal(Some(&pinned("0.1")), true), None, "mr commit raises it");
+        assert_eq!(super::staged_config_refusal(Some(good), false), None, "no [keel]: no pin");
+        let foo = super::staged_config_refusal(Some(&format!("[keel]\nfoo = 1\n{good}")), false).expect("unknown key");
+        assert!(foo.contains("unknown key 'foo'"), "{foo}");
     }
 
     #[test]
@@ -1054,13 +1151,13 @@ mod tests {
     #[test]
     fn a_staged_rules_file_is_refused_only_when_it_does_not_parse() {
         let good = "[check]\nlint = \"true\"\ntest = \"true\"\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n";
-        assert_eq!(super::staged_config_refusal(None), None, "unchanged or deleted: nothing to parse");
-        assert_eq!(super::staged_config_refusal(Some(good)), None);
+        assert_eq!(super::staged_config_refusal(None, false), None, "unchanged or deleted: nothing to parse");
+        assert_eq!(super::staged_config_refusal(Some(good), false), None);
         for bad in [good.replace("[branches]", "[branches"), good.replace("[docs]\nroot = \"docs/\"\n", ""), "lint = ".into()] {
-            let e = super::staged_config_refusal(Some(&bad)).unwrap_or_else(|| panic!("{bad:?} passed"));
+            let e = super::staged_config_refusal(Some(&bad), false).unwrap_or_else(|| panic!("{bad:?} passed"));
             assert!(e.contains("does not parse") && e.contains("fix -> "), "{e}");
         }
-        let e = super::staged_config_refusal(Some(&format!("{good}[mr]\ntiers = [\"usrname\", \"key\"]\n"))).expect("an unknown tier is refused");
+        let e = super::staged_config_refusal(Some(&format!("{good}[mr]\ntiers = [\"usrname\", \"key\"]\n")), false).expect("an unknown tier is refused");
         assert!(e.contains("unknown mr tier 'usrname'") && e.contains("fix -> "), "{e}");
         // E-CRLIMIT.W1 (UC-GATE-1): a review schedule review::policy_in refuses is refused staged, by
         // the one rule the target read uses; a good one, or a cap set alone below a default, lands.
@@ -1072,7 +1169,7 @@ mod tests {
             "[review]\nmodules = [\"src/*\"]\n[review.wu]\nmax_rounds = 1\nfix_blockers_from = 1\n",
             "[review.epic]\nmax_rounds = 5\nfix_blockers_from = 5\n",
         ] {
-            assert_eq!(super::staged_config_refusal(Some(&format!("{good}{ok}"))), None, "{ok}");
+            assert_eq!(super::staged_config_refusal(Some(&format!("{good}{ok}")), false), None, "{ok}");
         }
         for (bad, says) in [
             ("[review]\nmax_rounds = 0\n", "[review] max_rounds = 0 must be a whole number"),
@@ -1085,12 +1182,12 @@ mod tests {
             ("[review.close]\nmax_rounds = 1\n", "[review.close] is not a table keel knows"),
             ("[review]\nwu = 1\n", "[review] wu = 1 must be a table"),
         ] {
-            let e = super::staged_config_refusal(Some(&format!("{good}{bad}"))).unwrap_or_else(|| panic!("{bad:?} passed"));
+            let e = super::staged_config_refusal(Some(&format!("{good}{bad}")), false).unwrap_or_else(|| panic!("{bad:?} passed"));
             assert!(e.contains("the staged .keel/config.toml is refused") && e.contains(says) && e.contains("fix -> "), "{e}");
         }
         // A key above an unset max_rounds names the cap it is judged by as the default one.
         let cap = crate::review::Policy::DEFAULT.max_rounds;
-        let e = super::staged_config_refusal(Some(&format!("{good}[review]\nwhole_range_rounds = {}\n", cap + 1))).expect("above the default cap");
+        let e = super::staged_config_refusal(Some(&format!("{good}[review]\nwhole_range_rounds = {}\n", cap + 1)), false).expect("above the default cap");
         assert!(e.contains(&format!("whole_range_rounds = {} is above max_rounds = {cap}, the default cap (max_rounds is not set)", cap + 1)), "{e}");
     }
 
@@ -1141,9 +1238,18 @@ mod tests {
             f
         };
         let (rt, wt) = (tr("router"), tr("worker"));
+        // The hook speaks only inside a Keel project: a repo whose HEAD commits the policy.
+        let proj = d.path().join("proj");
+        std::fs::create_dir_all(proj.join(".keel")).unwrap();
+        std::fs::write(proj.join(".keel/config.toml"), "").unwrap();
+        for a in [&["init", "-q"][..], &["add", "."], &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "p"]] {
+            assert!(no_git_env(Command::new("git"), false).args(a).current_dir(&proj).status().unwrap().success());
+        }
         let run = |input: &str| {
             let mut c = no_git_env(Command::new("sh"), false)
                 .args(["-c", DOC_STOP])
+                .current_dir(&proj)
+                .env("HOME", d.path())
                 .env("PATH", &path)
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::piped())
@@ -1163,7 +1269,7 @@ mod tests {
         };
         std::fs::write(&red, "").unwrap();
         let told = "send the worker that owns it to fix it";
-        for who in [Some("router"), None] {
+        for who in [Some("router"), Some("keel:router"), None] {
             let (code, err) = run(&ev(who, false, &rt));
             assert_eq!(code, Some(2), "{who:?}: {err}");
             assert!(err.contains(told) && err.contains("docs/a.html: red"), "{who:?}: {err}");
@@ -1187,12 +1293,84 @@ mod tests {
         let guard = format!("{}exit 0", foreign_guard());
         for hook in [DOC_POST, DOC_STOP] {
             let lines: Vec<&str> = hook.lines().collect();
-            assert_eq!(lines[1], "command -v keel >/dev/null 2>&1 || exit 0", "{hook}");
+            assert_eq!(lines[1], r#"keel_link="$HOME/.keel/bin/keel""#, "{hook}");
+            assert_eq!(lines[2], r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#, "{hook}");
+            assert_eq!(lines[3], "command -v keel >/dev/null 2>&1 || exit 0", "{hook}");
+            assert_eq!(lines[4], "keel=keel", "{hook}");
+            assert_eq!(lines[5], "fi", "{hook}");
             let at = lines.iter().position(|l| *l == guard).unwrap_or_else(|| panic!("no guard: {hook}"));
-            assert!(lines[at + 1].starts_with("out=$(keel verify-doc"), "the guard sits right before the one keel call: {hook}");
+            assert!(lines[at + 1].contains("git cat-file -e HEAD:.keel/config.toml"), "the Keel-project check follows the guard: {hook}");
+            assert!(lines[at + 2].starts_with("out=$(\"$keel\" verify-doc"), "both sit right before the one keel call: {hook}");
         }
         let post: Vec<&str> = DOC_POST.lines().collect();
         assert!(post.iter().position(|l| *l == "[ $# -gt 0 ] || exit 0") < post.iter().position(|l| *l == guard), "DOC_POST filters paths first");
+    }
+
+    /// E-APPBUNDLE.W3: both doc hooks check "is this a Keel project" (a repo whose HEAD commits the policy)
+    /// before their first `keel verify-doc` call; the after-write hook judges from its folder, as keel verify-doc does,
+    /// and only after it has filtered the paths. The stop hook takes a plugin's `keel:router` as the router.
+    #[test]
+    fn the_doc_hooks_stay_silent_outside_a_committed_keel_project() {
+        for (name, hook, dir) in [("post", DOC_POST, r#"(cd "." &&"#), ("stop", DOC_STOP, r#"(cd "." &&"#)] {
+            let lines: Vec<&str> = hook.lines().collect();
+            let at = lines.iter().position(|l| l.starts_with(dir)).unwrap_or_else(|| panic!("{name}: no project line"));
+            assert!(
+                lines[at].ends_with("git rev-parse --show-toplevel >/dev/null 2>&1 && git cat-file -e HEAD:.keel/config.toml 2>/dev/null) || exit 0"),
+                "{name}"
+            );
+            let first = lines.iter().position(|l| l.contains("verify-doc")).unwrap();
+            assert!(at < first, "{name}: the project line comes before the first verify-doc call");
+        }
+        let post: Vec<&str> = DOC_POST.lines().collect();
+        let filter = post.iter().position(|l| *l == "[ $# -gt 0 ] || exit 0").unwrap();
+        assert!(filter < post.iter().position(|l| l.starts_with("(cd ")).unwrap(), "paths are filtered first, so $1 exists");
+        assert!(DOC_STOP.contains(r#"[ "$who" = router ] || [ "$who" = keel:router ]"#), "{DOC_STOP}");
+    }
+
+    /// E-APPBUNDLE.W3 review round 1: the hooks' shell test for "a Keel project" and the gate's own rule
+    /// (`load_config_at_head`: the policy committed at HEAD) answer alike on the same four repos, so the two
+    /// cannot drift apart: committed, only staged, absent, and no git at all.
+    #[test]
+    fn the_doc_hooks_and_the_gate_agree_on_what_a_keel_project_is() {
+        let policy = "[check]\nlint=\"true\"\ntest=\"true\"\n[branches]\nmain=\"main\"\n[docs]\nroot=\"docs/\"\n";
+        let d = tempfile::TempDir::new().unwrap();
+        let git = |dir: &Path, a: &[&str]| {
+            let o = no_git_env(Command::new("git"), false).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(a).current_dir(dir).output().unwrap();
+            assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        };
+        let make = |name: &str, shape: &str| {
+            let p = d.path().join(name);
+            std::fs::create_dir_all(p.join(".keel")).unwrap();
+            if shape != "no-git" {
+                git(&p, &["init", "-q", "-b", "main"]);
+                std::fs::write(p.join("README"), "x").unwrap();
+                git(&p, &["add", "README"]);
+                git(&p, &["commit", "-q", "--no-verify", "-m", "first"]);
+            }
+            if shape != "absent" {
+                std::fs::write(p.join(".keel/config.toml"), policy).unwrap();
+            }
+            match shape {
+                "committed" => {
+                    git(&p, &["add", ".keel"]);
+                    git(&p, &["commit", "-q", "--no-verify", "-m", "policy"]);
+                }
+                "staged" => git(&p, &["add", ".keel"]),
+                _ => {}
+            }
+            p
+        };
+        for hook in [DOC_POST, DOC_STOP] {
+            let line = hook.lines().find(|l| l.contains("git cat-file -e HEAD:.keel/config.toml")).expect("the hook has the project line");
+            for (shape, want) in [("committed", true), ("staged", false), ("absent", false), ("no-git", false)] {
+                let p = make(&format!("{shape}-{}", hook.len()), shape);
+                let gate = shape != "no-git" && super::load_config_at_head(&p).is_ok();
+                assert_eq!(gate, want, "{shape}: the gate's rule");
+                let out = no_git_env(Command::new("sh"), false).args(["-c", &format!("{line}\necho project")]).current_dir(&p).output().unwrap();
+                let hook_says = String::from_utf8_lossy(&out.stdout).trim() == "project";
+                assert_eq!(hook_says, gate, "{shape}: the hook and the gate disagree");
+            }
+        }
     }
 
     /// E-DOCSPLIT.W2: the after-write hook passes a written page or data file on, nothing else.
@@ -1239,5 +1417,40 @@ mod tests {
                 "a key with a dot in its last part is no page, a file or a folder"
             );
         }
+    }
+
+    /// E-APPBUNDLE.W1: a git hook asks the app's fixed link first, refuses a broken one with the
+    /// repair line, and only then falls back to PATH. The doc hooks prefer the same link.
+    #[test]
+    fn the_git_shim_tries_the_keel_folder_link_before_path_and_refuses_a_broken_one() {
+        let broken = PRE_COMMIT.find("is a broken link - the Keel app was moved or removed; open the Keel app to repair it").unwrap();
+        let pick = PRE_COMMIT.find(r#"if [ -x "$keel_link" ]"#).unwrap();
+        let path = PRE_COMMIT.find("command -v keel").unwrap();
+        let exec = PRE_COMMIT.find(r#"exec "$keel" hook pre-commit"#).unwrap();
+        assert!(broken < pick && pick < path && path < exec, "{PRE_COMMIT}");
+        assert!(PRE_COMMIT.contains(r#"[ -L "$HOME/.keel/bin/keel" ] && [ ! -e "$HOME/.keel/bin/keel" ]"#), "{PRE_COMMIT}");
+        assert!(PRE_COMMIT.contains(r#"keel_link="$HOME/.keel/bin/keel""#), "{PRE_COMMIT}");
+        for doc in [DOC_POST, DOC_STOP] {
+            assert!(doc.contains(r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#), "the doc hooks run the app's keel first: {doc}");
+        }
+    }
+
+    /// Review round 1 (finding 8): the staged policy has one reader. It is None until the index changes the policy, then the
+    /// staged bytes exactly (not the working tree's, not trimmed), and None again once the change is committed.
+    #[test]
+    fn the_staged_policy_is_read_from_the_index_only_when_it_changes() {
+        let d = tempfile::TempDir::new().unwrap();
+        let repo = d.path();
+        let run = |args: &[&str]| git(repo, args, &[("GIT_CONFIG_GLOBAL", Path::new("/dev/null"))]).unwrap();
+        run(&["init", "-q"]);
+        std::fs::create_dir_all(repo.join(".keel")).unwrap();
+        assert_eq!(staged_policy(repo).unwrap(), None, "nothing staged");
+        std::fs::write(repo.join(POLICY), "code_paths = []\n\n").unwrap();
+        assert_eq!(staged_policy(repo).unwrap(), None, "an unstaged file is not staged");
+        run(&["add", POLICY]);
+        std::fs::write(repo.join(POLICY), "code_paths = [\"x\"]\n").unwrap();
+        assert_eq!(staged_policy(repo).unwrap().as_deref(), Some("code_paths = []\n\n"), "the index's bytes, not the file's");
+        run(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c"]);
+        assert_eq!(staged_policy(repo).unwrap(), None, "a committed policy is not a staged change");
     }
 }

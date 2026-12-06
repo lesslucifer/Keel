@@ -6,8 +6,9 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
-const INIT: &str = "usage: keel init [--force | -f]";
+const TOP: &str = "usage: keel <init [-f] [--agents-md] [--codex-dsh] | migrate | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool|session|check> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+pub(crate) const INIT: &str = "usage: keel init [--force | -f] [--agents-md] [--codex-dsh]   (writes the minimum: the policy, the docs folders, the ignore lines, one CLAUDE.md line and the git hooks; --agents-md adds AGENTS.md, --codex-dsh adds the skill copies, the project router, .claude/settings.json (the doc hooks) and .codex/hooks.json)";
+const MIGRATE: &str = "usage: keel migrate   (removes the Keel copies an older keel init wrote - the skills nobody edited, their lock, the two doc hooks - and stages the change for a signed keel mr commit)";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
 const CHECK: &str = "usage: keel check";
@@ -15,6 +16,15 @@ const HOOK: &str = "usage: keel hook <pre-commit | commit-msg <file> | pre-push 
 const VERIFY_DOC: &str = "usage: keel verify-doc [<path>...]";
 /// `keel doc-roles`' usage, also its own error with no path (main.rs).
 pub(crate) const DOC_ROLES: &str = "usage: keel doc-roles <data file>...\n       (prints each data file's roles, id and page as JSON, doc-roles/v1)";
+/// E-APPBUNDLE.W1: the app runs these; none reads a repository.
+const BUNDLE: &str = "usage: keel bundle write <dir>   (exports Keel's binary, plugin, scripts and settings into <dir>)";
+const LINK: &str = "usage: keel link   (points ~/.keel/bin/keel and ~/.keel/app at this Keel; the app runs it at every start)";
+const CLAUDE: &str =
+    "usage: keel claude [claude args]   (runs claude with the Keel plugin from the Keel folder; every argument after claude, --help included, goes to claude)";
+const GUIDE: &str = "usage: keel guide   (prints the index of which skill file a job reads)";
+/// E-APPBUNDLE.W4: the router's one command; it runs the Keel folder's script of that tool and needs no repository of its own.
+const ROUTER: &str =
+    "usage: keel router <worker|app|watch|inbox|notify|scratch> [args...] | session [claude args] | check   (a tool runs its script from this keel's Keel folder, in the current directory; session opens claude as the router here, with the folder's plugin, settings and persona; check proves the folder can start a router and prints what is missing)";
 
 /// Each command's leading words and its usage; the longest match wins, no match is the top usage.
 /// Every command keel dispatches has its own row here: the test
@@ -23,6 +33,7 @@ pub(crate) const DOC_ROLES: &str = "usage: keel doc-roles <data file>...\n      
 const TABLE: &[(&[&str], &str)] = &[
     (&[], TOP),
     (&["init"], INIT),
+    (&["migrate"], MIGRATE),
     (&["hooks"], HOOKS),
     (&["hooks", "install"], HOOKS),
     (&["lint"], LINT),
@@ -33,6 +44,12 @@ const TABLE: &[(&[&str], &str)] = &[
     (&["hook", "pre-push"], HOOK),
     (&["verify-doc"], VERIFY_DOC),
     (&["doc-roles"], DOC_ROLES),
+    (&["bundle"], BUNDLE),
+    (&["bundle", "write"], BUNDLE),
+    (&["link"], LINK),
+    (&["guide"], GUIDE),
+    (&["router"], ROUTER),
+    (&["claude"], CLAUDE),
     (&["verify-dod"], gate::USAGE),
     (&["verify-dod", "commit"], gate::USAGE),
     (&["verify-dod", "hook"], gate::USAGE),
@@ -63,7 +80,9 @@ fn is_help(a: &str) -> bool {
 /// a hook's name is git's, never a help request, so the hook always runs (review round 1, B1).
 pub(crate) fn usage_for(args: &[&str]) -> Option<&'static str> {
     let gits = args.first() == Some(&"hook") && args.get(1).is_some_and(|a| !is_help(a));
-    if gits || !args.iter().any(|a| is_help(a)) {
+    // `keel claude` hands every argument after it to claude word for word, `--help` and `-h` included.
+    let claudes = args.first() == Some(&"claude");
+    if gits || claudes || !args.iter().any(|a| is_help(a)) {
         return None;
     }
     let words: Vec<&str> = args.iter().copied().filter(|a| !is_help(a)).take_while(|a| !a.starts_with('-')).collect();
@@ -88,12 +107,17 @@ mod tests {
     const LINES: &[(&[&str], &str)] = &[
         (&[], TOP),
         (&["init", "-f"], super::INIT),
+        (&["migrate"], super::MIGRATE),
         (&["hooks", "install", "--force"], super::HOOKS),
         (&["lint"], super::LINT),
         (&["check"], super::CHECK),
         (&["hook"], super::HOOK),
         (&["verify-doc", "docs/a.html"], super::VERIFY_DOC),
         (&["doc-roles", "docs/a.yaml"], super::DOC_ROLES),
+        (&["bundle", "write", "/tmp/keel"], super::BUNDLE),
+        (&["link"], super::LINK),
+        (&["guide"], super::GUIDE),
+        (&["router", "worker", "status"], super::ROUTER),
         (&["verify-dod", "wu", "wu/e/a", "--target", "epic/e", "--no-receipt"], gate::USAGE),
         (&["preflight", "epic", "epic/e"], gate::USAGE),
         (&["notes", "write"], notes::NOTES_USAGE),
@@ -152,6 +176,18 @@ mod tests {
         }
     }
 
+    /// Review round 1 (W3): after `claude` every word is claude's, a help word included, so `keel claude --help` runs claude.
+    #[test]
+    fn a_claude_commands_arguments_are_claudes_never_help() {
+        for args in [&["claude", "--help"][..], &["claude", "-h"], &["claude", "-p", "x", "--help"], &["claude", "mr", "-h"]] {
+            assert_eq!(usage_for(args), None, "{args:?}");
+        }
+        for args in [&["--help", "claude"][..], &["-h", "claude", "-p"]] {
+            assert_eq!(usage_for(args), Some(super::CLAUDE), "{args:?}: asking keel about claude, help first, gets the claude row");
+        }
+        assert!(TABLE.iter().any(|(k, u)| *k == ["claude"] && *u == super::CLAUDE), "the dispatch guard still finds its row");
+    }
+
     /// Round 1 blocker: after a hook's name every word is git's (a remote named `-h`), never help.
     #[test]
     fn a_hooks_arguments_are_gits_never_help() {
@@ -200,17 +236,22 @@ mod tests {
     /// Every module the program compiles, as compiled.
     const SOURCES: &[(&str, &str)] = &[
         ("main.rs", include_str!("main.rs")),
+        ("bundle.rs", include_str!("bundle.rs")),
         ("check.rs", include_str!("check.rs")),
+        ("claude.rs", include_str!("claude.rs")),
         ("gate.rs", include_str!("gate.rs")),
         ("help.rs", include_str!("help.rs")),
         ("init.rs", include_str!("init.rs")),
+        ("migrate.rs", include_str!("migrate.rs")),
         ("mr.rs", include_str!("mr.rs")),
         ("notes.rs", include_str!("notes.rs")),
         ("notes_docs.rs", include_str!("notes_docs.rs")),
         ("notes_read.rs", include_str!("notes_read.rs")),
         ("notes_shapes.rs", include_str!("notes_shapes.rs")),
         ("one_part.rs", include_str!("one_part.rs")),
+        ("pin.rs", include_str!("pin.rs")),
         ("review.rs", include_str!("review.rs")),
+        ("router.rs", include_str!("router.rs")),
         ("verify_doc.rs", include_str!("verify_doc.rs")),
         ("verify_doc_data.rs", include_str!("verify_doc_data.rs")),
         ("verify_doc_page.rs", include_str!("verify_doc_page.rs")),
@@ -238,6 +279,7 @@ mod tests {
         ("mr.rs", r#"if tier == "key""#, "mr confirm's signer tier, from the roster"),
         ("notes.rs", r#"verdict != "PASS""#, "the cr writer's --verdict value"),
         ("help.rs", r#"args.first() == Some(&"hook")"#, "help's exemption for git's hook arguments; `hook` has its row"),
+        ("help.rs", r#"args.first() == Some(&"claude")"#, "help's exemption for claude's own arguments; `claude` has its row"),
         ("mr.rs", r#"[t, b, ..] if ["ssh-", "ecdsa-", "sk-"]"#, "mr setup reads a public key's type prefix, not argv"),
         (
             "verify_doc.rs",
