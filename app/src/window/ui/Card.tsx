@@ -39,7 +39,7 @@ export function Card({ label, onPress, picked = false, children, foot }: CardPro
       <button type="button" aria-label={label} aria-current={current} onClick={onPress} className={`${FACE} rounded-card border-0 bg-transparent p-sm`}>
         {children}
       </button>
-      <div className="flex flex-col gap-xs px-sm pb-sm text-ui-sm text-ink">{foot}</div>
+      <div data-foot="" className="flex flex-col gap-xs px-sm pb-sm text-ui-sm text-ink">{foot}</div>
     </div>
   );
 }

@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W4",
     "design-doc": "2026-12-06-board-graph-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "the picked root item's graph: its tiles in columns, solid lines to children, dashed lines from dependencies; a tile moves by drag or by the arrow keys",
   "tier": {
     "tier": "T3",

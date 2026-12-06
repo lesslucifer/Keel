@@ -5,7 +5,8 @@
 import type { ReactNode } from 'react';
 import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
+import type { TileData } from '../graph.ts';
+import { Button, Card, Fold, Graph, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -84,6 +85,38 @@ const tile = (change: Partial<TileProps>) => {
   return <Tile kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} waits={p.waits} description={p.description} dependsOn={p.dependsOn} workers={p.workers} links={p.links} actions={p.actions} problem={p.problem} picked={p.picked} onPick={p.onPick} onOpenLink={p.onOpenLink} off={p.off} />;
 };
 const BARE: Partial<TileProps> = { badges: [], waits: false, description: [], dependsOn: [], workers: [], links: [], actions: [], picked: false };
+
+/** A graph tile with only the facts a specimen is about; the rest is empty. */
+const gt = (id: string, parent: string | null, change: Partial<TileData>): TileData => ({
+  id,
+  parent,
+  deps: [],
+  root: parent === null,
+  kind: parent === null ? 'Epic' : 'Work unit',
+  code: id,
+  status: 'building',
+  name: id,
+  badges: [],
+  waits: false,
+  description: [],
+  dependsOn: [],
+  workers: [],
+  links: [],
+  actions: [],
+  problem: null,
+  ...change,
+});
+const GRAPH_TILES: TileData[] = [
+  gt('e-demo', null, { name: 'E-DEMO: a small epic', description: ['Three parts, one after another.'], links: ['Epic plan'], actions: [{ label: 'Push main', care: 'none' }] }),
+  gt('e-demo-w1', 'e-demo', { name: 'W1: the base', status: 'merged' }),
+  gt('e-demo-w2', 'e-demo', { name: 'W2: the middle', deps: ['e-demo-w1'], dependsOn: [{ name: 'W1: the base', outside: false }], workers: [{ name: 'e-demo-w2', word: 'Busy' }], links: ['Changes'] }),
+  gt('e-demo-w3', 'e-demo', { name: 'W3: the end', status: 'to-sign', waits: true, deps: ['e-demo-w2'], dependsOn: [{ name: 'W2: the middle', outside: false }], actions: [{ label: 'Sign off', care: 'none' }, { label: 'Run the tests', care: 'asks first' }] }),
+];
+const graph = (change: { tiles?: TileData[]; moved?: Parameters<typeof Graph>[0]['moved']; off?: boolean }) => (
+  <div className="w-full overflow-x-auto">
+    <Graph tiles={change.tiles ?? GRAPH_TILES} moved={change.moved ?? {}} onMove={noop} onLayOut={noop} picked="e-demo-w2" onPick={noop} onOpenLink={noop} note="" focus={null} off={change.off ?? false} />
+  </div>
+);
 
 const SINCE = '2026-12-06T09:12:00+07:00';
 const RUNNING: RouterInfo = { state: 'running', since: SINCE, session: null, outside: [] };
@@ -234,6 +267,15 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'with a problem', draw: () => tile({ ...BARE, kind: 'Item', code: 'e-appbuild-w9', status: null, name: 'e-appbuild-w9', problem: 'An item could not be read: e-appbuild-w9: its name is missing' }), span: 2 },
     { state: 'off', draw: () => tile({ off: true }), span: 2 },
     { state: 'long value wraps', draw: () => tile({ name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], workers: [{ name: LONG, word: 'Busy' }], links: [LONG], actions: [{ label: LONG, care: 'asks first' }] }), span: 2 },
+  ],
+  // Dragging is not a box: a drag needs a pointer held; the integration test drives it.
+  Graph: [
+    { state: 'laid out', draw: () => graph({}), span: 4 },
+    { state: 'one moved', draw: () => graph({ moved: { 'e-demo-w3': { x: 48, y: 560 } } }), span: 4 },
+    { state: 'no parts', draw: () => graph({ tiles: [GRAPH_TILES[0] as TileData] }), span: 4 },
+    { state: 'a dependency outside', draw: () => graph({ tiles: [GRAPH_TILES[0] as TileData, gt('e-demo-w1', 'e-demo', { name: 'W1: the base', dependsOn: [{ name: 'W9 of the other epic', outside: true }] })] }), span: 4 },
+    { state: 'long value wraps', draw: () => graph({ tiles: [GRAPH_TILES[0] as TileData, gt('e-demo-w1', 'e-demo', { name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], links: [LONG] }), gt('e-demo-w2', 'e-demo', { name: 'W2: the middle' })] }), span: 4 },
+    { state: 'off', draw: () => graph({ off: true }), span: 4 },
   ],
   RouterChip: [
     { state: 'running', draw: () => chip(RUNNING, { heard: HEARD }), span: 2 },

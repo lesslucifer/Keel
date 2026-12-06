@@ -209,6 +209,8 @@ export default {
       pointer: 'pointer',
       'col-resize': 'col-resize',
       'row-resize': 'row-resize',
+      // E-APPBUILD.W4: a tile held by the pointer while the owner drags it.
+      grabbing: 'grabbing',
     },
   },
   plugins: [],
