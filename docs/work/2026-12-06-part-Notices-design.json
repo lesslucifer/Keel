@@ -6,7 +6,7 @@
     "design-doc": "2026-12-06-board-notices-design.json"
   },
   "status": "ready",
-  "summary": "the right pane's list: every alert the router told, from its log and its store, newest first, removed ones kept in their place",
+  "summary": "the right pane's list: every alert the router told, from its log and its store, newest first, 20 at a time with Show more",
   "tier": {
     "tier": "T3",
     "why": "a panel the Board composes on its right; it orders Keel alerts, and owns no single Keel mapping (NoticeCard owns how one reads)"
@@ -17,8 +17,8 @@
       "consequence": "one list, the update log's alerts and the store's notice items merged by time, the newest at the top"
     },
     {
-      "need": "a removed notice shows as removed, and waiting.get keeps no removed item",
-      "consequence": "the order and the removed marks come from notices.ts over Board's memory of every notice read since the window opened"
+      "need": "the owner's comment 6b15816d: a message only arrives and is read, with load-more paging",
+      "consequence": "the list shows the 20 newest and a Show more under them; the read marks come from Board"
     },
     {
       "need": "the pane is narrow and its list unbounded",
@@ -31,7 +31,7 @@
       "why": "the pane says what it holds; a refused link shows where it was pressed"
     },
     {
-      "rule": "the order is newest first by time; at the same time the larger number first (the log's n, the store's n); a removed notice keeps its place by its own time",
+      "rule": "the order is newest first by time; at the same time the larger number first (the log's n, the store's n)",
       "why": "newest first, stable across reads"
     },
     {
@@ -43,8 +43,12 @@
       "why": "what the store and the log hold is still true when the router stops; the router label says its state (W3)"
     },
     {
-      "rule": "no pin, no fold, no Show more; the list scrolls",
-      "why": "W3's Splitter sizes the pane; alerts are at most 20; the epic draws no more than it holds (open question 3)"
+      "rule": "the 20 newest show; Show more under them adds 20 older ones each press and is gone when all show; a new alert comes in at the top and pushes none out",
+      "why": "the owner's comment 6b15816d: load-more paging"
+    },
+    {
+      "rule": "no pin, no fold",
+      "why": "W3's Splitter sizes the pane to its least width"
     }
   ],
   "states": [
@@ -61,8 +65,8 @@
       "shown-by": "the label and 'Reading the project…'"
     },
     {
-      "state": "with a removed alert",
-      "shown-by": "the removed card in its place by time, marked Removed"
+      "state": "more to show",
+      "shown-by": "Show more under the 20th card"
     },
     {
       "state": "link refused",
@@ -80,20 +84,28 @@
       "why": "the owner reads what the router told in time order; where it wrote it is the router's business"
     },
     {
-      "choice": "Board keeps the memory of read notices; notices.ts merges and marks, pure",
+      "choice": "Board keeps the read marks and the shown count; notices.ts merges, orders and pages, pure",
       "rejected": "Notices holds the memory in its own state",
       "why": "logic lives where its inputs live: the view and the window's life are Board's; a pure function is unit-tested"
     },
     {
-      "choice": "no pin, no fold, no Show more",
-      "rejected": "the mockup's Pin, Fold and Show more",
-      "why": "Splitter (W3) already sizes the pane to its least; a fold of a side pane leaves an empty column; at most 20 log alerts and the store's notices fit a scroll"
+      "choice": "20 at a time with Show more; no pin, no fold",
+      "rejected": "every alert at once; the mockup's Pin and Fold",
+      "why": "the owner's comment 6b15816d asks for load-more paging; Splitter (W3) already sizes the pane"
     }
   ],
   "props": [
     {
       "name": "alerts",
-      "why": "the merged, ordered list from notices.ts, each with its removed time; Board passes it"
+      "why": "the merged, ordered list from notices.ts, each with whether it is unread; Board passes it"
+    },
+    {
+      "name": "shown",
+      "why": "how many cards show (20, then 20 more per Show more); Board holds it"
+    },
+    {
+      "name": "onShowMore",
+      "why": "Show more pressed; Board adds 20"
     },
     {
       "name": "reading",
@@ -132,7 +144,7 @@
       "why": "a build mismatch, passed to every card"
     }
   ],
-  "contract": "/** Notices — the right pane's list: every alert the router told, from its log and its store, newest first, removed ones kept in their place. @tier T3 — a panel the Board composes on its right: it orders alerts, and owns no one Keel mapping @use the right pane's list: every alert, newest first @avoid one alert alone — use NoticeCard · the picked root item's graph — use Graph @states list · empty · reading · with a removed alert · link refused · long value wraps @madeof Section · NoticeCard */",
+  "contract": "/** Notices — the right pane's list: every alert the router told, from its log and its store, newest first, 20 at a time with Show more. @tier T3 — a panel the Board composes on its right: it orders alerts, and owns no one Keel mapping @use the right pane's list: every alert, newest first @avoid one alert alone — use NoticeCard · the picked root item's graph — use Graph @states list · empty · reading · more to show · link refused · long value wraps @madeof Section · NoticeCard · Button */",
   "use": [
     "the right pane's list: every alert, newest first"
   ],

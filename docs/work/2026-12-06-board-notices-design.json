@@ -45,9 +45,9 @@
       "how": "a card with the kind word Alert and its ProblemLine, in its place by time"
     },
     {
-      "input": "a notice that left the store since the window first read it",
+      "input": "whether the owner has read an alert (no input carries it: the window keeps it, per project, in its own local storage, across launches)",
       "answer": "used",
-      "how": "the window keeps every notice it has read until it closes; one gone from the store stays in its place, marked Removed with the time the window first read it gone; its answer controls and links are off (open question 1)"
+      "how": "an alert the owner has not read has a compact New mark; a press on its card, or an answer sent from it, marks it read; the router is never told (the owner's comment 6b15816d)"
     },
     {
       "input": "an alert's wu and link (keel://)",
@@ -75,7 +75,7 @@
       "how": "every Button, the TextBox and every Link in the pane off, as the rest of the window; a pick still works"
     }
   ],
-  "not-given": "the time the router removed a notice: the store keeps no removed item in waiting.get (History, which had it, is dropped); the pane says the time the window first read it gone",
+  "not-given": "whether the owner has read an alert: no input carries it, and the owner ruled that the read state is the app's alone; the window keeps it itself",
   "elements": [
     {
       "what": "right pane",
@@ -93,7 +93,7 @@
         "list",
         "empty",
         "reading",
-        "with a removed alert",
+        "more to show",
         "long value wraps"
       ]
     },
@@ -105,11 +105,12 @@
         "alert from the log",
         "alert from the store",
         "question",
+        "unread",
+        "read",
         "waits on you",
         "sending",
         "sent",
         "not sent",
-        "removed",
         "with a problem",
         "picked",
         "off",
@@ -192,6 +193,15 @@
       ]
     },
     {
+      "what": "show more",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "rest",
+        "small"
+      ]
+    },
+    {
       "what": "notice link",
       "part": "Link",
       "fit": "a link inside a line of text: a doc, a url, a path",
@@ -231,7 +241,7 @@
     },
     {
       "state": "list",
-      "shown-by": "every alert, from the update log and from the store, newest first by time; at the same time, the larger store or log number first"
+      "shown-by": "the 20 newest alerts, from the update log and from the store, newest first by time; at the same time, the larger store or log number first; a new alert comes in at the top"
     },
     {
       "state": "question",
@@ -250,8 +260,16 @@
       "shown-by": "an answer reads 'Not sent: the router is not running. Press Start router, then answer again.'"
     },
     {
-      "state": "removed",
-      "shown-by": "a notice gone from the store since the window read it: its card stays in its place with the mark Removed and 'Removed at 10:42' (the time the window first read it gone); answer controls and links off; until the window closes"
+      "state": "unread",
+      "shown-by": "a compact New mark (set) in the identity line, beside the kind and the time"
+    },
+    {
+      "state": "read",
+      "shown-by": "no New mark; a press on the card or an answer sent from it marks it read, kept across launches; the router is not told"
+    },
+    {
+      "state": "more to show",
+      "shown-by": "under the 20th card, Show more; each press shows 20 older alerts; it is gone when all show"
     },
     {
       "state": "picked",
@@ -266,7 +284,7 @@
     {
       "zone": "the right pane's list",
       "scrolls": "yes",
-      "cap": "none: alerts are at most 20 (the main part keeps the last 20); notices are as many as the store holds; removed ones until the window closes"
+      "cap": "20 cards, then Show more adds 20 older ones at a time; the list scrolls"
     },
     {
       "zone": "a notice card",
@@ -307,6 +325,10 @@
     {
       "action": "notice link",
       "keys": "Tab to the link; Return or Space opens it"
+    },
+    {
+      "action": "show more",
+      "keys": "Return or Space on Show more"
     },
     {
       "action": "notices",
@@ -363,10 +385,6 @@
       "in-table": "proposed"
     },
     {
-      "word": "Removed",
-      "in-table": "proposed"
-    },
-    {
       "word": "Sending",
       "in-table": "proposed"
     },
@@ -385,6 +403,14 @@
     {
       "word": "Not read",
       "in-table": "proposed"
+    },
+    {
+      "word": "New",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Show more",
+      "in-table": "proposed"
     }
   ],
   "colours": [
@@ -394,7 +420,7 @@
     },
     {
       "colour": "set",
-      "meaning": "information: a notice's info status and badges, through StatusPill and Pill"
+      "meaning": "information: the New mark of an unread alert, and a notice's info status and badges, through Pill and StatusPill"
     },
     {
       "colour": "found",
@@ -411,7 +437,7 @@
   ],
   "rules": {
     "closed-tokens": "every class is a token; the pane's width is W3's Splitter number; NoticeCard adds no size of its own",
-    "colour-plus-words": "Waits on you, every status and badge are words beside their dot; Removed is a word; an answer not sent is words in the problem colour",
+    "colour-plus-words": "Waits on you, New, every status and badge are words beside their dot; an answer not sent is words in the problem colour",
     "one-meaning-per-colour": "the pane draws no state colour itself: the fills only through StatusPill and Pill, the problem colour only through ProblemLine",
     "keyboard-parity": "every card is a native button inside Card; every choice, Send and Copy is a Button, the box is a TextBox with Return, every link a Link: Tab reaches each, Return or Space presses it",
     "never-cut-silently": "a card has the pane's width and no fixed height: the headline, every line, the prompt, each choice and the line to type wrap; no ellipsis; the long-values scenario draws each",
@@ -434,9 +460,9 @@
       "why": "the words table: a line the router raises for you is an alert, never a notice; one thing for the owner, one word (open question 2)"
     },
     {
-      "choice": "a removed notice stays until the window closes, marked Removed with the time the window first read it gone",
-      "rejected": "drop the removed state from W5; a main part change that reports removals",
-      "why": "the epic asks for it; waiting.get carries no removed item and the main part is a non-goal; the window's memory is as long as a dragged tile's place (the epic's drag ruling)"
+      "choice": "an alert is only new or read: New until the owner presses its card or answers it; the window keeps the read marks per project across launches and never tells the router",
+      "rejected": "a removed state for a notice gone from the store (the first plan); a Seen button that reports to the router",
+      "why": "the owner's comment 6b15816d: no message is deleted, a message only arrives and is read, the read state is the app's, the router is done once it made the alert"
     },
     {
       "choice": "an answer is sent from the card by today's path: live.act, its delivery under the controls, live.copy for a router outside the app",
@@ -454,9 +480,9 @@
       "why": "as the tile in W4: the owner sees which card he works on; going to an item and the popup are W6's (NoticeDetail)"
     },
     {
-      "choice": "no pin, no fold and no Show more in the pane",
-      "rejected": "the mockup's Pin, Fold and Show more",
-      "why": "W3's Splitter sizes the pane down to its least width; the list scrolls; alerts are at most 20 (open question 3)"
+      "choice": "20 alerts, then Show more adds 20 older ones; no pin and no fold",
+      "rejected": "every alert at once; the mockup's Pin and Fold",
+      "why": "the owner's comment 6b15816d asks for load-more paging; W3's Splitter already sizes the pane down to its least"
     }
   ],
   "builds": [
@@ -467,5 +493,11 @@
     "app/src/window/browser.tsx",
     "app/src/window/fake/specimens.tsx"
   ],
-  "review": []
+  "review": [
+    {
+      "said": "Plan comment 6b15816d (2026-12-06): no message is deleted; a message only arrives and is read, with load-more paging; the read state is the app's, the router is not told: it is done once it made the alert",
+      "moved": "the removed state is dropped; an unread alert has a New mark, a press or an answer marks it read, the window keeps it; the list shows 20 and Show more",
+      "contract": "NoticeCard (part design: drivers, behaviour, states unread and read) and Notices (part design: behaviour, state more to show)"
+    }
+  ]
 }

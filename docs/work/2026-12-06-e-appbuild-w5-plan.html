@@ -20,16 +20,17 @@
 
 <h2 id="get">Anh sẽ thấy gì</h2>
 <p data-c="get">Khung phải thành một danh sách thẻ, tin mới nhất ở trên cùng. Một thẻ câu hỏi trông như sau (chữ trên app vẫn bằng tiếng Anh):</p>
-<pre data-c="card">Question   10:12            ● Waits on you
+<pre data-c="card">Question   10:12   ● New    ● Waits on you
 Merge E-SANDTRIM first?
 Both change the same files.
 [ Yes ]  [ No ]   [ type an answer… ]  [ Send ]
 Sent at 10:13: Yes.</pre>
 <ul data-c="get-list">
-  <li>Dòng đầu: loại tin (in đậm), giờ, các dấu trạng thái nhỏ. Không có mã.</li>
+  <li>Dòng đầu: loại tin (in đậm), giờ, dấu nhỏ. Không có mã.</li>
+  <li>“New” là tin anh chưa đọc. Bấm vào thẻ hoặc trả lời là đã đọc; app tự nhớ, mở lại vẫn vậy, không báo router.</li>
   <li>Rồi tiêu đề và toàn bộ nội dung, không cắt chữ.</li>
   <li>Câu hỏi trả lời ngay trên thẻ; tin thường chỉ để đọc.</li>
-  <li>Chưa có tin nào: khung ghi “No alerts yet.”</li>
+  <li>Hiện 20 tin mới nhất; “Show more” để xem thêm 20 tin cũ hơn. Chưa có tin: “No alerts yet.”</li>
 </ul>
 
 <h2 id="example">Ví dụ: anh trả lời một câu hỏi</h2>
@@ -47,12 +48,10 @@ Sent at 10:13: Yes.</pre>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất: anh thấy gì</th><th>Cách khác</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Router xoá một tin khi anh còn đang xem thì sao?</td><td><b>Thẻ ở lại</b>, ghi “Removed at 10:42”, các nút tắt. Đóng app thì thẻ mất.</td><td>Thẻ biến mất ngay, không báo gì.</td></tr>
-    <tr><td>2</td><td>Trên màn hình gọi tin là gì?</td><td><b>“Alert” cho tin, “Question” cho câu hỏi</b>; khung tên “Alerts”.</td><td>“Notice” như mockup. Muốn vậy phải sửa bảng từ của app trước, một commit anh ký.</td></tr>
-    <tr><td>3</td><td>Có nút ghim, gập khung như mockup không?</td><td><b>Không.</b> Anh kéo cạnh khung để thu nhỏ; danh sách dài thì cuộn.</td><td>Thêm hai nút Pin và Fold.</td></tr>
-    <tr><td>4</td><td>Có nút “Seen” (đã xem) không?</td><td><b>Không.</b> App chưa báo được router là anh đã xem; bấm sẽ không có tác dụng.</td><td>Seen chỉ ẩn thẻ đến khi đóng app.</td></tr>
-    <tr><td>5</td><td>Bấm vào một thẻ thì sao?</td><td><b>Viền đậm</b> (đang chọn), như ô đồ thị. Từ W6: mở cửa sổ chi tiết.</td><td>Không có gì xảy ra đến W6.</td></tr>
-    <tr><td>6</td><td>Nút trả lời trông thế nào?</td><td><b>Các nút cùng kiểu, không nút nào tô đậm</b>: app không gợi ý đáp án. Trả lời rồi vẫn trả lời lại được.</td><td>Nút đầu tô đậm như mockup.</td></tr>
+        <tr><td>1</td><td>Trên màn hình gọi tin là gì?</td><td><b>“Alert” cho tin, “Question” cho câu hỏi</b>; khung tên “Alerts”.</td><td>“Notice” như mockup. Muốn vậy phải sửa bảng từ của app trước, một commit anh ký.</td></tr>
+    <tr><td>2</td><td>Có nút ghim, gập khung như mockup không?</td><td><b>Không.</b> Anh kéo cạnh khung để thu nhỏ.</td><td>Thêm hai nút Pin và Fold.</td></tr>
+        <tr><td>3</td><td>Bấm vào một thẻ thì sao?</td><td><b>Viền đậm</b> (đang chọn) và thành đã đọc. Từ W6: mở cửa sổ chi tiết.</td><td>Chỉ thành đã đọc, đến W6.</td></tr>
+    <tr><td>4</td><td>Nút trả lời trông thế nào?</td><td><b>Các nút cùng kiểu, không nút nào tô đậm</b>: app không gợi ý đáp án. Trả lời rồi vẫn trả lời lại được.</td><td>Nút đầu tô đậm như mockup.</td></tr>
   </tbody>
 </table>
 <p>Anh không trả lời thì worker làm theo đề xuất.</p>
@@ -67,7 +66,7 @@ Sent at 10:13: Yes.</pre>
 <ul data-c="done">
   <li>Ba tin hiện mới nhất trên cùng.</li>
   <li>Bấm trả lời trên thẻ thì router nhận được, thẻ ghi đã gửi.</li>
-  <li>Tin bị xoá ghi giờ xoá; anh thử hết và nói xong.</li>
+  <li>Bấm thẻ thì mất dấu New, mở lại app vẫn mất; anh thử hết và nói xong.</li>
 </ul>
 
   </main>

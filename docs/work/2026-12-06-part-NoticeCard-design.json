@@ -25,8 +25,8 @@
       "consequence": "the kind word is Alert for a log line and for a store item of type notice, Question for one with an answer action"
     },
     {
-      "need": "a notice can leave the store while the owner reads it, and waiting.get keeps no removed item",
-      "consequence": "a removed state: the mark Removed and the time the window first read it gone, its controls and links off"
+      "need": "the owner's comment 6b15816d: a message only arrives and is read; the read state is the app's, the router is not told",
+      "consequence": "an unread state: a compact New mark until the owner presses the card or answers it"
     },
     {
       "need": "an answer to a router started outside the app may not be sent, with a line to type in its terminal",
@@ -35,7 +35,7 @@
   ],
   "behaviour": [
     {
-      "rule": "the order: identity line (the kind word, the time, then the status, each badge, Waits on you when it waits, Removed when removed, each a compact mark), the ProblemLine of an unreadable row, the headline, every line; then the foot: each answer (its prompt, a small Button per choice, the box and Send when typed, the delivery line), the links, the other actions with their care",
+      "rule": "the order: identity line (the kind word, the time, then the status, each badge, New when unread, Waits on you when it waits, each a compact mark), the ProblemLine of an unreadable row, the headline, every line; then the foot: each answer (its prompt, a small Button per choice, the box and Send when typed, the delivery line), the links, the other actions with their care",
       "why": "what it is and when first, what to do last, as Tile reads"
     },
     {
@@ -71,8 +71,8 @@
       "why": "today's path lets the owner answer again; busy says one is running"
     },
     {
-      "rule": "removed: the mark Removed and the words 'Removed at <time>' under the headline; every choice, the box, Send, Copy and each link off; the press still picks",
-      "why": "the owner sees it went and cannot answer what the router took back"
+      "rule": "unread: a compact New mark (set) beside the time; a press of the card calls onPick, and Board marks it read; an answer sent from it marks it read too",
+      "why": "the owner reads which alerts are new at a glance; reading or answering is what makes it read"
     },
     {
       "rule": "each other action is its label and its care in words (none, types the line, asks first), as Tile draws it; none draws nothing; the links as Link, none draws nothing",
@@ -105,6 +105,14 @@
       "shown-by": "a compact Waits on you mark (warn) in the identity line"
     },
     {
+      "state": "unread",
+      "shown-by": "a compact New mark beside the time"
+    },
+    {
+      "state": "read",
+      "shown-by": "no New mark"
+    },
+    {
       "state": "sending",
       "shown-by": "'Sending: <answer>…'; the choices and Send busy"
     },
@@ -115,10 +123,6 @@
     {
       "state": "not sent",
       "shown-by": "a ProblemLine with why and what to do; for a router outside the app, the whole line to type and Copy"
-    },
-    {
-      "state": "removed",
-      "shown-by": "the mark Removed and 'Removed at 10:42'; controls and links off"
     },
     {
       "state": "with a problem",
@@ -149,11 +153,6 @@
       "why": "the words table names notice a never word for alert (open question 2)"
     },
     {
-      "choice": "no Seen button",
-      "rejected": "the mockup's Seen on a notice that does not ask",
-      "why": "no request marks a store item seen (item.mark is the old list's, for its own items); a button that runs nothing would lie (open question 4)"
-    },
-    {
       "choice": "the delivery words are deliveryText's, with one sentence mapped: no router reads Press Start router",
       "rejected": "new words for each delivery state; the shared words as they are",
       "why": "the states and their words are today's (A23, DEC-90); only the Projects screen they name is gone"
@@ -162,6 +161,11 @@
       "choice": "an empty links or actions section draws nothing",
       "rejected": "Tile's No links and No actions",
       "why": "on a tile every section is drawn because a tile shows everything (A41); most alerts have neither, and two empty lines per card would bury the headline"
+    },
+    {
+      "choice": "read by a press or an answer, kept by the window",
+      "rejected": "a Seen button that reports to the router (the mockup); a removed state",
+      "why": "the owner's comment 6b15816d: the read state is the app's, the router is not told, no message is deleted"
     }
   ],
   "props": [
@@ -170,8 +174,8 @@
       "why": "what to draw: a log alert (at, headline, lines, wu) or a store row (its item, row at, problem, acts); Notices passes it from notices.ts"
     },
     {
-      "name": "removedAt",
-      "why": "the time the window first read it gone, or null; Board keeps it"
+      "name": "unread",
+      "why": "the owner has not read it yet; Board keeps the read marks"
     },
     {
       "name": "delivery",
@@ -202,7 +206,7 @@
       "why": "a build mismatch turns every control off"
     }
   ],
-  "contract": "/** NoticeCard — one alert in the right pane, from the router's log or its store, with everything it has and nothing cut, answered on the card when it asks. @tier T2 — owns how an alert reads: which facts, in which order, in which words, and how an answer and its delivery show @use one alert in the right pane, from the log or the store, answered on the card when it asks @avoid an item drawn in the graph — use Tile · one root item in the left pane — use RootCard @states alert from the log · alert from the store · question · waits on you · sending · sent · not sent · removed · with a problem · picked · off · long value wraps @madeof Card · StatusPill · Pill · Button · TextBox · Link · ProblemLine */",
+  "contract": "/** NoticeCard — one alert in the right pane, from the router's log or its store, with everything it has and nothing cut, answered on the card when it asks. @tier T2 — owns how an alert reads: which facts, in which order, in which words, and how an answer and its delivery show @use one alert in the right pane, from the log or the store, answered on the card when it asks @avoid an item drawn in the graph — use Tile · one root item in the left pane — use RootCard @states alert from the log · alert from the store · question · unread · read · waits on you · sending · sent · not sent · with a problem · picked · off · long value wraps @madeof Card · StatusPill · Pill · Button · TextBox · Link · ProblemLine */",
   "use": [
     "one alert in the right pane, from the log or the store, answered on the card when it asks"
   ],
