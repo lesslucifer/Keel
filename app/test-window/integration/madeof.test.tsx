@@ -82,7 +82,7 @@ test('every real part renders each part its @madeof names, and a leaf names none
   const parts = readParts(path.join(REPO, 'app', 'src', 'window', 'ui'));
   const spies = { Pill: vi.mocked(Pill), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill) };
   const made = parts.entries.filter((part) => part.madeof.length > 0).map((part) => part.name);
-  expect(made.sort()).toEqual(['Fold', 'RootCard', 'RouterChip', 'StatusPill']);
+  expect(made.sort()).toEqual(['Fold', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill']);
   for (const part of parts.entries) {
     vi.clearAllMocks();
     const draw = SPECIMENS[part.name];

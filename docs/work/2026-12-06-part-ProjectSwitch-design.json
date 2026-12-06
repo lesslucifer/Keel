@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "ProjectSwitch",
   "for": { "wu": "E-APPBUILD.W3", "design-doc": "2026-12-06-board-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "the project the window shows, by name, and Add project when there is none",
   "tier": { "tier": "T2", "why": "owns how the window's project reads and when adding one is offered" },
   "drivers": [

@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, RootCard, RouterChip, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -185,6 +185,13 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'lost', draw: () => chip({ state: 'lost', since: SINCE, why: 'no answer', outside: [] }), span: 2 },
     { state: 'outside', draw: () => chip({ state: 'not-running', outside: [{ pid: 4242, started: 'Sun Dec 6 09:15:00 2026' }] }), span: 2 },
     { state: 'off', draw: () => chip({ state: 'lost', since: SINCE, why: 'no answer', outside: [] }, { off: true }), span: 4 },
+  ],
+  ProjectSwitch: [
+    { state: 'no project', draw: () => <ProjectSwitch project={null} onAdd={noop} />, span: 2 },
+    { state: 'one project', draw: () => <ProjectSwitch project="keel" onAdd={noop} />, span: 2 },
+    { state: 'adding', draw: () => <ProjectSwitch project={null} onAdd={noop} busy />, span: 2 },
+    { state: 'add refused', draw: () => <ProjectSwitch project={null} onAdd={noop} note="Keel refused the request (this version keeps one project: remove keel first)." />, span: 2 },
+    { state: 'long value wraps', draw: () => <ProjectSwitch project="keel-design-system-and-window-parts-rework-with-a-very-long-folder-name" onAdd={noop} />, span: 4 },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [
