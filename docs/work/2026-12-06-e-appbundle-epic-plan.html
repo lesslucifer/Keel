@@ -9,8 +9,8 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPBUNDLE · Keel chạy trên mọi dự án, gần như không cần cài gì vào dự án</h1>
-      <p>Ý tưởng của anh ngày 2026-12-06, "mọi thứ nằm sẵn trong app Keel", ở dạng bản nháp đầu.</p>
-      <div class="meta">Nháp v1 · 2026-12-06 · Keel · T3 kế hoạch epic · tệp dữ liệu nằm cạnh</div>
+      <p>Ý tưởng của anh ngày 2026-12-06, "mọi thứ nằm sẵn trong app Keel". Bản v2, theo 7 góp ý của anh.</p>
+      <div class="meta">Nháp v2 · 2026-12-06 · Keel · T3 kế hoạch epic · tệp dữ liệu nằm cạnh</div>
     </div>
   </header>
   <main>
@@ -19,7 +19,7 @@
 <ul data-c="problem">
   <li>Mỗi dự án mang khoảng 25 tệp của Keel: bản sao skill, tệp khóa, tệp hook.</li>
   <li>Mỗi lần nâng cấp phải cài lại ở từng dự án rồi commit.</li>
-  <li>Công cụ của router chỉ có trong repo Keel, nên router của app chỉ chạy trên Keel.</li>
+  <li>Router của app chỉ chạy trên repo Keel.</li>
   <li>Không có gì nói dự án cần Keel bản nào.</li>
 </ul>
 
@@ -29,20 +29,23 @@
   <tbody>
     <tr><td>Bắt đầu dự án</td><td>Khoảng 25 tệp, commit tay</td><td>Thêm trong app; anh commit một tệp chính sách</td></tr>
     <tr><td>Nâng cấp Keel</td><td>Cài lại ở từng dự án</td><td>Cài app mới; mọi dự án dùng ngay</td></tr>
-    <tr><td>Dự án cần Keel mới hơn</td><td>Không gì báo</td><td>Keel cũ từ chối, một dòng</td></tr>
-    <tr><td>Router trên dự án khác</td><td>Không được</td><td>Chạy được</td></tr>
+    <tr><td>Dự án cần Keel mới hơn</td><td>Không gì báo</td><td>Keel cũ từ chối và in đúng lệnh nâng cấp</td></tr>
+    <tr><td>Đồng đội tham gia</td><td>Cài keel, chạy init, cài hook</td><td>Chỉ cài app</td></tr>
   </tbody>
 </table>
 
-<h2 id="stays">Những gì ở lại trong dự án</h2>
-<p data-c="stays">Luật chấm một thay đổi phải lấy từ nhánh nó đổ vào, để một nhánh không tự nới luật. Ở lại: chính sách, danh sách người ký, luật dự án, ghi chú git và tài liệu. Mọi thứ khác chuyển vào bản cài Keel.</p>
+<h2 id="example">Ví dụ: máy còn Keel cũ</h2>
+<ol data-c="example">
+  <li>Dự án cần Keel 0.9; máy có 0.8.</li>
+  <li>Commit bị từ chối: "Dự án cần Keel 0.9, máy có 0.8. Nâng cấp:" kèm lệnh cài app mới, chạy được ngay.</li>
+  <li>Anh chạy lệnh, commit lại, qua.</li>
+</ol>
 
 <h2 id="terms">Thuật ngữ</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Home</td><td>Một thư mục cho mỗi người dùng, chứa từng bản Keel đã cài.</td></tr>
-    <tr><td>Ghim</td><td>Bản Keel thấp nhất mà chính sách dự án chấp nhận.</td></tr>
-    <tr><td>Plugin</td><td>Phần bổ sung của Claude Code, cài một lần mỗi người; mang skill và kiểm tra tài liệu của Keel.</td></tr>
+    <tr><td>Thư mục Keel</td><td>Thư mục bên trong app, chứa keel, skill và script.</td></tr>
+    <tr><td>Ghim</td><td>Bản Keel thấp nhất dự án cần. Keel tự ghi, anh không phải gõ.</td></tr>
   </tbody>
 </table>
 
@@ -50,28 +53,32 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Home"] --> W3["W3 Plugin Claude"]
-  W1 --> W4["W4 Router chạy từ home"]
+  W1["W1 Thư mục Keel"] --> W3["W3 Claude đọc từ app"]
+  W1 --> W4["W4 Router từ app"]
   W2["W2 Ghim"] --> W5["W5 App mang Keel"]
   W3 --> W5
   W4 --> W5
-  W1 --> W5
-  W3 --> W6["W6 Cài gọn và chuyển đổi"]
-  W5 --> W7["W7 Keel chuyển sang"]
-  W6 --> W7
 </pre>
 <div class="caption">Mũi tên nghĩa là "bắt đầu sau".</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Phần</th><th>Làm gì</th><th>Anh được gì</th><th>Sau</th><th>Loại</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Home</td><td>Keel ghi mọi thứ vào thư mục riêng mỗi người, mỗi bản một thư mục.</td><td>Một bản cài cho mọi dự án.</td><td>—</td><td>normal</td></tr>
-    <tr><td>W2 · Ghim</td><td>Chính sách ghi bản Keel thấp nhất; bản cũ hơn từ chối.</td><td>Hết lệch bản âm thầm.</td><td>—</td><td>cheap</td></tr>
-    <tr><td>W3 · Plugin Claude</td><td>Skill và kiểm tra tài liệu đến Claude mà dự án không cần tệp nào.</td><td>Hết bản sao skill.</td><td>W1</td><td>normal</td></tr>
-    <tr><td>W4 · Router từ home</td><td>Công cụ router chạy trên mọi dự án.</td><td>Router ngoài Keel.</td><td>W1</td><td>normal</td></tr>
-    <tr><td>W5 · App mang Keel</td><td>App kèm keel, cài home, thiết lập dự án khi Thêm.</td><td>Một lần tải.</td><td>W1–W4</td><td>normal</td></tr>
-    <tr><td>W6 · Cài gọn, chuyển đổi</td><td>Cài đặt chỉ ghi tối thiểu; lệnh chuyển đổi xóa bản sao cũ chưa ai sửa.</td><td>Dự án cũ chuyển trong một commit có ký.</td><td>W1, W3</td><td>cheap</td></tr>
-    <tr><td>W7 · Keel chuyển sang</td><td>Repo Keel tự chuyển; tài liệu cập nhật.</td><td>Tài liệu nói đúng hình mới.</td><td>W5, W6</td><td>cheap</td></tr>
+    <tr><td>W1 · Thư mục Keel</td><td>Keel xuất skill, script, hook vào thư mục trong app; một liên kết cố định trỏ tới keel.</td><td>Một nguồn, một phiên bản.</td><td>—</td><td>cheap</td></tr>
+    <tr><td>W2 · Ghim</td><td>Keel tự ghi bản thấp nhất mà chính sách cần; bản cũ hơn từ chối kèm lệnh nâng cấp.</td><td>Hết lệch bản âm thầm.</td><td>—</td><td>normal</td></tr>
+    <tr><td>W3 · Claude đọc từ app</td><td>Phiên Claude mở qua app hoặc keel nạp skill thẳng từ thư mục Keel. Không cài plugin.</td><td>Hết bản sao skill.</td><td>W1</td><td>normal</td></tr>
+    <tr><td>W4 · Router từ app</td><td>Công cụ router chạy trên mọi dự án.</td><td>Router ngoài Keel.</td><td>W1</td><td>normal</td></tr>
+    <tr><td>W5 · App mang Keel</td><td>App kèm keel, thiết lập dự án khi Thêm, chuyển dự án cũ, chuyển repo Keel, sửa tài liệu.</td><td>Một lần tải là đủ.</td><td>W1–W4</td><td>normal</td></tr>
+  </tbody>
+</table>
+
+<h2 id="where">Thư mục Keel nằm đâu</h2>
+<table data-c="where">
+  <thead><tr><th>Cách</th><th>Lợi</th><th>Hại</th></tr></thead>
+  <tbody>
+    <tr><td><b>Trong app, cộng một liên kết</b> (đề xuất): <code>Keel.app/…/keel/</code>; <code>~/.keel/bin/keel</code> trỏ vào</td><td>Không chép; thay app là nâng cấp; app tự sửa liên kết khi mở</td><td>Dời app thì hook lỗi tới lần mở app kế tiếp</td></tr>
+    <tr><td>Chỉ trong app</td><td>Không ghi gì ngoài app</td><td>Dời app là hook hỏng</td></tr>
+    <tr><td>Bản chép theo phiên bản: <code>~/.keel/0.9.0/</code></td><td>Dời app không sao; nhiều bản cạnh nhau</td><td>Thêm bản chép phải giữ khớp; worker phải bị chặn ghi</td></tr>
   </tbody>
 </table>
 
@@ -79,27 +86,25 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Câu hỏi</th><th>Trả lời, và lý do</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Chọn thiết kế nào?</td><td><b>B: keel mang mọi thứ; app mang keel.</b> Một nguồn, một bản, cả người chỉ dùng CLI. A (chỉ app) bỏ sót họ. C (một tệp mỗi dự án) dễ lệch.</td></tr>
-    <tr><td>2</td><td>Home nằm đâu?</td><td><b>Trong thư mục nhà của anh, mỗi bản một thư mục.</b> Dời app vẫn không hỏng.</td></tr>
-    <tr><td>3</td><td>Skill và công cụ router của Keel rời khỏi thay đổi có ký của dự án?</td><td><b>Có.</b> Chỉ đổi theo bản phát hành Keel. Worker không sửa được home: an toàn hơn.</td></tr>
-    <tr><td>4</td><td>Đồng đội chưa cài Keel?</td><td><b>Không thấy skill.</b> Không có Keel thì cổng cũng không chạy.</td></tr>
-    <tr><td>5</td><td>Codex và DeepSeek Harness?</td><td><b>Giữ tệp dự án như hôm nay, khi được yêu cầu.</b> Hai nơi này chưa có plugin theo người dùng.</td></tr>
+    <tr><td>1</td><td>Thư mục Keel nằm đâu?</td><td><b>Trong app, cộng một liên kết.</b> Bảng trên.</td></tr>
+    <tr><td>2</td><td>Ai quản ghim?</td><td><b>Keel tự nâng khi chính sách dùng tính năng mới.</b> Anh có thể nâng tay để buộc cả nhóm cập nhật.</td></tr>
+    <tr><td>3</td><td>Gõ <code>claude</code> trong terminal riêng thì sao?</td><td><b>Không có skill; dùng terminal của app hoặc <code>keel claude</code>.</b> Cài plugin là cách thay thế.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">Làm sao biết đã xong</h2>
 <ul data-c="done">
   <li>Dự án chỉ có chính sách và danh sách người ký chạy trọn một WU qua cổng và ký duyệt.</li>
-  <li>Dự án ghim Keel mới hơn bị từ chối, một dòng.</li>
-  <li>App trên tài khoản mới chạy router trên dự án khác Keel.</li>
+  <li>Keel cũ bị từ chối và in lệnh nâng cấp chạy được.</li>
+  <li>Máy mới chỉ cài app chạy router trên dự án khác Keel.</li>
   <li>Dự án cũ chuyển trong một commit; tệp anh đã sửa được giữ.</li>
 </ul>
 
 <h2 id="not">Không thuộc epic này</h2>
 <ul data-c="not">
   <li>Đưa chính sách, danh sách người ký hay ghi chú ra khỏi repo.</li>
+  <li>Codex và DeepSeek Harness: để nguyên như hôm nay.</li>
   <li>App tự cập nhật, quy trình phát hành.</li>
-  <li>Bản app cho Windows và Linux.</li>
   <li>Đổi bất cứ gì cổng chấm.</li>
 </ul>
 <p>Cho agent: chi tiết nằm trong tệp dữ liệu.</p>
