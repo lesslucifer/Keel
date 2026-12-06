@@ -86,6 +86,11 @@ if [ "$who" = router ]; then
   [ "$(printf '%s' "$in" | jq -r '.agent_type // ""')" = router ] || exit 0
   case "$tool" in Read|Grep|Glob) ;; *) exit 0;; esac
 fi
+ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
+# The one list of credential paths under the home (E-SANDBOXCLEAN.W1 review: it was written twice): the file tools'
+# Read, Grep and Glob and the worker's Bash check read it from here; cargo's two are a worker's only.
+cred_rel=".ssh .claude/channels .git-credentials .config/git/credentials .config/gh .netrc"
+cargo_rel=".cargo/credentials .cargo/credentials.toml"
 # E-SANDBOXCLEAN.W1: the Bash tool. The shell is no longer boxed, so its command text is judged the way the file
 # tools' paths are: scripts/router-bash-paths.jq reads the words of the command and says which one, if any, names
 # a path this guard keeps from a worker. A path is protected under every spelling it has (as given, and resolved).
@@ -94,7 +99,9 @@ if [ "$tool" = Bash ] && [ "$who" = worker ]; then
   [ -n "$cmd" ] || exit 0
   cwd=$(printf '%s' "$in" | jq -r '.cwd // ""') || exit 2
   [ -n "$cwd" ] || cwd=$wt
-  ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
+  # the jq program is superlinear in a command's length (13 s on 32 KB of repeated ~): a command over 8 KB is refused
+  # unread (a long script goes in a file the Write tool makes), and the read itself is cut off at 5 s; either way it fails closed
+  [ "$(printf '%s' "$cmd" | wc -c)" -le 8192 ] || deny "Bash: the command is over 8192 bytes, too long to read for a protected path; put the script in a file and run that"
   jqf=$ck/scripts/router-bash-paths.jq
   [ -f "$jqf" ] || { echo "router-file-guard: no $jqf" >&2; exit 2; }
   # the shared git dir, read from the worktree's .git link and its admin dir's commondir (no git is run here)
@@ -110,20 +117,31 @@ if [ "$tool" = Bash ] && [ "$who" = worker ]; then
   prot=$(
     pr() { printf '%s\t%s\n' "$1" "$2"; }
     for raw in "$2" "$home"; do
-      for rel in .ssh .claude/channels .git-credentials .config/git/credentials .config/gh .netrc .cargo/credentials .cargo/credentials.toml; do
+      for rel in $cred_rel $cargo_rel; do
         pr "${raw%/}/$rel" "${raw%/}/$rel holds a key or token, not a worker's to touch (use the owner's own terminal)"
       done
     done
     for rc in $routers; do pr "$rc/.router" "$rc/.router is the router's state and keys, not a worker's to touch (a worker's test or script runs in a temp project)"; done
+    # the router's own scripts that write .router/: a worker runs its worktree's copies, which refuse it, never these
+    for sc in router-app.sh router-inbox.sh router-worker.sh; do pr "$ck/scripts/$sc" "$ck/scripts/$sc is the router's, not a worker's to run"; done
     for w in "$wt" "$1"; do
       pr "${w%/}/.git" "the worktree's .git link is git's, not a worker's to change"
       pr "${w%/}/.claude/settings.json" "the next session in this worktree loads it (read it with the Read tool)"
       pr "${w%/}/.claude/settings.local.json" "the next session in this worktree loads it (read it with the Read tool)"
     done
   )
-  res=$(printf '%s\n' "$prot" | jq -R -s -c --arg cmd "$cmd" --arg cwd "$cwd" --arg home "$2" --arg gitdir "$gdir" \
-    '{command: $cmd, cwd: $cwd, home: $home, gitdir: $gitdir, protected: [split("\n")[] | select(. != "") | split("\t") | {path: .[0], why: .[1]}]}' \
-    | jq -c -f "$jqf") || deny "Bash: the command could not be read"
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/router-file-guard.XXXXXX") || exit 2
+  printf '%s\n' "$prot" | jq -R -s -c --arg cmd "$cmd" --arg cwd "$cwd" --arg home "$2" --arg gitdir "$gdir" \
+    '{command: $cmd, cwd: $cwd, home: $home, gitdir: $gitdir, protected: [split("\n")[] | select(. != "") | split("\t") | {path: .[0], why: .[1]}]}' > "$tmp/in" \
+    || { rm -rf -- "$tmp"; deny "Bash: the command could not be read"; }
+  jq -c -f "$jqf" "$tmp/in" > "$tmp/out" 2>/dev/null &
+  jp=$!
+  ( sleep 5; kill "$jp" 2>/dev/null ) > /dev/null 2>&1 &
+  kp=$!
+  if { wait "$jp"; } 2>/dev/null; then ok=1; else ok=; fi
+  { kill "$kp"; wait "$kp"; } 2>/dev/null
+  res=$(cat "$tmp/out" 2>/dev/null); rm -rf -- "$tmp"
+  [ -n "$ok" ] && [ -n "$res" ] || deny "Bash: the command could not be read in time"
   why=$(printf '%s' "$res" | jq -r '.deny // ""') || exit 2
   [ -z "$why" ] || deny "Bash: $why"
   exit 0
@@ -159,11 +177,13 @@ if [ "$kind" = edit ]; then
   fi
   exit 0
 fi
-set -- "$home/.ssh" "$home/.claude/channels"
-# E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either.
-ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
-set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc" "$ck/.router/keys"
-[ "$who" = router ] || set -- "$@" "$home/.cargo/credentials" "$home/.cargo/credentials.toml"
+# E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either. The file tools
+# keep .router/ itself readable but its keys (a worker reads its brief copy and the router its own state), where the Bash
+# check above refuses the whole folder: a shell's command can write it and a test has no business there (deliberate).
+set --
+for rel in $cred_rel; do set -- "$@" "$home/$rel"; done
+set -- "$@" "$ck/.router/keys"
+[ "$who" = router ] || for rel in $cargo_rel; do set -- "$@" "$home/$rel"; done
 for d in "$@"; do
   d=$(canon "$d") || deny "$tool: $d cannot be resolved"
   within_ci "$c" "$d" && deny "$tool of $p: $d is not readable to a $who"

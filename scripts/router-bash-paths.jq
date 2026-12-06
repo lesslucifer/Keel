@@ -27,8 +27,13 @@ def assigns:
   [scan("(?:^|[\\s;&|(])([A-Za-z_][A-Za-z0-9_]*)=([^\\s;&|()<>]*)") | {(.[0]): .[1]}] | add // {};
 def subst($m):
   reduce ($m | keys[]) as $k (.; gsub("\\$\\{" + $k + "\\}|\\$" + $k + "(?![A-Za-z0-9_])"; $m[$k]));
+def esc: gsub("(?<c>[.+^$(){}|\\[\\]*?\\\\])"; "\\" + .c);
 def comp_re:
-  "^" + (explode | map([.] | implode | if . == "*" then "[^/]*" elif . == "?" then "[^/]" elif . == "[" or . == "]" then . else gsub("(?<c>[.+^$(){}|\\\\])"; "\\" + .c) end) | join("")) + "$";
+  "^" + ([ match("\\[[!^]?\\]?[^\\]]*\\]|[*?]|(?s:.)"; "g").string
+         | if . == "*" then "[^/]*" elif . == "?" then "[^/]"
+           elif length > 1 and startswith("[") then (if startswith("[!") then "[^" + .[2:] else . end)
+           else esc end ]
+        | join("")) + "$";
 def glob_hits($tok; $p):
   ($tok | split("/") | map(select(. != ""))) as $t
   | ($p | split("/") | map(select(. != ""))) as $q
@@ -36,10 +41,17 @@ def glob_hits($tok; $p):
     and ([range(0; $q | length) | . as $i | (try ($q[$i] | test($t[$i] | comp_re)) catch false)] | all);
 . as $in
 | ($in.home) as $h
+| ($h | split("/") | last | esc) as $user
 | ($in.command | gsub("[\"'\\\\]"; "")) as $text
 | ($text
    | gsub("(?<![^\\s;&|(<>=:])~(?=/|[\\s;&|)<>:]|$)"; $h)
-   | gsub("\\$\\{HOME\\}|\\$HOME(?![A-Za-z0-9_])"; $h)
+   | gsub("(?<![^\\s;&|(<>=:])~" + $user + "(?=/|[\\s;&|)<>:]|$)"; $h)
+   | gsub("\\$\\{HOME\\}|\\$HOME(?![A-Za-z0-9_])"; $h)) as $e0
+| if ($e0 | length) > 16384 then
+    {paths: [], deny: "the command is over 16 KB once ~ and $HOME are opened: too long to read for a protected path; put the script in a file and run that"}
+  else
+($e0
+   | gsub("(?<![^\\s;&|(])(?<k>cd|pushd)(?<o>(?:[ \\t]+-[A-Za-z-]*)*)[ \\t]*(?=[;&|)\\n\\r]|$)"; "\(.k)\(.o) " + $h)
    | subst(assigns) | subst(assigns)) as $open
 | ($in.gitdir // "" | if . == "" then "" else norm("/") end) as $g
 | ([$in.protected[] | {path: (.path | norm("/")), why}]
@@ -50,12 +62,14 @@ def glob_hits($tok; $p):
 | ($open | split("[\\s;&|()<>=:`{}]+"; null) | map(select(. != ""))) as $words
 | (reduce $words[] as $w ({cwd: ($in.cwd | norm("/")), cd: false, out: [], glob: []};
     . as $s
-    | if $s.cd then ($w | norm($s.cwd)) as $d | .cd = false | .cwd = $d | .out += [$d]
+    | if $s.cd then
+        (if ($w == "--" or ($w | test("^-[PLe@]+$"))) then .
+         else (if $w == "-" then ($h | norm("/")) else ($w | norm($s.cwd)) end) as $d | .cd = false | .cwd = $d | .out += [$d] end)
       elif ($w == "cd" or $w == "pushd") then .cd = true
       else .out += [($w | norm($s.cwd))] | .glob += [{w: $w, cwd: $s.cwd}]
       end)) as $st
 | ($st.out | unique) as $paths
-| ($g | gsub("(?<c>[.+^$(){}|\\[\\]*?\\\\])"; "\\" + .c)) as $ge
+| ($g | esc) as $ge
 | ([ $paths[] as $p | $prot[] | select(under($p; .path)) | {w: $p, why: .why} ] | first) as $hit0
 | ([ $paths[] as $p | select($g != "" and ($p | test("^" + $ge + "/worktrees/[^/]+/(commondir|gitdir|config\\.worktree)(/|$)")))
      | {w: $p, why: "the shared git dir's worktree link files (commondir, gitdir, config.worktree): git follows them, so a worker never writes them"} ] | first) as $hit1
@@ -68,3 +82,4 @@ def glob_hits($tok; $p):
           elif $ghit then "the command names the pattern \($ghit.w), which can match a protected path: \($ghit.why)"
           elif $subst then "the command builds a git dir path with a command substitution: write the path out; the shared git dir is not a worker's to write"
           else null end)}
+  end

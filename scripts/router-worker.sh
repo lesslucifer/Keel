@@ -86,6 +86,9 @@ for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 die() { echo "router-worker: $*" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 B="$ROOT/.router/briefs"
+# The one list of env keys the launcher owns: a settings file's value for one is dropped (and named on OVERRIDDEN for a
+# worker), the launcher's own value standing. Every overlay below reads it from here (E-SANDBOXCLEAN.W1 review: four copies).
+GUARDED_ENV="^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$"
 C=${ROUTER_CLAUDE:-$HOME/.local/bin/claude}
 # Keel's branch policy (.keel/config.toml [branches], held equal by tests/suite/router/worktree.rs)
 main_b=main epic_p=epic/ wu_p=wu/
@@ -436,7 +439,7 @@ profile_file_check() {
   # present, so "permissions":
   # false or "hooks": false is refused, never read as absent. Keys the overlay removes or replaces are not
   # checked - model, disableAllHooks, allowManagedHooksOnly, allowManagedPermissionRulesOnly,
-  # permissions.defaultMode and the env keys the merge drops never reach the merged file. Not checked as of
+  # permissions.defaultMode and the env keys the merge drops (GUARDED_ENV, defined once at the top) never reach the merged file. Not checked as of
   # that schema read: enum, const, bounds, pattern, format, uniqueItems/minItems, a required property outside
   # the closed objects, and the inside of pluginConfigs and extraKnownMarketplaces entries and of object-item
   # lists - a wrong-typed value there is refused by key, a wrong value is not. The tables are the schema's
@@ -447,7 +450,7 @@ profile_file_check() {
   req='{"statusLine":["type","command"],"policyHelper":["path"],"subagentStatusLine":["type","command"],"spinnerVerbs":["verbs"],"spinnerTipsOverride":["tips"],"fileSuggestion":["type","command"]}'
   ev='["ConfigChange","CwdChanged","DirectoryAdded","Elicitation","ElicitationResult","FileChanged","InstructionsLoaded","MessageDisplay","Notification","PermissionDenied","PermissionRequest","PostCompact","PostToolBatch","PostToolUse","PostToolUseFailure","PreCompact","PreToolUse","SessionEnd","SessionStart","Setup","Stop","StopFailure","SubagentStart","SubagentStop","TaskCompleted","TaskCreated","TeammateIdle","UserPromptExpansion","UserPromptSubmit","WorktreeCreate","WorktreeRemove"]'
   bad=$(printf '%s' "$fileobj" | jq -r --argjson ty "$ty" --argjson obj "$obj" --argjson arr "$arr" \
-    --argjson req "$req" --argjson ev "$ev" --arg rm '^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$' '
+    --argjson req "$req" --argjson ev "$ev" --arg rm "$GUARDED_ENV" '
 def aty:
   if type == "object" then "object"
   elif type == "array" then "array"
@@ -1111,8 +1114,8 @@ if [ "$mode" = watchdog ]; then
     [ ! -L "$settings_path" ] || die "the watchdog's settings file $settings_path is a symlink"
     # E-RUNFIX.W7 review: the file's sandbox is dropped whole, as the worker's overlay replaces it, so a
     # profile's own sandbox (enabled:false, any allowWrite) never reaches the watchdog's copy.
-    settings_obj=$(printf '%s' "$fileobj" | jq -c --argjson w "$hooks" '
-      .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | not))))
+    settings_obj=$(printf '%s' "$fileobj" | jq -c --argjson w "$hooks" --arg gre "$GUARDED_ENV" '
+      .env = (((.env // {}) | with_entries(select((.key | test($gre)) | not))))
       | del(.model, .sandbox, .disableAllHooks, .allowManagedHooksOnly, .allowManagedPermissionRulesOnly)
       | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)
       | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $w.hooks.PreToolUse)), UserPromptSubmit: ((($fh.UserPromptSubmit // []) + $w.hooks.UserPromptSubmit))})') \
@@ -2142,21 +2145,21 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
 if [ -n "$fileobj" ]; then
   sf_real=$sf_dir/$(basename "$sf")
   settings_path=$R/settings.json
-  overridden=$(printf '%s' "$fileobj" | jq -r '
+  overridden=$(printf '%s' "$fileobj" | jq -r --arg gre "$GUARDED_ENV" '
     [ (if has("sandbox") then "sandbox" else empty end),
       (if has("model") then "model" else empty end),
       (if has("disableAllHooks") then "disableAllHooks" else empty end),
       (if has("allowManagedHooksOnly") then "allowManagedHooksOnly" else empty end),
       (if has("allowManagedPermissionRulesOnly") then "allowManagedPermissionRulesOnly" else empty end),
       (if ((.permissions // {}) | has("defaultMode")) then "permissions.defaultMode" else empty end),
-      ((.env // {}) | keys[] as $k | select($k | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$")) | "env." + $k)
+      ((.env // {}) | keys[] as $k | select($k | test($gre)) | "env." + $k)
     ] | sort | unique | join(",")')
   settings_obj=$(jq -n -c --argjson f "$fileobj" --argjson l "$sandbox" \
-    --arg fp "$sf" --arg fr "$sf_real" --arg h "$hd" --arg hr "$hd_real" --arg run "$settings_path" '
+    --arg fp "$sf" --arg fr "$sf_real" --arg h "$hd" --arg hr "$hd_real" --arg run "$settings_path" --arg gre "$GUARDED_ENV" '
     $f
     | .sandbox = ($l.sandbox | .filesystem.denyRead += ([$fp, $fr, $run] + (if $h == "" then [] else [$h, $hr] end) | unique))
     | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $l.hooks.PreToolUse))})
-    | .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$")) | not))) + ($l.env // {}))
+    | .env = (((.env // {}) | with_entries(select((.key | test($gre)) | not))) + ($l.env // {}))
     | .autoMode = ((.autoMode // {}) as $fa | reduce ($l.autoMode | keys[]) as $k ($fa; .[$k] = (((.[$k] // []) + $l.autoMode[$k]))))
     | del(.model, .disableAllHooks, .allowManagedHooksOnly, .allowManagedPermissionRulesOnly)
     | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)')
