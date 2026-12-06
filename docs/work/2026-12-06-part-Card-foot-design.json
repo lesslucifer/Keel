@@ -93,27 +93,32 @@
     {
       "choice": "a native button element with block content laid out by spans in a column",
       "rejected": "a div with role button, tabindex and its own key handler",
-      "why": "the native element brings Return, Space, focus and disabled for free; a hand-made one has to copy each and drifts (Trawler DEC-30)"
+      "why": "the native element brings Return, Space, focus and disabled for free; a hand-made one has to copy each and drifts (Trawler DEC-30)",
+      "kept": "Card contract (@use, @avoid) and rule keyboard-parity: a native button gives Return, Space and the focus ring"
     },
     {
       "choice": "a new T1 part",
       "rejected": "Button with a block layout prop",
-      "why": "one small-control box (Trawler DEC-18): a card is not a small control, and a layout prop on Button would make two boxes in one part"
+      "why": "one small-control box (Trawler DEC-18): a card is not a small control, and a layout prop on Button would make two boxes in one part",
+      "kept": "Card contract (@tier) and Button contract (@avoid): a card is not a small control"
     },
     {
       "choice": "picked is shown by aria-current",
       "rejected": "aria-pressed or aria-selected",
-      "why": "pressed reads as a toggle the owner turns off; selected needs a listbox role and its arrow keys; current names the one shown in the middle"
+      "why": "pressed reads as a toggle the owner turns off; selected needs a listbox role and its arrow keys; current names the one shown in the middle",
+      "kept": "Card contract (@states: picked) and rule colour-plus-words: aria-current says the pick"
     },
     {
       "choice": "controls only in a foot, outside the button, inside the edge",
       "rejected": "controls inside the button; a second part for a card with controls",
-      "why": "nested controls are invalid inside a button; a second card part would draw the same edge twice (a thing copied drifts, Trawler DEC-30); the Tile and W5's notice card both need it"
+      "why": "nested controls are invalid inside a button; a second card part would draw the same edge twice (a thing copied drifts, Trawler DEC-30); the Tile and W5's notice card both need it",
+      "kept": "Card contract (@states: with a foot) and rule keyboard-parity: a control inside a button is invalid, so controls sit in the foot"
     },
     {
       "choice": "the hover wash on the box (the edge div) when there is a foot",
       "rejected": "the wash on the press only, as with no foot",
-      "why": "the owner's W4 remark 1: a wash on the press stops at the foot's top and reads as two halves"
+      "why": "the owner's W4 remark 1: a wash on the press stops at the foot's top and reads as two halves",
+      "kept": "Card contract (@states: hover, with a foot) and rule colour-plus-words: one wash for the whole box, so the card reads as one thing"
     }
   ],
   "props": [

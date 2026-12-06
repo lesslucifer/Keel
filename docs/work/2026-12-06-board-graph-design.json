@@ -7,7 +7,7 @@
       "UC-APP-8"
     ]
   },
-  "status": "ready",
+  "status": "built",
   "given": [
     {
       "input": "the picked root item (Board's pick, as W3 built it: the first card on open, kept across reads, moved by a focus)",
@@ -336,37 +336,44 @@
     {
       "choice": "columns by depth: the root at the left; an item one column after its parent and after every item it depends on; down each column in the store's order",
       "rejected": "the mockup's one column of parts beside the root; a force layout",
-      "why": "a dependency then always points right, so a dashed line never runs back across the tiles; one column hides the order; a force layout moves on each read and needs a dependency (the epic says none)"
+      "why": "a dependency then always points right, so a dashed line never runs back across the tiles; one column hides the order; a force layout moves on each read and needs a dependency (the epic says none)",
+      "kept": "Graph contract (@use, @states: laid out) and graph.ts: the columns are the pure function layout, unit-tested; rule colour-plus-words: the dashed line is also a Depends on line in the tile"
     },
     {
       "choice": "the root is a Tile like its parts",
       "rejected": "the mockup's small root node (kind, name, parts line)",
-      "why": "A41: a tile shows everything an item has, and a root has a description, links and actions too; the left pane's RootCard already gives the summary"
+      "why": "A41: a tile shows everything an item has, and a root has a description, links and actions too; the left pane's RootCard already gives the summary",
+      "kept": "Tile contract (@use) and rule never-cut-silently: the root has a description, links and actions too, so it is a tile like its parts"
     },
     {
       "choice": "tiles sit in svg foreignObject elements placed by their x and y attributes; the lines are svg paths in the same svg",
       "rejected": "absolute divs placed by a style attribute; a canvas",
-      "why": "the packaged content policy refuses style attributes (style-src 'self'); a canvas draws text the screen reader and the keys cannot reach"
+      "why": "the packaged content policy refuses style attributes (style-src 'self'); a canvas draws text the screen reader and the keys cannot reach",
+      "kept": "Graph contract (@tier, @states: one moved) and rule closed-tokens: a place is the x and y attributes of an svg foreignObject, never a style attribute"
     },
     {
       "choice": "a moved tile keeps its place by item code until the window closes, also after a pick of another root and back; Lay out again forgets the moves of the shown graph",
       "rejected": "a place kept across launches; no way back to the layout",
-      "why": "the epic settled the window's life (drag); keeping across launches needs the main part, a non-goal"
+      "why": "the epic settled the window's life (drag); keeping across launches needs the main part, a non-goal",
+      "kept": "Graph contract (@states: one moved, off) and Board.tsx: Board holds the places by item code until the window closes; Lay out again forgets the shown graph's"
     },
     {
       "choice": "in W4 a press on a tile picks it (picked edge); in W6 the same press opens the item's popup",
       "rejected": "a press that does nothing until W6",
-      "why": "the keys move the focused tile and the owner should see which one he works on; the popup is W6's part"
+      "why": "the keys move the focused tile and the owner should see which one he works on; the popup is W6's part",
+      "kept": "Tile contract (@states: picked) and rule keyboard-parity: a press or Return on a tile picks it; the popup is E-APPBUILD.W6"
     },
     {
       "choice": "the status, badges and Waits on you on a tile are compact marks (a dot in the tone, the words beside it)",
       "rejected": "the filled pills of the left pane's cards; a filled pill with less padding",
-      "why": "the owner's W4 remark 2: the tile shows everything an item has, so its identity line must stay small"
+      "why": "the owner's W4 remark 2: the tile shows everything an item has, so its identity line must stay small",
+      "kept": "Tile contract (@states: waits on you, with badges) and Pill contract (@states: compact) with rule colour-plus-words: a dot in the tone and the words always beside it"
     },
     {
       "choice": "a drag is read on the window, not through the pointer capture of the tile's element",
       "rejected": "the tile's own pointer events with capture, as first built",
-      "why": "the owner's W4 remark 3: the browser can take the capture away in the middle of a gesture; the window keeps hearing the pointer"
+      "why": "the owner's W4 remark 3: the browser can take the capture away in the middle of a gesture; the window keeps hearing the pointer",
+      "kept": "Graph contract (@states: dragging) and rule keyboard-parity: a drag is read on the window so a lost pointer capture cannot end it; the arrow keys move the tile the same way"
     }
   ],
   "builds": [

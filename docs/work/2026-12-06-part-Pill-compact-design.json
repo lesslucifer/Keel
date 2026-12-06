@@ -73,12 +73,14 @@
     {
       "choice": "compact is a prop of Pill",
       "rejected": "a new part for the compact mark; Tile drawing its own dot",
-      "why": "a thing copied drifts (Trawler DEC-30), and only Pill may draw a state colour (one-meaning-per-colour); one part, one tone map"
+      "why": "a thing copied drifts (Trawler DEC-30), and only Pill may draw a state colour (one-meaning-per-colour); one part, one tone map",
+      "kept": "Pill contract (@states: compact) and rule one-meaning-per-colour: only Pill draws a state colour, so the dot is Pill's"
     },
     {
       "choice": "a dot in the tone and the words beside it",
       "rejected": "the filled pill with less padding; coloured text; the words alone",
-      "why": "the owner asked for no fill and less padding; the tone must stay; coloured text does not hold its contrast in the night world"
+      "why": "the owner asked for no fill and less padding; the tone must stay; coloured text does not hold its contrast in the night world",
+      "kept": "Pill contract (@states: compact) and rule colour-plus-words: a dot in the tone and the words always beside it"
     }
   ],
   "props": [

@@ -141,32 +141,38 @@
     {
       "choice": "the whole description, every line",
       "rejected": "the first line, as the mockup",
-      "why": "A41, settled: nothing cut"
+      "why": "A41, settled: nothing cut",
+      "kept": "Tile contract (@use) and rule never-cut-silently: every description line is drawn, wrapped"
     },
     {
       "choice": "no code drawn; dependencies named by name",
       "rejected": "the code beside the kind (the mockup), dependencies by code",
-      "why": "the owner's W3 call; a code the tile does not draw cannot be matched by the eye"
+      "why": "the owner's W3 call; a code the tile does not draw cannot be matched by the eye",
+      "kept": "Tile contract (@use, @states: depends on) and rule one-word-per-thing: the code is only the accessible name; a dependency is named by its name"
     },
     {
       "choice": "actions as words in W4, buttons in W6 with the popup's action path",
       "rejected": "ActionRow in W4 that runs each action now (the module table's W4 row)",
-      "why": "the care levels, the floor and the waiver steps are the popup's work in W6; one action path built once, then placed on the tile and in the popup (open question 2)"
+      "why": "the care levels, the floor and the waiver steps are the popup's work in W6; one action path built once, then placed on the tile and in the popup (open question 2)",
+      "kept": "Tile contract (@states: with actions, no actions) and rule colour-plus-words: an action is its label and its care in words; the buttons are E-APPBUILD.W6"
     },
     {
       "choice": "Card with a foot for the links",
       "rejected": "the links as words; a frame of Tile's own around a Card",
-      "why": "A41 asks every link working; a second frame draws two edges"
+      "why": "A41 asks every link working; a second frame draws two edges",
+      "kept": "Tile contract (@madeof: Card) and Card contract (@use): the links sit in Card's foot, so the tile has one edge"
     },
     {
       "choice": "one tile for the root and its parts",
       "rejected": "a smaller root node (the mockup)",
-      "why": "a root item has a description, links and actions too (A41)"
+      "why": "a root item has a description, links and actions too (A41)",
+      "kept": "Tile contract (@use) and rule never-cut-silently: the root has a description, links and actions too"
     },
     {
       "choice": "compact marks: a dot in the state's tone and the words beside it",
       "rejected": "the filled pill with less padding; the words alone with the tone dropped; a coloured text with no dot",
-      "why": "the owner's W4 remark 2 asked for no fill and less padding; the tone must stay (one-meaning-per-colour: the dot is drawn by Pill, the owner of the state colours) and the words must stay (colour-plus-words); coloured text alone fails the contrast of the night world"
+      "why": "the owner's W4 remark 2 asked for no fill and less padding; the tone must stay (one-meaning-per-colour: the dot is drawn by Pill, the owner of the state colours) and the words must stay (colour-plus-words); coloured text alone fails the contrast of the night world",
+      "kept": "Tile contract (@states: waits on you, with badges) and Pill contract (@states: compact) with rule one-meaning-per-colour: the dot is drawn by Pill, the owner of the state colours"
     }
   ],
   "props": [

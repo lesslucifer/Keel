@@ -105,27 +105,32 @@
     {
       "choice": "columns by depth, in the store's order",
       "rejected": "one column of parts beside the root (the mockup); a force layout library",
-      "why": "dependencies point right and the order shows; a library is a dependency the epic refuses and a force layout moves on every read"
+      "why": "dependencies point right and the order shows; a library is a dependency the epic refuses and a force layout moves on every read",
+      "kept": "Graph contract (@use, @states: laid out) and rule colour-plus-words: dependencies point right, and a dashed line is also words in the tile"
     },
     {
       "choice": "svg foreignObject per tile, placed by attributes",
       "rejected": "absolutely placed divs with a style attribute; a canvas",
-      "why": "the content policy refuses style attributes; a canvas is not readable by keys or a screen reader"
+      "why": "the content policy refuses style attributes; a canvas is not readable by keys or a screen reader",
+      "kept": "Graph contract (@tier, @states: one moved) and rule closed-tokens: places are svg attributes because the content policy refuses a style attribute"
     },
     {
       "choice": "Graph measures heights and reports moves; the caller holds the places",
       "rejected": "Graph holds the places itself",
-      "why": "the places outlive a pick of another root (Graph is drawn again) and Lay out again is the caller's act"
+      "why": "the places outlive a pick of another root (Graph is drawn again) and Lay out again is the caller's act",
+      "kept": "Graph contract (@use, @states: one moved) and Board.tsx: the caller holds the places, so a pick of another root and back keeps them"
     },
     {
       "choice": "a T3 part in ui/",
       "rejected": "the graph drawn inside Board.tsx",
-      "why": "the module table names it; a screen draws no svg of its own and a test renders the panel alone"
+      "why": "the module table names it; a screen draws no svg of its own and a test renders the panel alone",
+      "kept": "Graph contract (@tier: T3) and rule closed-tokens: a screen draws no svg of its own; the panel is a part with a contract"
     },
     {
       "choice": "pointer moves and release read on the window while a drag lasts (the capture is kept only as a help)",
       "rejected": "pointer events on the tile's element with its pointer capture as the only way to keep hearing the pointer (W4's first build); ending a drag, and throwing its place away, on a lost capture",
-      "why": "the owner's W4 remark 3: Electron fired lostpointercapture with the element still in the page, now before the first move, now in the middle of a drag, one drag in four; nothing on the element can be relied on to last a gesture"
+      "why": "the owner's W4 remark 3: Electron fired lostpointercapture with the element still in the page, now before the first move, now in the middle of a drag, one drag in four; nothing on the element can be relied on to last a gesture",
+      "kept": "Graph contract (@states: dragging) and rule keyboard-parity: the drag survives a lost pointer capture; graph.test.tsx holds it"
     }
   ],
   "props": [
