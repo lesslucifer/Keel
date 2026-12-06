@@ -1,101 +1,101 @@
 <!DOCTYPE html>
-<html lang="en" data-htmldoc-id="6b14e4629f34851f0dfb3e22">
+<html lang="vi" data-htmldoc-id="6b14e4629f34851f0dfb3e22">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Keel — E-APPBUILD epic plan (quick draft)</title>
+  <title>Keel — Kế hoạch epic E-APPBUILD (bản nháp nhanh)</title>
 </head>
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-APPBUILD · Your approved screen, built in the app</h1>
-      <p>A quick draft for your first read. It will be refined after your comments.</p>
-      <div class="meta">Draft v1 · 2026-12-06 · Keel · T3 epic plan · data file beside it</div>
+      <h1>E-APPBUILD · Dựng màn hình anh đã duyệt vào app</h1>
+      <p>Bản nháp nhanh để anh đọc lần đầu. Sẽ chỉnh theo góp ý của anh.</p>
+      <div class="meta">Nháp v1 · 2026-12-06 · Keel · T3 kế hoạch epic · tệp dữ liệu nằm cạnh</div>
     </div>
   </header>
   <main>
 
-<h2 id="problem">The problem</h2>
-<p data-c="problem">You approved one screen of four panels on 4 December. The app still shows one column under four tabs, each laid out its own way. Every new app feature would land on the screen you already replaced.</p>
+<h2 id="problem">Vấn đề</h2>
+<p data-c="problem">Ngày 4/12 anh đã duyệt một màn hình bốn khung. App vẫn là một cột dưới bốn tab, mỗi tab một kiểu. Tính năng mới nào cũng sẽ nằm trên màn hình anh đã thay.</p>
 
-<h2 id="for-you">What changes for you</h2>
+<h2 id="for-you">Anh thấy gì khác</h2>
 <table data-c="for-you">
-  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <thead><tr><th>Khi</th><th>Hôm nay</th><th>Sau epic</th></tr></thead>
   <tbody>
-    <tr><td>You open Keel</td><td>One column, four tabs</td><td>Epics left, the picked epic's graph in the middle, notifications right, terminals below</td></tr>
-    <tr><td>You look at an epic</td><td>A card with rows under it</td><td>A graph: one tile per part, dependencies dashed, tiles you can drag</td></tr>
-    <tr><td>You open an item</td><td>Rows unfold in the list</td><td>A big popup over the dimmed screen; Esc closes it</td></tr>
-    <tr><td>The router tells you something</td><td>A row in the list</td><td>A card on the right, newest on top, answered on the card</td></tr>
-    <tr><td>You want History or Workers</td><td>A tab each</td><td>The same screens, from a link on the left, until their own epic</td></tr>
+    <tr><td>Mở Keel</td><td>Một cột, bốn tab</td><td>Trái: epic. Giữa: đồ thị epic đang chọn. Phải: thông báo. Dưới: terminal</td></tr>
+    <tr><td>Xem một epic</td><td>Thẻ có các dòng</td><td>Đồ thị: mỗi phần một ô, phụ thuộc nét đứt, kéo được</td></tr>
+    <tr><td>Mở một mục</td><td>Các dòng mở ra</td><td>Popup lớn giữa màn hình mờ; Esc đóng</td></tr>
+    <tr><td>Router báo tin</td><td>Một dòng trong danh sách</td><td>Thẻ bên phải, mới nhất trên cùng, trả lời ngay trên thẻ</td></tr>
+    <tr><td>Cần History hay Workers</td><td>Mỗi cái một tab</td><td>Vẫn màn đó, mở từ link bên trái</td></tr>
   </tbody>
 </table>
 
-<h2 id="terms">Terms</h2>
+<h2 id="terms">Thuật ngữ</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Part (of the window)</td><td>A small reusable piece of the screen, such as a button or a card. Screens are built only from parts.</td></tr>
-    <tr><td>Tile</td><td>One work unit's box in the graph.</td></tr>
-    <tr><td>Shots</td><td>Pictures of every screen state, day and night, that a worker reads before handing over.</td></tr>
+    <tr><td>Part (của cửa sổ)</td><td>Mảnh giao diện dùng lại, như nút hay thẻ. Màn hình chỉ ghép từ part.</td></tr>
+    <tr><td>Ô (tile)</td><td>Hộp của một work unit trong đồ thị.</td></tr>
+    <tr><td>Shots</td><td>Ảnh chụp mọi trạng thái, ngày và đêm, worker xem trước khi giao.</td></tr>
   </tbody>
 </table>
 
-<h2 id="work">The parts, in build order</h2>
+<h2 id="work">Các phần, theo thứ tự dựng</h2>
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Parts groundwork"] --> W2["W2 Frame and left panel"]
-  W2 --> W3["W3 The graph"]
-  W2 --> W4["W4 Notifications"]
-  W2 --> W5["W5 The popup"]
-  W2 --> W6["W6 Terminals as tabs"]
-  W3 --> W7["W7 The switch"]
+  W1["W1 Nền part"] --> W2["W2 Khung và khung trái"]
+  W2 --> W3["W3 Đồ thị"]
+  W2 --> W4["W4 Thông báo"]
+  W2 --> W5["W5 Popup"]
+  W2 --> W6["W6 Terminal thành tab"]
+  W3 --> W7["W7 Chuyển hẳn"]
   W4 --> W7
   W5 --> W7
   W6 --> W7
 </pre>
-<div class="caption">An arrow means "starts after". W3 to W6 can run side by side.</div>
+<div class="caption">Mũi tên: "bắt đầu sau". W3–W6 chạy song song được.</div>
 </div>
 <table data-c="parts">
-  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <thead><tr><th>Phần</th><th>Dựng gì</th><th>Anh được gì</th><th>Sau</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Parts groundwork</td><td>Rules for the parts the screen reuses, and three small new ones.</td><td>Fewer printed gaps; nothing visible.</td><td>—</td></tr>
-    <tr><td>W2 · Frame and left panel</td><td>The four zones and the epic cards, behind a switch.</td><td>Your epics on the left.</td><td>W1</td></tr>
-    <tr><td>W3 · The graph</td><td>Tiles, dashed dependencies, dragging.</td><td>An epic at a glance.</td><td>W2</td></tr>
-    <tr><td>W4 · Notifications</td><td>The right panel, answer on the card.</td><td>What the router says, newest first.</td><td>W2</td></tr>
-    <tr><td>W5 · The popup</td><td>An item's detail, centred.</td><td>Everything about one item, then back.</td><td>W2</td></tr>
-    <tr><td>W6 · Terminals as tabs</td><td>Shell and Attach beside the runs.</td><td>All terminals in one place.</td><td>W2</td></tr>
-    <tr><td>W7 · The switch</td><td>The new screen becomes home; old tabs go.</td><td>One screen.</td><td>W3–W6</td></tr>
+    <tr><td>W1 · Nền part</td><td>Luật cho part dùng lại, ba part nhỏ mới.</td><td>Ít lỗi in ra; chưa thấy gì.</td><td>—</td></tr>
+    <tr><td>W2 · Khung</td><td>Bốn vùng, thẻ epic, sau một công tắc.</td><td>Epic bên trái.</td><td>W1</td></tr>
+    <tr><td>W3 · Đồ thị</td><td>Ô, nét đứt, kéo thả.</td><td>Nhìn epic một lần.</td><td>W2</td></tr>
+    <tr><td>W4 · Thông báo</td><td>Khung phải, trả lời trên thẻ.</td><td>Tin router, mới nhất trước.</td><td>W2</td></tr>
+    <tr><td>W5 · Popup</td><td>Chi tiết mục, ở giữa.</td><td>Mọi thứ của một mục.</td><td>W2</td></tr>
+    <tr><td>W6 · Terminal</td><td>Shell, Attach cạnh run.</td><td>Mọi terminal một chỗ.</td><td>W2</td></tr>
+    <tr><td>W7 · Chuyển hẳn</td><td>Màn mới thành trang chính; bỏ tab cũ.</td><td>Một màn hình.</td><td>W3–W6</td></tr>
   </tbody>
 </table>
 
-<h2 id="decide">What you decide</h2>
+<h2 id="decide">Anh quyết</h2>
 <table data-c="decide">
-  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Trả lời, vì sao</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Your comment: should a tile show all of an item?</td><td><b>Yes: every button, link and line, no "⋯".</b> You asked for it, and an epic rarely has more than six parts. Else: the approved compact tile, or one that unfolds in place.</td></tr>
-    <tr><td>2</td><td>The mockup shows facts items do not carry yet (checks, stage, branch).</td><td><b>Show what the app already reads; a dash for the rest.</b> A new item shape is its own epic.</td></tr>
-    <tr><td>3</td><td>History, Workers and Projects?</td><td><b>Unchanged, from a link on the left.</b> Nothing you use is lost.</td></tr>
-    <tr><td>4</td><td>Shell and Attach as bottom tabs, not a separate window?</td><td><b>Yes, as W6,</b> each still isolated from the page. Else W6 waits for a later epic.</td></tr>
-    <tr><td>5</td><td>Where does your message box to the router go?</td><td><b>Under the notifications.</b> The mockup has none.</td></tr>
-    <tr><td>6</td><td>Do dragged tiles keep their place after a restart?</td><td><b>No.</b> Redrawn from dependencies.</td></tr>
+    <tr><td>1</td><td>Góp ý của anh: ô hiện hết một mục?</td><td><b>Có: mọi nút, link, dòng; bỏ "⋯".</b> Anh đã xin; epic ít khi quá sáu phần. Khác: ô gọn đã duyệt, hoặc ô mở tại chỗ.</td></tr>
+    <tr><td>2</td><td>Mockup có dữ kiện mục chưa có (check, giai đoạn, nhánh).</td><td><b>Hiện cái app đã đọc được; còn lại gạch ngang.</b> Hình dạng mục mới là epic riêng.</td></tr>
+    <tr><td>3</td><td>History, Workers, Projects?</td><td><b>Giữ nguyên, mở từ link bên trái.</b> Không mất gì.</td></tr>
+    <tr><td>4</td><td>Shell và Attach thành tab dưới, không cửa sổ riêng?</td><td><b>Có, là W6,</b> vẫn tách khỏi trang. Khác: W6 để epic sau.</td></tr>
+    <tr><td>5</td><td>Ô nhắn router đặt đâu?</td><td><b>Dưới các thông báo.</b> Mockup không có.</td></tr>
+    <tr><td>6</td><td>Ô đã kéo có giữ chỗ sau khi mở lại?</td><td><b>Không.</b> Vẽ lại theo phụ thuộc.</td></tr>
   </tbody>
 </table>
 
-<h2 id="done">How you'll know it worked</h2>
+<h2 id="done">Biết là xong khi</h2>
 <ul data-c="done">
-  <li>Keel opens on the four panels, with no tab row.</li>
-  <li>Picking an epic draws its graph; a press on a tile opens the popup; Esc closes it.</li>
-  <li>Sign off, merge, messages and History work as today.</li>
-  <li>The shots show every state, day and night, with no red.</li>
+  <li>Keel mở ra bốn khung, không còn hàng tab.</li>
+  <li>Chọn epic thì hiện đồ thị; bấm ô mở popup; Esc đóng.</li>
+  <li>Sign off, merge, nhắn tin, History chạy như hôm nay.</li>
+  <li>Shots hiện mọi trạng thái, ngày và đêm, không lỗi đỏ.</li>
 </ul>
 
-<h2 id="not">Not in this epic</h2>
+<h2 id="not">Ngoài epic này</h2>
 <ul data-c="not">
-  <li>A router and worker management panel; a new History view.</li>
-  <li>What a button runs, or its care level.</li>
-  <li>A new item shape.</li>
+  <li>Khung quản lý router và worker; màn History mới.</li>
+  <li>Nút chạy gì, mức cẩn trọng của nút.</li>
+  <li>Hình dạng mục mới.</li>
 </ul>
-<p>For agents: the data file holds each part's files and tests, cheap or normal, the use cases, the end-to-end test and the distillation plan.</p>
+<p>Cho agent: tệp dữ liệu có tệp và test từng phần, rẻ hay thường, use case, test đầu-cuối và kế hoạch chưng cất.</p>
 
   </main>
   <script type="module">
