@@ -319,8 +319,8 @@ fn a_failing_log_write_never_drops_the_facts_block() {
     std::fs::rename(&real, &app).unwrap();
 
     // no router-app.sh in the router's checkout
-    let script = l.main.join("scripts/router-app.sh");
-    let off = l.main.join("scripts/router-app.sh.off");
+    let script = l.k.join("scripts/router-app.sh");
+    let off = l.k.join("scripts/router-app.sh.off");
     std::fs::rename(&script, &off).unwrap();
     let (out, lines) = tick(&l, h);
     assert_eq!(out, block, "no script");
@@ -472,8 +472,8 @@ fn the_facts_block_is_printed_before_the_first_log_write() {
     let block = facts(&l, h);
     start_run(&l);
     // the fixture's router-app.sh, first called, keeps a copy of what the facts had printed by then
-    let script = l.main.join("scripts/router-app.sh");
-    let real = l.main.join("scripts/router-app-real.sh");
+    let script = l.k.join("scripts/router-app.sh");
+    let real = l.k.join("scripts/router-app-real.sh");
     std::fs::rename(&script, &real).unwrap();
     let (out, seen) = (l.state.join("facts.out"), l.state.join("seen"));
     std::fs::write(&script, format!("#!/bin/sh\n[ -e '{}' ] || cp \"$FACTS_OUT\" '{}'\nexec '{}' \"$@\"\n", seen.display(), seen.display(), real.display()))
@@ -967,8 +967,8 @@ fn a_refused_report_line_or_a_held_lock_never_drops_the_block() {
     let block = facts(&l, h);
     start_run(&l);
     // router-app.sh refuses every report key (exit 2): the line is skipped, the rest is written
-    let script = l.main.join("scripts/router-app.sh");
-    let real = l.main.join("scripts/router-app-real.sh");
+    let script = l.k.join("scripts/router-app.sh");
+    let real = l.k.join("scripts/router-app-real.sh");
     std::fs::rename(&script, &real).unwrap();
     std::fs::write(&script, format!("#!/bin/sh\ncase \"$2\" in */report) exit 2;; esac\nexec '{}' \"$@\"\n", real.display())).unwrap();
     std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();

@@ -52,7 +52,7 @@ export function makeItemsWorld(tag = 'items'): ItemsWorld {
     writeFileSync(path.join(w.root, 'ignore'), `.router/\nscripts/router-app.sh\n${NORMAL_PROOF}\n${REVIEW_PROOF}\n`);
     w.gitIn(w.project, 'config', 'core.excludesFile', path.join(w.root, 'ignore'));
     const env = { PATH: [path.dirname(w.git), path.dirname(onPath('jq')), path.dirname(onPath('sqlite3')), '/usr/bin', '/bin'].join(':'), HOME: w.root, LANG: 'C' };
-    const router = (...args: string[]): string => execFileSync(script, args, { encoding: 'utf8', env });
+    const router = (...args: string[]): string => execFileSync(script, args, { encoding: 'utf8', env, cwd: w.project });
     const put = (item: Record<string, unknown>) => {
       const dir = path.join(w.project, '.router', 'app', 'items');
       mkdirSync(dir, { recursive: true });

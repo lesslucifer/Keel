@@ -54,7 +54,7 @@ impl App {
 
     fn cmd_at(&self, checkout: &Path, args: &[&str]) -> Command {
         let mut c = common::cmd("sh");
-        c.arg(checkout.join("scripts/router-app.sh")).args(args).env("PATH", common::path_with(self.d.path().join("shim"))).current_dir(self.d.path());
+        c.arg(checkout.join("scripts/router-app.sh")).args(args).env("PATH", common::path_with(self.d.path().join("shim"))).current_dir(checkout);
         c
     }
 
@@ -1164,7 +1164,7 @@ fn no_sqlite3_on_path_exits_1_with_one_line_and_writes_nothing() {
     a.start("r1");
     let before = a.bytes();
     for args in [&["set", "worker/w1", "1"][..], &["start", "r2"], &["show", "items"], &["frob"], &["inbox", "wait"]] {
-        let o = common::cmd("/bin/sh").arg(a.main().join("scripts/router-app.sh")).args(args).env("PATH", &bin).current_dir(a.d.path()).output().unwrap();
+        let o = common::cmd("/bin/sh").arg(a.main().join("scripts/router-app.sh")).args(args).env("PATH", &bin).current_dir(a.main()).output().unwrap();
         assert_eq!(o.status.code(), Some(1), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         assert_eq!(String::from_utf8_lossy(&o.stderr), "router-app: sqlite3 is not on PATH\n", "{args:?}");
         assert!(o.stdout.is_empty());
@@ -1173,8 +1173,7 @@ fn no_sqlite3_on_path_exits_1_with_one_line_and_writes_nothing() {
     }
     // and with no store yet, none is made
     let b = App::new();
-    let o =
-        common::cmd("/bin/sh").arg(b.main().join("scripts/router-app.sh")).args(["start", "r1"]).env("PATH", &bin).current_dir(b.d.path()).output().unwrap();
+    let o = common::cmd("/bin/sh").arg(b.main().join("scripts/router-app.sh")).args(["start", "r1"]).env("PATH", &bin).current_dir(b.main()).output().unwrap();
     assert_eq!(o.status.code(), Some(1));
     assert!(!b.main().join(".router").exists(), "a refused start made the folders");
 }
@@ -1222,7 +1221,7 @@ fn the_script_runs_by_its_shebang_and_keeps_the_store_private() {
             .arg(&script)
             .args(args)
             .env("PATH", common::path_with(a.d.path().join("shim")))
-            .current_dir(a.d.path())
+            .current_dir(a.main())
             .output()
             .unwrap();
         assert!(o.status.success(), "{args:?} run by its path: {}", String::from_utf8_lossy(&o.stderr));

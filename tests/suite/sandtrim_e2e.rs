@@ -15,16 +15,23 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded_within, calls, decision, git, option, root, stub_claude, E2E_BOUND};
+use crate::router::{bounded_within, calls, decision, git, keel_folder, option, root, stub_claude, E2E_BOUND};
+
+/// The Keel folder of the fixture whose scratch repository is `checkout` (made under <base>/tmp): <base>/keel.
+fn k_of(checkout: &Path) -> std::path::PathBuf {
+    checkout.parent().unwrap().parent().unwrap().join("keel")
+}
 
 /// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
 fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
-    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(checkout.join(".claude/settings.json")).unwrap()).unwrap();
+    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k_of(checkout).join("settings/router.json")).unwrap()).unwrap();
     let hook = s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap();
     let event = serde_json::json!({"agent_type": "router", "tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": checkout});
     let mut p = common::cmd("/bin/sh")
         .args(["-c", hook])
         .env("CLAUDE_PROJECT_DIR", checkout)
+        .env("KEEL_HOME", k_of(checkout))
+        .current_dir(checkout)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -79,19 +86,9 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     let o = common::cmd("sh").arg(root().join("scripts/router-scratch.sh")).arg("new").env("TMPDIR", &tmp).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let c = Path::new(String::from_utf8(o.stdout).unwrap().trim()).canonicalize().unwrap();
-    for f in [
-        "scripts/router-worker.sh",
-        "scripts/router-guard.jq",
-        "scripts/router-file-guard.sh",
-        "scripts/router-app.sh",
-        "scripts/router-except.sh",
-        "scripts/router-approve.py",
-        ".claude/settings.json",
-        ".claude/agents/worker.md",
-        ".keel/config.toml",
-        ".keel/profiles/opengo.md",
-        ".keel/profiles/sonnet.md",
-    ] {
+    let k = base.join("keel");
+    keel_folder(&k);
+    for f in [".keel/config.toml", ".keel/profiles/opengo.md", ".keel/profiles/sonnet.md"] {
         std::fs::create_dir_all(c.join(f).parent().unwrap()).unwrap();
         std::fs::copy(root().join(f), c.join(f)).unwrap();
     }
@@ -139,6 +136,8 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
         p.args(["-c", cmd])
             .current_dir(&c)
             .env("ROUTER_CLAUDE", &stub)
+            .env("KEEL_HOME", &k)
+            .env("PATH", common::path_with(Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap()))
             .env("STUB_STATE", &state)
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
@@ -147,7 +146,7 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
         bounded_within(p, E2E_BOUND)
     };
     let w = wt.to_str().unwrap();
-    let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
+    let spawn = |name: &str, rest: &str| router(&format!("keel router worker spawn {name} {w} .router/briefs/b.md {rest}"));
     // the worker's side: write request n, and run $KEEL_APPROVED for n from its worktree with its session's env
     let ask = |folder: &Path, n: &str, text: &str| std::fs::write(folder.join("requests").join(format!("{n}.cmd")), text).unwrap();
     let run_code = |name: &str, folder: &Path, n: &str| -> (bool, String) {
@@ -166,10 +165,10 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     };
     // the router's side: request prints the command and its hash; approve takes that hash
     let approve = |name: &str, folder: &Path, n: &str| -> (bool, String) {
-        let (ok, out) = router(&format!("scripts/router-worker.sh request {name} {n}"));
+        let (ok, out) = router(&format!("keel router worker request {name} {n}"));
         let sha = sha_of(&folder.join("requests").join(format!("{n}.cmd")));
         assert!(ok && out.contains(&format!("REQUEST name={name} n={n} sha256={sha}")), "{out}");
-        router(&format!("scripts/router-worker.sh approve {name} {n} {sha}"))
+        router(&format!("keel router worker approve {name} {n} {sha}"))
     };
 
     // 1 · a worker on the default profile carries the approval call; a refused command becomes request 1, the
@@ -177,14 +176,14 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     let (ok, out) = spawn("w1", "opus");
     assert!(ok && out.contains(" profile=default model=opus"), "{out}");
     let a = bg(&state, "w1");
-    let approved_call = format!("{} approved", c.join("scripts/router-except.sh").display());
+    let approved_call = format!("{} approved", k.join("scripts/router-except.sh").display());
     assert!(a.contains(&format!("Bash({approved_call})")), "the approval call is not granted: {a:?}");
     let s = settings(&state, "w1");
     assert_eq!(s["env"]["KEEL_APPROVED"], approved_call.as_str());
     assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([approved_call]), "{s}");
     let (run, folder) = run_of(&c, "w1");
     ask(&folder, "1", "printf 'built\\n' > built.txt\n");
-    let (ok, out) = router("scripts/router-worker.sh request w1");
+    let (ok, out) = router("keel router worker request w1");
     assert!(ok && out.contains("1"), "{out}");
     let (ok, out) = approve("w1", &folder, "1");
     assert!(ok && out.starts_with("APPROVED name=w1 n=1 nonce="), "{out}");
@@ -200,8 +199,8 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     assert!(std::fs::read_to_string(c.join(".router/approvals/approvals.log")).unwrap().contains(&format!("nonce={nonce}")), "the approval is not logged");
 
     // 2 · the guard admits only the plain shapes: a chained shell after approve is the router's own refusal
-    assert!(wired_guard(&c, &format!("scripts/router-worker.sh approve w1 1 {} ; cat ~/.ssh/id_ed25519", "0".repeat(64))).is_some());
-    assert!(wired_guard(&c, "scripts/router-worker.sh request w1 1 && rm -rf .").is_some());
+    assert!(wired_guard(&c, &format!("keel router worker approve w1 1 {} ; cat ~/.ssh/id_ed25519", "0".repeat(64))).is_some());
+    assert!(wired_guard(&c, "keel router worker request w1 1 && rm -rf .").is_some());
 
     // 3 · a never-approvable command is refused at approve: no code is written, the owner decides
     ask(&folder, "2", "git push origin HEAD\n");
@@ -239,13 +238,13 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     assert!(!prof.contains("(allow network-outbound (remote ip \"*:*\"))"), "the approval box reaches the network: {prof}");
 
     // 5 · revoke: the code stops running at once
-    let (ok, out) = router("scripts/router-worker.sh revoke w1 1");
+    let (ok, out) = router("keel router worker revoke w1 1");
     assert!(ok && out.starts_with(&format!("REVOKED name=w1 n=1 nonce={nonce}")), "{out}");
     std::fs::remove_file(wt.join("built.txt")).unwrap();
     let (ok, out) = run_code("w1", &folder, "1");
     assert!(!ok && out.contains("revoked"), "{out}");
     assert!(!wt.join("built.txt").exists(), "a revoked code ran");
-    let (ok, out) = router("scripts/router-worker.sh stop w1");
+    let (ok, out) = router("keel router worker stop w1");
     assert!(ok, "{out}");
     // the worker's scratch files go, so the finder starts on a clean tip
     for f in ["probe.sh", "probe.out", "leak.txt"] {
@@ -264,7 +263,7 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     let (ok, out) = run_code("find1", &ffolder, "1");
     assert!(ok, "{out}");
     assert_eq!(std::fs::read_to_string(ffolder.join("candidates.json")).unwrap(), format!("{list}\n"));
-    let (ok, out) = router("scripts/router-worker.sh stop find1");
+    let (ok, out) = router("keel router worker stop find1");
     assert!(ok, "{out}");
     assert_eq!(std::fs::read_to_string(frun.join("kept-candidates.json")).unwrap(), format!("{list}\n"));
     let (ok, out) = spawn("rev1", "sonnet --profile sonnet --review --candidates find1");
@@ -275,6 +274,6 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
     let r = settings(&state, "rev1");
     assert!(r["env"].get("KEEL_APPROVED").is_none() && r["sandbox"].get("excludedCommands").is_none(), "{r}");
     assert!(!bg(&state, "rev1").contains(&format!("Bash({approved_call})")));
-    let (ok, out) = router("scripts/router-worker.sh stop rev1");
+    let (ok, out) = router("keel router worker stop rev1");
     assert!(ok, "{out}");
 }

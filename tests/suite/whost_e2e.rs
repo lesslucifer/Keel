@@ -9,16 +9,23 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded_within, calls, decision, git, option, rebuilt_settings, root, settings_of, stub_claude, E2E_BOUND, KEYS_ROUTER};
+use crate::router::{bounded_within, calls, decision, git, keel_folder, option, rebuilt_settings, root, settings_of, stub_claude, E2E_BOUND, KEYS_ROUTER};
+
+/// The Keel folder of the fixture whose scratch repository is `checkout` (made under <base>/tmp): <base>/keel.
+fn k_of(checkout: &Path) -> std::path::PathBuf {
+    checkout.parent().unwrap().parent().unwrap().join("keel")
+}
 
 /// One router Bash call through the PreToolUse hook `checkout`'s .claude/settings.json wires; Some = denied.
 fn wired_guard(checkout: &Path, cmd: &str) -> Option<String> {
-    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(checkout.join(".claude/settings.json")).unwrap()).unwrap();
+    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k_of(checkout).join("settings/router.json")).unwrap()).unwrap();
     let hook = s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap();
     let event = serde_json::json!({"agent_type": "router", "tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": checkout});
     let mut p = common::cmd("/bin/sh")
         .args(["-c", hook])
         .env("CLAUDE_PROJECT_DIR", checkout)
+        .env("KEEL_HOME", k_of(checkout))
+        .current_dir(checkout)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -51,19 +58,9 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     let o = common::cmd("sh").arg(root().join("scripts/router-scratch.sh")).arg("new").env("TMPDIR", &tmp).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let c = Path::new(String::from_utf8(o.stdout).unwrap().trim()).canonicalize().unwrap();
-    for f in [
-        "scripts/router-worker.sh",
-        "scripts/router-guard.jq",
-        "scripts/router-file-guard.sh",
-        "scripts/router-app.sh",
-        "scripts/router-except.sh",
-        // the one ACL implementation the profile check calls (epic review round 1, finding 5)
-        "scripts/router-approve.py",
-        ".claude/settings.json",
-        ".claude/agents/worker.md",
-        ".keel/config.toml",
-        ".keel/profiles/opengo.md",
-    ] {
+    let k = base.join("keel");
+    keel_folder(&k);
+    for f in [".keel/config.toml", ".keel/profiles/opengo.md"] {
         std::fs::create_dir_all(c.join(f).parent().unwrap()).unwrap();
         std::fs::copy(root().join(f), c.join(f)).unwrap();
     }
@@ -100,6 +97,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         p.args(["-c", cmd])
             .current_dir(&c)
             .env("ROUTER_CLAUDE", &stub)
+            .env("KEEL_HOME", &k)
+            .env("PATH", common::path_with(Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap()))
             .env("STUB_STATE", &state)
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
@@ -108,7 +107,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         bounded_within(p, E2E_BOUND)
     };
     let w = wt.to_str().unwrap();
-    let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
+    let spawn = |name: &str, rest: &str| router(&format!("keel router worker spawn {name} {w} .router/briefs/b.md {rest}"));
 
     // 1 · the committed opengo profile with a listed model: the whole settings file, with every limit over it
     let (ok, out) = spawn("oc", "opencode-go/deepseek-v4.1-flash --profile opengo");
@@ -180,16 +179,16 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert_eq!(rs["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/deepseek-v4.1-flash");
     assert!(ra.iter().take_while(|x| *x != "--disallowedTools").any(|x| x == "Bash(keel notes write cr)"), "{ra:?}");
     assert!(ra.iter().skip_while(|x| *x != "--disallowedTools").any(|x| x == "Edit"), "{ra:?}");
-    let (ok, _) = router("scripts/router-worker.sh stop rev");
+    let (ok, _) = router("keel router worker stop rev");
     assert!(ok);
 
     // 3 · stop, then resume: rebuilt on the same profile and model, with the same settings file content
-    let (ok, out) = router("scripts/router-worker.sh stop oc");
+    let (ok, out) = router("keel router worker stop oc");
     assert!(ok, "{out}");
     let tdir = home.join(".claude/projects/-wt");
     std::fs::create_dir_all(&tdir).unwrap();
     std::fs::write(tdir.join(format!("{sid}.jsonl")), "{\"type\":\"user\"}\n").unwrap();
-    let (ok, out) = router("scripts/router-worker.sh resume oc");
+    let (ok, out) = router("keel router worker resume oc");
     assert!(ok && out.contains(" profile=opengo model=opencode-go/deepseek-v4.1-flash"), "{out}");
     assert!(out.contains("OVERRIDDEN profile=opengo file=~/.claude/opencode-go.settings.json keys=model"), "{out}");
     let r = bg(&state, "oc");
@@ -198,7 +197,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     // binding is asserted where the run dir is at hand, and the rest of the settings must be equal.
     assert_eq!(rebuilt_settings(&r), rebuilt_settings(&a), "a resumed worker runs on the same settings file");
     assert_ne!(option(&r, "--settings"), merged, "each run has its own merged copy in its own run dir");
-    let (ok, out) = router("scripts/router-worker.sh stop oc");
+    let (ok, out) = router("keel router worker stop oc");
     assert!(ok, "{out}");
 
     // 4 · no profile: the default, Opus at medium; and under the worker keys of before this epic, the argv
@@ -207,17 +206,42 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert!(ok && out.contains(" effort=medium ") && out.trim_end().ends_with(" profile=default model=opus"), "{out}");
     let d1 = bg(&state, "d1");
     assert!(option(&d1, "--settings").find("apiKeyHelper").is_none());
-    router("scripts/router-worker.sh stop d1");
+    router("keel router worker stop d1");
     let config = std::fs::read_to_string(c.join(".keel/config.toml")).unwrap();
     std::fs::write(c.join(".keel/config.toml"), with_router(&config, KEYS_ROUTER)).unwrap();
     git(&c, &["commit", "-qam", "keys"]);
     let (ok, out) = spawn("k1", "opus");
     assert!(ok, "{out}");
-    router("scripts/router-worker.sh stop k1");
+    router("keel router worker stop k1");
     let old = git(root(), &["show", "35e939b0698de88acc132a186077eb3ad9201fb7:scripts/router-worker.sh"]).stdout;
+    // the base launcher finds its project and its siblings from its own folder: lay it in the scratch repository with the
+    // current siblings and the persona file it checked for, and run it there (the guard knows only `keel router`)
+    std::fs::create_dir_all(c.join("scripts")).unwrap();
+    for e in std::fs::read_dir(k.join("scripts")).unwrap() {
+        let e = e.unwrap();
+        std::fs::copy(e.path(), c.join("scripts").join(e.file_name())).unwrap();
+    }
     std::fs::write(c.join("scripts/router-worker.sh"), old).unwrap();
+    std::fs::create_dir_all(wt.join(".claude/agents")).unwrap();
+    std::fs::write(wt.join(".claude/agents/worker.md"), "---\nname: worker\n---\nworker\n").unwrap();
+    // the base reads neither of W4's two [router] switches: its policy has the worker keys alone
+    let cfg = std::fs::read_to_string(c.join(".keel/config.toml")).unwrap();
+    assert!(cfg.contains("worktree_pnpm = \"app\"\nworktree_lean_target = true\n"));
+    std::fs::write(c.join(".keel/config.toml"), cfg.replace("worktree_pnpm = \"app\"\nworktree_lean_target = true\n", "")).unwrap();
+    git(&c, &["add", "scripts"]);
     git(&c, &["commit", "-qam", "the launcher at the base"]);
-    let (ok, out) = spawn("k2", "opus");
+    let o = {
+        let mut p = common::cmd("/bin/sh");
+        p.args(["-c", &format!("scripts/router-worker.sh spawn k2 {w} .router/briefs/b.md opus")])
+            .current_dir(&c)
+            .env("ROUTER_CLAUDE", &stub)
+            .env("STUB_STATE", &state)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("TMPDIR", &tmp);
+        bounded_within(p, E2E_BOUND)
+    };
+    let (ok, out) = o;
     assert!(ok, "{out}");
     let strip = |mut v: Vec<String>, n: &str| {
         v.pop(); // the prompt names the brief copy, a fresh random dir per run
@@ -226,8 +250,30 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     // E-SANDTRIM.W1: every non-review run now carries the approval grant (excludedCommands, the wrapper in
     // --allowedTools, KEEL_APPROVED, its own exception token and env), the key dir and six token files in
     // denyRead. Strip exactly those, in both argvs, so what a no-profile spawn was before W1 still compares.
+    // E-APPBUNDLE.W4: the persona travels as --agents, the scratch grant and the keel router denies are `keel router`
+    // words, and the file guard is the Keel folder's, where the base's was the checkout's: strip exactly those
+    let (kstr, cstr) = (k.display().to_string(), c.display().to_string());
+    let w4_stripped = |v: Vec<String>| {
+        let mut out = Vec::new();
+        let mut skip = false;
+        for a in v {
+            if std::mem::take(&mut skip) {
+                continue;
+            }
+            if a == "--agents" {
+                skip = true;
+                continue;
+            }
+            if a.starts_with("Bash(keel router ") || a.starts_with("Bash(scripts/router-scratch.sh") {
+                continue;
+            }
+            out.push(a.replace(&kstr, "K").replace(&cstr, "K"));
+        }
+        out
+    };
     let w1_stripped = |v: Vec<String>| {
-        v.into_iter()
+        w4_stripped(v)
+            .into_iter()
             .filter(|a| {
                 // the wrapper W1 grants in --allowedTools, and the Read denies W1 adds beside the base's two
                 !a.contains("/scripts/router-except.sh approved)")

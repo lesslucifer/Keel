@@ -236,36 +236,36 @@ fn worktree_remove_takes_only_a_clean_merged_worktree_with_no_session_in_it() {
 #[test]
 fn router_guard_admits_the_two_worktree_shapes_in_plain_words_only() {
     for ok in [
-        "scripts/router-worker.sh worktree add epic/E-X",
-        "scripts/router-worker.sh worktree add wu/E-X/w1-a",
-        "scripts/router-worker.sh worktree remove epic/E-X",
-        "scripts/router-worker.sh worktree remove wu/E-X/w1-a",
+        "keel router worker worktree add epic/E-X",
+        "keel router worker worktree add wu/E-X/w1-a",
+        "keel router worker worktree remove epic/E-X",
+        "keel router worker worktree remove wu/E-X/w1-a",
         // E-GHREVERT.W1, keep 4: a task, which the guard admits as it did on 15 November
-        "scripts/router-worker.sh worktree add wu/E-X/w1-a_skill-line",
-        "scripts/router-worker.sh worktree remove wu/E-X/w1-a_skill-line",
+        "keel router worker worktree add wu/E-X/w1-a_skill-line",
+        "keel router worker worktree remove wu/E-X/w1-a_skill-line",
     ] {
         assert_eq!(bash(ok), None, "guard denied {ok:?}");
     }
     for no in [
-        "scripts/router-worker.sh worktree add",
-        "scripts/router-worker.sh worktree remove",
-        "scripts/router-worker.sh worktree add epic/E-X wu/E-X/w1-a",
-        "scripts/router-worker.sh worktree add feature/x",
-        "scripts/router-worker.sh worktree add main",
-        "scripts/router-worker.sh worktree add wu/../x",
-        "scripts/router-worker.sh worktree add epic/E..X",
-        "scripts/router-worker.sh worktree add -b epic/E-X",
-        "scripts/router-worker.sh worktree add \"epic/E-X\"",
-        "scripts/router-worker.sh worktree add epic/$USER",
-        "scripts/router-worker.sh worktree add epic/E-X; id",
-        "scripts/router-worker.sh worktree prune",
-        "scripts/router-worker.sh worktree list",
-        "scripts/router-worker.sh worktree move epic/E-X",
-        "scripts/router-worker.sh worktreex add epic/E-X",
+        "keel router worker worktree add",
+        "keel router worker worktree remove",
+        "keel router worker worktree add epic/E-X wu/E-X/w1-a",
+        "keel router worker worktree add feature/x",
+        "keel router worker worktree add main",
+        "keel router worker worktree add wu/../x",
+        "keel router worker worktree add epic/E..X",
+        "keel router worker worktree add -b epic/E-X",
+        "keel router worker worktree add \"epic/E-X\"",
+        "keel router worker worktree add epic/$USER",
+        "keel router worker worktree add epic/E-X; id",
+        "keel router worker worktree prune",
+        "keel router worker worktree list",
+        "keel router worker worktree move epic/E-X",
+        "keel router worker worktreex add epic/E-X",
     ] {
         assert!(bash(no).is_some(), "guard allowed {no:?}");
     }
-    assert!(bash("scripts/router-worker.sh worktree prune").unwrap().contains("worktree add|remove <epic/E or wu/E/slug>"));
+    assert!(bash("keel router worker worktree prune").unwrap().contains("worktree add|remove <epic/E or wu/E/slug>"));
 }
 
 /// E-ROUTER3.W8 (DEC-46, point 2): the launcher's branch words are the committed branch policy, and
@@ -583,4 +583,125 @@ fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() 
         let alive = common::cmd("kill").args(["-0", p]).output().unwrap().status.success();
         assert!(!alive, "process {p} the launcher started is still running");
     }
+}
+
+/// The fixture's policy with `[router]` as `KEYS_ROUTER` less its two E-APPBUNDLE.W4 switches plus `extra`, committed.
+fn commit_router_switches(l: &Launcher, extra: &str) {
+    let keys = KEYS_ROUTER.replace("worktree_pnpm = \"app\"\nworktree_lean_target = true\n", "");
+    assert_ne!(keys, KEYS_ROUTER, "the fixture's worker keys carry the two switches");
+    l.commit_config(Some(&config_with_router(&format!("{keys}{extra}"))));
+}
+
+/// E-APPBUNDLE.W4: the pnpm and cargo steps of a worktree add (the main's install, the seed store, the worker's pnpm
+/// home, the lean target) are Keel's own, switched on by two `[router]` keys. A project that sets neither - any other
+/// project - has none of them run, whatever its tree holds, and its workers get no pnpm home.
+#[test]
+fn worktree_add_runs_no_pnpm_or_cargo_step_when_the_project_does_not_switch_them_on() {
+    let l = launcher();
+    commit_router_switches(&l, "");
+    std::fs::create_dir_all(l.main.join("app")).unwrap();
+    std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
+    std::fs::write(l.main.join("app/package.json"), "{}\n").unwrap();
+    std::fs::write(l.main.join("Cargo.toml"), "[package]\nname = \"x\"\n").unwrap();
+    std::fs::create_dir_all(l.main.join("target/debug")).unwrap();
+    for i in 0..10_001 {
+        std::fs::write(l.main.join(format!("target/debug/f{i}")), "").unwrap();
+    }
+    let wt = l.main.parent().unwrap().join("main-E-X-n");
+    let path = wtcopy_stubs(&l, &wt);
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", "")];
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/n"], &env);
+    assert!(ok && wt.is_dir(), "{out}");
+    assert!(stub_log(&l, "pnpm").is_empty() && stub_log(&l, "cargo").is_empty(), "a step ran: {:?} {:?}", stub_log(&l, "pnpm"), stub_log(&l, "cargo"));
+    assert!(l.main.join("target/debug/f0").exists(), "the main's target/ was cleaned");
+    assert!(!tmp.join("keel-worker-pnpm-seed").exists(), "a seed store was made");
+    // a worker in a worktree that holds an app/ folder gets no pnpm home and no pnpm settings
+    std::fs::create_dir_all(wt.join("app")).unwrap();
+    let (ok, out) = l.run_env(&["spawn", "n1", wt.to_str().unwrap(), ".router/briefs/b.md", "opus"], &[("TMPDIR", tmp.to_str().unwrap())]);
+    assert!(ok, "{out}");
+    let a = worker_argv(&l.state, "n1");
+    let env_of = settings_of(&a)["env"].clone();
+    assert!(env_of.get("PNPM_HOME").is_none() && env_of.get("pnpm_config_store_dir").is_none(), "{env_of}");
+    assert_eq!(std::fs::read_to_string(run_dir(&l, "n1").join("pnpm-home")).unwrap().trim(), "", "the run dir names a pnpm home");
+}
+
+/// E-APPBUNDLE.W4: `worktree_pnpm = "<folder>"` names the pnpm app's folder (not a hard-coded `app`), and
+/// `worktree_lean_target = false` is off like an absent key; a worker spawned in a worktree holding that folder gets a pnpm home.
+#[test]
+fn worktree_pnpm_names_the_folder_and_a_false_lean_target_is_off() {
+    let l = launcher();
+    commit_router_switches(&l, "worktree_pnpm = \"web/ui\"\nworktree_lean_target = false\n");
+    std::fs::create_dir_all(l.main.join("web/ui")).unwrap();
+    std::fs::write(l.main.join("web/ui/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
+    std::fs::write(l.main.join("web/ui/package.json"), "{}\n").unwrap();
+    std::fs::write(l.main.join("Cargo.toml"), "[package]\nname = \"x\"\n").unwrap();
+    std::fs::create_dir_all(l.main.join("target/debug")).unwrap();
+    for i in 0..10_001 {
+        std::fs::write(l.main.join(format!("target/debug/f{i}")), "").unwrap();
+    }
+    let wt = l.main.parent().unwrap().join("main-E-X-f");
+    let path = wtcopy_stubs(&l, &wt);
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let tmp = tmp.canonicalize().unwrap();
+    let env = [("PATH", path.as_str()), ("TMPDIR", tmp.to_str().unwrap()), ("pnpm_config_store_dir", "")];
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/f"], &env);
+    assert!(ok, "{out}");
+    let calls = stub_log(&l, "pnpm");
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(calls[0].contains(&format!("--dir {}/web/ui install --frozen-lockfile", l.main.display())), "{calls:?}");
+    assert!(stub_log(&l, "cargo").is_empty() && l.main.join("target/debug/f0").exists(), "lean target ran with the key false");
+    // a spawn in a worktree with that folder: the worker's pnpm home, env and the run dir's record
+    std::fs::create_dir_all(wt.join("web/ui")).unwrap();
+    let (ok, out) = l.run_env(&["spawn", "f1", wt.to_str().unwrap(), ".router/briefs/b.md", "opus"], &[("TMPDIR", tmp.to_str().unwrap())]);
+    assert!(ok, "{out}");
+    let env_of = settings_of(&worker_argv(&l.state, "f1"))["env"].clone();
+    let home = env_of["PNPM_HOME"].as_str().unwrap_or_else(|| panic!("no PNPM_HOME: {env_of}")).to_string();
+    assert!(home.starts_with(tmp.to_str().unwrap()) && Path::new(&home).is_dir(), "{home}");
+    assert_eq!(std::fs::read_to_string(run_dir(&l, "f1").join("pnpm-home")).unwrap().trim(), home);
+}
+
+/// E-APPBUNDLE.W4: a value the launcher cannot take for either switch, or a `[branches]` name other than the three the
+/// guard and the skills know (`main`, `epic/`, `wu/`), is refused in every mode by one line naming the key; the
+/// refusal creates nothing. The committed Keel policy itself passes.
+#[test]
+fn a_bad_switch_or_a_foreign_branch_policy_is_refused_in_every_mode_naming_the_key() {
+    let l = launcher();
+    let modes: [&[&str]; 4] = [&["status"], &["prune"], &["worktree", "add", "wu/E-X/r"], &["spawn", "r1", "/w", ".router/briefs/b.md", "opus"]];
+    for (extra, branches, key) in [
+        ("worktree_pnpm = \"/abs\"\n", None, "worktree_pnpm"),
+        ("worktree_pnpm = \"../up\"\n", None, "worktree_pnpm"),
+        ("worktree_pnpm = \"a/../b\"\n", None, "worktree_pnpm"),
+        ("worktree_pnpm = \"\"\n", None, "worktree_pnpm"),
+        ("worktree_pnpm = \"app\"\nworktree_pnpm = \"app\"\n", None, "worktree_pnpm"),
+        ("worktree_pnpm = app\n", None, "worktree_pnpm"),
+        ("worktree_lean_target = \"yes\"\n", None, "worktree_lean_target"),
+        ("worktree_lean_target = true\nworktree_lean_target = true\n", None, "worktree_lean_target"),
+        ("", Some(("main = \"main\"", "main = \"trunk\"")), "[branches] main = trunk"),
+        ("", Some(("epic_prefix = \"epic/\"", "epic_prefix = \"feature/\"")), "[branches] epic_prefix = feature/"),
+        ("", Some(("wu_prefix = \"wu/\"", "wu_prefix = \"work/\"")), "[branches] wu_prefix = work/"),
+    ] {
+        let mut config = config_with_router(&format!("{}{extra}", KEYS_ROUTER.replace("worktree_pnpm = \"app\"\nworktree_lean_target = true\n", "")));
+        if let Some((from, to)) = branches {
+            assert!(config.contains(from), "{from}");
+            config = config.replace(from, to);
+        }
+        l.commit_config(Some(&config));
+        for mode in modes {
+            let (ok, out) = l.run(mode);
+            assert!(!ok && out.starts_with("router-worker: ") && out.contains(key), "{key} {mode:?}: {out}");
+            assert_eq!(out.trim_end().lines().count(), 1, "one line: {out}");
+        }
+        assert!(!l.main.parent().unwrap().join("main-E-X-r").exists());
+    }
+    // the good values pass, in the table or not
+    l.commit_config(Some(&keys_config()));
+    let (ok, out) = l.run(&["status"]);
+    assert!(ok, "{out}");
+    // the watchdog's facts never fail on it: they say what they cannot read
+    l.commit_config(Some(&config_with_router(&format!("{}worktree_pnpm = \"/abs\"\n", KEYS_ROUTER))));
+    let (ok, out) = l.run(&["watchdog", "facts", "r1"]);
+    assert!(ok, "{out}");
 }

@@ -8,10 +8,10 @@ use super::*;
 
 /// The fixture's wrapper and approval helper (the launcher copies both).
 fn wrapper(l: &Launcher) -> String {
-    format!("{}/scripts/router-except.sh", l.main.display())
+    format!("{}/scripts/router-except.sh", l.k.display())
 }
 fn approve_py(l: &Launcher) -> PathBuf {
-    l.main.join("scripts/router-approve.py")
+    l.k.join("scripts/router-approve.py")
 }
 fn run_script(l: &Launcher, args: &[&str], stdin: &[u8]) -> (bool, String, String) {
     let mut c = common::cmd("python3");
@@ -511,7 +511,7 @@ fn every_approval_and_run_is_logged_and_the_approval_alerts_the_app() {
     let l = launcher();
     shims(&l);
     let alert = l.state.join("alerts");
-    std::fs::write(l.main.join("scripts/router-app.sh"), format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n", alert.display())).unwrap();
+    std::fs::write(l.k.join("scripts/router-app.sh"), format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n", alert.display())).unwrap();
     spawn(&l, "a", &l.wt);
     ask(&l.wt, "1", "printf 'logged\\n' > logged.txt\n");
     let (ok, out) = approve(&l, "a", &l.wt, "1");
@@ -526,7 +526,7 @@ fn every_approval_and_run_is_logged_and_the_approval_alerts_the_app() {
     assert!(said.starts_with("alert "), "{said}");
     assert!(said.contains("Router approved a command for a") && said.contains("expires "), "{said}");
     // the app alert failing prints one line and does not fail the approve
-    std::fs::write(l.main.join("scripts/router-app.sh"), "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::write(l.k.join("scripts/router-app.sh"), "#!/bin/sh\nexit 1\n").unwrap();
     ask(&l.wt, "2", "true\n");
     let (ok, out) = approve(&l, "a", &l.wt, "2");
     assert!(ok && out.starts_with("APPROVED name=a n=2 "), "{out}");
@@ -768,8 +768,10 @@ fn approve_never_writes_through_a_symlink_planted_in_the_requests_dir() {
     let tmp = l.state.join("tmp");
     std::fs::create_dir_all(&tmp).unwrap();
     let mut p = common::cmd("sh")
-        .args(["-c", "echo $$; read x < \"$0\"; exec sh scripts/router-worker.sh approve a 1 \"$1\"", fifo.to_str().unwrap(), &sha])
+        .args(["-c", "echo $$; read x < \"$0\"; exec \"$KEEL\" router worker approve a 1 \"$1\"", fifo.to_str().unwrap(), &sha])
         .current_dir(&l.main)
+        .env("KEEL", env!("CARGO_BIN_EXE_keel"))
+        .env("KEEL_HOME", &l.k)
         .env("ROUTER_CLAUDE", &l.stub)
         .env("STUB_STATE", &l.state)
         .env("HOME", l.state.join("home"))

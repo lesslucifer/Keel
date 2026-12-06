@@ -47,7 +47,7 @@ fn worker_sandbox_writes_only_its_worktree_the_git_dir_and_cargos_cache() {
             },
             "network": {"allowLocalBinding": true, "allowedDomains": ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]},
             // E-SANDTRIM.W1: every run but --review may run the one wrapper call "approved" outside the sandbox
-            "excludedCommands": [format!("{}/scripts/router-except.sh approved", l.main.display())]
+            "excludedCommands": [format!("{}/scripts/router-except.sh approved", l.k.display())]
         }})
     };
     // a second worktree of the same repository shares its git dir
@@ -104,7 +104,7 @@ fn launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree() {
         "pnpm_config_virtual_store_dir": format!("{hs}/vstore"), "pnpm_config_node_linker": "isolated",
         "pnpm_config_verify_deps_before_run": "false"});
     // E-SANDTRIM.W1: the approval grant travels in the same env object (a fresh token per run)
-    let except = format!("{}/scripts/router-except.sh", l.main.display());
+    let except = format!("{}/scripts/router-except.sh", l.k.display());
     let mut env = settings["env"].as_object().unwrap().clone();
     let token = env["KEEL_EXCEPT_TOKEN"].as_str().unwrap().to_string();
     assert_eq!(token.len(), 32, "no approval token: {settings}");

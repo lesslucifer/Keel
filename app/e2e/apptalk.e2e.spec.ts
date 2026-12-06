@@ -159,7 +159,7 @@ test('E-APPTALK: the epic\'s walk - a message and its reply, an answer and a mes
       const pid = outside.pid as number;
       // The outside router's background command: the real watch, re-armed after each wake, as keel-router says.
       const env = { PATH: [path.dirname(w.git), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: home, LANG: 'C', ROUTER_APP_INBOX_POLL: '1' };
-      loop.child = spawn('/bin/sh', ['-c', `while :; do "$0" inbox wait >> "$1" 2>&1; sleep 1; done`, path.join(w.project, 'scripts', 'router-app.sh'), watchLog], { env, stdio: 'ignore', detached: true });
+      loop.child = spawn('/bin/sh', ['-c', `while :; do "$0" inbox wait >> "$1" 2>&1; sleep 1; done`, path.join(w.project, 'scripts', 'router-app.sh'), watchLog], { env, cwd: w.project, stdio: 'ignore', detached: true });
       await items();
       await expect(win().getByText(new RegExp(`^Your router runs outside the app \\(pid ${pid}, since .+\\)\\. Its inbox watch is on: your answers and messages reach it there\\.$`))).toBeVisible({ timeout: 60_000 });
       const ready = item(win(), LIVE_TITLES.ready);

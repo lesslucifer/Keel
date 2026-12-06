@@ -127,7 +127,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
     // UC-ROUTE-6, so the words are pinned in UC-ROUTE-6.
     let uc = flat(&read("docs/use-cases/router.yaml"));
     for shape in [
-        "`scripts/router-app.sh start <router-name>`",
+        "`keel router app start <router-name>`",
         "stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]",
         "`del question/<id>`",
         "never `set` or `alert`",
@@ -188,11 +188,11 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
             assert!(has(&router, w), "{base} keel-router lacks {w:?}");
         }
         for (said, shape) in [
-            ("<launcher> merge wu/$E/$W $T", format!("scripts/router-worker.sh merge wu/E-X/w1 {sha}")),
-            ("<launcher> merge epic/$E $T", format!("scripts/router-worker.sh merge epic/E-X {sha}")),
-            ("<launcher> push main", "scripts/router-worker.sh push main".into()),
-            ("<launcher> push epic/$E", "scripts/router-worker.sh push epic/E-X".into()),
-            ("<launcher> sync epic/$E", "scripts/router-worker.sh sync epic/E-X".into()),
+            ("<launcher> merge wu/$E/$W $T", format!("keel router worker merge wu/E-X/w1 {sha}")),
+            ("<launcher> merge epic/$E $T", format!("keel router worker merge epic/E-X {sha}")),
+            ("<launcher> push main", "keel router worker push main".into()),
+            ("<launcher> push epic/$E", "keel router worker push epic/E-X".into()),
+            ("<launcher> sync epic/$E", "keel router worker sync epic/E-X".into()),
         ] {
             assert!(has(&commands, said), "{base} commands.md lacks {said:?}");
             assert_eq!(super::bash(&shape), None, "the guard refuses {shape:?}");
@@ -203,7 +203,7 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
         }
     }
     let pr = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
-    assert!(has(&pr, "router, through `scripts/router-worker.sh merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
+    assert!(has(&pr, "router, through `keel router worker merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
 }
 
 /// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10), E-SANDTRIM.W1: the worker's refusal rule is in the launcher's start and
@@ -383,11 +383,9 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
     let worker = read(".claude/agents/worker.md");
     assert!(has(&worker, "goes to the router as `requests/<n>.cmd`"), "{worker}");
     let pr = read(".claude/skills/project-router/SKILL.md");
-    for said in [
-        "scripts/router-worker.sh request <name> <n>",
-        "scripts/router-worker.sh approve <name> <n> <sha256> [--minutes <m>]",
-        "scripts/router-worker.sh revoke <name> [<n>]",
-    ] {
+    for said in
+        ["keel router worker request <name> <n>", "keel router worker approve <name> <n> <sha256> [--minutes <m>]", "keel router worker revoke <name> [<n>]"]
+    {
         assert!(has(&pr, said), "project-router lacks {said:?}");
     }
 }
@@ -488,7 +486,7 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
     for said in [
         "KEEL_ROUTER_MODE=app",
         "Every owner need is an item",
-        "scripts/router-app.sh item put",
+        "keel router app item put",
         "No Telegram, no `notify-owner.py`, no AskUserQuestion",
         "no text written for the owner",
         "`Owner (app): <item> <action>: <answer>`",
@@ -595,11 +593,11 @@ fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_
             "format `item/v2`",
             // notes and worker ties
             "Write `.router/app/notes/<code>.json`",
-            "run `scripts/router-app.sh item note <code>`",
-            "run `scripts/router-app.sh item worker <code> <worker-name>` in the same turn",
+            "run `keel router app item note <code>`",
+            "run `keel router app item worker <code> <worker-name>` in the same turn",
             "Workers never write the store",
             // the catch-up reads the store through show items
-            "run `scripts/router-app.sh show items` and review every item it prints",
+            "run `keel router app show items` and review every item it prints",
         ] {
             assert!(has(sec, said), "{base}: the App mode section does not state {said:?}");
         }
@@ -607,11 +605,11 @@ fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_
         assert!(!has(&commands, ".router/app/state.json"), "{base}: commands.md still reads state.json");
         let c = commands.find("### Catch-up").expect("no Catch-up recipe");
         let c_end = commands[c + 4..].find("\n## ").map_or(commands.len(), |e| c + 4 + e);
-        assert!(has(&commands[c..c_end], "scripts/router-app.sh show items"), "{base}: the Catch-up recipe does not run show items");
+        assert!(has(&commands[c..c_end], "keel router app show items"), "{base}: the Catch-up recipe does not run show items");
         let n = commands.find("### Item note and worker tie").expect("no note recipe");
         let n_end = commands[n + 4..].find("\n### ").map_or(commands.len(), |e| n + 4 + e);
         let note = &commands[n..n_end];
-        for said in ["scripts/router-app.sh item note e-x-w1", "scripts/router-app.sh item worker e-x-w1 e-x-w1-build", "\"schema\": \"note/v1\""] {
+        for said in ["keel router app item note e-x-w1", "keel router app item worker e-x-w1 e-x-w1-build", "\"schema\": \"note/v1\""] {
             assert!(note.contains(said), "{base}: the note recipe lacks {said:?}");
         }
         assert!(!commands.contains("item/v1") && !skill.contains("item/v1"), "{base}: item/v1 still named");
@@ -769,7 +767,7 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     let end = skill[at + 3..].find("\n## ").map_or(skill.len(), |e| at + 3 + e);
     let sec = &skill[at..end];
     for said in [
-        "`scripts/router-app.sh inbox wait`",
+        "`keel router app inbox wait`",
         "(DEC-90)",
         "no `KEEL_ROUTER_MODE=app`",
         "as a background Bash command at session start",
@@ -786,7 +784,7 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     // Independent read, low (c): the opening never denies the line to type its own first bullet names.
     assert!(!has(sec, "never typed into your terminal"), "the inbox section's opening contradicts the line to type");
     assert!(has(sec, "while none has run for 10 minutes, the app shows him the line to type in your terminal instead"));
-    assert!(has(&read(".claude/agents/router.md"), "scripts/router-app.sh inbox wait"), "router.md does not point at the inbox watch");
+    assert!(has(&read(".claude/agents/router.md"), "keel router app inbox wait"), "router.md does not point at the inbox watch");
 }
 
 /// E-RUNFIX.W3: the router's guide and the two docs say how network is granted and that the code signs

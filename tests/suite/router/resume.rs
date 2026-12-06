@@ -98,7 +98,7 @@ fn resume_rebuilds_the_spawn_argv_and_adds_only_the_recorded_session() {
         } else {
             assert!(
                 prompt.contains("requests/<n>.cmd")
-                    && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.main.display()))
+                    && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.k.display()))
                     && !prompt.contains("$KEEL_APPROVED")
                     && prompt.contains("an install is a request like any other"),
                 "the resume prompt does not carry the request sentence: {prompt}"
@@ -191,9 +191,11 @@ fn resume_refuses_what_it_cannot_rebuild_before_any_start() {
     git(&l.wt2, &["checkout", "-q", "w2"]);
 
     spawn_and_stop(&l, "q1", &l.wt2, &[]);
-    std::fs::remove_file(l.wt2.join(".claude/agents/worker.md")).unwrap();
+    let agents = l.k.join("settings/agents.json");
+    let held = std::fs::read_to_string(&agents).unwrap();
+    std::fs::write(&agents, "{}").unwrap();
     refused(&["resume", "q1"], "no worker persona");
-    git(&l.wt2, &["checkout", "-q", "--", ".claude/agents/worker.md"]);
+    std::fs::write(&agents, held).unwrap();
     let (ok, out) = l.run(&["resume", "q1"]);
     assert!(ok && out.starts_with("RESUMED name=q1 "), "{out}");
 }
@@ -328,28 +330,23 @@ fn the_reuse_ceilings_are_two_digit_keys_given_together_warm_not_below_cold() {
 /// wider: no session id, path, second name, option, quote or separator.
 #[test]
 fn router_guard_admits_resume_and_status_by_name_alone() {
-    for ok in [
-        "scripts/router-worker.sh resume w1",
-        "scripts/router-worker.sh resume e-wsandbox-w5-build",
-        "scripts/router-worker.sh status",
-        "scripts/router-worker.sh status w1",
-    ] {
+    for ok in ["keel router worker resume w1", "keel router worker resume e-wsandbox-w5-build", "keel router worker status", "keel router worker status w1"] {
         assert_eq!(bash(ok), None, "guard denied {ok:?}");
     }
     for no in [
-        "scripts/router-worker.sh resume",
-        "scripts/router-worker.sh resume w1 0b8a4f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b",
-        "scripts/router-worker.sh resume ../w1",
-        "scripts/router-worker.sh resume W1",
-        "scripts/router-worker.sh resume -w1",
-        "scripts/router-worker.sh resume w1 --effort high",
-        "scripts/router-worker.sh resume \"w1\"",
-        "scripts/router-worker.sh resume w1; kill 1",
-        "scripts/router-worker.sh status w1 w2",
-        "scripts/router-worker.sh status --all",
-        "scripts/router-worker.sh status /tmp/x",
-        "scripts/router-worker.sh statusx",
-        "ROUTER_NOW=1 scripts/router-worker.sh status",
+        "keel router worker resume",
+        "keel router worker resume w1 0b8a4f4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b",
+        "keel router worker resume ../w1",
+        "keel router worker resume W1",
+        "keel router worker resume -w1",
+        "keel router worker resume w1 --effort high",
+        "keel router worker resume \"w1\"",
+        "keel router worker resume w1; kill 1",
+        "keel router worker status w1 w2",
+        "keel router worker status --all",
+        "keel router worker status /tmp/x",
+        "keel router worker statusx",
+        "ROUTER_NOW=1 keel router worker status",
     ] {
         assert!(bash(no).is_some(), "guard allowed {no:?}");
     }
@@ -395,7 +392,7 @@ fn the_reuse_rules_are_stated_once_by_their_keys() {
         assert!(ops.contains(said), "worker-ops does not name {said:?}");
     }
     let project_router = read(".claude/skills/project-router/SKILL.md");
-    for said in ["scripts/router-worker.sh resume <name>", "scripts/router-worker.sh status"] {
+    for said in ["keel router worker resume <name>", "keel router worker status"] {
         assert!(project_router.contains(said), "project-router does not name {said:?}");
     }
     // E-WSANDBOX.W7 G2 (owner, 2026-11-28): router.md lists no shapes and points to the guard and UC-ROUTE-6,

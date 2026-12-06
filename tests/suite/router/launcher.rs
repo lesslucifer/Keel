@@ -248,6 +248,8 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
             "watchdog_model = \"haiku\"",
             "reuse_max_context_cold = 200000",
             "reuse_max_context_warm = 400000",
+            "worktree_pnpm = \"app\"            # E-APPBUNDLE.W4: a worktree add installs this folder's packages and seeds the pnpm store; a worker there gets a pnpm home",
+            "worktree_lean_target = true      # E-APPBUNDLE.W4: a worktree add cleans the main checkout's target/ past 10,000 entries",
             "[router.profile.default]",
             "models = [\"opus\"]",
             "efforts = { worker = \"medium\", planner = \"high\", review = \"medium\", finder = \"medium\" }",
@@ -407,9 +409,9 @@ fn launcher_starts_a_worker_as_a_background_session_with_the_grant_and_a_validat
     }
 
     // router side: the guard admits the option on the launcher shape, and the grant never reaches it
-    assert_eq!(bash("scripts/router-worker.sh spawn n /w .router/briefs/n.md opus --permission-mode plan"), None);
-    assert_eq!(bash("scripts/router-worker.sh spawn n /w .router/briefs/n.md opus --effort high --permission-mode plan"), None);
-    assert_eq!(bash("scripts/router-worker.sh spawn n /w .router/briefs/n.md opus --role planner"), None);
+    assert_eq!(bash("keel router worker spawn n /w .router/briefs/n.md opus --permission-mode plan"), None);
+    assert_eq!(bash("keel router worker spawn n /w .router/briefs/n.md opus --effort high --permission-mode plan"), None);
+    assert_eq!(bash("keel router worker spawn n /w .router/briefs/n.md opus --role planner"), None);
     for c in WORKER_GRANTS {
         assert!(bash(&format!("{c} x")).is_some(), "router may run {c}");
     }
@@ -770,7 +772,7 @@ fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
             prompt.contains("write the exact command to")
                 && prompt.contains("requests/<n>.cmd")
                 && prompt.contains("when it answers approved")
-                && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.main.display()))
+                && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.k.display()))
                 && !prompt.contains("$KEEL_APPROVED")
                 && prompt.contains("an install is a request like any other"),
             "the prompt does not carry the request sentence: {prompt}"
@@ -841,16 +843,26 @@ fn launcher_ignores_inherited_git_variables() {
     assert!(calls(&l.state).iter().any(|(_, a)| a[0] == "--bg"), "no session started");
 }
 
-/// E-ROUTER3.W8 (W3 absorbed, backlog R1): a worktree whose branch predates the worker persona would
-/// start a session without `--agent worker`'s file, which this repository's settings make a router.
-/// Refused before any run dir or brief copy exists; so is a detached worktree (DEC-46 point 15).
+/// E-ROUTER3.W8 (W3 absorbed, backlog R1), E-APPBUNDLE.W4: the worker's persona is the Keel folder's, passed as
+/// `--agents`, so a worktree needs none of its own and a folder with no worker persona starts nothing. Refused
+/// before any run dir or brief copy exists; so is a detached worktree (DEC-46 point 15).
 #[test]
-fn spawn_refuses_a_worktree_without_the_worker_persona() {
+fn spawn_refuses_a_keel_folder_without_the_worker_persona_and_a_detached_worktree() {
     let l = launcher();
-    std::fs::remove_file(l.wt.join(".claude/agents/worker.md")).unwrap();
-    let (ok, out) = l.run(&["spawn", "n", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
-    assert!(!ok, "{out}");
-    assert!(out.contains(&format!("no worker persona in {} (.claude/agents/worker.md): merge the base branch that carries it", l.wt.display())), "{out}");
+    assert!(!l.wt.join(".claude").exists(), "the worktree holds no persona, and the fixture spawns from it");
+    let agents = l.k.join("settings/agents.json");
+    let line = format!("no worker persona in {}: run keel bundle write, or open the Keel app", agents.display());
+    let good = std::fs::read_to_string(&agents).unwrap();
+    for bad in [None, Some("{\"router\": {\"description\": \"r\", \"prompt\": \"p\"}}"), Some("not json"), Some("{\"worker\": \"words\"}")] {
+        match bad {
+            Some(b) => std::fs::write(&agents, b).unwrap(),
+            None => std::fs::remove_file(&agents).unwrap(),
+        }
+        let (ok, out) = l.run(&["spawn", "n", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+        assert!(!ok && out.contains(&line), "{bad:?}: {out}");
+        assert_eq!(l.starts("n"), 0);
+    }
+    std::fs::write(&agents, good).unwrap();
     git(&l.wt2, &["checkout", "-q", "--detach"]);
     let (ok, out) = l.run(&["spawn", "n", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
     assert!(!ok && out.contains("has a detached HEAD: a worker runs on a branch"), "{out}");

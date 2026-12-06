@@ -498,7 +498,7 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"], "1");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");
     // E-SANDTRIM.W1: a finder is a non-review session too, so it holds the approval wrapper and a token
-    let approval = format!("{}/scripts/router-except.sh approved", l.main.display());
+    let approval = format!("{}/scripts/router-except.sh approved", l.k.display());
     assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([approval]), "{s}");
     assert_eq!(s["env"]["KEEL_APPROVED"], approval);
     let rd = run_dir(&l, "f1");

@@ -1139,9 +1139,9 @@ fn router_skill_names_each_stage_and_its_moment() {
         let skill = std::fs::read_to_string(root.join(dir).join("SKILL.md")).unwrap();
         let commands = std::fs::read_to_string(root.join(dir).join("references/commands.md")).unwrap();
         let mut rows = std::collections::BTreeMap::new();
-        for line in commands.lines().filter(|l| l.starts_with("| ") && l.contains("| `scripts/router-app.sh ")) {
+        for line in commands.lines().filter(|l| l.starts_with("| ") && l.contains("| `keel router app ")) {
             let (when, command) = line.trim_end_matches(" |").rsplit_once(" | ").unwrap();
-            let command = command.trim_matches('`').strip_prefix("scripts/router-app.sh ").unwrap();
+            let command = command.trim_matches('`').strip_prefix("keel router app ").unwrap();
             rows.insert(command.to_string(), when.trim_start_matches("| ").to_string());
         }
         let mut expected = vec!["start <router-name>".to_string(), "del wu/<wu>/stage".to_string(), "del question/<id>".to_string()];
@@ -1160,7 +1160,7 @@ fn router_skill_names_each_stage_and_its_moment() {
             for word in moment(command) {
                 assert!(when.contains(word), "{dir}: the moment of `{command}` does not say {word:?}: {when:?}");
             }
-            let filled = format!("scripts/router-app.sh {command}")
+            let filled = format!("keel router app {command}")
                 .replace("<router-name>", "keel-1c")
                 .replace("<wu>", "E-APPLIST.W3")
                 .replace("<tip>", "477949f")
@@ -1171,10 +1171,10 @@ fn router_skill_names_each_stage_and_its_moment() {
         }
         // the watchdog's note (free text) and a bare note verb are never the router's
         for denied in [
-            "scripts/router-app.sh note e-apphist-w1 watchdog text",
-            "scripts/router-app.sh item note",
-            "scripts/router-app.sh item worker e-apphist-w1",
-            "scripts/router-app.sh show items extra",
+            "keel router app note e-apphist-w1 watchdog text",
+            "keel router app item note",
+            "keel router app item worker e-apphist-w1",
+            "keel router app show items extra",
         ] {
             assert!(!router_guard_admits(root, denied), "{dir}: the router guard admits {denied:?}");
         }
@@ -1182,10 +1182,7 @@ fn router_skill_names_each_stage_and_its_moment() {
             let line = format!("`{key}: <");
             assert!(skill.contains(&line) && commands.contains(&line), "{dir} does not teach the sender's header key {key:?}");
         }
-        assert!(
-            skill.contains("scripts/router-app.sh") && skill.contains("references/commands.md"),
-            "{dir}/SKILL.md does not point at the update log's moments"
-        );
+        assert!(skill.contains("keel router app") && skill.contains("references/commands.md"), "{dir}/SKILL.md does not point at the update log's moments");
     }
     assert!(example_reads, "the sender does not read the skill's example header as a work unit and a question");
 }

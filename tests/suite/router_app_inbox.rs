@@ -104,7 +104,7 @@ impl Inbox {
 
     fn cmd(&self, args: &[&str]) -> Command {
         let mut c = common::cmd("sh");
-        c.arg(self.main().join("scripts/router-app.sh")).args(args).env("PATH", self.path()).env("HOME", self.home()).current_dir(self.d.path());
+        c.arg(self.main().join("scripts/router-app.sh")).args(args).env("PATH", self.path()).env("HOME", self.home()).current_dir(self.main());
         c
     }
 

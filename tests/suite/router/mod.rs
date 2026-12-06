@@ -87,6 +87,8 @@ pub(crate) fn git(d: &Path, a: &[&str]) -> Output {
 struct Launcher {
     _d: TempDir,
     main: PathBuf,
+    /// The Keel folder the scripts run from, apart from the project (E-APPBUNDLE.W4).
+    k: PathBuf,
     wt: PathBuf,
     wt2: PathBuf,
     stub: PathBuf,
@@ -168,23 +170,15 @@ fn launcher() -> Launcher {
     let d = common::fixture(LAUNCHER, build_launcher);
     let base = d.path().canonicalize().unwrap();
     let main = base.join("main");
-    Launcher { main, wt: base.join("wt"), wt2: base.join("wt2"), stub: base.join("claude"), state: base.join("state"), _d: d }
+    Launcher { main, k: base.join("keel"), wt: base.join("wt"), wt2: base.join("wt2"), stub: base.join("claude"), state: base.join("state"), _d: d }
 }
 
 fn build_launcher(base: &Path) {
     let base = base.canonicalize().unwrap();
     let main = base.join("main");
-    std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::create_dir_all(main.join(".router/briefs")).unwrap();
-    std::fs::copy(root().join("scripts/router-worker.sh"), main.join("scripts/router-worker.sh")).unwrap();
-    std::fs::copy(root().join("scripts/router-guard.jq"), main.join("scripts/router-guard.jq")).unwrap();
-    std::fs::copy(root().join("scripts/router-file-guard.sh"), main.join("scripts/router-file-guard.sh")).unwrap();
-    std::fs::copy(root().join("scripts/router-app.sh"), main.join("scripts/router-app.sh")).unwrap();
-    std::fs::copy(root().join("scripts/router-except.sh"), main.join("scripts/router-except.sh")).unwrap();
-    std::fs::copy(root().join("scripts/router-approve.py"), main.join("scripts/router-approve.py")).unwrap();
+    keel_folder(&base.join("keel"));
     std::fs::write(main.join(".gitignore"), ".router/\n/target/\napp/node_modules\n").unwrap();
-    std::fs::create_dir_all(main.join(".claude/agents")).unwrap();
-    std::fs::write(main.join(".claude/agents/worker.md"), "---\nname: worker\n---\nworker\n").unwrap();
     std::fs::write(main.join(".router/briefs/b.md"), "do the thing\n").unwrap();
     std::fs::create_dir_all(main.join(".keel")).unwrap();
     std::fs::write(main.join(".keel/config.toml"), keys_config()).unwrap();
@@ -200,9 +194,28 @@ fn build_launcher(base: &Path) {
     std::fs::create_dir_all(&state).unwrap();
 }
 
+/// A Keel folder at `k` as the app ships it, minus the binary (E-APPBUNDLE.W4): every script of the repository, the
+/// two settings files from their templates, and an agents file with a router and a worker of fixed words. A project
+/// that runs from it holds no script, no `.claude/agents/` and no `.claude/settings.json` of its own.
+pub(crate) fn keel_folder(k: &Path) {
+    std::fs::create_dir_all(k.join("scripts")).unwrap();
+    std::fs::create_dir_all(k.join("settings")).unwrap();
+    for e in std::fs::read_dir(root().join("scripts")).unwrap() {
+        let e = e.unwrap();
+        std::fs::copy(e.path(), k.join("scripts").join(e.file_name())).unwrap();
+    }
+    std::fs::copy(root().join("templates/router-settings.json"), k.join("settings/router.json")).unwrap();
+    std::fs::copy(root().join("templates/worker-settings.json"), k.join("settings/worker.json")).unwrap();
+    let agents = serde_json::json!({
+        "router": {"description": "Router role", "prompt": "router persona", "tools": ["Read", "Bash"]},
+        "worker": {"description": "Background worker session started by the launcher.", "prompt": "worker persona"}
+    });
+    std::fs::write(k.join("settings/agents.json"), agents.to_string()).unwrap();
+}
+
 /// The worker policy as it stood before E-WHOST: `[router]`'s worker keys, which the launcher still reads as
 /// the one implicit profile, "default", when no `[router.profile.<id>]` table exists (DEC-91).
-pub(crate) const KEYS_ROUTER: &str = "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\nworker_permission_mode = \"auto\"\nwatchdog_model = \"haiku\"\nreuse_max_context_cold = 200000\nreuse_max_context_warm = 400000\n";
+pub(crate) const KEYS_ROUTER: &str = "[router]\nworker_model = \"opus\"\nworker_efforts = [\"low\", \"high\"]\nworker_default_effort = \"low\"\nplanner_effort = \"high\"\nworker_permission_mode = \"auto\"\nwatchdog_model = \"haiku\"\nreuse_max_context_cold = 200000\nreuse_max_context_warm = 400000\nworktree_pnpm = \"app\"\nworktree_lean_target = true\n";
 
 /// This repository's committed config with its router section (the `[router]` table and every
 /// `[router.profile.<id>]` table) replaced by `router`.
@@ -243,10 +256,11 @@ impl Launcher {
     fn cmd(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
         let tmp = self.state.join("tmp");
         std::fs::create_dir_all(&tmp).unwrap();
-        let mut c = common::cmd("sh");
-        c.arg("scripts/router-worker.sh")
+        let mut c = common::cmd(env!("CARGO_BIN_EXE_keel"));
+        c.args(["router", "worker"])
             .args(args)
             .current_dir(&self.main)
+            .env("KEEL_HOME", &self.k)
             .env("ROUTER_CLAUDE", &self.stub)
             .env("STUB_STATE", &self.state)
             .env("HOME", self.state.join("home"))
@@ -330,7 +344,7 @@ const WORKER_GRANTS: [&str; 16] = [
     "keel lint",
     "keel check",
     // E-WSANDBOX.W4 (owner q5): the one scratch shape; two grant entries, `Bash(c)` and `Bash(c *)`
-    "scripts/router-scratch.sh",
+    "keel router scratch",
     // E-WSANDBOX.W10 (owner q2, 2026-11-28): the app's package steps run without a per-call review;
     // the sandbox still bounds their writes and hosts
     "pnpm install",
@@ -343,7 +357,7 @@ const WORKER_GRANTS: [&str; 16] = [
 /// wrapper passes; the sandbox is the bound.
 const WORKER_SHELL_DENIES: [&str; 3] = ["Bash(sh)", "Bash(bash)", "Bash(zsh)"];
 /// Denied to every worker, each as `Bash(c)` and `Bash(c *)` (E-ROUTER3.W8, DEC-46).
-const WORKER_DENIES: [&str; 26] = [
+const WORKER_DENIES: [&str; 31] = [
     "keel mr",
     "cargo run",
     "keel init",
@@ -370,6 +384,11 @@ const WORKER_DENIES: [&str; 26] = [
     "claude",
     "scripts/router-worker.sh",
     "scripts/router-app.sh",
+    "keel router worker",
+    "keel router app",
+    "keel router notify",
+    "keel router watch",
+    "keel router inbox",
 ];
 
 fn bash_pairs<'a>(cmds: impl IntoIterator<Item = &'a str>) -> Vec<String> {
@@ -407,8 +426,8 @@ fn main_of(dir: &Path) -> String {
 
 /// The worker file guard's hook command for a launcher in `router` and a worker in `wt`, with the
 /// launcher's `home` (E-WMODE review round 2, DEC-37).
-fn guard_hook(router: &str, wt: &str, home: &str) -> String {
-    format!("sh '{router}/scripts/router-file-guard.sh' '{wt}' '{home}' || {{ echo 'worker file guard: failed - tool call denied' >&2; exit 2; }}")
+fn guard_hook(k: &str, wt: &str, home: &str) -> String {
+    format!("sh '{k}/scripts/router-file-guard.sh' '{wt}' '{home}' || {{ echo 'worker file guard: failed - tool call denied' >&2; exit 2; }}")
 }
 
 /// As `worker_argv`, for a worker spawned with `--review` (`review`) or without; the launcher ran
@@ -436,6 +455,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
             "-n",
             "--model",
             "--effort",
+            "--agents",
             "--agent",
             "--setting-sources",
             "--strict-mcp-config",
@@ -447,6 +467,12 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
         "{name}: options in {a:?}"
     );
     assert_eq!(option(&a, "--agent"), "worker");
+    // the persona travels in the argv, from the Keel folder, never from the worktree
+    let k = state.parent().unwrap().join("keel");
+    let agents: serde_json::Value = serde_json::from_str(&option(&a, "--agents")).unwrap();
+    assert_eq!(agents.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()), Some(vec!["worker".to_string()]), "{name}: {agents}");
+    let from_folder: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k.join("settings/agents.json")).unwrap()).unwrap();
+    assert_eq!(agents["worker"], from_folder["worker"], "{name}: the worker's persona is the Keel folder's");
     assert_eq!(option(&a, "--setting-sources"), "project,local");
     assert_eq!(a[a.len() - 3], "--permission-mode", "{name}: the prompt must follow --permission-mode's value: {a:?}");
     assert!(a[a.len() - 1].starts_with("You are a fresh worker session. Read "), "{a:?}");
@@ -465,7 +491,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
         deny.extend(["Edit", "Write", "NotebookEdit"].map(String::from));
     } else {
         // E-SANDTRIM.W1: every run but --review may ask for and run an approval
-        allow.push(format!("Bash({router}/scripts/router-except.sh approved)"));
+        allow.push(format!("Bash({}/scripts/router-except.sh approved)", k.display()));
         deny.extend(bash_pairs(["keel notes write cr"]));
     }
     assert_eq!(list("--allowedTools"), allow, "{name}: allow list");
@@ -479,7 +505,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
     let cmd = hooks[0]["hooks"][0]["command"].as_str().unwrap();
     let home = cmd.rsplit_once("' || ").unwrap().0.rsplit_once(" '").unwrap().1;
     assert!(home.starts_with('/') && !home.contains('\''), "{name}: {cmd}");
-    assert_eq!(cmd, guard_hook(router, &dir, home), "{name}");
+    assert_eq!(cmd, guard_hook(&k.display().to_string(), &dir, home), "{name}");
     a
 }
 
@@ -694,7 +720,7 @@ fn watcher() -> Watcher {
 /// is written: the watch refuses no arguments before any git, `date` and `git --version` print, and
 /// the sleep shim writes only into a temp dir of its own, which is removed with it.
 fn warm_scripts(base: &Path, main: &Path) {
-    let _ = common::cmd(main.join("scripts/router-watch.sh")).output();
+    let _ = common::cmd(main.join("scripts/router-watch.sh")).current_dir(main).output();
     let _ = common::cmd(base.join("shim/date")).output();
     let _ = common::cmd(base.join("shim/git")).arg("--version").output();
     let steps = TempDir::new().unwrap();
@@ -961,7 +987,7 @@ impl Rng {
 fn app(l: &Launcher, args: &[&str]) -> Output {
     let shim = l.state.join("gitshim");
     common::git_shim(&shim);
-    common::cmd(l.main.join("scripts/router-app.sh")).args(args).current_dir(&l.main).env("PATH", common::path_with(&shim)).output().unwrap()
+    common::cmd(l.k.join("scripts/router-app.sh")).args(args).current_dir(&l.main).env("PATH", common::path_with(&shim)).output().unwrap()
 }
 
 /// The main checkout's store: `.router/app/store.db` (E-APPHIST.W1).
@@ -1118,6 +1144,6 @@ fn refusal_parts(y: &yaml_rust2::Yaml) -> (Vec<String>, Vec<String>, Vec<String>
     let kinds = list.iter().map(|r| r["kind"].as_str().unwrap().to_string()).collect();
     let ids = list.iter().flat_map(|r| r["checks"].as_vec().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string())).collect();
     let line = y["override"].as_str().unwrap();
-    let args = line.strip_prefix("scripts/router-worker.sh ").unwrap_or_else(|| panic!("{line}")).split(' ').map(String::from).collect();
+    let args = line.strip_prefix("keel router worker ").unwrap_or_else(|| panic!("{line}")).split(' ').map(String::from).collect();
     (kinds, ids, args)
 }

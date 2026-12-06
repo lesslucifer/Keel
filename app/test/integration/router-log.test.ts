@@ -300,7 +300,7 @@ test('many changes by the real script are all kept in changes and all followed, 
   const reads = log.stats.stateReads;
   const script = path.join(dir, 'scripts', 'router-app.sh');
   const env = { PATH: process.env.PATH ?? '', HOME: dir, LANG: 'C' };
-  for (let i = 0; i < 40; i++) execFileSync(script, ['set', 'facts', `{"i":${i}}`], { env });
+  for (let i = 0; i < 40; i++) execFileSync(script, ['set', 'facts', `{"i":${i}}`], { env, cwd: dir });
   await log.refresh();
   assert.equal(log.view().n, 41);
   assert.equal(routerChanges(dir).length, 41);

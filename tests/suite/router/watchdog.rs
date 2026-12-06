@@ -22,45 +22,45 @@ fn guard_to(to: &str, event: &serde_json::Value) -> Option<String> {
 #[test]
 fn router_guard_admits_the_two_watchdog_shapes_in_plain_words_only() {
     for ok in [
-        "scripts/router-worker.sh watchdog start r1",
-        "scripts/router-worker.sh watchdog stop r1",
-        "scripts/router-worker.sh watchdog start keel-e-router3-63",
-        "scripts/router-worker.sh watchdog start r1 --model opencode-go/hy4-flash --profile opengo",
-        "scripts/router-worker.sh watchdog start r1 --profile opengo --model opencode-go/hy4-flash",
-        "scripts/router-worker.sh watchdog start r1 --model haiku",
+        "keel router worker watchdog start r1",
+        "keel router worker watchdog stop r1",
+        "keel router worker watchdog start keel-e-router3-63",
+        "keel router worker watchdog start r1 --model opencode-go/hy4-flash --profile opengo",
+        "keel router worker watchdog start r1 --profile opengo --model opencode-go/hy4-flash",
+        "keel router worker watchdog start r1 --model haiku",
     ] {
         assert_eq!(bash(ok), None, "guard denied {ok:?}");
     }
-    let long = format!("scripts/router-worker.sh watchdog start {}", "a".repeat(33));
+    let long = format!("keel router worker watchdog start {}", "a".repeat(33));
     let model81 = "a".repeat(81);
     // the model word is one rule in the guard and the launcher: 80 characters at most (E-RUNFIX.W7 review)
     let model80 = "a".repeat(80);
-    assert_eq!(bash(&format!("scripts/router-worker.sh watchdog start r1 --model {model80}")), None, "guard denied a 80-character model");
+    assert_eq!(bash(&format!("keel router worker watchdog start r1 --model {model80}")), None, "guard denied a 80-character model");
     for no in [
-        "scripts/router-worker.sh watchdog",
-        "scripts/router-worker.sh watchdog start",
-        "scripts/router-worker.sh watchdog stop",
-        "scripts/router-worker.sh watchdog start r1 r2",
-        "scripts/router-worker.sh watchdog start R1",
-        "scripts/router-worker.sh watchdog start r.1",
-        "scripts/router-worker.sh watchdog start ..",
-        "scripts/router-worker.sh watchdog start -r1",
-        "scripts/router-worker.sh watchdog start \"r1\"",
-        "scripts/router-worker.sh watchdog start $USER",
-        "scripts/router-worker.sh watchdog start r1 --model",
-        "scripts/router-worker.sh watchdog start r1 --model Opus",
-        "scripts/router-worker.sh watchdog start r1 --profile Bad",
-        "scripts/router-worker.sh watchdog start r1 --bogus x",
-        "scripts/router-worker.sh watchdog start r1 --model a b",
-        "scripts/router-worker.sh watchdog facts r1",
-        "scripts/router-worker.sh watchdog restart r1",
-        "scripts/router-worker.sh watchdogx start r1",
+        "keel router worker watchdog",
+        "keel router worker watchdog start",
+        "keel router worker watchdog stop",
+        "keel router worker watchdog start r1 r2",
+        "keel router worker watchdog start R1",
+        "keel router worker watchdog start r.1",
+        "keel router worker watchdog start ..",
+        "keel router worker watchdog start -r1",
+        "keel router worker watchdog start \"r1\"",
+        "keel router worker watchdog start $USER",
+        "keel router worker watchdog start r1 --model",
+        "keel router worker watchdog start r1 --model Opus",
+        "keel router worker watchdog start r1 --profile Bad",
+        "keel router worker watchdog start r1 --bogus x",
+        "keel router worker watchdog start r1 --model a b",
+        "keel router worker watchdog facts r1",
+        "keel router worker watchdog restart r1",
+        "keel router worker watchdogx start r1",
         long.as_str(),
-        &format!("scripts/router-worker.sh watchdog start r1 --model {model81}"),
+        &format!("keel router worker watchdog start r1 --model {model81}"),
     ] {
         assert!(bash(no).is_some(), "guard allowed {no:?}");
     }
-    assert!(bash("scripts/router-worker.sh watchdog facts r1").unwrap().contains("watchdog start <router-name> [--model <name>] [--profile <id>]"));
+    assert!(bash("keel router worker watchdog facts r1").unwrap().contains("watchdog start <router-name> [--model <name>] [--profile <id>]"));
 }
 
 #[test]
@@ -524,9 +524,11 @@ fn watchdog_facts_never_block_the_prompt_and_say_what_they_cannot_read() {
     let bare = TempDir::new().unwrap();
     std::fs::create_dir_all(bare.path().join("scripts")).unwrap();
     std::fs::copy(root().join("scripts/router-worker.sh"), bare.path().join("scripts/router-worker.sh")).unwrap();
+    // a Keel folder in a place no git reaches, and a working directory with no checkout: the facts say so, and never fail
     let o = common::cmd("sh")
         .arg(bare.path().join("scripts/router-worker.sh"))
         .args(["watchdog", "facts", "r1"])
+        .current_dir(bare.path())
         .env("ROUTER_CLAUDE", &l.stub)
         .env("STUB_STATE", &l.state)
         .env("HOME", h)
@@ -534,7 +536,7 @@ fn watchdog_facts_never_block_the_prompt_and_say_what_they_cannot_read() {
         .output()
         .unwrap();
     assert!(o.status.success(), "{o:?}");
-    assert_eq!(String::from_utf8_lossy(&o.stdout), "Report to r1.\nThe worktree list cannot be read (git worktree list).\n");
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "Report to r1.\nnot inside a git checkout: run keel router worker from the router's checkout\n");
 }
 
 /// review r2 I2: facts reads a worker's worktree without taking its index lock, so the worker's own
@@ -887,7 +889,7 @@ fn the_watchdog_runs_no_write_past_a_wal_or_shm_link_or_another_schema() {
         assert!(o.status.success(), "{o:?}");
         // a stub in the script's place records each call the watchdog makes
         let calls = l.state.join("app-calls");
-        std::fs::write(l.main.join("scripts/router-app.sh"), format!("#!/bin/sh\necho \"$*\" >> '{}'\n", calls.display())).unwrap();
+        std::fs::write(l.k.join("scripts/router-app.sh"), format!("#!/bin/sh\necho \"$*\" >> '{}'\n", calls.display())).unwrap();
         let db = store_db(&l);
         match case {
             "wal" | "shm" => std::os::unix::fs::symlink(l.state.join("elsewhere"), format!("{}-{case}", db.display())).unwrap(),
@@ -931,11 +933,27 @@ fn the_facts_block_is_unchanged_by_the_new_facts() {
     run_record(&l, "w2", &sid(2), "20261202080000", 42, "spawn", "# Brief: e-x-w2\n");
     let base = git(root(), &["show", &format!("{BLOCK_BASE}:scripts/router-worker.sh")]);
     assert!(base.status.success(), "{base:?}");
-    let script = l.main.join("scripts/router-worker.sh");
-    let now = std::fs::read(&script).unwrap();
-    std::fs::write(&script, &base.stdout).unwrap();
-    let before = facts(&l, h);
-    std::fs::write(&script, &now).unwrap();
+    // the old script lives in its project (it finds the project from its own place): run it from the fixture's
+    // main checkout, as the router once ran it, and the new one from the Keel folder
+    let old = l.main.join("scripts/router-worker.sh");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::write(&old, &base.stdout).unwrap();
+    let tmp = l.state.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let o = common::cmd("sh")
+        .arg("scripts/router-worker.sh")
+        .args(["watchdog", "facts", "r1"])
+        .current_dir(&l.main)
+        .env("ROUTER_CLAUDE", &l.stub)
+        .env("STUB_STATE", &l.state)
+        .env("HOME", h)
+        .env("XDG_CONFIG_HOME", h.join(".config"))
+        .env("TMPDIR", &tmp)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&old).unwrap();
+    let before = String::from_utf8_lossy(&o.stdout).to_string();
+    assert!(o.status.success(), "{o:?}");
     assert!(before.contains("tool SendMessage") && before.contains("w2: STUCK (permission prompt)"), "{before}");
     assert_eq!(facts(&l, h), before, "no run");
     let o = app(&l, &["start", "r1"]);
