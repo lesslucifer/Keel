@@ -78,7 +78,7 @@ flowchart LR
     <tr><td>Skills</td><td><code>.claude/skills/keel-*/</code></td><td>Six skills, 17 files, with <code>.keel/skills.lock</code> (DEC-3).</td></tr>
     <tr><td>Project router</td><td><code>.claude/skills/project-router/SKILL.md</code></td><td>Written once.</td></tr>
     <tr><td>Shared skill root</td><td><code>.agents/skills</code></td><td>A relative link to <code>../.claude/skills</code> (DEC-53).</td></tr>
-    <tr><td>Host doc hooks</td><td><code>.claude/settings.json</code>, <code>.codex/hooks.json</code></td><td>The doc check on each write and at turn end; Claude Code's plugin carries it otherwise (DEC-102). <code>settings.json</code> is merged, never overwritten (DEC-5); <code>hooks.json</code> is written once (DEC-3).</td></tr>
+    <tr><td>Host doc hooks</td><td><code>.claude/settings.json</code>, <code>.codex/hooks.json</code></td><td>The doc check on each write and at turn end. Only with <code>--codex-dsh</code>; else the plugin carries it (DEC-102). <code>settings.json</code> is merged, never overwritten (DEC-5); <code>hooks.json</code> is written once (DEC-3).</td></tr>
     <tr><td>Docs and ignores</td><td><code>docs/use-cases/</code>, <code>docs/decisions/</code>, <code>docs/work/</code>; <code>.gitignore</code></td><td>Appends <code>docs/.archive/</code> and the worktrees directory.</td></tr>
     <tr><td>Git hooks</td><td><code>&lt;git-common-dir&gt;/keel-hooks/</code></td><td>Seven shims, shared by every worktree.</td></tr>
     <tr><td>Signer roster</td><td><code>.keel/mr-allowed</code></td><td>Not written by init: <code>keel mr setup</code>, then <code>keel mr commit</code>.</td></tr>

@@ -1,5 +1,6 @@
 {
   "agent": "router",
+  "disableAllHooks": false,
   "permissions": {
     "allow": [
       "Bash(gh pr list *)",

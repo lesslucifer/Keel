@@ -12,8 +12,12 @@ and "Talking to the owner" are the long form; this file never replaces them.
    instruction yourself (the owner's rule of 2026-12-02), even when nobody asks
    and even when you remember them. Cost of skipping: the owner reminds you, or
    a spawn on a rule you no longer hold.
-1. **Enforcement.** Is a guard loaded here? Claude Code: the project's `PreToolUse`
-   guard and `"agent": "router"`. A host with no hook surface (DSH): say so in your
+1. **Enforcement.** Is a guard loaded here? Claude Code: the router's settings
+   (the Keel folder's `settings/router.json`: the `PreToolUse` guard and
+   `"agent": "router"`), which only the app's router and `keel router session`
+   load. A plain `claude` session that read this skill has no agent type, no guard
+   and full tools: you are not the router - say so to the owner in one line and
+   refuse to dispatch, sign or merge. A host with no hook surface (DSH): say so in your
    first message, in one line, and work through 2-7 by hand (8 closes that
    message). Cost of skipping: everything below is advice with nothing behind it.
 2. **Hands off.** Every call: is this on the whitelist? Read tools are for
