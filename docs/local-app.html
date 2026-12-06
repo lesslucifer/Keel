@@ -21,7 +21,7 @@
 <h2 id="rules">Three rules</h2>
 <ol data-c="rules">
   <li><b>The app judges nothing.</b> The gate, the notes and the sign-off stay in keel and its git hooks. The app never runs <code>keel preflight</code>, <code>keel notes write</code> or a fetch; it runs the gate only with <code>--no-receipt</code>, which writes nothing, and pushes only on your confirm.</li>
-  <li><b>It runs only your commands: a button with a confirm, or what you type in its terminal.</b> The buttons are listed under <a href="#handoff">The hand-off</a>; each shows its full line and folder, asks once, and runs exactly what you would type. The app's terminal window runs what you type there, and nothing else (<a href="decisions/app.html#dec-87">DEC-87</a>).</li>
+  <li><b>It runs only your commands: a button with a confirm, or what you type in its terminal.</b> The buttons are listed under <a href="#handoff">The hand-off</a>; each shows its full line and folder, asks once, and runs exactly what you would type. The app's terminal window runs what you type there, and nothing else (<a href="decisions/app.html#dec-87">DEC-87</a>). The one thing it writes into a project is by running keel: Add a project asks, shows the folder and the line, then runs <code>keel init</code> or <code>keel hooks install</code> (never <code>-f</code> or <code>--force</code>) (<a href="decisions/distribution.html#dec-103">DEC-103</a>).</li>
   <li><b>Your own terminal works without it.</b> Every line the app runs is shown, and works pasted in a terminal. The router, the watchdog and the notes keep working with the app closed.</li>
 </ol>
 
@@ -71,7 +71,7 @@ flowchart LR
     <tr><td>Reader</td><td>Reads branches, notes, worktrees (A3), run records and the inbox's listing (A5) as files or by <code>git</code>; holds the router's data in memory by the log's keys.</td><td>Runs <code>claude</code>; consumes an inbox report; runs a writing command</td></tr>
     <tr><td>Watcher</td><td>Watches the git folder's refs and <code>.router/app/</code>, waits a second for the burst, re-reads; re-reads once a minute anyway, so a missed event costs a minute at most. A <code>.router/app/</code> that does not exist yet (before the router's first start) is watched from the next minute's read. Reads never overlap.</td><td>Trusts a file watch alone</td></tr>
     <tr><td>Alerter</td><td>One macOS alert per alert line the router writes, the project's name as its subtitle; a click opens the list on its work unit.</td><td>Alerts on its own; shows a line twice</td></tr>
-    <tr><td>Project list</td><td>One list per Mac, in the app's own folder: each project's main checkout, set up for keel.</td><td>Stores anything inside a project</td></tr>
+    <tr><td>Project list</td><td>One list per Mac, in the app's own folder: each project's main checkout, set up for keel. A folder with no policy is set up by <code>keel init</code> on your yes and listed after you commit it and Add again; one whose hooks are not Keel's is listed marked not gated.</td><td>Stores anything inside a project itself</td></tr>
   </tbody>
 </table>
 <ul data-c="safety">
@@ -177,7 +177,7 @@ flowchart LR
 </ul>
 
 <h2 id="built">A3 as built (E-APPLIST)</h2>
-<p>The app's code is <code>app/</code> in this repository, under the gate (<a href="decisions/app.html#dec-78">DEC-78</a>). It is read-only: it runs git's fixed reads and one read-only keel command (<code>keel doc-roles</code>, for Open), reads your login shell's PATH once at start, opens pages, and writes only its own folder (<code>~/Library/Application Support/Keel</code>: settings, the project list, the alerts shown, the marks, the copies Open makes).</p>
+<p>The app's code is <code>app/</code> in this repository, under the gate (<a href="decisions/app.html#dec-78">DEC-78</a>). It runs git's fixed reads, read-only keel commands (<code>keel doc-roles</code> for Open; <code>keel mr roster</code> for Add a project), and keel's <code>init</code> and <code>hooks install</code> only after you confirm them; at start it runs the Keel folder's <code>keel link</code>; reads your login shell's PATH once at start, opens pages, and writes itself only in its own folder (<code>~/Library/Application Support/Keel</code>: settings, the project list, the alerts shown, the marks, the copies Open makes).</p>
 <h3 id="built-alerts">An alert at your desk (n1, UC-APP-1)</h3>
 <p data-c="built-alerts">One macOS alert per alert line the router's sender writes, before it sends to Telegram, shown once across restarts; a click opens the list on its work unit. The contract is <code>use-cases/app.yaml</code> UC-APP-1, the choices <a href="decisions/app.html#dec-78">DEC-78</a>.</p>
 <h3 id="built-list">Your list, Open and Mark sent (n2, UC-APP-2)</h3>

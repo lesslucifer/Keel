@@ -18,7 +18,7 @@ an owner. Templates: `references/messages.md`, `references/worker-ops.md`,
 of action.
 
 If the project has an owner-written router agent definition
-(`.claude/agents/router.md`), it binds you; where it is stricter than this
+(`templates/agents/router.md` in Keel's own repository), it binds you; where it is stricter than this
 skill, it wins — except where a later dated owner ruling recorded here says
 otherwise (briefs, 2026-11-08, below).
 
@@ -55,11 +55,12 @@ otherwise (briefs, 2026-11-08, below).
 - Everything else — `keel verify-dod`, `keel check`, `git notes …`, `gh run …`,
   `curl` against an htmldoc server, `lsof`, watch loops, a `git worktree` the
   launcher does not make — is **delegated to a worker** that reports the raw output.
-- **Enforcement is the project's.** `keel init` ships this skill but no
-  enforcement and no launcher; a project that wants the posture enforced commits
-  them, and its project-router skill names the files. The shape that holds: the
-  session's agent set to the router (`"agent": "router"` in the project's
-  `.claude/settings.json`), an agent definition whose `tools:` omit `Agent`,
+- **Enforcement is the Keel folder's.** The app's Keel folder ships this skill,
+  the guard, the launcher, the router's settings and its persona; a project
+  commits none of them, and its project-router skill names the facts that are its
+  own. The shape that holds: the session's agent set to the router
+  (`"agent": "router"` in the Keel folder's `settings/router.json`, which the
+  app and `keel router session` pass as `--settings`), an agent definition whose `tools:` omit `Agent`,
   `Edit` and `Monitor`, and one fail-closed `PreToolUse` guard on every tool
   for `agent_type == "router"` that allows only the tools, Bash shapes, brief
   path and inline skills above — judging the command as plain words, since a
@@ -484,7 +485,7 @@ in another skill.
 | Dispatch | `<launcher> spawn <name> <worktree> <brief> <model>` (standard); `Agent` with a name and an explicit model only where the posture is not enforced | `worker_spawn` with the worktree as its workspace and the brief as its prompt; the name is its handle |
 | Effort | the project policy's level for the role - a worker `low`, a planner `high` - mapped by the launcher's `--role worker\|planner` to `--effort` | the same level in `worker_spawn`'s `effort`, always given for a worker `low` and a planner `high`: omitting it takes the route's `high` |
 | Follow-up | `SendMessage` to its name: a steer while busy, the next task while idle | `worker_send` queues one turn, which runs after its current one |
-| Report | its `SendMessage` to you (a subagent: its `SubagentHandback`), one self-contained report | its final transcript message, read with `worker_output` at every wake and before every ask; where the project ships an inbox script (`<inbox>`), also a short post: `sh <inbox> post <name> REPORT "<summary>"` prints `POSTED id=…`, your armed `<inbox> watch` prints it and `<inbox> consume <id>` acks it |
+| Report | its `SendMessage` to you (a subagent: its `SubagentHandback`), one self-contained report | its final transcript message, read with `worker_output` at every wake and before every ask; where the Keel folder's inbox is armed (`<inbox>`, `keel router inbox`), also a short post: `sh <inbox> post <name> REPORT "<summary>"` prints `POSTED id=…`, your armed `<inbox> watch` prints it and `<inbox> consume <id>` acks it |
 | Fleet list | `ListAgents` (a subagent: the session's roster); the launcher's CLI behind it | `worker_list` |
 | Status | the `ListAgents` row says busy or idle; the watchdog reports `DONE` or `STUCK`; `<launcher> status [<name>]` reads each worker's context and cache | `worker_status`: running, idle, ready or stopped |
 | Stop | `<launcher> stop <name>` (a subagent: `TaskStop`); `<launcher> resume <name>` brings it back with every flag rebuilt | `worker_stop`, idempotent; DSH has no launcher resume, so a stopped worker there is replaced by a fresh one |
@@ -495,9 +496,9 @@ in another skill.
   `worker_spawn` starts in the worktree it names, and that directory never
   changes. Worker work goes to `worker_spawn`; a subagent is for a short
   read-only check, never for a WU.
-- **A DSH worker posts; it does not message you.** Where the project ships an
-  inbox script (`<inbox>`, named by its project-router skill; `keel init` ships
-  none), the worker's short report is `sh <inbox> post <name> REPORT "<summary>"`
+- **A DSH worker posts; it does not message you.** Where the Keel
+  folder's inbox is armed (`<inbox>`, `keel router inbox`; a Claude Code worker
+  needs none), the worker's short report is `sh <inbox> post <name> REPORT "<summary>"`
   (a body on stdin also works, up to 4,000 bytes), which prints `POSTED id=…` for
   its final message. You arm `<inbox> watch 6600` as a background command and it
   prints `MSG id=…`; you ack with `<inbox> consume <id>` and quote that id back.
@@ -593,7 +594,7 @@ in another skill.
 - Report by `SendMessage` to the router's current name: what, doc, full sha,
   ordered cd-prefixed commands, gate state, no-independent-review list, how to
   try. On DSH that report is the worker's final transcript message; where the
-  project ships `<inbox>`, it also posts a short summary (the verdict, the full
+  `<inbox>` is armed, it also posts a short summary (the verdict, the full
   sha, the gate state) and quotes the id the post printed.
 - Retire with `<launcher> stop <name>` only when idle AND clean (its WU merged,
   or no longer needed); the launcher refuses a busy worker. Once the `merged`
@@ -617,7 +618,7 @@ in another skill.
   `STUCK (permission prompt)` → the owner answers it (`claude attach <id>`), you
   cannot. A watchdog whose reports stop is yours to notice and start again.
 - **No heartbeat**: the router routes; it runs no loop, timer or reminder of its
-  own (owner ruling 2026-11-11). On DSH, where the project ships `<inbox>`, a
+  own (owner ruling 2026-11-11). On DSH, where `<inbox>` (`keel router inbox`) is armed, a
   worker reports by posting to the report channel (`references/worker-ops.md`
   "The report channel (DSH)") and your armed `watch` is the wake; every staged owner action has a watch too.
   Each wake runs the wake checklist (`references/checklists.md` WAKE) and

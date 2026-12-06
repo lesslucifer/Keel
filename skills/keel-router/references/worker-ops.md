@@ -89,13 +89,13 @@ folder, so a project commits none. `ROOT` = the router's checkout (git's topleve
 `.router/` is git-ignored and durable (`briefs/`, `runs/`, `rulings.md`), unlike
 `/tmp`.
 
-Prerequisites: the router runs in the checkout that holds the launcher (an
-enforced whitelist allows only its relative path) and under a name, which every
+Prerequisites: the router runs in the project's main checkout and calls the
+launcher as `keel router worker` (the Keel folder's script) and under a name, which every
 brief gives as the report's addressee; `claude` where the launcher expects it;
 the target worktree is a registered `git worktree` other than the router's own
 checkout and the main checkout (the launcher refuses both), in a directory
-Claude Code trusts (pitfall 3); the target's branch carries the worker persona
-(`.claude/agents/worker.md`, pitfall 2).
+Claude Code trusts (pitfall 3); the worker's persona and plugin come from the
+Keel folder (`--agents`, `--plugin-dir`), never from the worktree.
 
 - **Brief**: you write it yourself (`Write`) to `<ROOT>/.router/briefs/<name>.md`
   (regular file, no symlink). A brief is dispatch mechanics, like an `Agent`
@@ -240,9 +240,10 @@ path with a real spawn, lessons K5):**
    brief kept outside the worker's worktree is unreadable. The launcher copies
    the brief into `<worktree>/.router-brief.XXXXXX/brief.md` (self-ignoring) and
    names it as `brief=`; keep the router's read-only snapshot as the evidence.
-2. *Persona missing.* `--agent worker` fails in a worktree whose branch does not
-   track the persona file; the launcher refuses such a worktree: merge the base
-   branch that carries it.
+2. *Persona missing.* The worker's persona is the Keel folder's
+   `settings/agents.json`, passed as `--agents`; the launcher refuses to start
+   when the folder has none: run `keel bundle write`, or open the Keel app. The
+   worktree's branch carries no persona file.
 3. *Untrusted worktree.* `claude --bg` in a directory Claude Code has not
    trusted exits with "Workspace not trusted" (`DEAD`). A `git worktree add` of
    a repository whose main checkout is trusted is trusted at once; a new clone

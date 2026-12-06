@@ -12,8 +12,11 @@ makes the merge itself fail. Project policy (code paths, lint/test commands,
 main branch, doc tiers, signer tiers) lives in `.keel/config.toml`; this skill
 is the rule, the config fits it to the project.
 
-New repo: run `keel init` once (config, `AGENTS.md`, Codex files, docs
-skeleton, hooks), then follow the bootstrap and `keel mr setup` lines it prints.
+New repo: run `keel init` once (config, the docs skeleton, one import line in
+the host's index file, hooks; `--agents-md` adds `AGENTS.md`, `--codex-dsh` the skill
+copies and Codex files), then follow the bootstrap and `keel mr setup` lines it
+prints. The skills themselves come from the app's Keel folder. A repo set up the
+old way: `keel migrate`, then sign the commit it stages.
 
 ## 1 · Levels, branches, ids
 
