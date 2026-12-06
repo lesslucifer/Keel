@@ -265,7 +265,10 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
                 skip = true;
                 continue;
             }
-            if a.starts_with("Bash(keel router ") || a.starts_with("Bash(scripts/router-scratch.sh") {
+            if ["Bash(keel router ", "Bash(scripts/router-scratch.sh", "Bash(keel claude", "Bash(keel link", "Bash(keel migrate", "Bash(keel bundle write"]
+                .iter()
+                .any(|p| a.starts_with(p))
+            {
                 continue;
             }
             out.push(a.replace(&kstr, "K").replace(&cstr, "K"));

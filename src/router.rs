@@ -6,7 +6,6 @@
 //! untouched (it replaces itself with the script, whose `$0` is the real path in the folder).
 
 use std::ffi::OsString;
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -60,15 +59,7 @@ fn session_argv(home: &Path, agents: &str, user: &[&str]) -> Vec<OsString> {
 fn check_lines(home: &Path, jq_ok: bool, python3_ok: bool, claude_ok: bool, linked: Option<PathBuf>) -> Vec<(bool, String)> {
     let mut out = vec![(true, format!("Keel folder {}", home.display()))];
     let shipped = crate::bundle::shipped();
-    let mut problems = Vec::new();
-    for (rel, executable) in &shipped {
-        let p = home.join(rel);
-        if !p.is_file() {
-            problems.push(format!("MISSING {rel}"));
-        } else if *executable && !p.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
-            problems.push(format!("NOT EXECUTABLE {rel}"));
-        }
-    }
+    let problems = crate::bundle::problems(home);
     if problems.is_empty() {
         out.push((true, format!("has     all {} files the bundle ships, the executable ones executable", shipped.len())));
     }
@@ -169,9 +160,34 @@ pub(crate) fn run(args: &[&str]) -> Result<i32, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{command, script_path, tool_names, tool_script, TOOLS};
+    use super::{command, script_path, tool_names, tool_script, CHECK, SESSION, TOOLS};
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
+
+    /// Review round 1 (finding 2): the worker's `keel router` verbs are the tool table's, not a hand copy. In the launcher's
+    /// worker grants and denies, every tool of `TOOLS` and `session` is named once - granted or denied - and no word of the
+    /// two lists is a tool the table lacks. `check` proves a Keel folder and is in neither list.
+    #[test]
+    fn the_launcher_grants_or_denies_every_keel_router_verb_the_table_has() {
+        let script = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/router-worker.sh")).unwrap();
+        let (grants, denies) = script.split_once("set -- \"$@\" --disallowedTools").expect("the launcher's deny list");
+        let words = |text: &str| -> Vec<String> {
+            text.split("\"keel router ").skip(1).filter_map(|rest| rest.split('"').next()).map(|w| w.split(' ').next().unwrap().to_string()).collect()
+        };
+        let granted = words(grants.rsplit_once("set -- --bg").expect("the worker's argv").1);
+        let denied = words(denies.split_once("; done").expect("the deny loop's end").0);
+        let mut known: Vec<&str> = TOOLS.iter().map(|(t, _)| *t).chain([SESSION]).collect();
+        for word in granted.iter().chain(&denied) {
+            assert!(known.contains(&word.as_str()), "the launcher names keel router {word}, which the tool table lacks");
+        }
+        for word in &known {
+            let (g, d) = (granted.iter().filter(|w| w == word).count(), denied.iter().filter(|w| w == word).count());
+            assert_eq!(g + d, 1, "keel router {word} must be granted or denied to a worker, once (granted {g}, denied {d})");
+        }
+        assert!(!granted.iter().chain(&denied).any(|w| w == CHECK), "{CHECK} is in neither list");
+        known.retain(|w| !granted.contains(&w.to_string()));
+        assert!(known.contains(&SESSION) && known.contains(&"worker"), "session and worker are denied: {known:?}");
+    }
 
     /// Every tool names one file the bundle ships, and no two tools share a file.
     #[test]

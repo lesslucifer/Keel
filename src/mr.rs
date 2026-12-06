@@ -2,7 +2,7 @@
 //! the commit-msg `Reviewed-By` check (UC-MR-1/2, DEC-47). Ported from Trawler's xtask/src/mr.rs
 //! (DEC-9/10/27): stock `ssh-keygen -Y` signatures, verified offline against the roster.
 use crate::notes::{self, sha256, CrNote, MrNote};
-use crate::{gate, git, git_dir, git_raw, no_git_env, ok_bytes, pin, review, short, verify_doc, Config, ReportPolicy};
+use crate::{gate, git, git_dir, git_raw, no_git_env, ok_bytes, pin, review, short, verify_doc, Config, ReportPolicy, POLICY};
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -562,12 +562,7 @@ fn setup(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
 /// that cannot be raised (the policy has unstaged edits, or the pin has no editable line) is refused
 /// with nothing written; Ok(false) = refused.
 fn raise_pin(repo: &Path) -> Result<bool, String> {
-    const POLICY: &str = ".keel/config.toml";
-    if git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", POLICY], &[])?.is_empty() {
-        return Ok(true);
-    }
-    let show = ["show", ":.keel/config.toml"];
-    let Some(staged) = git_raw(repo, &show, None).ok().and_then(|o| ok_bytes(&show, o).ok()).and_then(|b| String::from_utf8(b).ok()) else { return Ok(true) };
+    let Some(staged) = crate::staged_policy(repo)? else { return Ok(true) };
     let Some(raised) = pin::raise(&staged, pin::TABLE) else {
         return Ok(match pin::staged_refusal(&staged, false) {
             Some(refusal) => {

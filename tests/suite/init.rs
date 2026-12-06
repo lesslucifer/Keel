@@ -1011,7 +1011,15 @@ fn init_without_keel_on_path_names_the_install_page() {
     let d = fresh_repo();
     let tools = TempDir::new().unwrap();
     let bin = bin_dir(tools.path(), &["git", "sh"], &[]);
-    let o = common::cmd(env!("CARGO_BIN_EXE_keel")).arg("init").current_dir(d.path()).env("PATH", &bin).stdin(std::process::Stdio::null()).output().unwrap();
+    let home = TempDir::new().unwrap();
+    let o = common::cmd(env!("CARGO_BIN_EXE_keel"))
+        .arg("init")
+        .current_dir(d.path())
+        .env("HOME", home.path())
+        .env("PATH", &bin)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
     let t = text(&o);
     assert!(t.contains("warning: keel is not on PATH"), "{t}");
     assert!(t.contains("https://github.com/lesslucifer/Keel/blob/main/docs/install.html"), "{t}");
@@ -1025,14 +1033,29 @@ fn a_foreign_keel_on_path_makes_init_warn_and_a_git_hook_refuse() {
     let tools = TempDir::new().unwrap();
     let fake = bin_dir(tools.path(), &[], &[("keel", "#!/bin/sh\necho 'keel.so 1.2.3'\n")]);
     let path = common::path_with(&fake);
-    let o = common::cmd(env!("CARGO_BIN_EXE_keel")).arg("init").current_dir(p).env("PATH", &path).stdin(std::process::Stdio::null()).output().unwrap();
+    let home = TempDir::new().unwrap();
+    let o = common::cmd(env!("CARGO_BIN_EXE_keel"))
+        .arg("init")
+        .current_dir(p)
+        .env("HOME", home.path())
+        .env("PATH", &path)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains(&format!("warning: {} is not Keel", fake.join("keel").display())) && t.contains("the git hooks refuse"), "{t}");
 
     ok(p, &["switch", "-q", "-c", "wu/x/y"]);
     let commit = |path: &str| {
-        common::cmd("git").args(["commit", "-q", "--allow-empty", "-m", "c"]).current_dir(p).env("PATH", path).envs(common::TESTER).output().unwrap()
+        common::cmd("git")
+            .args(["commit", "-q", "--allow-empty", "-m", "c"])
+            .current_dir(p)
+            .env("HOME", home.path())
+            .env("PATH", path)
+            .envs(common::TESTER)
+            .output()
+            .unwrap()
     };
     let o = commit(&path);
     let t = text(&o);
@@ -1161,12 +1184,14 @@ fn harness_hooks_exit_0_and_never_call_verify_doc_on_a_foreign_keel() {
     let log = tools.path().join("calls");
     let fake = bin_dir(tools.path(), &[], &[("keel", &format!("#!/bin/sh\necho \"$*\" >> '{}'\necho 'keel.so 1.2.3'\n", log.display()))]);
     let path = common::path_with(&fake);
+    let home = TempDir::new().unwrap();
     let hooks = p.join(".git/keel-hooks");
     for (hook, stdin) in [("verify-doc-post", r#"{"tool_input":{"file_path":"docs/x.html"}}"#), ("verify-doc-stop", "{}")] {
         use std::io::Write;
         let mut c = common::cmd("sh")
             .arg(hooks.join(hook))
             .current_dir(p)
+            .env("HOME", home.path())
             .env("PATH", &path)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())

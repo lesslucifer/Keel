@@ -360,7 +360,7 @@ const WORKER_GRANTS: [&str; 16] = [
 /// wrapper passes; the sandbox is the bound.
 const WORKER_SHELL_DENIES: [&str; 3] = ["Bash(sh)", "Bash(bash)", "Bash(zsh)"];
 /// Denied to every worker, each as `Bash(c)` and `Bash(c *)` (E-ROUTER3.W8, DEC-46).
-const WORKER_DENIES: [&str; 31] = [
+const WORKER_DENIES: [&str; 36] = [
     "keel mr",
     "cargo run",
     "keel init",
@@ -392,6 +392,11 @@ const WORKER_DENIES: [&str; 31] = [
     "keel router notify",
     "keel router watch",
     "keel router inbox",
+    "keel router session",
+    "keel claude",
+    "keel link",
+    "keel migrate",
+    "keel bundle write",
 ];
 
 fn bash_pairs<'a>(cmds: impl IntoIterator<Item = &'a str>) -> Vec<String> {

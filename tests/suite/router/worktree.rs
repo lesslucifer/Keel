@@ -809,3 +809,22 @@ fn both_router_readers_take_the_same_header_and_switch_lines_and_the_pin_knows_e
     assert_eq!(script.matches("ENVIRON[\"SW_LEAN\"]").count(), 2, "a reader keeps its own lean pattern");
     assert_eq!(script.matches("ENVIRON[\"SW_ROUTER_HDR\"]").count(), 2);
 }
+
+/// E-APPBUNDLE review round 1 (finding 3): `keel init` writes `[branches] main = "master"` for a master-only repository, so
+/// the launcher takes `master` as the main branch (no other name but `main`): every mode runs, and an epic worktree is cut
+/// off master, which is the base `worktree add` and the merge modes read.
+#[test]
+fn a_master_only_project_runs_the_launcher_with_master_as_its_main_branch() {
+    let l = launcher();
+    git(&l.main, &["branch", "master"]);
+    let config = keys_config().replace("main = \"main\"", "main = \"master\"");
+    assert!(config.contains("main = \"master\""), "{config}");
+    l.commit_config(Some(&config));
+    let (ok, out) = l.run(&["status"]);
+    assert!(ok, "status in a master project: {out}");
+    let (ok, out) = l.run(&["worktree", "add", "epic/E-M"]);
+    assert!(ok, "{out}");
+    let rev = |b: &str| String::from_utf8(git(&l.main, &["rev-parse", b]).stdout).unwrap();
+    assert_eq!(rev("epic/E-M"), rev("master"), "the epic is cut off master");
+    assert_ne!(rev("master"), rev("main"), "the config commit moved main, not master: the epic was not cut off main");
+}

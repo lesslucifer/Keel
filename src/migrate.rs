@@ -8,7 +8,7 @@
 //! A project whose `.agents/skills` is Keel's link keeps its skill copies and the lock: DeepSeek Harness reads
 //! them there. Only Claude's part is removed.
 use crate::init::{self, LinkState, SHARED_SKILLS, SHARED_SKILLS_LINK};
-use crate::{git, pin};
+use crate::{git, pin, POLICY};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -295,8 +295,6 @@ fn settings(repo: &Path, staged: &mut Vec<String>) -> Result<bool, String> {
         }
     }
 }
-
-const POLICY: &str = ".keel/config.toml";
 
 /// The policy's text, read and checked before anything is removed, so a policy migrate cannot raise stops it with the tree untouched.
 fn pin_text(repo: &Path) -> Result<String, String> {

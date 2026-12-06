@@ -5,7 +5,7 @@
 //! too old for a new key shows the pin line, not a parse error.
 use crate::INSTALL_PAGE;
 use serde::Deserialize;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) type Version = (u32, u32);
 
@@ -289,14 +289,6 @@ fn quote(p: &Path) -> String {
     format!("'{}'", p.display().to_string().replace('\'', "'\\''"))
 }
 
-/// The `Keel.app` bundle whose bundled keel is `exe`: `exe` ends `<X>.app/Contents/Resources/keel/bin/keel`.
-fn app_bundle(exe: &Path) -> Option<PathBuf> {
-    let parts: Vec<_> = exe.components().collect();
-    let n = parts.len();
-    let tail: Vec<&str> = parts.get(n.checked_sub(6)?..)?.iter().map(|c| c.as_os_str().to_str().unwrap_or("")).collect();
-    (tail[0].ends_with(".app") && tail[1..] == ["Contents", "Resources", "keel", "bin", "keel"]).then(|| parts[..n - 5].iter().collect())
-}
-
 fn cargo_install() -> String {
     format!("upgrade -> cargo install --locked --force --git https://github.com/lesslucifer/Keel keel\n  prebuilt binaries, npm and Homebrew: {INSTALL_PAGE}")
 }
@@ -304,7 +296,7 @@ fn cargo_install() -> String {
 /// How to get a newer keel, by how this one was installed: `exe` is the canonical path of the running
 /// binary, `checkout` the source tree it was built from, `arch` `std::env::consts::ARCH`.
 pub(crate) fn upgrade_command(exe: &Path, checkout: &Path, arch: &str) -> String {
-    let Some(bundle) = app_bundle(exe) else { return cargo_install() };
+    let Some(bundle) = crate::bundle::app_bundle(exe) else { return cargo_install() };
     let electron = match arch {
         "aarch64" => "arm64",
         "x86_64" => "x64",
@@ -334,6 +326,7 @@ fn upgrade() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn a_version_is_major_dot_minor_and_nothing_else() {
@@ -516,5 +509,135 @@ mod tests {
         assert!(upgrade_command(app, c, "riscv64").starts_with("upgrade -> cargo install"), "an arch the app is not built for");
         let quoted = upgrade_command(Path::new("/A b/It's.app/Contents/Resources/keel/bin/keel"), c, "aarch64");
         assert!(quoted.contains("rm -rf '/A b/It'\\''s.app'") && quoted.contains("'/A b/'"), "{quoted}");
+    }
+
+    /// The upgrade line states nothing the app's build does not: the bundle is found by `bundle::app_bundle` (the folder
+    /// `layout` names, `Contents/Resources/keel` in the app), the folder's name in the app is the build's `KEEL_RESOURCE`,
+    /// the bundle's name is the packager's, and `pnpm make` is the app's own script.
+    #[test]
+    fn the_upgrade_line_names_what_the_app_build_names() {
+        let app = |rel: &str| std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("app").join(rel)).unwrap();
+        assert!(app("src/build/keel-bundle.ts").contains("export const KEEL_RESOURCE = 'keel';"), "the folder's name in Resources");
+        assert!(app("src/build/package-options.ts").contains("name: 'Keel',"), "the packager's bundle name");
+        assert!(app("package.json").contains("\"make\": \"electron-forge make\""), "the app's make script");
+        let exe = Path::new("/Applications/Keel.app/Contents/Resources/keel/bin/keel");
+        assert_eq!(crate::bundle::app_bundle(exe), Some(PathBuf::from("/Applications/Keel.app")));
+        let checkout = tempfile::TempDir::new().unwrap();
+        assert!(upgrade_command(exe, checkout.path(), "aarch64").contains("pnpm make && rm -rf '/Applications/Keel.app'"));
+    }
+
+    /// The field names a `Deserialize` struct asks for, read off `deserialize_struct` (serde passes them) with no value built.
+    fn fields_of<T: serde::de::DeserializeOwned>() -> Vec<&'static str> {
+        use serde::de::{self, Visitor};
+        #[derive(Debug)]
+        struct Stop;
+        impl std::fmt::Display for Stop {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("stop")
+            }
+        }
+        impl std::error::Error for Stop {}
+        impl de::Error for Stop {
+            fn custom<M: std::fmt::Display>(_: M) -> Self {
+                Stop
+            }
+        }
+        struct Probe<'a>(&'a mut Vec<&'static str>);
+        impl<'de> de::Deserializer<'de> for Probe<'_> {
+            type Error = Stop;
+            fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Stop> {
+                Err(Stop)
+            }
+            fn deserialize_struct<V: Visitor<'de>>(self, _: &'static str, fields: &'static [&'static str], _: V) -> Result<V::Value, Stop> {
+                self.0.extend(fields);
+                Err(Stop)
+            }
+            serde::forward_to_deserialize_any! {
+                bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option unit unit_struct
+                newtype_struct seq tuple tuple_struct map enum identifier ignored_any
+            }
+        }
+        let mut out = Vec::new();
+        let _ = T::deserialize(Probe(&mut out));
+        out
+    }
+
+    /// The policy keys the router launcher reads (`rt && k == "<key>"` in its `[router]` reader).
+    fn launcher_router_keys() -> Vec<String> {
+        let script = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/router-worker.sh")).unwrap();
+        script.lines().filter_map(|l| l.trim().strip_prefix("rt && k == \"")).filter_map(|l| l.split('"').next()).map(|k| format!("router.{k}")).collect()
+    }
+
+    /// Review round 1 (finding 7): no policy key is read by a keel without a decision about its pin. Every key `Config` and its
+    /// sections ask for, and every key the launcher reads, is either a key the first keel read (`SINCE_FLOOR`, a fixed list) or a
+    /// row of `TABLE`; and every row of `TABLE` is a key something reads. A key added to `Config` or the launcher fails here until
+    /// it has a row (the keel that introduced it) - an older keel would otherwise ignore it instead of refusing.
+    #[test]
+    fn every_key_the_policy_reads_is_in_the_pin_table_or_among_the_first_keel_s() {
+        const SINCE_FLOOR: &[&str] = &[
+            "code_paths",
+            "rule_bearing",
+            "infra_paths",
+            "check",
+            "branches",
+            "docs",
+            "tests",
+            "mr",
+            "keel",
+            "check.lint",
+            "check.test",
+            "check.lint_budget",
+            "check.stage",
+            "check.stage.name",
+            "check.stage.run",
+            "check.stage.budget",
+            "check.stage.paths",
+            "branches.main",
+            "branches.epic_prefix",
+            "branches.wu_prefix",
+            "docs.root",
+            "docs.tiers",
+            "docs.caps",
+            "docs.tiers.T0",
+            "docs.tiers.T1",
+            "docs.tiers.T2",
+            "docs.tiers.T3",
+            "tests.adapter",
+            "tests.pattern",
+            "mr.tiers",
+            "mr.report",
+        ];
+        let section = |prefix: &str, fields: Vec<&'static str>| {
+            fields.into_iter().map(|f| if prefix.is_empty() { f.to_string() } else { format!("{prefix}.{f}") }).collect::<Vec<_>>()
+        };
+        let mut read: Vec<String> = [
+            section("", fields_of::<crate::Config>()),
+            section("keel", fields_of::<KeelCfg>()),
+            section("check", fields_of::<crate::check::Check>()),
+            section("check.stage", fields_of::<crate::check::StageCfg>()),
+            section("branches", fields_of::<crate::Branches>()),
+            section("docs", fields_of::<crate::Docs>()),
+            section("docs.tiers", fields_of::<crate::Tiers>()),
+            section("tests", fields_of::<crate::TestsCfg>()),
+            section("mr", fields_of::<crate::MrCfg>()),
+        ]
+        .concat();
+        assert!(
+            read.iter().any(|k| k == "keel.requires") && read.iter().any(|k| k == "check.stage.paths") && read.iter().any(|k| k == "docs.tiers.T0"),
+            "the probe found no fields: {read:?}"
+        );
+        let launcher = launcher_router_keys();
+        assert!(launcher.len() >= 2, "the launcher's [router] reader was not found: {launcher:?}");
+        read.extend(launcher.iter().cloned());
+        let pinned: Vec<&str> = TABLE.iter().map(|(k, _)| *k).collect();
+        for key in read.iter().map(String::as_str) {
+            assert!(SINCE_FLOOR.contains(&key) || pinned.contains(&key), "{key} is read by a keel but has no row in pin::TABLE (and is not a first-keel key)");
+        }
+        for key in &pinned {
+            assert!(read.iter().any(|k| k == key), "pin::TABLE names {key}, which nothing reads");
+        }
+        for key in SINCE_FLOOR {
+            assert!(!pinned.contains(key), "{key} is both a first-keel key and a TABLE row");
+        }
     }
 }

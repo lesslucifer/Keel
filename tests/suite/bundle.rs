@@ -345,3 +345,74 @@ fn the_doc_check_is_registered_once_for_a_router_that_loads_the_plugin_and_the_r
         assert_eq!((doc_hooks(&plugin), doc_hooks(&router)), (1, 0), "{event}: the plugin registers the doc check, the router settings do not");
     }
 }
+
+/// E-APPBUNDLE review round 1 (finding 4): `keel link` from a keel that is not in a Keel folder (cargo install puts one at
+/// `~/.cargo/bin/keel`, so the folder two levels above it is `~/.cargo`) leaves a good `~/.keel/app` link where it is, says
+/// why, and links nothing; a `KEEL_HOME` that lacks files is refused the same way.
+#[test]
+fn link_from_a_folder_that_is_not_a_whole_keel_folder_keeps_the_good_links() {
+    let d = TempDir::new().unwrap();
+    let bundle = write_bundle(d.path());
+    let home = d.path().join("home");
+    let link = |exe: &Path, keel_home: Option<&Path>| {
+        let mut c = common::cmd(exe);
+        c.arg("link").env("HOME", &home).env_remove("KEEL_HOME");
+        if let Some(k) = keel_home {
+            c.env("KEEL_HOME", k);
+        }
+        c.output().unwrap()
+    };
+    assert!(link(&bundle.join("bin/keel"), None).status.success());
+    let (bin, app) = (std::fs::read_link(home.join(".keel/bin/keel")).unwrap(), std::fs::read_link(home.join(".keel/app")).unwrap());
+
+    let cargo_bin = d.path().join(".cargo/bin");
+    std::fs::create_dir_all(&cargo_bin).unwrap();
+    std::fs::copy(bundle.join("bin/keel"), cargo_bin.join("keel")).unwrap();
+    let o = link(&cargo_bin.join("keel"), None);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    let t = text(&o);
+    assert!(t.contains("not a complete Keel folder") && t.contains("MISSING keel.md") && t.contains(" more)"), "{t}");
+    assert_eq!(std::fs::read_link(home.join(".keel/bin/keel")).unwrap(), bin, "the keel link is kept");
+    assert_eq!(std::fs::read_link(home.join(".keel/app")).unwrap(), app, "the app link is kept");
+
+    let partial = d.path().join("partial");
+    std::fs::create_dir_all(partial.join("bin")).unwrap();
+    std::fs::copy(bundle.join("bin/keel"), partial.join("bin/keel")).unwrap();
+    std::fs::remove_file(bundle.join("keel.md")).unwrap();
+    for k in [&partial, &bundle] {
+        let o = link(&bundle.join("bin/keel"), Some(k));
+        assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+        assert!(text(&o).contains("not a complete Keel folder"), "{}", text(&o));
+    }
+    assert_eq!(std::fs::read_link(home.join(".keel/app")).unwrap(), app);
+}
+
+/// E-APPBUNDLE review round 1 (finding 5): the plugin's hook commands quote `${CLAUDE_PLUGIN_ROOT}`, so a Keel folder whose
+/// path holds a space still finds its hook scripts. Each command runs through `sh -c` as Claude Code runs it.
+#[test]
+fn the_plugin_hook_commands_run_from_a_folder_whose_path_has_a_space() {
+    let d = TempDir::new().unwrap();
+    let dir = d.path().join("Keel App");
+    let o = keel(d.path(), &["bundle", "write", dir.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", text(&o));
+    let hooks: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("plugin/hooks/hooks.json")).unwrap()).unwrap();
+    let mut ran = 0;
+    for (event, stdin) in [("PostToolUse", r#"{"tool_input":{"file_path":"x.txt"}}"#), ("Stop", "{}")] {
+        let command = hooks["hooks"][event][0]["hooks"][0]["command"].as_str().unwrap();
+        let mut p = common::cmd("sh")
+            .args(["-c", command])
+            .current_dir(d.path())
+            .env("HOME", d.path().join("home"))
+            .env("CLAUDE_PLUGIN_ROOT", dir.join("plugin"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut p.stdin.take().unwrap(), stdin.as_bytes()).unwrap();
+        let o = p.wait_with_output().unwrap();
+        assert!(o.status.success() && o.stderr.is_empty(), "{event} hook through a path with a space: {}", text(&o));
+        ran += 1;
+    }
+    assert_eq!(ran, 2);
+}

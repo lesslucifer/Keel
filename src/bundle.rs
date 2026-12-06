@@ -45,8 +45,8 @@ pub(crate) const SCRIPTS: &[(&str, &str)] = &[
 /// plugin root, so a project carries neither file nor setting (W3).
 const PLUGIN_HOOKS: &str = concat!(
     "{\n  \"hooks\": {\n",
-    "    \"PostToolUse\": [{\"matcher\": \"Write|Edit\", \"hooks\": [{\"type\": \"command\", \"command\": \"sh ${CLAUDE_PLUGIN_ROOT}/hooks/verify-doc-post.sh\"}]}],\n",
-    "    \"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"sh ${CLAUDE_PLUGIN_ROOT}/hooks/verify-doc-stop.sh\"}]}]\n",
+    "    \"PostToolUse\": [{\"matcher\": \"Write|Edit\", \"hooks\": [{\"type\": \"command\", \"command\": \"sh \\\"${CLAUDE_PLUGIN_ROOT}/hooks/verify-doc-post.sh\\\"\"}]}],\n",
+    "    \"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"sh \\\"${CLAUDE_PLUGIN_ROOT}/hooks/verify-doc-stop.sh\\\"\"}]}]\n",
     "  }\n}\n"
 );
 
@@ -83,6 +83,22 @@ fn files() -> Result<Vec<File>, String> {
 /// `keel router check` judges a folder by this list, so a file the bundle gains or loses is checked without a second edit.
 pub(crate) fn shipped() -> Vec<(String, bool)> {
     files_with(Vec::new()).into_iter().map(|f| (f.rel, f.executable)).collect()
+}
+
+/// What a folder lacks of a complete Keel folder, one line each: `MISSING <rel>` for a file the bundle ships that is not
+/// there, `NOT EXECUTABLE <rel>` for one it makes executable that is not. `keel router check` and `keel link` judge a
+/// folder by the same rule.
+pub(crate) fn problems(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for (rel, executable) in shipped() {
+        let p = dir.join(&rel);
+        if !p.is_file() {
+            out.push(format!("MISSING {rel}"));
+        } else if executable && !p.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
+            out.push(format!("NOT EXECUTABLE {rel}"));
+        }
+    }
+    out
 }
 
 fn files_with(bin: Vec<u8>) -> Vec<File> {
@@ -186,6 +202,23 @@ pub(crate) fn layout(keel_home: Option<PathBuf>, exe: &Path) -> Result<PathBuf, 
     exe.parent().and_then(Path::parent).map(Path::to_path_buf).ok_or_else(|| format!("keel: {} has no Keel folder above it", exe.display()))
 }
 
+/// Where the Keel folder sits inside the packaged app, below `<X>.app`: Electron's `Contents/Resources` and the
+/// folder's name in it (`KEEL_RESOURCE`, app/src/build/keel-bundle.ts); a test in `pin` reads that file.
+const IN_APP: [&str; 3] = ["Contents", "Resources", "keel"];
+
+/// The `<X>.app` bundle the Keel folder of `exe` is packaged in: the folder is `layout`'s, and it must end `IN_APP`.
+pub(crate) fn app_bundle(exe: &Path) -> Option<PathBuf> {
+    let folder = layout(None, exe).ok()?;
+    let mut bundle = folder.as_path();
+    for part in IN_APP.iter().rev() {
+        if bundle.file_name()? != *part {
+            return None;
+        }
+        bundle = bundle.parent()?;
+    }
+    bundle.extension().is_some_and(|e| e == "app").then(|| bundle.to_path_buf())
+}
+
 pub(crate) fn source_dir() -> Result<PathBuf, String> {
     let home = std::env::var_os("KEEL_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
     let exe = std::env::current_exe().map_err(|e| format!("keel link: cannot find the running keel: {e}"))?;
@@ -238,6 +271,15 @@ pub(crate) fn link() -> Result<i32, String> {
             "keel link: {} does not exist - run `keel bundle write {}` first, or set KEEL_HOME to a Keel folder",
             bin.display(),
             src.display()
+        ));
+    }
+    let lacks = problems(&src);
+    if !lacks.is_empty() {
+        let more = if lacks.len() > 3 { format!(" and {} more", lacks.len() - 3) } else { String::new() };
+        return Err(format!(
+            "keel link: {} is not a complete Keel folder ({}{more}); the links are left as they are - run the keel inside the Keel app, or set KEEL_HOME to a Keel folder",
+            src.display(),
+            lacks.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
         ));
     }
     let root = PathBuf::from(home).join(".keel");
@@ -344,5 +386,22 @@ mod tests {
         assert_eq!(super::layout(None, exe).unwrap(), Path::new("/Applications/Keel.app/Contents/Resources/keel"));
         assert_eq!(super::layout(Some(PathBuf::from("/dev/keel")), exe).unwrap(), Path::new("/dev/keel"));
         assert!(super::layout(None, Path::new("/keel")).is_err(), "no folder above the binary is refused");
+    }
+
+    /// A binary is in an app bundle only when its Keel folder ends `<X>.app/Contents/Resources/keel`.
+    #[test]
+    fn an_app_bundle_is_found_only_above_contents_resources_keel() {
+        let at = |p: &str| super::app_bundle(Path::new(p));
+        assert_eq!(at("/Applications/Keel.app/Contents/Resources/keel/bin/keel"), Some(PathBuf::from("/Applications/Keel.app")));
+        assert_eq!(at("/A b/It's.app/Contents/Resources/keel/bin/keel"), Some(PathBuf::from("/A b/It's.app")));
+        for other in [
+            "/usr/local/bin/keel",
+            "/Users/x/.cargo/bin/keel",
+            "/Applications/Keel.app/Contents/MacOS/keel",
+            "/Applications/Keel/Contents/Resources/keel/bin/keel",
+            "keel",
+        ] {
+            assert_eq!(at(other), None, "{other}");
+        }
     }
 }

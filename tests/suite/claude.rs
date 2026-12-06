@@ -128,7 +128,7 @@ fn the_plugin_declares_both_doc_hooks_and_ships_their_scripts() {
     let hooks: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k.join("plugin/hooks/hooks.json")).unwrap()).expect("hooks.json is JSON");
     let command = |ev: &str| hooks["hooks"][ev][0]["hooks"][0]["command"].as_str().unwrap().to_string();
     for (ev, script) in [("PostToolUse", "verify-doc-post.sh"), ("Stop", "verify-doc-stop.sh")] {
-        assert_eq!(command(ev), format!("sh ${{CLAUDE_PLUGIN_ROOT}}/hooks/{script}"));
+        assert_eq!(command(ev), format!("sh \"${{CLAUDE_PLUGIN_ROOT}}/hooks/{script}\""));
         let f = k.join("plugin/hooks").join(script);
         assert!(f.metadata().unwrap().permissions().mode() & 0o111 != 0, "{script} is executable");
     }

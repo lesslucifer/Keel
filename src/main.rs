@@ -205,11 +205,22 @@ fn staged_config_refusal(staged: Option<&str>, raising: bool) -> Option<String> 
     ))
 }
 
+/// The policy file every loader reads, relative to the repository.
+pub(crate) const POLICY: &str = ".keel/config.toml";
+
+/// The policy as staged, when the index changes it; None when it does not, or git cannot show it. The one reading of
+/// the staged policy: the commit checks, `keel mr commit`'s pin raise and the migration take it from here.
+pub(crate) fn staged_policy(repo: &Path) -> Result<Option<String>, String> {
+    if git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", POLICY], &[])?.is_empty() {
+        return Ok(None);
+    }
+    let show = ["show", &format!(":{POLICY}")];
+    Ok(git_raw(repo, &show, None).ok().and_then(|o| ok_bytes(&show, o).ok()).map(|b| String::from_utf8_lossy(&b).into_owned()))
+}
+
 /// `staged_config_refusal` for the commit being made, read from the index git is committing.
 fn check_staged_config(repo: &Path, raising: bool) -> Result<(), String> {
-    let changed = !git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", ".keel/config.toml"], &[])?.is_empty();
-    let staged = if changed { git(repo, &["show", ":.keel/config.toml"], &[]).ok() } else { None };
-    staged_config_refusal(staged.as_deref(), raising).map_or(Ok(()), Err)
+    staged_config_refusal(staged_policy(repo)?.as_deref(), raising).map_or(Ok(()), Err)
 }
 
 /// The policy of a commit being made (`hook pre-commit`, `keel mr commit`): HEAD's committed rules
@@ -967,8 +978,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        caps_problem, commit_check, compile_caps, hook_conflicts, hooks_problem_of, in_docs, no_git_env, path_cap, CommitCheck, Config, RepoRel, ReportPolicy,
-        COMMIT_MSG, DOC_POST, DOC_STOP, GIT_HOOK_ENV, GIT_LOCAL_ENV, INSTALL_PAGE, KEEL_MARK, PRE_COMMIT, PRE_MERGE_COMMIT, PRE_PUSH,
+        caps_problem, commit_check, compile_caps, git, hook_conflicts, hooks_problem_of, in_docs, no_git_env, path_cap, staged_policy, CommitCheck, Config,
+        RepoRel, ReportPolicy, COMMIT_MSG, DOC_POST, DOC_STOP, GIT_HOOK_ENV, GIT_LOCAL_ENV, INSTALL_PAGE, KEEL_MARK, POLICY, PRE_COMMIT, PRE_MERGE_COMMIT,
+        PRE_PUSH,
     };
     use std::ffi::OsStr;
     use std::path::Path;
@@ -1421,5 +1433,24 @@ mod tests {
         for doc in [DOC_POST, DOC_STOP] {
             assert!(doc.contains(r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#), "the doc hooks run the app's keel first: {doc}");
         }
+    }
+
+    /// Review round 1 (finding 8): the staged policy has one reader. It is None until the index changes the policy, then the
+    /// staged bytes exactly (not the working tree's, not trimmed), and None again once the change is committed.
+    #[test]
+    fn the_staged_policy_is_read_from_the_index_only_when_it_changes() {
+        let d = tempfile::TempDir::new().unwrap();
+        let repo = d.path();
+        let run = |args: &[&str]| git(repo, args, &[("GIT_CONFIG_GLOBAL", Path::new("/dev/null"))]).unwrap();
+        run(&["init", "-q"]);
+        std::fs::create_dir_all(repo.join(".keel")).unwrap();
+        assert_eq!(staged_policy(repo).unwrap(), None, "nothing staged");
+        std::fs::write(repo.join(POLICY), "code_paths = []\n\n").unwrap();
+        assert_eq!(staged_policy(repo).unwrap(), None, "an unstaged file is not staged");
+        run(&["add", POLICY]);
+        std::fs::write(repo.join(POLICY), "code_paths = [\"x\"]\n").unwrap();
+        assert_eq!(staged_policy(repo).unwrap().as_deref(), Some("code_paths = []\n\n"), "the index's bytes, not the file's");
+        run(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c"]);
+        assert_eq!(staged_policy(repo).unwrap(), None, "a committed policy is not a staged change");
     }
 }
