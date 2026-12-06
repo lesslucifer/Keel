@@ -2,7 +2,7 @@
 // the shapes the contract gives state.get, so the screens are drawn from data the main part could send.
 import { expect, test } from 'vitest';
 import { ITEM_ID_SOURCE, ITEM_KINDS, NOTE_KINDS, PROJECT_ID_SOURCE, SLOT_CAP, TOOL_NAMES, type AppState, type View } from '../../src/shared/contract.ts';
-import { SCENARIOS, SCENARIO_NAMES, VIEWS, VIEW_NAMES, scenarioOf, viewOf } from '../../src/window/fake/fixtures.ts';
+import { ROUTER_NAMES, SCENARIOS, SCENARIO_NAMES, VIEWS, VIEW_NAMES, routerInfoOf, routerOf, scenarioOf, viewOf } from '../../src/window/fake/fixtures.ts';
 
 /** Every way `s` departs from the contract's AppState, in words. */
 function problems(s: AppState): string[] {
@@ -29,8 +29,8 @@ function problems(s: AppState): string[] {
   return out;
 }
 
-test('the scenarios are exactly the eight the browser mode offers', () => {
-  expect([...SCENARIO_NAMES]).toEqual(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow', 'long-values']);
+test('the scenarios are exactly the nine the browser mode offers', () => {
+  expect([...SCENARIO_NAMES]).toEqual(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow', 'long-values', 'build-mismatch']);
   expect(Object.keys(SCENARIOS).sort()).toEqual([...SCENARIO_NAMES].sort());
 });
 
@@ -117,8 +117,8 @@ function viewProblems(v: View): string[] {
   return out;
 }
 
-test('the views are exactly the seven the fixtures name, and each passes the contract\'s shapes', () => {
-  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up']);
+test('the views are exactly the ones the fixtures name, and each passes the contract\'s shapes', () => {
+  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item']);
   expect(Object.keys(VIEWS).sort()).toEqual([...VIEW_NAMES].sort());
   for (const name of VIEW_NAMES) expect(viewProblems(VIEWS[name]), name).toEqual([]);
 });
@@ -165,4 +165,41 @@ test('every-kind holds each item kind in its group, nothing-waits holds none, an
   expect(VIEWS['nothing-waits'].items).toEqual([]);
   expect(viewOf('every-kind')).toBe('every-kind');
   for (const v of [null, '', 'x', 'constructor', '<b>live</b>']) expect(viewOf(v)).toBeNull();
+});
+
+test('the live view draws the board: six root rows that are not notices (two epics with parts, an epic with none, a work unit and a step whose epic left, a row that could not be read), and a notice that is no root', () => {
+  const rows = VIEWS.live.live.rows;
+  const roots = rows.filter((r) => r.depth === 0);
+  expect(roots.map((r) => r.id).sort()).toEqual(['e-appbuild', 'e-broken', 'e-empty', 'e-gone-lint', 'e-gone-w2', 'e-keelfix', 'n-merged']);
+  expect(roots.filter((r) => r.item?.type === 'notice').map((r) => r.id)).toEqual(['n-merged']);
+  expect(rows.filter((r) => r.top === 'e-appbuild' && r.depth === 1)).toHaveLength(5);
+  expect(rows.filter((r) => r.top === 'e-keelfix' && r.depth === 1)).toHaveLength(2);
+  expect(rows.filter((r) => r.top === 'e-empty')).toHaveLength(1);
+  expect(roots.find((r) => r.id === 'e-broken')).toMatchObject({ item: null, problem: expect.stringMatching(/\S/) });
+  expect(roots.find((r) => r.id === 'e-gone-w2')?.problem).toBe('its parent e-gone is not in the store');
+  expect(rows.some((r) => r.item?.deps !== undefined)).toBe(true);
+  expect(Object.keys(VIEWS.live.router.values).filter((k) => k.startsWith('worker/')).length).toBeGreaterThanOrEqual(2);
+});
+
+test('the long-values scenario gives the first epic a name and badges long enough to wrap, and the others keep theirs', () => {
+  const long = SCENARIOS['long-values'].view.live.rows.find((r) => r.id === 'e-appbuild');
+  const plain = VIEWS.live.live.rows.find((r) => r.id === 'e-appbuild');
+  expect((long?.item?.name ?? '').length).toBeGreaterThan(100);
+  expect((plain?.item?.name ?? '').length).toBeLessThan(60);
+  expect(long?.item?.badges.length).toBe(3);
+});
+
+test('the build-mismatch scenario reports a build the window does not run, and the others report the window\'s own', () => {
+  expect(SCENARIOS['build-mismatch'].state.build).toBe('older @ 00000000');
+  expect(SCENARIOS['one-project'].state.build).not.toBe('older @ 00000000');
+});
+
+test('the routers are the six states of router.status, each a copy, and routerOf reads a name or none', () => {
+  expect([...ROUTER_NAMES]).toEqual(['not-running', 'running', 'stopped', 'could-not-start', 'lost', 'outside']);
+  expect(ROUTER_NAMES.map((n) => routerInfoOf(n).state)).toEqual(['not-running', 'running', 'stopped', 'stopped', 'lost', 'not-running']);
+  const a = routerInfoOf('running');
+  a.outside.push({ pid: 1, started: 'x' });
+  expect(routerInfoOf('running').outside).toEqual([]);
+  expect(routerOf('lost')).toBe('lost');
+  for (const v of [null, '', 'x', 'constructor', '<b>lost</b>']) expect(routerOf(v)).toBeNull();
 });

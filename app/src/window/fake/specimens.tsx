@@ -3,8 +3,9 @@
 // focused are not drawn (a picture cannot hover or press, and a page has one focus): they are seen in browser
 // mode and pressed by the part's integration test.
 import type { ReactNode } from 'react';
+import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -15,8 +16,8 @@ export interface Specimen {
   readonly span?: 1 | 2 | 3 | 4;
 }
 
-/** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
-export const UNDRAWABLE = Object.freeze(['hover', 'active', 'focused']);
+/** The states a box cannot show: a pointer rests on one control, one control holds the focus, and a drag needs a pointer held. */
+export const UNDRAWABLE = Object.freeze(['hover', 'active', 'focused', 'dragging']);
 
 const noop = (): void => undefined;
 
@@ -26,6 +27,57 @@ const PIN = (
     <path d="M6 1v6M3 7h6M6 7v4" />
   </svg>
 );
+
+const CARD_TEXT = (
+  <>
+    <p className="m-0 text-body text-ink">E-APPBUILD</p>
+    <p className="m-0 text-ui-sm text-ink-secondary">W1 ✓ · W2 ✓ · W3 building</p>
+  </>
+);
+
+/** A root card's usual facts; each specimen changes the ones its state is about. */
+type RootCardProps = Parameters<typeof RootCard>[0];
+const ROOT: RootCardProps = {
+  kind: 'Epic',
+  code: 'E-APPBUILD',
+  status: 'building',
+  name: 'The app is rebuilt from parts',
+  badges: [],
+  parts: [
+    { code: 'W1', word: '✓' },
+    { code: 'W2', word: '✓' },
+    { code: 'W3', word: 'building' },
+    { code: 'W4', word: 'planning' },
+  ],
+  waits: 0,
+  workers: 1,
+  problem: null,
+  picked: false,
+  onPick: noop,
+};
+const root = (change: Partial<RootCardProps>) => {
+  const p = { ...ROOT, ...change };
+  return <RootCard kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} parts={p.parts} waits={p.waits} workers={p.workers} problem={p.problem} picked={p.picked} onPick={p.onPick} />;
+};
+
+const SINCE = '2026-12-06T09:12:00+07:00';
+const RUNNING: RouterInfo = { state: 'running', since: SINCE, session: null, outside: [] };
+const HEARD = { heard: true, lastAt: '2026-12-06T09:58:00+07:00' };
+const chip = (info: RouterInfo | null, extra: { heard?: typeof HEARD | { heard: false; lastAt: string }; starting?: boolean; off?: boolean } = {}) => (
+  <RouterChip info={info} heard={extra.heard ?? null} starting={extra.starting ?? false} off={extra.off} onAct={noop} />
+);
+
+/** Two panes and the edge between them, with the pane's size beside it. */
+function edge(orientation: 'vertical' | 'horizontal', size: number, grows: 'start' | 'end') {
+  const vertical = orientation === 'vertical';
+  return (
+    <div className={vertical ? 'flex h-bar w-full items-stretch' : 'flex h-bar w-full flex-col items-stretch'}>
+      <span className="flex-1 px-xs text-legal text-ink-secondary">{vertical ? 'The left pane' : 'The middle'}</span>
+      <Splitter orientation={orientation} size={size} min={240} max={480} onResize={noop} label={vertical ? 'Resize the left pane' : 'Resize the bottom pane'} grows={grows} />
+      <span className="flex-1 px-xs text-legal text-ink-secondary">{vertical ? `${size} px, 240 to 480` : 'The bottom pane'}</span>
+    </div>
+  );
+}
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
 
@@ -110,6 +162,56 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       ),
       span: 2,
     },
+  ],
+  // A card holds text that reads, never a control; hover and focused are seen in browser mode and pressed by the test.
+  Card: [
+    { state: 'rest', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop}>{CARD_TEXT}</Card>, span: 2 },
+    { state: 'picked', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} picked>{CARD_TEXT}</Card>, span: 2 },
+    { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 4 },
+  ],
+  RootCard: [
+    { state: 'picked', draw: () => root({ picked: true, waits: 2, workers: 2 }), span: 2 },
+    { state: 'not picked', draw: () => root({}), span: 2 },
+    { state: 'nothing waits', draw: () => root({ waits: 0 }), span: 2 },
+    { state: 'N wait', draw: () => root({ waits: 3 }), span: 2 },
+    { state: 'workers', draw: () => root({ workers: 3 }), span: 2 },
+    { state: 'no workers', draw: () => root({ workers: 0 }), span: 2 },
+    { state: 'with badges', draw: () => root({ badges: [{ text: 'app', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: '4 parts', tone: 'info' }] }), span: 2 },
+    { state: 'with a problem', draw: () => root({ kind: 'Work unit', code: 'E-APPBUILD.W9', status: 'to-read', name: 'A work unit whose epic left', parts: [], problem: 'its parent E-GONE is not in the store' }), span: 2 },
+    { state: 'no parts', draw: () => root({ kind: 'Step', code: 'S-LINT', status: 'planning', name: 'Sweep the lint', parts: [], workers: 0 }), span: 2 },
+    {
+      state: 'long value wraps',
+      draw: () => root({ name: LONG, parts: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'].map((code) => ({ code, word: 'building' })) }),
+      span: 2,
+    },
+  ],
+  RouterChip: [
+    { state: 'running', draw: () => chip(RUNNING, { heard: HEARD }), span: 2 },
+    { state: 'not read', draw: () => chip(null), span: 2 },
+    { state: 'running with a problem', draw: () => chip({ ...RUNNING, problem: 'This folder is not trusted yet' }, { heard: HEARD }), span: 2 },
+    { state: 'not heard', draw: () => chip(RUNNING, { heard: { heard: false, lastAt: '2026-12-06T09:58:00+07:00' } }), span: 2 },
+    { state: 'starting', draw: () => chip({ state: 'not-running', outside: [] }, { starting: true }), span: 2 },
+    { state: 'not running', draw: () => chip({ state: 'not-running', outside: [] }), span: 2 },
+    { state: 'stopped', draw: () => chip({ state: 'stopped', at: '2026-12-06T10:04:00+07:00', code: 0, signal: null, outside: [] }), span: 2 },
+    { state: 'could not start', draw: () => chip({ state: 'stopped', at: '2026-12-06T10:04:00+07:00', code: 1, signal: null, outside: [], problem: 'This folder is not trusted yet' }), span: 2 },
+    { state: 'lost', draw: () => chip({ state: 'lost', since: SINCE, why: 'no answer', outside: [] }), span: 2 },
+    { state: 'outside', draw: () => chip({ state: 'not-running', outside: [{ pid: 4242, started: 'Sun Dec 6 09:15:00 2026' }] }), span: 2 },
+    { state: 'off', draw: () => chip({ state: 'lost', since: SINCE, why: 'no answer', outside: [] }, { off: true }), span: 4 },
+  ],
+  ProjectSwitch: [
+    { state: 'no project', draw: () => <ProjectSwitch project={null} onAdd={noop} />, span: 2 },
+    { state: 'one project', draw: () => <ProjectSwitch project="keel" onAdd={noop} />, span: 2 },
+    { state: 'adding', draw: () => <ProjectSwitch project={null} onAdd={noop} busy />, span: 2 },
+    { state: 'add refused', draw: () => <ProjectSwitch project={null} onAdd={noop} note="Keel refused the request (this version keeps one project: remove keel first)." />, span: 2 },
+    { state: 'long value wraps', draw: () => <ProjectSwitch project="keel-design-system-and-window-parts-rework-with-a-very-long-folder-name" onAdd={noop} />, span: 4 },
+  ],
+  // Hover, dragging and focused are not boxes: a picture cannot hover, hold a drag or focus; the test drives them.
+  Splitter: [
+    { state: 'rest', draw: () => edge('vertical', 300, 'end'), span: 2 },
+    { state: 'at least', draw: () => edge('vertical', 240, 'end'), span: 2 },
+    { state: 'at most', draw: () => edge('vertical', 480, 'end'), span: 2 },
+    { state: 'vertical', draw: () => edge('vertical', 360, 'end'), span: 2 },
+    { state: 'horizontal', draw: () => edge('horizontal', 300, 'start'), span: 4 },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [

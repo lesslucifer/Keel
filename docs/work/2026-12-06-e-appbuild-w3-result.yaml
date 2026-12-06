@@ -1,0 +1,87 @@
+artifact: wu-result
+status: ready
+id: E-APPBUILD.W3
+epic: E-APPBUILD
+title: "E-APPBUILD.W3: kết quả - khung bốn vùng và khung trái, mỗi module có thiết kế trước code"
+date: "2026-12-06"
+page: 2026-12-06-e-appbuild-w3-result.html
+outcome: >-
+  Delivered and retired: the owner looked twice in browser mode and said the rest is fine. The window opens on the Board (app/src/window/screens/Board.tsx): four regions (left, middle,
+  right, bottom), no tab row; the left pane holds ProjectSwitch, RouterChip and one RootCard per root item that is not a notice; the middle names the picked
+  item (kind, code, name) above the rebuilt line; the left, right and bottom edges are Splitters, held between a least and a most size, the middle keeping 360 px
+  (board.ts paneBounds). Five new parts exist in app/src/window/ui (Card, RootCard, RouterChip, ProjectSwitch, Splitter), each built from a part design that was
+  ready and green before the code (the screen design and the five part designs were committed with the plan, 96803d67 and a66ba007) and is now status built with a
+  contract equal to its design (no part-drift). The Board is built from the screen design board-design.json (now built, its review list holds the owner's six rows; retired). Browser mode (pnpm -C app dev:browser) is the look: the real Board on the fake world, and its banner links every
+  scenario (nine, with the new build-mismatch), every waiting view, every router state (?router=: not-running, running, stopped, could-not-start, lost,
+  outside; not heard is ?view=not-heard with ?router=running), and day and night. No screenshot was taken and shots were not run. Green at the tip: pnpm
+  typecheck, pnpm lint (design: 0 red, 0 waived, 0 open, 0 stale waivers, 0 design docs, after the retire), pnpm test:window 432 passed in 38 files, pnpm test:main 988 + 29
+  passed, the real-Electron e2e frame.e2e.spec.ts passed, pnpm design --since epic/E-APPBUILD green; app/design/waivers.json is []. The owner's first look in browser mode gave four remarks, recorded as four review rows in board-design.json and fixed (the design first, green; then code and tests): (1) the bottom pane opens at a quarter of the window's height (was 40%); (2) the side panes open at 360 and 400 px (were 300 and 320) with least sizes 200 and 220 (were 240 and 260), so the main part's unchanged 820 px window holds both beside a middle of exactly 360 px (the side panes then take 219 and 241 px); (3) Card and RootCard are compact (padding p-sm, gap xs, smaller type); (4) the browser-mode banner marks the active choice of each group as a solid pill, says in a line what is showing and in words where to look for the choice just made, switches in place without reloading (pane sizes and the pick stay; a new scenario opens the window again) and frames the changed region for three seconds; two views were added (empty-store, focus-item). The second look gave two more remarks, also review rows and fixed: (5) on a RootCard the kind (Epic, Work unit, Step) is drawn in the heavier weight, the ink colour and the larger small type; (6) the code beside the kind is not drawn, since the name below names the item (it stays in the accessible name, and stands in the name's place on an unreadable card, which has no name). Then step 8: board-design.json built, every fork and decision kept, pnpm design --retire said may retire, the screen design and the five part designs were git rm'd (archive commit af2d663f, copies in docs/.archive, history keeps them). The rule-book edits are staged in docs/decisions/app-rules.html alone for the owner's keel mr commit. The epic plan follows the
+  owner's comments (browser mode in place of shots, resizable panes, RootCard, Splitter) and is verify-doc green.
+deviations: >-
+  (1) The panes' sizes are not an inline style, as the plan's closed-tokens answer said: the lint (design/vocabulary refuses a style attribute) and the packaged
+  content policy block it. Each size is the width or height attribute of an empty svg that holds the pane's room, the way the old run dock reserved its stage; the
+  pane lies over it (relative, absolute inset-0). board.test.tsx holds that no [style] is in the page. (2) rootCards takes (view, workerRows), not (view,
+  workerRows, now): the worker rows are computed by the caller with its now, and the function has no other use of time. (3) An item/v2 work unit or step must name
+  its epic as parent (live.ts readItem), so a root work unit or step exists only when its epic is not in the store; its card carries the problem its row has
+  ('its parent <epic> is not in the store'). The fixtures draw one of each. (4) Not heard is laid over a running router only when it runs without a problem: a
+  running router with claude's problem keeps its own words, which say more. (5) While the first read is out, ProjectSwitch's heading reads 'Reading the project…'
+  and the chip reads Not read; after a refused first read it reads 'Project not read'. (6) Tokens added to tailwind.config.js: width grip, min-width middle (360 px),
+  min-height 0, inset 0, border width thick (a Card's edge, 2 px in both states so a pick moves nothing; the ink colour says picked), cursor col-resize and row-resize;
+  tokens.test.ts and classes.test.ts follow. (7) The parts page's UNDRAWABLE list gains 'dragging' (a drag needs a pointer held); parts.test.tsx and madeof.test.tsx
+  list the five new parts (RootCard and RouterChip spies cover Card, Section, StatusPill, Pill, ProblemLine, Button). (8) The fake world changed: the live view (and so
+  every scenario's default view) now carries the board's store (boardStore: three epics, a work unit and a step whose epic left, an unreadable row, a notice);
+  state.build is the window's own build, so browser mode shows no false mismatch; a ninth scenario, build-mismatch; fake router.status answers ?router=; router.start
+  takes 1.2 s so Starting can be seen. fixtures.test.ts, fake.test.ts, browser.test.tsx and app/test/unit/shots-plan.test.ts (its 17 became the scenarios plus the views)
+  follow. (9) StatusPill.tsx gained one export (pillTone, the tone map it already held) so RootCard draws badges in the same tones; its contract is unchanged and
+  docs/work/2026-12-06-e-appbuild-w3-handoff.json explains the file. (10) frame.test.tsx (W1's empty-frame test) is replaced by board.test.tsx. (11) The module table
+  and the epic plan were edited and committed before their htmldoc snapshot; the snapshots taken afterwards hold the text before the edits (details.htmldoc-ids). (12) After the owner's first look: the side panes' least sizes are 200 and 220 px, not the approved 240 and 260 (the plan's expected line and the design's overflow row said 240 and 260; the design row is updated, the approved plan is not), and the pane defaults changed as in the outcome. New files: app/src/window/fake/looks.ts (each choice's words and region), unit/looks.test.ts. The banner's links are still real links (open in a tab with a modifier key). Board.tsx wraps regions with data-look attributes the banner reads. The frame is an svg rect (a style attribute is refused); contrast.test.ts measures a colour used as an edge as an edge. (13) The retire's archive list does not name Card's part design (the checker lists the screen design's proposals, and Card is no element of the Board), so it was archived by hand in the same commit. (14) AGENTS.md still says a worker runs shots and reads the pictures before handing over; the rule book now says browser mode. AGENTS.md changes only on the owner's explicit request, so it is not edited: a proposal for him (details.agents-md). The backlog row for the router management popup is not written: its id must be checked on every live branch (epic/E-APPBUNDLE also holds backlog rows), so the router writes it at the epic close.
+evidence: >-
+  Commits on wu/E-APPBUILD/w3-board after the plan's approval (9534191a): 17c0230d module table; 3da99c92 Card and the tokens; cf3d7179 board.ts; d73b40a0 RootCard;
+  f75d9ebb RouterChip; 06150e3f ProjectSwitch; 39a86601 Splitter; f8e73413 fake world and banner; 3cda438a shots plan counts; ba634c8e Board, App, hooks.useWindowSize,
+  board.test, e2e; the hand-off list; 947c4ad9 epic plan; the result's htmldoc id (55f8c9a8); then, after the owner's first look: ffad0e3a the four remarks as review rows and the designs first; 77f5082d remarks 1 and 2; b39b25da remark 3; a61bd994 remark 4; then this report's update. Tests added since: unit/looks.test.ts (4), board.test.ts (+1), board.test.tsx (+2), root-card (+1), card (+1), browser.test.tsx (+10); contrast.test.ts, fixtures.test.ts, e2e/frame.e2e.spec.ts changed. Tests added: test-window/unit/board.test.ts (25: rootCards, shortCode, pickAfterRead, routerChipOf,
+  paneBounds), unit/hooks.test.tsx (+1 useWindowSize), unit/fixtures.test.ts (+4); test-window/integration card (5), root-card (11), router-chip (15), project-switch (7),
+  splitter (16), board (35), browser (+2), fake (+2); parts, madeof, tokens, classes, modules-table and design-tree tests changed; e2e/frame.e2e.spec.ts rewritten (1, real
+  Electron, passed). Docs touched: the module table pair, the epic plan pair, the hand-off list, five part designs set to built, this pair. No test writes the main checkout's
+  .router/ (the window tests run on stub and fake bridges; the e2e world is a temp folder).
+details:
+  design-since: |
+      $ node design/check.js --since epic/E-APPBUILD
+      since epic/E-APPBUILD: 7 screen or part files changed, 7 design files
+      design  2026-12-06-board-design.json  screen-design  built  retired
+      design  2026-12-06-part-Card-design.json  part-design  built  retired
+      design  2026-12-06-part-EpicCard-design.json  part-design  ready  retired
+      design  2026-12-06-part-ProjectSwitch-design.json  part-design  built  retired
+      design  2026-12-06-part-RootCard-design.json  part-design  built  retired
+      design  2026-12-06-part-RouterChip-design.json  part-design  built  retired
+      design  2026-12-06-part-Splitter-design.json  part-design  built  retired
+      new  app/src/window/screens/Board.tsx  built by 2026-12-06-board-design.json
+      new  app/src/window/ui/Card.tsx  built by 2026-12-06-board-design.json
+      new  app/src/window/ui/ProjectSwitch.tsx  built by 2026-12-06-board-design.json
+      new  app/src/window/ui/RootCard.tsx  built by 2026-12-06-board-design.json
+      new  app/src/window/ui/RouterChip.tsx  built by 2026-12-06-board-design.json
+      new  app/src/window/ui/Splitter.tsx  built by 2026-12-06-board-design.json
+      changed  app/src/window/ui/StatusPill.tsx  explained: one export added (pillTone, the item-tone map StatusPill already held) so RootCard draws an item's badges in the same tones; its contract and states are unchanged (E-APPBUILD.W3)
+      design --since epic/E-APPBUILD: green
+  htmldoc-ids:
+    result: 6b1548149f34851f0dfb40c2
+    modules: 6b14f6709f34851f0dfb3f3a
+    epic-plan: 6b14e4629f34851f0dfb3e22
+    snapshots: "modules 2026-12-06T11-33-23-259Z and epic plan 2026-12-06T11-33-24-074Z (pre-edit text, from 9534191a); result: its creation state"
+  review-round-1: |
+      Review round 1 (cr FAIL at 63e94ffc: 2 blockers, 1 important) fixed in one round; each fix has a test written first (seen red, then green).
+      1. Splitter.tsx onPointerDown arms a drag only for the primary button (event.button === 0), and onLostPointerCapture ends the drag as a release does. Tests (splitter.test.tsx): a right or middle press does not resize on move; a lost pointer capture ends the drag.
+      2. Splitter.tsx onKeyDown returns, leaving the key to the page, when Ctrl, Meta or Alt is held (Shift alone still moves by 64). Test (splitter.test.tsx): Alt, Ctrl and Meta with the arrows, Home and End are not prevented and call no onResize; Shift+Arrow still resizes.
+      3. board.ts rootCards groups the rows by their top in one pass (a Map) and each root reads its group: linear in the rows, not roots x rows. Test (board.test.ts, rootCards cost): over 150 roots the rows' top is read at most three times per row (before: 45000 reads).
+      Green after the fixes: typecheck, lint, test:window 436 passed in 38 files, test:main, design --since epic/E-APPBUILD.
+  owner-steps:
+    browser-look: "from the worktree root: pnpm -C app dev:browser ; then open http://localhost:5173/browser.html (the page is browser.html). The banner marks the active choice of each group as a solid pill, says what is showing, and for a switch says where to look and frames that region for three seconds; a switch does not reload (sizes and the pick stay; a scenario opens the window again). It links every state: scenarios (one-project, no-project, tool-missing, path-fallback, refusing = read error, failing, slow = loading, long-values, build-mismatch), views (its own view, not-heard, ...), routers (router not-running, running, stopped, could-not-start, lost, outside) and day and night (Follow the Mac, Light, Dark). Router not heard: ?state=one-project&view=not-heard&router=running. Parts page: ?page=parts. Try: click and Tab to cards, Return picks; Tab to an edge and Left, Right, Up, Down, Shift, Home, End; drag the three edges; shrink the window below 860 px (the side panes go to their least sizes, then the middle scrolls sideways); press Start router (Starting shows for 1.2 s, then the fake's answer) and Add project on ?state=no-project. Each remark is one row in board-design.json review: said, moved, contract."
+  agents-md: "Proposal, not done (T0 changes only on the owner's explicit request): in AGENTS.md's coding conventions, replace '$KEEL_EXCEPT shots run (the sandbox refuses Chromium; Keel's box runs it) and the pictures read' by 'the owner's look in browser mode (pnpm -C app dev:browser)', as docs/decisions/app-rules.html step 5 now says."
+  for-review:
+    - "Board.tsx: the effect that keeps the pick (picked, focused ref, pickAfterRead) and the pane svg spacers; board.ts paneBounds (shrink shares)."
+    - "Splitter.tsx: pointer capture, the grows direction, key handling (the two axes)."
+    - "fixtures.ts: liveView now carries boardStore; the long variant; ?router= in fake.ts."
+  window-size-risk: "The main part opens the window at 820 x 520 (src/main/window-options.ts, outside this epic): 240 + 360 + 260 = 860 px, so at the default size the side panes sit at their least sizes and the middle scrolls sideways. Proposal for the owner: raise the default width to at least 1100 (a main-part change, a backlog row or W8)."
+distillation: >-
+  Retired (step 8): board-design.json built, every fork and decision `kept` (a contract tag with its part, or a rule slug), pnpm design --retire said may retire, and the six design files (the screen design and five part designs) were git rm'd in af2d663f with copies in docs/.archive; the lineage is written by keel notes write doc --distill (one per file, to docs/decisions/app-rules.html). The rule book's edits are STAGED, not committed, for the owner's keel mr commit: the Look step is browser mode in place of shots (step 5, step 6, Your review, What the workflow holds, the diagram); 18 words (No project, Add project, the router's four acts and nine state words, Nothing waits, No parts yet, restart Keel); two keys (pick a card, resize a pane); and the rule that a size the owner drags is an empty svg's width or height, never a style attribute. After his commit the tip changes: the test and doc notes are rewritten on the new tip (the router or the owner asks this worker).
+follow-ups: >-
+  (a) The owner's keel mr commit of docs/decisions/app-rules.html (the proposed message is in the worker's report); then the notes of the WU tip are rewritten: the router or the owner asks this worker. (b) AGENTS.md's coding-conventions line still names the shots run (details.agents-md): the owner's call, as a keel mr commit. (c) The default window size (details.window-size-risk): the owner decides; the change is in the main part. (d) The router management popup (open question 2 of the plan): a backlog row, id checked on every live branch: the router at the epic close. (e) Several projects and switching them: backlog A5. (f) The graph that fills the middle for the picked root item: E-APPBUILD.W4. (g) The notices in the right pane: E-APPBUILD.W5; the terminal tabs in the bottom pane and Splitter's reuse there: E-APPBUILD.W7. (h) flow-router.e2e.spec.ts and the epic's own e2e: E-APPBUILD.W8. (i) hooks.ts still holds hooks of deleted screens: E-APPBUILD.W8 (carried from W1). (j) The retire check does not archive a part design that no element of the screen design proposes (Card): a checker gap, for the epic's end or a backlog row.

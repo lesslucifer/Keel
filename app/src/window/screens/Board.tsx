@@ -1,0 +1,146 @@
+// The Board (E-APPBUILD.W3, docs/work/2026-12-06-board-design.json): the window's one screen, four regions. The left
+// pane holds the project, the router and one card per root item (an epic, a work unit or a step with no parent);
+// the middle names the picked one (its graph is E-APPBUILD.W4's); the right and bottom panes are drawn empty
+// until W5 and W7. The left, right and bottom panes resize by their edges between a least and a most size, the
+// middle keeping at least 360 px; a size lasts until the window closes. A build mismatch says so and turns every
+// button off; picking a card runs nothing and still works. A pane's size is an empty svg's width or height, as
+// the old run dock reserved its stage: an inline style is blocked by the packaged content policy.
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { workerRows } from '../../shared/workers.ts';
+import type { RouterButton } from '../../shared/router.ts';
+import { pickAfterRead, paneBounds, rootCards, type PaneSizes } from '../board.ts';
+import { WINDOW_BUILD, sameBuild } from '../build.ts';
+import { sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
+import { ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+
+const NOTHING_YET = 'Nothing yet: the router has published no epic or work unit.';
+const REBUILT = 'This window is being rebuilt (E-APPBUILD). Sign and merge in the terminal for now.';
+
+export interface BoardProps {
+  /** The main part's state as useAppState holds it. */
+  app: AppStateView;
+  /** The build this window runs; the default is the one Vite wrote in. A test passes its own. */
+  windowBuild?: string;
+}
+
+/** What the last act was, so its answer shows under the part that asked. */
+type Asked = 'add' | 'router' | null;
+
+export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
+  const { state, error, loading } = app;
+  const project = state?.projects[0];
+  const { view, error: waitingError } = useWaiting();
+  const action = useAction(state?.packaged ?? true);
+  const router = useRouter(project?.id ?? null);
+  const frame = useWindowSize();
+  const [starting, setStarting] = useState(false);
+  const [asked, setAsked] = useState<Asked>(null);
+  const [sizes, setSizes] = useState<PaneSizes>({ left: null, right: null, bottom: null });
+  const [picked, setPicked] = useState<string | null>(null);
+  const focused = useRef<number | null>(null);
+
+  const mismatch = state !== null && !sameBuild(windowBuild, state.build);
+  const cards = useMemo(() => (view === null || project === undefined ? [] : rootCards(view, workerRows(view.router.values, new Date()))), [view, project]);
+  const focus = view?.focus ?? null;
+  const focusItem = focus !== null && focus.item !== undefined && focus.seq !== focused.current ? focus.item : null;
+  const current = pickAfterRead(picked, cards, focusItem);
+  useEffect(() => {
+    if (focus !== null) focused.current = focus.seq;
+    if (current !== picked) setPicked(current);
+  }, [focus, current, picked]);
+
+  const bounds = paneBounds(frame, sizes);
+  const resize = (pane: keyof PaneSizes) => (size: number) => setSizes((s) => ({ ...s, [pane]: size }));
+  const card = cards.find((c) => c.id === current);
+
+  const press = (button: RouterButton) => {
+    if (project === undefined) return;
+    const args = { project: project.id };
+    setAsked('router');
+    const done = () => {
+      setStarting(false);
+      router.refresh();
+    };
+    if (button === 'start') {
+      setStarting(true);
+      void action.run({ name: 'router.start', args }).then(done);
+    } else if (button === 'stop') void action.run({ name: 'router.stop', args }).then(done);
+    else if (button === 'stop-outside') void action.run({ name: 'router.stop-outside', args }).then(done);
+    else void action.run({ name: 'router.status', args }).then(done);
+  };
+  const add = () => {
+    setAsked('add');
+    void action.run({ name: 'projects.add', args: {} });
+  };
+
+  const heard = view === null || view.router.run === null ? null : { heard: view.router.heard, lastAt: view.router.lastAt };
+  const projectName = state === null ? (loading ? 'Reading the project…' : 'Project not read') : (project?.name ?? null);
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
+      <div className="flex min-h-0 flex-1 overflow-x-auto">
+        <div className="relative shrink-0">
+          <svg aria-hidden="true" width={bounds.left.size} height="0" className="block" />
+          <aside aria-label="Left pane" data-look="left" className="absolute inset-0 flex flex-col gap-md overflow-hidden p-md">
+            {mismatch ? <ProblemLine text="This window and Keel's main part are different builds:" detail="restart Keel." /> : null}
+            <div data-look="project">
+              <ProjectSwitch project={projectName} onAdd={add} busy={action.busy} off={mismatch || state === null} note={asked === 'add' ? action.note : ''} />
+            </div>
+            {project === undefined ? null : (
+              <div data-look="router" className="flex flex-col gap-xs">
+                <RouterChip info={router.info} heard={heard} starting={starting} off={mismatch} busy={action.busy} onAct={press} />
+                {asked === 'router' && action.note !== '' ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{action.note}</p> : null}
+                {view?.live.catchingUp != null ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{`The router is catching up ${sinceText(view.live.catchingUp)}.`}</p> : null}
+              </div>
+            )}
+            <div data-look="cards" className="flex min-h-0 flex-1 flex-col gap-xs overflow-y-auto">
+              {cards.length === 0 && project !== undefined && view !== null ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{NOTHING_YET}</p> : null}
+              {cards.map((c) => (
+                <RootCard key={c.id} kind={c.kind} code={c.code} status={c.status} name={c.name} badges={c.badges} parts={c.parts} waits={c.waits} workers={c.workers} problem={c.problem} picked={c.id === current} onPick={() => setPicked(c.id)} />
+              ))}
+            </div>
+            {state === null ? null : (
+              <Section>
+                <p className="m-0 break-words text-legal text-ink-secondary">{`Keel ${state.version} · build ${state.build}`}</p>
+                {state.secondLaunch === null ? null : <p className="m-0 break-words text-legal text-ink-secondary">{`Another launch quit at ${state.secondLaunch}.`}</p>}
+              </Section>
+            )}
+          </aside>
+        </div>
+        <Splitter orientation="vertical" size={bounds.left.size} min={bounds.left.min} max={bounds.left.max} onResize={resize('left')} label="Resize the left pane" grows="end" />
+        <main data-look="middle" className="min-h-0 min-w-middle flex-1 overflow-y-auto p-xxl">
+          <Section>
+            {state === null && error !== '' ? <ProblemLine text="Keel could not read its state." detail={error} /> : null}
+            {state === null && error === '' ? <p className="m-0 text-ink-secondary">Reading the project…</p> : null}
+            {state !== null && waitingError !== '' && view === null ? <ProblemLine text="Keel could not read its state." detail={waitingError} /> : null}
+            {state !== null && project === undefined ? <p className="m-0 text-ink-secondary">No project is open. Add one on the left.</p> : null}
+            {project !== undefined && view === null && waitingError === '' ? <p className="m-0 text-ink-secondary">Reading the project…</p> : null}
+            {project !== undefined && view !== null && card === undefined ? <p className="m-0 text-ink-secondary">{NOTHING_YET}</p> : null}
+            {card === undefined ? null : (
+              <>
+                <h1 className="m-0 break-words font-serif text-heading font-regular text-ink">{`${card.kind} ${card.code}`}</h1>
+                <p className="m-0 break-words text-body-lg text-ink">{card.name}</p>
+                <p className="m-0 text-ink-secondary">{REBUILT}</p>
+              </>
+            )}
+          </Section>
+        </main>
+        <Splitter orientation="vertical" size={bounds.right.size} min={bounds.right.min} max={bounds.right.max} onResize={resize('right')} label="Resize the right pane" grows="start" />
+        <div className="relative shrink-0">
+          <svg aria-hidden="true" width={bounds.right.size} height="0" className="block" />
+          <aside aria-label="Right pane" className="absolute inset-0 overflow-hidden">
+            <Section />
+          </aside>
+        </div>
+      </div>
+      <Splitter orientation="horizontal" size={bounds.bottom.size} min={bounds.bottom.min} max={bounds.bottom.max} onResize={resize('bottom')} label="Resize the bottom pane" grows="start" />
+      <div className="relative shrink-0">
+        <svg aria-hidden="true" width="100%" height={bounds.bottom.size} className="block" />
+        <section aria-label="Bottom pane" className="absolute inset-0 overflow-hidden">
+          <Section />
+        </section>
+      </div>
+    </div>
+  );
+}

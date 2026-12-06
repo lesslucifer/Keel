@@ -178,7 +178,7 @@
     "empty-epic",
     "gone-item"
    ],
-   "design-doc": "docs/work/<date>-Board-design.json",
+   "design-doc": "docs/work/2026-12-06-board-design.json",
    "note": "Bốn vùng: trái, giữa, phải, dưới; trạng thái trống, đang đọc và lỗi đọc của vùng giữa. W3 chỉ dựng khung và vùng trái; vùng phải và dưới đầy ở W5 và W7. Screen design doc."
   },
   {
@@ -190,16 +190,20 @@
     "routerChip"
    ],
    "states": [
+    "not read",
     "running",
+    "running with a problem",
+    "not heard",
     "starting",
-    "not-running",
+    "not running",
     "stopped",
+    "could not start",
     "lost",
     "outside",
-    "could-not-start"
+    "off"
    ],
-   "design-doc": "docs/work/<date>-part-RouterChip-design.json",
-   "note": "Nhãn router và Start, Stop (câu 2 của epic: bật, tắt router trên nhãn)."
+   "design-doc": "docs/work/2026-12-06-part-RouterChip-design.json",
+   "note": "Nhãn router và đủ nút Start router, Stop router…, Reconnect, Stop the outside router… (câu 2 của epic; popup quản lý router thiết kế sau). W3 chốt: vẽ lại routerCard của app, thêm Not heard (đè lên running khi router không ghi gì 15 phút), off khi build lệch."
   },
   {
    "name": "ProjectSwitch",
@@ -211,17 +215,17 @@
     "pickProject"
    ],
    "states": [
-    "closed",
-    "open",
-    "no-project",
-    "several projects",
-    "add project"
+    "one project",
+    "no project",
+    "adding",
+    "add refused",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-ProjectSwitch-design.json",
-   "note": "Chọn và thêm project (F2)."
+   "design-doc": "docs/work/2026-12-06-part-ProjectSwitch-design.json",
+   "note": "Tên project, và Add project khi chưa có project (F2). W3 chốt: main part chỉ giữ một project nên bỏ open và several projects; chuyển project chờ backlog A5."
   },
   {
-   "name": "EpicCard",
+   "name": "RootCard",
    "tier": "T2",
    "wu": "E-APPBUILD.W3",
    "mockup": "docs/design/app-mockup/mockup.js#epicCard",
@@ -239,11 +243,49 @@
     "nothing waits",
     "N wait",
     "workers",
-    "problem badge",
-    "no parts"
+    "no workers",
+    "with badges",
+    "with a problem",
+    "no parts",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-EpicCard-design.json",
-   "note": "Thẻ epic bên trái."
+   "design-doc": "docs/work/2026-12-06-part-RootCard-design.json",
+   "note": "Thẻ của một mục gốc bên trái (epic, work unit hoặc step không có cha), đổi tên từ EpicCard theo lời anh 6b15398c: khung trái là cho mục gốc. Không vẽ badge gate failed và conflict: item/v2 không có nguồn cho chúng."
+  },
+  {
+   "name": "Card",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W3",
+   "mockup": "none",
+   "functions": [],
+   "states": [
+    "rest",
+    "picked",
+    "hover",
+    "focused",
+    "long value wraps"
+   ],
+   "design-doc": "docs/work/2026-12-06-part-Card-design.json",
+   "note": "Thêm ở W3, ngoài mockup (anh cho phép thêm module): một mặt bấm được để chọn hoặc mở thứ nó chứa. RootCard là T2 nên không được tự vẽ nút; Tile (W4) dùng lại."
+  },
+  {
+   "name": "Splitter",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W3",
+   "mockup": "none",
+   "functions": [],
+   "states": [
+    "rest",
+    "hover",
+    "dragging",
+    "focused",
+    "at least",
+    "at most",
+    "vertical",
+    "horizontal"
+   ],
+   "design-doc": "docs/work/2026-12-06-part-Splitter-design.json",
+   "note": "Thêm ở W3, ngoài mockup, theo lời anh 6b15399b: các khung kéo giãn được giữa cỡ nhỏ nhất và lớn nhất. W7 dùng lại cho khung terminal."
   },
   {
    "name": "Graph",
@@ -470,6 +512,11 @@
   "renderStage": "như renderTopbar"
  },
  "decisions": [
+  {
+   "choice": "W3 đổi EpicCard thành RootCard và thêm Card và Splitter (T1, ngoài mockup)",
+   "why": "Lời anh 6b15398c: khung trái là cho mục gốc, không chỉ epic. RootCard là T2 nên không tự vẽ nút: Card là mặt bấm được. Lời anh 6b15399b: các khung kéo giãn được: Splitter. Bảng cho phép thêm module khi một WU có hình để xem.",
+   "rejected": "giữ tên EpicCard; vẽ nút trong RootCard; cỡ khung cố định"
+  },
   {
    "choice": "Toast (showToast): không dựng",
    "why": "Toast của mockup chỉ nói “mockup không chạy gì”. Ở app thật, main part hiện hộp xác nhận dòng lệnh (DEC-87) và kết quả hiện thành một dòng chữ trên mục.",

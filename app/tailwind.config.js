@@ -104,15 +104,24 @@ export default {
       cell: '152px',
       cell2: '320px',
       cell3: '488px',
+      // E-APPBUILD.W3: a Splitter's grip, the strip the owner grabs between two panes.
+      grip: '6px',
     },
     // A button's least width, so a short label or a lone icon never makes a speck: normal and small.
     minWidth: {
       0: '0px',
       button: '104px',
       'button-small': '80px',
+      // E-APPBUILD.W3: the board's middle never gets narrower than this (board.ts holds the same number).
+      middle: '360px',
+    },
+    // E-APPBUILD.W3: a pane laid over its size spacer fills it edge to edge.
+    inset: {
+      0: '0px',
     },
     // A badge's and a control's least height: a long text wraps and grows the box (never-cut-silently).
     minHeight: {
+      0: '0px',
       full: '100%',
       badge: '22px',
       control: '32px',
@@ -171,6 +180,8 @@ export default {
     borderWidth: {
       DEFAULT: '1px',
       0: '0px',
+      // E-APPBUILD.W3: a Card's edge, firm in both states so picking it moves nothing; the ink colour says picked.
+      thick: '2px',
     },
     // No gradient anywhere: both scales are declared empty, so no bg-gradient-* and no from-, via- or
     // to- stop emits CSS.
@@ -196,6 +207,8 @@ export default {
     },
     cursor: {
       pointer: 'pointer',
+      'col-resize': 'col-resize',
+      'row-resize': 'row-resize',
     },
   },
   plugins: [],

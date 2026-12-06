@@ -14,7 +14,7 @@ intent: >-
   DEC-97). Kết quả: khung trái các thẻ epic, đồ thị epic đang chọn ở giữa,
   thông báo router bên phải, popup chi tiết ở giữa, terminal thành tab ở dưới.
 owner-changes:
-  - {when: "Anh mở Keel", today: "Một cột dưới bốn tab", after: "Một màn hình: epic bên trái, đồ thị epic đang chọn ở giữa, thông báo bên phải, terminal bên dưới"}
+  - {when: "Anh mở Keel", today: "Một cột dưới bốn tab", after: "Một màn hình: mục gốc (epic, work unit, step) bên trái, đồ thị mục đang chọn ở giữa, thông báo bên phải, terminal bên dưới; ba khung bên kéo giãn được"}
   - {when: "Anh xem một epic", today: "Một thẻ trên Items, các phần là dòng bên dưới", after: "Đồ thị: mỗi phần một ô hiện đủ thông tin, phụ thuộc nét đứt, ô kéo được"}
   - {when: "Anh mở một mục", today: "Các dòng mở ra trong danh sách, hoặc màn work unit", after: "Popup lớn trên màn hình mờ: hành động, link, nó là gì, ai làm, lịch sử gập lại; Esc đóng"}
   - {when: "Router báo anh điều gì", today: "Một dòng trên Waits on you hoặc Items", after: "Một thẻ bên phải, mới nhất trên cùng, trả lời ngay trên thẻ"}
@@ -37,7 +37,7 @@ expected:
   - "Bấm ô, thẻ hoặc thông báo mở popup giữa màn hình mờ; Esc, nút đóng hoặc bấm ra ngoài thì đóng."
   - "Khung phải liệt kê thông báo của router, mới nhất trên cùng; thông báo hỏi thì trả lời ngay trên thẻ."
   - "Mỗi flow ghi ở W1 (danh sách flow) có test đầu-cuối qua trên màn mới, hoặc ghi rõ là bỏ theo lời anh."
-  - "pnpm shots hiện mọi trạng thái của mọi module, ngày và đêm, không đỏ; danh sách waiver rỗng."
+  - "Browser mode có link tới mọi trạng thái của mọi module trên màn hình thật, ngày và đêm, anh thử trực tiếp, không đỏ; danh sách waiver rỗng."
 non-goals:
   - "History, Workers, Projects và ô nhắn router (lời anh 2026-12-06: bỏ, thiết kế mới sau); khung quản lý router và worker."
   - "Đổi việc một nút chạy, bước xác nhận hay mức cẩn trọng của nó."
@@ -79,15 +79,16 @@ wu-summaries:
   - wu: E-APPBUILD.W3
     wu-summary: >-
       Khung và khung trái, từ screen design doc Board và part design cho mỗi
-      module mới: bốn vùng (trái cố định, giữa, phải, dưới); chọn project và
+      module mới: bốn vùng (trái, giữa, phải, dưới; ba khung kéo giãn được); chọn project và
       thêm project; nhãn router với trạng thái bằng chữ và Bật/Tắt (câu hỏi 2);
-      EpicCard mỗi epic (loại, mã, trạng thái, tên, các phần, số chờ, số
+      RootCard mỗi mục gốc (loại, mã, trạng thái, tên, các phần, số chờ, số
       worker); dòng build lệch (UC-APP-12).
     wu-maps-to: "DEC-101 (khung trái; khung tổng); UC-APP-7, UC-APP-8, UC-APP-12."
     wu-expected: >-
       Integration: trên fake world, một thẻ mỗi epic, không thẻ notice; bấm để
       chọn; các trạng thái no-project, loading, read-error, router-off và
-      router-not-heard hiện bằng chữ; shots ngày và đêm, không đỏ.
+      router-not-heard hiện bằng chữ; browser mode có link tới từng trạng thái,
+      ngày và đêm, không đỏ.
     wu-deps: [E-APPBUILD.W2]
   - wu: E-APPBUILD.W4
     wu-summary: >-
@@ -172,9 +173,12 @@ details:
   approval: {by: owner, date: "2026-12-06", tip: 4c6a77b93ed9fed819aa01d5bdaf9b34cb6cb3ff, how: "duyệt từ app, theo đề xuất cho cả ba câu hỏi mới; router keel-dd chuyển lời", answers: ["khung setup giữ như danh sách details.keep-setup", "bật, tắt router trên nhãn router ở khung trái (W3)", "W1–W6 ký bằng keel mr confirm trong terminal"]}
   owner-comments-2026-12-06:
     - {id: 6b14ea3d9f34851f0dfb3e58, section: work, said: "Không giữ code component, giữ khung setup FE; làm lại FE từ đầu, xoá nền cũ; có thể chưng cất flow và data flow.", moved: "W1 dọn nền và ghi flow; W8 chứng minh flow; L10 bị thay."}
-    - {id: 6b14ea889f34851f0dfb3e5b, section: parts, said: "Chia mockup, tệp thiết kế cho từng module của từng WU; không làm một lèo; không tạo component thiếu cân nhắc thiết kế.", moved: "W1 bảng module; mỗi WU bắt đầu bằng part design hoặc screen design doc, anh xem shots trước khi code tiếp."}
+    - {id: 6b14ea889f34851f0dfb3e5b, section: parts, said: "Chia mockup, tệp thiết kế cho từng module của từng WU; không làm một lèo; không tạo component thiếu cân nhắc thiết kế.", moved: "W1 bảng module; mỗi WU bắt đầu bằng part design hoặc screen design doc, anh xem trong browser mode trước khi code tiếp."}
     - {id: 6b14eaa69f34851f0dfb3e5e, section: decide, said: "History, Workers, Projects: bỏ, theo design mới hoàn toàn.", moved: "Bỏ khỏi epic và app; non-goals; câu hỏi 2 cho bật router."}
     - {id: 6b14eaaf9f34851f0dfb3e61, section: decide, said: "Ô nhắn router: bỏ.", moved: "Bỏ; UC-APP-9 ghi là chưa có trong app."}
+    - {id: 6b1539299f34851f0dfb4042, section: how, said: "Không cần, không nên dùng screenshots; tạo một trang mẫu trên browser để trải nghiệm là dễ nhất.", moved: "Bước look thành browser mode: banner có link tới mọi trạng thái trên màn hình thật (W3 plan); expected và module-design-rule của epic sửa theo."}
+    - {id: 6b15398c9f34851f0dfb4048, section: decide, said: "Có, nó sẽ nằm ở root (và cả panel trái) như epic. Panel trái là cho root items, không chỉ epic.", moved: "EpicCard thành RootCard: khung trái là cho mục gốc (W3)."}
+    - {id: 6b15399b9f34851f0dfb404b, section: decide, said: "Các panel phải resizable với max / min size.", moved: "DEC-101 'khung trái cố định' thành kéo giãn; thêm Splitter (T1) ở W3; W7 dùng lại cho khung terminal."}
     - {id: 6b14eabd9f34851f0dfb3e64, section: decide, said: "Cái nào không comment là ok.", moved: "Chốt: ô hiện hết (A41), dữ kiện chưa có thì gạch ngang, terminal thành tab, ô kéo không giữ chỗ."}
   settled:
     A41: "ô hiện hết mọi thứ mục có, không dấu ba chấm (W4)."
@@ -211,7 +215,7 @@ details:
   files:
     E-APPBUILD.W1: [docs/local-app.html, docs/work/2026-12-06-e-appbuild-modules.json, app/src/window/App.tsx, app/design/waivers.json, app/shots/waivers.json]
     E-APPBUILD.W2: [app/src/window/ui/index.ts, app/src/window/ui/Button.tsx, app/src/window/ui/Pill.tsx, app/src/window/ui/Link.tsx, app/src/window/ui/Fold.tsx, app/src/window/ui/ProblemLine.tsx, app/src/window/ui/TextBox.tsx, app/src/window/fake/parts.tsx, app/test-window/integration/parts.test.tsx]
-    E-APPBUILD.W3: [docs/work/2026-12-06-board-design.json, app/src/window/screens/Board.tsx, app/src/window/ui/EpicCard.tsx, app/src/window/ui/RouterChip.tsx, app/src/window/ui/ProjectSwitch.tsx, app/src/window/App.tsx, app/test-window/integration/board.test.tsx]
+    E-APPBUILD.W3: [docs/work/2026-12-06-board-design.json, app/src/window/screens/Board.tsx, app/src/window/ui/RootCard.tsx, app/src/window/ui/Card.tsx, app/src/window/ui/Splitter.tsx, app/src/window/ui/RouterChip.tsx, app/src/window/ui/ProjectSwitch.tsx, app/src/window/App.tsx, app/test-window/integration/board.test.tsx]
     E-APPBUILD.W4: [app/src/window/ui/Graph.tsx, app/src/window/ui/Tile.tsx, app/src/window/graph.ts, app/test-window/integration/graph.test.tsx, app/test-window/unit/graph-layout.test.ts]
     E-APPBUILD.W5: [app/src/window/ui/NoticeCard.tsx, app/src/window/ui/Notices.tsx, app/test-window/integration/notices.test.tsx]
     E-APPBUILD.W6: [app/src/window/ui/Popup.tsx, app/src/window/ui/ItemDetail.tsx, app/test-window/integration/popup.test.tsx]
@@ -221,7 +225,7 @@ details:
     Theo góp ý 6b14ea88: mỗi WU bắt đầu bằng tệp thiết kế cho từng module nó
     dựng (screen design doc docs/work/<date>-<screen>-design.json, part design
     docs/work/<date>-part-<Name>-design.json), pnpm design --doc xanh, rồi mới
-    code; anh xem shots và ghi vào review list trước khi WU xong.
+    code; anh xem trong browser mode (link tới mọi trạng thái, không screenshot) và ghi vào review list trước khi WU xong.
   gap-mockup-vs-app:
     have: "mục item/v2 có type, parent, deps, status, badges, links, actions và mức cẩn trọng (LiveItem); alert (LiveAlert); worker (workerRows); khung run (RunDock); cửa sổ shell (DEC-87); hooks và bridge; fake world và browser mode; pnpm shots; pnpm design."
     missing: "khung bốn vùng; thẻ epic; đồ thị và kéo thả; ô; popup; danh sách thông báo; tab terminal; các trường mockup vẽ mà item/v2 không có: stage, checks, worker, why, branch, last change, review rounds."

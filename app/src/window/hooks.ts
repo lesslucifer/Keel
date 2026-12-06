@@ -676,3 +676,20 @@ export function useHistoryItem(project: string | null, code: string | null): His
   }, [bridge, project, code]);
   return view;
 }
+
+export interface WindowSize {
+  width: number;
+  height: number;
+}
+
+/** The window's inner size in whole px, drawn again on each resize: the board's panes are held between bounds that depend on it. */
+export function useWindowSize(): WindowSize {
+  const [size, setSize] = useState<WindowSize>(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  useEffect(() => {
+    const read = () => setSize((s) => (s.width === window.innerWidth && s.height === window.innerHeight ? s : { width: window.innerWidth, height: window.innerHeight }));
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, []);
+  return size;
+}

@@ -35,7 +35,7 @@
   <tbody>
     <tr><td>Module</td><td>Một mảnh của mockup: một khung, một thẻ, một nút. Mỗi module có tệp thiết kế trước khi viết code.</td></tr>
     <tr><td>Khung setup</td><td>Phần giữ lại: build, token màu, đường dữ liệu từ Keel tới cửa sổ.</td></tr>
-    <tr><td>Shots</td><td>Ảnh mọi trạng thái, ngày và đêm, anh xem trước khi duyệt.</td></tr>
+    <tr><td>Browser mode</td><td>Màn hình thật trên dữ liệu giả, mọi trạng thái cách một lần bấm, ngày và đêm; anh thử trực tiếp trước khi duyệt.</td></tr>
   </tbody>
 </table>
 
@@ -61,7 +61,7 @@ flowchart LR
   <tbody>
     <tr><td>W1 · Dọn nền</td><td>Ghi lại các flow; xoá giao diện cũ; chia mockup thành module, mỗi module một phần.</td><td>Danh sách module để duyệt.</td><td>—</td></tr>
     <tr><td>W2 · Module cơ bản</td><td>Nút, nhãn trạng thái, link, gập.</td><td>Xem trên trang part.</td><td>W1</td></tr>
-    <tr><td>W3 · Khung</td><td>Bốn vùng, thẻ epic, chọn project, router.</td><td>Epic bên trái.</td><td>W2</td></tr>
+    <tr><td>W3 · Khung</td><td>Bốn vùng kéo giãn được, thẻ mục gốc, project, router.</td><td>Epic bên trái.</td><td>W2</td></tr>
     <tr><td>W4 · Đồ thị</td><td>Ô đầy đủ, nét đứt, kéo thả.</td><td>Nhìn epic một lần.</td><td>W3</td></tr>
     <tr><td>W5 · Thông báo</td><td>Khung phải, trả lời trên thẻ.</td><td>Tin router, mới nhất trước.</td><td>W3</td></tr>
     <tr><td>W6 · Popup</td><td>Chi tiết mục, các nút.</td><td>Sign off, merge từ popup.</td><td>W3</td></tr>
@@ -86,7 +86,7 @@ flowchart LR
   <li>Keel mở ra bốn khung; không còn code giao diện cũ.</li>
   <li>Mỗi module có tệp thiết kế anh đã xem.</li>
   <li>Mỗi flow ghi ở W1 có test đầu-cuối qua.</li>
-  <li>Shots hiện mọi trạng thái, ngày và đêm, không lỗi đỏ.</li>
+  <li>Browser mode có link tới mọi trạng thái, ngày và đêm, không lỗi đỏ.</li>
 </ul>
 
 <h2 id="not">Ngoài epic này</h2>

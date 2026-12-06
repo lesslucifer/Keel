@@ -36,11 +36,11 @@ test('the real CLI spawned from app/ with design/check.js exits 0', () => {
   assert.match(found.stdout.trimEnd().split('\n').at(-1) ?? '', GREEN);
 });
 
-test('--parts on the real tree: the eight parts of E-APPBUILD.W2 and no file waived', () => {
+test('--parts on the real tree: the parts of W2 and W3 so far and no file waived', () => {
   const result = run(['--parts'], PATHS);
   assert.equal(result.code, 0);
   const parsed = JSON.parse(result.lines[0] ?? '{}');
-  assert.deepEqual((parsed.parts as { name: string }[]).map((part) => part.name).sort(), ['Button', 'Fold', 'Link', 'Pill', 'ProblemLine', 'Section', 'StatusPill', 'TextBox']);
+  assert.deepEqual((parsed.parts as { name: string }[]).map((part) => part.name).sort(), ['Button', 'Card', 'Fold', 'Link', 'Pill', 'ProblemLine', 'ProjectSwitch', 'RootCard', 'RouterChip', 'Section', 'Splitter', 'StatusPill', 'TextBox']);
   assert.deepEqual(parsed.waived, []);
 });
 
