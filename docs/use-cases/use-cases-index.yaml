@@ -145,6 +145,9 @@ use-cases:
   - id: UC-ROUTE-14
     title: "the router reloads its workflow at every start and compaction without being told"
     file: router.yaml
+  - id: UC-ROUTE-15
+    title: "a worker's Bash command that names a key, a token, the router's folder or the git dir is refused with the reason"
+    file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"
     file: app.yaml

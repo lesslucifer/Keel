@@ -122,6 +122,34 @@ pub fn self_clone(src: &std::path::Path, dst: &std::path::Path) {
     git(dst, &["commit", "-q", "--no-verify", "--allow-empty", "-m", "source index"], None);
 }
 
+/// E-SANDBOXCLEAN.W1: a test never lets a router script write the real checkout's `.router/` (2026-12-06: a worker's
+/// test ran `router-app.sh` from its worktree and wrote the real store). Every helper that runs a router script in a
+/// folder it names calls this with that folder: it must be neither a checkout root (this tree's, or the main
+/// checkout the git common dir names) nor a place under such a checkout's `.router/`. A temp folder, or one under
+/// `target/`, passes.
+pub fn assert_not_a_real_router_root(dir: &Path) {
+    static REAL: OnceLock<Vec<PathBuf>> = OnceLock::new();
+    let real = REAL.get_or_init(|| {
+        let here = PathBuf::from(env!("CARGO_MANIFEST_DIR")).canonicalize().unwrap();
+        let mut v = vec![here.clone()];
+        let o = cmd("git").args(["rev-parse", "--path-format=absolute", "--git-common-dir"]).current_dir(&here).output().unwrap();
+        if o.status.success() {
+            if let Some(main) = PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()).parent() {
+                v.push(main.canonicalize().unwrap_or_else(|_| main.to_path_buf()));
+            }
+        }
+        v
+    });
+    let d = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    for r in real {
+        assert!(
+            d != *r && !d.starts_with(r.join(".router")),
+            "{} is a real checkout's root or router folder: a test runs router scripts in a temp project",
+            dir.display()
+        );
+    }
+}
+
 /// The only way a test spawns a process that can reach git (enforced by `every_test_spawn_strips_gits_env`).
 /// It runs on the test PATH, so a git it reaches is the real one (`every_test_path_comes_from_common`).
 pub fn cmd(prog: impl AsRef<OsStr>) -> Command {

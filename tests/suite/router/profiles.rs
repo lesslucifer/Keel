@@ -33,6 +33,8 @@ pub(super) fn oc_settings(home: &Path) -> String {
             "PNPM_HOME": "/tmp/owner-pnpm",
             "pnpm_config_verify_deps_before_run": "true",
             "KEEL_EXCEPT_TOKEN": "owner-token",
+            "SSH_AUTH_SOCK": "/tmp/owner-agent",
+            "GH_TOKEN": "owner-gh-token",
             "CLAUDE_CODE_SUBAGENT_MODEL": "opencode-go/deepseek-v4.1-flash"
         },
         "apiKeyHelper": format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()),
@@ -43,6 +45,7 @@ pub(super) fn oc_settings(home: &Path) -> String {
         "permissions": {"allow": ["Bash(*)"], "defaultMode": "bypassPermissions"},
         "sandbox": {"enabled": true, "filesystem": {"allowWrite": ["/"]}},
         "enabledPlugins": {"x@y": true},
+        "autoMode": {"allow": ["the owner's own allow line"], "soft_deny": ["the owner's own deny line"]},
         "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "oc-console hook claude-code"}]}]}
     })
     .to_string()
@@ -79,7 +82,7 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     let (ok, out) = l.run(&["spawn", "oc1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
     assert!(ok && out.contains(" effort=low ") && out.trim_end().ends_with(" profile=opengo model=opencode-go/glm-5.3"), "{out}");
     // one line before RUNNING names each file key the launcher replaced or removed, never a value
-    let want = "allowManagedHooksOnly,allowManagedPermissionRulesOnly,disableAllHooks,env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
+    let want = "allowManagedHooksOnly,allowManagedPermissionRulesOnly,disableAllHooks,env.ANTHROPIC_MODEL,env.CLAUDE_CODE_EFFORT_LEVEL,env.CLAUDE_CODE_SUBAGENT_MODEL,env.GH_TOKEN,env.KEEL_EXCEPT_TOKEN,env.PNPM_HOME,env.SSH_AUTH_SOCK,env.pnpm_config_verify_deps_before_run,model,permissions.defaultMode,sandbox";
     let line = out.lines().next().unwrap();
     assert_eq!(line, format!("OVERRIDDEN profile=opengo file=~/.claude/oc.settings.json keys={want}"), "{out}");
     assert!(out.lines().nth(1).unwrap().starts_with("RUNNING name=oc1 "), "{out}");
@@ -97,7 +100,7 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     let s = settings_of(&a);
     let mut keys: Vec<&str> = s.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["apiKeyHelper", "enabledPlugins", "env", "hooks", "permissions", "sandbox"], "{s}");
+    assert_eq!(keys, ["apiKeyHelper", "autoMode", "enabledPlugins", "env", "hooks", "permissions", "sandbox"], "{s}");
     assert_eq!(s["apiKeyHelper"], format!("/bin/sh {}/.local/share/oc/cli/oc-console", home.display()));
     // the file's env as written, but for what the launcher guards
     let env = s["env"].as_object().unwrap();
@@ -120,6 +123,20 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     for k in ["ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "PNPM_HOME", "CLAUDE_CODE_SUBAGENT_MODEL"] {
         assert!(!env.contains_key(k), "{k} reached the worker: {s}");
     }
+    // E-SANDBOXCLEAN.W1: the agent socket and the GitHub token the file names never win; the launcher's empty values do
+    assert_eq!(
+        (env["SSH_AUTH_SOCK"].as_str(), env["GH_TOKEN"].as_str(), env["GITHUB_TOKEN"].as_str(), env["KEEL_WORKER"].as_str()),
+        (Some(""), Some(""), Some(""), Some("1")),
+        "{s}"
+    );
+    // and the file's autoMode lines stay, first, with the launcher's after them
+    let allow: Vec<&str> = s["autoMode"]["allow"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(allow[0], "the owner's own allow line", "{allow:?}");
+    assert!(allow.len() > 1 && allow.iter().any(|l| l.contains("keel notes write cr")), "{allow:?}");
+    let deny: Vec<&str> = s["autoMode"]["soft_deny"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(deny[0], "the owner's own deny line");
+    assert!(deny.iter().any(|l| l.contains("~/.ssh")), "{deny:?}");
+    assert!(s["autoMode"]["environment"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("Keel worker")), "{s}");
     // E-SANDTRIM.W1: every non-review run has the launcher's own exception token; the file's never wins
     let tok = env["KEEL_EXCEPT_TOKEN"].as_str().unwrap();
     assert!(tok != "owner-token" && tok.len() == 32 && tok.bytes().all(|b| b.is_ascii_hexdigit()), "the file's token reached the worker: {s}");

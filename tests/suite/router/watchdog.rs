@@ -243,6 +243,10 @@ fn watchdog_starts_on_a_profile_model_with_an_owner_only_merged_settings() {
     assert_eq!(s["env"]["ANTHROPIC_BASE_URL"], "https://opencode.ai/inference/anthropic", "{s}");
     assert!(s["hooks"]["UserPromptSubmit"].is_array() && s["hooks"]["PreToolUse"].is_array(), "{s}");
     assert_eq!(s["env"].get("ANTHROPIC_MODEL"), None, "the profile's model reaches env: {s}");
+    // E-SANDBOXCLEAN.W1 review: the guarded env keys are one list for both overlays; the file's agent socket and token never reach the watchdog
+    for k in ["SSH_AUTH_SOCK", "GH_TOKEN"] {
+        assert_eq!(s["env"].get(k), None, "the profile's {k} reaches the watchdog: {s}");
+    }
     // E-RUNFIX.W7 review: the file's sandbox is dropped whole, as the worker's overlay replaces it, so the
     // profile's own sandbox (enabled:false, any allowWrite) never reaches the watchdog's copy
     assert_eq!(s.get("sandbox"), None, "the profile's sandbox reaches the watchdog: {s}");

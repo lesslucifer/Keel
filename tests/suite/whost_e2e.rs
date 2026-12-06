@@ -55,6 +55,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         "scripts/router-worker.sh",
         "scripts/router-guard.jq",
         "scripts/router-file-guard.sh",
+        "scripts/router-bash-paths.jq",
         "scripts/router-app.sh",
         "scripts/router-except.sh",
         // the one ACL implementation the profile check calls (epic review round 1, finding 5)
@@ -242,9 +243,12 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
                     d.truncate(2); // the base's two; W1 appends the key dir and the six token files
                 }
                 s["sandbox"].as_object_mut().unwrap().remove("excludedCommands");
+                s.as_object_mut().unwrap().remove("autoMode"); // E-SANDBOXCLEAN.W1
                 s["sandbox"]["enabled"] = serde_json::json!(false); // E-NOSANDBOX: the old launcher at the base had it on; only that flag differs now
                 if let Some(env) = s["env"].as_object_mut() {
-                    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_APPROVED"] {
+                    for k in
+                        ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_APPROVED", "KEEL_WORKER", "SSH_AUTH_SOCK", "GH_TOKEN", "GITHUB_TOKEN"]
+                    {
                         env.remove(k);
                     }
                 }

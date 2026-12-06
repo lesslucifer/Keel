@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use crate::common;
 
 mod approvals;
+mod bash_paths;
 mod e2e;
 mod exceptions;
 mod file_guard;
@@ -179,6 +180,7 @@ fn build_launcher(base: &Path) {
     std::fs::copy(root().join("scripts/router-worker.sh"), main.join("scripts/router-worker.sh")).unwrap();
     std::fs::copy(root().join("scripts/router-guard.jq"), main.join("scripts/router-guard.jq")).unwrap();
     std::fs::copy(root().join("scripts/router-file-guard.sh"), main.join("scripts/router-file-guard.sh")).unwrap();
+    std::fs::copy(root().join("scripts/router-bash-paths.jq"), main.join("scripts/router-bash-paths.jq")).unwrap();
     std::fs::copy(root().join("scripts/router-app.sh"), main.join("scripts/router-app.sh")).unwrap();
     std::fs::copy(root().join("scripts/router-except.sh"), main.join("scripts/router-except.sh")).unwrap();
     std::fs::copy(root().join("scripts/router-approve.py"), main.join("scripts/router-approve.py")).unwrap();
@@ -243,6 +245,7 @@ impl Launcher {
     fn cmd(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
         let tmp = self.state.join("tmp");
         std::fs::create_dir_all(&tmp).unwrap();
+        common::assert_not_a_real_router_root(&self.main);
         let mut c = common::cmd("sh");
         c.arg("scripts/router-worker.sh")
             .args(args)
@@ -961,6 +964,7 @@ impl Rng {
 fn app(l: &Launcher, args: &[&str]) -> Output {
     let shim = l.state.join("gitshim");
     common::git_shim(&shim);
+    common::assert_not_a_real_router_root(&l.main);
     common::cmd(l.main.join("scripts/router-app.sh")).args(args).current_dir(&l.main).env("PATH", common::path_with(&shim)).output().unwrap()
 }
 

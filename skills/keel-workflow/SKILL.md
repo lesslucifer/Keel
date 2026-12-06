@@ -344,7 +344,7 @@ The five rules every test obeys:
 | Rule | Meaning |
 |---|---|
 | Deterministic | same input → same result; no sleep-as-synchronization; assert presence of timestamps, never exact values; seed randomness |
-| Hermetic | no public network, no shared global files; ephemeral ports; temp dirs, never repo paths |
+| Hermetic | no public network, no shared global files; ephemeral ports; temp dirs, never repo paths; a test that runs a router script or the app store takes a temp project as its root, never the checkout it runs in or its `.router/` |
 | Behaviour, not implementation | assert observable contracts so refactors stay green; test names read as specifications |
 | Invariant-first | properties that hold for all inputs get a generated-input (property) test, not three hand-picked cases |
 | Fast and isolated | each test owns its state and runs in parallel; the unit layer runs in milliseconds |

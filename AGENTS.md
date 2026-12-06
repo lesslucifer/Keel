@@ -24,6 +24,9 @@ Never produce work estimates (effort, timelines, sizing).
 Skill `keel-workflow` §8. **Epic → e2e** (full flow) · **Working Unit →
 integration** (its bounded contract) · **Commit → unit** (all code it adds or
 changes) — additive, never substitutes. Tests are deterministic and hermetic.
+A test that runs a router script (`scripts/router-*`) or touches the app's
+store takes a temp project as its root (`scripts/router-scratch.sh`, a temp
+dir), never the checkout it runs in or that checkout's `.router/`.
 
 ## Workflow (mandatory — how work lands)
 
