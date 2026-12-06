@@ -75,6 +75,7 @@ test-plan:
     của W8; flow-router.e2e.spec.ts (bật, tắt router) cũng của W8 theo danh sách
     flow, vì cần router thật trong sealed world.
 details:
+  approval: {by: owner, date: "2026-12-06", tip: a66ba00775fa98da841f6e6304cc3c47db439cd6, how: "duyệt từ app (approve) sau vòng sửa theo năm comment; câu 1, 4, 5, 6, 7 theo đề xuất, câu 2 và 3 đã chốt bằng comment; router keel-dd chuyển lời", answers: ["1: ProjectSwitch chỉ tên; không project thì Add project", "2: đủ bốn nút router; popup quản lý làm sau", "3: khung trái là cho mục gốc; RootCard", "4: router tắt thì thẻ vẫn hiện", "5: thêm part Card", "6: cỡ khung giữ đến khi đóng cửa sổ", "7: anh duyệt Board thật trên fake world trong browser mode; không trang mẫu tĩnh"]}
   base: 86a56da907b80d81b4dc3dc765eb282f1c68f713
   cheap-or-normal: "normal: một screen design doc và năm part design là lựa chọn thiết kế; khung bốn vùng chạm App.tsx, fake world và browser mode"
   language: "Trang này tiếng Việt. Các tệp thiết kế JSON, contract trong code và chữ trên giao diện giữ tiếng Anh như W2 (câu hỏi 4 của W2, anh đã chốt)."
@@ -149,10 +150,10 @@ details:
     - "8. Retire: built, kept cho mọi fork và decision, pnpm design --retire, git rm, keel notes write doc --distill; app-rules.html sửa cùng phiên."
     - "9. pnpm design --since epic/E-APPBUILD dán vào kết quả; kết quả WU."
   open-questions:
-    - "1. Main part chỉ giữ một project, và Remove đã bỏ cùng màn Projects. ProjectSwitch vẽ gì? Đề xuất: có project thì chỉ tên; không project thì No project và Add project. Lựa chọn khác: menu như mockup với một dòng và Add project luôn bị từ chối. Vì: một nút không bao giờ chạy được là nói dối; chuyển project chờ A5 (sửa main part, ngoài epic)."
+    - "1. Anh chốt 2026-12-06 theo đề xuất. Main part chỉ giữ một project, và Remove đã bỏ cùng màn Projects. ProjectSwitch vẽ gì? Đề xuất: có project thì chỉ tên; không project thì No project và Add project. Lựa chọn khác: menu như mockup với một dòng và Add project luôn bị từ chối. Vì: một nút không bao giờ chạy được là nói dối; chuyển project chờ A5 (sửa main part, ngoài epic)."
     - "2. Chữ trên nút router? Anh chốt 2026-12-06 (6b15396e): đủ nút như đề xuất (Start router, Stop router…, Reconnect, Stop the outside router…); popup quản lý router thiết kế sau."
     - "3. Mục gốc là work unit hoặc step không thuộc epic nào? Anh chốt 2026-12-06 (6b15398c): có, nằm ở gốc và ở khung trái như epic; khung trái là cho mục gốc. EpicCard thành RootCard."
-    - "4. Router tắt: các thẻ còn hiện không? Đề xuất: còn, như store ghi lần cuối; nhãn router nói Not running. Lựa chọn khác: ẩn như mockup. Vì: ẩn hết làm khung trái trống, đọc như không có việc gì."
-    - "5. Thêm part Card (T1) ngoài bảng module. Đề xuất: thêm. Vì: RootCard là T2 nên không được tự vẽ nút; Tile ở W4 dùng lại. Bảng module là tạm, anh cho phép thêm."
-    - "6. Cỡ khung anh kéo giữ đến bao giờ? Đề xuất: đến khi đóng cửa sổ, như vị trí ô trong đồ thị. Lựa chọn khác: giữ qua lần mở sau (cần lưu ở main part, ngoài epic)."
-    - "7. 'Xem thiết kế trực tiếp trên browser' nghĩa là gì? Đề xuất: anh duyệt trên Board thật dựng từ tệp thiết kế, chạy trên fake world trong browser mode, mọi trạng thái một link; tệp thiết kế JSON vẫn qua bộ kiểm trước code. Lựa chọn khác: một trang mẫu tĩnh (như app-mockup.html) trước khi code, rồi mới dựng. Vì: mockup đã duyệt; dựng trên fake world gần như rẻ bằng trang mẫu và là cái thật anh sẽ dùng."
+    - "4. Anh chốt 2026-12-06 theo đề xuất. Router tắt: các thẻ còn hiện không? Đề xuất: còn, như store ghi lần cuối; nhãn router nói Not running. Lựa chọn khác: ẩn như mockup. Vì: ẩn hết làm khung trái trống, đọc như không có việc gì."
+    - "5. Anh chốt 2026-12-06 theo đề xuất. Thêm part Card (T1) ngoài bảng module. Đề xuất: thêm. Vì: RootCard là T2 nên không được tự vẽ nút; Tile ở W4 dùng lại. Bảng module là tạm, anh cho phép thêm."
+    - "6. Anh chốt 2026-12-06 theo đề xuất. Cỡ khung anh kéo giữ đến bao giờ? Đề xuất: đến khi đóng cửa sổ, như vị trí ô trong đồ thị. Lựa chọn khác: giữ qua lần mở sau (cần lưu ở main part, ngoài epic)."
+    - "7. Anh chốt 2026-12-06 theo đề xuất. 'Xem thiết kế trực tiếp trên browser' nghĩa là gì? Đề xuất: anh duyệt trên Board thật dựng từ tệp thiết kế, chạy trên fake world trong browser mode, mọi trạng thái một link; tệp thiết kế JSON vẫn qua bộ kiểm trước code. Lựa chọn khác: một trang mẫu tĩnh (như app-mockup.html) trước khi code, rồi mới dựng. Vì: mockup đã duyệt; dựng trên fake world gần như rẻ bằng trang mẫu và là cái thật anh sẽ dùng."
