@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b14eecf9f34851f0dfb3efd">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch E-APPBUILD.W1 (dọn nền)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W1 · Dọn nền, ghi lại các flow, chia mockup</h1>
+      <p>Phần đầu của epic: xoá giao diện cũ mà không mất việc nó làm.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kế hoạch work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<p data-c="problem">Giao diện cũ phải xoá hết trước khi dựng lại. Nhưng nó đang làm nhiều việc: ký, merge, trả lời router, chạy lệnh. Xoá mà không ghi lại thì mất dấu việc nào cần dựng lại. Và chưa có danh sách module để dựng theo.</p>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Một danh sách flow: mỗi việc cửa sổ cũ làm, ai bấm gì, dữ liệu đi đâu, test nào chứng minh. Mỗi flow ghi giữ hay bỏ theo lời anh, phần nào dựng lại nó, và test đầu-cuối nào chứng minh nó ở W8.</li>
+  <li>Một bảng module: mỗi mảnh của mockup một dòng, với phần dựng nó. Anh duyệt bảng này trước W2.</li>
+  <li>App mở ra một khung trống: một dòng ghi tên project, không tab, không nút.</li>
+</ul>
+
+<h2 id="how">Cách anh duyệt</h2>
+<ol data-c="how">
+  <li>Worker viết danh sách flow vào tài liệu app. Tài liệu này có luật, nên anh ký commit đó trong terminal.</li>
+  <li>Worker viết bảng module thành một trang riêng.</li>
+  <li>Anh đọc trang, comment chỗ muốn đổi.</li>
+  <li>Anh nói "duyệt". Router ghi lại. W2 chỉ bắt đầu sau đó.</li>
+</ol>
+
+<h2 id="makes">W1 làm ra gì</h2>
+<table data-c="makes">
+  <thead><tr><th>Việc</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Xoá</td><td>Mọi màn hình và mảnh giao diện cũ, cùng test và test đầu-cuối chỉ chạy qua chúng.</td></tr>
+    <tr><td>Giữ</td><td>Khung setup anh đã chốt: build, token màu, đường dữ liệu, dữ liệu giả, shots, bộ kiểm thiết kế.</td></tr>
+    <tr><td>Khung trống</td><td>Đọc trạng thái như cũ, chỉ vẽ một dòng.</td></tr>
+    <tr><td>Kiểm</td><td>Bộ kiểm thiết kế và shots vẫn xanh, không cần miễn trừ nào.</td></tr>
+  </tbody>
+</table>
+<p>Trong khi W1 chạy, app dựng từ nhánh này không ký được. Anh ký bằng terminal, như đã chốt.</p>
+
+<h2 id="decide">Anh quyết gì</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Giữ trang part (trang xem từng mảnh)?</td><td><b>Giữ.</b> Nó không vẽ gì cũ. Shots cần nó. Xoá thì W2 phải viết lại y hệt.</td></tr>
+    <tr><td>2</td><td>Danh sách flow viết tiếng gì?</td><td><b>Tiếng Việt</b>, tên kỹ thuật giữ nguyên. Phần cũ của tài liệu để nguyên.</td></tr>
+    <tr><td>3</td><td>Thêm một test đầu-cuối nhỏ: app mở ra khung trống?</td><td><b>Có.</b> Không có nó, lệnh chạy test đầu-cuối báo lỗi đến W8.</td></tr>
+  </tbody>
+</table>
+<p>Không trả lời thì worker làm theo đề xuất.</p>
+
+<h2 id="done">Biết là xong khi</h2>
+<ul data-c="done">
+  <li>Mở Keel: khung trống, một dòng tên project, không tab.</li>
+  <li>Không còn tệp màn hình cũ; danh sách miễn trừ rỗng.</li>
+  <li>Mỗi việc cửa sổ cũ làm có tên trong danh sách flow, kèm test chứng minh.</li>
+  <li>Shots ngày và đêm không đỏ.</li>
+  <li>Bảng module chờ anh duyệt.</li>
+</ul>
+<p>Cho agent: tệp dữ liệu có danh sách xoá, giữ, sửa từng tệp, bảng flow đề xuất, dạng bảng module và test từng tầng.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

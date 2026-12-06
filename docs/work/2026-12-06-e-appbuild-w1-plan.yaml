@@ -1,0 +1,156 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUILD.W1
+epic: E-APPBUILD
+title: "E-APPBUILD.W1: dọn nền, ghi lại các flow, chia mockup thành module"
+date: "2026-12-06"
+page: 2026-12-06-e-appbuild-w1-plan.html
+requirement: >-
+  Sau W1, cửa sổ app là một khung rỗng chỉ đọc trạng thái qua bridge (không
+  còn tệp nào trong app/src/window/screens, app/src/window/ui chỉ còn index.ts
+  rỗng), docs/local-app.html ghi mọi flow của cửa sổ cũ với request bridge và
+  test chứng minh nó, và bảng module chờ anh duyệt; typecheck, lint, pnpm
+  test:window, pnpm design --since 57d1b812, pnpm shots xanh với hai danh
+  sách waiver rỗng.
+maps-to: >-
+  E-APPBUILD, wu-summaries E-APPBUILD.W1; góp ý 6b14ea3d9f34851f0dfb3e58 (xoá
+  nền cũ, giữ khung setup, chưng cất flow và data flow) và
+  6b14ea889f34851f0dfb3e5b (chia mockup, tệp thiết kế cho từng module); DEC-97
+  bước 7 (hand-off). UC: không use case nào đổi ở W1; UC-APP-1 đến 12 được
+  ghi lại thành flow.
+expected:
+  - "Mở Keel (pnpm start hoặc browser mode): một khung rỗng, không hàng tab, không nút; một dòng ghi tên project, 'No project', đang đọc, hoặc lỗi đọc bằng chữ."
+  - "app/src/window/screens/ không còn; app/src/window/ui/ chỉ còn index.ts không export gì; app/design/waivers.json và app/shots/waivers.json là []."
+  - "docs/local-app.html có mục 'Các flow của cửa sổ cũ': mỗi flow một dòng (ai bấm gì, request bridge, dữ liệu về, test cũ chứng minh, giữ hay bỏ theo lời anh, phần dựng lại và e2e W8 chứng minh); mọi request trong REQUESTS và mọi e2e spec đã xoá có tên ở đúng một dòng."
+  - "docs/work/2026-12-06-e-appbuild-modules.json và trang .html cạnh nó: một dòng mỗi module (tên, tier, WU dựng, mảnh mockup, các trạng thái); anh duyệt trước khi W2 bắt đầu."
+  - "pnpm typecheck, pnpm lint (cả pnpm design), pnpm test:window, node test của main part, pnpm design --since 57d1b812 và pnpm shots (ngày và đêm) xanh."
+test-plan:
+  unit: >-
+    Sửa test có sẵn theo khung mới, không thêm logic mới ngoài khung:
+    app/test/unit/shots-plan.test.ts (SCREENS chỉ còn 'frame'; flag --screen
+    nhận 'frame'), app/test/unit/run-identity.test.ts (bỏ hai site
+    src/window/ui/ItemRow.tsx, LiveRow.tsx), app/test/unit/history-limits.test.ts
+    (bỏ các assert đọc screens/History.tsx; giữ nextLimit, contract và cap của
+    main), app/test/unit/guards.test.ts (vẫn xanh: App.tsx vẫn import hooks.ts,
+    parts.tsx vẫn là globber duy nhất). Giữ xanh app/test-window/unit: bridge,
+    build, classes, contrast, dock, fixtures, hooks, scheme, shots-probe,
+    smoke, tokens.
+  integration: >-
+    Mới: app/test-window/integration/frame.test.tsx - App trên stub bridge:
+    không có navigation 'Screens', không button, một main có chữ; bốn trạng
+    thái loading, one-project (tên project), no-project, read-error (lỗi bằng
+    chữ); state.changed vẽ lại. Mới: app/test/integration/flows-doc.test.ts -
+    đọc bảng flow trong docs/local-app.html: mỗi tên trong REQUESTS và
+    PUSH_EVENTS (src/shared/contract.ts) có ở đúng một flow, mỗi e2e spec đã
+    xoá (8 tệp) có tên ở ít nhất một flow, mỗi flow ghi giữ hoặc bỏ, mỗi flow
+    giữ có WU dựng và e2e W8. Viết lại: browser.test.tsx (?state= vẽ khung dưới
+    banner; ?page=parts; scheme và view links), grounds.test.tsx (bỏ vòng
+    waiting view và Projects; giữ vòng scenario trên khung). Giữ xanh: fake,
+    guarantee, lint, madeof (support/specimens.tsx bỏ RunDock, RunLine), parts,
+    shipped-css, styles. Lệnh: pnpm typecheck, pnpm lint, pnpm test:window,
+    pnpm test:main, pnpm design --since 57d1b812, pnpm shots (exception shots)
+    và shots-selftest.
+  e2e: >-
+    app/e2e/frame.e2e.spec.ts (đề xuất, câu hỏi 3): app chưa đóng gói, build
+    bằng pnpm build:e2e, trên world của e2e/world.ts: cửa sổ mở, không hàng
+    tab, dòng ghi tên project của world; chạy tay bằng pnpm e2e, không trong
+    keel check (DEC-73). E2e của epic là của W8 (appbuild.e2e.spec.ts và một
+    spec mỗi flow giữ lại).
+details:
+  cheap-or-normal: "normal: chưng cất flow và bảng module là phán đoán; viết lại shots, browser và grounds test có nhiều chỗ nối"
+  base: 57d1b8120789dafc4bbfa8ae99e5a977ed736ad7
+  files:
+    add:
+      - app/src/window/ui/index.ts            # rỗng: 'export {};' - tránh đỏ no-index khi waiver rỗng; W2 điền
+      - app/test-window/integration/frame.test.tsx
+      - app/test/integration/flows-doc.test.ts
+      - app/e2e/frame.e2e.spec.ts             # nếu anh đồng ý câu hỏi 3
+      - docs/work/2026-12-06-e-appbuild-modules.json
+      - docs/work/2026-12-06-e-appbuild-modules.html   # trang htmldoc, id mint từ server, tiếng Việt
+      - docs/work/2026-12-06-e-appbuild-w1-handoff.json  # app-rules 'The hand-off': một dòng {path, why} mỗi tệp screens/ui bị xoá
+    change:
+      - "app/src/window/App.tsx: khung rỗng - useAppState (giữ đường dữ liệu: guards.test.ts dòng 245 cần main.tsx tới hooks.ts); <main> một dòng: 'Keel', tên project hoặc 'No project', 'Loading…', hoặc lỗi bằng chữ; một câu 'This window is being rebuilt (E-APPBUILD). Sign and merge in the terminal for now.'; không nút, không màu problem, không tab"
+      - "app/src/window/browser.tsx: giữ banner và ?page=parts; chú thích đầu tệp sửa 'screens' thành 'frame'"
+      - app/design/waivers.json → []
+      - "app/shots/plan.ts: SCREENS = [frame]; chú thích 'six screens' sửa"
+      - "app/shots/run.ts: reach('frame') trả ok không bấm gì; bỏ các case cũ"
+      - app/test/unit/shots-plan.test.ts, app/test/unit/run-identity.test.ts, app/test/unit/history-limits.test.ts
+      - app/test-window/integration/browser.test.tsx, app/test-window/integration/grounds.test.tsx
+      - "app/test-window/support/specimens.tsx: bỏ RunDock, RunLine; SPECIMENS rỗng"
+      - "docs/local-app.html: thêm mục flow (rule-bearing: task branch, câu hỏi 2)"
+    delete:
+      ui: [Badge, Button, ItemRow, Linked, LiveRow, Messages, Path, Pill, Row, RunDock, RunLine, Section, TextBox, WorkerLine]   # app/src/window/ui/<Name>.tsx, 14 tệp
+      screens: [History, Items, Nav, Projects, UnitScreen, Waits, Workers]                                                    # app/src/window/screens/<Name>.tsx, 7 tệp
+      test-window-integration:
+        build.test.tsx: "render App cũ (dòng build lệch, run panel, ô Tell the router); dòng build lệch dựng lại ở W3 với test mới"
+        history.test.tsx: "màn History (bỏ)"
+        items.test.tsx: "màn Items"
+        nav.test.tsx: "hàng tab"
+        projects.test.tsx: "màn Projects (bỏ)"
+        runs.test.tsx: "RunDock qua App"
+        terminal.test.tsx: "nút terminal trên màn cũ"
+        unit.test.tsx: "màn work unit"
+        waits.test.tsx: "màn Waits on you"
+        workers.test.tsx: "màn Workers (bỏ)"
+      test-window-unit:
+        history-words.test.ts: "import whenOf từ screens/History.tsx"
+      e2e-specs: [applist, applive, appsign, apptalk, apphist, appwork, apprun, items]   # app/e2e/<name>.e2e.spec.ts: mọi spec đều bấm nav 'Screens' hoặc màn cũ
+    keep-checked:
+      fake-parts: "app/src/window/fake/parts.tsx và fake/specimens.tsx GIỮ (khác danh sách xoá của epic, câu hỏi 1): không vẽ gì của giao diện cũ (SPECIMENS đã rỗng; parts.tsx chỉ là khung trang ?page=parts, đọc tên ui/*.tsx bằng glob); browser.tsx, shots (partsUrlOf), shots-selftest (test-window/shots-fixtures/bad.tsx) và guards.test.ts dòng 278 dựa vào chúng; W2 sửa chúng thay vì viết lại"
+      test-window-integration-kept: [browser (viết lại), fake, grounds (viết lại), guarantee, lint, madeof, parts, shipped-css, styles]
+      test-window-unit-kept: [bridge, build, classes, contrast, dock, fixtures, hooks, scheme, shots-probe, smoke, tokens]
+      smoke: "giữ: chỉ thử harness, không đụng màn cũ"
+      e2e-helpers-kept: [world.ts, applive-world.ts, appwork-world.ts, items-world.ts, sign-world.ts, launch.ts, sealed-env.ts, build.ts, build-bundles.ts, term-screen.ts, term-text.ts]
+      setup: "như details.keep-setup của epic; hooks.ts giữ nguyên kể cả hook của màn bỏ (useMessages, history): W8 hoặc epic sau quyết"
+  green-on-empty-frame:
+    typecheck: "không tệp nào còn import screens/ hoặc ui/<Name>; main.tsx và browser.tsx import App khung rỗng"
+    lint: "ESLint trên src/window (lint.test.ts 'reports nothing'); check-css; App chỉ dùng token"
+    design: "ui/index.ts rỗng: không no-index; không tệp ui nào nên không no-contract; App không vẽ màu problem nên không state-colour; không T0 control nên không hand-drawn; waivers.json [] không còn waiver stale"
+    design-since: "pnpm design --since 57d1b812: 21 tệp xoá, mỗi tệp một dòng trong w1-handoff.json; không tệp screens/ui mới (index.ts không là surface)"
+    shots: "SCREENS [frame]: 2 thế giới x 17 trạng thái = 34 ảnh + 2 ảnh trang part; <main> của khung có chữ nên không đỏ empty; trang part không có hộp specimen; shots/waivers.json []; shots-selftest không đổi"
+    e2e-runner: "pnpm e2e không còn spec nào sẽ đỏ 'No tests found': frame.e2e.spec.ts giữ nó có một spec (câu hỏi 3)"
+  rule-bearing: "docs/local-app.html khớp rule_bearing docs/*.html: commit cần Reviewed-By qua keel mr commit của anh. Theo keel-workflow §1 (Tasks), phần này đi trên task branch wu/E-APPBUILD/w1-reset_flow-list, worker viết, anh ký commit, router merge vào WU; phần còn lại của W1 chạy song song."
+  flows:
+    note: "Đề xuất ban đầu; builder W1 đối chiếu từng flow với code và test cũ rồi ghi bản cuối vào docs/local-app.html. Mỗi request trong REQUESTS ở đúng một flow."
+    rows:
+      - {id: F1, flow: "Mở app, đọc trạng thái và danh sách chờ", requests: [state.get, waiting.get, state.changed, waiting.changed], old-proof: "applist, items", keep: "giữ", rebuilt-in: E-APPBUILD.W3, w8-e2e: appbuild.e2e.spec.ts}
+      - {id: F2, flow: "Thêm project", requests: [projects.add], old-proof: "applist, browser.test", keep: "giữ (W3, chọn và thêm project)", rebuilt-in: E-APPBUILD.W3, w8-e2e: appbuild.e2e.spec.ts}
+      - {id: F3, flow: "Gỡ project, chọn tool, thử alert (màn Projects)", requests: [projects.remove, settings.choose, settings.reset, alert.test], old-proof: "applist, projects.test", keep: "bỏ (màn Projects bỏ, lời anh 6b14eaa6)", rebuilt-in: none, w8-e2e: none}
+      - {id: F4, flow: "Alert macOS, bấm, app mở đúng mục", requests: [], old-proof: "applist", keep: "giữ (popup W6)", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-alerts.e2e.spec.ts}
+      - {id: F5, flow: "Mở trang, What changed, Mark sent, link trên mục", requests: [item.open, item.changed, item.mark, live.link], old-proof: "applist, items", keep: "giữ (link trong popup)", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-alerts.e2e.spec.ts}
+      - {id: F6, flow: "Xem một work unit, Code changes", requests: [unit.get, unit.changes], old-proof: "appsign", keep: "giữ (popup)", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-sign.e2e.spec.ts}
+      - {id: F7, flow: "Sign off, waive review, accept waiver", requests: [run.sign, run.waive, run.waive-confirm, run.accept], old-proof: "appsign, applive, items", keep: "giữ", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-sign.e2e.spec.ts}
+      - {id: F8, flow: "Merge, Merge task, Push", requests: [run.merge, run.push], old-proof: "appsign", keep: "giữ", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-sign.e2e.spec.ts}
+      - {id: F9, flow: "Commit luật", requests: [run.commit], old-proof: "appsign", keep: "giữ", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-sign.e2e.spec.ts}
+      - {id: F10, flow: "Trả lời mục của router, kể cả router ngoài app qua inbox", requests: [live.act, live.copy, router.inbox], old-proof: "items, applive, apptalk", keep: "giữ (thẻ phải W5, popup W6)", rebuilt-in: E-APPBUILD.W5, w8-e2e: flow-router.e2e.spec.ts}
+      - {id: F11, flow: "Bật, tắt router; dừng router ngoài app", requests: [router.status, router.start, router.stop, router.stop-outside], old-proof: "applive", keep: "giữ (nhãn router, câu 2 của epic)", rebuilt-in: E-APPBUILD.W3, w8-e2e: flow-router.e2e.spec.ts}
+      - {id: F12, flow: "Nhắn router", requests: [router.messages, live.message, live.copy-message], old-proof: "apptalk", keep: "bỏ (lời anh 6b14eaaf)", rebuilt-in: none, w8-e2e: none}
+      - {id: F13, flow: "History", requests: [history.list, history.item, history.link], old-proof: "apphist, history.test", keep: "bỏ (lời anh 6b14eaa6)", rebuilt-in: none, w8-e2e: none}
+      - {id: F14, flow: "Danh sách worker (bỏ) và Attach (giữ, thành tab)", requests: [workers.attach], old-proof: "appwork", keep: "giữ Attach; bỏ màn Workers", rebuilt-in: E-APPBUILD.W7, w8-e2e: flow-attach.e2e.spec.ts}
+      - {id: F15, flow: "Chạy lệnh trong danh sách hoặc dòng tự do, xem, dừng", requests: [run.get, run.dock, run.stop, run.changed], old-proof: "apprun, runs.test", keep: "giữ (tab dưới)", rebuilt-in: E-APPBUILD.W7, w8-e2e: flow-run.e2e.spec.ts}
+      - {id: F16, flow: "Mở terminal ở thư mục mục, project, hoặc lệnh cần nhập", requests: [terminal.open, terminal.project, terminal.handoff], old-proof: "appsign, apprun", keep: "giữ (tab dưới)", rebuilt-in: E-APPBUILD.W7, w8-e2e: flow-run.e2e.spec.ts}
+      - {id: F17, flow: "Bấm link trong chữ của app", requests: [link.open], old-proof: "appsign", keep: "giữ", rebuilt-in: E-APPBUILD.W6, w8-e2e: flow-sign.e2e.spec.ts}
+      - {id: F18, flow: "Cửa sổ mới hơn main part: một dòng, tắt mọi nút", requests: [], old-proof: "build.test (integration)", keep: "giữ (UC-APP-12)", rebuilt-in: E-APPBUILD.W3, w8-e2e: "none: integration ở W3 (cần hai build khác nhau)"}
+  module-table:
+    path: docs/work/2026-12-06-e-appbuild-modules.json
+    page: docs/work/2026-12-06-e-appbuild-modules.html
+    form:
+      status: "draft | approved"
+      approval: "{by, date, tip, how} - router ghi khi anh duyệt"
+      modules: "list of {name, tier: T1|T2|T3|T4, wu: E-APPBUILD.W<n>, mockup: 'docs/design/app-mockup/mockup.js#<function>', states: [..], design-doc: 'docs/work/<date>-part-<Name>-design.json' hoặc screen design doc, note}"
+    rule: "mỗi hàm vẽ trong mockup.js (epicCard, tile, noticeCard, popupShell, buildItemDetail, renderBottom, routerChip, projectSwitch, actionRow, problemLine, checkPills, ...) thuộc đúng một module hoặc ghi lý do không dựng; mỗi module đúng một WU trong W2-W7."
+    approval: "anh duyệt trên trang (comment htmldoc); W2 không bắt đầu khi status chưa approved"
+    starting-draft:
+      E-APPBUILD.W2: [Button (T1), Pill (T1), Link (T1), Fold (T1), TextBox (T1), ProblemLine (T2)]
+      E-APPBUILD.W3: [Board (T4), RouterChip (T2), ProjectSwitch (T2), EpicCard (T2)]
+      E-APPBUILD.W4: [Graph (T3), Tile (T2), ActionRow (T2), CheckPills (T2)]
+      E-APPBUILD.W5: [Notices (T3), NoticeCard (T2)]
+      E-APPBUILD.W6: [Popup (T1), ItemDetail (T3)]
+      E-APPBUILD.W7: [TerminalTabs (T3)]
+      undecided: "Toast (showToast): dựng hay bỏ - W1 quyết và ghi"
+  tasks:
+    - {branch: wu/E-APPBUILD/w1-reset_flow-list, holds: "mục flow trong docs/local-app.html", waits-on: "anh ký commit (keel mr commit --as <id>)"}
+  open-questions:
+    - "1. Giữ fake/parts.tsx và fake/specimens.tsx? Đề xuất: giữ (khác danh sách xoá của epic). Vì: chúng không vẽ gì của giao diện cũ; shots, shots-selftest, browser mode và guards test dựa vào chúng; xoá rồi W2 viết lại y như cũ."
+    - "2. Mục flow trong docs/local-app.html viết tiếng gì? Đề xuất: tiếng Việt, tên request và mã giữ nguyên; phần cũ của tệp để nguyên. Vì: lời anh 2026-12-06; sửa chỉ phần mình chạm (keel-write)."
+    - "3. Thêm một test đầu-cuối nhỏ ở W1 (frame.e2e.spec.ts)? Đề xuất: có. Vì: xoá cả 8 spec thì pnpm e2e đỏ 'No tests found' đến W8; spec nhỏ chứng minh app vẫn mở được."
