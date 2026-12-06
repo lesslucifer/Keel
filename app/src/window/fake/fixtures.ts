@@ -53,7 +53,7 @@ const with_ = (change: (s: AppState) => void): AppState => {
 
 // ---- The waiting view (waiting.get): named views the tests draw from; each scenario carries one. ----
 
-export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up'] as const);
+export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item'] as const);
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 const RUN = 'keel-1c.20261122-083000.4242';
@@ -303,6 +303,8 @@ export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
   focus: viewWith((v) => (v.focus = { wu: 'E-APPLIST.W5', seq: 1 })),
   items: viewWith((v) => (v.live = buildLive(liveStore(), null, fixtureFloor))),
   'items-catching-up': viewWith((v) => (v.live = buildLive(liveStore(), '2026-11-30T14:02:00+07:00', fixtureFloor))),
+  'empty-store': viewWith((v) => (v.live = emptyLive())),
+  'focus-item': viewWith((v) => (v.focus = { wu: null, seq: 1, item: 'e-keelfix-w1' })),
 });
 
 /** The view a ?view= value names, or null for the scenario's own. */

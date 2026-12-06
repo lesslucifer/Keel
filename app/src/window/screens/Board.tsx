@@ -82,17 +82,19 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
       <div className="flex min-h-0 flex-1 overflow-x-auto">
         <div className="relative shrink-0">
           <svg aria-hidden="true" width={bounds.left.size} height="0" className="block" />
-          <aside aria-label="Left pane" className="absolute inset-0 flex flex-col gap-md overflow-hidden p-md">
+          <aside aria-label="Left pane" data-look="left" className="absolute inset-0 flex flex-col gap-md overflow-hidden p-md">
             {mismatch ? <ProblemLine text="This window and Keel's main part are different builds:" detail="restart Keel." /> : null}
-            <ProjectSwitch project={projectName} onAdd={add} busy={action.busy} off={mismatch || state === null} note={asked === 'add' ? action.note : ''} />
+            <div data-look="project">
+              <ProjectSwitch project={projectName} onAdd={add} busy={action.busy} off={mismatch || state === null} note={asked === 'add' ? action.note : ''} />
+            </div>
             {project === undefined ? null : (
-              <div className="flex flex-col gap-xs">
+              <div data-look="router" className="flex flex-col gap-xs">
                 <RouterChip info={router.info} heard={heard} starting={starting} off={mismatch} busy={action.busy} onAct={press} />
                 {asked === 'router' && action.note !== '' ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{action.note}</p> : null}
                 {view?.live.catchingUp != null ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{`The router is catching up ${sinceText(view.live.catchingUp)}.`}</p> : null}
               </div>
             )}
-            <div className="flex min-h-0 flex-1 flex-col gap-xs overflow-y-auto">
+            <div data-look="cards" className="flex min-h-0 flex-1 flex-col gap-xs overflow-y-auto">
               {cards.length === 0 && project !== undefined && view !== null ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{NOTHING_YET}</p> : null}
               {cards.map((c) => (
                 <RootCard key={c.id} kind={c.kind} code={c.code} status={c.status} name={c.name} badges={c.badges} parts={c.parts} waits={c.waits} workers={c.workers} problem={c.problem} picked={c.id === current} onPick={() => setPicked(c.id)} />
@@ -107,7 +109,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
           </aside>
         </div>
         <Splitter orientation="vertical" size={bounds.left.size} min={bounds.left.min} max={bounds.left.max} onResize={resize('left')} label="Resize the left pane" grows="end" />
-        <main className="min-h-0 min-w-middle flex-1 overflow-y-auto p-xxl">
+        <main data-look="middle" className="min-h-0 min-w-middle flex-1 overflow-y-auto p-xxl">
           <Section>
             {state === null && error !== '' ? <ProblemLine text="Keel could not read its state." detail={error} /> : null}
             {state === null && error === '' ? <p className="m-0 text-ink-secondary">Reading the project…</p> : null}

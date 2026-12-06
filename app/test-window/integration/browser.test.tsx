@@ -1,7 +1,8 @@
 // The browser mode's entry against the fake: ?state= picks the scenario, the page says it runs on
 // fixtures, and the board under it shows the scenario's project.
-import { render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
 import { BrowserApp } from '../../src/window/browser.tsx';
 import { SCENARIO_NAMES } from '../../src/window/fake/fixtures.ts';
 
@@ -93,4 +94,133 @@ test('with no router named the default link, not running, is the current one, an
   render(<BrowserApp search="?router=<b>x</b>" />);
   const routers = screen.getByRole('navigation', { name: 'Fixture routers' });
   expect(within(routers).getByRole('link', { name: 'router not-running' })).toHaveAttribute('aria-current', 'page');
+});
+
+// ---- The owner's remark 4 of the W3 look: every switch is plain, and says where to look ----
+
+const CARD_NAME = /^(Epic|Work unit|Step|Item) /;
+const status = () => screen.getByRole('status');
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.useRealTimers();
+});
+
+test('the active choice of each group is a solid pill, the others plain, and one line says what is showing', async () => {
+  render(<BrowserApp search="?state=slow&router=lost&view=not-heard&scheme=dark" />);
+  for (const [group, name] of [['Fixture states', 'slow'], ['Fixture routers', 'router lost'], ['Fixture views', 'not-heard'], ['Appearance', 'Dark']] as const) {
+    const nav = screen.getByRole('navigation', { name: group });
+    for (const link of within(nav).getAllByRole('link')) expect(link.className.includes('bg-primary'), `${group}: ${link.textContent}`).toBe(link.textContent === name);
+  }
+  expect(screen.getByText(/^Showing:/)).toHaveTextContent('Showing: slow · router lost · view not-heard · dark');
+});
+
+test('the groups are labelled, and the status line first says where to look for the scenario', () => {
+  render(<BrowserApp search="?state=no-project" />);
+  for (const label of ['Scenario (opens the window again)', 'Router chip', 'View', 'Day and night']) expect(screen.getByText(label)).toBeInTheDocument();
+  expect(status()).toHaveTextContent('Look at the top of the left pane: No project and Add project at the top');
+  expect(status()).not.toHaveTextContent('You changed');
+});
+
+test('a click on a router link changes the chip in place: the page is not reloaded, the address and the status line follow, and the pane sizes stay', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  await screen.findAllByRole('button', { name: CARD_NAME });
+  const left = screen.getByRole('separator', { name: 'Resize the left pane' });
+  left.focus();
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+  const size = left.getAttribute('aria-valuenow');
+  await user.click(screen.getByRole('link', { name: 'router running' }));
+  expect(await screen.findByText('Running', { selector: 'span' })).toBeInTheDocument();
+  expect(window.location.search).toBe('?state=one-project&router=running');
+  expect(status()).toHaveTextContent('You changed router to running.');
+  expect(status()).toHaveTextContent('Look at the router chip in the left pane');
+  expect(status()).toHaveTextContent('The chip says Running since');
+  expect(screen.getByRole('link', { name: 'router running' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('separator', { name: 'Resize the left pane' })).toHaveAttribute('aria-valuenow', size ?? '');
+});
+
+test('a view and an appearance link change in place too, and the pick stays', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  const cards = await screen.findAllByRole('button', { name: CARD_NAME });
+  await user.click(cards[2] as HTMLElement);
+  await user.click(screen.getByRole('link', { name: 'after-restart' }));
+  expect(window.location.search).toBe('?state=one-project&view=after-restart');
+  expect(status()).toHaveTextContent('You changed view to after-restart.');
+  await waitFor(() => expect(screen.getAllByRole('button', { name: CARD_NAME })[2]).toHaveAttribute('aria-current', 'true'));
+  await user.click(screen.getByRole('link', { name: 'Dark' }));
+  expect(document.documentElement.dataset.scheme).toBe('dark');
+  expect(status()).toHaveTextContent('You changed the look to dark.');
+  expect(status()).toHaveTextContent('Nothing to look at: The whole page in its night colours.');
+});
+
+test('a new scenario opens the window again: no-project shows No project and Add project', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  await screen.findAllByRole('button', { name: CARD_NAME });
+  await user.click(screen.getByRole('link', { name: 'no-project' }));
+  expect(await screen.findByRole('heading', { name: 'No project' })).toBeInTheDocument();
+  expect(window.location.search).toBe('?state=no-project');
+  expect(screen.queryAllByRole('button', { name: CARD_NAME })).toEqual([]);
+});
+
+test('a choice the Board does not draw says so, with nothing to look at', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  await user.click(screen.getByRole('link', { name: 'tool-missing' }));
+  expect(status()).toHaveTextContent('Nothing to look at: The Board draws nothing different');
+  expect(document.querySelector('[data-look-frame]')).toBeNull();
+});
+
+test('a click with a modifier key is left to the browser: it opens the link, and the page does not switch', async () => {
+  render(<BrowserApp search="" />);
+  await screen.findAllByRole('button', { name: CARD_NAME });
+  fireEvent.click(screen.getByRole('link', { name: 'router running' }), { ctrlKey: true });
+  expect(window.location.search).toBe('');
+  expect(screen.getByRole('link', { name: 'router not-running' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the region a change lands in is framed after the Board redraws, for three seconds, and the status line says it is framed', async () => {
+  vi.useFakeTimers();
+  render(<BrowserApp search="?state=one-project" />);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  fireEvent.click(screen.getByRole('link', { name: 'router lost' }));
+  expect(document.querySelector('[data-look-frame]')).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(400);
+  });
+  const frame = document.querySelector('[data-look-frame]');
+  expect(frame).not.toBeNull();
+  expect(frame?.querySelector('rect')).not.toBeNull();
+  expect(status()).toHaveTextContent('Look at the router chip in the left pane (framed):');
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3100);
+  });
+  expect(document.querySelector('[data-look-frame]')).toBeNull();
+  expect(status()).not.toHaveTextContent('(framed)');
+});
+
+test('every region a look names is on the board: left, project, router, cards and the middle', async () => {
+  render(<BrowserApp search="" />);
+  await screen.findAllByRole('button', { name: CARD_NAME });
+  for (const region of ['left', 'project', 'router', 'cards', 'middle']) expect(document.querySelector(`[data-look="${region}"]`), region).not.toBeNull();
+});
+
+test('the empty-store view says Nothing yet, and the focus-item view picks the card of the focused item', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  await screen.findAllByRole('button', { name: CARD_NAME });
+  await user.click(screen.getByRole('link', { name: 'focus-item' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Epic e-keelfix:/ })).toHaveAttribute('aria-current', 'true'));
+  await user.click(screen.getByRole('link', { name: 'empty-store' }));
+  await waitFor(() => expect(screen.getAllByText('Nothing yet: the router has published no epic or work unit.')).toHaveLength(2));
+});
+
+test('the items view draws two cards, as its look says: an epic with parts and an item that cannot be read', async () => {
+  render(<BrowserApp search="?view=items" />);
+  const cards = await screen.findAllByRole('button', { name: CARD_NAME });
+  expect(cards.map((c) => c.getAttribute('aria-label')?.split(':')[0])).toEqual(['Epic e-applive', 'Item w2-probe']);
 });
