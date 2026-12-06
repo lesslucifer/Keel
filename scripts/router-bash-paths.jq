@@ -1,0 +1,70 @@
+# Path extraction for the worker file guard's Bash check (E-SANDBOXCLEAN.W1, DEC-37, DEC-102).
+# Run by scripts/router-file-guard.sh as   jq -c -f router-bash-paths.jq   on one object:
+#   {command, cwd, home, gitdir, protected: [{path, why}]}
+# and prints {deny: <reason or null>, paths: [<the absolute, lowercased path each word of the command names>]}.
+# The command is text, not a shell run: the words are read after the quotes and backslashes are dropped, `~`
+# and $HOME / ${HOME} are opened to `home`, the simple NAME=value assignments of the same text are opened into
+# $NAME / ${NAME} (twice, so one assignment may name another), a `cd <dir>` / `pushd <dir>` moves the directory
+# the later relative words are taken against, and every word is made absolute against it and folded lexically
+# (. and ..; /private/var, /private/tmp and /private/etc fold to /var, /tmp and /etc, macOS's two spellings of one
+# place; no other symlink is followed: the guard cannot see the shell's own state). A word is a hit when it is, or
+# lies under, a protected path (compared lowercased: APFS is usually case-insensitive), or when its glob
+# characters (* ? [) could match one. gitdir, when given, adds the shared git dir's own files and every
+# worktree admin dir's commondir, gitdir and config.worktree. Known limits (decision DEC-102): a path the
+# command builds at run time ($(...), a variable set elsewhere, brace expansion, an escaped or encoded name),
+# a word that only contains a protected directory (grep -r over $HOME), and a `cd` the text does not show. One
+# form is caught on purpose: a command substitution that asks git for the git dir.
+def fold: if test("^/private/(var|tmp|etc)(/|$)") then .[8:] else . end;
+def norm($cwd):
+  (if startswith("/") then . else ($cwd + "/" + .) end)
+  | split("/")
+  | reduce .[] as $c ([]; if $c == "" or $c == "." then . elif $c == ".." then .[:-1] else . + [$c] end)
+  | "/" + join("/")
+  | ascii_downcase
+  | fold;
+def under($p; $d): $p == $d or ($p | startswith($d + "/"));
+def assigns:
+  [scan("(?:^|[\\s;&|(])([A-Za-z_][A-Za-z0-9_]*)=([^\\s;&|()<>]*)") | {(.[0]): .[1]}] | add // {};
+def subst($m):
+  reduce ($m | keys[]) as $k (.; gsub("\\$\\{" + $k + "\\}|\\$" + $k + "(?![A-Za-z0-9_])"; $m[$k]));
+def comp_re:
+  "^" + (explode | map([.] | implode | if . == "*" then "[^/]*" elif . == "?" then "[^/]" elif . == "[" or . == "]" then . else gsub("(?<c>[.+^$(){}|\\\\])"; "\\" + .c) end) | join("")) + "$";
+def glob_hits($tok; $p):
+  ($tok | split("/") | map(select(. != ""))) as $t
+  | ($p | split("/") | map(select(. != ""))) as $q
+  | ($t | length) >= ($q | length)
+    and ([range(0; $q | length) | . as $i | (try ($q[$i] | test($t[$i] | comp_re)) catch false)] | all);
+. as $in
+| ($in.home) as $h
+| ($in.command | gsub("[\"'\\\\]"; "")) as $text
+| ($text
+   | gsub("(?<![^\\s;&|(<>=:])~(?=/|[\\s;&|)<>:]|$)"; $h)
+   | gsub("\\$\\{HOME\\}|\\$HOME(?![A-Za-z0-9_])"; $h)
+   | subst(assigns) | subst(assigns)) as $open
+| ($in.gitdir // "" | if . == "" then "" else norm("/") end) as $g
+| ([$in.protected[] | {path: (.path | norm("/")), why}]
+   + (if $g == "" then [] else
+        [ ($g + "/config"), ($g + "/hooks"), ($g + "/keel-hooks"), ($g + "/info"), ($g + "/commondir"), ($g + "/config.worktree") ]
+        | map({path: ., why: "the shared git dir: its config, hooks and keel-hooks run with the owner's git, so a worker never writes them"})
+      end)) as $prot
+| ($open | split("[\\s;&|()<>=:`{}]+"; null) | map(select(. != ""))) as $words
+| (reduce $words[] as $w ({cwd: ($in.cwd | norm("/")), cd: false, out: [], glob: []};
+    . as $s
+    | if $s.cd then ($w | norm($s.cwd)) as $d | .cd = false | .cwd = $d | .out += [$d]
+      elif ($w == "cd" or $w == "pushd") then .cd = true
+      else .out += [($w | norm($s.cwd))] | .glob += [{w: $w, cwd: $s.cwd}]
+      end)) as $st
+| ($st.out | unique) as $paths
+| ($g | gsub("(?<c>[.+^$(){}|\\[\\]*?\\\\])"; "\\" + .c)) as $ge
+| ([ $paths[] as $p | $prot[] | select(under($p; .path)) | {w: $p, why: .why} ] | first) as $hit0
+| ([ $paths[] as $p | select($g != "" and ($p | test("^" + $ge + "/worktrees/[^/]+/(commondir|gitdir|config\\.worktree)(/|$)")))
+     | {w: $p, why: "the shared git dir's worktree link files (commondir, gitdir, config.worktree): git follows them, so a worker never writes them"} ] | first) as $hit1
+| ($hit0 // $hit1) as $hit
+| ([ $st.glob[] | select(.w | test("[*?\\[]")) | . as $g1 | (.w | if startswith("/") then . else ($g1.cwd + "/" + .) end) as $abs
+     | $prot[] | select(glob_hits($abs | ascii_downcase | fold; .path)) | {w: $g1.w, why: .why} ] | first) as $ghit
+| ($in.command | test("(\\$\\(|`)[^)`]*--(absolute-)?git(-common)?-dir")) as $subst
+| {paths: $paths,
+   deny: (if $hit then "the command names \($hit.w): \($hit.why)"
+          elif $ghit then "the command names the pattern \($ghit.w), which can match a protected path: \($ghit.why)"
+          elif $subst then "the command builds a git dir path with a command substitution: write the path out; the shared git dir is not a worker's to write"
+          else null end)}

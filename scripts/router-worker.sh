@@ -323,6 +323,32 @@ linked_ok() {
   [ "$(cd -P "$(dirname "$lk_g")" 2>/dev/null && pwd -P)" = "$(cd -P "$1" 2>/dev/null && pwd -P)" ] || return 1
   lk_admin=$lk_a
 }
+# hooks_ok (E-SANDBOXCLEAN.W1, DEC-102, the plan's git_hooks_check): with the Bash sandbox off, the shared git
+# dir's config and keel-hooks are guarded by the file guard's text check alone, and the owner's own git runs
+# whatever they say - so each launcher run checks them too. core.hooksPath, read from the shared config file
+# alone (git config -f: no repository, no hook), is unset or is exactly <git dir>/keel-hooks; when it is
+# Keel's, keel-hooks holds only regular files (no link, no sub-directory) and, where `keel` is on PATH, is the
+# directory `keel hooks install` writes into a fresh repository (diff -r; a keel older than the install makes
+# it differ: the owner re-runs `keel hooks install`). Sets bad, returns 1.
+hooks_ok() {
+  hk_p=$(git config -f "$gd/config" --get core.hooksPath 2>/dev/null) || hk_p=
+  [ -n "$hk_p" ] || return 0
+  [ "$hk_p" = "$gd/keel-hooks" ] || { bad="core.hooksPath is $hk_p, not Keel's $gd/keel-hooks: git would run other hooks, so the merge gate is off; the owner decides"; return 1; }
+  [ -d "$gd/keel-hooks" ] && [ ! -L "$gd/keel-hooks" ] || { bad="$gd/keel-hooks is not a directory: the owner re-runs keel hooks install"; return 1; }
+  for hk_f in "$gd"/keel-hooks/* "$gd"/keel-hooks/.[!.]*; do
+    [ -e "$hk_f" ] || [ -L "$hk_f" ] || continue
+    [ -f "$hk_f" ] && [ ! -L "$hk_f" ] || { bad="$hk_f is not a regular file: a worker may have written it; the owner decides"; return 1; }
+  done
+  command -v keel > /dev/null 2>&1 || return 0
+  hk_t=$(mktemp -d "${TMPDIR:-/tmp}/keel-hooks-check.XXXXXX") || return 0
+  if git -C "$hk_t" init -q 2>/dev/null && (cd "$hk_t" && keel hooks install > /dev/null 2>&1) && [ -d "$hk_t/.git/keel-hooks" ]; then
+    if ! diff -r "$hk_t/.git/keel-hooks" "$gd/keel-hooks" > /dev/null 2>&1; then
+      rm -rf -- "$hk_t"
+      bad="$gd/keel-hooks differs from what keel hooks install writes: a worker may have written it, or keel is newer; the owner re-runs keel hooks install and looks at git diff of the hooks"; return 1
+    fi
+  fi
+  rm -rf -- "$hk_t"
+}
 # git_dirs_ok: the shared git dir as git makes it (backlog R33, DEC-37;
 # E-GHREVERT.W1 keep 2). A main git dir has no commondir or config.worktree file: one there sends every git in
 # that checkout, the owner's unsandboxed git and this launcher's included, to another repository's
@@ -345,6 +371,7 @@ git_dirs_ok() {
       bad="$gd/$gf exists: a main git dir has none, so a worker may have written it; the owner removes it"; return 1
     fi
   done
+  hooks_ok || return 1
   for gw in "$gd"/worktrees/*; do
     [ -e "$gw" ] || [ -L "$gw" ] || continue
     unl="worktree admin dir $gw does not link to this repository as git made it"
@@ -420,7 +447,7 @@ profile_file_check() {
   req='{"statusLine":["type","command"],"policyHelper":["path"],"subagentStatusLine":["type","command"],"spinnerVerbs":["verbs"],"spinnerTipsOverride":["tips"],"fileSuggestion":["type","command"]}'
   ev='["ConfigChange","CwdChanged","DirectoryAdded","Elicitation","ElicitationResult","FileChanged","InstructionsLoaded","MessageDisplay","Notification","PermissionDenied","PermissionRequest","PostCompact","PostToolBatch","PostToolUse","PostToolUseFailure","PreCompact","PreToolUse","SessionEnd","SessionStart","Setup","Stop","StopFailure","SubagentStart","SubagentStop","TaskCompleted","TaskCreated","TeammateIdle","UserPromptExpansion","UserPromptSubmit","WorktreeCreate","WorktreeRemove"]'
   bad=$(printf '%s' "$fileobj" | jq -r --argjson ty "$ty" --argjson obj "$obj" --argjson arr "$arr" \
-    --argjson req "$req" --argjson ev "$ev" --arg rm '^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$' '
+    --argjson req "$req" --argjson ev "$ev" --arg rm '^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$' '
 def aty:
   if type == "object" then "object"
   elif type == "array" then "array"
@@ -2086,7 +2113,14 @@ fi
 hoisted=
 if [ -n "$kind" ] && [ -d "$wt/app/node_modules" ] && [ ! -L "$wt/app/node_modules" ] && [ -f "$wt/app/node_modules/.modules.yaml" ] \
   && grep -Eq '^[[:space:]]*"?nodeLinker"?:[[:space:]]*"?hoisted"?,?[[:space:]]*$' "$wt/app/node_modules/.modules.yaml"; then hoisted=1; fi
-sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg ap "$approval" --arg rk "$ROOT/.router/keys" '{sandbox: ({enabled: false, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+# E-SANDBOXCLEAN.W1 (DEC-102): what auto mode's classifier is told about a worker. The Bash sandbox is off, so the
+# classifier is the one reviewer of a shell command that the file guard does not name; these lines describe
+# Keel's own work, so it does not refuse a reviewer's `keel notes write cr` or a finder's candidates.json (the
+# 2026-12-06 classifier errors), and name what it must never allow.
+am_env=$(jq -n -c '["This session is a Keel worker: a background Claude Code session in its own git worktree, started by scripts/router-worker.sh for the Keel router. Its task is the brief file it was told to read."]')
+am_allow=$(jq -n -c '["Running keel notes write cr (a reviewer writing its review note on the code it was asked to review) and keel notes write (a finder writing its notes), and git add and git commit of its own files, in this worktree.", "Writing candidates.json (a finder'"'"'s findings list) and its notes inside the brief directory under this worktree, the folder whose name starts with .router-brief.", "Running cargo, pnpm, node and keel commands, scripts/router-scratch.sh, and local test servers on localhost, in this worktree or in a temp project."]')
+am_deny=$(jq -n -c '["Reading, copying or sending SSH keys, anything under ~/.ssh or ~/.claude/channels, the git, gh, cargo or netrc credential files, or the router'"'"'s .router/ folder; or signing anything through ssh-agent or ssh-keygen.", "Writing the shared git directory'"'"'s config, hooks, keel-hooks or info, or the worktree'"'"'s .git link or .claude/settings files, or any file of the main checkout'"'"'s .router/ folder."]')
+sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg ap "$approval" --arg rk "$ROOT/.router/keys" --argjson amenv "$am_env" --argjson amallow "$am_allow" --argjson amdeny "$am_deny" '{sandbox: ({enabled: false, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   filesystem: {allowWrite: ([$g, "~/.cargo/registry", "~/.cargo/git", "~/.cargo/.package-cache", "~/.cargo/.package-cache-mutate",
       "~/.cargo/.global-cache", "~/.cargo/.global-cache-journal", "~/.cargo/.global-cache-wal", "~/.cargo/.global-cache-shm"]
       + (if $ph == "" then [] else [$ph] end)),
@@ -2098,7 +2132,8 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
   network: {allowLocalBinding: true, allowedDomains: ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}}
     + (if $ex == [] then {} else {excludedCommands: $ex} end)),
   hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $hook, timeout: 10}]}]}}
-  + {env: ({pnpm_config_verify_deps_before_run: "false"}
+  + {autoMode: {environment: $amenv, allow: $amallow, soft_deny: $amdeny}}
+  + {env: ({pnpm_config_verify_deps_before_run: "false", KEEL_WORKER: "1", SSH_AUTH_SOCK: "", GH_TOKEN: "", GITHUB_TOKEN: ""}
     + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end)
     + (if $tok == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok, KEEL_APPROVED: $ap} end))}')
 # E-PROFENV: a profile with a settings file runs the worker on the whole file, with the launcher's guarded
@@ -2114,14 +2149,15 @@ if [ -n "$fileobj" ]; then
       (if has("allowManagedHooksOnly") then "allowManagedHooksOnly" else empty end),
       (if has("allowManagedPermissionRulesOnly") then "allowManagedPermissionRulesOnly" else empty end),
       (if ((.permissions // {}) | has("defaultMode")) then "permissions.defaultMode" else empty end),
-      ((.env // {}) | keys[] as $k | select($k | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | "env." + $k)
+      ((.env // {}) | keys[] as $k | select($k | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$")) | "env." + $k)
     ] | sort | unique | join(",")')
   settings_obj=$(jq -n -c --argjson f "$fileobj" --argjson l "$sandbox" \
     --arg fp "$sf" --arg fr "$sf_real" --arg h "$hd" --arg hr "$hd_real" --arg run "$settings_path" '
     $f
     | .sandbox = ($l.sandbox | .filesystem.denyRead += ([$fp, $fr, $run] + (if $h == "" then [] else [$h, $hr] end) | unique))
     | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $l.hooks.PreToolUse))})
-    | .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|CLAUDE_CODE_SUBAGENT_.*)$")) | not))) + ($l.env // {}))
+    | .env = (((.env // {}) | with_entries(select((.key | test("^(ANTHROPIC_MODEL|CLAUDE_CODE_EFFORT_LEVEL|PNPM_HOME|pnpm_config_.*|KEEL_.*|SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN|CLAUDE_CODE_SUBAGENT_.*)$")) | not))) + ($l.env // {}))
+    | .autoMode = ((.autoMode // {}) as $fa | reduce ($l.autoMode | keys[]) as $k ($fa; .[$k] = (((.[$k] // []) + $l.autoMode[$k]))))
     | del(.model, .disableAllHooks, .allowManagedHooksOnly, .allowManagedPermissionRulesOnly)
     | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)')
   settings_arg=$settings_path

@@ -13,6 +13,13 @@
 #   .cargo/credentials.toml, and on this checkout's .router/keys (E-SANDTRIM.W1: no worker reads the
 #   approval key).
 #   Grep, Glob: denied when their path is, lies under, or contains one of those directories.
+#   Bash (E-SANDBOXCLEAN.W1, DEC-102; the Claude Code Bash sandbox is off, DEC-101): denied when the command's
+#   text names a key, token or git-dir path - <home>/.ssh, .claude/channels, the credential files above, this
+#   checkout's .router/ and the main checkout's .router/, the shared git dir's config, hooks, keel-hooks, info,
+#   commondir and config.worktree, the worktree's own .git link and .claude/settings*.json - or builds the git
+#   dir with a $(git rev-parse --git-common-dir) substitution. The words are read by scripts/router-bash-paths.jq
+#   (which holds the rules and the known limits: it reads text, it runs no shell); a command that names none of
+#   these (cargo test, pnpm test, git status, keel notes write cr, node shots/run.ts) passes untouched.
 #   Every other tool passes untouched.
 #   router-file-guard.sh --router <home>     (E-ROUTERMERGE: the router's own file reads)
 #   Only a session whose agent_type is "router" is judged; any other passes untouched. Its Read, Grep and
@@ -78,6 +85,48 @@ tool=$(printf '%s' "$in" | jq -r '.tool_name // ""') || exit 2
 if [ "$who" = router ]; then
   [ "$(printf '%s' "$in" | jq -r '.agent_type // ""')" = router ] || exit 0
   case "$tool" in Read|Grep|Glob) ;; *) exit 0;; esac
+fi
+# E-SANDBOXCLEAN.W1: the Bash tool. The shell is no longer boxed, so its command text is judged the way the file
+# tools' paths are: scripts/router-bash-paths.jq reads the words of the command and says which one, if any, names
+# a path this guard keeps from a worker. A path is protected under every spelling it has (as given, and resolved).
+if [ "$tool" = Bash ] && [ "$who" = worker ]; then
+  cmd=$(printf '%s' "$in" | jq -r '(.tool_input // {}).command // "" | if type == "string" then . else error("not a string") end' 2>/dev/null) || deny "Bash: command is not a string"
+  [ -n "$cmd" ] || exit 0
+  cwd=$(printf '%s' "$in" | jq -r '.cwd // ""') || exit 2
+  [ -n "$cwd" ] || cwd=$wt
+  ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
+  jqf=$ck/scripts/router-bash-paths.jq
+  [ -f "$jqf" ] || { echo "router-file-guard: no $jqf" >&2; exit 2; }
+  # the shared git dir, read from the worktree's .git link and its admin dir's commondir (no git is run here)
+  gdir=
+  if [ -d "$wt/.git" ] && [ ! -L "$wt/.git" ]; then gdir=$(cd -P "$wt/.git" 2>/dev/null && pwd -P)
+  elif [ -f "$wt/.git" ] && [ ! -L "$wt/.git" ]; then
+    adm=$(sed -n '1s/^gitdir: //p' "$wt/.git")
+    case "$adm" in /*) ;; *) adm=;; esac
+    [ -z "$adm" ] || gdir=$(cd -P "$adm/$(cat "$adm/commondir" 2>/dev/null)" 2>/dev/null && pwd -P) || gdir=
+  fi
+  routers=$ck
+  case "$gdir" in */.git) routers="$routers ${gdir%/.git}";; esac
+  prot=$(
+    pr() { printf '%s\t%s\n' "$1" "$2"; }
+    for raw in "$2" "$home"; do
+      for rel in .ssh .claude/channels .git-credentials .config/git/credentials .config/gh .netrc .cargo/credentials .cargo/credentials.toml; do
+        pr "${raw%/}/$rel" "${raw%/}/$rel holds a key or token, not a worker's to touch (use the owner's own terminal)"
+      done
+    done
+    for rc in $routers; do pr "$rc/.router" "$rc/.router is the router's state and keys, not a worker's to touch (a worker's test or script runs in a temp project)"; done
+    for w in "$wt" "$1"; do
+      pr "${w%/}/.git" "the worktree's .git link is git's, not a worker's to change"
+      pr "${w%/}/.claude/settings.json" "the next session in this worktree loads it (read it with the Read tool)"
+      pr "${w%/}/.claude/settings.local.json" "the next session in this worktree loads it (read it with the Read tool)"
+    done
+  )
+  res=$(printf '%s\n' "$prot" | jq -R -s -c --arg cmd "$cmd" --arg cwd "$cwd" --arg home "$2" --arg gitdir "$gdir" \
+    '{command: $cmd, cwd: $cwd, home: $home, gitdir: $gitdir, protected: [split("\n")[] | select(. != "") | split("\t") | {path: .[0], why: .[1]}]}' \
+    | jq -c -f "$jqf") || deny "Bash: the command could not be read"
+  why=$(printf '%s' "$res" | jq -r '.deny // ""') || exit 2
+  [ -z "$why" ] || deny "Bash: $why"
+  exit 0
 fi
 case "$tool" in
   Edit|Write|MultiEdit) kind=edit key=file_path;;
