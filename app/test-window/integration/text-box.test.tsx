@@ -84,10 +84,10 @@ test('the label is the accessible name; the placeholder shows only a hint, never
   expect(screen.queryByRole('textbox', { name: 'Or answer in your own words' })).not.toBeInTheDocument();
 });
 
-test('the value and the placeholder are in the light weight, lighter than a control\'s label', () => {
+test('the value and the placeholder are in the thin weight, visibly lighter than a control\'s label', () => {
   render(<TextBox label="Answer" placeholder="hint" value="typed" onChange={() => undefined} />);
   const box = screen.getByRole('textbox', { name: 'Answer' });
-  expect(box.className).toContain('font-light');
+  expect(box.className).toContain('font-thin');
   // The hairline edge on the canvas ground, set into its card; the black ring is for acts.
   expect(box.className).toContain('border-edge');
   expect(box.className).toContain('bg-canvas');

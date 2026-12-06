@@ -73,9 +73,9 @@ test('solid and small change the fill and the size; every state has the same edg
   expect(solid).toContain('bg-primary');
   expect(rest).not.toContain('bg-primary');
   expect(small).toContain('text-legal');
-  // A small button has the Pill's box: padding and type, no fixed height.
-  expect(small).toContain('py-half');
-  expect(small).not.toMatch(/\b(h|min-h)-(badge|control)\b/);
+  // A small button is a size of its own: smaller type, a least height of 32px against the normal one's 36px.
+  expect(small).toContain('min-h-control');
+  expect(rest).toContain('min-h-bar');
   expect(rest).toContain('text-ui');
   for (const classes of [rest, solid, small, classesOf({ pressed: true }), classesOf({ off: true })]) expect(shape(classes)).toBe('rounded-pill border');
 });
@@ -88,22 +88,22 @@ test('every size has a least width and a least height, and a circle at its size 
     return classes;
   };
   const normal = classesOf({});
-  expect(normal).toContain('min-h-control');
+  expect(normal).toContain('min-h-bar');
   expect(normal).toContain('min-w-button');
   const small = classesOf({ small: true });
-  expect(small).toContain('min-h-compact');
+  expect(small).toContain('min-h-control');
   expect(small).toContain('min-w-button-small');
   expect(classesOf({ icon: true })).toContain('min-w-button');
   expect(classesOf({ small: true, icon: true })).toContain('min-w-button-small');
   const round = classesOf({ icon: true, iconOnly: true });
-  expect(round).toContain('h-control');
-  expect(round).toContain('w-control');
+  expect(round).toContain('h-bar');
+  expect(round).toContain('w-bar');
   const smallRound = classesOf({ icon: true, iconOnly: true, small: true });
-  expect(smallRound).toContain('h-compact');
-  expect(smallRound).toContain('w-compact');
+  expect(smallRound).toContain('h-control');
+  expect(smallRound).toContain('w-control');
   // A circle is as wide as it is tall: its width token is its height token.
   for (const classes of [round, smallRound]) {
-    const h = /\bh-(control|compact)\b/.exec(classes)?.[1];
+    const h = /\bh-(bar|control)\b/.exec(classes)?.[1];
     expect(classes).toContain(`w-${h}`);
   }
 });
@@ -114,7 +114,7 @@ test('a long label wraps and is never cut', () => {
   const button = screen.getByRole('button');
   expect(button).toHaveTextContent(long);
   expect(button.className).not.toMatch(/\b(truncate|text-ellipsis|overflow-hidden|whitespace-nowrap)\b/);
-  expect(button.className).toContain('min-h-control');
+  expect(button.className).toContain('min-h-bar');
 });
 
 test('busy ignores a press, says aria-busy, stays in the Tab order and dims like off', async () => {
@@ -174,12 +174,12 @@ test('icon only draws the picture, keeps the label as the accessible name and no
   expect(button.querySelector('.sr-only')).toHaveTextContent('Pin');
   expect([...button.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(0);
   // As wide as it is tall: a true circle at either size, never an oval that follows the icon.
-  expect(button.className).toContain('h-control');
-  expect(button.className).toContain('w-control');
+  expect(button.className).toContain('h-bar');
+  expect(button.className).toContain('w-bar');
   expect(button.className).toContain('rounded-pill');
-  expect(withText).toContain('px-row');
-  expect(withText).toContain('min-h-control');
-  expect(button.className).not.toContain('px-row');
+  expect(withText).toContain('px-lg');
+  expect(withText).toContain('min-h-bar');
+  expect(button.className).not.toContain('px-lg');
 });
 
 test('icon only with no icon draws the label, so a button is never empty', () => {
@@ -198,6 +198,6 @@ test('an icon-only button presses, with Return and Space, like any other', async
   await user.keyboard(' ');
   expect(onPress).toHaveBeenCalledTimes(2);
   const close = screen.getByRole('button', { name: 'Close' }).className;
-  expect(close).toContain('h-compact');
-  expect(close).toContain('w-compact');
+  expect(close).toContain('h-control');
+  expect(close).toContain('w-control');
 });

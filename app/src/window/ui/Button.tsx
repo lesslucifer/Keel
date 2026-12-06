@@ -36,10 +36,10 @@ const FILL = {
   solid: 'border-primary bg-primary text-on-primary',
 } as const;
 const SIZE = {
-  normal: 'min-h-control min-w-button px-row py-half text-ui',
-  small: 'min-h-compact min-w-button-small px-sm py-half text-legal',
-  round: 'h-control w-control px-0 py-0 text-ui',
-  smallRound: 'h-compact w-compact px-0 py-0 text-legal',
+  normal: 'min-h-bar min-w-button px-lg py-half text-ui',
+  small: 'min-h-control min-w-button-small px-md py-half text-legal',
+  round: 'h-bar w-bar px-0 py-0 text-ui',
+  smallRound: 'h-control w-control px-0 py-0 text-legal',
 } as const;
 
 export function Button({ label, onPress, off = false, busy = false, pressed, expanded, solid = false, small = false, icon, iconOnly = false }: ButtonProps) {

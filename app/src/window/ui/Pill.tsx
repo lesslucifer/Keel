@@ -19,6 +19,6 @@ const TONE: Record<PillTone, string> = {
 
 export function Pill({ text, tone = 'outline', bold = false }: { text: string; tone?: PillTone; bold?: boolean }) {
   return (
-    <span className={`inline-flex min-h-badge max-w-full items-center break-words rounded-pill border px-sm py-half ${bold ? 'font-medium' : 'font-regular'} text-legal ${TONE[tone]}`}>{text}</span>
+    <span className={`inline-flex min-h-badge max-w-full items-center break-words rounded-pill border px-md py-snug ${bold ? 'font-medium' : 'font-regular'} text-legal ${TONE[tone]}`}>{text}</span>
   );
 }

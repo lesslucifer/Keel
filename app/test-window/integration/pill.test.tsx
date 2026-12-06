@@ -64,12 +64,12 @@ test('a pill is in the regular weight, and bold (the medium weight) when it is a
   expect(screen.getByText('label').className).not.toContain('font-regular');
 });
 
-test('the text has room inside the edge: a full step at the sides and a half step above and below', () => {
+test('the text has room inside the edge: 16px at the sides and 6px above and below', () => {
   render(<Pill text="padded" tone="found" />);
   const box = screen.getByText('padded');
-  expect(box.className).toContain('px-sm');
-  expect(box.className).toContain('py-half');
-  expect(box.className).not.toMatch(/(?:^|\s)px-xs/);
+  expect(box.className).toContain('px-md');
+  expect(box.className).toContain('py-snug');
+  expect(box.className).not.toMatch(/(?:^|\s)(px-xs|px-sm|py-half)\b/);
   // The legal size in the regular weight, as the mockup draws a pill: quieter than a control's name.
   expect(box.className).toContain('text-legal');
   expect(box.className).toContain('font-regular');
