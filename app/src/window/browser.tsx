@@ -1,6 +1,6 @@
-// The browser mode's entry (pnpm dev:browser, DEC-74): the window's screens in a plain browser, no
+// The browser mode's entry (pnpm dev:browser, DEC-74): the window's frame in a plain browser, no
 // Electron and no main part, against the fake bridge built from fixtures. ?state= picks the scenario,
-// ?view= the waiting view (fixtures.ts VIEW_NAMES) in place of the scenario's own;
+// ?view= the waiting view (fixtures.ts VIEW_NAMES; the frame ignores it until W3 draws the board);
 // ?scheme=light|dark forces one world (data-scheme on the page's root, fake/scheme.css) so the owner
 // sees both without changing the Mac; without it the Mac picks, as in the shipped page.
 // Never part of the shipped page: the renderer's build input is index.html alone, and a node guard

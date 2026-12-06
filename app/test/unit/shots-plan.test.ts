@@ -1,4 +1,4 @@
-// The shots matrix (shots/plan.ts): every scenario and viewing state appears once, the six screens and
+// The shots matrix (shots/plan.ts): every scenario and viewing state appears once, the one screen (the frame) and
 // the two worlds are the ones the run opens, and a cell's file name and URL are fixed here so the run
 // and this test agree.
 import { test } from 'node:test';
@@ -15,16 +15,16 @@ test('the states are every scenario once and every waiting view on one-project o
   for (const v of VIEW_NAMES) assert.equal(STATES.find((s) => s.name === `view-${v}`)?.query, `state=one-project&view=${v}`);
 });
 
-test('the six screens and the two worlds, each world with its scheme', () => {
-  assert.deepEqual(SCREENS.map((s) => s.name), ['waits', 'history', 'history-item', 'workers', 'projects', 'unit']);
+test('the one screen, the frame, and the two worlds, each world with its scheme', () => {
+  assert.deepEqual(SCREENS.map((s) => s.name), ['frame']);
   assert.deepEqual(WORLDS.map((w) => [w.name, w.scheme]), [['day', 'light'], ['night', 'dark']]);
 });
 
-test('the full matrix is 17 x 6 x 2, and the flags narrow it by world, state and screen', () => {
+test('the full matrix is 17 x 1 x 2, and the flags narrow it by world, state and screen', () => {
   const all = parseArgs([]);
-  assert.equal(cells(all).length, 17 * 6 * 2);
-  const one = cells(parseArgs(['--world', 'night', '--state', 'one-project', '--screen', 'waits', '--screen', 'projects']));
-  assert.deepEqual(one.map((c) => `${c.world.name}/${c.screen.name}/${c.state.name}`), ['night/waits/one-project', 'night/projects/one-project']);
+  assert.equal(cells(all).length, 17 * 1 * 2);
+  const one = cells(parseArgs(['--world', 'night', '--state', 'one-project', '--state', 'no-project', '--screen', 'frame']));
+  assert.deepEqual(one.map((c) => `${c.world.name}/${c.screen.name}/${c.state.name}`), ['night/frame/one-project', 'night/frame/no-project']);
 });
 
 test('the worlds are the ones --world keeps, so a day-only run never loads the night parts page', () => {
@@ -38,26 +38,26 @@ test('an initial wait that timed out is a loading cell, never an ok one to reach
   assert.equal(afterLoad({ timedOut: false }), 'reach');
 });
 
-test('a waiver whose subject\'s screen the flags did not run is not judged stale; an unfiltered run keeps every waiver', () => {
+test('a waiver whose subject\'s screen the flags did not run (or that names no screen) is not judged stale; an unfiltered run keeps every waiver', () => {
   const waivers: Waiver[] = [
-    { check: 'empty', subject: 'waits main', reason: 'r' },
+    { check: 'empty', subject: 'frame main', reason: 'r' },
     { check: 'empty', subject: 'history main', reason: 'r' },
     { check: 'empty', subject: 'parts Empty:default', reason: 'r' },
     { check: 'empty', subject: 'nonsense', reason: 'r' },
   ];
   assert.equal(applicable(waivers, parseArgs([])).length, 4);
-  assert.deepEqual(applicable(waivers, parseArgs(['--screen', 'waits'])).map((w) => w.subject), ['waits main', 'parts Empty:default']);
-  assert.deepEqual(applicable(waivers, parseArgs(['--state', 'one-project'])).map((w) => w.subject), ['waits main', 'history main', 'parts Empty:default']);
+  assert.deepEqual(applicable(waivers, parseArgs(['--screen', 'frame'])).map((w) => w.subject), ['frame main', 'parts Empty:default']);
+  assert.deepEqual(applicable(waivers, parseArgs(['--state', 'one-project'])).map((w) => w.subject), ['frame main', 'parts Empty:default']);
 });
 
 test('a cell\'s picture is <world>/<screen>--<state>.png, and the parts picture is <world>/parts.png', () => {
-  const [first] = cells(parseArgs(['--world', 'day', '--state', 'one-project', '--screen', 'waits']));
-  assert.equal(fileOf(first!), 'day/waits--one-project.png');
+  const [first] = cells(parseArgs(['--world', 'day', '--state', 'one-project', '--screen', 'frame']));
+  assert.equal(fileOf(first!), 'day/frame--one-project.png');
   assert.equal(partsFileOf(WORLDS[1]!), 'night/parts.png');
 });
 
 test('a cell\'s URL carries the state\'s query and the world\'s scheme; the parts URL the page and scheme', () => {
-  const [cell] = cells(parseArgs(['--world', 'night', '--state', 'view-items', '--screen', 'history']));
+  const [cell] = cells(parseArgs(['--world', 'night', '--state', 'view-items', '--screen', 'frame']));
   assert.equal(urlOf(cell!, 41234), `http://127.0.0.1:41234/${PAGE}?state=one-project&view=items&scheme=dark`);
   assert.equal(partsUrlOf(WORLDS[0]!, 41234), `http://127.0.0.1:41234/${PAGE}?page=parts&scheme=light`);
 });
@@ -72,15 +72,15 @@ test('the selftest URL opens the planted bad page, never browser.html: the fixtu
 
 test('a bad flag, a bad screen, state or world throws naming the valid ones; the good flags are read', () => {
   assert.throws(() => parseArgs(['--nope']), /unknown flag .*--screen/);
-  assert.throws(() => parseArgs(['--screen', 'chats']), /screens: waits, history/);
+  assert.throws(() => parseArgs(['--screen', 'chats']), /screens: frame/);
   assert.throws(() => parseArgs(['--state', 'all']), /states: one-project/);
   assert.throws(() => parseArgs(['--world', 'dawn']), /worlds: day, night/);
   assert.throws(() => parseArgs(['--world']), /takes a value/);
-  assert.deepEqual(parseArgs(['--no-build', '--selftest', '--screen', 'unit']), { screens: ['unit'], states: [], world: null, noBuild: true, selftest: true });
+  assert.deepEqual(parseArgs(['--no-build', '--selftest', '--screen', 'frame']), { screens: ['frame'], states: [], world: null, noBuild: true, selftest: true });
 });
 
 test('a red\'s subject names its screen, or parts; anything else names none', () => {
-  assert.equal(screenOfSubject('history-item main'), 'history-item');
+  assert.equal(screenOfSubject('frame main'), 'frame');
   assert.equal(screenOfSubject('parts Empty:default'), 'parts');
   assert.equal(screenOfSubject('nonsense'), null);
   assert.equal(screenOfSubject(''), null);

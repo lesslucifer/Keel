@@ -1,0 +1,86 @@
+[
+ {
+  "path": "app/src/window/ui/Badge.tsx",
+  "why": "deleted: the old status label; the new Pill and StatusPill replace it (E-APPBUILD.W2)"
+ },
+ {
+  "path": "app/src/window/ui/Button.tsx",
+  "why": "deleted: the old button; rebuilt from its design doc as the new Button (E-APPBUILD.W2)"
+ },
+ {
+  "path": "app/src/window/ui/ItemRow.tsx",
+  "why": "deleted: the old item row; the new Tile and ActionRow replace it (E-APPBUILD.W4)"
+ },
+ {
+  "path": "app/src/window/ui/Linked.tsx",
+  "why": "deleted: the old link; rebuilt as Link (E-APPBUILD.W2)"
+ },
+ {
+  "path": "app/src/window/ui/LiveRow.tsx",
+  "why": "deleted: the old router item card; NoticeCard replaces it (E-APPBUILD.W5)"
+ },
+ {
+  "path": "app/src/window/ui/Messages.tsx",
+  "why": "deleted: the message box to the router, dropped by the owner (6b14eaaf)"
+ },
+ {
+  "path": "app/src/window/ui/Path.tsx",
+  "why": "deleted: the old path text; nothing in the mockup draws one"
+ },
+ {
+  "path": "app/src/window/ui/Pill.tsx",
+  "why": "deleted: the old pill; rebuilt from its design doc as the new Pill (E-APPBUILD.W2)"
+ },
+ {
+  "path": "app/src/window/ui/Row.tsx",
+  "why": "deleted: the old list row; the mockup has no list row"
+ },
+ {
+  "path": "app/src/window/ui/RunDock.tsx",
+  "why": "deleted: the old run panel; the TerminalTabs bottom zone replaces it (E-APPBUILD.W7)"
+ },
+ {
+  "path": "app/src/window/ui/RunLine.tsx",
+  "why": "deleted: the old run line; the TerminalTabs bottom zone replaces it (E-APPBUILD.W7)"
+ },
+ {
+  "path": "app/src/window/ui/Section.tsx",
+  "why": "deleted: the old section; rebuilt as Section (E-APPBUILD.W2)"
+ },
+ {
+  "path": "app/src/window/ui/TextBox.tsx",
+  "why": "deleted: the old text box; rebuilt as TextBox (E-APPBUILD.W2)"
+ },
+ {
+  "path": "app/src/window/ui/WorkerLine.tsx",
+  "why": "deleted: the old worker line; Tile shows the worker (E-APPBUILD.W4)"
+ },
+ {
+  "path": "app/src/window/screens/History.tsx",
+  "why": "deleted: the History screen, dropped by the owner (6b14eaa6)"
+ },
+ {
+  "path": "app/src/window/screens/Items.tsx",
+  "why": "deleted: the Items screen; the Board with its Notices zone replaces it (E-APPBUILD.W3, W5)"
+ },
+ {
+  "path": "app/src/window/screens/Nav.tsx",
+  "why": "deleted: the tab row; the four-zone Board has no tabs (E-APPBUILD.W3)"
+ },
+ {
+  "path": "app/src/window/screens/Projects.tsx",
+  "why": "deleted: the Projects screen, dropped by the owner (6b14eaa6); ProjectSwitch keeps choosing and adding a project"
+ },
+ {
+  "path": "app/src/window/screens/UnitScreen.tsx",
+  "why": "deleted: the work unit screen; the ItemDetail popup replaces it (E-APPBUILD.W6)"
+ },
+ {
+  "path": "app/src/window/screens/Waits.tsx",
+  "why": "deleted: the Waits on you screen; the Board replaces it (E-APPBUILD.W3)"
+ },
+ {
+  "path": "app/src/window/screens/Workers.tsx",
+  "why": "deleted: the Workers screen, dropped by the owner (6b14eaa6); Attach becomes a terminal tab (E-APPBUILD.W7)"
+ }
+]

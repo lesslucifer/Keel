@@ -20,7 +20,7 @@ test('the real content set ships only Keel\'s vocabulary', async () => {
   expect(await offVocabulary()).toEqual([]);
   const all = await emittedClasses();
   expect(all).toContain('bg-card');
-  expect(all).toContain('rounded-pill');
+  expect(all).toContain('text-heading');
 });
 
 test('pnpm lint\'s CSS step exits 0 on the real tree and prints nothing', () => {

@@ -48,8 +48,6 @@ test('epic review round 2, finding 2: one shared cap, and every listed site take
     'src/main/run/run.ts',
     'src/main/live/act.ts',
     'src/main/run/end.ts',
-    'src/window/ui/ItemRow.tsx',
-    'src/window/ui/LiveRow.tsx',
   ];
   for (const site of sites) {
     const src = readFileSync(path.join(APP, site), 'utf8');
