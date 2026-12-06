@@ -36,12 +36,14 @@ deviations:
   - "Dòng git cố định 'hooks-path' và 'keel mr roster commit' là hai lần đọc mới của app (git và một lệnh keel chỉ đọc); danh sách lệnh cố định của commands.ts và bài đếm chúng đã cập nhật."
   - "scripts/router-scratch.sh giữ nguyên: keel init trần nay đã là phần tối thiểu. Mẫu rule_bearing của init giữ ['AGENTS.md', 'docs/*.html']; CLAUDE.md không thêm vào (kế hoạch không yêu cầu)."
   - "Bài so sánh argv của whost_e2e gạt thêm --plugin-dir cùng giá trị ở cả hai phía (launcher cũ không truyền)."
+  - "Vòng sửa sau review độc lập 1 (1 blocker, 4 high, 5 medium, 3 low): mọi phát hiện nằm ở details.review_round_1, đã sửa hay đã ghi, kèm đích. Quyết định có chỗ phải suy: disableAllHooks:false trong cài đặt router (H4) dựa vào thứ tự ưu tiên của Claude Code (--settings cao hơn cài đặt dự án), chưa được thử bằng claude thật; lệnh thử nằm ở details.probes.disable_hooks."
 evidence:
   tests_added:
     - "App unit: test/unit/keel-folder.test.ts (thư mục Keel, thứ tự keel, keel link: một lần, lỗi, không khởi động), keel-bundle.test.ts (hai bước, kiến trúc, ký, extraResource, .gitignore), projects.test.ts (setupStep, pinRefusal, SETUP_LINES), router-host.test.ts (bốn cờ thư mục Keel, PATH, KEEL_HOME, index.ts), terminal.test.ts (shellEnv đầu PATH), commands.test.ts (hooks-path)."
     - "App integration: test/integration/setup.test.ts (init hỏi rồi chạy, không thêm; chính sách chưa commit; ghim mới hơn hiện nguyên dòng; hooks install; từ chối hiện nguyên văn, vẫn thêm; không bao giờ --force); handlers.test.ts (projects.add hai lần bấm, cảnh báo state.get, terminal.hooks); router-run.serial.ts (argv của router thật qua claude giả, PATH, KEEL_HOME); bridge.test.ts (terminal.hooks vào bảng hợp đồng)."
     - "Cửa sổ: test-window/integration/projects.test.tsx (dòng 'Not gated' và nút gửi terminal.hooks)."
     - "Rust: src/router.rs session_argv; tests/suite/claude.rs keel_router_session_runs_claude_as_the_router_from_the_keel_folder; tests/suite/router/mod.rs, launcher.rs, resume.rs (--plugin-dir lúc spawn và resume), guard.rs (hook chạy từ thư mục Keel, repo Keel không có .claude/settings.json hay .claude/agents), bundle.rs (persona đọc từ templates/agents), init.rs self_hosting (không còn ngoại lệ CLAUDE.md)."
+    - "Vòng sửa review 1: src/router.rs (check_names_what_the_folder_lacks_and_passes_a_whole_one), tests/suite/claude.rs (keel_router_check_passes_a_whole_folder_and_names_what_is_missing; session đặt KEEL_HOME), tests/suite/bundle.rs (plugin không mang agent, persona trong agents.json bằng thân tệp), tests/suite/router/guard.rs (cài đặt router ghim disableAllHooks false, rule_bearing giữ ba đường dẫn .claude, bản chép worker.md bằng nguồn), tests/suite/router/rule_text.rs (a_plain_session_is_told_it_is_not_the_router_and_the_folder_step_is_written_down), app/test/unit/router-host.test.ts (KEEL_HOME luôn là thư mục Keel, index.ts chờ link)."
     - "Task (5e4973aa): src/init.rs và src/migrate.rs mod tests, tests/suite/init.rs, tests/suite/migrate.rs."
     - "E2e của epic: tests/suite/appbundle_e2e.rs epic_a_repository_with_only_keels_policy_runs_a_whole_wu_through_the_gate_from_the_apps_keel_folder. Ghi chú test e2e là của lần đóng epic."
   docs_touched:
@@ -68,6 +70,7 @@ follow-ups:
   - "Chủ dự án, khi muốn: AGENTS.md dòng 46 và templates/AGENTS.md vẫn nêu .claude/agents/router.md ('when the project has one'): chỉ đổi khi anh yêu cầu rõ (T0)."
   - "Chủ dự án, khi muốn: --codex-dsh có nên ghi .claude/settings.json không (xem deviations); một dòng sửa trong src/init.rs."
   - "Chủ dự án: hai lệnh thử bằng claude thật ở details.probes (kết quả ghi vào báo cáo W5 hoặc kế hoạch epic); builder không chạy."
+  - "Đóng epic E-APPBUNDLE (close_steps của kế hoạch epic): chủ dự án dựng thư mục Keel một lần và keel router check thoát 0 trước khi merge vào main; xóa .claude/agents/worker.md khi epic đã lên main; scripts/router-bash-paths.jq vào bundle khi E-SANDBOXCLEAN hạ cánh; E-SANDBOXCLEAN đổi số DEC-102 của nó; L1 (hook tài liệu chạy hai lần cho router) nếu anh muốn bỏ."
   - "E-SANDBOXCLEAN: gỡ khối sandbox của launcher, router-except.sh và router-approve.py (từ W4, không đổi)."
 details:
   design_since: |
@@ -81,6 +84,10 @@ details:
     4 pictures, 0 reds. Đã đọc ảnh ngày và đêm projects--long-values: dòng "Not gated" nằm đúng trong thẻ dự án, chữ cảnh báo
     màu problem, nút "Open the terminal…" cùng hàng; trạng thái long-values mang cảnh báo trong fixtures.ts.
   probes:
+    disable_hooks:
+      setup: "mkdir -p /tmp/w5probe/.claude && printf '%s' '{\"disableAllHooks\":true}' > /tmp/w5probe/.claude/settings.json"
+      command: "cd /tmp/w5probe && rm -f events.jsonl && claude -p 'Run the command: git status' --settings \"$HOME/.keel/app/settings/router.json\" --plugin-dir \"$HOME/.keel/app/plugin\" --agents \"$(cat \"$HOME/.keel/app/settings/agents.json\")\" --agent router --setting-sources project,local"
+      reads: "Dự kiến: guard của router vẫn chạy (lệnh git status bị chặn hoặc cho theo guard, có dòng 'router guard' trong đầu ra); nếu lệnh chạy không qua guard thì disableAllHooks của dự án thắng và H4 phải đổi cách (managed settings hoặc bỏ project khỏi --setting-sources)."
     note: "Anh chạy bằng claude thật, sau khi bản đóng gói đã mở một lần (hoặc từ bản dev: cargo build; target/debug/keel bundle write /tmp/w5keel; KEEL_HOME=/tmp/w5keel target/debug/keel link). Lời nhắc đặt TRƯỚC các cờ (--allowedTools và --plugin-dir nhận nhiều giá trị)."
     setup:
       - "mkdir -p /tmp/w5probe && git -C /tmp/w5probe init -q"
@@ -91,6 +98,21 @@ details:
       read: "jq -r .agent_type /tmp/w5probe/events.jsonl"
     path_in_bash:
       command: "cd /tmp/w5probe && PATH=\"$HOME/.keel/bin:$PATH\" claude -p 'Run: command -v keel, then keel --version' --allowedTools 'Bash(command -v keel),Bash(keel --version)'"
+  review_round_1:
+    B1: "Đã sửa: keel router check (một dòng mỗi tệp router cần, jq, claude, liên kết ~/.keel/app; thoát 1 khi thiếu) và các bước một lần cho chủ dự án trong project-router ('The Keel folder on this Mac') và close_steps của kế hoạch epic: cargo build --release, bundle write, KEEL_HOME=... keel link, rồi keel router check phải thoát 0 trước khi epic merge."
+    H1: "Đã sửa: .claude/agents/worker.md giữ lại như bản chép chuyển tiếp (launcher của main còn đòi nó trong worktree), một bài kiểm giữ nó bằng templates/agents/worker.md; xóa lúc đóng epic (close_steps). Ít rủi ro nhất: không đổi launcher của main."
+    H2a: "Đã sửa: checklists.md START 1 (hai bản) và project-router: một phiên claude thường không phải router, nói với chủ dự án và từ chối điều phối, ký, merge; chỉ app và keel router session mở router."
+    H2b: "Đã sửa: bundle không còn plugin/agents (chỉ settings/agents.json mang persona), nên keel claude --agent keel:router không còn cho persona không có cài đặt và guard của router."
+    H3: "Ghi: E-APPBUNDLE lên main trước và giữ DEC-102 và DEC-103; E-SANDBOXCLEAN đổi số lúc đồng bộ (close_steps của kế hoạch epic). Không đổi số ở đây."
+    H4: "Đã sửa phần giữ: .keel/config.toml giữ .claude/settings.json, .claude/agents/ và thêm .claude/settings.local.json trong rule_bearing (bài kiểm). Router: templates/router-settings.json ghim disableAllHooks:false và không nêu allowManagedHooksOnly, nên cài đặt router (ưu tiên trên cài đặt dự án) không để tệp dự án tắt hook; chưa thử bằng claude thật (details.probes.disable_hooks). Router không gỡ khóa kiểu launcher vì nó không đọc tệp profile."
+    M1: "Đã sửa: keel router session đặt KEEL_HOME=<thư mục của cờ>; routerEnv của app luôn đặt KEEL_HOME=<thư mục Keel> (bỏ giá trị cũ của môi trường); khởi động router của app chờ linkKeel xong."
+    M2: "Đã sửa trong project-router: hàng Router checkout, dòng worker (agent router do cài đặt trong thư mục Keel, plugin duy nhất), dòng reload và hook chạy script của thư mục Keel."
+    M3: "Đã sửa: checklists.md; docs/app-contract.html (cờ mới, Edit(.router/...) tương đối với thư mục làm việc của claude, là checkout chính). AGENTS.md dòng 46 và templates/AGENTS.md dòng 45: ghi, T0 chỉ đổi khi chủ dự án yêu cầu rõ."
+    M4: "Ghi: E-SANDBOXCLEAN thêm scripts/router-bash-paths.jq; src/bundle.rs SCRIPTS phải thêm khi epic đó hạ cánh (close_steps của kế hoạch epic)."
+    M5: "Đã sửa: install.html nói một claude thường không còn hook tài liệu sau migrate; dùng keel claude."
+    L1: "Ghi: hook tài liệu chạy hai lần cho router (cài đặt router và hooks.json của plugin); vô hại vì cùng lệnh, cùng kết quả. Đích: lúc đóng epic E-APPBUNDLE, bỏ hai mục khỏi templates/router-settings.json nếu chủ dự án muốn."
+    L2: "Đã sửa: keel init --help nói đúng --codex-dsh ghi gì (gồm .claude/settings.json); câu hỏi --codex-dsh có ghi settings.json hay không vẫn ở follow-ups."
+    L3: "Đã sửa: architecture.html hàng Host doc hooks nói chỉ với --codex-dsh."
   no_independent_review:
     - "Cả WU chưa qua review độc lập: code app (keel-folder.ts, setup.ts, args.ts, handlers.ts, index.ts, keel-bundle.ts), launcher, router.rs, bài kiểm, và các tệp luật/tài liệu."
     - "Không chạy được: pnpm make (đóng gói thật: cần toolchain đích và chữ ký), keel link và Thêm dự án trong Keel.app thật, claude thật, hai lệnh thử của chủ dự án. Hộp thoại gốc của Thêm dự án chỉ được kiểm bằng các Parts giả; chỉ chạy trong app thật mới thấy."

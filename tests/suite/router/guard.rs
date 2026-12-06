@@ -1532,8 +1532,25 @@ fn the_router_runs_only_the_bare_word_keel_router_and_a_namespaced_router_is_jud
 fn the_shipped_router_settings_find_their_hooks_in_the_keel_folder_and_bind_the_guard() {
     let template = settings();
     assert!(!root().join(".claude/settings.json").exists(), "Keel's repo carries no router settings of its own");
-    assert!(!root().join(".claude/agents").exists(), "the personas live in templates/agents/, the bundle's source");
+    assert!(!root().join(".claude/agents/router.md").exists(), "the router's persona lives in templates/agents/, the bundle's source");
+    // review H1: main's launcher refuses a worktree without .claude/agents/worker.md until this epic is on main, so the
+    // repository keeps that one copy, equal to the source; the epic close removes it (project-router, "The Keel folder on this Mac")
+    assert_eq!(
+        std::fs::read(root().join(".claude/agents/worker.md")).unwrap(),
+        std::fs::read(root().join("templates/agents/worker.md")).unwrap(),
+        "the transition copy of the worker persona drifted from templates/agents/worker.md"
+    );
+    // review H4: a project's own settings and agents still load for the router and the workers, so their paths stay owner-reviewed
+    let cfg = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
+    let rule_bearing = cfg.lines().find(|l| l.starts_with("rule_bearing")).unwrap();
+    for p in [".claude/settings.json", ".claude/settings.local.json", ".claude/agents/"] {
+        assert!(rule_bearing.contains(&format!("\"{p}\"")), "{p} must stay rule-bearing: {rule_bearing}");
+    }
     assert_eq!(template["agent"], "router");
+    // review H4: a project's own settings load too (--setting-sources project,local), and a file there that switches hooks off
+    // would blind the guard; the router's settings, which rank above them, pin the switch off and never name the managed one
+    assert_eq!(template["disableAllHooks"], false, "the router's settings pin hooks on");
+    assert!(template.get("allowManagedHooksOnly").is_none() && template.get("allowManagedPermissionRulesOnly").is_none());
     let hook = |event: &str, i: usize| template["hooks"][event][i]["hooks"][0]["command"].as_str().unwrap().to_string();
     let (guard_hook, file_hook, reload_hook) = (hook("PreToolUse", 0), hook("PreToolUse", 1), hook("SessionStart", 0));
     for (h, script) in [(&guard_hook, "router-guard.jq"), (&file_hook, "router-file-guard.sh"), (&reload_hook, "router-reload.sh")] {

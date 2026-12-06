@@ -408,7 +408,8 @@ async function start(): Promise<void> {
   const folderFacts: FolderFacts = { packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env, home: homedir() };
   const folder = keelFolder(folderFacts);
   const keelFirst = keelCandidates(folder, folderFacts.home);
-  void linkKeel(folderFacts).then((r) => {
+  // The router's Start waits for it (keel below): the links and the folder are one version before a router reads them.
+  const linked = linkKeel(folderFacts).then((r) => {
     if (r.ran && !r.ok) {
       log(`keel link failed: ${r.why}`);
       void dialog.showMessageBox({ type: 'warning', buttons: ['OK'], title: 'Keel', message: "Keel could not link its tools into ~/.keel", detail: plain(`${r.why}\n\nGit hooks and sessions started by hand read ~/.keel; the app itself is not affected.`, 1000) });
@@ -590,11 +591,12 @@ async function start(): Promise<void> {
     env: () => shellEnv(process.env, loginPath.entries),
     // E-APPBUNDLE.W5: the router loads the Keel folder's plugin, settings and persona, with its keel first on the PATH.
     keel: async (): Promise<KeelParts | { why: string }> => {
+      await linked;
       const bin = await keelOf({ appDir, loginPath, keelFirst })();
       if (bin === null) return { why: 'keel was not found: open the Keel app from its install, or choose keel in the settings' };
       try {
         const agents = await readFile(path.join(folder, 'settings', 'agents.json'), 'utf8');
-        return { folder, bin, agents, ...(process.env.KEEL_HOME === undefined || process.env.KEEL_HOME === '' ? {} : { home: process.env.KEEL_HOME }) };
+        return { folder, bin, agents };
       } catch {
         return { why: `the Keel folder ${folder} has no settings/agents.json: reinstall Keel, or run keel bundle write` };
       }

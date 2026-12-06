@@ -27,15 +27,14 @@ export const SOCKET_PATH_CAP = 103;
 
 
 /**
- * The Keel folder as the router's start reads it (E-APPBUNDLE.W5): the folder, its keel, the persona text of
- * settings/agents.json and KEEL_HOME when the app runs with one. index.ts reads them; nothing here touches the disk.
+ * The Keel folder as the router's start reads it (E-APPBUNDLE.W5): the folder, its keel and the persona text of
+ * settings/agents.json. index.ts reads them; nothing here touches the disk.
  */
 export interface KeelParts {
   folder: string;
   bin: string;
   /** The text of <folder>/settings/agents.json, handed to --agents as it is. */
   agents: string;
-  home?: string;
 }
 
 /**
@@ -70,10 +69,10 @@ export function routerArgs(name?: string, keel?: KeelParts): string[] {
 
 /**
  * The router's environment: `base` (the app's login-shell environment) with the app-mode marker. With the Keel
- * folder's keel, its folder goes first on PATH (so `keel` in every router command is the app's) and KEEL_HOME is
- * passed when the app has one.
+ * folder, its keel's folder goes first on PATH (so `keel` in every router command is the app's) and KEEL_HOME names the
+ * folder, so the router's hooks read the very folder its flags came from, never another version or none (review M1).
  */
-export function routerEnv(base: Readonly<Record<string, string | undefined>>, keel?: Pick<KeelParts, 'bin' | 'home'>): Record<string, string> {
+export function routerEnv(base: Readonly<Record<string, string | undefined>>, keel?: Pick<KeelParts, 'bin' | 'folder'>): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(base)) {
     if (v === undefined || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
@@ -82,7 +81,7 @@ export function routerEnv(base: Readonly<Record<string, string | undefined>>, ke
   env[MODE_VAR] = MODE_APP;
   if (keel !== undefined) {
     env.PATH = keelFirst(path.dirname(keel.bin), env.PATH);
-    if (keel.home !== undefined) env.KEEL_HOME = keel.home;
+    env.KEEL_HOME = keel.folder;
   }
   return env;
 }

@@ -294,7 +294,7 @@ fn keel_router_session_runs_claude_as_the_router_from_the_keel_folder() {
     let (fake, log) = fake_claude(d.path());
     // a second fake that also records its PATH
     let script = format!(
-        "#!/bin/sh\necho call >> '{log}'\nprintf 'PATH=%s\\n' \"$PATH\" >> '{log}'\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{log}'; done\nexit 7\n",
+        "#!/bin/sh\necho call >> '{log}'\nprintf 'PATH=%s\\nKEEL_HOME=%s\\n' \"$PATH\" \"$KEEL_HOME\" >> '{log}'\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{log}'; done\nexit 7\n",
         log = log.display()
     );
     std::fs::write(fake.join("claude"), script).unwrap();
@@ -318,6 +318,7 @@ fn keel_router_session_runs_claude_as_the_router_from_the_keel_folder() {
     let got = calls(&log);
     let agents = std::fs::read_to_string(k.join("settings/agents.json")).unwrap();
     assert_eq!(got[0], "call");
+    assert_eq!(got[2], format!("KEEL_HOME={}", k.canonicalize().unwrap().display()), "the router's hooks read the folder its flags came from");
     assert!(
         got[1].starts_with(&format!("PATH={}:", Path::new(KEEL).canonicalize().unwrap().parent().unwrap().display())),
         "keel's own folder leads PATH: {}",
@@ -341,7 +342,7 @@ fn keel_router_session_runs_claude_as_the_router_from_the_keel_folder() {
     .iter()
     .map(|a| format!("{a}\n"))
     .collect();
-    assert_eq!(format!("{}\n", got[2..].join("\n")), want);
+    assert_eq!(format!("{}\n", got[3..].join("\n")), want);
     // no folder: refused, claude never runs
     std::fs::remove_file(&log).unwrap();
     let empty = d.path().join("empty-folder");
@@ -354,4 +355,46 @@ fn keel_router_session_runs_claude_as_the_router_from_the_keel_folder() {
     assert_eq!(o.status.code(), Some(1), "{}", text(&o));
     assert!(text(&o).contains("claude is not on PATH"), "{}", text(&o));
     assert!(!log.exists(), "claude ran");
+}
+
+/// E-APPBUNDLE.W5 review B1: `keel router check` proves the Keel folder can start a router - on a machine with no app, the
+/// owner builds a folder and runs it before the epic lands. A whole folder with jq and claude on PATH passes; a folder
+/// missing the guard, or no jq, fails naming each; the link is only reported.
+#[test]
+fn keel_router_check_passes_a_whole_folder_and_names_what_is_missing() {
+    let d = TempDir::new().unwrap();
+    let k = bundle(d.path());
+    let (fake, _) = fake_claude(d.path());
+    let jq = fake.join("jq");
+    std::fs::write(&jq, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&jq, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let home = d.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let run = |path: &str| {
+        common::cmd(KEEL)
+            .args(["router", "check"])
+            .current_dir(d.path())
+            .env("PATH", path)
+            .env("HOME", &home)
+            .env("KEEL_HOME", &k)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let o = run(&common::path_with(&fake));
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert!(text(&o).contains("keel router check: ok") && text(&o).contains("~/.keel/app is not linked") && text(&o).contains("keel link"), "{}", text(&o));
+    assert!(!text(&o).contains("MISSING"), "{}", text(&o));
+    // no jq, no claude on PATH
+    let o = run("/nonexistent");
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("MISSING jq on PATH") && text(&o).contains("MISSING claude on PATH") && text(&o).contains("refused"), "{}", text(&o));
+    // linked, then the guard removed
+    assert!(common::cmd(KEEL).arg("link").env("HOME", &home).env("KEEL_HOME", &k).output().unwrap().status.success());
+    let o = run(&common::path_with(&fake));
+    assert!(text(&o).contains("(this folder)"), "{}", text(&o));
+    std::fs::remove_file(k.join("scripts/router-guard.jq")).unwrap();
+    let o = run(&common::path_with(&fake));
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("MISSING scripts/router-guard.jq"), "{}", text(&o));
 }

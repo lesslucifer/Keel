@@ -811,3 +811,19 @@ fn the_network_grant_is_stated_where_the_router_reads_it() {
     assert!(has(&uc, "[--net]"), "UC-ROUTE-10 does not name the flag");
     assert!(has(&uc, "# net: <why>"), "UC-ROUTE-10 does not name the ask");
 }
+
+/// E-APPBUNDLE.W5 review H2a, B1: a plain `claude` that loads the router skills is not the router - the checklist and the
+/// project router say so, and name the two starts that are (the app, `keel router session`) and the one-time Keel folder step.
+#[test]
+fn a_plain_session_is_told_it_is_not_the_router_and_the_folder_step_is_written_down() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    for f in ["skills/keel-router/references/checklists.md", ".claude/skills/keel-router/references/checklists.md"] {
+        let t = read(f);
+        assert!(t.contains("only the app's router and `keel router session`") && t.contains("you are not the router"), "{f}: START 1");
+        assert!(!t.contains("the project's `PreToolUse`"), "{f}: START 1 still names a project guard");
+    }
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for needle in ["keel router session", "you are not the router", "keel router check", "bundle write", "KEEL_HOME=", ".claude/agents/worker.md"] {
+        assert!(pr.contains(needle), "project-router lacks {needle:?}");
+    }
+}

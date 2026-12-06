@@ -42,13 +42,12 @@ test('E-APPBUNDLE.W5: with the Keel folder the router loads its plugin, settings
   assert.equal(routerArgs().includes('--plugin-dir'), false, 'no Keel folder, no Keel flags');
 });
 
-test('E-APPBUNDLE.W5: the router\'s PATH starts with the folder of the keel the app runs, KEEL_HOME is passed when the app has one, and nothing else changes', () => {
-  const base = { PATH: '/usr/bin:/opt/keel/bin:/bin', HOME: '/h' };
-  const env = routerEnv(base, { bin: '/opt/keel/bin/keel' });
-  assert.deepEqual(env, { PATH: '/opt/keel/bin:/usr/bin:/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app' });
-  assert.deepEqual(routerEnv(base, { bin: '/k/bin/keel', home: '/k' }), { PATH: '/k/bin:/usr/bin:/opt/keel/bin:/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app', KEEL_HOME: '/k' });
-  assert.equal(routerEnv({ HOME: '/h' }, { bin: '/k/bin/keel' }).PATH, '/k/bin');
-  assert.deepEqual(routerEnv(base), { PATH: base.PATH, HOME: '/h', KEEL_ROUTER_MODE: 'app' });
+test('E-APPBUNDLE.W5: the router\'s PATH starts with the folder of the keel the app runs, KEEL_HOME always names the Keel folder, and nothing else changes', () => {
+  const base = { PATH: '/usr/bin:/opt/keel/bin:/bin', HOME: '/h', KEEL_HOME: '/some/other/folder' };
+  const env = routerEnv(base, { bin: '/opt/keel/bin/keel', folder: '/opt/keel' });
+  assert.deepEqual(env, { PATH: '/opt/keel/bin:/usr/bin:/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app', KEEL_HOME: '/opt/keel' }, 'a KEEL_HOME of the app\'s own environment never beats the folder the flags came from');
+  assert.equal(routerEnv({ HOME: '/h' }, { bin: '/k/bin/keel', folder: '/k' }).PATH, '/k/bin');
+  assert.deepEqual(routerEnv(base), { PATH: base.PATH, HOME: '/h', KEEL_ROUTER_MODE: 'app', KEEL_HOME: '/some/other/folder' });
   assert.equal(keelFirst('/k', '/a:/k:/b'), '/k:/a:/b');
 });
 
@@ -57,6 +56,9 @@ test('E-APPBUNDLE.W5: index.ts hands the router its Keel folder and every keel t
   assert.match(index, /new RouterApp\(\{[\s\S]*?keel: async \(\): Promise<KeelParts \| \{ why: string \}> =>/);
   assert.equal(index.match(/keelOf\(\{ appDir, loginPath \}\)/g), null, 'no keelOf without the candidates');
   assert.match(index, /terminals\.setEnv\(shellEnv\(process\.env, loginPath\.entries, keelDir\)\)/);
+  // review M1: the router's Start waits for the startup link, so the folder and ~/.keel are one version before it reads them
+  assert.match(index, /const linked = linkKeel\(folderFacts\)/);
+  assert.match(index, /keel: async \(\): Promise<KeelParts \| \{ why: string \}> => \{\n\s+await linked;/);
 });
 
 test('E-APPLIVE.W4: the app\'s router is named router-<12-hex project key>, inside ROUTER_NAME, and app.ts passes it to every start', () => {

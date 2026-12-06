@@ -78,12 +78,14 @@ fn bundle_write_writes_the_embedded_tree_and_reruns_unchanged() {
     }
     assert_eq!(skills, 17, "Keel embeds 17 skill files");
 
-    for rel in ["plugin/agents/router.md", "plugin/agents/worker.md"] {
-        assert_eq!(
-            std::fs::read(repo_file(&format!("templates/agents/{}", rel.trim_start_matches("plugin/agents/")))).unwrap(),
-            std::fs::read(bundle.join(rel)).unwrap(),
-            "{rel}"
-        );
+    // E-APPBUNDLE.W5 review H2: the personas are in settings/agents.json only; a plugin agent would give the router
+    // persona (`keel claude --agent keel:router`) with no router settings and no guard.
+    assert!(!bundle.join("plugin/agents").exists(), "the plugin carries no agents");
+    let agents: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(bundle.join("settings/agents.json")).unwrap()).unwrap();
+    for (name, file) in [("router", "templates/agents/router.md"), ("worker", "templates/agents/worker.md")] {
+        let persona = std::fs::read_to_string(repo_file(file)).unwrap();
+        let body = persona.split_once("\n---\n").unwrap().1.trim();
+        assert_eq!(agents[name]["prompt"].as_str().unwrap().trim(), body, "{name}'s persona is the file's body");
     }
     for name in ["router-app.sh", "router-guard.jq", "router-worker.sh", "notify-owner.py"] {
         assert_eq!(std::fs::read(repo_file(&format!("scripts/{name}"))).unwrap(), std::fs::read(bundle.join("scripts").join(name)).unwrap(), "script {name}");

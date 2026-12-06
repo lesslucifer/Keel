@@ -25,12 +25,13 @@ fn tool_script(tool: &str) -> Option<&'static str> {
     TOOLS.iter().find(|(t, _)| *t == tool).map(|(_, f)| *f)
 }
 
-/// The one tool that is no script: it opens the router by hand.
+/// The two words that are no script: `session` opens the router by hand, `check` proves the Keel folder can start one.
 const SESSION: &str = "session";
+const CHECK: &str = "check";
 
 /// The tools, comma-separated, for the refusal line; `session` is no script, it opens the router by hand.
 fn tool_names() -> String {
-    TOOLS.iter().map(|(t, _)| *t).chain([SESSION]).collect::<Vec<_>>().join(", ")
+    TOOLS.iter().map(|(t, _)| *t).chain([SESSION, CHECK]).collect::<Vec<_>>().join(", ")
 }
 
 /// What `claude` is run with for `keel router session` (E-APPBUNDLE.W5): the Keel folder's plugin, the router's settings
@@ -52,6 +53,60 @@ fn session_argv(home: &Path, agents: &str, user: &[&str]) -> Vec<OsString> {
     v
 }
 
+/// What a Keel folder must hold for a router to start from it: the files the router's flags, hooks and launcher read.
+const FOLDER_FILES: &[&str] = &[
+    "bin/keel",
+    "plugin/.claude-plugin/plugin.json",
+    "plugin/hooks/hooks.json",
+    "settings/router.json",
+    "settings/worker.json",
+    "settings/agents.json",
+    "scripts/router-guard.jq",
+    "scripts/router-file-guard.sh",
+    "scripts/router-reload.sh",
+    "scripts/router-worker.sh",
+    "scripts/router-app.sh",
+];
+
+/// The findings of `keel router check` over the folder `home`: `(ok, line)` each, `jq_ok` and `claude_ok` as the caller found them.
+fn check_lines(home: &Path, jq_ok: bool, claude_ok: bool, linked: Option<PathBuf>) -> Vec<(bool, String)> {
+    let mut out = vec![(true, format!("Keel folder {}", home.display()))];
+    for f in FOLDER_FILES {
+        let there = home.join(f).is_file();
+        out.push((there, format!("{} {f}", if there { "has    " } else { "MISSING" })));
+    }
+    out.push((jq_ok, format!("{} jq on PATH (the router's guard runs it)", if jq_ok { "has    " } else { "MISSING" })));
+    out.push((claude_ok, format!("{} claude on PATH", if claude_ok { "has    " } else { "MISSING" })));
+    // The git hooks read ~/.keel/bin/keel and a hand-run claude reads ~/.keel/app: the link is the folder's, or the router is not the one they serve.
+    let note = match linked {
+        Some(l) if home.canonicalize().is_ok_and(|h| h == l) => format!("~/.keel/app -> {} (this folder)", l.display()),
+        Some(l) => format!("~/.keel/app -> {} (another folder: run `KEEL_HOME={} keel link`)", l.display(), home.display()),
+        None => format!("~/.keel/app is not linked (run `KEEL_HOME={} keel link`)", home.display()),
+    };
+    out.push((true, note));
+    out
+}
+
+/// `keel router check`: whether this keel's Keel folder can start a router and workers, one line per thing it reads; exit 1
+/// when something the router needs is missing (the link is only reported). The owner runs it once on a machine that has no app.
+fn check() -> Result<i32, String> {
+    let home = crate::bundle::source_dir().map_err(|e| e.replace("keel link", "keel router check"))?;
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let on_path = |name: &str| std::env::split_paths(&path).any(|d| d.join(name).is_file());
+    let linked = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".keel/app")).and_then(|p| p.canonicalize().ok());
+    let lines = check_lines(&home, on_path("jq"), crate::claude::find_claude(&path).is_some(), linked);
+    for (_, l) in &lines {
+        println!("{l}");
+    }
+    if lines.iter().all(|(ok, _)| *ok) {
+        println!("keel router check: ok - a router and its workers can start from this folder");
+        Ok(0)
+    } else {
+        eprintln!("keel router check: refused - the Keel folder is incomplete\n  fix -> build keel (cargo build --release), then `target/release/keel bundle write <dir>` and `KEEL_HOME=<dir> <dir>/bin/keel link`; or open the packaged Keel app, which does both");
+        Ok(1)
+    }
+}
+
 /// `keel router session [claude args]`: claude as the router of the project in the current folder, from the Keel folder of
 /// this keel, with this keel's own folder first on PATH. Replaces this process with claude.
 fn session(user: &[&str]) -> Result<i32, String> {
@@ -67,7 +122,9 @@ fn session(user: &[&str]) -> Result<i32, String> {
     let mut dirs: Vec<PathBuf> = exe.parent().map(Path::to_path_buf).into_iter().collect();
     dirs.extend(std::env::split_paths(&path).filter(|d| Some(d.as_path()) != exe.parent()));
     let joined = std::env::join_paths(dirs).map_err(|e| format!("keel router session: cannot build PATH: {e}"))?;
-    let err = crate::no_git_env(Command::new(&claude), false).args(session_argv(&home, &agents, user)).env("PATH", joined).exec();
+    // KEEL_HOME names the folder the flags came from, so the router's hooks (the guard, the file guard, the reload) read
+    // the same folder and never another version or none (review M1).
+    let err = crate::no_git_env(Command::new(&claude), false).args(session_argv(&home, &agents, user)).env("PATH", joined).env("KEEL_HOME", &home).exec();
     Err(format!("keel router session: cannot run {}: {err}", claude.display()))
 }
 
@@ -93,6 +150,9 @@ pub(crate) fn run(args: &[&str]) -> Result<i32, String> {
     };
     if *tool == SESSION {
         return session(rest);
+    }
+    if *tool == CHECK {
+        return check();
     }
     let Some(file) = tool_script(tool) else {
         eprintln!("keel router: no tool {tool}; the tools are {}", tool_names());
@@ -134,7 +194,7 @@ mod tests {
         for bad in ["", "nope", "Worker", "worker ", "router-worker.sh", "guard", "except", "approve", "reload", "file-guard", "../worker"] {
             assert_eq!(tool_script(bad), None, "{bad:?}");
         }
-        assert_eq!(tool_names(), "worker, app, watch, inbox, notify, scratch, session");
+        assert_eq!(tool_names(), "worker, app, watch, inbox, notify, scratch, session, check");
         assert_eq!(super::run(&[]).unwrap(), 2);
         assert_eq!(super::run(&["nope", "x"]).unwrap(), 2);
     }
@@ -182,6 +242,28 @@ mod tests {
         );
         assert_eq!(super::session_argv(home, agents, &[]).len(), 8, "no owner words, nothing more");
         assert_eq!(tool_script("session"), None, "session is no script");
+    }
+
+    /// `check` lists every file the router reads and passes only when all are in the folder; a missing guard, persona or jq is a
+    /// named line, a link elsewhere is only reported.
+    #[test]
+    fn check_names_what_the_folder_lacks_and_passes_a_whole_one() {
+        let d = std::env::temp_dir().join(format!("keel-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for f in super::FOLDER_FILES {
+            std::fs::create_dir_all(d.join(f).parent().unwrap()).unwrap();
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        let whole = super::check_lines(&d, true, true, Some(d.canonicalize().unwrap()));
+        assert!(whole.iter().all(|(ok, _)| *ok), "{whole:?}");
+        assert!(whole.iter().any(|(_, l)| l.contains("(this folder)")));
+        std::fs::remove_file(d.join("scripts/router-guard.jq")).unwrap();
+        let broken = super::check_lines(&d, false, true, Some(PathBuf::from("/elsewhere")));
+        let bad: Vec<&str> = broken.iter().filter(|(ok, _)| !*ok).map(|(_, l)| l.as_str()).collect();
+        assert_eq!(bad, ["MISSING scripts/router-guard.jq", "MISSING jq on PATH (the router's guard runs it)"]);
+        assert!(broken.iter().any(|(ok, l)| *ok && l.contains("another folder") && l.contains("keel link")), "{broken:?}");
+        assert!(super::check_lines(&d, true, true, None).iter().any(|(_, l)| l.contains("not linked")));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// Every argument reaches the script as one argument, as given: spaces, an empty string, an option that is keel's own

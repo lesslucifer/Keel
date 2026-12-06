@@ -6,8 +6,8 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] [--agents-md] [--codex-dsh] | migrate | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
-pub(crate) const INIT: &str = "usage: keel init [--force | -f] [--agents-md] [--codex-dsh]";
+const TOP: &str = "usage: keel <init [-f] [--agents-md] [--codex-dsh] | migrate | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool|session|check> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+pub(crate) const INIT: &str = "usage: keel init [--force | -f] [--agents-md] [--codex-dsh]   (writes the minimum: the policy, the docs folders, the ignore lines, one CLAUDE.md line and the git hooks; --agents-md adds AGENTS.md, --codex-dsh adds the skill copies, the project router, .claude/settings.json (the doc hooks) and .codex/hooks.json)";
 const MIGRATE: &str = "usage: keel migrate   (removes the Keel copies an older keel init wrote - the skills nobody edited, their lock, the two doc hooks - and stages the change for a signed keel mr commit)";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
@@ -24,7 +24,7 @@ const CLAUDE: &str =
 const GUIDE: &str = "usage: keel guide   (prints the index of which skill file a job reads)";
 /// E-APPBUNDLE.W4: the router's one command; it runs the Keel folder's script of that tool and needs no repository of its own.
 const ROUTER: &str =
-    "usage: keel router <worker|app|watch|inbox|notify|scratch> [args...] | session [claude args]   (a tool runs its script from this keel's Keel folder, in the current directory; session opens claude as the router here, with the folder's plugin, settings and persona)";
+    "usage: keel router <worker|app|watch|inbox|notify|scratch> [args...] | session [claude args] | check   (a tool runs its script from this keel's Keel folder, in the current directory; session opens claude as the router here, with the folder's plugin, settings and persona; check proves the folder can start a router and prints what is missing)";
 
 /// Each command's leading words and its usage; the longest match wins, no match is the top usage.
 /// Every command keel dispatches has its own row here: the test

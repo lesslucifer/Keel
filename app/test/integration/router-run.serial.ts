@@ -95,7 +95,7 @@ test('E-APPBUNDLE.W5: start with the Keel folder passes its plugin, settings and
   const keelDir = mk(path.join(path.dirname(w.checkout), 'keel-folder', 'bin'));
   const folder = path.dirname(keelDir);
   const agents = '{"router":{"description":"The router","prompt":"You route."}}';
-  const keel = { folder, bin: path.join(keelDir, 'keel'), agents, home: folder };
+  const keel = { folder, bin: path.join(keelDir, 'keel'), agents };
   const started = await startRouter(w.opts({ keel }));
   assert.equal(started.ok, true, started.ok ? '' : started.why);
   await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
