@@ -41,8 +41,7 @@ export function RootCard({ kind, code, status, name, badges, parts, waits, worke
     <Card label={name === '' ? `${kind} ${code}` : `${kind} ${code}: ${name}`} onPress={onPick} picked={picked}>
       <Section>
         <div className="flex flex-wrap items-center gap-xs">
-          <span className="text-legal text-ink-secondary">{kind}</span>
-          <span className="break-words font-ui text-legal text-ink">{code}</span>
+          <span className="font-medium text-ui text-ink">{kind}</span>
           {status === null ? null : <StatusPill status={status} />}
           {badges.map((badge, at) => (
             <Pill key={`${at}-${badge.text}`} text={badge.text} tone={pillTone(badge.tone)} />
@@ -51,7 +50,7 @@ export function RootCard({ kind, code, status, name, badges, parts, waits, worke
         <ProblemLine text={problem} />
       </Section>
       <Section>
-        <p className="m-0 break-words font-ui text-ui-sm text-ink">{name}</p>
+        <p className="m-0 break-words font-ui text-ui-sm text-ink">{name === '' ? code : name}</p>
       </Section>
       <Section>
         <p className="m-0 break-words text-legal text-ink-secondary">{partsText(parts)}</p>

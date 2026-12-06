@@ -34,7 +34,7 @@ test('it holds four sections in order: identity, name, parts, then waits and wor
   draw({ waits: 2, workers: 1 });
   const sections = [...card().querySelectorAll('section')];
   expect(sections).toHaveLength(4);
-  expect(sections[0]).toHaveTextContent(/Epic.*E-X.*Building/);
+  expect(sections[0]).toHaveTextContent(/Epic.*Building/);
   expect(sections[1]).toHaveTextContent('The first epic');
   expect(sections[2]).toHaveTextContent('W1 ✓ · W2 building · W3 planning');
   expect(sections[3]).toHaveTextContent('2 wait');
@@ -106,7 +106,7 @@ test('a problem is a ProblemLine under the identity, in words; with none no line
   expect(card().querySelector('.text-problem')).toBeNull();
 });
 
-test('a row that could not be read has no status pill and no name line text, and still reads', () => {
+test('a row that could not be read has no status pill, and its code stands in the name\'s place so the card still says which item it is', () => {
   draw({ kind: 'Item', code: 'broken', status: null, name: '', parts: [], problem: 'a badge text is too long' });
   expect(card()).toHaveTextContent('Item');
   expect(card()).toHaveTextContent('broken');
@@ -142,13 +142,30 @@ test('a long name and a long parts line are drawn whole and wrap: no cut', () =>
   expect(screen.getByText(name).className).toContain('break-words');
 });
 
-test('it is compact: the code, parts and counts in the legal type, the name in the small one, and the card in tight padding', () => {
+test('it is compact: the parts and counts in the legal type, the name in the small one, and the card in tight padding', () => {
   draw({ waits: 1, workers: 1 });
   expect(card().className).toMatch(/\bp-sm\b/);
   expect(card().className).toMatch(/\bgap-xs\b/);
   expect(card().className).not.toMatch(/\bp-md\b/);
-  expect(screen.getByText('E-X', { selector: 'span' }).className).toContain('text-legal');
   expect(screen.getByText('The first epic').className).toContain('text-ui-sm');
   expect(screen.getByText('W1 ✓ · W2 building · W3 planning').className).toContain('text-legal');
   expect(screen.getByText('1 worker').className).toContain('text-legal');
+});
+
+test('the kind is more visible than the rest of the card: the heavier weight, the ink colour and the larger small type', () => {
+  draw();
+  const kind = screen.getByText('Epic', { selector: 'span' });
+  expect(kind.className).toContain('font-medium');
+  expect(kind.className).toContain('text-ink');
+  expect(kind.className).not.toContain('text-ink-secondary');
+  expect(kind.className).toContain('text-ui');
+  expect(screen.getByText('W1 ✓ · W2 building · W3 planning').className).toContain('text-legal');
+});
+
+test('the code is not drawn on the card, only in its accessible name', () => {
+  draw({ code: 'e-keelfix' });
+  const identity = card().querySelector('section') as HTMLElement;
+  expect(identity).not.toHaveTextContent('e-keelfix');
+  expect(card()).not.toHaveTextContent('e-keelfix');
+  expect(screen.getByRole('button', { name: 'Epic e-keelfix: The first epic' })).toBeInTheDocument();
 });

@@ -39,8 +39,8 @@
       "why": "the router's badges are facts it published; the tone map is the same as the status tones"
     },
     {
-      "rule": "name: the item's name, whole, wrapping",
-      "why": "never-cut-silently"
+      "rule": "name: the item's name, whole, wrapping; when the row could not be read and there is no name, the code stands in its place",
+      "why": "never-cut-silently; an unreadable card must still say which item it is"
     },
     {
       "rule": "parts: one entry per part, its short code and its word, joined by a middle dot (W1 ✓ · W2 building · W3 planning); merged reads ✓; a part that could not be read reads 'unreadable'; no parts reads 'No parts yet'",

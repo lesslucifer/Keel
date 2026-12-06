@@ -472,3 +472,12 @@ test('the router\'s answer shows under the chip and not under the project, and t
   const note = await screen.findByText('Not done: no claude.');
   expect(note.parentElement).toContainElement(screen.getByText('Not running', { selector: 'span' }));
 });
+
+test('a card says its kind first and in a visible weight, and does not draw its code: the name below names the item', async () => {
+  onFake();
+  const epic = await screen.findByRole('button', { name: /^Epic e-appbuild:/ });
+  expect(epic).not.toHaveTextContent('e-appbuild');
+  expect(within(epic).getByText('Epic').className).toContain('font-medium');
+  const broken = screen.getByRole('button', { name: /^Item e-broken/ });
+  expect(within(broken).getByText('e-broken')).toBeInTheDocument();
+});
