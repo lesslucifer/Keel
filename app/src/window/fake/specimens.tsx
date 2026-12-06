@@ -81,10 +81,11 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [
-    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red: auth.spec.ts and gate.spec.ts." /> },
-    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files: src/paths.ts and src/profile.ts." /> },
-    { state: 'read error', draw: () => <ProblemLine text="Could not read the store: store.db is locked." /> },
-    { state: 'run failed', draw: () => <ProblemLine text="The run failed: npm test exited with 1." /> },
-    { state: 'long value wraps', draw: () => <ProblemLine text={`The run failed. ${LONG}`} /> },
+    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red." detail="auth.spec.ts and gate.spec.ts failed." /> },
+    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files." detail="src/paths.ts and src/profile.ts." /> },
+    { state: 'read error', draw: () => <ProblemLine text="Could not read the store." detail="store.db is locked." /> },
+    { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." /> },
+    { state: 'lead only', draw: () => <ProblemLine text="The router is not running." /> },
+    { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} /> },
   ],
 });

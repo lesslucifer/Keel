@@ -51,3 +51,11 @@ test('a long text is drawn whole and wraps: no cut, no ellipsis, a least height 
   expect(box.className).toContain('min-h-badge');
   expect(box.className).not.toMatch(/(?:^|\s)h-badge/);
 });
+
+test('the text has room inside the edge: a full step at the sides and a half step above and below', () => {
+  render(<Pill text="padded" tone="found" />);
+  const box = screen.getByText('padded');
+  expect(box.className).toContain('px-sm');
+  expect(box.className).toContain('py-half');
+  expect(box.className).not.toMatch(/(?:^|\s)px-xs/);
+});
