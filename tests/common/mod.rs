@@ -79,6 +79,17 @@ pub fn as_tester(c: &mut Command) -> &mut Command {
     c.envs(TESTER)
 }
 
+/// Commit what `paths` name in `dir` (as `TESTER`, hooks skipped): the policy a doc hook needs, since a project
+/// is a Keel project only once its HEAD commits `.keel/config.toml` (E-APPBUNDLE.W3).
+pub fn commit_paths(dir: &Path, paths: &[&str]) {
+    let git = |args: &[&str]| {
+        let o = as_tester(&mut cmd("git")).args(args).current_dir(dir).output().unwrap();
+        assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    };
+    git(&[&["add", "--"][..], paths].concat());
+    git(&["commit", "-q", "--no-verify", "-m", "policy"]);
+}
+
 /// `<dir>/git`: the real git with `hermetic`'s config isolation, for scripts that clear every
 /// inherited GIT_* (the router's watch).
 pub fn git_shim(dir: &Path) {

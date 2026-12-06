@@ -1,0 +1,276 @@
+//! Claude reads Keel from the app (E-APPBUNDLE.W3): `keel claude`, the doc hooks that stay silent outside a
+//! committed Keel project, and the one import line `keel init` puts in CLAUDE.md.
+
+compiled!();
+
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
+use tempfile::TempDir;
+
+use crate::common;
+
+const KEEL: &str = env!("CARGO_BIN_EXE_keel");
+const IMPORT: &str = "@~/.keel/app/keel.md";
+/// A finished page the doc check turns red: its link points at nothing.
+const RED: &str = r#"<html data-status="ready"><body><a href="nowhere.html">no target</a></body></html>"#;
+const GREEN: &str = "<html><body><p>fine</p></body></html>";
+
+fn text(o: &Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+fn keel(dir: &Path, args: &[&str]) -> Output {
+    common::cmd(KEEL).args(args).current_dir(dir).stdin(Stdio::null()).output().unwrap()
+}
+
+/// A Keel folder written by `keel bundle write`.
+fn bundle(d: &Path) -> PathBuf {
+    let b = d.join("keelapp");
+    let o = keel(d, &["bundle", "write", b.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", text(&o));
+    b
+}
+
+/// `<d>/fakebin/claude`: appends one `call` line and then its arguments, one per line, to `<d>/argv`; exits 7.
+fn fake_claude(d: &Path) -> (PathBuf, PathBuf) {
+    let (bin, log) = (d.join("fakebin"), d.join("argv"));
+    std::fs::create_dir_all(&bin).unwrap();
+    let script = format!("#!/bin/sh\necho call >> '{log}'\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{log}'; done\nexit 7\n", log = log.display());
+    std::fs::write(bin.join("claude"), script).unwrap();
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    (bin, log)
+}
+
+/// keel claude with `PATH` = `path`, an empty HOME unless `home` is given, KEEL_HOME as given.
+fn keel_claude(cwd: &Path, args: &[&str], path: &str, home: &Path, keel_home: Option<&Path>) -> Output {
+    let mut c = common::cmd(KEEL);
+    c.arg("claude").args(args).current_dir(cwd).env("PATH", path).env("HOME", home).stdin(Stdio::null());
+    match keel_home {
+        Some(k) => c.env("KEEL_HOME", k),
+        None => c.env_remove("KEEL_HOME"),
+    };
+    c.output().unwrap()
+}
+
+fn calls(log: &Path) -> Vec<String> {
+    std::fs::read_to_string(log).unwrap_or_default().lines().map(String::from).collect()
+}
+
+#[test]
+fn keel_claude_runs_claude_with_the_plugin_flag_and_the_users_arguments_from_any_folder() {
+    let d = TempDir::new().unwrap();
+    let k = bundle(d.path());
+    let (fake, log) = fake_claude(d.path());
+    let (home, cwd) = (d.path().join("home"), d.path().join("not-a-repo"));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&cwd).unwrap();
+    let o = keel_claude(&cwd, &["-p", "a b"], &common::path_with(&fake), &home, Some(&k));
+    assert_eq!(o.status.code(), Some(7), "claude's exit code is keel's: {}", text(&o));
+    assert_eq!(calls(&log), ["call", "--plugin-dir", &k.join("plugin").display().to_string(), "-p", "a b"], "one call, the plugin flag first");
+
+    // the user's words go through untouched, a second --plugin-dir and a "--" included
+    std::fs::remove_file(&log).unwrap();
+    let o = keel_claude(&cwd, &["--", "--plugin-dir", "/x", ""], &common::path_with(&fake), &home, Some(&k));
+    assert_eq!(o.status.code(), Some(7));
+    assert_eq!(calls(&log)[3..], ["--", "--plugin-dir", "/x", ""]);
+}
+
+#[test]
+fn without_keel_home_the_plugin_is_under_the_linked_app() {
+    let d = TempDir::new().unwrap();
+    let k = bundle(d.path());
+    let (fake, log) = fake_claude(d.path());
+    let home = d.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let o = common::cmd(KEEL).arg("link").env("HOME", &home).env("KEEL_HOME", &k).stdin(Stdio::null()).output().unwrap();
+    assert!(o.status.success(), "{}", text(&o));
+    let o = keel_claude(d.path(), &[], &common::path_with(&fake), &home, None);
+    assert_eq!(o.status.code(), Some(7), "{}", text(&o));
+    assert_eq!(calls(&log), ["call", "--plugin-dir", &home.join(".keel/app/plugin").display().to_string()], "the link, never a path inside the app");
+}
+
+#[test]
+fn keel_claude_refuses_without_a_plugin_folder_or_without_claude_and_calls_nothing() {
+    let d = TempDir::new().unwrap();
+    let (fake, log) = fake_claude(d.path());
+    let home = d.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let o = keel_claude(d.path(), &["-p", "x"], &common::path_with(&fake), &home, None);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("open the Keel app"), "{}", text(&o));
+    assert!(text(&o).contains(&home.join(".keel/app/plugin").display().to_string()), "it names the missing folder: {}", text(&o));
+    assert!(calls(&log).is_empty(), "claude must not be called");
+
+    let k = bundle(d.path());
+    let empty = d.path().join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let o = keel_claude(d.path(), &[], empty.to_str().unwrap(), &home, Some(&k));
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("install Claude Code"), "{}", text(&o));
+    assert!(calls(&log).is_empty());
+}
+
+#[test]
+fn the_plugin_declares_both_doc_hooks_and_ships_their_scripts() {
+    let d = TempDir::new().unwrap();
+    let k = bundle(d.path());
+    let hooks: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k.join("plugin/hooks/hooks.json")).unwrap()).expect("hooks.json is JSON");
+    let command = |ev: &str| hooks["hooks"][ev][0]["hooks"][0]["command"].as_str().unwrap().to_string();
+    for (ev, script) in [("PostToolUse", "verify-doc-post.sh"), ("Stop", "verify-doc-stop.sh")] {
+        assert_eq!(command(ev), format!("sh ${{CLAUDE_PLUGIN_ROOT}}/hooks/{script}"));
+        let f = k.join("plugin/hooks").join(script);
+        assert!(f.metadata().unwrap().permissions().mode() & 0o111 != 0, "{script} is executable");
+    }
+    assert!(k.join("keel.md").is_file(), "the import line points at a keel.md the folder holds: {IMPORT}");
+}
+
+/// A HOME whose `.keel/bin/keel` is the built binary, as the app's link would make it.
+fn linked_home(d: &Path) -> PathBuf {
+    let home = d.join("home");
+    std::fs::create_dir_all(home.join(".keel/bin")).unwrap();
+    std::os::unix::fs::symlink(KEEL, home.join(".keel/bin/keel")).unwrap();
+    home
+}
+
+fn git(d: &Path, args: &[&str]) {
+    let o = common::as_tester(&mut common::cmd("git")).args(args).current_dir(d).output().unwrap();
+    assert!(o.status.success(), "git {args:?}: {}", text(&o));
+}
+
+const POLICY: &str = "[check]\nlint=\"true\"\ntest=\"true\"\n[branches]\nmain=\"main\"\n[docs]\nroot=\"docs/\"\n";
+
+/// A repo holding `docs/a.html`, in one of the shapes the hooks tell apart.
+fn repo(d: &Path, name: &str, shape: &str) -> PathBuf {
+    let p = d.join(name);
+    std::fs::create_dir_all(p.join("docs")).unwrap();
+    if shape == "not-git" {
+        return p;
+    }
+    git(&p, &["init", "-q", "-b", "main"]);
+    std::fs::write(p.join("README"), "x").unwrap();
+    git(&p, &["add", "README"]);
+    git(&p, &["commit", "-q", "--no-verify", "-m", "first"]);
+    if shape != "no-policy" {
+        std::fs::create_dir_all(p.join(".keel")).unwrap();
+        std::fs::write(p.join(".keel/config.toml"), POLICY).unwrap();
+        git(&p, &["add", ".keel"]);
+        if shape == "committed" {
+            git(&p, &["commit", "-q", "--no-verify", "-m", "policy"]);
+        }
+    }
+    std::fs::write(p.join("docs/a.html"), RED).unwrap();
+    p
+}
+
+/// Run a hook script of the bundle with `stdin`, from `cwd`, HOME linked to the built binary.
+fn hook(k: &Path, script: &str, cwd: &Path, home: &Path, stdin: &str) -> Output {
+    let mut c = common::cmd("sh")
+        .arg(k.join("plugin/hooks").join(script))
+        .current_dir(cwd)
+        .env("HOME", home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    c.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    c.wait_with_output().unwrap()
+}
+
+fn written(file: &Path) -> String {
+    serde_json::json!({"hook_event_name": "PostToolUse", "tool_input": {"file_path": file}}).to_string()
+}
+
+const STOP: &str = r#"{"hook_event_name":"Stop","stop_hook_active":false}"#;
+
+#[test]
+fn the_doc_hooks_hold_a_red_doc_in_a_committed_keel_project_and_pass_a_green_one() {
+    let d = TempDir::new().unwrap();
+    let (k, home) = (bundle(d.path()), linked_home(d.path()));
+    let p = repo(d.path(), "proj", "committed");
+    let page = p.join("docs/a.html");
+    // the write hook judges from its own folder, as keel verify-doc does: the project root or a folder in it
+    for cwd in [p.as_path(), p.join("docs").as_path()] {
+        let o = hook(&k, "verify-doc-post.sh", cwd, &home, &written(&page));
+        assert_eq!(o.status.code(), Some(2), "post from {cwd:?}: {}", text(&o));
+        assert!(text(&o).contains("nowhere.html"), "{}", text(&o));
+    }
+    let o = hook(&k, "verify-doc-stop.sh", &p, &home, STOP);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("nowhere.html") && text(&o).contains("fix it before ending the turn"), "{}", text(&o));
+
+    std::fs::write(&page, GREEN).unwrap();
+    for (script, stdin) in [("verify-doc-post.sh", written(&page)), ("verify-doc-stop.sh", STOP.to_string())] {
+        let o = hook(&k, script, &p, &home, &stdin);
+        assert_eq!(o.status.code(), Some(0), "{script}: {}", text(&o));
+    }
+}
+
+#[test]
+fn the_doc_hooks_are_silent_where_no_keel_policy_is_committed() {
+    let d = TempDir::new().unwrap();
+    let (k, home) = (bundle(d.path()), linked_home(d.path()));
+    for shape in ["no-policy", "staged-only", "not-git"] {
+        let p = repo(d.path(), shape, shape);
+        if shape == "not-git" {
+            std::fs::write(p.join("docs/a.html"), RED).unwrap();
+        }
+        for (script, stdin) in [("verify-doc-post.sh", written(&p.join("docs/a.html"))), ("verify-doc-stop.sh", STOP.to_string())] {
+            let o = hook(&k, script, &p, &home, &stdin);
+            assert_eq!(o.status.code(), Some(0), "{shape}/{script}: {}", text(&o));
+            assert!(o.stdout.is_empty() && o.stderr.is_empty(), "{shape}/{script} must say nothing: {}", text(&o));
+        }
+    }
+}
+
+fn init(p: &Path, args: &[&str]) -> Output {
+    let o = keel(p, &[&["init"][..], args].concat());
+    assert!(o.status.success(), "{}", text(&o));
+    o
+}
+
+fn fresh(d: &Path, name: &str) -> PathBuf {
+    let p = d.join(name);
+    std::fs::create_dir_all(&p).unwrap();
+    git(&p, &["init", "-q", "-b", "main"]);
+    p
+}
+
+#[test]
+fn init_writes_the_import_line_once_after_agents_and_a_rerun_changes_no_byte() {
+    let d = TempDir::new().unwrap();
+    let p = fresh(d.path(), "new");
+    let o = init(&p, &[]);
+    assert!(text(&o).contains("  wrote     CLAUDE.md (+ @~/.keel/app/keel.md)"), "{}", text(&o));
+    let first = std::fs::read(p.join("CLAUDE.md")).unwrap();
+    assert_eq!(String::from_utf8(first.clone()).unwrap(), format!("@AGENTS.md\n{IMPORT}\n"));
+    assert!(!text(&o).contains("warning: CLAUDE.md exists"), "{}", text(&o));
+    assert!(text(&o).contains("git add .keel AGENTS.md CLAUDE.md "), "the hand-off adds CLAUDE.md: {}", text(&o));
+
+    let o = init(&p, &["-f"]);
+    assert!(text(&o).contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "{}", text(&o));
+    assert_eq!(std::fs::read(p.join("CLAUDE.md")).unwrap(), first);
+}
+
+#[test]
+fn init_keeps_an_existing_claude_md_and_adds_only_the_line() {
+    let d = TempDir::new().unwrap();
+    let p = fresh(d.path(), "old");
+    std::fs::write(p.join("CLAUDE.md"), "# dự án\nluật A").unwrap();
+    let o = init(&p, &[]);
+    assert_eq!(std::fs::read_to_string(p.join("CLAUDE.md")).unwrap(), format!("# dự án\nluật A\n{IMPORT}\n"));
+    assert!(text(&o).contains("warning: CLAUDE.md exists"), "it still hides AGENTS.md: {}", text(&o));
+    let again = std::fs::read(p.join("CLAUDE.md")).unwrap();
+    init(&p, &["-f"]);
+    init(&p, &[]);
+    assert_eq!(std::fs::read(p.join("CLAUDE.md")).unwrap(), again, "the line is added once");
+
+    // a CLAUDE.md that already pulls AGENTS.md in draws no warning
+    let q = fresh(d.path(), "agents");
+    std::fs::write(q.join("CLAUDE.md"), "@AGENTS.md\n").unwrap();
+    let o = init(&q, &[]);
+    assert_eq!(std::fs::read_to_string(q.join("CLAUDE.md")).unwrap(), format!("@AGENTS.md\n{IMPORT}\n"));
+    assert!(!text(&o).contains("warning: CLAUDE.md exists"), "{}", text(&o));
+}

@@ -6,7 +6,7 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
 const INIT: &str = "usage: keel init [--force | -f]";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
@@ -18,6 +18,7 @@ pub(crate) const DOC_ROLES: &str = "usage: keel doc-roles <data file>...\n      
 /// E-APPBUNDLE.W1: the app runs these; none reads a repository.
 const BUNDLE: &str = "usage: keel bundle write <dir>   (exports Keel's binary, plugin, scripts and settings into <dir>)";
 const LINK: &str = "usage: keel link   (points ~/.keel/bin/keel and ~/.keel/app at this Keel; the app runs it at every start)";
+const CLAUDE: &str = "usage: keel claude [claude args]   (runs claude with the Keel plugin from the Keel folder)";
 const GUIDE: &str = "usage: keel guide   (prints the index of which skill file a job reads)";
 
 /// Each command's leading words and its usage; the longest match wins, no match is the top usage.
@@ -41,6 +42,7 @@ const TABLE: &[(&[&str], &str)] = &[
     (&["bundle", "write"], BUNDLE),
     (&["link"], LINK),
     (&["guide"], GUIDE),
+    (&["claude"], CLAUDE),
     (&["verify-dod"], gate::USAGE),
     (&["verify-dod", "commit"], gate::USAGE),
     (&["verify-dod", "hook"], gate::USAGE),
@@ -105,6 +107,7 @@ mod tests {
         (&["bundle", "write", "/tmp/keel"], super::BUNDLE),
         (&["link"], super::LINK),
         (&["guide"], super::GUIDE),
+        (&["claude", "-p", "a b"], super::CLAUDE),
         (&["verify-dod", "wu", "wu/e/a", "--target", "epic/e", "--no-receipt"], gate::USAGE),
         (&["preflight", "epic", "epic/e"], gate::USAGE),
         (&["notes", "write"], notes::NOTES_USAGE),
@@ -213,6 +216,7 @@ mod tests {
         ("main.rs", include_str!("main.rs")),
         ("bundle.rs", include_str!("bundle.rs")),
         ("check.rs", include_str!("check.rs")),
+        ("claude.rs", include_str!("claude.rs")),
         ("gate.rs", include_str!("gate.rs")),
         ("help.rs", include_str!("help.rs")),
         ("init.rs", include_str!("init.rs")),
