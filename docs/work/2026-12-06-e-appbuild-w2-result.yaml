@@ -6,18 +6,19 @@ title: "E-APPBUILD.W2: kết quả - tám module cơ bản, mỗi cái có thi�
 date: "2026-12-06"
 page: 2026-12-06-e-appbuild-w2-result.html
 outcome: >-
-  Delivered up to the owner's look; deviated on three steps that need the owner (plan steps 6 to 8). Eight parts exist in app/src/window/ui
-  (Pill, StatusPill, Button, Fold, Link, TextBox, Section, ProblemLine), each built from a part design that was ready and green (`pnpm design --doc`)
-  in the commit before its code (f4ab6f6d), each exported through ui/index.ts, each with a contract that matches its design (status built,
-  no part-drift), each drawn in every state a picture can show on ?page=parts (hover and focused are not boxes: plan question 2). The
-  parts page no longer draws "No contract yet (waived)" when every ui file has specimens. `pnpm design`: 0 red, 0 waived, 0 open, 0 stale;
-  `pnpm design --since epic/E-APPBUILD` green; app/design/waivers.json is []. NOT done, and why: (6) shots and browser mode - the worker's
-  shots exception is broken ("ran inside Claude's sandbox"), the brief forbids trying it, so no picture was read and no ?page=parts was opened;
-  (7) the owner's review: parts-design.json has review [] and status ready, so it cannot be built; (8) retire (`pnpm design --retire`, git rm
-  of the nine design files, keel notes write doc --distill) needs the review list and so waits; the rest of the rule-book edits (words, keys,
-  the waiver paragraph, the "Illustrative: no part gets a contract" note) wait with it. The rule-book colours table and its Measured line ARE edited
-  in the working tree (docs/decisions/app-rules.html, uncommitted, rule-bearing for the owner's sign-off), because ProblemLine cannot be green
-  without the owner row; the design checker reads that file, so `pnpm lint` is green only with the edit present.
+  Delivered; the owner's look is in progress. Eight parts exist in app/src/window/ui (Pill, StatusPill, Button, Fold, Link, TextBox, Section, ProblemLine),
+  each built from a part design that was ready and green (`pnpm design --doc`) in the commit before its code (f4ab6f6d), each exported through ui/index.ts, with a
+  contract that matches its design (status built, no part-drift), each drawn in every state a picture can show on ?page=parts (hover, active and focused are not
+  boxes: plan question 2). The parts page draws no "No contract yet (waived)" when every ui file has specimens, and opens with a jump list of the eight.
+  `pnpm design`: 0 red, 0 waived, 0 open, 0 stale; `pnpm design --since epic/E-APPBUILD` green; app/design/waivers.json is []. Shots were run by the owner
+  (run 20261206-154455 at e0b4c761, re-run 20261206-155110 at c06def43: 36 pictures, 0 reds); the worker read night/parts.png and day/parts.png both times: every
+  part matched its design, and one defect (TextBox specimen text cut at a narrow box) was fixed (c06def43). The owner's remarks are five rows in parts-design.json
+  review: (1) TextBox light weight, (2) Button busy, active and an icon slot, (3) "only 3?" - closed, all eight show, a jump list added, (4) Pill padding,
+  (5) ProblemLine heavy lead and lighter detail. Each was designed first (the part design reopened to ready, green), then built, tested, and the part design set back
+  to built. NOT done: the shots of the last three changes (Pill, ProblemLine, Button icon, TextBox weight) have not been re-run and read; the owner says when
+  he is done; then (8) retire (`pnpm design --retire`, status built of parts-design.json, `kept` on every fork and decision, git rm of the nine design files, keel notes
+  write doc --distill) and the remaining rule-book edits (words, keys, the waiver paragraph, the "Illustrative: no part gets a contract" note). The rule-book colours
+  table and Measured line were committed by the owner (his Reviewed-By).
 deviations: >-
   (1) Button has a prop the plan did not list: expanded (aria-expanded), because Fold's bar is a Button and a fold must say whether its
   region is open; its one user is Fold (Trawler DEC-21), recorded in the Button part design. (2) tailwind.config.js has two new tokens,
@@ -70,9 +71,9 @@ details:
       design --since epic/E-APPBUILD: green
   owner-steps:
     shots: "from the worktree root: pnpm -C app exec node shots/run.ts ; send the run folder (app/.vite/shots/<run>/) to the router; the worker reads night/parts.png and day/parts.png and sets each box against its part design states"
-    browser: "pnpm -C app dev:browser, then open http://localhost:5173/browser.html?page=parts&scheme=dark and ...&scheme=light (the page is browser.html, not /; the schemes are dark and light): hover the Button, Link and Fold bar, Tab through them, type in a TextBox, to see hover and focused (no boxes for them)"
+    browser: "pnpm -C app dev:browser, then open http://localhost:5173/browser.html?page=parts&scheme=dark and ...&scheme=light (the page is browser.html, not /; the schemes are dark and light): hover, press and Tab through the Button, Link and Fold bar, type in a TextBox, to see hover, active and focused (no boxes for them)"
     rule-book: "the router stages docs/decisions/app-rules.html alone and the owner signs it with keel mr commit (message proposed in the report)"
-  pictures-read: "none: shots not run by the worker (broken exception); owner to run"
+  pictures-read: "night/parts.png and day/parts.png of run 20261206-154455 (tip e0b4c761) and of run 20261206-155110 (tip c06def43); the shots after the owner's remarks 1, 2, 4 and 5 are still to run and read"
 distillation: >-
   Nothing distilled yet: the nine design files stay in docs/work until the owner's review is recorded in parts-design.json and the retire step runs
   (plan step 8): forks go to the contracts (contract tags) and to rule slugs, the words, keys and waiver paragraph of docs/decisions/app-rules.html
