@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả E-APPBUILD.W4 (đồ thị ở vùng giữa)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W4 · Kết quả: đồ thị ở vùng giữa</h1>
+      <p>Vùng giữa đã vẽ mục gốc đang chọn thành đồ thị. Code xong và xanh; còn lượt anh xem trong browser mode, rồi mới cất thiết kế.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kết quả work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Chuyện gì đã xảy ra</h2>
+<p data-c="happened">Chọn một mục gốc bên trái, vùng giữa vẽ một ô cho nó và một ô cho mỗi mục dưới nó. Nét liền đi từ cha tới con, nét đứt đi từ mục được phụ thuộc tới mục phụ thuộc; ô xếp theo cột, gốc bên trái. Mỗi ô hiện hết những gì mục có: loại đậm ở đầu dòng, trạng thái, badge, Waits on you, tên, toàn bộ mô tả, Depends on bằng tên, worker, mọi link bấm được và mọi action bằng chữ kèm mức cẩn trọng. Kéo bằng chuột hoặc phím mũi tên để di ô; vị trí giữ đến khi đóng cửa sổ, Lay out again đưa về bố cục. Card có thêm foot cho link. Ba tệp thiết kế (Card foot, Graph, Tile) đã xanh trước code và nay là built. Mọi chữ trên màn hình là tiếng Anh, theo lời anh. Chưa cất thiết kế: chờ anh xem.</p>
+
+<h2 id="checks">Biết là xong khi</h2>
+<table data-c="checks">
+  <thead><tr><th>Kiểm tra theo kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Bốn tệp thiết kế xanh, commit trước code</td><td>Đạt.</td></tr>
+    <tr><td>Epic e-appbuild: gốc bên trái, nét liền, nét đứt W2→W3, W3→W4, W3→W5</td><td>Đạt (test và dữ liệu giả).</td></tr>
+    <tr><td>Mỗi ô hiện đủ mọi thứ; link gửi live.link</td><td>Đạt.</td></tr>
+    <tr><td>Kéo và phím di ô, giữ vị trí khi đổi epic, Lay out again</td><td>Đạt; kéo trong Electron thật cũng đạt.</td></tr>
+    <tr><td>Epic không phần, chữ dài, mục không đọc được, phụ thuộc ngoài đồ thị</td><td>Đạt (ba view mới).</td></tr>
+    <tr><td>Build lệch tắt link và Lay out again, kéo vẫn được</td><td>Đạt.</td></tr>
+    <tr><td>typecheck, lint, test, design --since xanh; waiver rỗng</td><td>Đạt: 533 test cửa sổ, 988 + 29 test main.</td></tr>
+    <tr><td>Anh thử mọi trạng thái trong browser mode</td><td>Chưa: đến lượt anh.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Một ví dụ chạy thật</h2>
+<ol data-c="example">
+  <li>Chạy <code>pnpm -C app dev:browser</code>, mở trang browser.html.</li>
+  <li>Bấm thẻ “Epic e-appbuild” bên trái.</li>
+  <li>Giữa hiện sáu ô; W4 và W5 ở cột sau W3.</li>
+  <li>Kéo ô W1 sang phải: nét đi theo, không ô nào được chọn.</li>
+  <li>Bấm Lay out again: W1 về chỗ cũ.</li>
+</ol>
+
+<h2 id="diffs">Khác kế hoạch</h2>
+<ul data-c="diffs">
+  <li>Kế hoạch không chạy shots; lần này chạy theo lệnh. Ảnh chỉ thấy banner, nên thêm <code>?banner=off</code> cho shots. Browser mode của anh không đổi.</li>
+  <li>ActionRow sang W6, CheckPills không dựng: ô ghi action bằng chữ và Checks –.</li>
+  <li>Link tắt (build lệch) vẽ thành chữ mờ, không phải nút.</li>
+  <li>Dòng “No parts yet.” nằm cạnh ô gốc; cửa sổ hẹp thì phải cuộn mới thấy.</li>
+  <li>Cửa sổ mở ra thẻ đầu là work unit của E-GONE; anh bấm thẻ E-APPBUILD.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<table data-c="left">
+  <thead><tr><th>Việc</th><th>Ai</th></tr></thead>
+  <tbody>
+    <tr><td>Xem trong browser mode, mỗi lời một dòng review</td><td>Anh</td></tr>
+    <tr><td>Cất thiết kế, sửa sách luật (lệnh <code>keel mr commit</code>)</td><td>Worker; anh ký</td></tr>
+    <tr><td>Popup khi bấm ô, nút action: W6; thẻ thông báo: W5</td><td>W5, W6</td></tr>
+    <tr><td>Mã htmldoc của trang này</td><td>Router</td></tr>
+  </tbody>
+</table>
+
+<p>Cho agent: xem tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
