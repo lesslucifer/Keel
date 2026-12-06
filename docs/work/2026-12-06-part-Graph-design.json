@@ -1,0 +1,182 @@
+{
+  "kind": "part-design",
+  "name": "Graph",
+  "for": {
+    "wu": "E-APPBUILD.W4",
+    "design-doc": "2026-12-06-board-graph-design.json"
+  },
+  "status": "ready",
+  "summary": "the picked root item's graph: its tiles in columns, solid lines to children, dashed lines from dependencies; a tile moves by drag or by the arrow keys",
+  "tier": {
+    "tier": "T3",
+    "why": "a panel the Board composes in its middle; it places Keel items, so it is not T1, and it owns no single Keel mapping, so it is not T2"
+  },
+  "drivers": [
+    {
+      "need": "the owner sees an epic as parts and their order (DEC-101's middle; A41)",
+      "consequence": "one tile per item under the root, solid lines to children, dashed lines from dependencies"
+    },
+    {
+      "need": "the owner moves a tile by pointer and by keys (keyboard-parity), and the place lasts until the window closes (epic settled: drag)",
+      "consequence": "Graph takes the places from its caller and reports each move; the caller holds them by item code"
+    },
+    {
+      "need": "the packaged content policy refuses style attributes (style-src 'self'), and a place is a number, not a class (closed-tokens, the drag-size rule)",
+      "consequence": "each tile sits in an svg foreignObject whose x, y and width are attributes; the lines are svg paths in the same svg"
+    },
+    {
+      "need": "a tile's height is its content's (never-cut-silently)",
+      "consequence": "Graph measures each tile after it draws and gives the measured heights to the layout; a column moves down when a tile above grows"
+    },
+    {
+      "need": "no new dependency (the epic's W4 summary)",
+      "consequence": "the layout is a small pure function in app/src/window/graph.ts, tested alone"
+    }
+  ],
+  "behaviour": [
+    {
+      "rule": "the layout puts the root in the first column and each item one column after its parent and after every item of the graph it depends on; down a column the store's order; a gap between columns and between tiles",
+      "why": "a dependency then always points right; the order of the store is the router's order"
+    },
+    {
+      "rule": "a dependency loop or a dependency outside the graph does not move a column: a loop is cut at the item the store lists first, and an outside dependency draws no line",
+      "why": "the layout always ends; the Tile names an outside dependency in words"
+    },
+    {
+      "rule": "a moved tile is drawn at its moved place; every other tile at its laid-out place; a line runs from the right middle of one tile to the left middle of the other, as a curve",
+      "why": "the mockup's line, which reads in any position"
+    },
+    {
+      "rule": "a press and move of 4 px or more on a tile, outside its links, drags it; the pointer is captured until it is let go or lost; on letting go Graph reports the place by onMove; a shorter press is a press of the tile",
+      "why": "one gesture for both, as the mockup does; a drag must not also pick"
+    },
+    {
+      "rule": "the arrow keys on a focused tile move it by 16 px, with Shift by 64 px, and report it by onMove; a place never goes under 0",
+      "why": "keyboard-parity, the same steps as Splitter"
+    },
+    {
+      "rule": "the svg is as large as the box around every tile plus one gap; the middle scrolls it both ways",
+      "why": "a moved tile is never cut off"
+    },
+    {
+      "rule": "a top line above the graph: the legend 'Dashed line: depends on', Lay out again (calls onLayOut), and the answer of the last link press when the caller gives one",
+      "why": "colour-plus-words for the dashed line; a way back from the moves"
+    },
+    {
+      "rule": "a root with nothing under it draws its tile and the line 'No parts yet.' beside it",
+      "why": "the empty state in words"
+    },
+    {
+      "rule": "the focused item's tile is scrolled into view when the caller names it",
+      "why": "a focus from an alert must land on the tile"
+    }
+  ],
+  "states": [
+    {
+      "state": "laid out",
+      "shown-by": "every tile at its laid-out place, solid and dashed lines"
+    },
+    {
+      "state": "one moved",
+      "shown-by": "a moved tile where the owner put it, its lines following"
+    },
+    {
+      "state": "dragging",
+      "shown-by": "the tile under the pointer follows it, its lines follow; the grab cursor"
+    },
+    {
+      "state": "no parts",
+      "shown-by": "the root's tile and 'No parts yet.'"
+    },
+    {
+      "state": "a dependency outside",
+      "shown-by": "no line for it; the tile's own Depends on line says it"
+    },
+    {
+      "state": "long value wraps",
+      "shown-by": "a tall tile pushes the tiles below it down its column"
+    },
+    {
+      "state": "off",
+      "shown-by": "Lay out again off (a build mismatch); moving still works"
+    }
+  ],
+  "forks": [
+    {
+      "choice": "columns by depth, in the store's order",
+      "rejected": "one column of parts beside the root (the mockup); a force layout library",
+      "why": "dependencies point right and the order shows; a library is a dependency the epic refuses and a force layout moves on every read"
+    },
+    {
+      "choice": "svg foreignObject per tile, placed by attributes",
+      "rejected": "absolutely placed divs with a style attribute; a canvas",
+      "why": "the content policy refuses style attributes; a canvas is not readable by keys or a screen reader"
+    },
+    {
+      "choice": "Graph measures heights and reports moves; the caller holds the places",
+      "rejected": "Graph holds the places itself",
+      "why": "the places outlive a pick of another root (Graph is drawn again) and Lay out again is the caller's act"
+    },
+    {
+      "choice": "a T3 part in ui/",
+      "rejected": "the graph drawn inside Board.tsx",
+      "why": "the module table names it; a screen draws no svg of its own and a test renders the panel alone"
+    }
+  ],
+  "props": [
+    {
+      "name": "tiles",
+      "why": "the graph's items, computed by graph.ts from the rows under the picked root (each with its code, parent, deps and the Tile's facts); Board passes them"
+    },
+    {
+      "name": "moved",
+      "why": "the places the owner gave tiles, by item code; Board holds them until the window closes"
+    },
+    {
+      "name": "onMove",
+      "why": "a tile's new place after a drag or a key; Board stores it"
+    },
+    {
+      "name": "onLayOut",
+      "why": "Lay out again: Board forgets the shown graph's moves"
+    },
+    {
+      "name": "picked",
+      "why": "the picked tile's code; Board holds it"
+    },
+    {
+      "name": "onPick",
+      "why": "a press of a tile; Board picks it (W6 opens its popup)"
+    },
+    {
+      "name": "onOpenLink",
+      "why": "a link pressed on a tile, with the item and the link's index; Board sends live.link"
+    },
+    {
+      "name": "note",
+      "why": "the answer of the last link press, in words; Board's useAction gives it"
+    },
+    {
+      "name": "focus",
+      "why": "the item an alert or link focused, scrolled into view; Board passes view.focus's item"
+    },
+    {
+      "name": "off",
+      "why": "a build mismatch turns Lay out again and the links off"
+    }
+  ],
+  "contract": "/** Graph — the picked root item's graph: its tiles in columns, solid lines to children, dashed lines from dependencies; a tile moves by drag or by the arrow keys. @tier T3 — a panel the Board composes in its middle: it places items, and owns no one Keel mapping @use the picked root item's graph in the middle: its tiles, their lines, moved by drag and keys @avoid one root item in the left pane — use RootCard · one item alone — use Tile @states laid out · one moved · dragging · no parts · a dependency outside · long value wraps · off @madeof Tile · Button */",
+  "use": [
+    "the picked root item's graph in the middle: its tiles, their lines, moved by drag and keys"
+  ],
+  "avoid": [
+    {
+      "where": "one root item in the left pane",
+      "instead": "RootCard"
+    },
+    {
+      "where": "one item alone",
+      "instead": "Tile"
+    }
+  ]
+}

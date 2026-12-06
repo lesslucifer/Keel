@@ -1,0 +1,150 @@
+{
+  "kind": "part-design",
+  "name": "Card",
+  "for": {
+    "wu": "E-APPBUILD.W4",
+    "design-doc": "2026-12-06-board-graph-design.json"
+  },
+  "status": "ready",
+  "summary": "a surface the owner presses to pick or open what it holds, drawn picked or not, with an optional foot of controls beside the press",
+  "tier": {
+    "tier": "T1",
+    "why": "a surface, its content and one press; it knows nothing of Keel"
+  },
+  "drivers": [
+    {
+      "need": "a whole root card is pressed to pick it (DEC-101), by pointer and by keys",
+      "consequence": "the surface is one native button, so Tab, Return, Space and the focus ring come with it"
+    },
+    {
+      "need": "RootCard is T2 and a T0 element lives only inside a T1 part (tiers)",
+      "consequence": "the pressable surface is its own T1 part, not a button drawn inside RootCard"
+    },
+    {
+      "need": "the picked card must read as picked without colour alone (colour-plus-words)",
+      "consequence": "picked is a firmer edge and aria-current; the screen also names what is picked"
+    },
+    {
+      "need": "Button is one small-control box (Trawler DEC-18) and a card is not a small control",
+      "consequence": "Card is its own box, not a Button with block content"
+    },
+    {
+      "need": "a Tile is pressed and also holds working links (A41), and a control inside a native button is invalid",
+      "consequence": "Card takes a foot: controls drawn inside the card's edge, under the press, never inside the button"
+    }
+  ],
+  "behaviour": [
+    {
+      "rule": "a press anywhere on the surface calls onPress once; Return and Space on the focused card do the same",
+      "why": "keyboard-parity: the native button gives both"
+    },
+    {
+      "rule": "picked draws the picked edge and sets aria-current to true; not picked draws the plain edge and no aria-current",
+      "why": "a screen reader and a grey picture read the pick as well as the eye"
+    },
+    {
+      "rule": "the content is laid out as given, in a column, and wraps; the card grows to its content and is never cut",
+      "why": "never-cut-silently: a card shows everything it holds"
+    },
+    {
+      "rule": "hover and focus draw the same wash and ring as Button",
+      "why": "one idiom for 'this can be pressed'"
+    },
+    {
+      "rule": "the content holds no control of its own; controls go in the foot, which sits inside the same edge under the pressable content and is not part of the press",
+      "why": "a control inside a native button is invalid and its press would also press the card; the foot keeps one box with both"
+    },
+    {
+      "rule": "with no foot the card is drawn exactly as in W3",
+      "why": "RootCard does not change"
+    }
+  ],
+  "states": [
+    {
+      "state": "rest",
+      "shown-by": "the plain edge and the content"
+    },
+    {
+      "state": "picked",
+      "shown-by": "the picked edge, aria-current true"
+    },
+    {
+      "state": "hover",
+      "shown-by": "the hover wash; the owner sees it in browser mode, a test presses it"
+    },
+    {
+      "state": "focused",
+      "shown-by": "the focus ring; the owner tabs to it in browser mode, a test does too"
+    },
+    {
+      "state": "with a foot",
+      "shown-by": "the foot's controls under the content, inside the edge; a press on them presses only them"
+    },
+    {
+      "state": "long value wraps",
+      "shown-by": "a long line of content wraps and the card grows"
+    }
+  ],
+  "forks": [
+    {
+      "choice": "a native button element with block content laid out by spans in a column",
+      "rejected": "a div with role button, tabindex and its own key handler",
+      "why": "the native element brings Return, Space, focus and disabled for free; a hand-made one has to copy each and drifts (Trawler DEC-30)"
+    },
+    {
+      "choice": "a new T1 part",
+      "rejected": "Button with a block layout prop",
+      "why": "one small-control box (Trawler DEC-18): a card is not a small control, and a layout prop on Button would make two boxes in one part"
+    },
+    {
+      "choice": "picked is shown by aria-current",
+      "rejected": "aria-pressed or aria-selected",
+      "why": "pressed reads as a toggle the owner turns off; selected needs a listbox role and its arrow keys; current names the one shown in the middle"
+    },
+    {
+      "choice": "controls only in a foot, outside the button, inside the edge",
+      "rejected": "controls inside the button; a second part for a card with controls",
+      "why": "nested controls are invalid inside a button; a second card part would draw the same edge twice (a thing copied drifts, Trawler DEC-30); the Tile and W5's notice card both need it"
+    }
+  ],
+  "props": [
+    {
+      "name": "onPress",
+      "why": "the pick or open; Board passes the pick of the card's item"
+    },
+    {
+      "name": "picked",
+      "why": "whether this card is the one the middle shows; Board holds the pick"
+    },
+    {
+      "name": "label",
+      "why": "the accessible name of the press (the item's code and name), since the content is several lines"
+    },
+    {
+      "name": "children",
+      "why": "what the card holds; RootCard passes its sections"
+    },
+    {
+      "name": "foot",
+      "why": "controls beside the press: Tile passes its links (and in W6 its buttons)"
+    }
+  ],
+  "contract": "/** Card — a surface the owner presses to pick or open what it holds, drawn picked or not, with an optional foot of controls beside the press. @tier T1 — a surface, its content, one press and a foot; it knows nothing of Keel @use a whole item pressed to pick or open it: a root item in the left pane, an item in the graph @avoid a small act with a word — use Button · a word in a line of text — use Link · a group that is only read — use Section @states rest · picked · hover · focused · with a foot · long value wraps @madeof — */",
+  "use": [
+    "a whole item pressed to pick or open it: a root item in the left pane, an item in the graph"
+  ],
+  "avoid": [
+    {
+      "where": "a small act with a word",
+      "instead": "Button"
+    },
+    {
+      "where": "a word in a line of text",
+      "instead": "Link"
+    },
+    {
+      "where": "a group that is only read",
+      "instead": "Section"
+    }
+  ]
+}
