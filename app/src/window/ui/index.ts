@@ -1,2 +1,9 @@
-// The parts index. Empty after the E-APPBUILD.W1 reset; W2 fills it, one export per part.
-export {};
+// The parts index: screens take parts through here and nowhere else. One export per part, one line each.
+export { Pill } from './Pill.tsx';
+export { StatusPill } from './StatusPill.tsx';
+export { Button } from './Button.tsx';
+export { Fold } from './Fold.tsx';
+export { Link } from './Link.tsx';
+export { TextBox } from './TextBox.tsx';
+export { Section } from './Section.tsx';
+export { ProblemLine } from './ProblemLine.tsx';

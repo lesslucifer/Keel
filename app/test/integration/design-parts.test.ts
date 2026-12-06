@@ -69,7 +69,7 @@ const badCases: [string, (files: Record<string, string>) => void, string, string
   ['a part made of a higher tier', (files) => { files['ui/Box.tsx'] = box({ madeof: 'Card' }); }, 'madeof-tier', 'Box (T1) is made of Card (T2): a part is made of parts at or below its tier'],
   ['a contract citing a name nothing holds', (files) => { files['ui/Card.tsx'] = card({ avoid: 'ghosts — use GhostTable' }); }, 'unresolved', 'Card cites GhostTable, which nothing in the tree declares, imports or tracks'],
   ['a T1 part importing a hook', (files) => { files['ui/Box.tsx'] = box({ imports: `import { useState } ${FROM} '../hooks.ts';\n` }); }, 't1-imports', "Box is T1 but imports ../hooks.ts: a T1 part imports only react and other T1 parts"],
-  ['a screen drawing the problem colour', (files) => { files['screens/A.tsx'] = '<p className="m-0 text-problem">bad</p>'; }, 'state-colour', 'screens/A.tsx draws text-problem: only no part yet may draw problem'],
+  ['a screen drawing the problem colour', (files) => { files['screens/A.tsx'] = '<p className="m-0 text-problem">bad</p>'; }, 'state-colour', 'screens/A.tsx draws text-problem: only ProblemLine may draw problem'],
   ['a screen drawing its own button', (files) => { files['screens/A.tsx'] = '<button type="button">go</button>'; }, 'hand-drawn', 'screens/A.tsx draws 1 native control (button 1): a screen is built from parts; use one from the parts list or propose one'],
 ];
 

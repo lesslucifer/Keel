@@ -48,11 +48,11 @@ for (const [kind, name] of missing) {
 
 test('the book\'s Owner part cell is the one source of the colour owners, in both directions', () => {
   assert.deepEqual(readBook(real()).colourOwners, {
-    set: ['Pill', 'Badge'],
-    found: ['Pill', 'Badge'],
-    missing: ['Pill', 'Badge'],
+    set: ['Pill'],
+    found: ['Pill'],
+    missing: ['Pill'],
     warn: ['Pill'],
-    problem: [],
+    problem: ['ProblemLine'],
   });
   const withCell = (colour: string, owners: string): string =>
     real().replace(new RegExp(`(<tr><td>${colour} \\([^)]*\\)</td><td>[^<]*</td><td>)[^<]*(</td></tr>)`), `$1${owners}$2`);

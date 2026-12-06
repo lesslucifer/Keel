@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1509ab9f34851f0dfb3f64">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch E-APPBUILD.W2 (module cơ bản)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W2 · Tám module cơ bản</h1>
+      <p>Những mảnh nhỏ nhất mà mọi khung sau này ghép từ đó, mỗi mảnh có thiết kế trước code.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kế hoạch work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<p data-c="problem">Cửa sổ giờ là khung trống. Khung trái, đồ thị, thông báo và popup đều cần cùng những mảnh nhỏ: nút, nhãn, link, ô nhập. Chưa mảnh nào có. Anh đã dặn: không mảnh nào được dựng khi chưa có thiết kế.</p>
+
+<h2 id="get">Anh được gì</h2>
+<table data-c="get">
+  <thead><tr><th>Mảnh</th><th>Là gì</th></tr></thead>
+  <tbody>
+    <tr><td>Nút</td><td>Một hộp cho mọi nút; có trạng thái tắt và đang bật.</td></tr>
+    <tr><td>Nhãn</td><td>Chữ nhỏ trên nền màu, hoặc chỉ viền.</td></tr>
+    <tr><td>Nhãn trạng thái</td><td>Trạng thái của một mục thành chữ và màu.</td></tr>
+    <tr><td>Link</td><td>Bấm thì app mở đúng chỗ.</td></tr>
+    <tr><td>Vùng gập</td><td>Mở, gập, hoặc gập mà vẫn hiện dòng cuối.</td></tr>
+    <tr><td>Ô nhập</td><td>Gõ chữ; Return gửi, trừ khi đang gõ dấu.</td></tr>
+    <tr><td>Vùng có nhãn</td><td>Một vùng trong thẻ hoặc popup.</td></tr>
+    <tr><td>Dòng vấn đề</td><td>Vấn đề bằng chữ đỏ; chỉ mảnh này dùng màu đó.</td></tr>
+  </tbody>
+</table>
+<p>Anh thấy cả tám trên trang part, mỗi trạng thái một hộp, ngày và đêm.</p>
+
+<h2 id="how">Cách anh duyệt</h2>
+<ol data-c="how">
+  <li>Worker viết thiết kế từng mảnh, bộ kiểm xanh, rồi mới dựng.</li>
+  <li>Anh chạy shots, gửi thư mục ảnh cho router.</li>
+  <li>Anh mở trang part trong browser mode, rê chuột và bấm Tab.</li>
+  <li>Lời anh ghi vào thiết kế; worker sửa đến khi anh nói xong.</li>
+  <li>Worker cất thiết kế, chép lý do vào sách luật.</li>
+</ol>
+
+<h2 id="makes">W2 làm ra gì</h2>
+<ul data-c="makes">
+  <li>Chín tệp thiết kế: trang part và từng mảnh.</li>
+  <li>Tám mảnh, mỗi mảnh có contract (dùng ở đâu, tránh ở đâu, trạng thái nào) và test.</li>
+  <li>Trang part vẽ đủ tám mảnh; bỏ hộp rỗng "No contract yet" mà W1 để lại.</li>
+  <li>Sách luật ghi chủ của màu đỏ vấn đề.</li>
+</ul>
+
+<h2 id="decide">Anh quyết gì</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Thiết kế mảnh cần một tệp "cha" ghi lời anh; W2 chưa có màn hình. Lấy gì?</td><td><b>Trang part.</b> Không phải sửa bộ kiểm; lời anh có chỗ ghi.</td></tr>
+    <tr><td>2</td><td>Ảnh không chụp được trạng thái rê chuột và focus. Làm sao?</td><td><b>Anh xem trong browser mode; test kiểm chúng.</b> Tuỳ chọn chỉ để vẽ mẫu thì không ai dùng thật.</td></tr>
+    <tr><td>3</td><td>Nhãn trạng thái vẽ mấy trạng thái?</td><td><b>Cả 12</b> của router, màu theo bảng app đang có. Mockup chỉ vẽ 6; thiếu thì hiện sai.</td></tr>
+    <tr><td>4</td><td>Tệp thiết kế viết tiếng gì?</td><td><b>Tiếng Anh</b>, như sách luật và code. Anh duyệt bằng ảnh, không đọc tệp đó.</td></tr>
+    <tr><td>5</td><td>Dừng chờ anh duyệt thiết kế trước khi code?</td><td><b>Không.</b> Anh duyệt bằng ảnh; lời anh sửa cả thiết kế lẫn code.</td></tr>
+  </tbody>
+</table>
+<p>Không trả lời thì worker làm theo đề xuất.</p>
+
+<h2 id="done">Biết là xong khi</h2>
+<ul data-c="done">
+  <li>Mỗi mảnh có thiết kế commit trước code của nó.</li>
+  <li>Trang part vẽ tám mảnh, mọi trạng thái, ngày và đêm, không đỏ.</li>
+  <li>Bộ kiểm thiết kế xanh, không miễn trừ nào.</li>
+  <li>Lời anh có trong thiết kế; anh nói xong.</li>
+  <li>Sách luật ghi đúng chủ của từng màu.</li>
+</ul>
+<p>Cho agent: tệp dữ liệu có từng tệp, thứ tự, test từng tầng và phần anh chạy.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

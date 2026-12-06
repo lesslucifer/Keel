@@ -1,13 +1,123 @@
-// The parts page's specimens: each part's states, drawn with fake data, as the rule book's part-design
-// format holds them. Empty today - no part has a contract yet (the window's ui/ files are drawn by
-// screens); the later epic adds a part's states when it gives the part a contract.
+// The parts page's specimens: each part's states, drawn with fake text, as the rule book's part-design
+// format holds them. One entry per part of ui/, one box per state a picture can show: hover, active and
+// focused are not drawn (a picture cannot hover or press, and a page has one focus): they are seen in browser
+// mode and pressed by the part's integration test.
 import type { ReactNode } from 'react';
+import { LIVE_STATUSES } from '../../shared/live.ts';
+import { Button, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
   readonly state: string;
   /** Draws the part in that state; an empty draw is a red on the parts page. */
   readonly draw: () => ReactNode;
+  /** The box's width in cells of the page's four-cell row (default 1): a part that fills its box (a text box) would otherwise be cut at a narrow one, and every row of boxes should fill. */
+  readonly span?: 1 | 2 | 3 | 4;
 }
 
-export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({});
+/** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
+export const UNDRAWABLE = Object.freeze(['hover', 'active', 'focused']);
+
+const noop = (): void => undefined;
+
+/** A small picture for the Button specimens: the caller draws its icon, the app has no icon set. */
+const PIN = (
+  <svg viewBox="0 0 12 12" className="h-sm w-sm" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+    <path d="M6 1v6M3 7h6M6 7v4" />
+  </svg>
+);
+
+const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
+
+export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({
+  Pill: [
+    { state: 'outline', draw: () => <Pill text="outline" /> },
+    { state: 'set', draw: () => <Pill text="set" tone="set" /> },
+    { state: 'found', draw: () => <Pill text="found" tone="found" /> },
+    { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
+    { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
+    { state: 'bold', draw: () => <Pill text="Bold" tone="found" bold /> },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 2 },
+  ],
+  // The twelve statuses of item/v2 by their words, and a status the app does not know.
+  StatusPill: [
+    ...LIVE_STATUSES.map((status) => ({ state: status.replaceAll('-', ' '), draw: () => <StatusPill status={status} /> })),
+    { state: 'unknown', draw: () => <StatusPill status="on hold" />, span: 4 },
+  ],
+  // Hover, active and focused are not boxes: a picture cannot hover or press, and a page has one focus.
+  Button: [
+    { state: 'rest', draw: () => <Button label="Sign off" onPress={noop} /> },
+    { state: 'pressed', draw: () => <Button label="Pin" onPress={noop} pressed /> },
+    { state: 'off', draw: () => <Button label="Merge" onPress={noop} off /> },
+    { state: 'busy', draw: () => <Button label="Merging" onPress={noop} busy /> },
+    { state: 'solid', draw: () => <Button label="Sign off" onPress={noop} solid /> },
+    { state: 'small', draw: () => <Button label="Seen" onPress={noop} small /> },
+    { state: 'icon and text', draw: () => <Button label="Pin" onPress={noop} icon={PIN} /> },
+    { state: 'icon only', draw: () => <Button label="Pin" onPress={noop} icon={PIN} iconOnly /> },
+  ],
+  Fold: [
+    {
+      state: 'open',
+      draw: () => (
+        <Fold title="Notices" open onToggle={noop}>
+          <p className="m-0 text-body text-ink">N-3 · Review passed</p>
+        </Fold>
+      ),
+      span: 4,
+    },
+    { state: 'folded', draw: () => <Fold title="Notices" open={false} onToggle={noop} /> },
+    { state: 'folded with last line', draw: () => <Fold title="Terminal" open={false} onToggle={noop} lastLine="npm test: 12 passed" />, span: 3 },
+  ],
+  Link: [
+    {
+      state: 'rest',
+      draw: () => (
+        <p className="m-0 text-body text-ink">
+          Read <Link label="the plan" onOpen={noop} /> before you sign it off.
+        </p>
+      ),
+      span: 2,
+    },
+    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(4)}plan.html`} onOpen={noop} />, span: 2 },
+  ],
+  TextBox: [
+    { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} />, span: 2 },
+    { state: 'filled', draw: () => <TextBox label="Answer" value="Merge it after the gate is green" onChange={noop} onEnter={noop} />, span: 2 },
+    { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off />, span: 4 },
+  ],
+  Section: [
+    {
+      state: 'with label',
+      draw: () => (
+        <div className="flex flex-col gap-md">
+          <Section label="Identity">
+            <p className="m-0 text-body text-ink">E-APPBUILD.W2</p>
+          </Section>
+          <Section label="Checks">
+            <p className="m-0 text-body text-ink">gate · tests</p>
+          </Section>
+        </div>
+      ),
+      span: 2,
+    },
+    {
+      state: 'without label',
+      draw: () => (
+        <Section>
+          <p className="m-0 text-body text-ink">E-APPBUILD.W2</p>
+          <p className="m-0 text-body text-ink">gate · tests</p>
+        </Section>
+      ),
+      span: 2,
+    },
+  ],
+  // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
+  ProblemLine: [
+    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red." detail="auth.spec.ts and gate.spec.ts failed." />, span: 2 },
+    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files." detail="src/paths.ts and src/profile.ts." />, span: 2 },
+    { state: 'read error', draw: () => <ProblemLine text="Could not read the store." detail="store.db is locked." />, span: 2 },
+    { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." />, span: 2 },
+    { state: 'lead only', draw: () => <ProblemLine text="The router is not running." />, span: 1 },
+    { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} />, span: 3 },
+  ],
+});

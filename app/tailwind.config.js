@@ -78,6 +78,8 @@ export default {
       badge: '22px',
       // A button's height: a small pill, sized for a window.
       control: '32px',
+      // A pill's padding above and below: between the 4px half step and the 8px step.
+      snug: '6px',
       // E-RUNFIX.W5: the run panel's bar, above the native run view at the window's bottom.
       bar: '36px',
     },
@@ -95,12 +97,26 @@ export default {
       full: '100%',
       // The brand mark's side.
       sm: '12px',
+      // A round button's side (an icon-only Button is as wide as it is tall), and the parts page's cell and its two and three cell widths (a row of four cells and three gaps is the column).
+      badge: '22px',
+      control: '32px',
+      bar: '36px',
+      cell: '152px',
+      cell2: '320px',
+      cell3: '488px',
     },
+    // A button's least width, so a short label or a lone icon never makes a speck: normal and small.
     minWidth: {
       0: '0px',
+      button: '104px',
+      'button-small': '80px',
     },
+    // A badge's and a control's least height: a long text wraps and grows the box (never-cut-silently).
     minHeight: {
       full: '100%',
+      badge: '22px',
+      control: '32px',
+      bar: '36px',
     },
     // The widest a screen's column gets, so a line stays readable in a wide window.
     maxWidth: {
@@ -130,8 +146,10 @@ export default {
       // The screen title, in New York.
       heading: ['34px', { lineHeight: '38px', letterSpacing: '-0.5px' }],
     },
-    // Three weights: 400 for text and the serif heads, 500 for controls and names, 600 for a problem.
+    // Five weights: 200 for what the owner types, 300 for the light face, 400 for text and the serif heads, 500 for controls and names, 600 for a problem.
     fontWeight: {
+      thin: '200',
+      light: '300',
       regular: '400',
       ui: '500',
       medium: '600',
