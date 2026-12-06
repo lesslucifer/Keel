@@ -11,6 +11,8 @@ export interface Specimen {
   readonly state: string;
   /** Draws the part in that state; an empty draw is a red on the parts page. */
   readonly draw: () => ReactNode;
+  /** The box takes the page's whole width: a part that fills its box (a text box) would otherwise be cut at a narrow one. */
+  readonly wide?: boolean;
 }
 
 /** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
@@ -59,9 +61,9 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} /> },
   ],
   TextBox: [
-    { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} /> },
-    { state: 'filled', draw: () => <TextBox label="Answer" value="Merge it after the gate is green" onChange={noop} onEnter={noop} /> },
-    { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off /> },
+    { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} />, wide: true },
+    { state: 'filled', draw: () => <TextBox label="Answer" value="Merge it after the gate is green" onChange={noop} onEnter={noop} />, wide: true },
+    { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off />, wide: true },
   ],
   Section: [
     { state: 'with label', draw: () => <Section label="Checks"><p className="m-0 text-body text-ink">gate · tests · review</p></Section> },

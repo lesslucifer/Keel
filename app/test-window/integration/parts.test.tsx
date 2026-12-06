@@ -71,3 +71,17 @@ test('the specimens name only parts that have a file in ui/, and every UNDRAWABL
   const listed = new Set(readParts(UI).entries.flatMap((part) => split(part.states)));
   for (const state of UNDRAWABLE) expect(listed.has(state), state).toBe(true);
 });
+
+test('a wide specimen takes the page\'s whole width and a plain one does not; every TextBox specimen is wide, so its text is not cut at a narrow box', () => {
+  const specimens: Record<string, readonly Specimen[]> = {
+    Wide: [{ state: 'a', draw: () => 'x', wide: true }],
+    Plain: [{ state: 'b', draw: () => 'y' }],
+  };
+  const { container, unmount } = render(<PartsPage specimens={specimens} />);
+  expect(container.querySelector('[data-specimen="Wide:a"]')?.closest('figure')?.className).toMatch(/\bw-full\b/);
+  expect(container.querySelector('[data-specimen="Plain:b"]')?.closest('figure')?.className).not.toMatch(/\bw-full\b/);
+  unmount();
+  const boxes = SPECIMENS.TextBox ?? [];
+  expect(boxes.length).toBeGreaterThan(0);
+  for (const box of boxes) expect(box.wide, box.state).toBe(true);
+});
