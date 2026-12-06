@@ -60,6 +60,10 @@ test-plan:
     qua git của worktree gọi nó.
   e2e: "none: e2e của epic chạy một router giả khởi chạy worker từ thư mục Keel trên repo nháp (kế hoạch epic, e2e-plan)."
 details:
+  approval: >-
+    Chủ dự án đã duyệt kế hoạch này ngày 2026-12-06, sau hai bình luận của ông (router gọi keel router <công cụ>
+    <tham số>; một WU, ba nhóm commit trong details.stages) và với mọi mặc định của các câu hỏi còn lại; router
+    chuyển lời duyệt cho builder.
   builder: >-
     normal (không cheap): một lệnh keel mới, nhiều tệp rule-bearing, 12.688 dòng test router phải đổi kỳ vọng đường dẫn, và
     một phép chia trách nhiệm (thư mục Keel vs dự án) phải giữ mọi kiểm tra an toàn hôm nay. Planner xong

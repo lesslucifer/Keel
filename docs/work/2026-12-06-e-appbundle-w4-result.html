@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1530b19f34851f0dfb4028">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả WU E-APPBUNDLE.W4</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W4 · Kết quả: router chạy từ thư mục Keel</h1>
+      <p>Router và worker chạy trên dự án chỉ có chính sách và danh sách người ký.</p>
+      <div class="meta">Kết quả WU · 2026-12-06 · Keel · T3 · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Đã xảy ra</h2>
+<ul data-c="happened">
+  <li>Lệnh mới <code>keel router worker|app|watch|inbox|notify|scratch</code> chạy script cùng phiên bản trong thư mục Keel của chính binary, giữ nguyên tham số, stdin và mã thoát.</li>
+  <li>Mọi script tìm dự án qua git của thư mục làm việc; launcher dựng persona worker từ <code>settings/agents.json</code> và truyền qua <code>--agents</code>.</li>
+  <li>Guard, cài đặt và skill của router chỉ nhận chữ <code>keel router …</code>; guard coi cả <code>keel:router</code> là router.</li>
+  <li>Hai khóa <code>[router]</code> bật bước pnpm và cargo; <code>[branches]</code> lạ bị từ chối. Keel bật cả hai khóa.</li>
+  <li>Cả bộ kiểm router chạy lại xanh với script đặt trong thư mục Keel tách riêng. <code>keel check</code> xanh: 800 bài Rust, 215 bài đơn vị, 978 + 29 bài node.</li>
+</ul>
+
+<h2 id="done">Các mục "làm sao biết nó chạy"</h2>
+<table data-c="done">
+  <thead><tr><th>Mục trong kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Tạo worktree, khởi chạy worker giả, thấy RUNNING</td><td><b>Đạt.</b> Bài <code>foreign.rs</code> trên repo nháp chỉ có chính sách.</td></tr>
+    <tr><td>Guard chặn sửa ngoài worktree và lệnh lạ</td><td><b>Đạt.</b> Hook thật của thư mục Keel chặn, hook của worker chặn.</td></tr>
+    <tr><td>Watchdog ghi dòng worker vào kho</td><td><b>Đạt.</b> Dòng <code>worker/a</code> trong <code>store.db</code> của repo nháp.</td></tr>
+    <tr><td>Không khóa: không cài gói, không dọn build</td><td><b>Đạt.</b> pnpm và cargo giả không bị gọi.</td></tr>
+    <tr><td>Bài kiểm router cũ xanh</td><td><b>Đạt.</b></td></tr>
+    <tr><td>Router thiếu keel: thấy ngay dòng báo</td><td><b>Đạt</b> với keel giả; thử thật cần claude thật: xem dưới.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="case">Ví dụ chạy thật</h2>
+<ol data-c="case">
+  <li>Repo nháp có <code>.keel/config.toml</code> và <code>mr-allowed</code>; thư mục Keel do <code>keel bundle write</code> viết.</li>
+  <li><code>keel router worker worktree add wu/E-X/a</code> tạo <code>../foreign-E-X-a</code>.</li>
+  <li><code>keel router worker spawn …</code> in RUNNING; dòng lệnh có <code>--agents</code> và hook trỏ guard trong thư mục Keel.</li>
+  <li>Sửa tệp ngoài worktree: bị chặn; sửa trong worktree: qua.</li>
+  <li><code>keel router app show items</code> đọc kho của repo nháp; <code>keel router nope</code> thoát 2 với một dòng nêu các công cụ.</li>
+</ol>
+
+<h2 id="diff">Khác kế hoạch</h2>
+<ul data-c="diff">
+  <li>Thêm bộ kiểm cách ly (<code>isolation.rs</code>, <code>router-isolation.test.ts</code>) và sửa mọi bài kiểm chạy script không có thư mục làm việc: chúng từng ghi nhầm kho thật của router (hai lần, đã báo).</li>
+  <li>Facts của watchdog không thoát khi không có git: in một dòng lý do.</li>
+  <li>Ba thử nghiệm thật cần claude thật nên chưa chạy; lệnh nằm trong tệp dữ liệu.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<ul data-c="left">
+  <li>Chủ dự án: chạy ba lệnh thử trước W5, rồi <code>keel mr commit</code> các tệp luật đã stage.</li>
+  <li>W5: app đặt keel lên PATH của router, truyền <code>--settings</code> và <code>--agents</code>, gỡ <code>.claude/settings.json</code> của repo Keel, ghi quyết định DEC-39 và DEC-46.</li>
+  <li>E-SANDBOXCLEAN: gỡ khối sandbox và router-except.sh.</li>
+</ul>
+<p>Cho agent: chi tiết, danh sách tệp, bài kiểm và lệnh thử nằm trong tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
