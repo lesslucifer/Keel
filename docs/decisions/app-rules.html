@@ -83,7 +83,7 @@
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
     <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
-    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away. The banner marks the active choice, says what is showing and where to look for the choice just made, switches in place and frames the region that changed; day and night are two links. No screenshot: the owner tries each state himself, and the WU result gives him the command and the address.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
+    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away. The banner marks the active choice, says what is showing and where to look for the choice just made, switches in place and frames the region that changed; day and night are two links; <code>?banner=off</code> draws the window alone, which the shots run uses (its window is the shipped size, and the banner would fill it). No screenshot for the owner: the owner tries each state himself, and the WU result gives him the command and the address.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
     <tr><td>6</td><td>Your review</td><td>The owner looks in browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
     <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
@@ -99,7 +99,7 @@
   <li>An input is never designed away in silence: every given input is used, unused with a reason, or blocked.</li>
   <li>A gap escalates to blocked-on; it is never invented in place.</li>
   <li>Cite parts by name and rules by slug.</li>
-  <li>A size the owner drags is a number, not a class: it is the width or height attribute of an empty <code>svg</code> that holds the room (a Splitter's pane lies over it), never a <code>style</code> attribute, which the lint and the content policy refuse.</li>
+  <li>A size the owner drags is a number, not a class: it is the width or height attribute of an empty <code>svg</code> that holds the room (a Splitter's pane lies over it), never a <code>style</code> attribute, which the lint and the content policy refuse. A place the owner drags a tile to is the same: the <code>x</code> and <code>y</code> attributes of the svg <code>foreignObject</code> that holds the tile (Graph), and its width an attribute too. A drag is read on the window, not through the pointer capture of one element: the browser can take a capture away in the middle of a gesture.</li>
   <li>Lists are short: one row, one fact.</li>
   <li>Edit in one batch, check once, fix, check again.</li>
   <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
@@ -112,7 +112,7 @@
     <tr><td>T0</td><td>a native element: button, input, select, textarea, details</td><td>only inside a T1 part</td><td>—</td></tr>
     <tr><td>T1</td><td>a basic part that knows nothing of Keel</td><td><code>app/src/window/ui/&lt;Name&gt;.tsx</code></td><td>react and other T1 parts only</td></tr>
     <tr><td>T2</td><td>a Keel part: owns one Keel mapping or policy (a state to its colour and words)</td><td><code>app/src/window/ui/&lt;Name&gt;.tsx</code></td><td>T1 and T2 parts, hooks</td></tr>
-    <tr><td>T3</td><td>a panel one screen composes; built locally, reuse waived, still has a contract when in <code>ui/</code></td><td><code>app/src/window/ui</code> or beside its screen</td><td>T1 to T3</td></tr>
+    <tr><td>T3</td><td>a panel one screen composes (the Board's Graph); built locally, reuse waived, still has a contract when in <code>ui/</code></td><td><code>app/src/window/ui</code> or beside its screen</td><td>T1 to T3</td></tr>
     <tr><td>T4</td><td>a screen</td><td><code>app/src/window/screens/&lt;Name&gt;.tsx</code></td><td>parts through the parts index only; never a T0 element (the hand-drawn check reads the T0 row)</td></tr>
   </tbody>
 </table>
@@ -319,7 +319,7 @@
 <p data-c="colours-measured">Measured 2026-12-06 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Pill.tsx; <code>text-problem</code> only in ProblemLine.tsx; no state-colour waiver is left.</p>
 
 <h2 id="words">Words</h2>
-<p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic. The twelve status words are the router's own, lower case in the table; the window draws each one Capitalised and bold (<code>To read</code>, <code>In review</code>). Added by E-APPBUILD.W3, from the Board's words: the project, the router's acts and states, and the card's two empty phrases; the states are <code>routerCard</code>'s in <code>app/src/shared/router.ts</code>, drawn Capitalised on a Pill.</p>
+<p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic. The twelve status words are the router's own, lower case in the table; the window draws each one Capitalised and bold (<code>To read</code>, <code>In review</code>). Added by E-APPBUILD.W3, from the Board's words: the project, the router's acts and states, and the card's two empty phrases; the states are <code>routerCard</code>'s in <code>app/src/shared/router.ts</code>, drawn Capitalised on a Pill. Added by E-APPBUILD.W4, from the graph's tiles: the words a tile says for what an item has or has not, and the care of an action.</p>
 <table data-c="words-table">
   <thead><tr><th>Word</th><th>Means</th><th>Never</th></tr></thead>
   <tbody>
@@ -378,6 +378,16 @@
     <tr><td>Not read</td><td>the router's state before the first answer</td><td>—</td></tr>
     <tr><td>Nothing waits</td><td>a card's words when neither the item nor a part waits on you</td><td>—</td></tr>
     <tr><td>No parts yet</td><td>a card's words for an item with no part</td><td>—</td></tr>
+    <tr><td>Depends on</td><td>a tile's line naming the items it depends on, by name</td><td>—</td></tr>
+    <tr><td>outside this graph</td><td>what a tile says of a dependency that is not a tile of its graph (no line is drawn for it)</td><td>—</td></tr>
+    <tr><td>No worker</td><td>a tile's words for an item no worker is tied to</td><td>—</td></tr>
+    <tr><td>No links</td><td>a tile's words for an item with no link</td><td>—</td></tr>
+    <tr><td>No actions</td><td>a tile's words for an item with no action</td><td>—</td></tr>
+    <tr><td>Checks</td><td>a tile's quiet line for gate, tests and review, which item/v2 does not carry: drawn <code>Checks –</code></td><td>—</td></tr>
+    <tr><td>Lay out again</td><td>the act that forgets the places the owner gave the shown graph's tiles</td><td>—</td></tr>
+    <tr><td>Dashed line: depends on</td><td>the graph's legend: a dashed line runs from an item to an item that depends on it</td><td>—</td></tr>
+    <tr><td>types the line</td><td>the care of a normal action: the window types its line in the terminal and never runs it</td><td>—</td></tr>
+    <tr><td>asks first</td><td>the care of a needs-review action: it asks before it runs</td><td>—</td></tr>
     <tr><td>restart Keel</td><td>what the build line asks when the window and the main part are different builds</td><td>—</td></tr>
   </tbody>
 </table>
@@ -392,6 +402,7 @@
     <tr><td>send a text box</td><td>Return (not while composing)</td><td>TextBox <code>onEnter</code></td></tr>
     <tr><td>open or close a fold</td><td>Return or Space on its bar</td><td>Fold (its bar is a Button)</td></tr>
     <tr><td>pick a card</td><td>Return or Space on the focused card; Tab / Shift-Tab move from card to card</td><td>Card (a native button)</td></tr>
+    <tr><td>move a tile</td><td>Tab to the tile; the arrow keys move it by 16 px, with Shift by 64, never under 0; a drag by the pointer from 4 px does the same, and Lay out again puts every tile back</td><td>Graph (a tile is a Card, its press a native button)</td></tr>
     <tr><td>resize a pane</td><td>Tab to its edge; Left and Right (Up and Down for the bottom pane) move it by 16 px, with Shift by 64; Home the least size, End the most</td><td>Splitter (a focusable separator)</td></tr>
   </tbody>
 </table>
