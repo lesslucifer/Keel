@@ -2,7 +2,9 @@
 // built by `pnpm build:e2e`, on the world of e2e/world.ts (a temp keel project and a temp app folder, KEEL_APP_DIR)
 // with that project already listed in the app folder's projects.json. The window opens on app://keel/, has no tab
 // row, four regions, the project's name at the top of the left pane (No project when none is listed), and the left
-// edge resizes the left pane when it is dragged. W8 adds the epic's own e2e (appbuild.e2e.spec.ts and one spec per
+// edge resizes the left pane when it is dragged. E-APPBUILD.W4: on the items world (a router store with an epic and two
+// parts under it) the middle draws the first card's graph: a tile for the epic and each part, a line between them, and
+// a tile dragged with the pointer changes place. W8 adds the epic's own e2e (appbuild.e2e.spec.ts and one spec per
 // flow kept: flow-router.e2e.spec.ts needs a real router in the sealed world).
 // Run by hand: cd app && pnpm e2e -- frame.e2e.spec.ts (never in keel check, DEC-73).
 
@@ -10,6 +12,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './launch.ts';
+import { makeItemsWorld } from './items-world.ts';
 import { makeWorld } from './world.ts';
 import { PROJECTS_FILE } from '../src/main/projects.ts';
 
@@ -52,6 +55,53 @@ test('E-APPBUILD.W3: the window opens on the Board: no tab row, four regions, th
       await page.mouse.move(box.x + box.width / 2 + 40, y, { steps: 4 });
       await page.mouse.up();
       expect(await leftWidth(page)).toBeGreaterThan(before);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    w.close();
+  }
+});
+
+test('E-APPBUILD.W4: the middle draws the first card\'s graph from the router\'s store, and a tile dragged with the pointer changes place', async () => {
+  const w = makeItemsWorld('e2e-graph');
+  try {
+    w.seed();
+    mkdirSync(w.appDir, { recursive: true });
+    writeFileSync(path.join(w.appDir, PROJECTS_FILE), JSON.stringify({ version: 1, projects: [{ id: 'p0a1b2c3d', path: w.project, name: w.name }] }));
+    const env = w.appEnv(process.env);
+    delete env.ELECTRON_RUN_AS_NODE;
+    delete env.NODE_OPTIONS;
+    const app = await launchApp(env);
+    try {
+      const page = await app.firstWindow();
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+      await expect(page.locator('[data-tile]').first()).toBeVisible({ timeout: 30_000 });
+      const tiles = page.locator('[data-tile]');
+      expect(await tiles.count()).toBeGreaterThanOrEqual(2);
+      expect(await page.locator('svg[data-graph] path[data-line]').count()).toBeGreaterThanOrEqual(1);
+      const part = page.locator('[data-tile="e-a-w1-plan"]');
+      const placeOf = async () => ({ x: Number(await part.getAttribute('x')), y: Number(await part.getAttribute('y')) });
+      // The tiles are measured after they draw and the layout settles; drag once two reads of the place agree.
+      let last = '';
+      await expect
+        .poll(async () => {
+          const now = JSON.stringify(await placeOf());
+          const settled = now === last;
+          last = now;
+          return settled;
+        }, { intervals: [300] })
+        .toBe(true);
+      const before = await placeOf();
+      const box = await part.locator('button[aria-label]').first().boundingBox();
+      if (box === null) throw new Error('the part\'s tile has no box');
+      await page.mouse.move(box.x + box.width / 2, box.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 90, box.y + 12 + 50, { steps: 6 });
+      await page.mouse.up();
+      await expect.poll(async () => (await placeOf()).x).toBeGreaterThan(before.x + 40);
+      expect((await placeOf()).y).toBeGreaterThan(before.y + 20);
+      await expect(part.locator('button[aria-label]').first()).not.toHaveAttribute('aria-current', 'true');
     } finally {
       await app.close();
     }
