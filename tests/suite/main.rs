@@ -20,6 +20,7 @@ compiled!();
 mod common;
 
 mod appsign_reads;
+mod bundle;
 mod cli;
 mod close_walk;
 mod docsplit_e2e;
