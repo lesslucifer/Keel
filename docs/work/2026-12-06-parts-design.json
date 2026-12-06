@@ -359,6 +359,11 @@
       "said": "design critic (sub-agent, round 2): 3.5/5, not yet; holes in the grid, full-width boxes for short lines, an outline pill that looks like a button, a small button shorter than a pill",
       "moved": "width tokens cell2 and cell3 and a span for each specimen; Pill outline on the hairline edge; the small Button takes the Pill's box",
       "contract": "the parts page; Pill and Button behaviour; closed-tokens"
+    },
+    {
+      "said": "design critic (sub-agent, round 3): 4/5; Link's long specimen stretches its neighbour, Section without label is a tall box with one line, the outline pill's ring vanishes at night",
+      "moved": "the Link long sample is shorter, the unlabelled Section shows two lines like the labelled one, the Pill outline tone's edge is the quiet ink",
+      "contract": "Pill behaviour; the parts page specimens"
     }
   ]
 }
