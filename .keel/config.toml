@@ -81,6 +81,8 @@ worker_permission_mode = "auto"
 watchdog_model = "haiku"
 reuse_max_context_cold = 200000
 reuse_max_context_warm = 400000
+worktree_pnpm = "app"            # E-APPBUNDLE.W4: a worktree add installs this folder's packages and seeds the pnpm store; a worker there gets a pnpm home
+worktree_lean_target = true      # E-APPBUNDLE.W4: a worktree add cleans the main checkout's target/ past 10,000 entries
 
 [router.profile.default]
 models = ["opus"]

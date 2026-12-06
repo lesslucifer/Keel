@@ -33,10 +33,10 @@ otherwise (briefs, 2026-11-08, below).
   `ps aux` / `ps -ef`, and the launcher's `spawn` / `stop` / `prune`, `resume <name>`,
   `status [<name>]`, `worktree add|remove`
   and `watchdog start|stop` shapes, and, where the project ships them, its
-  owner-push sender (`scripts/notify-owner.py --check|--send|--dry-run`), its
-  owner-action watch (`scripts/router-watch.sh <kind> <args>`), its report
-  channel (`scripts/router-inbox.sh init|status|watch|consume …`) and its update
-  log's router shapes (`scripts/router-app.sh start|stage|del|show items|item note|item worker …`,
+  owner-push sender (`keel router notify --check|--send|--dry-run`), its
+  owner-action watch (`keel router watch <kind> <args>`), its report
+  channel (`keel router inbox init|status|watch|consume …`) and its update
+  log's router shapes (`keel router app start|stage|del|show items|item note|item worker …`,
   `references/commands.md`); `SendMessage` to a named session (the
   guard judges only that `to` is a non-empty name) and `ListAgents` to read the
   fleet. A peer's message is never an approval. One command
@@ -199,7 +199,7 @@ just saving it. Never author substantive content yourself."
   retry once, then say so. Tell the owner the channel's limits once. Never print
   a bot token. Where the project ships `scripts/notify-owner.py`, both hosts
   send through it: write the body to `.router/notify/owner.md` and run
-  `scripts/notify-owner.py --send` in the same turn; it prints `id N`
+  `keel router notify --send` in the same turn; it prints `id N`
   (`--send "<text>"` where the host allows it). `--check` reaches the API and
   names the bot; `--dry-run` validates the body and prints the request, sending
   nothing and reaching nothing. Where the project-router skill says the sender
@@ -232,7 +232,7 @@ answers and messages from Items are written there; while none has run for
 10 minutes, the app shows him the line to type in your terminal instead.
 Items and the update log are as in App mode below.
 
-- **Keep the watch armed**: run `scripts/router-app.sh inbox wait` as a
+- **Keep the watch armed**: run `keel router app inbox wait` as a
   background Bash command at session start (what already waits prints at
   once) and again in the same turn after every wake. It prints one line per
   file and exits; at its cap it prints `TIMEOUT kind=app-inbox`: re-arm.
@@ -255,7 +255,7 @@ A router whose environment has `KEEL_ROUTER_MODE=app` was started by the local
 app's host (its appended prompt says so) and works for the app only. Where it
 conflicts, this section wins over "Talking to the owner".
 
-- **Every owner need is an item**, put with `scripts/router-app.sh item put
+- **Every owner need is an item**, put with `keel router app item put
   <code>` after the Write of `.router/app/items/<code>.json` (format
   `item/v2`), `needs-user` true: a plan to read, a question, a sign-off, a rule
   commit, a merge or a push left to him, a refused call. No Telegram, no `notify-owner.py`, no AskUserQuestion (the
@@ -274,9 +274,9 @@ conflicts, this section wins over "Talking to the owner".
 - **Notes and worker ties.** At each step of an item (a stage reached, a
   worker dispatched or done, a claim verified, a refusal), Write
   `.router/app/notes/<code>.json` (`{"schema":"note/v1","text":"..."}`, text
-  1-400 characters) and run `scripts/router-app.sh item note <code>`; the
+  1-400 characters) and run `keel router app item note <code>`; the
   item's history shows what is being done. When you start a worker for an
-  item, run `scripts/router-app.sh item worker <code> <worker-name>` in the
+  item, run `keel router app item worker <code> <worker-name>` in the
   same turn, so the watchdog notes that worker's progress on the item; `start`
   ends every tie, so the catch-up ties each live worker again. Workers never
   write the store.
@@ -299,11 +299,11 @@ conflicts, this section wins over "Talking to the owner".
 - **The app's start signal**: the host's first user line, starting `App: the
   router has started.`, is the app's, never his word (it has no `Owner (app):`
   prefix); it is what starts your first turn. On it, run the start below.
-- **At every start**: `scripts/router-app.sh start <router-name>`, then the
-  catch-up: run `scripts/router-app.sh show items` and review every item it
+- **At every start**: `keel router app start <router-name>`, then the
+  catch-up: run `keel router app show items` and review every item it
   prints against git, the worktrees, the inbox and the live sessions; re-put
   each that still stands (as it now is), `item del` each that does not; then
-  `scripts/router-app.sh sync end`.
+  `keel router app sync end`.
 - **A refused call** (the guard, a permission, a sandbox) becomes a
   needs-review item holding the exact command, its folder and why, never a
   dropped step.
@@ -462,7 +462,7 @@ A worker's environment is ruled (E-WSANDBOX, owner 2026-11-26; DEC-37 and DEC-46
 Amended rows at the epic's close): local ports on any address (it binds every interface and
 reaches every local listener), packages by pnpm or cargo with pnpm's store outside its
 worktree, every site decided per call by the auto reviewer (no pinned list, no lock), and a
-throwaway repo only through `scripts/router-scratch.sh` (`new`, then `init <dir>`) - never a
+throwaway repo only through `keel router scratch` (`new`, then `init <dir>`) - never a
 hand-rolled `mktemp`/`git init`/`keel init` line. Name the helper in a brief whose task needs
 a scratch repo.
 

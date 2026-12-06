@@ -1,7 +1,7 @@
 #!/bin/sh
 # A worker's sandbox exception (E-WEXCEPT.W1, DEC-88): run one command the owner listed, outside Claude
 # Code's sandbox, inside Keel's own seatbelt box.
-#   <router checkout>/scripts/router-except.sh <id>     run entry <id> (by absolute path, from the worker's worktree)
+#   <Keel folder>/scripts/router-except.sh <id>         run entry <id> (by absolute path, from the worker's worktree)
 #   router-except.sh list                              the list at this checkout's HEAD, one line per entry:
 #                                                      id, worktrees, box, dir, command (tab-separated)
 #   router-except.sh profile <box> <worktree> <tmp> <pnpm home> [<port>...]   the box's seatbelt profile
@@ -39,7 +39,13 @@ die() { echo "router-except: $*" >&2; exit 2; }
 if [ "${SANDBOX_RUNTIME:-}" = 1 ] && [ "${1:-}" != list ] && [ "${1:-}" != profile ]; then
   die "this call ran inside Claude's sandbox: type the line exactly, alone (nothing before or after it; a cd, redirect or log belongs inside the request file)"
 fi
-ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+# K: the Keel folder this script lives in (router-approve.py is its sibling). ROOT: the repository's main checkout,
+# the first line of the git worktree list of the caller's own git (a worker's worktree or the router's checkout) -
+# never a variable the caller sets, which would let a worker choose its own approval keys. An exception runs only
+# while the router's checkout is the main one, the one way the project and the app run it (E-APPBUNDLE.W4).
+K=$(cd "$(dirname "$0")/.." && pwd -P)
+ROOT=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+[ -n "$ROOT" ] && ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P) || die "not inside a git checkout: run it from a worktree of the repository"
 LIST=.keel/worker-exceptions.toml
 id_re='^[a-z][a-z0-9-]\{0,40\}$'
 
@@ -228,13 +234,13 @@ if [ -n "$approved" ]; then
     meta_ls=$(ls -ld "$meta" 2>/dev/null) || die "the meta $meta: its mode and ACL cannot be read"
   fi
   [ "$(printf '%s\n' "$meta_ls" | sed -n 1p | cut -c1-10)" = "-r--------" ] || die "the meta $meta is not an owner-only regular file"
-  meta_acl=$(python3 "$ROOT/scripts/router-approve.py" acl "$meta") || die "the meta $meta: its mode and ACL cannot be read"
+  meta_acl=$(python3 "$K/scripts/router-approve.py" acl "$meta") || die "the meta $meta: its mode and ACL cannot be read"
   [ -z "$meta_acl" ] || die "the meta $meta is open to others (an ACL entry): chmod -N it"
   [ ! -e "$adir/$nonce.revoked" ] && [ ! -L "$adir/$nonce.revoked" ] || die "the router revoked this code"
   [ "$(sed -n 's/^n=//p' "$meta")" = "$n" ] || die "the code's request number is not the go file's"
   [ "$(wc -l < "$meta" | tr -d ' ')" = 9 ] || die "the meta is not the signed message's nine lines"
   [ "$(sed -n 's/=.*//p' "$meta" | tr '\n' ' ')" = "name session worktree branch box n sha256 expires nonce " ] || die "the meta is not the signed message's keys, in order"
-  { printf 'keel-approve/v1\n'; cat "$meta"; } | python3 "$ROOT/scripts/router-approve.py" verify "$ROOT/.router/keys/approve.key" "$mac" || die "the code's mac does not verify (or the approval key is unsafe): the owner fixes it"
+  { printf 'keel-approve/v1\n'; cat "$meta"; } | python3 "$K/scripts/router-approve.py" verify "$ROOT/.router/keys/approve.key" "$mac" || die "the code's mac does not verify (or the approval key is unsafe): the owner fixes it"
   now=$(date +%s); [ ! -f "$ROOT/.router/approve-now" ] || now=$(cat "$ROOT/.router/approve-now")
   expr "x$now" : 'x[0-9]\{1,12\}$' > /dev/null || die "the clock is not epoch seconds: $now"
   [ "$(sed -n 's/^expires=//p' "$meta")" = "$cexpires" ] || die "the code's expiry is not the signed one"

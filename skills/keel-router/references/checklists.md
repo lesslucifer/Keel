@@ -49,7 +49,7 @@ and "Talking to the owner" are the long form; this file never replaces them.
    you. Cost: a fleet that finishes into silence, or a watchdog guarding nothing.
 7. **Update log.** Where the project ships `scripts/router-app.sh`: at a first start
    or after a restart (never after a compaction: the log survives it), run
-   `scripts/router-app.sh start <router-name>`, then write every live WU's stage
+   `keel router app start <router-name>`, then write every live WU's stage
    again (`commands.md` "Router: the update log"). Cost: the app shows a dead run,
    or a compaction wipes the sender's question and alert lines.
 8. **Close the first message** with `What you need to do now:` naming the one task,

@@ -28,7 +28,6 @@ set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 # bytes, not characters: a body may carry a byte that is not valid UTF-8
 export LC_ALL=C
-HERE=$(cd "$(dirname "$0")" && pwd -P)
 nl='
 '
 die() { echo "router-inbox: $*" >&2; exit 2; }
@@ -38,8 +37,8 @@ verb=${1:-}
 if [ -n "${ROUTER_INBOX_DIR:-}" ]; then
   INBOX=$ROUTER_INBOX_DIR
 else
-  common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir) \
-    || die "not inside a git checkout: $HERE"
+  common=$(git -C "$PWD" rev-parse --path-format=absolute --git-common-dir) \
+    || die "not inside a git checkout: $PWD"
   INBOX=$(dirname "$common")/.router/inbox
 fi
 READ=$INBOX/read

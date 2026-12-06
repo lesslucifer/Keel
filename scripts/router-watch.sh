@@ -20,7 +20,7 @@ for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 # bytes, not characters: an invalid UTF-8 byte in a note or a git error must not stop sed or tr
 export LC_ALL=C
 die() { echo "router-watch: $*" >&2; exit 2; }
-ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$ROOT" ] && ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P) || die "not inside a git checkout: run keel router watch from the router's checkout"
 g() { git -C "$ROOT" "$@"; }
 kind=${1:-}; [ $# -ge 1 ] && shift
 case "$kind" in
