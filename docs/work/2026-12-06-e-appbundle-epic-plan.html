@@ -27,7 +27,7 @@
 <table data-c="for-you">
   <thead><tr><th>Khi</th><th>Hôm nay</th><th>Sau epic</th></tr></thead>
   <tbody>
-    <tr><td>Bắt đầu dự án</td><td>Khoảng 25 tệp, commit tay</td><td>Thêm trong app; anh commit một tệp chính sách</td></tr>
+    <tr><td>Bắt đầu dự án</td><td>Khoảng 25 tệp, commit tay</td><td>Thêm trong app; anh commit tệp chính sách và một dòng CLAUDE.md</td></tr>
     <tr><td>Nâng cấp Keel</td><td>Cài lại ở từng dự án</td><td>Cài app mới; mọi dự án dùng ngay</td></tr>
     <tr><td>Dự án cần Keel mới hơn</td><td>Không gì báo</td><td>Keel cũ từ chối và in đúng lệnh nâng cấp</td></tr>
     <tr><td>Đồng đội tham gia</td><td>Cài keel, chạy init, cài hook</td><td>Chỉ cài app</td></tr>
@@ -66,13 +66,13 @@ flowchart LR
   <tbody>
     <tr><td>W1 · Thư mục Keel</td><td>Keel xuất skill, script, hook vào thư mục trong app; một liên kết cố định trỏ tới keel.</td><td>Một nguồn, một phiên bản.</td><td>—</td><td>cheap</td></tr>
     <tr><td>W2 · Ghim</td><td>Keel tự ghi bản thấp nhất mà chính sách cần; bản cũ hơn từ chối kèm lệnh nâng cấp.</td><td>Hết lệch bản âm thầm.</td><td>—</td><td>normal</td></tr>
-    <tr><td>W3 · Claude đọc từ app</td><td>Phiên Claude mở qua app hoặc keel nạp skill thẳng từ thư mục Keel. Không cài plugin.</td><td>Hết bản sao skill.</td><td>W1</td><td>normal</td></tr>
+    <tr><td>W3 · Claude đọc từ app</td><td>Phiên mở qua app nạp skill thẳng từ app. Mọi phiên khác đọc hướng dẫn qua một dòng trong CLAUDE.md. Không cài plugin.</td><td>Hết bản sao skill.</td><td>W1</td><td>normal</td></tr>
     <tr><td>W4 · Router từ app</td><td>Công cụ router chạy trên mọi dự án.</td><td>Router ngoài Keel.</td><td>W1</td><td>normal</td></tr>
     <tr><td>W5 · App mang Keel</td><td>App kèm keel, thiết lập dự án khi Thêm, chuyển dự án cũ, chuyển repo Keel, sửa tài liệu.</td><td>Một lần tải là đủ.</td><td>W1–W4</td><td>normal</td></tr>
   </tbody>
 </table>
 
-<h2 id="where">Thư mục Keel nằm đâu</h2>
+<h2 id="where">Thư mục Keel nằm đâu (đã chốt: cách đầu)</h2>
 <table data-c="where">
   <thead><tr><th>Cách</th><th>Lợi</th><th>Hại</th></tr></thead>
   <tbody>
@@ -86,15 +86,14 @@ flowchart LR
 <table data-c="decide">
   <thead><tr><th>#</th><th>Câu hỏi</th><th>Trả lời, và lý do</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Thư mục Keel nằm đâu?</td><td><b>Trong app, cộng một liên kết.</b> Bảng trên.</td></tr>
-    <tr><td>2</td><td>Ai quản ghim?</td><td><b>Keel tự nâng khi chính sách dùng tính năng mới.</b> Anh có thể nâng tay để buộc cả nhóm cập nhật.</td></tr>
-    <tr><td>3</td><td>Gõ <code>claude</code> trong terminal riêng thì sao?</td><td><b>Không có skill; dùng terminal của app hoặc <code>keel claude</code>.</b> Cài plugin là cách thay thế.</td></tr>
+    <tr><td>1</td><td>Ai quản ghim?</td><td><b>Keel tự nâng khi chính sách dùng tính năng mới.</b> Anh có thể nâng tay để buộc cả nhóm cập nhật.</td></tr>
+    <tr><td>2</td><td>Gõ <code>claude</code> trong terminal riêng thì sao?</td><td><b>Keel ghi một dòng vào CLAUDE.md của dự án, trỏ tới hướng dẫn trong app.</b> Claude đọc nó, rồi đọc skill khi cần. Kiểm tra tài liệu tự động chỉ có trong phiên mở qua app.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">Làm sao biết đã xong</h2>
 <ul data-c="done">
-  <li>Dự án chỉ có chính sách và danh sách người ký chạy trọn một WU qua cổng và ký duyệt.</li>
+  <li>Dự án chỉ có chính sách, danh sách người ký và một dòng CLAUDE.md chạy trọn một WU qua cổng.</li>
   <li>Keel cũ bị từ chối và in lệnh nâng cấp chạy được.</li>
   <li>Máy mới chỉ cài app chạy router trên dự án khác Keel.</li>
   <li>Dự án cũ chuyển trong một commit; tệp anh đã sửa được giữ.</li>

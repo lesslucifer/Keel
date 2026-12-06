@@ -15,7 +15,7 @@ intent: >-
   ngay bây giờ vì app sắp được dùng cho dự án khác (backlog A5) và các bản sao theo dự án đã
   lệch nhau (xung đột settings.json của DEC-12, R20).
 owner-changes:
-  - {when: "Anh bắt đầu Keel trên dự án mới", today: "keel init ghi khoảng 25 tệp; anh commit tay; hook cài cho từng clone", after: "Thêm dự án trong app; app ghi tệp chính sách và nhờ anh commit đúng một tệp đó"}
+  - {when: "Anh bắt đầu Keel trên dự án mới", today: "keel init ghi khoảng 25 tệp; anh commit tay; hook cài cho từng clone", after: "Thêm dự án trong app; app ghi tệp chính sách và một dòng CLAUDE.md, nhờ anh commit"}
   - {when: "Anh nâng cấp Keel", today: "Chạy lại keel init ở từng dự án và commit bản sao skill mới", after: "Cài app mới; mọi dự án dùng ngay"}
   - {when: "Dự án cần Keel mới hơn", today: "Không gì báo; keel cũ đọc sai chính sách mới", after: "Keel cũ từ chối bằng một dòng nêu hai phiên bản và in đúng lệnh nâng cấp, chạy được ngay"}
   - {when: "Đồng đội tham gia dự án", today: "Cài keel, chạy init, cài hook", after: "Chỉ cài app; Thêm dự án lo phần còn lại"}
@@ -25,7 +25,7 @@ use-cases:
   - "UC-ROUTE-*, sửa: router và các worker chạy từ thư mục Keel của app, trên mọi dự án (W4, W5)"
   - "Use case cài đặt mới, UC-INST-1: app là bản cài duy nhất; dự án ghim bản Keel thấp nhất nó cần, Keel tự ghi ghim, bản cũ in lệnh nâng cấp (W1, W2, W5)"
 expected:
-  - "Một repo nháp chỉ có .keel/config.toml và .keel/mr-allowed chạy trọn một WU qua cổng, kiểm tra tài liệu và ký duyệt, không commit tệp Keel nào khác."
+  - "Một repo nháp chỉ có .keel/config.toml, .keel/mr-allowed và một dòng CLAUDE.md chạy trọn một WU qua cổng, kiểm tra tài liệu và ký duyệt, không commit tệp Keel nào khác."
   - "Dự án có chính sách đòi Keel mới hơn bản đã cài: mọi hook và lệnh keel từ chối bằng một dòng nêu cả hai phiên bản và lệnh nâng cấp; không ghi gì."
   - "Commit chính sách có khóa cần bản Keel mới hơn ghim hiện tại: Keel tự nâng ghim trong commit đó; không bao giờ tự hạ."
   - "App, khởi động trên một tài khoản mới, đặt liên kết ~/.keel/bin/keel tới keel của nó; dời app rồi mở lại thì liên kết được sửa."
@@ -73,12 +73,16 @@ wu-summaries:
     wu-summary: >-
       Claude đọc thẳng từ app, không cài plugin: phiên do app mở (terminal của app, router,
       worker) và lệnh keel claude [args] chạy claude --plugin-dir ~/.keel/app/plugin. Hook tài
-      liệu trong plugin thoát 0 ngoài repo có HEAD commit .keel/config.toml. claude gõ tay
-      ngoài app không có skill; cài plugin một lần là cách thay thế nếu anh muốn.
+      liệu trong plugin thoát 0 ngoài repo có HEAD commit .keel/config.toml. Mọi phiên khác
+      (claude gõ tay) nhận hướng dẫn qua một dòng trong CLAUDE.md của dự án,
+      @~/.keel/app/keel.md: tệp chỉ mục nói skill nào đọc cho việc nào (đường dẫn trong
+      ~/.keel/app/plugin/skills) và nhắc chạy keel verify-doc sau khi viết tài liệu; keel guide
+      in cùng nội dung đó. keel init và keel migrate thêm dòng này một lần, giữ nội dung khác
+      của CLAUDE.md (lời anh, 2026-12-06).
     wu-maps-to: "UC-INST-1 (mới); thay một phần DEC-2 và DEC-5 (cần anh phán quyết)."
     wu-expected: >-
       Integration (normal): keel claude với một claude giả nhận đúng --plugin-dir và tham số
-      của người dùng; hook tài liệu của plugin, chạy trên repo Keel nháp, chặn tài liệu đỏ và
+      của người dùng; keel guide in đúng tệp chỉ mục và mọi đường dẫn skill trong đó tồn tại; hook tài liệu của plugin, chạy trên repo Keel nháp, chặn tài liệu đỏ và
       cho qua tài liệu xanh; trên repo không phải Keel thì thoát 0 im lặng.
     wu-deps: [E-APPBUNDLE.W1]
   - wu: E-APPBUNDLE.W4
@@ -120,7 +124,7 @@ e2e-plan: >-
   khởi chạy worker từ thư mục Keel; một WU được lập kế hoạch, một tài liệu đỏ bị hook của
   plugin chặn, WU được ghi chú, ký bằng khóa test và merge qua cổng; sau đó chính sách được
   ghim lên Keel mới hơn và commit kế tiếp bị từ chối, in lệnh nâng cấp. Cuối cùng cây repo
-  không còn tệp Keel nào ngoài chính sách, danh sách người ký và tài liệu.
+  không còn tệp Keel nào ngoài chính sách, danh sách người ký, dòng CLAUDE.md và tài liệu.
 distillation-plan:
   - "docs/install.html: chỉ cài app, Thêm dự án, nâng cấp, migrate."
   - "docs/architecture.html: mục What setup installs thành thư mục Keel của app và phần tối thiểu theo dự án; đường dẫn của công cụ router."
@@ -129,9 +133,8 @@ distillation-plan:
   - "docs/decisions/router.html: sửa DEC-39 và DEC-46 cho script và cài đặt nằm ngoài repo."
   - "docs/use-cases: UC-INST-1 mới; sửa các dòng UC-APP và UC-ROUTE."
 open-questions:
-  - "Thư mục Keel nằm đâu? Trong app, cộng một liên kết cố định ~/.keel/bin/keel: không chép gì, thay app là nâng cấp, app tự sửa liên kết khi mở. Chỉ trong app thì dời app là hook hỏng; bản chép ~/.keel/<version>/ thì thêm một bản chép phải giữ khớp và phải chặn worker ghi vào."
   - "Ai quản ghim? Keel tự nâng khi một commit chính sách dùng khóa cần bản mới hơn, không bao giờ tự hạ; anh có thể nâng tay để buộc cả nhóm cập nhật."
-  - "Gõ claude trong terminal riêng thì sao? Không có skill; dùng terminal của app hoặc keel claude. Cài plugin một lần là cách thay thế nếu anh hay dùng terminal riêng."
+  - "Gõ claude trong terminal riêng thì sao? Keel ghi một dòng vào CLAUDE.md của dự án: @~/.keel/app/keel.md. Claude nạp tệp đó mỗi phiên (lần đầu hỏi anh cho phép nạp tệp ngoài dự án); tệp nói skill nào đọc cho việc nào và nhắc chạy keel verify-doc sau khi viết tài liệu. Cách anh nêu (claude gọi keel rồi nhận hướng dẫn) cũng khả thi: keel guide in đúng nội dung đó, dùng cho host không có import. Còn thiếu: kiểm tra tài liệu tự động khi ghi chỉ có ở phiên mở qua app hoặc keel claude; git hook vẫn chặn ở mọi phiên."
   - "Skill, script và guard của Keel rời khỏi diff có ký của dự án? Có: chúng chỉ đổi theo bản app anh cài, và nằm trong app đã ký nên worker không sửa được. Cần anh phán quyết vì thay một phần DEC-2, DEC-5 và sửa DEC-39, DEC-46."
 details:
   inventory:
@@ -173,7 +176,10 @@ details:
     - "Thư mục Keel: ví dụ và so sánh ba cách (bảng trên trang, options ở đây)."
     - "Đồng đội: chỉ cần cài app."
     - "Codex và DSH: để nguyên như hôm nay."
+    - "Thư mục Keel: anh chốt cách đề xuất (trong app, cộng một liên kết), 2026-12-06."
+    - "claude gõ tay: một dòng @~/.keel/app/keel.md trong CLAUDE.md của dự án (W3), theo ý anh."
   risks:
+    - "Import @~/... trong CLAUDE.md nạp tệp ngoài dự án sau một lần anh cho phép; W3 kiểm điều này, nếu không được thì dùng keel guide."
     - "claude --plugin-dir phải nạp skill, agent và hook như bản theo dự án; W3 chứng minh điều đó trước khi W5 dựa vào, nếu không thì cài plugin một lần."
     - "router-worker.sh dài 2218 dòng và giả định nằm trong checkout của chính nó; W4 là phần lớn nhất."
     - "W5 gộp ba phần cũ nên to; nếu nó quá lớn khi lập kế hoạch WU, tách migrate ra một task branch."
