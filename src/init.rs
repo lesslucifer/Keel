@@ -475,6 +475,13 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
     }
     ignore(repo, "docs/.archive/")?;
     ignore(repo, &worktrees_dir(repo))?;
+    // E-APPBUNDLE.W3: one import line so a hand-run claude reads Keel's index from the app; nothing else of CLAUDE.md moves.
+    let claude_md_before = std::fs::read_to_string(repo.join("CLAUDE.md")).ok();
+    if crate::claude::write_claude_md(repo)? {
+        println!("  wrote     CLAUDE.md (+ {})", crate::claude::IMPORT_LINE);
+    } else {
+        println!("  unchanged CLAUDE.md (already imports {})", crate::claude::IMPORT_LINE);
+    }
     // -f overwrites skills only: replacing another tool's hooks is its own explicit act.
     let code = hooks_install(repo, false)?;
     if code != 0 {
@@ -482,7 +489,9 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
         return Ok(code);
     }
 
-    if repo.join("CLAUDE.md").exists() {
+    // A CLAUDE.md that was already there and never pulls AGENTS.md in hides AGENTS.md from Claude Code.
+    // (init only appends to it, so the file as it was says whether it pulled AGENTS.md in.)
+    if claude_md_before.is_some_and(|t| !imports_agents(&t)) && repo.join("AGENTS.md").exists() {
         println!("warning: CLAUDE.md exists - Claude Code reads it instead of AGENTS.md; merge the two or add a line `@AGENTS.md` to CLAUDE.md");
     }
     match keel_on_path() {
@@ -494,6 +503,11 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
     }
     println!("{NEXT_STEPS}");
     Ok(0)
+}
+
+/// Does CLAUDE.md pull AGENTS.md in: a line that is `@AGENTS.md`, trimmed.
+fn imports_agents(claude_md: &str) -> bool {
+    claude_md.lines().any(|l| l.trim() == "@AGENTS.md")
 }
 
 fn is_keel(version_out: &str) -> bool {
@@ -513,7 +527,7 @@ fn keel_on_path() -> Option<(String, String)> {
 const NEXT_STEPS: &str = "next:\n  1. review .keel/config.toml (check commands, code_paths) and AGENTS.md; fill in .claude/skills/project-router/SKILL.md\n  \
      2. the human owner registers as signer (never an agent): keel mr setup --as <identity> [--key ~/.ssh/<key>]\n  \
      3. land the policy and the roster (.keel/mr-allowed) on main once, before any gated merge (main is merge-only from now on):\n     \
-     git add .keel AGENTS.md .claude/skills .claude/settings.json .codex .agents .gitignore && git commit --no-verify -m \"keel init\"\n  \
+     git add .keel AGENTS.md CLAUDE.md .claude/skills .claude/settings.json .codex .agents .gitignore && git commit --no-verify -m \"keel init\"\n  \
      4. DeepSeek Harness reads the same skills through .agents/skills; a plugin lives in the DSH profile, never in the project - install the three:\n       \
      dsh plugin --profile <name> add <path>/dsh-auto-review\n       \
      dsh plugin --profile <name> add <path>/dsh-worker-workspace\n       \
@@ -528,6 +542,14 @@ mod tests {
     use crate::KEEL_MARK;
     use std::io::Cursor;
     use std::path::PathBuf;
+
+    #[test]
+    fn claude_md_pulls_agents_md_in_only_by_a_line_of_its_own() {
+        assert!(super::imports_agents("# x\n@AGENTS.md\n"));
+        assert!(super::imports_agents("  @AGENTS.md  "));
+        assert!(!super::imports_agents("see @AGENTS.md here\n"));
+        assert!(!super::imports_agents(""));
+    }
 
     #[test]
     fn the_written_policy_pins_the_keel_its_own_keys_need() {

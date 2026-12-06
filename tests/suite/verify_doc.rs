@@ -51,6 +51,7 @@ fn repo() -> TempDir {
     std::fs::create_dir_all(p.join(".keel")).unwrap();
     std::fs::write(p.join(".keel/config.toml"), "[check]\nlint=\"true\"\ntest=\"true\"\n[branches]\nmain=\"main\"\n[docs]\nroot=\"docs/\"\n").unwrap();
     std::fs::create_dir(p.join("docs")).unwrap();
+    common::commit_paths(p, &[".keel"]);
     d
 }
 
@@ -442,6 +443,7 @@ fn epic_the_installed_hooks_refuse_each_doc_fault_and_pass_the_fixed_plan() {
     run("git", p, &["init", "-q", "-b", "main"], "");
     let o = keel(p, &["init"]);
     assert!(o.status.success(), "{}", text(&o));
+    common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
     let settings: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p.join(".claude/settings.json")).unwrap()).unwrap();
     let cmd = |ev: &str| settings["hooks"][ev][0]["hooks"][0]["command"].as_str().unwrap().to_string();
     let (post, stop) = (cmd("PostToolUse"), cmd("Stop"));

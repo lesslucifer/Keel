@@ -1,5 +1,6 @@
 mod bundle;
 mod check;
+mod claude;
 mod gate;
 mod help;
 mod init;
@@ -471,6 +472,15 @@ macro_rules! keel_guard {
     };
 }
 
+/// E-APPBUNDLE.W3: the doc hooks run in every session the plugin is loaded in, so they stay silent outside
+/// a Keel project: a git repo whose HEAD commits `.keel/config.toml` (the gate's own definition; a policy
+/// only staged does not count yet). `$dir` is the folder to judge from.
+macro_rules! keel_project {
+    ($dir:literal) => {
+        concat!("(cd \"", $dir, "\" && git rev-parse --show-toplevel >/dev/null 2>&1 && git cat-file -e HEAD:.keel/config.toml 2>/dev/null) || exit 0")
+    };
+}
+
 macro_rules! git_shim {
     ($exec:literal) => {
         concat!(
@@ -522,6 +532,8 @@ done
 [ $# -gt 0 ] || exit 0
 "#,
     keel_guard!("exit 0"),
+    "\n",
+    keel_project!("."),
     r#"
 out=$("$keel" verify-doc "$@" 2>&1) && exit 0
 printf '%s\n' "$out" >&2
@@ -537,6 +549,8 @@ pub(crate) const DOC_STOP: &str = concat!(
     keel_pick!(),
     "command -v keel >/dev/null 2>&1 || exit 0\nkeel=keel\nfi\n",
     keel_guard!("exit 0"),
+    "\n",
+    keel_project!("."),
     r#"
 out=$("$keel" verify-doc 2>&1) && exit 0
 in=$(cat 2>/dev/null) || in=
@@ -545,7 +559,7 @@ if [ -z "$who" ]; then
   t=$(printf '%s' "$in" | jq -r '.transcript_path // empty' 2>/dev/null) || t=
   [ -z "$t" ] || [ ! -f "$t" ] || who=$(head -n 20 "$t" | jq -r 'select(.agentSetting) | .agentSetting' 2>/dev/null | head -n 1)
 fi
-if [ "$who" = router ]; then
+if [ "$who" = router ] || [ "$who" = keel:router ]; then
   [ "$(printf '%s' "$in" | jq -r '.stop_hook_active == true' 2>/dev/null)" != true ] || exit 0
   printf 'A doc is red: send the worker that owns it to fix it; you never edit a doc.\n%s\n' "$out" >&2
   exit 2
@@ -901,6 +915,10 @@ fn run() -> Result<i32, String> {
     if let ["guide"] = args.as_slice() {
         return bundle::guide();
     }
+    // Runs claude with the Keel plugin from any folder, a repository or not (E-APPBUNDLE.W3).
+    if let ["claude", rest @ ..] = args.as_slice() {
+        return claude::run(rest);
+    }
     let repo = repo_root()?;
     match args.as_slice() {
         ["init", flags @ ..] => match flags {
@@ -933,7 +951,7 @@ fn run() -> Result<i32, String> {
         // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
         ["mr", "roster", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
         ["mr", rest @ ..] => mr::run(&repo, &load_config(&repo)?, rest),
-        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
+        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
     }
 }
 
@@ -1207,9 +1225,17 @@ mod tests {
             f
         };
         let (rt, wt) = (tr("router"), tr("worker"));
+        // The hook speaks only inside a Keel project: a repo whose HEAD commits the policy.
+        let proj = d.path().join("proj");
+        std::fs::create_dir_all(proj.join(".keel")).unwrap();
+        std::fs::write(proj.join(".keel/config.toml"), "").unwrap();
+        for a in [&["init", "-q"][..], &["add", "."], &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "p"]] {
+            assert!(no_git_env(Command::new("git"), false).args(a).current_dir(&proj).status().unwrap().success());
+        }
         let run = |input: &str| {
             let mut c = no_git_env(Command::new("sh"), false)
                 .args(["-c", DOC_STOP])
+                .current_dir(&proj)
                 .env("HOME", d.path())
                 .env("PATH", &path)
                 .stdin(std::process::Stdio::piped())
@@ -1230,7 +1256,7 @@ mod tests {
         };
         std::fs::write(&red, "").unwrap();
         let told = "send the worker that owns it to fix it";
-        for who in [Some("router"), None] {
+        for who in [Some("router"), Some("keel:router"), None] {
             let (code, err) = run(&ev(who, false, &rt));
             assert_eq!(code, Some(2), "{who:?}: {err}");
             assert!(err.contains(told) && err.contains("docs/a.html: red"), "{who:?}: {err}");
@@ -1260,10 +1286,78 @@ mod tests {
             assert_eq!(lines[4], "keel=keel", "{hook}");
             assert_eq!(lines[5], "fi", "{hook}");
             let at = lines.iter().position(|l| *l == guard).unwrap_or_else(|| panic!("no guard: {hook}"));
-            assert!(lines[at + 1].starts_with("out=$(\"$keel\" verify-doc"), "the guard sits right before the one keel call: {hook}");
+            assert!(lines[at + 1].contains("git cat-file -e HEAD:.keel/config.toml"), "the Keel-project check follows the guard: {hook}");
+            assert!(lines[at + 2].starts_with("out=$(\"$keel\" verify-doc"), "both sit right before the one keel call: {hook}");
         }
         let post: Vec<&str> = DOC_POST.lines().collect();
         assert!(post.iter().position(|l| *l == "[ $# -gt 0 ] || exit 0") < post.iter().position(|l| *l == guard), "DOC_POST filters paths first");
+    }
+
+    /// E-APPBUNDLE.W3: both doc hooks check "is this a Keel project" (a repo whose HEAD commits the policy)
+    /// before their first `keel verify-doc` call; the after-write hook judges from its folder, as keel verify-doc does,
+    /// and only after it has filtered the paths. The stop hook takes a plugin's `keel:router` as the router.
+    #[test]
+    fn the_doc_hooks_stay_silent_outside_a_committed_keel_project() {
+        for (name, hook, dir) in [("post", DOC_POST, r#"(cd "." &&"#), ("stop", DOC_STOP, r#"(cd "." &&"#)] {
+            let lines: Vec<&str> = hook.lines().collect();
+            let at = lines.iter().position(|l| l.starts_with(dir)).unwrap_or_else(|| panic!("{name}: no project line"));
+            assert!(
+                lines[at].ends_with("git rev-parse --show-toplevel >/dev/null 2>&1 && git cat-file -e HEAD:.keel/config.toml 2>/dev/null) || exit 0"),
+                "{name}"
+            );
+            let first = lines.iter().position(|l| l.contains("verify-doc")).unwrap();
+            assert!(at < first, "{name}: the project line comes before the first verify-doc call");
+        }
+        let post: Vec<&str> = DOC_POST.lines().collect();
+        let filter = post.iter().position(|l| *l == "[ $# -gt 0 ] || exit 0").unwrap();
+        assert!(filter < post.iter().position(|l| l.starts_with("(cd ")).unwrap(), "paths are filtered first, so $1 exists");
+        assert!(DOC_STOP.contains(r#"[ "$who" = router ] || [ "$who" = keel:router ]"#), "{DOC_STOP}");
+    }
+
+    /// E-APPBUNDLE.W3 review round 1: the hooks' shell test for "a Keel project" and the gate's own rule
+    /// (`load_config_at_head`: the policy committed at HEAD) answer alike on the same four repos, so the two
+    /// cannot drift apart: committed, only staged, absent, and no git at all.
+    #[test]
+    fn the_doc_hooks_and_the_gate_agree_on_what_a_keel_project_is() {
+        let policy = "[check]\nlint=\"true\"\ntest=\"true\"\n[branches]\nmain=\"main\"\n[docs]\nroot=\"docs/\"\n";
+        let d = tempfile::TempDir::new().unwrap();
+        let git = |dir: &Path, a: &[&str]| {
+            let o = no_git_env(Command::new("git"), false).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(a).current_dir(dir).output().unwrap();
+            assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        };
+        let make = |name: &str, shape: &str| {
+            let p = d.path().join(name);
+            std::fs::create_dir_all(p.join(".keel")).unwrap();
+            if shape != "no-git" {
+                git(&p, &["init", "-q", "-b", "main"]);
+                std::fs::write(p.join("README"), "x").unwrap();
+                git(&p, &["add", "README"]);
+                git(&p, &["commit", "-q", "--no-verify", "-m", "first"]);
+            }
+            if shape != "absent" {
+                std::fs::write(p.join(".keel/config.toml"), policy).unwrap();
+            }
+            match shape {
+                "committed" => {
+                    git(&p, &["add", ".keel"]);
+                    git(&p, &["commit", "-q", "--no-verify", "-m", "policy"]);
+                }
+                "staged" => git(&p, &["add", ".keel"]),
+                _ => {}
+            }
+            p
+        };
+        for hook in [DOC_POST, DOC_STOP] {
+            let line = hook.lines().find(|l| l.contains("git cat-file -e HEAD:.keel/config.toml")).expect("the hook has the project line");
+            for (shape, want) in [("committed", true), ("staged", false), ("absent", false), ("no-git", false)] {
+                let p = make(&format!("{shape}-{}", hook.len()), shape);
+                let gate = shape != "no-git" && super::load_config_at_head(&p).is_ok();
+                assert_eq!(gate, want, "{shape}: the gate's rule");
+                let out = no_git_env(Command::new("sh"), false).args(["-c", &format!("{line}\necho project")]).current_dir(&p).output().unwrap();
+                let hook_says = String::from_utf8_lossy(&out.stdout).trim() == "project";
+                assert_eq!(hook_says, gate, "{shape}: the hook and the gate disagree");
+            }
+        }
     }
 
     /// E-DOCSPLIT.W2: the after-write hook passes a written page or data file on, nothing else.

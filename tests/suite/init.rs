@@ -54,6 +54,7 @@ fn init_twice_produces_the_same_tree_and_keeps_user_edits() {
     let first = keel(p, &["init"]);
     assert!(first.status.success(), "{}", text(&first));
     let after_first = snapshot(p);
+    common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
     let second = keel(p, &["init"]);
     assert!(second.status.success(), "{}", text(&second));
     assert_eq!(after_first, snapshot(p), "second init changed the tree");
@@ -614,6 +615,7 @@ fn settings_merge() {
     assert_eq!(hook_cmds(&v, "Stop").len(), 1);
     assert!(keel(p, &["init"]).status.success());
     assert_eq!(s1, std::fs::read_to_string(p.join(".claude/settings.json")).unwrap());
+    common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
 
     // (f) the merged commands run under sh: no keel-hooks -> silent exit 0; red doc -> 2; green -> 0
     let bin = Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap().display().to_string();
@@ -768,13 +770,20 @@ fn assert_init_is_a_noop(c: &Path) {
     // (E-ROUTER.W3), and AGENTS.md carries Keel's window-work bullet (E-DESIGNSYS.W4), so those three
     // are the expected "kept"; every other status line (after the header, up to "hooks installed") is
     // unchanged
+    // Keel's own repo has no CLAUDE.md until E-APPBUNDLE.W5 moves it onto the app, so the first init writes
+    // the one import line; that file is the only change, and the run after it changes nothing.
     let kept = ["  kept      .keel/config.toml", "  kept      .claude/skills/project-router/SKILL.md", "  kept      AGENTS.md"];
     for l in t.lines().skip(1).take_while(|l| !l.starts_with("hooks installed")) {
-        assert!(l.starts_with("  unchanged") || kept.iter().any(|k| l.starts_with(k)), "init is not a no-op on Keel's own tree: {l:?}\n{t}");
+        assert!(
+            l.starts_with("  unchanged") || l.starts_with("  wrote     CLAUDE.md") || kept.iter().any(|k| l.starts_with(k)),
+            "init is not a no-op on Keel's own tree: {l:?}\n{t}"
+        );
     }
     assert!(t.contains("hooks installed"), "{t}");
     assert!(kept.iter().all(|k| t.contains(k)), "{t}");
-    assert!(git_in(c, &["status", "--porcelain"]).stdout.is_empty(), "init dirtied the tree");
+    assert_eq!(String::from_utf8_lossy(&git_in(c, &["status", "--porcelain"]).stdout).trim(), "?? CLAUDE.md", "init dirtied the tree");
+    let again = text(&keel_in(c, &["init"], ""));
+    assert!(again.contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "{again}");
 }
 
 /// Keel gates itself (Q12): a clone of the source's current tree with hooks installed refuses a
