@@ -23,6 +23,6 @@ test('each of the twelve statuses draws its word, in the fill of its tone', () =
 test('a status the app does not know draws its own text, as outline', () => {
   render(<StatusPill status="on hold" />);
   const box = screen.getByText('on hold');
-  expect(box.className).toContain('border-edge');
+  expect(box.className).toContain('border-ink-secondary');
   expect(box.className).not.toMatch(/\bbg-/);
 });

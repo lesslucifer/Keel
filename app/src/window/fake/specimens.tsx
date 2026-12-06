@@ -77,7 +77,7 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       ),
       span: 2,
     },
-    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} />, span: 2 },
+    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(4)}plan.html`} onOpen={noop} />, span: 2 },
   ],
   TextBox: [
     { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} />, span: 2 },
@@ -99,7 +99,16 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       ),
       span: 2,
     },
-    { state: 'without label', draw: () => <Section><p className="m-0 text-body text-ink">gate · tests</p></Section>, span: 2 },
+    {
+      state: 'without label',
+      draw: () => (
+        <Section>
+          <p className="m-0 text-body text-ink">E-APPBUILD.W2</p>
+          <p className="m-0 text-body text-ink">gate · tests</p>
+        </Section>
+      ),
+      span: 2,
+    },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [
