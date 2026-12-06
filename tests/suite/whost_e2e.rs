@@ -251,7 +251,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     // --allowedTools, KEEL_APPROVED, its own exception token and env), the key dir and six token files in
     // denyRead. Strip exactly those, in both argvs, so what a no-profile spawn was before W1 still compares.
     // E-APPBUNDLE.W4: the persona travels as --agents, the scratch grant and the keel router denies are `keel router`
-    // words, and the file guard is the Keel folder's, where the base's was the checkout's: strip exactly those
+    // words, the file guard is the Keel folder's, where the base's was the checkout's, and --plugin-dir is the Keel folder's plugin: strip exactly those
     let (kstr, cstr) = (k.display().to_string(), c.display().to_string());
     let w4_stripped = |v: Vec<String>| {
         let mut out = Vec::new();
@@ -260,7 +260,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
             if std::mem::take(&mut skip) {
                 continue;
             }
-            if a == "--agents" {
+            // E-APPBUNDLE.W5: the worker also loads the Keel folder's plugin, which the base's launcher did not pass
+            if a == "--agents" || a == "--plugin-dir" {
                 skip = true;
                 continue;
             }

@@ -22,8 +22,8 @@ const PLUGIN_JSON: &str = include_str!("../templates/plugin.json");
 const VERSION_MARK: &str = "@KEEL_VERSION@";
 const ROUTER_SETTINGS: &str = include_str!("../templates/router-settings.json");
 const WORKER_SETTINGS: &str = include_str!("../templates/worker-settings.json");
-const ROUTER_AGENT: &str = include_str!("../.claude/agents/router.md");
-const WORKER_AGENT: &str = include_str!("../.claude/agents/worker.md");
+const ROUTER_AGENT: &str = include_str!("../templates/agents/router.md");
+const WORKER_AGENT: &str = include_str!("../templates/agents/worker.md");
 
 /// The router's scripts and helpers, embedded so the app carries one version of them (W4: they
 /// find their project through git rather than their own folder).

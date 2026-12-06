@@ -283,3 +283,75 @@ fn init_keeps_an_existing_claude_md_and_adds_only_the_line() {
     assert_eq!(std::fs::read_to_string(q.join("CLAUDE.md")).unwrap(), format!("@AGENTS.md\n{IMPORT}\n"));
     assert!(!text(&o).contains("warning: CLAUDE.md exists"), "{}", text(&o));
 }
+
+/// E-APPBUNDLE.W5: `keel router session` opens claude as the router by hand - the flags the app gives its own router, from
+/// the Keel folder - with this keel's folder first on PATH and the owner's words last, untouched; with no folder or no
+/// claude it refuses and runs nothing.
+#[test]
+fn keel_router_session_runs_claude_as_the_router_from_the_keel_folder() {
+    let d = TempDir::new().unwrap();
+    let k = bundle(d.path());
+    let (fake, log) = fake_claude(d.path());
+    // a second fake that also records its PATH
+    let script = format!(
+        "#!/bin/sh\necho call >> '{log}'\nprintf 'PATH=%s\\n' \"$PATH\" >> '{log}'\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{log}'; done\nexit 7\n",
+        log = log.display()
+    );
+    std::fs::write(fake.join("claude"), script).unwrap();
+    let (home, cwd) = (d.path().join("home"), d.path().join("project"));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&cwd).unwrap();
+    let run = |args: &[&str], path: &str, keel_home: &Path| {
+        common::cmd(KEEL)
+            .args(["router", "session"])
+            .args(args)
+            .current_dir(&cwd)
+            .env("PATH", path)
+            .env("HOME", &home)
+            .env("KEEL_HOME", keel_home)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let o = run(&["--model", "opus", "a b"], &common::path_with(&fake), &k);
+    assert_eq!(o.status.code(), Some(7), "claude's exit code is keel's: {}", text(&o));
+    let got = calls(&log);
+    let agents = std::fs::read_to_string(k.join("settings/agents.json")).unwrap();
+    assert_eq!(got[0], "call");
+    assert!(
+        got[1].starts_with(&format!("PATH={}:", Path::new(KEEL).canonicalize().unwrap().parent().unwrap().display())),
+        "keel's own folder leads PATH: {}",
+        got[1]
+    );
+    // the logged lines are the arguments one per line (the persona's own newlines included): compare them as text
+    let kc = k.canonicalize().unwrap();
+    let want: String = [
+        "--plugin-dir",
+        &kc.join("plugin").display().to_string(),
+        "--settings",
+        &kc.join("settings/router.json").display().to_string(),
+        "--agents",
+        &agents,
+        "--agent",
+        "router",
+        "--model",
+        "opus",
+        "a b",
+    ]
+    .iter()
+    .map(|a| format!("{a}\n"))
+    .collect();
+    assert_eq!(format!("{}\n", got[2..].join("\n")), want);
+    // no folder: refused, claude never runs
+    std::fs::remove_file(&log).unwrap();
+    let empty = d.path().join("empty-folder");
+    std::fs::create_dir_all(&empty).unwrap();
+    let o = run(&[], &common::path_with(&fake), &empty);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("keel router session: refused") && text(&o).contains("agents.json"), "{}", text(&o));
+    // no claude on PATH: refused
+    let o = run(&[], "/usr/bin:/bin", &k);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("claude is not on PATH"), "{}", text(&o));
+    assert!(!log.exists(), "claude ran");
+}

@@ -827,20 +827,22 @@ fn assert_init_is_a_noop(c: &Path) {
     // (E-ROUTER.W3), and AGENTS.md carries Keel's window-work bullet (E-DESIGNSYS.W4), so those three
     // are the expected "kept"; every other status line (after the header, up to "hooks installed") is
     // unchanged
-    // Keel's own repo has no CLAUDE.md until E-APPBUNDLE.W5 moves it onto the app, so the first init writes
-    // the one import line; that file is the only change, and the run after it changes nothing.
+    // E-APPBUNDLE.W5: Keel's own repo holds CLAUDE.md (the import line) and no .claude/settings.json - its router and workers
+    // take their settings and doc hooks from the Keel folder - so the one thing --codex-dsh adds to its tree is the Claude
+    // doc-hook file, for the DSH and Claude-by-hand case; the run after it changes nothing.
     let kept = ["  kept      .keel/config.toml", "  kept      .claude/skills/project-router/SKILL.md", "  kept      AGENTS.md"];
     for l in t.lines().skip(1).take_while(|l| !l.starts_with("hooks installed")) {
         assert!(
-            l.starts_with("  unchanged") || l.starts_with("  wrote     CLAUDE.md") || kept.iter().any(|k| l.starts_with(k)),
+            l.starts_with("  unchanged") || l.starts_with("  created   .claude/settings.json") || kept.iter().any(|k| l.starts_with(k)),
             "init is not a no-op on Keel's own tree: {l:?}\n{t}"
         );
     }
+    assert!(t.contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "Keel's CLAUDE.md carries the import line: {t}");
     assert!(t.contains("hooks installed"), "{t}");
     assert!(kept.iter().all(|k| t.contains(k)), "{t}");
-    assert_eq!(String::from_utf8_lossy(&git_in(c, &["status", "--porcelain"]).stdout).trim(), "?? CLAUDE.md", "init dirtied the tree");
+    assert_eq!(String::from_utf8_lossy(&git_in(c, &["status", "--porcelain"]).stdout).trim(), "?? .claude/settings.json", "init dirtied the tree");
     let again = text(&keel_in(c, &["init", "--codex-dsh"], ""));
-    assert!(again.contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "{again}");
+    assert!(again.contains("  unchanged .claude/settings.json"), "{again}");
 }
 
 /// Keel gates itself (Q12): a clone of the source's current tree with hooks installed refuses a

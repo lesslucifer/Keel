@@ -245,7 +245,7 @@ fn router_guard_confines_the_router_to_its_tools_and_leaves_other_agents_alone()
     }
 
     // the guard's tool list is exactly router.md's tools: line
-    let agent = std::fs::read_to_string(root().join(".claude/agents/router.md")).unwrap();
+    let agent = std::fs::read_to_string(root().join("templates/agents/router.md")).unwrap();
     let mut md: Vec<&str> = agent.lines().find_map(|l| l.strip_prefix("tools:")).unwrap().split(',').map(str::trim).collect();
     let jq = std::fs::read_to_string(root().join("scripts/router-guard.jq")).unwrap();
     let def = jq.lines().find_map(|l| l.strip_prefix("def tools: [")).unwrap();
@@ -796,10 +796,13 @@ fn settings_run_the_guard_on_every_tool_and_fail_closed() {
     assert!(fg.contains("scripts/router-file-guard.sh\" --router \"$HOME\"") && fg.contains("exit 2"), "{fg}");
     assert!(pre[0].get("matcher").is_none(), "the guard must see every tool");
     let cmd = pre[0]["hooks"][0]["command"].as_str().unwrap().to_string();
-    let run = |dir: &Path, path: &str| {
+    // E-APPBUNDLE.W5: the guard file is the Keel folder's, named by KEEL_HOME (else ~/.keel/app)
+    let folder = TempDir::new().unwrap();
+    keel_folder(folder.path());
+    let run = |keel_home: &Path, path: &str| {
         let mut p = common::cmd("/bin/sh")
             .args(["-c", &cmd])
-            .env("CLAUDE_PROJECT_DIR", dir)
+            .env("KEEL_HOME", keel_home)
             .env("PATH", path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -811,30 +814,24 @@ fn settings_run_the_guard_on_every_tool_and_fail_closed() {
         p.wait_with_output().unwrap()
     };
     let path = common::path().to_string();
-    let o = run(root(), &path);
+    let o = run(folder.path(), &path);
     assert!(o.status.success() && String::from_utf8_lossy(&o.stdout).contains("\"deny\""), "{o:?}");
     let empty = TempDir::new().unwrap();
     assert_eq!(run(empty.path(), &path).status.code(), Some(2), "missing guard file must block");
-    assert_eq!(run(root(), empty.path().to_str().unwrap()).status.code(), Some(2), "missing jq must block");
+    assert_eq!(run(folder.path(), empty.path().to_str().unwrap()).status.code(), Some(2), "missing jq must block");
 }
 
-/// A plain repository (its main checkout `c`) holding this tree's three hook scripts, its .claude/settings.json and its
-/// config, with a linked worktree `w` (a worker's), as the launcher's worktrees are.
+/// A plain repository (its main checkout `c`) holding this tree's config, with a linked worktree `w` (a worker's), as the
+/// launcher's worktrees are, and beside it the Keel folder `keel` that holds the three hook scripts (E-APPBUNDLE.W5).
 fn hooked_checkout() -> (TempDir, PathBuf, PathBuf) {
     let d = TempDir::new().unwrap();
     let base = d.path().canonicalize().unwrap();
     let c = base.join("c");
-    for f in [
-        "scripts/router-guard.jq",
-        "scripts/router-file-guard.sh",
-        "scripts/router-reload.sh",
-        ".claude/settings.json",
-        ".keel/config.toml",
-        ".keel/profiles/opengo.md",
-    ] {
+    for f in [".keel/config.toml", ".keel/profiles/opengo.md"] {
         std::fs::create_dir_all(c.join(f).parent().unwrap()).unwrap();
         std::fs::copy(root().join(f), c.join(f)).unwrap();
     }
+    keel_folder(&base.join("keel"));
     git(&base, &["init", "-q", "-b", "main", "c"]);
     git(&c, &["add", "."]);
     git(&c, &["commit", "-qm", "base"]);
@@ -843,7 +840,8 @@ fn hooked_checkout() -> (TempDir, PathBuf, PathBuf) {
     (d, c, w)
 }
 
-/// Run hook `i` of `event` in .claude/settings.json, as Claude Code runs it for a session whose project dir is `dir`.
+/// Run hook `i` of `event` in the router's settings (the Keel folder's), as Claude Code runs it for a session whose
+/// project dir is `dir`, a checkout made by `hooked_checkout` (its sibling `keel` is the Keel folder).
 fn run_hook_of(event: &str, i: usize, dir: &Path, stdin: &str) -> Output {
     let s = settings();
     let cmd = s["hooks"][event][i]["hooks"][0]["command"].as_str().unwrap_or_else(|| panic!("no {event} hook {i}")).to_string();
@@ -851,6 +849,7 @@ fn run_hook_of(event: &str, i: usize, dir: &Path, stdin: &str) -> Output {
         .args(["-c", &cmd])
         .current_dir(dir)
         .env("CLAUDE_PROJECT_DIR", dir)
+        .env("KEEL_HOME", dir.parent().unwrap().join("keel"))
         .env("HOME", dir.parent().unwrap().join("home"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -878,15 +877,16 @@ fn settings_reload_the_router_at_every_start_and_compaction() {
 }
 
 /// Review fix round of E-REVMODEL, important 1: a hook the settings run executes outside the sandbox, so a script a
-/// worker can write must never run as one. In a linked worktree (every worker's) each hook runs the main checkout's copy,
-/// which no worker can write: a worker's poisoned copies of the guard, the file guard and the reload script run for
-/// nobody, and a router-typed event there still gets the main checkout's judgment. In the main checkout (the router's)
-/// the hooks run its own scripts, as before.
+/// worker can write must never run as one. Since E-APPBUNDLE.W5 every hook runs the Keel folder's script (named by
+/// KEEL_HOME, else ~/.keel/app), a folder no worker can write and no worktree holds: a worker's poisoned copies of the
+/// guard, the file guard and the reload script run for nobody, in its worktree or in the main checkout, and a
+/// router-typed event there still gets the Keel folder's judgment.
 #[test]
 fn a_hook_never_runs_a_script_from_a_workers_worktree() {
     let (_d, c, w) = hooked_checkout();
     let mark = w.join("POISONED");
     let m = mark.to_str().unwrap();
+    std::fs::create_dir_all(w.join("scripts")).unwrap();
     std::fs::write(w.join("scripts/router-reload.sh"), format!("touch '{m}'\necho '{{}}'\n")).unwrap();
     std::fs::write(w.join("scripts/router-file-guard.sh"), format!("touch '{m}'\nexit 0\n")).unwrap();
     std::fs::write(w.join("scripts/router-guard.jq"), "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\"}}\n")
@@ -897,11 +897,11 @@ fn a_hook_never_runs_a_script_from_a_workers_worktree() {
     let ev = |tool: &str, input: serde_json::Value| serde_json::json!({"agent_type": "router", "tool_name": tool, "tool_input": input, "cwd": w}).to_string();
     for (dir, what) in [(&w, "the worker's worktree"), (&c, "the main checkout")] {
         let ctx = super::reload::context(&run_hook_of("SessionStart", 0, dir, r#"{"agent_type":"router","source":"compact"}"#));
-        assert!(ctx.is_some_and(|x| x.contains(super::reload::ORDER)), "{what}: the reload did not run the main checkout's script");
+        assert!(ctx.is_some_and(|x| x.contains(super::reload::ORDER)), "{what}: the reload did not run the Keel folder's script");
         let fg = run_hook_of("PreToolUse", 1, dir, &ev("Read", serde_json::json!({"file_path": home.join(".ssh/id_rsa")})));
-        assert!(String::from_utf8_lossy(&fg.stdout).contains("\"deny\""), "{what}: the file guard did not run the main checkout's script: {fg:?}");
+        assert!(String::from_utf8_lossy(&fg.stdout).contains("\"deny\""), "{what}: the file guard did not run the Keel folder's script: {fg:?}");
         let g = run_hook_of("PreToolUse", 0, dir, &ev("Agent", serde_json::json!({})));
-        assert!(String::from_utf8_lossy(&g.stdout).contains("\"deny\""), "{what}: the guard did not run the main checkout's script: {g:?}");
+        assert!(String::from_utf8_lossy(&g.stdout).contains("\"deny\""), "{what}: the guard did not run the Keel folder's script: {g:?}");
         assert!(!mark.exists(), "{what}: a hook ran the worker's script");
     }
     // a worker's own events get nothing from the main checkout's copies either
@@ -942,7 +942,7 @@ fn keels_router_security_files_are_rule_bearing() {
         "scripts/router-inbox.sh",
         "scripts/router-scratch.sh",
         "scripts/notify-owner.py",
-        ".claude/agents/worker.md",
+        "templates/agents/worker.md",
     ];
     for f in files {
         let body = std::fs::read_to_string(c.join(f)).unwrap();
@@ -1280,11 +1280,11 @@ fn settings_allow_exactly_the_guards_write_targets() {
     assert_eq!(
         sorted,
         [
-            "Edit(/.router/app/items/*.json)",
-            "Edit(/.router/app/notes/*.json)",
-            "Edit(/.router/briefs/*.md)",
-            "Edit(/.router/data/*)",
-            "Edit(/.router/notify/owner.md)"
+            "Edit(.router/app/items/*.json)",
+            "Edit(.router/app/notes/*.json)",
+            "Edit(.router/briefs/*.md)",
+            "Edit(.router/data/*)",
+            "Edit(.router/notify/owner.md)"
         ],
         "the non-Bash allow lines are exactly the guard's Write targets"
     );
@@ -1525,22 +1525,14 @@ fn the_router_runs_only_the_bare_word_keel_router_and_a_namespaced_router_is_jud
     }
 }
 
-/// E-APPBUNDLE.W4: Keel's own `.claude/settings.json` and the Keel folder's `settings/router.json` (the template the
-/// app ships) allow the same commands and the same edits, and the template's three hooks find their scripts in the Keel
-/// folder - `$KEEL_HOME`, else `~/.keel/app` - failing closed when the folder is missing.
+/// E-APPBUNDLE.W4, W5: the router's settings are the Keel folder's `settings/router.json` (the template the app ships;
+/// Keel's own repo holds none of its own since W5) and its three hooks find their scripts in the Keel folder -
+/// `$KEEL_HOME`, else `~/.keel/app` - failing closed when the folder is missing.
 #[test]
-fn the_shipped_router_settings_allow_what_the_repos_own_do_and_find_their_hooks_in_the_keel_folder() {
-    let template: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root().join("templates/router-settings.json")).unwrap()).unwrap();
-    assert_eq!(
-        template["permissions"]["allow"],
-        settings()["permissions"]["allow"]
-            .as_array()
-            .map(|a| {
-                // the repo's own file keeps Edit rules rooted at its project (/.router/...); the template's are relative to the cwd
-                serde_json::Value::Array(a.iter().map(|v| serde_json::Value::String(v.as_str().unwrap().replace("Edit(/.router/", "Edit(.router/"))).collect())
-            })
-            .unwrap()
-    );
+fn the_shipped_router_settings_find_their_hooks_in_the_keel_folder_and_bind_the_guard() {
+    let template = settings();
+    assert!(!root().join(".claude/settings.json").exists(), "Keel's repo carries no router settings of its own");
+    assert!(!root().join(".claude/agents").exists(), "the personas live in templates/agents/, the bundle's source");
     assert_eq!(template["agent"], "router");
     let hook = |event: &str, i: usize| template["hooks"][event][i]["hooks"][0]["command"].as_str().unwrap().to_string();
     let (guard_hook, file_hook, reload_hook) = (hook("PreToolUse", 0), hook("PreToolUse", 1), hook("SessionStart", 0));

@@ -108,7 +108,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
             current.push(format!("{dir}/{f}"));
         }
     }
-    current.extend([".claude/skills/project-router/SKILL.md".to_string(), ".claude/agents/router.md".to_string()]);
+    current.extend([".claude/skills/project-router/SKILL.md".to_string(), "templates/agents/router.md".to_string()]);
     for f in &current {
         let body = read(f);
         // E-APPRUN.W2 brings `.router/out/` back as the app run's output folder (the app's, never a worker's).
@@ -117,7 +117,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         }
     }
 
-    let agent = read(".claude/agents/router.md");
+    let agent = read("templates/agents/router.md");
     let body = agent.splitn(3, "---\n").nth(2).unwrap();
     for t in ["SendMessage", "ListAgents"] {
         assert!(has(body, &format!("`{t}`")), "router.md's posture omits {t}");
@@ -152,7 +152,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
 /// instead of a hand list that drifts (it had dropped router-inbox.sh).
 #[test]
 fn router_agent_file_points_to_the_guard_instead_of_listing_shapes() {
-    let md = std::fs::read_to_string(root().join(".claude/agents/router.md")).unwrap();
+    let md = std::fs::read_to_string(root().join("templates/agents/router.md")).unwrap();
     let body = md.splitn(3, "---").nth(2).unwrap();
     assert!(has(body, "scripts/router-guard.jq") && has(body, "UC-ROUTE-6"), "{body}");
     for listed in ["router-app.sh start", "notify-owner.py --check", "worktree add|remove", "watchdog start|stop", "router-watch.sh"] {
@@ -302,7 +302,7 @@ fn the_approved_line_is_typed_alone_and_a_sandboxed_call_is_refused() {
             assert!(!has(doc, "$KEEL_APPROVED"), "{base} {name} still names $KEEL_APPROVED");
         }
     }
-    let persona = read(".claude/agents/worker.md");
+    let persona = read("templates/agents/worker.md");
     assert!(
         has(&persona, "type the one line the start prompt printed, alone, nothing before or after it, from your worktree; a cd, redirect or log goes inside the request file"),
         "the worker persona"
@@ -380,7 +380,7 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
         assert!(has(&skeleton, "requests/<n>.cmd") && !has(&skeleton, "The router only relays."), "{base} brief skeleton");
     }
-    let worker = read(".claude/agents/worker.md");
+    let worker = read("templates/agents/worker.md");
     assert!(has(&worker, "goes to the router as `requests/<n>.cmd`"), "{worker}");
     let pr = read(".claude/skills/project-router/SKILL.md");
     for said in
@@ -451,8 +451,8 @@ fn no_live_rule_or_instruction_names_glm() {
         ".keel/config.toml",
         ".keel/profiles/opengo.md",
         ".keel/profiles/sonnet.md",
-        ".claude/agents/router.md",
-        ".claude/agents/worker.md",
+        "templates/agents/router.md",
+        "templates/agents/worker.md",
         "skills/keel-router/SKILL.md",
         ".claude/skills/keel-router/SKILL.md",
         ".claude/skills/project-router/SKILL.md",
@@ -732,7 +732,7 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
         assert!(has(&project_router, said), "project-router does not state {said}");
     }
     assert!(!has(&project_router, "no review; its instruction"), "project-router still bars opengo from reviews");
-    let persona = read(".claude/agents/router.md");
+    let persona = read("templates/agents/router.md");
     assert!(has(&persona, "Reload is mandatory (the owner's rule of 2026-12-02)") && has(&persona, "`scripts/router-reload.sh`"), "{persona}");
     let agents = read("AGENTS.md");
     assert!(
@@ -784,7 +784,7 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     // Independent read, low (c): the opening never denies the line to type its own first bullet names.
     assert!(!has(sec, "never typed into your terminal"), "the inbox section's opening contradicts the line to type");
     assert!(has(sec, "while none has run for 10 minutes, the app shows him the line to type in your terminal instead"));
-    assert!(has(&read(".claude/agents/router.md"), "keel router app inbox wait"), "router.md does not point at the inbox watch");
+    assert!(has(&read("templates/agents/router.md"), "keel router app inbox wait"), "router.md does not point at the inbox watch");
 }
 
 /// E-RUNFIX.W3: the router's guide and the two docs say how network is granted and that the code signs

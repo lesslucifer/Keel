@@ -1,5 +1,5 @@
 //! The router's enforcement surface (E-ROUTER close review): the PreToolUse guard
-//! `scripts/router-guard.jq` as `.claude/settings.json` wires it, the background-session launcher
+//! `scripts/router-guard.jq` as `templates/router-settings.json` wires it, the background-session launcher
 //! `scripts/router-worker.sh` (with a stub `claude`), the owner-action watch, and the shipped PUSHED watch probe.
 //! Needs `jq`, `sh`, `uuidgen` and `shasum` on PATH, as the guard and launcher do.
 compiled!();
@@ -72,8 +72,9 @@ fn bash(cmd: &str) -> Option<String> {
     guard("router", "Bash", serde_json::json!({ "command": cmd }))
 }
 
+/// The router's settings as the Keel folder ships them (E-APPBUNDLE.W5: Keel's own repo holds none of its own).
 fn settings() -> serde_json::Value {
-    serde_json::from_str(&std::fs::read_to_string(root().join(".claude/settings.json")).unwrap()).unwrap()
+    serde_json::from_str(&std::fs::read_to_string(root().join("templates/router-settings.json")).unwrap()).unwrap()
 }
 
 /// Upper bound on any wait for another process; a hung script fails the test instead of hanging it.

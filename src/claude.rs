@@ -36,7 +36,7 @@ fn env_path(key: &str) -> Option<PathBuf> {
 }
 
 /// The first executable file named `claude` on `path` (a `PATH`-style list).
-fn find_claude(path: &std::ffi::OsStr) -> Option<PathBuf> {
+pub(crate) fn find_claude(path: &std::ffi::OsStr) -> Option<PathBuf> {
     std::env::split_paths(path).map(|d| d.join("claude")).find(|p| p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
 }
 

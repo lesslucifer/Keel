@@ -80,7 +80,7 @@ fn bundle_write_writes_the_embedded_tree_and_reruns_unchanged() {
 
     for rel in ["plugin/agents/router.md", "plugin/agents/worker.md"] {
         assert_eq!(
-            std::fs::read(repo_file(&format!(".claude/agents/{}", rel.trim_start_matches("plugin/agents/")))).unwrap(),
+            std::fs::read(repo_file(&format!("templates/agents/{}", rel.trim_start_matches("plugin/agents/")))).unwrap(),
             std::fs::read(bundle.join(rel)).unwrap(),
             "{rel}"
         );

@@ -24,7 +24,7 @@ const CLAUDE: &str =
 const GUIDE: &str = "usage: keel guide   (prints the index of which skill file a job reads)";
 /// E-APPBUNDLE.W4: the router's one command; it runs the Keel folder's script of that tool and needs no repository of its own.
 const ROUTER: &str =
-    "usage: keel router <worker|app|watch|inbox|notify|scratch> [args...]   (runs that tool's script from this keel's Keel folder, in the current directory)";
+    "usage: keel router <worker|app|watch|inbox|notify|scratch> [args...] | session [claude args]   (a tool runs its script from this keel's Keel folder, in the current directory; session opens claude as the router here, with the folder's plugin, settings and persona)";
 
 /// Each command's leading words and its usage; the longest match wins, no match is the top usage.
 /// Every command keel dispatches has its own row here: the test
