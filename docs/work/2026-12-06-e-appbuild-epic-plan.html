@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-htmldoc-id="6b14e4629f34851f0dfb3e22">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,7 @@
     <div class="inner">
       <h1>E-APPBUILD · Your approved screen, built in the app</h1>
       <p>A quick draft for your first read. It will be refined after your comments.</p>
-      <div class="meta">T3 · epic plan · draft · its data file sits beside this page</div>
+      <div class="meta">Draft v1 · 2026-12-06 · Keel · T3 epic plan · data file beside it</div>
     </div>
   </header>
   <main>
@@ -100,7 +100,13 @@ flowchart LR
   </main>
   <script type="module">
     import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-    mermaid.initialize({ startOnLoad: true });
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
   </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
 </body>
 </html>
