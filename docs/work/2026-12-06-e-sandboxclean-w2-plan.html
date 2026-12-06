@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="f55f9aa3e100722981cb23c1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch E-SANDBOXCLEAN.W2</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-SANDBOXCLEAN.W2 · Gỡ mọi thứ dựng cho sandbox, và vá chỗ hở cd vào glob</h1>
+      <p>Kế hoạch viết ngay; việc xây chờ E-APPBUNDLE vào main.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>Sandbox đã tắt, nhưng mọi thứ dựng quanh nó còn: ngoại lệ, đường xin duyệt lệnh, pnpm home riêng, câu "chạy trong sandbox" trong lời mở, luật và quyết định. Phần lớn là mã chết hoặc nói sai.</li>
+  <li>Review W1 tìm ra: guard để qua một lệnh <code>cd</code> vào mẫu glob rồi đọc khóa (<code>cd ~/.s*; cat id_ed25519</code>).</li>
+</ul>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Lệnh bị từ chối: worker báo lệnh đúng và lý do; không còn khóa ký, không còn dòng duyệt.</li>
+  <li>Chụp màn hình và <code>pnpm</code> chạy thẳng, như anh chạy.</li>
+  <li>Guard chặn <code>cd</code> vào glob; các giới hạn còn lại được ghi vào DEC-102.</li>
+  <li>Luật, skill, quyết định, use case không còn nói worker chạy trong sandbox.</li>
+</ul>
+
+<h2 id="how">Cách làm, và cách anh duyệt</h2>
+<ol data-c="how">
+  <li><b>Bước 0, bảo mật:</b> vá guard cho <code>cd</code> vào glob; script router từ chối symlink treo trong thư mục tạm.</li>
+  <li><b>Bước a:</b> gỡ ngoại lệ và đường duyệt lệnh.</li>
+  <li><b>Bước b:</b> settings chỉ còn sandbox tắt; gỡ pnpm home riêng.</li>
+  <li><b>Bước c:</b> luật, skill, quyết định, use case, trang hướng dẫn, backlog.</li>
+</ol>
+<p>Mỗi bước: worker commit test, stage tệp luật; anh ký một <code>keel mr commit</code>; router gửi bước kế.</p>
+
+<h2 id="makes">Làm ra gì</h2>
+<ul data-c="makes">
+  <li>Xóa năm tệp script và test; một test e2e mới cho cả epic.</li>
+  <li>Sửa launcher, guard, test router, luật và tài liệu.</li>
+</ul>
+
+<h2 id="decide">Anh quyết định</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, rồi lý do</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Thứ tự với E-APPBUNDLE?</td><td><b>Giữ như kế hoạch epic: W2 xây sau khi E-APPBUNDLE vào main</b>, merge main vào nhánh epic trước. E-APPBUNDLE còn sửa đúng các script W2 xóa; nếu nó lấy số DEC-102 trước, bản ghi của mình đổi số lúc merge.</td></tr>
+    <tr><td>2</td><td>Kiểm guard với worker thật ở đâu?</td><td><b>Lúc đóng epic, ngay sau merge vào main.</b> Launcher chạy bản trên main, nên trước đó chỉ e2e kín chứng minh được. Báo cáo epic ký trước merge, nên ghi thành một dòng backlog.</td></tr>
+    <tr><td>3</td><td>Ký mấy lần?</td><td><b>Bốn, mỗi bước một.</b> Một diff gộp quá lớn để đọc trước khi ký.</td></tr>
+    <tr><td>4</td><td>Đóng hay ghi các giới hạn W1 còn lại?</td><td><b>Đóng symlink treo (rẻ, chặn chắc); ghi phần còn lại</b> (<code>$PWD</code>, <code>~+</code>, mẫu riêng của zsh). Đọc chúng là dựng một shell trong guard.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">Làm sao biết đã xong</h2>
+<ul data-c="done">
+  <li>Settings, môi trường và lời mở của worker mới không còn chữ sandbox, ngoại lệ hay pnpm home.</li>
+  <li>Bốn dạng <code>cd</code> vào glob của review bị từ chối; <code>cd src/*</code> vẫn qua.</li>
+  <li>Một test quét luật và tài liệu, chỉ thấy chữ sandbox ở chỗ cho phép.</li>
+  <li>Mọi test và e2e của epic xanh; code review qua.</li>
+</ul>
+<p>Chi tiết cho agent: tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
