@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b150f529f34851f0dfb3f7a">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả E-APPBUILD.W2 (tám module cơ bản)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W2 · Kết quả: tám module cơ bản</h1>
+      <p>Tám mảnh đã dựng từ thiết kế xanh. Còn ba bước cần anh: xem ảnh, ghi lời anh, rồi cất thiết kế.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kết quả work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Chuyện gì đã xảy ra</h2>
+<p data-c="happened">Tám mảnh cơ bản đã có trong <code>ui</code>: Pill, StatusPill, Button, Fold, Link, TextBox, Section, ProblemLine. Mỗi mảnh có thiết kế xanh được commit trước code, contract khớp thiết kế, test, và một hộp cho mỗi trạng thái trên trang part. Bộ kiểm thiết kế xanh, không waiver. Tôi chưa chụp ảnh: đường lệnh shots của worker còn hỏng, nên anh chạy giúp. Vì anh chưa xem, danh sách lời anh còn rỗng và thiết kế chưa cất được.</p>
+
+<h2 id="checks">Biết là xong khi</h2>
+<table data-c="checks">
+  <thead><tr><th>Kiểm tra theo kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Mỗi mảnh có thiết kế commit trước code của nó</td><td>Đạt: chín tệp thiết kế nằm ở một commit riêng, mỗi tệp xanh; code từng mảnh ở các commit sau.</td></tr>
+    <tr><td>Trang part vẽ tám mảnh, mọi trạng thái, ngày và đêm, không đỏ</td><td>Chưa: test khẳng định tám mảnh, mỗi trạng thái (trừ rê chuột và focus) có một hộp, không hộp rỗng. Ảnh thì anh chạy.</td></tr>
+    <tr><td>Bộ kiểm thiết kế xanh, không miễn trừ nào</td><td>Đạt: 0 đỏ, 0 waiver; so với nhánh epic cũng xanh.</td></tr>
+    <tr><td>Lời anh có trong thiết kế; anh nói xong</td><td>Chưa: chờ anh xem.</td></tr>
+    <tr><td>Sách luật ghi đúng chủ của từng màu</td><td>Một phần: bảng màu đã sửa nhưng chưa commit (cần anh ký). Từ, phím và đoạn waiver sửa lúc cất thiết kế.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Một ví dụ chạy thật</h2>
+<ol data-c="example">
+  <li>Dựng nhãn trạng thái với <code>in-review</code>: hiện chữ “in review”, nền màu set.</li>
+  <li>Dựng với <code>failed</code>: hiện “failed”, nền màu missing.</li>
+  <li>Dựng với một trạng thái lạ, “on hold”: hiện đúng chữ đó, chỉ có viền.</li>
+  <li>Ba lần đều đi qua Pill; test đếm đủ 12 trạng thái của router.</li>
+</ol>
+
+<h2 id="diffs">Khác kế hoạch</h2>
+<ul data-c="diffs">
+  <li>Button có thêm một thuộc tính để báo “đang mở” cho trình đọc màn hình, vì thanh của Fold cần.</li>
+  <li>Hai cỡ mới trong cấu hình token: chiều cao tối thiểu của nhãn và của nút, để chữ dài xuống dòng chứ không bị cắt.</li>
+  <li>Test của bộ kiểm thiết kế đọc sách luật thật, nên phải sửa theo chủ màu mới.</li>
+  <li>Mảnh nào không có logic thuần (Pill, Button, Fold, Link, Section, ProblemLine) chỉ có test tích hợp.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<table data-c="left">
+  <thead><tr><th>Việc</th><th>Ai</th></tr></thead>
+  <tbody>
+    <tr><td>Chạy shots và mở browser mode ở trang part (lệnh trong tệp dữ liệu)</td><td>Anh</td></tr>
+    <tr><td>Ghi lời anh, sửa, xem lại</td><td>E-APPBUILD.W2, sau khi anh xem</td></tr>
+    <tr><td>Cất chín tệp thiết kế, sửa từ, phím, waiver trong sách luật</td><td>E-APPBUILD.W2, sau khi anh nói xong</td></tr>
+    <tr><td>Ký thay đổi bảng màu của sách luật</td><td>Anh, bằng <code>keel mr commit</code></td></tr>
+  </tbody>
+</table>
+
+<p>Cho agent: tệp dữ liệu có commit, test, đầu ra bộ kiểm và lệnh anh chạy.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

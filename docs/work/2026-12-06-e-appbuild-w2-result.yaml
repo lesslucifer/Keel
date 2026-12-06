@@ -1,0 +1,84 @@
+artifact: wu-result
+status: ready
+id: E-APPBUILD.W2
+epic: E-APPBUILD
+title: "E-APPBUILD.W2: kết quả - tám module cơ bản, mỗi cái có thiết kế trước code"
+date: "2026-12-06"
+page: 2026-12-06-e-appbuild-w2-result.html
+outcome: >-
+  Delivered up to the owner's look; deviated on three steps that need the owner (plan steps 6 to 8). Eight parts exist in app/src/window/ui
+  (Pill, StatusPill, Button, Fold, Link, TextBox, Section, ProblemLine), each built from a part design that was ready and green (`pnpm design --doc`)
+  in the commit before its code (f4ab6f6d), each exported through ui/index.ts, each with a contract that matches its design (status built,
+  no part-drift), each drawn in every state a picture can show on ?page=parts (hover and focused are not boxes: plan question 2). The
+  parts page no longer draws "No contract yet (waived)" when every ui file has specimens. `pnpm design`: 0 red, 0 waived, 0 open, 0 stale;
+  `pnpm design --since epic/E-APPBUILD` green; app/design/waivers.json is []. NOT done, and why: (6) shots and browser mode - the worker's
+  shots exception is broken ("ran inside Claude's sandbox"), the brief forbids trying it, so no picture was read and no ?page=parts was opened;
+  (7) the owner's review: parts-design.json has review [] and status ready, so it cannot be built; (8) retire (`pnpm design --retire`, git rm
+  of the nine design files, keel notes write doc --distill) needs the review list and so waits; the rest of the rule-book edits (words, keys,
+  the waiver paragraph, the "Illustrative: no part gets a contract" note) wait with it. The rule-book colours table and its Measured line ARE edited
+  in the working tree (docs/decisions/app-rules.html, uncommitted, rule-bearing for the owner's sign-off), because ProblemLine cannot be green
+  without the owner row; the design checker reads that file, so `pnpm lint` is green only with the edit present.
+deviations: >-
+  (1) Button has a prop the plan did not list: expanded (aria-expanded), because Fold's bar is a Button and a fold must say whether its
+  region is open; its one user is Fold (Trawler DEC-21), recorded in the Button part design. (2) tailwind.config.js has two new tokens,
+  minHeight badge (22px) and control (32px): Pill, Button wrap a long text and grow, so they use a least height where the old parts used a fixed
+  one (rule never-cut-silently); test-window/unit/tokens.test.ts follows. (3) The design checker's own tests read the real rule book and the
+  real tree: app/test/unit/design-book.test.ts, design-scan.test.ts, app/test/integration/design-tree.test.ts and design-parts.test.ts follow
+  the new colour owners (Pill alone owns set, found, missing, warn; ProblemLine owns problem; Badge is gone) and the eight real parts; the
+  design-tree summary check now matches any design-doc count instead of "0 design docs". These tests are red against the committed (old)
+  rule book until the owner's rule-book commit lands. (4) Pill, Button, Fold, Link, Section and ProblemLine have integration tests only:
+  no pure logic of their own to unit-test; the plan's unit list (status-pill, text-box) is met. TextBox's pure rule is shouldSend. (5) Link's break-words
+  fix to Pill landed inside the Link commit. (6) The plan's integration list had parts.test.tsx and madeof.test.tsx rewritten: parts.test.tsx
+  compares each part's contract @states with its boxes; madeof.test.tsx spies Pill and Button and renders every real part's specimen.
+  (7) The modules table's W2 rows (design-doc path, StatusPill 13 states, Link without "no links", Button note, ProblemLine note) and its page
+  were edited after an htmldoc snapshot; modules-table.test.ts accepts the real date. (8) The plan YAML records the owner's approval of the plan
+  (details.approval). (9) The part designs for Pill..ProblemLine are status built, the parts design stays ready (review empty).
+evidence: >-
+  Commits on wu/E-APPBUILD/w2-basic-modules after the plan (2e36c0c1): f4ab6f6d design docs; c1820b41 Pill; c288f36e StatusPill; 54987c3e Button;
+  d9ecf705 Fold; 8b9c365f Link; 48783907 TextBox; 277caac9 Section; e43a4580 ProblemLine; 415c9207 parts page + madeof; 0dc67c28 design tests follow
+  the new owners; then this report. Tests added: test-window/unit/status-pill.test.ts (3), unit/text-box.test.tsx (1, over every key x shift x composing);
+  test-window/integration button (6), pill (5), status-pill (2), link (4), fold (5), text-box (6), section (5), problem-line (4); parts.test.tsx
+  rewritten (5), madeof.test.tsx (+1); app/test: design-scan +1, design-tree (parts), design-book, design-parts changed. E2E: none (plan).
+  Green at the tip: pnpm typecheck, pnpm lint (design: 0 red, 0 waived, 0 open, 0 stale waivers, 9 design docs), pnpm test:window 274 passed (31 files),
+  pnpm test:main 987 + 29 passed, 0 failed (the 29 are the serial run), keel check green (lint, rust 766, app) - with the uncommitted rule-book edit present (see outcome). Docs touched: nine design JSON files, the module table pair, the plan YAML (approval), this pair
+  (htmldoc 6b150f529f34851f0dfb3f7a), docs/decisions/app-rules.html (colours table + Measured line, UNCOMMITTED).
+details:
+  htmldoc-ids:
+    result: 6b150f529f34851f0dfb3f7a
+    modules: 6b14f6709f34851f0dfb3f3a
+    app-rules: 6b1247929f34851f0dfb3bac
+  design-since: |
+      $ node design/check.js --since epic/E-APPBUILD
+      since epic/E-APPBUILD: 8 screen or part files changed, 9 design files
+      design  2026-12-06-part-Button-design.json  part-design  built
+      design  2026-12-06-part-Fold-design.json  part-design  built
+      design  2026-12-06-part-Link-design.json  part-design  built
+      design  2026-12-06-part-Pill-design.json  part-design  built
+      design  2026-12-06-part-ProblemLine-design.json  part-design  built
+      design  2026-12-06-part-Section-design.json  part-design  built
+      design  2026-12-06-part-StatusPill-design.json  part-design  built
+      design  2026-12-06-part-TextBox-design.json  part-design  built
+      design  2026-12-06-parts-design.json  screen-design  ready
+      new  app/src/window/ui/Button.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/Fold.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/Link.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/Pill.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/ProblemLine.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/Section.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/StatusPill.tsx  built by 2026-12-06-parts-design.json
+      new  app/src/window/ui/TextBox.tsx  built by 2026-12-06-parts-design.json
+      design --since epic/E-APPBUILD: green
+  owner-steps:
+    shots: "from the worktree root: pnpm -C app exec node shots/run.ts ; send the run folder (app/.vite/shots/<run>/) to the router; the worker reads night/parts.png and day/parts.png and sets each box against its part design states"
+    browser: "pnpm -C app dev:browser, then open ?page=parts&scheme=night and ?page=parts&scheme=day: hover the Button, Link and Fold bar, Tab through them, type in a TextBox, to see hover and focused (no boxes for them)"
+    rule-book: "the router stages docs/decisions/app-rules.html alone and the owner signs it with keel mr commit (message proposed in the report)"
+  pictures-read: "none: shots not run by the worker (broken exception); owner to run"
+distillation: >-
+  Nothing distilled yet: the nine design files stay in docs/work until the owner's review is recorded in parts-design.json and the retire step runs
+  (plan step 8): forks go to the contracts (contract tags) and to rule slugs, the words, keys and waiver paragraph of docs/decisions/app-rules.html
+  are corrected then. Already moved to the rule book (uncommitted): the colour owners (Pill four fills, ProblemLine problem, Badge gone).
+follow-ups: >-
+  (a) shots, browser look, the owner's review, fixes, retire (`pnpm design --retire docs/work/2026-12-06-parts-design.json`, git rm, keel notes write doc
+  --distill) and the remaining rule-book edits: E-APPBUILD.W2, a follow-up task after the owner looks. (b) The Return-to-send key row, the Link and Fold rows
+  of the keys table: E-APPBUILD.W2's retire step (app-rules.html). (c) ProblemLine takes a text only: the item/v2 facts that make its words (checks, stage) are
+  E-APPBUILD.W4 (Tile). (d) hooks.ts of the deleted screens: E-APPBUILD.W8 (carried from W1).
