@@ -19,6 +19,7 @@ compiled!();
 #[path = "../common/mod.rs"]
 mod common;
 
+mod appbundle_e2e;
 mod appsign_reads;
 mod bundle;
 mod claude;

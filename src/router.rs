@@ -25,9 +25,12 @@ fn tool_script(tool: &str) -> Option<&'static str> {
     TOOLS.iter().find(|(t, _)| *t == tool).map(|(_, f)| *f)
 }
 
+/// The one tool that is no script: it opens the router by hand.
+const SESSION: &str = "session";
+
 /// The tools, comma-separated, for the refusal line; `session` is no script, it opens the router by hand.
 fn tool_names() -> String {
-    TOOLS.iter().map(|(t, _)| *t).chain(["session"]).collect::<Vec<_>>().join(", ")
+    TOOLS.iter().map(|(t, _)| *t).chain([SESSION]).collect::<Vec<_>>().join(", ")
 }
 
 /// What `claude` is run with for `keel router session` (E-APPBUNDLE.W5): the Keel folder's plugin, the router's settings
@@ -88,7 +91,7 @@ pub(crate) fn run(args: &[&str]) -> Result<i32, String> {
         eprintln!("keel router: no tool given; the tools are {}", tool_names());
         return Ok(2);
     };
-    if *tool == "session" {
+    if *tool == SESSION {
         return session(rest);
     }
     let Some(file) = tool_script(tool) else {
