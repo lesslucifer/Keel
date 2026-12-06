@@ -1,0 +1,181 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUNDLE.W5
+epic: E-APPBUNDLE
+title: App mang Keel - đóng gói, Thêm dự án thiết lập clone, chuyển dự án cũ, chuyển repo Keel
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w5-plan.html
+requirement: >-
+  Keel.app đóng gói mang thư mục Keel do keel bundle write viết (Resources/keel) và lúc mở chạy keel link;
+  Thêm dự án, sau khi anh xác nhận, cài git hook cho clone qua keel hooks install, từ chối dự án ghim Keel mới
+  hơn bằng hai phiên bản và lệnh nâng cấp, và đề nghị keel init khi chưa có chính sách; router của app và mọi
+  worker do launcher khởi chạy mở claude với thư mục Keel (--plugin-dir, --settings, --agents, keel đầu PATH);
+  keel init chỉ ghi phần tối thiểu; keel migrate gỡ khỏi một dự án cài kiểu cũ mọi bản sao Keel chưa ai sửa
+  trong một commit đã stage cho anh ký; repo Keel không còn .claude/settings.json và mang dòng import trong
+  CLAUDE.md; các bản ghi quyết định nói đúng việc mã làm.
+maps-to: >-
+  E-APPBUNDLE, mục E-APPBUNDLE.W5 trong wu-summaries; UC-APP-* (sửa: Thêm dự án thiết lập clone), UC-ROUTE-*
+  (sửa: worker nạp plugin từ thư mục Keel), UC-INST-1 (mới: chuyển dự án cũ). Bản ghi quyết định theo phán
+  quyết của anh ngày 2026-12-06: DEC-102 (docs/decisions/distribution.html) thay một phần DEC-2, DEC-5 và đường
+  nâng cấp của DEC-3; sửa DEC-39, DEC-46 (docs/decisions/router.html); DEC-103 (docs/decisions/app.html): app
+  ghi vào dự án chỉ bằng cách chạy keel sau khi anh xác nhận.
+expected: >-
+  Integration: (1) app, HOME tạm và keel giả ghi argv: khởi động bản đóng gói (seam) chạy <Resources>/keel/bin/keel
+  link một lần; Thêm trên repo chưa có chính sách hỏi rồi chạy keel init, chưa thêm dự án; Thêm trên dự án ghim
+  bản mới hơn hiện hai phiên bản và lệnh nâng cấp, không chạy gì khác, không thêm; Thêm trên dự án chưa có hook
+  hỏi rồi chạy keel hooks install, lời từ chối của keel hiện nguyên văn và dự án vẫn được thêm kèm cảnh báo;
+  argv của router (claude giả) có --plugin-dir, --settings, --agents và --agent router từ thư mục Keel, PATH bắt
+  đầu bằng thư mục của keel. (2) keel migrate trên một repo cài bằng init hôm nay cộng một skill đã sửa: giữ
+  chính sách, danh sách người ký, AGENTS.md, skill đã sửa, project-router, .codex/hooks.json và các mục khác của
+  settings.json; xóa bản sao chưa sửa, skills.lock và hai mục hook tài liệu; thêm dòng CLAUDE.md và ghim; diff
+  đã stage là rule-bearing; chạy lại báo không còn gì. (3) launcher: spawn và resume truyền --plugin-dir
+  <K>/plugin. (4) keel init trên repo trống chỉ ghi chính sách, thư mục docs, dòng ignore và CLAUDE.md.
+test-plan:
+  unit: >-
+    App: test/unit/keel-folder.test.ts (mới: thư mục Keel là Resources/keel khi đóng gói, KEEL_HOME khi đặt, nếu
+    không ~/.keel/app; keel của app theo thứ tự cài đặt -> bản đi kèm -> ~/.keel/bin/keel -> PATH);
+    test/unit/keel-bundle.test.ts (mới: bước đóng gói chạy cargo build --release --target <arch>-apple-darwin
+    rồi keel bundle write vào thư mục tạm, extraResource có thư mục keel, perFileSign có keel/bin/keel);
+    package-options.test.ts (cập nhật); router-host.test.ts (routerArgs có bốn cờ thư mục Keel; routerEnv đặt
+    thư mục của keel đầu PATH); projects.test.ts (hàm thuần setupStep(facts): không chính sách -> đề nghị init;
+    chính sách chưa commit -> nhắc commit; ghim quá mới -> cập nhật Keel; hook không phải của Keel -> đề nghị
+    cài; đủ -> thêm). Rust: src/migrate.rs mod tests (kế hoạch xóa/giữ từ lock, byte và settings.json, như
+    details.migrate); src/init.rs mod tests (tập tệp tối thiểu, --agents-md, --codex-dsh); src/bundle.rs (persona
+    đọc từ templates/agents/); src/router.rs (công cụ session dựng đúng argv, nếu câu hỏi 3 giữ đề xuất).
+  integration: >-
+    App: test/integration/setup.test.ts (mới, như expected (1), với program() làm keel giả và fake-claude.ts ghi
+    argv). Rust: tests/suite/migrate.rs (mới, như expected (2): repo mẫu dựng bằng keel init --codex-dsh, rồi sửa
+    một skill; thêm một repo không có .agents/skills để thấy bản sao bị xóa; repo bẩn hoặc không phải dự án Keel
+    bị từ chối, không ghi gì); tests/suite/init.rs (tập tệp tối thiểu; self_hosting không còn ngoại lệ CLAUDE.md;
+    repo Keel không có .claude/settings.json); tests/suite/router/launcher.rs và resume (--plugin-dir); guard.rs
+    (bỏ bài so với .claude/settings.json của repo, buộc templates/router-settings.json với guard).
+  e2e: >-
+    W5 là phần cuối nên viết e2e của epic theo e2e-plan (tests/suite/appbundle_e2e.rs, HOME tạm, không mạng):
+    repo nháp chỉ có chính sách, danh sách người ký và dòng CLAUDE.md chạy trọn một WU qua cổng; tài liệu đỏ bị
+    hook plugin chặn; ghim cao hơn bị từ chối kèm lệnh nâng cấp; cây cuối không có tệp Keel nào khác. Ghi chú
+    test e2e là của lần đóng epic.
+details:
+  shape:
+    why: >-
+      Rủi ro của epic nói W5 to; nó to thật (đóng gói, khởi động, Thêm dự án, cờ của router và worker, init,
+      migrate, repo Keel, bản ghi quyết định). Tách init tối thiểu và migrate (chỉ Rust, src/init.rs và
+      src/migrate.rs, không đụng app/) ra một task branch để hai worker làm song song. Một WU, một báo cáo, một
+      review, một lần ký.
+    task:
+      branch: "wu/E-APPBUNDLE/w5-app-carries-keel_init-and-migrate"
+      cut_from: "wu/E-APPBUNDLE/w5-app-carries-keel, sau khi kế hoạch này được duyệt"
+      holds: "details.init và details.migrate, tests/suite/migrate.rs, tests/suite/init.rs (phần tập tệp), src/help.rs (dòng migrate). Router merge vào nhánh WU khi worker báo xong."
+    order_on_wu_branch:
+      - "1 · app mang keel: bước đóng gói, keel link lúc mở, thư mục Keel và keel của app, cờ router của app, --plugin-dir cho worker."
+      - "2 · Thêm dự án: setupStep, hộp thoại xác nhận, chạy keel init / hooks install, cảnh báo trên dòng dự án."
+      - "3 · sau khi task đã merge: repo Keel chuyển, bản ghi quyết định, tài liệu và skill, e2e của epic."
+  probes:
+    note: >-
+      Anh chạy, bằng claude thật, sau khi bước 1 có bản đóng gói đã mở một lần (hoặc từ bản build dev: cargo
+      build, rồi target/debug/keel bundle write /tmp/w5keel và KEEL_HOME=/tmp/w5keel target/debug/keel link).
+      Lời nhắc đặt TRƯỚC các cờ: --allowedTools và --plugin-dir nhận nhiều giá trị và đã nuốt lời nhắc ở lần thử
+      của W4. Kết quả ghi vào báo cáo W5; builder không chờ kết quả để làm bước 1-2.
+    setup:
+      - "mkdir -p /tmp/w5probe && git -C /tmp/w5probe init -q"
+      - "printf '%s' '{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"jq -c . >> /tmp/w5probe/events.jsonl\"}]}]}}' > /tmp/w5probe/settings.json"
+    agent_name:
+      command: "cd /tmp/w5probe && claude -p 'Run the command: git status' --settings /tmp/w5probe/settings.json --plugin-dir \"$HOME/.keel/app/plugin\" --agent keel:router"
+      then: "cd /tmp/w5probe && claude -p 'Run the command: git status' --settings /tmp/w5probe/settings.json --plugin-dir \"$HOME/.keel/app/plugin\" --agents \"$(cat \"$HOME/.keel/app/settings/agents.json\")\" --agent router"
+      read: "jq -r .agent_type /tmp/w5probe/events.jsonl"
+      outcomes:
+        router_for_agents_flag: "Dự kiến cho lệnh thứ hai: router của app và lệnh mở bằng tay dùng đúng đường này, guard chấm agent_type == \"router\". Không đổi gì."
+        keel_router_for_plugin_agent: "Lệnh thứ nhất in keel:router: nhánh ':router' của guard (W4) là nhánh chấm agent của plugin. Không đổi gì; W5 vẫn không dùng --agent keel:router ở đâu cả."
+        router_for_plugin_agent: "Lệnh thứ nhất in router (không namespace): nhánh ':router' không dùng tới nhưng vô hại. Không đổi gì."
+        anything_else: "Trống, tên khác, hoặc --agents bị agent của plugin che (lệnh hai không in router): guard có thể không chấm router. W5 gỡ router.md và worker.md khỏi plugin/agents (chỉ settings/agents.json mang persona) và báo lại anh trước khi giao."
+    path_in_bash:
+      command: "cd /tmp/w5probe && PATH=\"$HOME/.keel/bin:$PATH\" claude -p 'Run: command -v keel, then keel --version' --allowedTools 'Bash(command -v keel),Bash(keel --version)'"
+      outcomes:
+        pass: "In $HOME/.keel/bin/keel và phiên bản của app: PATH của môi trường tới Bash. Cách của W5 (router host và launcher đặt thư mục keel đầu PATH) đứng."
+        fail: "In keel khác hoặc không thấy: Claude Code dựng lại PATH. W5 thêm PATH vào khóa env của tệp --settings của router (settings/router.json do bundle viết, đường dẫn ~/.keel/bin) và router-reload vẫn báo nếu thiếu."
+    edit_outside_settings: "Đã chạy (anh, 2026-12-06): PASS. Edit(.router/app/items/*.json) tương đối với cwd trong --settings ngoài dự án có hiệu lực; W5 giữ dạng tương đối của W4."
+  packaging:
+    where: "app/src/build/keel-bundle.ts (mới), gọi trong hooks.prePackage của app/forge.config.ts cạnh prepareNodeRuntime: cargo build --release --target <aarch64|x86_64>-apple-darwin (từ gốc repo), rồi chạy chính binary đó: keel bundle write app/.keel-bundle/keel; extraResource thêm app/.keel-bundle/keel (Resources/keel); perFileSign (src/build/package-options.ts) thêm Resources/keel/bin/keel; .gitignore thêm app/.keel-bundle/."
+    cross_arch: "bundle write chép binary đang chạy, nên binary đích phải tự chạy: cùng kiến trúc chạy thẳng, x86_64 trên Apple Silicon chạy qua Rosetta; không chạy được thì pnpm make dừng với một dòng nêu lý do. Không ghép binary khác vào sau (manifest sha256 sẽ sai)."
+    upgrade_line: "Lời từ chối ghim của W2 đã in dòng build từ mã nguồn; không đổi."
+  startup:
+    link: "app/src/main/keel-folder.ts (mới): khi app.isPackaged, lúc ready chạy <Resources>/keel/bin/keel link (không shell, KEEL_HOME bỏ khỏi env); lỗi thì một thông báo của app nêu dòng keel in ra. Chưa đóng gói (pnpm start) không chạy link: ~/.keel vẫn là của bản app đã cài."
+    keel_folder: "keelFolder(): Resources/keel khi đóng gói; KEEL_HOME nếu đặt (phát triển, test); nếu không ~/.keel/app."
+    keel_of: "keelOf (src/main/handlers.ts) theo thứ tự: đường dẫn trong cài đặt (giữ) -> <keelFolder>/bin/keel -> ~/.keel/bin/keel -> PATH đăng nhập; mỗi ứng viên qua toolProblem như hôm nay."
+  router_host:
+    args: "routerArgs (src/main/router/args.ts) thêm --plugin-dir <K>/plugin --settings <K>/settings/router.json --agents <nội dung K/settings/agents.json> --agent router; giữ --setting-sources project,local và các cờ còn lại. K và keel do index.ts truyền vào, không đọc trong args.ts (hàm vẫn thuần)."
+    env: "routerEnv đặt dirname(keel) đầu PATH; KEEL_HOME truyền khi app chạy với KEEL_HOME."
+    terminal: "Môi trường của cửa sổ terminal (shellEnv) đặt dirname(keel) đầu PATH, để anh gõ keel claude hay keel router session ở đó. Terminal không tự mở claude; dòng app gõ để bắt đầu một phiên claude mới (nếu có) đi qua keel claude."
+    outside: "outside.ts nhận router mở ngoài app như hôm nay (--agent router)."
+  worker_plugin: "scripts/router-worker.sh (rule-bearing): spawn và resume thêm --plugin-dir \"$K/plugin\" vào argv của worker, để worker có skill và hook tài liệu của Keel khi dự án không còn bản sao nào; watchdog không cần."
+  add_project:
+    flow: >-
+      projects.add (src/main/handlers.ts) sau chooseFolder và các kiểm tra git hôm nay: thu facts (HEAD có
+      .keel/config.toml không; cây làm việc có không; core.hooksPath có phải <common-dir>/keel-hooks không; lời
+      ghim từ keel mr roster, một lệnh chỉ đọc nạp chính sách đã commit) rồi setupStep(facts) quyết một bước.
+      Hộp thoại là message box gốc như confirmRun hôm nay, hiện thư mục và dòng lệnh đầy đủ trước khi chạy;
+      chạy không shell.
+    no_policy: "Không có chính sách ở cả HEAD lẫn cây: hỏi 'Set up Keel here?' rồi chạy keel init (không -f). Hiện đầu ra của keel và bước kế (keel mr setup, rồi commit). Dự án CHƯA được thêm: anh commit rồi bấm Thêm lần nữa (checkProject giữ luật HEAD commit chính sách)."
+    uncommitted_policy: "Có trong cây, chưa commit: nói 'commit .keel/config.toml first', không chạy gì."
+    pin_too_new: "keel mr roster thoát 1 với dòng ghim: hộp thoại 'Update Keel' hiện nguyên dòng keel in (hai phiên bản, lệnh nâng cấp), không chạy gì, không thêm."
+    hooks: "core.hooksPath không phải của Keel: hỏi rồi chạy keel hooks install (không bao giờ --force). Thành công -> thêm. Bị từ chối (công cụ khác giữ hook): hiện nguyên văn lời keel, vẫn thêm dự án, dòng dự án mang cảnh báo 'not gated: hooks not installed' và nút gõ keel hooks install --force vào terminal cho anh tự Enter (DEC-87)."
+    window: "Projects.tsx chỉ thêm một cảnh báo trên dòng dự án bằng part có sẵn (Row): một dòng trong docs/work/2026-12-06-e-appbundle-w5-handoff.json, pnpm design --since epic/E-APPBUNDLE xanh, $KEEL_EXCEPT shots chạy và đọc ảnh. Nếu builder cần part mới thì viết design doc trước (app-rules)."
+    rule_change: "projects.ts nói app không bao giờ ghi vào dự án; W5 đổi thành: app chỉ ghi vào dự án bằng cách chạy keel init hoặc keel hooks install sau khi anh xác nhận (DEC-103, local-app.html mục Three rules)."
+  init:
+    default: "keel init chỉ ghi: .keel/config.toml (requires do W2 ghi), docs/use-cases, docs/decisions, docs/work, dòng .gitignore, dòng import CLAUDE.md (W3), rồi keel hooks install. Không skill, không skills.lock, không project-router, không .claude/settings.json, không .codex, không .agents."
+    agents_md: "--agents-md: thêm AGENTS.md từ template."
+    codex_dsh: "--codex-dsh: ghi thêm đúng như hôm nay cho Codex và DSH (bản sao skill, skills.lock, project-router, .agents/skills, .codex/hooks.json), kể cả đường nâng cấp skill của DEC-3. Câu hỏi 2."
+    next_steps: "NEXT_STEPS chỉ nêu các tệp đã ghi; dòng git add theo đó."
+  migrate:
+    command: "keel migrate (src/migrate.rs mới): chạy ở checkout chính của một dự án Keel (HEAD commit .keel/config.toml), index sạch; không thì từ chối, không ghi gì."
+    deletes: "Mỗi tệp .claude/skills/keel-*/… có trong SKILLS mà byte khớp hash trong .keel/skills.lock (git rm); .keel/skills.lock khi không còn bản sao nào; trong .claude/settings.json đúng hai nhóm hook có lệnh POST_CMD/STOP_CMD của init (xóa tệp nếu chỉ còn {})."
+    keeps_and_reports: "Bản sao đã sửa hoặc không có trong lock (in đường dẫn, 'edited: kept'); tệp lạ trong keel-*; project-router; mọi mục khác của settings.json."
+    dsh_rule: "Có .agents/skills là liên kết của Keel (-> ../.claude/skills): giữ mọi bản sao skill và skills.lock, in 'kept for DSH (.agents/skills)'; chỉ gỡ phần của Claude. Câu hỏi 1."
+    never_touches: ".keel/config.toml ngoài [keel] requires, .keel/mr-allowed, AGENTS.md, .codex/hooks.json, .agents/, refs/notes."
+    adds: "Dòng import CLAUDE.md qua claude::write_claude_md; [keel] requires bằng pin::raise (không bao giờ hạ)."
+    stages: "git add/rm đúng các đường dẫn đã đổi; in dòng keel mr commit -m \"keel migrate\" --as <id> cho anh; không commit. Chạy lại khi không còn gì: 'nothing to migrate', thoát 0."
+  keel_repo:
+    removes: ".claude/settings.json (router của Keel nhận cài đặt từ thư mục Keel, như mọi dự án)."
+    moves: ".claude/agents/router.md và worker.md -> templates/agents/ (nguồn của bundle); src/bundle.rs và rule_text.rs đọc đường dẫn mới."
+    adds: "CLAUDE.md = @AGENTS.md + dòng import; [keel] requires do keel mr commit tự nâng; rule_bearing bỏ .claude/settings.json và .claude/agents/."
+    keeps: ".claude/skills/keel-* và bài self_hosting (Keel có .agents/skills cho DSH, theo câu hỏi 1); .claude/skills/project-router."
+    dev: "Phát triển chính Keel: router và worker của Keel chạy trên thư mục Keel của bản app đã cài; muốn thử script mới trên phiên thật: cargo build, target/debug/keel bundle write /tmp/keel-dev, rồi KEEL_HOME=/tmp/keel-dev target/debug/keel claude. Test luôn dùng KEEL_HOME tạm."
+  docs:
+    decisions:
+      - "DEC-102 (distribution.html, mới): app là bản cài duy nhất; skill, script, guard và cài đặt router nằm trong thư mục Keel của app, đổi theo bản app, ra khỏi diff có ký của dự án; dự án giữ chính sách, danh sách người ký, luật dự án, ghi chú, dòng CLAUDE.md; hook tài liệu của Claude đến từ plugin; nâng cấp là cài app mới. Thay dòng 'ghi skill vào dự án' và 'không plugin' của DEC-2, thay DEC-5 với Claude (Codex giữ), thay đường nâng cấp của DEC-3 trừ --codex-dsh; DEC-2, DEC-3, DEC-5 mang badge trỏ DEC-102."
+      - "DEC-39, DEC-46 (router.html, sửa): launcher, guard, cài đặt và persona ở thư mục Keel, gọi qua keel router <công cụ>; chính sách vẫn đọc tại HEAD của checkout router; việc duyệt rule-bearing của script chuyển về repo Keel và bản app; worker nhận --plugin-dir; câu 'enforcement exists only in a checkout that holds these files' đổi thành mọi dự án app chạy."
+      - "DEC-103 (app.html, mới): Thêm dự án thiết lập clone qua keel sau khi anh xác nhận; app tự chạy keel link lúc mở; keel của app là bản đi kèm."
+      - "decisions-index.yaml: hai dòng mới, next-free DEC-104."
+    t1: "docs/install.html (cài app, Thêm dự án, nâng cấp, migrate), docs/architecture.html (#init, #router), docs/local-app.html (Three rules, Project list): chỉ những câu W5 làm sai; rule-bearing, anh ký."
+    skills: "skills/keel-workflow/SKILL.md dòng 'New repo: run keel init' và §7 (init ghi gì); keel-router các câu 'where the project ships <inbox>' (follow-up low của W4: SKILL.md 487, 498, 596, 620; references/brief-skeleton.md:57; references/checklists.md:47, 69), cả bản chép .claude/skills."
+    at_epic_close: "UC-INST-1 mới và các dòng UC-APP, UC-ROUTE (distillation-plan của epic)."
+  rule_bearing: "scripts/router-worker.sh, skills/, .claude/skills/, templates/, .claude/agents/ (xóa), .claude/settings.json (xóa), .keel/config.toml, docs/install.html, docs/architecture.html, docs/local-app.html: builder commit mã và test thường, stage các tệp luật cho anh ký bằng keel mr commit ở cuối WU, như W1-W4."
+  open_questions:
+    - q: "Dự án dùng DSH (có .agents/skills của Keel): migrate xóa bản sao skill không?"
+      answer: "Không: giữ bản sao và skills.lock, chỉ gỡ phần của Claude, và nói lý do. Repo Keel theo cùng luật."
+      why: "Anh nói để DSH như hôm nay; xóa thì worker DSH mất bộ luật. Giá: Claude thấy mỗi skill hai lần (bản sao và app) tới khi DSH chuyển."
+    - q: "keel init cho dự án mới dùng Codex hoặc DSH?"
+      answer: "Mặc định tối thiểu; cờ --codex-dsh ghi thêm đúng các tệp hôm nay."
+      why: "Giữ Codex/DSH như hôm nay mà không bắt mọi dự án mang bản sao."
+    - q: "Repo Keel bỏ cài đặt router; anh mở router bằng tay thế nào?"
+      answer: "keel router session [tham số claude]: keel claude cộng --settings router.json, --agents, --agent router và keel đầu PATH."
+      why: "Hôm nay gõ claude trong checkout Keel là ra router nhờ .claude/settings.json; tệp đó đi rồi. Một lệnh ngắn, cùng cờ với router của app."
+    - q: "Thêm dự án chưa có chính sách: thêm ngay sau init?"
+      answer: "Không: chạy init, chỉ bước kế; anh commit rồi bấm Thêm lần nữa."
+      why: "Danh sách chỉ giữ dự án mà cổng chấm được; checkProject giữ nguyên luật."
+    - q: "Hook bị công cụ khác giữ?"
+      answer: "Vẫn thêm, kèm cảnh báo 'not gated'; nút gõ keel hooks install --force vào terminal cho anh Enter."
+      why: "Thay hook của công cụ khác là việc của anh (DEC-3 của hook), app không tự --force."
+    - q: "Tách việc?"
+      answer: "Có: init tối thiểu và migrate sang task branch w5-app-carries-keel_init-and-migrate; phần còn lại trên nhánh WU."
+      why: "W5 to; phần Rust này không đụng app/ nên chạy song song."
+    - q: "Tài liệu: W5 sửa tới đâu?"
+      answer: "Ba bản ghi quyết định, các câu W5 làm sai trong install, architecture, local-app và skill; use case để lúc đóng epic."
+      why: "Không để mã và tài liệu lệch giữa W5 và lúc đóng epic; use case đã có trong distillation-plan."
+    - q: "keel của app là bản nào?"
+      answer: "Bản đi kèm trong Resources khi đóng gói; đường dẫn trong cài đặt vẫn thắng; bản dev dùng KEEL_HOME hoặc PATH."
+      why: "Một máy, một phiên bản: hook, app và router cùng một keel."
+  not_touched: "Codex/DSH (ngoài --codex-dsh và luật giữ bản sao), MAX_PROJECTS = 1 (backlog A5), sandbox (E-SANDBOXCLEAN), app tự cập nhật (E-RELEASE)."
+  risks:
+    - "cargo build trong pnpm make kéo dài thời gian đóng gói và cần toolchain cho kiến trúc đích; bước báo rõ khi thiếu target."
+    - "Hộp thoại gốc có thể không đủ cho lời từ chối hook dài; nếu cần part mới, design doc đi trước (app-rules)."
+    - "Bỏ .claude/settings.json của Keel đổi thói quen gõ claude trong checkout Keel; câu hỏi 3."
