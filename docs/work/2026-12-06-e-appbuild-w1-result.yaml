@@ -1,0 +1,73 @@
+artifact: wu-result
+status: ready
+id: E-APPBUILD.W1
+epic: E-APPBUILD
+title: "E-APPBUILD.W1: kết quả - dọn nền, ghi lại các flow, chia mockup thành module"
+date: "2026-12-06"
+page: 2026-12-06-e-appbuild-w1-result.html
+outcome: >-
+  Delivered, with the shots pending. The window is an empty frame that only reads state.get through the
+  bridge (App.tsx); app/src/window/screens/ is gone and app/src/window/ui/ holds only an empty index.ts;
+  app/design/waivers.json and app/shots/waivers.json are []. docs/local-app.html carries the flow section
+  (18 flows F1-F18, Vietnamese) on the task branch wu/E-APPBUILD/w1-reset_flow-list, signed by the owner
+  (9fc6f079) and merged (9f33d171). The module table (23 modules) is approved by the owner provisionally.
+  Not done: pnpm shots (request 1, refused by the launcher, with the owner) and frame.e2e.spec.ts was not
+  run (Chromium is refused in the worker's sandbox; it is run by hand, DEC-73).
+deviations: >-
+  (1) tests/suite/router/exceptions.rs, every_app_e2e_spec_launches_through_the_shared_boxed_helper: asserted
+  at least 2 e2e specs; with the 8 deleted and only frame.e2e.spec.ts left it was red, so it asserts at least
+  1 (not in the plan; W8 adds the rest). (2) Extra tests not in the plan: app/test/integration/modules-table.test.ts
+  (every mockup.js function is in one module or has a reason). (3) Plan's unit list also needed app/test/integration/design-tree.test.ts
+  and app/test/unit/design-waivers.test.ts (they counted the 26 old waivers) and test-window styles, guarantee,
+  shipped-css tests (they expected classes only the deleted parts used): changed to the frame's reality.
+  (4) Modules added to the plan's starting draft: Section and StatusPill (W2), NoticeDetail (W6); Toast not built
+  and the Project settings popup not built, both recorded in the table's decisions. (5) The flow section was written in
+  my worktree first, to run the flows-doc test; the auto-mode classifier then refused me putting docs/local-app.html back, so
+  the owner restored it; nothing of it was ever staged or committed by me. (6) The flow table's id for local-app.html (6afeaa15...)
+  is not on the htmldoc server (404), so no baseline snapshot of it was posted.
+evidence: >-
+  Commits on wu/E-APPBUILD/w1-reset: 34412c6f the reset; 914eb8a9 the module table; 56db6230 the Rust test fix;
+  bb8fa07e the flows-doc test; 9f33d171 the merge of the signed flow section. Tests added: app/test-window/integration/frame.test.tsx
+  (7), app/test/integration/flows-doc.test.ts (4), app/test/integration/modules-table.test.ts (5), app/e2e/frame.e2e.spec.ts (1, not run).
+  Rewritten: shots-plan, run-identity, history-limits, design-tree, design-waivers, browser, grounds, styles, guarantee, shipped-css.
+  Green at the final tip: pnpm typecheck, pnpm lint (design: 0 red, 0 waived), pnpm test:window 229 passed, pnpm test:main 986 + 29 passed,
+  keel check green. Docs touched: docs/local-app.html (flow section), docs/work/2026-12-06-e-appbuild-modules.{json,html} (htmldoc 6b14f6709f34851f0dfb3f3a),
+  docs/work/2026-12-06-e-appbuild-w1-handoff.json (21 rows). Shots: pending (request 1).
+details:
+  design-since: |
+      $ node design/check.js --since epic/E-APPBUILD
+      since epic/E-APPBUILD: 21 screen or part files changed, 0 design files
+      deleted  app/src/window/screens/History.tsx  explained: deleted: the History screen, dropped by the owner (6b14eaa6)
+      deleted  app/src/window/screens/Items.tsx  explained: deleted: the Items screen; the Board with its Notices zone replaces it (E-APPBUILD.W3, W5)
+      deleted  app/src/window/screens/Nav.tsx  explained: deleted: the tab row; the four-zone Board has no tabs (E-APPBUILD.W3)
+      deleted  app/src/window/screens/Projects.tsx  explained: deleted: the Projects screen, dropped by the owner (6b14eaa6); ProjectSwitch keeps choosing and adding a project
+      deleted  app/src/window/screens/UnitScreen.tsx  explained: deleted: the work unit screen; the ItemDetail popup replaces it (E-APPBUILD.W6)
+      deleted  app/src/window/screens/Waits.tsx  explained: deleted: the Waits on you screen; the Board replaces it (E-APPBUILD.W3)
+      deleted  app/src/window/screens/Workers.tsx  explained: deleted: the Workers screen, dropped by the owner (6b14eaa6); Attach becomes a terminal tab (E-APPBUILD.W7)
+      deleted  app/src/window/ui/Badge.tsx  explained: deleted: the old status label; the new Pill and StatusPill replace it (E-APPBUILD.W2)
+      deleted  app/src/window/ui/Button.tsx  explained: deleted: the old button; rebuilt from its design doc as the new Button (E-APPBUILD.W2)
+      deleted  app/src/window/ui/ItemRow.tsx  explained: deleted: the old item row; the new Tile and ActionRow replace it (E-APPBUILD.W4)
+      deleted  app/src/window/ui/Linked.tsx  explained: deleted: the old link; rebuilt as Link (E-APPBUILD.W2)
+      deleted  app/src/window/ui/LiveRow.tsx  explained: deleted: the old router item card; NoticeCard replaces it (E-APPBUILD.W5)
+      deleted  app/src/window/ui/Messages.tsx  explained: deleted: the message box to the router, dropped by the owner (6b14eaaf)
+      deleted  app/src/window/ui/Path.tsx  explained: deleted: the old path text; nothing in the mockup draws one
+      deleted  app/src/window/ui/Pill.tsx  explained: deleted: the old pill; rebuilt from its design doc as the new Pill (E-APPBUILD.W2)
+      deleted  app/src/window/ui/Row.tsx  explained: deleted: the old list row; the mockup has no list row
+      deleted  app/src/window/ui/RunDock.tsx  explained: deleted: the old run panel; the TerminalTabs bottom zone replaces it (E-APPBUILD.W7)
+      deleted  app/src/window/ui/RunLine.tsx  explained: deleted: the old run line; the TerminalTabs bottom zone replaces it (E-APPBUILD.W7)
+      deleted  app/src/window/ui/Section.tsx  explained: deleted: the old section; rebuilt as Section (E-APPBUILD.W2)
+      deleted  app/src/window/ui/TextBox.tsx  explained: deleted: the old text box; rebuilt as TextBox (E-APPBUILD.W2)
+      deleted  app/src/window/ui/WorkerLine.tsx  explained: deleted: the old worker line; Tile shows the worker (E-APPBUILD.W4)
+      design --since epic/E-APPBUILD: green
+  htmldoc-ids:
+    result: 6b14f8e99f34851f0dfb3f4b
+    modules: 6b14f6709f34851f0dfb3f3a
+distillation: >-
+  docs/local-app.html now carries the old window's 18 flows (kept: its section "Các flow của cửa sổ cũ"). The module table and this report are T3,
+  archived at the epic's close by E-APPBUILD (keel-distill). The rule book docs/decisions/app-rules.html still says "today 10 files draw the
+  problem colour" and counts the 26 old waivers; it is corrected by E-APPBUILD.W2, which gives the problem colour its owner part (ProblemLine).
+follow-ups: >-
+  (a) pnpm shots, 34 pictures and 2 part pages, day and night, read by the owner or a worker: the owner decides request 1 (router keel-dd).
+  (b) pnpm e2e -- frame.e2e.spec.ts by hand: the owner (DEC-73). (c) app-rules.html colour and waiver tables: E-APPBUILD.W2.
+  (d) hooks.ts keeps the hooks of the deleted screens (useMessages, history, useRuns, useUnit): E-APPBUILD.W8 or a later epic decides. (e) E-APPBUILD.W2
+  starts from the module table, each WU settling its modules against visuals.

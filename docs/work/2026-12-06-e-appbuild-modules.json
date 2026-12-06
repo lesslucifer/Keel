@@ -2,8 +2,15 @@
  "kind": "module-table",
  "epic": "E-APPBUILD",
  "wu": "E-APPBUILD.W1",
- "status": "draft",
- "approval": null,
+ "status": "approved",
+ "approval": {
+  "by": "owner",
+  "date": "2026-12-06",
+  "tip": "914eb8a9c1ad3afd7cd53543120fb02e4b56dfda",
+  "how": "approved from the app, relayed by keel-dd; provisional: each WU settles its modules against visuals, and additions are allowed",
+  "words": "ok, tạm vậy đi, mấy cái này lúc làm chi tiết từng WU có visual thì mới chốt 100% được, tới lúc đó phát sinh thì làm thêm, bây giờ tạm chốt vậy",
+  "provisional": true
+ },
  "source": "docs/design/app-mockup/mockup.js",
  "page": "docs/work/2026-12-06-e-appbuild-modules.html",
  "rule": "Mỗi hàm vẽ trong mockup.js thuộc đúng một module (functions) hoặc có lý do không dựng (not-built). Mỗi module đúng một WU trong W2 đến W7. W2 không bắt đầu khi status chưa là approved.",
