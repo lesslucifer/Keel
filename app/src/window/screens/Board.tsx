@@ -92,7 +92,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
                 {view?.live.catchingUp != null ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{`The router is catching up ${sinceText(view.live.catchingUp)}.`}</p> : null}
               </div>
             )}
-            <div className="flex min-h-0 flex-1 flex-col gap-sm overflow-y-auto">
+            <div className="flex min-h-0 flex-1 flex-col gap-xs overflow-y-auto">
               {cards.length === 0 && project !== undefined && view !== null ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{NOTHING_YET}</p> : null}
               {cards.map((c) => (
                 <RootCard key={c.id} kind={c.kind} code={c.code} status={c.status} name={c.name} badges={c.badges} parts={c.parts} waits={c.waits} workers={c.workers} problem={c.problem} picked={c.id === current} onPick={() => setPicked(c.id)} />

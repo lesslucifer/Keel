@@ -141,3 +141,14 @@ test('a long name and a long parts line are drawn whole and wrap: no cut', () =>
   expect(card().innerHTML).not.toMatch(/truncate|text-ellipsis|whitespace-nowrap|overflow-hidden/);
   expect(screen.getByText(name).className).toContain('break-words');
 });
+
+test('it is compact: the code, parts and counts in the legal type, the name in the small one, and the card in tight padding', () => {
+  draw({ waits: 1, workers: 1 });
+  expect(card().className).toMatch(/\bp-sm\b/);
+  expect(card().className).toMatch(/\bgap-xs\b/);
+  expect(card().className).not.toMatch(/\bp-md\b/);
+  expect(screen.getByText('E-X', { selector: 'span' }).className).toContain('text-legal');
+  expect(screen.getByText('The first epic').className).toContain('text-ui-sm');
+  expect(screen.getByText('W1 ✓ · W2 building · W3 planning').className).toContain('text-legal');
+  expect(screen.getByText('1 worker').className).toContain('text-legal');
+});

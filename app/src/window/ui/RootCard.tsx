@@ -42,7 +42,7 @@ export function RootCard({ kind, code, status, name, badges, parts, waits, worke
       <Section>
         <div className="flex flex-wrap items-center gap-xs">
           <span className="text-legal text-ink-secondary">{kind}</span>
-          <span className="break-words font-ui text-ui-sm text-ink">{code}</span>
+          <span className="break-words font-ui text-legal text-ink">{code}</span>
           {status === null ? null : <StatusPill status={status} />}
           {badges.map((badge, at) => (
             <Pill key={`${at}-${badge.text}`} text={badge.text} tone={pillTone(badge.tone)} />
@@ -51,15 +51,15 @@ export function RootCard({ kind, code, status, name, badges, parts, waits, worke
         <ProblemLine text={problem} />
       </Section>
       <Section>
-        <p className="m-0 break-words font-ui text-body text-ink">{name}</p>
+        <p className="m-0 break-words font-ui text-ui-sm text-ink">{name}</p>
       </Section>
       <Section>
-        <p className="m-0 break-words text-ui-sm text-ink-secondary">{partsText(parts)}</p>
+        <p className="m-0 break-words text-legal text-ink-secondary">{partsText(parts)}</p>
       </Section>
       <Section>
         <div className="flex flex-wrap items-center gap-xs">
-          {waits > 0 ? <Pill text={`${waits} wait`} tone="warn" /> : <span className="text-ui-sm text-ink-secondary">Nothing waits</span>}
-          <span className="text-ui-sm text-ink-secondary">{workersText(workers)}</span>
+          {waits > 0 ? <Pill text={`${waits} wait`} tone="warn" /> : <span className="text-legal text-ink-secondary">Nothing waits</span>}
+          <span className="text-legal text-ink-secondary">{workersText(workers)}</span>
         </div>
       </Section>
     </Card>

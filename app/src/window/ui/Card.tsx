@@ -28,7 +28,7 @@ export function Card({ label, onPress, picked = false, children }: CardProps) {
       aria-label={label}
       aria-current={picked ? 'true' : undefined}
       onClick={onPress}
-      className={`flex w-full cursor-pointer flex-col gap-sm rounded-card border border-thick bg-card p-md text-left font-regular text-body text-ink hover:bg-ink/hover focus-visible:outline focus-visible:outline-primary ${picked ? EDGE.picked : EDGE.rest}`}
+      className={`flex w-full cursor-pointer flex-col gap-xs rounded-card border border-thick bg-card p-sm text-left font-regular text-ui-sm text-ink hover:bg-ink/hover focus-visible:outline focus-visible:outline-primary ${picked ? EDGE.picked : EDGE.rest}`}
     >
       {children}
     </button>

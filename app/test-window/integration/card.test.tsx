@@ -73,3 +73,11 @@ test('it is a native button of its own, in the Tab order, and a second card is t
   await user.tab();
   expect(screen.getByRole('button', { name: 'Two' })).toHaveFocus();
 });
+
+test('it is compact: tight padding and gap, and the small type', () => {
+  render(<Card label="A" onPress={() => undefined}>a</Card>);
+  const card = screen.getByRole('button', { name: 'A' });
+  expect(card.className).toMatch(/\bp-sm\b/);
+  expect(card.className).toMatch(/\bgap-xs\b/);
+  expect(card.className).toContain('text-ui-sm');
+});
