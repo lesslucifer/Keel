@@ -130,6 +130,7 @@
         "conflict",
         "read error",
         "run failed",
+        "lead only",
         "long value wraps"
       ]
     }
@@ -316,8 +317,18 @@
     },
     {
       "said": "mới có 3 cái thôi hả?",
-      "moved": "nothing was missing: the page draws all eight parts, but a window shows only the first three (Button, Fold, Link) before the owner scrolls; the page now opens with a jump list of the eight",
+      "moved": "closed by the owner: all eight parts show; nothing changed except the jump list of the eight at the top of the page, which stays",
       "contract": "the parts page: one section per part, named in the list at its top"
+    },
+    {
+      "said": "pill phần wrap bên ngoài quá nhỏ, thêm padding",
+      "moved": "Pill's padding grows: 12px at the sides and 4px above and below; a one-line pill is 26px tall",
+      "contract": "Pill behaviour (the text never touches the edge); spacing tokens"
+    },
+    {
+      "said": "Error có lẽ cần thêm format ... đọc đoạn dài không biết khúc nào quan trọng, có lẽ cần làm rõ đậm và nhạt là được",
+      "moved": "ProblemLine has a heavy lead (text) and an optional lighter detail in the same colour; boxes show a lead with detail, a lead only, and a long one",
+      "contract": "ProblemLine @states and @use; one-meaning-per-colour"
     }
   ]
 }
