@@ -73,6 +73,7 @@ fn epic_the_installed_hooks_refuse_a_data_file_missing_a_field_and_pass_it_fixed
     run("git", p, &["init", "-q", "-b", "main"], "");
     let o = run(env!("CARGO_BIN_EXE_keel"), p, &["init"], "");
     assert!(o.status.success(), "{}", text(&o));
+    common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
     let settings: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p.join(".claude/settings.json")).unwrap()).unwrap();
     let cmd = |ev: &str| settings["hooks"][ev][0]["hooks"][0]["command"].as_str().unwrap().to_string();
     let (post, stop) = (cmd("PostToolUse"), cmd("Stop"));

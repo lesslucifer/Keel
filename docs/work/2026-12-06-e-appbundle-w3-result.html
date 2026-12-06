@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1527049f34851f0dfb3fff">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả WU E-APPBUNDLE.W3</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W3 · Kết quả: Claude đọc Keel từ app</h1>
+      <p>Lệnh keel claude, hook tài liệu im lặng ngoài dự án Keel, và một dòng import trong CLAUDE.md.</p>
+      <div class="meta">Kết quả WU · 2026-12-06 · Keel · T3 · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Đã xảy ra</h2>
+<ul data-c="happened">
+  <li><code>keel claude</code> chạy Claude với plugin trong thư mục Keel và nguyên tham số của anh, ở bất kỳ đâu; mã thoát là của Claude.</li>
+  <li>Thiếu thư mục plugin hoặc thiếu Claude thì thoát 1 với một dòng sửa, không gọi gì.</li>
+  <li>Hai hook tài liệu chỉ lên tiếng trong repo git có HEAD đã commit chính sách Keel; chính sách mới stage, repo khác và thư mục ngoài git thì im lặng.</li>
+  <li><code>keel init</code> thêm đúng một dòng import vào CLAUDE.md, giữ nguyên nội dung khác; chạy lại không đổi byte nào.</li>
+  <li>Toàn bộ bài kiểm đạt. <b>Hai lần chạy Claude thật chưa chạy</b>: cần tài khoản của anh.</li>
+</ul>
+
+<h2 id="done">Các mục "làm sao biết đã xong"</h2>
+<table data-c="done">
+  <thead><tr><th>Mục trong kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Claude giả nhận đúng danh sách tham số, trả mã thoát, cả ngoài git</td><td><b>Đạt.</b></td></tr>
+    <tr><td>Thiếu plugin hoặc thiếu Claude: thoát 1, không gọi gì</td><td><b>Đạt.</b></td></tr>
+    <tr><td>Hook chặn tài liệu đỏ trong dự án đã commit chính sách, cho tài liệu xanh qua</td><td><b>Đạt.</b></td></tr>
+    <tr><td>Hook im lặng ở ba chỗ còn lại</td><td><b>Đạt.</b> Không in gì, thoát 0.</td></tr>
+    <tr><td>CLAUDE.md: tạo mới, giữ nội dung cũ, chạy lại giữ nguyên byte</td><td><b>Đạt.</b></td></tr>
+    <tr><td>Hai lần chạy Claude thật chứng minh plugin và import</td><td><b>Chưa.</b> Anh chạy; lệnh do router gửi.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="case">Ví dụ chạy thật</h2>
+<ol data-c="case">
+  <li>Tôi ghi thư mục Keel bằng <code>keel bundle write</code> và đặt một Claude giả đầu PATH.</li>
+  <li>Từ một thư mục không phải git, tôi chạy <code>keel claude -p "a b"</code>.</li>
+  <li>Claude giả nhận đúng bốn tham số: <code>--plugin-dir</code>, thư mục plugin, <code>-p</code>, <code>a b</code>; keel thoát 7 như nó.</li>
+  <li>Trong repo nháp đã commit chính sách, tôi chạy hook ghi tài liệu trên một trang có link hỏng: thoát 2 và nêu link. Sửa trang: thoát 0.</li>
+  <li>Cùng trang đó trong repo không có chính sách: im lặng.</li>
+</ol>
+
+<h2 id="diff">Khác kế hoạch</h2>
+<ul data-c="diff">
+  <li>Hook xét "dự án Keel" từ thư mục hiện tại của hook, không từ thư mục tệp vừa ghi: <code>keel verify-doc</code> cũng chạy ở đó, nên hai bước nhất quán.</li>
+  <li>Sau review vòng 1: <code>--help</code> và <code>-h</code> sau <code>keel claude</code> đi thẳng tới Claude, và luật "dự án Keel" của hook được buộc với luật của cổng bằng một bài kiểm.</li>
+  <li>Năm bài cũ phải commit chính sách trước khi mong hook chặn, vì repo vừa <code>keel init</code> chưa là dự án Keel.</li>
+  <li>Ghi lời duyệt kế hoạch của anh vào tệp dữ liệu không làm được trong phiên này; router ghi.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<ul data-c="left">
+  <li>Anh: hai lần chạy Claude thật (a) và (b); nếu hỏng, W3 dừng và dùng phương án dự phòng của kế hoạch.</li>
+  <li>W4: router và worker mở Claude từ thư mục Keel.</li>
+  <li>W5: <code>keel migrate</code> thêm dòng import; chuyển CLAUDE.md của repo Keel.</li>
+</ul>
+<p>Cho agent: tệp, bài kiểm và chi tiết nằm trong tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

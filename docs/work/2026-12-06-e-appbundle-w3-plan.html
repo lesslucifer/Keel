@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1523469f34851f0dfb3fc0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch WU E-APPBUNDLE.W3 (Claude đọc thẳng từ app)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W3 · Claude đọc Keel thẳng từ app</h1>
+      <p>Phần 3 của epic, theo câu trả lời 2 của anh: claude gõ tay nhận hướng dẫn qua một dòng trong CLAUDE.md.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>W1 đã đặt skill và hook tài liệu vào thư mục Keel của app, nhưng chưa phiên Claude nào đọc chúng.</li>
+  <li>Hook tài liệu hôm nay báo đỏ ở mọi dự án không có chính sách Keel, nên nạp nó cho mọi phiên là chặn mọi phiên.</li>
+  <li>Chưa ai chứng minh Claude nạp được plugin từ một thư mục, hay một dòng import trỏ ra ngoài dự án.</li>
+</ul>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Lệnh <code>keel claude</code>: mở Claude với skill và kiểm tra tài liệu của Keel, dự án không cần tệp nào.</li>
+  <li>Hook tài liệu chỉ lên tiếng trong dự án đã commit chính sách Keel; ở nơi khác nó im lặng.</li>
+  <li>Gõ <code>claude</code> tay thì Claude đọc tệp chỉ mục của Keel qua một dòng trong CLAUDE.md, do keel init thêm một lần.</li>
+</ul>
+
+<h2 id="how">Cách hoạt động, một ví dụ</h2>
+<ol data-c="how">
+  <li>Anh mở terminal ở một dự án Keel và gõ <code>keel claude</code>.</li>
+  <li>Keel chạy Claude với plugin trong thư mục Keel của app, qua liên kết ~/.keel/app.</li>
+  <li>Claude viết một trang kế hoạch thiếu trường. Hook chặn ngay, như hôm nay.</li>
+  <li>Cùng lệnh đó ở một dự án không dùng Keel: không hook nào lên tiếng.</li>
+  <li>Đồng đội gõ <code>claude</code> tay, đồng ý nạp tệp ngoài dự án một lần, và Claude biết việc nào đọc skill nào.</li>
+</ol>
+
+<h2 id="makes">Nó làm ra gì</h2>
+<ul data-c="makes">
+  <li>Lệnh <code>keel claude</code>, chạy ở bất kỳ đâu, chuyển nguyên mọi tham số cho Claude.</li>
+  <li>Một bước kiểm "đây có phải dự án Keel" ở đầu hai hook tài liệu.</li>
+  <li>Dòng import trong CLAUDE.md. Mọi nội dung khác của tệp giữ nguyên.</li>
+  <li>Hai lần chạy Claude thật trên máy anh, chứng minh plugin và dòng import. Router gửi anh lệnh chính xác.</li>
+</ul>
+<p>Tệp, hàm, bài kiểm và các dòng thông báo nằm trong tệp dữ liệu.</p>
+
+<h2 id="decide">Anh quyết định gì</h2>
+<table data-c="decide">
+  <thead><tr><th>Câu hỏi</th><th>Trả lời trước</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Chính sách mới chỉ stage, chưa commit: hook có kiểm không?</td>
+      <td><b>Không, chờ commit chính sách đầu tiên.</b></td>
+      <td>Cùng định nghĩa với cổng. Khoảng trống chỉ vài phút sau keel init.</td>
+    </tr>
+    <tr>
+      <td>Dòng import không chạy được thì sao?</td>
+      <td><b>Thay bằng dòng chữ "Run keel guide and follow it."</b></td>
+      <td>keel guide in cùng nội dung. Chỉ đổi nếu lần chạy thử thứ hai hỏng.</td>
+    </tr>
+    <tr>
+      <td>Dự án chưa có CLAUDE.md?</td>
+      <td><b>keel init tạo nó, có dòng nạp AGENTS.md trước.</b></td>
+      <td>Để Claude vẫn đọc luật dự án như hôm nay.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="know">Làm sao biết nó chạy</h2>
+<ul data-c="know">
+  <li>Với một Claude giả, <code>keel claude</code> chuyển đúng thư mục plugin và mọi tham số. Thiếu thư mục Keel thì từ chối, bảo mở app.</li>
+  <li>Hook của plugin chặn tài liệu đỏ trong repo Keel nháp, cho qua tài liệu xanh, và im lặng ở repo không phải Keel.</li>
+  <li>Chạy keel init hai lần: CLAUDE.md có dòng import đúng một lần, nội dung cũ còn nguyên.</li>
+  <li>Trên máy anh, <code>keel claude</code> thấy skill của Keel và hook chặn một trang đỏ; claude gõ tay trả lời đúng tệp skill cho việc lập kế hoạch.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

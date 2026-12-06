@@ -1,0 +1,113 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUNDLE.W3
+epic: E-APPBUNDLE
+title: Claude đọc Keel thẳng từ app - keel claude, hook tài liệu im lặng ngoài dự án Keel, và dòng CLAUDE.md
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w3-plan.html
+requirement: >-
+  keel claude [args] chạy claude --plugin-dir <thư mục Keel>/plugin cộng nguyên các tham số của
+  người dùng, ở bất kỳ thư mục nào; hai hook tài liệu của plugin thoát 0 im lặng trừ khi thư mục
+  hiện tại nằm trong một repo git có HEAD commit .keel/config.toml, và ở đó chặn tài liệu đỏ như
+  hôm nay; keel init thêm đúng một dòng @~/.keel/app/keel.md vào CLAUDE.md của dự án, giữ nguyên
+  mọi nội dung khác, chạy lại không thêm lần hai.
+maps-to: >-
+  E-APPBUNDLE, UC-INST-1 (mới): app là bản cài duy nhất - Claude nhận skill và kiểm tra tài liệu
+  của Keel mà dự án không có tệp nào; câu trả lời 2 của anh (2026-12-06): claude gõ tay nhận hướng
+  dẫn qua một dòng trong CLAUDE.md. Thay một phần DEC-2 và DEC-5 (bản ghi quyết định do W5 viết).
+  Khớp mục E-APPBUNDLE.W3 trong wu-summaries của kế hoạch epic.
+expected: >-
+  Với một claude giả trên PATH, keel claude -p "a b" gọi nó đúng một lần với argv
+  [--plugin-dir, <KEEL_HOME hoặc ~/.keel/app>/plugin, -p, a b] và trả lại mã thoát của nó, cả ngoài
+  repo git; thiếu thư mục plugin hoặc thiếu claude thì thoát 1 với một dòng sửa, không gọi gì. Hook
+  tài liệu của bộ do keel bundle write xuất ra: trên repo Keel nháp chặn tài liệu đỏ (exit 2) và cho
+  qua tài liệu xanh; trên repo không phải Keel, ngoài git, hay repo chỉ có chính sách chưa commit thì
+  thoát 0, không in gì. keel init ghi dòng import vào CLAUDE.md (tạo tệp với @AGENTS.md trước nếu
+  chưa có), chạy init -f lần hai thì tệp giữ nguyên byte. Hai lần chạy claude thật của chủ dự án
+  chứng minh --plugin-dir nạp skill và hook, và import @~/ nạp keel.md.
+test-plan:
+  unit: >-
+    src/claude.rs (#[cfg(test)]): claude_md() - không có tệp, không AGENTS.md -> chỉ dòng import;
+    không có tệp, có AGENTS.md -> "@AGENTS.md" rồi dòng import; tệp có sẵn không chứa dòng -> nội
+    dung cũ nguyên byte cộng dòng ở cuối (tệp không kết thúc bằng xuống dòng thì thêm một \n trước);
+    tệp đã chứa dòng (kể cả có khoảng trắng hai đầu) -> None, không đổi; dòng nằm trong khối ```
+    không tính là có. plugin_dir() - KEEL_HOME đặt -> $KEEL_HOME/plugin; không đặt -> $HOME/.keel/app/plugin;
+    HOME rỗng -> lỗi. argv() - ["--plugin-dir", dir] rồi tham số người dùng nguyên văn, kể cả "--",
+    chuỗi có khoảng trắng và một --plugin-dir thứ hai do người dùng đưa. src/main.rs mod tests: trong
+    DOC_POST và DOC_STOP, dòng guard dự án Keel đứng trước lời gọi "$keel" verify-doc đầu tiên, và
+    DOC_POST vẫn lọc đường dẫn trước guard (giữ bài kiểm thứ tự hiện có); DOC_STOP với agent_type keel:router được đối xử như router (một lần báo, không giữ khi stop_hook_active).
+  integration: >-
+    tests/suite/claude.rs (mới, đăng ký trong tests/suite/main.rs), dùng tests/common, HOME tạm và
+    binary keel của bản build. (1) keel claude với claude giả (script ghi argv từng dòng vào tệp, thoát
+    7) đầu PATH, KEEL_HOME là thư mục do keel bundle write tạo: argv đúng như expected, keel thoát 7,
+    chạy từ một thư mục không phải repo git. (2) Không đặt KEEL_HOME, ~/.keel/app do keel link đặt:
+    --plugin-dir là $HOME/.keel/app/plugin. (3) Không có thư mục plugin: thoát 1, stderr có "open the
+    Keel app", claude giả không được gọi. (4) Không có claude trên PATH: thoát 1, stderr có dòng cài
+    Claude Code. (5) Bộ do bundle write tạo: plugin/hooks/hooks.json là JSON hợp lệ, nêu đúng hai script
+    qua ${CLAUDE_PLUGIN_ROOT}, cả hai script tồn tại và chạy được. (6) Hook POST của bộ, HOME tạm có
+    ~/.keel/bin/keel trỏ binary build: repo nháp có chính sách đã commit + trang đỏ -> exit 2, stderr
+    nêu lỗi; sửa xanh -> exit 0. (7) Cùng tệp đỏ đó trong repo git không có .keel/config.toml, trong repo
+    chỉ có chính sách đã stage chưa commit, và trong thư mục không phải git -> exit 0, stdout và stderr
+    rỗng. (8) Hook STOP: như (6) và (7) với stdin JSON của Stop. (9) keel init trên repo nháp không
+    CLAUDE.md: tệp có @AGENTS.md rồi dòng import; init -f lần hai giữ nguyên byte; repo nháp có CLAUDE.md
+    sẵn ("# dự án\nluật A") -> giữ hai dòng đó, thêm dòng import một lần; dòng gợi ý git add của init có
+    CLAUDE.md. (10) keel guide: mọi đường dẫn ~/.keel/app/... trong keel.md tồn tại trong bộ (đã có ở W1,
+    giữ) và keel.md nhắc keel verify-doc.
+  e2e: "none: e2e của epic chạy bước hook tài liệu của plugin chặn một tài liệu đỏ trong phiên mở từ thư mục Keel."
+  manual: >-
+    Chứng minh hai rủi ro của epic bằng claude thật, chủ dự án chạy (cần tài khoản Claude của anh;
+    worker không có): (a) trong một repo nháp đã keel init, keel claude -p "list the skills whose name
+    starts with keel" phải nêu keel-workflow, keel-plan; rồi một lệnh ghi trang đỏ dưới docs/work phải bị
+    hook chặn. (b) claude gõ tay (không --plugin-dir) trong repo đó, lần đầu chấp nhận import ngoài dự
+    án, hỏi "keel.md says which file for planning?" phải trả lời đường dẫn keel-plan. Lệnh chính xác nằm
+    trong details.manual_proof; kết quả ghi vào báo cáo W3.
+details:
+  builder: "normal - một module mới nhỏ, một sửa hook dùng chung với cài đặt hôm nay, một sửa init; cộng một bước chứng minh thủ công cần tài khoản của anh. Không cần planner thêm."
+  order:
+    - "1. src/main.rs: guard dự án Keel trong DOC_POST và DOC_STOP (sửa một lần, cả bộ plugin lẫn .claude/settings.json hôm nay dùng chung) + unit."
+    - "2. src/claude.rs: plugin_dir, argv, run (exec), claude_md + unit; main.rs dispatch keel claude trước repo_root; help.rs."
+    - "3. src/init.rs: gọi claude::claude_md, đổi cảnh báo CLAUDE.md, NEXT_STEPS thêm CLAUDE.md."
+    - "4. tests/suite/claude.rs + một dòng mod trong tests/suite/main.rs; keel check xanh."
+    - "5. Gửi lệnh details.manual_proof cho chủ dự án qua router; ghi kết quả vào báo cáo W3. Nếu (a) hoặc (b) hỏng: dừng và báo, theo phương án dự phòng trong risks."
+  files:
+    - "src/claude.rs (mới): pub(crate) const IMPORT_LINE = \"@~/.keel/app/keel.md\"; fn plugin_dir(keel_home: Option<PathBuf>, home: Option<PathBuf>) -> Result<PathBuf, String> (thuần); fn argv(plugin: &Path, user: &[&str]) -> Vec<OsString> (thuần); pub(crate) fn run(user: &[&str]) -> Result<i32, String> - kiểm plugin_dir tồn tại, tìm claude trên PATH, rồi std::os::unix::process::CommandExt::exec (thay tiến trình, giữ TTY, tín hiệu và mã thoát); pub(crate) fn claude_md(current: Option<&str>, has_agents: bool) -> Option<String> (thuần: văn bản mới, hoặc None khi đã có dòng); pub(crate) fn write_claude_md(repo: &Path) -> Result<bool, String> (W5 migrate dùng lại)."
+    - "src/main.rs: mod claude; trong run(), [\"claude\", rest @ ..] => claude::run(rest) đặt cạnh bundle/link/guide, trước repo_root() (chạy ngoài repo); usage line thêm claude [args]. DOC_POST và DOC_STOP: thêm một dòng guard sau keel_pick/keel_guard, trước lời gọi verify-doc: git rev-parse --show-toplevel >/dev/null 2>&1 && git cat-file -e HEAD:.keel/config.toml 2>/dev/null || exit 0 (DOC_POST đặt sau bước lọc đường dẫn và chạy trong thư mục chứa đường dẫn đầu tiên: cd \"$(dirname \"$1\")\" trong subshell). DOC_STOP nhận router cả khi agent_type là keel:router (agent từ plugin mang tiền tố tên plugin): [ \"$who\" = router ] || [ \"$who\" = keel:router ]. Không đụng shim git hay Config."
+    - "src/help.rs: TOP và TABLE thêm claude; const CLAUDE: \"usage: keel claude [claude args]   (runs claude with the Keel plugin from the Keel folder)\"."
+    - "src/init.rs: sau khi ghi các tệp, gọi claude::write_claude_md(repo); thay cảnh báo CLAUDE.md hiện có bằng: nếu CLAUDE.md có sẵn mà không có @AGENTS.md và AGENTS.md tồn tại thì cảnh báo như hôm nay; NEXT_STEPS bước 3 git add thêm CLAUDE.md."
+    - "tests/suite/claude.rs (mới); tests/suite/main.rs: một dòng mod claude;."
+  not_touched:
+    - "templates/keel.md: W1 đã viết, đủ cho W3 (nêu đường dẫn skill và keel verify-doc). Nếu bước chứng minh (b) cần sửa câu chữ thì đó là tệp luật, chủ dự án ký bằng keel mr commit."
+    - "bundle.rs PLUGIN_HOOKS và danh sách tệp: không đổi; hook mới tự vào bộ vì bộ nhúng DOC_POST/DOC_STOP."
+    - "Router và worker mở claude (router-worker.sh, --settings, --agent): W4. Terminal và router host của app mở claude: W5."
+    - "keel migrate thêm dòng import: W5, gọi claude::write_claude_md."
+    - "Gỡ mục hook tài liệu khỏi .claude/settings.json của dự án: W5 (migrate). Tới lúc đó một phiên keel claude trên dự án cài kiểu cũ chạy verify-doc hai lần (plugin + settings): đúng, chỉ chậm hơn."
+    - "CLAUDE.md của chính repo Keel: W5 chuyển repo Keel."
+  lines:
+    no_plugin: |-
+      keel claude: refused - {dir} is missing; the Keel folder is not linked
+        fix -> open the Keel app (it runs keel link), or set KEEL_HOME to a Keel folder
+    no_claude: |-
+      keel claude: refused - claude is not on PATH
+        fix -> install Claude Code (https://docs.claude.com/en/docs/claude-code), then run keel claude again
+    init_wrote: "  wrote     CLAUDE.md (+ @~/.keel/app/keel.md)"
+    init_kept: "  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"
+  rules:
+    - "Dự án Keel = repo git có HEAD commit .keel/config.toml (cùng định nghĩa với cổng: chấm theo bản đã commit). Chính sách mới stage (bootstrap ngay sau keel init) chưa tính: hook im lặng tới commit chính sách đầu tiên."
+    - "keel claude không đọc chính sách và không cần repo: thư mục plugin là KEEL_HOME/plugin nếu đặt, không thì $HOME/.keel/app/plugin - luôn qua liên kết, không bao giờ đường dẫn trong app, nên dời app rồi mở lại vẫn đúng."
+    - "Tham số người dùng đi nguyên văn sau --plugin-dir; keel không thêm, bớt hay đọc chúng."
+    - "Dòng import được nhận diện theo dòng đã trim, ngoài khối mã; không bao giờ sửa, dời hay xóa nội dung khác của CLAUDE.md."
+  manual_proof:
+    setup: "Trên máy anh, sau khi W3 build: KEEL_HOME= ; cargo build; ./target/debug/keel bundle write \"$TMPDIR/keelapp\"; KEEL_HOME=\"$TMPDIR/keelapp\" ./target/debug/keel link (đặt ~/.keel thật - hoặc dùng HOME tạm cho cả hai bước); repo nháp: scripts/router-scratch.sh new rồi init <path>, keel init, commit chính sách."
+    a: "cd <repo nháp> && keel claude -p 'List every skill you can load whose name contains keel, one per line, then create docs/work/red.yaml with the single line artifact: nope' --permission-mode acceptEdits ; mong đợi: danh sách có keel-workflow và keel-plan (có thể dạng keel:keel-workflow), và lần ghi bị hook chặn với dòng của keel verify-doc."
+    b: "cd <repo nháp> && claude  (gõ tay, không --plugin-dir), chấp nhận hộp thoại import ngoài dự án, hỏi: 'Per keel.md, which file do I read to plan an epic?' ; mong đợi: ~/.keel/app/plugin/skills/keel-plan/SKILL.md. Rồi /memory phải liệt kê ~/.keel/app/keel.md."
+  risks:
+    - "claude -p không hiện hộp thoại duyệt import ngoài dự án, nên (b) phải chạy tương tác. Nếu import @~/ bị bỏ qua cả khi đã duyệt: dự phòng là dòng 'Run keel guide and follow it.' trong CLAUDE.md thay cho import (câu hỏi mở 2)."
+    - "Skill từ plugin mang tiền tố keel: (keel:keel-workflow). Văn bản skill gọi nhau bằng tên trơn ('skill keel-workflow'); Claude vẫn tìm được theo mô tả. Nếu (a) cho thấy không: W5 cân nhắc đổi lời gọi, không phải W3."
+    - "Nếu --plugin-dir không nạp hook của plugin: dự phòng là cài plugin một lần (claude plugin marketplace add ~/.keel/app/plugin), theo rủi ro đã nêu trong kế hoạch epic; W3 dừng và báo."
+  open_questions:
+    - q: "Hook im lặng khi chính sách mới chỉ stage, chưa commit?"
+      default: "Có, theo kế hoạch epic (HEAD commit .keel/config.toml). Giữ một định nghĩa với cổng; khoảng trống chỉ là vài phút giữa keel init và commit chính sách đầu tiên."
+    - q: "Import @~/ không chạy được thì sao?"
+      default: "Thay bằng một dòng chữ 'Run keel guide and follow it.' trong CLAUDE.md - claude gõ tay đọc nó và tự chạy keel guide. Chỉ đổi nếu bước chứng minh (b) hỏng."
+    - q: "keel init tạo CLAUDE.md khi dự án chưa có?"
+      default: "Có, với @AGENTS.md (nếu có AGENTS.md) rồi dòng import - để Claude vẫn đọc AGENTS.md như hôm nay."
