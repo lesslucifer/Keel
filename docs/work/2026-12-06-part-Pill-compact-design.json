@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W4",
     "design-doc": "2026-12-06-board-graph-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "a small label: one short text and one tone, always in words, filled or, compact, a dot in the tone beside the words",
   "tier": {
     "tier": "T1",

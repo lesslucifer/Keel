@@ -147,7 +147,20 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
     { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
     { state: 'bold', draw: () => <Pill text="Bold" tone="found" bold /> },
-    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 2 },
+    {
+      state: 'compact',
+      draw: () => (
+        <div className="flex flex-col gap-xs">
+          <Pill text="Outline" compact />
+          <Pill text="Set" tone="set" compact />
+          <Pill text="Found" tone="found" compact />
+          <Pill text="Missing" tone="missing" compact />
+          <Pill text="Warn" tone="warn" compact bold />
+        </div>
+      ),
+      span: 2,
+    },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, span: 4 },
   ],
   // The twelve statuses of item/v2 by their words, and a status the app does not know.
   StatusPill: [

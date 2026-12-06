@@ -32,6 +32,6 @@ export function statusTone(status: string): PillTone {
   return isKnown(status) ? pillTone(LIVE_STATUS_TONES[status]) : 'outline';
 }
 
-export function StatusPill({ status }: { status: LiveStatus | string }) {
-  return <Pill text={statusWord(status)} tone={statusTone(status)} bold />;
+export function StatusPill({ status, compact = false }: { status: LiveStatus | string; compact?: boolean }) {
+  return <Pill text={statusWord(status)} tone={statusTone(status)} bold compact={compact} />;
 }

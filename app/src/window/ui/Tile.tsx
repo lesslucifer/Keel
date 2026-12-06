@@ -87,11 +87,11 @@ export function Tile({ kind, code, status, name, badges, waits, description, dep
       <Section>
         <div className="flex flex-wrap items-center gap-xs">
           <span className="font-medium text-ui text-ink">{kind}</span>
-          {status === null ? null : <StatusPill status={status} />}
+          {status === null ? null : <StatusPill status={status} compact />}
           {badges.map((badge, at) => (
-            <Pill key={`${at}-${badge.text}`} text={badge.text} tone={pillTone(badge.tone)} />
+            <Pill key={`${at}-${badge.text}`} text={badge.text} tone={pillTone(badge.tone)} compact />
           ))}
-          {waits ? <Pill text="Waits on you" tone="warn" /> : null}
+          {waits ? <Pill text="Waits on you" tone="warn" compact /> : null}
         </div>
         <ProblemLine text={problem} />
       </Section>

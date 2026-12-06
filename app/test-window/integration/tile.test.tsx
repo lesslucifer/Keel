@@ -45,19 +45,22 @@ test('the kind word opens the identity line, heavy and in the ink colour, then t
   expect(kind.className).toContain('text-ui');
   const line = kind.parentElement as HTMLElement;
   expect(line.firstElementChild).toBe(kind);
-  expect(within(line).getByText('To sign')).toBeInTheDocument();
+  const status = within(line).getByText('To sign');
+  expect((status.firstElementChild as HTMLElement).className).toContain('bg-warn');
+  expect(status.className).not.toMatch(/\bbg-|\bpx-/);
 });
 
-test('every badge is a pill with its own words', () => {
+test('every badge is a compact mark: a dot in its tone and its own words, no fill', () => {
   draw({ badges: [{ text: 'app', tone: 'info' }, { text: 'rule files', tone: 'bad' }] });
-  expect(screen.getByText('app').className).toContain('bg-set');
-  expect(screen.getByText('rule files').className).toContain('bg-missing');
+  expect((screen.getByText('app').firstElementChild as HTMLElement).className).toContain('bg-set');
+  expect((screen.getByText('rule files').firstElementChild as HTMLElement).className).toContain('bg-missing');
 });
 
-test('Waits on you is a warn pill in words, in the identity line, only when the item waits', () => {
+test('Waits on you is a warn mark in words, in the identity line, only when the item waits', () => {
   const { rerender } = draw({ waits: true });
   const pill = screen.getByText('Waits on you');
-  expect(pill.className).toContain('bg-warn');
+  expect((pill.firstElementChild as HTMLElement).className).toContain('bg-warn');
+  expect(pill.className).not.toMatch(/\bbg-/);
   expect(pill.parentElement).toBe(screen.getByText('Work unit').parentElement);
   rerender(<Tile {...BASE} />);
   expect(screen.queryByText('Waits on you')).not.toBeInTheDocument();

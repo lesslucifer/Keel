@@ -102,6 +102,19 @@ test('E-APPBUILD.W4: the middle draws the first card\'s graph from the router\'s
       await expect.poll(async () => (await placeOf()).x).toBeGreaterThan(before.x + 40);
       expect((await placeOf()).y).toBeGreaterThan(before.y + 20);
       await expect(part.locator('button[aria-label]').first()).not.toHaveAttribute('aria-current', 'true');
+      // The owner's remark 3: a quick drag and release must drop the tile where it was let go, never snap it back (the browser
+      // can take a tile's pointer capture away in the middle of a gesture). One or two moves, then the release at once.
+      for (const [steps, toward] of [[1, 1], [2, -1], [1, 1], [2, -1], [1, 1], [2, -1], [1, 1], [2, -1]] as const) {
+        const was = await placeOf();
+        const now = await part.locator('button[aria-label]').first().boundingBox();
+        if (now === null) throw new Error('the part\'s tile has no box');
+        await page.mouse.move(now.x + now.width / 2, now.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(now.x + now.width / 2 + toward * 40, now.y + 12 + toward * 16, { steps });
+        await page.mouse.up();
+        await expect.poll(async () => (await placeOf()).x, { timeout: 5000 }).toBe(was.x + toward * 40);
+        expect((await placeOf()).y).toBe(was.y + toward * 16);
+      }
     } finally {
       await app.close();
     }

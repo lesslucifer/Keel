@@ -30,3 +30,11 @@ test('a status the app does not know draws its own text, as outline', () => {
   // An unknown status is the text it came as, in the same bold weight.
   expect(box.className).toContain('font-medium');
 });
+
+test('compact passes through: the word beside a dot in the status\'s tone, no fill on the word', () => {
+  render(<StatusPill status="to-sign" compact />);
+  const label = screen.getByText('To sign');
+  expect((label.firstElementChild as HTMLElement).className).toContain('bg-warn');
+  expect(label.className).not.toMatch(/\bbg-/);
+  expect(label.className).toContain('font-medium');
+});
