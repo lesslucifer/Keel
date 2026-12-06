@@ -69,17 +69,20 @@
     {
       "choice": "the bar is a Button with aria-expanded",
       "rejected": "a native details and summary",
-      "why": "the open state is the caller's, so the element must be controlled; one small-control box (Trawler DEC-18)"
+      "why": "the open state is the caller's, so the element must be controlled; one small-control box (Trawler DEC-18)",
+      "kept": "Fold contract (@use, @states) and rule keyboard-parity"
     },
     {
       "choice": "Fold is controlled: open and onToggle",
       "rejected": "an uncontrolled Fold that remembers its own state",
-      "why": "a pinned frame in W5 and W7 has to be held open from outside"
+      "why": "a pinned frame in W5 and W7 has to be held open from outside",
+      "kept": "Fold contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "the chevron is drawn by Fold into the Button's icon slot, as two paths",
       "rejected": "a rotate on one picture, or a glyph character",
-      "why": "the closed config has no rotate token, and a glyph depends on the font"
+      "why": "the closed config has no rotate token, and a glyph depends on the font",
+      "kept": "Fold contract (@use, @states) and rule closed-tokens"
     }
   ],
   "props": [

@@ -161,42 +161,50 @@
     {
       "choice": "a native button element",
       "rejected": "a div with a role",
-      "why": "the native control gives Return, Space, focus and off for free"
+      "why": "the native control gives Return, Space, focus and off for free",
+      "kept": "Button contract (@use, @states) and rule keyboard-parity"
     },
     {
       "choice": "off is the native disabled attribute",
       "rejected": "aria-disabled that stays focusable",
-      "why": "an off act is not offered; Tab must skip it"
+      "why": "an off act is not offered; Tab must skip it",
+      "kept": "Button contract (@use, @states) and rule keyboard-parity"
     },
     {
       "choice": "the expanded prop on Button",
       "rejected": "Fold drawing its own summary element",
-      "why": "one small-control box; the bar's one user is Fold (Trawler DEC-18, DEC-21)"
+      "why": "one small-control box; the bar's one user is Fold (Trawler DEC-18, DEC-21)",
+      "kept": "Button contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "an icon slot that takes any node the caller draws",
       "rejected": "an Icon part with a fixed set of pictures",
-      "why": "the app has no icon set yet; a set nobody uses is a lie (Trawler DEC-21), and the first screen that needs one draws it"
+      "why": "the app has no icon set yet; a set nobody uses is a lie (Trawler DEC-21), and the first screen that needs one draws it",
+      "kept": "Button contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "busy and icon only are props of Button",
       "rejected": "a separate IconButton and a RunButton part",
-      "why": "controls differ by word and affordance, never by shape (Trawler DEC-18): one box"
+      "why": "controls differ by word and affordance, never by shape (Trawler DEC-18): one box",
+      "kept": "Button contract (@use, @states) and rule one-word-per-thing"
     },
     {
       "choice": "a width token for the round button (control 32px, badge 22px)",
       "rejected": "padding that happens to come out near a circle",
-      "why": "a circle must be exact, and the closed vocabulary holds sizes as tokens"
+      "why": "a circle must be exact, and the closed vocabulary holds sizes as tokens",
+      "kept": "Button contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "a small button sized by its padding",
       "rejected": "a fixed 22px height",
-      "why": "the pill's box is padding and type; two ways to reach nearly the same height drift apart"
+      "why": "the pill's box is padding and type; two ways to reach nearly the same height drift apart",
+      "kept": "Button contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "least sizes as tokens: min-h bar (36) and control (32), min-w button (104) and button-small (80), width bar (36) and control (32) for the circles",
       "rejected": "padding that happens to reach the size",
-      "why": "the closed vocabulary holds sizes as tokens, and padding cannot promise a least width"
+      "why": "the closed vocabulary holds sizes as tokens, and padding cannot promise a least width",
+      "kept": "Button contract (@use, @states) and rule closed-tokens"
     }
   ],
   "props": [

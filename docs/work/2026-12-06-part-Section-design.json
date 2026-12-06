@@ -57,12 +57,14 @@
     {
       "choice": "the label is a plain text, named by aria-labelledby",
       "rejected": "a heading element of a fixed level",
-      "why": "a section sits at any depth of a card or a popup; a fixed level would be wrong somewhere"
+      "why": "a section sits at any depth of a card or a popup; a fixed level would be wrong somewhere",
+      "kept": "Section contract (@use, @states) and rule keyboard-parity"
     },
     {
       "choice": "no border or card of its own",
       "rejected": "the old Section with its card and rules",
-      "why": "the card is the screen's; Section is the area inside it"
+      "why": "the card is the screen's; Section is the area inside it",
+      "kept": "Section contract (@use, @states) and rule closed-tokens"
     }
   ],
   "props": [

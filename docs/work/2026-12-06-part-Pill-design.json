@@ -101,42 +101,50 @@
     {
       "choice": "a least height (a new token) so a wrapped text grows the box",
       "rejected": "the fixed badge height the old Pill had",
-      "why": "a fixed height would cut or overflow a long text, against never-cut-silently"
+      "why": "a fixed height would cut or overflow a long text, against never-cut-silently",
+      "kept": "Pill contract (@use, @states) and rule never-cut-silently"
     },
     {
       "choice": "tone is one of outline, set, found, missing, warn, named by colour",
       "rejected": "the router's tone words (neutral, info, good, warn, bad)",
-      "why": "Pill is T1 and knows nothing of Keel; StatusPill maps an item's tone to these"
+      "why": "Pill is T1 and knows nothing of Keel; StatusPill maps an item's tone to these",
+      "kept": "Pill contract (@use, @states) and rule one-meaning-per-colour"
     },
     {
       "choice": "px-sm (12px) and py-half (4px) of padding, so a one-line pill is 26px tall",
       "rejected": "the old 8px of side padding and none above and below",
-      "why": "the owner found it tight; the least height stays 22px, so only a padded pill grows"
+      "why": "the owner found it tight; the least height stays 22px, so only a padded pill grows",
+      "kept": "Pill contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "12px regular text, keeping the owner's padding (12px at the sides, 4px above and below)",
       "rejected": "the mockup's fixed 22px pill with 10px of side padding",
-      "why": "the owner asked for more padding (review row 4) and a wrapped label needs air; the type is the mockup's"
+      "why": "the owner asked for more padding (review row 4) and a wrapped label needs air; the type is the mockup's",
+      "kept": "Pill contract (@use, @states) and rule never-cut-silently"
     },
     {
       "choice": "the hairline edge colour for the outline tone",
       "rejected": "the outline colour (black), the mockup's .pill.outline",
-      "why": "beside a Button, a black-ringed label read as a mistake; the mockup's default pill is on the hairline"
+      "why": "beside a Button, a black-ringed label read as a mistake; the mockup's default pill is on the hairline",
+      "kept": "Pill contract (@use, @states) and rule one-meaning-per-colour"
     },
     {
       "choice": "the quiet ink (ink-secondary) for the outline tone's edge",
       "rejected": "the hairline edge colour, and the black outline colour",
-      "why": "the hairline is invisible on the night card and the black ring reads as a button; the quiet ink is between them in both worlds"
+      "why": "the hairline is invisible on the night card and the black ring reads as a button; the quiet ink is between them in both worlds",
+      "kept": "Pill contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "a bold prop on Pill",
       "rejected": "a weight chosen by StatusPill's own classes",
-      "why": "Pill owns how a label looks; StatusPill only chooses"
+      "why": "Pill owns how a label looks; StatusPill only chooses",
+      "kept": "Pill contract (@use, @states) and rule one-word-per-thing"
     },
     {
       "choice": "px-md (16px) and a new 6px spacing token (snug) above and below",
       "rejected": "the 12px and 4px of the first change, and the 8px step above and below",
-      "why": "12 and 4 was too subtle to notice; 8px above and below made the pill as tall as a button"
+      "why": "12 and 4 was too subtle to notice; 8px above and below made the pill as tall as a button",
+      "kept": "Pill contract (@use, @states) and rule closed-tokens"
     }
   ],
   "props": [

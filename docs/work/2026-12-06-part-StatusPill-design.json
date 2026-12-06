@@ -101,17 +101,20 @@
     {
       "choice": "all twelve statuses of item/v2",
       "rejected": "the six of the mockup (planning, building, in review, to sign, merged, waiting)",
-      "why": "the router can write any of twelve; the other six would show raw"
+      "why": "the router can write any of twelve; the other six would show raw",
+      "kept": "StatusPill contract (@use, @states) and rule one-word-per-thing"
     },
     {
       "choice": "the tone comes from LIVE_STATUS_TONES in the app",
       "rejected": "a tone table kept inside the part",
-      "why": "two tables for one fact drift; the app's table is checked against the router"
+      "why": "two tables for one fact drift; the app's table is checked against the router",
+      "kept": "StatusPill contract (@use, @states) and rule keyboard-parity"
     },
     {
       "choice": "Capitalise the first letter of the word the part draws",
       "rejected": "an upper-case or title-case word, or the router's lower-case word",
-      "why": "the owner's example: 'To read', 'In review'; the code and the states stay lower-case, only the drawn word changes"
+      "why": "the owner's example: 'To read', 'In review'; the code and the states stay lower-case, only the drawn word changes",
+      "kept": "StatusPill contract (@use, @states) and rule one-word-per-thing"
     }
   ],
   "props": [

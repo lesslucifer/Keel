@@ -81,32 +81,38 @@
     {
       "choice": "the label is the accessible name, not drawn",
       "rejected": "a visible label above every box",
-      "why": "the box sits under a question or beside a button that already says what it is for"
+      "why": "the box sits under a question or beside a button that already says what it is for",
+      "kept": "TextBox contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "controlled: the caller keeps the value",
       "rejected": "a box that clears itself after a send",
-      "why": "a failed send must keep the words"
+      "why": "a failed send must keep the words",
+      "kept": "TextBox contract (@use, @states) and rule one-word-per-thing"
     },
     {
       "choice": "no maxLength prop in W2",
       "rejected": "the old maxLength prop",
-      "why": "the app's own checks cap what is sent; a prop with no caller is a lie (Trawler DEC-21)"
+      "why": "the app's own checks cap what is sent; a prop with no caller is a lie (Trawler DEC-21)",
+      "kept": "TextBox contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "the light weight (300), a new token in the config",
       "rejected": "the regular weight (400) the page's text uses, and the medium weight (500) the controls use",
-      "why": "regular was still read as too heavy beside the pill's edge; a new weight is a token, never a class (closed-tokens)"
+      "why": "regular was still read as too heavy beside the pill's edge; a new weight is a token, never a class (closed-tokens)",
+      "kept": "TextBox contract (@use, @states) and rule closed-tokens"
     },
     {
       "choice": "the edge colour for the box's border",
       "rejected": "the outline colour (black)",
-      "why": "the owner's mockup draws a free text on the hairline; the heavy ring is for acts"
+      "why": "the owner's mockup draws a free text on the hairline; the heavy ring is for acts",
+      "kept": "TextBox contract (@use, @states) and rule one-meaning-per-colour"
     },
     {
       "choice": "the thin weight (200), a new token",
       "rejected": "the light weight (300), which he did not notice, and a quieter colour for the text",
-      "why": "weight is the owner's word (light); a quieter colour would make the typed words read as a placeholder"
+      "why": "weight is the owner's word (light); a quieter colour would make the typed words read as a placeholder",
+      "kept": "TextBox contract (@use, @states) and rule one-meaning-per-colour"
     }
   ],
   "props": [

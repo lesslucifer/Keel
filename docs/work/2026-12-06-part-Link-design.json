@@ -73,12 +73,14 @@
     {
       "choice": "a native button styled as a link",
       "rejected": "an anchor element with href",
-      "why": "an href leaves the window by itself, against the app's link rule; an anchor without href is not focusable"
+      "why": "an href leaves the window by itself, against the app's link rule; an anchor without href is not focusable",
+      "kept": "Link contract (@use, @states) and rule keyboard-parity"
     },
     {
       "choice": "'no links' is dropped from Link's states",
       "rejected": "an empty Link",
-      "why": "it is the state of the list in the popup (W6), not of one link"
+      "why": "it is the state of the list in the popup (W6), not of one link",
+      "kept": "Link contract (@use, @states) and rule closed-tokens"
     }
   ],
   "props": [

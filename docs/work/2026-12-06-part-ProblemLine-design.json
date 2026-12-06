@@ -101,27 +101,32 @@
     {
       "choice": "the line is one prop, the text; empty means nothing",
       "rejected": "a kind prop (gate, conflict, read) that picks the words",
-      "why": "the words come from facts the part does not own; a kind would put Keel's facts into the part"
+      "why": "the words come from facts the part does not own; a kind would put Keel's facts into the part",
+      "kept": "ProblemLine contract (@use, @states) and rule one-word-per-thing"
     },
     {
       "choice": "no 'Problem:' word is added before the text",
       "rejected": "a fixed prefix word",
-      "why": "the sentence already says what failed; a second word for the same thing would read as two things"
+      "why": "the sentence already says what failed; a second word for the same thing would read as two things",
+      "kept": "ProblemLine contract (@use, @states) and rule one-meaning-per-colour"
     },
     {
       "choice": "two props, the lead (text) and an optional detail, given by the caller",
       "rejected": "the part splits one text at the first colon",
-      "why": "the caller knows which words matter; a split by punctuation guesses, and a file path or a time has colons"
+      "why": "the caller knows which words matter; a split by punctuation guesses, and a file path or a time has colons",
+      "kept": "ProblemLine contract (@use, @states) and rule one-word-per-thing"
     },
     {
       "choice": "the detail keeps the problem colour, in the regular weight",
       "rejected": "a grey detail in the quiet ink",
-      "why": "one-meaning-per-colour: a problem's words are all in the problem colour; a grey detail would read as no problem"
+      "why": "one-meaning-per-colour: a problem's words are all in the problem colour; a grey detail would read as no problem",
+      "kept": "ProblemLine contract (@use, @states) and rule one-meaning-per-colour"
     },
     {
       "choice": "underline the lead",
       "rejected": "a second colour or a larger size for the lead",
-      "why": "one-meaning-per-colour: the colour is the problem's; size would break the line's rhythm; the underline is a mark that needs no colour"
+      "why": "one-meaning-per-colour: the colour is the problem's; size would break the line's rhythm; the underline is a mark that needs no colour",
+      "kept": "ProblemLine contract (@use, @states) and rule one-meaning-per-colour"
     }
   ],
   "props": [

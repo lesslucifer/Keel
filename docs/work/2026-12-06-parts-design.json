@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "use-cases": []
   },
-  "status": "ready",
+  "status": "built",
   "given": [
     {
       "input": "the eight modules of the module table (W2 rows)",
@@ -274,37 +274,44 @@
     {
       "choice": "one design doc for the Parts page stands as the parent of all eight part designs",
       "rejected": "change the checker so a part design stands alone",
-      "why": "the format ties each part design to a design doc that holds the review list and the retire command; W2 has no screen, and the page of parts is the only thing W2 draws"
+      "why": "the format ties each part design to a design doc that holds the review list and the retire command; W2 has no screen, and the page of parts is the only thing W2 draws",
+      "kept": "rule closed-tokens: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     },
     {
       "choice": "no box for hover and focused; the owner sees them in browser mode and a test presses them",
       "rejected": "a prop that only exists to draw a specimen in those states",
-      "why": "a picture cannot hover, and a page has one focus; a prop nobody real uses is a lie (Trawler DEC-21)"
+      "why": "a picture cannot hover, and a page has one focus; a prop nobody real uses is a lie (Trawler DEC-21)",
+      "kept": "rule keyboard-parity: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     },
     {
       "choice": "StatusPill draws all twelve statuses of item/v2, with its tone from the app's own LIVE_STATUS_TONES",
       "rejected": "the six of the mockup, and a tone table kept inside the part",
-      "why": "the router may write any of the twelve; a missing one would show raw; the mapping lives where its input lives (Trawler DEC-20)"
+      "why": "the router may write any of the twelve; a missing one would show raw; the mapping lives where its input lives (Trawler DEC-20)",
+      "kept": "rule one-word-per-thing: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     },
     {
       "choice": "the design JSON stays in English, like the rule book and the contracts in code",
       "rejected": "Vietnamese design files",
-      "why": "the checker compares words with the English words table; the owner reads pictures, not JSON"
+      "why": "the checker compares words with the English words table; the owner reads pictures, not JSON",
+      "kept": "rule keyboard-parity: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     },
     {
       "choice": "the parts page lays specimens on a 152px cell grid, four to a row, with quiet hairline frames, a 12px caption and a hairline under each part's name",
       "rejected": "boxes that shrink to their content, with the edge colour and 24px of side padding",
-      "why": "the frames outweighed the parts and the widths were ragged (design critic, round 1)"
+      "why": "the frames outweighed the parts and the widths were ragged (design critic, round 1)",
+      "kept": "rule closed-tokens: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     },
     {
       "choice": "the jump list is a row of quiet links",
       "rejected": "underlined ink links",
-      "why": "it is navigation, not content (design critic, round 1)"
+      "why": "it is navigation, not content (design critic, round 1)",
+      "kept": "rule closed-tokens: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     },
     {
       "choice": "specimen boxes are one, two, three or four cells wide (width tokens cell, cell2, cell3, full), laid so every row fills, top-aligned",
       "rejected": "one cell for narrow and the whole row for wide",
-      "why": "orphans and full-width boxes for one short line left holes and blank space (design critic, round 2)"
+      "why": "orphans and full-width boxes for one short line left holes and blank space (design critic, round 2)",
+      "kept": "rule one-meaning-per-colour: the parts page and every part's contract (@states) carry it; the closed tokens are in tailwind.config.js"
     }
   ],
   "builds": [
