@@ -141,3 +141,14 @@ test('a long foot wraps inside the edge and the card grows', () => {
   expect(box).toHaveTextContent(long);
   expect(box.className).not.toMatch(/truncate|overflow-hidden|text-ellipsis|whitespace-nowrap/);
 });
+
+test('with a foot, the hover wash is on the whole box and the press draws none of its own; with no foot it is on the press', () => {
+  const { rerender } = render(<Card label="A" onPress={() => undefined}>a</Card>);
+  expect(screen.getByRole('button', { name: 'A' }).className).toContain('hover:bg-ink/hover');
+  rerender(<Card label="A" onPress={() => undefined} foot={<span>foot</span>}>a</Card>);
+  const press = screen.getByRole('button', { name: 'A' });
+  const box = press.parentElement as HTMLElement;
+  expect(box.className).toContain('hover:bg-ink/hover');
+  expect(press.className).not.toContain('hover:bg-ink/hover');
+  expect(box).toContainElement(screen.getByText('foot'));
+});

@@ -22,20 +22,21 @@ export interface CardProps {
 
 /** Whole class strings: the edge is as thick in both states, so a pick moves nothing; only its colour changes. */
 const EDGE = { rest: 'border-edge', picked: 'border-ink' } as const;
-const FACE = 'flex w-full cursor-pointer flex-col gap-xs text-left font-regular text-ui-sm text-ink hover:bg-ink/hover focus-visible:outline focus-visible:outline-primary';
+const FACE = 'flex w-full cursor-pointer flex-col gap-xs text-left font-regular text-ui-sm text-ink focus-visible:outline focus-visible:outline-primary';
+const WASH = 'hover:bg-ink/hover';
 
 export function Card({ label, onPress, picked = false, children, foot }: CardProps) {
   const edge = picked ? EDGE.picked : EDGE.rest;
   const current = picked ? 'true' : undefined;
   if (foot === undefined || foot === null) {
     return (
-      <button type="button" aria-label={label} aria-current={current} onClick={onPress} className={`${FACE} rounded-card border border-thick bg-card p-sm ${edge}`}>
+      <button type="button" aria-label={label} aria-current={current} onClick={onPress} className={`${FACE} ${WASH} rounded-card border border-thick bg-card p-sm ${edge}`}>
         {children}
       </button>
     );
   }
   return (
-    <div className={`flex w-full flex-col rounded-card border border-thick bg-card ${edge}`}>
+    <div className={`flex w-full flex-col rounded-card border border-thick bg-card ${WASH} ${edge}`}>
       <button type="button" aria-label={label} aria-current={current} onClick={onPress} className={`${FACE} rounded-card border-0 bg-transparent p-sm`}>
         {children}
       </button>
