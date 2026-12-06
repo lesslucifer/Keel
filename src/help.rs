@@ -6,7 +6,7 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | router <tool> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
 const INIT: &str = "usage: keel init [--force | -f]";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
@@ -19,6 +19,9 @@ pub(crate) const DOC_ROLES: &str = "usage: keel doc-roles <data file>...\n      
 const BUNDLE: &str = "usage: keel bundle write <dir>   (exports Keel's binary, plugin, scripts and settings into <dir>)";
 const LINK: &str = "usage: keel link   (points ~/.keel/bin/keel and ~/.keel/app at this Keel; the app runs it at every start)";
 const GUIDE: &str = "usage: keel guide   (prints the index of which skill file a job reads)";
+/// E-APPBUNDLE.W4: the router's one command; it runs the Keel folder's script of that tool and needs no repository of its own.
+const ROUTER: &str =
+    "usage: keel router <worker|app|watch|inbox|notify|scratch> [args...]   (runs that tool's script from this keel's Keel folder, in the current directory)";
 
 /// Each command's leading words and its usage; the longest match wins, no match is the top usage.
 /// Every command keel dispatches has its own row here: the test
@@ -41,6 +44,7 @@ const TABLE: &[(&[&str], &str)] = &[
     (&["bundle", "write"], BUNDLE),
     (&["link"], LINK),
     (&["guide"], GUIDE),
+    (&["router"], ROUTER),
     (&["verify-dod"], gate::USAGE),
     (&["verify-dod", "commit"], gate::USAGE),
     (&["verify-dod", "hook"], gate::USAGE),
@@ -105,6 +109,7 @@ mod tests {
         (&["bundle", "write", "/tmp/keel"], super::BUNDLE),
         (&["link"], super::LINK),
         (&["guide"], super::GUIDE),
+        (&["router", "worker", "status"], super::ROUTER),
         (&["verify-dod", "wu", "wu/e/a", "--target", "epic/e", "--no-receipt"], gate::USAGE),
         (&["preflight", "epic", "epic/e"], gate::USAGE),
         (&["notes", "write"], notes::NOTES_USAGE),
@@ -224,6 +229,7 @@ mod tests {
         ("one_part.rs", include_str!("one_part.rs")),
         ("pin.rs", include_str!("pin.rs")),
         ("review.rs", include_str!("review.rs")),
+        ("router.rs", include_str!("router.rs")),
         ("verify_doc.rs", include_str!("verify_doc.rs")),
         ("verify_doc_data.rs", include_str!("verify_doc_data.rs")),
         ("verify_doc_page.rs", include_str!("verify_doc_page.rs")),

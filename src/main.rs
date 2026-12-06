@@ -11,6 +11,7 @@ mod notes_shapes;
 mod one_part;
 mod pin;
 mod review;
+mod router;
 mod verify_doc;
 mod verify_doc_data;
 mod verify_doc_page;
@@ -891,15 +892,14 @@ fn run() -> Result<i32, String> {
     if let ["doc-roles", paths @ ..] = args.as_slice() {
         return doc_roles(paths);
     }
-    // The Keel folder's commands read only what the binary embeds: the app runs them from anywhere.
-    if let ["bundle", "write", dir] = args.as_slice() {
-        return bundle::write(Path::new(dir));
-    }
-    if let ["link"] = args.as_slice() {
-        return bundle::link();
-    }
-    if let ["guide"] = args.as_slice() {
-        return bundle::guide();
+    // The Keel folder's commands read only what the binary embeds: the app runs them from anywhere. `router` runs a
+    // script of this keel's own folder, which finds its project through git (E-APPBUNDLE.W4).
+    match args.as_slice() {
+        ["bundle", "write", dir] => return bundle::write(Path::new(dir)),
+        ["link"] => return bundle::link(),
+        ["guide"] => return bundle::guide(),
+        ["router", rest @ ..] => return router::run(rest),
+        _ => {}
     }
     let repo = repo_root()?;
     match args.as_slice() {
@@ -933,7 +933,7 @@ fn run() -> Result<i32, String> {
         // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
         ["mr", "roster", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
         ["mr", rest @ ..] => mr::run(&repo, &load_config(&repo)?, rest),
-        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
+        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | router <tool> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
     }
 }
 

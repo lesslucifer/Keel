@@ -25,9 +25,9 @@ const WORKER_SETTINGS: &str = include_str!("../templates/worker-settings.json");
 const ROUTER_AGENT: &str = include_str!("../.claude/agents/router.md");
 const WORKER_AGENT: &str = include_str!("../.claude/agents/worker.md");
 
-/// The router's scripts and helpers, embedded so the app carries one version of them (W4 makes them
+/// The router's scripts and helpers, embedded so the app carries one version of them (W4: they
 /// find their project through git rather than their own folder).
-const SCRIPTS: &[(&str, &str)] = &[
+pub(crate) const SCRIPTS: &[(&str, &str)] = &[
     ("notify-owner.py", include_str!("../scripts/notify-owner.py")),
     ("router-app.sh", include_str!("../scripts/router-app.sh")),
     ("router-approve.py", include_str!("../scripts/router-approve.py")),
@@ -91,12 +91,36 @@ fn files() -> Result<Vec<File>, String> {
     }
     out.push(File::new("settings/router.json", ROUTER_SETTINGS));
     out.push(File::new("settings/worker.json", WORKER_SETTINGS));
+    out.push(File::new("settings/agents.json", &agents_json()));
     Ok(out)
 }
 
 /// The plugin manifest with the running Keel's version in place of the template's mark.
 fn plugin_json() -> String {
     PLUGIN_JSON.replace(VERSION_MARK, env!("CARGO_PKG_VERSION"))
+}
+
+/// One persona file as the `--agents` object takes it: the frontmatter's `description` and (when it has one)
+/// `tools` as a list, and the body after the frontmatter as the prompt.
+fn agent_object(file: &str) -> serde_json::Value {
+    let rest = file.strip_prefix("---\n").expect("a persona file opens with frontmatter");
+    let (front, body) = rest.split_once("\n---\n").expect("a persona file closes its frontmatter");
+    let mut o = serde_json::Map::new();
+    let field = |k: &str| front.lines().find_map(|l| l.strip_prefix(&format!("{k}:"))).map(|v| v.trim().to_string());
+    o.insert("description".into(), field("description").expect("a persona names its description").into());
+    o.insert("prompt".into(), body.trim_start_matches('\n').trim_end().into());
+    if let Some(tools) = field("tools") {
+        o.insert("tools".into(), tools.split(',').map(|t| serde_json::Value::from(t.trim())).collect::<Vec<_>>().into());
+    }
+    o.into()
+}
+
+/// `settings/agents.json`: the router and the worker as `claude --agents` takes them, built from the two
+/// persona files, so a session started with `--agents` needs no `.claude/agents/` in its project: the launcher
+/// passes the worker's, and the app passes the router's.
+fn agents_json() -> String {
+    let all = serde_json::json!({"router": agent_object(ROUTER_AGENT), "worker": agent_object(WORKER_AGENT)});
+    serde_json::to_string_pretty(&all).unwrap() + "\n"
 }
 
 /// The manifest's body: `<sha256>  <rel>`, sorted by path, every file of the bundle but the manifest.
@@ -146,7 +170,7 @@ pub(crate) fn write(dir: &Path) -> Result<i32, String> {
 
 /// The folder a link points at: a set `KEEL_HOME` (a test, or Keel's own dev build), else the folder
 /// two levels above the binary - `<Keel>/bin/keel` means `<Keel>`.
-fn layout(keel_home: Option<PathBuf>, exe: &Path) -> Result<PathBuf, String> {
+pub(crate) fn layout(keel_home: Option<PathBuf>, exe: &Path) -> Result<PathBuf, String> {
     if let Some(home) = keel_home {
         return Ok(home.canonicalize().unwrap_or(home));
     }
@@ -154,7 +178,7 @@ fn layout(keel_home: Option<PathBuf>, exe: &Path) -> Result<PathBuf, String> {
     exe.parent().and_then(Path::parent).map(Path::to_path_buf).ok_or_else(|| format!("keel: {} has no Keel folder above it", exe.display()))
 }
 
-fn source_dir() -> Result<PathBuf, String> {
+pub(crate) fn source_dir() -> Result<PathBuf, String> {
     let home = std::env::var_os("KEEL_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
     let exe = std::env::current_exe().map_err(|e| format!("keel link: cannot find the running keel: {e}"))?;
     layout(home, &exe)
@@ -225,7 +249,7 @@ pub(crate) fn guide() -> Result<i32, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{files, manifest, plugin_json, File, VERSION_MARK};
+    use super::{agent_object, agents_json, files, manifest, plugin_json, File, VERSION_MARK};
     use std::path::{Path, PathBuf};
 
     /// The plugin manifest carries the crate's version and no leftover mark or stale literal.
@@ -272,12 +296,38 @@ mod tests {
             "plugin/agents/router.md",
             "settings/router.json",
             "settings/worker.json",
+            "settings/agents.json",
         ] {
             assert!(seen.contains(must), "the bundle misses {must}");
         }
         let exe = |rel: &str| files.iter().find(|f| f.rel == rel).map(|f| f.executable).unwrap();
         assert!(exe("bin/keel") && exe("plugin/hooks/verify-doc-post.sh") && exe("scripts/router-worker.sh"));
         assert!(!exe("keel.md") && !exe("settings/router.json"));
+    }
+
+    /// The agents file carries the router and the worker, each prompt the persona file's body after its
+    /// frontmatter, the router's tools the file's `tools:` line, and the worker's tools unrestricted.
+    #[test]
+    fn the_agents_file_carries_router_and_worker_from_their_personas() {
+        let v: serde_json::Value = serde_json::from_str(&agents_json()).unwrap();
+        assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["router", "worker"]);
+        let body = |f: &str| f.split_once("\n---\n").unwrap().1.trim().to_string();
+        assert_eq!(v["router"]["prompt"], body(super::ROUTER_AGENT));
+        assert_eq!(v["worker"]["prompt"], body(super::WORKER_AGENT));
+        assert!(v["router"]["prompt"].as_str().unwrap().starts_with("You are the router"), "{}", v["router"]["prompt"]);
+        let line = super::ROUTER_AGENT.lines().find_map(|l| l.strip_prefix("tools:")).unwrap();
+        let want: Vec<&str> = line.split(',').map(str::trim).collect();
+        assert_eq!(v["router"]["tools"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect::<Vec<_>>(), want);
+        assert!(want.contains(&"Bash") && !want.contains(&"Edit"), "the router's tools: {want:?}");
+        assert!(v["worker"].get("tools").is_none(), "the worker's tools are not limited: {}", v["worker"]);
+        assert!(v["worker"]["description"].as_str().unwrap().contains("Background worker"));
+        for who in ["router", "worker"] {
+            assert!(!v[who]["prompt"].as_str().unwrap().contains("\n---\n"), "{who} prompt keeps frontmatter");
+        }
+        let o = agent_object("---\nname: x\ndescription: d\n---\nbody\n");
+        assert_eq!(o, serde_json::json!({"description": "d", "prompt": "body"}));
+        let installed = files().unwrap().into_iter().find(|f| f.rel == "settings/agents.json").unwrap();
+        assert_eq!(String::from_utf8(installed.bytes).unwrap(), agents_json());
     }
 
     /// `KEEL_HOME` names the Keel folder; without it the folder is two levels above the binary.
