@@ -1,178 +1,178 @@
 artifact: epic-plan
 status: draft
 id: E-APPBUNDLE
-title: Keel works on any project with almost nothing in it
+title: Keel chạy trên mọi dự án, gần như không cần cài gì vào dự án
 date: "2026-12-06"
 page: 2026-12-06-e-appbundle-epic-plan.html
 intent: >-
-  Today a project must carry Keel: keel init writes 17 skill copies, a skills lock, a shared
-  skill link, host hook files and a docs skeleton; every clone runs keel hooks install; the
-  router's scripts, guards and Claude settings exist only in Keel's own repo, so the app's
-  router works on Keel alone; and every Keel upgrade means re-running init in every project
-  and committing the result. After this epic, one Keel install (the app, or the CLI alone)
-  carries every skill, script and host hook, at the version of the keel that judges. A
-  project keeps only what must judge it from its own history: its policy, its signer roster,
-  its rules text and its notes. Now, because the app is about to be pointed at other
-  projects (backlog A5) and the per-project copies already drift (DEC-12's settings.json
-  conflicts, R20).
+  Hôm nay mỗi dự án phải mang Keel: keel init ghi 17 bản sao skill, một tệp khóa skill, một
+  liên kết skill dùng chung, các tệp hook của host và khung docs; mỗi bản clone chạy keel
+  hooks install; script, guard và cài đặt Claude của router chỉ có trong repo Keel, nên
+  router của app chỉ chạy trên Keel; và mỗi lần nâng cấp Keel phải chạy lại init ở từng dự án
+  rồi commit. Sau epic này, một bản cài Keel (app, hoặc chỉ CLI) mang mọi skill, script và
+  hook của host, cùng phiên bản với keel đang chấm. Dự án chỉ giữ những gì phải chấm nó từ
+  chính lịch sử của nó: chính sách, danh sách người ký, luật dự án và ghi chú git. Làm ngay
+  bây giờ vì app sắp được dùng cho dự án khác (backlog A5) và các bản sao theo dự án đã lệch
+  nhau (xung đột settings.json của DEC-12, R20).
 owner-changes:
-  - {when: "You start Keel on a new project", today: "keel init writes about 25 files; you commit them by hand; hooks per clone", after: "Add it in the app; it writes the policy file and asks you to commit that one file"}
-  - {when: "You upgrade Keel", today: "Re-run keel init in each project and commit the new skill copies", after: "Install the new app; every project uses it at once"}
-  - {when: "A project needs a newer Keel", today: "Nothing says so; an old keel misreads a new policy", after: "The policy names the lowest Keel it needs; an older one refuses with one line"}
-  - {when: "You run the router on another project", today: "Not possible: its scripts live in Keel's repo", after: "It works on any project the app lists"}
-  - {when: "Your repo's history", today: "Skill copies and host files in every project's diffs", after: "Only the policy, the roster, the rules text and your docs"}
+  - {when: "Anh bắt đầu Keel trên dự án mới", today: "keel init ghi khoảng 25 tệp; anh commit tay; hook cài cho từng clone", after: "Thêm dự án trong app; app ghi tệp chính sách và nhờ anh commit đúng một tệp đó"}
+  - {when: "Anh nâng cấp Keel", today: "Chạy lại keel init ở từng dự án và commit bản sao skill mới", after: "Cài app mới; mọi dự án dùng ngay"}
+  - {when: "Dự án cần Keel mới hơn", today: "Không gì báo; keel cũ đọc sai chính sách mới", after: "Chính sách ghi bản Keel thấp nhất nó cần; bản cũ hơn từ chối bằng một dòng"}
+  - {when: "Anh chạy router trên dự án khác", today: "Không được: script của nó nằm trong repo Keel", after: "Chạy được trên mọi dự án app liệt kê"}
+  - {when: "Lịch sử repo của anh", today: "Bản sao skill và tệp host trong diff của mọi dự án", after: "Chỉ còn chính sách, danh sách người ký, luật dự án và tài liệu của anh"}
 use-cases:
-  - "UC-APP-*, amended: Add a project sets the clone up (hooks, the pin check) instead of only listing it (W5)"
-  - "UC-ROUTE-*, amended: the router and its workers run from the installed Keel, on any project (W4, W5)"
-  - "A new install use case, UC-INST-1: one install serves every project; a project pins the lowest Keel it needs (W1, W2, W6)"
+  - "UC-APP-*, sửa: Thêm dự án sẽ thiết lập clone (hook, kiểm tra ghim) thay vì chỉ liệt kê (W5)"
+  - "UC-ROUTE-*, sửa: router và các worker chạy từ bản Keel đã cài, trên mọi dự án (W4, W5)"
+  - "Use case cài đặt mới, UC-INST-1: một bản cài phục vụ mọi dự án; dự án ghim bản Keel thấp nhất nó cần (W1, W2, W6)"
 expected:
-  - "A scratch repo whose only Keel files are .keel/config.toml and .keel/mr-allowed runs a WU through the gate, the doc check and the sign-off, with no other Keel file committed."
-  - "A project whose policy asks for a newer Keel than the installed one: every hook and keel command refuses with one line naming both versions; nothing is written."
-  - "keel home install is idempotent; a second Keel version installs beside the first and the current link moves atomically."
-  - "The app, started on a fresh user home, installs its bundled keel's home and the router launches a worker on a non-Keel project."
-  - "keel migrate on a project set up the old way removes every unedited Keel copy, keeps edited ones and reports them, in one commit the owner signs."
-  - "The epic e2e passes."
+  - "Một repo nháp chỉ có .keel/config.toml và .keel/mr-allowed chạy trọn một WU qua cổng, kiểm tra tài liệu và ký duyệt, không commit tệp Keel nào khác."
+  - "Dự án có chính sách đòi Keel mới hơn bản đã cài: mọi hook và lệnh keel từ chối bằng một dòng nêu cả hai phiên bản; không ghi gì."
+  - "keel home install chạy lại không đổi gì; bản Keel thứ hai cài cạnh bản đầu và liên kết current chuyển một cách nguyên tử."
+  - "App, khởi động trên một thư mục nhà mới, cài home từ keel đi kèm, và router khởi chạy một worker trên dự án không phải Keel."
+  - "keel migrate trên dự án cài kiểu cũ xóa mọi bản sao Keel chưa ai sửa, giữ và báo các bản đã sửa, trong một commit anh ký."
+  - "Bài kiểm tra e2e của epic đạt."
 non-goals:
-  - "Moving the policy, the signer roster, AGENTS.md, worker exceptions or the notes out of the repo: they judge by the committed target (DEC-23, DEC-47)."
-  - "Codex and DeepSeek Harness: they keep today's per-project files, written on request (keel init --host)."
-  - "Auto-update of the app, signing with a paid certificate, a release pipeline (E-RELEASE, L5)."
-  - "Windows and Linux app builds; the Linux CLI gets keel home like macOS."
-  - "Changing what any gate check judges."
+  - "Đưa chính sách, danh sách người ký, AGENTS.md, ngoại lệ worker hay ghi chú ra khỏi repo: chúng chấm theo bản đã commit trên nhánh đích (DEC-23, DEC-47)."
+  - "Codex và DeepSeek Harness: giữ tệp theo dự án như hôm nay, ghi khi được yêu cầu (keel init --host)."
+  - "App tự cập nhật, ký bằng chứng chỉ trả phí, quy trình phát hành (E-RELEASE, L5)."
+  - "Bản app cho Windows và Linux; CLI trên Linux có keel home như macOS."
+  - "Đổi bất cứ điều gì một bước kiểm của cổng chấm."
 wu-summaries:
   - wu: E-APPBUNDLE.W1
     wu-summary: >-
-      keel home install|path|status: keel writes everything it embeds (skills, router and
-      worker agents, doc hooks, router scripts, router and worker settings, a Claude plugin
-      manifest) to a versioned per-user folder, ~/.keel/<version>/, and moves the link
-      ~/.keel/current and ~/.keel/bin/keel to it atomically. Idempotent; never touches a project.
-    wu-maps-to: "UC-INST-1 (new): one install serves every project."
+      keel home install|path|status: keel ghi mọi thứ nó nhúng sẵn (skill, agent router và
+      worker, hook tài liệu, script router, cài đặt router và worker, manifest plugin Claude)
+      vào một thư mục theo người dùng và theo phiên bản, ~/.keel/<version>/, rồi chuyển liên
+      kết ~/.keel/current và ~/.keel/bin/keel sang đó một cách nguyên tử. Chạy lại không đổi
+      gì; không bao giờ chạm vào dự án.
+    wu-maps-to: "UC-INST-1 (mới): một bản cài phục vụ mọi dự án."
     wu-expected: >-
-      Integration (normal): under a temp HOME, install writes the tree with each file's hash
-      equal to the embedded bytes; a re-run changes nothing; a second fake version lands
-      beside it and current flips; a hand-edited file in an old version is left alone.
+      Integration (normal): với HOME tạm, install ghi cây thư mục, mỗi tệp có hash bằng byte
+      nhúng; chạy lại không đổi gì; một bản giả thứ hai nằm cạnh và current chuyển sang; tệp
+      sửa tay trong bản cũ được giữ nguyên.
     wu-deps: none
   - wu: E-APPBUNDLE.W2
     wu-summary: >-
-      The pin: a [keel] requires = "<min version>" key in the committed policy. Every command
-      that loads a policy, and every git hook shim, refuses on an older keel with one line;
-      the shims call ~/.keel/bin/keel first, then PATH. A missing key means any Keel.
-    wu-maps-to: "UC-INST-1 (new): a project pins the lowest Keel it needs."
+      Ghim: khóa [keel] requires = "<min version>" trong chính sách đã commit. Mọi lệnh nạp
+      chính sách và mọi shim git hook từ chối keel cũ hơn bằng một dòng; shim gọi
+      ~/.keel/bin/keel trước, rồi mới PATH. Không có khóa nghĩa là Keel bản nào cũng được.
+    wu-maps-to: "UC-INST-1 (mới): dự án ghim bản Keel thấp nhất nó cần."
     wu-expected: >-
-      Integration (cheap): a scratch repo commits requires = "99.0"; pre-commit, the merge
-      gate and keel check each refuse naming both versions, nothing written; requires equal
-      to the running version passes; an unknown key in [keel] is refused by name.
+      Integration (cheap): repo nháp commit requires = "99.0"; pre-commit, cổng merge và keel
+      check đều từ chối, nêu cả hai phiên bản, không ghi gì; requires bằng bản đang chạy thì
+      qua; khóa lạ trong [keel] bị từ chối kèm tên.
     wu-deps: none
   - wu: E-APPBUNDLE.W3
     wu-summary: >-
-      Claude reaches a project with no files in it: the home holds a Claude Code plugin
-      (skills, router and worker agents, the doc hooks) that keel home install registers once
-      at user scope from a local marketplace in ~/.keel. Its hooks exit 0 outside a repo whose
-      HEAD commits .keel/config.toml.
-    wu-maps-to: "UC-INST-1 (new); DEC-2 and DEC-5 superseded in part (an owner ruling)."
+      Claude đến được dự án mà dự án không có tệp nào: home chứa một plugin Claude Code (skill,
+      agent router và worker, hook tài liệu) mà keel home install đăng ký một lần ở phạm vi
+      người dùng, từ một marketplace cục bộ trong ~/.keel. Hook của nó thoát 0 ngoài repo có
+      HEAD commit .keel/config.toml.
+    wu-maps-to: "UC-INST-1 (mới); thay một phần DEC-2 và DEC-5 (cần anh phán quyết)."
     wu-expected: >-
-      Integration (normal): the plugin's doc hooks, run against a scratch Keel repo, block a
-      red doc and pass a green one; against a non-Keel repo they exit 0 silently; the
-      manifest names every embedded skill (a completeness test like init's).
+      Integration (normal): hook tài liệu của plugin, chạy trên repo Keel nháp, chặn tài liệu
+      đỏ và cho qua tài liệu xanh; trên repo không phải Keel thì thoát 0 im lặng; manifest có
+      đủ mọi skill nhúng (bài kiểm tra đủ bộ như của init).
     wu-deps: [E-APPBUNDLE.W1]
   - wu: E-APPBUNDLE.W4
     wu-summary: >-
-      The router tooling runs from the home: each script finds the project by git, not by its
-      own folder; Keel-only steps (the app's pnpm seed, cargo clean) become [router] keys the
-      project opts into; router and worker sessions get their guards and allow lists by
-      claude --settings from the home, not from the project's .claude/settings.json.
-    wu-maps-to: "UC-ROUTE-* (amended): the router works on any project; DEC-39, DEC-46 amended."
+      Công cụ router chạy từ home: mỗi script tìm dự án qua git, không qua thư mục của chính
+      nó; các bước riêng của Keel (seed pnpm cho app, cargo clean) thành khóa [router] mà dự án
+      tự bật; phiên router và worker nhận guard và danh sách cho phép qua claude --settings từ
+      home, không từ .claude/settings.json của dự án.
+    wu-maps-to: "UC-ROUTE-* (sửa): router chạy trên mọi dự án; sửa DEC-39, DEC-46."
     wu-expected: >-
-      Integration (normal): a scratch project holding only its policy; the home's launcher
-      spawns a fake claude worker in a new worktree, the guard refuses a write outside it,
-      and store.db gets the worker row.
+      Integration (normal): một dự án nháp chỉ có chính sách; launcher trong home khởi chạy
+      một worker claude giả trong worktree mới, guard từ chối việc ghi ra ngoài worktree, và
+      store.db có dòng của worker.
     wu-deps: [E-APPBUNDLE.W1]
   - wu: E-APPBUNDLE.W5
     wu-summary: >-
-      The app carries keel: packaging copies the keel binary built for its arch into
-      Resources beside the pinned Node; on start the app runs its keel's home install; Add a
-      project offers keel hooks install (with its foreign-hook refusal shown), checks the pin
-      and offers keel init when the policy is missing; the router host launches claude with
-      the home's agent and settings.
-    wu-maps-to: "UC-APP-* (amended): Add a project sets the clone up."
+      App mang keel: khi đóng gói, chép binary keel build cho đúng kiến trúc vào Resources cạnh
+      Node đã ghim; khi khởi động, app chạy home install của keel đó; Thêm dự án đề nghị chạy
+      keel hooks install (hiện cả lời từ chối khi có hook của công cụ khác), kiểm tra ghim và
+      đề nghị keel init khi chưa có chính sách; router host khởi chạy claude với agent và cài
+      đặt từ home.
+    wu-maps-to: "UC-APP-* (sửa): Thêm dự án sẽ thiết lập clone."
     wu-expected: >-
-      Integration (normal): app main-part tests under a temp HOME with a fake bundled keel:
-      start installs the home; Add runs the hooks install after the confirm; a project whose
-      pin is newer shows "update Keel" and runs nothing; the router args carry the home paths.
+      Integration (normal): test phần main của app với HOME tạm và một keel giả đi kèm: khởi
+      động thì cài home; Thêm thì chạy hooks install sau khi xác nhận; dự án ghim bản mới hơn
+      hiện "update Keel" và không chạy gì; tham số router mang đường dẫn home.
     wu-deps: [E-APPBUNDLE.W1, E-APPBUNDLE.W2, E-APPBUNDLE.W3, E-APPBUNDLE.W4]
   - wu: E-APPBUNDLE.W6
     wu-summary: >-
-      keel init writes the minimum (policy, docs folders, ignores; AGENTS.md and host files
-      only on request); keel migrate removes each Keel copy whose bytes match skills.lock,
-      the lock, the .agents link and init's two settings.json entries, keeps and reports
-      edited ones, adds [keel] requires, and stages one commit for keel mr commit.
-    wu-maps-to: "UC-INST-1 (new): migration of projects set up the old way."
+      keel init chỉ ghi tối thiểu (chính sách, thư mục docs, dòng ignore; AGENTS.md và tệp
+      host chỉ khi được yêu cầu); keel migrate xóa mỗi bản sao Keel có byte khớp skills.lock,
+      tệp khóa, liên kết .agents và hai mục settings.json của init, giữ và báo các bản đã sửa,
+      thêm [keel] requires, và stage một commit cho keel mr commit.
+    wu-maps-to: "UC-INST-1 (mới): chuyển đổi dự án cài kiểu cũ."
     wu-expected: >-
-      Integration (cheap): a fixture repo set up by today's init plus one edited skill;
-      migrate leaves the policy, roster, AGENTS.md, the edited skill and other settings.json
-      entries, removes the rest, and the staged diff is rule-bearing.
+      Integration (cheap): repo mẫu cài bằng init hôm nay cộng một skill đã sửa; migrate giữ
+      chính sách, danh sách người ký, AGENTS.md, skill đã sửa và các mục settings.json khác,
+      xóa phần còn lại, và diff đã stage là rule-bearing.
     wu-deps: [E-APPBUNDLE.W1, E-APPBUNDLE.W3]
   - wu: E-APPBUNDLE.W7
     wu-summary: >-
-      Keel's own repo moves over: it runs migrate on itself, develops the bundle from its
-      sources with KEEL_HOME pointing at a dev build, and the docs (install, architecture,
-      local app, a new decision record) say the new shape.
-    wu-maps-to: "UC-INST-1; the decision record superseding DEC-2, DEC-5 in part."
-    wu-expected: "Integration (cheap): waived - docs and a migration commit; W6's test covers migrate."
+      Repo Keel tự chuyển sang: chạy migrate trên chính nó, phát triển bộ đóng gói từ mã nguồn
+      với KEEL_HOME trỏ vào bản build dev, và tài liệu (install, architecture, local app, một
+      bản ghi quyết định mới) mô tả hình mới.
+    wu-maps-to: "UC-INST-1; bản ghi quyết định thay một phần DEC-2, DEC-5."
+    wu-expected: "Integration (cheap): miễn - chỉ tài liệu và một commit chuyển đổi; test của W6 đã phủ migrate."
     wu-deps: [E-APPBUNDLE.W5, E-APPBUNDLE.W6]
 e2e-plan: >-
-  Temp HOME, no network, the app unpackaged with a locally built keel as its bundled binary:
-  the app starts and installs the home; Add a project on a scratch repo with no Keel file
-  offers init, the owner commits the policy and roster; a fake router spawns a worker from
-  the home; a WU is planned, a red doc is blocked by the plugin's hook, the WU is noted,
-  signed with a test key and merged through the gate; the policy is then pinned to a newer
-  Keel and the next commit is refused. The repo's tree at the end holds no Keel file but the
-  policy, the roster and docs.
+  HOME tạm, không mạng, app chạy chưa đóng gói với một keel build cục bộ làm binary đi kèm:
+  app khởi động và cài home; Thêm dự án trên một repo nháp chưa có tệp Keel nào đề nghị init,
+  chủ dự án commit chính sách và danh sách người ký; một router giả khởi chạy worker từ home;
+  một WU được lập kế hoạch, một tài liệu đỏ bị hook của plugin chặn, WU được ghi chú, ký bằng
+  khóa test và merge qua cổng; sau đó chính sách được ghim lên Keel mới hơn và commit kế tiếp
+  bị từ chối. Cuối cùng cây repo không còn tệp Keel nào ngoài chính sách, danh sách người ký
+  và tài liệu.
 distillation-plan:
-  - "docs/install.html: one install, Add a project, upgrade, migrate."
-  - "docs/architecture.html: What setup installs becomes the home and the per-project minimum; the router tooling's paths."
-  - "docs/local-app.html: the bundled keel and Add a project."
-  - "docs/decisions/distribution.html: a record superseding DEC-2 and DEC-5 in part, and DEC-3's upgrade path."
-  - "docs/decisions/router.html: DEC-39 and DEC-46 amended for scripts and settings outside the repo."
-  - "docs/use-cases: UC-INST-1 new; the UC-APP and UC-ROUTE rows amended."
+  - "docs/install.html: một bản cài, Thêm dự án, nâng cấp, migrate."
+  - "docs/architecture.html: mục What setup installs thành home và phần tối thiểu theo dự án; đường dẫn của công cụ router."
+  - "docs/local-app.html: keel đi kèm app và Thêm dự án."
+  - "docs/decisions/distribution.html: một bản ghi thay một phần DEC-2 và DEC-5, và đường nâng cấp của DEC-3."
+  - "docs/decisions/router.html: sửa DEC-39 và DEC-46 cho script và cài đặt nằm ngoài repo."
+  - "docs/use-cases: UC-INST-1 mới; sửa các dòng UC-APP và UC-ROUTE."
 open-questions:
-  - "Which option? B: the keel binary carries the bundle and writes a per-user home; the app carries keel. One source, one version, CLI users included. A (app-only) leaves CLI users out; C (a stub settings.json per project) keeps a file to drift."
-  - "Where does the home live? ~/.keel/<version>/ with a current link: it survives moving the app and serves CLI-only users. App Resources alone breaks on a move."
-  - "How does Claude get the skills and hooks? A user-scope Claude Code plugin, installed once; its hooks do nothing outside a Keel repo. A per-project stub is the fallback if the plugin path fails W3's test."
-  - "Do Keel's skills stay rule-bearing per project? No: they become part of the release you install. A project may still commit its own skills; it can no longer edit Keel's."
-  - "Do the router scripts and guards leave the signed diff? Yes: they change only by a Keel release. Workers can't edit the home (the file guard and sandbox deny it), which is safer than a repo copy."
-  - "What does a teammate without Keel see? No skills. Accepted: without keel the gate cannot run anyway."
-  - "Codex and DeepSeek Harness? Keep today's per-project files, on request, until their hosts offer a user-level plugin."
+  - "Chọn phương án nào? B: binary keel mang cả bộ và ghi một home theo người dùng; app mang keel. Một nguồn, một phiên bản, có cả người chỉ dùng CLI. A (chỉ app) bỏ sót người dùng CLI; C (một settings.json mẫu mỗi dự án) giữ một tệp dễ lệch."
+  - "Home nằm đâu? ~/.keel/<version>/ với liên kết current: dời app vẫn không hỏng và phục vụ cả người chỉ dùng CLI. Chỉ để trong Resources của app thì hỏng khi dời app."
+  - "Claude nhận skill và hook bằng cách nào? Một plugin Claude Code phạm vi người dùng, cài một lần; hook của nó không làm gì ngoài repo Keel. Một tệp mẫu theo dự án là đường lui nếu plugin trượt bài test của W3."
+  - "Skill của Keel còn rule-bearing theo dự án không? Không: chúng thành một phần của bản phát hành anh cài. Dự án vẫn có thể commit skill riêng; chỉ không sửa được skill của Keel."
+  - "Script và guard của router rời khỏi diff có ký? Có: chúng chỉ đổi theo bản phát hành Keel. Worker không sửa được home (file guard và sandbox chặn), an toàn hơn bản sao trong repo."
+  - "Đồng đội chưa cài Keel thấy gì? Không có skill. Chấp nhận: không có keel thì cổng cũng không chạy."
+  - "Codex và DeepSeek Harness? Giữ tệp theo dự án như hôm nay, khi được yêu cầu, đến khi host của họ có plugin theo người dùng."
 details:
   inventory:
-    # piece | today's place | who reads it | stays in the repo?
-    - {piece: "Policy", today: ".keel/config.toml, committed", reader: "keel and the hooks, from the target's committed copy (DEC-23)", stays: "yes: a branch cannot change its own rules"}
-    - {piece: "Signer roster", today: ".keel/mr-allowed, committed", reader: "keel mr, check 8, from the target's committed copy (DEC-47)", stays: "yes"}
-    - {piece: "Worker exceptions", today: ".keel/worker-exceptions.toml, committed", reader: "router-except.sh at HEAD (DEC-88)", stays: "yes: policy"}
-    - {piece: "Router profiles text", today: ".keel/profiles/*.md", reader: "router-reload.sh", stays: "yes: named by the policy"}
-    - {piece: "Project rules", today: "AGENTS.md, committed, T0", reader: "Codex, other hosts", stays: "yes, project-owned; init writes it only on request"}
-    - {piece: "Notes", today: "refs/notes/*", reader: "the gate", stays: "yes"}
-    - {piece: "Docs tiers", today: "docs/use-cases, decisions, work; .gitignore lines", reader: "keel verify-doc, check 6", stays: "yes"}
-    - {piece: "Keel skills (17 files)", today: ".claude/skills/keel-*, committed copies", reader: "Claude Code", stays: "no: home plugin"}
-    - {piece: "Skills lock", today: ".keel/skills.lock", reader: "keel init", stays: "no: nothing to lock"}
-    - {piece: "Project router skill", today: ".claude/skills/project-router", reader: "Claude Code router", stays: "yes, optional: project facts"}
-    - {piece: "Shared skill link", today: ".agents/skills", reader: "Codex, DSH", stays: "only with --host"}
-    - {piece: "Doc hooks entries", today: ".claude/settings.json, .codex/hooks.json", reader: "Claude Code, Codex", stays: "no for Claude (plugin); Codex on request"}
-    - {piece: "Git hooks", today: "<git-common-dir>/keel-hooks, untracked", reader: "git", stays: "already outside; the app installs them per clone"}
-    - {piece: "keel binary", today: "PATH, installed apart from the app", reader: "hooks, app", stays: "no: in the app, linked at ~/.keel/bin/keel"}
-    - {piece: "Router scripts, guards", today: "scripts/router-*.sh, router-guard.jq: Keel repo only", reader: "router, launcher, Claude hooks", stays: "no: home"}
-    - {piece: "Router settings, agents", today: ".claude/settings.json agent/allow/hooks, .claude/agents/*.md: Keel repo only", reader: "Claude Code", stays: "no: home, passed by --settings and --agent"}
-    - {piece: "Router state", today: "<main>/.router/ untracked (store.db, inbox, keys, runs)", reader: "router scripts, app", stays: "stays per project, untracked, as now"}
+    # phần | nơi hôm nay | ai đọc | có ở lại repo?
+    - {piece: "Chính sách", today: ".keel/config.toml, đã commit", reader: "keel và hook, từ bản đã commit trên nhánh đích (DEC-23)", stays: "có: một nhánh không thể tự đổi luật của nó"}
+    - {piece: "Danh sách người ký", today: ".keel/mr-allowed, đã commit", reader: "keel mr, check 8, từ bản đã commit trên nhánh đích (DEC-47)", stays: "có"}
+    - {piece: "Ngoại lệ worker", today: ".keel/worker-exceptions.toml, đã commit", reader: "router-except.sh tại HEAD (DEC-88)", stays: "có: là chính sách"}
+    - {piece: "Văn bản profile router", today: ".keel/profiles/*.md", reader: "router-reload.sh", stays: "có: chính sách trỏ tới"}
+    - {piece: "Luật dự án", today: "AGENTS.md, đã commit, T0", reader: "Codex, các host khác", stays: "có, dự án sở hữu; init chỉ ghi khi được yêu cầu"}
+    - {piece: "Ghi chú git", today: "refs/notes/*", reader: "cổng", stays: "có"}
+    - {piece: "Các tầng tài liệu", today: "docs/use-cases, decisions, work; các dòng .gitignore", reader: "keel verify-doc, check 6", stays: "có"}
+    - {piece: "Skill của Keel (17 tệp)", today: ".claude/skills/keel-*, bản sao đã commit", reader: "Claude Code", stays: "không: plugin trong home"}
+    - {piece: "Tệp khóa skill", today: ".keel/skills.lock", reader: "keel init", stays: "không: không còn gì để khóa"}
+    - {piece: "Skill project-router", today: ".claude/skills/project-router", reader: "router Claude Code", stays: "có, tùy chọn: dữ kiện của dự án"}
+    - {piece: "Liên kết skill dùng chung", today: ".agents/skills", reader: "Codex, DSH", stays: "chỉ khi có --host"}
+    - {piece: "Mục hook tài liệu", today: ".claude/settings.json, .codex/hooks.json", reader: "Claude Code, Codex", stays: "không với Claude (plugin); Codex khi được yêu cầu"}
+    - {piece: "Git hook", today: "<git-common-dir>/keel-hooks, không track", reader: "git", stays: "vốn đã ở ngoài; app cài cho từng clone"}
+    - {piece: "Binary keel", today: "PATH, cài tách khỏi app", reader: "hook, app", stays: "không: nằm trong app, liên kết tại ~/.keel/bin/keel"}
+    - {piece: "Script, guard của router", today: "scripts/router-*.sh, router-guard.jq: chỉ repo Keel", reader: "router, launcher, hook Claude", stays: "không: home"}
+    - {piece: "Cài đặt, agent của router", today: ".claude/settings.json agent/allow/hooks, .claude/agents/*.md: chỉ repo Keel", reader: "Claude Code", stays: "không: home, truyền qua --settings và --agent"}
+    - {piece: "Trạng thái router", today: "<main>/.router/ không track (store.db, inbox, keys, runs)", reader: "script router, app", stays: "ở lại theo dự án, không track, như hôm nay"}
   design:
-    home: "~/.keel/<version>/{bin,plugin/{skills,agents,hooks},scripts,settings}; ~/.keel/current -> <version>; ~/.keel/bin/keel -> current/bin/keel. KEEL_HOME overrides (tests, Keel's own dev)."
-    source_of_truth: "the keel binary embeds every bundled file (include_str!, as init does today) so skills, scripts and the gate share one version; the app only carries keel."
-    claude: "user-scope plugin keel from a local marketplace at ~/.keel/marketplace; plugin hooks guard on git rev-parse and HEAD:.keel/config.toml; router/worker permissions and guards via claude --settings <home>/settings/router.json, worker.json, and --agent keel:router."
-    pin: "[keel] requires = \"0.9\" (lowest version); checked when the policy is loaded, committed copy where the command judges by it; shims prefer ~/.keel/bin/keel."
-    mixed_versions: "newer keel on an older policy works (config stays backward compatible); older keel on a newer policy refuses; several homes can sit side by side; current is the last install; the app's start re-points current to its own keel only if newer or equal, else warns."
-    security: "hooks and guards run code from ~/.keel, outside the repo: a branch can no longer ship a neutered guard (better), but the trust moves to the user's home dir and the app bundle (same trust as keel on PATH today). The worker file guard and sandbox deny writes to ~/.keel. Rule-bearing review of the scripts moves to Keel's own repo and its release."
+    home: "~/.keel/<version>/{bin,plugin/{skills,agents,hooks},scripts,settings}; ~/.keel/current -> <version>; ~/.keel/bin/keel -> current/bin/keel. KEEL_HOME ghi đè (cho test và cho việc phát triển chính Keel)."
+    source_of_truth: "binary keel nhúng mọi tệp trong bộ (include_str!, như init hôm nay) nên skill, script và cổng chung một phiên bản; app chỉ mang keel."
+    claude: "plugin keel phạm vi người dùng từ marketplace cục bộ tại ~/.keel/marketplace; hook của plugin kiểm git rev-parse và HEAD:.keel/config.toml; quyền và guard của router/worker qua claude --settings <home>/settings/router.json, worker.json, và --agent keel:router."
+    pin: "[keel] requires = \"0.9\" (bản thấp nhất); kiểm khi nạp chính sách, dùng bản đã commit ở nơi lệnh chấm theo nó; shim ưu tiên ~/.keel/bin/keel."
+    mixed_versions: "keel mới trên chính sách cũ vẫn chạy (cấu hình giữ tương thích ngược); keel cũ trên chính sách mới thì từ chối; nhiều home có thể nằm cạnh nhau; current là bản cài sau cùng; khi khởi động, app chỉ chuyển current sang keel của nó nếu mới hơn hoặc bằng, ngược lại thì cảnh báo."
+    security: "hook và guard chạy mã từ ~/.keel, ngoài repo: một nhánh không còn gửi kèm guard bị vô hiệu được (tốt hơn), nhưng niềm tin chuyển sang thư mục nhà của người dùng và gói app (cùng mức tin như keel trên PATH hôm nay). File guard của worker và sandbox chặn ghi vào ~/.keel. Việc duyệt rule-bearing của script chuyển về repo Keel và bản phát hành của nó."
   options:
-    A: "App-only: Resources hold keel, scripts, skills; app-launched sessions get --plugin-dir and --settings. Cheapest; a hand-run claude or a CLI-only user gets nothing."
-    B: "Keel is the bundle (recommended): keel home install writes the per-user home; a user plugin reaches every Claude session; the app bundles keel and runs the install. Cost: about 7 WUs; DEC-2/DEC-5 superseded in part."
-    C: "Minimal stub: each project keeps one committed .claude/settings.json naming ~/.keel/current. One file to drift and a rule-bearing commit per project; no plugin dependency."
+    A: "Chỉ app: Resources chứa keel, script, skill; phiên do app khởi chạy nhận --plugin-dir và --settings. Rẻ nhất; claude chạy tay hoặc người chỉ dùng CLI không có gì."
+    B: "Keel là bộ đóng gói (đề xuất): keel home install ghi home theo người dùng; plugin người dùng đến mọi phiên Claude; app kèm keel và chạy install. Chi phí: khoảng 7 WU; thay một phần DEC-2/DEC-5."
+    C: "Tệp mẫu tối thiểu: mỗi dự án giữ một .claude/settings.json đã commit trỏ tới ~/.keel/current. Một tệp dễ lệch và một commit rule-bearing mỗi dự án; không phụ thuộc plugin."
   risks:
-    - "Claude Code plugin hooks and skills at user scope must behave as project ones do; W3 proves it before W5 builds on it, else fall back to option C's stub."
-    - "router-worker.sh is 2218 lines that assume its own checkout; W4 is the largest part."
+    - "Hook và skill của plugin Claude Code phạm vi người dùng phải chạy như bản theo dự án; W3 chứng minh điều đó trước khi W5 dựa vào, nếu không thì lùi về tệp mẫu của phương án C."
+    - "router-worker.sh dài 2218 dòng và giả định nằm trong checkout của chính nó; W4 là phần lớn nhất."
