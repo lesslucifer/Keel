@@ -73,3 +73,24 @@ test('the view links pick a waiting view and keep the scenario and the forced wo
   const looks = screen.getByRole('navigation', { name: 'Appearance' });
   expect(within(looks).getByRole('link', { name: 'Light' })).toHaveAttribute('href', '?state=tool-missing&view=every-kind&scheme=light');
 });
+
+test('the router links pick a router state and keep the scenario, the view and the forced world; every other link keeps the router', () => {
+  render(<BrowserApp search="?state=one-project&view=not-heard&router=running&scheme=dark" />);
+  const routers = screen.getByRole('navigation', { name: 'Fixture routers' });
+  expect(within(routers).getAllByRole('link').map((a) => a.textContent)).toEqual(['router not-running', 'router running', 'router stopped', 'router could-not-start', 'router lost', 'router outside']);
+  expect(within(routers).getByRole('link', { name: 'router running' })).toHaveAttribute('aria-current', 'page');
+  expect(within(routers).getByRole('link', { name: 'router lost' })).toHaveAttribute('href', '?state=one-project&view=not-heard&router=lost&scheme=dark');
+  expect(within(routers).getByRole('link', { name: 'router not-running' })).toHaveAttribute('href', '?state=one-project&view=not-heard&scheme=dark');
+  const states = screen.getByRole('navigation', { name: 'Fixture states' });
+  expect(within(states).getByRole('link', { name: 'no-project' })).toHaveAttribute('href', '?state=no-project&view=not-heard&router=running&scheme=dark');
+  const views = screen.getByRole('navigation', { name: 'Fixture views' });
+  expect(within(views).getByRole('link', { name: 'its own view' })).toHaveAttribute('href', '?state=one-project&router=running&scheme=dark');
+  const looks = screen.getByRole('navigation', { name: 'Appearance' });
+  expect(within(looks).getByRole('link', { name: 'Light' })).toHaveAttribute('href', '?state=one-project&view=not-heard&router=running&scheme=light');
+});
+
+test('with no router named the default link, not running, is the current one, and an unknown router is the default', () => {
+  render(<BrowserApp search="?router=<b>x</b>" />);
+  const routers = screen.getByRole('navigation', { name: 'Fixture routers' });
+  expect(within(routers).getByRole('link', { name: 'router not-running' })).toHaveAttribute('aria-current', 'page');
+});

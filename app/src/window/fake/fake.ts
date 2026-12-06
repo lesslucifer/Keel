@@ -13,14 +13,19 @@ import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE, WORKER_NAME_SOURCE } from '../../shared/names.ts';
 import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
-import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, type ScenarioName, type ViewName } from './fixtures.ts';
+import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, routerInfoOf, type RouterName, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
   wait?: (ms: number) => Promise<void>;
   /** The waiting view to answer instead of the scenario's own (browser mode's ?view=). */
   view?: ViewName | null;
+  /** The router router.status answers (browser mode's ?router=); not running when none. */
+  router?: RouterName | null;
 }
+
+/** How long router.start takes in browser mode, so the chip's Starting is there to see. */
+export const FAKE_START_MS = 1200;
 
 const PROJECT_ID = new RegExp(PROJECT_ID_SOURCE);
 const ITEM_ID = new RegExp(ITEM_ID_SOURCE);
@@ -111,7 +116,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'terminal.handoff': () => notDone('fake: the browser mode has no terminal'),
     'link.open': () => notDone('fake: the browser mode opens no link'),
     // E-APPLIVE.W2: the browser mode runs no router.
-    'router.status': () => ({ state: 'not-running', outside: [] }),
+    'router.status': () => routerInfoOf(options.router ?? 'not-running'),
     'router.start': () => notDone('fake: the browser mode runs no router'),
     'router.stop': () => notDone('fake: the browser mode runs no router'),
     'router.stop-outside': () => notDone('fake: the browser mode runs no router'),
@@ -242,6 +247,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
   return Object.freeze({
     async ask(request: string, args: Record<string, string>): Promise<unknown> {
       await wait(scenario.delayMs);
+      if (request === 'router.start') await wait(FAKE_START_MS);
       return answer(request, args);
     },
     on(event: string, callback: (payload: unknown) => void): () => void {

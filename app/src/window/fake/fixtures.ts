@@ -2,11 +2,12 @@
 // from. Each state has the contract's shapes (test-window/unit/fixtures.test.ts) and paths shaped like
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, RouterInfo, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import { WINDOW_BUILD } from '../build.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
 
-export const SCENARIO_NAMES = Object.freeze(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow', 'long-values'] as const);
+export const SCENARIO_NAMES = Object.freeze(['one-project', 'no-project', 'tool-missing', 'path-fallback', 'refusing', 'failing', 'slow', 'long-values', 'build-mismatch'] as const);
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 
 export interface Scenario {
@@ -35,7 +36,7 @@ const onPath = (tool: Tool): ToolState => ({ path: ON_PATH[tool], source: 'path'
 function base(): AppState {
   return {
     version: '0.1.0',
-    build: 'main @ 0123abcd',
+    build: WINDOW_BUILD,
     secondLaunch: null,
     packaged: true,
     path: { entries: [...LOGIN_PATH], source: 'login-shell', reason: null },
@@ -96,6 +97,8 @@ function liveView(): View {
         router: { name: 'keel-1c', state: 'busy', workers: 1 },
         'wu/E-APPLIST.W5/stage': { stage: 'in review', tip: '0f1e2d3' },
         'worker/e-applist-w5': { state: 'busy', branch: 'wu/E-APPLIST/w5-reader-watcher', tip: '0f1e2d3', dirty: 0, active: '2026-11-22T08:41:00Z' },
+        'worker/e-appbuild-w3': { state: 'busy', branch: 'wu/E-APPBUILD/w3-board', tip: '3c4b5a6', dirty: 1, active: '2026-11-22T08:44:00Z' },
+        'worker/e-keelfix-w1': { state: 'busy', session: 'c8d2f3e5-6a71-4b2c-8d4e-3f2a11234567', branch: 'wu/E-KEELFIX/w1-gate', tip: '4b5a697', dirty: 0, active: '2026-11-22T08:42:00Z' },
         'question/merge-order': { headline: 'Merge W5 before W6?', lines: ['W6 builds on W5.'], wu: 'E-APPLIST.W5' },
       },
       heard: true,
@@ -112,7 +115,7 @@ function liveView(): View {
     changedAt: '2026-11-22T08:44:01+08:00',
     items: [],
     counts: { ...NO_COUNTS },
-    live: emptyLive(),
+    live: buildLive(boardStore(), null, fixtureFloor),
   });
 }
 
@@ -230,6 +233,41 @@ export function liveStore(): Record<string, unknown> {
   };
 }
 
+/**
+ * The store the board draws (E-APPBUILD.W3): three epics (one with five parts and two workers, one that waits on the owner,
+ * one with no part), a work unit and a step whose epic left the store (roots with a problem line), a row that could not be
+ * read, and a notice (never a root card). `long` gives every text of the first epic a length that must wrap.
+ */
+const LONG_EPIC = 'E-APPBUILD: the window is rebuilt from parts, every screen designed before its code and read end to end by the owner';
+
+export function boardStore(long = false): Record<string, unknown> {
+  const at = '2026-12-06T09:00:00+07:00';
+  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
+  const diff = (branch: string) => [{ label: 'Changes', kind: 'diff', branch }];
+  return {
+    'e-appbuild': e(1, {
+      code: 'e-appbuild',
+      type: 'epic',
+      name: long ? LONG_EPIC : 'E-APPBUILD: the app is rebuilt from parts',
+      status: 'building',
+      badges: long ? [{ text: 'a badge with a long text', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: 'app', tone: 'info' }] : [{ text: 'app', tone: 'neutral' }, { text: '5 parts', tone: 'info' }],
+    }),
+    'e-appbuild-w1': e(2, { code: 'e-appbuild-w1', type: 'wu', parent: 'e-appbuild', name: 'W1: the module table', status: 'merged' }),
+    'e-appbuild-w2': e(3, { code: 'e-appbuild-w2', type: 'wu', parent: 'e-appbuild', name: 'W2: the basic parts', status: 'merged' }),
+    'e-appbuild-w3': e(4, { code: 'e-appbuild-w3', type: 'wu', parent: 'e-appbuild', name: 'W3: the board and its left pane', status: 'building', links: diff('wu/E-APPBUILD/w3-board'), deps: ['e-appbuild-w2'] }),
+    'e-appbuild-w4': e(5, { code: 'e-appbuild-w4', type: 'wu', parent: 'e-appbuild', name: 'W4: the graph', status: 'to-sign', 'needs-user': true, deps: ['e-appbuild-w3'] }),
+    'e-appbuild-w5': e(6, { code: 'e-appbuild-w5', type: 'wu', parent: 'e-appbuild', name: 'W5: the notices', status: 'planning', deps: ['e-appbuild-w3'] }),
+    'e-keelfix': e(7, { code: 'e-keelfix', type: 'epic', name: 'E-KEELFIX: the gate fixes', status: 'to-read', 'needs-user': true, badges: [{ text: 'rule files', tone: 'bad' }] }),
+    'e-keelfix-w1': e(8, { code: 'e-keelfix-w1', type: 'wu', parent: 'e-keelfix', name: 'W1: the gate reads notes', status: 'in-review', links: diff('wu/E-KEELFIX/w1-gate') }),
+    'e-keelfix-w2': e(9, { code: 'e-keelfix-w2', type: 'wu', parent: 'e-keelfix', name: 'W2: the preflight', status: 'planning', deps: ['e-keelfix-w1'] }),
+    'e-empty': e(10, { code: 'e-empty', type: 'epic', name: 'E-EMPTY: nothing planned yet', status: 'planning' }),
+    'e-gone-w2': e(11, { code: 'e-gone-w2', type: 'wu', parent: 'e-gone', name: 'A work unit whose epic left the store', status: 'to-read', 'needs-user': true }),
+    'e-gone-lint': e(12, { code: 'e-gone-lint', type: 'step', parent: 'e-gone', name: 'A step whose epic left the store', status: 'building' }),
+    'e-broken': e(13, { code: 'e-broken', type: 'epic', name: 'An item the app cannot read', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
+    'n-merged': e(14, { code: 'n-merged', type: 'notice', name: 'Review passed for W2', status: 'done' }),
+  };
+}
+
 /** The fixtures' floor: a normal line that pushes is raised, as main/live/floor.ts raises it. */
 const fixtureFloor: Leveller = (a) => (a.level !== 'predefined' && /\bgit push\b/.test(a.line) ? { level: 'needs-review', raised: 'it pushes' } : { level: a.level, raised: null });
 
@@ -300,6 +338,7 @@ const LONG_LINE = 'keel mr confirm wu 0f1e2d3c4b5a69788796a5b4c3d2e1f001234567 -
 /** The live view (the Waits screen, not the Items one) with one item's name and one command long enough to wrap, so its pictures show both. */
 function longValuesView(): View {
   const v = liveView();
+  v.live = buildLive(boardStore(true), null, fixtureFloor);
   const named = v.items.find((i) => i.kind === 'result') ?? v.items[0];
   if (named !== undefined) named.title = LONG_TITLE;
   const lined = v.items.find((i) => i !== named && (i.kind === 'push' || i.kind === 'task')) ?? v.items.find((i) => i !== named && i.line === null);
@@ -328,6 +367,7 @@ export const SCENARIOS: Readonly<Record<ScenarioName, Scenario>> = Object.freeze
   refusing: { state: base(), answers: 'refuse', delayMs: 0, view: liveView() },
   failing: { state: base(), answers: 'fail', delayMs: 0, view: liveView() },
   slow: { state: base(), answers: 'answer', delayMs: 800, view: liveView() },
+  'build-mismatch': { state: with_((s) => (s.build = 'older @ 00000000')), answers: 'answer', delayMs: 0, view: liveView() },
   'long-values': {
     state: with_((s) => {
       s.projects = [{ id: 'p1a2b3c4d', path: LONG_PROJECT_PATH, name: 'keel-design-system-and-window-parts-rework' }];
@@ -338,6 +378,31 @@ export const SCENARIOS: Readonly<Record<ScenarioName, Scenario>> = Object.freeze
     view: longValuesView(),
   },
 });
+
+// ---- The router's states (?router=): what router.status answers in browser mode ----
+
+export const ROUTER_NAMES = Object.freeze(['not-running', 'running', 'stopped', 'could-not-start', 'lost', 'outside'] as const);
+export type RouterName = (typeof ROUTER_NAMES)[number];
+
+const ROUTER_SINCE = '2026-11-22T08:30:00+08:00';
+const ROUTER_INFOS: Readonly<Record<RouterName, RouterInfo>> = Object.freeze({
+  'not-running': { state: 'not-running', outside: [] },
+  running: { state: 'running', since: ROUTER_SINCE, session: 'c8d2f3e5-6a71-4b2c-8d4e-3f2a11234567', outside: [] },
+  stopped: { state: 'stopped', at: '2026-11-22T08:40:00+08:00', code: 0, signal: null, outside: [] },
+  'could-not-start': { state: 'stopped', at: '2026-11-22T08:40:00+08:00', code: 1, signal: null, outside: [], problem: 'This folder is not trusted yet' },
+  lost: { state: 'lost', since: ROUTER_SINCE, why: 'the router did not answer', outside: [] },
+  outside: { state: 'not-running', outside: [{ pid: 4242, started: 'Sun Nov 22 08:15:00 2026' }] },
+});
+
+/** What router.status answers for `name`: a copy. */
+export function routerInfoOf(name: RouterName): RouterInfo {
+  return structuredClone(ROUTER_INFOS[name]);
+}
+
+/** The router a ?router= value names, or null for the default (not running). */
+export function routerOf(value: string | null): RouterName | null {
+  return (ROUTER_NAMES as readonly string[]).includes(value ?? '') ? (value as RouterName) : null;
+}
 
 /** The scenario a ?state= value names; anything else is the default, one-project. */
 export function scenarioOf(value: string | null): ScenarioName {

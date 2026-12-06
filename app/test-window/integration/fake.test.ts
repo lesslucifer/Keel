@@ -210,3 +210,29 @@ test("the fake's History list filters by the main part's own kind rule, never a 
   }
   expect(await keys('items')).toEqual(HISTORY_ROWS.filter((r) => r.kind === 'item').map((r) => r.key));
 });
+
+test('router.status answers the router the browser mode names, a copy each time, and not running when none', async () => {
+  const none = makeFakeBridge('one-project', { wait: now });
+  expect(await none.ask('router.status', { project: SCENARIOS['one-project'].state.projects[0]?.id ?? '' })).toEqual({ ok: true, value: { state: 'not-running', outside: [] } });
+  const id = SCENARIOS['one-project'].state.projects[0]?.id ?? '';
+  for (const [router, state] of [['running', 'running'], ['stopped', 'stopped'], ['could-not-start', 'stopped'], ['lost', 'lost'], ['outside', 'not-running']] as const) {
+    const bridge = makeFakeBridge('one-project', { wait: now, router });
+    const a = (await bridge.ask('router.status', { project: id })) as Answer<{ state: string; outside: unknown[] }>;
+    expect(a.ok && a.value.state, router).toBe(state);
+  }
+  const outside = (await makeFakeBridge('one-project', { wait: now, router: 'outside' }).ask('router.status', { project: id })) as Answer<{ outside: { pid: number }[] }>;
+  expect(outside.ok && outside.value.outside[0]?.pid).toBe(4242);
+  const problem = (await makeFakeBridge('one-project', { wait: now, router: 'could-not-start' }).ask('router.status', { project: id })) as Answer<{ problem?: string }>;
+  expect(problem.ok && problem.value.problem).toMatch(/\S/);
+});
+
+test('router.start takes a moment (so Starting can be seen) and runs no router; the other requests do not wait for it', async () => {
+  const waits: number[] = [];
+  const bridge = makeFakeBridge('one-project', { wait: (ms) => (waits.push(ms), Promise.resolve()) });
+  const id = SCENARIOS['one-project'].state.projects[0]?.id ?? '';
+  expect(await bridge.ask('router.start', { project: id })).toEqual({ ok: true, value: { done: false, why: 'fake: the browser mode runs no router' } });
+  expect(waits).toEqual([0, 1200]);
+  waits.length = 0;
+  await bridge.ask('router.status', { project: id });
+  expect(waits).toEqual([0]);
+});
