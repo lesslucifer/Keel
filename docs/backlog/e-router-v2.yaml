@@ -849,6 +849,23 @@ open:
       Let the review session read refs/notes/cr itself, or have the launcher hand it the notes it needs.
     source: "E-APPWORK's reviews, as reported to the router; the epic close, 2026-12-02."
     taken-by: "unowned: the next router epic"
+  - id: R80
+    title: "E-SANDBOXCLEAN: remove the worker's Bash sandbox for good"
+    status: open
+    problem: >-
+      E-NOSANDBOX (2026-12-06) turned the worker's Claude Code Bash sandbox off with one literal in
+      scripts/router-worker.sh (sandbox.enabled false) and left everything that still names the sandbox: the
+      $sandbox settings block, the filesystem and network lists, the exceptions wrapper (scripts/router-except.sh),
+      the rules and docs that cite the sandbox, and the tests that now assert enabled false. Meanwhile a worker's
+      Bash can read key and token paths, because scripts/router-file-guard.sh covers only the Read, Grep and Glob
+      tools, not Bash.
+    proposal: >-
+      One epic, E-SANDBOXCLEAN: remove the sandbox block, the lists, the exceptions wrapper, the rules and the docs
+      that cite the sandbox, and review the three test files E-NOSANDBOX changed
+      (tests/suite/router/profiles.rs, tests/suite/router/sandbox.rs, tests/suite/whost_e2e.rs). Decide in it what
+      guards a worker's Bash against key and token paths now that the sandbox is off.
+    source: "E-NOSANDBOX's result and epic close, 2026-12-06."
+    taken-by: "E-SANDBOXCLEAN (the next epic, not yet planned)"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"

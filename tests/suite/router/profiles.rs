@@ -41,7 +41,7 @@ pub(super) fn oc_settings(home: &Path) -> String {
         "allowManagedHooksOnly": true,
         "allowManagedPermissionRulesOnly": true,
         "permissions": {"allow": ["Bash(*)"], "defaultMode": "bypassPermissions"},
-        "sandbox": {"enabled": false, "filesystem": {"allowWrite": ["/"]}},
+        "sandbox": {"enabled": true, "filesystem": {"allowWrite": ["/"]}},
         "enabledPlugins": {"x@y": true},
         "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "oc-console hook claude-code"}]}]}
     })
@@ -125,7 +125,7 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert!(tok != "owner-token" && tok.len() == 32 && tok.bytes().all(|b| b.is_ascii_hexdigit()), "the file's token reached the worker: {s}");
     assert_eq!(env["pnpm_config_verify_deps_before_run"], "false", "the launcher's value must win: {s}");
     // the launcher's sandbox replaces the file's whole
-    assert_eq!(s["sandbox"]["enabled"], true);
+    assert_eq!(s["sandbox"]["enabled"], false); // E-NOSANDBOX: the launcher turns the Bash sandbox off, the file's own value never wins
     assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
     assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], true);
     assert!(s["sandbox"]["filesystem"]["allowWrite"].as_array().unwrap().iter().all(|v| v != "/"), "the file's allowWrite reached the worker: {s}");

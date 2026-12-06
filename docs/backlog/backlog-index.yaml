@@ -24,8 +24,8 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78); from E-APPWORK: the review session cannot read cr notes (R79).
-    next-free: R80
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78); from E-APPWORK: the review session cannot read cr notes (R79); from the E-NOSANDBOX close: E-SANDBOXCLEAN, the sandbox's removal and Bash's reach to key paths (R80).
+    next-free: R81
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -65,6 +65,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
+  - rank: none
+    epic: E-NOSANDBOX · the worker's Bash sandbox is off
+    status: "closed 2026-12-06: one part W1; scripts/router-worker.sh sets sandbox.enabled false and nothing else changed; the cleanup is E-SANDBOXCLEAN"
+    rows: "e-router-v2 R80 added (E-SANDBOXCLEAN; Bash can now read key and token paths because router-file-guard.sh covers only Read, Grep and Glob)"
   - rank: none
     epic: E-APPRUN · your command buttons run in the app, and the router learns how they ended
     status: "closed 2026-12-04: three parts W1 - W3 (W4 superseded by E-PROFENV); Attach types the short id; a listed command runs on one press and a free line after one Run, in a run terminal inside the window, and the app posts every run's end line to the router with no Done or Failed (DEC-96, DEC-87 and DEC-95 amended, UC-APP-6, -8, -11, UC-ROUTE-11, -12)"

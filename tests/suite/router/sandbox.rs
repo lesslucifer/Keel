@@ -25,7 +25,7 @@ fn worker_sandbox_writes_only_its_worktree_the_git_dir_and_cargos_cache() {
     let want = |wt: &Path, admin: &str, other: &str| {
         let pnpm_home = pnpm_home_of(&tmp, wt);
         serde_json::json!({"sandbox": {
-            "enabled": true,
+            "enabled": false, // E-NOSANDBOX
             "autoAllowBashIfSandboxed": true,
             "allowUnsandboxedCommands": false,
             "filesystem": {
