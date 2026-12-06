@@ -53,7 +53,7 @@ const with_ = (change: (s: AppState) => void): AppState => {
 
 // ---- The waiting view (waiting.get): named views the tests draw from; each scenario carries one. ----
 
-export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item'] as const);
+export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty'] as const);
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 const RUN = 'keel-1c.20261122-083000.4242';
@@ -268,8 +268,98 @@ export function boardStore(long = false): Record<string, unknown> {
   };
 }
 
+/** The router's caps (live.ts LIVE_CAPS): a name is at most 120 characters, a link or action label 40, a description line 400. */
+const LONG_TILE = 'A part named so long that its name has to wrap over several lines inside the tile and push the tiles below it down';
+const LONG_LABEL = 'A link as long as a label may be, 40 ch.';
+
+/**
+ * The store the graph views draw (E-APPBUILD.W4): the board's store plus one epic, e-graph, with a part for each
+ * tile state (a multi-line description and three links, a normal and a needs-review action and a push the floor raises, a
+ * part that waits, a part that cannot be read, a dependency outside the graph, a dependency loop); or, long, an epic whose
+ * every text is long enough to wrap.
+ */
+export function graphStore(kind: 'rich' | 'long'): Record<string, unknown> {
+  const at = '2026-12-06T09:00:00+07:00';
+  const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
+  const board = boardStore();
+  if (kind === 'long') {
+    const line = `${LONG_TILE}. ${LONG_TILE}. ${LONG_TILE}.`;
+    return {
+      ...board,
+      'e-graph-long': e(30, { code: 'e-graph-long', type: 'epic', name: LONG_TILE, status: 'building', description: [line, line] }),
+      'e-graph-long-w1': e(31, { code: 'e-graph-long-w1', type: 'wu', parent: 'e-graph-long', name: LONG_TILE, status: 'merged', description: [line] }),
+      'e-graph-long-w2': e(32, {
+        code: 'e-graph-long-w2',
+        type: 'wu',
+        parent: 'e-graph-long',
+        name: 'W2: the second part',
+        status: 'building',
+        description: [line],
+        deps: ['e-graph-long-w1'],
+        badges: [{ text: 'a badge with a long text', tone: 'neutral' }],
+        links: [{ label: LONG_LABEL, kind: 'diff', branch: 'wu/E-APPBUILD/w3-board' }],
+        actions: [{ id: 'sign', label: 'An action as long as a label may be.', level: 'needs-review', line: 'git clean -fdx target/graph', folder: MAIN_FOLDER, why: 'It deletes files; read it first.' }],
+      }),
+      'e-graph-long-w3': e(33, { code: 'e-graph-long-w3', type: 'wu', parent: 'e-graph-long', name: 'W3: the third part', status: 'planning', deps: ['e-graph-long-w1', 'e-graph-long-w2'] }),
+    };
+  }
+  return {
+    ...board,
+    'e-graph': e(20, {
+      code: 'e-graph',
+      type: 'epic',
+      name: 'E-GRAPH: every state of a tile',
+      status: 'building',
+      badges: [{ text: 'app', tone: 'neutral' }, { text: '6 parts', tone: 'info' }],
+      description: ['Each part below shows one thing a tile can hold.', 'Drag a tile, or Tab to one and press an arrow key.'],
+      links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-12-06-e-appbuild-epic-plan.html', tip: EPIC_TIP }],
+      actions: [{ id: 'push-main', label: 'Push main', level: 'predefined', kind: 'push' }],
+    }),
+    'e-graph-w1': e(21, { code: 'e-graph-w1', type: 'wu', parent: 'e-graph', name: 'W1: the base', status: 'merged', description: ['One line, no link, no action.'] }),
+    'e-graph-w2': e(22, {
+      code: 'e-graph-w2',
+      type: 'wu',
+      parent: 'e-graph',
+      name: 'W2: links, actions and a worker',
+      status: 'building',
+      badges: [{ text: 'W2', tone: 'info' }, { text: 'rule files', tone: 'bad' }],
+      description: ['First line of the description.', 'Second line of the description.', 'Third line of the description.'],
+      deps: ['e-graph-w1'],
+      links: [
+        { label: 'Plan', kind: 'doc', path: 'docs/work/2026-12-06-e-appbuild-w4-plan.html', tip: WU_TIP },
+        { label: 'Changes', kind: 'diff', branch: 'wu/E-APPBUILD/w3-board' },
+        { label: 'Issue', kind: 'web', url: 'https://github.com/lesslucifer/Keel/issues' },
+      ],
+      actions: [
+        { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-APPBUILD/w3-board', tip: WU_TIP },
+        { id: 'test', label: 'Run the window tests', level: 'needs-review', line: 'pnpm -C app test:window', folder: W1_FOLDER, why: 'Check the window once more.' },
+        { id: 'clean', label: 'Remove the scratch', level: 'needs-review', line: 'git clean -fdx target/graph', folder: MAIN_FOLDER, why: 'It deletes files; read it first.' },
+        { id: 'push', label: 'Push the branch', level: 'needs-review', line: 'git push origin wu/E-APPBUILD/w3-board', folder: W1_FOLDER, why: 'Share the fix.' },
+      ],
+    }),
+    'e-graph-w3': e(23, {
+      code: 'e-graph-w3',
+      type: 'wu',
+      parent: 'e-graph',
+      name: 'W3: waits on you, and a dependency outside this graph',
+      status: 'to-sign',
+      'needs-user': true,
+      deps: ['e-graph-w2', 'e-keelfix-w1'],
+    }),
+    'e-graph-loop-a': e(24, { code: 'e-graph-loop-a', type: 'wu', parent: 'e-graph', name: 'W4: depends on W5', status: 'planning', deps: ['e-graph-loop-b'] }),
+    'e-graph-loop-b': e(25, { code: 'e-graph-loop-b', type: 'wu', parent: 'e-graph', name: 'W5: depends on W4', status: 'planning', deps: ['e-graph-loop-a'] }),
+    'e-graph-bad': e(26, { code: 'e-graph-bad', type: 'wu', parent: 'e-graph', name: 'A part the app cannot read', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
+  };
+}
+
 /** The fixtures' floor: a normal line that pushes is raised, as main/live/floor.ts raises it. */
-const fixtureFloor: Leveller = (a) => (a.level !== 'predefined' && /\bgit push\b/.test(a.line) ? { level: 'needs-review', raised: 'it pushes' } : { level: a.level, raised: null });
+const fixtureFloor: Leveller = (a) => {
+  if (a.level === 'predefined') return { level: a.level, raised: null };
+  if (/\bgit push\b/.test(a.line)) return { level: 'needs-review', raised: 'it pushes' };
+  // The app's own tests are on the floor's safe list: the line is typed, never run, and the owner presses Return.
+  if (/^pnpm -C app test\b/.test(a.line)) return { level: 'normal', raised: null };
+  return { level: a.level, raised: null };
+};
 
 const viewWith = (change: (v: View) => void): View => {
   const v = liveView();
@@ -305,6 +395,15 @@ export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
   'items-catching-up': viewWith((v) => (v.live = buildLive(liveStore(), '2026-11-30T14:02:00+07:00', fixtureFloor))),
   'empty-store': viewWith((v) => (v.live = emptyLive())),
   'focus-item': viewWith((v) => (v.focus = { wu: null, seq: 1, item: 'e-keelfix-w1' })),
+  graph: viewWith((v) => {
+    v.live = buildLive(graphStore('rich'), null, fixtureFloor);
+    v.focus = { wu: null, seq: 1, item: 'e-graph' };
+  }),
+  'graph-long': viewWith((v) => {
+    v.live = buildLive(graphStore('long'), null, fixtureFloor);
+    v.focus = { wu: null, seq: 1, item: 'e-graph-long' };
+  }),
+  'graph-empty': viewWith((v) => (v.focus = { wu: null, seq: 1, item: 'e-empty' })),
 });
 
 /** The view a ?view= value names, or null for the scenario's own. */

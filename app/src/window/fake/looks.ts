@@ -28,15 +28,15 @@ export interface Look {
 const NONE = 'The Board draws nothing different: ';
 
 export const SCENARIO_LOOKS: Readonly<Record<ScenarioName, Look>> = Object.freeze({
-  'one-project': { text: 'A project with six root cards; the first is picked and the middle names it.', where: 'cards' },
+  'one-project': { text: 'A project with six root cards; the first is picked and the middle draws its graph: E-APPBUILD at the left, one tile for each of its five work units, solid lines from it, dashed lines W2 to W3, W3 to W4 and W3 to W5, W4 and W5 in the column after W3.', where: 'middle' },
   'no-project': { text: 'No project and Add project at the top; no router chip, no card; the middle says to add one.', where: 'project' },
   'tool-missing': { text: `${NONE}the tools are not drawn in this version, they were the old Projects screen's.`, where: null },
   'path-fallback': { text: `${NONE}the login path is not drawn in this version, it was the old Projects screen's.`, where: null },
   refusing: { text: "The middle says 'Keel could not read its state.' with the refusal; the left says 'Project not read'.", where: 'middle' },
   failing: { text: "The project reads, but waiting.get fails: the middle says 'Keel could not read its state.' with why; Start router, if you press it, fails too.", where: 'middle' },
   slow: { text: "Every answer takes 0.8 s: the left says 'Reading the project…' first, then the project and the cards arrive.", where: 'left' },
-  'long-values': { text: 'A long project name, root name and badges wrap inside the left pane; nothing is cut.', where: 'cards' },
-  'build-mismatch': { text: "'different builds: restart Keel.' on top of the left pane and every button is off; picking a card still works.", where: 'left' },
+  'long-values': { text: 'A long project name, root name and badges wrap inside the left pane, and the epic tile in the middle grows to hold its long name; nothing is cut.', where: 'cards' },
+  'build-mismatch': { text: "'different builds: restart Keel.' on top of the left pane and every button is off, Lay out again and the links on the tiles too; picking a card, dragging a tile and moving it by keys still work.", where: 'left' },
 });
 
 export const ROUTER_LOOKS: Readonly<Record<RouterName, Look>> = Object.freeze({
@@ -60,7 +60,10 @@ export const VIEW_LOOKS: Readonly<Record<ViewName | 'own', Look>> = Object.freez
   items: { text: 'The Items fixture: two cards, an epic with parts and an item that cannot be read.', where: 'cards' },
   'items-catching-up': { text: "The same two cards, and one line under the chip: 'The router is catching up since …'.", where: 'router' },
   'empty-store': { text: "The store holds no root item: the left and the middle say 'Nothing yet'.", where: 'cards' },
-  'focus-item': { text: 'A focus on an item of E-KEELFIX: its card is picked, not the first, and the middle names it.', where: 'cards' },
+  graph: { text: 'E-GRAPH, picked by a focus: its tiles show every state: a three-line description with three links, a normal and a needs-review action (Run the window tests types the line, Remove the scratch and Push the branch ask first), a worker, a part that waits on you, a dependency outside this graph, W4 and W5 depending on each other, and a part that cannot be read (Item).', where: 'middle' },
+  'graph-long': { text: 'E-GRAPH-LONG, picked by a focus: a name, description line, link label and action long enough to wrap; each tile grows and the tile below it in its column moves down.', where: 'middle' },
+  'graph-empty': { text: "E-EMPTY, picked by a focus, has no part: its tile at the left and 'No parts yet.' beside it.", where: 'middle' },
+  'focus-item': { text: 'A focus on an item of E-KEELFIX: its card is picked, not the first, and the middle draws its graph with the focused tile picked and in view.', where: 'cards' },
 });
 
 export const SCHEME_LOOKS = Object.freeze({

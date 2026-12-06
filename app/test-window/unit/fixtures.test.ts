@@ -1,7 +1,9 @@
 // The fake's fixtures: every scenario the browser mode names exists, and each one's AppState has
 // the shapes the contract gives state.get, so the screens are drawn from data the main part could send.
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { ITEM_ID_SOURCE, ITEM_KINDS, NOTE_KINDS, PROJECT_ID_SOURCE, SLOT_CAP, TOOL_NAMES, type AppState, type View } from '../../src/shared/contract.ts';
+import { tilesOf } from '../../src/window/graph.ts';
+import { workerRows } from '../../src/shared/workers.ts';
 import { ROUTER_NAMES, SCENARIOS, SCENARIO_NAMES, VIEWS, VIEW_NAMES, routerInfoOf, routerOf, scenarioOf, viewOf } from '../../src/window/fake/fixtures.ts';
 
 /** Every way `s` departs from the contract's AppState, in words. */
@@ -118,7 +120,7 @@ function viewProblems(v: View): string[] {
 }
 
 test('the views are exactly the ones the fixtures name, and each passes the contract\'s shapes', () => {
-  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item']);
+  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty']);
   expect(Object.keys(VIEWS).sort()).toEqual([...VIEW_NAMES].sort());
   for (const name of VIEW_NAMES) expect(viewProblems(VIEWS[name]), name).toEqual([]);
 });
@@ -202,4 +204,54 @@ test('the routers are the six states of router.status, each a copy, and routerOf
   expect(routerInfoOf('running').outside).toEqual([]);
   expect(routerOf('lost')).toBe('lost');
   for (const v of [null, '', 'x', 'constructor', '<b>lost</b>']) expect(routerOf(v)).toBeNull();
+});
+
+describe('the graph views (E-APPBUILD.W4): each draws the tile states its look names', () => {
+  const tilesOfView = (name: 'graph' | 'graph-long' | 'graph-empty', root: string) => tilesOf(VIEWS[name], root, workerRows(VIEWS[name].router.values, new Date()));
+
+  test('graph: an epic focused, with a multi-line item that has several links, a normal and a needs-review action, an unreadable part, a dependency outside the graph and a dependency loop', () => {
+    expect(VIEWS.graph.focus).toMatchObject({ item: 'e-graph' });
+    const tiles = tilesOfView('graph', 'e-graph');
+    expect(tiles[0]).toMatchObject({ id: 'e-graph', root: true, kind: 'Epic' });
+    expect(tiles.some((t) => t.description.length >= 2 && t.links.length >= 3)).toBe(true);
+    const cares = new Set(tiles.flatMap((t) => t.actions.map((a) => a.care)));
+    expect([...cares].sort()).toEqual(['asks first', 'none', 'types the line']);
+    expect(tiles.filter((t) => t.kind === 'Item' && t.problem !== null)).toHaveLength(1);
+    expect(tiles.some((t) => t.dependsOn.some((d) => d.outside))).toBe(true);
+    const loop = tiles.filter((t) => t.deps.length > 0 && tiles.some((o) => o.deps.includes(t.id) && t.deps.includes(o.id)));
+    expect(loop.length).toBeGreaterThanOrEqual(2);
+    expect(tiles.some((t) => t.waits)).toBe(true);
+    expect(tiles.some((t) => t.workers.length > 0)).toBe(true);
+    expect(tiles.some((t) => t.workers.length === 0)).toBe(true);
+  });
+
+  test('graph: Push the branch asks first, and the app\'s own test line only types', () => {
+    const actions = tilesOfView('graph', 'e-graph').flatMap((t) => t.actions);
+    expect(actions.find((a) => a.label === 'Push the branch')?.care).toBe('asks first');
+    expect(actions.find((a) => a.label === 'Run the window tests')?.care).toBe('types the line');
+  });
+
+  test('graph-long: a name, a description line, a link label and a dependency name each long enough to wrap', () => {
+    const tiles = tilesOfView('graph-long', 'e-graph-long');
+    const long = (text: string) => text.length > 90;
+    expect(tiles.some((t) => long(t.name))).toBe(true);
+    expect(tiles.some((t) => t.description.some(long))).toBe(true);
+    expect(tiles.some((t) => t.links.some((label) => label.length >= 38))).toBe(true);
+    expect(tiles.some((t) => t.dependsOn.some((d) => long(d.name)))).toBe(true);
+    expect(tiles.some((t) => t.workers.length > 0)).toBe(true);
+  });
+
+  test('graph-empty: an epic with no part is focused', () => {
+    expect(VIEWS['graph-empty'].focus).toMatchObject({ item: 'e-empty' });
+    expect(tilesOfView('graph-empty', 'e-empty')).toHaveLength(1);
+  });
+
+  test('the scenarios\' own view keeps W2, W3, W4 and W5 of E-APPBUILD as the plan says: W3 after W2, W4 and W5 after W3', () => {
+    const tiles = tilesOf(VIEWS.live, 'e-appbuild', workerRows(VIEWS.live.router.values, new Date()));
+    const dep = (id: string) => tiles.find((t) => t.id === id)?.deps ?? [];
+    expect(dep('e-appbuild-w3')).toEqual(['e-appbuild-w2']);
+    expect(dep('e-appbuild-w4')).toEqual(['e-appbuild-w3']);
+    expect(dep('e-appbuild-w5')).toEqual(['e-appbuild-w3']);
+    expect(tiles).toHaveLength(6);
+  });
 });
