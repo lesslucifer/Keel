@@ -113,12 +113,14 @@ export const COMMANDS: Readonly<Record<string, readonly Token[]>> = Object.freez
     'merge-head': Object.freeze(['-C', PROJECT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']),
     // E-APPRUN.W3: the folder's HEAD, a full id (a keel or run action refuses a moved tip).
     head: Object.freeze(['-C', PROJECT, 'rev-parse', 'HEAD']),
+    // E-APPBUNDLE.W5: where git's hooks are taken from (exit 1: unset); Keel's own are <git dir>/keel-hooks.
+    'hooks-path': Object.freeze(['-C', PROJECT, 'config', '--get', 'core.hooksPath']),
     // E-APPRUN.W3: main's committed run list, as data (a run action names one of its ids).
     'show-runs': Object.freeze(['-C', PROJECT, 'show', 'main:.keel/runs.json']),
   }),
 );
 
-export type CommandName = 'staged-raw' | 'status' | 'check-ref' | 'merge-head' | 'head' | 'show-runs' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
+export type CommandName = 'hooks-path' | 'staged-raw' | 'status' | 'check-ref' | 'merge-head' | 'head' | 'show-runs' | 'toplevel' | 'common-dir' | 'has-config' | 'promisor-config' | 'refs' | 'note-of' | 'merged' | 'worktrees' | 'main-name' | 'blob' | 'commit-time' | 'ls-docs' | 'main-remote' | 'merge-base' | 'unit-log' | 'unit-files' | 'unit-diff';
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -444,4 +446,20 @@ export async function runStaged(keel: string, folder: string, opts: Omit<RunOpti
   if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
   if (!projectOk(folder)) throw new Error('the folder must be an absolute path with no control character');
   return capture(keel, STAGED_ARGV, childEnv(opts.path, opts.source), opts.timeoutMs ?? READ_TIMEOUT_MS, folder);
+}
+
+/** E-APPBUNDLE.W5: how long keel init or keel hooks install may take (init runs the hook install and reads the checkout). */
+export const SETUP_TIMEOUT_MS = 60_000;
+
+/** The two lines the app runs in a project after the owner confirms them, the only writes it ever makes there (DEC-103). */
+export const SETUP_LINES: Readonly<Record<'init' | 'hooks', readonly string[]>> = Object.freeze({
+  init: Object.freeze(['init']),
+  hooks: Object.freeze(['hooks', 'install']),
+});
+
+/** Run keel init or keel hooks install with `keel` (absolute) in `folder` (absolute, a project's main checkout): no shell, the locked environment, no --force and no -f. */
+export async function runSetup(keel: string, which: 'init' | 'hooks', folder: string, opts: Omit<RunOptions, 'before245'>): Promise<Captured> {
+  if (typeof keel !== 'string' || !path.isAbsolute(keel)) throw new Error('keel must be an absolute path');
+  if (!projectOk(folder)) throw new Error('the folder must be an absolute path with no control character');
+  return capture(keel, SETUP_LINES[which], childEnv(opts.path, opts.source), opts.timeoutMs ?? SETUP_TIMEOUT_MS, folder);
 }

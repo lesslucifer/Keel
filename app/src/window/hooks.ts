@@ -64,6 +64,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'settings.reset': 'Saved: Keel uses the one on the PATH.',
   'terminal.open': "Opened Keel's terminal in the item's folder.",
   'terminal.project': "Opened Keel's terminal in the project's main folder.",
+  'terminal.hooks': "Opened Keel's terminal with keel hooks install --force typed: it replaces the other tool's hooks, so read it and press Return there only if you mean to.",
   'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
   'link.open': 'Opened in your browser.',
   'router.start': 'The router started. It runs on when Keel quits; Keel finds it again when it opens.',

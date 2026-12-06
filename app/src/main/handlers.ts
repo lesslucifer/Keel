@@ -12,7 +12,9 @@ import path from 'node:path';
 import { TOOL_NAMES, type AlertOutcome, type HistoryItem, type HistoryKind, type HistoryList, type HistoryRange, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
-import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
+import { loadProjects, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
+import { hooksState, setupProject, NOT_GATED } from './setup.ts';
+import type { Confirm } from './run/run.ts';
 import { toolState, toolStates } from './tools.ts';
 import type { ViewReaderParts } from './reader/view.ts';
 
@@ -38,6 +40,12 @@ export interface Parts {
   env?: Record<string, string | undefined>;
   /** The main part's folder dialog: an absolute path, or null when cancelled. */
   chooseFolder(): Promise<string | null>;
+  /** E-APPBUNDLE.W5: the native confirm that shows a folder and the whole line before keel runs in a project (index.ts confirmRun). */
+  confirm(c: Confirm): Promise<boolean>;
+  /** E-APPBUNDLE.W5: a native message carrying keel's own words, one OK button. */
+  inform(title: string, text: string): Promise<void>;
+  /** E-APPBUNDLE.W5: open the app's terminal in the listed project's folder with `keel hooks install --force` typed, never run. */
+  terminalHooks(project: string): Promise<Change>;
   /** The main part's file dialog for `tool`: an absolute path, or null when cancelled. */
   chooseFile(tool: Tool): Promise<string | null>;
   /** One test notification, and what became of it. */
@@ -213,7 +221,10 @@ export function makeHandlers(parts: Parts): Handlers {
     const settings = (await loadSettings(appDir)).value;
     const projects = (await loadProjects(appDir)).value.projects;
     const tools = await toolStates(settings, parts.loginPath.entries, projects.map((p) => p.path), parts.keelFirst ?? []);
-    return { projects, tools };
+    // E-APPBUNDLE.W5: a project whose git does not run Keel's hooks is shown as not gated (read now, so installing them clears it).
+    const git = tools.git.problem === null ? tools.git.path : null;
+    const listed = git === null ? projects : await Promise.all(projects.map(async (p) => ((await hooksState(p.path, git, runOpts())) === 'other' ? { ...p, warning: NOT_GATED } : p)));
+    return { projects: listed, tools };
   }
 
   return {
@@ -241,7 +252,9 @@ export function makeHandlers(parts: Parts): Handlers {
         if (folder === null) return notDone('cancelled');
         const git = await queue(usableGit);
         if (typeof git !== 'string') return git;
-        const c = await checkProject(folder, git, runOpts());
+        // E-APPBUNDLE.W5: one setup step (keel init, keel hooks install) after the owner's confirm, then the same checks as before.
+        const keel = await keelOf({ appDir, loginPath: parts.loginPath, ...(parts.keelFirst === undefined ? {} : { keelFirst: parts.keelFirst }) })();
+        const c = await setupProject(folder, { git, keel, opts: runOpts(), confirm: parts.confirm, inform: parts.inform });
         if (!c.ok) return notDone(c.why);
         return queue(async (): Promise<Change> => {
           const r = await saveProject(appDir, c.path, changed);
@@ -354,6 +367,7 @@ export function makeHandlers(parts: Parts): Handlers {
       return parts.terminal(item, view);
     },
     'terminal.project': (args) => parts.terminalProject(args.project as string),
+    'terminal.hooks': (args) => parts.terminalHooks(args.project as string),
     // Review round 1 nit (handlers.ts:288): only the listed project's hand-off, as terminal.project in index.ts.
     'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.

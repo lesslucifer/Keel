@@ -275,6 +275,20 @@ async function confirmRun(c: Confirm): Promise<boolean> {
   return r.response === 1;
 }
 
+/** E-APPBUNDLE.W5: keel's own words in a native message with one OK (a refusal, its next steps); capped and cleaned like the other dialogs. */
+async function inform(title: string, text: string): Promise<void> {
+  const w = liveWindow();
+  const options = { type: 'info' as const, buttons: ['OK'], defaultId: 0, noLink: true, title, message: plain(title, 200), detail: plain(text, 4000) };
+  if (w !== null) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  }
+  log(`dialog: message "${title}" opened`);
+  if (w !== null) await dialog.showMessageBox(w, options);
+  else await dialog.showMessageBox(options);
+}
+
 /** W3: a choice among a few values (a signer, an archived result), each a button; null when cancelled. */
 async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
   const w = liveWindow();
@@ -698,6 +712,8 @@ async function start(): Promise<void> {
     loginPath,
     keelFirst,
     chooseFolder,
+    confirm: confirmRun,
+    inform,
     chooseFile,
     testAlert: notify,
     push: (event) => {
@@ -805,6 +821,11 @@ async function start(): Promise<void> {
       if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
       const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
       return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path);
+    },
+    terminalHooks: async (id) => {
+      if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
+      const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
+      return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path, 'keel hooks install --force');
     },
     handoff: async (id) => {
       // Review round 1 nit (handlers.ts:288): only the listed project, as terminalProject.

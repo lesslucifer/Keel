@@ -369,3 +369,19 @@ test('the Router card\'s buttons send their requests with the project only; Star
   const id = sampleState().projects[0]?.id;
   expect(sent).toEqual([{ name: 'router.start', args: { project: id } }, { name: 'router.stop', args: { project: id } }]);
 });
+
+test('E-APPBUNDLE.W5: a project git does not gate shows "not gated: hooks not installed" and one button that sends terminal.hooks with the project\'s id; a gated one shows neither', async () => {
+  const gated = sampleState();
+  const stub = draw({ 'state.get': () => ok(sampleState({ projects: [{ ...(gated.projects[0] as object), warning: 'not gated: hooks not installed' }] as never })), 'terminal.hooks': () => ok({ done: true }) });
+  await ready();
+  const row = screen.getByRole('group', { name: 'Not gated' });
+  expect(within(row).getByText('not gated: hooks not installed')).toBeInTheDocument();
+  expect(within(row).getByText(/keel hooks install --force typed/)).toBeInTheDocument();
+  await userEvent.click(within(row).getByRole('button', { name: 'Open the terminal…' }));
+  expect(own(stub).slice(1)).toEqual([{ name: 'terminal.hooks', args: { project: 'p0a1b2c3d' } }]);
+  expect(await screen.findByRole('status')).toHaveTextContent("Opened Keel's terminal with keel hooks install --force typed");
+  cleanup();
+  draw();
+  await ready();
+  expect(screen.queryByRole('group', { name: 'Not gated' })).toBeNull();
+});

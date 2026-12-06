@@ -98,7 +98,7 @@ const HISTORY_RANGE_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_R
 const HISTORY_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_KINDS });
 const HISTORY_LIMIT_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_LIMITS });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.dock' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.dock' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.hooks' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -147,9 +147,12 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'run.get': frozenTable<Slot>({}),
   // E-APPSIGN.W4, the app's terminal: a window of its own, in the item's folder (git worktree list), the project's
   // main folder, or the folder of the run that needed input with its checked line typed (never run until Return).
+  // E-APPBUNDLE.W5: terminal.hooks opens it in the project's folder with `keel hooks install --force` typed, for a project
+  // another tool's hooks keep out of the gate: the owner reads the line and presses Return himself (DEC-87).
   // The window names the item or project only; the terminal window alone sends keystrokes, to its own shell.
   'terminal.open': frozenTable<Slot>({ item: ITEM_SLOT }),
   'terminal.project': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  'terminal.hooks': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
   // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
@@ -233,6 +236,8 @@ export interface ProjectEntry {
   id: string;
   path: string;
   name: string;
+  /** E-APPBUNDLE.W5: set while git does not run Keel's hooks in the project ("not gated: hooks not installed"); read at each state.get. */
+  warning?: string;
 }
 
 /** state.get's value. */
@@ -530,6 +535,7 @@ export interface Replies {
   'run.get': Runs;
   'terminal.open': Change;
   'terminal.project': Change;
+  'terminal.hooks': Change;
   'terminal.handoff': Change;
   'link.open': Change;
   'router.status': RouterInfo;

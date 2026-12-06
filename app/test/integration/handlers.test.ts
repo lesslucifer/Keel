@@ -13,6 +13,7 @@ import { emptyView } from '../../src/main/reader/view.ts';
 import { tempDir, program, realGit, sh, snapshot, mk, recorder, bounded, within, HANG } from '../support/fs.ts';
 import { noRouter, fakeClaude, fakeRecord, onPath, routerApp } from '../support/router.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
+import type { Confirm } from '../../src/main/run/run.ts';
 import { pidAlive, psStart, psStartWith, type StartOf } from '../../src/main/router/run-file.ts';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
@@ -27,6 +28,10 @@ function keelRepo(dir: string): string {
   sh(GIT, dir, ['init', '-q']);
   sh(GIT, dir, ['add', '.']);
   sh(GIT, dir, ['commit', '-q', '-m', 'init']);
+  // E-APPBUNDLE.W5: a set-up clone runs Keel's hooks, so Add project has nothing to install or warn about (test/integration/setup.test.ts holds the clones that lack them).
+  const hooks = path.join(dir, '.git', 'keel-hooks');
+  mkdirSync(hooks);
+  sh(GIT, dir, ['config', 'core.hooksPath', realpathSync(hooks)]);
   return dir;
 }
 
@@ -37,8 +42,8 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as Array<[string, string | undefined]>, docks: [] as Array<[number, { x: number; y: number; width: number; height: number }]>, terminals: [] as string[], links: [] as string[] };
-  const answers = { folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as Array<[string, string | undefined]>, docks: [] as Array<[number, { x: number; y: number; width: number; height: number }]>, terminals: [] as string[], links: [] as string[], confirms: [] as Confirm[], informs: [] as Array<[string, string]> };
+  const answers = { confirm: true, folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     router: noRouter,
     appDir: path.join(dir, 'app-folder'),
@@ -64,6 +69,9 @@ function world(t: { after: (fn: () => void) => void }) {
     runs: () => ({ runs: [] }),
     terminal: async (item) => { seen.terminals.push(`item:${item.id}`); return { done: true }; },
     terminalProject: async (project) => { seen.terminals.push(`project:${project}`); return { done: true }; },
+    terminalHooks: async (project) => { seen.terminals.push(`hooks:${project}`); return { done: true }; },
+    confirm: async (c) => { seen.confirms.push(c); return answers.confirm; },
+    inform: async (title, text) => { seen.informs.push([title, text]); },
     handoff: async (project) => { seen.terminals.push(`handoff:${project}`); return { done: true }; },
     link: async (link) => { seen.links.push(link); return { done: true }; },
     liveAct: async (args) => { seen.links.push(`act:${JSON.stringify(args)}`); return { done: true }; },
@@ -704,4 +712,53 @@ test('E-APPWORK.W2: workers.attach reaches the attach part with the worker\'s na
   assert.deepEqual(await w.call('workers.attach', { project: id, name: 'x; rm -rf ~' }), { ok: false, refused: 'bad-slot:name' });
   assert.deepEqual(await w.call('workers.attach', { project: id, name: 'e-a', session: 'abc' }), { ok: false, refused: 'bad-args' });
   assert.deepEqual(w.seen.terminals, ['attach:e-appwork-w2']);
+});
+
+test('E-APPBUNDLE.W5: state.get marks a listed project whose git does not run Keel\'s hooks as not gated, and the mark goes when they are installed; the window\'s one way to the fix is terminal.hooks, naming the project only', async (t) => {
+  const w = world(t);
+  const project = keelRepo(path.join(w.dir, 'proj'));
+  w.answers.folder = project;
+  await w.call('projects.add');
+  const entry = async () => ((await w.call('state.get')) as { ok: true; value: { projects: Array<Record<string, unknown>> } }).value.projects[0] as Record<string, unknown>;
+  assert.equal((await entry()).warning, undefined, 'Keel\'s hooks: no warning');
+  sh(GIT, project, ['config', '--unset', 'core.hooksPath']);
+  assert.equal((await entry()).warning, 'not gated: hooks not installed');
+  sh(GIT, project, ['config', 'core.hooksPath', '/somewhere/.husky/_']);
+  assert.equal((await entry()).warning, 'not gated: hooks not installed');
+  sh(GIT, project, ['config', 'core.hooksPath', realpathSync(path.join(project, '.git', 'keel-hooks'))]);
+  assert.equal((await entry()).warning, undefined);
+  // The one request: the project's id, never a folder or a line; the main part types the fixed line itself.
+  const view = emptyView();
+  view.project = { id: 'p0a1b2c3d', name: 'proj' };
+  w.answers.view = view;
+  assert.deepEqual(await w.call('terminal.hooks', { project: 'p0a1b2c3d' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.terminals, ['hooks:p0a1b2c3d']);
+  assert.deepEqual(await w.call('terminal.hooks', { project: '/tmp' }), { ok: false, refused: 'bad-slot:project' });
+  assert.deepEqual(await w.call('terminal.hooks', { project: 'p0a1b2c3d', line: 'keel hooks install --force' }), { ok: false, refused: 'bad-args' });
+  const index = readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'main', 'index.ts'), 'utf8');
+  assert.match(index, /terminals\.open\(project\.path, 'keel hooks install --force'\)/);
+});
+
+test('E-APPBUNDLE.W5: projects.add on a checkout with no policy asks, runs keel init, lists nothing and pushes nothing; the owner\'s commit and a second press add it', async (t) => {
+  const w = world(t);
+  const repo = path.join(w.dir, 'fresh');
+  mkdirSync(repo);
+  sh(GIT, repo, ['init', '-q']);
+  writeFileSync(path.join(repo, 'README'), 'x\n');
+  sh(GIT, repo, ['add', '.']);
+  sh(GIT, repo, ['commit', '-q', '-m', 'init']);
+  const log = path.join(w.dir, 'keel.log');
+  program(w.keel, `#!/bin/sh\nPATH="$PATH:/usr/bin:/bin"\necho "$*" >> ${log}\ncase "$1" in init) mkdir -p .keel && echo 'code_paths = ["src/"]' > .keel/config.toml; echo wrote;; hooks) mkdir -p .git/keel-hooks && git config core.hooksPath "$(cd .git/keel-hooks && pwd -P)";; esac\nexit 0\n`);
+  w.answers.folder = repo;
+  const first = (await w.call('projects.add')) as { ok: true; value: { done: false; why: string } };
+  assert.equal(first.value.done, false);
+  assert.match(first.value.why, /commit what it wrote/);
+  assert.deepEqual([w.seen.confirms.map((c) => c.line), w.seen.informs.map(([title]) => title), w.seen.pushes], [['keel init'], ['Keel is set up here'], 0]);
+  assert.deepEqual(readFileSync(log, 'utf8').split('\n').filter(Boolean), ['init']);
+  sh(GIT, repo, ['add', '.keel']);
+  sh(GIT, repo, ['commit', '-q', '-m', 'policy']);
+  assert.deepEqual(await w.call('projects.add'), { ok: true, value: { done: true } });
+  assert.deepEqual(readFileSync(log, 'utf8').split('\n').filter(Boolean), ['init', 'mr roster commit', 'hooks install']);
+  assert.equal(w.seen.pushes, 1);
+  assert.deepEqual(w.seen.confirms.map((c) => c.line), ['keel init', 'keel hooks install']);
 });

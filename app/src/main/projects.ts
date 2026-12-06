@@ -2,8 +2,9 @@
 // Keel project's main checkout, judged only by reading git with the fixed commands: its top folder
 // is the folder chosen, its common git folder is that folder's .git (not a linked worktree or a
 // submodule), and its HEAD commits .keel/config.toml as a regular file. The git that reads it must
-// not be inside the folder: a project's own files never become the program the app runs. The app
-// never writes inside a project.
+// not be inside the folder: a project's own files never become the program the app runs. E-APPBUNDLE.W5: the app
+// writes inside a project only by running keel init or keel hooks install, after the owner confirms the line
+// (setup.ts, DEC-103); everything else it does there is a read.
 // E-APPLIST keeps one project; the file already holds a list, so A5 lifts the cap with no migration.
 // Each change saved calls `changed` once (the shell pushes state.changed); a refusal saves nothing.
 
@@ -92,8 +93,8 @@ function gitFailed(r: Captured): string | null {
   return r.timedOut ? 'git did not answer' : null;
 }
 
-/** The folder's real path when it is a Keel project's main checkout, else why not. Reads only. */
-export async function checkProject(folder: string, git: string, opts: RunOptions): Promise<{ ok: true; path: string } | { ok: false; why: string }> {
+/** The folder's real path when it is a git checkout's main folder, and whether its HEAD commits .keel/config.toml. Reads only. */
+export async function inspectProject(folder: string, git: string, opts: RunOptions): Promise<{ ok: true; path: string; committed: boolean } | { ok: false; why: string }> {
   if (typeof folder !== 'string' || !path.isAbsolute(folder)) return { ok: false, why: 'the folder must be an absolute path' };
   const dir = await real(folder);
   if (dir === null) return { ok: false, why: 'not found' };
@@ -124,8 +125,46 @@ export async function checkProject(folder: string, git: string, opts: RunOptions
   if (typeof config === 'string') return { ok: false, why: config };
   const configFailed = gitFailed(config);
   if (configFailed !== null) return { ok: false, why: configFailed };
-  if (config.code !== 0 || !commitsConfig(config.stdout)) return { ok: false, why: 'its HEAD does not commit .keel/config.toml' };
-  return { ok: true, path: dir };
+  return { ok: true, path: dir, committed: config.code === 0 && commitsConfig(config.stdout) };
+}
+
+/** The folder's real path when it is a Keel project's main checkout, else why not. Reads only. */
+export async function checkProject(folder: string, git: string, opts: RunOptions): Promise<{ ok: true; path: string } | { ok: false; why: string }> {
+  const c = await inspectProject(folder, git, opts);
+  if (!c.ok) return c;
+  if (!c.committed) return { ok: false, why: 'its HEAD does not commit .keel/config.toml' };
+  return { ok: true, path: c.path };
+}
+
+/** What Add project learns about a checkout before it decides one step (E-APPBUNDLE.W5). */
+export interface SetupFacts {
+  /** HEAD commits .keel/config.toml. */
+  committed: boolean;
+  /** The working tree has .keel/config.toml as a regular file. */
+  inTree: boolean;
+  /** keel's refusal line when the committed policy pins a Keel newer than the app's, else null. */
+  pinLine: string | null;
+  /** core.hooksPath is Keel's (<git dir>/keel-hooks); 'unknown' when the app cannot ask keel to fix it anyway. */
+  hooks: 'keel' | 'other' | 'unknown';
+}
+
+/** The one step Add project takes next: set the folder up, say what to commit, say what to update, install the hooks, or add it. */
+export type SetupStep = { step: 'init' } | { step: 'commit' } | { step: 'update'; line: string } | { step: 'hooks' } | { step: 'add' };
+
+export function setupStep(f: SetupFacts): SetupStep {
+  if (!f.committed) return f.inTree ? { step: 'commit' } : { step: 'init' };
+  if (f.pinLine !== null) return { step: 'update', line: f.pinLine };
+  if (f.hooks === 'other') return { step: 'hooks' };
+  return { step: 'add' };
+}
+
+/** The line keel prints when a project's pin is newer than it (src/pin.rs Refusal::TooNew), from keel's own output: the refusal and its upgrade line, else null. */
+export function pinRefusal(r: Pick<Captured, 'code' | 'stdout' | 'stderr'>): string | null {
+  if (r.code === 0) return null;
+  const text = `${r.stderr}${r.stdout}`;
+  const start = text.indexOf('keel: refused - this project needs Keel');
+  if (start < 0) return null;
+  return text.slice(start).trim();
 }
 
 /**

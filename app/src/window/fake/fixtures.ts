@@ -330,7 +330,7 @@ export const SCENARIOS: Readonly<Record<ScenarioName, Scenario>> = Object.freeze
   slow: { state: base(), answers: 'answer', delayMs: 800, view: liveView() },
   'long-values': {
     state: with_((s) => {
-      s.projects = [{ id: 'p1a2b3c4d', path: LONG_PROJECT_PATH, name: 'keel-design-system-and-window-parts-rework' }];
+      s.projects = [{ id: 'p1a2b3c4d', path: LONG_PROJECT_PATH, name: 'keel-design-system-and-window-parts-rework', warning: 'not gated: hooks not installed' }];
       s.tools.claude = { path: LONG_TOOL_PATH, source: 'path', problem: null };
     }),
     answers: 'answer',

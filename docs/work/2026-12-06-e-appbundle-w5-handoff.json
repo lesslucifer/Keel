@@ -1,0 +1,6 @@
+[
+  {
+    "path": "app/src/window/screens/Projects.tsx",
+    "why": "one Row on the project card for a project whose git does not run Keel's hooks, built from the existing Row and Button parts"
+  }
+]
