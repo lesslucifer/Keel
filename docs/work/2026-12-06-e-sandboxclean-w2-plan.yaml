@@ -51,6 +51,11 @@ test-plan:
     qua; router-worker.sh approve -> chế độ không biết; router-app.sh từ worktree -> từ chối, store.db không đổi; stop,
     worktree remove -> không lỗi.
 details:
+  approval: >-
+    Anh duyệt kế hoạch tại 4e84a056 ngày 2026-12-06 (câu trả lời "approve" trong app, qua router keel-dd). Cả bốn câu hỏi theo
+    đề xuất: (1) việc xây chờ E-APPBUNDLE vào main và main merge vào epic/E-SANDBOXCLEAN; (2) kiểm guard với worker thật ngay
+    sau merge vào main, ghi thành follow-up với dòng backlog mới; (3) bốn chữ ký keel mr commit, mỗi bước một; (4) đóng symlink
+    treo, ghi các giới hạn còn lại vào DEC-102.
   steps_in_order:
     step0_guard: >-
       Một commit trước (a), vì là bảo mật: scripts/router-bash-paths.jq nhánh cd thêm đích vào .glob (như từ thường) và mọi
