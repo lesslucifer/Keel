@@ -13,6 +13,11 @@ code_paths = ["src/", "tests/"]
 # A trailing / is a prefix; otherwise a glob (* and ? within a segment, ** across).
 rule_bearing = ["AGENTS.md", "docs/*.html"]
 
+[keel]
+# The lowest Keel (major.minor) that reads every key of this file. An older keel refuses to run here and prints
+# how to upgrade; keel mr commit raises it when you add a key a newer keel introduced, and never lowers it.
+requires = {{REQUIRES}}
+
 [check]
 lint = {{LINT}}
 test = {{TEST}}
