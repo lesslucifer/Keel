@@ -129,20 +129,104 @@ test('a press that moves under 4 px is a press of the tile: it picks and reports
   expect(onPick).toHaveBeenCalledTimes(1);
 });
 
-test('only the primary button drags; a lost capture or a cancel ends the drag without a move', () => {
+test('only the primary button drags', () => {
   const { onMove } = draw();
   fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 2 });
   fireEvent.pointerMove(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
   fireEvent.pointerUp(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
   expect(onMove).not.toHaveBeenCalled();
-  const home = at('e-x-w1');
+});
+
+// The owner's third remark: a quick drag and release snapped the tile back. The browser can take the pointer capture
+// away in the middle of a gesture (lostpointercapture, with the element still in the page); a drag that ended there
+// was thrown away, and the release that followed found nothing to drop.
+test('a lost pointer capture in the middle of a drag does not end it: the tile keeps following the pointer and the release drops it', () => {
+  const { onMove } = draw();
+  const from = at('e-x-w1');
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerMove(press('e-x-w1'), { clientX: 140, clientY: 100, pointerId: 1 });
+  fireEvent.lostPointerCapture(slot('e-x-w1'), { pointerId: 1 });
+  fireEvent.pointerMove(press('e-x-w1'), { clientX: 180, clientY: 120, pointerId: 1 });
+  expect(at('e-x-w1')).toEqual({ x: from.x + 80, y: from.y + 20 });
+  fireEvent.pointerUp(press('e-x-w1'), { clientX: 180, clientY: 120, pointerId: 1 });
+  expect(onMove).toHaveBeenCalledTimes(1);
+  expect(onMove).toHaveBeenCalledWith('e-x-w1', { x: from.x + 80, y: from.y + 20 });
+});
+
+test('a capture lost before the first move does not end the press either: the drag that follows is dropped', () => {
+  const { onMove } = draw();
+  const from = at('e-x-w1');
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.lostPointerCapture(slot('e-x-w1'), { pointerId: 1 });
+  fireEvent.pointerMove(press('e-x-w1'), { clientX: 160, clientY: 100, pointerId: 1 });
+  fireEvent.pointerUp(press('e-x-w1'), { clientX: 160, clientY: 100, pointerId: 1 });
+  expect(onMove).toHaveBeenCalledWith('e-x-w1', { x: from.x + 60, y: from.y });
+});
+
+test('the release and the moves are read wherever the pointer is: a release over another element, or outside the tile, drops the tile', () => {
+  const { onMove } = draw();
+  const from = at('e-x-w1');
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerMove(document.body, { clientX: 300, clientY: 150, pointerId: 1 });
+  fireEvent.pointerUp(document.body, { clientX: 300, clientY: 150, pointerId: 1 });
+  expect(onMove).toHaveBeenCalledWith('e-x-w1', { x: from.x + 200, y: from.y + 50 });
+});
+
+test('a cancel in the middle of a drag drops the tile where it was shown, never back where it started', () => {
+  const { onMove } = draw();
+  const from = at('e-x-w1');
   fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
   fireEvent.pointerMove(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
   fireEvent.pointerCancel(press('e-x-w1'), { pointerId: 1 });
-  expect(at('e-x-w1')).toEqual(home);
+  expect(onMove).toHaveBeenCalledWith('e-x-w1', { x: from.x + 100, y: from.y });
   fireEvent.pointerMove(press('e-x-w1'), { clientX: 300, clientY: 100, pointerId: 1 });
-  expect(at('e-x-w1')).toEqual(home);
+  expect(onMove).toHaveBeenCalledTimes(1);
+});
+
+test('a press that was cancelled before it moved 4 px drops nothing', () => {
+  const { onMove } = draw();
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerCancel(press('e-x-w1'), { pointerId: 1 });
   expect(onMove).not.toHaveBeenCalled();
+});
+
+test('another pointer\'s events do not move the dragged tile', () => {
+  const { onMove } = draw();
+  const from = at('e-x-w1');
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerMove(document.body, { clientX: 400, clientY: 400, pointerId: 2 });
+  fireEvent.pointerUp(document.body, { clientX: 400, clientY: 400, pointerId: 2 });
+  expect(at('e-x-w1')).toEqual(from);
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test('a drag that is over leaves no listener behind: later moves of the pointer move nothing', () => {
+  const { onMove } = draw();
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerMove(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
+  fireEvent.pointerUp(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
+  const dropped = at('e-x-w1');
+  fireEvent.pointerMove(document.body, { clientX: 500, clientY: 500, pointerId: 1 });
+  expect(at('e-x-w1')).toEqual(dropped);
+  expect(onMove).toHaveBeenCalledTimes(1);
+});
+
+test('unmounting in the middle of a drag leaves no listener behind', () => {
+  const { onMove, unmount } = draw();
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  unmount();
+  fireEvent.pointerMove(document.body, { clientX: 300, clientY: 100, pointerId: 1 });
+  fireEvent.pointerUp(document.body, { clientX: 300, clientY: 100, pointerId: 1 });
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test('a drag does not select text', () => {
+  draw();
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerMove(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
+  expect(fireEvent(document.body, new Event('selectstart', { bubbles: true, cancelable: true }))).toBe(false);
+  fireEvent.pointerUp(press('e-x-w1'), { clientX: 200, clientY: 100, pointerId: 1 });
+  expect(fireEvent(document.body, new Event('selectstart', { bubbles: true, cancelable: true }))).toBe(true);
 });
 
 test('a click after a drag does not pick, and the next click does', () => {

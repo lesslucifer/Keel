@@ -57,10 +57,6 @@ interface SlotProps {
   onElement: (id: string, element: SVGForeignObjectElement | null) => void;
   handlers: {
     onPointerDown: (event: PointerEvent<SVGForeignObjectElement>) => void;
-    onPointerMove: (event: PointerEvent<SVGForeignObjectElement>) => void;
-    onPointerUp: (event: PointerEvent<SVGForeignObjectElement>) => void;
-    onPointerCancel: (event: PointerEvent<SVGForeignObjectElement>) => void;
-    onLostPointerCapture: (event: PointerEvent<SVGForeignObjectElement>) => void;
     onKeyDown: (event: KeyboardEvent<SVGForeignObjectElement>) => void;
     onClickCapture: (event: MouseEvent<SVGForeignObjectElement>) => void;
   };
@@ -92,10 +88,6 @@ function Slot({ id, place, height, dragging, onHeight, onElement, handlers, chil
       height={height}
       className={dragging ? 'overflow-visible cursor-grabbing' : 'overflow-visible'}
       onPointerDown={handlers.onPointerDown}
-      onPointerMove={handlers.onPointerMove}
-      onPointerUp={handlers.onPointerUp}
-      onPointerCancel={handlers.onPointerCancel}
-      onLostPointerCapture={handlers.onLostPointerCapture}
       onKeyDown={handlers.onKeyDown}
       onClickCapture={handlers.onClickCapture}
     >
@@ -138,40 +130,65 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
   const idOf = (event: { currentTarget: SVGForeignObjectElement }): string => event.currentTarget.getAttribute('data-tile') ?? '';
   const inFoot = (target: EventTarget): boolean => target instanceof Element && target.closest('[data-foot] button') !== null;
 
+  // While a drag lasts its moves and its release are read on the window, wherever the pointer is: the browser can take the
+  // pointer capture of the tile's element away in the middle of a gesture (Electron does, one drag in four), and a drag
+  // that ended there was thrown away and the tile snapped back. The capture is kept only as a help.
+  const onMoveNow = useRef(onMove);
+  onMoveNow.current = onMove;
+  const listening = useRef<(() => void) | null>(null);
+  const stop = useCallback(() => {
+    listening.current?.();
+    listening.current = null;
+  }, []);
+  useEffect(() => stop, [stop]);
+
+  const drop = useCallback(() => {
+    const now = holding.current;
+    holding.current = null;
+    setHeld(null);
+    stop();
+    if (now === null || !now.armed) return;
+    swallow.current = true;
+    window.setTimeout(() => {
+      swallow.current = false;
+    }, 0);
+    onMoveNow.current(now.id, { x: now.x, y: now.y });
+  }, [stop]);
+
   const onPointerDown = (event: PointerEvent<SVGForeignObjectElement>) => {
     swallow.current = false;
     if (event.button !== 0 || inFoot(event.target)) return;
     const id = idOf(event);
     const origin = places[id];
     if (origin === undefined) return;
+    stop();
     holding.current = { id, pointer: event.pointerId, x: origin.x, y: origin.y, origin, armed: false };
-    // The pointer is captured until it is let go or lost, so a drag follows it past the tile's edge.
-    if (event.currentTarget.setPointerCapture !== undefined) event.currentTarget.setPointerCapture(event.pointerId);
     start.current = { x: event.clientX, y: event.clientY };
-  };
-  const onPointerMove = (event: PointerEvent<SVGForeignObjectElement>) => {
-    const now = holding.current;
-    if (now === null) return;
-    const dx = event.clientX - start.current.x;
-    const dy = event.clientY - start.current.y;
-    if (!now.armed && Math.hypot(dx, dy) < DRAG_FROM) return;
-    const next: Held = { ...now, armed: true, x: Math.max(0, Math.round(now.origin.x + dx)), y: Math.max(0, Math.round(now.origin.y + dy)) };
-    holding.current = next;
-    setHeld(next);
-  };
-  const finish = (commit: boolean) => {
-    const now = holding.current;
-    holding.current = null;
-    setHeld(null);
-    if (now === null || !now.armed) return;
-    swallow.current = true;
-    window.setTimeout(() => {
-      swallow.current = false;
-    }, 0);
-    if (commit) onMove(now.id, { x: now.x, y: now.y });
-  };
-  const release = (event: PointerEvent<SVGForeignObjectElement>) => {
-    if (event.currentTarget.releasePointerCapture !== undefined && event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.setPointerCapture !== undefined) event.currentTarget.setPointerCapture(event.pointerId);
+    const move = (e: globalThis.PointerEvent) => {
+      const now = holding.current;
+      if (now === null || e.pointerId !== now.pointer) return;
+      const dx = e.clientX - start.current.x;
+      const dy = e.clientY - start.current.y;
+      if (!now.armed && Math.hypot(dx, dy) < DRAG_FROM) return;
+      const next: Held = { ...now, armed: true, x: Math.max(0, Math.round(now.origin.x + dx)), y: Math.max(0, Math.round(now.origin.y + dy)) };
+      holding.current = next;
+      setHeld(next);
+    };
+    const end = (e: globalThis.PointerEvent) => {
+      if (holding.current !== null && e.pointerId === holding.current.pointer) drop();
+    };
+    const noSelect = (e: Event) => e.preventDefault();
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('selectstart', noSelect);
+    listening.current = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('selectstart', noSelect);
+    };
   };
   const onClickCapture = (event: MouseEvent<SVGForeignObjectElement>) => {
     if (!swallow.current) return;
@@ -189,21 +206,7 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
     event.preventDefault();
     if (next.x !== here.x || next.y !== here.y) onMove(id, next);
   };
-  const handlers = {
-    onPointerDown,
-    onPointerMove,
-    onPointerUp: (event: PointerEvent<SVGForeignObjectElement>) => {
-      release(event);
-      finish(true);
-    },
-    onPointerCancel: (event: PointerEvent<SVGForeignObjectElement>) => {
-      release(event);
-      finish(false);
-    },
-    onLostPointerCapture: () => finish(false),
-    onKeyDown,
-    onClickCapture,
-  };
+  const handlers = { onPointerDown, onKeyDown, onClickCapture };
 
   const alone = tiles.length === 1;
   return (
