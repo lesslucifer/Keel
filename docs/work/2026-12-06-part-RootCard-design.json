@@ -31,8 +31,8 @@
   ],
   "behaviour": [
     {
-      "rule": "identity: the kind word (Epic, Work unit or Step), the code, then the StatusPill",
-      "why": "the mockup's identity line; a root of any kind reads the same way, its kind word first"
+      "rule": "identity: the kind word (Epic, Work unit or Step) in the heavier weight and the ink colour, then the StatusPill; the code is not drawn (the name below names the item) and stays in the accessible name",
+      "why": "the owner (second browser look 2026-12-06): the type must be more visible, and the code beside it repeats the name; a root of any kind reads the same way, its kind word first"
     },
     {
       "rule": "identity carries the item's badges after the status, each a Pill with its tone (info is set, good found, warn warn, bad missing, neutral outline)",
@@ -63,7 +63,7 @@
       "why": "Card owns the picked edge and aria-current"
     },
     {
-      "rule": "compact: tight padding and gaps and the smaller type for the code, name, parts and counts; the four sections stay and nothing is cut",
+      "rule": "compact: tight padding and gaps and the smaller type for the name, parts and counts; the four sections stay and nothing is cut",
       "why": "the owner (browser look 2026-12-06): one card is too big, and a left pane holds many of them"
     }
   ],
@@ -143,7 +143,7 @@
     },
     {
       "name": "code",
-      "why": "the item's code; every item has one"
+      "why": "the item's code, for the card's accessible name only; every item has one"
     },
     {
       "name": "status",

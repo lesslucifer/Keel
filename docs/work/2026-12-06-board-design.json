@@ -568,6 +568,16 @@
       "said": "Clicking the state-switching links shows no visible change, or he cannot tell where the change shows, so he cannot judge the states. Make each change visible and obvious. (2026-12-06, browser look)",
       "moved": "The banner says which scenario, router, view and look are active (solid pill) and what to look at for each choice, in words; a switch no longer reloads the page, so the pane sizes and the pick stay; the region the change lands in is ringed for three seconds; a state the Board does not draw says so; two views (empty-store, focus-item) are added so Nothing yet and a focused pick can be seen.",
       "contract": "decisions: the owner's look is in browser mode, every state one link away; states: empty, picked, router off, router not heard"
+    },
+    {
+      "said": "The type (Epic, Work unit, Step) should be more visible. (2026-12-06, second browser look)",
+      "moved": "On a RootCard the kind word is drawn in the heavier weight, the ink colour and the larger small type, first in the identity line; it was the quiet legal type in the secondary ink.",
+      "contract": "RootCard behaviour (identity); rule colour-plus-words (the kind is a word, not a colour)"
+    },
+    {
+      "said": "Beside the type there is the code (e-keelfix): is it the name? The name is already listed below, so remove it. (2026-12-06, second browser look)",
+      "moved": "The RootCard identity line is the kind, the status and the badges: the code is not drawn. It stays as the card's accessible name (kind, code and name), where a screen reader needs it, and the middle still names kind and code above the picked name.",
+      "contract": "RootCard behaviour (identity); props (code is for the accessible name only)"
     }
   ]
 }
