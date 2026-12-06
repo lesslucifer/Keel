@@ -1,0 +1,6 @@
+[
+  {
+    "path": "app/src/window/ui/RootCard.tsx",
+    "why": "one @avoid line: an item drawn in the graph now sends to Tile, which exists (E-APPBUILD.W4); its states and the rest of its contract are unchanged"
+  }
+]
