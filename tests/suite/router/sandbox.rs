@@ -58,6 +58,8 @@ fn worker_sandbox_writes_only_its_worktree_the_git_dir_and_cargos_cache() {
         s.as_object_mut().unwrap().remove("hooks");
         // the pnpm env object is pinned by launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree
         s.as_object_mut().unwrap().remove("env");
+        // the autoMode lines and the env of E-SANDBOXCLEAN.W1 are pinned in file_guard.rs
+        s.as_object_mut().unwrap().remove("autoMode");
         assert_eq!(s, want(wt, admin, other), "{name}");
     }
 }
@@ -102,7 +104,7 @@ fn launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree() {
     assert!(allow.as_array().unwrap().iter().any(|v| v.as_str() == Some(hs)), "the pnpm home is not an allowWrite root: {allow}");
     let want = serde_json::json!({"PNPM_HOME": hs, "pnpm_config_store_dir": format!("{hs}/store"),
         "pnpm_config_virtual_store_dir": format!("{hs}/vstore"), "pnpm_config_node_linker": "isolated",
-        "pnpm_config_verify_deps_before_run": "false"});
+        "pnpm_config_verify_deps_before_run": "false", "KEEL_WORKER": "1", "SSH_AUTH_SOCK": "", "GH_TOKEN": "", "GITHUB_TOKEN": ""});
     // E-SANDTRIM.W1: the approval grant travels in the same env object (a fresh token per run)
     let except = format!("{}/scripts/router-except.sh", l.main.display());
     let mut env = settings["env"].as_object().unwrap().clone();
@@ -141,7 +143,7 @@ fn launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree() {
     }
     assert_eq!(
         serde_json::Value::Object(penv),
-        serde_json::json!({"pnpm_config_verify_deps_before_run": "false"}),
+        serde_json::json!({"pnpm_config_verify_deps_before_run": "false", "KEEL_WORKER": "1", "SSH_AUTH_SOCK": "", "GH_TOKEN": "", "GITHUB_TOKEN": ""}),
         "a worktree without app got a pnpm home: {plain}"
     );
 }

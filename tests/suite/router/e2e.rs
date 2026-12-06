@@ -40,6 +40,7 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
         "scripts/router-worker.sh",
         "scripts/router-guard.jq",
         "scripts/router-file-guard.sh",
+        "scripts/router-bash-paths.jq",
         "scripts/router-watch.sh",
         ".claude/settings.json",
         ".gitworktreecopy",

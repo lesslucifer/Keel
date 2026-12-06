@@ -831,6 +831,7 @@ fn hooked_checkout() -> (TempDir, PathBuf, PathBuf) {
     for f in [
         "scripts/router-guard.jq",
         "scripts/router-file-guard.sh",
+        "scripts/router-bash-paths.jq",
         "scripts/router-reload.sh",
         ".claude/settings.json",
         ".keel/config.toml",

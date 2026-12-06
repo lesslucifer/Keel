@@ -53,6 +53,7 @@ impl App {
     }
 
     fn cmd_at(&self, checkout: &Path, args: &[&str]) -> Command {
+        common::assert_not_a_real_router_root(checkout);
         let mut c = common::cmd("sh");
         c.arg(checkout.join("scripts/router-app.sh")).args(args).env("PATH", common::path_with(self.d.path().join("shim"))).current_dir(self.d.path());
         c

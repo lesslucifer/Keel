@@ -83,6 +83,7 @@ fn epic_e2e_a_refused_command_is_judged_by_the_router_and_runs_on_its_code_in_th
         "scripts/router-worker.sh",
         "scripts/router-guard.jq",
         "scripts/router-file-guard.sh",
+        "scripts/router-bash-paths.jq",
         "scripts/router-app.sh",
         "scripts/router-except.sh",
         "scripts/router-approve.py",

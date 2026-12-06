@@ -570,3 +570,26 @@ areas:
         failure: >-
           The owner has to remind the router to reload; a worker session handed the router's order; a start blocked by
           the hook.
+      - id: UC-ROUTE-15
+        title: "a worker's Bash command that names a key, a token, the router's folder or the git dir is refused with the reason"
+        trigger: >-
+          A worker session (Claude Code, the Bash sandbox off) runs a Bash command, or a test or script of a worker runs a
+          router script.
+        expected: >-
+          The worker file guard (`scripts/router-file-guard.sh`, a `PreToolUse` hook on every tool) reads the command's
+          words with `scripts/router-bash-paths.jq` and denies it, naming the word and why, when one names `~/.ssh`,
+          `~/.claude/channels`, a credential file, `.router/` of the router's or main checkout, the shared git dir's
+          `config`, `hooks`, `keel-hooks`, `info` or link files, the worktree's `.git` or its settings files, or asks
+          git for the git dir in a command substitution; `cargo test`, `pnpm test`, `git status`, `keel notes write cr`
+          and `node shots/run.ts` pass. Every worker's settings env has `KEEL_WORKER=1` and an empty `SSH_AUTH_SOCK`,
+          `GH_TOKEN` and `GITHUB_TOKEN` (a profile file's own never wins), and its `autoMode` lines describe Keel's work
+          and name what to refuse (a profile file's lines stay first). `router-app.sh` and `router-inbox.sh` refuse,
+          writing nothing, from a linked worktree or with `KEEL_WORKER=1` unless the folder is a temp project; the
+          launcher refuses a git dir whose `core.hooksPath` is not Keel's or whose `keel-hooks` is not what
+          `keel hooks install` writes. What the text check cannot see (a path built at run time, a recursive search from
+          a parent, worker code) is the known limit of DEC-102, with the `ssh-agent` hole that is the owner's to close.
+          Tests: `tests/suite/router/file_guard.rs`, `tests/suite/router/bash_paths.rs`, `tests/suite/router/profiles.rs`.
+        failure: >-
+          A worker's shell reading a key or token or writing a git hook unchecked; a worker's test writing the real
+          checkout's `.router/`; a profile file's `SSH_AUTH_SOCK` or `GH_TOKEN` reaching the worker; the owner's `cargo
+          test` or `pnpm test` refused; a hooks directory a worker rewrote run by the owner's git unnoticed.

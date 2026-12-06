@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-102
+next-free: DEC-103
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -423,4 +423,8 @@ records:
   - id: DEC-101
     title: "The four-panel screen: a fixed left of epics, the graph first in the main, a notification list on the right and a centred detail popup"
     file: app.html
+    status: live
+  - id: DEC-102
+    title: "After the sandbox: the file guard reads a worker's Bash text, the env drops the agent socket and tokens, the classifier is told Keel's work, the router's folder refuses workers; what is not closed is written down"
+    file: router.html
     status: live

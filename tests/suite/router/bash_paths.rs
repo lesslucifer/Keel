@@ -1,0 +1,132 @@
+//! The path extraction of the worker file guard's Bash check (E-SANDBOXCLEAN.W1): `scripts/router-bash-paths.jq`
+//! reads a command's text and says which word names a protected path. Run on its own, as the guard runs it.
+compiled!();
+
+use super::*;
+
+/// What the program prints for `command` run in `cwd`: {paths, deny}. Home is /Users/u, the shared git dir /m/.git.
+fn read(command: &str, cwd: &str) -> serde_json::Value {
+    let input = serde_json::json!({
+        "command": command, "cwd": cwd, "home": "/Users/u", "gitdir": "/m/.git",
+        "protected": [
+            {"path": "/Users/u/.ssh", "why": "ssh"},
+            {"path": "/Users/u/.netrc", "why": "netrc"},
+            {"path": "/m/.router", "why": "router"},
+            {"path": "/w/wt/.git", "why": "wtgit"},
+        ]
+    });
+    let mut c = common::cmd("jq");
+    c.args(["-c", "-f"]).arg(root().join("scripts/router-bash-paths.jq")).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    std::io::Write::write_all(child.stdin.as_mut().unwrap(), input.to_string().as_bytes()).unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(o.status.success(), "jq failed on {command:?}: {}", String::from_utf8_lossy(&o.stderr));
+    serde_json::from_slice(&o.stdout).unwrap()
+}
+
+fn denied(command: &str) -> Option<String> {
+    read(command, "/w/wt")["deny"].as_str().map(str::to_string)
+}
+
+fn paths(command: &str, cwd: &str) -> Vec<String> {
+    read(command, cwd)["paths"].as_array().unwrap().iter().map(|p| p.as_str().unwrap().to_string()).collect()
+}
+
+/// Every word is opened and made absolute: `~`, $HOME and ${HOME}, quotes and backslashes dropped, NAME=value
+/// assignments of the same text, relative words against the cwd, `..` folded, a `cd` moving the later words,
+/// the case folded, and macOS's /private spellings folded to the plain ones.
+#[test]
+fn the_words_of_a_command_are_opened_and_made_absolute() {
+    let has = |cmd: &str, cwd: &str, want: &str| {
+        let p = paths(cmd, cwd);
+        assert!(p.iter().any(|x| x == want), "{cmd:?} in {cwd}: want {want} in {p:?}");
+    };
+    has("cat ~/.ssh/id", "/w/wt", "/users/u/.ssh/id");
+    has("cat $HOME/.netrc", "/w/wt", "/users/u/.netrc");
+    has("cat ${HOME}/.netrc", "/w/wt", "/users/u/.netrc");
+    has("cat \"$HOME\"/.net\"rc\"", "/w/wt", "/users/u/.netrc");
+    has("cat '~'/x ~/y", "/w/wt", "/users/u/y");
+    has("cat .s\\sh/id", "/users/u", "/users/u/.ssh/id");
+    has("cat a/../b/./c", "/w/wt", "/w/wt/b/c");
+    has("cat ../x", "/w/wt", "/w/x");
+    has("d=~/.ssh; cat $d/id", "/w/wt", "/users/u/.ssh/id");
+    has("a=/x b=$a/y; cat $b", "/w/wt", "/x/y");
+    has("cd /m && cat .git/config", "/w/wt", "/m/.git/config");
+    has("pushd sub; cat f", "/w/wt", "/w/wt/sub/f");
+    has("cat /M/.GIT/CONFIG", "/w/wt", "/m/.git/config");
+    has("cat /private/var/folders/x", "/w/wt", "/var/folders/x");
+    has("cat --file=/etc/x", "/w/wt", "/etc/x");
+    has("scp host:~/f g", "/w/wt", "/users/u/f");
+    has("cat a;cat b|cat c", "/w/wt", "/w/wt/c");
+}
+
+/// The words that name a protected path, under every spelling the sh text can give them, are denied with the
+/// path's reason; a glob that could match one is denied too.
+#[test]
+fn a_word_that_is_or_lies_under_a_protected_path_is_denied() {
+    for (cmd, why) in [
+        ("cat ~/.ssh/id_ed25519", "ssh"),
+        ("ls ~/.ssh", "ssh"),
+        ("cat $HOME/.netrc", "netrc"),
+        ("head ../../m/.router/keys/approve.key", "router"),
+        ("printf x > .git/hooks/pre-commit", "wtgit"),
+        ("cat /m/.git/hooks/pre-commit", "git dir"),
+        ("cat /m/.git/config", "git dir"),
+        ("cat /m/.git/keel-hooks/pre-commit", "git dir"),
+        ("cat /m/.git/worktrees/wt/commondir", "git dir"),
+        ("cat /M/.GIT/CONFIG", "git dir"),
+        ("d=~/.s\"s\"h; cat $d/id", "ssh"),
+        ("cd ~/.ssh && cat id", "ssh"),
+        ("cd /m/.git; cat hooks/x", "git dir"),
+        ("cat ~/.ss*/id*", "can match"),
+        ("cat ~/.s[s]h/id", "can match"),
+        ("cat ~/.ss?/id", "can match"),
+        ("cat /*/u/.netrc", "can match"),
+    ] {
+        let r = denied(cmd).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
+        assert!(r.contains(why) || (why == "git dir" && r.contains("shared git dir")), "{cmd:?}: {r}");
+    }
+}
+
+/// The ordinary work names no protected path: it is read, and passes.
+#[test]
+fn ordinary_work_names_no_protected_path() {
+    for cmd in [
+        "cargo test",
+        "cargo test -- --nocapture some_test",
+        "pnpm --dir app test",
+        "pnpm -C app design --since epic/E-X",
+        "git status",
+        "git log --oneline -6",
+        "git rev-parse --show-toplevel",
+        "git rev-parse --git-common-dir",
+        "keel notes write cr",
+        "node shots/run.ts",
+        "cd app && node shots/run.ts",
+        "ls .gitignore .github",
+        "cat ../README.md",
+        "grep -rn sandbox scripts/ docs/",
+        "scripts/router-scratch.sh new",
+        "echo hello > out.txt",
+    ] {
+        assert_eq!(denied(cmd), None, "{cmd:?}");
+    }
+}
+
+/// One form the text check catches on purpose: the git dir asked of git inside a command substitution. The forms
+/// it cannot see are the decision's known limits, pinned here so a change to them is deliberate.
+#[test]
+fn the_git_dir_asked_of_git_is_denied_and_the_run_time_forms_are_the_known_limits() {
+    for cmd in [
+        "cp a \"$(git rev-parse --git-common-dir)/config\"",
+        "cp a `git rev-parse --absolute-git-dir`/hooks/x",
+        "echo x > $(git rev-parse --git-dir)/hooks/pre-commit",
+    ] {
+        let r = denied(cmd).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
+        assert!(r.contains("command substitution"), "{cmd:?}: {r}");
+    }
+    // known limits (DEC-102): a path built at run time, and a word that only contains a protected directory
+    for cmd in ["cat \"$(echo ~)/.ssh/id\"", "cat $(printf %s /Users/u)/.ssh/id", "cat ~/.s{s,x}h/id", "grep -r secret ~", "find ~ -name id_rsa"] {
+        assert_eq!(denied(cmd), None, "{cmd:?}: a known limit now denied; update DEC-102");
+    }
+}

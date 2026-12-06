@@ -47,6 +47,7 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
         "scripts/router-worker.sh",
         "scripts/router-guard.jq",
         "scripts/router-file-guard.sh",
+        "scripts/router-bash-paths.jq",
         "scripts/router-app.sh",
         "scripts/router-except.sh",
         "scripts/router-reload.sh",
