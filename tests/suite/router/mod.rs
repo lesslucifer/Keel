@@ -461,6 +461,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
             "--agent",
             "--setting-sources",
             "--strict-mcp-config",
+            "--plugin-dir",
             "--settings",
             "--allowedTools",
             "--disallowedTools",
@@ -476,6 +477,8 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
     let from_folder: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k.join("settings/agents.json")).unwrap()).unwrap();
     assert_eq!(agents["worker"], from_folder["worker"], "{name}: the worker's persona is the Keel folder's");
     assert_eq!(option(&a, "--setting-sources"), "project,local");
+    // E-APPBUNDLE.W5: the worker loads the Keel folder's plugin (skills, doc hooks), so a project ships no copy
+    assert_eq!(option(&a, "--plugin-dir"), k.join("plugin").to_str().unwrap(), "{name}: the plugin comes from the Keel folder");
     assert_eq!(a[a.len() - 3], "--permission-mode", "{name}: the prompt must follow --permission-mode's value: {a:?}");
     assert!(a[a.len() - 1].starts_with("You are a fresh worker session. Read "), "{a:?}");
     let list = |flag: &str| -> Vec<String> {

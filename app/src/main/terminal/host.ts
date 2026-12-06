@@ -13,6 +13,7 @@ import type { Change } from '../../shared/contract.ts';
 import { TERM_COLS, TERM_EXIT, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
 import type { Log } from '../log.ts';
+import { keelFirst } from '../router/args.ts';
 
 /** The part of a pseudo-terminal the host uses (node-pty's IPty). */
 export interface PtyLike {
@@ -66,14 +67,16 @@ interface Session {
   paused: boolean;
 }
 
-/** The environment a terminal's shell gets: the app's own, his login PATH, a terminal's TERM; Electron's own variables left out. */
-export function shellEnv(base: Readonly<Record<string, string | undefined>>, loginPath: readonly string[]): Record<string, string> {
+/** The environment a terminal's shell gets: the app's own, his login PATH, the app's keel folder first, a terminal's TERM; Electron's own variables left out. */
+export function shellEnv(base: Readonly<Record<string, string | undefined>>, loginPath: readonly string[], keelDir?: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(base)) {
     if (v === undefined || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
     env[k] = v;
   }
   if (loginPath.length > 0) env.PATH = loginPath.join(':');
+  // E-APPBUNDLE.W5: the app's keel leads, so `keel claude` and `keel router session` typed here are the app's own.
+  if (keelDir !== undefined) env.PATH = keelFirst(keelDir, env.PATH);
   env.TERM = 'xterm-256color';
   env.COLORTERM = 'truecolor';
   env.TERM_PROGRAM = 'Keel';

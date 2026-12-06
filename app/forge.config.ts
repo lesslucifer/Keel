@@ -12,6 +12,7 @@ import { FuseV1Options, FuseVersion, type FuseV1Config } from '@electron/fuses';
 import { FUSES, PACKAGER, signOptions, osxSignOptions, type FuseName } from './src/build/package-options.ts';
 import { ASAR_UNPACK, copyNodePty } from './src/build/native.ts';
 import { NODE_RUNTIME_DIR, NODE_RUNTIME_NAME, prepareNodeRuntime } from './src/build/node-runtime.ts';
+import { bundleFolder, prepareKeelBundle } from './src/build/keel-bundle.ts';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +40,7 @@ const config: ForgeConfig = {
     // E-APPSIGN.W5: node-pty (a native module and spawn-helper) stays outside the asar (src/build/native.ts).
     asar: PACKAGER.asar ? { unpack: ASAR_UNPACK } : false,
     protocols: PACKAGER.protocols.map((p) => ({ name: p.name, schemes: [...p.schemes] })),
-    extraResource: [path.join(appRoot, NODE_RUNTIME_DIR, NODE_RUNTIME_NAME)],
+    extraResource: [path.join(appRoot, NODE_RUNTIME_DIR, NODE_RUNTIME_NAME), bundleFolder(appRoot)],
     ...(cacheRoot ? { download: { cacheRoot } } : {}),
     // No osxNotarize: notarizing needs Apple's paid membership, rung 3, the owner's decision.
     // A failed sign fails the build, never only a warning (osxSignOptions).
@@ -51,6 +52,9 @@ const config: ForgeConfig = {
       const source = process.env.KEEL_NODE_RUNTIME?.trim() || undefined;
       const out = prepareNodeRuntime(appRoot, arch, source);
       console.log(`the router host's Node: ${out} (${arch}, checked against the pin)`);
+      // E-APPBUNDLE.W5: the Keel folder, written by the keel built for this arch; Resources/keel.
+      const keel = prepareKeelBundle(appRoot, arch);
+      console.log(`the Keel folder: ${keel} (${arch}, written by its own keel bundle write)`);
     },
     packageAfterCopy: async (_config, buildPath) => {
       const from = path.dirname(createRequire(import.meta.url).resolve('node-pty/package.json'));

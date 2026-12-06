@@ -32,6 +32,8 @@ export interface Parts {
   packaged: boolean;
   /** The PATH read once at start: git runs with it and unset tools are looked up on it. */
   loginPath: LoginPathState;
+  /** E-APPBUNDLE.W5: the keels tried before the login PATH's when none is set in Keel (keel-folder.ts keelCandidates). */
+  keelFirst?: readonly string[];
   /** Where git takes HOME, USER, LOGNAME, LANG and TMPDIR from; the app's own environment when unset. */
   env?: Record<string, string | undefined>;
   /** The main part's folder dialog: an absolute path, or null when cancelled. */
@@ -158,11 +160,11 @@ export function readerParts(p: Pick<Parts, 'appDir' | 'loginPath' | 'env'>): Vie
 }
 
 /** The usable keel (set in Keel, or found on the PATH), or null: Open asks it each data file's roles (keel doc-roles; W12 review round 1, owner ruling 2026-11-23). */
-export function keelOf(p: Pick<Parts, 'appDir' | 'loginPath'>): () => Promise<string | null> {
+export function keelOf(p: Pick<Parts, 'appDir' | 'loginPath' | 'keelFirst'>): () => Promise<string | null> {
   return async () => {
     const settings = (await loadSettings(p.appDir)).value;
     const projects = (await loadProjects(p.appDir)).value.projects;
-    const keel = await toolState('keel', settings, p.loginPath.entries, projects.map((x) => x.path));
+    const keel = await toolState('keel', settings, p.loginPath.entries, projects.map((x) => x.path), p.keelFirst ?? []);
     return keel.problem === null ? keel.path : null;
   };
 }
@@ -210,7 +212,7 @@ export function makeHandlers(parts: Parts): Handlers {
   async function read() {
     const settings = (await loadSettings(appDir)).value;
     const projects = (await loadProjects(appDir)).value.projects;
-    const tools = await toolStates(settings, parts.loginPath.entries, projects.map((p) => p.path));
+    const tools = await toolStates(settings, parts.loginPath.entries, projects.map((p) => p.path), parts.keelFirst ?? []);
     return { projects, tools };
   }
 

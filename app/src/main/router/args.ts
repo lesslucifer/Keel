@@ -26,8 +26,24 @@ export const START_TEXT = 'App: the router has started. Catch up from disk and g
 export const SOCKET_PATH_CAP = 103;
 
 
-/** claude's arguments for the app's router; `name` adds -n <name>. */
-export function routerArgs(name?: string): string[] {
+/**
+ * The Keel folder as the router's start reads it (E-APPBUNDLE.W5): the folder, its keel, the persona text of
+ * settings/agents.json and KEEL_HOME when the app runs with one. index.ts reads them; nothing here touches the disk.
+ */
+export interface KeelParts {
+  folder: string;
+  bin: string;
+  /** The text of <folder>/settings/agents.json, handed to --agents as it is. */
+  agents: string;
+  home?: string;
+}
+
+/**
+ * claude's arguments for the app's router; `name` adds -n <name>. With the Keel folder the router loads its plugin
+ * (skills and the doc check), its settings file (the guard) and its persona from there, so the project ships none of
+ * them: --plugin-dir takes several values, so every flag after it starts with --.
+ */
+export function routerArgs(name?: string, keel?: KeelParts): string[] {
   const args = [
     '-p',
     '--input-format', 'stream-json',
@@ -35,8 +51,16 @@ export function routerArgs(name?: string): string[] {
     '--verbose',
     '--setting-sources', 'project,local',
     '--strict-mcp-config',
-    '--append-system-prompt', APP_PROMPT,
   ];
+  if (keel !== undefined) {
+    args.push(
+      '--plugin-dir', path.join(keel.folder, 'plugin'),
+      '--settings', path.join(keel.folder, 'settings', 'router.json'),
+      '--agents', keel.agents,
+      '--agent', 'router',
+    );
+  }
+  args.push('--append-system-prompt', APP_PROMPT);
   if (name !== undefined) {
     if (!ROUTER_NAME.test(name)) throw new Error(`the router's name must be ${ROUTER_NAME.source}: ${JSON.stringify(name)}`);
     args.push('-n', name);
@@ -44,15 +68,29 @@ export function routerArgs(name?: string): string[] {
   return args;
 }
 
-/** The router's environment: `base` (the app's login-shell environment) with the app-mode marker. */
-export function routerEnv(base: Readonly<Record<string, string | undefined>>): Record<string, string> {
+/**
+ * The router's environment: `base` (the app's login-shell environment) with the app-mode marker. With the Keel
+ * folder's keel, its folder goes first on PATH (so `keel` in every router command is the app's) and KEEL_HOME is
+ * passed when the app has one.
+ */
+export function routerEnv(base: Readonly<Record<string, string | undefined>>, keel?: Pick<KeelParts, 'bin' | 'home'>): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(base)) {
     if (v === undefined || k.startsWith('ELECTRON_') || k === 'NODE_OPTIONS' || k.startsWith('npm_')) continue;
     env[k] = v;
   }
   env[MODE_VAR] = MODE_APP;
+  if (keel !== undefined) {
+    env.PATH = keelFirst(path.dirname(keel.bin), env.PATH);
+    if (keel.home !== undefined) env.KEEL_HOME = keel.home;
+  }
   return env;
+}
+
+/** `dir` first on a PATH string, its other occurrences dropped. */
+export function keelFirst(dir: string, pathValue: string | undefined): string {
+  const rest = (pathValue ?? '').split(':').filter((d) => d !== '' && d !== dir);
+  return [dir, ...rest].join(':');
 }
 
 /** A project's key: 12 hex of the sha256 of its main checkout's real path. */

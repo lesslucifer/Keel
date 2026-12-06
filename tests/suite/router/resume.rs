@@ -85,6 +85,8 @@ fn resume_rebuilds_the_spawn_argv_and_adds_only_the_recorded_session() {
         let resumed = bg_argv(&l.state, name);
         let i = resumed.iter().position(|x| x == "--resume").unwrap_or_else(|| panic!("{name}: no --resume in {resumed:?}"));
         assert_eq!(resumed[i + 1], sid);
+        // E-APPBUNDLE.W5: a resumed worker loads the Keel folder's plugin as a spawned one does
+        assert_eq!(option(&resumed, "--plugin-dir"), l.k.join("plugin").to_str().unwrap(), "{name}");
         assert_eq!(resumed[resumed.len() - 3], "--permission-mode", "{name}: the prompt must follow the mode: {resumed:?}");
         let mut rebuilt = resumed.clone();
         rebuilt.drain(i..i + 2);
