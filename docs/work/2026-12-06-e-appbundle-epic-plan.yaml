@@ -1,0 +1,178 @@
+artifact: epic-plan
+status: draft
+id: E-APPBUNDLE
+title: Keel works on any project with almost nothing in it
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-epic-plan.html
+intent: >-
+  Today a project must carry Keel: keel init writes 17 skill copies, a skills lock, a shared
+  skill link, host hook files and a docs skeleton; every clone runs keel hooks install; the
+  router's scripts, guards and Claude settings exist only in Keel's own repo, so the app's
+  router works on Keel alone; and every Keel upgrade means re-running init in every project
+  and committing the result. After this epic, one Keel install (the app, or the CLI alone)
+  carries every skill, script and host hook, at the version of the keel that judges. A
+  project keeps only what must judge it from its own history: its policy, its signer roster,
+  its rules text and its notes. Now, because the app is about to be pointed at other
+  projects (backlog A5) and the per-project copies already drift (DEC-12's settings.json
+  conflicts, R20).
+owner-changes:
+  - {when: "You start Keel on a new project", today: "keel init writes about 25 files; you commit them by hand; hooks per clone", after: "Add it in the app; it writes the policy file and asks you to commit that one file"}
+  - {when: "You upgrade Keel", today: "Re-run keel init in each project and commit the new skill copies", after: "Install the new app; every project uses it at once"}
+  - {when: "A project needs a newer Keel", today: "Nothing says so; an old keel misreads a new policy", after: "The policy names the lowest Keel it needs; an older one refuses with one line"}
+  - {when: "You run the router on another project", today: "Not possible: its scripts live in Keel's repo", after: "It works on any project the app lists"}
+  - {when: "Your repo's history", today: "Skill copies and host files in every project's diffs", after: "Only the policy, the roster, the rules text and your docs"}
+use-cases:
+  - "UC-APP-*, amended: Add a project sets the clone up (hooks, the pin check) instead of only listing it (W5)"
+  - "UC-ROUTE-*, amended: the router and its workers run from the installed Keel, on any project (W4, W5)"
+  - "A new install use case, UC-INST-1: one install serves every project; a project pins the lowest Keel it needs (W1, W2, W6)"
+expected:
+  - "A scratch repo whose only Keel files are .keel/config.toml and .keel/mr-allowed runs a WU through the gate, the doc check and the sign-off, with no other Keel file committed."
+  - "A project whose policy asks for a newer Keel than the installed one: every hook and keel command refuses with one line naming both versions; nothing is written."
+  - "keel home install is idempotent; a second Keel version installs beside the first and the current link moves atomically."
+  - "The app, started on a fresh user home, installs its bundled keel's home and the router launches a worker on a non-Keel project."
+  - "keel migrate on a project set up the old way removes every unedited Keel copy, keeps edited ones and reports them, in one commit the owner signs."
+  - "The epic e2e passes."
+non-goals:
+  - "Moving the policy, the signer roster, AGENTS.md, worker exceptions or the notes out of the repo: they judge by the committed target (DEC-23, DEC-47)."
+  - "Codex and DeepSeek Harness: they keep today's per-project files, written on request (keel init --host)."
+  - "Auto-update of the app, signing with a paid certificate, a release pipeline (E-RELEASE, L5)."
+  - "Windows and Linux app builds; the Linux CLI gets keel home like macOS."
+  - "Changing what any gate check judges."
+wu-summaries:
+  - wu: E-APPBUNDLE.W1
+    wu-summary: >-
+      keel home install|path|status: keel writes everything it embeds (skills, router and
+      worker agents, doc hooks, router scripts, router and worker settings, a Claude plugin
+      manifest) to a versioned per-user folder, ~/.keel/<version>/, and moves the link
+      ~/.keel/current and ~/.keel/bin/keel to it atomically. Idempotent; never touches a project.
+    wu-maps-to: "UC-INST-1 (new): one install serves every project."
+    wu-expected: >-
+      Integration (normal): under a temp HOME, install writes the tree with each file's hash
+      equal to the embedded bytes; a re-run changes nothing; a second fake version lands
+      beside it and current flips; a hand-edited file in an old version is left alone.
+    wu-deps: none
+  - wu: E-APPBUNDLE.W2
+    wu-summary: >-
+      The pin: a [keel] requires = "<min version>" key in the committed policy. Every command
+      that loads a policy, and every git hook shim, refuses on an older keel with one line;
+      the shims call ~/.keel/bin/keel first, then PATH. A missing key means any Keel.
+    wu-maps-to: "UC-INST-1 (new): a project pins the lowest Keel it needs."
+    wu-expected: >-
+      Integration (cheap): a scratch repo commits requires = "99.0"; pre-commit, the merge
+      gate and keel check each refuse naming both versions, nothing written; requires equal
+      to the running version passes; an unknown key in [keel] is refused by name.
+    wu-deps: none
+  - wu: E-APPBUNDLE.W3
+    wu-summary: >-
+      Claude reaches a project with no files in it: the home holds a Claude Code plugin
+      (skills, router and worker agents, the doc hooks) that keel home install registers once
+      at user scope from a local marketplace in ~/.keel. Its hooks exit 0 outside a repo whose
+      HEAD commits .keel/config.toml.
+    wu-maps-to: "UC-INST-1 (new); DEC-2 and DEC-5 superseded in part (an owner ruling)."
+    wu-expected: >-
+      Integration (normal): the plugin's doc hooks, run against a scratch Keel repo, block a
+      red doc and pass a green one; against a non-Keel repo they exit 0 silently; the
+      manifest names every embedded skill (a completeness test like init's).
+    wu-deps: [E-APPBUNDLE.W1]
+  - wu: E-APPBUNDLE.W4
+    wu-summary: >-
+      The router tooling runs from the home: each script finds the project by git, not by its
+      own folder; Keel-only steps (the app's pnpm seed, cargo clean) become [router] keys the
+      project opts into; router and worker sessions get their guards and allow lists by
+      claude --settings from the home, not from the project's .claude/settings.json.
+    wu-maps-to: "UC-ROUTE-* (amended): the router works on any project; DEC-39, DEC-46 amended."
+    wu-expected: >-
+      Integration (normal): a scratch project holding only its policy; the home's launcher
+      spawns a fake claude worker in a new worktree, the guard refuses a write outside it,
+      and store.db gets the worker row.
+    wu-deps: [E-APPBUNDLE.W1]
+  - wu: E-APPBUNDLE.W5
+    wu-summary: >-
+      The app carries keel: packaging copies the keel binary built for its arch into
+      Resources beside the pinned Node; on start the app runs its keel's home install; Add a
+      project offers keel hooks install (with its foreign-hook refusal shown), checks the pin
+      and offers keel init when the policy is missing; the router host launches claude with
+      the home's agent and settings.
+    wu-maps-to: "UC-APP-* (amended): Add a project sets the clone up."
+    wu-expected: >-
+      Integration (normal): app main-part tests under a temp HOME with a fake bundled keel:
+      start installs the home; Add runs the hooks install after the confirm; a project whose
+      pin is newer shows "update Keel" and runs nothing; the router args carry the home paths.
+    wu-deps: [E-APPBUNDLE.W1, E-APPBUNDLE.W2, E-APPBUNDLE.W3, E-APPBUNDLE.W4]
+  - wu: E-APPBUNDLE.W6
+    wu-summary: >-
+      keel init writes the minimum (policy, docs folders, ignores; AGENTS.md and host files
+      only on request); keel migrate removes each Keel copy whose bytes match skills.lock,
+      the lock, the .agents link and init's two settings.json entries, keeps and reports
+      edited ones, adds [keel] requires, and stages one commit for keel mr commit.
+    wu-maps-to: "UC-INST-1 (new): migration of projects set up the old way."
+    wu-expected: >-
+      Integration (cheap): a fixture repo set up by today's init plus one edited skill;
+      migrate leaves the policy, roster, AGENTS.md, the edited skill and other settings.json
+      entries, removes the rest, and the staged diff is rule-bearing.
+    wu-deps: [E-APPBUNDLE.W1, E-APPBUNDLE.W3]
+  - wu: E-APPBUNDLE.W7
+    wu-summary: >-
+      Keel's own repo moves over: it runs migrate on itself, develops the bundle from its
+      sources with KEEL_HOME pointing at a dev build, and the docs (install, architecture,
+      local app, a new decision record) say the new shape.
+    wu-maps-to: "UC-INST-1; the decision record superseding DEC-2, DEC-5 in part."
+    wu-expected: "Integration (cheap): waived - docs and a migration commit; W6's test covers migrate."
+    wu-deps: [E-APPBUNDLE.W5, E-APPBUNDLE.W6]
+e2e-plan: >-
+  Temp HOME, no network, the app unpackaged with a locally built keel as its bundled binary:
+  the app starts and installs the home; Add a project on a scratch repo with no Keel file
+  offers init, the owner commits the policy and roster; a fake router spawns a worker from
+  the home; a WU is planned, a red doc is blocked by the plugin's hook, the WU is noted,
+  signed with a test key and merged through the gate; the policy is then pinned to a newer
+  Keel and the next commit is refused. The repo's tree at the end holds no Keel file but the
+  policy, the roster and docs.
+distillation-plan:
+  - "docs/install.html: one install, Add a project, upgrade, migrate."
+  - "docs/architecture.html: What setup installs becomes the home and the per-project minimum; the router tooling's paths."
+  - "docs/local-app.html: the bundled keel and Add a project."
+  - "docs/decisions/distribution.html: a record superseding DEC-2 and DEC-5 in part, and DEC-3's upgrade path."
+  - "docs/decisions/router.html: DEC-39 and DEC-46 amended for scripts and settings outside the repo."
+  - "docs/use-cases: UC-INST-1 new; the UC-APP and UC-ROUTE rows amended."
+open-questions:
+  - "Which option? B: the keel binary carries the bundle and writes a per-user home; the app carries keel. One source, one version, CLI users included. A (app-only) leaves CLI users out; C (a stub settings.json per project) keeps a file to drift."
+  - "Where does the home live? ~/.keel/<version>/ with a current link: it survives moving the app and serves CLI-only users. App Resources alone breaks on a move."
+  - "How does Claude get the skills and hooks? A user-scope Claude Code plugin, installed once; its hooks do nothing outside a Keel repo. A per-project stub is the fallback if the plugin path fails W3's test."
+  - "Do Keel's skills stay rule-bearing per project? No: they become part of the release you install. A project may still commit its own skills; it can no longer edit Keel's."
+  - "Do the router scripts and guards leave the signed diff? Yes: they change only by a Keel release. Workers can't edit the home (the file guard and sandbox deny it), which is safer than a repo copy."
+  - "What does a teammate without Keel see? No skills. Accepted: without keel the gate cannot run anyway."
+  - "Codex and DeepSeek Harness? Keep today's per-project files, on request, until their hosts offer a user-level plugin."
+details:
+  inventory:
+    # piece | today's place | who reads it | stays in the repo?
+    - {piece: "Policy", today: ".keel/config.toml, committed", reader: "keel and the hooks, from the target's committed copy (DEC-23)", stays: "yes: a branch cannot change its own rules"}
+    - {piece: "Signer roster", today: ".keel/mr-allowed, committed", reader: "keel mr, check 8, from the target's committed copy (DEC-47)", stays: "yes"}
+    - {piece: "Worker exceptions", today: ".keel/worker-exceptions.toml, committed", reader: "router-except.sh at HEAD (DEC-88)", stays: "yes: policy"}
+    - {piece: "Router profiles text", today: ".keel/profiles/*.md", reader: "router-reload.sh", stays: "yes: named by the policy"}
+    - {piece: "Project rules", today: "AGENTS.md, committed, T0", reader: "Codex, other hosts", stays: "yes, project-owned; init writes it only on request"}
+    - {piece: "Notes", today: "refs/notes/*", reader: "the gate", stays: "yes"}
+    - {piece: "Docs tiers", today: "docs/use-cases, decisions, work; .gitignore lines", reader: "keel verify-doc, check 6", stays: "yes"}
+    - {piece: "Keel skills (17 files)", today: ".claude/skills/keel-*, committed copies", reader: "Claude Code", stays: "no: home plugin"}
+    - {piece: "Skills lock", today: ".keel/skills.lock", reader: "keel init", stays: "no: nothing to lock"}
+    - {piece: "Project router skill", today: ".claude/skills/project-router", reader: "Claude Code router", stays: "yes, optional: project facts"}
+    - {piece: "Shared skill link", today: ".agents/skills", reader: "Codex, DSH", stays: "only with --host"}
+    - {piece: "Doc hooks entries", today: ".claude/settings.json, .codex/hooks.json", reader: "Claude Code, Codex", stays: "no for Claude (plugin); Codex on request"}
+    - {piece: "Git hooks", today: "<git-common-dir>/keel-hooks, untracked", reader: "git", stays: "already outside; the app installs them per clone"}
+    - {piece: "keel binary", today: "PATH, installed apart from the app", reader: "hooks, app", stays: "no: in the app, linked at ~/.keel/bin/keel"}
+    - {piece: "Router scripts, guards", today: "scripts/router-*.sh, router-guard.jq: Keel repo only", reader: "router, launcher, Claude hooks", stays: "no: home"}
+    - {piece: "Router settings, agents", today: ".claude/settings.json agent/allow/hooks, .claude/agents/*.md: Keel repo only", reader: "Claude Code", stays: "no: home, passed by --settings and --agent"}
+    - {piece: "Router state", today: "<main>/.router/ untracked (store.db, inbox, keys, runs)", reader: "router scripts, app", stays: "stays per project, untracked, as now"}
+  design:
+    home: "~/.keel/<version>/{bin,plugin/{skills,agents,hooks},scripts,settings}; ~/.keel/current -> <version>; ~/.keel/bin/keel -> current/bin/keel. KEEL_HOME overrides (tests, Keel's own dev)."
+    source_of_truth: "the keel binary embeds every bundled file (include_str!, as init does today) so skills, scripts and the gate share one version; the app only carries keel."
+    claude: "user-scope plugin keel from a local marketplace at ~/.keel/marketplace; plugin hooks guard on git rev-parse and HEAD:.keel/config.toml; router/worker permissions and guards via claude --settings <home>/settings/router.json, worker.json, and --agent keel:router."
+    pin: "[keel] requires = \"0.9\" (lowest version); checked when the policy is loaded, committed copy where the command judges by it; shims prefer ~/.keel/bin/keel."
+    mixed_versions: "newer keel on an older policy works (config stays backward compatible); older keel on a newer policy refuses; several homes can sit side by side; current is the last install; the app's start re-points current to its own keel only if newer or equal, else warns."
+    security: "hooks and guards run code from ~/.keel, outside the repo: a branch can no longer ship a neutered guard (better), but the trust moves to the user's home dir and the app bundle (same trust as keel on PATH today). The worker file guard and sandbox deny writes to ~/.keel. Rule-bearing review of the scripts moves to Keel's own repo and its release."
+  options:
+    A: "App-only: Resources hold keel, scripts, skills; app-launched sessions get --plugin-dir and --settings. Cheapest; a hand-run claude or a CLI-only user gets nothing."
+    B: "Keel is the bundle (recommended): keel home install writes the per-user home; a user plugin reaches every Claude session; the app bundles keel and runs the install. Cost: about 7 WUs; DEC-2/DEC-5 superseded in part."
+    C: "Minimal stub: each project keeps one committed .claude/settings.json naming ~/.keel/current. One file to drift and a rule-bearing commit per project; no plugin dependency."
+  risks:
+    - "Claude Code plugin hooks and skills at user scope must behave as project ones do; W3 proves it before W5 builds on it, else fall back to option C's stub."
+    - "router-worker.sh is 2218 lines that assume its own checkout; W4 is the largest part."

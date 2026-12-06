@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="8eefdf686b4e9e051400ab17">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPBUNDLE epic plan</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE · Keel works on any project with almost nothing in it</h1>
+      <p>Your idea of 2026-12-06, "everything ships in the Keel app", as a first draft to read.</p>
+      <div class="meta">Draft v1 · 2026-12-06 · Keel · T3 epic plan · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<ul data-c="problem">
+  <li>Each project carries about 25 Keel files: skill copies, a lock, host hook files.</li>
+  <li>Each upgrade means re-running setup in every project and committing it.</li>
+  <li>The router's tools live only in Keel's own repo, so the app's router works on Keel alone.</li>
+  <li>Nothing says which Keel a project needs.</li>
+</ul>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You start a project</td><td>About 25 files, committed by hand</td><td>Add it in the app; you commit one policy file</td></tr>
+    <tr><td>You upgrade Keel</td><td>Setup again in each project</td><td>Install the new app; every project uses it</td></tr>
+    <tr><td>A project needs a newer Keel</td><td>Nothing says so</td><td>An older Keel refuses, in one line</td></tr>
+    <tr><td>The router, on another project</td><td>Not possible</td><td>Works</td></tr>
+  </tbody>
+</table>
+
+<h2 id="stays">What stays in your project</h2>
+<p data-c="stays">The rules a change is judged by must come from the branch it lands on, so a branch cannot loosen its own rules. These stay: the policy, the signer list, the rules text, the notes and your docs. Everything else moves into the Keel install.</p>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Home</td><td>One folder per user holding each installed Keel version.</td></tr>
+    <tr><td>Pin</td><td>The lowest Keel version a project's policy accepts.</td></tr>
+    <tr><td>Plugin</td><td>A Claude Code add-on installed once per user; it carries Keel's skills and doc checks.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 The home"] --> W3["W3 Claude plugin"]
+  W1 --> W4["W4 Router from the home"]
+  W2["W2 The pin"] --> W5["W5 App carries Keel"]
+  W3 --> W5
+  W4 --> W5
+  W1 --> W5
+  W3 --> W6["W6 Lean setup and migrate"]
+  W5 --> W7["W7 Keel moves over"]
+  W6 --> W7
+</pre>
+<div class="caption">An arrow means "starts after".</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th><th>Kind</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · The home</td><td>Keel writes all it carries into a per-user folder, one per version.</td><td>One install for every project.</td><td>—</td><td>normal</td></tr>
+    <tr><td>W2 · The pin</td><td>The policy names the lowest Keel; an older one refuses.</td><td>No silent mismatch.</td><td>—</td><td>cheap</td></tr>
+    <tr><td>W3 · Claude plugin</td><td>Skills and doc checks reach Claude with no file in the project.</td><td>No skill copies.</td><td>W1</td><td>normal</td></tr>
+    <tr><td>W4 · Router from the home</td><td>The router's tools run on any project.</td><td>The router beyond Keel.</td><td>W1</td><td>normal</td></tr>
+    <tr><td>W5 · The app carries Keel</td><td>The app ships keel, installs the home, sets up a project on Add.</td><td>One download.</td><td>W1–W4</td><td>normal</td></tr>
+    <tr><td>W6 · Lean setup, migrate</td><td>Setup writes the minimum; migrate removes old copies you never edited.</td><td>Old projects move in one signed commit.</td><td>W1, W3</td><td>cheap</td></tr>
+    <tr><td>W7 · Keel moves over</td><td>Keel's own repo migrates; the docs follow.</td><td>The docs say the new shape.</td><td>W5, W6</td><td>cheap</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Which design?</td><td><b>B: the keel binary carries everything; the app carries keel.</b> One source, one version, and CLI users are served. A, the app alone, leaves them out. C, one settings file per project, keeps a file to drift.</td></tr>
+    <tr><td>2</td><td>Where is the home?</td><td><b>In your home folder, one folder per version.</b> It survives moving the app.</td></tr>
+    <tr><td>3</td><td>Keel's skills and router tools leave the project's signed changes?</td><td><b>Yes.</b> They change only with a Keel release. Workers cannot edit the home, which is safer than a repo copy.</td></tr>
+    <tr><td>4</td><td>A teammate without Keel?</td><td><b>Sees no skills.</b> Without Keel the gate cannot run anyway.</td></tr>
+    <tr><td>5</td><td>Codex and DeepSeek Harness?</td><td><b>Keep today's project files, on request.</b> Their hosts have no per-user plugin yet.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>A project holding only its policy and signer list runs a work unit through the gate and sign-off.</li>
+  <li>A project pinned to a newer Keel is refused, in one line.</li>
+  <li>The app, on a fresh account, runs the router on a project other than Keel.</li>
+  <li>An old project migrates in one commit; your edited files are kept.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>Moving the policy, signer list or notes out of the repo.</li>
+  <li>App auto-update and a release pipeline.</li>
+  <li>Windows and Linux app builds.</li>
+  <li>Any change to what the gate judges.</li>
+</ul>
+<p>For agents: the data file holds the inventory, the design, the three options, each part's test and the end-to-end test.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true });
+  </script>
+</body>
+</html>
