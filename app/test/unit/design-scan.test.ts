@@ -16,12 +16,17 @@ test('a problem-colour class in a screen is red, naming problem and that no part
   assert.equal(reds[0]?.subject, 'screens/A.tsx');
   assert.match(reds[0]?.text ?? '', /text-problem/);
   assert.match(reds[0]?.text ?? '', /problem/);
-  assert.match(reds[0]?.text ?? '', /no part yet/);
+  assert.match(reds[0]?.text ?? '', /only ProblemLine may draw problem/);
 });
 
 test('the colour fills in their owner parts are green', () => {
   assert.deepEqual(stateColours(state('ui/Pill.tsx', 'bg-set text-on-set'), book().colours, book().colourOwners), []);
-  assert.deepEqual(stateColours(state('ui/Badge.tsx', 'bg-set text-on-set'), book().colours, book().colourOwners), []);
+  assert.deepEqual(stateColours(state('ui/ProblemLine.tsx', 'font-medium text-problem'), book().colours, book().colourOwners), []);
+});
+
+test('a part that is not the colour\'s owner is red: Badge no longer owns set, and Pill does not own problem', () => {
+  assert.equal(stateColours(state('ui/Badge.tsx', 'bg-set text-on-set'), book().colours, book().colourOwners).length, 1);
+  assert.equal(stateColours(state('ui/Pill.tsx', 'text-problem'), book().colours, book().colourOwners).length, 1);
 });
 
 test('warn drawn by another part is red: only Pill owns it', () => {
