@@ -8,6 +8,7 @@ mod notes_docs;
 mod notes_read;
 mod notes_shapes;
 mod one_part;
+mod pin;
 mod review;
 mod verify_doc;
 mod verify_doc_data;
@@ -38,6 +39,9 @@ struct Config {
     tests: TestsCfg,
     #[serde(default)]
     mr: MrCfg,
+    #[serde(default)]
+    #[allow(dead_code)]
+    keel: pin::KeelCfg,
 }
 /// Signer tiers this project accepts from .keel/mr-allowed (Q10: configurable, Trawler's three by default),
 /// and whether a WU/epic sign-off must attest a result report.
@@ -114,6 +118,7 @@ struct Tiers {
 fn load_config(repo: &Path) -> Result<Config, String> {
     let path = repo.join(".keel/config.toml");
     let text = std::fs::read_to_string(&path).map_err(|_| format!("keel: no .keel/config.toml in {}\n  run `keel init` to create one", repo.display()))?;
+    pin::check(&text, "in the folder")?;
     toml::from_str(&text).map_err(|e| format!("keel: bad .keel/config.toml: {e}"))
 }
 
@@ -125,6 +130,7 @@ fn load_config_at_head(repo: &Path) -> Result<Config, String> {
     let text = git(repo, &["show", "HEAD:.keel/config.toml"], &[]).map_err(|_| {
         "keel: merge refused - the target (HEAD) has no committed .keel/config.toml, so there is no policy to judge this merge\n  fix -> land .keel/config.toml on the target first, outside the gated merge".to_string()
     })?;
+    pin::check(&text, "at HEAD")?;
     toml::from_str(&text).map_err(|e| format!("keel: bad .keel/config.toml at HEAD: {e}"))
 }
 
@@ -149,6 +155,7 @@ fn load_config_committed(repo: &Path) -> Result<Config, String> {
     if bootstrap {
         eprintln!("keel: HEAD commits no .keel/config.toml - bootstrap: the staged .keel/config.toml judges this commit");
     }
+    pin::check(&text, if bootstrap { "staged" } else { "at HEAD" })?;
     toml::from_str(&text).map_err(|e| {
         if bootstrap {
             format!("keel: bad .keel/config.toml staged: {e}\n  fix -> correct .keel/config.toml, git add it, then commit again")
@@ -178,8 +185,12 @@ pub(crate) fn validate(cfg: &Config) -> Result<(), String> {
 /// cherry-pick, rebase, revert, a fast-forward and `--no-verify` run no pre-commit hook, so a bad file
 /// can still arrive through them (HEAD_CONFIG_FIX then applies; a bad schedule on a target is red
 /// 0·review-cap at preflight and refused by the cr writer).
-fn staged_config_refusal(staged: Option<&str>) -> Option<String> {
+/// `raising`: `keel mr commit` raises a pin below what the keys need, so that refusal is left to it.
+fn staged_config_refusal(staged: Option<&str>, raising: bool) -> Option<String> {
     let text = staged?;
+    if let Some(refusal) = pin::staged_refusal(text, raising) {
+        return Some(refusal);
+    }
     let why = match toml::from_str::<Config>(text) {
         Err(e) => format!("does not parse: {e}"),
         Ok(cfg) => format!("is refused: {}", validate(&cfg).and_then(|()| review::policy_in(text).map(drop)).err()?),
@@ -191,10 +202,10 @@ fn staged_config_refusal(staged: Option<&str>) -> Option<String> {
 }
 
 /// `staged_config_refusal` for the commit being made, read from the index git is committing.
-fn check_staged_config(repo: &Path) -> Result<(), String> {
+fn check_staged_config(repo: &Path, raising: bool) -> Result<(), String> {
     let changed = !git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", ".keel/config.toml"], &[])?.is_empty();
     let staged = if changed { git(repo, &["show", ":.keel/config.toml"], &[]).ok() } else { None };
-    staged_config_refusal(staged.as_deref()).map_or(Ok(()), Err)
+    staged_config_refusal(staged.as_deref(), raising).map_or(Ok(()), Err)
 }
 
 /// The policy of a commit being made (`hook pre-commit`, `keel mr commit`): HEAD's committed rules
@@ -202,7 +213,14 @@ fn check_staged_config(repo: &Path) -> Result<(), String> {
 /// `hook commit-msg` takes `load_config_committed` alone: pre-commit has run the check before it.
 fn load_config_for_commit(repo: &Path) -> Result<Config, String> {
     let cfg = load_config_committed(repo)?;
-    check_staged_config(repo)?;
+    check_staged_config(repo, false)?;
+    Ok(cfg)
+}
+
+/// `load_config_for_commit` for `keel mr commit`, which raises a staged pin that is below what its keys need.
+fn load_config_for_mr_commit(repo: &Path) -> Result<Config, String> {
+    let cfg = load_config_committed(repo)?;
+    check_staged_config(repo, true)?;
     Ok(cfg)
 }
 
@@ -881,7 +899,7 @@ fn run() -> Result<i32, String> {
         ["verify-dod", "hook"] => gate::verify_dod(&repo, &load_config_at_head(&repo)?, &["hook"]),
         ["verify-dod", rest @ ..] => gate::verify_dod(&repo, &load_config(&repo)?, rest),
         ["preflight", rest @ ..] => gate::preflight_cmd(&repo, &load_config(&repo)?, rest),
-        ["mr", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
+        ["mr", "commit", ..] => mr::run(&repo, &load_config_for_mr_commit(&repo)?, &args[1..]),
         // K5: the rule files a `keel mr commit` would judge, by the same committed rules.
         ["mr", "staged", ..] => mr::run(&repo, &load_config_committed(&repo)?, &args[1..]),
         // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
@@ -1042,6 +1060,22 @@ mod tests {
     }
 
     #[test]
+    fn a_staged_pin_is_refused_when_above_this_keel_or_below_its_keys_unless_mr_commit_is_raising_it() {
+        let good = "[check]\nlint = \"true\"\ntest = \"true\"\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n";
+        let pinned = |v: &str| format!("[keel]\nrequires = \"{v}\"\n{good}");
+        assert_eq!(super::staged_config_refusal(Some(&pinned("0.2")), false), None);
+        let new = super::staged_config_refusal(Some(&pinned("99.0")), false).expect("above this keel");
+        assert!(new.contains("needs Keel 99.0 or newer") && new.contains("upgrade ->"), "{new}");
+        assert!(super::staged_config_refusal(Some(&pinned("99.0")), true).is_some(), "mr commit never lands a pin it cannot read");
+        let low = super::staged_config_refusal(Some(&pinned("0.1")), false).expect("below its own key");
+        assert!(low.contains("keys need Keel 0.2"), "{low}");
+        assert_eq!(super::staged_config_refusal(Some(&pinned("0.1")), true), None, "mr commit raises it");
+        assert_eq!(super::staged_config_refusal(Some(good), false), None, "no [keel]: no pin");
+        let foo = super::staged_config_refusal(Some(&format!("[keel]\nfoo = 1\n{good}")), false).expect("unknown key");
+        assert!(foo.contains("unknown key 'foo'"), "{foo}");
+    }
+
+    #[test]
     fn committed_config_takes_heads_text_else_the_staged_one_as_a_bootstrap_else_refuses() {
         let t = |s: &str| Some(s.to_string());
         assert_eq!(super::committed_config(t("head"), t("staged")), Ok(("head".to_string(), false)), "HEAD wins over a differing staged file");
@@ -1054,13 +1088,13 @@ mod tests {
     #[test]
     fn a_staged_rules_file_is_refused_only_when_it_does_not_parse() {
         let good = "[check]\nlint = \"true\"\ntest = \"true\"\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n";
-        assert_eq!(super::staged_config_refusal(None), None, "unchanged or deleted: nothing to parse");
-        assert_eq!(super::staged_config_refusal(Some(good)), None);
+        assert_eq!(super::staged_config_refusal(None, false), None, "unchanged or deleted: nothing to parse");
+        assert_eq!(super::staged_config_refusal(Some(good), false), None);
         for bad in [good.replace("[branches]", "[branches"), good.replace("[docs]\nroot = \"docs/\"\n", ""), "lint = ".into()] {
-            let e = super::staged_config_refusal(Some(&bad)).unwrap_or_else(|| panic!("{bad:?} passed"));
+            let e = super::staged_config_refusal(Some(&bad), false).unwrap_or_else(|| panic!("{bad:?} passed"));
             assert!(e.contains("does not parse") && e.contains("fix -> "), "{e}");
         }
-        let e = super::staged_config_refusal(Some(&format!("{good}[mr]\ntiers = [\"usrname\", \"key\"]\n"))).expect("an unknown tier is refused");
+        let e = super::staged_config_refusal(Some(&format!("{good}[mr]\ntiers = [\"usrname\", \"key\"]\n")), false).expect("an unknown tier is refused");
         assert!(e.contains("unknown mr tier 'usrname'") && e.contains("fix -> "), "{e}");
         // E-CRLIMIT.W1 (UC-GATE-1): a review schedule review::policy_in refuses is refused staged, by
         // the one rule the target read uses; a good one, or a cap set alone below a default, lands.
@@ -1072,7 +1106,7 @@ mod tests {
             "[review]\nmodules = [\"src/*\"]\n[review.wu]\nmax_rounds = 1\nfix_blockers_from = 1\n",
             "[review.epic]\nmax_rounds = 5\nfix_blockers_from = 5\n",
         ] {
-            assert_eq!(super::staged_config_refusal(Some(&format!("{good}{ok}"))), None, "{ok}");
+            assert_eq!(super::staged_config_refusal(Some(&format!("{good}{ok}")), false), None, "{ok}");
         }
         for (bad, says) in [
             ("[review]\nmax_rounds = 0\n", "[review] max_rounds = 0 must be a whole number"),
@@ -1085,12 +1119,12 @@ mod tests {
             ("[review.close]\nmax_rounds = 1\n", "[review.close] is not a table keel knows"),
             ("[review]\nwu = 1\n", "[review] wu = 1 must be a table"),
         ] {
-            let e = super::staged_config_refusal(Some(&format!("{good}{bad}"))).unwrap_or_else(|| panic!("{bad:?} passed"));
+            let e = super::staged_config_refusal(Some(&format!("{good}{bad}")), false).unwrap_or_else(|| panic!("{bad:?} passed"));
             assert!(e.contains("the staged .keel/config.toml is refused") && e.contains(says) && e.contains("fix -> "), "{e}");
         }
         // A key above an unset max_rounds names the cap it is judged by as the default one.
         let cap = crate::review::Policy::DEFAULT.max_rounds;
-        let e = super::staged_config_refusal(Some(&format!("{good}[review]\nwhole_range_rounds = {}\n", cap + 1))).expect("above the default cap");
+        let e = super::staged_config_refusal(Some(&format!("{good}[review]\nwhole_range_rounds = {}\n", cap + 1)), false).expect("above the default cap");
         assert!(e.contains(&format!("whole_range_rounds = {} is above max_rounds = {cap}, the default cap (max_rounds is not set)", cap + 1)), "{e}");
     }
 

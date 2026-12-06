@@ -31,6 +31,7 @@ mod keelfix_e2e;
 mod layout;
 mod mr;
 mod notify_owner;
+mod pin;
 mod release;
 mod review;
 mod revmodel_e2e;
