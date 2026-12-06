@@ -562,14 +562,38 @@ mod tests {
         out
     }
 
-    /// The policy keys the router launcher reads (`rt && k == "<key>"` in its `[router]` reader).
-    fn launcher_router_keys() -> Vec<String> {
-        let script = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/router-worker.sh")).unwrap();
-        script.lines().filter_map(|l| l.trim().strip_prefix("rt && k == \"")).filter_map(|l| l.split('"').next()).map(|k| format!("router.{k}")).collect()
+    fn launcher_script() -> String {
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/router-worker.sh")).unwrap()
+    }
+
+    /// The policy keys the router launcher reads, from its three readers: `read_project` (`rt && k == "<key>"` in the `[router]`
+    /// reader), `read_policy` (a `/^<key> = .../` line of its `[router]` block, and of its `[router.profile.<id>]` block after
+    /// `pf != "" {`) and the `[push]` origin line of the push mode.
+    fn launcher_policy_keys() -> Vec<String> {
+        let script = launcher_script();
+        let mut keys: Vec<String> =
+            script.lines().filter_map(|l| l.trim().strip_prefix("rt && k == \"")).filter_map(|l| l.split('"').next()).map(|k| format!("router.{k}")).collect();
+        let policy = script.split("\nread_policy() {").nth(1).and_then(|r| r.split("\n}\n").next()).expect("the launcher's read_policy was not found");
+        let mut in_profile = false;
+        for line in policy.lines().map(str::trim) {
+            if line.starts_with("pf != \"\" {") {
+                in_profile = true;
+            } else if line.starts_with("!on { next }") {
+                in_profile = false;
+            }
+            let Some(rest) = line.strip_prefix("if (").unwrap_or(line).strip_prefix("/^") else { continue };
+            let key: String = rest.chars().take_while(|c| c.is_ascii_lowercase() || *c == '_').collect();
+            if !key.is_empty() && rest[key.len()..].starts_with(" = ") {
+                keys.push(format!("router.{}{key}", if in_profile { "profile." } else { "" }));
+            }
+        }
+        assert!(script.lines().any(|l| l.contains("/^origin = \"")), "the launcher's [push] origin reader was not found");
+        keys.push("push.origin".to_string());
+        keys
     }
 
     /// Review round 1 (finding 7): no policy key is read by a keel without a decision about its pin. Every key `Config` and its
-    /// sections ask for, and every key the launcher reads, is either a key the first keel read (`SINCE_FLOOR`, a fixed list) or a
+    /// sections ask for, and every key the launcher's three readers take (`launcher_policy_keys`), is either a key the first keel read (`SINCE_FLOOR`, a fixed list) or a
     /// row of `TABLE`; and every row of `TABLE` is a key something reads. A key added to `Config` or the launcher fails here until
     /// it has a row (the keel that introduced it) - an older keel would otherwise ignore it instead of refusing.
     #[test]
@@ -606,6 +630,21 @@ mod tests {
             "tests.pattern",
             "mr.tiers",
             "mr.report",
+            "router.worker_model",
+            "router.worker_default_effort",
+            "router.planner_effort",
+            "router.worker_efforts",
+            "router.watchdog_model",
+            "router.worker_permission_mode",
+            "router.reuse_max_context_cold",
+            "router.reuse_max_context_warm",
+            "router.default_profile",
+            "router.profile.instruction",
+            "router.profile.settings",
+            "router.profile.models",
+            "router.profile.roles",
+            "router.profile.efforts",
+            "push.origin",
         ];
         let section = |prefix: &str, fields: Vec<&'static str>| {
             fields.into_iter().map(|f| if prefix.is_empty() { f.to_string() } else { format!("{prefix}.{f}") }).collect::<Vec<_>>()
@@ -626,8 +665,10 @@ mod tests {
             read.iter().any(|k| k == "keel.requires") && read.iter().any(|k| k == "check.stage.paths") && read.iter().any(|k| k == "docs.tiers.T0"),
             "the probe found no fields: {read:?}"
         );
-        let launcher = launcher_router_keys();
-        assert!(launcher.len() >= 2, "the launcher's [router] reader was not found: {launcher:?}");
+        let launcher = launcher_policy_keys();
+        for key in ["router.worktree_pnpm", "router.watchdog_model", "router.default_profile", "router.profile.efforts", "push.origin"] {
+            assert!(launcher.iter().any(|k| k == key), "the launcher's readers were not scraped for {key}: {launcher:?}");
+        }
         read.extend(launcher.iter().cloned());
         let pinned: Vec<&str> = TABLE.iter().map(|(k, _)| *k).collect();
         for key in read.iter().map(String::as_str) {

@@ -887,9 +887,11 @@ open:
     problem: >-
       `[branches]` in the policy may name other branches, but the router's guard and skills spell `main`, `epic/<E>` and
       `wu/<E>/<slug>`, so a project with other names is not served by the router that now runs on any project
-      (UC-ROUTE-16).
-    proposal: "One epic: guard, launcher and skills read the names from the policy; a project that renames its branches runs a router."
-    source: "E-APPBUNDLE.W4 result, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+      (UC-ROUTE-16). The launcher alone accepts `main = "master"` (the one name `keel init` writes besides main): scripts/router-guard.jq
+      allows `push main` and `push epic/E` only, and scripts/router-app.sh (lines 275 and 745) hardcodes main, so on a
+      master-only project `keel router worker push master` is denied and the app reads no runs.
+    proposal: "One epic: guard, launcher, app and skills read the names from the policy, with one test tying the four places; a project that renames its branches runs a router."
+    source: "E-APPBUNDLE.W4 result, follow-ups; the E-APPBUNDLE close, 2026-12-06; E-APPBUNDLE epic review round 2, finding 2."
     taken-by: "unowned: the next router epic"
   - id: R83
     title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"

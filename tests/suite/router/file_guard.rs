@@ -540,7 +540,7 @@ fn worker_file_guard_refuses_the_owners_inbox() {
 /// git from the working directory: the main checkout's `.router/keys` and the toplevel's, whichever the session runs in -
 /// the router's checkout (here a linked worktree) or a worker's worktree. With no git at all it fails closed.
 #[test]
-fn the_file_guard_closes_the_keys_of_the_main_checkout_and_of_the_session_s_own_toplevel() {
+fn the_file_guard_closes_the_keys_of_the_main_checkout_the_router_s_toplevel_and_every_worktree_but_a_worker_s_own() {
     let l = launcher();
     let home = l.state.join("home");
     std::fs::create_dir_all(&home).unwrap();
@@ -564,8 +564,9 @@ fn the_file_guard_closes_the_keys_of_the_main_checkout_and_of_the_session_s_own_
     for (dir, mode) in [(&l.main, vec!["--router"]), (&l.wt2, vec!["--router"]), (&l.wt2, vec![]), (&l.wt, vec![])] {
         let mode: Vec<&str> = if mode.is_empty() { vec![dir.to_str().unwrap()] } else { mode };
         for keys in [l.main.join(".router/keys/approve.key"), l.wt2.join(".router/keys/approve.key"), l.wt.join(".router/keys/approve.key")] {
-            // the router's own toplevel and the main checkout's keys stay closed; a worker's linked worktree holds none
-            let in_scope = keys.starts_with(&l.main) || (keys.starts_with(dir) && mode == ["--router"]);
+            // the router closes the main checkout's keys and its own toplevel's; a worker closes every worktree's but its
+            // own, which holds none (a router in a linked worktree keeps its keys there: the linked-router layout)
+            let in_scope = if mode == ["--router"] { keys.starts_with(&l.main) || keys.starts_with(dir) } else { !keys.starts_with(dir) };
             if in_scope {
                 assert!(ask(dir, &mode, &keys).is_some_and(|r| r.contains(".router/keys")), "{dir:?} {mode:?} read {keys:?}");
             }
@@ -615,6 +616,8 @@ fn the_worker_file_guard_closes_the_main_checkout_s_keys_from_a_nested_repositor
         ("Grep", serde_json::json!({"pattern": "k", "path": keys})),
         ("Glob", serde_json::json!({"pattern": "*", "path": keys})),
         ("Grep", serde_json::json!({"pattern": "k", "path": l.main})),
+        ("Read", serde_json::json!({"file_path": l.wt2.join(".router/keys/approve.key")})),
+        ("Grep", serde_json::json!({"pattern": "k", "path": l.wt2})),
     ] {
         let ev = serde_json::json!({"tool_name": tool, "tool_input": input, "cwd": nested});
         let mut p = common::cmd("sh")
