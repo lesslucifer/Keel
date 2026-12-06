@@ -51,11 +51,11 @@ fn init_twice_produces_the_same_tree_and_keeps_user_edits() {
     assert!(common::cmd("git").args(["init", "-q", "-b", "main"]).current_dir(p).status().unwrap().success());
     std::fs::write(p.join("pyproject.toml"), "[project]\nname = \"x\"\n").unwrap();
 
-    let first = keel(p, &["init"]);
+    let first = keel(p, &["init", "--codex-dsh"]);
     assert!(first.status.success(), "{}", text(&first));
     let after_first = snapshot(p);
     common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
-    let second = keel(p, &["init"]);
+    let second = keel(p, &["init", "--codex-dsh"]);
     assert!(second.status.success(), "{}", text(&second));
     assert_eq!(after_first, snapshot(p), "second init changed the tree");
     assert!(!text(&second).contains("created"), "{}", text(&second));
@@ -100,7 +100,7 @@ fn init_twice_produces_the_same_tree_and_keeps_user_edits() {
 
     let edited = after_first[".keel/config.toml"].replace("pytest -q", "pytest -x");
     std::fs::write(p.join(".keel/config.toml"), &edited).unwrap();
-    let third = keel(p, &["init"]);
+    let third = keel(p, &["init", "--codex-dsh"]);
     assert!(text(&third).contains("kept      .keel/config.toml"), "{}", text(&third));
     assert_eq!(std::fs::read_to_string(p.join(".keel/config.toml")).unwrap(), edited);
 }
@@ -108,11 +108,82 @@ fn init_twice_produces_the_same_tree_and_keeps_user_edits() {
 /// E-DSH.W1 (UC-INIT-1): init plants one shared skill root, `.agents/skills` a relative link to
 /// `.claude/skills`, so a host that reads `.agents` and one that reads `.claude` read one copy. A
 /// second init changes nothing and a worktree checkout carries the link.
+/// E-APPBUNDLE.W5: the minimum init writes - the app's Keel folder carries the rest.
+#[test]
+fn init_never_writes_through_a_symlinked_claude_md() {
+    let d = TempDir::new().unwrap();
+    let p = d.path();
+    assert!(common::cmd("git").args(["init", "-q", "-b", "main"]).current_dir(p).status().unwrap().success());
+    std::fs::write(p.join("AGENTS.md"), "rules\n").unwrap();
+    std::os::unix::fs::symlink("AGENTS.md", p.join("CLAUDE.md")).unwrap();
+    let o = keel(p, &["init"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert_eq!(std::fs::read_to_string(p.join("AGENTS.md")).unwrap(), "rules\n", "the link's target is not written: {}", text(&o));
+    assert_eq!(std::fs::read_link(p.join("CLAUDE.md")).unwrap(), Path::new("AGENTS.md"));
+    assert!(text(&o).contains("kept      CLAUDE.md (a symlink") && text(&o).contains("@~/.keel/app/keel.md"), "{}", text(&o));
+}
+
+#[test]
+fn a_bare_init_writes_only_the_policy_the_docs_folders_the_ignore_lines_and_the_claude_md_line() {
+    let d = TempDir::new().unwrap();
+    let p = d.path();
+    assert!(common::cmd("git").args(["init", "-q", "-b", "main"]).current_dir(p).status().unwrap().success());
+    let o = keel(p, &["init"]);
+    assert!(o.status.success(), "{}", text(&o));
+    let tree = snapshot(p);
+    let files: Vec<&str> = tree.keys().map(String::as_str).collect();
+    assert_eq!(files, [".gitignore", ".keel", ".keel/config.toml", "CLAUDE.md", "docs", "docs/decisions", "docs/use-cases", "docs/work"], "{}", text(&o));
+    assert_eq!(tree["CLAUDE.md"], "@~/.keel/app/keel.md\n");
+    assert!(tree[".gitignore"].contains("docs/.archive/") && tree[".gitignore"].contains(".claude/worktrees/"), "{}", tree[".gitignore"]);
+    let hooks = common::cmd("git").args(["config", "core.hooksPath"]).current_dir(p).output().unwrap();
+    assert!(String::from_utf8_lossy(&hooks.stdout).trim().ends_with("keel-hooks"), "the hooks are still installed");
+    for gone in ["AGENTS.md", ".claude", ".codex", ".agents", ".keel/skills.lock"] {
+        assert!(!tree.contains_key(gone), "a bare init writes no {gone}");
+    }
+    let out = text(&o);
+    assert!(out.contains("git add .keel CLAUDE.md .gitignore && git commit"), "the hand-off names what was written: {out}");
+    assert!(!out.contains("dsh plugin") && !out.contains("project-router"), "{out}");
+
+    common::commit_paths(p, &["."]);
+    let again = keel(p, &["init"]);
+    assert!(again.status.success() && !text(&again).contains("created") && !text(&again).contains("wrote"), "{}", text(&again));
+    assert_eq!(snapshot(p), tree, "a second bare init changes no byte");
+}
+
+#[test]
+fn agents_md_adds_that_file_alone_and_codex_dsh_adds_the_files_init_wrote_before() {
+    let d = TempDir::new().unwrap();
+    let p = d.path();
+    assert!(common::cmd("git").args(["init", "-q", "-b", "main"]).current_dir(p).status().unwrap().success());
+    let o = keel(p, &["init", "--agents-md"]);
+    assert!(o.status.success(), "{}", text(&o));
+    let tree = snapshot(p);
+    assert!(tree.contains_key("AGENTS.md"), "{}", text(&o));
+    assert_eq!(tree["CLAUDE.md"], "@AGENTS.md\n@~/.keel/app/keel.md\n");
+    for gone in [".claude", ".codex", ".agents", ".keel/skills.lock"] {
+        assert!(!tree.contains_key(gone), "--agents-md writes no {gone}");
+    }
+    assert!(text(&o).contains("git add .keel AGENTS.md CLAUDE.md .gitignore"), "{}", text(&o));
+
+    // --codex-dsh over it adds the rest, and AGENTS.md stays as it was
+    let o = keel(p, &["init", "--codex-dsh"]);
+    assert!(o.status.success(), "{}", text(&o));
+    let full = snapshot(p);
+    assert_eq!(full["AGENTS.md"], tree["AGENTS.md"]);
+    for f in
+        [".codex/hooks.json", ".claude/skills/project-router/SKILL.md", ".claude/skills/keel-workflow/SKILL.md", ".claude/settings.json", ".keel/skills.lock"]
+    {
+        assert!(full.contains_key(f), "--codex-dsh writes {f}");
+    }
+    assert_eq!(full.get(".agents/skills").map(String::as_str), Some("-> ../.claude/skills"));
+    assert!(text(&o).contains("dsh plugin --profile <name> add <path>/dsh-doc-gate"), "{}", text(&o));
+}
+
 #[test]
 fn init_plants_one_relative_skill_root_a_worktree_carries() {
     let d = fresh_repo();
     let p = d.path();
-    let first = keel(p, &["init"]);
+    let first = keel(p, &["init", "--codex-dsh"]);
     let t = text(&first);
     assert!(first.status.success(), "{t}");
     for plugin in ["dsh-auto-review", "dsh-worker-workspace", "dsh-doc-gate"] {
@@ -125,7 +196,7 @@ fn init_plants_one_relative_skill_root_a_worktree_carries() {
     let through = std::fs::read_to_string(link.join("keel-workflow/SKILL.md")).unwrap();
     assert_eq!(through, std::fs::read_to_string(p.join(".claude/skills/keel-workflow/SKILL.md")).unwrap(), "the link reads the one copy, not a second");
 
-    let second = keel(p, &["init"]);
+    let second = keel(p, &["init", "--codex-dsh"]);
     assert!(second.status.success(), "{}", text(&second));
     assert!(text(&second).contains("unchanged .agents/skills"), "{}", text(&second));
     assert!(!text(&second).contains("created"), "{}", text(&second));
@@ -147,17 +218,17 @@ fn a_project_owned_agents_skills_is_kept_and_reported() {
     let p = d.path();
     std::fs::create_dir_all(p.join(".agents/skills")).unwrap();
     std::fs::write(p.join(".agents/skills/mine.md"), "mine").unwrap();
-    let o = keel(p, &["init"]);
+    let o = keel(p, &["init", "--codex-dsh"]);
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains("kept      .agents/skills") && t.contains("real directory"), "{t}");
     assert_eq!(std::fs::read_to_string(p.join(".agents/skills/mine.md")).unwrap(), "mine");
-    let again = keel(p, &["init"]);
+    let again = keel(p, &["init", "--codex-dsh"]);
     assert!(text(&again).contains("kept      .agents/skills"), "a second run still reports the kept root: {}", text(&again));
 
     std::fs::remove_dir_all(p.join(".agents/skills")).unwrap();
     std::os::unix::fs::symlink("../skills", p.join(".agents/skills")).unwrap();
-    let o = keel(p, &["init"]);
+    let o = keel(p, &["init", "--codex-dsh"]);
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains("kept      .agents/skills") && t.contains("../skills"), "{t}");
@@ -178,7 +249,7 @@ fn a_symlinked_agents_directory_is_kept_and_its_target_untouched() {
     std::os::unix::fs::symlink("../shared", p.join(".agents")).unwrap();
     let before = snapshot(&shared);
 
-    let o = keel(&p, &["init"]);
+    let o = keel(&p, &["init", "--codex-dsh"]);
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains("kept      .agents/skills") && t.contains("symlink -> ../shared"), "{t}");
@@ -186,7 +257,7 @@ fn a_symlinked_agents_directory_is_kept_and_its_target_untouched() {
     assert_eq!(std::fs::read_link(p.join(".agents")).unwrap(), Path::new("../shared"), "the symlinked .agents is untouched");
     assert_eq!(before, snapshot(&shared), "init wrote inside the symlink's target");
 
-    let again = keel(&p, &["init"]);
+    let again = keel(&p, &["init", "--codex-dsh"]);
     assert!(text(&again).contains("kept      .agents/skills"), "a second run still reports the kept root: {}", text(&again));
 }
 
@@ -196,7 +267,7 @@ fn a_regular_file_at_agents_is_kept_and_reported() {
     let d = fresh_repo();
     let p = d.path();
     std::fs::write(p.join(".agents"), "mine\n").unwrap();
-    let o = keel(p, &["init"]);
+    let o = keel(p, &["init", "--codex-dsh"]);
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains("kept      .agents/skills") && t.contains("regular file"), "{t}");
@@ -285,7 +356,7 @@ fn embedding_is_complete_and_prefixed() {
     let mut src = BTreeMap::new();
     files(&root.join("skills"), &root.join("skills"), &mut src);
     let d = fresh_repo();
-    assert!(keel(d.path(), &["init"]).status.success());
+    assert!(keel(d.path(), &["init", "--codex-dsh"]).status.success());
     let mut got = BTreeMap::new();
     let sk = d.path().join(".claude/skills");
     files(&sk, &sk, &mut got);
@@ -348,7 +419,7 @@ fn writing_skill_ships_with_a_passing_example_and_is_pointed_to() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let d = fresh_repo();
     let p = d.path();
-    assert!(keel(p, &["init"]).status.success());
+    assert!(keel(p, &["init", "--codex-dsh"]).status.success());
     let skill = std::fs::read_to_string(p.join(".claude/skills/keel-write/SKILL.md")).expect("keel init did not install keel-write");
     assert!(skill.contains("references/example.html") && skill.contains("references/example.yaml"), "SKILL.md does not name both files of its example");
 
@@ -607,13 +678,13 @@ fn settings_merge() {
     // (a) absent -> created with the two entries; (c) second init byte-identical
     let d = fresh_repo();
     let p = d.path();
-    assert!(keel(p, &["init"]).status.success());
+    assert!(keel(p, &["init", "--codex-dsh"]).status.success());
     let s1 = std::fs::read_to_string(p.join(".claude/settings.json")).unwrap();
     let v: serde_json::Value = serde_json::from_str(&s1).unwrap();
     assert_eq!(v["hooks"]["PostToolUse"][0]["matcher"], "Write|Edit");
     assert_eq!(hook_cmds(&v, "PostToolUse").len(), 1);
     assert_eq!(hook_cmds(&v, "Stop").len(), 1);
-    assert!(keel(p, &["init"]).status.success());
+    assert!(keel(p, &["init", "--codex-dsh"]).status.success());
     assert_eq!(s1, std::fs::read_to_string(p.join(".claude/settings.json")).unwrap());
     common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
 
@@ -660,7 +731,7 @@ fn settings_merge() {
         "alpha": 2
     });
     std::fs::write(p.join(".claude/settings.json"), serde_json::to_string_pretty(&own).unwrap()).unwrap();
-    assert!(keel(p, &["init"]).status.success());
+    assert!(keel(p, &["init", "--codex-dsh"]).status.success());
     let m: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p.join(".claude/settings.json")).unwrap()).unwrap();
     let keys: Vec<&String> = m.as_object().unwrap().keys().collect();
     assert_eq!(keys, ["zeta", "agent", "permissions", "hooks", "alpha"]);
@@ -673,7 +744,7 @@ fn settings_merge() {
     let d = fresh_repo();
     std::fs::create_dir_all(d.path().join(".claude")).unwrap();
     std::fs::write(d.path().join(".claude/settings.json"), "{ not json").unwrap();
-    let o = keel(d.path(), &["init"]);
+    let o = keel(d.path(), &["init", "--codex-dsh"]);
     assert!(o.status.success() && text(&o).contains("not valid JSON"), "{}", text(&o));
     assert_eq!(std::fs::read_to_string(d.path().join(".claude/settings.json")).unwrap(), "{ not json");
 }
@@ -682,39 +753,39 @@ fn settings_merge() {
 fn upgrade_confirmation_and_force() {
     let d = fresh_repo();
     let p = d.path();
-    assert!(keel(p, &["init"]).status.success());
+    assert!(keel(p, &["init", "--codex-dsh"]).status.success());
     let skill = p.join(".claude/skills/keel-workflow/SKILL.md");
     let orig = std::fs::read_to_string(&skill).unwrap();
     let edit = || std::fs::write(&skill, "edited\n").unwrap();
 
     edit(); // empty stdin: kept, differs, exit 0
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     assert!(o.status.success() && text(&o).contains("differs   .claude/skills/keel-workflow/SKILL.md"), "{}", text(&o));
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), "edited\n");
-    let o = keel_in(p, &["init"], "n\n");
+    let o = keel_in(p, &["init", "--codex-dsh"], "n\n");
     assert!(o.status.success());
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), "edited\n");
 
-    let o = keel_in(p, &["init"], "y\n"); // piped y overwrites
+    let o = keel_in(p, &["init", "--codex-dsh"], "y\n"); // piped y overwrites
     assert!(o.status.success() && text(&o).contains("UNCOMMITTED"), "{}", text(&o));
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), orig);
 
     edit();
-    let o = keel_in(p, &["init", "-f"], ""); // -f: no prompt
+    let o = keel_in(p, &["init", "-f", "--codex-dsh"], ""); // -f: no prompt
     assert!(o.status.success() && !text(&o).contains("[y/N]"), "{}", text(&o));
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), orig);
     edit();
-    assert!(keel_in(p, &["init", "--force"], "").status.success());
+    assert!(keel_in(p, &["init", "--force", "--codex-dsh"], "").status.success());
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), orig);
 
     let o = keel_in(p, &["init", "--yes"], "");
     assert!(!o.status.success() && text(&o).contains("usage: keel init"), "{}", text(&o));
 
     std::fs::remove_file(&skill).unwrap(); // deleted -> recreated without a prompt
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     assert!(text(&o).contains("created   .claude/skills/keel-workflow/SKILL.md") && !text(&o).contains("[y/N]"));
     std::fs::write(p.join(".claude/skills/keel-router/mine.md"), "x").unwrap(); // extra: kept, reported
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     assert!(text(&o).contains("extra     .claude/skills/keel-router/mine.md"), "{}", text(&o));
     assert!(p.join(".claude/skills/keel-router/mine.md").exists());
 }
@@ -725,7 +796,7 @@ fn init_over_a_foreign_hooks_path_writes_its_files_then_refuses_the_hooks() {
     let d = fresh_repo();
     let p = d.path();
     assert!(common::cmd("git").args(["config", "core.hooksPath", ".husky"]).current_dir(p).status().unwrap().success());
-    let o = keel(p, &["init"]);
+    let o = keel(p, &["init", "--codex-dsh"]);
     let t = text(&o);
     assert!(!o.status.success(), "{t}");
     assert!(p.join(".keel/config.toml").exists() && p.join("AGENTS.md").exists(), "{t}");
@@ -737,13 +808,13 @@ fn init_over_a_foreign_hooks_path_writes_its_files_then_refuses_the_hooks() {
 #[test]
 fn worktrees_path_is_ignored_and_configurable() {
     let d = fresh_repo();
-    assert!(keel(d.path(), &["init"]).status.success());
+    assert!(keel(d.path(), &["init", "--codex-dsh"]).status.success());
     assert!(std::fs::read_to_string(d.path().join(".gitignore")).unwrap().lines().any(|l| l == ".claude/worktrees/"));
 
     let d = fresh_repo();
     std::fs::create_dir_all(d.path().join(".keel")).unwrap();
     std::fs::write(d.path().join(".keel/config.toml"), "[paths]\nworktrees = \"wt/\"\n").unwrap();
-    assert!(keel(d.path(), &["init"]).status.success());
+    assert!(keel(d.path(), &["init", "--codex-dsh"]).status.success());
     let g = std::fs::read_to_string(d.path().join(".gitignore")).unwrap();
     assert!(g.lines().any(|l| l == "wt/") && !g.contains(".claude/worktrees"), "{g}");
 }
@@ -763,27 +834,29 @@ use common::self_clone;
 /// `keel init` over a self-clone changes nothing: its .claude/skills/keel-* equal the embedded copies.
 fn assert_init_is_a_noop(c: &Path) {
     assert!(keel(c, &["hooks", "install"]).status.success());
-    let o = keel_in(c, &["init"], "");
+    let o = keel_in(c, &["init", "--codex-dsh"], "");
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     // Keel's rule_bearing differs from the default by design, its project-router is filled in
     // (E-ROUTER.W3), and AGENTS.md carries Keel's window-work bullet (E-DESIGNSYS.W4), so those three
     // are the expected "kept"; every other status line (after the header, up to "hooks installed") is
     // unchanged
-    // Keel's own repo has no CLAUDE.md until E-APPBUNDLE.W5 moves it onto the app, so the first init writes
-    // the one import line; that file is the only change, and the run after it changes nothing.
+    // E-APPBUNDLE.W5: Keel's own repo holds CLAUDE.md (the import line) and no .claude/settings.json - its router and workers
+    // take their settings and doc hooks from the Keel folder - so the one thing --codex-dsh adds to its tree is the Claude
+    // doc-hook file, for the DSH and Claude-by-hand case; the run after it changes nothing.
     let kept = ["  kept      .keel/config.toml", "  kept      .claude/skills/project-router/SKILL.md", "  kept      AGENTS.md"];
     for l in t.lines().skip(1).take_while(|l| !l.starts_with("hooks installed")) {
         assert!(
-            l.starts_with("  unchanged") || l.starts_with("  wrote     CLAUDE.md") || kept.iter().any(|k| l.starts_with(k)),
+            l.starts_with("  unchanged") || l.starts_with("  created   .claude/settings.json") || kept.iter().any(|k| l.starts_with(k)),
             "init is not a no-op on Keel's own tree: {l:?}\n{t}"
         );
     }
+    assert!(t.contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "Keel's CLAUDE.md carries the import line: {t}");
     assert!(t.contains("hooks installed"), "{t}");
     assert!(kept.iter().all(|k| t.contains(k)), "{t}");
-    assert_eq!(String::from_utf8_lossy(&git_in(c, &["status", "--porcelain"]).stdout).trim(), "?? CLAUDE.md", "init dirtied the tree");
-    let again = text(&keel_in(c, &["init"], ""));
-    assert!(again.contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "{again}");
+    assert_eq!(String::from_utf8_lossy(&git_in(c, &["status", "--porcelain"]).stdout).trim(), "?? .claude/settings.json", "init dirtied the tree");
+    let again = text(&keel_in(c, &["init", "--codex-dsh"], ""));
+    assert!(again.contains("  unchanged .claude/settings.json"), "{again}");
 }
 
 /// Keel gates itself (Q12): a clone of the source's current tree with hooks installed refuses a
@@ -866,7 +939,7 @@ fn lock_entry(p: &Path, rel: &str) -> Option<String> {
 fn an_unedited_skill_from_an_older_build_upgrades_without_asking_and_an_edited_one_asks() {
     let d = fresh_repo();
     let p = d.path();
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     assert!(text(&o).contains("created   .keel/skills.lock"), "{}", text(&o));
     let wf = p.join(".claude/skills/keel-workflow/SKILL.md");
     let shipped = std::fs::read(&wf).unwrap();
@@ -882,7 +955,7 @@ fn an_unedited_skill_from_an_older_build_upgrades_without_asking_and_an_edited_o
     let plan_shipped = std::fs::read(&plan).unwrap();
     std::fs::write(&plan, "my own edit\n").unwrap();
 
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains("updated   .claude/skills/keel-workflow/SKILL.md (unedited since keel last wrote it)"), "{t}");
@@ -894,7 +967,7 @@ fn an_unedited_skill_from_an_older_build_upgrades_without_asking_and_an_edited_o
     assert_eq!(lock_entry(p, "keel-plan/SKILL.md"), Some(sha256_hex(&plan_shipped)), "a kept edit keeps its old entry, so it asks again");
     assert!(t.contains("updated   .keel/skills.lock"), "{t}");
 
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     assert!(text(&o).contains("differs   .claude/skills/keel-plan/SKILL.md") && text(&o).contains("unchanged .keel/skills.lock"), "{}", text(&o));
 }
 
@@ -903,9 +976,9 @@ fn an_unedited_skill_from_an_older_build_upgrades_without_asking_and_an_edited_o
 fn init_writes_no_lock_while_every_skill_matches_and_none_exists() {
     let d = fresh_repo();
     let p = d.path();
-    assert!(keel_in(p, &["init"], "").status.success());
+    assert!(keel_in(p, &["init", "--codex-dsh"], "").status.success());
     std::fs::remove_file(p.join(".keel/skills.lock")).unwrap();
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     assert!(o.status.success() && !p.join(".keel/skills.lock").exists(), "{}", text(&o));
 }
 
@@ -986,7 +1059,7 @@ fn an_unreadable_lock_is_kept_and_init_finishes() {
             "dir" => std::fs::create_dir(&lock).unwrap(),
             _ => std::fs::write(&lock, b"\xff\xfe not utf-8\n").unwrap(),
         }
-        let o = keel_in(p, &["init"], "");
+        let o = keel_in(p, &["init", "--codex-dsh"], "");
         let t = text(&o);
         assert!(o.status.success(), "{plant}: {t}");
         assert!(t.contains("kept      .keel/skills.lock (exists but is not a readable file"), "{plant}: {t}");
@@ -1013,7 +1086,7 @@ fn a_symlinked_lock_is_kept_and_its_target_untouched() {
     std::fs::create_dir_all(p.join(".keel")).unwrap();
     std::os::unix::fs::symlink(&target, p.join(".keel/skills.lock")).unwrap();
 
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     let t = text(&o);
     assert!(o.status.success(), "{t}");
     assert!(t.contains("kept      .keel/skills.lock") && t.contains("symlink"), "the link is reported: {t}");
@@ -1030,7 +1103,7 @@ fn a_read_only_lock_is_kept_and_init_finishes() {
     use std::os::unix::fs::PermissionsExt;
     let d = fresh_repo();
     let p = d.path();
-    assert!(keel_in(p, &["init"], "").status.success());
+    assert!(keel_in(p, &["init", "--codex-dsh"], "").status.success());
     let wf = p.join(".claude/skills/keel-workflow/SKILL.md");
     let shipped = std::fs::read(&wf).unwrap();
     let old = b"keel-workflow before the upgrade\n";
@@ -1040,7 +1113,7 @@ fn a_read_only_lock_is_kept_and_init_finishes() {
     std::fs::write(&lock_path, &lock).unwrap();
     std::fs::set_permissions(&lock_path, std::fs::Permissions::from_mode(0o444)).unwrap();
 
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     let t = text(&o);
     assert!(o.status.success(), "the lock write must not end init: {t}");
     assert!(t.contains("updated   .claude/skills/keel-workflow/SKILL.md"), "{t}");
@@ -1057,7 +1130,7 @@ fn a_read_only_lock_is_kept_and_init_finishes() {
 fn a_lock_write_that_cannot_start_leaves_the_old_lock() {
     let d = fresh_repo();
     let p = d.path();
-    assert!(keel_in(p, &["init"], "").status.success());
+    assert!(keel_in(p, &["init", "--codex-dsh"], "").status.success());
     let wf = p.join(".claude/skills/keel-workflow/SKILL.md");
     let shipped = std::fs::read(&wf).unwrap();
     let old = b"keel-workflow before the upgrade\n";
@@ -1068,7 +1141,7 @@ fn a_lock_write_that_cannot_start_leaves_the_old_lock() {
     // The write's temporary path is taken, so the write cannot start; the lock itself is untouched.
     std::fs::create_dir(p.join(".keel/skills.lock.tmp")).unwrap();
 
-    let o = keel_in(p, &["init"], "");
+    let o = keel_in(p, &["init", "--codex-dsh"], "");
     let t = text(&o);
     assert!(o.status.success(), "a lock write that fails must not end init: {t}");
     assert!(t.contains("updated   .claude/skills/keel-workflow/SKILL.md"), "{t}");

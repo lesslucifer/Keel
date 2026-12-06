@@ -193,7 +193,7 @@ fn keel_init_writes_the_pin_its_own_keys_need() {
     let p = d.path();
     git(p, &["init", "-q", "-b", "main"]);
     write(p, "pyproject.toml", "[project]\nname = \"x\"\n");
-    let o = keel(p, &["init"]);
+    let o = keel(p, &["init", "--codex-dsh"]);
     assert!(o.status.success(), "{}", text(&o));
     let body = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
     let doc: toml::Table = body.parse().expect("the written policy parses");

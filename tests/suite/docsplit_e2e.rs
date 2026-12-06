@@ -71,7 +71,7 @@ fn epic_the_installed_hooks_refuse_a_data_file_missing_a_field_and_pass_it_fixed
     let d = TempDir::new().unwrap();
     let p = d.path();
     run("git", p, &["init", "-q", "-b", "main"], "");
-    let o = run(env!("CARGO_BIN_EXE_keel"), p, &["init"], "");
+    let o = run(env!("CARGO_BIN_EXE_keel"), p, &["init", "--codex-dsh"], "");
     assert!(o.status.success(), "{}", text(&o));
     common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
     let settings: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p.join(".claude/settings.json")).unwrap()).unwrap();
@@ -193,7 +193,7 @@ fn epic_a_wu_signs_by_its_result_s_data_file_and_the_epic_closes_with_one_lineag
     put(p, "README", "a project keel adopted\n");
     git(p, &["add", "-A"]);
     git(p, &["commit", "-q", "--no-verify", "-m", "base: the policy and the roster"]);
-    ok(keel(p, &["init"], ""));
+    ok(keel(p, &["init", "--codex-dsh"], ""));
     git(p, &["add", "-A"]);
     git(p, &["commit", "-q", "--no-verify", "-m", "keel init"]);
     git(p, &["switch", "-q", "-c", "epic/E-X"]);

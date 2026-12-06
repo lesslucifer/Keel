@@ -1,5 +1,5 @@
 //! The Keel folder (UC-INST-1, E-APPBUNDLE.W1): one place outside a project holding everything
-//! Keel ships - the binary, the Claude plugin (skills, router and worker agents, the doc check),
+//! Keel ships - the binary, the Claude plugin (the skills and the doc check; the personas travel in `settings/agents.json`, never as plugin agents: a plugin persona would run without the router's settings and guard),
 //! the router scripts and the two settings files - plus the fixed links in `~/.keel` that every
 //! git hook and every session reads.
 //!
@@ -22,8 +22,8 @@ const PLUGIN_JSON: &str = include_str!("../templates/plugin.json");
 const VERSION_MARK: &str = "@KEEL_VERSION@";
 const ROUTER_SETTINGS: &str = include_str!("../templates/router-settings.json");
 const WORKER_SETTINGS: &str = include_str!("../templates/worker-settings.json");
-const ROUTER_AGENT: &str = include_str!("../.claude/agents/router.md");
-const WORKER_AGENT: &str = include_str!("../.claude/agents/worker.md");
+const ROUTER_AGENT: &str = include_str!("../templates/agents/router.md");
+const WORKER_AGENT: &str = include_str!("../templates/agents/worker.md");
 
 /// The router's scripts and helpers, embedded so the app carries one version of them (W4: they
 /// find their project through git rather than their own folder).
@@ -76,13 +76,21 @@ impl File {
 fn files() -> Result<Vec<File>, String> {
     let exe = std::env::current_exe().map_err(|e| format!("keel bundle write: cannot find the running keel: {e}"))?;
     let bin = std::fs::read(&exe).map_err(|e| format!("keel bundle write: cannot read {}: {e}", exe.display()))?;
+    Ok(files_with(bin))
+}
+
+/// The paths of the bundle and whether each is executable - what a complete Keel folder holds besides its manifest.
+/// `keel router check` judges a folder by this list, so a file the bundle gains or loses is checked without a second edit.
+pub(crate) fn shipped() -> Vec<(String, bool)> {
+    files_with(Vec::new()).into_iter().map(|f| (f.rel, f.executable)).collect()
+}
+
+fn files_with(bin: Vec<u8>) -> Vec<File> {
     let mut out = vec![File { rel: "bin/keel".into(), bytes: bin, executable: true }, File::new("keel.md", KEEL_MD)];
     out.push(File::new("plugin/.claude-plugin/plugin.json", &plugin_json()));
     out.push(File::new("plugin/hooks/hooks.json", PLUGIN_HOOKS));
     out.push(File::new("plugin/hooks/verify-doc-post.sh", crate::DOC_POST).run());
     out.push(File::new("plugin/hooks/verify-doc-stop.sh", crate::DOC_STOP).run());
-    out.push(File::new("plugin/agents/router.md", ROUTER_AGENT));
-    out.push(File::new("plugin/agents/worker.md", WORKER_AGENT));
     for (path, body) in SKILLS {
         out.push(File::new(&format!("plugin/skills/{path}"), body));
     }
@@ -92,7 +100,7 @@ fn files() -> Result<Vec<File>, String> {
     out.push(File::new("settings/router.json", ROUTER_SETTINGS));
     out.push(File::new("settings/worker.json", WORKER_SETTINGS));
     out.push(File::new("settings/agents.json", &agents_json()));
-    Ok(out)
+    out
 }
 
 /// The plugin manifest with the running Keel's version in place of the template's mark.
@@ -117,7 +125,7 @@ fn agent_object(file: &str) -> serde_json::Value {
 
 /// `settings/agents.json`: the router and the worker as `claude --agents` takes them, built from the two
 /// persona files, so a session started with `--agents` needs no `.claude/agents/` in its project: the launcher
-/// passes the worker's, and the app passes the router's.
+/// passes the worker's, and the app and `keel router session` pass the router's, always with the router's settings.
 fn agents_json() -> String {
     let all = serde_json::json!({"router": agent_object(ROUTER_AGENT), "worker": agent_object(WORKER_AGENT)});
     serde_json::to_string_pretty(&all).unwrap() + "\n"
@@ -293,7 +301,6 @@ mod tests {
             "keel.md",
             "plugin/.claude-plugin/plugin.json",
             "plugin/hooks/verify-doc-post.sh",
-            "plugin/agents/router.md",
             "settings/router.json",
             "settings/worker.json",
             "settings/agents.json",

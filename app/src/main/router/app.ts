@@ -5,7 +5,7 @@
 // that runs; nothing is queued.
 
 import { realpath } from 'node:fs/promises';
-import { routerFolder, routerName } from './args.ts';
+import { routerFolder, routerName, type KeelParts } from './args.ts';
 import { answerRouter, messageRouter, routerStatus, startRouter, stopRouter } from './client.ts';
 import { KILL_WAIT_MS, STOP_WAIT_MS } from './host.ts';
 import { scanMemo, scanOutside, stopOutside, lsofCwd, psList, type CwdOf, type PsList, type Scan, type ScanMemo, type ScanTimes } from './outside.ts';
@@ -27,6 +27,8 @@ export interface RouterAppParts {
   appDir: string;
   /** The usable claude, or why not. */
   claude(): Promise<string | { why: string }>;
+  /** E-APPBUNDLE.W5: the Keel folder, its keel and its persona text, read at each Start, or why there is none. */
+  keel?(): Promise<KeelParts | { why: string }>;
   /** The router's environment before the marker (the owner's login-shell environment). */
   env(): Record<string, string | undefined>;
   /** How to run the host, read at each Start: a node and the built router-host.cjs (host-program.ts), or why none. */
@@ -185,10 +187,12 @@ export class RouterApp {
     if (unread !== undefined) return RouterApp.#unsure(unread.why);
     const claude = await this.#p.claude();
     if (typeof claude !== 'string') return notDone(claude.why);
+    const keel = this.#p.keel === undefined ? undefined : await this.#p.keel();
+    if (keel !== undefined && 'why' in keel) return notDone(keel.why);
     const hostCommand = typeof this.#p.hostCommand === 'function' ? this.#p.hostCommand() : this.#p.hostCommand;
     if (!Array.isArray(hostCommand)) return notDone((hostCommand as { why: string }).why);
     const r = await startRouter({
-      folder, checkout: real, name: routerName(real), claudePath: claude, env: this.#p.env(), hostCommand: hostCommand as readonly string[],
+      folder, checkout: real, name: routerName(real), claudePath: claude, env: this.#p.env(), ...(keel === undefined ? {} : { keel }), hostCommand: hostCommand as readonly string[],
       ...(this.#p.hostEnv !== undefined ? { hostEnv: this.#p.hostEnv } : {}),
       listen: this.#p.listen ?? 'unix', startOf: this.#startOf(),
       ...(this.#p.stopWaitMs !== undefined ? { stopWaitMs: this.#p.stopWaitMs } : {}),

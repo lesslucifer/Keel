@@ -1,5 +1,5 @@
 //! The router's enforcement surface (E-ROUTER close review): the PreToolUse guard
-//! `scripts/router-guard.jq` as `.claude/settings.json` wires it, the background-session launcher
+//! `scripts/router-guard.jq` as `templates/router-settings.json` wires it, the background-session launcher
 //! `scripts/router-worker.sh` (with a stub `claude`), the owner-action watch, and the shipped PUSHED watch probe.
 //! Needs `jq`, `sh`, `uuidgen` and `shasum` on PATH, as the guard and launcher do.
 compiled!();
@@ -72,8 +72,9 @@ fn bash(cmd: &str) -> Option<String> {
     guard("router", "Bash", serde_json::json!({ "command": cmd }))
 }
 
+/// The router's settings as the Keel folder ships them (E-APPBUNDLE.W5: Keel's own repo holds none of its own).
 fn settings() -> serde_json::Value {
-    serde_json::from_str(&std::fs::read_to_string(root().join(".claude/settings.json")).unwrap()).unwrap()
+    serde_json::from_str(&std::fs::read_to_string(root().join("templates/router-settings.json")).unwrap()).unwrap()
 }
 
 /// Upper bound on any wait for another process; a hung script fails the test instead of hanging it.
@@ -461,6 +462,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
             "--agent",
             "--setting-sources",
             "--strict-mcp-config",
+            "--plugin-dir",
             "--settings",
             "--allowedTools",
             "--disallowedTools",
@@ -476,6 +478,8 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
     let from_folder: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k.join("settings/agents.json")).unwrap()).unwrap();
     assert_eq!(agents["worker"], from_folder["worker"], "{name}: the worker's persona is the Keel folder's");
     assert_eq!(option(&a, "--setting-sources"), "project,local");
+    // E-APPBUNDLE.W5: the worker loads the Keel folder's plugin (skills, doc hooks), so a project ships no copy
+    assert_eq!(option(&a, "--plugin-dir"), k.join("plugin").to_str().unwrap(), "{name}: the plugin comes from the Keel folder");
     assert_eq!(a[a.len() - 3], "--permission-mode", "{name}: the prompt must follow --permission-mode's value: {a:?}");
     assert!(a[a.len() - 1].starts_with("You are a fresh worker session. Read "), "{a:?}");
     let list = |flag: &str| -> Vec<String> {

@@ -78,12 +78,14 @@ fn bundle_write_writes_the_embedded_tree_and_reruns_unchanged() {
     }
     assert_eq!(skills, 17, "Keel embeds 17 skill files");
 
-    for rel in ["plugin/agents/router.md", "plugin/agents/worker.md"] {
-        assert_eq!(
-            std::fs::read(repo_file(&format!(".claude/agents/{}", rel.trim_start_matches("plugin/agents/")))).unwrap(),
-            std::fs::read(bundle.join(rel)).unwrap(),
-            "{rel}"
-        );
+    // E-APPBUNDLE.W5 review H2: the personas are in settings/agents.json only; a plugin agent would give the router
+    // persona (`keel claude --agent keel:router`) with no router settings and no guard.
+    assert!(!bundle.join("plugin/agents").exists(), "the plugin carries no agents");
+    let agents: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(bundle.join("settings/agents.json")).unwrap()).unwrap();
+    for (name, file) in [("router", "templates/agents/router.md"), ("worker", "templates/agents/worker.md")] {
+        let persona = std::fs::read_to_string(repo_file(file)).unwrap();
+        let body = persona.split_once("\n---\n").unwrap().1.trim();
+        assert_eq!(agents[name]["prompt"].as_str().unwrap().trim(), body, "{name}'s persona is the file's body");
     }
     for name in ["router-app.sh", "router-guard.jq", "router-worker.sh", "notify-owner.py"] {
         assert_eq!(std::fs::read(repo_file(&format!("scripts/{name}"))).unwrap(), std::fs::read(bundle.join("scripts").join(name)).unwrap(), "script {name}");
@@ -323,4 +325,23 @@ fn keel_router_finds_its_folder_from_the_binary_and_refuses_what_it_cannot_run()
     assert!(said.contains("router-watch.sh does not exist: run keel bundle write, or open the Keel app"), "{said}");
     // it needs no repository and loads no policy: the working directory above is none
     assert!(!cwd.join(".git").exists());
+}
+
+/// Review finding 11: the router loads the plugin (`--plugin-dir`) and its own settings (`--settings`), so the doc check is
+/// registered in the plugin alone; a second registration in the router's settings would run `verify-doc` twice at every
+/// write and every stop, and block twice on a red doc.
+#[test]
+fn the_doc_check_is_registered_once_for_a_router_that_loads_the_plugin_and_the_router_settings() {
+    let d = TempDir::new().unwrap();
+    let bundle = write_bundle(d.path());
+    let read = |rel: &str| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(bundle.join(rel)).unwrap()).unwrap() };
+    let (plugin, router) = (read("plugin/hooks/hooks.json"), read("settings/router.json"));
+    for event in ["PostToolUse", "Stop"] {
+        let doc_hooks = |v: &serde_json::Value| {
+            v["hooks"][event].as_array().map_or(0, |groups| {
+                groups.iter().flat_map(|g| g["hooks"].as_array().unwrap().iter()).filter(|h| h["command"].as_str().unwrap().contains("verify-doc")).count()
+            })
+        };
+        assert_eq!((doc_hooks(&plugin), doc_hooks(&router)), (1, 0), "{event}: the plugin registers the doc check, the router settings do not");
+    }
 }

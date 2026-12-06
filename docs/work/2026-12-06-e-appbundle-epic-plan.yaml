@@ -195,3 +195,7 @@ details:
     - "claude --plugin-dir phải nạp skill, agent và hook như bản theo dự án; W3 chứng minh điều đó trước khi W5 dựa vào, nếu không thì cài plugin một lần."
     - "router-worker.sh dài 2218 dòng và giả định nằm trong checkout của chính nó; W4 là phần lớn nhất."
     - "W5 gộp ba phần cũ nên to; nếu nó quá lớn khi lập kế hoạch WU, tách migrate ra một task branch."
+  close_steps:
+    - "Trước khi epic merge vào main (B1 của review W5): trên máy chưa có app, chủ dự án dựng thư mục Keel một lần: cargo build --release; target/release/keel bundle write ~/.keel/keel-folder; KEEL_HOME=~/.keel/keel-folder target/release/keel link; rồi KEEL_HOME=~/.keel/keel-folder target/release/keel router check phải thoát 0. Không có thư mục này, keel router session từ chối và launcher dừng ở 'no worker persona'. Các bước nằm trong project-router, mục 'The Keel folder on this Mac'."
+    - "Lúc đóng epic (H1 của review W5): xóa .claude/agents/worker.md (bản chép chuyển tiếp, một bài kiểm giữ nó bằng templates/agents/worker.md; launcher của main còn đòi nó trong worktree cho tới khi epic lên main) cùng đoạn nói về nó trong project-router và dòng khẳng định nó trong tests/suite/router/guard.rs."
+    - "Khi E-SANDBOXCLEAN hạ cánh (M4): nó thêm scripts/router-bash-paths.jq cho router-file-guard.sh; src/bundle.rs SCRIPTS phải thêm tệp đó, nếu không thư mục Keel thiếu nó (nguy cơ merge). Số quyết định: E-APPBUNDLE lên main trước và giữ DEC-102 và DEC-103; E-SANDBOXCLEAN đổi số của nó lúc đồng bộ (H3)."

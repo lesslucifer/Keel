@@ -157,6 +157,19 @@ export function Projects({ state, action, error, waiting = null, onShowWaits = (
             <Path path={project.path} />
           </Row>
         )}
+        {project?.warning === undefined ? null : (
+          <Row
+            label="Not gated"
+            actions={
+              <Button disabled={busy} onClick={() => void run({ name: 'terminal.hooks', args: { project: project.id } })}>
+                Open the terminal…
+              </Button>
+            }
+          >
+            <span className="font-medium text-problem">{project.warning}</span>
+            <span className="text-ink-secondary">Git does not run Keel's hooks here, so Keel's gate does not. The terminal opens with keel hooks install typed, and --force added where another tool's hooks are in the way (it replaces them); read it and press Return yourself.</span>
+          </Row>
+        )}
         {project === undefined ? null : <ListField waiting={waiting} onShowWaits={onShowWaits} />}
         {project === undefined ? null : <RouterRow project={project.id} action={action} />}
       </Section>

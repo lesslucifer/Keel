@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="f91f7b15a2e2f4c44f1389dd">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch WU E-APPBUNDLE.W5 (app mang Keel)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W5 · App mang Keel</h1>
+      <p>Phần cuối của epic: cài app là đủ, dự án cũ dọn được, repo Keel tự chuyển.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>W1-W4 làm xong các mảnh, nhưng app chưa mang thư mục Keel.</li>
+  <li>Thêm dự án chỉ liệt kê; hook vẫn phải cài tay ở từng clone.</li>
+  <li>Dự án cũ vẫn mang bản sao skill; keel init vẫn ghi chúng.</li>
+  <li>Dự án không bản sao thì worker không có luật.</li>
+</ul>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Cài app, mở một lần: keel và skill sẵn trên máy.</li>
+  <li>Thêm dự án hỏi rồi cài hook, đề nghị init, báo khi cần Keel mới hơn.</li>
+  <li>Một lệnh dọn dự án cũ; anh ký một commit.</li>
+</ul>
+
+<h2 id="how">Cách hoạt động, một ví dụ</h2>
+<ol data-c="how">
+  <li>Anh chọn một repo chưa có Keel trong Thêm dự án.</li>
+  <li>App hỏi "Set up Keel here?"; anh đồng ý, keel ghi chính sách và một dòng CLAUDE.md.</li>
+  <li>Anh đăng ký người ký, commit, bấm Thêm lần nữa.</li>
+  <li>App hỏi cài hook cho clone; anh đồng ý. Dự án vào danh sách.</li>
+</ol>
+
+<h2 id="makes">Nó làm ra gì</h2>
+<p>Một WU, một nhánh phụ chạy song song; một báo cáo, anh ký một lần.</p>
+<table data-c="makes">
+  <thead><tr><th>Phần</th><th>Làm gì</th><th>Anh được gì</th></tr></thead>
+  <tbody>
+    <tr><td>1 · App mang keel</td><td>Thư mục Keel trong app; liên kết khi mở; router và worker dùng nó.</td><td>Không cài gì ngoài app.</td></tr>
+    <tr><td>2 · Thêm dự án</td><td>Hỏi rồi cài hook, đề nghị init, chặn dự án cần Keel mới hơn.</td><td>Đồng đội chỉ cần app.</td></tr>
+    <tr><td>Nhánh phụ · init và dọn</td><td>init chỉ ghi phần tối thiểu; lệnh dọn xóa bản sao chưa sửa, giữ bản đã sửa.</td><td>Dự án gần như không có tệp Keel.</td></tr>
+    <tr><td>3 · Repo Keel và tài liệu</td><td>Repo Keel bỏ cài đặt router; bản ghi quyết định; bài kiểm cả epic.</td><td>Tài liệu nói đúng việc mã làm.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">Anh quyết định gì</h2>
+<table data-c="decide">
+  <thead><tr><th>Câu hỏi</th><th>Trả lời trước</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>Dự án dùng DSH: lệnh dọn xóa bản sao skill?</td><td><b>Không, giữ cho DSH; chỉ gỡ phần của Claude. Repo Keel cũng vậy.</b></td><td>Anh nói để DSH như cũ. Giá: Claude thấy skill hai lần.</td></tr>
+    <tr><td>init cho dự án Codex hoặc DSH?</td><td><b>Mặc định tối thiểu; một cờ ghi thêm các tệp hôm nay.</b></td><td>Giữ hai host đó như cũ.</td></tr>
+    <tr><td>Mở router bằng tay thế nào?</td><td><b>Một lệnh mới, <code>keel router session</code>.</b></td><td>Gõ claude không còn ra router.</td></tr>
+    <tr><td>Hook bị công cụ khác giữ?</td><td><b>Vẫn thêm, cảnh báo "not gated"; app gõ sẵn lệnh thay hook cho anh tự Enter.</b></td><td>Thay hook của công cụ khác là việc của anh.</td></tr>
+    <tr><td>Tách việc?</td><td><b>Có: init và lệnh dọn sang nhánh phụ.</b></td><td>W5 to; phần này không đụng app.</td></tr>
+  </tbody>
+</table>
+<p>Ba câu nữa, kèm đề xuất, nằm trong tệp dữ liệu.</p>
+
+<h2 id="know">Làm sao biết nó chạy</h2>
+<ul data-c="know">
+  <li>App mở lần đầu: liên kết keel có.</li>
+  <li>Thêm hỏi init; dự án cần Keel mới hơn hiện lệnh nâng cấp.</li>
+  <li>Dự án cũ có một skill đã sửa: lệnh dọn giữ nó, xóa phần còn lại.</li>
+  <li>Worker trên dự án không bản sao vẫn bị chặn tài liệu đỏ.</li>
+  <li>Bài kiểm cả epic đạt.</li>
+  <li>Anh chạy hai lệnh thử bằng claude thật (trong tệp dữ liệu).</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

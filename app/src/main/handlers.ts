@@ -12,7 +12,9 @@ import path from 'node:path';
 import { TOOL_NAMES, type AlertOutcome, type HistoryItem, type HistoryKind, type HistoryList, type HistoryRange, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
-import { loadProjects, checkProject, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
+import { loadProjects, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
+import { hooksState, setupProject, NOT_GATED } from './setup.ts';
+import type { Confirm } from './run/run.ts';
 import { toolState, toolStates } from './tools.ts';
 import type { ViewReaderParts } from './reader/view.ts';
 
@@ -32,10 +34,18 @@ export interface Parts {
   packaged: boolean;
   /** The PATH read once at start: git runs with it and unset tools are looked up on it. */
   loginPath: LoginPathState;
+  /** E-APPBUNDLE.W5: the keels tried before the login PATH's when none is set in Keel (keel-folder.ts keelCandidates). */
+  keelFirst?: readonly string[];
   /** Where git takes HOME, USER, LOGNAME, LANG and TMPDIR from; the app's own environment when unset. */
   env?: Record<string, string | undefined>;
   /** The main part's folder dialog: an absolute path, or null when cancelled. */
   chooseFolder(): Promise<string | null>;
+  /** E-APPBUNDLE.W5: the native confirm that shows a folder and the whole line before keel runs in a project (index.ts confirmRun). */
+  confirm(c: Confirm): Promise<boolean>;
+  /** E-APPBUNDLE.W5: a native message carrying keel's own words, one OK button. */
+  inform(title: string, text: string): Promise<void>;
+  /** E-APPBUNDLE.W5: open the app's terminal in the listed project's folder with `keel hooks install` typed (`--force` added when another tool's hooks are in the way), never run. */
+  terminalHooks(project: string, force: boolean): Promise<Change>;
   /** The main part's file dialog for `tool`: an absolute path, or null when cancelled. */
   chooseFile(tool: Tool): Promise<string | null>;
   /** One test notification, and what became of it. */
@@ -158,11 +168,11 @@ export function readerParts(p: Pick<Parts, 'appDir' | 'loginPath' | 'env'>): Vie
 }
 
 /** The usable keel (set in Keel, or found on the PATH), or null: Open asks it each data file's roles (keel doc-roles; W12 review round 1, owner ruling 2026-11-23). */
-export function keelOf(p: Pick<Parts, 'appDir' | 'loginPath'>): () => Promise<string | null> {
+export function keelOf(p: Pick<Parts, 'appDir' | 'loginPath' | 'keelFirst'>): () => Promise<string | null> {
   return async () => {
     const settings = (await loadSettings(p.appDir)).value;
     const projects = (await loadProjects(p.appDir)).value.projects;
-    const keel = await toolState('keel', settings, p.loginPath.entries, projects.map((x) => x.path));
+    const keel = await toolState('keel', settings, p.loginPath.entries, projects.map((x) => x.path), p.keelFirst ?? []);
     return keel.problem === null ? keel.path : null;
   };
 }
@@ -210,16 +220,33 @@ export function makeHandlers(parts: Parts): Handlers {
   async function read() {
     const settings = (await loadSettings(appDir)).value;
     const projects = (await loadProjects(appDir)).value.projects;
-    const tools = await toolStates(settings, parts.loginPath.entries, projects.map((p) => p.path));
+    const tools = await toolStates(settings, parts.loginPath.entries, projects.map((p) => p.path), parts.keelFirst ?? []);
     return { projects, tools };
   }
 
-  return {
-    'state.get': () =>
-      queue(async (): Promise<AppState> => {
-        const { projects, tools } = await read();
-        return { version: parts.version, build: parts.build, secondLaunch: parts.secondLaunch(), packaged: parts.packaged, path: parts.loginPath, tools, projects };
+  /** The usable git of a read, or null. */
+  const gitOf = (tools: Awaited<ReturnType<typeof read>>['tools']): string | null => (tools.git.problem === null ? tools.git.path : null);
+
+  /**
+   * E-APPBUNDLE.W5: a project whose git does not run Keel's hooks is shown as not gated, read at each state.get so installing them
+   * clears the mark. Outside `queue`: each read spawns git (up to its timeout), and nothing slow may hold the queue.
+   */
+  async function markNotGated(projects: AppState['projects'], git: string | null): Promise<AppState['projects']> {
+    if (git === null) return projects;
+    return Promise.all(
+      projects.map(async (p) => {
+        const state = await hooksState(p.path, git, runOpts());
+        return state === 'other' || state === 'unset' ? { ...p, warning: NOT_GATED } : p;
       }),
+    );
+  }
+
+  return {
+    'state.get': async (): Promise<AppState> => {
+      const { projects, tools } = await queue(read);
+      const listed = await markNotGated(projects, gitOf(tools));
+      return { version: parts.version, build: parts.build, secondLaunch: parts.secondLaunch(), packaged: parts.packaged, path: parts.loginPath, tools, projects: listed };
+    },
 
     // Refused before the dialog when the list is full or git is unusable: the owner picks nothing for nothing.
     // After the dialog, git is read again (a setting may have changed while it was open); the folder's git
@@ -239,7 +266,9 @@ export function makeHandlers(parts: Parts): Handlers {
         if (folder === null) return notDone('cancelled');
         const git = await queue(usableGit);
         if (typeof git !== 'string') return git;
-        const c = await checkProject(folder, git, runOpts());
+        // E-APPBUNDLE.W5: one setup step (keel init, keel hooks install) after the owner's confirm, then the same checks as before.
+        const keel = await keelOf({ appDir, loginPath: parts.loginPath, ...(parts.keelFirst === undefined ? {} : { keelFirst: parts.keelFirst }) })();
+        const c = await setupProject(folder, { git, keel, opts: runOpts(), confirm: parts.confirm, inform: parts.inform });
         if (!c.ok) return notDone(c.why);
         return queue(async (): Promise<Change> => {
           const r = await saveProject(appDir, c.path, changed);
@@ -352,6 +381,18 @@ export function makeHandlers(parts: Parts): Handlers {
       return parts.terminal(item, view);
     },
     'terminal.project': (args) => parts.terminalProject(args.project as string),
+    // The line is the state's, read now: --force only where another tool's hooks are in the way (a plain install refuses those).
+    'terminal.hooks': async (args): Promise<Change> => {
+      const { projects, tools } = await queue(read);
+      const project = projects.find((p) => p.id === args.project);
+      const git = gitOf(tools);
+      if (project === undefined) return notDone('that project is not the listed one');
+      if (git === null) return notDone('git was not found: choose it in the settings first');
+      const state = await hooksState(project.path, git, runOpts());
+      if (state === 'keel') return notDone('Keel\'s hooks are already installed here');
+      if (state === 'unknown') return notDone('git did not say whose hooks run here');
+      return parts.terminalHooks(project.id, state === 'other');
+    },
     // Review round 1 nit (handlers.ts:288): only the listed project's hand-off, as terminal.project in index.ts.
     'terminal.handoff': async (args): Promise<Change> => (parts.view().project?.id === args.project ? parts.handoff(args.project as string) : notDone('that project is not the listed one')),
     // In the dialogs' queue: one dialog at a time.

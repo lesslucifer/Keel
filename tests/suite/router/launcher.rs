@@ -750,10 +750,10 @@ fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
         let (ok, out) = l.run(&args);
         assert!(ok && out.contains(" branch=w snapshot="), "{out}");
         let a = worker_argv(&l.state, name);
-        for once in ["--setting-sources", "--strict-mcp-config", "--settings"] {
+        for once in ["--setting-sources", "--strict-mcp-config", "--settings", "--plugin-dir"] {
             assert_eq!(a.iter().filter(|x| *x == once).count(), 1, "{once} in {a:?}");
         }
-        for no in ["--mcp-config", "--add-dir", "--resume", "--plugin-dir", "--dangerously-skip-permissions"] {
+        for no in ["--mcp-config", "--add-dir", "--resume", "--dangerously-skip-permissions"] {
             assert!(!a.iter().any(|x| x == no), "{no} in {a:?}");
         }
         let prompt = a.last().unwrap();

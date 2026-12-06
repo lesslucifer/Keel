@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { readStore } from '../../src/main/reader/log.ts';
 import path from 'node:path';
-import { APP_PROMPT, START_TEXT, projectKey, routerArgs, routerName, routerEnv, routerFiles, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
+import { APP_PROMPT, START_TEXT, keelFirst, projectKey, routerArgs, routerName, routerEnv, routerFiles, routerFolder, socketPath, SOCKET_PATH_CAP } from '../../src/main/router/args.ts';
 import { buildAnswer, clean, findAnswerAction, TEXT_CAP } from '../../src/main/router/answer.ts';
 import { dropLock, liveRun, lstart, pidAlive, psStartAsyncWith, psStartWith, readRunFile, takeLock, writeRunFile, type RunFile } from '../../src/main/router/run-file.ts';
 import { RouterApp } from '../../src/main/router/app.ts';
@@ -26,6 +26,39 @@ test('the fixed argument list, and -n only for a name of the item grammar', () =
   // The epic review's nit: the name takes what router-app.sh start and the guard take, at most 32 characters.
   assert.deepEqual(routerArgs(`r${'x'.repeat(31)}`).slice(-1), [`r${'x'.repeat(31)}`]);
   assert.throws(() => routerArgs(`r${'x'.repeat(32)}`), /\{0,31\}/);
+});
+
+test('E-APPBUNDLE.W5: with the Keel folder the router loads its plugin, settings and persona from there, and the prompt flag still follows', () => {
+  const keel = { folder: '/Applications/Keel.app/Contents/Resources/keel', bin: '/Applications/Keel.app/Contents/Resources/keel/bin/keel', agents: '{"router":{"description":"d","prompt":"p"}}' };
+  const args = routerArgs('router-0123456789ab', keel);
+  assert.deepEqual(args, [
+    '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config',
+    '--plugin-dir', `${keel.folder}/plugin`, '--settings', `${keel.folder}/settings/router.json`, '--agents', keel.agents, '--agent', 'router',
+    '--append-system-prompt', APP_PROMPT, '-n', 'router-0123456789ab',
+  ]);
+  // --plugin-dir takes several values: a flag follows it at once, so it never swallows the prompt or the name.
+  assert.ok((args[args.indexOf('--plugin-dir') + 2] as string).startsWith('--'));
+  assert.deepEqual(routerArgs(undefined, keel).filter((a) => a === '--agent'), ['--agent']);
+  assert.equal(routerArgs().includes('--plugin-dir'), false, 'no Keel folder, no Keel flags');
+});
+
+test('E-APPBUNDLE.W5: the router\'s PATH starts with the folder of the keel the app runs, KEEL_HOME always names the Keel folder, and nothing else changes', () => {
+  const base = { PATH: '/usr/bin:/opt/keel/bin:/bin', HOME: '/h', KEEL_HOME: '/some/other/folder' };
+  const env = routerEnv(base, { bin: '/opt/keel/bin/keel', folder: '/opt/keel' });
+  assert.deepEqual(env, { PATH: '/opt/keel/bin:/usr/bin:/bin', HOME: '/h', KEEL_ROUTER_MODE: 'app', KEEL_HOME: '/opt/keel' }, 'a KEEL_HOME of the app\'s own environment never beats the folder the flags came from');
+  assert.equal(routerEnv({ HOME: '/h' }, { bin: '/k/bin/keel', folder: '/k' }).PATH, '/k/bin');
+  assert.deepEqual(routerEnv(base), { PATH: base.PATH, HOME: '/h', KEEL_ROUTER_MODE: 'app', KEEL_HOME: '/some/other/folder' });
+  assert.equal(keelFirst('/k', '/a:/k:/b'), '/k:/a:/b');
+});
+
+test('E-APPBUNDLE.W5: index.ts hands the router its Keel folder and every keel the app runs comes from keelOf with the app\'s own keel first', () => {
+  const index = readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'main', 'index.ts'), 'utf8');
+  assert.match(index, /new RouterApp\(\{[\s\S]*?keel: async \(\): Promise<KeelParts \| \{ why: string \}> =>/);
+  assert.equal(index.match(/keelOf\(\{ appDir, loginPath \}\)/g), null, 'no keelOf without the candidates');
+  assert.match(index, /terminals\.setEnv\(shellEnv\(process\.env, loginPath\.entries, keelDir\)\)/);
+  // review M1: the router's Start waits for the startup link, so the folder and ~/.keel are one version before it reads them
+  assert.match(index, /const linked = linkKeel\(folderFacts\)/);
+  assert.match(index, /keel: async \(\): Promise<KeelParts \| \{ why: string \}> => \{\n\s+await linked;/);
 });
 
 test('E-APPLIVE.W4: the app\'s router is named router-<12-hex project key>, inside ROUTER_NAME, and app.ts passes it to every start', () => {

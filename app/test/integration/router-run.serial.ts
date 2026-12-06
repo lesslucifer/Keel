@@ -90,6 +90,26 @@ console.log(JSON.stringify({ ...r, parent: process.pid }));`;
   });
 }
 
+test('E-APPBUNDLE.W5: start with the Keel folder passes its plugin, settings and persona to claude, and the folder of its keel leads claude\'s PATH', async (t) => {
+  const w = world(t);
+  const keelDir = mk(path.join(path.dirname(w.checkout), 'keel-folder', 'bin'));
+  const folder = path.dirname(keelDir);
+  const agents = '{"router":{"description":"The router","prompt":"You route."}}';
+  const keel = { folder, bin: path.join(keelDir, 'keel'), agents };
+  const started = await startRouter(w.opts({ keel }));
+  assert.equal(started.ok, true, started.ok ? '' : started.why);
+  await until('the fake\'s record', () => fakeRecord(w.record).length > 0);
+  const first = fakeRecord(w.record)[0] as { argv: string[]; path: string; keelHome: string | null };
+  assert.deepEqual(first.argv, routerArgs(undefined, keel));
+  assert.equal(first.argv[first.argv.indexOf('--plugin-dir') + 1], path.join(folder, 'plugin'));
+  assert.equal(first.argv[first.argv.indexOf('--settings') + 1], path.join(folder, 'settings', 'router.json'));
+  assert.equal(first.argv[first.argv.indexOf('--agents') + 1], agents);
+  assert.deepEqual(first.argv.slice(first.argv.indexOf('--agent'), first.argv.indexOf('--agent') + 2), ['--agent', 'router']);
+  assert.equal(first.path.split(':')[0], keelDir, 'claude\'s PATH starts with the folder of the app\'s keel');
+  assert.equal(first.keelHome, folder);
+  assert.equal((await stopRouter(w.folder, HANG_MS, startOf)).ok, true);
+});
+
 test('start: the fixed args, the main checkout and the marker; the run file; host and claude outlive the starter (1), and a second process reconnects (2)', async (t) => {
   const w = world(t);
   // The app gives the host ELECTRON_RUN_AS_NODE=1 (index.ts); the host must not pass it on to claude.

@@ -2220,7 +2220,7 @@ else
   settings_arg=$settings_obj
 fi
 set -- --bg -n "$name" --model "$model" --effort "$effort" --agents "$agents" --agent worker --setting-sources project,local --strict-mcp-config \
-  --settings "$settings_arg" --allowedTools
+  --plugin-dir "$K/plugin" --settings "$settings_arg" --allowedTools
 for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "keel preflight" \
   "keel verify-doc" "keel verify-dod" "keel notes write" "keel lint" "keel check" "keel router scratch" \
   "pnpm install" "pnpm add" "pnpm run" "pnpm test"; do

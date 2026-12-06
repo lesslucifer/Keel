@@ -67,6 +67,8 @@ export function perFileSign(file: string, choice: SignChoice): { hardenedRuntime
   const isOuterApp = file.endsWith('.app') && !file.slice(0, -'.app'.length).includes('.app/');
   if (isOuterApp) return { hardenedRuntime: choice.hardenedRuntime, entitlements: [...MAIN_ENTITLEMENTS] };
   if (file.endsWith('.app/Contents/Resources/node')) return { hardenedRuntime: choice.hardenedRuntime, entitlements: [...NODE_ENTITLEMENTS] };
+  // E-APPBUNDLE.W5: the Keel folder's own keel (Resources/keel/bin/keel) is signed with the app: the hardened runtime, no entitlement.
+  if (file.endsWith('.app/Contents/Resources/keel/bin/keel')) return { hardenedRuntime: choice.hardenedRuntime };
   return { hardenedRuntime: choice.hardenedRuntime };
 }
 

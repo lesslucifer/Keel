@@ -4,6 +4,7 @@ mod claude;
 mod gate;
 mod help;
 mod init;
+mod migrate;
 mod mr;
 mod notes;
 mod notes_docs;
@@ -921,11 +922,11 @@ fn run() -> Result<i32, String> {
     }
     let repo = repo_root()?;
     match args.as_slice() {
-        ["init", flags @ ..] => match flags {
-            [] => init::run(&repo, false),
-            ["--force"] | ["-f"] => init::run(&repo, true),
-            _ => Err("usage: keel init [--force | -f]".into()),
+        ["init", flags @ ..] => match init::Opts::parse(flags) {
+            Some(opts) => init::run(&repo, opts),
+            None => Err(help::INIT.into()),
         },
+        ["migrate"] => migrate::run(&repo),
         ["hooks", "install"] => hooks_install(&repo, false),
         ["hooks", "install", "--force"] => hooks_install(&repo, true),
         ["lint"] => lint(&repo, &load_config(&repo)?),
@@ -951,7 +952,7 @@ fn run() -> Result<i32, String> {
         // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
         ["mr", "roster", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
         ["mr", rest @ ..] => mr::run(&repo, &load_config(&repo)?, rest),
-        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
+        _ => Err("usage: keel <init [-f] [--agents-md] [--codex-dsh] | migrate | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool|session|check> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
     }
 }
 

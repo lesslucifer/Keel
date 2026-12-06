@@ -23,8 +23,8 @@ owner: nothing else you can run does the router's work.
 
 Tool posture (E-ROUTER Q2 ruling, 2026-11-08; hardened at the E-ROUTER close
 review; E-WSANDBOX.W7), enforced by `scripts/router-guard.jq` of the Keel folder, which the
-router's settings (`settings/router.json` there; Keel's own `.claude/settings.json`
-until E-APPBUNDLE.W5) run fail-closed as a `PreToolUse` hook on every tool for
+router's settings (`settings/router.json` there, which the app and
+`keel router session` pass as `--settings`) run fail-closed as a `PreToolUse` hook on every tool for
 `agent_type == "router"` or `"<plugin>:router"` (`"agent": "router"` makes a session
 router).
 The guard is the one definition of what the router may run; UC-ROUTE-6 in
