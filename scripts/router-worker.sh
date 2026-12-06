@@ -113,8 +113,8 @@ sw_pnpm='^worktree_pnpm = "[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._
 sw_lean='^worktree_lean_target = (true|false)$'
 sw_env() { env "SW_ROUTER_HDR=$sw_router_hdr" "SW_PROFILE_HDR=$sw_profile_hdr" "SW_ROUTER_LIKE=$sw_router_like" "SW_PNPM=$sw_pnpm" "SW_LEAN=$sw_lean" "$@"; }
 # What the project's committed policy says that is not the worker policy (E-APPBUNDLE.W4): [branches] may name only
-# main (or master, which keel init writes for a master-only repository), epic/ and wu/ (the guard and the skills know
-# these words; another name is refused in every mode, naming the key), and two [router] switches turn on the steps this repository's own launcher once did for every project:
+# main (or master, which keel init writes for a master-only repository: only this launcher accepts it, the router guard
+# and the app still know main alone), epic/ and wu/ (another name is refused in every mode, naming the key), and two [router] switches turn on the steps this repository's own launcher once did for every project:
 # worktree_pnpm = "<dir>" (a relative folder of the repository holding a pnpm app: the main's install, the seed store,
 # each worker's pnpm home and the install exceptions) and worktree_lean_target = true (cargo clean of the main's
 # target/ past 10,000 entries). Absent is off. Read at HEAD of the router's checkout in wt_pnpm and wt_lean.
@@ -129,7 +129,7 @@ read_project() {
     { l = $0; sub(/[ \t]*#.*$/, "", l); sub(/[ \t]+$/, "", l); k = l; sub(/^[ \t]+/, "", k); sub(/[ \t]*=.*$/, "", k); v = l; sub(/^[^=]*=[ \t]*/, "", v) }
     br && (k == "main" || k == "epic_prefix" || k == "wu_prefix") {
       want = (k == "main" ? "main" : (k == "epic_prefix" ? "epic/" : "wu/")); gsub(/"/, "", v)
-      if (v != want && !(k == "main" && v == "master")) { print "bad [branches] " k " = " v ": the launcher and the router guard know only main (or master), epic/ and wu/"; exit }
+      if (v != want && !(k == "main" && v == "master")) { print "bad [branches] " k " = " v ": the launcher knows only main (or master, which the router guard and the app do not yet), epic/ and wu/"; exit }
       if (k == "main") print "main " v
     }
     rt && k == "worktree_pnpm" {
