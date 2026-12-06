@@ -7,81 +7,72 @@ date: "2026-12-06"
 page: 2026-12-06-e-appbundle-w4-plan.html
 requirement: >-
   Trên một dự án chỉ có .keel/config.toml và .keel/mr-allowed (không có scripts/, .claude/agents/ hay
-  .claude/settings.json), các script router chạy từ thư mục Keel (~/.keel/app/scripts, hoặc
-  $KEEL_HOME/scripts) tìm dự án qua git của thư mục làm việc và tìm nhau qua thư mục của chính chúng:
-  launcher tạo worktree và khởi chạy worker, guard của router và guard tệp của worker chặn đúng như hôm
-  nay, watchdog ghi store.db; các bước riêng của Keel (pnpm cho app/, cargo clean) chỉ chạy khi [router]
-  của dự án bật chúng.
+  .claude/settings.json), router làm mọi việc của nó bằng một lệnh keel duy nhất, keel router <công cụ>
+  <tham số> (công cụ: worker, app, watch, inbox, notify, scratch), lệnh này chạy script cùng phiên bản trong
+  thư mục Keel của chính binary keel; các script tìm dự án qua git của thư mục làm việc: launcher tạo
+  worktree và khởi chạy worker, guard của router và guard tệp của worker chặn đúng như hôm nay, watchdog ghi
+  store.db; phiên router biết ngay khi không gọi được keel; các bước riêng của Keel (pnpm cho app/, cargo
+  clean) chỉ chạy khi [router] của dự án bật chúng.
 maps-to: >-
-  E-APPBUNDLE, UC-ROUTE-* (sửa): router và các worker chạy từ thư mục Keel của app, trên mọi dự án; sửa
-  DEC-39 (chính sách worker vẫn đọc từ HEAD của checkout router) và DEC-46 (cờ của worker do launcher dựng,
-  đường dẫn từ thư mục Keel). Khớp mục E-APPBUNDLE.W4 trong wu-summaries của kế hoạch epic; bản ghi quyết
-  định là của W5.
+  E-APPBUNDLE, UC-ROUTE-* (sửa): router và các worker chạy từ thư mục Keel của app, trên mọi dự án, gọi qua
+  keel CLI (bình luận của chủ dự án trên trang kế hoạch, 2026-12-06); sửa DEC-39 (chính sách worker vẫn đọc
+  từ HEAD của checkout router) và DEC-46 (cờ của worker do launcher dựng, đường dẫn từ thư mục Keel). Khớp
+  mục E-APPBUNDLE.W4 trong wu-summaries của kế hoạch epic; bản ghi quyết định là của W5.
 expected: >-
-  Integration (tests/suite/router/foreign.rs): HOME tạm, thư mục Keel do keel bundle write viết, ~/.keel/app
-  trỏ vào nó (keel link với KEEL_HOME); một repo nháp chỉ có chính sách và danh sách người ký;
-  <keel>/scripts/router-worker.sh worktree add wu/E-X/a chạy từ checkout chính của repo nháp tạo
-  ../<repo>-E-X-a; spawn với claude giả in RUNNING, argv có --agents (worker từ thư mục Keel), --agent
-  worker, hook guard tệp trỏ <keel>/scripts/router-file-guard.sh; chạy hook đó với một Edit ngoài worktree
-  -> deny, trong worktree -> qua; hook PreToolUse của settings/router.json, chạy trong repo nháp, cho qua
-  "~/.keel/app/scripts/router-worker.sh status" và chặn "rm -rf x"; watchdog facts ghi một dòng worker vào
-  <repo>/.router/app/store.db; không bước pnpm hay cargo nào chạy khi [router] không bật chúng. Toàn bộ
-  tests/suite/router chạy lại xanh với script đặt trong một thư mục Keel tách khỏi dự án.
+  Integration (tests/suite/router/foreign.rs): HOME tạm, thư mục Keel do keel bundle write viết, KEEL_HOME
+  trỏ vào nó; một repo nháp chỉ có chính sách và danh sách người ký; keel router worker worktree add wu/E-X/a
+  chạy từ checkout chính của repo nháp tạo ../<repo>-E-X-a; keel router worker spawn với claude giả in
+  RUNNING, argv có --agents (worker từ thư mục Keel), --agent worker, hook guard tệp trỏ
+  <keel>/scripts/router-file-guard.sh; chạy hook đó với một Edit ngoài worktree -> deny, trong worktree ->
+  qua; hook PreToolUse của settings/router.json, chạy trong repo nháp, cho qua "keel router worker status" và
+  chặn "rm -rf x" và "scripts/router-worker.sh status"; keel router app show items đọc store.db của repo
+  nháp; watchdog facts ghi một dòng worker vào <repo>/.router/app/store.db; không bước pnpm hay cargo nào
+  chạy khi [router] không bật chúng; keel router nope thoát 2 với một dòng nêu các công cụ; hook SessionStart
+  của router với PATH không có keel đưa vào ngữ cảnh một dòng báo và lệnh sửa. Toàn bộ tests/suite/router
+  chạy lại xanh với script đặt trong một thư mục Keel tách khỏi dự án.
 test-plan:
   unit: >-
-    src/bundle.rs mod tests: the_agents_file_carries_router_and_worker_from_their_personas (settings/agents.json
-    có router và worker, prompt bằng thân tệp .md sau frontmatter, tools của router đúng dòng tools:, worker
-    không giới hạn tools); every_bundle_path_is_listed_once_and_carries_every_skill cập nhật cho
-    settings/agents.json. src/pin.rs mod tests: the_router_keys_are_pinned (router.worktree_pnpm và
-    router.worktree_lean_target có trong TABLE ở "0.2", không lớn hơn CARGO_PKG_VERSION). Guard jq là hàm
-    thuần trên JSON: tests/suite/router/guard.rs chạy nó từng lệnh một (dạng ~/.keel/app/scripts/... qua,
-    dạng scripts/... cũ và ../ bị chặn, agent_type "keel:router" bị chấm như router, "worker" thì không).
+    src/router.rs mod tests (mới): every_tool_maps_to_one_bundled_script (worker, app, watch, inbox, notify,
+    scratch -> đúng tệp trong bundle::SCRIPTS); an_unknown_tool_or_no_tool_is_refused_naming_the_tools;
+    the_folder_is_keel_home_else_the_binarys_own (dùng lại bundle::layout); the_args_pass_through_untouched
+    (một tham số có khoảng trắng, --override, chuỗi rỗng). src/bundle.rs mod tests:
+    the_agents_file_carries_router_and_worker_from_their_personas (settings/agents.json có router và worker,
+    prompt bằng thân tệp .md sau frontmatter, tools của router đúng dòng tools:, worker không giới hạn tools);
+    every_bundle_path_is_listed_once_and_carries_every_skill cập nhật cho settings/agents.json. src/help.rs:
+    bảng help có keel router. src/pin.rs mod tests: the_router_keys_are_pinned (router.worktree_pnpm và
+    router.worktree_lean_target trong TABLE ở "0.2", không lớn hơn CARGO_PKG_VERSION). Guard jq là hàm thuần
+    trên JSON: tests/suite/router/guard.rs chạy nó từng lệnh một (keel router worker|app|watch|inbox|notify ...
+    qua theo dạng hôm nay; scripts/... cũ, đường dẫn tuyệt đối tới script, keel router scratch và ../ bị chặn;
+    agent_type "keel:router" bị chấm như router, "worker" thì không).
   integration: >-
-    tests/suite/router/foreign.rs (mới, đăng ký trong tests/suite/router/mod.rs): như expected, trên repo
-    nháp không phải Keel. tests/suite/router/mod.rs: build_launcher đặt script vào <base>/keel/scripts (cùng
-    settings/agents.json, settings/router.json) thay vì <main>/scripts, chạy launcher với cwd là checkout
-    router; mọi tệp của suite (launcher, worktree, watchdog, exceptions, approvals, resume, profiles,
-    file_guard, reload, update_log, watch, overrides, sandbox, rule_text, e2e) đổi kỳ vọng
-    {router}/scripts/... thành {keel}/scripts/... và vẫn xanh. worktree.rs thêm: không khóa [router] mới ->
-    không pnpm, không cargo clean (claude, pnpm, cargo giả ghi lời gọi); worktree_pnpm = "app" -> seed và
-    pnpm home như hôm nay; worktree_lean_target = true -> cargo clean khi target/ quá 10.000 mục; [branches]
-    khác main/epic//wu/ -> launcher từ chối bằng một dòng nêu khóa. reload.rs: router-reload.sh đặt trong
-    thư mục Keel in bảng [router] của checkout router (CLAUDE_PROJECT_DIR), không của thư mục chứa nó.
-    exceptions.rs/approvals.rs: router-except.sh trong thư mục Keel tìm run dir và khóa ở checkout chính qua
-    git của worktree gọi nó.
+    tests/suite/router/foreign.rs (mới, đăng ký trong tests/suite/router/mod.rs): như expected, trên repo nháp
+    không phải Keel, qua binary keel của bản build (CARGO_BIN_EXE_keel) và KEEL_HOME. tests/suite/router/mod.rs:
+    build_launcher đặt script vào <base>/keel/scripts (cùng settings/agents.json, settings/router.json) thay vì
+    <main>/scripts, chạy launcher qua keel router worker với cwd là checkout router; mọi tệp của suite
+    (launcher, worktree, watchdog, exceptions, approvals, resume, profiles, file_guard, reload, update_log,
+    watch, overrides, sandbox, rule_text, e2e) đổi kỳ vọng đường dẫn và vẫn xanh. worktree.rs thêm: không khóa
+    [router] mới -> không pnpm, không cargo clean (claude, pnpm, cargo giả ghi lời gọi); worktree_pnpm = "app"
+    -> seed và pnpm home như hôm nay; worktree_lean_target = true -> cargo clean khi target/ quá 10.000 mục;
+    [branches] khác main/epic//wu/ -> launcher từ chối bằng một dòng nêu khóa. reload.rs: router-reload.sh
+    trong thư mục Keel in bảng [router] của checkout router (CLAUDE_PROJECT_DIR), không của thư mục chứa nó;
+    keel không có trên PATH, hoặc keel trên PATH khác phiên bản thư mục Keel -> ngữ cảnh có dòng báo và lệnh
+    sửa. exceptions.rs/approvals.rs: router-except.sh trong thư mục Keel tìm run dir và khóa ở checkout chính
+    qua git của worktree gọi nó.
   e2e: "none: e2e của epic chạy một router giả khởi chạy worker từ thư mục Keel trên repo nháp (kế hoạch epic, e2e-plan)."
 details:
   builder: >-
-    normal (không cheap): nhiều tệp rule-bearing, 12.688 dòng test router phải đổi kỳ vọng đường dẫn, và
+    normal (không cheap): một lệnh keel mới, nhiều tệp rule-bearing, 12.688 dòng test router phải đổi kỳ vọng đường dẫn, và
     một phép chia trách nhiệm (thư mục Keel vs dự án) phải giữ mọi kiểm tra an toàn hôm nay. Planner xong
     ở đây; builder chạy effort mặc định của worker.
-  split:
+  stages:
     why: >-
-      Rủi ro epic đã nêu: router-worker.sh 2218 dòng và giả định nằm trong checkout của chính nó. Tách ba
-      task branch theo base_of của launcher (wu/E-APPBUNDLE/w4-router-from-app_<task>), mỗi task một
-      worker, merge vào nhánh WU theo thứ tự; WU chỉ có một kết quả và một lần review.
-    tasks:
-      - id: paths
-        branch: wu/E-APPBUNDLE/w4-router-from-app_paths
-        what: >-
-          Mỗi script tìm dự án qua git, tìm script anh em qua thư mục của chính nó. Launcher không còn
-          đòi .claude/agents/worker.md trong worktree; worker nhận persona qua --agents từ thư mục Keel.
-          Toàn bộ tests/suite/router chạy với thư mục Keel tách riêng.
-        deps: none
-      - id: settings
-        branch: wu/E-APPBUNDLE/w4-router-from-app_settings
-        what: >-
-          templates/router-settings.json tìm guard, file guard và reload trong thư mục Keel; allow rules
-          dạng ~/.keel/app/scripts/...; guard nhận dạng lệnh mới; bundle viết settings/agents.json; skill
-          keel-router, project-router và hai persona đổi lệnh đã gõ.
-        deps: [paths]
-      - id: policy
-        branch: wu/E-APPBUNDLE/w4-router-from-app_policy
-        what: >-
-          Hai khóa [router] cho bước riêng của Keel, ghim cho chúng, launcher đọc [branches]; Keel bật hai
-          khóa trong .keel/config.toml của nó; tests/suite/router/foreign.rs chứng minh cả WU.
-        deps: [paths, settings]
-    order: "paths -> settings -> policy; mỗi task merge vào wu/E-APPBUNDLE/w4-router-from-app trước khi task sau bắt đầu (nó cần layout của task trước)."
+      Một WU, một nhánh, một worker, theo lời chủ dự án ("gom chung luôn", bình luận trên trang, 2026-12-06).
+      Builder làm ba nhóm commit theo thứ tự, mỗi nhóm để suite router xanh trước khi sang nhóm sau; một kết
+      quả, một review, chủ dự án ký các tệp luật một lần ở cuối.
+    order:
+      - "1 · paths: mỗi script tìm dự án qua git, tìm script anh em qua thư mục của chính nó; launcher không còn đòi .claude/agents/worker.md trong worktree, worker nhận persona qua --agents từ thư mục Keel; tests/suite/router chạy với thư mục Keel tách riêng."
+      - "2 · cli + settings: keel router <công cụ>; guard, allow rules và skill dùng keel router ...; templates/router-settings.json tìm guard, file guard và reload trong thư mục Keel; bundle viết settings/agents.json; reload kiểm keel gọi được."
+      - "3 · policy: hai khóa [router], ghim, [branches]; Keel bật hai khóa; tests/suite/router/foreign.rs chứng minh cả WU."
   layout:
     keel_folder: "K = thư mục cha của thư mục chứa script (cd \"$(dirname \"$0\")/..\" && pwd -P): <K>/scripts/*, <K>/settings/{router,worker,agents}.json, <K>/plugin/agents/*.md (W1). Script anh em luôn là $K/scripts/<tên>."
     router_checkout: "ROOT = git rev-parse --show-toplevel của thư mục làm việc (resolved -P), như ý nghĩa hôm nay: checkout router, nơi có .router/ (briefs, runs, keys, approvals, app/store.db). Chính sách [router], [review], [push] đọc tại HEAD của ROOT (DEC-39 giữ nguyên)."
@@ -89,24 +80,48 @@ details:
     except_root: "router-except.sh chạy từ worktree của worker: ROOT = checkout chính của repo (dòng worktree đầu) qua git của thư mục làm việc, không qua biến môi trường (một biến do người gọi đặt sẽ cho worker tự làm khóa duyệt). Giới hạn ghi rõ: ngoại lệ chỉ chạy khi router ở checkout chính - cách duy nhất project-router và app dùng."
     file_guard_keys: "router-file-guard.sh chặn đọc .router/keys của cả checkout chính và toplevel của thư mục làm việc (git), thay cho thư mục cha của chính nó."
     reload: "router-reload.sh lấy dir từ CLAUDE_PROJECT_DIR (hoặc cwd) qua git rev-parse --show-toplevel, thay cho thư mục cha của chính nó."
+    cli: >-
+      keel router <công cụ> [tham số...]: worker -> router-worker.sh, app -> router-app.sh, watch ->
+      router-watch.sh, inbox -> router-inbox.sh, notify -> notify-owner.py, scratch -> router-scratch.sh. keel
+      exec đúng tệp <K>/scripts/<tệp> với tham số nguyên vẹn (exit code, stdin, stdout giữ nguyên; $0 là
+      đường dẫn thật nên script tìm được K). K = KEEL_HOME nếu đặt, nếu không là thư mục hai cấp trên binary
+      đã canonicalize (bundle::layout của W1): script luôn cùng phiên bản với keel gọi nó. Không nạp chính
+      sách, không cần repo (script tự kiểm); công cụ lạ hoặc thiếu tệp -> thoát 2, một dòng nêu các công cụ
+      hoặc "run keel bundle write, or open the Keel app". Các script nội bộ (router-guard.jq,
+      router-file-guard.sh, router-reload.sh, router-approve.py, router-except.sh) không có công cụ: hook và
+      launcher gọi chúng bằng đường dẫn $K. Dòng ngoại lệ của worker vẫn là đường dẫn tuyệt đối
+      $K/scripts/router-except.sh (khớp chuỗi chính xác; E-SANDBOXCLEAN xóa nó).
+    keel_on_path: >-
+      Router chỉ gõ keel router ...; keel phải có trên PATH của Bash trong phiên router. Ba lớp: (1) ai khởi
+      chạy router (router host của app ở W5, keel claude ở W3) đặt thư mục của chính binary keel đó lên đầu
+      PATH trong môi trường của claude; (2) router-reload.sh (SessionStart) kiểm command -v keel và keel
+      --version khớp phiên bản của thư mục Keel nó nằm trong (plugin/.claude-plugin/plugin.json); sai thì ngữ
+      cảnh mở đầu có dòng "keel is not on this session's PATH (or is another version): stop and tell the owner"
+      cùng lệnh sửa export PATH="$HOME/.keel/bin:$PATH" hoặc "open the Keel app"; (3) guard chỉ nhận chữ keel
+      trần, không nhận đường dẫn, nên một keel giả trong worktree không được gọi thay (router không chạy trong
+      worktree của worker).
     app_inbox: "router-app.sh và router-inbox.sh: git -C \"$PWD\" thay cho git -C \"$HERE\"; HERE chỉ còn để tìm script anh em. notify-owner.py giữ nguyên (gọi router-app.sh anh em, cwd giữ nguyên)."
   files:
     paths:
-      - "scripts/router-worker.sh: dòng 87 ROOT từ git của cwd, thêm K; mọi \"$ROOT/scripts/X\" thành \"$K/scripts/X\" (khoảng dòng 390, 932-934, 1068-1069, 1556, 1580, 1610, 1625, 1879, 2046); bỏ kiểm $wt/.claude/agents/worker.md (dòng 1881 và kiểm của resume), thay bằng kiểm $K/settings/agents.json tồn tại và là JSON có worker; thêm --agents \"$(cat $K/settings/agents.json)\" vào argv của worker; allowedTools \"scripts/router-scratch.sh\" thành \"$K/scripts/router-scratch.sh\"; disallowedTools giữ dạng tương đối và thêm dạng $K của router-worker.sh, router-app.sh; lời gọi router-app.sh chạy với cwd = ROOT. Khối sandbox (dòng 2089-2104) giữ nguyên từng byte: các đường dẫn vào qua biến --arg sẵn có."
+      - "scripts/router-worker.sh: dòng 87 ROOT từ git của cwd, thêm K; mọi \"$ROOT/scripts/X\" thành \"$K/scripts/X\" (khoảng dòng 390, 932-934, 1068-1069, 1556, 1580, 1610, 1625, 1879, 2046); bỏ kiểm $wt/.claude/agents/worker.md (dòng 1881 và kiểm của resume), thay bằng kiểm $K/settings/agents.json tồn tại và là JSON có worker; thêm --agents \"$(cat $K/settings/agents.json)\" vào argv của worker; allowedTools \"scripts/router-scratch.sh\" thành \"keel router scratch\"; disallowedTools thêm \"keel router worker\", \"keel router app\", \"keel router notify\", \"keel router watch\", \"keel router inbox\" (giữ các dạng scripts/... cũ); lời gọi router-app.sh chạy với cwd = ROOT. Khối sandbox (dòng 2089-2104) giữ nguyên từng byte: các đường dẫn vào qua biến --arg sẵn có."
       - "scripts/router-except.sh: ROOT như layout.except_root; K cho router-approve.py; bỏ mọi GIT_* thừa kế trước git như launcher."
       - "scripts/router-file-guard.sh: dòng 115 theo layout.file_guard_keys."
       - "scripts/router-reload.sh: dòng 26 theo layout.reload."
       - "scripts/router-watch.sh: dòng 23 ROOT từ git của cwd."
       - "scripts/router-app.sh (dòng 581, 631), scripts/router-inbox.sh (dòng 41): theo layout.app_inbox."
       - "tests/suite/router/mod.rs: build_launcher, Launcher::cmd, argv_with_root, guard_hook nhận đường dẫn thư mục Keel; mọi tệp tests/suite/router/*.rs đổi kỳ vọng đường dẫn."
-    settings:
-      - "templates/router-settings.json: ba hook dùng k=${KEEL_HOME:-$HOME/.keel/app} rồi \"$k/scripts/router-guard.jq\", \"$k/scripts/router-file-guard.sh\", \"$k/scripts/router-reload.sh\", vẫn fail-closed; allow Bash(...) đổi scripts/X thành ~/.keel/app/scripts/X; Edit(/.router/...) đổi thành Edit(.router/...) (tương đối với cwd, vì /path tương đối với tệp settings, nay nằm trong thư mục Keel). Hai hook tài liệu PostToolUse/Stop giữ nguyên (W3/W5)."
-      - "templates/worker-settings.json: giữ {\"agent\": \"worker\"} (câu hỏi 2)."
+    cli_settings:
+      - "src/router.rs (mới): fn tool_script(tool) -> Option<&str>, fn run(args) exec <K>/scripts/<tệp> (std::os::unix::process::CommandExt::exec), K từ bundle::layout(KEEL_HOME, current_exe canonical); bundle::layout thành pub(crate)."
+      - "src/main.rs: nhánh dispatch [\"router\", tool, rest @ ..] trước mọi việc nạp chính sách, cạnh bundle/link/guide (dòng 895-903)."
+      - "src/help.rs: TOP thêm router <tool> [args...], một dòng ROUTER và mục trong TABLE, LINES, SOURCES."
+      - "scripts/router-guard.jq: tiền tố keel router <công cụ> thay scripts/router-worker.sh, router-app.sh, router-watch.sh, router-inbox.sh, notify-owner.py trong bash_ok, app_shapes, merge_shapes, approve_shapes, kiểm ../ (test(\"^keel router \") and test(\"\\\\.\\\\.\")) và lời deny; keel router scratch không có trong danh sách của router; router là agent_type == \"router\" hoặc kết thúc bằng \":router\" (plugin có thể đặt tên agent kèm namespace; nếu không, guard sẽ mở toang)."
+      - "templates/router-settings.json: ba hook dùng k=${KEEL_HOME:-$HOME/.keel/app} rồi \"$k/scripts/router-guard.jq\", \"$k/scripts/router-file-guard.sh\", \"$k/scripts/router-reload.sh\", vẫn fail-closed; allow Bash(scripts/X ...) thành Bash(keel router <công cụ> ...); Edit(/.router/...) thành Edit(.router/...) (tương đối với cwd, vì /path tương đối với tệp settings, nay nằm trong thư mục Keel). Hai hook tài liệu PostToolUse/Stop giữ nguyên (W3/W5)."
+      - "templates/worker-settings.json: giữ {\"agent\": \"worker\"} (câu hỏi 1)."
       - "src/bundle.rs: thêm settings/agents.json sinh từ ROUTER_AGENT và WORKER_AGENT: {\"router\": {description, prompt, tools}, \"worker\": {description, prompt}} (frontmatter name/description/tools, prompt là phần thân); cùng manifest sha256; unit test."
-      - "scripts/router-guard.jq: một def tiền tố kp = \"~/\\\\.keel/app/scripts/\" thay mọi \"scripts/\" trong bash_ok, app_shapes, merge_shapes, approve_shapes, kiểm ../ và lời deny; router là agent_type == \"router\" hoặc kết thúc bằng \":router\" (plugin có thể đặt tên agent kèm namespace; nếu không, guard sẽ mở toang)."
-      - ".claude/agents/router.md, .claude/agents/worker.md: lệnh và đường dẫn mới (router-scratch.sh trong thư mục Keel, đường dẫn in trong lời mở của worker)."
-      - "skills/keel-router/SKILL.md (16 chỗ), references/commands.md (22), worker-ops.md (2), checklists.md (2): scripts/X thành ~/.keel/app/scripts/X; .claude/skills/project-router/SKILL.md: dữ kiện checkout router của Keel."
-      - "tests/suite/router/guard.rs, rule_text.rs: dạng lệnh mới, buộc lại với settings/router.json và skill."
+      - "scripts/router-reload.sh: kiểm keel trên PATH như layout.keel_on_path."
+      - ".claude/agents/router.md, .claude/agents/worker.md: keel router ... thay scripts/...; worker dùng keel router scratch new|init."
+      - "skills/keel-router/SKILL.md (16 chỗ), references/commands.md (22), worker-ops.md (2), checklists.md (2): scripts/router-worker.sh X thành keel router worker X (và tương tự cho app, watch, inbox, notify); .claude/skills/project-router/SKILL.md: dữ kiện checkout router của Keel."
+      - "tests/suite/router/guard.rs, rule_text.rs: dạng lệnh mới, buộc lại với settings/router.json và skill; tests/suite/bundle.rs: keel router với KEEL_HOME chạy đúng script."
     policy:
       - "scripts/router-worker.sh read_policy: hai khóa [router] mới, mỗi khóa một lần: worktree_pnpm = \"<thư mục>\" (một tên thư mục tương đối, không / đầu, không ..; bật bước pnpm install và seed store khi worktree add, pnpm home riêng cho worker và kind=app cho ngoại lệ, thay cho kiểm cứng $wt/app) và worktree_lean_target = true (cargo clean target/ của checkout chính quá 10.000 mục). Vắng = tắt. Thêm đọc [branches] main, epic_prefix, wu_prefix tại HEAD: khác main, epic/, wu/ -> từ chối mọi chế độ bằng một dòng (guard chỉ biết ba tên này)."
       - "src/pin.rs: TABLE thêm (\"router.worktree_pnpm\", \"0.2\"), (\"router.worktree_lean_target\", \"0.2\") - epic chưa vào main nên vẫn là 0.2."
@@ -115,11 +130,11 @@ details:
   rule_bearing: >-
     Mọi script router, templates/, skills/, .claude/agents/, .claude/skills/ và .keel/config.toml là
     rule-bearing (.keel/config.toml rule_bearing): builder commit mã và test thường, để các tệp luật đã stage
-    cho chủ dự án ký bằng keel mr commit ở cuối mỗi task, như W1. Worker không bao giờ chạy keel mr.
+    cho chủ dự án ký một lần bằng keel mr commit ở cuối WU, như W1. Worker không bao giờ chạy keel mr.
   conflict_with_main: >-
     E-NOSANDBOX (song song, sắp vào main) đổi một dòng trong scripts/router-worker.sh: enabled: true thành
     false trong khối sandbox (dòng 2089). W4 không sửa khối đó, nên xung đột, nếu có, chỉ là ngữ cảnh gần
-    dòng 2046 (except=$K/...) và 2142-2160 (argv); khi sync epic với main, lấy dòng của main trong khối sandbox
+    dòng 2046 (except=$K/...) và 2142-2160 (argv, các dòng keel router); khi sync epic với main, lấy dòng của main trong khối sandbox
     và giữ đường dẫn $K của W4. W4 không thêm logic sandbox mới; router-except.sh và router-approve.py chỉ đổi
     đường dẫn (E-SANDBOXCLEAN sẽ xóa chúng). Kiểm thử sandbox.rs chỉ đổi kỳ vọng đường dẫn.
   not_touched: >-
@@ -129,12 +144,12 @@ details:
   risks:
     - "Claude Code có thể đặt tên agent nạp từ plugin kèm namespace (keel:router): guard chấm cả hai, và launcher truyền worker qua --agents (không namespace) như watchdog hôm nay."
     - "Ý nghĩa của Edit(/path) trong một tệp --settings ngoài dự án chưa được kiểm; W4 dùng Edit(.router/...) tương đối với cwd. Một lần thử thật (chủ dự án, ngoài sandbox) trước khi W5 dựa vào: router của app viết một item draft mà không bị hỏi."
-    - "Sau khi epic vào main, guard chỉ nhận ~/.keel/app/scripts/...: router của chính Keel cần ~/.keel/app (keel link, W1; app đặt khi mở, W5). W5 chuyển repo Keel trong cùng epic."
+    - "Bash của Claude Code chạy từ ảnh chụp shell đăng nhập, có thể đặt lại PATH: nếu PATH của môi trường không tới được Bash, chỉ lớp 2 (kiểm ở reload) báo, và lệnh sửa là thêm ~/.keel/bin vào PATH trong profile shell. Một lần thử thật trước W5."
+    - "Sau khi epic vào main, guard chỉ nhận keel router ...: router của chính Keel cần keel 0.2 trên PATH cùng thư mục Keel của nó (keel link, W1; app đặt khi mở, W5). W5 chuyển repo Keel trong cùng epic."
+  resolved_comments:
+    - "6b15255a9f34851f0dfb3fd7 (Router gõ lệnh dạng nào?): 'tích hợp thẳng vào keel cli, router chỉ cần gọi keel <args>; cần đảm bảo router gọi đc keel cli' -> keel router <công cụ> <tham số> (layout.cli), guard và allow rules chỉ nhận keel router ..., ba lớp đảm bảo keel gọi được (layout.keel_on_path)."
+    - "6b1525979f34851f0dfb3fda (Chia W4 thành ba phần?): 'gom chung luôn' -> một WU, một nhánh, một worker, ba nhóm commit theo thứ tự (stages), ký một lần."
   owner_questions:
-    - q: "Router gõ lệnh dạng nào?"
-      default: "~/.keel/app/scripts/router-worker.sh spawn ... (đường dẫn liên kết cố định của W1)."
-      why: "Không thêm lệnh Rust nào; guard chỉ đổi một tiền tố; liên kết đứng yên khi app dời chỗ."
-      alternative: "keel router worker spawn ...: ngắn hơn, nhưng thêm một lớp chuyển tiếp trong keel và mọi dạng guard đổi tên."
     - q: "worker-settings.json mang guard và quyền của worker?"
       default: "Không, giữ {\"agent\": \"worker\"}; launcher vẫn dựng --settings riêng cho từng lần chạy."
       why: "Guard tệp cần đường dẫn worktree và HOME của lần chạy; một tệp tĩnh không biết chúng. Một nguồn duy nhất tránh lệch."
@@ -144,6 +159,6 @@ details:
     - q: "Dự án đặt tên nhánh khác main, epic/, wu/?"
       default: "Launcher từ chối bằng một dòng nêu khóa; hỗ trợ tên tùy chọn thành một dòng backlog."
       why: "Guard và skill khóa cứng ba tên; đổi chúng là một epic riêng."
-    - q: "Có tách W4 thành ba task?"
-      default: "Có: paths, settings, policy, nối tiếp, một kết quả và một review cho cả WU."
-      why: "Mỗi task một worker vừa ngữ cảnh; anh ký tệp luật theo từng task."
+    - q: "Worker tạo repo nháp bằng gì?"
+      default: "keel router scratch new|init (worker được phép), không cần đường dẫn."
+      why: "Cùng một lệnh keel như router; các công cụ khác của keel router bị cấm với worker."
