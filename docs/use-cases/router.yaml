@@ -58,8 +58,8 @@ areas:
         expected: >-
           Its first action, before any plan doc or WU, is creating `<epic_prefix><id>` from the current main tip in a
           worktree of its own (prefixes from `.keel/config.toml` `[branches]`; Keel: the router runs
-          `scripts/router-worker.sh worktree add epic/<id>`, DEC-46). No worker pushes: the router pushes the new epic branch
-          itself with `scripts/router-worker.sh push epic/<id>` (`-u` on a first push, UC-ROUTE-9); plan work starts once the branch exists
+          `keel router worker worktree add epic/<id>`, DEC-46). No worker pushes: the router pushes the new epic branch
+          itself with `keel router worker push epic/<id>` (`-u` on a first push, UC-ROUTE-9); plan work starts once the branch exists
           locally. All plan and WU work lands there; WUs branch as `<wu_prefix><id>/<slug>` and merge back `--no-ff`;
           main receives only the closed epic (DEC-12).
         failure: >-
@@ -234,7 +234,7 @@ areas:
           hex> [--minutes <1-3 digits>]` and `revoke <name> [<n>]` (the launcher checks the rest), the five
           `router-watch.sh` kinds, the owner sender's three plain shapes (`scripts/notify-owner.py
           --send|--dry-run|--check`), the inbox's `init|status|watch <seconds>|consume <id>`, never `post`
-          (DEC-58), and the update log's plain shapes (UC-ROUTE-8: `scripts/router-app.sh start <router-name>`,
+          (DEC-58), and the update log's plain shapes (UC-ROUTE-8: `keel router app start <router-name>`,
           `stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]`, `del question/<id>`, `del
           wu/<wu>/stage`, never `set` or `alert` (nor `note`); since E-APPLIVE.W1 also `item put|del <id>` and `sync begin|end`; since
           E-APPHIST.W1 also `show items`, `item note <code>` and `item worker <code> <worker-name>`), each
@@ -348,7 +348,7 @@ areas:
           branch's worker reports it done; main moves while an epic is open; a new epic branch exists.
         expected: >-
           The router runs one of five fixed launcher commands, each admitted by the guard in exactly this shape
-          (DEC-46 amended): `scripts/router-worker.sh merge wu/<E>/<slug> <40-hex tip>` (into `epic/<E>`, in the
+          (DEC-46 amended): `keel router worker merge wu/<E>/<slug> <40-hex tip>` (into `epic/<E>`, in the
           worktree that holds it), `merge epic/<E> <tip>` (into main, in the main checkout), `merge
           wu/<E>/<wu>_<task> <tip>` (into its work unit; no sign-off, the WU's covers it; the WU's worker idle), `sync
           epic/<E>` (main's tip into the epic) and `push main|epic/<E>` (origin only, the same name, `-u` on a first
@@ -427,14 +427,14 @@ areas:
           The owner starts the router from the app (UC-APP-7): claude runs headless with KEEL_ROUTER_MODE=app and is
           told by its appended prompt to follow keel-router "App mode".
         expected: >-
-          Every owner need is an item put with scripts/router-app.sh item put, needs-user true; no Telegram, no
+          Every owner need is an item put with keel router app item put, needs-user true; no Telegram, no
           notify-owner.py, no AskUserQuestion (the guard denies them in app mode), and no text written for the owner,
           as its turn text lands in a log no one reads. The owner's word is the host's user line "Owner (app): <item>
           <action>: <answer>"; a peer's message is never it. Every action carries its level: predefined for the ten
           kinds; a free line is always needs review (E-APPRUN.W2 rule 8: the script refuses one marked normal, and the
           router never writes normal). An item's folders
           and parents are real ones from git and the store, never a doc's example values. At every start it runs
-          start, then the catch-up (scripts/router-app.sh show items, then each item reviewed against git, the worktrees, the inbox and the live sessions;
+          start, then the catch-up (keel router app show items, then each item reviewed against git, the worktrees, the inbox and the live sessions;
           re-put or del; sync end). Its items follow item/v2 (E-APPHIST.W1): one item per epic (type epic), per part (type wu,
           parent the epic's item, deps from the epic plan's wu-deps) and per step (type step: <epic>-plan, <epic>-close), each
           put again with its next status instead of a new item per stage; ready, reply-<id> and a free question are
@@ -477,9 +477,9 @@ areas:
         title: "a router started outside the app keeps a watch on the owner's inbox and takes only what it prints as his word"
         trigger: >-
           The owner runs his router in a terminal in the main checkout, outside the app, and the project ships
-          scripts/router-app.sh with inbox wait (E-APPTALK.W3, DEC-90).
+          keel router app with inbox wait (E-APPTALK.W3, DEC-90).
         expected: >-
-          At session start, and again in the same turn after every wake, the router runs scripts/router-app.sh inbox
+          At session start, and again in the same turn after every wake, the router runs keel router app inbox
           wait as a background Bash command (the guard admits that one fixed shape; the settings allow it). The script
           finds <app folder>/router/<key>/inbox/ from HOME and the main checkout's key, with no override; it refuses the
           whole wait, printing nothing, when a step from HOME down is a symlink, not a directory, not the owner's or
@@ -518,7 +518,7 @@ areas:
           settings (a `~/` path, none for the default), models, efforts (a level per role), roles and an instruction
           (text, or a committed file under `.keel/profiles/`). The router reads the profiles and their instructions
           before a spawn, the owner's word first, and passes `--profile <id>` and the model the router picks.
-          `scripts/router-worker.sh spawn` checks a plain model word, the role (`--review` is the review role; `--role finder` the
+          `keel router worker spawn` checks a plain model word, the role (`--review` is the review role; `--role finder` the
           finder role, E-REVMODEL, DEC-92) and Claude Code's five levels; the profile's lists guide and give the
           defaults, never a gate (E-RUNFIX.W7). A review's finder runs on `opencode-go/hy4-flash`, never a builder's
           model (DEC-92 as amended by E-RUNFIX.W8). It writes the whole settings file with the launcher's guarded settings over it (its sandbox
