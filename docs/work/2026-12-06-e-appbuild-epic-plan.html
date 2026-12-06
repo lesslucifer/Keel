@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPBUILD epic plan (quick draft)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD · Your approved screen, built in the app</h1>
+      <p>A quick draft for your first read. It will be refined after your comments.</p>
+      <div class="meta">T3 · epic plan · draft · its data file sits beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">The problem</h2>
+<p data-c="problem">You approved one screen of four panels on 4 December. The app still shows one column under four tabs, each laid out its own way. Every new app feature would land on the screen you already replaced.</p>
+
+<h2 id="for-you">What changes for you</h2>
+<table data-c="for-you">
+  <thead><tr><th>When</th><th>Today</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>You open Keel</td><td>One column, four tabs</td><td>Epics left, the picked epic's graph in the middle, notifications right, terminals below</td></tr>
+    <tr><td>You look at an epic</td><td>A card with rows under it</td><td>A graph: one tile per part, dependencies dashed, tiles you can drag</td></tr>
+    <tr><td>You open an item</td><td>Rows unfold in the list</td><td>A big popup over the dimmed screen; Esc closes it</td></tr>
+    <tr><td>The router tells you something</td><td>A row in the list</td><td>A card on the right, newest on top, answered on the card</td></tr>
+    <tr><td>You want History or Workers</td><td>A tab each</td><td>The same screens, from a link on the left, until their own epic</td></tr>
+  </tbody>
+</table>
+
+<h2 id="terms">Terms</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Part (of the window)</td><td>A small reusable piece of the screen, such as a button or a card. Screens are built only from parts.</td></tr>
+    <tr><td>Tile</td><td>One work unit's box in the graph.</td></tr>
+    <tr><td>Shots</td><td>Pictures of every screen state, day and night, that a worker reads before handing over.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">The parts, in build order</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Parts groundwork"] --> W2["W2 Frame and left panel"]
+  W2 --> W3["W3 The graph"]
+  W2 --> W4["W4 Notifications"]
+  W2 --> W5["W5 The popup"]
+  W2 --> W6["W6 Terminals as tabs"]
+  W3 --> W7["W7 The switch"]
+  W4 --> W7
+  W5 --> W7
+  W6 --> W7
+</pre>
+<div class="caption">An arrow means "starts after". W3 to W6 can run side by side.</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Parts groundwork</td><td>Rules for the parts the screen reuses, and three small new ones.</td><td>Fewer printed gaps; nothing visible.</td><td>—</td></tr>
+    <tr><td>W2 · Frame and left panel</td><td>The four zones and the epic cards, behind a switch.</td><td>Your epics on the left.</td><td>W1</td></tr>
+    <tr><td>W3 · The graph</td><td>Tiles, dashed dependencies, dragging.</td><td>An epic at a glance.</td><td>W2</td></tr>
+    <tr><td>W4 · Notifications</td><td>The right panel, answer on the card.</td><td>What the router says, newest first.</td><td>W2</td></tr>
+    <tr><td>W5 · The popup</td><td>An item's detail, centred.</td><td>Everything about one item, then back.</td><td>W2</td></tr>
+    <tr><td>W6 · Terminals as tabs</td><td>Shell and Attach beside the runs.</td><td>All terminals in one place.</td><td>W2</td></tr>
+    <tr><td>W7 · The switch</td><td>The new screen becomes home; old tabs go.</td><td>One screen.</td><td>W3–W6</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">What you decide</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Question</th><th>Answer, and why</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Your comment: should a tile show all of an item?</td><td><b>Yes: every button, link and line, no "⋯".</b> You asked for it, and an epic rarely has more than six parts. Else: the approved compact tile, or one that unfolds in place.</td></tr>
+    <tr><td>2</td><td>The mockup shows facts items do not carry yet (checks, stage, branch).</td><td><b>Show what the app already reads; a dash for the rest.</b> A new item shape is its own epic.</td></tr>
+    <tr><td>3</td><td>History, Workers and Projects?</td><td><b>Unchanged, from a link on the left.</b> Nothing you use is lost.</td></tr>
+    <tr><td>4</td><td>Shell and Attach as bottom tabs, not a separate window?</td><td><b>Yes, as W6,</b> each still isolated from the page. Else W6 waits for a later epic.</td></tr>
+    <tr><td>5</td><td>Where does your message box to the router go?</td><td><b>Under the notifications.</b> The mockup has none.</td></tr>
+    <tr><td>6</td><td>Do dragged tiles keep their place after a restart?</td><td><b>No.</b> Redrawn from dependencies.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">How you'll know it worked</h2>
+<ul data-c="done">
+  <li>Keel opens on the four panels, with no tab row.</li>
+  <li>Picking an epic draws its graph; a press on a tile opens the popup; Esc closes it.</li>
+  <li>Sign off, merge, messages and History work as today.</li>
+  <li>The shots show every state, day and night, with no red.</li>
+</ul>
+
+<h2 id="not">Not in this epic</h2>
+<ul data-c="not">
+  <li>A router and worker management panel; a new History view.</li>
+  <li>What a button runs, or its care level.</li>
+  <li>A new item shape.</li>
+</ul>
+<p>For agents: the data file holds each part's files and tests, cheap or normal, the use cases, the end-to-end test and the distillation plan.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true });
+  </script>
+</body>
+</html>

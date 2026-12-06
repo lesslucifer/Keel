@@ -1,0 +1,203 @@
+artifact: epic-plan
+status: draft
+id: E-APPBUILD
+title: "E-APPBUILD: the approved four-panel screen, built in the app (quick draft)"
+date: "2026-12-06"
+page: 2026-12-06-e-appbuild-epic-plan.html
+intent: >-
+  The owner approved one four-panel screen at the E-APPUI close (DEC-101,
+  docs/design/app-mockup.html), but the app still shows a single column with
+  four tabs (Waits on you or Items, History, Workers, Projects), each laid out
+  its own way. This epic builds that screen in the real window: a fixed left
+  panel of epic cards, the picked epic's graph in the middle, the router's
+  notifications on the right, an item's detail as a centred popup, and
+  terminals as tabs at the bottom. It builds from parts, by the design
+  workflow (DEC-97), so the parts groundwork the waivers promise to "the build
+  epic" (backlog L10) comes first. Now, because the mockup is approved and
+  every new app epic would otherwise land on the screen it replaces.
+owner-changes:
+  - {when: "You open Keel", today: "One column under four tabs", after: "One screen: epics left, the picked epic's graph in the middle, notifications right, terminals below"}
+  - {when: "You look at an epic", today: "A card on Items, its parts as rows under it", after: "Its graph: one tile per part, dependencies dashed, tiles you can drag"}
+  - {when: "You open an item", today: "Its rows unfold in the list, or the work unit screen", after: "A big popup over the dimmed screen: actions, links, what it is, who works on it, history folded; Esc closes it"}
+  - {when: "The router tells you something", today: "A row on Waits on you or Items", after: "A card on the right, newest on top, answered right on the card"}
+  - {when: "A command runs, or you attach to a worker", today: "Runs in the bottom panel; the shell in its own window", after: "Every terminal a tab in the bottom panel (see open question 4)"}
+  - {when: "You want History or Workers", today: "A tab each", after: "Unchanged screens, reached from a link in the left panel until their own epic"}
+use-cases:
+  - "UC-APP-8, amended: the router's items on one screen becomes the four-panel screen (left cards, main graph, popup)."
+  - "UC-APP-1 and UC-APP-2, amended: a waiting item is found on its epic card and in the right panel, and opens in the popup."
+  - "UC-APP-11, amended: an epic card counts its workers; a tile and the popup name the item's worker."
+  - "UC-APP-6, amended only if open question 4 is answered yes: shells and Attach sessions are bottom tabs."
+  - "UC-APP-3, UC-APP-4, UC-APP-9, UC-APP-10, UC-APP-12: their steps keep working; only where you press moves."
+expected:
+  - "The window opens on the four-panel screen; no tab row is drawn."
+  - "The left panel lists one card per epic (never a notice) with its kind, code, status, name, parts and wait count; a press picks it."
+  - "The middle draws the picked epic as a graph: the epic as root, one tile per part, dependencies dashed; a tile can be dragged and keeps its place until the window closes."
+  - "A press on a tile, card or notification opens a centred popup over the dimmed screen; Esc, the close button or a press outside closes it."
+  - "The right panel lists the router's notifications newest on top; one that asks is answered on its card."
+  - "Every button keeps its care level and runs by today's path (DEC-89, DEC-96); sign-off, merge, messages and History work as today."
+  - "pnpm design is green with fewer waivers than today's 26, and pnpm shots shows every state of the screen, day and night, with no red."
+  - "The epic test passes."
+non-goals:
+  - "The router and worker management panel, and a new History view (DEC-101 leaves them for later)."
+  - "Changing what a button runs, its confirm or its care level."
+  - "A new item contract (item/v3); see open question 2."
+  - "The rest of backlog L10 that the new screen does not touch (old screens' hand-drawn controls retired with them, not rebuilt)."
+  - "Windows and Linux; the tray (L3)."
+wu-summaries:
+  - wu: E-APPBUILD.W1
+    wu-summary: >-
+      Parts groundwork (backlog L10, the part the new screen needs): a contract
+      on each part the screen reuses (Badge folded onto Pill, Button, Pill,
+      TextBox, Linked, Path, WorkerLine, Section, RunDock), the parts index
+      ui/index.ts with screens importing through it, and the new T1 parts the
+      mockup needs, each from a part design: Fold (a details), TextAction, and
+      a ProblemLine owning the problem colour. Their waivers leave the list.
+    wu-maps-to: "DEC-97 (build from parts, the parts index); backlog L10; the waivers' promise to the build epic."
+    wu-expected: >-
+      Integration: pnpm design green with the no-index, no-contract waivers for
+      the contracted parts gone; the parts page (?page=parts) shows each new
+      part's states; every screen still renders as today (the existing window
+      integration tests unchanged and green).
+    wu-deps: none
+  - wu: E-APPBUILD.W2
+    wu-summary: >-
+      The frame and the left panel, from a screen design doc: a new Board
+      screen of four zones (left fixed, main, right, bottom = today's RunDock);
+      the left panel's project switch, router state in words, one EpicCard per
+      epic item (a T2 part: kind, code, status pill, name, parts' codes and
+      states, wait count, worker count) and a link to History, Workers and
+      Projects. Behind a view switch in browser mode and the app until W7 makes
+      it the default.
+    wu-maps-to: "DEC-101 (the left panel; the frame); UC-APP-8 amended."
+    wu-expected: >-
+      Integration: on the fake world, Board lists one card per epic and none per
+      notice; a press picks one; the empty, loading, read-error, router-off and
+      router-not-heard states read in words; shots day and night, no red.
+    wu-deps: [E-APPBUILD.W1]
+  - wu: E-APPBUILD.W3
+    wu-summary: >-
+      The graph in the main zone: the picked epic as root, one Tile per part
+      (a T2 part: kind, code, status, name, description, checks, worker, links,
+      main button, the rest by open question 1's answer), dependencies as
+      dashed lines from deps, a layered layout drawn as SVG lines and HTML
+      tiles with no new dependency, each tile draggable by pointer and moved by
+      keys, places kept in memory until the window closes.
+    wu-maps-to: "DEC-101 (the main graph); backlog A41 (open question 1); UC-APP-8 amended."
+    wu-expected: >-
+      Integration: an epic with three parts and one dependency draws three tiles
+      and one dashed line; a drag moves a tile and its lines; arrow keys move a
+      focused tile; an epic with no parts draws its root and a line of words;
+      a long name wraps (never-cut-silently).
+    wu-deps: [E-APPBUILD.W2]
+  - wu: E-APPBUILD.W4
+    wu-summary: >-
+      The right panel: the router's notifications (alerts and notice items)
+      newest on top, each a NoticeCard (kind, time, headline, one line of why,
+      the answer box on the card when it asks); a gone notice reads gone. The
+      answer goes by today's answer path (DEC-90).
+    wu-maps-to: "DEC-101 (the right panel); UC-APP-1 amended."
+    wu-expected: >-
+      Integration: three notifications draw newest first; answering one on its
+      card sends by today's path and shows Sent; a gone one reads gone with its
+      time; the empty state reads in words.
+    wu-deps: [E-APPBUILD.W2]
+  - wu: E-APPBUILD.W5
+    wu-summary: >-
+      The detail popup: a Popup part (T1: centred over a dim, focus held
+      inside, Esc, close button and an outside press close it, no drag, no
+      pin) and an ItemDetail panel whose sections follow the owner's order:
+      actions (each with its care level, through today's action path), links,
+      what it is, who works on it, then history and related items folded.
+      Opened from a card, a tile and a notification. The work unit screen
+      (waiver steps) opens from its sign-off action as today.
+    wu-maps-to: "DEC-101 (the detail popup); UC-APP-2, UC-APP-3, UC-APP-4 amended."
+    wu-expected: >-
+      Integration: a press on a tile opens the popup with its sections in order;
+      Esc, the close button and an outside press close it and focus returns to
+      the tile; Sign off in the popup runs by today's path; a gone item reads
+      gone.
+    wu-deps: [E-APPBUILD.W2]
+  - wu: E-APPBUILD.W6
+    wu-summary: >-
+      Terminals in the bottom panel, if open question 4 is answered yes: the
+      app's shell and each Attach session become bottom tabs beside the Run
+      tabs, each still its own native view and pty the page never draws
+      (DEC-87's isolation kept, its separate window amended); the panel folds
+      to a bar and pins open.
+    wu-maps-to: "DEC-101 (the bottom panel); DEC-87 amended; UC-APP-6 and UC-APP-11 amended."
+    wu-expected: >-
+      Integration: opening a shell and an Attach adds two tabs beside a run's;
+      a tab switch shows its view only; fold and pin keep their state; the main
+      window's bridge still names an item or project, never a line.
+    wu-deps: [E-APPBUILD.W2]
+  - wu: E-APPBUILD.W7
+    wu-summary: >-
+      The switch: Board becomes the window's only home, the tab row goes,
+      Waits, Items and Nav retire with their waivers; History, Workers and
+      Projects stay reachable from the left panel; the e2e specs that walk the
+      old screens move to the new one; the design docs retire into decisions;
+      docs/local-app.html's screens table is rewritten.
+    wu-maps-to: "DEC-101; UC-APP-1, UC-APP-2, UC-APP-8 amended; DEC-97 step 8 (retire)."
+    wu-expected: >-
+      Integration: the window opens on Board with no tab row; every existing e2e
+      spec passes on the new screen; pnpm design --since main --epic-end green.
+    wu-deps: [E-APPBUILD.W3, E-APPBUILD.W4, E-APPBUILD.W5, E-APPBUILD.W6]
+e2e-plan: >-
+  One new e2e spec (app/e2e/appbuild.e2e.spec.ts) on a sealed world: a project
+  whose router store holds two epics (one with three work units, one
+  dependency), a notice that asks and a worker. Launch Keel: no tab row; the
+  left shows two epic cards and no notice card; pick the first; the graph shows
+  three tiles and one dashed line; drag a tile; press it and the popup opens
+  centred; Esc closes it; answer the notice on its right-hand card and see
+  Sent; press Sign off in a work unit's popup and see its run as a bottom tab.
+  The existing e2e specs keep passing on the new screen (W7). pnpm shots, day
+  and night, read against each design doc.
+distillation-plan:
+  - "docs/decisions/app.html: DEC-101 amended with what the build settled (tile, graph layout, data shown); DEC-87 amended if W6 runs; one record per design fork kept at retirement."
+  - "docs/decisions/app-rules.html: the new words (popup, notification, tile), keys (Esc closes, arrows move a tile) and colours the designs add."
+  - "docs/use-cases/app.yaml: UC-APP-1, 2, 6, 8, 11 amended."
+  - "docs/local-app.html: the screens table becomes the four panels."
+  - "docs/backlog/local-app.yaml: A41 closed or re-scoped; L10 closed in part, its rest re-written."
+open-questions:
+  - "A41, the main tile: show all of an item? Recommended: yes, the tile shows everything the item carries (every button, every link, the whole description, wrapped) with no ellipsis; the popup adds history and related. Other options: the approved compact tile with the ellipsis; a compact tile that unfolds in place. Why: you asked for it, the never-cut rule favours it, and an epic rarely has more than six parts."
+  - "The mockup draws fields an item does not carry today (a stage, checks for gate, tests and review, its worker, its branch, why it waits). Recommended: draw what the app already reads (the worker from the router's workers, the gate from keel's own check, the branch from git) and a dash for the rest; a new item shape is its own later epic. Other option: extend the item contract in this epic (a rule-bearing change to the contract, the store's check and the router skill)."
+  - "Where do History, Workers and Projects go? Recommended: unchanged screens, reached from a link in the left panel until their own epic; nothing you use today is lost. Other option: drop the tabs and wait for that epic."
+  - "Shells and Attach as bottom tabs (DEC-101), amending DEC-87's separate shell window? Recommended: yes, as W6, each still its own isolated view the page never draws. Other option: Run tabs only now; shells stay in their window and W6 moves to a later epic."
+  - "Where does the message box to the router (UC-APP-9) go? The mockup has none. Recommended: at the foot of the right panel, under the notifications. Other option: in the popup of the router's state on the left."
+  - "Do dragged tiles keep their place after a restart? Recommended: no, only until the window closes; the layout is redrawn from dependencies. Other option: saved per epic in the app's own folder."
+  - "Does the parts groundwork (W1) take all of backlog L10? Recommended: only the parts the new screen uses; the old screens' hand-drawn controls retire with those screens in W7, not rebuilt."
+details:
+  cheap-or-normal:
+    E-APPBUILD.W1: "normal: each contract's tier, use and avoid lines and three part designs are design choices"
+    E-APPBUILD.W2: "normal: the screen design doc, the view switch and the EpicCard part are open"
+    E-APPBUILD.W3: "normal: the graph layout, drag and key moves, and A41's tile are the epic's largest design choices"
+    E-APPBUILD.W4: "cheap: the mockup fixes the card's sections, the data is today's alerts and notices, the answer path is today's; files and tests below"
+    E-APPBUILD.W5: "normal: the Popup part (focus, outside press, dim) and the section mapping from today's ItemRow"
+    E-APPBUILD.W6: "normal: native views per terminal kind and DEC-87's amendment"
+    E-APPBUILD.W7: "normal: moving the e2e specs that walk the old screens and retiring three screens is judgment per spec"
+  files:
+    E-APPBUILD.W1: [app/src/window/ui/index.ts, app/src/window/ui/Pill.tsx, app/src/window/ui/Badge.tsx, app/src/window/ui/Button.tsx, app/src/window/ui/TextBox.tsx, app/src/window/ui/Linked.tsx, app/src/window/ui/Path.tsx, app/src/window/ui/Section.tsx, app/src/window/ui/WorkerLine.tsx, app/src/window/ui/RunDock.tsx, app/src/window/ui/Fold.tsx, app/src/window/ui/TextAction.tsx, app/src/window/ui/ProblemLine.tsx, app/design/waivers.json, app/test-window/integration/parts.test.tsx]
+    E-APPBUILD.W2: [docs/work/2026-12-06-board-design.json, app/src/window/screens/Board.tsx, app/src/window/ui/EpicCard.tsx, app/src/window/App.tsx, app/src/window/fake/fixtures.ts, app/test-window/integration/board.test.tsx]
+    E-APPBUILD.W3: [app/src/window/ui/Graph.tsx, app/src/window/ui/Tile.tsx, app/src/window/graph.ts, app/test-window/integration/graph.test.tsx, app/test-window/unit/graph-layout.test.ts]
+    E-APPBUILD.W4: [app/src/window/ui/NoticeCard.tsx, app/src/window/ui/Notices.tsx, app/src/window/screens/Board.tsx, app/src/window/fake/fixtures.ts, app/test-window/integration/notices.test.tsx]
+    E-APPBUILD.W5: [app/src/window/ui/Popup.tsx, app/src/window/ui/ItemDetail.tsx, app/src/window/screens/Board.tsx, app/test-window/integration/popup.test.tsx]
+    E-APPBUILD.W6: [app/src/window/ui/RunDock.tsx, app/src/main/terminal/views.ts, app/test-window/integration/terminal.test.tsx, app/test/integration/handlers.test.ts]
+    E-APPBUILD.W7: [app/src/window/App.tsx, app/src/window/screens/Nav.tsx, app/src/window/screens/Items.tsx, app/src/window/screens/Waits.tsx, app/e2e/appbuild.e2e.spec.ts, app/e2e/applive.e2e.spec.ts, app/e2e/items.e2e.spec.ts, app/e2e/applist.e2e.spec.ts, docs/local-app.html]
+  w4-cheap-spec:
+    data: "LiveAlert (contract.ts) and items of type notice from useWaiting(); newest first by seq, then time."
+    card-sections: "identity (kind, time), headline, why (the alert's first line), answer (the item's answer action, when it asks). From sample-data.js SECTIONS['card-notice']."
+    expected-output: "notices.test.tsx: three cards in order newest first; answer box present only on the asking card; Sent after send; gone card reads 'gone at HH:MM'; empty reads 'Nothing from the router yet'."
+  gap-mockup-vs-app:
+    have: "item/v2 items with type, parent, deps, status, badges, links, actions and care levels (LiveItem); alerts (LiveAlert); workers (workerRows); the run panel at the bottom (RunDock, E-RUNFIX.W5); the shell window (DEC-87); History, Workers, Projects, UnitScreen screens; fake world and browser mode; pnpm shots; pnpm design."
+    missing: "the four-zone frame; epic cards; the graph and its drag; tiles; the popup; the notifications list; shells and Attach as bottom tabs; contracts on 12 parts and the parts index (26 waivers); item fields the mockup draws but item/v2 lacks: stage, checks, worker, why, branch, last change, review rounds."
+  sources-read:
+    - docs/decisions/app.html (DEC-101, DEC-97, DEC-100, DEC-87)
+    - docs/decisions/app-rules.html
+    - docs/design/app-mockup.html and docs/design/app-mockup/ (mockup.js, sample-data.js)
+    - "the archived E-APPUI plan and W3 result (git show 6ab30b10^)"
+    - docs/backlog/local-app.yaml (A41, A42, L10)
+    - app/src/window (App.tsx, ui/, screens/, RunDock.tsx), app/design/waivers.json
+  backlog-rows-for-the-build-epic:
+    A41: "open question 1."
+    L10: "W1 takes the part the screen needs; open question 7."
+    A42: "names 'the app's build epic (A5)' as one possible owner: the dev restart under pnpm start. Not taken by this draft; it is a main-part build fix, not the screen."
