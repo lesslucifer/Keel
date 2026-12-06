@@ -1,0 +1,217 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUILD.W2
+epic: E-APPBUILD
+title: "E-APPBUILD.W2: tám module cơ bản, mỗi cái có thiết kế trước code"
+date: "2026-12-06"
+page: 2026-12-06-e-appbuild-w2-plan.html
+requirement: >-
+  Sau W2, app/src/window/ui có tám part có contract đầy đủ (Button, Pill,
+  StatusPill, Link, Fold, TextBox, Section, ProblemLine), mỗi cái dựng từ một
+  part design ở trạng thái ready trước code của nó, xuất qua ui/index.ts và vẽ
+  mọi trạng thái của nó trên trang part (?page=parts); pnpm design xanh với 0
+  waiver, pnpm design --since 6c22923d xanh, và shots trang part ngày và đêm
+  không đỏ.
+maps-to: >-
+  E-APPBUILD, wu-summaries E-APPBUILD.W2; góp ý 6b14ea889f34851f0dfb3e5b (tệp
+  thiết kế cho từng module, không tạo component thiếu thiết kế); DEC-97 bước
+  2 đến 8 (design doc, part design, build, look, review, hand-off, retire);
+  bảng module docs/work/2026-12-06-e-appbuild-modules.json (duyệt tạm, các
+  dòng W2). UC: không use case nào đổi ở W2 (part chưa có màn hình dùng).
+expected:
+  - "docs/work có một design doc cho trang part (2026-12-06-parts-design.json) và tám part design (2026-12-06-part-<Name>-design.json); mỗi tệp pnpm design --doc xanh và được commit trước code của part đó."
+  - "app/src/window/ui có Button, Pill, StatusPill, Link, Fold, TextBox, Section, ProblemLine (.tsx), mỗi cái một contract khớp part design của nó; ui/index.ts xuất đúng tám tên đó."
+  - "Trang part (?page=parts) vẽ mỗi part dưới tên nó, một hộp mỗi trạng thái vẽ được; mục 'No contract yet (waived)' biến mất khi không còn tệp ui nào thiếu contract."
+  - "pnpm typecheck, pnpm lint (cả pnpm design: 0 red, 0 waived), pnpm test:window, pnpm test:main, pnpm design --since 6c22923d xanh; app/design/waivers.json vẫn []."
+  - "Shots (anh chạy): night/parts.png và day/parts.png, 0 red; anh xem ảnh và browser mode, mỗi lời của anh là một dòng trong review list của parts-design.json."
+  - "Cuối WU: parts-design.json và tám part design ở trạng thái built rồi retire (pnpm design --retire xanh, git rm, keel notes write doc --distill); app-rules.html sửa bảng màu (problem thuộc ProblemLine, bỏ Badge), từ, phím và đoạn waiver."
+test-plan:
+  unit: >-
+    Mỗi commit thêm part có unit test cho logic thuần của nó, trong
+    app/test-window/unit: status-pill.test.ts - với mọi LiveStatus trong
+    LIVE_STATUSES (một test trên cả danh sách, không ba ca chọn tay): một chữ
+    không rỗng và một tone của Pill, tone suy từ LIVE_STATUS_TONES (neutral
+    outline, info set, good found, warn warn, bad missing), chữ không bao giờ là
+    mã có gạch nối; text-box.test.tsx (phần thuần) - Return gửi, Return khi
+    isComposing không gửi, Shift-Return không gửi. Sửa:
+    app/test/integration/modules-table.test.ts nhận đường dẫn design-doc có
+    ngày thật (W2 điền đường dẫn cho các dòng của nó) bên cạnh <date>.
+  integration: >-
+    Mỗi part một tệp trong app/test-window/integration, render qua ui/index.ts
+    bằng Testing Library và user-event, khẳng định contract ở bề mặt công khai:
+    button.test.tsx (bấm gọi onPress; Return và Space; off thì không gọi và
+    không lấy được focus bằng Tab, chữ vẫn đọc được; pressed nêu aria-pressed;
+    solid và small chỉ đổi độ đậm và cỡ, không đổi hình hộp), pill.test.tsx
+    (mỗi tone có chữ; outline không tô; chữ dài xuống dòng, không dấu ba chấm),
+    status-pill.test.tsx (mỗi LiveStatus vẽ chữ của nó qua Pill; trạng thái lạ
+    vẽ chính chữ đó với outline), link.test.tsx (bấm và Return gọi onOpen một
+    lần; không tự mở gì: không href đi ra ngoài, không window.open), fold.test.tsx
+    (mở, gập, gập với dòng cuối; Return và Space trên thanh; aria-expanded đúng),
+    text-box.test.tsx (gõ, Return gửi một lần rồi vẫn giữ hay xoá chữ theo part
+    design; off thì không gõ được), section.test.tsx (có nhãn thì nhãn là tên
+    vùng; không nhãn thì không có tiêu đề rỗng), problem-line.test.tsx (chữ ở
+    màu problem, có từ, không chỉ màu; không có vấn đề thì không vẽ gì; chữ dài
+    xuống dòng). Sửa: parts.test.tsx (mọi part trong ui có hộp cho mọi trạng
+    thái vẽ được của part design; mục waived không vẽ khi rỗng);
+    madeof.test.tsx qua test-window/support/specimens.tsx (SPECIMENS có đúng
+    tám part, mỗi @madeof thật sự render). Lệnh: pnpm typecheck, pnpm lint, pnpm
+    test:window, pnpm test:main, pnpm design --since 6c22923d, pnpm design
+    --retire docs/work/2026-12-06-parts-design.json; shots do anh chạy
+    (pnpm -C app exec node shots/run.ts), shots-selftest không đổi.
+  e2e: >-
+    none: W2 thêm part, chưa thêm flow nào; chưa màn nào dùng part. E2e của epic
+    là của W8 (appbuild.e2e.spec.ts và một spec mỗi flow giữ lại);
+    frame.e2e.spec.ts không đổi và không cần chạy lại vì khung không đổi.
+details:
+  cheap-or-normal: "normal: tám part design là tám lựa chọn thiết kế (góp ý 6b14ea88); sửa trang part, sách luật và retire có nhiều chỗ nối"
+  base: 6c22923daf157627724b53b15f34bc788a445a96
+  language: "Trang này tiếng Việt. Các tệp thiết kế JSON, contract trong code, chữ trên giao diện và sách luật giữ tiếng Anh như hôm nay (bảng từ của sách luật bằng tiếng Anh; pnpm design so chữ với bảng đó); anh đọc ảnh, không đọc JSON (câu hỏi 4)."
+  design-docs:
+    note: >-
+      Định dạng part design (app-rules.html, 'The part design') buộc for.design-doc
+      là một tệp *-design.json trong docs/work (check pd-doc), và chỉ design doc
+      có review list và pnpm design --retire. W2 không có màn hình, nên một design
+      doc cho trang part đứng làm 'screen' (câu hỏi 1). Trường screen ghi
+      'Parts' - trang ?page=parts của browser mode, không phải tệp trong screens/;
+      pnpm design không kiểm trường này. Một dòng avoid chỉ được gửi tới part đã
+      có hoặc đang được đề xuất (pd-avoid): tên của W3 trở đi (EpicCard, Tile)
+      chưa dùng được ở W2.
+    parts-doc:
+      path: docs/work/2026-12-06-parts-design.json
+      kind: screen-design
+      screen: Parts
+      for: {wu: E-APPBUILD.W2, use-cases: []}
+      elements: "một element mỗi part, part: proposed:<Name>, theo thứ tự đọc của trang"
+      proposals: [Pill, StatusPill, Button, Fold, Link, TextBox, Section, ProblemLine]
+      states: "empty (một part chưa có specimen: mục waived), busy (không có: trang vẽ đồng bộ, ghi rõ), error (ProblemLine với lỗi đọc), long value (mọi part có chữ dài xuống dòng)"
+      keys: "một dòng mỗi element nhận on… (Button, Fold, Link, TextBox): theo bảng phím"
+      colours: [set, found, missing, warn, problem]
+      words: "các chữ trạng thái của StatusPill (planning, to read, approved, building, in review, to sign, merged, waiting, blocked, failed, done, closed): yes nếu bảng có, proposed nếu chưa"
+      builds: [app/src/window/ui/Pill.tsx, app/src/window/ui/StatusPill.tsx, app/src/window/ui/Button.tsx, app/src/window/ui/Fold.tsx, app/src/window/ui/Link.tsx, app/src/window/ui/TextBox.tsx, app/src/window/ui/Section.tsx, app/src/window/ui/ProblemLine.tsx, app/src/window/ui/index.ts, app/src/window/fake/parts.tsx, app/src/window/fake/specimens.tsx]
+      review: "rỗng đến khi anh xem shots; mỗi lời một dòng {said, moved, contract}"
+    part-designs:
+      - name: Pill
+        path: docs/work/2026-12-06-part-Pill-design.json
+        tier: "T1: một chữ và một tông; không biết gì về Keel"
+        mockup: "docs/design/app-mockup/mockup.js#pill, #badgeSpecimen"
+        states: [outline, set, found, missing, warn, long value wraps]
+        props: "text; tone (outline | set | found | missing | warn), mặc định outline"
+        madeof: "—"
+        owns: "bốn màu tô set, found, missing, warn (colours table); không ai khác vẽ chúng"
+      - name: StatusPill
+        path: docs/work/2026-12-06-part-StatusPill-design.json
+        tier: "T2: ánh xạ trạng thái của một mục (item/v2) sang chữ và tông"
+        mockup: "docs/design/app-mockup/mockup.js#statusPill"
+        states: "mọi LiveStatus (12, từ app/src/shared/live.ts LIVE_STATUSES), và 'unknown' (chữ lạ, outline)"
+        settles: "bảng module ghi 6 trạng thái của mockup; part design lấy cả 12 của item/v2 và tông từ LIVE_STATUS_TONES (logic ở nơi có input của nó; Trawler DEC-20), câu hỏi 3"
+        props: "status (LiveStatus | string)"
+        madeof: Pill
+      - name: Button
+        path: docs/work/2026-12-06-part-Button-design.json
+        tier: "T1: một nút, một hộp"
+        mockup: "docs/design/app-mockup/mockup.js#actionButton, #buttonSpecimen"
+        states: [rest, hover, pressed, off, focused, solid, small]
+        props: "label; onPress; off; pressed (cho Pin và thanh Fold); solid; small"
+        madeof: "—"
+        note: "mức cẩn trọng (care-note của actionButton) là của ActionRow (W4), không của Button"
+      - name: Fold
+        path: docs/work/2026-12-06-part-Fold-design.json
+        tier: "T1: một vùng gập được"
+        mockup: "docs/design/app-mockup/mockup.js#fold-bar (renderBottom, renderRight)"
+        states: [open, folded, folded with last line]
+        props: "title; open; onToggle; lastLine (tuỳ); children"
+        madeof: Button
+        fork-to-settle: "thanh bấm bằng Button (aria-expanded) hay details/summary gốc; đề xuất Button, vì vùng mở do người gọi giữ (ghim ở W5, W7) và một hộp nút duy nhất (DEC-18)"
+      - name: Link
+        path: docs/work/2026-12-06-part-Link-design.json
+        tier: "T1: một link trong chữ"
+        mockup: "docs/design/app-mockup/mockup.js#mock-link"
+        states: [rest, hover, focused, long value wraps]
+        settles: "'no links' của bảng module là trạng thái của danh sách link trong popup (ItemDetail, W6), không của một Link; bỏ khỏi Link"
+        props: "label; onOpen (người gọi gọi link.open hoặc item.open)"
+        madeof: "—"
+      - name: TextBox
+        path: docs/work/2026-12-06-part-TextBox-design.json
+        tier: "T1: một ô nhập chữ"
+        mockup: "docs/design/app-mockup/mockup.js#free-text"
+        states: [empty, filled, focused, off]
+        props: "value; onChange; onEnter; placeholder; off; label (tên cho trình đọc màn hình)"
+        madeof: "—"
+        keys: "Return gửi, không khi đang gõ dấu (bảng phím, 'send a text box')"
+      - name: Section
+        path: docs/work/2026-12-06-part-Section-design.json
+        tier: "T1: một vùng có nhãn trong thẻ hoặc popup"
+        mockup: "docs/design/app-mockup/mockup.js#sec"
+        states: [with label, without label]
+        props: "label (tuỳ); children"
+        madeof: "—"
+      - name: ProblemLine
+        path: docs/work/2026-12-06-part-ProblemLine-design.json
+        tier: "T2: chủ của màu problem; một vấn đề luôn bằng chữ"
+        mockup: "docs/design/app-mockup/mockup.js#problemLine, #problemBadges"
+        states: "gate failed, conflict, read error, run failed (bốn chữ mẫu trên trang part), long value wraps; none không vẽ gì nên không có hộp trên trang part (hộp rỗng là đỏ của shots), test integration khẳng định nó"
+        props: "text (chữ của vấn đề; rỗng hoặc null thì không vẽ)"
+        madeof: "—"
+        note: "problemBadges của mockup (pill 'gate failed', 'conflict') là Pill tông missing do Tile (W4) đặt; item/v2 chưa có checks, stage nên chữ do người gọi đưa (dữ kiện chưa có thì gạch ngang)"
+  files:
+    add:
+      - docs/work/2026-12-06-parts-design.json
+      - docs/work/2026-12-06-part-Pill-design.json
+      - docs/work/2026-12-06-part-StatusPill-design.json
+      - docs/work/2026-12-06-part-Button-design.json
+      - docs/work/2026-12-06-part-Fold-design.json
+      - docs/work/2026-12-06-part-Link-design.json
+      - docs/work/2026-12-06-part-TextBox-design.json
+      - docs/work/2026-12-06-part-Section-design.json
+      - docs/work/2026-12-06-part-ProblemLine-design.json
+      - app/src/window/ui/Pill.tsx
+      - app/src/window/ui/StatusPill.tsx
+      - app/src/window/ui/Button.tsx
+      - app/src/window/ui/Fold.tsx
+      - app/src/window/ui/Link.tsx
+      - app/src/window/ui/TextBox.tsx
+      - app/src/window/ui/Section.tsx
+      - app/src/window/ui/ProblemLine.tsx
+      - app/test-window/unit/status-pill.test.ts
+      - app/test-window/unit/text-box.test.tsx
+      - app/test-window/integration/button.test.tsx
+      - app/test-window/integration/pill.test.tsx
+      - app/test-window/integration/status-pill.test.tsx
+      - app/test-window/integration/link.test.tsx
+      - app/test-window/integration/fold.test.tsx
+      - app/test-window/integration/text-box.test.tsx
+      - app/test-window/integration/section.test.tsx
+      - app/test-window/integration/problem-line.test.tsx
+      - docs/work/2026-12-06-e-appbuild-w2-result.html
+      - docs/work/2026-12-06-e-appbuild-w2-result.yaml
+    change:
+      - "app/src/window/ui/index.ts: xuất tám part (index-mismatch)"
+      - "app/src/window/fake/specimens.tsx: SPECIMENS có mỗi part, một specimen mỗi trạng thái vẽ được; hover và focused không có hộp (câu hỏi 2)"
+      - "app/src/window/fake/parts.tsx: mục 'No contract yet (waived)' chỉ vẽ khi có tệp ui thiếu specimen (follow-up a của W1)"
+      - "app/test-window/support/specimens.tsx: SPECIMENS có tám part (madeof.test)"
+      - app/test-window/integration/parts.test.tsx
+      - "app/test/integration/modules-table.test.ts: nhận đường dẫn design-doc có ngày thật"
+      - "docs/work/2026-12-06-e-appbuild-modules.json: các dòng W2 ghi đường dẫn design-doc thật và trạng thái đã chốt (StatusPill 12 trạng thái, Link bỏ 'no links'); trang .html cạnh nó sửa theo, snapshot htmldoc trước khi sửa"
+      - "docs/decisions/app-rules.html (lúc retire, bước 8; snapshot htmldoc trước khi sửa): bảng màu - Pill là chủ bốn màu tô, ProblemLine chủ màu problem, bỏ Badge; dòng 'Measured' đo lại; bảng từ thêm chữ trạng thái và từ mới đã proposed; bảng phím thêm Fold, Link nếu khác hàng hôm nay; đoạn waiver bỏ '10 raw controls ... 4 hand-drawn waivers' (follow-up b của W1). Không phải rule-bearing (rule_bearing chỉ docs/*.html một tầng)"
+    delete-at-retire: "chín tệp *-design.json ở trên: git rm, keel notes write doc --distill (skill keel-distill); --since vẫn đọc chúng từ lịch sử"
+    not-touched: "app/src/main, app/src/shared, App.tsx (khung chưa dùng part: Board W3 dùng), shots/plan.ts (trang part đã có trong lượt shots)"
+  order:
+    - "1. Thiết kế (một commit): parts-design.json và tám part design, status ready; pnpm design --doc xanh từng tệp; bảng module các dòng W2 và modules-table.test. Không có code part trong commit này."
+    - "2. Pill rồi StatusPill (StatusPill làm từ Pill): mỗi part một commit gồm .tsx, dòng trong ui/index.ts, specimens, unit và integration test của nó."
+    - "3. Button rồi Fold (Fold làm từ Button)."
+    - "4. Link, TextBox, Section, ProblemLine: mỗi cái một commit."
+    - "5. Trang part: ẩn mục waived khi rỗng; parts.test.tsx; madeof qua support/specimens.tsx."
+    - "6. Look: worker thử exception shots (router-except.sh shots); bị từ chối thì báo router, anh chạy pnpm -C app exec node shots/run.ts và mở browser mode (pnpm -C app dev:browser, ?page=parts) để xem hover và focus; worker đọc từng ảnh cùng anh gửi."
+    - "7. Review: mỗi lời anh một dòng review trong parts-design.json; sửa; lặp lại 6 đến khi anh nói xong."
+    - "8. Retire: các tệp thiết kế status built, mỗi fork và decision có kept (DEC, tag contract kèm tên part, hoặc slug luật); pnpm design --retire xanh; git rm và keel notes write doc --distill; app-rules.html sửa trong cùng phiên."
+    - "9. pnpm design --since 6c22923d dán vào kết quả; kết quả WU (tiếng Việt, htmldoc) với danh sách ảnh đã đọc."
+  owner-hand-off:
+    shots: "pnpm -C app exec node shots/run.ts (anh chạy; exception shots của worker đang hỏng: 'ran inside Claude's sandbox')"
+    browser: "pnpm -C app dev:browser rồi mở ?page=parts&scheme=night và &scheme=day: rê chuột và Tab để xem hover, focused"
+    reads: "worker đọc night/parts.png, day/parts.png từ thư mục lượt chạy anh gửi (app/.vite/shots/<run>/), đối chiếu từng hộp với states của part design"
+  open-questions:
+    - "1. W2 không có màn hình, mà part design cần một design doc 'cha' (nơi giữ review list và lệnh retire). Đề xuất: một design doc cho trang part, đề xuất cả tám part. Lựa chọn khác: sửa bộ kiểm để part design đứng một mình - sửa công cụ, ngoài W2. Vì: không đổi code bộ kiểm, lời anh có chỗ ghi."
+    - "2. Hover và focus không chụp được trên trang part (ảnh không rê chuột; một trang chỉ một chỗ focus). Đề xuất: không vẽ hộp cho hai trạng thái đó; anh xem trong browser mode; test khẳng định chúng. Lựa chọn khác: một prop chỉ để vẽ mẫu - một prop không người gọi thật nào dùng (Trawler DEC-21)."
+    - "3. StatusPill vẽ mấy trạng thái? Đề xuất: cả 12 của item/v2, màu lấy từ bảng có sẵn trong app. Lựa chọn khác: 6 của mockup. Vì: router có thể ghi bất kỳ trạng thái nào trong 12; trạng thái thiếu sẽ hiện sai."
+    - "4. Tệp thiết kế JSON viết tiếng gì? Đề xuất: tiếng Anh, như sách luật và contract trong code; anh duyệt bằng ảnh. Lựa chọn khác: tiếng Việt - bộ kiểm so chữ với bảng từ tiếng Anh, contract chép sang code."
+    - "5. Dừng chờ anh duyệt tệp thiết kế trước khi code? Đề xuất: không; anh duyệt bằng ảnh ở bước 6, lời anh sửa thiết kế và code. Vì: bảng module đã duyệt; thiết kế qua bộ kiểm trước code."
