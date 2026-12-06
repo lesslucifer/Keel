@@ -2,3 +2,4 @@
 export { Pill } from './Pill.tsx';
 export { StatusPill } from './StatusPill.tsx';
 export { Button } from './Button.tsx';
+export { Fold } from './Fold.tsx';

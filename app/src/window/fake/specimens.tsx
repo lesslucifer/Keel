@@ -4,7 +4,7 @@
 // pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Pill, StatusPill } from '../ui/index.ts';
+import { Button, Fold, Pill, StatusPill } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -41,5 +41,17 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'off', draw: () => <Button label="Merge" onPress={noop} off /> },
     { state: 'solid', draw: () => <Button label="Sign off" onPress={noop} solid /> },
     { state: 'small', draw: () => <Button label="Seen" onPress={noop} small /> },
+  ],
+  Fold: [
+    {
+      state: 'open',
+      draw: () => (
+        <Fold title="Notices" open onToggle={noop}>
+          <p className="m-0 text-body text-ink">N-3 · Review passed</p>
+        </Fold>
+      ),
+    },
+    { state: 'folded', draw: () => <Fold title="Notices" open={false} onToggle={noop} /> },
+    { state: 'folded with last line', draw: () => <Fold title="Terminal" open={false} onToggle={noop} lastLine="npm test: 12 passed" /> },
   ],
 });
