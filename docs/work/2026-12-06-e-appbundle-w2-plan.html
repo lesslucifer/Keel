@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b14f4e19f34851f0dfb3f26">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch WU E-APPBUNDLE.W2 (ghim)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W2 · Ghim: dự án nói nó cần Keel bản nào</h1>
+      <p>Phần 2 của epic, theo câu trả lời 1 của anh: Keel tự nâng ghim, không bao giờ tự hạ.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>Không có gì nói dự án cần Keel bản nào.</li>
+  <li>Một Keel cũ đọc chính sách mới thì im lặng bỏ qua khóa nó không biết, và chấm sai.</li>
+  <li>Số phiên bản của Keel là 0.1.0 từ commit đầu tiên, nên chưa thể ghim theo nó.</li>
+</ul>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Tệp chính sách có một dòng ghim: bản Keel thấp nhất đọc đúng nó.</li>
+  <li>Keel cũ hơn ghim thì từ chối mọi lệnh và hook, không ghi gì. Nó in hai phiên bản và một lệnh nâng cấp chạy được ngay.</li>
+  <li>Keel tự nâng ghim khi một commit chính sách cần bản mới hơn. Nó không bao giờ hạ. Anh có thể nâng tay để buộc cả nhóm cập nhật.</li>
+</ul>
+
+<h2 id="how">Cách hoạt động, một ví dụ</h2>
+<ol data-c="how">
+  <li>Dự án ghim Keel 0.3. Máy của đồng đội còn Keel 0.2.0.</li>
+  <li>Đồng đội commit. Hook từ chối: "this project needs Keel 0.3 or newer … this keel is 0.2.0, so it ran nothing".</li>
+  <li>Dòng kế là lệnh nâng cấp. Keel dựng từ mã nguồn thì đó là lệnh kéo mã, build app và chép Keel.app. Keel cài kiểu khác thì đó là lệnh cài lại.</li>
+  <li>Đồng đội chạy lệnh, mở lại app, commit lại: qua.</li>
+</ol>
+
+<h2 id="makes">Nó làm ra gì</h2>
+<ul data-c="makes">
+  <li>Dòng ghim trong tệp chính sách, do lệnh khởi tạo ghi sẵn.</li>
+  <li>Bước kiểm ghim mỗi khi Keel đọc chính sách, trước mọi việc khác.</li>
+  <li>Tự nâng ghim khi anh ký một commit chính sách.</li>
+  <li>Phiên bản Keel lên 0.2.0, bản đầu tiên hiểu ghim.</li>
+</ul>
+<p>Các dòng từ chối và nâng cấp, nguyên văn, nằm trong tệp dữ liệu.</p>
+
+<h2 id="decide">Anh quyết định gì</h2>
+<table data-c="decide">
+  <thead><tr><th>Câu hỏi</th><th>Trả lời trước</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Số trong ghim là gì, và khi nào nó tăng?</td>
+      <td><b>Chính là phiên bản Keel; mỗi epic vào main tăng nó một bậc.</b></td>
+      <td>Một con số duy nhất, giống số app hiện. Anh nâng tay được vì bất kỳ lý do gì, kể cả một sửa lỗi. Giá: mỗi epic sửa một dòng ở ba tệp. Hai epic song song thì xung đột lúc merge, epic sau lấy số kế tiếp. Quên tăng thì con số sai tới epic sau.</td>
+    </tr>
+    <tr>
+      <td>Cách khác?</td>
+      <td>Một số riêng cho chính sách, chỉ tăng khi thêm khóa.</td>
+      <td>Ít đổi, không cần kỷ luật. Nhưng đó là con số thứ hai anh phải học. Anh không buộc được cập nhật cho một sửa lỗi không thêm khóa, trái ý anh.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="know">Làm sao biết nó chạy</h2>
+<ul data-c="know">
+  <li>Repo nháp ghim 99.0: commit, kiểm tra, ký và merge đều từ chối với hai phiên bản và lệnh nâng cấp; không gì đổi.</li>
+  <li>Ghim bằng bản đang chạy: commit qua.</li>
+  <li>Ký một chính sách ghim quá thấp: ghim được nâng trong chính commit đó. Ghim cao hơn mức cần thì giữ nguyên.</li>
+  <li>Tệp chính sách không có ghim: mọi Keel vẫn chạy như hôm nay.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

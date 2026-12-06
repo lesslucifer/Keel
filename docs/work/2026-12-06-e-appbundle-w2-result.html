@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b14f8449f34851f0dfb3f46">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả WU E-APPBUNDLE.W2 (ghim)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W2 · Kết quả: Keel đã biết ghim</h1>
+      <p>Dự án nói nó cần Keel bản nào; Keel cũ từ chối và in lệnh nâng cấp.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kết quả WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Chuyện gì đã xảy ra</h2>
+<ul data-c="happened">
+  <li>Làm đúng phương án A anh duyệt: số trong ghim là phiên bản Keel, mỗi epic vào main tăng một bậc.</li>
+  <li>Keel lên 0.2.0 (Cargo.toml, Cargo.lock, app/package.json). Epic Close trong skill keel-workflow có thêm bước tăng bậc.</li>
+  <li>Mọi lệnh đọc chính sách và mọi hook đều kiểm ghim trước khi đọc gì khác. Ghim cao hơn bản chạy thì thoát 1, không ghi gì, in hai phiên bản và một dòng nâng cấp.</li>
+  <li>keel init ghi sẵn requires = "0.2". keel mr commit nâng ghim thấp ngay trong commit, không bao giờ hạ.</li>
+</ul>
+
+<h2 id="know">Làm sao biết nó chạy: từng ý trong kế hoạch</h2>
+<table data-c="know">
+  <thead><tr><th>Ý</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Ghim 99.0: commit, kiểm tra, ký, merge, verify-doc đều từ chối, không gì đổi</td><td>Đạt (kiểm thử tích hợp 1)</td></tr>
+    <tr><td>Ghim bằng bản chạy: commit qua</td><td>Đạt (2)</td></tr>
+    <tr><td>Ký chính sách ghim thấp: được nâng trong commit đó; không bao giờ hạ</td><td>Đạt (3, 4; không hạ ở kiểm thử đơn vị)</td></tr>
+    <tr><td>Không có [keel]: giữ nguyên từng byte</td><td>Đạt (5)</td></tr>
+    <tr><td>Khóa lạ bị từ chối kèm tên; ghim staged cao quá bị từ chối</td><td>Đạt (6, 7)</td></tr>
+    <tr><td>keel init ghi 0.2; ba tệp phiên bản khớp nhau</td><td>Đạt (8, 10)</td></tr>
+    <tr><td>Hai kiểm thử tự lưu trữ (init) của Keel</td><td>Đạt: commit anh ký (d6b662d2) mang cả bản chép skill</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Ví dụ chạy thật</h2>
+<p>Đây là các bước kiểm thử tích hợp chạy trên repo nháp, bản build thật.</p>
+<ol data-c="example">
+  <li>Chính sách đã commit ghi requires = "99.0".</li>
+  <li>git commit bị hook từ chối: "this project needs Keel 99.0 or newer … this keel is 0.2.0, so it ran nothing", cộng một dòng "upgrade ->".</li>
+  <li>Cùng thông báo cho keel check, keel mr commit, merge vào main và keel verify-doc. HEAD, index và ghi chú không đổi.</li>
+  <li>Repo khác: stage chính sách với requires = "0.1", chạy keel mr commit. Commit mang "0.2", lệnh in dòng "raised".</li>
+</ol>
+
+<h2 id="deviations">Khác với kế hoạch</h2>
+<ul data-c="deviations">
+  <li>Bản chép skill trong .claude/skills là tệp riêng, không phải liên kết như kế hoạch viết. Commit anh ký mang ba tệp: skill, bản chép của nó, và templates/config.toml (cũng nằm dưới luật).</li>
+  <li>Hai dòng ngoài danh sách: một dòng gọi trong run() của main.rs (mr commit dùng bộ nạp riêng, vì bộ nạp thường từ chối chính ghim thấp mà nó sắp nâng), và một dòng trong help.rs cho bài kiểm thử bảo vệ.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai nhận</h2>
+<ul data-c="left">
+  <li>Ghim của chính repo Keel: E-APPBUNDLE.W5.</li>
+  <li>Dòng nâng cấp của app đổi thành lệnh tải khi có bản phát hành: epic E-RELEASE.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

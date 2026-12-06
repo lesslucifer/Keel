@@ -2,7 +2,7 @@
 //! the commit-msg `Reviewed-By` check (UC-MR-1/2, DEC-47). Ported from Trawler's xtask/src/mr.rs
 //! (DEC-9/10/27): stock `ssh-keygen -Y` signatures, verified offline against the roster.
 use crate::notes::{self, sha256, CrNote, MrNote};
-use crate::{gate, git, git_dir, git_raw, no_git_env, ok_bytes, review, short, verify_doc, Config, ReportPolicy};
+use crate::{gate, git, git_dir, git_raw, no_git_env, ok_bytes, pin, review, short, verify_doc, Config, ReportPolicy};
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -557,6 +557,36 @@ fn setup(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
     Ok(0)
 }
 
+/// Before `keel mr commit` commits: a staged `.keel/config.toml` whose `[keel] requires` is below what its
+/// keys need is raised to it, in the folder and the index, so the policy lands with a true pin. A pin
+/// that cannot be raised (the policy has unstaged edits, or the pin has no editable line) is refused
+/// with nothing written; Ok(false) = refused.
+fn raise_pin(repo: &Path) -> Result<bool, String> {
+    const POLICY: &str = ".keel/config.toml";
+    if git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z", "--", POLICY], &[])?.is_empty() {
+        return Ok(true);
+    }
+    let show = ["show", ":.keel/config.toml"];
+    let Some(staged) = git_raw(repo, &show, None).ok().and_then(|o| ok_bytes(&show, o).ok()).and_then(|b| String::from_utf8(b).ok()) else { return Ok(true) };
+    let Some(raised) = pin::raise(&staged, pin::TABLE) else {
+        return Ok(match pin::staged_refusal(&staged, false) {
+            Some(refusal) => {
+                eprintln!("{refusal}");
+                false
+            }
+            None => true,
+        });
+    };
+    if std::fs::read_to_string(repo.join(POLICY)).ok().as_deref() != Some(staged.as_str()) {
+        eprintln!("keel: mr commit refused - {POLICY} has unstaged changes, so Keel cannot raise [keel] requires in the staged copy alone\n  fix -> git add {POLICY} (or git restore {POLICY}), then run keel mr commit again");
+        return Ok(false);
+    }
+    std::fs::write(repo.join(POLICY), &raised.text).map_err(|e| format!("keel: write {POLICY}: {e}"))?;
+    git(repo, &["add", POLICY], &[])?;
+    println!("{}", raised.line());
+    Ok(true)
+}
+
 pub(crate) const COMMIT_USAGE: &str = "usage: keel mr commit -m <msg> [--as <identity>]";
 
 fn commit(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
@@ -567,6 +597,9 @@ fn commit(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
         eprintln!("{}", unlisted(&src, &id));
         return Ok(1);
     };
+    if !raise_pin(repo)? {
+        return Ok(1);
+    }
     let body = format!("{}\n\n{TRAILER}: {tier} {id}\n", msg.trim_end());
     let o = no_git_env(Command::new("git"), true).args(["commit", "-m", &body]).current_dir(repo).status().map_err(|e| e.to_string())?;
     Ok(if o.success() { 0 } else { 1 })

@@ -1,0 +1,35 @@
+artifact: wu-result
+status: ready
+id: E-APPBUNDLE.W2
+epic: E-APPBUNDLE
+title: Kết quả - Keel đã biết ghim, dự án nói nó cần Keel bản nào
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w2-result.html
+outcome: >-
+  Giao đủ yêu cầu của kế hoạch theo phương án A anh duyệt: [keel] requires = "X.Y" là phiên bản Keel;
+  keel cũ hơn ghim thoát 1 và in hai phiên bản cộng lệnh nâng cấp ở mọi lệnh đọc chính sách và mọi git
+  hook; keel init ghi requires = "0.2"; keel mr commit nâng ghim thấp trong chính commit và không bao giờ
+  hạ. Keel lên 0.2.0. Commit anh ký d6b662d2 (ba tệp luật) đã vào; hai kiểm thử tự lưu trữ của init xanh.
+deviations: >-
+  (1) .claude/skills/keel-workflow/SKILL.md là bản chép riêng được git theo dõi, không phải liên kết tới
+  skills/ như kế hoạch viết; kiểm thử init::self_hosting_* đòi hai bản bằng nhau, nên commit anh ký mang
+  thêm tệp này. (2) templates/config.toml nằm dưới rule_bearing nên cũng vào commit anh ký, không vào
+  commit mã. (3) src/main.rs: dòng gọi của mr commit trong run() đổi sang load_config_for_mr_commit, vì bộ
+  nạp thường từ chối chính ghim thấp mà mr commit sắp nâng (kế hoạch cấm đụng run(); router đã cho phép).
+  (4) src/help.rs: thêm pin.rs vào SOURCES của bài kiểm thử bảo vệ lệnh. (5) mr commit chạy lại từ chối
+  ghim thấp khi pin::raise không sửa được tại chỗ (ví dụ khóa chấm ở gốc), để không commit ghim sai khi
+  hook chưa cài. (6) Ghim cao hơn bản chạy thắng khóa lạ: một khóa do keel mới thêm là việc của keel đó.
+evidence: >-
+  Commit mã 81ccbc59 (src/pin.rs, main.rs, mr.rs, init.rs, help.rs, tests/suite/pin.rs, phiên bản 0.2.0).
+  Kiểm thử đơn vị: 13 trong src/pin.rs, 1 trong src/main.rs (ghim staged), 1 trong src/init.rs (chính sách
+  init ghi). Tích hợp: 10 kiểm thử trong tests/suite/pin.rs, một cho mỗi ý của kế hoạch. cargo test và keel check xanh sau commit
+  anh ký. Commit anh ký d6b662d2:
+  skills/keel-workflow/SKILL.md, .claude/skills/keel-workflow/SKILL.md, templates/config.toml.
+distillation: >-
+  Nhận ghim và dòng từ chối vào docs/use-cases (UC-INST-1, mới) và docs/install.html khi epic đóng, theo
+  distillation-plan của epic; bước tăng bậc phiên bản đã nằm trong skills/keel-workflow, đoạn Epic close.
+follow-ups: >-
+  Ghim của chính repo Keel (.keel/config.toml chưa có [keel]): E-APPBUNDLE.W5. Dòng nâng cấp của app đổi
+  thành lệnh tải sau khi có bản phát hành: epic E-RELEASE. git commit --no-verify, cherry-pick và rebase
+  không chạy pre-commit nên một ghim thấp vẫn vào được; mr commit kế tiếp nâng nó (giới hạn đã nêu trong kế
+  hoạch, không ai nhận vì cố ý).

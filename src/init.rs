@@ -4,7 +4,7 @@
 //! otherwise only after confirmation (or with `--force`/`-f`). The skills live once, in
 //! `.claude/skills`; `.agents/skills` is a relative link every other host reads, planted only
 //! under a real `.agents` directory at the repo root, where a relative target resolves.
-use crate::{git, hooks_install, INSTALL_PAGE, KEEL_MARK};
+use crate::{git, hooks_install, pin, INSTALL_PAGE, KEEL_MARK};
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -164,7 +164,10 @@ fn config(repo: &Path) -> String {
     let has_branch = |b: &str| git(repo, &["rev-parse", "--verify", "-q", &format!("refs/heads/{b}")], &[]).is_ok();
     let main = if has_branch("master") && !has_branch("main") { "master" } else { "main" };
     // Debug-quoting gives a valid TOML basic string for these ASCII values.
-    CONFIG.replace("{{LINT}}", &format!("{lint:?}")).replace("{{TEST}}", &format!("{test:?}")).replace("{{MAIN}}", &format!("{main:?}"))
+    let body = CONFIG.replace("{{LINT}}", &format!("{lint:?}")).replace("{{TEST}}", &format!("{test:?}")).replace("{{MAIN}}", &format!("{main:?}"));
+    let unpinned = body.replace("{{REQUIRES}}", "\"0.1\"");
+    let (need, _) = pin::needed(&unpinned, pin::TABLE);
+    body.replace("{{REQUIRES}}", &format!("\"{}.{}\"", need.0, need.1))
 }
 
 fn write(repo: &Path, rel: &str, body: &str) -> Result<(), String> {
@@ -524,6 +527,18 @@ mod tests {
     use crate::KEEL_MARK;
     use std::io::Cursor;
     use std::path::PathBuf;
+
+    #[test]
+    fn the_written_policy_pins_the_keel_its_own_keys_need() {
+        let d = tempfile::TempDir::new().unwrap();
+        let text = super::config(d.path());
+        assert!(!text.contains("{{"), "{text}");
+        let doc: toml::Table = text.parse().expect("the written policy parses");
+        assert_eq!(doc["keel"]["requires"].as_str(), Some("0.2"));
+        assert_eq!(crate::pin::needed(&text, crate::pin::TABLE).0, (0, 2));
+        assert!(toml::from_str::<crate::Config>(&text).is_ok());
+        assert_eq!(crate::pin::raise(&text, crate::pin::TABLE).map(|r| r.text), None, "already pinned right");
+    }
 
     fn ask(input: &str) -> bool {
         confirm(&mut Cursor::new(input.to_string()), &mut Vec::new(), "q?")

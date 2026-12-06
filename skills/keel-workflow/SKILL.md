@@ -120,7 +120,9 @@ cannot tell a real destination from an invented one.
 `distill`) → archive commit (`git rm` every T3 doc, keep the files in
 `docs/.archive/`, a page and its data file together) with
 `keel notes write doc --distill …` (one per pair) → epic result report, its
-page and data file, in `docs/.archive/` → epic test note (e2e) → `keel preflight epic <tip>` →
+page and data file, in `docs/.archive/` → epic test note (e2e) → raise Keel's own version by one minor, once
+per epic (`Cargo.toml` and `app/package.json`; `cargo build` brings `Cargo.lock` along): a policy's
+`[keel] requires` is that version → `keel preflight epic <tip>` →
 epic-scope review vs main → `keel verify-dod epic <tip>` → the human runs
 `keel mr confirm epic <tip> --as <id> --report docs/.archive/<the epic-result page>`
 → the human merges into main and pushes. (An epic sign-off passes
