@@ -1,0 +1,118 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUNDLE.W2
+epic: E-APPBUNDLE
+title: Ghim - dự án nói nó cần Keel bản nào, Keel cũ từ chối và in lệnh nâng cấp
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w2-plan.html
+requirement: >-
+  Khi .keel/config.toml mà một lệnh keel chấm theo có [keel] requires = "X.Y" lớn hơn bản keel
+  đang chạy, lệnh đó (và mọi git hook gọi nó) thoát 1, không ghi gì, và in một dòng nêu cả hai
+  phiên bản cộng một lệnh nâng cấp chạy được theo cách keel được cài; keel init và keel mr commit
+  ghi hoặc nâng requires lên mức thấp nhất đọc được mọi khóa của chính sách, không bao giờ hạ.
+maps-to: >-
+  E-APPBUNDLE, UC-INST-1 (mới): dự án ghim bản Keel thấp nhất nó cần; Keel tự ghi ghim, không bao
+  giờ tự hạ, chủ dự án có thể nâng tay (câu trả lời 1 của anh, 2026-12-06). Khớp mục
+  E-APPBUNDLE.W2 trong wu-summaries của kế hoạch epic.
+expected: >-
+  Trên một repo nháp: chính sách đã commit với requires = "99.0" làm git commit, keel check,
+  keel mr commit, merge gate và keel verify-doc đều từ chối với dòng "this project needs Keel
+  99.0 or newer ... this keel is 0.2.0" và một dòng "upgrade ->", HEAD, index và ref ghi chú không
+  đổi; requires = "0.2" thì qua; keel mr commit một chính sách đã stage có requires = "0.1" nâng
+  nó lên "0.2" trong chính commit đó và in dòng "raised"; chính sách không có [keel] giữ nguyên
+  byte; khóa lạ trong [keel] bị từ chối kèm tên; keel init ghi requires = "0.2"; Cargo.toml và
+  app/package.json cùng là 0.2.0.
+test-plan:
+  unit: >-
+    Trong src/pin.rs (#[cfg(test)]): đọc phiên bản ("0.2", "10.3" được; "0.2.0", "v0.2", "",
+    "0.2-rc" bị từ chối); needed() theo bảng (không [keel] -> 0.1, có [keel] -> 0.2, một mục bảng
+    giả review.wu -> 0.5 có mặt -> 0.5, vắng -> 0.1); raise() (thấp hơn thì thay đúng dòng
+    requires, mọi byte khác giữ nguyên; bằng hoặc cao hơn thì giữ, kể cả khi bản đang chạy giả lập
+    là 0.7 và ghim là 0.6; thiếu [keel] mà cần hơn 0.1 thì chèn trước bảng đầu tiên, khóa cấp đầu
+    ở trên; kết quả parse lại được); refusal() (lớn hơn bản chạy -> dòng nêu hai phiên bản và nguồn
+    at HEAD / staged / in the folder; bằng hoặc nhỏ hơn -> qua); upgrade_command() (đường dẫn
+    /Applications/Keel.app/Contents/Resources/keel/bin/keel với checkout còn đó -> dòng build của
+    app, arch aarch64 -> arm64, x86_64 -> x64; checkout mất -> dòng trang install; đường dẫn khác ->
+    dòng cargo install); khóa lạ trong [keel] -> lỗi nêu tên khóa; ghim được đọc trước khi
+    deserialize Config, nên một chính sách mới có khóa mà Config cũ không parse được vẫn cho dòng
+    ghim chứ không cho lỗi parse.
+  integration: >-
+    tests/suite/pin.rs (mới, đăng ký trong tests/suite/main.rs), repo nháp qua tests/common và
+    binary keel của bản build: (1) commit requires = "99.0" rồi git commit (pre-commit), keel
+    check, keel mr commit, một merge vào main (pre-merge-commit) và keel verify-doc đều thoát khác
+    0, stderr có "Keel 99.0", "0.2.0" và "upgrade ->"; HEAD, index và refs/notes không đổi; (2)
+    requires = "0.2" thì commit qua; (3) stage requires = "0.1" rồi keel mr commit: blob ở HEAD có
+    requires = "0.2", stdout có dòng raised, mọi dòng khác của tệp giữ nguyên; (4) cùng tệp đó qua
+    git commit thường bị từ chối bằng dòng low-pin, không commit gì; (5) chính sách không có [keel]
+    qua keel mr commit giữ nguyên byte; (6) [keel] foo = 1 bị từ chối, nêu foo; (7) stage requires
+    = "99.0" thì pre-commit từ chối với nguồn staged; (8) keel init trên repo nháp ghi requires =
+    "0.2" và tệp parse được; (9) mr commit cần nâng nhưng .keel/config.toml có thay đổi chưa stage
+    thì bị từ chối, không ghi gì; (10) Cargo.toml version bằng app/package.json version, và mọi mục
+    bảng ghim không lớn hơn CARGO_PKG_VERSION.
+  e2e: "none: e2e của epic chạy bước ghim (chính sách ghim lên Keel mới hơn, commit kế tiếp bị từ chối và in lệnh nâng cấp)."
+details:
+  builder: "normal - nhiều điểm vào (bốn hàm nạp chính sách, kiểm tệp đã stage, mr commit, init) và một phép sửa văn bản TOML giữ byte; không cần planner thêm."
+  owner_question:
+    q: "Số trong requires là gì, và khi nào nó tăng?"
+    default: "A (đề xuất): chính là phiên bản Keel (Cargo.toml), tăng minor một lần cho mỗi epic vào main. W2 tăng 0.1.0 -> 0.2.0 vì là bản đầu tiên đọc [keel]."
+    option_a:
+      what: "requires = phiên bản Keel X.Y; mỗi epic vào main tăng minor đúng một lần (Cargo.toml, Cargo.lock, app/package.json), trong commit đóng epic hoặc trong WU thêm khóa chính sách."
+      pros: "Một con số: keel --version, app và bản phát hành sau E-RELEASE cùng nói nó. Anh nâng tay để buộc cả nhóm cập nhật vì bất kỳ lý do gì, kể cả một sửa lỗi cổng không thêm khóa (câu trả lời 1). Lệnh nâng cấp và dòng từ chối nói đúng bản cần."
+      costs: "Một dòng phiên bản mỗi epic, ba tệp. Hai epic chạy song song cùng chọn số kế tiếp -> xung đột trong Cargo.toml lúc merge; epic sau lấy số kế tiếp nữa và dời mục bảng của nó theo. Quên tăng thì con số nói sai tới epic sau: test chỉ bắt mục bảng lớn hơn phiên bản, không bắt việc quên; không có bước cổng nào kiểm (đổi cổng nằm ngoài epic). Số tăng nhanh (0.40 sau 40 epic), vô hại."
+    option_b:
+      what: "requires = số lược đồ chính sách nguyên, ví dụ requires = 3; keel giữ const POLICY_SCHEMA, chỉ tăng khi thêm hoặc đổi nghĩa một khóa chính sách."
+      pros: "Không cần kỷ luật phát hành; ít khi đổi; chỉ xung đột khi hai epic cùng thêm khóa."
+      costs: "Một con số thứ hai anh phải học, keel --version không nói nó nếu không thêm. Anh nâng tay không buộc được cập nhật cho một sửa lỗi không thêm khóa, trái ý câu trả lời 1. Dòng từ chối nói 'cần chính sách 4' mà không nói bản app nào có nó."
+  bump_rule_home: "skills/keel-workflow/SKILL.md, đoạn Epic close: thêm một bước 'tăng minor trong Cargo.toml và app/package.json (chạy cargo build để Cargo.lock theo) trước keel preflight epic'. .claude/skills/keel-workflow là liên kết tới skills/, nên một lần sửa."
+  files:
+    - "src/pin.rs (mới): struct KeelCfg {requires: Option<String>} với #[serde(deny_unknown_fields)]; const TABLE: &[(&str, &str)] = &[(\"keel.requires\", \"0.2\")] (đường dẫn khóa có chấm -> X.Y đầu tiên đọc nó; khóa không có trong bảng là 0.1); fn parse_version, fn running() (major.minor của CARGO_PKG_VERSION), fn needed(text, table) -> (Version, Vec<key>), fn raise(text, table) -> Option<(String, from, to, keys)>, fn check(text, source) -> Result<(), String> (dòng từ chối), fn upgrade_command(exe, checkout, arch) -> String (hàm thuần, test được) và fn upgrade() gọi nó với std::env::current_exe đã canonicalize, env!(\"CARGO_MANIFEST_DIR\") lúc build và std::env::consts::ARCH."
+    - "src/main.rs: mod pin; Config thêm #[serde(default)] keel: pin::KeelCfg; load_config, load_config_at_head, load_config_committed gọi pin::check(&text, nguồn) trên văn bản TRƯỚC toml::from_str; staged_config_refusal thêm hai lý do (ghim lớn hơn bản chạy; ghim thấp hơn needed). Chỉ dòng 22-215; không đụng shim hook (dòng 424-520) hay run() - vùng của W1."
+    - "src/mr.rs: fn commit, trước git commit: nếu .keel/config.toml đã stage thay đổi và pin::raise trả Some, ghi tệp, git add nó, in dòng raised; nếu tệp trong thư mục khác bản đã stage thì từ chối."
+    - "src/init.rs: chỉ fn config(): thay {{REQUIRES}} bằng needed() của chính tệp mẫu (\"0.2\"). Không đụng danh sách SKILLS (vùng của W1)."
+    - "templates/config.toml: khối [keel] ngay sau rule_bearing, trước [check]: requires = {{REQUIRES}} cộng một dòng chú thích."
+    - "Cargo.toml: version = \"0.2.0\"; Cargo.lock theo; app/package.json: \"version\": \"0.2.0\"."
+    - "skills/keel-workflow/SKILL.md: một bước tăng phiên bản trong Epic close (nếu anh chọn A)."
+    - "tests/suite/pin.rs (mới); tests/suite/main.rs: một dòng mod pin;."
+  not_touched: "Shim git hook: chúng exec keel, nên keel tự từ chối; W1 sửa shim. .keel/config.toml của chính repo Keel: W5 (migrate) đặt ghim. keel doc-roles không nạp chính sách nên không kiểm ghim."
+  lines:
+    too_old: |-
+      keel: refused - this project needs Keel {need} or newer ([keel] requires = "{need}" in .keel/config.toml {source}); this keel is {CARGO_PKG_VERSION}, so it ran nothing
+        upgrade -> {upgrade command}
+        {hint line}
+    source: "at HEAD (merge gate, pre-commit, commit-msg, mr commit) | staged (bootstrap, or the staged file in pre-commit / mr commit) | in the folder (load_config: check, lint, verify-doc, notes, preflight, mr confirm, pre-push)"
+    upgrade_app: |-
+      upgrade -> cd '{checkout}' && git pull --ff-only && cd app && pnpm install --frozen-lockfile && pnpm make && rm -rf '{bundle}' && cp -R out/Keel-darwin-{arm64|x64}/Keel.app '{bundle parent}/'
+        quit Keel before you run it, then open Keel again; this keel was built from {checkout}
+    upgrade_app_no_checkout: |-
+      upgrade -> build the new Keel.app from a Keel checkout as https://github.com/lesslucifer/Keel/blob/main/docs/install.html says
+        this keel was built from {checkout}, which is gone
+    upgrade_other: |-
+      upgrade -> cargo install --locked --force --git https://github.com/lesslucifer/Keel keel
+        prebuilt binaries, npm and Homebrew: https://github.com/lesslucifer/Keel/blob/main/docs/install.html
+    how_installed: "app = đường dẫn canonical của binary có thành phần *.app/Contents/Resources/keel/bin/keel (thư mục Keel của W1); bundle = thành phần *.app đó; checkout = CARGO_MANIFEST_DIR lúc build, còn tồn tại mới in dòng build. Mọi đường dẫn khác = cách cài khác. Sau E-RELEASE dòng app đổi thành lệnh tải."
+    bad_version: |-
+      keel: bad .keel/config.toml {source}: [keel] requires = "{value}" is not a version like "0.2" (major.minor)
+    unknown_key: |-
+      keel: bad .keel/config.toml {source}: unknown key '{key}' in [keel] (known: requires)
+    staged_too_new: |-
+      keel: commit refused - the staged .keel/config.toml needs Keel {need} or newer ([keel] requires = "{need}"); this keel is {CARGO_PKG_VERSION}
+        upgrade -> {upgrade command}
+    staged_too_low: |-
+      keel: commit refused - the staged .keel/config.toml says [keel] requires = "{have}", but its keys need Keel {need} ({keys})
+        fix -> commit it with keel mr commit, which raises it, or set requires = "{need}" and git add .keel/config.toml
+    raised: |-
+      keel: raised [keel] requires from "{from}" to "{to}" in .keel/config.toml - its keys need Keel {to} ({keys}); staged with this commit
+    unstaged: |-
+      keel: mr commit refused - .keel/config.toml has unstaged changes, so Keel cannot raise [keel] requires in the staged copy alone
+        fix -> git add .keel/config.toml (or git restore .keel/config.toml), then run keel mr commit again
+    fix_tail: "Nguồn at HEAD của bad_version và unknown_key thêm dòng fix -> HEAD_CONFIG_FIX như hôm nay; nguồn staged thêm dòng fix của staged_config_refusal."
+  rules:
+    - "Không có [keel] = không ghim: mọi keel chạy; mr commit không chèn [keel] khi needed là 0.1."
+    - "Ghim chỉ là major.minor; bản vá không tính."
+    - "Không bao giờ hạ: raise chỉ đổi khi requires hiện có nhỏ hơn needed."
+    - "Ghim được đọc từ văn bản trước khi deserialize Config, nên keel cũ thấy dòng ghim, không thấy lỗi parse khó hiểu."
+    - "Anh không commit được ghim cao hơn keel của chính anh (staged_too_new): người nâng tay phải có bản mới trước."
+  limits:
+    - "Keel dựng trước W2 (0.1.0) không biết [keel] và bỏ qua nó: ghim chỉ bảo vệ từ 0.2.0 trở đi."
+    - "git commit --no-verify, cherry-pick, rebase không chạy pre-commit: một ghim thấp vẫn có thể vào; mr commit kế tiếp nâng nó."
+  overlap_with_W1: "src/main.rs: W2 chỉ sửa Config và các hàm nạp (dòng 22-215); W1 sửa shim (424-520) và run(). src/init.rs: W2 chỉ fn config(); W1 sửa SKILLS. tests/suite/main.rs: mỗi WU thêm một dòng mod."
