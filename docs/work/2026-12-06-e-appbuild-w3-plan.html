@@ -9,65 +9,67 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPBUILD.W3 · Khung bốn vùng và khung trái</h1>
-      <p>Cửa sổ có hình màn hình anh đã duyệt: bên trái là project, router và các thẻ epic.</p>
-      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kế hoạch work unit · tệp dữ liệu nằm cạnh</div>
+      <p>Cửa sổ có hình màn hình anh đã duyệt: bên trái là project, router và các mục gốc.</p>
+      <div class="meta">Sẵn sàng v2 · 2026-12-06 · Keel · T3 kế hoạch work unit · tệp dữ liệu nằm cạnh</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">Vấn đề</h2>
-<p data-c="problem">Cửa sổ vẫn là trang trống ghi tên project; tám mảnh cơ bản chưa được màn hình nào dùng. Anh chưa thấy epic nào, chưa bật tắt được router từ app, và cửa sổ cũ hơn bản chạy cũng chưa báo.</p>
+<p data-c="problem">Cửa sổ vẫn là trang trống ghi tên project. Anh chưa thấy epic nào, chưa bật tắt được router từ app, và build lệch chưa được báo.</p>
 
 <h2 id="get">Anh được gì</h2>
 <table data-c="get">
   <thead><tr><th>Chỗ</th><th>Anh thấy</th></tr></thead>
   <tbody>
-    <tr><td>Bốn vùng</td><td>Trái cố định; giữa; phải và dưới để trống đến W5, W7.</td></tr>
+    <tr><td>Bốn vùng</td><td>Kéo cạnh (hoặc phím) để đổi cỡ, trong giới hạn nhỏ nhất, lớn nhất. Phải và dưới trống đến W5, W7.</td></tr>
     <tr><td>Project</td><td>Tên project; chưa có thì No project và nút Add project.</td></tr>
-    <tr><td>Router</td><td>Trạng thái bằng chữ (Running, Not running, Not heard…) và nút bật, tắt ngay đó.</td></tr>
-    <tr><td>Thẻ epic</td><td>Mỗi epic một thẻ: loại, mã, trạng thái, tên, các phần, số đang chờ anh, số worker. Không thẻ cho notice.</td></tr>
-    <tr><td>Chọn</td><td>Bấm thẻ, hoặc Tab rồi Return; vùng giữa ghi epic đang chọn (đồ thị là W4).</td></tr>
+    <tr><td>Router</td><td>Trạng thái bằng chữ (Running, Not running, Not heard…) và đủ nút điều khiển. Popup quản lý router làm sau.</td></tr>
+    <tr><td>Thẻ gốc</td><td>Mỗi mục gốc (epic, work unit không thuộc epic): loại, mã, trạng thái, tên, các phần, số chờ anh, số worker. Không notice.</td></tr>
+    <tr><td>Chọn</td><td>Bấm thẻ, hoặc Tab rồi Return; vùng giữa ghi mục đang chọn (đồ thị là W4).</td></tr>
     <tr><td>Build lệch</td><td>Một dòng "restart Keel"; mọi nút tắt, vẫn đọc được.</td></tr>
   </tbody>
 </table>
 
 <h2 id="how">Cách anh duyệt</h2>
 <ol data-c="how">
-  <li>Bây giờ: anh đọc trang này. Năm tệp thiết kế đã viết và qua bộ kiểm; chưa có dòng code nào.</li>
-  <li>Anh duyệt thì worker dựng từng mảnh, rồi màn hình.</li>
-  <li>Worker tự chụp shots ngày và đêm, đọc từng ảnh, gửi anh.</li>
-  <li>Lời anh ghi vào thiết kế; sửa đến khi anh nói xong; rồi cất thiết kế, chép lý do vào sách luật.</li>
+  <li>Bây giờ: anh đọc trang này. Sáu tệp thiết kế qua bộ kiểm; chưa có code.</li>
+  <li>Anh duyệt thì worker dựng, trên dữ liệu giả.</li>
+  <li>Anh mở browser mode và thử trực tiếp: mỗi trạng thái một link, ngày và đêm. Không screenshot.</li>
+  <li>Lời anh ghi vào thiết kế; sửa đến khi anh nói xong.</li>
 </ol>
 
 <h2 id="makes">W3 làm ra gì</h2>
 <ul data-c="makes">
-  <li>Một thiết kế màn hình (Board) và bốn thiết kế mảnh: thẻ bấm được (Card, mảnh mới), thẻ epic, nhãn router, chỗ project.</li>
-  <li>Màn hình Board thay trang trống; fake world có thêm trạng thái router và nhiều epic để chụp.</li>
-  <li>Test từng mảnh và màn hình, cả bàn phím.</li>
-</ul>
+  <li>Một thiết kế màn hình (Board) và năm thiết kế mảnh: thẻ bấm được (Card), thẻ gốc, nhãn router, chỗ project, cạnh kéo giãn (Splitter).</li>
+  <li>Board thay trang trống; browser mode có link tới mọi trạng thái.</li>
+  </ul>
 
 <h2 id="decide">Anh quyết gì</h2>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, vì sao</th></tr></thead>
   <tbody>
     <tr><td>1</td><td>App chỉ giữ một project, và nút gỡ đã bỏ. Chỗ project vẽ gì?</td><td><b>Chỉ tên; chưa có project thì Add project.</b> Một menu không chuyển được gì là nói dối. Chuyển project chờ backlog A5.</td></tr>
-    <tr><td>2</td><td>Chữ trên nút router?</td><td><b>Start router, Stop router…, Reconnect, Stop the outside router…</b> Bốn tình huống cần bốn việc; một công tắc On/Off không đủ.</td></tr>
-    <tr><td>3</td><td>Work unit không thuộc epic nào có thẻ không?</td><td><b>Có</b>, ghi loại của nó. Không mục nào biến mất trong im lặng.</td></tr>
+    <tr><td>2</td><td>Nút router?</td><td><b>Anh chốt:</b> đủ nút như đề xuất; popup quản lý làm sau.</td></tr>
+    <tr><td>3</td><td>Work unit không thuộc epic?</td><td><b>Anh chốt:</b> có thẻ; khung trái là cho mục gốc.</td></tr>
     <tr><td>4</td><td>Router tắt thì thẻ còn hiện không?</td><td><b>Còn</b>, như store ghi lần cuối; nhãn router nói Not running. Ẩn hết thì khung trái đọc như không có việc.</td></tr>
-    <tr><td>5</td><td>Thêm mảnh Card ngoài bảng module?</td><td><b>Thêm.</b> Thẻ epic không được tự vẽ nút; đồ thị W4 dùng lại.</td></tr>
+    <tr><td>5</td><td>Thêm mảnh Card ngoài bảng module?</td><td><b>Thêm.</b> Thẻ gốc không được tự vẽ nút; W4 dùng lại.</td></tr>
+    <tr><td>6</td><td>Cỡ khung anh kéo giữ đến bao giờ?</td><td><b>Đến khi đóng cửa sổ</b>, như vị trí ô trong đồ thị.</td></tr>
+    <tr><td>7</td><td>"Xem trực tiếp trên browser" là gì?</td><td><b>Board thật trên dữ liệu giả</b>, mọi trạng thái một link. Rẻ như trang mẫu, và là cái thật.</td></tr>
   </tbody>
 </table>
-<p>Không trả lời thì worker làm theo đề xuất.</p>
+<p>Không trả lời thì làm theo đề xuất.</p>
 
 <h2 id="done">Biết là xong khi</h2>
 <ul data-c="done">
-  <li>Mỗi mảnh và màn hình có thiết kế commit trước code.</li>
-  <li>Fake world: một thẻ mỗi epic, không thẻ notice; chọn bằng chuột và bàn phím.</li>
+  <li>Mỗi mảnh có thiết kế trước code; anh thử được trực tiếp trên browser.</li>
+  <li>Một thẻ mỗi mục gốc, không thẻ notice; chọn bằng chuột và bàn phím.</li>
+  <li>Kéo cạnh đổi cỡ khung, dừng ở giới hạn.</li>
   <li>No project, đang đọc, lỗi đọc, router tắt, router im lặng, build lệch đều hiện bằng chữ.</li>
-  <li>Shots ngày và đêm không đỏ; bộ kiểm thiết kế xanh, không miễn trừ.</li>
-  <li>Anh nói xong; thiết kế được cất.</li>
+  <li>Bộ kiểm thiết kế xanh, không miễn trừ.</li>
+  <li>Anh nói xong.</li>
 </ul>
-<p>Chi tiết cho agent ở tệp dữ liệu.</p>
+<p>Chi tiết ở tệp dữ liệu.</p>
 
   </main>
   <script type="module">

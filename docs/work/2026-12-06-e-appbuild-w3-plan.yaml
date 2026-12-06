@@ -8,12 +8,15 @@ page: 2026-12-06-e-appbuild-w3-plan.html
 requirement: >-
   Sau W3, cửa sổ mở ra màn Board (app/src/window/screens/Board.tsx) với bốn
   vùng (trái cố định, giữa, phải, dưới); khung trái có ProjectSwitch,
-  RouterChip (trạng thái router bằng chữ, Start router và Stop router…) và một
-  EpicCard cho mỗi mục gốc không phải notice, bấm hoặc Return để chọn, vùng
-  giữa ghi tên epic đang chọn; build lệch hiện một dòng và tắt mọi nút; mỗi
-  module mới (Board, ProjectSwitch, RouterChip, EpicCard, Card) dựng từ một tệp
-  thiết kế ready trước code của nó; pnpm design xanh với 0 waiver, pnpm design
-  --since epic/E-APPBUILD xanh, shots ngày và đêm không đỏ.
+  RouterChip (trạng thái router bằng chữ, đủ các nút Start router, Stop
+  router…, Reconnect, Stop the outside router…) và một RootCard cho mỗi mục gốc
+  không phải notice (epic, work unit, step), bấm hoặc Return để chọn, vùng giữa
+  ghi mục đang chọn; khung trái, phải và dưới kéo giãn được bằng chuột và phím,
+  giữa giới hạn nhỏ nhất và lớn nhất; build lệch hiện một dòng và tắt mọi nút;
+  mỗi module mới (Board, ProjectSwitch, RouterChip, RootCard, Card, Splitter)
+  dựng từ một tệp thiết kế ready trước code của nó; pnpm design xanh với 0
+  waiver, pnpm design --since epic/E-APPBUILD xanh; anh xem và thử mọi trạng
+  thái trực tiếp trong browser mode, không qua screenshot.
 maps-to: >-
   E-APPBUILD, wu-summaries E-APPBUILD.W3; DEC-101 (khung trái, khung tổng);
   DEC-97 bước 2 đến 8; góp ý 6b14ea889f34851f0dfb3e5b (tệp thiết kế cho từng
@@ -21,13 +24,14 @@ maps-to: >-
   tắt router), UC-APP-8 (các mục của router trên một màn hình: khung trái),
   UC-APP-12 (build lệch). Flow F1, F2, F11, F18 của docs/local-app.html.
 expected:
-  - "docs/work có screen design doc 2026-12-06-board-design.json và bốn part design (ProjectSwitch, RouterChip, EpicCard, Card), mỗi tệp pnpm design --doc xanh và commit trước code của nó."
-  - "Mở app (browser mode, fake world, kịch bản one-project): không hàng tab; bốn vùng; khung trái có tên project, nhãn router bằng chữ và một thẻ mỗi epic, không thẻ notice; thẻ đầu được chọn."
-  - "Bấm một thẻ khác, hoặc Tab tới rồi Return: thẻ đó được chọn (aria-current), vùng giữa ghi mã và tên của nó."
+  - "docs/work có screen design doc 2026-12-06-board-design.json và năm part design (ProjectSwitch, RouterChip, RootCard, Card, Splitter), mỗi tệp pnpm design --doc xanh và commit trước code của nó."
+  - "Mở app (browser mode, fake world, kịch bản one-project): không hàng tab; bốn vùng; khung trái có tên project, nhãn router bằng chữ và một thẻ mỗi mục gốc (epic, work unit hoặc step không có cha), không thẻ notice; thẻ đầu được chọn."
+  - "Bấm một thẻ khác, hoặc Tab tới rồi Return: thẻ đó được chọn (aria-current), vùng giữa ghi loại, mã và tên của nó."
+  - "Kéo cạnh khung trái, phải hoặc dưới (hoặc Tab tới cạnh rồi phím mũi tên, Home, End): khung đổi cỡ và dừng ở giới hạn (trái 240 đến 480 px, phải 260 đến 520 px, dưới từ thanh đến 80% cửa sổ, giữa ít nhất 360 px); cỡ giữ đến khi đóng cửa sổ."
   - "Các trạng thái no-project, loading, read-error, router-off (Not running) và router-not-heard (Not heard since …) hiện bằng chữ; build lệch hiện dòng restart Keel và mọi nút tắt."
   - "Start router, Stop router…, Reconnect, Stop the outside router… và Add project gửi đúng request (router.start, router.stop, router.status, router.stop-outside, projects.add); câu trả lời hiện bằng chữ."
   - "pnpm typecheck, pnpm lint (design: 0 red, 0 waived), pnpm test:window, pnpm test:main, pnpm design --since epic/E-APPBUILD xanh; app/design/waivers.json vẫn []."
-  - "Shots ngày và đêm của Board ở mọi trạng thái trên và của trang part (Card, EpicCard, RouterChip, ProjectSwitch), 0 đỏ; lời anh mỗi câu một dòng trong review của board-design.json; cuối WU các tệp thiết kế built rồi retire."
+  - "Browser mode (pnpm -C app dev:browser): banner có link tới mọi trạng thái của board-design.json (kịch bản, view, router, ngày và đêm) trên Board thật và fake world; trang part có năm part mới. Anh thử trực tiếp, không screenshot; lời anh mỗi câu một dòng trong review của board-design.json; cuối WU các tệp thiết kế built rồi retire."
 test-plan:
   unit: >-
     app/test-window/unit/board.test.ts cho logic thuần trong app/src/window/board.ts:
@@ -38,65 +42,84 @@ test-plan:
     worker một lần; problem của dòng gốc. pickAfterRead(picked, cards, focus) - giữ
     mã đã chọn, chọn thẻ đầu khi mã biến mất hoặc chưa chọn, focus vào một mục chọn
     thẻ gốc của nó. routerChipOf(info, heard, starting) - mọi nhánh của routerCard,
-    và Not heard đè lên running (warn), không đè khi không có run.
+    và Not heard đè lên running (warn), không đè khi không có run. paneBounds(window,
+    sizes) - trái 240 đến 480, phải 260 đến 520, dưới DOCK_MIN_PANEL đến 80%, giữa
+    ít nhất 360: hai khung bên co về cỡ nhỏ nhất trước khi giữa dưới 360.
   integration: >-
     Mỗi part một tệp trong app/test-window/integration, render qua ui/index.ts:
     card.test.tsx (bấm và Return, Space gọi onPress một lần; picked đặt aria-current;
-    chữ dài xuống dòng, không dấu ba chấm), epic-card.test.tsx (bốn phần đúng thứ
-    tự; N wait là Pill warn có chữ; Nothing waits, No workers, No parts yet; badge;
+    chữ dài xuống dòng, không dấu ba chấm), root-card.test.tsx (bốn phần đúng thứ
+    tự; chữ loại Epic, Work unit, Step; N wait là Pill warn có chữ; Nothing waits, No workers, No parts yet; badge;
     ProblemLine khi có problem), router-chip.test.tsx (mỗi trạng thái một chữ và
     đúng nút; off tắt mọi nút; onAct nhận đúng tên nút), project-switch.test.tsx
-    (có project: chỉ tên, không nút; không project: Add project; busy; note).
+    (có project: chỉ tên, không nút; không project: Add project; busy; note),
+    splitter.test.tsx (kéo bằng pointer gọi onResize trong giới hạn; mũi tên 16 px,
+    Shift 64 px, Home, End; dừng ở min và max; role separator với aria-valuenow,
+    min, max và nhãn).
     board.test.tsx trên fake bridge (BridgeProvider): kịch bản one-project vẽ một
-    thẻ mỗi epic, không thẻ notice, thẻ đầu chọn; bấm và bàn phím chọn thẻ khác,
-    vùng giữa đổi; no-project, slow (loading), failing (read-error), router
+    thẻ mỗi mục gốc, không thẻ notice, work unit gốc có thẻ; thẻ đầu chọn; bấm
+    và bàn phím chọn thẻ khác, vùng giữa đổi; phím trên cạnh đổi cỡ khung và
+    giữa không dưới 360; no-project, slow (loading), failing (read-error), router
     not-running, view not-heard, long-values; build lệch (windowBuild khác
     state.build) tắt mọi nút, chọn thẻ vẫn được; Start router gửi router.start,
     Add project gửi projects.add. Sửa: parts.test.tsx và madeof.test.tsx (thêm bốn
     part). Lệnh: pnpm typecheck, pnpm lint, pnpm test:window, pnpm test:main, pnpm
     design --since epic/E-APPBUILD, pnpm design --retire
-    docs/work/2026-12-06-board-design.json; shots qua exception của worker.
+    docs/work/2026-12-06-board-design.json. Không chạy shots: anh duyệt trong
+    browser mode (lời anh 6b153929, 6b1539b7).
   e2e: >-
     app/e2e/frame.e2e.spec.ts sửa theo khung mới: cửa sổ thật mở ra Board, không
-    hàng tab, khung trái có tên project hoặc No project. E2e đầy đủ của epic
+    hàng tab, khung trái có tên project hoặc No project; kéo cạnh khung trái
+    đổi cỡ của nó. E2e đầy đủ của epic
     (appbuild.e2e.spec.ts: hai thẻ epic, chọn, đồ thị, popup, trả lời, sign off) là
     của W8; flow-router.e2e.spec.ts (bật, tắt router) cũng của W8 theo danh sách
     flow, vì cần router thật trong sealed world.
 details:
   base: 86a56da907b80d81b4dc3dc765eb282f1c68f713
-  cheap-or-normal: "normal: một screen design doc và bốn part design là lựa chọn thiết kế; khung bốn vùng chạm App.tsx, fake world và shots"
+  cheap-or-normal: "normal: một screen design doc và năm part design là lựa chọn thiết kế; khung bốn vùng chạm App.tsx, fake world và browser mode"
   language: "Trang này tiếng Việt. Các tệp thiết kế JSON, contract trong code và chữ trên giao diện giữ tiếng Anh như W2 (câu hỏi 4 của W2, anh đã chốt)."
   approval-gate: "Brief của router: anh duyệt kế hoạch này và các tệp thiết kế trước khi viết code. Lượt này chỉ có kế hoạch và thiết kế."
+  owner-comments-2026-12-06:
+    - {id: 6b1539299f34851f0dfb4042, section: how, said: "Không cần, không nên dùng screenshots; tạo một trang mẫu trên browser để trải nghiệm là dễ nhất.", moved: "Bước look là browser mode: banner có link tới mọi trạng thái trên Board thật; worker không chạy shots ở W3."}
+    - {id: 6b15396e9f34851f0dfb4045, section: decide, said: "Mở popup manage router, design sau; trước mắt chỉ cần để các nút đầy đủ để điều khiển như recommended.", moved: "Câu 2 chốt: đủ bốn nút trên RouterChip; popup quản lý router là việc sau (một dòng backlog khi retire)."}
+    - {id: 6b15398c9f34851f0dfb4048, section: decide, said: "Có, nó sẽ nằm ở root (và cả panel trái) như epic. Panel trái là cho root items, không chỉ epic.", moved: "Câu 3 chốt: EpicCard đổi tên RootCard, một thẻ mỗi mục gốc không phải notice; W4 vẽ nó là gốc của đồ thị."}
+    - {id: 6b15399b9f34851f0dfb404b, section: decide, said: "Các panel phải resizable với max / min size.", moved: "Part mới Splitter; ba cạnh kéo được (trái, phải, dưới) với cỡ nhỏ nhất và lớn nhất; giữa ít nhất 360 px."}
+    - {id: 6b1539b79f34851f0dfb404e, section: done, said: "Màn hình thiết kế phải view được trực tiếp trên browser, không screenshot.", moved: "Board và các part xem trực tiếp trong browser mode trên fake world; không screenshot ở đâu (câu hỏi 7)."}
+  epic-plan-impact: "Lời anh đổi ba chỗ của kế hoạch epic, cần router hoặc anh sửa ở nhánh epic: expected 'pnpm shots hiện mọi trạng thái… không đỏ' và module-design-rule 'anh xem shots' thành browser mode; DEC-101 'khung trái cố định' thành kéo giãn; tên EpicCard trong files W3 thành RootCard và Splitter.tsx thêm vào. Sách luật bước 5 (Look) sửa lúc retire."
   data-facts:
     one-project: "main/projects.ts giữ một project (E-APPLIST); projects.add bị từ chối khi đã có một ('this version keeps one project: remove <name> first'); projects.remove thuộc F3, đã bỏ. Không có gì để chuyển: ProjectSwitch vẽ tên (câu hỏi 1). Chuyển project chờ backlog A5."
     router-words: "app/src/shared/router.ts routerCard(info, starting) đã có chữ, tông (set, found, missing) và nút (start, reconnect, stop, stop-outside) cho mọi RouterInfo; RouterChip dùng lại, chỉ thêm Not heard (view.router.heard false khi có run)."
     workers: "app/src/shared/workers.ts workerRows(view.router.values, now) và tiedTo(item, rows, git.worktrees) có sẵn; board.ts dùng chúng."
     build: "app/src/window/build.ts WINDOW_BUILD và sameBuild(window, main); chữ cũ: \"This window is newer than Keel's main part: restart Keel\"."
-    fake: "fake.ts trả router.status not-running cố định; W3 thêm một tham số ?router= (running, not-heard qua view, stopped, lost, outside, could-not-start) và một view có hai, ba epic với phần, phụ thuộc và worker, cho test và shots."
+    fake: "fake.ts trả router.status not-running cố định; W3 thêm một tham số ?router= (running, not-heard qua view, stopped, lost, outside, could-not-start) và một view có hai, ba epic với phần, phụ thuộc và worker, cho test và browser mode."
   design-docs:
     screen: docs/work/2026-12-06-board-design.json
     parts:
-      - {name: Card, path: docs/work/2026-12-06-part-Card-design.json, tier: T1, note: "mới, ngoài bảng module: EpicCard là T2 nên không được vẽ nút gốc (T0 chỉ trong T1); một mặt bấm được dùng lại cho Tile (W4)"}
-      - {name: EpicCard, path: docs/work/2026-12-06-part-EpicCard-design.json, tier: T2}
+      - {name: Card, path: docs/work/2026-12-06-part-Card-design.json, tier: T1, note: "mới, ngoài bảng module: RootCard là T2 nên không được vẽ nút gốc (T0 chỉ trong T1); một mặt bấm được dùng lại cho Tile (W4)"}
+      - {name: RootCard, path: docs/work/2026-12-06-part-RootCard-design.json, tier: T2, note: "bảng module gọi là EpicCard; đổi tên theo lời anh 6b15398c"}
+      - {name: Splitter, path: docs/work/2026-12-06-part-Splitter-design.json, tier: T1, note: "mới, ngoài bảng module: lời anh 6b15399b (khung kéo giãn); W7 dùng lại cho khung terminal"}
       - {name: RouterChip, path: docs/work/2026-12-06-part-RouterChip-design.json, tier: T2}
       - {name: ProjectSwitch, path: docs/work/2026-12-06-part-ProjectSwitch-design.json, tier: T2}
-    module-table-changes: "Sau khi anh duyệt, trong commit đầu của phần code: bảng module (json và trang, snapshot htmldoc trước) ghi đường dẫn thật của bốn dòng W3, thêm dòng Card (T1, W3, không hàm mockup), trạng thái đã chốt của RouterChip (thêm not read, running with a problem, not heard, off), ProjectSwitch (bỏ open và several projects), EpicCard (no workers, with badges thay problem badge, long value wraps); modules-table.test.ts nhận dòng không có hàm mockup."
+    module-table-changes: "Sau khi anh duyệt, trong commit đầu của phần code: bảng module (json và trang, snapshot htmldoc trước) ghi đường dẫn thật của bốn dòng W3, thêm dòng Card và Splitter (T1, W3, không hàm mockup), đổi EpicCard thành RootCard, trạng thái đã chốt của RouterChip (thêm not read, running with a problem, not heard, off), ProjectSwitch (bỏ open và several projects), RootCard (no workers, with badges thay problem badge, long value wraps); modules-table.test.ts nhận dòng không có hàm mockup."
   files:
     add:
       - docs/work/2026-12-06-board-design.json
       - docs/work/2026-12-06-part-Card-design.json
-      - docs/work/2026-12-06-part-EpicCard-design.json
+      - docs/work/2026-12-06-part-RootCard-design.json
+      - docs/work/2026-12-06-part-Splitter-design.json
       - docs/work/2026-12-06-part-RouterChip-design.json
       - docs/work/2026-12-06-part-ProjectSwitch-design.json
       - app/src/window/screens/Board.tsx
       - app/src/window/board.ts
       - app/src/window/ui/Card.tsx
-      - app/src/window/ui/EpicCard.tsx
+      - app/src/window/ui/RootCard.tsx
+      - app/src/window/ui/Splitter.tsx
       - app/src/window/ui/RouterChip.tsx
       - app/src/window/ui/ProjectSwitch.tsx
       - app/test-window/unit/board.test.ts
       - app/test-window/integration/card.test.tsx
-      - app/test-window/integration/epic-card.test.tsx
+      - app/test-window/integration/root-card.test.tsx
+      - app/test-window/integration/splitter.test.tsx
       - app/test-window/integration/router-chip.test.tsx
       - app/test-window/integration/project-switch.test.tsx
       - app/test-window/integration/board.test.tsx
@@ -104,11 +127,11 @@ details:
       - docs/work/2026-12-06-e-appbuild-w3-result.yaml
     change:
       - "app/src/window/App.tsx: vẽ Board; giữ useAppState"
-      - "app/src/window/ui/index.ts: xuất Card, EpicCard, RouterChip, ProjectSwitch"
+      - "app/src/window/ui/index.ts: xuất Card, RootCard, RouterChip, ProjectSwitch, Splitter"
       - "app/src/window/fake/specimens.tsx: một specimen mỗi trạng thái vẽ được của bốn part"
       - "app/src/window/fake/fake.ts, fixtures.ts: ?router= và view nhiều epic (data-facts.fake)"
-      - "app/tailwind.config.js: token chiều rộng khung trái và viền thẻ đang chọn (closed-tokens); test-window/unit/tokens.test.ts theo"
-      - "app/shots/plan.ts: các ô của Board (mọi trạng thái của board-design.json), nếu lượt chụp chưa có"
+      - "app/tailwind.config.js: token viền thẻ đang chọn (closed-tokens); cỡ các khung là số anh kéo, đặt inline như run dock cũ; test-window/unit/tokens.test.ts theo"
+      - "app/src/window/browser.tsx: banner thêm link router (?router=) cạnh kịch bản và view, để mọi trạng thái của board-design.json cách một lần bấm"
       - "app/test-window/integration/parts.test.tsx, madeof.test.tsx, app/test-window/support/specimens.tsx"
       - "app/e2e/frame.e2e.spec.ts: khung mới"
       - "docs/work/2026-12-06-e-appbuild-modules.json và trang của nó: design-docs.module-table-changes"
@@ -117,17 +140,19 @@ details:
   order:
     - "0. Lượt này: kế hoạch và năm tệp thiết kế, status ready, pnpm design --doc xanh; dừng chờ anh duyệt."
     - "1. Bảng module (design-docs.module-table-changes)."
-    - "2. Card, rồi EpicCard (EpicCard làm từ Card): mỗi part một commit với .tsx, index, specimens, test."
-    - "3. RouterChip, ProjectSwitch: mỗi cái một commit."
-    - "4. board.ts và unit test; fake world (?router=, view nhiều epic)."
+    - "2. Card, rồi RootCard (RootCard làm từ Card): mỗi part một commit với .tsx, index, specimens, test."
+    - "3. RouterChip, ProjectSwitch, Splitter: mỗi cái một commit."
+    - "4. board.ts và unit test; fake world (?router=, view nhiều mục gốc) và banner của browser mode."
     - "5. Board.tsx và App.tsx; board.test.tsx; frame.e2e.spec.ts."
-    - "6. Look: worker chạy shots (router-except.sh shots), đọc từng ảnh với board-design.json; một vòng critic như W2."
-    - "7. Review của anh: mỗi lời một dòng review; sửa thiết kế trước rồi code."
+    - "6. Look: worker mở browser mode, đi qua từng link của banner với board-design.json; gửi anh lệnh pnpm -C app dev:browser và danh sách link. Không screenshot."
+    - "7. Review của anh trong browser: mỗi lời một dòng review; sửa thiết kế trước rồi code."
     - "8. Retire: built, kept cho mọi fork và decision, pnpm design --retire, git rm, keel notes write doc --distill; app-rules.html sửa cùng phiên."
     - "9. pnpm design --since epic/E-APPBUILD dán vào kết quả; kết quả WU."
   open-questions:
     - "1. Main part chỉ giữ một project, và Remove đã bỏ cùng màn Projects. ProjectSwitch vẽ gì? Đề xuất: có project thì chỉ tên; không project thì No project và Add project. Lựa chọn khác: menu như mockup với một dòng và Add project luôn bị từ chối. Vì: một nút không bao giờ chạy được là nói dối; chuyển project chờ A5 (sửa main part, ngoài epic)."
-    - "2. Chữ trên nút router? Đề xuất: Start router, Stop router…, Reconnect, Stop the outside router… (chữ cũ, routerCard). Lựa chọn khác: một công tắc On/Off. Vì: router có bốn tình huống cần bốn việc khác nhau (lost cần Reconnect, router ngoài app cần cách dừng riêng)."
-    - "3. Mục gốc là work unit hoặc step không thuộc epic nào: có thẻ không? Đề xuất: có, thẻ như epic với chữ loại của nó (Work unit, Step). Lựa chọn khác: không vẽ (chỉ epic). Vì: không mục nào router đã gửi được biến mất trong im lặng."
+    - "2. Chữ trên nút router? Anh chốt 2026-12-06 (6b15396e): đủ nút như đề xuất (Start router, Stop router…, Reconnect, Stop the outside router…); popup quản lý router thiết kế sau."
+    - "3. Mục gốc là work unit hoặc step không thuộc epic nào? Anh chốt 2026-12-06 (6b15398c): có, nằm ở gốc và ở khung trái như epic; khung trái là cho mục gốc. EpicCard thành RootCard."
     - "4. Router tắt: các thẻ còn hiện không? Đề xuất: còn, như store ghi lần cuối; nhãn router nói Not running. Lựa chọn khác: ẩn như mockup. Vì: ẩn hết làm khung trái trống, đọc như không có việc gì."
-    - "5. Thêm part Card (T1) ngoài bảng module. Đề xuất: thêm. Vì: EpicCard là T2 nên không được tự vẽ nút; Tile ở W4 dùng lại. Bảng module là tạm, anh cho phép thêm."
+    - "5. Thêm part Card (T1) ngoài bảng module. Đề xuất: thêm. Vì: RootCard là T2 nên không được tự vẽ nút; Tile ở W4 dùng lại. Bảng module là tạm, anh cho phép thêm."
+    - "6. Cỡ khung anh kéo giữ đến bao giờ? Đề xuất: đến khi đóng cửa sổ, như vị trí ô trong đồ thị. Lựa chọn khác: giữ qua lần mở sau (cần lưu ở main part, ngoài epic)."
+    - "7. 'Xem thiết kế trực tiếp trên browser' nghĩa là gì? Đề xuất: anh duyệt trên Board thật dựng từ tệp thiết kế, chạy trên fake world trong browser mode, mọi trạng thái một link; tệp thiết kế JSON vẫn qua bộ kiểm trước code. Lựa chọn khác: một trang mẫu tĩnh (như app-mockup.html) trước khi code, rồi mới dựng. Vì: mockup đã duyệt; dựng trên fake world gần như rẻ bằng trang mẫu và là cái thật anh sẽ dùng."

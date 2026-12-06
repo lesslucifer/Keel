@@ -1,0 +1,52 @@
+{
+  "kind": "part-design",
+  "name": "Splitter",
+  "for": { "wu": "E-APPBUILD.W3", "design-doc": "2026-12-06-board-design.json" },
+  "status": "ready",
+  "summary": "the edge between two panes, dragged or moved by keys to resize one of them between its least and its most size",
+  "tier": { "tier": "T1", "why": "a line, a size and its bounds; it knows nothing of Keel" },
+  "drivers": [
+    { "need": "the owner: every pane resizes, with a least and a most size (plan comment 6b15399b)", "consequence": "one edge part between the left and the middle, the middle and the right, and above the bottom" },
+    { "need": "keyboard-parity: a drag needs a key path", "consequence": "the edge takes focus and the arrow keys move it" },
+    { "need": "a screen reader must hear what the edge does and where it stands", "consequence": "the edge is a focusable separator with its value, least and most" }
+  ],
+  "behaviour": [
+    { "rule": "the caller holds the size; a drag or a key calls onResize with the new size, already held between min and max", "why": "the caller knows the window and the other panes (the middle keeps its least width); one truth" },
+    { "rule": "a drag follows the pointer from the press until the release, also when the pointer leaves the edge (pointer capture)", "why": "a fast drag must not drop the edge" },
+    { "rule": "the arrow keys across the edge move it by 16 px, with Shift by 64 px; Home sets the least size and End the most", "why": "the separator idiom of the platform, so the keys need no learning" },
+    { "rule": "the edge is a separator with aria-orientation, aria-valuenow, aria-valuemin, aria-valuemax and a label naming the pane it resizes", "why": "keyboard-parity and a screen reader's view" },
+    { "rule": "rest draws a hairline; hover and drag draw the edge firmer and the resize cursor; focus draws the focus ring", "why": "the edge must be found without taking room from the panes" },
+    { "rule": "at the least or the most size the edge stops; it never moves the pane past its bound", "why": "the owner's min and max" }
+  ],
+  "states": [
+    { "state": "rest", "shown-by": "a hairline between the panes" },
+    { "state": "hover", "shown-by": "the firmer edge and the resize cursor; the owner sees it in browser mode" },
+    { "state": "dragging", "shown-by": "the firmer edge while the pointer is held; the pane follows" },
+    { "state": "focused", "shown-by": "the focus ring on the edge" },
+    { "state": "at least", "shown-by": "the pane at its least size; a further drag or key does not move it" },
+    { "state": "at most", "shown-by": "the pane at its most size; a further drag or key does not move it" },
+    { "state": "vertical", "shown-by": "an edge between panes side by side (left, right)" },
+    { "state": "horizontal", "shown-by": "an edge above the bottom pane" }
+  ],
+  "forks": [
+    { "choice": "the caller holds the size and the bounds", "rejected": "the Splitter remembers its own size", "why": "the middle's least width depends on both side panes and the window; only the screen sees all three" },
+    { "choice": "a focusable element with the separator role and its own key handler", "rejected": "a native range input", "why": "a range input draws a track and a thumb, a different idiom; the separator role is the platform's pattern for a pane edge" },
+    { "choice": "sizes live until the window closes", "rejected": "sizes kept across launches", "why": "the same rule as a tile's place in the graph (settled in the epic); open question 6 of the W3 plan" },
+    { "choice": "a new T1 part", "rejected": "a drag handle drawn inside Board", "why": "a screen never draws a control; the same edge serves three panes now and the terminal pane's top in W7" }
+  ],
+  "props": [
+    { "name": "orientation", "why": "vertical between side-by-side panes, horizontal above the bottom; Board places three" },
+    { "name": "size", "why": "the pane's size in px; Board holds it" },
+    { "name": "min", "why": "the pane's least size; from board.ts" },
+    { "name": "max", "why": "the pane's most size; from board.ts, given the window and the other panes" },
+    { "name": "onResize", "why": "the new size, held between min and max; Board stores it" },
+    { "name": "label", "why": "the name a screen reader says: Resize the left pane" },
+    { "name": "grows", "why": "which way the pane grows: toward the start (a pane after the edge, the right and bottom) or the end (the left); the keys and the drag follow it" }
+  ],
+  "contract": "/** Splitter — the edge between two panes, dragged or moved by keys to resize one of them between its least and its most size. @tier T1 — a line, a size and its bounds; it knows nothing of Keel @use the edge between two panes of a screen: left and middle, middle and right, above the bottom @avoid a region the owner folds away — use Fold · an act with a word — use Button @states rest · hover · dragging · focused · at least · at most · vertical · horizontal @madeof — */",
+  "use": ["the edge between two panes of a screen: left and middle, middle and right, above the bottom"],
+  "avoid": [
+    { "where": "a region the owner folds away", "instead": "Fold" },
+    { "where": "an act with a word", "instead": "Button" }
+  ]
+}
