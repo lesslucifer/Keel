@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1525ea9f34851f0dfb3fe1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch epic E-SANDBOXCLEAN</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-SANDBOXCLEAN · Dọn sạch sandbox của worker, và chặn lại đường tới khóa</h1>
+      <p>Yêu cầu của anh ngày 2026-12-06: "clean up mấy thứ liên quan tới sandbox… có CR e2e đầy đủ".</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch epic · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>Sandbox của worker đã tắt, nhưng mọi thứ dựng quanh nó vẫn còn: ngoại lệ, đường xin duyệt lệnh, kho pnpm riêng, luật và tài liệu nói worker "chạy trong sandbox".</li>
+  <li>Phần lớn nay là mã chết hoặc nói sai.</li>
+  <li>Lỗ hổng: lệnh shell của worker đọc được khóa SSH, token và ghi được hook git. Guard hôm nay chỉ canh công cụ đọc/sửa tệp.</li>
+</ul>
+
+<h2 id="for-you">Anh thấy gì khác</h2>
+<table data-c="for-you">
+  <thead><tr><th>Khi</th><th>Hôm nay</th><th>Sau epic</th></tr></thead>
+  <tbody>
+    <tr><td>Worker gặp lệnh bị từ chối</td><td>Xin duyệt, router ký, chạy trong hộp riêng</td><td>Worker báo lệnh và lý do; anh hoặc router chạy</td></tr>
+    <tr><td>Worker chụp màn hình app</td><td>Qua một ngoại lệ, đúng một dòng</td><td>Chạy thẳng như mọi lệnh</td></tr>
+    <tr><td>Worker cài gói</td><td>Kho riêng, cấm cài trên bản ấm</td><td>Như anh cài</td></tr>
+    <tr><td>Lệnh shell chạm khóa, token, hook git</td><td>Không gì chặn</td><td>Bị chặn và nêu lý do; phần còn hở ghi thành quyết định</td></tr>
+    <tr><td>Anh đọc luật, quyết định</td><td>Còn nói có sandbox</td><td>Không còn; quyết định cũ ghi đã thay bằng gì</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Ví dụ: worker cần một lệnh bị cấm</h2>
+<ol data-c="example">
+  <li>Worker cần <code>git push</code>; lệnh bị từ chối theo tên.</li>
+  <li>Worker không tìm đường vòng. Nó gửi router: lệnh đúng và vì sao.</li>
+  <li>Router chuyển anh; anh chạy hoặc từ chối.</li>
+</ol>
+
+<h2 id="terms">Thuật ngữ</h2>
+<table data-c="terms">
+  <tbody>
+    <tr><td>Guard</td><td>Bước kiểm tra chạy trước mỗi lệnh của worker; từ chối kèm lý do.</td></tr>
+    <tr><td>Bộ phân loại</td><td>Phần của Claude Code tự duyệt từng lệnh ở chế độ auto.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="work">Các phần, theo thứ tự làm</h2>
+<div class="diagram" data-c="order">
+<pre class="mermaid">
+flowchart LR
+  W1["W1 Chặn đường tới khóa"] --> W2["W2 Gỡ ngoại lệ và duyệt lệnh"]
+  W2 --> W3["W3 Gỡ khối sandbox và kho pnpm riêng"]
+  W3 --> W4["W4 Luật và tài liệu"]
+</pre>
+<div class="caption">Mũi tên nghĩa là "bắt đầu sau". W1 làm ngay; W2–W4 sau khi E-APPBUNDLE vào main.</div>
+</div>
+<table data-c="parts">
+  <thead><tr><th>Phần</th><th>Làm gì</th><th>Anh được gì</th><th>Sau</th></tr></thead>
+  <tbody>
+    <tr><td>W1 · Chặn đường tới khóa</td><td>Guard xét cả lệnh shell; bỏ biến token khỏi môi trường worker; dạy bộ phân loại việc của Keel; ghi quyết định về phần còn hở.</td><td>Lỗ hổng đóng ở mức làm được; hết hai lỗi bộ phân loại hôm nay.</td><td>—</td></tr>
+    <tr><td>W2 · Gỡ ngoại lệ và duyệt lệnh</td><td>Xóa hộp ngoại lệ, khóa duyệt, ba lệnh request/approve/revoke.</td><td>Ít việc hơn cho router; worker chạy thẳng.</td><td>W1</td></tr>
+    <tr><td>W3 · Gỡ khối sandbox</td><td>Settings chỉ còn "tắt"; bỏ kho pnpm riêng; lời mở worker hết câu sandbox.</td><td>Mã gọn; cài gói như thường.</td><td>W2</td></tr>
+    <tr><td>W4 · Luật và tài liệu</td><td>Skill, persona, quyết định, use case, trang tài liệu; một test cấm câu "chạy trong sandbox" quay lại.</td><td>Luật nói đúng sự thật.</td><td>W1–W3</td></tr>
+  </tbody>
+</table>
+
+<h2 id="decide">Anh quyết định</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, rồi lý do</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Đóng lỗ shell thế nào?</td><td><b>Guard theo chữ trong lệnh, cộng luật cho bộ phân loại, cộng một quyết định nêu phần còn hở.</b> Chặn chắc chắn cần sandbox (anh đã bỏ) hoặc một tài khoản máy riêng cho worker (quá nặng).</td></tr>
+    <tr><td>2</td><td>Khóa ký của anh có cần xác nhận mỗi lần dùng?</td><td><b>Có</b> (ssh-add -c hoặc khóa phần cứng). Worker giờ có thể dùng ssh-agent của anh để ký thay. Việc này anh làm, không phải mã.</td></tr>
+    <tr><td>3</td><td>Giữ đường xin duyệt lệnh?</td><td><b>Không.</b> Không còn sandbox thì không có gì để chạy "ra ngoài".</td></tr>
+    <tr><td>4</td><td>Trước hay sau E-APPBUNDLE?</td><td><b>W1 ngay, phần còn lại sau.</b> Lỗ hổng đang mở; W1 chỉ đụng E-APPBUNDLE một dòng.</td></tr>
+    <tr><td>5</td><td>Lỗi công cụ hôm nay?</td><td><b>Hai lỗi bộ phân loại vào W1; lệnh gọi ngoại lệ tự hết ở W2; push quá giờ ra ngoài</b>, thành dòng backlog mới.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">Làm sao biết đã xong</h2>
+<ul data-c="done">
+  <li>Worker mới khởi chạy: settings chỉ còn "sandbox tắt" và guard; lời mở không nhắc sandbox.</li>
+  <li>Lệnh shell đọc khóa SSH hay sửa hook git bị chặn, kèm lý do; build, test, chụp màn hình chạy bình thường.</li>
+  <li>Một lần chạy thật trên repo nháp: worker chụp màn hình thẳng; reviewer ghi kết quả review không bị chặn.</li>
+  <li>Toàn bộ test xanh; mỗi phần và cả epic qua code review.</li>
+</ul>
+
+<h2 id="not">Không thuộc epic này</h2>
+<ul data-c="not">
+  <li>Bật lại sandbox dưới bất kỳ dạng nào.</li>
+  <li>Cho worker đăng vào inbox hay dùng gh.</li>
+  <li>Đường dẫn script từ thư mục Keel (E-APPBUNDLE).</li>
+  <li>Lệnh push quá giờ.</li>
+</ul>
+<p>Chi tiết cho agent: tệp dữ liệu.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

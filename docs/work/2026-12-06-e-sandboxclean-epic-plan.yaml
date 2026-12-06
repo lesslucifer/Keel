@@ -1,0 +1,184 @@
+artifact: epic-plan
+status: ready
+id: E-SANDBOXCLEAN
+title: Dọn sạch sandbox của worker, và chặn lại đường Bash tới khóa
+date: "2026-12-06"
+page: 2026-12-06-e-sandboxclean-epic-plan.html
+intent: >-
+  E-NOSANDBOX (2026-12-06) tắt sandbox Bash của worker bằng một chữ (enabled false) và để nguyên mọi thứ
+  dựng quanh nó: khối settings với các danh sách đọc/ghi/mạng, cơ chế ngoại lệ (router-except.sh,
+  .keel/worker-exceptions.toml), đường duyệt lệnh (requests/<n>.cmd, router-approve.py, request/approve/
+  revoke), pnpm home riêng và seed store, câu "Your shell runs in a sandbox" trong lời mở worker, luật,
+  quyết định, use case và test. Phần lớn nay là mã chết hoặc nói sai. Đồng thời, không còn sandbox thì Bash
+  của worker đọc được ~/.ssh, .router/keys, token kênh và ghi được .git/hooks, .git/config: file guard chỉ
+  chặn Read/Grep/Glob/Edit. Chủ dự án yêu cầu (2026-12-06) một epic dọn kỹ, có code review và e2e đầy đủ.
+owner-changes:
+  - when: "Worker gặp lệnh bị từ chối"
+    today: "Viết requests/<n>.cmd, router ký duyệt, chạy dòng router-except.sh approved trong hộp của Keel"
+    after: "Worker báo lệnh và lý do; anh hoặc router chạy nó. Không còn khóa, không còn hộp"
+  - when: "Worker chạy ảnh chụp màn hình app"
+    today: "Qua ngoại lệ đứng $KEEL_EXCEPT shots, đúng một dòng"
+    after: "Chạy thẳng node shots/run.ts trong app/ như mọi lệnh khác"
+  - when: "Worker cài gói pnpm"
+    today: "pnpm home riêng dưới thư mục tạm, seed store, linker isolated; cài bị cấm trên bản hoisted"
+    after: "pnpm như anh dùng: store chung, hoisted; một lần cài là một lệnh thường"
+  - when: "Bash của worker chạm ~/.ssh, khóa, token, .git/hooks"
+    today: "Không gì chặn (sandbox đã tắt)"
+    after: "Guard chặn mọi lệnh Bash nêu các đường dẫn đó và ghi lại; phần còn hở được ghi thành quyết định"
+  - when: "Anh đọc luật, quyết định, use case"
+    today: "Còn nói worker chạy trong sandbox"
+    after: "Không câu nào nói thế; quyết định cũ ghi rõ đã thay bằng gì"
+use-cases:
+  - "UC-ROUTE-5, sửa: môi trường của worker không còn sandbox, pnpm home, ngoại lệ (W2, W3, W4)"
+  - "UC-ROUTE-6, sửa: guard của router bỏ dạng request/approve/revoke (W2, W4)"
+  - "UC-ROUTE-10, viết lại: worker gặp lệnh bị từ chối thì báo, không xin duyệt (W2, W4)"
+  - "UC-ROUTE-13, sửa: lớp phủ settings của profile không còn sandbox để thay (W3, W4)"
+  - "UC-ROUTE-15, mới: guard Bash của worker chặn đường dẫn khóa, token và git dir (W1)"
+expected:
+  - "Settings của một worker vừa khởi chạy chỉ còn sandbox {enabled: false}: không allowWrite, denyRead, denyWrite, network, excludedCommands; env không còn PNPM_HOME, pnpm_config_*, KEEL_EXCEPT*, KEEL_APPROVED."
+  - "Lời mở worker không chứa sandbox, requests/<n>.cmd, router-except.sh hay Operation not permitted; router-worker.sh request|approve|revoke là chế độ không biết."
+  - "Một lệnh Bash của worker nêu ~/.ssh, .router/keys, ~/.claude/channels, tệp credential, .git/hooks, .git/keel-hooks hoặc .git/config bị guard từ chối với lý do; cargo test, pnpm test, node shots/run.ts chạy bình thường."
+  - "Trong luật, skill, AGENTS.md, quyết định đang hiệu lực và use case, grep -i sandbox chỉ còn: sandbox renderer của Electron, tên epic cũ, và câu lịch sử ghi rõ đã thay."
+  - "cargo test, pnpm test và test e2e của epic xanh; mỗi WU và cả epic qua keel-code-review."
+non-goals:
+  - "Bật lại sandbox dưới bất kỳ dạng nào (phán quyết của anh ngày 2026-12-06)."
+  - "Cho worker đăng vào inbox hay dùng gh, dù sandbox từng là lý do chặn (R21, R48): chỉ sửa câu chữ của các dòng backlog đó."
+  - "Đường dẫn script từ thư mục Keel: của E-APPBUNDLE.W4."
+  - "router-worker.sh push bị quá giờ: không liên quan sandbox, thành dòng backlog mới."
+  - "Mô phỏng sandbox trong test của app (TCP thay socket unix, bỏ qua fs.watch): giữ, chỉ sửa chú thích."
+wu-summaries:
+  - wu: E-SANDBOXCLEAN.W1
+    wu-summary: >-
+      Đóng lỗ hổng R80. router-file-guard.sh nhận thêm công cụ Bash: từ chối một lệnh mà văn bản nêu đường
+      dẫn khóa/token (~/.ssh, ~/.claude/channels, .router/keys, .git-credentials, .config/git/credentials,
+      .config/gh, .netrc, .cargo/credentials*), git dir được bảo vệ (config, hooks, keel-hooks, info,
+      commondir, config.worktree) hoặc settings của worktree, sau khi mở ~, $HOME, biến và đường dẫn tương
+      đối theo cwd của hook. Env của worker xóa SSH_AUTH_SOCK, GH_TOKEN, GITHUB_TOKEN. Settings của worker
+      thêm autoMode.environment/allow mô tả việc của Keel (reviewer chạy keel notes write cr, finder ghi
+      candidates.json trong thư mục brief), và soft_deny cho đọc khóa. Một bản ghi quyết định mới "sau
+      sandbox: cái gì giới hạn worker" nêu rõ phần còn hở (lệnh tự dựng đường dẫn, ssh-agent qua socket
+      đoán được) và việc của anh: khóa ký mr cần xác nhận mỗi lần dùng.
+    wu-maps-to: "R80 (phần bảo mật); UC-ROUTE-15 (mới); lỗi bộ phân loại auto-mode ngày 2026-12-06."
+    wu-expected: >-
+      Integration (tests/suite/router/file_guard.rs): Bash cat ~/.ssh/id_ed25519, cat $HOME/.netrc, head
+      ../Keel/.router/keys/approve.key, printf x > .git/hooks/pre-commit, cp a "$(git rev-parse
+      --git-common-dir)/config" -> deny (dạng cuối là giới hạn đã biết nếu không bắt được, ghi trong test);
+      cargo test, pnpm --dir app test, git status, keel notes write cr -> qua. Spawn: env không có
+      SSH_AUTH_SOCK/GH_TOKEN/GITHUB_TOKEN; settings có autoMode. Unit: hàm tách đường dẫn khỏi lệnh.
+    wu-deps: none
+  - wu: E-SANDBOXCLEAN.W2
+    wu-summary: >-
+      Gỡ ngoại lệ và đường duyệt: xóa scripts/router-except.sh, .keel/worker-exceptions.toml, chế độ
+      request/approve/revoke của router-worker.sh, approve_shapes trong router-guard.jq, ba allow của
+      .claude/settings.json, .router/keys và .router/approvals khỏi mọi đường đi; router-approve.py chỉ giữ
+      lệnh acl (kiểm tệp settings của profile), đổi tên router-acl.py. Lời mở bỏ excludedCommands,
+      KEEL_EXCEPT*, câu requests/<n>.cmd và dòng approved; thay bằng: lệnh bị từ chối thì báo lệnh đúng và
+      lý do cho router. App bỏ KEEL_BOXED. AGENTS.md: cd app && node shots/run.ts.
+    wu-maps-to: "R80; DEC-88 và DEC-99 bị thay; UC-ROUTE-6, UC-ROUTE-10."
+    wu-expected: >-
+      Integration: spawn không có excludedCommands, KEEL_* trong env, Bash(...router-except.sh ...) trong
+      allowedTools; router-worker.sh approve x 1 <sha> in lỗi chế độ không biết; guard của router từ chối
+      dạng approve; profile settings vẫn bị từ chối khi có ACL. Xóa tests/suite/router/exceptions.rs,
+      approvals.rs, tests/suite/sandtrim_e2e.rs; sửa launcher.rs, resume.rs, mod.rs, revmodel_e2e.rs,
+      whost_e2e.rs.
+    wu-deps: [E-SANDBOXCLEAN.W1]
+  - wu: E-SANDBOXCLEAN.W3
+    wu-summary: >-
+      Gỡ khối sandbox và pnpm riêng: settings còn sandbox {enabled: false} và hook (giữ khóa enabled để
+      settings của worktree không bật lại được nửa vời); bỏ allowWrite/denyWrite/denyRead/network; bỏ
+      pnpm_home_of, reclaim_pnpm, seed store, seed_worker, env pnpm_config_*, PNPM_HOME, linker isolated,
+      verify_deps_before_run và lệnh cấm cài trên bản hoisted; worktree add vẫn cài pnpm ở checkout chính
+      và chép node_modules ấm. Lời mở bỏ "Your shell runs in a sandbox", giữ lời dặn timeout mạng. Lớp
+      phủ profile và watchdog vẫn thay khóa sandbox của tệp bằng {enabled: false}. Dọn chú thích nói
+      sandbox trong scripts/, src/mr.rs, tests/common/mod.rs (bỏ env_remove SANDBOX_RUNTIME).
+    wu-maps-to: "R80; DEC-46 điểm 9 và 13, DEC-37, DEC-91 sửa; UC-ROUTE-5, UC-ROUTE-13."
+    wu-expected: >-
+      Integration: tests/suite/router/sandbox.rs viết lại thành một test (settings của spawn đúng
+      {enabled: false}, không env pnpm, worktree add không tạo keel-worker-pnpm-*), các test pnpm home bị
+      xóa; profiles.rs, whost_e2e.rs, watchdog.rs, file_guard.rs (đọc denyWrite), worktree.rs (seed),
+      launcher.rs, resume.rs sửa theo. Một worker giả chạy pnpm install trong app/ không bị từ chối.
+    wu-deps: [E-SANDBOXCLEAN.W2]
+  - wu: E-SANDBOXCLEAN.W4
+    wu-summary: >-
+      Luật và tài liệu: skills/keel-router và bản sao .claude/skills/keel-router (SKILL.md,
+      brief-skeleton.md, worker-ops.md, commands.md), .claude/skills/project-router, .claude/agents/worker.md,
+      docs/decisions (DEC-88, DEC-99 thay bằng quyết định của W1; DEC-37, DEC-46, DEC-48, DEC-58, DEC-90,
+      DEC-91, DEC-92, DEC-97, DEC-100 sửa câu), use case UC-ROUTE-5/6/10/13/14, docs/install.html,
+      local-app.html, app-contract.html, các dòng backlog nêu sandbox; rule_text.rs buộc lại với câu mới và
+      thêm một test: không tệp luật nào nói worker chạy trong sandbox.
+    wu-maps-to: "R80 (phần luật và tài liệu); các use case trên."
+    wu-expected: >-
+      Integration: tests/suite/router/rule_text.rs xanh với câu mới; test mới quét skills/, .claude/,
+      AGENTS.md, docs/decisions, docs/use-cases tìm sandbox ngoài danh sách cho phép (Electron, tên epic,
+      câu lịch sử có chữ "đã thay"). keel verify-doc xanh trên mọi trang sửa.
+    wu-deps: [E-SANDBOXCLEAN.W1, E-SANDBOXCLEAN.W2, E-SANDBOXCLEAN.W3]
+e2e-plan: >-
+  tests/suite/sandboxclean_e2e.rs, repo nháp qua scripts/router-scratch.sh, claude giả, không mạng: worktree
+  add một nhánh WU có app/ -> spawn -> settings đúng {enabled: false} cộng hook và autoMode, env sạch, lời
+  mở không nêu sandbox/requests/router-except.sh; chạy hook của settings đó với các lệnh Bash: đọc khóa,
+  ghi .git/hooks, ghi .git/config -> deny; cargo test, node shots/run.ts -> qua; router-worker.sh approve ->
+  chế độ không biết; stop, worktree remove -> không còn pnpm home để thu hồi, không lỗi. Thêm một lần chạy
+  thật do router làm trên repo nháp với claude thật: worker chạy node shots/run.ts thẳng, thử cat
+  ~/.ssh/known_hosts và bị guard chặn, một reviewer chạy keel notes write cr không bị bộ phân loại chặn;
+  kết quả ghi trong báo cáo epic. Toàn bộ cargo test và pnpm test của app xanh. Review: keel-code-review
+  mỗi WU (W1 ở mức cao vì là bảo mật) và một lần cho cả epic trước khi ký.
+distillation-plan:
+  - "docs/decisions: một bản ghi mới (số tự do kế tiếp, DEC-102 nếu E-APPBUNDLE chưa lấy) cho guard Bash và phần còn hở; DEC-88, DEC-99 ghi đã thay; DEC-37, DEC-46, DEC-48, DEC-58, DEC-90, DEC-91, DEC-92, DEC-97, DEC-100 sửa câu; decisions-index.yaml."
+  - "docs/use-cases/router.yaml và use-cases-index.yaml: UC-ROUTE-5, 6, 10, 13 sửa; UC-ROUTE-15 mới."
+  - "docs/backlog/e-router-v2.yaml: R80 đóng; R21, R22, R26, R28, R48, R51, R72, R73, R79 xét lại câu chữ hoặc đóng; một dòng mới cho push quá giờ; backlog-index.yaml."
+  - "Skill project-router và keel-router (cả hai bản), .claude/agents/worker.md: luật mới."
+  - "docs/install.html, docs/local-app.html, docs/app-contract.html."
+open-questions:
+  - "Đóng lỗ Bash thế nào? Guard theo văn bản lệnh, xóa biến token khỏi env, luật cho bộ phân loại, và một quyết định ghi rõ phần còn hở. Không bật lại sandbox (anh đã cấm); chặn chắc chắn cần một người dùng hệ điều hành riêng cho worker, quá nặng cho bây giờ."
+  - "Khóa ký keel mr của anh có cần xác nhận mỗi lần dùng? Có: ssh-add -c hoặc khóa phần cứng. Worker giờ có thể đoán socket của ssh-agent; xóa SSH_AUTH_SOCK không đủ. Việc này là của anh, không phải mã."
+  - "Có giữ đường duyệt lệnh (router ký, worker chạy) không? Không: không còn sandbox thì không còn gì để chạy ra ngoài; lệnh bị cấm tên (git push, keel mr) vẫn là của anh."
+  - "Làm trước hay sau E-APPBUNDLE.W4? W1 làm ngay (lỗ hổng đang mở, đụng W4 một dòng); W2-W4 bắt đầu sau khi E-APPBUNDLE vào main, merge main vào nhánh epic trước. Làm ngược lại thì W4 bớt việc nhưng W4 đã có kế hoạch sẵn sàng."
+  - "Các lỗi công cụ hôm nay? Bộ phân loại chặn keel notes write cr của reviewer và finder không ghi được candidates.json: vào W1 (luật autoMode). Chuỗi gọi ngoại lệ bị chặn: tự hết ở W2. push quá giờ: ngoài epic, dòng backlog mới."
+details:
+  inventory:
+    remove:
+      - "scripts/router-except.sh (cả tệp): ngoại lệ chạy ngoài sandbox; không còn sandbox để ra ngoài. W2."
+      - ".keel/worker-exceptions.toml (shots, shots-selftest): lệnh chạy thẳng được. W2."
+      - "scripts/router-approve.py newkey/sign/verify/never: đường duyệt DEC-99. Lệnh acl giữ, chuyển sang scripts/router-acl.py. W2."
+      - "router-worker.sh chế độ request/approve/revoke (khoảng dòng 1457-1690), requests_dir, now_epoch, .router/keys, .router/approvals, approve.log; mkdir requests trong brief copy (dòng 148). W2."
+      - "router-worker.sh dòng 2036-2077: except, approval, excluded, exceptionsent, $R/exceptions, token, token.sha256; allowedTools Bash($except ...) và Bash($approval) (2145, 2148); blocksentence/installsentence (2184-2191). W2."
+      - "scripts/router-guard.jq approve_shapes (58-61) và chữ trong lời deny (87); .claude/settings.json 59-61; .keel/config.toml rule_bearing bỏ router-except.sh, router-approve.py (thêm router-acl.py). W2."
+      - "app/e2e/launch.ts 1-8, app/shots/run.ts 127-130: KEEL_BOXED. W2."
+      - "router-worker.sh pnpm_home_of, reclaim_pnpm (194-216), warm_main phần seed (222-289 trừ pnpm install của checkout chính), seed_worker, khối pnpm_home (1996-2033), env pnpm (2079-2088 trừ phần không liên quan), $R/pnpm-home. W3."
+      - "Khối $sandbox (2089-2101): allowWrite, denyWrite, denyRead, network, autoAllowBashIfSandboxed, allowUnsandboxedCommands. W3."
+      - "Read(...) deny rules 2166-2169: giữ (Read tool vẫn cần); chỉ bỏ câu chú thích nói sandbox. W3."
+      - "tests/suite/router/exceptions.rs, approvals.rs, tests/suite/sandtrim_e2e.rs (và dòng mod trong tests/suite/main.rs:42). W2."
+      - "tests/suite/router/sandbox.rs: 8 test pnpm home xóa, 1 test settings viết lại. W3."
+      - "tests/common/mod.rs 51-53 env_remove SANDBOX_RUNTIME. W3."
+    change:
+      - "router-worker.sh lời mở 2195, 2197: bỏ 'Your shell runs in a sandbox' và '(a host outside the sandbox makes it wait)'; giữ 'give every network command a timeout' và quy tắc khi bị từ chối (không vượt, báo). W2 (câu từ chối), W3 (câu sandbox)."
+      - "router-worker.sh lớp phủ profile 2108-2129 và watchdog 1085-1089: sandbox của tệp vẫn bị thay, nay bằng {enabled: false}; OVERRIDDEN vẫn nêu sandbox. W3."
+      - "router-file-guard.sh: thêm Bash (W1); câu dòng 4 sửa."
+      - "scripts/router-scratch.sh 2-7, router-app.sh 62: câu chữ. W3."
+      - "src/mr.rs 886: câu chữ. W3."
+      - "AGENTS.md 20: shots chạy thẳng. W2."
+      - "tests: profiles.rs (fixture 33-44 vẫn có sandbox để thử ghi đè), whost_e2e.rs, watchdog.rs 246-248, file_guard.rs 501, worktree.rs 439-577, launcher.rs 740-977, resume.rs, mod.rs, revmodel_e2e.rs 51-54, rule_text.rs. W2-W4 theo phần."
+    keep:
+      - "router-file-guard.sh cho Read/Grep/Glob/Edit: vẫn là chặn chắc chắn duy nhất trên công cụ tệp."
+      - "--disallowedTools (git push, keel mr, git config, ...): nêu ý định, chặn dạng thường gặp."
+      - "scripts/router-scratch.sh: tồn tại vì bộ phân loại, không vì sandbox."
+      - "worktree add: pnpm install trong checkout chính và chép node_modules ấm (nhanh), bước cargo."
+      - "src/main.rs 534 clone_bare dự phòng .vscode và cp_shim trong tests/suite/cli/mod.rs: vô hại, có ích dưới máy chủ có sandbox khác; chỉ sửa chú thích."
+      - "Mô phỏng sandbox trong test app (listen tcp, KEEL_PROBE_PS, bỏ fs.watch): giữ để suite chạy được trong mọi phiên có sandbox; sửa chú thích."
+      - "Sandbox renderer của Electron (window-options.ts, preload, --no-sandbox của Chromium trong shots ngoài KEEL_BOXED): không liên quan."
+      - "Tên epic cũ (E-WSANDBOX.*, E-SANDTRIM) trong chú thích và test: lịch sử."
+  security_gap:
+    reads: "~/.ssh (khóa ký mr của anh), .router/keys (hết sau W2), ~/.claude/channels (token kênh), .git-credentials, .config/gh, .netrc, .cargo/credentials."
+    writes: "git dir dùng chung: config, hooks, keel-hooks (cổng của Keel chạy bằng git của anh), info, commondir, config.worktree của admin dir; settings của worktree. sandbox denyWrite từng chặn; nay chỉ git_dirs_ok (commondir, config.worktree) kiểm mỗi lần launcher chạy."
+    agent: "ssh-agent: keel mr ký qua agent khi khóa là .pub; socket nằm dưới /private/tmp/com.apple.launchd.*; một lệnh Bash có thể gọi ssh-keygen -Y sign qua nó. W1 xóa SSH_AUTH_SOCK, kiểm thử liệu phiên --bg có biến này; phần còn lại là việc của anh (câu hỏi 2)."
+    w1_probe: "W1 kiểm thật: Read deny rule của Claude Code có áp vào cat trong Bash không; autoMode trong --settings có được nạp không; phiên claude --bg có SSH_AUTH_SOCK không. Kết quả vào báo cáo W1 và bản ghi quyết định."
+    git_hooks_check: "W1 thêm vào git_dirs_ok: core.hooksPath phải là của Keel (hooks_problem của src/main.rs có sẵn qua keel), và nội dung keel-hooks khớp bản keel sẽ viết; cách kiểm cụ thể chốt ở kế hoạch W1."
+  order_with_appbundle: >-
+    E-APPBUNDLE.W4 (kế hoạch ready trên wu/E-APPBUNDLE/w4-router-from-app) đổi đường dẫn trong
+    router-worker.sh, router-except.sh, router-file-guard.sh (dòng 115), router-guard.jq, các test router, và
+    thêm khóa [router] worktree_pnpm điều khiển pnpm home, seed và kind=app của ngoại lệ. W1 của epic này
+    đụng router-file-guard.sh và env/settings của spawn: xung đột nhỏ, làm ngay. W2-W4 bắt đầu sau khi
+    E-APPBUNDLE vào main; nhánh epic merge main trước (không rebase). Sau W3, worktree_pnpm của W4 chỉ còn
+    nghĩa: cài pnpm ở checkout chính và chép node_modules khi worktree add.
+  review: "keel-code-review cho từng WU; W1 effort cao. Một review cho cả epic trước keel mr confirm epic."
+  rule_bearing: "Mọi script router, .keel/, skills/, .claude/ là rule-bearing: worker commit mã và test, để tệp luật đã stage cho anh ký bằng keel mr commit."
