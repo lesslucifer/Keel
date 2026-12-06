@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a one-line box the owner types into; Return sends, not while composing",
   "tier": {
     "tier": "T1",
@@ -49,6 +49,10 @@
     {
       "rule": "the typed text, the value and the placeholder are drawn in the light weight, lighter than a control's label",
       "why": "the owner's own words are text, not a control's name; a medium weight made them read as bold (owner review, 2026-12-06)"
+    },
+    {
+      "rule": "the box has the hairline edge and the canvas ground, as the mockup's free text, so it reads as a field set into its card",
+      "why": "a black pill the width of the page was the heaviest thing on it; the focus ring (primary) still shows where the owner is"
     }
   ],
   "states": [
@@ -89,6 +93,11 @@
       "choice": "the light weight (300), a new token in the config",
       "rejected": "the regular weight (400) the page's text uses, and the medium weight (500) the controls use",
       "why": "regular was still read as too heavy beside the pill's edge; a new weight is a token, never a class (closed-tokens)"
+    },
+    {
+      "choice": "the edge colour for the box's border",
+      "rejected": "the outline colour (black)",
+      "why": "the owner's mockup draws a free text on the hairline; the heavy ring is for acts"
     }
   ],
   "props": [

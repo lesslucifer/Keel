@@ -1,33 +1,88 @@
 {
   "kind": "part-design",
   "name": "Section",
-  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "built",
+  "for": {
+    "wu": "E-APPBUILD.W2",
+    "design-doc": "2026-12-06-parts-design.json"
+  },
+  "status": "ready",
   "summary": "a labelled area inside a card or a popup: an optional label, then its content",
-  "tier": { "tier": "T1", "why": "a label and content; it knows nothing of Keel" },
+  "tier": {
+    "tier": "T1",
+    "why": "a label and content; it knows nothing of Keel"
+  },
   "drivers": [
-    { "need": "the mockup draws every card and popup as labelled areas (identity, name, checks)", "consequence": "one part, so the label and the gap are drawn once" },
-    { "need": "a screen reader reads an area by its label", "consequence": "a labelled area is a region named by its label" }
+    {
+      "need": "the mockup draws every card and popup as labelled areas (identity, name, checks)",
+      "consequence": "one part, so the label and the gap are drawn once"
+    },
+    {
+      "need": "a screen reader reads an area by its label",
+      "consequence": "a labelled area is a region named by its label"
+    }
   ],
   "behaviour": [
-    { "rule": "with a label, the label is drawn above the content and is the area's accessible name", "why": "colour-plus-words, and a reader jumps by region" },
-    { "rule": "without a label, only the content is drawn, with no empty heading and no empty label", "why": "an empty label is noise to a screen reader" },
-    { "rule": "a long label wraps, never cut", "why": "never-cut-silently" },
-    { "rule": "successive sections are spaced by the section, not by the caller", "why": "compose; never re-type a part's classes in a screen" }
+    {
+      "rule": "with a label, the label is drawn above the content and is the area's accessible name",
+      "why": "colour-plus-words, and a reader jumps by region"
+    },
+    {
+      "rule": "without a label, only the content is drawn, with no empty heading and no empty label",
+      "why": "an empty label is noise to a screen reader"
+    },
+    {
+      "rule": "a long label wraps, never cut",
+      "why": "never-cut-silently"
+    },
+    {
+      "rule": "successive sections are spaced by the section, not by the caller",
+      "why": "compose; never re-type a part's classes in a screen"
+    },
+    {
+      "rule": "the label is the legal size (12px) in the quiet ink, so it reads as a label of the content below, not as a line of it",
+      "why": "a 13px label next to 14px content were nearly the same"
+    }
   ],
   "states": [
-    { "state": "with label", "shown-by": "the label in the quiet ink above the content" },
-    { "state": "without label", "shown-by": "the content alone" }
+    {
+      "state": "with label",
+      "shown-by": "the label in the quiet ink above the content"
+    },
+    {
+      "state": "without label",
+      "shown-by": "the content alone"
+    }
   ],
   "forks": [
-    { "choice": "the label is a plain text, named by aria-labelledby", "rejected": "a heading element of a fixed level", "why": "a section sits at any depth of a card or a popup; a fixed level would be wrong somewhere" },
-    { "choice": "no border or card of its own", "rejected": "the old Section with its card and rules", "why": "the card is the screen's; Section is the area inside it" }
+    {
+      "choice": "the label is a plain text, named by aria-labelledby",
+      "rejected": "a heading element of a fixed level",
+      "why": "a section sits at any depth of a card or a popup; a fixed level would be wrong somewhere"
+    },
+    {
+      "choice": "no border or card of its own",
+      "rejected": "the old Section with its card and rules",
+      "why": "the card is the screen's; Section is the area inside it"
+    }
   ],
   "props": [
-    { "name": "label", "why": "the area's name from the section labels; optional" },
-    { "name": "children", "why": "the content" }
+    {
+      "name": "label",
+      "why": "the area's name from the section labels; optional"
+    },
+    {
+      "name": "children",
+      "why": "the content"
+    }
   ],
   "contract": "/** Section — a labelled area inside a card or a popup: an optional label, then its content. @tier T1 — a label and content; it knows nothing of Keel @use a group in a card or a popup: identity, checks, a name, a list @avoid a region the owner folds away — use Fold @states with label · without label @madeof — */",
-  "use": ["a group in a card or a popup: identity, checks, a name, a list"],
-  "avoid": [{ "where": "a region the owner folds away", "instead": "Fold" }]
+  "use": [
+    "a group in a card or a popup: identity, checks, a name, a list"
+  ],
+  "avoid": [
+    {
+      "where": "a region the owner folds away",
+      "instead": "Fold"
+    }
+  ]
 }

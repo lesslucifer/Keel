@@ -289,6 +289,16 @@
       "choice": "the design JSON stays in English, like the rule book and the contracts in code",
       "rejected": "Vietnamese design files",
       "why": "the checker compares words with the English words table; the owner reads pictures, not JSON"
+    },
+    {
+      "choice": "the parts page lays specimens on a 152px cell grid, four to a row, with quiet hairline frames, a 12px caption and a hairline under each part's name",
+      "rejected": "boxes that shrink to their content, with the edge colour and 24px of side padding",
+      "why": "the frames outweighed the parts and the widths were ragged (design critic, round 1)"
+    },
+    {
+      "choice": "the jump list is a row of quiet links",
+      "rejected": "underlined ink links",
+      "why": "it is navigation, not content (design critic, round 1)"
     }
   ],
   "builds": [
@@ -329,6 +339,16 @@
       "said": "Error có lẽ cần thêm format ... đọc đoạn dài không biết khúc nào quan trọng, có lẽ cần làm rõ đậm và nhạt là được",
       "moved": "ProblemLine has a heavy lead (text) and an optional lighter detail in the same colour; boxes show a lead with detail, a lead only, and a long one",
       "contract": "ProblemLine @states and @use; one-meaning-per-colour"
+    },
+    {
+      "said": "design critic (sub-agent, round 1; the owner asked for a design-taste loop): the page is a dump of identical grey-framed boxes; 2.5/5",
+      "moved": "a 152px cell grid, equal-height boxes, hairline frames with 16px padding, 12px captions, 40px between parts and a hairline under each name, the jump list as quiet links, specimens that teach (Link in a sentence, two Sections, a distinct busy)",
+      "contract": "the parts page; closed-tokens (width tokens cell, control, badge)"
+    },
+    {
+      "said": "design critic round 1: Pill 12px regular as the mockup; Button 14px padding and a true circle for icon only; Fold has a chevron; Link regular weight; Section label 12px; ProblemLine and Link wrap at the body line height; TextBox on the hairline edge with the canvas ground",
+      "moved": "each part's design gained the behaviour row and the fork that say so; Pill keeps the owner's padding",
+      "contract": "Pill, Button, Fold, Link, Section, ProblemLine, TextBox @states unchanged; closed-tokens"
     }
   ]
 }

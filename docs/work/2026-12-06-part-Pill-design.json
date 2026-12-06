@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a small label: one short text and one tone",
   "tier": {
     "tier": "T1",
@@ -45,6 +45,10 @@
     {
       "rule": "the text sits inside the edge with a full step of space on each side and a half step above and below, so a wrapped text never touches the edge",
       "why": "owner review 2026-12-06: the pill's outer wrap was too tight; a pill is a label, and a label needs room to read"
+    },
+    {
+      "rule": "the text is the legal size (12px) in the regular weight, as the mockup draws a pill",
+      "why": "a label is quieter than a control's name; the heavy weight made pills compete with buttons"
     }
   ],
   "states": [
@@ -88,6 +92,11 @@
       "choice": "px-sm (12px) and py-half (4px) of padding, so a one-line pill is 26px tall",
       "rejected": "the old 8px of side padding and none above and below",
       "why": "the owner found it tight; the least height stays 22px, so only a padded pill grows"
+    },
+    {
+      "choice": "12px regular text, keeping the owner's padding (12px at the sides, 4px above and below)",
+      "rejected": "the mockup's fixed 22px pill with 10px of side padding",
+      "why": "the owner asked for more padding (review row 4) and a wrapped label needs air; the type is the mockup's"
     }
   ],
   "props": [

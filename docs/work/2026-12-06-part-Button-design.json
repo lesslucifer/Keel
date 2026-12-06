@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "one pressed control: a label and one act, the same box in every state",
   "tier": {
     "tier": "T1",
@@ -85,6 +85,14 @@
     {
       "rule": "an icon-only button is a round pill of the same height, not a wider one",
       "why": "one box: it differs by content, not by shape"
+    },
+    {
+      "rule": "the side padding is the 14px row step, as the mockup draws it",
+      "why": "16px read wider than the mockup's button and made rows of buttons loose"
+    },
+    {
+      "rule": "an icon-only button is as wide as it is tall (32px, or 22px small): a true circle",
+      "why": "a width that follows the icon made an oval"
     }
   ],
   "states": [
@@ -158,6 +166,11 @@
       "choice": "busy and icon only are props of Button",
       "rejected": "a separate IconButton and a RunButton part",
       "why": "controls differ by word and affordance, never by shape (Trawler DEC-18): one box"
+    },
+    {
+      "choice": "a width token for the round button (control 32px, badge 22px)",
+      "rejected": "padding that happens to come out near a circle",
+      "why": "a circle must be exact, and the closed vocabulary holds sizes as tokens"
     }
   ],
   "props": [
