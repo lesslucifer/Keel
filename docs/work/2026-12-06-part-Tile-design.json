@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W4",
     "design-doc": "2026-12-06-board-graph-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "one item drawn in the graph, with everything it has and nothing cut: its kind, status, badges, waits, name, whole description, dependencies, workers, links and actions",
   "tier": {
     "tier": "T2",

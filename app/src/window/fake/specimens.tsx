@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -59,6 +59,31 @@ const root = (change: Partial<RootCardProps>) => {
   const p = { ...ROOT, ...change };
   return <RootCard kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} parts={p.parts} waits={p.waits} workers={p.workers} problem={p.problem} picked={p.picked} onPick={p.onPick} />;
 };
+
+/** A tile's usual facts: a work unit that waits, with one of everything the picked specimen shows; each specimen changes the ones its state is about. */
+type TileProps = Parameters<typeof Tile>[0];
+const TILE: TileProps = {
+  kind: 'Work unit',
+  code: 'e-appbuild-w4',
+  status: 'to-sign',
+  name: 'W4: the graph in the middle area',
+  badges: [{ text: 'W4', tone: 'info' }, { text: 'app', tone: 'neutral' }],
+  waits: true,
+  description: ['The picked root is drawn as a graph.', 'Every tile shows all it has.'],
+  dependsOn: [{ name: 'W3: the board and its left pane', outside: false }],
+  workers: [{ name: 'e-appbuild-w4', word: 'Busy' }],
+  links: ['Plan', 'Changes'],
+  actions: [{ label: 'Sign off', care: 'none' }, { label: 'Run the tests', care: 'types the line' }, { label: 'Remove the scratch', care: 'asks first' }],
+  problem: null,
+  picked: true,
+  onPick: noop,
+  onOpenLink: noop,
+};
+const tile = (change: Partial<TileProps>) => {
+  const p = { ...TILE, ...change };
+  return <Tile kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} waits={p.waits} description={p.description} dependsOn={p.dependsOn} workers={p.workers} links={p.links} actions={p.actions} problem={p.problem} picked={p.picked} onPick={p.onPick} onOpenLink={p.onOpenLink} off={p.off} />;
+};
+const BARE: Partial<TileProps> = { badges: [], waits: false, description: [], dependsOn: [], workers: [], links: [], actions: [], picked: false };
 
 const SINCE = '2026-12-06T09:12:00+07:00';
 const RUNNING: RouterInfo = { state: 'running', since: SINCE, session: null, outside: [] };
@@ -193,6 +218,22 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       draw: () => root({ name: LONG, parts: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'].map((code) => ({ code, word: 'building' })) }),
       span: 2,
     },
+  ],
+  Tile: [
+    { state: 'picked', draw: () => tile({}), span: 2 },
+    { state: 'not picked', draw: () => tile({ picked: false }), span: 2 },
+    { state: 'waits on you', draw: () => tile({ ...BARE, waits: true, status: 'to-read', name: 'W5: the notices' }), span: 2 },
+    { state: 'with badges', draw: () => tile({ ...BARE, badges: [{ text: 'app', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: '4 parts', tone: 'info' }] }), span: 2 },
+    { state: 'with workers', draw: () => tile({ ...BARE, workers: [{ name: 'e-appbuild-w4', word: 'Busy' }, { name: 'e-appbuild-w4-fix', word: 'Stuck? quiet 18m' }] }), span: 2 },
+    { state: 'no worker', draw: () => tile({ ...BARE }), span: 2 },
+    { state: 'with links', draw: () => tile({ ...BARE, links: ['Plan', 'Changes', 'Issue'] }), span: 2 },
+    { state: 'no links', draw: () => tile({ ...BARE }), span: 2 },
+    { state: 'with actions', draw: () => tile({ ...BARE, actions: TILE.actions }), span: 2 },
+    { state: 'no actions', draw: () => tile({ ...BARE }), span: 2 },
+    { state: 'depends on', draw: () => tile({ ...BARE, dependsOn: [{ name: 'W2: the basic parts', outside: false }, { name: 'W1 of the other epic', outside: true }] }), span: 2 },
+    { state: 'with a problem', draw: () => tile({ ...BARE, kind: 'Item', code: 'e-appbuild-w9', status: null, name: 'e-appbuild-w9', problem: 'An item could not be read: e-appbuild-w9: its name is missing' }), span: 2 },
+    { state: 'off', draw: () => tile({ off: true }), span: 2 },
+    { state: 'long value wraps', draw: () => tile({ name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], workers: [{ name: LONG, word: 'Busy' }], links: [LONG], actions: [{ label: LONG, care: 'asks first' }] }), span: 2 },
   ],
   RouterChip: [
     { state: 'running', draw: () => chip(RUNNING, { heard: HEARD }), span: 2 },
