@@ -61,6 +61,10 @@
     {
       "rule": "picked is drawn by Card; RootCard passes it through",
       "why": "Card owns the picked edge and aria-current"
+    },
+    {
+      "rule": "compact: tight padding and gaps and the smaller type for the code, name, parts and counts; the four sections stay and nothing is cut",
+      "why": "the owner (browser look 2026-12-06): one card is too big, and a left pane holds many of them"
     }
   ],
   "states": [

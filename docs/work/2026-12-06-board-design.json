@@ -330,7 +330,7 @@
     {
       "zone": "the panes' sizes",
       "scrolls": "no",
-      "cap": "left 240 to 480 px (opens at 300), right 260 to 520 px (opens at 320), bottom from its bar and least stage (dock.ts DOCK_MIN_PANEL) to 80% of the window (DOCK_MAX), the middle at least 360 px"
+      "cap": "left 200 to 480 px (opens at 360), right 220 to 520 px (opens at 400), bottom from its bar and least stage (dock.ts DOCK_MIN_PANEL) to 80% of the window (DOCK_MAX) and opening at a quarter of the window's height (never under that least), the middle at least 360 px; at the main part's 820 px opening width the side panes share 460 px by their slack (about 219 and 241) and the middle is exactly 360"
     }
   ],
   "keys": [
@@ -548,5 +548,26 @@
     "app/src/window/browser.tsx",
     "app/src/window/fake/specimens.tsx"
   ],
-  "review": []
+  "review": [
+    {
+      "said": "The bottom terminal's default height is too tall: lower it. (2026-12-06, browser look)",
+      "moved": "The bottom pane opens at a quarter of the window's height, not 40%, and never under the dock's bar and least stage; the overflow row of the panes' sizes says so.",
+      "contract": "overflow: the panes' sizes; Splitter (the edge still moves it between its least and its most)"
+    },
+    {
+      "said": "The left and right panes' default widths are too small: raise them. He gave no answer on the window width, so the main part keeps 820 px. (2026-12-06, browser look)",
+      "moved": "The left pane opens at 360 px and the right at 400 px; their least sizes drop to 200 and 220 so that at 820 px the two share 460 px by their slack and the middle keeps exactly 360. Most sizes stay 480 and 520.",
+      "contract": "overflow: the panes' sizes; state: narrow window; Splitter min and max props"
+    },
+    {
+      "said": "One epic card (RootCard) is too big: make it smaller. (2026-12-06, browser look)",
+      "moved": "RootCard and Card go compact: tighter padding and gaps, name, code and counts in the smaller type; still four sections, nothing cut, the name and parts line still wrap.",
+      "contract": "RootCard behaviour (compact); Card behaviour (the content wraps); rule never-cut-silently"
+    },
+    {
+      "said": "Clicking the state-switching links shows no visible change, or he cannot tell where the change shows, so he cannot judge the states. Make each change visible and obvious. (2026-12-06, browser look)",
+      "moved": "The banner says which scenario, router, view and look are active (solid pill) and what to look at for each choice, in words; a switch no longer reloads the page, so the pane sizes and the pick stay; the region the change lands in is ringed for three seconds; a state the Board does not draw says so; two views (empty-store, focus-item) are added so Nothing yet and a focused pick can be seen.",
+      "contract": "decisions: the owner's look is in browser mode, every state one link away; states: empty, picked, router off, router not heard"
+    }
+  ]
 }
