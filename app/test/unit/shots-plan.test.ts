@@ -7,10 +7,11 @@ import { SCENARIO_NAMES, VIEW_NAMES } from '../../src/window/fake/fixtures.ts';
 import type { Waiver } from '../../shots/judge.ts';
 import { PAGE, SELFTEST_PAGE, STATES, SCREENS, WORLDS, afterLoad, applicable, cells, fileOf, parseArgs, partsFileOf, partsUrlOf, screenOfSubject, selftestUrlOf, urlOf, worlds } from '../../shots/plan.ts';
 
-test('the states are every scenario once and every waiting view on one-project once: 17', () => {
+test('the states are every scenario once and every waiting view on one-project once', () => {
   assert.deepEqual(STATES.map((s) => s.name), [...SCENARIO_NAMES, ...VIEW_NAMES.map((v) => `view-${v}`)]);
-  assert.equal(STATES.length, 17);
-  assert.equal(new Set(STATES.map((s) => s.name)).size, 17);
+  const count = SCENARIO_NAMES.length + VIEW_NAMES.length;
+  assert.equal(STATES.length, count);
+  assert.equal(new Set(STATES.map((s) => s.name)).size, count);
   assert.deepEqual(STATES.slice(0, SCENARIO_NAMES.length).map((s) => s.query), SCENARIO_NAMES.map((n) => `state=${n}`));
   for (const v of VIEW_NAMES) assert.equal(STATES.find((s) => s.name === `view-${v}`)?.query, `state=one-project&view=${v}`);
 });
@@ -20,9 +21,9 @@ test('the one screen, the frame, and the two worlds, each world with its scheme'
   assert.deepEqual(WORLDS.map((w) => [w.name, w.scheme]), [['day', 'light'], ['night', 'dark']]);
 });
 
-test('the full matrix is 17 x 1 x 2, and the flags narrow it by world, state and screen', () => {
+test('the full matrix is every state x 1 screen x 2 worlds, and the flags narrow it by world, state and screen', () => {
   const all = parseArgs([]);
-  assert.equal(cells(all).length, 17 * 1 * 2);
+  assert.equal(cells(all).length, (SCENARIO_NAMES.length + VIEW_NAMES.length) * 1 * 2);
   const one = cells(parseArgs(['--world', 'night', '--state', 'one-project', '--state', 'no-project', '--screen', 'frame']));
   assert.deepEqual(one.map((c) => `${c.world.name}/${c.screen.name}/${c.state.name}`), ['night/frame/one-project', 'night/frame/no-project']);
 });
