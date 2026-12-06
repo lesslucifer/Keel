@@ -129,6 +129,19 @@ test('a press that moves under 4 px is a press of the tile: it picks and reports
   expect(onPick).toHaveBeenCalledTimes(1);
 });
 
+// A pointer captured on the tile's element sends the click that ends a plain press to that element, not to the card's
+// button, so the pick never fires (Chromium). The drag is carried by the window's listeners; no capture is taken.
+test('a press takes no pointer capture, so the click of a plain press reaches the card', () => {
+  const { onPick } = draw();
+  const capture = vi.fn();
+  slot('e-x-w1').setPointerCapture = capture;
+  fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerUp(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1 });
+  fireEvent.click(press('e-x-w1'));
+  expect(capture).not.toHaveBeenCalled();
+  expect(onPick).toHaveBeenCalledWith('e-x-w1');
+});
+
 test('only the primary button drags', () => {
   const { onMove } = draw();
   fireEvent.pointerDown(press('e-x-w1'), { clientX: 100, clientY: 100, pointerId: 1, button: 2 });

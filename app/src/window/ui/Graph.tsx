@@ -132,7 +132,8 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
 
   // While a drag lasts its moves and its release are read on the window, wherever the pointer is: the browser can take the
   // pointer capture of the tile's element away in the middle of a gesture (Electron does, one drag in four), and a drag
-  // that ended there was thrown away and the tile snapped back. The capture is kept only as a help.
+  // that ended there was thrown away and the tile snapped back. No capture is taken: it would send the click that ends a
+  // plain press to the tile's element and never to the card's button.
   const onMoveNow = useRef(onMove);
   onMoveNow.current = onMove;
   const listening = useRef<(() => void) | null>(null);
@@ -164,7 +165,6 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
     stop();
     holding.current = { id, pointer: event.pointerId, x: origin.x, y: origin.y, origin, armed: false };
     start.current = { x: event.clientX, y: event.clientY };
-    if (event.currentTarget.setPointerCapture !== undefined) event.currentTarget.setPointerCapture(event.pointerId);
     const move = (e: globalThis.PointerEvent) => {
       const now = holding.current;
       if (now === null || e.pointerId !== now.pointer) return;
