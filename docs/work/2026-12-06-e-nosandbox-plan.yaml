@@ -1,0 +1,50 @@
+artifact: [epic-plan, wu-plan]
+status: ready
+id: E-NOSANDBOX
+title: "E-NOSANDBOX · Tắt sandbox Bash của worker"
+date: "2026-12-06"
+page: 2026-12-06-e-nosandbox-plan.html
+intent: >-
+  Owner's ruling of 2026-12-06: "tạo WU tắt cái sandbox đó đi, nó quá phiền phức vô nghĩa rồi ... tạo epic 1 đơn
+  giản là tắt sandbox và merge vào main lẹ còn làm tiếp, có thể bypass các bước kh cần thiết, as quick as possible.
+  Nếu test nào gây fail vì kh còn sandbox thì tạm disable test đó và note là epic sau sẽ review kĩ." The Claude Code
+  Bash sandbox that scripts/router-worker.sh gives every worker blocks real work (writes, ports, tools) more than it
+  protects. After this epic a worker's shell runs without the sandbox; everything else the launcher guards stays.
+  The cleanup of the sandbox code, rules, docs and exceptions is the next epic, E-SANDBOXCLEAN.
+owner-changes:
+  - {when: "Một worker chạy lệnh shell", today: "Lệnh chạy trong sandbox Claude Code, hay bị chặn ghi hoặc mạng", after: "Lệnh chạy thẳng, không sandbox"}
+  - {when: "Một worker dùng công cụ, quyền, hook chặn tệp", today: "Giữ nguyên", after: "Giữ nguyên"}
+use-cases:
+  - "none: a process change to the launcher's worker settings; no UC-* contract is delivered or changed here (E-SANDBOXCLEAN amends the UC text that cites the sandbox)."
+expected:
+  - "The --settings object the launcher builds for every worker (spawn, resume, review, finder, profile with a settings file) carries sandbox.enabled false."
+  - "The rest of that object is as before: the file-guard PreToolUse hook, the env keys, --allowedTools, --disallowedTools, --permission-mode, the profile overlay, the OVERRIDDEN line."
+  - "cargo test is green; no test is disabled unless it fails only for want of a sandbox (none did)."
+non-goals:
+  - "Removing the sandbox block, its filesystem and network lists, the exceptions wrapper, its rules or docs: E-SANDBOXCLEAN."
+  - "Any change to the file guard, the tool lists, the permission mode or the profiles."
+requirement: >-
+  The launcher's worker --settings object has sandbox.enabled false on every spawn and resume, and the tests assert it.
+maps-to: "E-NOSANDBOX (one-part epic); the owner's ruling of 2026-12-06; the sandbox cleanup follows in E-SANDBOXCLEAN."
+wu-summaries:
+  - wu: E-NOSANDBOX.W1
+    wu-summary: >-
+      scripts/router-worker.sh: `enabled: true` becomes `enabled: false` in the sandbox object ($sandbox jq). Tests:
+      profiles.rs and whost_e2e.rs assert enabled false, the profile fixture's own sandbox now says enabled true so the
+      launcher's override is still proven, sandbox.rs expects false, and the old-launcher byte comparison in whost_e2e.rs
+      normalises that one flag.
+    wu-maps-to: "The owner's ruling of 2026-12-06."
+    wu-expected: "Every worker settings object has sandbox.enabled false; cargo test green."
+    wu-deps: none
+test-plan:
+  unit: "none: one literal in a shell script, no unit seam; the integration tests read the built settings."
+  integration: "tests/suite/router/profiles.rs, tests/suite/router/sandbox.rs, tests/suite/whost_e2e.rs: the settings a spawn passes to claude have sandbox.enabled false, also over a profile file that says true."
+  e2e: "tests/suite/whost_e2e.rs epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit, the existing e2e, asserts it through the real guard and a fake claude."
+e2e-plan: "The existing whost_e2e epic test (committed profiles through the real router guard and a fake claude) asserts sandbox.enabled false; no waiver."
+distillation-plan: "none: the doc rules that cite the sandbox are E-SANDBOXCLEAN's to rewrite; this epic's page is archived with no T1/T2 change."
+open-questions:
+  - "none"
+details:
+  approval: "The owner's ruling of 2026-12-06 quoted in intent."
+  rule-bearing-staged: "scripts/router-worker.sh, staged alone last for the owner's keel mr commit."
+  disabled-tests: "none"
