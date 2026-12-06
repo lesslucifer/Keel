@@ -1,45 +1,134 @@
 {
   "kind": "part-design",
   "name": "TextBox",
-  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "built",
+  "for": {
+    "wu": "E-APPBUILD.W2",
+    "design-doc": "2026-12-06-parts-design.json"
+  },
+  "status": "ready",
   "summary": "a one-line box the owner types into; Return sends, not while composing",
-  "tier": { "tier": "T1", "why": "a value and a send; it knows nothing of Keel" },
+  "tier": {
+    "tier": "T1",
+    "why": "a value and a send; it knows nothing of Keel"
+  },
   "drivers": [
-    { "need": "the owner answers a question and messages the router in his own words", "consequence": "one text box with a placeholder and a send key" },
-    { "need": "a Vietnamese owner types with an input method that uses Return to pick a mark", "consequence": "Return sends only when the owner is not composing" },
-    { "need": "a box needs a name for a screen reader, with no label drawn above it", "consequence": "a label prop that is the box's accessible name" }
+    {
+      "need": "the owner answers a question and messages the router in his own words",
+      "consequence": "one text box with a placeholder and a send key"
+    },
+    {
+      "need": "a Vietnamese owner types with an input method that uses Return to pick a mark",
+      "consequence": "Return sends only when the owner is not composing"
+    },
+    {
+      "need": "a box needs a name for a screen reader, with no label drawn above it",
+      "consequence": "a label prop that is the box's accessible name"
+    }
   ],
   "behaviour": [
-    { "rule": "Return calls onEnter once; Shift-Return and Return while composing do not", "why": "the keys table: send a text box, not while composing" },
-    { "rule": "it is controlled: it shows the value it is given and calls onChange with each edit; it clears nothing itself", "why": "the caller knows whether a send worked; a send that failed keeps the words" },
-    { "rule": "the placeholder shows only while the value is empty and is never the box's name", "why": "a placeholder vanishes; the label stays" },
-    { "rule": "while off, the box takes no typing and no focus, the value still reads", "why": "colour-plus-words: off is dimmed, not hidden" },
-    { "rule": "one line only; a value longer than the box scrolls inside it and is never cut from the value", "why": "never-cut-silently: the whole value is one key away" }
+    {
+      "rule": "Return calls onEnter once; Shift-Return and Return while composing do not",
+      "why": "the keys table: send a text box, not while composing"
+    },
+    {
+      "rule": "it is controlled: it shows the value it is given and calls onChange with each edit; it clears nothing itself",
+      "why": "the caller knows whether a send worked; a send that failed keeps the words"
+    },
+    {
+      "rule": "the placeholder shows only while the value is empty and is never the box's name",
+      "why": "a placeholder vanishes; the label stays"
+    },
+    {
+      "rule": "while off, the box takes no typing and no focus, the value still reads",
+      "why": "colour-plus-words: off is dimmed, not hidden"
+    },
+    {
+      "rule": "one line only; a value longer than the box scrolls inside it and is never cut from the value",
+      "why": "never-cut-silently: the whole value is one key away"
+    },
+    {
+      "rule": "the typed text, the value and the placeholder are drawn in the light weight, lighter than a control's label",
+      "why": "the owner's own words are text, not a control's name; a medium weight made them read as bold (owner review, 2026-12-06)"
+    }
   ],
   "states": [
-    { "state": "empty", "shown-by": "the placeholder in the quiet ink" },
-    { "state": "filled", "shown-by": "the owner's words in ink" },
-    { "state": "focused", "shown-by": "a ring in the primary colour (browser mode; no picture)" },
-    { "state": "off", "shown-by": "dimmed, no typing, no focus" }
+    {
+      "state": "empty",
+      "shown-by": "the placeholder in the quiet ink"
+    },
+    {
+      "state": "filled",
+      "shown-by": "the owner's words in ink"
+    },
+    {
+      "state": "focused",
+      "shown-by": "a ring in the primary colour (browser mode; no picture)"
+    },
+    {
+      "state": "off",
+      "shown-by": "dimmed, no typing, no focus"
+    }
   ],
   "forks": [
-    { "choice": "the label is the accessible name, not drawn", "rejected": "a visible label above every box", "why": "the box sits under a question or beside a button that already says what it is for" },
-    { "choice": "controlled: the caller keeps the value", "rejected": "a box that clears itself after a send", "why": "a failed send must keep the words" },
-    { "choice": "no maxLength prop in W2", "rejected": "the old maxLength prop", "why": "the app's own checks cap what is sent; a prop with no caller is a lie (Trawler DEC-21)" }
+    {
+      "choice": "the label is the accessible name, not drawn",
+      "rejected": "a visible label above every box",
+      "why": "the box sits under a question or beside a button that already says what it is for"
+    },
+    {
+      "choice": "controlled: the caller keeps the value",
+      "rejected": "a box that clears itself after a send",
+      "why": "a failed send must keep the words"
+    },
+    {
+      "choice": "no maxLength prop in W2",
+      "rejected": "the old maxLength prop",
+      "why": "the app's own checks cap what is sent; a prop with no caller is a lie (Trawler DEC-21)"
+    },
+    {
+      "choice": "the light weight (300), a new token in the config",
+      "rejected": "the regular weight (400) the page's text uses, and the medium weight (500) the controls use",
+      "why": "regular was still read as too heavy beside the pill's edge; a new weight is a token, never a class (closed-tokens)"
+    }
   ],
   "props": [
-    { "name": "value", "why": "what the box shows; the caller holds it" },
-    { "name": "onChange", "why": "each edit; the caller stores it" },
-    { "name": "onEnter", "why": "the send key; the caller sends" },
-    { "name": "placeholder", "why": "the hint while empty, such as 'Or answer in your own words'" },
-    { "name": "off", "why": "while a send runs or the router is away; the caller knows" },
-    { "name": "label", "why": "the accessible name; every box needs one" }
+    {
+      "name": "value",
+      "why": "what the box shows; the caller holds it"
+    },
+    {
+      "name": "onChange",
+      "why": "each edit; the caller stores it"
+    },
+    {
+      "name": "onEnter",
+      "why": "the send key; the caller sends"
+    },
+    {
+      "name": "placeholder",
+      "why": "the hint while empty, such as 'Or answer in your own words'"
+    },
+    {
+      "name": "off",
+      "why": "while a send runs or the router is away; the caller knows"
+    },
+    {
+      "name": "label",
+      "why": "the accessible name; every box needs one"
+    }
   ],
   "contract": "/** TextBox — a one-line box the owner types into; Return sends, not while composing. @tier T1 — a value and a send; it knows nothing of Keel @use words the owner types: an answer, a message to the router, a search @avoid a choice among a few fixed answers — use Button · a line the owner only reads — use Pill @states empty · filled · focused · off @madeof — */",
-  "use": ["words the owner types: an answer, a message to the router, a search"],
+  "use": [
+    "words the owner types: an answer, a message to the router, a search"
+  ],
   "avoid": [
-    { "where": "a choice among a few fixed answers", "instead": "Button" },
-    { "where": "a line the owner only reads", "instead": "Pill" }
+    {
+      "where": "a choice among a few fixed answers",
+      "instead": "Button"
+    },
+    {
+      "where": "a line the owner only reads",
+      "instead": "Pill"
+    }
   ]
 }
