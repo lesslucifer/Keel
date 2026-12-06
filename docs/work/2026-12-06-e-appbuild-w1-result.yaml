@@ -6,13 +6,12 @@ title: "E-APPBUILD.W1: kết quả - dọn nền, ghi lại các flow, chia mock
 date: "2026-12-06"
 page: 2026-12-06-e-appbuild-w1-result.html
 outcome: >-
-  Delivered. The window is an empty frame that only reads state.get through the
+  Delivered; frame e2e and shots run by the owner. The window is an empty frame that only reads state.get through the
   bridge (App.tsx); app/src/window/screens/ is gone and app/src/window/ui/ holds only an empty index.ts;
   app/design/waivers.json and app/shots/waivers.json are []. docs/local-app.html carries the flow section
   (18 flows F1-F18, Vietnamese) on the task branch wu/E-APPBUILD/w1-reset_flow-list, signed by the owner
   (9fc6f079) and merged (9f33d171). The module table (23 modules) is approved by the owner provisionally.
-  Shots: the worker's exception path refused ("ran inside Claude's sandbox"), so the owner ran `node shots/run.ts` from the app: "shots: 36 pictures, 0 skipped, 0 reds, 0 waived, 0 stale - .vite/shots/20261206-140223/index.html" (17 states x day/night = 34 frame pictures + 2 parts pages). I read frame--one-project, --no-project, --long-values, --refusing, --slow (day and night where named) and night/parts.png: the frame draws as planned (Keel heading, one line, the rebuilt sentence, no button, no tab; refusing shows the read error in words). Wart: parts.png shows the heading "No contract yet (waived)" over an empty box; W2 fills it. The view links in the browser banner do nothing visible on the frame. frame.e2e.spec.ts was not
-  run (Chromium is refused in the worker's sandbox; it is run by hand, DEC-73).
+  Shots: the worker's exception path refused ("ran inside Claude's sandbox"), so the owner ran `node shots/run.ts` from the app: "shots: 36 pictures, 0 skipped, 0 reds, 0 waived, 0 stale - .vite/shots/20261206-140223/index.html" (17 states x day/night = 34 frame pictures + 2 parts pages). I read frame--one-project, --no-project, --long-values, --refusing, --slow (day and night where named) and night/parts.png: the frame draws as planned (Keel heading, one line, the rebuilt sentence, no button, no tab; refusing shows the read error in words). Wart: parts.png shows the heading "No contract yet (waived)" over an empty box; W2 fills it. The view links in the browser banner do nothing visible on the frame. frame.e2e.spec.ts: the owner ran `pnpm -C app e2e -- frame.e2e.spec.ts` (Chromium is refused in the worker's sandbox; DEC-73): "1 passed (13.9s)", e2e/frame.e2e.spec.ts:17:1 the window opens as an empty frame that names the project, with no tab row and no button (11.8s).
 deviations: >-
   (1) tests/suite/router/exceptions.rs, every_app_e2e_spec_launches_through_the_shared_boxed_helper: asserted
   at least 2 e2e specs; with the 8 deleted and only frame.e2e.spec.ts left it was red, so it asserts at least
@@ -28,7 +27,7 @@ deviations: >-
 evidence: >-
   Commits on wu/E-APPBUILD/w1-reset: 34412c6f the reset; 914eb8a9 the module table; 56db6230 the Rust test fix;
   bb8fa07e the flows-doc test; 9f33d171 the merge of the signed flow section. Tests added: app/test-window/integration/frame.test.tsx
-  (7), app/test/integration/flows-doc.test.ts (4), app/test/integration/modules-table.test.ts (5), app/e2e/frame.e2e.spec.ts (1, not run).
+  (7), app/test/integration/flows-doc.test.ts (4), app/test/integration/modules-table.test.ts (5), app/e2e/frame.e2e.spec.ts (1, run by the owner: passed).
   Rewritten: shots-plan, run-identity, history-limits, design-tree, design-waivers, browser, grounds, styles, guarantee, shipped-css.
   Green at the final tip: pnpm typecheck, pnpm lint (design: 0 red, 0 waived), pnpm test:window 229 passed, pnpm test:main 986 + 29 passed,
   keel check green. Docs touched: docs/local-app.html (flow section), docs/work/2026-12-06-e-appbuild-modules.{json,html} (htmldoc 6b14f6709f34851f0dfb3f3a),
@@ -67,6 +66,6 @@ distillation: >-
   archived at the epic's close by E-APPBUILD (keel-distill). The rule book docs/decisions/app-rules.html still says "today 10 files draw the
   problem colour" and counts the 26 old waivers; it is corrected by E-APPBUILD.W2, which gives the problem colour its owner part (ProblemLine).
 follow-ups: >-
-  (a) parts page: an empty "No contract yet (waived)" box shows with no part: E-APPBUILD.W2 (parts page). (b) pnpm e2e -- frame.e2e.spec.ts by hand: the owner (DEC-73). (c) app-rules.html colour and waiver tables: E-APPBUILD.W2.
-  (d) hooks.ts keeps the hooks of the deleted screens (useMessages, history, useRuns, useUnit): E-APPBUILD.W8 or a later epic decides. (e) E-APPBUILD.W2
+  (a) parts page: an empty "No contract yet (waived)" box shows with no part: E-APPBUILD.W2 (parts page). (b) app-rules.html colour and waiver tables: E-APPBUILD.W2.
+  (c) hooks.ts keeps the hooks of the deleted screens (useMessages, history, useRuns, useUnit): E-APPBUILD.W8 or a later epic decides. (d) E-APPBUILD.W2
   starts from the module table, each WU settling its modules against visuals.
