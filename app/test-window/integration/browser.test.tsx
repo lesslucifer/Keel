@@ -1,21 +1,21 @@
 // The browser mode's entry against the fake: ?state= picks the scenario, the page says it runs on
-// fixtures, and the frame under it shows the scenario's project line.
+// fixtures, and the board under it shows the scenario's project.
 import { render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { BrowserApp } from '../../src/window/browser.tsx';
 import { SCENARIO_NAMES } from '../../src/window/fake/fixtures.ts';
 
-test('?state=no-project draws the frame under the banner: the line says No project', async () => {
+test('?state=no-project draws the board under the banner: the left pane says No project and offers Add project', async () => {
   render(<BrowserApp search="?state=no-project" />);
   expect(screen.getByText('Browser mode: fixtures, not your Mac')).toBeInTheDocument();
-  expect(await screen.findByText('No project')).toBeInTheDocument();
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'No project' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add project' })).toBeInTheDocument();
 });
 
-test('no ?state= draws the default, one project: the frame names the fixture project', async () => {
+test('no ?state= draws the default, one project: the board names the fixture project and holds its root cards', async () => {
   render(<BrowserApp search="" />);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Keel' })).toBeInTheDocument();
-  expect(await screen.findByText('keel')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'keel' })).toBeInTheDocument();
+  expect((await screen.findAllByRole('button', { name: /^(Epic|Work unit|Step|Item) / })).length).toBe(6);
 });
 
 test('the page says it runs on fixtures, names the scenario and links each one', async () => {
@@ -36,9 +36,9 @@ test('?page=parts draws the parts page in place of the banner and the app', () =
   expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument();
 });
 
-test('any other ?page draws the frame, and the banner\'s Parts link keeps the forced world', async () => {
+test('any other ?page draws the board, and the banner\'s Parts link keeps the forced world', async () => {
   render(<BrowserApp search="?page=nope&scheme=dark" />);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Keel' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'keel' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Parts' })).toHaveAttribute('href', '?page=parts&scheme=dark');
 });
 
