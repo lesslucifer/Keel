@@ -307,15 +307,15 @@
 <table data-c="colours-table">
   <thead><tr><th>Colour</th><th>Its one meaning</th><th>Owner part</th></tr></thead>
   <tbody>
-    <tr><td>set (blue)</td><td>information: set in Keel; an item's info tone</td><td>Pill, Badge (Badge until the later epic folds it onto Pill)</td></tr>
-    <tr><td>found (green)</td><td>good: found on the PATH; an item's good tone</td><td>Pill, Badge (Badge as above)</td></tr>
-    <tr><td>missing (red)</td><td>bad: missing; an item's bad tone</td><td>Pill, Badge (Badge as above)</td></tr>
+    <tr><td>set (blue)</td><td>information: set in Keel; an item's info tone</td><td>Pill</td></tr>
+    <tr><td>found (green)</td><td>good: found on the PATH; an item's good tone</td><td>Pill</td></tr>
+    <tr><td>missing (red)</td><td>bad: missing; an item's bad tone</td><td>Pill</td></tr>
     <tr><td>warn (amber)</td><td>warn: an item's warn tone</td><td>Pill</td></tr>
-    <tr><td>problem (red text)</td><td>a problem, a fallback or an error, always in words</td><td>none yet (the later epic builds a problem-line part; today 10 files draw it: App.tsx, History, Items, Projects, UnitScreen, Waits, Workers, LiveRow, Messages, RunPanel, and they are the state-colour waivers)</td></tr>
+    <tr><td>problem (red text)</td><td>a problem, a fallback or an error, always in words</td><td>ProblemLine</td></tr>
     <tr><td>every other colour (canvas, card, line, edge, ink, ink-secondary, primary, outline)</td><td>chrome: no meaning</td><td>none; values in <code>tailwind.config.js</code> (DEC-72)</td></tr>
   </tbody>
 </table>
-<p data-c="colours-measured">Measured 2026-12-04 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Badge.tsx and Pill.tsx; <code>text-problem</code> in the 10 files listed; those 10 files are the state-colour waivers.</p>
+<p data-c="colours-measured">Measured 2026-12-06 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Pill.tsx; <code>text-problem</code> only in ProblemLine.tsx; no state-colour waiver is left.</p>
 
 <h2 id="words">Words</h2>
 <p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic.</p>
