@@ -13,6 +13,11 @@ import { Pill, type PillTone } from './Pill.tsx';
 /** An item's tone, as the colour of its pill. */
 const PILL_TONE: Record<LiveTone, PillTone> = { neutral: 'outline', info: 'set', good: 'found', warn: 'warn', bad: 'missing' };
 
+/** The pill tone of a tone an item carries (a badge's, a status's): the one map every part that draws item tones shares. */
+export function pillTone(tone: LiveTone): PillTone {
+  return PILL_TONE[tone];
+}
+
 const isKnown = (status: string): status is LiveStatus => Object.hasOwn(LIVE_STATUS_TONES, status);
 
 /** The words of a status: a known one with its hyphens as spaces and its first letter in capitals ('To read'), an unknown one as it came. */
@@ -24,7 +29,7 @@ export function statusWord(status: string): string {
 
 /** The pill tone of a status: from the app's LIVE_STATUS_TONES, outline for one it does not know. */
 export function statusTone(status: string): PillTone {
-  return isKnown(status) ? PILL_TONE[LIVE_STATUS_TONES[status]] : 'outline';
+  return isKnown(status) ? pillTone(LIVE_STATUS_TONES[status]) : 'outline';
 }
 
 export function StatusPill({ status }: { status: LiveStatus | string }) {

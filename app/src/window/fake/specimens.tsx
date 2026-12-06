@@ -4,7 +4,7 @@
 // mode and pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, RootCard, Section, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -33,6 +33,31 @@ const CARD_TEXT = (
     <p className="m-0 text-ui-sm text-ink-secondary">W1 ✓ · W2 ✓ · W3 building</p>
   </>
 );
+
+/** A root card's usual facts; each specimen changes the ones its state is about. */
+type RootCardProps = Parameters<typeof RootCard>[0];
+const ROOT: RootCardProps = {
+  kind: 'Epic',
+  code: 'E-APPBUILD',
+  status: 'building',
+  name: 'The app is rebuilt from parts',
+  badges: [],
+  parts: [
+    { code: 'W1', word: '✓' },
+    { code: 'W2', word: '✓' },
+    { code: 'W3', word: 'building' },
+    { code: 'W4', word: 'planning' },
+  ],
+  waits: 0,
+  workers: 1,
+  problem: null,
+  picked: false,
+  onPick: noop,
+};
+const root = (change: Partial<RootCardProps>) => {
+  const p = { ...ROOT, ...change };
+  return <RootCard kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} parts={p.parts} waits={p.waits} workers={p.workers} problem={p.problem} picked={p.picked} onPick={p.onPick} />;
+};
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
 
@@ -123,6 +148,22 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'rest', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop}>{CARD_TEXT}</Card>, span: 2 },
     { state: 'picked', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} picked>{CARD_TEXT}</Card>, span: 2 },
     { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 4 },
+  ],
+  RootCard: [
+    { state: 'picked', draw: () => root({ picked: true, waits: 2, workers: 2 }), span: 2 },
+    { state: 'not picked', draw: () => root({}), span: 2 },
+    { state: 'nothing waits', draw: () => root({ waits: 0 }), span: 2 },
+    { state: 'N wait', draw: () => root({ waits: 3 }), span: 2 },
+    { state: 'workers', draw: () => root({ workers: 3 }), span: 2 },
+    { state: 'no workers', draw: () => root({ workers: 0 }), span: 2 },
+    { state: 'with badges', draw: () => root({ badges: [{ text: 'app', tone: 'neutral' }, { text: 'rule files', tone: 'bad' }, { text: '4 parts', tone: 'info' }] }), span: 2 },
+    { state: 'with a problem', draw: () => root({ kind: 'Work unit', code: 'E-APPBUILD.W9', status: 'to-read', name: 'A work unit whose epic left', parts: [], problem: 'its parent E-GONE is not in the store' }), span: 2 },
+    { state: 'no parts', draw: () => root({ kind: 'Step', code: 'S-LINT', status: 'planning', name: 'Sweep the lint', parts: [], workers: 0 }), span: 2 },
+    {
+      state: 'long value wraps',
+      draw: () => root({ name: LONG, parts: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'].map((code) => ({ code, word: 'building' })) }),
+      span: 2,
+    },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [

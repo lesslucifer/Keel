@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W3",
     "design-doc": "2026-12-06-board-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "one root item in the left pane (an epic, a work unit or a step with no parent): its kind, code, status, name, parts, waits and workers; pressed to pick it",
   "tier": {
     "tier": "T2",
