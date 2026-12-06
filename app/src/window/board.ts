@@ -59,10 +59,16 @@ function partOf(row: LiveRow, parent: string): PartEntry {
 export function rootCards(view: View, workers: readonly WorkerRow[]): RootCardData[] {
   const worktrees: readonly GitWorktree[] = view.git?.worktrees ?? [];
   const rows = view.live.rows;
+  const groups = new Map<string, LiveRow[]>();
+  for (const row of rows) {
+    const group = groups.get(row.top);
+    if (group === undefined) groups.set(row.top, [row]);
+    else group.push(row);
+  }
   return rows
     .filter((row) => row.depth === 0 && row.item?.type !== 'notice')
     .map((root): RootCardData => {
-      const group = rows.filter((row) => row.top === root.id);
+      const group = groups.get(root.id) ?? [];
       const under = group.filter((row) => row.depth > 0);
       const tied = new Set<string>();
       for (const row of group) if (row.item !== null) for (const w of tiedTo(row.item, workers, worktrees)) tied.add(w.name);

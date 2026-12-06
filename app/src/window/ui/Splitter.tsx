@@ -45,6 +45,7 @@ export function Splitter({ orientation, size, min, max, onResize, label, grows }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const step = event.shiftKey ? BIG_STEP : STEP;
     const toward = vertical ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowDown: 1, ArrowUp: -1 };
     const key = event.key as keyof typeof toward;
@@ -57,6 +58,7 @@ export function Splitter({ orientation, size, min, max, onResize, label, grows }
 
   const at = (event: PointerEvent<HTMLDivElement>) => (vertical ? event.clientX : event.clientY);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
     start.current = { at: at(event), size };
     setDragging(true);
     if (event.currentTarget.setPointerCapture !== undefined) event.currentTarget.setPointerCapture(event.pointerId);
@@ -84,6 +86,7 @@ export function Splitter({ orientation, size, min, max, onResize, label, grows }
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
       className={`${BOX[orientation]} ${dragging ? EDGE.held : EDGE.rest} focus-visible:outline focus-visible:outline-primary`}
     />
   );

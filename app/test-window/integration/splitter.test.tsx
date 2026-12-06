@@ -166,3 +166,41 @@ test('a key it does not read is left to the page: Tab moves on and a letter does
   expect(onResize).not.toHaveBeenCalled();
   expect(edge()).toHaveFocus();
 });
+
+test('only the primary button arms a drag: a right or middle press does not resize on move', () => {
+  const onResize = vi.fn();
+  draw({ onResize });
+  for (const button of [1, 2]) {
+    fireEvent.pointerDown(edge(), { clientX: 300, pointerId: 1, button });
+    expect(edge().className).toContain('border-edge');
+    fireEvent.pointerMove(edge(), { clientX: 400, pointerId: 1 });
+    fireEvent.pointerUp(edge(), { pointerId: 1 });
+  }
+  expect(onResize).not.toHaveBeenCalled();
+});
+
+test('a drag ends when the pointer capture is lost, as a release does', () => {
+  const onResize = vi.fn();
+  draw({ onResize });
+  fireEvent.pointerDown(edge(), { clientX: 300, pointerId: 1, button: 0 });
+  fireEvent.lostPointerCapture(edge(), { pointerId: 1 });
+  expect(edge().className).toContain('border-edge');
+  fireEvent.pointerMove(edge(), { clientX: 400, pointerId: 1 });
+  expect(onResize).not.toHaveBeenCalled();
+});
+
+test('a key with Ctrl, Meta or Alt is left to the page (Alt+Arrow, Cmd+Arrow); Shift alone still moves it', async () => {
+  const user = userEvent.setup();
+  const onResize = vi.fn();
+  draw({ onResize });
+  await user.tab();
+  for (const mod of ['Control', 'Meta', 'Alt']) {
+    for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+      const down = fireEvent.keyDown(edge(), { key, [`${mod.toLowerCase().replace('control', 'ctrl')}Key`]: true });
+      expect(down).toBe(true);
+    }
+  }
+  expect(onResize).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(edge(), { key: 'ArrowRight', shiftKey: true })).toBe(false);
+  expect(onResize).toHaveBeenCalledWith(364);
+});

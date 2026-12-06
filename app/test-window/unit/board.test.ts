@@ -106,6 +106,18 @@ describe('rootCards', () => {
   });
 });
 
+describe('rootCards cost', () => {
+  test('it groups the rows in one pass: each row\'s top is read a bounded number of times however many roots there are', () => {
+    const v = view();
+    const copies = Array.from({ length: 30 }, (_, i) => v.live.rows.map((r) => ({ ...r, id: `${r.id}-${i}`, top: `${r.top}-${i}` }))).flat();
+    let reads = 0;
+    v.live = { ...v.live, rows: copies.map((r) => Object.defineProperty({ ...r }, 'top', { get: () => (reads++, r.top), enumerable: true })) };
+    const out = rootCards(v, workerRows(WORKERS, NOW));
+    expect(out.length).toBe(30 * 5);
+    expect(reads).toBeLessThanOrEqual(3 * copies.length);
+  });
+});
+
 describe('shortCode', () => {
   test('drops the parent prefix and capitalises a letter and digits', () => {
     expect(shortCode('e-x-w2', 'e-x')).toBe('W2');
