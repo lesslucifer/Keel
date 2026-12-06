@@ -1,0 +1,146 @@
+{
+  "kind": "screen-design",
+  "screen": "Board",
+  "for": { "wu": "E-APPBUILD.W3", "use-cases": ["UC-APP-7", "UC-APP-8", "UC-APP-12"] },
+  "status": "ready",
+  "given": [
+    { "input": "state.get: projects (one ProjectEntry at most: the main part keeps one project, main/projects.ts)", "answer": "used", "how": "ProjectSwitch draws the project's name, or No project with Add project" },
+    { "input": "state.get: build, against the window's own WINDOW_BUILD (sameBuild)", "answer": "used", "how": "a build mismatch is one ProblemLine on top of the left pane and every Button on the board is off (UC-APP-12, flow F18)" },
+    { "input": "state.get: version", "answer": "used", "how": "the left pane's foot: Keel <version> · build <build>, in the secondary ink" },
+    { "input": "state.get: secondLaunch", "answer": "used", "how": "the left pane's foot: one line saying another launch quit at that time, as the old window said it" },
+    { "input": "state.get: packaged", "answer": "used", "how": "handed to useAction, which words an answer by it; nothing is drawn from it" },
+    { "input": "state.get: tools and path", "answer": "unused", "how": "their only screen was Projects, dropped by the owner (6b14eaa6, flow F3); a missing tool still refuses at the press, with why, in the action's note" },
+    { "input": "state.get's refusal or failure (useAppState error) and its first-read wait (loading)", "answer": "used", "how": "loading: the middle says the project is being read; error: a ProblemLine in the middle with the error as its detail" },
+    { "input": "projects.add (F2) and its Change", "answer": "used", "how": "ProjectSwitch's Add project; the answer is the action's note under the switch" },
+    { "input": "waiting.get: live.rows (item/v2 rows placed by parent, with waits and acts)", "answer": "used", "how": "one EpicCard per top row whose item is an epic: its parts from the rows under it, its wait count from rows that need the owner or are to sign" },
+    { "input": "waiting.get: live.rows whose top item is a notice", "answer": "unused", "how": "a notice is not a root (DEC-101); the right pane draws notices in E-APPBUILD.W5" },
+    { "input": "waiting.get: live.rows whose top item is a work unit or a step with no epic", "answer": "used", "how": "a card like an epic's, its kind word in place of Epic, so no item the router published is lost (open question 3)" },
+    { "input": "waiting.get: live.problems and a row's problem (an item that could not be read)", "answer": "used", "how": "a card whose own row could not be read shows its ProblemLine; a part that could not be read counts in its parts line as a problem word" },
+    { "input": "waiting.get: router (the log: run, heard, lastAt, values)", "answer": "used", "how": "RouterChip says Not heard since <time> when a run is read but not heard; the worker rows (workerRows of values) give each card its worker count through tiedTo" },
+    { "input": "waiting.get: git (worktrees)", "answer": "used", "how": "tiedTo reads the worktrees to tie a worker to an item, as the old window did" },
+    { "input": "waiting.get: items and counts (the git list)", "answer": "unused", "how": "the old Waits on you list; the four-panel screen draws router items only (DEC-101); git facts reach the popup in E-APPBUILD.W6" },
+    { "input": "waiting.get: alerts", "answer": "unused", "how": "the right pane's, E-APPBUILD.W5" },
+    { "input": "waiting.get: focus (an alert or keel:// link pointing at an item)", "answer": "used", "how": "a focus on an item picks the card of its top item; the popup that opens the item itself is E-APPBUILD.W6" },
+    { "input": "waiting.get: readAt and changedAt", "answer": "unused", "how": "the router chip already says when the router was last heard; a last-read time per card would repeat it" },
+    { "input": "waiting.get: live.present and live.catchingUp", "answer": "used", "how": "catching up: one line under the router chip, 'The router is catching up since <time>'; present false with no epic is the empty state" },
+    { "input": "router.status (RouterInfo: not-running, running, lost, stopped, outside routers)", "answer": "used", "how": "RouterChip's state word, its tone, its line and its buttons, through the app's routerCard" },
+    { "input": "router.start, router.stop, router.stop-outside, and router.status as Reconnect (F11)", "answer": "used", "how": "RouterChip's buttons; the main part asks before a stop, as today" },
+    { "input": "the four other panes' inputs (graph, notices, popup, terminals)", "answer": "unused", "how": "W3 draws the four regions; E-APPBUILD.W4 to W7 fill the middle, right, popup and bottom" }
+  ],
+  "not-given": "a second project to switch to: the main part keeps one project and refuses a second add ('this version keeps one project: remove <name> first'), and Remove left with the Projects screen; ProjectSwitch draws the one project until a later epic lifts the cap (backlog A5)",
+  "elements": [
+    { "what": "build line", "part": "ProblemLine", "fit": "under an item or in an area when something failed: a gate, a conflict, a read, a run", "states": ["lead only"] },
+    { "what": "project switch", "part": "proposed:ProjectSwitch", "fit": "the project the window shows, and adding one", "states": ["one project", "no project", "adding", "add refused", "long value wraps"] },
+    { "what": "router chip", "part": "proposed:RouterChip", "fit": "the router's state in words, with Start and Stop", "states": ["not read", "running", "running with a problem", "not heard", "starting", "not running", "stopped", "could not start", "lost", "outside"] },
+    { "what": "epic card", "part": "proposed:EpicCard", "fit": "one root item in the left pane: an epic, or a work unit with no epic", "states": ["picked", "not picked", "nothing waits", "N wait", "workers", "no workers", "with badges", "with a problem", "no parts", "long value wraps"] },
+    { "what": "left foot", "part": "Section", "fit": "a group in a card or a popup: identity, checks, a name, a list", "states": ["without label"] },
+    { "what": "middle", "part": "Section", "fit": "a group in a card or a popup: identity, checks, a name, a list", "states": ["without label"] },
+    { "what": "read problem", "part": "ProblemLine", "fit": "under an item or in an area when something failed: a gate, a conflict, a read, a run", "states": ["read error", "long value wraps"] },
+    { "what": "right pane", "part": "Section", "fit": "a group in a card or a popup: identity, checks, a name, a list", "states": ["without label"] },
+    { "what": "bottom pane", "part": "Section", "fit": "a group in a card or a popup: identity, checks, a name, a list", "states": ["without label"] }
+  ],
+  "states": [
+    { "state": "empty", "shown-by": "a project whose store holds no root item: no card, and the left says 'No epics yet: the router has published none.'; the middle says the same in one line" },
+    { "state": "busy", "shown-by": "the first read: the left draws ProjectSwitch and RouterChip as not read, no card, and the middle says 'Reading the project…'; a later read keeps the last cards (useAppState keeps the last state)" },
+    { "state": "error", "shown-by": "a failed state.get: the middle's ProblemLine 'Keel could not read its state.' with the error as its detail; a waiting.get failure is the same line with the view's error" },
+    { "state": "long value", "shown-by": "a long project name, epic name, parts line and router line wrap inside the fixed left pane; nothing is cut (the long-values scenario)" },
+    { "state": "no project", "shown-by": "ProjectSwitch reads No project with Add project; RouterChip is not drawn (a router belongs to a project); the middle says 'No project is open. Add one on the left.'" },
+    { "state": "one project", "shown-by": "ProjectSwitch reads the project's name; RouterChip and the cards below it; the first card is picked" },
+    { "state": "router off", "shown-by": "RouterChip reads Not running with Start router; the cards stay as the store last held them (open question 4)" },
+    { "state": "router not heard", "shown-by": "RouterChip reads Not heard since <time>, in the warn tone; the cards stay" },
+    { "state": "picked", "shown-by": "the picked card is drawn picked, and the middle names the picked epic's code and name above the rebuilt line" },
+    { "state": "build mismatch", "shown-by": "the build line on top of the left pane, and every Button on the board off; picking a card still works (it runs nothing)" }
+  ],
+  "overflow": [
+    { "zone": "the left pane's card list", "scrolls": "yes", "cap": "none: one card per root item; the switch, the chip and the foot stay in place while the list scrolls" },
+    { "zone": "the left pane's top (switch, chip)", "scrolls": "no", "cap": "none: two parts; each wraps its own text" },
+    { "zone": "the middle", "scrolls": "yes", "cap": "none in W3: one heading and two lines; W4's graph declares its own" },
+    { "zone": "the right pane and the bottom pane", "scrolls": "no", "cap": "empty in W3; W5 and W7 declare theirs" }
+  ],
+  "keys": [
+    { "action": "project switch", "keys": "Return or Space on Add project; Tab and Shift-Tab to move to it" },
+    { "action": "router chip", "keys": "Return or Space on Start router, Stop router…, Reconnect or Stop the outside router…; Tab and Shift-Tab to move to it" },
+    { "action": "epic card", "keys": "Return or Space on the focused card picks it; Tab and Shift-Tab move from card to card" }
+  ],
+  "words": [
+    { "word": "project", "in-table": "yes" },
+    { "word": "router", "in-table": "yes" },
+    { "word": "epic", "in-table": "yes" },
+    { "word": "work unit", "in-table": "yes" },
+    { "word": "worker", "in-table": "yes" },
+    { "word": "wait", "in-table": "yes" },
+    { "word": "No project", "in-table": "proposed" },
+    { "word": "Add project", "in-table": "proposed" },
+    { "word": "Start router", "in-table": "proposed" },
+    { "word": "Stop router…", "in-table": "proposed" },
+    { "word": "Reconnect", "in-table": "proposed" },
+    { "word": "Stop the outside router…", "in-table": "proposed" },
+    { "word": "Running", "in-table": "proposed" },
+    { "word": "Not running", "in-table": "proposed" },
+    { "word": "Starting", "in-table": "proposed" },
+    { "word": "Stopped", "in-table": "proposed" },
+    { "word": "Could not start", "in-table": "proposed" },
+    { "word": "Lost", "in-table": "proposed" },
+    { "word": "Outside the app", "in-table": "proposed" },
+    { "word": "Not heard", "in-table": "proposed" },
+    { "word": "Not read", "in-table": "proposed" },
+    { "word": "Nothing waits", "in-table": "proposed" },
+    { "word": "No parts yet", "in-table": "proposed" },
+    { "word": "restart Keel", "in-table": "proposed" }
+  ],
+  "colours": [
+    { "colour": "set", "meaning": "information: the router starting, stopped or not running (routerCard's set tone), through Pill" },
+    { "colour": "found", "meaning": "good: the router running, through Pill; a merged part is a found StatusPill in the popup, not on the card" },
+    { "colour": "missing", "meaning": "bad: the router lost, outside the app, could not start, or running with a problem, through Pill" },
+    { "colour": "warn", "meaning": "warn: N wait on a card, and the router not heard, through Pill" },
+    { "colour": "problem", "meaning": "a problem as words: the build line, the read error and an item that could not be read, through ProblemLine" }
+  ],
+  "rules": {
+    "closed-tokens": "every class is a token; the left pane's fixed width and the card's picked edge become tokens in tailwind.config.js (a pane width, a picked border), never a bracketed value",
+    "colour-plus-words": "the router's state is a word on its Pill and a line beside it; a card's wait count is words (2 wait); picked is shown by its edge and by aria-current, and the middle names the picked epic",
+    "one-meaning-per-colour": "the board draws no state colour itself: the four fills only through Pill and StatusPill, the problem colour only through ProblemLine",
+    "keyboard-parity": "Add project, the router's buttons and each card are native buttons inside T1 parts (Button, Card): Tab reaches them, Return and Space press them; a test drives each by the keyboard",
+    "never-cut-silently": "the left pane is fixed in width, so every text in it wraps: the project name, the epic name, the parts line, the router line; the long-values scenario draws each",
+    "one-word-per-thing": "an epic is 'epic', a part is 'work unit' where it is named, a background session is 'worker', the router's state words are routerCard's; 'notice' (a never word for alert) and 'task' are not used"
+  },
+  "proposals": ["ProjectSwitch", "RouterChip", "EpicCard"],
+  "blocked-on": "none",
+  "decisions": [
+    {
+      "choice": "the middle in W3 names the picked epic and keeps the line that the window is being rebuilt; the graph is W4's",
+      "rejected": "an empty middle until W4, or a first draft of the graph in W3",
+      "why": "picking must show somewhere a test and the owner can read; the graph is its own design (Graph, Tile) and W4's"
+    },
+    {
+      "choice": "the right and bottom panes are drawn empty in W3, at their sizes",
+      "rejected": "leave them out until W5 and W7",
+      "why": "the four-panel frame is W3's; the owner judges the left's width against the panes beside it"
+    },
+    {
+      "choice": "the build mismatch turns every Button off and leaves picking on",
+      "rejected": "block the whole window, as the old one did with every control",
+      "why": "picking runs nothing; UC-APP-12 forbids running with a mismatched main part, not reading"
+    },
+    {
+      "choice": "the counts and the parts line of a card are computed in a pure module beside the screen (app/src/window/board.ts), not inside EpicCard",
+      "rejected": "EpicCard reads the rows and the worker list itself",
+      "why": "the inputs (rows, worker rows, worktrees) live in the screen's state; logic lives where its inputs live (Trawler DEC-20), and a pure function is unit-tested without a render"
+    },
+    {
+      "choice": "the picked card is held by Board in memory: the first card on open, kept by code across reads, the first again when it disappears",
+      "rejected": "remember the pick across launches",
+      "why": "DEC-101 and the epic keep the graph's layout only until the window closes; the pick follows the same rule"
+    }
+  ],
+  "builds": [
+    "app/src/window/screens/Board.tsx",
+    "app/src/window/ui/ProjectSwitch.tsx",
+    "app/src/window/ui/RouterChip.tsx",
+    "app/src/window/ui/EpicCard.tsx",
+    "app/src/window/ui/Card.tsx",
+    "app/src/window/ui/index.ts",
+    "app/src/window/App.tsx",
+    "app/src/window/fake/specimens.tsx"
+  ],
+  "review": []
+}

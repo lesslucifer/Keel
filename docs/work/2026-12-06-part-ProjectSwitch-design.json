@@ -1,0 +1,45 @@
+{
+  "kind": "part-design",
+  "name": "ProjectSwitch",
+  "for": { "wu": "E-APPBUILD.W3", "design-doc": "2026-12-06-board-design.json" },
+  "status": "ready",
+  "summary": "the project the window shows, by name, and Add project when there is none",
+  "tier": { "tier": "T2", "why": "owns how the window's project reads and when adding one is offered" },
+  "drivers": [
+    { "need": "DEC-101: the left pane's top holds the project switch", "consequence": "the project's name heads the left pane" },
+    { "need": "flow F2 is kept: the owner adds a project from the app", "consequence": "Add project, which asks the main part to open the folder picker (projects.add)" },
+    { "need": "the main part keeps one project and refuses a second add; Remove left with the Projects screen (F3)", "consequence": "with a project, there is nothing to switch to and nothing to add: the name alone, no menu (open question 1)" }
+  ],
+  "behaviour": [
+    { "rule": "with a project: its name, in the heading type, wrapping; no button", "why": "a menu with one row and a refused Add is a control that cannot work" },
+    { "rule": "with no project: the words No project, then Add project as a solid Button", "why": "the only act on an empty window; solid marks it as the one to press" },
+    { "rule": "while the add runs: Add project is busy", "why": "one act at a time; the folder picker is open" },
+    { "rule": "an add refused or failed: the answer's words under the button, as the caller's note", "why": "every refusal says why (the old window's rule); the note is useAction's" },
+    { "rule": "off turns Add project off (a build mismatch); the words stay", "why": "UC-APP-12" }
+  ],
+  "states": [
+    { "state": "one project", "shown-by": "the project's name" },
+    { "state": "no project", "shown-by": "No project, and Add project" },
+    { "state": "adding", "shown-by": "No project, and Add project busy" },
+    { "state": "add refused", "shown-by": "No project, Add project, and the answer's words under it" },
+    { "state": "long value wraps", "shown-by": "a long project name wraps" }
+  ],
+  "forks": [
+    { "choice": "the name alone while a project is open", "rejected": "the mockup's menu: the projects, their wait counts, Add project, Project settings", "why": "the main part keeps one project (main/projects.ts) and Project settings was not built (module table); a switch waits for backlog A5" },
+    { "choice": "the words Add project", "rejected": "the old 'Add a project…' and the mockup's '+ Add project'", "why": "a short act word like the other buttons; the folder picker is the main part's, not a confirm, so no ellipsis" },
+    { "choice": "keep the part's name ProjectSwitch", "rejected": "rename it ProjectName", "why": "the module table and the epic name it; the switch comes back with A5 and the name then fits again" }
+  ],
+  "props": [
+    { "name": "project", "why": "the open project's name, or null; from state.get's projects" },
+    { "name": "onAdd", "why": "the press of Add project; Board sends projects.add" },
+    { "name": "busy", "why": "an act is running (useAction busy)" },
+    { "name": "off", "why": "a build mismatch" },
+    { "name": "note", "why": "the last add's answer in words, or empty; useAction's note when its subject is the add" }
+  ],
+  "contract": "/** ProjectSwitch — the project the window shows, by name, and Add project when there is none. @tier T2 — owns how the window's project reads and when adding one is offered @use the top of the left pane: the open project @avoid the router's state — use RouterChip · any other act — use Button @states one project · no project · adding · add refused · long value wraps @madeof Button */",
+  "use": ["the top of the left pane: the open project"],
+  "avoid": [
+    { "where": "the router's state", "instead": "RouterChip" },
+    { "where": "any other act", "instead": "Button" }
+  ]
+}
