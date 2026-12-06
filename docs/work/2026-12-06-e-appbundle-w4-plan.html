@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1523b89f34851f0dfb3fc5">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch WU E-APPBUNDLE.W4 (router chạy từ thư mục Keel)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W4 · Router chạy trên mọi dự án</h1>
+      <p>Phần 4 của epic: công cụ router nằm trong app, không còn trong repo Keel.</p>
+      <div class="meta">Sẵn sàng · 2026-12-06 · Keel · T3 kế hoạch WU · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<ul data-c="problem">
+  <li>Script của router tìm dự án qua thư mục chứa chúng. Nằm trong app, chúng mất dự án.</li>
+  <li>Cài đặt của router tìm guard trong dự án. Ngoài repo Keel nó chặn mọi lệnh.</li>
+  <li>Worker cần một tệp persona trong worktree. Dự án khác không có tệp đó.</li>
+  <li>Hai bước chỉ Keel cần (cài gói, dọn build) chạy ngầm ở dự án khác.</li>
+</ul>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Router và worker chạy trên dự án chỉ có chính sách và danh sách người ký.</li>
+  <li>Mọi kiểm tra an toàn hôm nay vẫn giữ.</li>
+  <li>Hai bước riêng của Keel chỉ chạy khi chính sách của dự án bật chúng.</li>
+</ul>
+
+<h2 id="how">Cách hoạt động, một ví dụ</h2>
+<ol data-c="how">
+  <li>Anh mở router trên dự án X, không có script Keel nào.</li>
+  <li>Router gõ lệnh tạo worktree từ thư mục Keel của app.</li>
+  <li>Script hỏi git dự án là X, rồi tạo worktree cạnh X.</li>
+  <li>Script khởi chạy worker. Persona và guard của worker lấy từ thư mục Keel.</li>
+  <li>Worker sửa tệp ngoài worktree: guard chặn.</li>
+</ol>
+
+<h2 id="makes">Nó làm ra gì</h2>
+<p>W4 lớn, nên chia ba phần nối tiếp, mỗi phần một worker; một báo cáo, một review.</p>
+<table data-c="makes">
+  <thead><tr><th>Phần</th><th>Làm gì</th><th>Anh được gì</th></tr></thead>
+  <tbody>
+    <tr><td>1 · Đường dẫn</td><td>Script tìm dự án qua git; worker nhận persona từ thư mục Keel.</td><td>Launcher chạy được ngoài repo Keel.</td></tr>
+    <tr><td>2 · Cài đặt</td><td>Cài đặt router tìm guard trong thư mục Keel; guard và skill nhận lệnh dạng mới.</td><td>Router không bị chặn hết ngoài repo Keel.</td></tr>
+    <tr><td>3 · Chính sách</td><td>Hai khóa chính sách bật bước riêng của Keel; một bài kiểm chạy cả W4 trên repo nháp.</td><td>Dự án khác không chạy bước của Keel ngầm.</td></tr>
+  </tbody>
+</table>
+<p>Script, cài đặt và skill là tệp luật: anh ký sau mỗi phần, như W1.</p>
+<p>Epic song song tắt sandbox của worker. W4 không đụng sandbox; lúc gộp lấy dòng của main.</p>
+
+<h2 id="decide">Anh quyết định gì</h2>
+<table data-c="decide">
+  <thead><tr><th>Câu hỏi</th><th>Trả lời trước</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>Router gõ lệnh dạng nào?</td><td><b>Đường dẫn qua liên kết cố định của app, ~/.keel/app/scripts/…</b></td><td>Không thêm lệnh; đúng cả khi app đổi chỗ.</td></tr>
+    <tr><td>Tệp cài đặt của worker có mang guard không?</td><td><b>Không. Launcher vẫn dựng cài đặt cho từng lần chạy.</b></td><td>Guard cần đường dẫn của lần chạy. Một nguồn, không lệch.</td></tr>
+    <tr><td>Bật hai bước của Keel thế nào?</td><td><b>Hai khóa chính sách; vắng là tắt. Keel bật cả hai.</b></td><td>Dự án khác không bị chạy ngầm.</td></tr>
+    <tr><td>Dự án đặt tên nhánh khác main, epic/, wu/?</td><td><b>Launcher từ chối bằng một dòng; tên tùy chọn vào backlog.</b></td><td>Guard và skill khóa cứng ba tên.</td></tr>
+    <tr><td>Chia W4 thành ba phần?</td><td><b>Có.</b></td><td>Worker vừa ngữ cảnh; anh ký từng phần.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="know">Làm sao biết nó chạy</h2>
+<ul data-c="know">
+  <li>Repo nháp chỉ có chính sách: tạo worktree, khởi chạy worker giả, thấy RUNNING.</li>
+  <li>Guard chặn sửa ngoài worktree và chặn lệnh lạ của router.</li>
+  <li>Watchdog ghi dòng của worker vào kho của app.</li>
+  <li>Không có khóa: không cài gói, không dọn build.</li>
+  <li>Bài kiểm router cũ xanh với script ngoài dự án.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
