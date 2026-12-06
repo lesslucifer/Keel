@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b151bcf9f34851f0dfb3f9c">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả E-NOSANDBOX</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-NOSANDBOX · Kết quả</h1>
+      <p>Worker chạy shell không còn sandbox.</p>
+      <div class="meta">Kết quả epic + WU · 2026-12-06 · Keel · T3 · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Chuyện đã xảy ra</h2>
+<p>Launcher giờ đưa cho mọi worker cài đặt có <code>sandbox.enabled</code> false. Đổi đúng một giá trị; hook chặn tệp, danh sách công cụ, chế độ quyền và profile giữ nguyên. Tệp launcher đang staged riêng, chờ anh <code>keel mr commit</code>.</p>
+
+<h2 id="checks">Danh sách kiểm tra</h2>
+<ul data-c="checks">
+  <li>Cài đặt cho mọi worker có enabled false, cả khi profile ghi true: <b>đạt</b>.</li>
+  <li>Phần còn lại của cài đặt như cũ: <b>đạt</b>.</li>
+  <li><code>cargo test</code> xanh: <b>đạt</b>, 188 và 766 bài, không bài nào hỏng.</li>
+</ul>
+
+<h2 id="example">Ví dụ chạy thật</h2>
+<ol data-c="example">
+  <li>Chạy <code>cargo test</code> trên nhánh này.</li>
+  <li>Bài e2e của whost dựng worker qua guard thật và claude giả.</li>
+  <li>Nó đọc cài đặt truyền cho claude và thấy <code>sandbox.enabled</code> là false.</li>
+</ol>
+
+<h2 id="diff">Khác với kế hoạch</h2>
+<p>Không có. Không bài test nào bị tắt vì thiếu sandbox.</p>
+
+<h2 id="left">Còn lại</h2>
+<p>E-SANDBOXCLEAN: xóa khối sandbox, quy tắc, tài liệu, wrapper ngoại lệ và xem lại các test trên.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

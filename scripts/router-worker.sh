@@ -2086,7 +2086,7 @@ fi
 hoisted=
 if [ -n "$kind" ] && [ -d "$wt/app/node_modules" ] && [ ! -L "$wt/app/node_modules" ] && [ -f "$wt/app/node_modules/.modules.yaml" ] \
   && grep -Eq '^[[:space:]]*"?nodeLinker"?:[[:space:]]*"?hoisted"?,?[[:space:]]*$' "$wt/app/node_modules/.modules.yaml"; then hoisted=1; fi
-sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg ap "$approval" --arg rk "$ROOT/.router/keys" '{sandbox: ({enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg ap "$approval" --arg rk "$ROOT/.router/keys" '{sandbox: ({enabled: false, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   filesystem: {allowWrite: ([$g, "~/.cargo/registry", "~/.cargo/git", "~/.cargo/.package-cache", "~/.cargo/.package-cache-mutate",
       "~/.cargo/.global-cache", "~/.cargo/.global-cache-journal", "~/.cargo/.global-cache-wal", "~/.cargo/.global-cache-shm"]
       + (if $ph == "" then [] else [$ph] end)),
