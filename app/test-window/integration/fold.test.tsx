@@ -18,6 +18,22 @@ test('open: the content shows and the bar says aria-expanded true', () => {
   expect(screen.queryByText('N-3 review passed')).not.toBeInTheDocument();
 });
 
+test('the bar has a chevron before its title, pointing down while open and right while folded, hidden from a screen reader', () => {
+  const drawn = (open: boolean): string => {
+    const { container, unmount } = render(<Fold title="Notices" open={open} onToggle={() => undefined} />);
+    const path = container.querySelector('button svg path')?.getAttribute('d') ?? '';
+    expect(container.querySelector('button [aria-hidden="true"] svg'), String(open)).not.toBeNull();
+    expect(screen.getByRole('button').textContent).toBe('Notices');
+    unmount();
+    return path;
+  };
+  const open = drawn(true);
+  const folded = drawn(false);
+  expect(open).not.toBe('');
+  expect(folded).not.toBe('');
+  expect(open).not.toBe(folded);
+});
+
 test('folded: no content, aria-expanded false, the bar alone', () => {
   render(
     <Fold title="Notices" open={false} onToggle={() => undefined}>

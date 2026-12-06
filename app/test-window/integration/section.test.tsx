@@ -13,6 +13,8 @@ test('with a label, the label is the region name and sits above the content', ()
   const region = screen.getByRole('region', { name: 'Checks' });
   expect(region).toHaveTextContent('Checks');
   expect(region).toHaveTextContent('gate: passed');
+  // The label is the legal size, smaller than the content below it.
+  expect(screen.getByText('Checks').className).toContain('text-legal');
   expect(region.textContent?.indexOf('Checks')).toBeLessThan(region.textContent?.indexOf('gate: passed') ?? -1);
 });
 

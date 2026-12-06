@@ -184,7 +184,7 @@ test('the window\'s entry imports styles.css', () => {
 
 test('the spacing-derived scales the window uses are declared with exactly their members; padding and gap draw on the spacing tokens, height on them and full', () => {
   const theme = config.theme as Record<string, unknown>;
-  expect(theme.width).toEqual({ full: '100%', sm: '12px' });
+  expect(theme.width).toEqual({ full: '100%', sm: '12px', badge: '22px', control: '32px', cell: '152px' });
   expect(theme.minWidth).toEqual({ 0: '0px' });
   // A badge's and a control's least height are the spacing tokens of the same name (a wrapped text grows the box).
   expect(theme.minHeight).toEqual({ full: '100%', badge: '22px', control: '32px' });

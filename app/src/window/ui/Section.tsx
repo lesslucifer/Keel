@@ -13,7 +13,7 @@ export function Section({ label, children }: { label?: string; children?: ReactN
   return (
     <section aria-labelledby={label ? id : undefined} className="flex flex-col gap-half">
       {label ? (
-        <span id={id} className="break-words text-ui-sm text-ink-secondary">
+        <span id={id} className="break-words text-legal text-ink-secondary">
           {label}
         </span>
       ) : null}

@@ -12,9 +12,9 @@ const UI_FILES = Object.keys(import.meta.glob('../ui/*.tsx'))
 
 function Box({ part, specimen }: { part: string; specimen: Specimen }) {
   return (
-    <figure className={`m-0 flex flex-col gap-xs ${specimen.wide ? 'w-full' : ''}`}>
-      <figcaption className="text-ui-sm text-ink-secondary">{specimen.state}</figcaption>
-      <div data-specimen={`${part}:${specimen.state}`} className="rounded-card border border-edge bg-card px-xl py-row">
+    <figure className={`m-0 flex flex-col gap-xs ${specimen.wide ? 'w-full' : 'w-cell'}`}>
+      <figcaption className="text-legal text-ink-secondary">{specimen.state}</figcaption>
+      <div data-specimen={`${part}:${specimen.state}`} className="flex flex-1 items-center rounded-card border border-line bg-card px-md py-md">
         {specimen.draw()}
       </div>
     </figure>
@@ -27,19 +27,19 @@ export function PartsPage({ specimens = SPECIMENS }: { specimens?: Readonly<Reco
     .sort();
   const waived = UI_FILES.filter((name) => !built.includes(name));
   return (
-    <div className="mx-auto flex w-full max-w-column flex-col gap-xxl px-xxl py-xxl">
+    <div className="mx-auto flex w-full max-w-column flex-col gap-huge px-xxl py-xxl">
       <h1 className="m-0 font-serif text-heading font-regular text-ink">Parts</h1>
-      <nav aria-label="Parts" className="flex flex-wrap gap-sm text-ui-sm text-ink-secondary">
+      <nav aria-label="Parts" className="flex flex-wrap gap-lg text-ui-sm text-ink-secondary">
         {built.map((name) => (
-          <a key={name} href={`#part-${name}`} className="text-ink underline">
+          <a key={name} href={`#part-${name}`} className="text-ink-secondary hover:text-ink">
             {name}
           </a>
         ))}
       </nav>
       {built.map((name) => (
-        <section key={name} id={`part-${name}`} aria-label={name} className="flex flex-col gap-sm">
-          <h2 className="m-0 font-serif text-section font-regular text-ink">{name}</h2>
-          <div className="flex flex-wrap gap-md">
+        <section key={name} id={`part-${name}`} aria-label={name} className="flex flex-col gap-md">
+          <h2 className="m-0 border-0 border-b border-line pb-xs font-serif text-section font-regular text-ink">{name}</h2>
+          <div className="flex flex-wrap gap-x-md gap-y-lg">
             {(specimens[name] ?? []).map((specimen) => (
               <Box key={specimen.state} part={name} specimen={specimen} />
             ))}

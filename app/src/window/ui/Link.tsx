@@ -12,7 +12,7 @@ export function Link({ label, onOpen }: { label: string; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="inline max-w-full break-words cursor-pointer border-0 bg-transparent p-0 text-left font-ui text-ui-sm text-ink underline hover:bg-ink/hover focus-visible:outline focus-visible:outline-primary"
+      className="inline max-w-full break-words cursor-pointer rounded-mark border-0 bg-transparent p-0 text-left font-regular leading-body text-ui-sm text-ink underline hover:bg-ink/hover focus-visible:outline focus-visible:outline-primary"
     >
       {label}
     </button>

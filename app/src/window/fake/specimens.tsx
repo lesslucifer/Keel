@@ -36,7 +36,7 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'found', draw: () => <Pill text="found" tone="found" /> },
     { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
     { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
-    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" /> },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" />, wide: true },
   ],
   // The twelve statuses of item/v2 by their words, and a status the app does not know.
   StatusPill: [
@@ -48,7 +48,7 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'rest', draw: () => <Button label="Sign off" onPress={noop} /> },
     { state: 'pressed', draw: () => <Button label="Pin" onPress={noop} pressed /> },
     { state: 'off', draw: () => <Button label="Merge" onPress={noop} off /> },
-    { state: 'busy', draw: () => <Button label="Merge" onPress={noop} busy /> },
+    { state: 'busy', draw: () => <Button label="Merging" onPress={noop} busy /> },
     { state: 'solid', draw: () => <Button label="Sign off" onPress={noop} solid /> },
     { state: 'small', draw: () => <Button label="Seen" onPress={noop} small /> },
     { state: 'icon and text', draw: () => <Button label="Pin" onPress={noop} icon={PIN} /> },
@@ -64,11 +64,19 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       ),
     },
     { state: 'folded', draw: () => <Fold title="Notices" open={false} onToggle={noop} /> },
-    { state: 'folded with last line', draw: () => <Fold title="Terminal" open={false} onToggle={noop} lastLine="npm test: 12 passed" /> },
+    { state: 'folded with last line', draw: () => <Fold title="Terminal" open={false} onToggle={noop} lastLine="npm test: 12 passed" />, wide: true },
   ],
   Link: [
-    { state: 'rest', draw: () => <Link label="the plan" onOpen={noop} /> },
-    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} /> },
+    {
+      state: 'rest',
+      draw: () => (
+        <p className="m-0 text-body text-ink">
+          Read <Link label="the plan" onOpen={noop} /> before you sign it off.
+        </p>
+      ),
+      wide: true,
+    },
+    { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} />, wide: true },
   ],
   TextBox: [
     { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} />, wide: true },
@@ -76,16 +84,28 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off />, wide: true },
   ],
   Section: [
-    { state: 'with label', draw: () => <Section label="Checks"><p className="m-0 text-body text-ink">gate · tests · review</p></Section> },
-    { state: 'without label', draw: () => <Section><p className="m-0 text-body text-ink">gate · tests · review</p></Section> },
+    {
+      state: 'with label',
+      draw: () => (
+        <div className="flex flex-col gap-md">
+          <Section label="Identity">
+            <p className="m-0 text-body text-ink">E-APPBUILD.W2</p>
+          </Section>
+          <Section label="Checks">
+            <p className="m-0 text-body text-ink">gate · tests</p>
+          </Section>
+        </div>
+      ),
+    },
+    { state: 'without label', draw: () => <Section><p className="m-0 text-body text-ink">gate · tests</p></Section> },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [
-    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red." detail="auth.spec.ts and gate.spec.ts failed." /> },
-    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files." detail="src/paths.ts and src/profile.ts." /> },
-    { state: 'read error', draw: () => <ProblemLine text="Could not read the store." detail="store.db is locked." /> },
-    { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." /> },
-    { state: 'lead only', draw: () => <ProblemLine text="The router is not running." /> },
-    { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} /> },
+    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red." detail="auth.spec.ts and gate.spec.ts failed." />, wide: true },
+    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files." detail="src/paths.ts and src/profile.ts." />, wide: true },
+    { state: 'read error', draw: () => <ProblemLine text="Could not read the store." detail="store.db is locked." />, wide: true },
+    { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." />, wide: true },
+    { state: 'lead only', draw: () => <ProblemLine text="The router is not running." />, wide: true },
+    { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} />, wide: true },
   ],
 });

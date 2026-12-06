@@ -86,6 +86,22 @@ test('a wide specimen takes the page\'s whole width and a plain one does not; ev
   for (const box of boxes) expect(box.wide, box.state).toBe(true);
 });
 
+test('the specimens sit on a common cell grid: a narrow one is a cell wide, a wide one the whole row, and the frames are quiet hairlines', () => {
+  const specimens: Record<string, readonly Specimen[]> = {
+    Part: [
+      { state: 'narrow', draw: () => 'x' },
+      { state: 'wide', draw: () => 'y', wide: true },
+    ],
+  };
+  const { container } = render(<PartsPage specimens={specimens} />);
+  const figure = (state: string): string => container.querySelector(`[data-specimen="Part:${state}"]`)?.closest('figure')?.className ?? '';
+  expect(figure('narrow')).toMatch(/\bw-cell\b/);
+  expect(figure('wide')).toMatch(/\bw-full\b/);
+  const frame = container.querySelector('[data-specimen="Part:narrow"]')?.className ?? '';
+  expect(frame).toContain('border-line');
+  expect(frame).not.toContain('border-edge');
+});
+
 test('the page opens with a jump list that names every part and links to its section', () => {
   const { container } = render(<PartsPage />);
   const nav = screen.getByRole('navigation', { name: 'Parts' });

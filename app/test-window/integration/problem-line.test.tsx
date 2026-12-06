@@ -9,6 +9,7 @@ test('the text is drawn in the problem colour, as words', () => {
   render(<ProblemLine text="2 tests are red: auth.spec.ts and gate.spec.ts." />);
   const line = screen.getByText('2 tests are red: auth.spec.ts and gate.spec.ts.').closest('p');
   expect(line?.className).toContain('text-problem');
+  expect(line?.className).toContain('leading-body');
   expect(line?.textContent ?? '').toMatch(/[A-Za-z]{3,}/);
 });
 

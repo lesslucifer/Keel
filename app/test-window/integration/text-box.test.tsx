@@ -88,5 +88,9 @@ test('the value and the placeholder are in the light weight, lighter than a cont
   render(<TextBox label="Answer" placeholder="hint" value="typed" onChange={() => undefined} />);
   const box = screen.getByRole('textbox', { name: 'Answer' });
   expect(box.className).toContain('font-light');
+  // The hairline edge on the canvas ground, set into its card; the black ring is for acts.
+  expect(box.className).toContain('border-edge');
+  expect(box.className).toContain('bg-canvas');
+  expect(box.className).not.toContain('border-outline');
   expect(box.className).not.toMatch(/\bfont-(ui|medium|regular)\b/);
 });

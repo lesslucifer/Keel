@@ -42,5 +42,10 @@ test('the label is underlined, a long one wraps whole and is never cut', () => {
   const link = screen.getByRole('button');
   expect(link).toHaveTextContent(long);
   expect(link.className).toContain('underline');
+  // Regular weight like the sentence around it, the body line height when it wraps, a square wash on hover.
+  expect(link.className).toContain('font-regular');
+  expect(link.className).not.toMatch(/\bfont-(ui|medium)\b/);
+  expect(link.className).toContain('leading-body');
+  expect(link.className).toContain('rounded-mark');
   expect(link.className).not.toMatch(/\b(truncate|text-ellipsis|overflow-hidden|whitespace-nowrap)\b/);
 });

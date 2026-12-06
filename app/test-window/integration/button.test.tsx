@@ -142,10 +142,13 @@ test('icon only draws the picture, keeps the label as the accessible name and no
   expect(screen.getByTestId('icon')).toBeInTheDocument();
   expect(button.querySelector('.sr-only')).toHaveTextContent('Pin');
   expect([...button.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(0);
-  expect(button.className).toContain('min-h-control');
+  // As wide as it is tall: a true circle at either size, never an oval that follows the icon.
+  expect(button.className).toContain('h-control');
+  expect(button.className).toContain('w-control');
   expect(button.className).toContain('rounded-pill');
-  expect(button.className).not.toContain('px-md');
-  expect(withText).toContain('px-md');
+  expect(withText).toContain('px-row');
+  expect(withText).toContain('min-h-control');
+  expect(button.className).not.toContain('px-row');
 });
 
 test('icon only with no icon draws the label, so a button is never empty', () => {
@@ -163,5 +166,7 @@ test('an icon-only button presses, with Return and Space, like any other', async
   await user.keyboard('{Enter}');
   await user.keyboard(' ');
   expect(onPress).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('button', { name: 'Close' }).className).toContain('min-h-badge');
+  const close = screen.getByRole('button', { name: 'Close' }).className;
+  expect(close).toContain('h-badge');
+  expect(close).toContain('w-badge');
 });

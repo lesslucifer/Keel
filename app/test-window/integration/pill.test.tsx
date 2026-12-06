@@ -58,4 +58,8 @@ test('the text has room inside the edge: a full step at the sides and a half ste
   expect(box.className).toContain('px-sm');
   expect(box.className).toContain('py-half');
   expect(box.className).not.toMatch(/(?:^|\s)px-xs/);
+  // The legal size in the regular weight, as the mockup draws a pill: quieter than a control's name.
+  expect(box.className).toContain('text-legal');
+  expect(box.className).toContain('font-regular');
+  expect(box.className).not.toContain('font-ui');
 });
