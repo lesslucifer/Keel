@@ -592,6 +592,11 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         ("cd -P && cat .ssh/id_ed25519".to_string(), ".ssh"),
         ("cat ~/.[!x]sh/id_ed25519".to_string(), "can match"),
         (format!("cat ~{}/.ssh/id_ed25519", home.file_name().unwrap().to_str().unwrap()), ".ssh"),
+        // review round 2: any case of the owner's ~name, and POSIX classes in a glob
+        (format!("cat ~{}/.ssh/id_ed25519", home.file_name().unwrap().to_str().unwrap().to_uppercase()), ".ssh"),
+        (format!("cat ~{}/.ssh/id_ed25519", home.file_name().unwrap().to_str().unwrap().to_uppercase().to_lowercase()), ".ssh"),
+        ("cat ~/.s[[:alpha:]]h/id_ed25519".to_string(), "can match"),
+        ("cat ~/.s[![:digit:]]h/id_ed25519".to_string(), "can match"),
         // the router checkout's scripts, named with or without a changed env: a worker runs its own worktree's copies
         (format!("{}/scripts/router-app.sh start r1", root().display()), "router's, not a worker's to run"),
         (format!("env KEEL_WORKER=0 {}/scripts/router-app.sh start r1", root().display()), "router's, not a worker's to run"),
@@ -838,6 +843,14 @@ fn router_scripts_refuse_a_worker_session_and_a_linked_worktree_over_a_real_fold
         assert!(!main.join(".router").exists());
         let (code, out) = router_script(&base, &main, "router-inbox.sh", &["init"], false, &[("KEEL_WORKER", value)]);
         assert_eq!(code, Some(2), "inbox, KEEL_WORKER={value:?}: {out}");
+    }
+    // review round 2: a folder that does not exist yet is resolved from its nearest existing part; a `..` that climbs
+    // out of a temp place (or one past a missing part) is judged where it lands, never by its spelling
+    let tmp_escape = format!("/tmp/..{}/.router/inbox", main.display());
+    for over in [tmp_escape.as_str(), "/nonexistent-w1-zzz/../../x", "/tmp/w1-missing-zzz/../../x"] {
+        let (code, out) = router_script(&base, &main, "router-inbox.sh", &["init"], true, &[("ROUTER_INBOX_DIR", over)]);
+        assert_eq!(code, Some(2), "ROUTER_INBOX_DIR={over}: {out}");
+        assert!(out.contains("refused"), "{out}");
     }
     // the main checkout's own script run from inside a linked worktree (no flag): the working directory is a worktree
     let (code, out) = router_script_from(&base, &wt, &main, "router-app.sh", &["start", "r1"]);

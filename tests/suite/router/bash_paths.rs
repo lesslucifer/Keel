@@ -167,3 +167,26 @@ fn a_negated_glob_class_and_the_owners_own_tilde_name_are_read() {
         assert_eq!(denied(cmd), None, "{cmd:?}");
     }
 }
+
+/// Review round 2: macOS reads `~NAME` for any case of the owner's name, and a POSIX class (`[[:alpha:]]`) holds
+/// colons the word splitter would cut: both are read, so neither names a protected path unseen.
+#[test]
+fn the_owners_tilde_name_in_any_case_and_posix_classes_are_read() {
+    for cmd in ["cat ~U/.ssh/id", "cat ~u/.ssh/id", "cat ~U/.s*/id"] {
+        assert!(denied(cmd).is_some(), "{cmd:?} was not denied");
+    }
+    for cmd in [
+        "cat ~/.s[[:alpha:]]h/id",
+        "cat ~/.s[[:lower:]]h/id",
+        "cat ~/.s[[:alnum:]]h/id",
+        "cat ~/.s[![:digit:]]h/id",
+        "cat ~/.s[^[:digit:]]h/id",
+        "cat ~/.s[[:alnum:][:punct:]]h/id",
+    ] {
+        let r = denied(cmd);
+        assert!(r.is_some_and(|r| r.contains("can match")), "{cmd:?} was not denied as a pattern");
+    }
+    for cmd in ["cat ~/.s[[:digit:]]h/id", "cat ~/.s[[:upper:]]h/id", "cat ~/.s[[:space:]]h/id", "scp host:~/f g"] {
+        assert_eq!(denied(cmd), None, "{cmd:?}");
+    }
+}
