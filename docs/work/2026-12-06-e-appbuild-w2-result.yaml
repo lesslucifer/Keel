@@ -15,8 +15,7 @@ outcome: >-
   part matched its design, and one defect (TextBox specimen text cut at a narrow box) was fixed (c06def43). The owner's remarks are five rows in parts-design.json
   review: (1) TextBox light weight, (2) Button busy, active and an icon slot, (3) "only 3?" - closed, all eight show, a jump list added, (4) Pill padding,
   (5) ProblemLine heavy lead and lighter detail. Each was designed first (the part design reopened to ready, green), then built, tested, and the part design set back
-  to built. NOT done: the shots of the last three changes (Pill, ProblemLine, Button icon, TextBox weight) have not been re-run and read; the owner says when
-  he is done; then (8) retire (`pnpm design --retire`, status built of parts-design.json, `kept` on every fork and decision, git rm of the nine design files, keel notes
+  to built. Then the owner asked the worker to own a visual loop: the worker ran shots itself (the exception works when typed alone, chained or piped it is denied) and had a design-critic sub-agent judge the pictures against the mockup and the rule book, four rounds (20261206-161054 2.5/5; -161530 3.5; -161811 4; -161950 4.2, SATISFIED, every part >= 4), each round a review row in parts-design.json, the part designs first. NOT done: the owner has not seen the critic-approved pictures and has not said he is done; then (8) retire (`pnpm design --retire`, status built of parts-design.json, `kept` on every fork and decision, git rm of the nine design files, keel notes
   write doc --distill) and the remaining rule-book edits (words, keys, the waiver paragraph, the "Illustrative: no part gets a contract" note). The rule-book colours
   table and Measured line were committed by the owner (his Reviewed-By).
 deviations: >-
@@ -69,6 +68,7 @@ details:
       new  app/src/window/ui/StatusPill.tsx  built by 2026-12-06-parts-design.json
       new  app/src/window/ui/TextBox.tsx  built by 2026-12-06-parts-design.json
       design --since epic/E-APPBUILD: green
+  critic-loop: "round 1 cb7a44f1 (2.5 -> 3.5): a 152px cell grid, hairline frames, 12px captions, hairlined part names, part finishes; round 2 669d03b2 (3.5 -> 4): spans on a four-cell row, outline pill, small button in the pill box; round 3 19a78bdf (4 -> 4.2, satisfied): shorter Link sample, two-line Section, outline pill visible at night. Final pictures: app/.vite/shots/20261206-161950/day/parts.png and night/parts.png"
   owner-steps:
     shots: "from the worktree root: pnpm -C app exec node shots/run.ts ; send the run folder (app/.vite/shots/<run>/) to the router; the worker reads night/parts.png and day/parts.png and sets each box against its part design states"
     browser: "pnpm -C app dev:browser, then open http://localhost:5173/browser.html?page=parts&scheme=dark and ...&scheme=light (the page is browser.html, not /; the schemes are dark and light): hover, press and Tab through the Button, Link and Fold bar, type in a TextBox, to see hover, active and focused (no boxes for them)"
