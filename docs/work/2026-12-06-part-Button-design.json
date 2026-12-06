@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "one pressed control: a label and one act, the same box in every state",
   "tier": {
     "tier": "T1",
@@ -93,6 +93,10 @@
     {
       "rule": "an icon-only button is as wide as it is tall (32px, or 22px small): a true circle",
       "why": "a width that follows the icon made an oval"
+    },
+    {
+      "rule": "a small button has the Pill's box: the same padding and type, no fixed height",
+      "why": "a 22px button beside a 27px pill read as an error; one small-control box (Trawler DEC-18)"
     }
   ],
   "states": [
@@ -171,6 +175,11 @@
       "choice": "a width token for the round button (control 32px, badge 22px)",
       "rejected": "padding that happens to come out near a circle",
       "why": "a circle must be exact, and the closed vocabulary holds sizes as tokens"
+    },
+    {
+      "choice": "a small button sized by its padding",
+      "rejected": "a fixed 22px height",
+      "why": "the pill's box is padding and type; two ways to reach nearly the same height drift apart"
     }
   ],
   "props": [

@@ -299,6 +299,11 @@
       "choice": "the jump list is a row of quiet links",
       "rejected": "underlined ink links",
       "why": "it is navigation, not content (design critic, round 1)"
+    },
+    {
+      "choice": "specimen boxes are one, two, three or four cells wide (width tokens cell, cell2, cell3, full), laid so every row fills, top-aligned",
+      "rejected": "one cell for narrow and the whole row for wide",
+      "why": "orphans and full-width boxes for one short line left holes and blank space (design critic, round 2)"
     }
   ],
   "builds": [
@@ -349,6 +354,11 @@
       "said": "design critic round 1: Pill 12px regular as the mockup; Button 14px padding and a true circle for icon only; Fold has a chevron; Link regular weight; Section label 12px; ProblemLine and Link wrap at the body line height; TextBox on the hairline edge with the canvas ground",
       "moved": "each part's design gained the behaviour row and the fork that say so; Pill keeps the owner's padding",
       "contract": "Pill, Button, Fold, Link, Section, ProblemLine, TextBox @states unchanged; closed-tokens"
+    },
+    {
+      "said": "design critic (sub-agent, round 2): 3.5/5, not yet; holes in the grid, full-width boxes for short lines, an outline pill that looks like a button, a small button shorter than a pill",
+      "moved": "width tokens cell2 and cell3 and a span for each specimen; Pill outline on the hairline edge; the small Button takes the Pill's box",
+      "contract": "the parts page; Pill and Button behaviour; closed-tokens"
     }
   ]
 }

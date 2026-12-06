@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a small label: one short text and one tone",
   "tier": {
     "tier": "T1",
@@ -49,6 +49,10 @@
     {
       "rule": "the text is the legal size (12px) in the regular weight, as the mockup draws a pill",
       "why": "a label is quieter than a control's name; the heavy weight made pills compete with buttons"
+    },
+    {
+      "rule": "the outline tone has the hairline edge, not the black ring a button has",
+      "why": "a label is read, not pressed: the black ring is the sign of an act, and a pill that wore it looked like a button (design critic, round 2)"
     }
   ],
   "states": [
@@ -97,6 +101,11 @@
       "choice": "12px regular text, keeping the owner's padding (12px at the sides, 4px above and below)",
       "rejected": "the mockup's fixed 22px pill with 10px of side padding",
       "why": "the owner asked for more padding (review row 4) and a wrapped label needs air; the type is the mockup's"
+    },
+    {
+      "choice": "the hairline edge colour for the outline tone",
+      "rejected": "the outline colour (black), the mockup's .pill.outline",
+      "why": "beside a Button, a black-ringed label read as a mistake; the mockup's default pill is on the hairline"
     }
   ],
   "props": [
