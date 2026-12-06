@@ -357,6 +357,16 @@
       "choice": "in W4 a press on a tile picks it (picked edge); in W6 the same press opens the item's popup",
       "rejected": "a press that does nothing until W6",
       "why": "the keys move the focused tile and the owner should see which one he works on; the popup is W6's part"
+    },
+    {
+      "choice": "the status, badges and Waits on you on a tile are compact marks (a dot in the tone, the words beside it)",
+      "rejected": "the filled pills of the left pane's cards; a filled pill with less padding",
+      "why": "the owner's W4 remark 2: the tile shows everything an item has, so its identity line must stay small"
+    },
+    {
+      "choice": "a drag is read on the window, not through the pointer capture of the tile's element",
+      "rejected": "the tile's own pointer events with capture, as first built",
+      "why": "the owner's W4 remark 3: the browser can take the capture away in the middle of a gesture; the window keeps hearing the pointer"
     }
   ],
   "builds": [
@@ -366,7 +376,25 @@
     "app/src/window/ui/Card.tsx",
     "app/src/window/ui/index.ts",
     "app/src/window/browser.tsx",
-    "app/src/window/fake/specimens.tsx"
+    "app/src/window/fake/specimens.tsx",
+    "app/src/window/ui/Pill.tsx",
+    "app/src/window/ui/StatusPill.tsx"
   ],
-  "review": "none"
+  "review": [
+    {
+      "said": "hovering a tile lights only its top half (the press), not the foot: the whole tile should read as one hover",
+      "moved": "Card with a foot washes the whole box on hover",
+      "contract": "Card (part design Card-foot: behaviour, fork, @states hover)"
+    },
+    {
+      "said": "the status and badge pills take too much space on a tile: redesign them compact, no fill, less padding",
+      "moved": "Tile draws its status, badges and Waits on you as compact marks: a dot in the tone and the words; Pill gets a compact way to draw",
+      "contract": "Tile (part design, behaviour and fork) and Pill (part design Pill-compact, @states compact)"
+    },
+    {
+      "said": "a quick drag and release snaps the tile back to its old place; only a drop after half a second to a second holds",
+      "moved": "Graph reads a drag's moves and release on the window and does not end a drag on a lost pointer capture; a cancel drops the tile where it was shown",
+      "contract": "Graph (part design: behaviour, fork)"
+    }
+  ]
 }

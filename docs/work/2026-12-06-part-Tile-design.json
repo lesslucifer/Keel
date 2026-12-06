@@ -31,11 +31,15 @@
     {
       "need": "the mockup's checks, stage and branch are not in item/v2 (the epic's data gap: draw what the app reads, a dash for the rest)",
       "consequence": "one quiet line, Checks –, until a later epic gives the facts (open question 3)"
+    },
+    {
+      "need": "the owner, W4 remark 2: the status and badge pills take too much space on a tile",
+      "consequence": "the identity line draws its status, badges and Waits on you as compact marks: a small dot in the state's tone and the words beside it, with no fill and no padding"
     }
   ],
   "behaviour": [
     {
-      "rule": "the order: identity line (kind, StatusPill, each badge, Waits on you when it waits), the ProblemLine of an unreadable row, the name, every description line, Depends on, the workers, Checks –; then the foot: the links, then the actions with their care",
+      "rule": "the order: identity line (kind, then the status, each badge and Waits on you when it waits, each a compact mark), the ProblemLine of an unreadable row, the name, every description line, Depends on, the workers, Checks –; then the foot: the links, then the actions with their care",
       "why": "what it is first, what to do last, as the left pane's card and the mockup's tile"
     },
     {
@@ -69,6 +73,10 @@
     {
       "rule": "the press of the surface calls onPick; picked draws Card's picked edge",
       "why": "the keys move the picked, focused tile; W6 makes the press open the popup"
+    },
+    {
+      "rule": "the status, each badge and Waits on you are compact marks (a Pill, compact): a dot in the tone and the words in the ink colour, so the tone is still colour plus words",
+      "why": "the owner's W4 remark 2: less room than a filled pill, the same facts"
     }
   ],
   "states": [
@@ -154,6 +162,11 @@
       "choice": "one tile for the root and its parts",
       "rejected": "a smaller root node (the mockup)",
       "why": "a root item has a description, links and actions too (A41)"
+    },
+    {
+      "choice": "compact marks: a dot in the state's tone and the words beside it",
+      "rejected": "the filled pill with less padding; the words alone with the tone dropped; a coloured text with no dot",
+      "why": "the owner's W4 remark 2 asked for no fill and less padding; the tone must stay (one-meaning-per-colour: the dot is drawn by Pill, the owner of the state colours) and the words must stay (colour-plus-words); coloured text alone fails the contrast of the night world"
     }
   ],
   "props": [

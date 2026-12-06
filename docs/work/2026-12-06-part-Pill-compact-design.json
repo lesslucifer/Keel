@@ -1,0 +1,112 @@
+{
+  "kind": "part-design",
+  "name": "Pill",
+  "for": {
+    "wu": "E-APPBUILD.W4",
+    "design-doc": "2026-12-06-board-graph-design.json"
+  },
+  "status": "ready",
+  "summary": "a small label: one short text and one tone, always in words, filled or, compact, a dot in the tone beside the words",
+  "tier": {
+    "tier": "T1",
+    "why": "a text and a tone; it knows nothing of Keel"
+  },
+  "drivers": [
+    {
+      "need": "the owner, W4 remark 2: the status and badge pills take too much space on a tile",
+      "consequence": "Pill gets a compact way to draw: no fill, no edge, no padding, a dot in the tone and the words beside it"
+    },
+    {
+      "need": "the tone must not be lost and the words must not be lost (one-meaning-per-colour, colour-plus-words)",
+      "consequence": "the dot is the tone, drawn here by Pill, the owner of the state colours; the words are the ink colour and always there"
+    }
+  ],
+  "behaviour": [
+    {
+      "rule": "compact draws a dot (a small round mark) in the tone and the text beside it in the ink colour, on one line that wraps; it has no fill, no edge and no padding; the outline tone draws a hollow dot",
+      "why": "the same facts in a fraction of the room"
+    },
+    {
+      "rule": "bold still sets the text's weight, compact or not",
+      "why": "StatusPill draws its word bold in both forms"
+    },
+    {
+      "rule": "without compact a Pill is drawn exactly as before (W2)",
+      "why": "RootCard, RouterChip and the other callers do not change"
+    }
+  ],
+  "states": [
+    {
+      "state": "outline",
+      "shown-by": "the outline edge and the grey words"
+    },
+    {
+      "state": "set",
+      "shown-by": "the set fill"
+    },
+    {
+      "state": "found",
+      "shown-by": "the found fill"
+    },
+    {
+      "state": "missing",
+      "shown-by": "the missing fill"
+    },
+    {
+      "state": "warn",
+      "shown-by": "the warn fill"
+    },
+    {
+      "state": "bold",
+      "shown-by": "the heavier weight"
+    },
+    {
+      "state": "compact",
+      "shown-by": "a dot in the tone and the words beside it, no fill and no padding"
+    },
+    {
+      "state": "long value wraps",
+      "shown-by": "a long text wraps and the box grows"
+    }
+  ],
+  "forks": [
+    {
+      "choice": "compact is a prop of Pill",
+      "rejected": "a new part for the compact mark; Tile drawing its own dot",
+      "why": "a thing copied drifts (Trawler DEC-30), and only Pill may draw a state colour (one-meaning-per-colour); one part, one tone map"
+    },
+    {
+      "choice": "a dot in the tone and the words beside it",
+      "rejected": "the filled pill with less padding; coloured text; the words alone",
+      "why": "the owner asked for no fill and less padding; the tone must stay; coloured text does not hold its contrast in the night world"
+    }
+  ],
+  "props": [
+    {
+      "name": "text",
+      "why": "the label's words"
+    },
+    {
+      "name": "tone",
+      "why": "the one meaning of the label, from the colours table"
+    },
+    {
+      "name": "bold",
+      "why": "the heavier weight, for a status word"
+    },
+    {
+      "name": "compact",
+      "why": "a tile's identity line: StatusPill and Tile ask for the dot and the words"
+    }
+  ],
+  "contract": "/** Pill — a small label: one short text and one tone, always in words. @tier T1 — a text and a tone; it knows nothing of Keel @use a short label in a card, a row or a popup: a badge, a count, a state word @avoid something the owner presses — use Button @states outline · set · found · missing · warn · bold · compact · long value wraps @madeof — */",
+  "use": [
+    "a short label in a card, a row or a popup: a badge, a count, a state word"
+  ],
+  "avoid": [
+    {
+      "where": "something the owner presses",
+      "instead": "Button"
+    }
+  ]
+}

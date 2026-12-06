@@ -57,6 +57,10 @@
     {
       "rule": "with no foot the card is drawn exactly as in W3",
       "why": "RootCard does not change"
+    },
+    {
+      "rule": "with a foot, hover washes the whole box, the press and the foot as one; the press draws no wash of its own then. Focus is still the ring of the control that holds it",
+      "why": "the owner's W4 remark 1: hovering a tile lit only its top half. A card with a foot is one thing to point at, so one hover"
     }
   ],
   "states": [
@@ -70,7 +74,7 @@
     },
     {
       "state": "hover",
-      "shown-by": "the hover wash; the owner sees it in browser mode, a test presses it"
+      "shown-by": "the hover wash over the whole card, the foot too when it has one; the owner sees it in browser mode, a test presses it"
     },
     {
       "state": "focused",
@@ -105,6 +109,11 @@
       "choice": "controls only in a foot, outside the button, inside the edge",
       "rejected": "controls inside the button; a second part for a card with controls",
       "why": "nested controls are invalid inside a button; a second card part would draw the same edge twice (a thing copied drifts, Trawler DEC-30); the Tile and W5's notice card both need it"
+    },
+    {
+      "choice": "the hover wash on the box (the edge div) when there is a foot",
+      "rejected": "the wash on the press only, as with no foot",
+      "why": "the owner's W4 remark 1: a wash on the press stops at the foot's top and reads as two halves"
     }
   ],
   "props": [
