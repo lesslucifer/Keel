@@ -4,7 +4,7 @@
 // pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Pill, StatusPill } from '../ui/index.ts';
+import { Button, Pill, StatusPill } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -15,6 +15,8 @@ export interface Specimen {
 
 /** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
 export const UNDRAWABLE = Object.freeze(['hover', 'focused']);
+
+const noop = (): void => undefined;
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
 
@@ -31,5 +33,13 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
   StatusPill: [
     ...LIVE_STATUSES.map((status) => ({ state: status.replaceAll('-', ' '), draw: () => <StatusPill status={status} /> })),
     { state: 'unknown', draw: () => <StatusPill status="on hold" /> },
+  ],
+  // Hover and focused are not boxes: a picture cannot hover and a page has one focus.
+  Button: [
+    { state: 'rest', draw: () => <Button label="Sign off" onPress={noop} /> },
+    { state: 'pressed', draw: () => <Button label="Pin" onPress={noop} pressed /> },
+    { state: 'off', draw: () => <Button label="Merge" onPress={noop} off /> },
+    { state: 'solid', draw: () => <Button label="Sign off" onPress={noop} solid /> },
+    { state: 'small', draw: () => <Button label="Seen" onPress={noop} small /> },
   ],
 });

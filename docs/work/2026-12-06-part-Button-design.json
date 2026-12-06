@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "Button",
   "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "one pressed control: a label and one act, the same box in every state",
   "tier": { "tier": "T1", "why": "a label and an act; it knows nothing of Keel" },
   "drivers": [
