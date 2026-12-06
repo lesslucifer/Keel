@@ -22,7 +22,7 @@
   <li>Thêm dự án hỏi rồi chạy <code>keel init</code> hoặc <code>keel hooks install</code>; ghim quá mới hiện nguyên dòng keel; hook bị tool khác giữ thì vẫn thêm, kèm "not gated" và nút gõ sẵn <code>--force</code> vào terminal.</li>
   <li><code>keel init</code> chỉ ghi phần tối thiểu; <code>keel migrate</code> gỡ bản sao chưa sửa và stage cho anh ký.</li>
   <li>Repo Keel hết <code>.claude/settings.json</code>, persona sang <code>templates/agents/</code>, có <code>CLAUDE.md</code>; <code>keel router session</code> mở router bằng tay.</li>
-  <li>Vòng sửa sau review: <code>keel router check</code> và các bước dựng thư mục Keel một lần; plugin hết persona; router và session đặt <code>KEEL_HOME</code>; <code>.claude</code> vẫn là rule-bearing; mọi phát hiện nằm trong tệp dữ liệu.</li>
+  <li>Hai vòng sửa sau review độc lập (<code>details.review_round_1</code>, <code>details.fix_round_1</code>): mỗi phát hiện một bài kiểm; migrate và init không đi qua symlink, <code>keel router check</code> theo danh sách tệp của bundle, hook tài liệu của router chỉ từ plugin.</li>
   <li>DEC-102 và DEC-103 mới; DEC-30, 39, 46, 48, install, architecture, local-app và skill nói đúng việc mã làm.</li>
 </ul>
 
