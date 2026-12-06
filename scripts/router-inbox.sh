@@ -55,7 +55,12 @@ not_from_worker() {
   nw_t=${1:-}
   if [ -z "$nw_t" ] && [ -n "${nw_c:-}" ]; then nw_t=$(dirname "$nw_c"); fi
   [ -n "$nw_t" ] || die "refused: $nw_why, and the router folder it would write cannot be found"
-  nw_r=$(cd -P "$nw_t" 2>/dev/null && pwd -P) || nw_r=$nw_t
+  nw_rest=
+  nw_a=$nw_t
+  while [ ! -d "$nw_a" ] && [ "$nw_a" != / ] && [ "$nw_a" != . ]; do nw_rest=/${nw_a##*/}$nw_rest nw_a=$(dirname "$nw_a"); done
+  case "$nw_rest/" in */../*) die "refused: $nw_why, and the folder $nw_t cannot be resolved (a .. past a missing part)";; esac
+  nw_r=$(cd -P "$nw_a" 2>/dev/null && pwd -P) || die "refused: $nw_why, and the folder $nw_t cannot be resolved"
+  nw_r=${nw_r%/}$nw_rest
   for nw_p in /tmp /private/tmp /var/folders /private/var/folders; do
     case "$nw_r/" in "$nw_p"/*) return 0;; esac
   done

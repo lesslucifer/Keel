@@ -29,7 +29,7 @@ def subst($m):
   reduce ($m | keys[]) as $k (.; gsub("\\$\\{" + $k + "\\}|\\$" + $k + "(?![A-Za-z0-9_])"; $m[$k]));
 def esc: gsub("(?<c>[.+^$(){}|\\[\\]*?\\\\])"; "\\" + .c);
 def comp_re:
-  "^" + ([ match("\\[[!^]?\\]?[^\\]]*\\]|[*?]|(?s:.)"; "g").string
+  "^" + ([ match("\\[[!^]?\\]?(?:\\[:[a-z]+:\\]|[^\\]])*\\]|[*?]|(?s:.)"; "g").string
          | if . == "*" then "[^/]*" elif . == "?" then "[^/]"
            elif length > 1 and startswith("[") then (if startswith("[!") then "[^" + .[2:] else . end)
            else esc end ]
@@ -45,7 +45,7 @@ def glob_hits($tok; $p):
 | ($in.command | gsub("[\"'\\\\]"; "")) as $text
 | ($text
    | gsub("(?<![^\\s;&|(<>=:])~(?=/|[\\s;&|)<>:]|$)"; $h)
-   | gsub("(?<![^\\s;&|(<>=:])~" + $user + "(?=/|[\\s;&|)<>:]|$)"; $h)
+   | gsub("(?<![^\\s;&|(<>=:])~" + $user + "(?=/|[\\s;&|)<>:]|$)"; $h; "i")
    | gsub("\\$\\{HOME\\}|\\$HOME(?![A-Za-z0-9_])"; $h)) as $e0
 | if ($e0 | length) > 16384 then
     {paths: [], deny: "the command is over 16 KB once ~ and $HOME are opened: too long to read for a protected path; put the script in a file and run that"}
@@ -59,7 +59,9 @@ def glob_hits($tok; $p):
         [ ($g + "/config"), ($g + "/hooks"), ($g + "/keel-hooks"), ($g + "/info"), ($g + "/commondir"), ($g + "/config.worktree") ]
         | map({path: ., why: "the shared git dir: its config, hooks and keel-hooks run with the owner's git, so a worker never writes them"})
       end)) as $prot
-| ($open | split("[\\s;&|()<>=:`{}]+"; null) | map(select(. != ""))) as $words
+| ($open | gsub("\\[:(?<n>[a-z]+):\\]"; "[\u0001\(.n)\u0001]")
+        | split("[\\s;&|()<>=:`{}]+"; null)
+        | map(select(. != "") | gsub("\u0001"; ":"))) as $words
 | (reduce $words[] as $w ({cwd: ($in.cwd | norm("/")), cd: false, out: [], glob: []};
     . as $s
     | if $s.cd then
