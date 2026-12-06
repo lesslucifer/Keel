@@ -55,6 +55,20 @@ test-plan:
     hook plugin chặn; ghim cao hơn bị từ chối kèm lệnh nâng cấp; cây cuối không có tệp Keel nào khác. Ghi chú
     test e2e là của lần đóng epic.
 details:
+  approval:
+    who: "chủ dự án (owner)"
+    when: "2026-12-06"
+    tip: "6b88113e2567a39411b526fc949b656be0a2f229"
+    how: "duyệt từ app Keel (trả lời \"approve\"), keel-dd chuyển lời"
+    answers:
+      - "1. Dự án DSH: migrate giữ bản sao skill và skills.lock, chỉ gỡ phần của Claude; repo Keel theo cùng luật."
+      - "2. keel init: mặc định tối thiểu; cờ --codex-dsh ghi thêm các tệp hôm nay."
+      - "3. Mở router bằng tay: keel router session [tham số claude]."
+      - "4. Thêm dự án chưa có chính sách: chạy init, chưa thêm; anh commit rồi bấm Thêm lần nữa."
+      - "5. Hook bị công cụ khác giữ: vẫn thêm, cảnh báo 'not gated', nút gõ keel hooks install --force vào terminal."
+      - "6. Tách việc: init tối thiểu và migrate sang task branch w5-app-carries-keel_init-and-migrate."
+      - "7. Tài liệu: ba bản ghi quyết định và các câu W5 làm sai trong install, architecture, local-app và skill; use case lúc đóng epic."
+      - "8. keel của app: bản đi kèm khi đóng gói; đường dẫn trong cài đặt vẫn thắng; bản dev dùng KEEL_HOME hoặc PATH."
   shape:
     why: >-
       Rủi ro của epic nói W5 to; nó to thật (đóng gói, khởi động, Thêm dự án, cờ của router và worker, init,
