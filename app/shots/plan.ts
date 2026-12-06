@@ -116,9 +116,9 @@ export function fileOf(cell: Cell): string {
   return `${cell.world.name}/${cell.screen.name}--${cell.state.name}.png`;
 }
 
-/** A cell's browser-mode URL on the local server. */
+/** A cell's browser-mode URL on the local server: the window alone, without the banner (the shots window is the shipped size). */
 export function urlOf(cell: Cell, port: number): string {
-  return `http://127.0.0.1:${port}/${PAGE}?${cell.state.query}&scheme=${cell.world.scheme}`;
+  return `http://127.0.0.1:${port}/${PAGE}?${cell.state.query}&scheme=${cell.world.scheme}&banner=off`;
 }
 
 /** The parts page's URL on the local server: one picture per world. */

@@ -59,7 +59,7 @@ export function Tile({ kind, code, status, name, badges, waits, description, dep
           <div className="flex flex-col items-start gap-half">
             {links.map((label, at) =>
               off ? (
-                <span key={`${at}-${label}`} className="break-words text-ui-sm text-ink-secondary underline">
+                <span key={`${at}-${label}`} className="break-words text-ui-sm text-ink-secondary underline opacity-disabled">
                   {label}
                 </span>
               ) : (

@@ -2,7 +2,8 @@
 // no main part, against the fake bridge built from fixtures. ?state= picks the scenario, ?view= the waiting view
 // (fixtures.ts VIEW_NAMES), ?router= the router's state (ROUTER_NAMES); ?scheme=light|dark forces one world
 // (data-scheme on the page's root, fake/scheme.css) so the owner sees both without changing the Mac; without it
-// the Mac picks, as in the shipped page.
+// the Mac picks, as in the shipped page. ?banner=off draws the window alone, with no banner: the shots run (its
+// window is the shipped size) would otherwise see the banner and nothing else.
 // The owner judges the states here, so the banner makes each choice plain (the W3 look, remark 4): the active choice
 // of each group is a solid pill, one line says what is showing and, in words, where to look for the choice just
 // made (fake/looks.ts); a switch does not reload the page, so the pane sizes and the pick stay (a new scenario
@@ -104,6 +105,7 @@ const FRAME_FOR_MS = 3000;
 /** The window's App on the fake bridge of the scenario `search` names, under a fixed banner; ?page=parts draws the parts page in their place. */
 export function BrowserApp({ search }: { search: string }) {
   const parts = new URLSearchParams(search).get('page') === 'parts';
+  const plain = new URLSearchParams(search).get('banner') === 'off';
   const [choice, setChoice] = useState<Choice>(() => choiceOf(search));
   const [changed, setChanged] = useState<{ group: Group; stamp: number } | null>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
@@ -155,6 +157,7 @@ export function BrowserApp({ search }: { search: string }) {
         <PartsPage />
       ) : (
         <div className="flex h-full flex-col">
+          {plain ? null : (
           <div className="flex shrink-0 flex-col gap-xs bg-card px-xxl py-xs text-ui-sm text-ink-secondary">
             <div className="flex flex-wrap items-center gap-sm">
               <span className="font-medium text-ink">Browser mode: fixtures, not your Mac</span>
@@ -214,6 +217,7 @@ export function BrowserApp({ search }: { search: string }) {
               {shown.look.text}
             </p>
           </div>
+          )}
           <div key={scenario} className="min-h-0 flex-1">
             <App />
           </div>

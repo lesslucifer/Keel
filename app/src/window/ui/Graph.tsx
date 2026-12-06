@@ -7,7 +7,7 @@
  * @madeof Tile · Button
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-import { GUESS_HEIGHT, TILE_WIDTH, edgesOf, layout, nudge, path, type Place, type TileData } from '../graph.ts';
+import { GAP, GUESS_HEIGHT, TILE_WIDTH, edgesOf, layout, nudge, path, type Place, type TileData } from '../graph.ts';
 import { Button } from './Button.tsx';
 import { Tile } from './Tile.tsx';
 
@@ -36,6 +36,8 @@ export interface GraphProps {
 
 /** A press that moves this far is a drag, not a press of the tile. */
 const DRAG_FROM = 4;
+/** The room beside a lone root tile for its words, No parts yet. */
+const NO_PARTS_ROOM = 200;
 
 interface Held {
   id: string;
@@ -212,7 +214,7 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
         {note === '' ? null : <p className="m-0 break-words text-ui-sm text-ink-secondary">{note}</p>}
       </div>
       <div className="flex items-start gap-md">
-        <svg data-graph="" role="group" aria-label="Graph" width={width} height={height} className="block shrink-0">
+        <svg data-graph="" role="group" aria-label="Graph" width={alone ? width + NO_PARTS_ROOM : width} height={height} className="block shrink-0">
           <g className="text-ink-secondary" fill="none" stroke="currentColor" strokeWidth="1.5">
             {edges.map((edge) => {
               const from = places[edge.from];
@@ -230,6 +232,11 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
               );
             })}
           </g>
+          {alone ? (
+            <foreignObject x={width - GAP / 2} y={(places[tiles[0]?.id ?? '']?.y ?? GAP) + 8} width={NO_PARTS_ROOM - GAP / 2} height={24} className="overflow-visible">
+              <p className="m-0 break-words text-ui-sm text-ink-secondary">No parts yet.</p>
+            </foreignObject>
+          ) : null}
           {tiles.map((t) => (
             <Slot key={t.id} id={t.id} place={places[t.id] ?? { x: 0, y: 0 }} height={heights[t.id] ?? GUESS_HEIGHT} dragging={held !== null && held.armed && held.id === t.id} onHeight={onHeight} onElement={onElement} handlers={handlers}>
               <Tile
@@ -253,7 +260,6 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
             </Slot>
           ))}
         </svg>
-        {alone ? <p className="m-0 break-words text-ui-sm text-ink-secondary">No parts yet.</p> : null}
       </div>
     </div>
   );

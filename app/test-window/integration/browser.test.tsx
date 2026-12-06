@@ -229,3 +229,12 @@ test('the items view draws two cards, as its look says: an epic with parts and a
   const cards = await findLeftCards(CARD_NAME);
   expect(cards.map((c) => c.getAttribute('aria-label')?.split(':')[0])).toEqual(['Epic e-applive', 'Item w2-probe']);
 });
+
+test('banner=off draws the window alone: no banner, no link of it, the Board as before', async () => {
+  render(<BrowserApp search="?state=one-project&banner=off" />);
+  expect(await screen.findByRole('heading', { name: 'keel' })).toBeInTheDocument();
+  expect(screen.queryByText('Browser mode: fixtures, not your Mac')).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Fixture states' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(screen.getByRole('main')).toBeInTheDocument();
+});
