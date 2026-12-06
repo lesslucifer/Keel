@@ -133,8 +133,9 @@ export default {
       // The screen title, in New York.
       heading: ['34px', { lineHeight: '38px', letterSpacing: '-0.5px' }],
     },
-    // Three weights: 400 for text and the serif heads, 500 for controls and names, 600 for a problem.
+    // Four weights: 300 for what the owner types, 400 for text and the serif heads, 500 for controls and names, 600 for a problem.
     fontWeight: {
+      light: '300',
       regular: '400',
       ui: '500',
       medium: '600',

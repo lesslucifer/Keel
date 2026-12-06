@@ -101,7 +101,7 @@ test('type: Mistral\'s scale - a 34px title, 20px section heads, both tracked in
   expect(sizes.heading).toEqual(['34px', { lineHeight: '38px', letterSpacing: '-0.5px' }]);
   expect(sizes.section).toEqual(['20px', { lineHeight: '26px', letterSpacing: '-0.2px' }]);
   expect(Object.keys(sizes)).not.toContain('eyebrow');
-  expect(config.theme?.fontWeight).toEqual({ regular: '400', ui: '500', medium: '600' });
+  expect(config.theme?.fontWeight).toEqual({ light: '300', regular: '400', ui: '500', medium: '600' });
 });
 
 test('shapes and depth: 12px cards, pills for every button and badge, a 3px brand mark, and no shadow but none', () => {

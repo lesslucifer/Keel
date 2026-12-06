@@ -49,7 +49,7 @@ export function TextBox({ value, onChange, onEnter, placeholder, off = false, la
           onEnter();
         }
       }}
-      className="h-control w-full rounded-pill border border-outline bg-card px-md font-ui text-ui text-ink placeholder:text-ink-secondary focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled"
+      className="h-control w-full rounded-pill border border-outline bg-card px-md font-light text-ui text-ink placeholder:text-ink-secondary focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled"
     />
   );
 }

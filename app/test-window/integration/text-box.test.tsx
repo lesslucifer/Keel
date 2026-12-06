@@ -83,3 +83,10 @@ test('the label is the accessible name; the placeholder shows only a hint, never
   expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveAttribute('placeholder', 'Or answer in your own words');
   expect(screen.queryByRole('textbox', { name: 'Or answer in your own words' })).not.toBeInTheDocument();
 });
+
+test('the value and the placeholder are in the light weight, lighter than a control\'s label', () => {
+  render(<TextBox label="Answer" placeholder="hint" value="typed" onChange={() => undefined} />);
+  const box = screen.getByRole('textbox', { name: 'Answer' });
+  expect(box.className).toContain('font-light');
+  expect(box.className).not.toMatch(/\bfont-(ui|medium|regular)\b/);
+});
