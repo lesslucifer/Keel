@@ -357,6 +357,75 @@ fn keel_router_session_runs_claude_as_the_router_from_the_keel_folder() {
     assert!(!log.exists(), "claude ran");
 }
 
+/// Review findings 6 and 7: the app (TypeScript) and `keel router session` (Rust) each write the router's flags, its environment and
+/// the Keel folder's layout, and nothing but this test holds them together. The real `args.ts` and `keel-layout.ts` run under node
+/// against a real `keel bundle write` folder and a recording claude: the flags the app and the session share are equal word for
+/// word, both hand claude the folder as KEEL_HOME and lead PATH with their own keel's folder, and every path the app reads in the
+/// Keel folder is a file or folder the bundle wrote (the binary executable, the agents file the very text `--agents` takes).
+#[test]
+fn the_apps_router_flags_env_and_folder_layout_are_the_sessions_and_the_bundles() {
+    let d = TempDir::new().unwrap();
+    let k = bundle(d.path()).canonicalize().unwrap();
+    let main = Path::new(env!("CARGO_MANIFEST_DIR")).join("app/src/main");
+    let url = |rel: &str| format!("file://{}", main.join(rel).display());
+    let script = format!(
+        "import {{ routerArgs, routerEnv }} from '{}'; import {{ KEEL_LAYOUT }} from '{}';
+         import {{ readFileSync }} from 'node:fs';
+         const folder = process.env.K; const bin = folder + '/bin/keel';
+         const agents = readFileSync(folder + '/settings/agents.json', 'utf8');
+         const env = routerEnv({{ PATH: '/usr/bin:/bin' }}, {{ bin, folder }});
+         console.log(JSON.stringify({{ args: routerArgs(undefined, {{ folder, bin, agents }}), env, layout: KEEL_LAYOUT }}));",
+        url("router/args.ts"),
+        url("keel-layout.ts")
+    );
+    let o = common::cmd("node").args(["--input-type=module", "-e", &script]).env("K", &k).output().unwrap();
+    assert!(o.status.success(), "node must run the app's own files (the app's tests need it too): {}", text(&o));
+    let app: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{e}: {}", text(&o)));
+
+    // what keel router session hands claude, recorded as NUL-separated words
+    let (fake, log) = (d.path().join("fakebin"), d.path().join("argv"));
+    std::fs::create_dir_all(&fake).unwrap();
+    let rec = format!("#!/bin/sh\nprintf '%s\\0' \"$@\" > '{log}'\nprintf '%s\\0%s\\0' \"$PATH\" \"$KEEL_HOME\" > '{log}.env'\nexit 7\n", log = log.display());
+    std::fs::write(fake.join("claude"), rec).unwrap();
+    std::fs::set_permissions(fake.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (home, cwd) = (d.path().join("home"), d.path().join("project"));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&cwd).unwrap();
+    let o = common::cmd(KEEL)
+        .args(["router", "session"])
+        .current_dir(&cwd)
+        .env("PATH", common::path_with(&fake))
+        .env("HOME", &home)
+        .env("KEEL_HOME", &k)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(7), "{}", text(&o));
+    let words = |p: &Path| -> Vec<String> { std::fs::read_to_string(p).unwrap().split('\0').filter(|w| !w.is_empty()).map(String::from).collect() };
+    let session = words(&log);
+
+    // the flags the two share: --plugin-dir, --settings, --agents, --agent router - same words, same order
+    let app_args: Vec<String> = app["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+    let at = app_args.iter().position(|a| a == "--plugin-dir").expect("the app passes the plugin");
+    assert_eq!(app_args[at..at + 8], session[..8], "the app's flags and keel router session's differ");
+
+    // the environment: the folder is KEEL_HOME, and each leads PATH with its own keel's folder
+    assert_eq!(app["env"]["KEEL_HOME"].as_str().unwrap(), k.to_str().unwrap());
+    assert_eq!(words(&PathBuf::from(format!("{}.env", log.display())))[1], k.to_str().unwrap());
+    assert_eq!(app["env"]["PATH"].as_str().unwrap().split(':').next().unwrap(), k.join("bin").to_str().unwrap());
+
+    // the layout: every path the app reads in the folder is one the bundle wrote
+    let layout = app["layout"].as_object().unwrap();
+    assert_eq!(layout.keys().map(String::as_str).collect::<Vec<_>>(), ["bin", "plugin", "routerSettings", "agents"]);
+    let at = |key: &str| k.join(layout[key].as_str().unwrap());
+    assert!(at("bin").is_file() && std::fs::metadata(at("bin")).unwrap().permissions().mode() & 0o111 != 0, "the folder's keel is an executable file");
+    assert!(at("plugin").join(".claude-plugin/plugin.json").is_file() && at("plugin").join("hooks/hooks.json").is_file(), "the plugin folder");
+    assert!(at("routerSettings").is_file());
+    let agents: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(at("agents")).unwrap()).unwrap();
+    assert!(agents["router"]["prompt"].is_string(), "{agents}");
+    assert_eq!(session[5], std::fs::read_to_string(at("agents")).unwrap(), "--agents takes the agents file's text as it is");
+}
+
 /// E-APPBUNDLE.W5 review B1: `keel router check` proves the Keel folder can start a router - on a machine with no app, the
 /// owner builds a folder and runs it before the epic lands. A whole folder with jq and claude on PATH passes; a folder
 /// missing the guard, or no jq, fails naming each; the link is only reported.
@@ -397,4 +466,14 @@ fn keel_router_check_passes_a_whole_folder_and_names_what_is_missing() {
     let o = run(&common::path_with(&fake));
     assert_eq!(o.status.code(), Some(1), "{}", text(&o));
     assert!(text(&o).contains("MISSING scripts/router-guard.jq"), "{}", text(&o));
+    // a plugin skill, a script the launcher calls, and the launcher's executable bit are each named
+    let skill = k.join("plugin/skills/keel-plan/SKILL.md");
+    std::fs::remove_file(&skill).unwrap();
+    std::fs::set_permissions(k.join("scripts/router-worker.sh"), std::fs::Permissions::from_mode(0o644)).unwrap();
+    let o = run(&common::path_with(&fake));
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("NOT EXECUTABLE scripts/router-worker.sh") && text(&o).contains("MISSING plugin/skills/"), "{}", text(&o));
+    // python3 is the approval code's interpreter
+    let o = run(fake.to_str().unwrap());
+    assert!(text(&o).contains("MISSING python3 on PATH") && !text(&o).contains("MISSING jq") && !text(&o).contains("MISSING claude"), "{}", text(&o));
 }

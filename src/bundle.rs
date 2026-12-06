@@ -76,6 +76,16 @@ impl File {
 fn files() -> Result<Vec<File>, String> {
     let exe = std::env::current_exe().map_err(|e| format!("keel bundle write: cannot find the running keel: {e}"))?;
     let bin = std::fs::read(&exe).map_err(|e| format!("keel bundle write: cannot read {}: {e}", exe.display()))?;
+    Ok(files_with(bin))
+}
+
+/// The paths of the bundle and whether each is executable - what a complete Keel folder holds besides its manifest.
+/// `keel router check` judges a folder by this list, so a file the bundle gains or loses is checked without a second edit.
+pub(crate) fn shipped() -> Vec<(String, bool)> {
+    files_with(Vec::new()).into_iter().map(|f| (f.rel, f.executable)).collect()
+}
+
+fn files_with(bin: Vec<u8>) -> Vec<File> {
     let mut out = vec![File { rel: "bin/keel".into(), bytes: bin, executable: true }, File::new("keel.md", KEEL_MD)];
     out.push(File::new("plugin/.claude-plugin/plugin.json", &plugin_json()));
     out.push(File::new("plugin/hooks/hooks.json", PLUGIN_HOOKS));
@@ -90,7 +100,7 @@ fn files() -> Result<Vec<File>, String> {
     out.push(File::new("settings/router.json", ROUTER_SETTINGS));
     out.push(File::new("settings/worker.json", WORKER_SETTINGS));
     out.push(File::new("settings/agents.json", &agents_json()));
-    Ok(out)
+    out
 }
 
 /// The plugin manifest with the running Keel's version in place of the template's mark.
