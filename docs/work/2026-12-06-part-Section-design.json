@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "Section",
   "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "a labelled area inside a card or a popup: an optional label, then its content",
   "tier": { "tier": "T1", "why": "a label and content; it knows nothing of Keel" },
   "drivers": [
