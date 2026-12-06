@@ -15,7 +15,7 @@ outcome: >-
   part matched its design, and one defect (TextBox specimen text cut at a narrow box) was fixed (c06def43). The owner's remarks are five rows in parts-design.json
   review: (1) TextBox light weight, (2) Button busy, active and an icon slot, (3) "only 3?" - closed, all eight show, a jump list added, (4) Pill padding,
   (5) ProblemLine heavy lead and lighter detail. Each was designed first (the part design reopened to ready, green), then built, tested, and the part design set back
-  to built. Then the owner asked the worker to own a visual loop: the worker ran shots itself (the exception works when typed alone, chained or piped it is denied) and had a design-critic sub-agent judge the pictures against the mockup and the rule book, four rounds (20261206-161054 2.5/5; -161530 3.5; -161811 4; -161950 4.2, SATISFIED, every part >= 4), each round a review row in parts-design.json, the part designs first. NOT done: the owner has not seen the critic-approved pictures and has not said he is done; then (8) retire (`pnpm design --retire`, status built of parts-design.json, `kept` on every fork and decision, git rm of the nine design files, keel notes
+  to built. Then the owner asked the worker to own a visual loop: the worker ran shots itself (the exception works when typed alone, chained or piped it is denied) and had a design-critic sub-agent judge the pictures against the mockup and the rule book, four rounds (20261206-161054 2.5/5; -161530 3.5; -161811 4; -161950 4.2, SATISFIED, every part >= 4), each round a review row in parts-design.json, the part designs first. The owner said ok on the page at 9ae83b1c; then step 8 ran: parts-design.json built, every fork and decision `kept` (a contract tag with its part, or a rule slug), `pnpm design --retire` said may retire, the nine design files were git rm'd (archive commit cbbc97b3, copies in docs/.archive, history keeps them), keel notes write doc --distill per file. The rule-book edits (words: twelve status words, drawn Capitalised and bold; keys: Button, Link, TextBox, Fold; the waiver paragraph; the example note) are staged in docs/decisions/app-rules.html alone for the owner's `keel mr commit`. Earlier text follows: NOT done then: then (8) retire (`pnpm design --retire`, status built of parts-design.json, `kept` on every fork and decision, git rm of the nine design files, keel notes
   write doc --distill) and the remaining rule-book edits (words, keys, the waiver paragraph, the "Illustrative: no part gets a contract" note). The rule-book colours
   table and Measured line were committed by the owner (his Reviewed-By).
 deviations: >-
@@ -50,15 +50,15 @@ details:
   design-since: |
       $ node design/check.js --since epic/E-APPBUILD
       since epic/E-APPBUILD: 8 screen or part files changed, 9 design files
-      design  2026-12-06-part-Button-design.json  part-design  built
-      design  2026-12-06-part-Fold-design.json  part-design  built
-      design  2026-12-06-part-Link-design.json  part-design  built
-      design  2026-12-06-part-Pill-design.json  part-design  built
-      design  2026-12-06-part-ProblemLine-design.json  part-design  built
-      design  2026-12-06-part-Section-design.json  part-design  built
-      design  2026-12-06-part-StatusPill-design.json  part-design  built
-      design  2026-12-06-part-TextBox-design.json  part-design  built
-      design  2026-12-06-parts-design.json  screen-design  ready
+      design  2026-12-06-part-Button-design.json  part-design  built  retired
+      design  2026-12-06-part-Fold-design.json  part-design  built  retired
+      design  2026-12-06-part-Link-design.json  part-design  built  retired
+      design  2026-12-06-part-Pill-design.json  part-design  built  retired
+      design  2026-12-06-part-ProblemLine-design.json  part-design  built  retired
+      design  2026-12-06-part-Section-design.json  part-design  built  retired
+      design  2026-12-06-part-StatusPill-design.json  part-design  built  retired
+      design  2026-12-06-part-TextBox-design.json  part-design  built  retired
+      design  2026-12-06-parts-design.json  screen-design  built  retired
       new  app/src/window/ui/Button.tsx  built by 2026-12-06-parts-design.json
       new  app/src/window/ui/Fold.tsx  built by 2026-12-06-parts-design.json
       new  app/src/window/ui/Link.tsx  built by 2026-12-06-parts-design.json
@@ -75,11 +75,9 @@ details:
     rule-book: "the router stages docs/decisions/app-rules.html alone and the owner signs it with keel mr commit (message proposed in the report)"
   pictures-read: "night/parts.png and day/parts.png of run 20261206-154455 (tip e0b4c761) and of run 20261206-155110 (tip c06def43); the shots after the owner's remarks 1, 2, 4 and 5 are still to run and read"
 distillation: >-
-  Nothing distilled yet: the nine design files stay in docs/work until the owner's review is recorded in parts-design.json and the retire step runs
-  (plan step 8): forks go to the contracts (contract tags) and to rule slugs, the words, keys and waiver paragraph of docs/decisions/app-rules.html
-  are corrected then. Already moved to the rule book (uncommitted): the colour owners (Pill four fills, ProblemLine problem, Badge gone).
+  The nine design files are archived (cbbc97b3) and distilled to docs/decisions/app-rules.html: forks stay in the contracts and the rule slugs; the colour owners were committed by the owner (e0b4c761); the words, keys, waiver paragraph and the example note are staged for his `keel mr commit`.
 follow-ups: >-
-  (a) shots, browser look, the owner's review, fixes, retire (`pnpm design --retire docs/work/2026-12-06-parts-design.json`, git rm, keel notes write doc
-  --distill) and the remaining rule-book edits: E-APPBUILD.W2, a follow-up task after the owner looks. (b) The Return-to-send key row, the Link and Fold rows
-  of the keys table: E-APPBUILD.W2's retire step (app-rules.html). (c) ProblemLine takes a text only: the item/v2 facts that make its words (checks, stage) are
-  E-APPBUILD.W4 (Tile). (d) hooks.ts of the deleted screens: E-APPBUILD.W8 (carried from W1).
+  (a) The rule-book edits staged in docs/decisions/app-rules.html (words, keys, waiver paragraph, example note) land by the owner's `keel mr commit`; after it the test and doc
+  notes of the WU tip are rewritten (the tip changes): the router or the owner asks this worker. (b) ProblemLine takes a lead and a detail only: the item/v2 facts that make
+  its words (checks, stage) are E-APPBUILD.W4 (Tile). (c) hooks.ts of the deleted screens: E-APPBUILD.W8 (carried from W1). (d) The Button's least width: if the owner still
+  finds it too small, raise only the width (120px, 24px side padding): E-APPBUILD.W4 when ActionRow uses it.
