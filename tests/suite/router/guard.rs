@@ -1533,13 +1533,7 @@ fn the_shipped_router_settings_find_their_hooks_in_the_keel_folder_and_bind_the_
     let template = settings();
     assert!(!root().join(".claude/settings.json").exists(), "Keel's repo carries no router settings of its own");
     assert!(!root().join(".claude/agents/router.md").exists(), "the router's persona lives in templates/agents/, the bundle's source");
-    // review H1: main's launcher refuses a worktree without .claude/agents/worker.md until this epic is on main, so the
-    // repository keeps that one copy, equal to the source; the epic close removes it (project-router, "The Keel folder on this Mac")
-    assert_eq!(
-        std::fs::read(root().join(".claude/agents/worker.md")).unwrap(),
-        std::fs::read(root().join("templates/agents/worker.md")).unwrap(),
-        "the transition copy of the worker persona drifted from templates/agents/worker.md"
-    );
+    assert!(!root().join(".claude/agents/worker.md").exists(), "the worker persona lives in templates/agents/, the bundle's source");
     // review H4: a project's own settings and agents still load for the router and the workers, so their paths stay owner-reviewed
     let cfg = std::fs::read_to_string(root().join(".keel/config.toml")).unwrap();
     let rule_bearing = cfg.lines().find(|l| l.starts_with("rule_bearing")).unwrap();

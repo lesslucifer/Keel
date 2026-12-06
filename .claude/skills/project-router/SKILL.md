@@ -96,8 +96,6 @@ You are the router only when your session started with the router's agent and se
 
 Keel's own repository carries no router settings and no personas, so every router and every worker needs a Keel folder, and a machine without the packaged app has none until the owner makes one (once, before E-APPBUNDLE reaches `main`): `cargo build --release`, `target/release/keel bundle write ~/.keel/keel-folder`, then `KEEL_HOME=~/.keel/keel-folder target/release/keel link` and `export KEEL_HOME=~/.keel/keel-folder` in the shell that starts the router. The proof, which exits 0 only when a router and its workers can start (it names every file of the bundle that is missing or, for the launcher, the app script and the binary, not executable, and `jq`, `python3` and `claude` missing from PATH): `KEEL_HOME=~/.keel/keel-folder target/release/keel router check`. Until the folder exists, `keel router session` refuses and the launcher dies with "no worker persona in $K/settings/agents.json". The app, once installed, links its own folder and `KEEL_HOME` is not needed. Rebuild the folder after any change to `skills/`, `scripts/` or `templates/` that a live router should see.
 
-Until `epic/E-APPBUNDLE` is on `main`, `main`'s launcher still wants `.claude/agents/worker.md` in a worktree: the repository keeps a copy there (equal to `templates/agents/worker.md`, held by a test), and the epic close removes it.
-
 ## Never touch
 The signer roster `.keel/mr-allowed`; `~/.claude/settings.json` and other user-level
 settings; the push channel's token and access files; the owner's ssh keys.

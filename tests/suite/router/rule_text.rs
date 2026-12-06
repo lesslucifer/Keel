@@ -823,7 +823,7 @@ fn a_plain_session_is_told_it_is_not_the_router_and_the_folder_step_is_written_d
         assert!(!t.contains("the project's `PreToolUse`"), "{f}: START 1 still names a project guard");
     }
     let pr = read(".claude/skills/project-router/SKILL.md");
-    for needle in ["keel router session", "you are not the router", "keel router check", "bundle write", "KEEL_HOME=", ".claude/agents/worker.md"] {
+    for needle in ["keel router session", "you are not the router", "keel router check", "bundle write", "KEEL_HOME="] {
         assert!(pr.contains(needle), "project-router lacks {needle:?}");
     }
 }
