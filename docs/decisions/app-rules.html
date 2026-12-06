@@ -145,7 +145,7 @@
  * @states busy · waiting · stuck · gone · Attach shown or not
  * @madeof Pill · Button
  */</pre>
-<p data-c="contract-example-note">Illustrative: no part gets a contract in this epic.</p>
+<p data-c="contract-example-note">Illustrative: WorkerLine is not a part of the window. The eight real contracts are the blocks in <code>app/src/window/ui</code>.</p>
 
 <h2 id="part-principles">Part principles</h2>
 <table data-c="part-principles-table">
@@ -318,7 +318,7 @@
 <p data-c="colours-measured">Measured 2026-12-06 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Pill.tsx; <code>text-problem</code> only in ProblemLine.tsx; no state-colour waiver is left.</p>
 
 <h2 id="words">Words</h2>
-<p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic.</p>
+<p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic. The twelve status words are the router's own, lower case in the table; the window draws each one Capitalised and bold (<code>To read</code>, <code>In review</code>).</p>
 <table data-c="words-table">
   <thead><tr><th>Word</th><th>Means</th><th>Never</th></tr></thead>
   <tbody>
@@ -348,6 +348,18 @@
     <tr><td>history</td><td>the store's recorded events</td><td>—</td></tr>
     <tr><td>timeline</td><td>an item's ordered events</td><td>—</td></tr>
     <tr><td>doc</td><td>a file the router changed</td><td>document</td></tr>
+    <tr><td>planning</td><td>an item's status: its plan is being written</td><td>—</td></tr>
+    <tr><td>to read</td><td>an item's status: a plan or result waits for you to read</td><td>—</td></tr>
+    <tr><td>approved</td><td>an item's status: you approved its plan</td><td>—</td></tr>
+    <tr><td>building</td><td>an item's status: a worker is building it</td><td>—</td></tr>
+    <tr><td>in review</td><td>an item's status: its review is running</td><td>—</td></tr>
+    <tr><td>to sign</td><td>an item's status: it waits for your sign off</td><td>—</td></tr>
+    <tr><td>merged</td><td>an item's status: its branch is put into its target</td><td>—</td></tr>
+    <tr><td>waiting</td><td>an item's status: it waits on something outside Keel</td><td>—</td></tr>
+    <tr><td>blocked</td><td>an item's status: it cannot go on</td><td>—</td></tr>
+    <tr><td>failed</td><td>an item's status: its run or its gate failed</td><td>—</td></tr>
+    <tr><td>done</td><td>an item's status: it is finished</td><td>—</td></tr>
+    <tr><td>closed</td><td>an item's status: it was stopped, not finished</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -357,14 +369,14 @@
   <thead><tr><th>Action</th><th>Keys</th><th>Where it is today</th></tr></thead>
   <tbody>
     <tr><td>move between controls</td><td>Tab / Shift-Tab</td><td>every native button and field</td></tr>
-    <tr><td>press the focused button or link</td><td>Return or Space</td><td>Button, and the raw buttons in Nav, History, LiveRow and Linked</td></tr>
-    <tr><td>send a text box</td><td>Return (not while composing)</td><td>TextBox <code>onEnter</code>: the message box and the History search</td></tr>
-    <tr><td>open or close a fold</td><td>Return or Space on its summary</td><td>the raw details in Projects and UnitScreen</td></tr>
+    <tr><td>press the focused button or link</td><td>Return or Space</td><td>Button and Link (native buttons)</td></tr>
+    <tr><td>send a text box</td><td>Return (not while composing)</td><td>TextBox <code>onEnter</code></td></tr>
+    <tr><td>open or close a fold</td><td>Return or Space on its bar</td><td>Fold (its bar is a Button)</td></tr>
   </tbody>
 </table>
 
 <h2 id="waivers">Waivers</h2>
-<p data-c="waivers-why">Today's code breaks this book. Each break is a red that prints, with its reason, on every run, until the later epic fixes it.</p>
+<p data-c="waivers-why">A break of this book that cannot be fixed yet is a red that prints, with its reason, on every run, until it is fixed. Today the list is empty.</p>
 <p data-c="waivers-format">The waiver list is <code>app/design/waivers.json</code>: <code>[{check, subject, reason}]</code>.</p>
 <ul data-c="waivers-rules">
   <li>A reason is required; an empty one is refused.</li>
@@ -372,7 +384,6 @@
   <li>A waiver no red needs fails (stale), so a fixed gap must leave the list.</li>
   <li>A red no waiver names fails.</li>
   <li>Only the part checks are waivable: no-contract, bad-contract, no-index, index-mismatch, madeof-unknown, madeof-tier, unresolved, t1-imports, state-colour, hand-drawn.</li>
-  <li>The 10 raw controls in Nav, History, Projects and UnitScreen are the 4 hand-drawn waivers.</li>
   <li>A waiver with no reason, an unknown check, a duplicate, or the wrong shape prints as BAD waiver and fails.</li>
 </ul>
 
