@@ -586,6 +586,17 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         (format!("echo ../.. > {m}/.git/worktrees/wt/commondir"), "link files"),
         ("echo x > .claude/settings.local.json".to_string(), "settings"),
         ("rm -rf .git".to_string(), ".git"),
+        // review round 1: a cd with no directory, a negated glob class, the owner's own ~name
+        ("cd && cat .ssh/id_ed25519".to_string(), ".ssh"),
+        ("cd; cat .ssh/id_ed25519".to_string(), ".ssh"),
+        ("cd -P && cat .ssh/id_ed25519".to_string(), ".ssh"),
+        ("cat ~/.[!x]sh/id_ed25519".to_string(), "can match"),
+        (format!("cat ~{}/.ssh/id_ed25519", home.file_name().unwrap().to_str().unwrap()), ".ssh"),
+        // the router checkout's scripts, named with or without a changed env: a worker runs its own worktree's copies
+        (format!("{}/scripts/router-app.sh start r1", root().display()), "router's, not a worker's to run"),
+        (format!("env KEEL_WORKER=0 {}/scripts/router-app.sh start r1", root().display()), "router's, not a worker's to run"),
+        (format!("TMPDIR=/ sh {}/scripts/router-inbox.sh init", root().display()), "router's, not a worker's to run"),
+        (format!("sh {}/scripts/router-worker.sh spawn x y z w", root().display()), "router's, not a worker's to run"),
     ] {
         let r = guard(&cmd);
         assert!(r.as_deref().is_some_and(|r| r.starts_with("worker file guard: Bash: ") && r.contains(why)), "{cmd:?}: {r:?}, want {why}");
@@ -612,6 +623,16 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
     for cmd in ["cat \"$(echo ~)/.ssh/id_ed25519\"", "grep -r secret ~"] {
         assert_eq!(guard(cmd), None, "{cmd:?} is a known limit; now denied, update DEC-102");
     }
+    // a command over 8192 bytes is refused unread (the read is superlinear in its length), one under it is read
+    let long = format!("echo {}", "x ".repeat(5000));
+    let r = guard(&long);
+    assert!(r.is_some_and(|r| r.contains("over 8192 bytes")), "a long command passed");
+    assert_eq!(guard(&format!("echo {}", "x ".repeat(3000))), None);
+    // a command that is under the cap but opens to over 16 KB (every word a ~) is refused fast, not read; a few tildes are read
+    let worst = format!("{}~/.x", "~ ".repeat(3900));
+    let r = guard(&worst);
+    assert!(r.is_some_and(|r| r.contains("over 16 KB once ~ and $HOME are opened")), "the tilde-heavy command passed");
+    assert_eq!(guard(&format!("{}~/.x", "~ ".repeat(40))), None);
     // an empty command is nothing to judge; a command that is not a string is refused; the router's own mode never judges Bash
     assert_eq!(guard(""), None);
     let r = file_guard(&wt, &home, &serde_json::json!({"cwd": wt, "tool_name": "Bash", "tool_input": {"command": 7}}));
@@ -761,6 +782,19 @@ fn router_script(base: &Path, at: &Path, script: &str, args: &[&str], worker: bo
     (o.status.code(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
 }
 
+/// The main checkout's own script, run with `cwd` as the working directory and no worker flag.
+fn router_script_from(base: &Path, cwd: &Path, checkout: &Path, script: &str, args: &[&str]) -> (Option<i32>, String) {
+    let mut c = common::cmd("sh");
+    c.arg(checkout.join("scripts").join(script))
+        .args(args)
+        .current_dir(cwd)
+        .env("PATH", common::path_with(base.join("shim")))
+        .env_remove("KEEL_WORKER")
+        .env_remove("ROUTER_INBOX_DIR");
+    let o = c.output().unwrap();
+    (o.status.code(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+}
+
 /// E-SANDBOXCLEAN.W1 (the 2026-12-06 store incident): router-app.sh and router-inbox.sh write the main checkout's
 /// .router/. Each refuses, writing nothing, when it runs from a linked worktree or in a worker session
 /// (KEEL_WORKER=1) over a folder that is not a temp project; a temp project is written as ever, worker or not.
@@ -791,6 +825,25 @@ fn router_scripts_refuse_a_worker_session_and_a_linked_worktree_over_a_real_fold
     let (code, out) = router_script(&base, &main, "router-inbox.sh", &["init"], true, &[("ROUTER_INBOX_DIR", over.to_str().unwrap())]);
     assert_eq!(code, Some(2), "{out}");
     assert!(!over.exists());
+
+    // review round 1: the caller's TMPDIR is never trusted, and no value of KEEL_WORKER lifts the refusal
+    for tmpdir in ["/", "/Users", main.to_str().unwrap()] {
+        let (code, out) = router_script(&base, &main, "router-app.sh", &["start", "r1"], true, &[("TMPDIR", tmpdir)]);
+        assert_eq!(code, Some(2), "TMPDIR={tmpdir}: {out}");
+        assert!(!main.join(".router").exists(), "TMPDIR={tmpdir} let a worker write the router folder");
+    }
+    for value in ["0", "", "false"] {
+        let (code, out) = router_script(&base, &main, "router-app.sh", &["start", "r1"], false, &[("KEEL_WORKER", value)]);
+        assert_eq!(code, Some(2), "KEEL_WORKER={value:?}: {out}");
+        assert!(!main.join(".router").exists());
+        let (code, out) = router_script(&base, &main, "router-inbox.sh", &["init"], false, &[("KEEL_WORKER", value)]);
+        assert_eq!(code, Some(2), "inbox, KEEL_WORKER={value:?}: {out}");
+    }
+    // the main checkout's own script run from inside a linked worktree (no flag): the working directory is a worktree
+    let (code, out) = router_script_from(&base, &wt, &main, "router-app.sh", &["start", "r1"]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("linked worktree"), "{out}");
+    assert!(!main.join(".router").exists());
 
     // the router itself, in the main checkout, writes as ever
     let (code, out) = router_script(&base, &main, "router-app.sh", &["start", "r1"], false, &[]);
@@ -839,4 +892,47 @@ fn the_bash_paths_program_is_rule_bearing_and_named_in_project_router() {
     assert!(line.contains("\"scripts/router-bash-paths.jq\""), "{line}");
     let skill = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     assert!(skill.contains("`scripts/router-bash-paths.jq`"), "project-router omits the jq program");
+}
+
+/// Review round 1: the refusal function is one text in two scripts, and the launcher's list of env keys it owns is written once.
+#[test]
+fn the_shared_texts_are_one_text() {
+    let body = |f: &str| {
+        let s = std::fs::read_to_string(root().join("scripts").join(f)).unwrap();
+        let i = s.find("# BEGIN not_from_worker").unwrap_or_else(|| panic!("{f} has no not_from_worker"));
+        let j = s.find("# END not_from_worker").unwrap();
+        s[i..j].to_string()
+    };
+    assert_eq!(body("router-app.sh"), body("router-inbox.sh"), "the two copies of not_from_worker differ");
+    let launcher = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    assert_eq!(launcher.matches("pnpm_config_.*").count(), 1, "the guarded env list is written more than once");
+    assert!(launcher.contains("SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN"));
+}
+
+/// Review round 1: the read of a command is cut off at 5 s, inside the hook's 10 s, and a read that does not finish
+/// denies the command (fail closed). A program that never ends stands in for a slow one.
+#[test]
+fn a_bash_read_that_does_not_finish_in_time_denies_the_command() {
+    let (_d, _main, wt, home) = bash_fixture();
+    let lone = TempDir::new().unwrap();
+    std::fs::create_dir_all(lone.path().join("scripts")).unwrap();
+    std::fs::copy(root().join("scripts/router-file-guard.sh"), lone.path().join("scripts/router-file-guard.sh")).unwrap();
+    std::fs::write(lone.path().join("scripts/router-bash-paths.jq"), "last(range(0; 1000000000000))\n").unwrap();
+    let mut c = common::cmd("sh");
+    c.arg(lone.path().join("scripts/router-file-guard.sh"))
+        .arg(&wt)
+        .arg(&home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    let ev = serde_json::json!({"cwd": wt, "tool_name": "Bash", "tool_input": {"command": "cargo test"}});
+    std::io::Write::write_all(child.stdin.as_mut().unwrap(), ev.to_string().as_bytes()).unwrap();
+    let t = std::time::Instant::now();
+    let o = child.wait_with_output().unwrap();
+    assert!(t.elapsed() < Duration::from_secs(9), "the guard outlived the hook's 10 s: {:?}", t.elapsed());
+    assert!(o.status.success(), "{o:?}");
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "", "a killed read wrote to stderr");
+    let out = String::from_utf8(o.stdout).unwrap();
+    assert!(out.contains("\"deny\"") && out.contains("could not be read in time"), "{out}");
 }

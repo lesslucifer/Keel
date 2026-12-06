@@ -130,3 +130,40 @@ fn the_git_dir_asked_of_git_is_denied_and_the_run_time_forms_are_the_known_limit
         assert_eq!(denied(cmd), None, "{cmd:?}: a known limit now denied; update DEC-102");
     }
 }
+
+/// Review round 1 of E-SANDBOXCLEAN.W1: a `cd` with no directory (bare, before `;` or `&&`, or only options), `cd -`,
+/// and `cd -P dir` / `cd -- dir` each move the later relative words to the right place: home for the first kinds,
+/// the named directory for the last two.
+#[test]
+fn a_cd_with_no_directory_or_with_options_moves_the_later_words_to_the_right_place() {
+    for cmd in [
+        "cd && cat .ssh/id",
+        "cd; cat .ssh/id",
+        "cd - && cat .ssh/id",
+        "cd -P && cat .ssh/id",
+        "cd -P ~ && cat .ssh/id",
+        "cd -- ~; cat .ssh/id",
+        "(cd) && cat .ssh/id",
+        "cd\ncat .ssh/id",
+    ] {
+        let r = denied(cmd).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
+        assert!(r.contains("ssh"), "{cmd:?}: {r}");
+    }
+    assert!(paths("cd -P /m && cat x", "/w/wt").contains(&"/m/x".to_string()));
+    assert!(paths("cd -- sub; cat x", "/w/wt").contains(&"/w/wt/sub/x".to_string()));
+    assert_eq!(denied("cd app && node shots/run.ts"), None);
+    assert_eq!(denied("cdrom -x; cat .ssh/id"), None, "a word that only starts with cd is no cd");
+}
+
+/// Review round 1: a glob class negated with `!` or `^` matches what it says, so it can match a protected name; and a
+/// `~name` that is the home's own owner is the home.
+#[test]
+fn a_negated_glob_class_and_the_owners_own_tilde_name_are_read() {
+    for cmd in ["cat ~/.[!x]sh/id", "cat ~/.[^x]sh/id", "cat ~/.[a-z]sh/id", "cat ~/.[!a]sh/id", "cat ~u/.ssh/id", "cat ~u/.s*/id"] {
+        assert!(denied(cmd).is_some(), "{cmd:?} was not denied");
+    }
+    // a class that excludes the protected letter, and another user's home, name nothing protected
+    for cmd in ["cat ~/.[!s]sh/id", "cat ~/.[^s]sh/id", "cat ~other/.ssh/id", "cat ~/x[!a]y"] {
+        assert_eq!(denied(cmd), None, "{cmd:?}");
+    }
+}

@@ -584,7 +584,8 @@ areas:
           and `node shots/run.ts` pass. Every worker's settings env has `KEEL_WORKER=1` and an empty `SSH_AUTH_SOCK`,
           `GH_TOKEN` and `GITHUB_TOKEN` (a profile file's own never wins), and its `autoMode` lines describe Keel's work
           and name what to refuse (a profile file's lines stay first). `router-app.sh` and `router-inbox.sh` refuse,
-          writing nothing, from a linked worktree or with `KEEL_WORKER=1` unless the folder is a temp project; the
+          writing nothing, from or in a linked worktree or with `KEEL_WORKER` set (any value) unless the folder is a temp
+          project (`/tmp`, `/var/folders`; never the caller's `TMPDIR`); the
           launcher refuses a git dir whose `core.hooksPath` is not Keel's or whose `keel-hooks` is not what
           `keel hooks install` writes. What the text check cannot see (a path built at run time, a recursive search from
           a parent, worker code) is the known limit of DEC-102, with the `ssh-agent` hole that is the owner's to close.
