@@ -3,8 +3,9 @@
 // focused are not drawn (a picture cannot hover or press, and a page has one focus): they are seen in browser
 // mode and pressed by the part's integration test.
 import type { ReactNode } from 'react';
+import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, RootCard, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, RootCard, RouterChip, Section, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -58,6 +59,13 @@ const root = (change: Partial<RootCardProps>) => {
   const p = { ...ROOT, ...change };
   return <RootCard kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} parts={p.parts} waits={p.waits} workers={p.workers} problem={p.problem} picked={p.picked} onPick={p.onPick} />;
 };
+
+const SINCE = '2026-12-06T09:12:00+07:00';
+const RUNNING: RouterInfo = { state: 'running', since: SINCE, session: null, outside: [] };
+const HEARD = { heard: true, lastAt: '2026-12-06T09:58:00+07:00' };
+const chip = (info: RouterInfo | null, extra: { heard?: typeof HEARD | { heard: false; lastAt: string }; starting?: boolean; off?: boolean } = {}) => (
+  <RouterChip info={info} heard={extra.heard ?? null} starting={extra.starting ?? false} off={extra.off} onAct={noop} />
+);
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
 
@@ -164,6 +172,19 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
       draw: () => root({ name: LONG, parts: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'].map((code) => ({ code, word: 'building' })) }),
       span: 2,
     },
+  ],
+  RouterChip: [
+    { state: 'running', draw: () => chip(RUNNING, { heard: HEARD }), span: 2 },
+    { state: 'not read', draw: () => chip(null), span: 2 },
+    { state: 'running with a problem', draw: () => chip({ ...RUNNING, problem: 'This folder is not trusted yet' }, { heard: HEARD }), span: 2 },
+    { state: 'not heard', draw: () => chip(RUNNING, { heard: { heard: false, lastAt: '2026-12-06T09:58:00+07:00' } }), span: 2 },
+    { state: 'starting', draw: () => chip({ state: 'not-running', outside: [] }, { starting: true }), span: 2 },
+    { state: 'not running', draw: () => chip({ state: 'not-running', outside: [] }), span: 2 },
+    { state: 'stopped', draw: () => chip({ state: 'stopped', at: '2026-12-06T10:04:00+07:00', code: 0, signal: null, outside: [] }), span: 2 },
+    { state: 'could not start', draw: () => chip({ state: 'stopped', at: '2026-12-06T10:04:00+07:00', code: 1, signal: null, outside: [], problem: 'This folder is not trusted yet' }), span: 2 },
+    { state: 'lost', draw: () => chip({ state: 'lost', since: SINCE, why: 'no answer', outside: [] }), span: 2 },
+    { state: 'outside', draw: () => chip({ state: 'not-running', outside: [{ pid: 4242, started: 'Sun Dec 6 09:15:00 2026' }] }), span: 2 },
+    { state: 'off', draw: () => chip({ state: 'lost', since: SINCE, why: 'no answer', outside: [] }, { off: true }), span: 4 },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [

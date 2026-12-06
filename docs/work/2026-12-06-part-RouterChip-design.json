@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "RouterChip",
   "for": { "wu": "E-APPBUILD.W3", "design-doc": "2026-12-06-board-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "the project's router: its state as a word and a line, and the button that starts or stops it",
   "tier": { "tier": "T2", "why": "owns how the router's state reads and which buttons it offers, through the app's routerCard" },
   "drivers": [
