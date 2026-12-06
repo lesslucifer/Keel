@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b1530b19f34851f0dfb4a11">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả WU E-APPBUNDLE.W5</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W5 · Kết quả: app mang Keel</h1>
+      <p>Một dự án chỉ có chính sách, danh sách người ký và một dòng CLAUDE.md chạy trọn một WU; app tự thiết lập clone.</p>
+      <div class="meta">Kết quả WU · 2026-12-06 · Keel · T3 · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Đã xảy ra</h2>
+<ul data-c="happened">
+  <li>Đóng gói chạy <code>keel bundle write</code> vào <code>Resources/keel</code>; bản đóng gói chạy <code>keel link</code> một lần lúc mở; keel của app là bản đi kèm, đường dẫn trong cài đặt vẫn thắng.</li>
+  <li>Router của app mở claude với plugin, cài đặt và persona từ thư mục Keel, keel đầu PATH; worker do launcher khởi chạy nhận <code>--plugin-dir</code>.</li>
+  <li>Thêm dự án hỏi rồi chạy <code>keel init</code> hoặc <code>keel hooks install</code>; ghim quá mới hiện nguyên dòng keel; hook bị tool khác giữ thì vẫn thêm, kèm "not gated" và nút gõ sẵn <code>--force</code> vào terminal.</li>
+  <li><code>keel init</code> chỉ ghi phần tối thiểu; <code>keel migrate</code> gỡ bản sao chưa sửa và stage cho anh ký.</li>
+  <li>Repo Keel hết <code>.claude/settings.json</code>, persona sang <code>templates/agents/</code>, có <code>CLAUDE.md</code>; <code>keel router session</code> mở router bằng tay.</li>
+  <li>DEC-102 và DEC-103 mới; DEC-30, 39, 46, 48, install, architecture, local-app và skill nói đúng việc mã làm.</li>
+</ul>
+
+<h2 id="done">Các mục "làm sao biết nó chạy"</h2>
+<table data-c="done">
+  <thead><tr><th>Mục trong kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>App: link một lần, Thêm hỏi init, ghim mới, hooks, argv của router</td><td><b>Đạt</b> với keel và claude giả (<code>setup.test.ts</code>, <code>router-run.serial.ts</code>).</td></tr>
+    <tr><td>migrate giữ và xóa đúng, chạy lại không còn gì</td><td><b>Đạt</b> (task, <code>migrate.rs</code>).</td></tr>
+    <tr><td>Spawn và resume truyền <code>--plugin-dir</code></td><td><b>Đạt.</b></td></tr>
+    <tr><td>init trên repo trống chỉ ghi phần tối thiểu</td><td><b>Đạt.</b></td></tr>
+    <tr><td>E2e của epic</td><td><b>Đạt</b> (<code>appbundle_e2e.rs</code>).</td></tr>
+    <tr><td>Chạy trong Keel.app thật, claude thật</td><td><b>Chưa:</b> cần anh; hai lệnh thử nằm trong tệp dữ liệu.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="case">Ví dụ chạy thật</h2>
+<ol data-c="case">
+  <li>Repo nháp, thư mục Keel do <code>bundle write</code> viết, HOME tạm; <code>keel link</code> tạo hai liên kết.</li>
+  <li><code>keel init</code> ghi chính sách, thư mục docs, dòng ignore, dòng CLAUDE.md; không có .claude, .agents, scripts.</li>
+  <li>Hook của plugin chặn một trang đỏ lúc ghi.</li>
+  <li>Một WU qua ghi chú, ký và merge; cây cuối chỉ có chính sách, danh sách người ký, CLAUDE.md và tài liệu.</li>
+  <li>Ghim 9.9: commit kế tiếp bị từ chối, nêu hai phiên bản.</li>
+</ol>
+
+<h2 id="diff">Khác kế hoạch</h2>
+<ul data-c="diff">
+  <li>DEC-103 nằm ở <code>distribution.html</code>: <code>app.html</code> đã chạm trần từ. Sửa router.html tại chỗ, DEC-39 và 46 mang huy hiệu.</li>
+  <li><code>--codex-dsh</code> vẫn ghi <code>.claude/settings.json</code>; anh quyết nếu muốn bỏ.</li>
+  <li>Phần Keel của <code>routerArgs</code> là tùy chọn trong hàm; <code>index.ts</code> luôn truyền.</li>
+  <li><code>shots</code> chính thức dừng ở ô unit (cửa sổ bản build bị khóa do id build); ô Projects chạy riêng, ảnh đã đọc.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<ul data-c="left">
+  <li>Anh: hai lệnh thử, <code>keel mr commit</code> các tệp luật đã stage, thử Keel.app thật.</li>
+  <li>E-APPBUILD backlog: lỗi build của shots, hai lỗi typecheck.</li>
+  <li>Lúc đóng epic: use case UC-INST-1, UC-APP, UC-ROUTE.</li>
+</ul>
+<p>Cho agent: chi tiết, bài kiểm và lệnh thử nằm trong tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
