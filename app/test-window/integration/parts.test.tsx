@@ -1,13 +1,21 @@
-// The parts page (fake/parts.tsx): with no specimens every ui/ file is listed as waived and no box is
-// drawn; with specimens it draws one data-specimen box per state, the state's name above it.
+// The parts page (fake/parts.tsx): with no specimens every ui file is listed as waived and no box is drawn;
+// with specimens it draws one data-specimen box per state, the state's name above it. With the real
+// specimens every part of ui/ has its section and a box for every state of its contract a picture can show
+// (hover and focused are the two it cannot), no box is empty, and the waived list is not drawn.
 import { render, screen, within } from '@testing-library/react';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { split } from '../../design/contract.js';
+import { readParts } from '../../design/registry.js';
 import { PartsPage } from '../../src/window/fake/parts.tsx';
-import type { Specimen } from '../../src/window/fake/specimens.tsx';
+import { SPECIMENS, UNDRAWABLE, type Specimen } from '../../src/window/fake/specimens.tsx';
+
+const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'window', 'ui');
 
 /** The parts page's own list: src/window/ui/*.tsx, by name. */
 const UI_FILES = Object.keys(import.meta.glob('../../src/window/ui/*.tsx'))
-  .map((path) => path.slice(path.lastIndexOf('/') + 1).replace(/\.tsx$/, ''))
+  .map((file) => file.slice(file.lastIndexOf('/') + 1).replace(/\.tsx$/, ''))
   .sort();
 
 test('with no specimens, every ui file is listed as waived and no box is drawn', () => {
@@ -22,7 +30,7 @@ test('with specimens, one box per state is drawn as <Part>:<state>, the state ab
   const specimens: Record<string, readonly Specimen[]> = {
     Button: [
       { state: 'default', draw: () => 'idle' },
-      { state: 'hover', draw: () => <span>lit</span> },
+      { state: 'pressed', draw: () => <span>lit</span> },
     ],
     Empty: [{ state: 'default', draw: () => null }],
   };
@@ -31,8 +39,35 @@ test('with specimens, one box per state is drawn as <Part>:<state>, the state ab
   expect(screen.getByRole('heading', { level: 2, name: 'Empty' })).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'No contract yet (waived)' })).queryByText('Button')).not.toBeInTheDocument();
   const boxes = [...container.querySelectorAll('[data-specimen]')];
-  expect(boxes.map((b) => b.getAttribute('data-specimen'))).toEqual(['Button:default', 'Button:hover', 'Empty:default']);
+  expect(boxes.map((b) => b.getAttribute('data-specimen'))).toEqual(['Button:default', 'Button:pressed', 'Empty:default']);
   expect(boxes.map((b) => b.textContent)).toEqual(['idle', 'lit', '']);
   expect(screen.getAllByText('default')).toHaveLength(2);
-  expect(screen.getByText('hover')).toBeInTheDocument();
+  expect(screen.getByText('pressed')).toBeInTheDocument();
+});
+
+test('the waived section is not drawn when every ui file has specimens', () => {
+  const { entries } = readParts(UI);
+  const all = Object.fromEntries(entries.map((part) => [part.name, [{ state: 'rest', draw: () => part.name }]]));
+  render(<PartsPage specimens={all} />);
+  expect(screen.queryByRole('region', { name: 'No contract yet (waived)' })).not.toBeInTheDocument();
+});
+
+test('the real page has all eight parts, each with a box for every state of its contract that a picture can show, and no empty box', () => {
+  const { container } = render(<PartsPage />);
+  const { entries } = readParts(UI);
+  expect(entries.map((part) => part.name).sort()).toEqual(['Button', 'Fold', 'Link', 'Pill', 'ProblemLine', 'Section', 'StatusPill', 'TextBox']);
+  expect(screen.queryByRole('region', { name: 'No contract yet (waived)' })).not.toBeInTheDocument();
+  for (const part of entries) {
+    expect(screen.getByRole('heading', { level: 2, name: part.name }), part.name).toBeInTheDocument();
+    const drawn = [...container.querySelectorAll(`[data-specimen^="${part.name}:"]`)].map((box) => (box.getAttribute('data-specimen') ?? '').slice(part.name.length + 1));
+    const wanted = split(part.states).filter((state) => !UNDRAWABLE.includes(state));
+    expect(drawn.sort(), part.name).toEqual([...wanted].sort());
+  }
+  for (const box of container.querySelectorAll('[data-specimen]')) expect(box.innerHTML, box.getAttribute('data-specimen') ?? '').not.toBe('');
+});
+
+test('the specimens name only parts that have a file in ui/, and every UNDRAWABLE state is one a part really lists', () => {
+  expect(Object.keys(SPECIMENS).sort()).toEqual(UI_FILES);
+  const listed = new Set(readParts(UI).entries.flatMap((part) => split(part.states)));
+  for (const state of UNDRAWABLE) expect(listed.has(state), state).toBe(true);
 });

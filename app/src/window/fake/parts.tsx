@@ -1,7 +1,8 @@
 // The parts page (E-DESIGNSYS.W4): browser mode's ?page=parts. Every part with specimens, under its name,
-// one box per state (data-specimen="<Part>:<state>"); then every ui/ file with no specimens, listed as
-// "No contract yet (waived)". The shots run's empty check reads each box: an empty one is a red. Never
-// part of the shipped page (only browser.tsx, the selftest fixture and the tests import it).
+// one box per state (data-specimen="<Part>:<state>"); then, only while a ui/ file has no specimens, those
+// files listed as "No contract yet (waived)" (with every part built the section is not drawn). The shots
+// run's empty check reads each box: an empty one is a red. Never part of the shipped page (only
+// browser.tsx, the selftest fixture and the tests import it).
 import { SPECIMENS, type Specimen } from './specimens.tsx';
 
 /** Every part file's name, from src/window/ui/ - the glob's keys, never the modules (nothing is loaded). */
@@ -38,16 +39,18 @@ export function PartsPage({ specimens = SPECIMENS }: { specimens?: Readonly<Reco
           </div>
         </section>
       ))}
-      <section aria-label="No contract yet (waived)" className="flex flex-col gap-sm">
-        <h2 className="m-0 font-serif text-section font-regular text-ink">No contract yet (waived)</h2>
-        <ul className="m-0 flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
-          {waived.map((name) => (
-            <li key={name} className="py-row text-ink">
-              {name}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {waived.length > 0 ? (
+        <section aria-label="No contract yet (waived)" className="flex flex-col gap-sm">
+          <h2 className="m-0 font-serif text-section font-regular text-ink">No contract yet (waived)</h2>
+          <ul className="m-0 flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">
+            {waived.map((name) => (
+              <li key={name} className="py-row text-ink">
+                {name}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
