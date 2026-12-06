@@ -6,3 +6,4 @@ export { Fold } from './Fold.tsx';
 export { Link } from './Link.tsx';
 export { TextBox } from './TextBox.tsx';
 export { Section } from './Section.tsx';
+export { ProblemLine } from './ProblemLine.tsx';

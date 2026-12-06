@@ -4,7 +4,7 @@
 // pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Fold, Link, Pill, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -66,5 +66,13 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
   Section: [
     { state: 'with label', draw: () => <Section label="Checks"><p className="m-0 text-body text-ink">gate · tests · review</p></Section> },
     { state: 'without label', draw: () => <Section><p className="m-0 text-body text-ink">gate · tests · review</p></Section> },
+  ],
+  // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
+  ProblemLine: [
+    { state: 'gate failed', draw: () => <ProblemLine text="2 tests are red: auth.spec.ts and gate.spec.ts." /> },
+    { state: 'conflict', draw: () => <ProblemLine text="Merge conflict in 2 files: src/paths.ts and src/profile.ts." /> },
+    { state: 'read error', draw: () => <ProblemLine text="Could not read the store: store.db is locked." /> },
+    { state: 'run failed', draw: () => <ProblemLine text="The run failed: npm test exited with 1." /> },
+    { state: 'long value wraps', draw: () => <ProblemLine text={`The run failed. ${LONG}`} /> },
   ],
 });
