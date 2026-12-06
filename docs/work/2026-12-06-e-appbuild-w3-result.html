@@ -9,14 +9,14 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPBUILD.W3 · Kết quả: khung bốn vùng và khung trái</h1>
-      <p>Cửa sổ đã mở ra màn Board. Còn bước cần anh: thử trong browser mode, ghi lời anh, rồi cất thiết kế.</p>
+      <p>Cửa sổ đã mở ra màn Board. Anh đã xem hai lần và nói phần còn lại ổn; thiết kế đã cất. Còn một lệnh ký của anh.</p>
       <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kết quả work unit · tệp dữ liệu nằm cạnh</div>
     </div>
   </header>
   <main>
 
 <h2 id="happened">Chuyện gì đã xảy ra</h2>
-<p data-c="happened">Cửa sổ mở ra bốn vùng, không hàng tab. Khung trái có tên project, nhãn router bằng chữ với đủ bốn nút, và một thẻ cho mỗi mục gốc không phải notice. Bấm hoặc Return chọn thẻ; vùng giữa ghi loại, mã và tên. Ba cạnh kéo được bằng chuột và phím, giữa luôn từ 360 px. Năm module mới (Card, RootCard, RouterChip, ProjectSwitch, Splitter) và màn Board dựng từ tệp thiết kế đã xanh trước code. Bước xem là browser mode, không ảnh nào được chụp. Anh xem lần đầu, nói bốn lời; cả bốn đã thành dòng review và đã sửa: khung dưới thấp hơn, khung bên rộng hơn, thẻ gọn hơn, banner nói đang xem gì và nhìn ở đâu, đổi trạng thái không tải lại và khoanh vùng vừa đổi.</p>
+<p data-c="happened">Cửa sổ mở ra bốn vùng, không hàng tab. Khung trái có tên project, nhãn router bằng chữ với đủ bốn nút, và một thẻ cho mỗi mục gốc không phải notice. Bấm hoặc Return chọn thẻ; vùng giữa ghi loại, mã và tên. Ba cạnh kéo được bằng chuột và phím, giữa luôn từ 360 px. Năm module mới (Card, RootCard, RouterChip, ProjectSwitch, Splitter) và màn Board dựng từ tệp thiết kế đã xanh trước code. Bước xem là browser mode, không ảnh nào được chụp. Anh xem hai lần, nói sáu lời; cả sáu đã thành dòng review và đã sửa: khung dưới thấp hơn, khung bên rộng hơn, thẻ gọn hơn, banner nói nhìn ở đâu, loại chữ đậm hơn, bỏ mã cạnh loại. Thiết kế đã retire.</p>
 
 <h2 id="checks">Biết là xong khi</h2>
 <table data-c="checks">
@@ -29,7 +29,7 @@
     <tr><td>Mọi trạng thái hiện bằng chữ; build lệch tắt mọi nút</td><td>Đạt.</td></tr>
     <tr><td>Năm nút gửi đúng request, câu trả lời hiện bằng chữ</td><td>Đạt.</td></tr>
     <tr><td>typecheck, lint, test, design xanh; waiver rỗng</td><td>Đạt: 429 test cửa sổ, 988 + 29 test main.</td></tr>
-    <tr><td>Browser mode có link tới mọi trạng thái; anh thử trực tiếp</td><td>Anh thử lần đầu, bốn lời đã sửa; chờ anh xem lần hai.</td></tr>
+    <tr><td>Browser mode có link tới mọi trạng thái; anh thử trực tiếp</td><td>Đạt: anh xem hai lần, sáu lời đã sửa; anh nói phần còn lại ổn.</td></tr>
   </tbody>
 </table>
 
@@ -46,7 +46,7 @@
 <ul data-c="diffs">
   <li>Cỡ khung đặt bằng chiều rộng và cao của một svg rỗng, như run dock cũ: lint và chính sách nội dung cấm style nội tuyến.</li>
   <li>Mục gốc là work unit hoặc step chỉ có khi epic của nó không còn trong store: item/v2 buộc chúng có cha. Thẻ ghi lỗi ấy.</li>
-  <li>Khung bên nhỏ nhất 200 và 220 px (kế hoạch 240 và 260), để cửa sổ 820 px chứa hai khung và giữa 360 px.</li>
+  <li>Khung bên nhỏ nhất 200 và 220 px (kế hoạch: 240 và 260), cho cửa sổ 820 px.</li>
   <li>Dữ liệu giả và token đổi theo (chi tiết trong tệp dữ liệu).</li>
 </ul>
 
@@ -54,8 +54,9 @@
 <table data-c="left">
   <thead><tr><th>Việc</th><th>Ai</th></tr></thead>
   <tbody>
-    <tr><td>Thử browser mode, ghi lời anh; rồi retire và sửa sách luật</td><td>Anh, rồi worker</td></tr>
-    <tr><td>Cửa sổ mở mặc định 820 px: hai khung bên đã vừa, nhưng chật. Nâng cỡ mở mặc định (main part)?</td><td>Anh quyết</td></tr>
+    <tr><td>Ký lệnh <code>keel mr commit</code> cho sách luật; rồi ghi lại note trên tip mới</td><td>Anh; rồi worker</td></tr>
+    <tr><td>Dòng shots trong AGENTS.md nay lỗi thời: sửa?</td><td>Anh quyết</td></tr>
+    <tr><td>Cửa sổ mở 820 px vừa nhưng chật: nâng cỡ mặc định (main part)?</td><td>Anh quyết</td></tr>
     <tr><td>Lệnh chụp htmldoc và mã của trang này</td><td>Router</td></tr>
   </tbody>
 </table>
