@@ -1,3 +1,4 @@
+mod bundle;
 mod check;
 mod gate;
 mod help;
@@ -452,11 +453,21 @@ macro_rules! install_page {
 pub(crate) const KEEL_MARK: &str = keel_mark!();
 pub(crate) const INSTALL_PAGE: &str = install_page!();
 
-/// Open point 6: a `keel` on PATH whose `--version` lacks KEEL_MARK is another program (or a Keel
-/// built before 2026-11-10, which printed no marker).
+/// The running keel, in `$keel`: the app's fixed link first, then PATH (E-APPBUNDLE.W1). A hook
+/// calls one Keel version, the one the app installed, before whatever a shell happens to find.
+macro_rules! keel_pick {
+    () => {
+        r#"keel_link="$HOME/.keel/bin/keel"
+if [ -x "$keel_link" ]; then keel="$keel_link"; else
+"#
+    };
+}
+
+/// Open point 6: a keel whose `--version` lacks KEEL_MARK is another program (or a Keel built
+/// before 2026-11-10, which printed no marker) - whichever of the link or PATH it came from.
 macro_rules! keel_guard {
     ($or:expr) => {
-        concat!("keel --version </dev/null 2>/dev/null | grep -q '^", keel_mark!(), "' || ", $or)
+        concat!("\"$keel\" --version </dev/null 2>/dev/null | grep -q '^", keel_mark!(), "' || ", $or)
     };
 }
 
@@ -464,16 +475,19 @@ macro_rules! git_shim {
     ($exec:literal) => {
         concat!(
             "#!/bin/sh\n",
+            r#"if [ -L "$HOME/.keel/bin/keel" ] && [ ! -e "$HOME/.keel/bin/keel" ]; then echo "keel: $HOME/.keel/bin/keel is a broken link - the Keel app was moved or removed; open the Keel app to repair it" >&2; exit 1; fi
+"#,
+            keel_pick!(),
             r#"command -v keel >/dev/null 2>&1 || { echo "keel: binary not on PATH; install it (cargo install --git https://github.com/lesslucifer/Keel) or run: git config --unset core.hooksPath" >&2; echo "keel: prebuilt binaries, npm and Homebrew: "#,
             install_page!(),
             r#"" >&2; exit 1; }"#,
-            "\n",
+            "\nkeel=keel\nfi\n",
             keel_guard!(concat!(
-                r#"{ echo "keel: $(command -v keel) is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: "#,
+                r#"{ echo "keel: $keel is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: "#,
                 install_page!(),
                 r#"" >&2; exit 1; }"#
             )),
-            "\nexec keel ",
+            "\nexec \"$keel\" ",
             $exec,
             "\n"
         )
@@ -489,9 +503,11 @@ const PRE_PUSH: &str = git_shim!(r#"hook pre-push "$1""#);
 // apply_patch carries patch text in tool_input.command, whose "*** Add/Update File:"
 // headers name the targets. Red -> exit 2 + stderr (fed back / turn refused). Needs jq.
 // ponytail: the Codex shape is best-effort (Trawler's), not verified against Codex docs.
-const DOC_POST: &str = concat!(
-    r#"#!/bin/sh
-command -v keel >/dev/null 2>&1 || exit 0
+pub(crate) const DOC_POST: &str = concat!(
+    "#!/bin/sh\n",
+    keel_pick!(),
+    "command -v keel >/dev/null 2>&1 || exit 0\nkeel=keel\nfi\n",
+    r#"
 paths=$(jq -r 'if (.tool_input.file_path? // "") != "" then .tool_input.file_path
   else (.tool_input.command? // "") | split("\n")[]
     | select(test("^\\*\\*\\* (Add|Update|Delete) File: |^\\*\\*\\* Move to: "))
@@ -507,7 +523,7 @@ done
 "#,
     keel_guard!("exit 0"),
     r#"
-out=$(keel verify-doc "$@" 2>&1) && exit 0
+out=$("$keel" verify-doc "$@" 2>&1) && exit 0
 printf '%s\n' "$out" >&2
 exit 2
 "#
@@ -516,11 +532,13 @@ exit 2
 // The turn-end hook holds a red doc. A router never edits a doc (E-WSANDBOX.W7 C5, owner 2026-11-28): it is
 // told once per turn end to send the worker that owns the doc, and its turn ends once the hook already
 // held it (stop_hook_active). It is known by agent_type, else by its transcript's agentSetting.
-const DOC_STOP: &str = concat!(
-    "#!/bin/sh\ncommand -v keel >/dev/null 2>&1 || exit 0\n",
+pub(crate) const DOC_STOP: &str = concat!(
+    "#!/bin/sh\n",
+    keel_pick!(),
+    "command -v keel >/dev/null 2>&1 || exit 0\nkeel=keel\nfi\n",
     keel_guard!("exit 0"),
     r#"
-out=$(keel verify-doc 2>&1) && exit 0
+out=$("$keel" verify-doc 2>&1) && exit 0
 in=$(cat 2>/dev/null) || in=
 who=$(printf '%s' "$in" | jq -r '.agent_type // empty' 2>/dev/null) || who=
 if [ -z "$who" ]; then
@@ -873,6 +891,16 @@ fn run() -> Result<i32, String> {
     if let ["doc-roles", paths @ ..] = args.as_slice() {
         return doc_roles(paths);
     }
+    // The Keel folder's commands read only what the binary embeds: the app runs them from anywhere.
+    if let ["bundle", "write", dir] = args.as_slice() {
+        return bundle::write(Path::new(dir));
+    }
+    if let ["link"] = args.as_slice() {
+        return bundle::link();
+    }
+    if let ["guide"] = args.as_slice() {
+        return bundle::guide();
+    }
     let repo = repo_root()?;
     match args.as_slice() {
         ["init", flags @ ..] => match flags {
@@ -905,7 +933,7 @@ fn run() -> Result<i32, String> {
         // The roster a signing command would judge by, under that command's own config: commit's for commit, else the folder's.
         ["mr", "roster", "commit", ..] => mr::run(&repo, &load_config_for_commit(&repo)?, &args[1..]),
         ["mr", rest @ ..] => mr::run(&repo, &load_config(&repo)?, rest),
-        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
+        _ => Err("usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>".into()),
     }
 }
 
@@ -1036,27 +1064,31 @@ mod tests {
 
     #[test]
     fn git_shims_guard_a_missing_keel_with_both_install_hints_then_exec_their_hook() {
+        let broken = r#"if [ -L "$HOME/.keel/bin/keel" ] && [ ! -e "$HOME/.keel/bin/keel" ]; then echo "keel: $HOME/.keel/bin/keel is a broken link - the Keel app was moved or removed; open the Keel app to repair it" >&2; exit 1; fi"#;
+        let pick = r#"keel_link="$HOME/.keel/bin/keel""#;
+        let taken = r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#;
         let missing = format!(
             r#"command -v keel >/dev/null 2>&1 || {{ echo "keel: binary not on PATH; install it (cargo install --git https://github.com/lesslucifer/Keel) or run: git config --unset core.hooksPath" >&2; echo "keel: prebuilt binaries, npm and Homebrew: {INSTALL_PAGE}" >&2; exit 1; }}"#
         );
         let foreign = format!(
-            r#"{}{{ echo "keel: $(command -v keel) is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: {INSTALL_PAGE}" >&2; exit 1; }}"#,
+            r#"{}{{ echo "keel: $keel is not Keel, the merge-gate CLI - another program is named keel (e.g. keel.so), or a Keel older than 2026-11-10 (upgrade it); put Keel first on PATH: {INSTALL_PAGE}" >&2; exit 1; }}"#,
             foreign_guard()
         );
         for (shim, exec) in [
-            (PRE_COMMIT, "exec keel hook pre-commit"),
-            (PRE_MERGE_COMMIT, "exec keel verify-dod hook"),
-            (COMMIT_MSG, "exec keel hook commit-msg \"$1\""),
-            (PRE_PUSH, "exec keel hook pre-push \"$1\""),
+            (PRE_COMMIT, "exec \"$keel\" hook pre-commit"),
+            (PRE_MERGE_COMMIT, "exec \"$keel\" verify-dod hook"),
+            (COMMIT_MSG, "exec \"$keel\" hook commit-msg \"$1\""),
+            (PRE_PUSH, "exec \"$keel\" hook pre-push \"$1\""),
         ] {
-            assert_eq!(shim.lines().collect::<Vec<_>>(), ["#!/bin/sh", missing.as_str(), foreign.as_str(), exec], "{shim}");
+            let want = ["#!/bin/sh", broken, pick, taken, missing.as_str(), "keel=keel", "fi", foreign.as_str(), exec];
+            assert_eq!(shim.lines().collect::<Vec<_>>(), want, "{shim}");
             assert!(shim.ends_with('\n'));
         }
     }
 
     /// The shims' grep and Keel's own `--version` share one marker (open point 6).
     fn foreign_guard() -> String {
-        format!("keel --version </dev/null 2>/dev/null | grep -q '^{KEEL_MARK}' || ")
+        format!("\"$keel\" --version </dev/null 2>/dev/null | grep -q '^{KEEL_MARK}' || ")
     }
 
     #[test]
@@ -1178,6 +1210,7 @@ mod tests {
         let run = |input: &str| {
             let mut c = no_git_env(Command::new("sh"), false)
                 .args(["-c", DOC_STOP])
+                .env("HOME", d.path())
                 .env("PATH", &path)
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::piped())
@@ -1221,9 +1254,13 @@ mod tests {
         let guard = format!("{}exit 0", foreign_guard());
         for hook in [DOC_POST, DOC_STOP] {
             let lines: Vec<&str> = hook.lines().collect();
-            assert_eq!(lines[1], "command -v keel >/dev/null 2>&1 || exit 0", "{hook}");
+            assert_eq!(lines[1], r#"keel_link="$HOME/.keel/bin/keel""#, "{hook}");
+            assert_eq!(lines[2], r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#, "{hook}");
+            assert_eq!(lines[3], "command -v keel >/dev/null 2>&1 || exit 0", "{hook}");
+            assert_eq!(lines[4], "keel=keel", "{hook}");
+            assert_eq!(lines[5], "fi", "{hook}");
             let at = lines.iter().position(|l| *l == guard).unwrap_or_else(|| panic!("no guard: {hook}"));
-            assert!(lines[at + 1].starts_with("out=$(keel verify-doc"), "the guard sits right before the one keel call: {hook}");
+            assert!(lines[at + 1].starts_with("out=$(\"$keel\" verify-doc"), "the guard sits right before the one keel call: {hook}");
         }
         let post: Vec<&str> = DOC_POST.lines().collect();
         assert!(post.iter().position(|l| *l == "[ $# -gt 0 ] || exit 0") < post.iter().position(|l| *l == guard), "DOC_POST filters paths first");
@@ -1272,6 +1309,22 @@ mod tests {
                 Some(format!("[docs.caps] key \"{key}\" names no page: a cap glob matches .html pages; a folder is \"{glob}\"")),
                 "a key with a dot in its last part is no page, a file or a folder"
             );
+        }
+    }
+
+    /// E-APPBUNDLE.W1: a git hook asks the app's fixed link first, refuses a broken one with the
+    /// repair line, and only then falls back to PATH. The doc hooks prefer the same link.
+    #[test]
+    fn the_git_shim_tries_the_keel_folder_link_before_path_and_refuses_a_broken_one() {
+        let broken = PRE_COMMIT.find("is a broken link - the Keel app was moved or removed; open the Keel app to repair it").unwrap();
+        let pick = PRE_COMMIT.find(r#"if [ -x "$keel_link" ]"#).unwrap();
+        let path = PRE_COMMIT.find("command -v keel").unwrap();
+        let exec = PRE_COMMIT.find(r#"exec "$keel" hook pre-commit"#).unwrap();
+        assert!(broken < pick && pick < path && path < exec, "{PRE_COMMIT}");
+        assert!(PRE_COMMIT.contains(r#"[ -L "$HOME/.keel/bin/keel" ] && [ ! -e "$HOME/.keel/bin/keel" ]"#), "{PRE_COMMIT}");
+        assert!(PRE_COMMIT.contains(r#"keel_link="$HOME/.keel/bin/keel""#), "{PRE_COMMIT}");
+        for doc in [DOC_POST, DOC_STOP] {
+            assert!(doc.contains(r#"if [ -x "$keel_link" ]; then keel="$keel_link"; else"#), "the doc hooks run the app's keel first: {doc}");
         }
     }
 }

@@ -1,0 +1,5 @@
+{
+  "name": "keel",
+  "version": "@KEEL_VERSION@",
+  "description": "Keel's skills, router and worker agents, and the doc check, read straight from the Keel app."
+}

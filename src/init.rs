@@ -9,9 +9,10 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-/// Every file under `skills/`, embedded; written to `.claude/skills/<path>`. The completeness
-/// test (tests/suite/init.rs) fails when a file under skills/ is missing here.
-const SKILLS: &[(&str, &str)] = &[
+/// Every file under `skills/`, embedded; written to `.claude/skills/<path>` by init and to the
+/// app's plugin by `keel bundle write` (W1). The completeness test (tests/suite/init.rs) fails when
+/// a file under skills/ is missing here.
+pub(crate) const SKILLS: &[(&str, &str)] = &[
     ("keel-workflow/SKILL.md", include_str!("../skills/keel-workflow/SKILL.md")),
     ("keel-plan/SKILL.md", include_str!("../skills/keel-plan/SKILL.md")),
     ("keel-code-review/SKILL.md", include_str!("../skills/keel-code-review/SKILL.md")),

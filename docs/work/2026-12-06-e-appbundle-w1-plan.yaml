@@ -1,0 +1,72 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUNDLE.W1
+epic: E-APPBUNDLE
+title: "W1 · Thư mục Keel: xuất bộ Keel ra một thư mục, một liên kết cố định"
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w1-plan.html
+requirement: >-
+  keel bundle write <dir> xuất mọi thứ binary keel nhúng sẵn (chính nó, plugin Claude gồm skill,
+  agent router/worker và hook tài liệu, script router, cài đặt router/worker) cùng một manifest
+  sha256 vào <dir>, chạy hai lần ra cùng byte; keel link đặt ~/.keel/bin/keel trỏ binary trong
+  thư mục Keel và ~/.keel/app trỏ thư mục đó, sửa liên kết hỏng; keel guide in tệp chỉ mục; shim
+  hook git gọi ~/.keel/bin/keel trước PATH và từ chối bằng một dòng "mở app Keel" khi liên kết hỏng.
+maps-to: "E-APPBUNDLE.W1 trong wu-summaries: UC-INST-1 (mới) - app là bản cài duy nhất; dự án giữ tối thiểu."
+expected: >-
+  Trên một HOME (hay KEEL_HOME) tạm, `keel bundle write` sinh cây tệp byte-khớp bản nhúng, manifest
+  liệt kê đủ mọi skill, chạy lại in "unchanged" và không đổi byte nào; `keel link` trỏ
+  ~/.keel/bin/keel và ~/.keel/app đúng chỗ, chạy lại sửa một liên kết bị phá; `keel guide` in đúng
+  templates/keel.md; shim pre-commit với liên kết hỏng thoát 1, stderr nêu liên kết và dòng sửa,
+  không chạy keel trên PATH; với liên kết tốt nó exec chính binary đó.
+test-plan:
+  unit:
+    - "src/main.rs mod tests: `the_git_shim_tries_the_keel_folder_link_before_path_and_refuses_a_broken_one` - PRE_COMMIT chứa \"$HOME/.keel/bin/keel\" trước `command -v keel`, chứa kiểm tra `[ -L ... ] && [ ! -e ... ]` và dòng \"open the Keel app\"; giữ các nhánh PATH hôm nay."
+    - "src/bundle.rs mod tests: `manifest_lines_are_shasum_form_and_sorted` - hàm dựng manifest in `<64 hex>  <path>` xếp theo path; `bundle_paths_name_each_file_once` - mỗi path một lần, gồm mọi (skill, _) của init::SKILLS."
+    - "src/bundle.rs mod tests: `link_targets_are_the_binary_and_its_two_parents` - cặp đích của keel link: bin/keel = current_exe, app = current_exe.parent().parent(), và KEEL_HOME thay thế current_exe."
+  integration:
+    - "tests/suite/bundle.rs: `bundle_write_writes_the_embedded_tree_and_reruns_unchanged` - xuất ra TempDir; bin/keel tồn tại, chạy được, byte bằng env!(\"CARGO_BIN_EXE_keel\"); plugin/skills khớp từng byte với skills/ trên đĩa (17 tệp), plugin/agents khớp .claude/agents, scripts/ khớp scripts/, settings/router.json và worker.json khớp templates/; manifest.txt liệt kê đủ 17 path skill; chạy lần hai in \"unchanged\" và cây không đổi."
+    - "tests/suite/bundle.rs: `link_points_the_fixed_paths_and_repairs_a_broken_one` - HOME tạm; keel link tạo ~/.keel/bin/keel -> current_exe và ~/.keel/app -> parent.parent; thay liên kết bằng đích sai rồi chạy lại thì cả hai được sửa; chạy lại lần nữa in unchanged."
+    - "tests/suite/bundle.rs: `link_honours_keel_home` - KEEL_HOME trỏ thư mục bundle vừa xuất: liên kết trỏ <KEEL_HOME>/bin/keel và <KEEL_HOME>, không phải current_exe."
+    - "tests/suite/bundle.rs: `guide_prints_the_index_and_every_skill_path_in_it_exists` - stdout của keel guide bằng templates/keel.md; mọi đường dẫn `~/.keel/app/plugin/skills/<p>` trong đó có tệp thật trong bundle vừa xuất; tệp chỉ mục nhắc `keel verify-doc`."
+    - "tests/suite/bundle.rs: `the_git_hook_shim_calls_the_linked_keel_and_refuses_a_broken_link` - repo nháp, keel hooks install; đọc .git/keel-hooks/pre-commit; HOME tạm với ~/.keel/bin/keel là liên kết hỏng, PATH không có keel: chạy shim thoát 1, stderr nêu \"$HOME/.keel/bin/keel\" và dòng mở app; thay bằng script ghi argv: shim exec nó với \"hook pre-commit\" và không đụng PATH."
+  e2e: "none: W1 là một lệnh xuất tệp, không có luồng người dùng; epic e2e (E-APPBUNDLE) chạy nó ở bước đóng gói của W5."
+details:
+  files:
+    - "src/bundle.rs (mới): `pub(crate) fn write(dir: &Path) -> Result<i32, String>`, `pub(crate) fn link() -> Result<i32, String>`, `pub(crate) fn guide() -> Result<i32, String>`; bảng tệp nhúng (path, bytes, mode) dựng từ init::SKILLS cộng templates/ và scripts/; manifest sha256; trợ giúp `keel_home()`."
+    - "src/main.rs: mod bundle; dispatch `bundle write <dir>`, `link`, `guide` TRƯỚC `let repo = repo_root()?` (như doc-roles: chạy được ngoài repo); macro git_shim! gọi ~/.keel/bin/keel trước PATH và từ chối liên kết hỏng; usage dòng lỗi cuối thêm ba lệnh."
+    - "src/init.rs: `const SKILLS` thành `pub(crate) const SKILLS` (bundle dùng chung); không đổi hành vi init."
+    - "src/help.rs: TABLE thêm (&[\"bundle\"], &[\"bundle\", \"write\"], &[\"link\"], &[\"guide\"]) với usage riêng (gate `every_dispatched_command_has_its_own_usage` đọc dispatch)."
+    - "templates/keel.md (mới): tệp chỉ mục - việc nào đọc skill nào, đường dẫn dạng `~/.keel/app/plugin/skills/keel-<name>/SKILL.md`, nhắc chạy `keel verify-doc` sau khi viết tài liệu."
+    - "templates/plugin.json (mới): manifest plugin Claude - name \"keel\", version từ Cargo, hooks PostToolUse (matcher Write|Edit) -> hooks/verify-doc-post.sh, Stop -> hooks/verify-doc-stop.sh."
+    - "templates/router-settings.json (mới): bản sao phần Claude của .claude/settings.json hôm nay (agent router, permissions.allow, hooks PreToolUse guard, timeout) - nguyên byte, cùng đường dẫn tương đối khi chạy trong thư mục Keel."
+    - "templates/worker-settings.json (mới): như trên cho worker (agent worker; không có hook PreToolUse của router)."
+    - "tests/suite/bundle.rs (mới), tests/suite/main.rs: thêm `mod bundle;`."
+  bundle_layout: >-
+    <dir>/bin/keel (bản copy của std::env::current_exe, mode 0755); <dir>/keel.md;
+    <dir>/plugin/.claude-plugin/plugin.json; <dir>/plugin/skills/<17 tệp của SKILLS>;
+    <dir>/plugin/agents/router.md, worker.md (từ .claude/agents/); <dir>/plugin/hooks/verify-doc-post.sh,
+    verify-doc-stop.sh (từ DOC_POST, DOC_STOP trong main.rs); <dir>/scripts/<mọi tệp scripts/>;
+    <dir>/settings/router.json, worker.json; <dir>/manifest.txt.
+  manifest: >-
+    Dòng `<64 hex sha256>  <path tương đối tới <dir>>` (dạng shasum -a 256), xếp theo path, cho mọi
+    tệp đã ghi trừ manifest.txt. Không header. Chạy lại: ghi đè tệp khác byte (in "updated"), giữ
+    tệp khớp (in "unchanged"), thư mục mới in "created".
+  link: >-
+    Nguồn = $KEEL_HOME nếu đặt (thư mục Keel, có bin/), không thì current_exe.parent().parent()
+    (bundle bin/keel). Gốc liên kết = $HOME/.keel. Tạo <gốc>/bin; liên kết <gốc>/bin/keel -> nguồn/bin/keel
+    và <gốc>/app -> nguồn. Liên kết sai/hỏng được thay; một thư mục hay tệp thật ở đích được giữ
+    và báo "kept" (không xoá dữ liệu người dùng). In "linked <path> -> <target>" hay "unchanged <path>".
+  shim: >-
+    Trong git_shim!: KEEL="$HOME/.keel/bin/keel"; nếu [ -L "$KEEL" ] && [ ! -e "$KEEL" ] thì
+    echo "keel: $KEEL is a broken link - the Keel app was moved or removed; open the Keel app to
+    repair it" >&2; exit 1. Nếu [ -x "$KEEL" ] thì exec "$KEEL" <subcommand>. Ngược lại giữ nguyên
+    nhánh hôm nay: command -v keel, keel_guard, exec keel.
+  guide: "In nguyên văn templates/keel.md ra stdout, thoát 0; không đọc repo, không ghi gì."
+  open_questions:
+    - "1. Tệp khác byte trong thư mục xuất: ghi đè hay từ chối? **Ghi đè.** Đây là thư mục build của app; giữ bản cũ chỉ làm lệch phiên bản. Không cần --force."
+    - "2. Ai chép binary vào bin/keel: keel hay app? **keel tự chép current_exe.** Một lệnh, một phiên bản; app (W5) chỉ gọi bundle write."
+    - "3. Manifest để làm gì? **Một tệp dòng shasum để app và test so byte.** Chưa ký; việc chống sửa nằm ở chữ ký app (W5)."
+    - "4. Script nào vào bundle? **Cả scripts/.** Cùng một quy tắc phiên bản cho bộ công cụ router; W4 sửa chúng để chạy ngoài repo."
+    - "5. Liên kết hỏng thì hook làm gì? **Từ chối, in dòng mở app.** Lặng lẽ rơi về PATH sẽ chạy một bản keel khác."
+    - "6. KEEL_HOME nghĩa là gì? **Thư mục Keel nguồn**, thay cho thư mục app; test và bản build dev dùng nó. Gốc liên kết vẫn là $HOME/.keel."
+  approval: "Chờ chủ dự án duyệt bản này trước khi viết code; router chuyển lời duyệt."

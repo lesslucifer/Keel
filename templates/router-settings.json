@@ -1,0 +1,132 @@
+{
+  "agent": "router",
+  "permissions": {
+    "allow": [
+      "Bash(gh pr list *)",
+      "Bash(gh pr status *)",
+      "Bash(gh pr view *)",
+      "Bash(git branch --all -v)",
+      "Bash(git branch --all)",
+      "Bash(git branch --list *)",
+      "Bash(git branch -a -v)",
+      "Bash(git branch -a)",
+      "Bash(git branch -av)",
+      "Bash(git branch -v)",
+      "Bash(git branch -va)",
+      "Bash(git branch -vv)",
+      "Bash(git diff *)",
+      "Bash(git grep *)",
+      "Bash(git log *)",
+      "Bash(git ls-tree *)",
+      "Bash(git show *)",
+      "Bash(git status *)",
+      "Bash(git worktree list)",
+      "Bash(git worktree list --porcelain)",
+      "Bash(ps -ef)",
+      "Bash(ps aux)",
+      "Bash(scripts/notify-owner.py --check)",
+      "Bash(scripts/notify-owner.py --dry-run)",
+      "Bash(scripts/notify-owner.py --send)",
+      "Bash(scripts/router-app.sh del *)",
+      "Bash(scripts/router-app.sh inbox wait)",
+      "Bash(scripts/router-app.sh item del *)",
+      "Bash(scripts/router-app.sh item put *)",
+      "Bash(scripts/router-app.sh item note *)",
+      "Bash(scripts/router-app.sh item worker *)",
+      "Bash(scripts/router-app.sh show items)",
+      "Bash(scripts/router-app.sh stage *)",
+      "Bash(scripts/router-app.sh start *)",
+      "Bash(scripts/router-app.sh sync begin)",
+      "Bash(scripts/router-app.sh sync end)",
+      "Bash(scripts/router-inbox.sh consume *)",
+      "Bash(scripts/router-inbox.sh init)",
+      "Bash(scripts/router-inbox.sh status)",
+      "Bash(scripts/router-inbox.sh watch *)",
+      "Bash(scripts/router-watch.sh commit *)",
+      "Bash(scripts/router-watch.sh merged *)",
+      "Bash(scripts/router-watch.sh pushed *)",
+      "Bash(scripts/router-watch.sh signed *)",
+      "Bash(scripts/router-watch.sh tagged *)",
+      "Bash(scripts/router-worker.sh spawn *)",
+      "Bash(scripts/router-worker.sh stop *)",
+      "Bash(scripts/router-worker.sh resume *)",
+      "Bash(scripts/router-worker.sh status)",
+      "Bash(scripts/router-worker.sh status *)",
+      "Bash(scripts/router-worker.sh prune)",
+      "Bash(scripts/router-worker.sh merge *)",
+      "Bash(scripts/router-worker.sh sync *)",
+      "Bash(scripts/router-worker.sh push *)",
+      "Bash(scripts/router-worker.sh request *)",
+      "Bash(scripts/router-worker.sh approve *)",
+      "Bash(scripts/router-worker.sh revoke *)",
+      "Bash(scripts/router-worker.sh watchdog start *)",
+      "Bash(scripts/router-worker.sh watchdog stop *)",
+      "Bash(scripts/router-worker.sh worktree add *)",
+      "Bash(scripts/router-worker.sh worktree remove *)",
+      "Edit(/.router/app/items/*.json)",
+      "Edit(/.router/app/notes/*.json)",
+      "Edit(/.router/briefs/*.md)",
+      "Edit(/.router/data/*)",
+      "Edit(/.router/notify/owner.md)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=$CLAUDE_PROJECT_DIR; c=$(git -C \"$d\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ \"$c\" != \"$(git -C \"$d\" rev-parse --path-format=absolute --git-dir 2>/dev/null)\" ] && d=${c%/.git}; jq -c -f \"$d/scripts/router-guard.jq\" || { echo 'router guard: jq failed (missing jq or guard file?) - tool call denied' >&2; exit 2; }",
+            "timeout": 10,
+            "statusMessage": "router guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=$CLAUDE_PROJECT_DIR; c=$(git -C \"$d\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ \"$c\" != \"$(git -C \"$d\" rev-parse --path-format=absolute --git-dir 2>/dev/null)\" ] && d=${c%/.git}; sh \"$d/scripts/router-file-guard.sh\" --router \"$HOME\" || { echo 'router file guard: failed - tool call denied' >&2; exit 2; }",
+            "timeout": 10,
+            "statusMessage": "router file guard"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-post\"; [ -f \"$f\" ] || exit 0; sh \"$f\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-stop\"; [ -f \"$f\" ] || exit 0; sh \"$f\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=$CLAUDE_PROJECT_DIR; c=$(git -C \"$d\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ \"$c\" != \"$(git -C \"$d\" rev-parse --path-format=absolute --git-dir 2>/dev/null)\" ] && d=${c%/.git}; sh \"$d/scripts/router-reload.sh\" || true",
+            "timeout": 10,
+            "statusMessage": "router reload"
+          }
+        ]
+      }
+    ]
+  }
+}

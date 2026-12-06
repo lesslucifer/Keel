@@ -6,7 +6,7 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
 const INIT: &str = "usage: keel init [--force | -f]";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
@@ -15,6 +15,10 @@ const HOOK: &str = "usage: keel hook <pre-commit | commit-msg <file> | pre-push 
 const VERIFY_DOC: &str = "usage: keel verify-doc [<path>...]";
 /// `keel doc-roles`' usage, also its own error with no path (main.rs).
 pub(crate) const DOC_ROLES: &str = "usage: keel doc-roles <data file>...\n       (prints each data file's roles, id and page as JSON, doc-roles/v1)";
+/// E-APPBUNDLE.W1: the app runs these; none reads a repository.
+const BUNDLE: &str = "usage: keel bundle write <dir>   (exports Keel's binary, plugin, scripts and settings into <dir>)";
+const LINK: &str = "usage: keel link   (points ~/.keel/bin/keel and ~/.keel/app at this Keel; the app runs it at every start)";
+const GUIDE: &str = "usage: keel guide   (prints the index of which skill file a job reads)";
 
 /// Each command's leading words and its usage; the longest match wins, no match is the top usage.
 /// Every command keel dispatches has its own row here: the test
@@ -33,6 +37,10 @@ const TABLE: &[(&[&str], &str)] = &[
     (&["hook", "pre-push"], HOOK),
     (&["verify-doc"], VERIFY_DOC),
     (&["doc-roles"], DOC_ROLES),
+    (&["bundle"], BUNDLE),
+    (&["bundle", "write"], BUNDLE),
+    (&["link"], LINK),
+    (&["guide"], GUIDE),
     (&["verify-dod"], gate::USAGE),
     (&["verify-dod", "commit"], gate::USAGE),
     (&["verify-dod", "hook"], gate::USAGE),
@@ -94,6 +102,9 @@ mod tests {
         (&["hook"], super::HOOK),
         (&["verify-doc", "docs/a.html"], super::VERIFY_DOC),
         (&["doc-roles", "docs/a.yaml"], super::DOC_ROLES),
+        (&["bundle", "write", "/tmp/keel"], super::BUNDLE),
+        (&["link"], super::LINK),
+        (&["guide"], super::GUIDE),
         (&["verify-dod", "wu", "wu/e/a", "--target", "epic/e", "--no-receipt"], gate::USAGE),
         (&["preflight", "epic", "epic/e"], gate::USAGE),
         (&["notes", "write"], notes::NOTES_USAGE),
@@ -200,6 +211,7 @@ mod tests {
     /// Every module the program compiles, as compiled.
     const SOURCES: &[(&str, &str)] = &[
         ("main.rs", include_str!("main.rs")),
+        ("bundle.rs", include_str!("bundle.rs")),
         ("check.rs", include_str!("check.rs")),
         ("gate.rs", include_str!("gate.rs")),
         ("help.rs", include_str!("help.rs")),

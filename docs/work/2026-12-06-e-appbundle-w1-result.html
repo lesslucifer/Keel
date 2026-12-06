@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b150bf69f34851f0dfb3f6f">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả WU E-APPBUNDLE.W1</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W1 · Kết quả: thư mục Keel</h1>
+      <p>Xuất bộ Keel ra một thư mục, một liên kết cố định, hook gọi liên kết trước PATH.</p>
+      <div class="meta">Kết quả WU · 2026-12-06 · Keel · T3 · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Đã xảy ra</h2>
+<ul data-c="happened">
+  <li><code>keel bundle write</code> xuất ra 39 tệp: chính binary, plugin (17 skill, agent router và worker, hook tài liệu), mọi script router, hai tệp cài đặt, và manifest sha256.</li>
+  <li><code>keel link</code> trỏ <code>~/.keel/bin/keel</code> và <code>~/.keel/app</code>, sửa liên kết bị phá; <code>KEEL_HOME</code> chọn thư mục nguồn khác.</li>
+  <li><code>keel guide</code> in tệp chỉ mục; mọi đường dẫn skill trong đó có thật trong thư mục xuất.</li>
+  <li>Bốn shim git gọi <code>~/.keel/bin/keel</code> trước PATH; liên kết hỏng thì từ chối và in "open the Keel app to repair it".</li>
+  <li>Ba lệnh chạy được ngoài repository. <code>keel check</code> xanh (lần đầu stage app đỏ vì quá giờ, chạy lại xanh); 784 bài kiểm đạt.</li>
+  <li>Tệp <code>plugin.json</code> lấy phiên bản từ Cargo (nay 0.2.0) qua dấu thay thế, không còn ghi cứng 0.1.0; có bài kiểm đơn vị.</li>
+  <li>Làm lại sạch theo phán quyết A của chủ dự án: nhánh cũ bị bỏ, mã dựng lại bằng commit thường không có chữ ký; manifest không có dòng tiêu đề, đúng kế hoạch.</li>
+</ul>
+
+<h2 id="done">Các mục "làm sao biết đã xong"</h2>
+<table data-c="done">
+  <thead><tr><th>Mục trong kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Xuất hai lần ra cùng một cây; manifest đủ mọi skill</td><td><b>Đạt.</b> Lần hai in "unchanged", không byte nào đổi; manifest đủ 17 skill và mọi tệp khác.</td></tr>
+    <tr><td>Liên kết trỏ đúng binary; phá rồi chạy lại thì được sửa</td><td><b>Đạt.</b> Cả hai liên kết được thay về đích đúng.</td></tr>
+    <tr><td>Hook với liên kết hỏng từ chối và in dòng sửa</td><td><b>Đạt.</b> Thoát 1, stderr nêu liên kết và dòng mở app, không rơi về PATH.</td></tr>
+    <tr><td><code>keel guide</code> in đúng tệp chỉ mục, đường dẫn skill có thật</td><td><b>Đạt.</b> Sáu đường dẫn, cả sáu có trong thư mục xuất.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="case">Ví dụ chạy thật</h2>
+<ol data-c="case">
+  <li>Tôi chạy <code>keel bundle write /tmp/keel</code>: 39 dòng "created", rồi "manifest.txt".</li>
+  <li>Chạy lại: 39 dòng "unchanged", cây tệp giữ nguyên.</li>
+  <li>Chạy <code>HOME=/tmp/home keel link</code>: hai dòng "linked", trỏ tới <code>keel/bin/keel</code> và thư mục <code>keel</code>.</li>
+  <li>Tôi trỏ hai liên kết sang chỗ không có rồi chạy lại: cả hai được sửa về đích đúng.</li>
+  <li>Tôi phá <code>~/.keel/bin/keel</code> rồi gọi shim <code>pre-commit</code>: thoát 1, in "broken link … open the Keel app to repair it".</li>
+</ol>
+
+<h2 id="diff">Khác kế hoạch</h2>
+<ul data-c="diff">
+  <li>Thêm <code>plugin/hooks/hooks.json</code>: thiếu tệp khai báo thì plugin Claude không chạy hook tài liệu.</li>
+  <li>Hai hook tài liệu cũng gọi liên kết trước PATH, không chỉ bốn shim git — plugin chạy chúng từ app.</li>
+  <li>Tệp cài đặt worker mới chỉ có agent; W4 đưa guard và sandbox vào.</li>
+  <li>Dấu thay phiên bản trong <code>plugin.json</code>: kế hoạch ghi "version từ Cargo", bản cũ ghi cứng.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<ul data-c="left">
+  <li>W3: nạp plugin và ghi dòng import vào CLAUDE.md của dự án.</li>
+  <li>W4: script router và tệp cài đặt tìm dự án qua git, không qua thư mục của chúng.</li>
+  <li>W5: app gọi <code>bundle write</code> lúc đóng gói và <code>link</code> lúc khởi động.</li>
+</ul>
+<p>Cho agent: chi tiết, danh sách tệp, bài kiểm và commit nằm trong tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
