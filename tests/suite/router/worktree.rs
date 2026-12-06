@@ -100,7 +100,7 @@ fn the_scratch_helper_runs_keel_init_in_a_fresh_dir() {
     let o = run(&["init", d.to_str().unwrap()]);
     let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
     assert!(o.status.success(), "{out}");
-    assert!(d.join("AGENTS.md").is_file() && d.join(".keel/config.toml").is_file(), "keel init did not run: {out}");
+    assert!(d.join("CLAUDE.md").is_file() && d.join(".keel/config.toml").is_file(), "keel init did not run: {out}");
 }
 
 /// E-ROUTER3.W8 (DEC-46, points 2 and 3): the router creates a worktree for an epic or WU branch

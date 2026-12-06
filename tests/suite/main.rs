@@ -31,6 +31,7 @@ mod gitreads;
 mod init;
 mod keelfix_e2e;
 mod layout;
+mod migrate;
 mod mr;
 mod notify_owner;
 mod pin;

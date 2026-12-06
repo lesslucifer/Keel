@@ -441,7 +441,7 @@ fn epic_the_installed_hooks_refuse_each_doc_fault_and_pass_the_fixed_plan() {
     let d = TempDir::new().unwrap();
     let p = d.path();
     run("git", p, &["init", "-q", "-b", "main"], "");
-    let o = keel(p, &["init"]);
+    let o = keel(p, &["init", "--codex-dsh"]);
     assert!(o.status.success(), "{}", text(&o));
     common::commit_paths(p, &["."]); // the hooks speak only in a project whose HEAD holds the policy
     let settings: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p.join(".claude/settings.json")).unwrap()).unwrap();
