@@ -9,7 +9,7 @@ outcome: >-
   Giao đủ yêu cầu của kế hoạch theo phương án A anh duyệt: [keel] requires = "X.Y" là phiên bản Keel;
   keel cũ hơn ghim thoát 1 và in hai phiên bản cộng lệnh nâng cấp ở mọi lệnh đọc chính sách và mọi git
   hook; keel init ghi requires = "0.2"; keel mr commit nâng ghim thấp trong chính commit và không bao giờ
-  hạ. Keel lên 0.2.0. Hai kiểm thử tự lưu trữ của init đỏ cho tới khi commit anh ký (ba tệp luật) vào.
+  hạ. Keel lên 0.2.0. Commit anh ký d6b662d2 (ba tệp luật) đã vào; hai kiểm thử tự lưu trữ của init xanh.
 deviations: >-
   (1) .claude/skills/keel-workflow/SKILL.md là bản chép riêng được git theo dõi, không phải liên kết tới
   skills/ như kế hoạch viết; kiểm thử init::self_hosting_* đòi hai bản bằng nhau, nên commit anh ký mang
@@ -22,8 +22,8 @@ deviations: >-
 evidence: >-
   Commit mã 81ccbc59 (src/pin.rs, main.rs, mr.rs, init.rs, help.rs, tests/suite/pin.rs, phiên bản 0.2.0).
   Kiểm thử đơn vị: 13 trong src/pin.rs, 1 trong src/main.rs (ghim staged), 1 trong src/init.rs (chính sách
-  init ghi). Tích hợp: 10 kiểm thử trong tests/suite/pin.rs, một cho mỗi ý của kế hoạch. cargo test: 203
-  đơn vị, 775 của 777 bộ tích hợp qua; hai đỏ là init::self_hosting_*, chờ bản chép skill. Commit anh ký:
+  init ghi). Tích hợp: 10 kiểm thử trong tests/suite/pin.rs, một cho mỗi ý của kế hoạch. cargo test và keel check xanh sau commit
+  anh ký. Commit anh ký d6b662d2:
   skills/keel-workflow/SKILL.md, .claude/skills/keel-workflow/SKILL.md, templates/config.toml.
 distillation: >-
   Nhận ghim và dòng từ chối vào docs/use-cases (UC-INST-1, mới) và docs/install.html khi epic đóng, theo
