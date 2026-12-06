@@ -78,16 +78,18 @@ areas:
       - id: UC-ROUTE-4
         title: "the router skill ships complete"
         trigger: >-
-          `keel init` in any repo.
+          `keel bundle write <dir>` (the app's packaging runs it; UC-INST-1), or `keel init --codex-dsh` in a repo.
         expected: >-
-          Writes `.claude/skills/keel-router/` (SKILL.md and every reference it names, no orphan: brief skeleton,
-          commands, review checklists, lessons, messages, worker ops, project-router template) byte-identical to the
-          embedded copy, plus the `project-router` template. The shipped skill carries no Trawler-only token outside
-          lineage and no Keel-only state (its branches, commits, launcher path); every `keel` command it names exists.
-          Enforcement and the launcher are not shipped: a project commits its own (DEC-30). Test: `tests/suite/init.rs`
-          `router_skill_is_complete`, `embedding_is_complete_and_prefixed`.
+          The Keel folder's plugin holds `skills/keel-router/` (SKILL.md and every reference it names, no orphan: brief
+          skeleton, commands, review checklists, lessons, messages, worker ops) byte-identical to the embedded copy; the
+          `project-router` template is written only by `keel init --codex-dsh`. A plain `keel init` writes no router
+          file. The shipped skill carries no Trawler-only token outside lineage and no Keel-only state (its branches,
+          commits, launcher path); every `keel` command it names exists. Enforcement and the launcher come from the
+          Keel folder, not from the project (UC-ROUTE-16). Test: `tests/suite/init.rs`
+          `router_skill_is_complete`, `embedding_is_complete_and_prefixed`; `tests/suite/bundle.rs`.
         failure: >-
-          A named reference missing or an orphan shipped; a stale Keel fact or Trawler token in an adopter's copy.
+          A named reference missing or an orphan shipped; a stale Keel fact or Trawler token in an adopter's copy; a
+          plain init that writes the router skill into a project.
       - id: UC-ROUTE-5
         title: "worker modes, each with a full recipe"
         trigger: >-
@@ -98,7 +100,7 @@ areas:
           the project does not enforce the router posture. Keel's launcher `scripts/router-worker.sh` has these modes
           (DEC-46). `spawn`: validated arguments, a fixed prompt and flags, `--agent worker` always; it refuses the
           router's own checkout and the main checkout, a non-`.md`, symlinked or out-of-dir brief, an unregistered
-          worktree, a worktree without `.claude/agents/worker.md` (naming the fix) or on a detached HEAD, a name `claude
+          worktree, a Keel folder whose `settings/agents.json` holds no worker persona (naming the fix; the persona is passed by `--agents`, never read from the worktree) or a worktree on a detached HEAD, a name `claude
           agents --json` already lists, and a name whose launch holds `.router/runs/.lock-<name>`; it starts the worker
           with `--setting-sources project,local`, `--strict-mcp-config` and Claude Code's Bash sandbox in `--settings`
           (writes: the worktree but its `.git` link and settings files, the git dir but its config and hooks, the
@@ -219,8 +221,8 @@ areas:
       - id: UC-ROUTE-6
         title: "the router posture is enforced, fail-closed"
         trigger: >-
-          Any tool call by a session whose agent type is `router` in a checkout that enforces the posture (Keel:
-          `"agent": "router"` in `.claude/settings.json`).
+          Any tool call by a session whose agent type is `router` in a checkout that enforces the posture (the router started with the Keel folder's `settings/router.json`
+          and `--agent router`: the app's Start router, or `keel router session`; UC-ROUTE-16).
         expected: >-
           One `PreToolUse` guard on every tool (Keel: `scripts/router-guard.jq`) allows only the tools in the
           router's agent file (no `Agent`, `Edit`, `Monitor`), the inline keel skills, `ListAgents`, `SendMessage` to
@@ -560,7 +562,7 @@ areas:
         expected: >-
           Before any other tool call the router loads keel-router and project-router in full and reads
           `.keel/config.toml` `[router]`, `[review]` and each profile's instruction itself (keel-router's START step 0;
-          DEC-93). Its persona and `AGENTS.md` say so, and `.claude/settings.json` runs `scripts/router-reload.sh` as a
+          DEC-93). Its persona and `AGENTS.md` say so, and the Keel folder's `settings/router.json` runs `scripts/router-reload.sh` as a
           `SessionStart` hook on `startup|resume|clear|compact`: for `agent_type` router or none it adds the order and
           the committed `[router]` and `[review]` tables with each profile's instruction file as context; any other
           session gets nothing; it always exits 0, and an unreadable config still gives the order. Tests:
@@ -570,3 +572,32 @@ areas:
         failure: >-
           The owner has to remind the router to reload; a worker session handed the router's order; a start blocked by
           the hook.
+      - id: UC-ROUTE-16
+        title: "the router and its workers run from the Keel folder, on any project"
+        trigger: >-
+          The owner starts a router (the app's Start router, or `keel router session` in a terminal) or the router
+          spawns a worker, in a project that holds only Keel's policy.
+        expected: >-
+          Claude starts with `--plugin-dir` on the folder's plugin, `--settings` the folder's `settings/router.json`,
+          `--agents` the folder's `settings/agents.json` and `--agent router`, with `KEEL_HOME` the folder and the
+          keel's directory first on `PATH`; the router's guard, allow list and reload hook come from the folder, and
+          the project's own `.claude/settings.json` and agents are not what makes a session a router (Keel's repository
+          holds none). A plain `claude` that loads the router skills is not the router and says so. The router runs the
+          tools as `keel router worker|app|watch|inbox|notify|scratch <args>`, which run the folder's script with the
+          arguments untouched; each script finds its project through git from the working directory, never through its
+          own folder. The steps only Keel needs (pnpm seed for `app/`, a lean `target/`) run only when the project's
+          `[router]` switches `worktree_pnpm` and `worktree_lean_target` turn them on; a malformed switch or a branch
+          policy of another shape is refused naming the key. A worker gets its persona by `--agents` and the plugin by
+          `--plugin-dir` at spawn and resume. `keel router check` exits 0 only when a router and its workers can start:
+          it names each bundle file missing or (for the launcher, the app script and the binary) not executable, and
+          `jq`, `python3` or `claude` missing from `PATH`; without a Keel folder `keel router session` refuses and the
+          launcher dies with "no worker persona". Tests: `tests/suite/router/foreign.rs`
+          (`a_project_with_only_a_policy_runs_the_router_from_the_keel_folder`), `tests/suite/claude.rs`
+          (`keel_router_session_runs_claude_as_the_router_from_the_keel_folder`,
+          `the_apps_router_flags_env_and_folder_layout_are_the_sessions_and_the_bundles`,
+          `keel_router_check_passes_a_whole_folder_and_names_what_is_missing`), `tests/suite/bundle.rs`,
+          `tests/suite/router/worktree.rs`, `app/test/unit/router-host.test.ts`.
+        failure: >-
+          A router or worker that needs a script, guard, persona or settings file committed in the project; a script that
+          reads its own folder as the project; a session that is the router without the folder's guard; a Keel-only step
+          that runs on another project.

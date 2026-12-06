@@ -11,30 +11,75 @@ areas:
       - id: UC-INIT-1
         title: "keel init wires a repo of any language"
         trigger: >-
-          `keel init [--force | -f]` in a git repo.
+          `keel init [--force | -f] [--agents-md] [--codex-dsh]` in a git repo.
         expected: >-
-          Writes `.keel/config.toml` (check commands detected for Rust, Python, Node, Go; otherwise a command that fails
-          with "set check.lint/test"), `AGENTS.md` (T0), `.codex/hooks.json`, every embedded skill file under
-          `.claude/skills/keel-*`, the `project-router` template, the shared skill root `.agents/skills` as a relative
-          link to `../.claude/skills` (kept and reported when the path holds anything else; nothing planted under a
-          symlinked, non-directory or unreadable `.agents`), merges the PostToolUse `Write|Edit` and Stop hooks into
-          `.claude/settings.json`, appends `docs/.archive/` and the `[paths] worktrees` directory to `.gitignore`, and
-          runs `keel hooks install`. On a repo with another hook manager the files are still written, then init stops
+          Writes the minimum a project keeps (UC-INST-1): `.keel/config.toml` (check commands detected for Rust, Python,
+          Node, Go; otherwise a command that fails with "set check.lint/test"; the `[keel] requires` pin its keys need),
+          the `docs/use-cases`, `docs/decisions` and `docs/work` folders, `docs/.archive/` and the `[paths] worktrees`
+          directory appended to `.gitignore`, one import line `@~/.keel/app/keel.md` in `CLAUDE.md` (the file is created
+          after `@AGENTS.md` when the project has an AGENTS.md; an existing file keeps every byte and gains the line at
+          its end; a line already there, or a symlinked `CLAUDE.md`, is left alone and reported), and runs `keel hooks
+          install`. `--agents-md` also writes `AGENTS.md` (T0). `--codex-dsh`, for a project whose workers are Codex or
+          DeepSeek Harness, adds `AGENTS.md`, every embedded skill file under `.claude/skills/keel-*` with
+          `.keel/skills.lock`, the `project-router` template, the shared skill root `.agents/skills` as a relative link
+          to `../.claude/skills` (UC-DSH-1), the PostToolUse `Write|Edit` and Stop hooks in `.claude/settings.json`
+          and `.codex/hooks.json`; a plain init writes none of these, the skills, the router and the doc hooks come
+          from the Keel folder. On a repo with another hook manager the files are still written, then init stops
           non-zero with the hooks refusal and its `keel hooks install --force` fix (UC-GATE-6); `-f` never implies
-          `--force`. Prints the install line when keel is not on PATH, the bootstrap commit, the three DSH profile
-          install lines (a plugin lives in the DSH profile, never the project; UC-DSH-1), and `keel mr setup` as a
-          hand-off. Idempotent: A second run on an unchanged tree changes nothing. Never clobbers: Project-owned files
-          (config, AGENTS.md,.codex/hooks.json, project-router) are create-or-keep: a differing file is kept and
-          reported. A differing `keel-*` skill file is overwritten only after a per-file `[y/N]` answer, or with `-f`;
-          end of input counts as N. Missing skill files are created without asking; extra files are reported, never
-          deleted. An invalid `settings.json` is left untouched with a warning; a valid one keeps every key in order.
-          Skills and a foreign keel: A `keel-*` skill file that still matches its `.keel/skills.lock` entry is upgraded
-          without asking; an edited file, a lock that cannot be read or written, or a lock entry that is not a hash
-          keeps the file and asks as above, and `-f` overwrites and records. Another program named `keel` first on
-          `PATH` makes init warn and each of the four gate hooks refuse, naming the clash; the two harness hooks treat
-          it like a missing keel and exit 0. init's not-on-`PATH` warning names `docs/install.html`.
+          `--force`. Prints the install line when keel is not on PATH, the bootstrap commit and `keel mr setup` as a
+          hand-off (with `--codex-dsh`, the three DSH profile install lines too). Idempotent: a second run on an
+          unchanged tree changes nothing. Never clobbers: a project-owned file (config, AGENTS.md, CLAUDE.md,
+          `.codex/hooks.json`, project-router) is create-or-keep: a differing file is kept and reported. Under
+          `--codex-dsh` a differing `keel-*` skill file is overwritten only after a per-file `[y/N]` answer, or with `-f`
+          (end of input counts as N), except one still matching its `.keel/skills.lock` entry, which is upgraded
+          without asking; extra files are reported, never deleted; an invalid `settings.json` is left untouched with a
+          warning. Another program named `keel` first on `PATH` makes init warn and each of the four gate hooks refuse,
+          naming the clash; the two harness hooks treat it like a missing keel and exit 0. init's not-on-`PATH` warning
+          names `docs/install.html`. Tests: `tests/suite/init.rs`, `tests/suite/claude.rs`
+          (`init_writes_the_import_line_once_after_agents_and_a_rerun_changes_no_byte`).
         failure: >-
-          Any user edit lost without confirmation; a second run that changes the tree; an unknown flag accepted.
+          Any user edit lost without confirmation; a second run that changes the tree; an unknown flag accepted; a plain
+          init that writes a skill copy, a router file or a settings entry into the project.
+  - area: UC-INST
+    title: "installing Keel once, on the machine"
+    use-cases:
+      - id: UC-INST-1
+        title: "the app is the one install: a project keeps only what judges it, and Keel's own pin refuses an older keel"
+        trigger: >-
+          The app starts (or `keel link` runs), a project adopts Keel, a git hook, a Claude session or a router or
+          worker starts, a policy's pin is newer than the running keel, or `keel migrate` runs in a project an older
+          `keel init` set up.
+        expected: >-
+          The Keel folder is what `keel bundle write <dir>` writes from what the binary embeds: the keel itself, the
+          Claude plugin (every skill, the doc hooks and their `hooks.json`), every router script, `settings/router.json`,
+          `worker.json` and `agents.json`, and a manifest of sha256 lines; a rerun changes no byte. The packaged app
+          carries it in `Resources/keel` and runs `keel link` at every start: `~/.keel/bin/keel` points at the app's
+          keel and `~/.keel/app` at its folder, a broken link repaired; `KEEL_HOME` names another folder (tests, and
+          Keel's own development). Every git shim calls `~/.keel/bin/keel` first, then `PATH`, and a broken link
+          refuses with "open the Keel app to repair it". `keel claude [args]` runs claude with `--plugin-dir` on the
+          folder's plugin and the user's arguments, from any folder; the plugin's two doc hooks exit 0 silently where
+          `HEAD` commits no `.keel/config.toml`, and hold a red doc where it does. A plain `claude` reads the
+          folder through the one `CLAUDE.md` line (`keel guide` prints the same index). The policy is judged from its
+          committed copy (UC-GATE-1) and carries `[keel] requires = "X.Y"`: Keel keeps a table of each policy key to
+          the first keel that reads it; `keel init`, `keel migrate` and `keel mr commit` on a staged policy raise
+          `requires` to what its keys need, in the same commit, and never lower it; an unknown key in `[keel]` is
+          refused by name. A keel older than the pin refuses every entry point (hooks, `keel check`, the gate, `mr`)
+          with one line naming both versions and the upgrade command for how that keel was installed, and writes
+          nothing. `keel migrate`, in a main checkout with a clean index, takes a project off the copies an older init
+          wrote: it removes each `keel-*` skill file whose bytes match `.keel/skills.lock`, the lock, and the two doc-hook
+          entries init merged into `.claude/settings.json` (the file itself when nothing else is in it); it keeps and
+          names an edited copy, `project-router`, every other setting, the policy, the signer list, AGENTS.md, `.codex`
+          and `.agents`, and a project whose `.agents/skills` is Keel's link keeps its copies and the lock for DeepSeek
+          Harness. It adds the CLAUDE.md line and the pin and stages the lot, committing nothing: the owner signs it with
+          the `keel mr commit` line it prints; a second run says there is nothing to migrate. It never reads, writes or
+          deletes through a symlink and writes nothing when it cannot do the whole job cleanly. Tests:
+          `tests/suite/bundle.rs`, `tests/suite/claude.rs`, `tests/suite/pin.rs`, `tests/suite/migrate.rs`; the epic
+          test `tests/suite/appbundle_e2e.rs` (a repository holding only Keel's policy runs a whole WU through the gate
+          from the app's folder and ends with no Keel file but the policy, the signer list, the CLAUDE.md line and docs).
+        failure: >-
+          A skill, script, guard or hook copy a project must carry or commit; an upgrade that needs a rerun of init in
+          each project; an older keel that reads a newer policy and judges it wrongly instead of refusing; a pin
+          that Keel lowers; a migrate that deletes an edited or Codex/DSH file or follows a link.
   - area: UC-GATE
     title: "the merge gate"
     use-cases:

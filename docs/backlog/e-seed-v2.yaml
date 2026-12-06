@@ -570,6 +570,31 @@ open:
       without weakening what a waiver proves. No solution is chosen here.
     source: "The owner, 2026-12-01: \"MR with a waiver like that happen on every epic and is very annoying, add a backlog to review and enhance that\". Evidence: E-WHOST's walk seam, E-APPLIVE's cap waiver, E-APPTALK.W2's staged rule files and .claude/skills patch."
     taken-by: "unowned: the next epic that owns the gate and the sign-off, with B25 and B52"
+  - id: B55
+    title: "Keel's own policy carries no [keel] requires"
+    status: open
+    problem: >-
+      E-APPBUNDLE.W2 made `[keel] requires` the pin, and the repository's own `.keel/config.toml` already uses keys that
+      need keel 0.2 (`[router] worktree_pnpm`, `worktree_lean_target`) but sets no pin, so an older keel reads it
+      without the refusal line. `keel mr commit` raises the pin on the next staged edit of the policy. Also open by
+      design, with no owner: `git commit --no-verify`, a cherry-pick and a rebase run no pre-commit hook, so a low pin
+      can still enter; the next `mr commit` raises it.
+    proposal: "The owner's next `keel mr commit` that stages `.keel/config.toml` writes `requires = \"0.2\"`; nothing else to build."
+    source: "E-APPBUNDLE.W2 result, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "the owner, at his next commit of .keel/config.toml"
+  - id: B56
+    title: "Two owner choices W5 left: AGENTS.md still names .claude/agents/router.md, and --codex-dsh writes .claude/settings.json"
+    status: "open: the owner's word first (AGENTS.md is T0)"
+    problem: >-
+      (1) AGENTS.md line 46 and templates/AGENTS.md line 45 still say a router session is `.claude/agents/router.md`
+      "when the project has one"; since E-APPBUNDLE the persona is the Keel folder's, and a project holds none.
+      (2) `keel init --codex-dsh` still writes the doc hooks into `.claude/settings.json`, as before for DeepSeek
+      Harness; a one-line change in src/init.rs drops it if the owner wants it gone.
+    proposal: >-
+      (1) On the owner's explicit request, one `keel mr commit` rewords both lines. (2) The owner decides; a one-line
+      src/init.rs change and the `init::self_hosting_*` tests follow.
+    source: "E-APPBUNDLE.W5 result, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "the owner: AGENTS.md changes only on his explicit request"
 closed:
   - id: B48
     title: "Split tests/suite/router.rs and tests/suite/verify_dod.rs into modules"

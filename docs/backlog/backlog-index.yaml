@@ -11,8 +11,8 @@ files:
       the E-CHECKFAST close: keel check under 30 s (B46), its waived review nits (B47), the big test files' split (B48, done by
       E-MODSPLIT), the leftover pnpm homes (B49); from the E-MODSPLIT close: src/notes.rs's unit-test helpers (B50), the
       copied test helpers (B51); from E-WEXCEPT's close: the push gate and an epic cr note's walk_waivers (B52); the
-      owner's ask of 2026-12-01: the hand work a waiver takes to reach a sign-off (B53); from E-APPWORK: the tests that fail under load (B54).
-    next-free: B55
+      owner's ask of 2026-12-01: the hand work a waiver takes to reach a sign-off (B53); from E-APPWORK: the tests that fail under load (B54); from the E-APPBUNDLE close: Keel's own pin (B55), two owner choices of W5 (B56).
+    next-free: B57
   - letter: R
     file: e-router-v2.yaml
     scope: >-
@@ -24,8 +24,8 @@ files:
       from the E-APPSIGN close: a fix-PASS after the live check (R66), notes on a commit past HEAD (R67), the sync's
       .claude/ gap (R68), the push check's stale packages (R69), a worktree's stale install (R70), two unknown htmldoc
       ids (R71); from E-WEXCEPT: the exception box's denylists (R72), two env values lost before a worker's shell
-      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78); from E-APPWORK: the review session cannot read cr notes (R79); from the E-NOSANDBOX close: E-SANDBOXCLEAN, the sandbox's removal and Bash's reach to key paths (R80).
-    next-free: R81
+      (R73), the app's e2e for workers (R74); from E-APPLIVE: a stray jq parse error in preflight (R75, done by E-APPTALK); the owner's ask of 2026-12-01: configurable worker settings (R76, done by E-WHOST); from E-WHOST: Claude Code does not know OpenCode Go models (R77); from E-REVMODEL: the live check of a two-session review and the router's reload (R78); from E-APPWORK: the review session cannot read cr notes (R79); from the E-NOSANDBOX close: E-SANDBOXCLEAN, the sandbox's removal and Bash's reach to key paths (R80); from the E-APPBUNDLE close: the live checks with a real claude (R81), branch names other than main, epic/ and wu/ (R82), the Keel folder's script list and DEC number for E-SANDBOXCLEAN (R83).
+    next-free: R84
   - letter: A
     file: local-app.yaml
     scope: >-
@@ -45,8 +45,8 @@ files:
       E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38). From the
       E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40). From the
       E-APPUI close: the main board's tile shows all of an item (A41); from the E-RUNFIX close: a working automatic
-      restart for the dev main part under pnpm start (A42).
-    next-free: A43
+      restart for the dev main part under pnpm start (A42). From the E-APPBUNDLE close: the shots step's fake build (A43), two typecheck errors (A44).
+    next-free: A45
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -65,6 +65,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
+  - rank: none
+    epic: E-APPBUNDLE · the app is the one Keel install
+    status: "closed 2026-12-06: five parts W1 - W5; the app carries Keel's folder (keel, skills, scripts, router settings), a project keeps only its policy, signer list, CLAUDE.md line and docs, and a policy's pin refuses an older keel (DEC-102, DEC-103; UC-INST-1, UC-APP-13, UC-ROUTE-16)"
+    rows: "local-app A43 - A44, e-seed-v2 B55 - B56 and e-router-v2 R81 - R83 added"
   - rank: none
     epic: E-NOSANDBOX · the worker's Bash sandbox is off
     status: "closed 2026-12-06: one part W1; scripts/router-worker.sh sets sandbox.enabled false and nothing else changed; the cleanup is E-SANDBOXCLEAN"

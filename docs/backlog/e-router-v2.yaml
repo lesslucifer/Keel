@@ -866,6 +866,43 @@ open:
       guards a worker's Bash against key and token paths now that the sandbox is off.
     source: "E-NOSANDBOX's result and epic close, 2026-12-06."
     taken-by: "E-SANDBOXCLEAN (the next epic, not yet planned)"
+  - id: R81
+    title: "The live checks with a real claude of the Keel folder: the manual proofs E-APPBUNDLE could not run"
+    status: "open: the owner runs them; a builder cannot"
+    problem: >-
+      E-APPBUNDLE's tests use a fake claude. Not yet run with the real one: (a) `keel claude` loads the folder's skills
+      and doc hooks, and (b) a hand-run `claude` loads `~/.keel/app/keel.md` through the CLAUDE.md line (W3); the three
+      probes of the W4 result (`details.probes`); and W5's `disable_hooks` probe, which shows whether the folder's
+      `disableAllHooks: false` in `settings/router.json` wins over a project's `disableAllHooks: true`, with the
+      `agent_name` and `path_in_bash` probes (W5 result, `details.probes`). If one disagrees, the folder's settings or the
+      way the launcher passes `--settings` and `--agents` change.
+    proposal: >-
+      The owner runs the commands once after the app has linked its folder (or `KEEL_HOME` on a dev build), and a
+      builder fixes what a probe shows.
+    source: "E-APPBUNDLE.W3, W4 and W5 results, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "the owner, then the next router epic for any fix"
+  - id: R82
+    title: "A project whose branches are not main, epic/ and wu/"
+    status: open
+    problem: >-
+      `[branches]` in the policy may name other branches, but the router's guard and skills spell `main`, `epic/<E>` and
+      `wu/<E>/<slug>`, so a project with other names is not served by the router that now runs on any project
+      (UC-ROUTE-16).
+    proposal: "One epic: guard, launcher and skills read the names from the policy; a project that renames its branches runs a router."
+    source: "E-APPBUNDLE.W4 result, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "unowned: the next router epic"
+  - id: R83
+    title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"
+    status: "open: E-SANDBOXCLEAN's sync with main"
+    problem: >-
+      E-SANDBOXCLEAN adds scripts/router-bash-paths.jq, which router-file-guard.sh reads. The Keel folder lists its
+      scripts in src/bundle.rs SCRIPTS, so unless that list gains the file a folder written from main lacks it and the
+      guard fails. E-APPBUNDLE holds DEC-102 and DEC-103 (distribution.html); E-SANDBOXCLEAN minted DEC-102 too.
+    proposal: >-
+      At its sync with main E-SANDBOXCLEAN adds the file to SCRIPTS (with the test that every bundle file is listed
+      once) and renumbers its DEC-102.
+    source: "E-APPBUNDLE.W5 result (review M4, H3); the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "E-SANDBOXCLEAN"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
