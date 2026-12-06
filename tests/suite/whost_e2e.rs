@@ -129,7 +129,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert!(hooks.get("SessionStart").is_some(), "the file's hook must run: {s}");
     assert_eq!(s["hooks"]["PreToolUse"].as_array().map(Vec::len), Some(1), "the launcher's file guard: {s}");
     assert!(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"), "{s}");
-    assert_eq!(s["sandbox"]["enabled"], true);
+    assert_eq!(s["sandbox"]["enabled"], false); // E-NOSANDBOX: the launcher turns the Bash sandbox off, the file's own value never wins
     assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
     // --settings names an owner-only file in the run dir; no value of the file is on the command line
     let merged = option(&a, "--settings");
@@ -242,6 +242,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
                     d.truncate(2); // the base's two; W1 appends the key dir and the six token files
                 }
                 s["sandbox"].as_object_mut().unwrap().remove("excludedCommands");
+                s["sandbox"]["enabled"] = serde_json::json!(false); // E-NOSANDBOX: the old launcher at the base had it on; only that flag differs now
                 if let Some(env) = s["env"].as_object_mut() {
                     for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_APPROVED"] {
                         env.remove(k);
