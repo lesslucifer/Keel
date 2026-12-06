@@ -1,2 +1,3 @@
 // The parts index: screens take parts through here and nowhere else. One export per part, one line each.
 export { Pill } from './Pill.tsx';
+export { StatusPill } from './StatusPill.tsx';

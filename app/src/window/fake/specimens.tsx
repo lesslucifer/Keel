@@ -3,7 +3,8 @@
 // are not drawn (a picture cannot hover, and a page has one focus), they are seen in browser mode and
 // pressed by the part's integration test.
 import type { ReactNode } from 'react';
-import { Pill } from '../ui/index.ts';
+import { LIVE_STATUSES } from '../../shared/live.ts';
+import { Pill, StatusPill } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -25,5 +26,10 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
     { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
     { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" /> },
+  ],
+  // The twelve statuses of item/v2 by their words, and a status the app does not know.
+  StatusPill: [
+    ...LIVE_STATUSES.map((status) => ({ state: status.replaceAll('-', ' '), draw: () => <StatusPill status={status} /> })),
+    { state: 'unknown', draw: () => <StatusPill status="on hold" /> },
   ],
 });

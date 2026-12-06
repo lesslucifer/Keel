@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "StatusPill",
   "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "an item's status as a word and a tone",
   "tier": { "tier": "T2", "why": "owns one Keel mapping: an item's status to its word and its tone" },
   "drivers": [
