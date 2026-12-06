@@ -77,22 +77,26 @@
     {
       "choice": "a native button element with block content laid out by spans in a column",
       "rejected": "a div with role button, tabindex and its own key handler",
-      "why": "the native element brings Return, Space, focus and disabled for free; a hand-made one has to copy each and drifts (Trawler DEC-30)"
+      "why": "the native element brings Return, Space, focus and disabled for free; a hand-made one has to copy each and drifts (Trawler DEC-30)",
+      "kept": "Card contract (@use, @avoid, @states) and rule keyboard-parity: a native button gives Return, Space and the focus ring"
     },
     {
       "choice": "a new T1 part",
       "rejected": "Button with a block layout prop",
-      "why": "one small-control box (Trawler DEC-18): a card is not a small control, and a layout prop on Button would make two boxes in one part"
+      "why": "one small-control box (Trawler DEC-18): a card is not a small control, and a layout prop on Button would make two boxes in one part",
+      "kept": "Card contract (@tier) and Button contract (@avoid): a card is not a small control"
     },
     {
       "choice": "picked is shown by aria-current",
       "rejected": "aria-pressed or aria-selected",
-      "why": "pressed reads as a toggle the owner turns off; selected needs a listbox role and its arrow keys; current names the one shown in the middle"
+      "why": "pressed reads as a toggle the owner turns off; selected needs a listbox role and its arrow keys; current names the one shown in the middle",
+      "kept": "Card contract (@states: picked) and rule colour-plus-words: aria-current says the pick"
     },
     {
       "choice": "no controls inside a Card",
       "rejected": "a Card that hosts buttons beside its press",
-      "why": "nested controls are invalid inside a button; W5's notice card, which answers on the card, designs its own part"
+      "why": "nested controls are invalid inside a button; W5's notice card, which answers on the card, designs its own part",
+      "kept": "Card contract (@avoid) and rule keyboard-parity: a control inside a button is invalid"
     }
   ],
   "props": [

@@ -9,7 +9,7 @@
       "UC-APP-12"
     ]
   },
-  "status": "ready",
+  "status": "built",
   "given": [
     {
       "input": "state.get: projects (one ProjectEntry at most: the main part keeps one project, main/projects.ts)",
@@ -498,42 +498,50 @@
     {
       "choice": "the middle in W3 names the picked root item and keeps the line that the window is being rebuilt; the graph is W4's",
       "rejected": "an empty middle until W4, or a first draft of the graph in W3",
-      "why": "picking must show somewhere a test and the owner can read; the graph is its own design (Graph, Tile) and W4's"
+      "why": "picking must show somewhere a test and the owner can read; the graph is its own design (Graph, Tile) and W4's",
+      "kept": "RootCard contract (@use, @states) and rule one-word-per-thing: the middle's words are in the words table; the graph is E-APPBUILD.W4's"
     },
     {
       "choice": "the right and bottom panes are drawn empty in W3, at their sizes, with their edges",
       "rejected": "leave them out until W5 and W7",
-      "why": "the four-panel frame and its resizing are W3's; the owner tries the sizes in browser mode with the panes beside each other"
+      "why": "the four-panel frame and its resizing are W3's; the owner tries the sizes in browser mode with the panes beside each other",
+      "kept": "Splitter contract (@use, @states) and rule keyboard-parity: the panes' edges exist from W3, their content comes with W5 and W7"
     },
     {
       "choice": "the build mismatch turns every Button off and leaves picking on",
       "rejected": "block the whole window, as the old one did with every control",
-      "why": "picking runs nothing; UC-APP-12 forbids running with a mismatched main part, not reading"
+      "why": "picking runs nothing; UC-APP-12 forbids running with a mismatched main part, not reading",
+      "kept": "RouterChip contract (@states: off) and rule colour-plus-words: off turns the buttons off and the words stay"
     },
     {
       "choice": "the counts and the parts line of a card are computed in a pure module beside the screen (app/src/window/board.ts), not inside RootCard",
       "rejected": "RootCard reads the rows and the worker list itself",
-      "why": "the inputs (rows, worker rows, worktrees) live in the screen's state; logic lives where its inputs live (Trawler DEC-20), and a pure function is unit-tested without a render"
+      "why": "the inputs (rows, worker rows, worktrees) live in the screen's state; logic lives where its inputs live (Trawler DEC-20), and a pure function is unit-tested without a render",
+      "kept": "RootCard contract (@use) and board.ts: the counts and the parts line are computed in a pure module, unit-tested"
     },
     {
       "choice": "the picked card is held by Board in memory: the first card on open, kept by code across reads, the first again when it disappears",
       "rejected": "remember the pick across launches",
-      "why": "DEC-101 and the epic keep the graph's layout only until the window closes; the pick follows the same rule"
+      "why": "DEC-101 and the epic keep the graph's layout only until the window closes; the pick follows the same rule",
+      "kept": "Card contract (@states: picked) and rule keyboard-parity: the pick is a press or Return on a card"
     },
     {
       "choice": "every pane resizes by its edge, between a least and a most size; the middle keeps at least 360 px",
       "rejected": "fixed panes (DEC-101's fixed left)",
-      "why": "the owner (plan comment 6b15399b): the panes resizable with a max and min size"
+      "why": "the owner (plan comment 6b15399b): the panes resizable with a max and min size",
+      "kept": "Splitter contract (@use, @states: at least, at most) and rule closed-tokens: the bounds live in board.ts"
     },
     {
       "choice": "the owner's look is in browser mode, on the real Board over the fake world, every state one link away in its banner; no screenshot",
       "rejected": "pnpm shots pictures for the review (the rule book's step 5)",
-      "why": "the owner (plan comments 6b153929 and 6b1539b7): a page to try in the browser is easiest, the design must be viewed directly in the browser, not in screenshots"
+      "why": "the owner (plan comments 6b153929 and 6b1539b7): a page to try in the browser is easiest, the design must be viewed directly in the browser, not in screenshots",
+      "kept": "rule never-cut-silently and the Look step of the rule book (browser mode, no screenshot)"
     },
     {
       "choice": "the router chip carries every button its state allows, now",
       "rejected": "a manage-router popup in W3",
-      "why": "the owner (plan comment 6b15396e): a router popup is designed later; for now the full buttons, as recommended"
+      "why": "the owner (plan comment 6b15396e): a router popup is designed later; for now the full buttons, as recommended",
+      "kept": "RouterChip contract (@use, @states) and rule keyboard-parity: the four buttons exist; the manage-router popup is a backlog row"
     }
   ],
   "builds": [

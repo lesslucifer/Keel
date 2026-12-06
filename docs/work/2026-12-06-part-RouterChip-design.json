@@ -1,56 +1,176 @@
 {
   "kind": "part-design",
   "name": "RouterChip",
-  "for": { "wu": "E-APPBUILD.W3", "design-doc": "2026-12-06-board-design.json" },
+  "for": {
+    "wu": "E-APPBUILD.W3",
+    "design-doc": "2026-12-06-board-design.json"
+  },
   "status": "built",
   "summary": "the project's router: its state as a word and a line, and the button that starts or stops it",
-  "tier": { "tier": "T2", "why": "owns how the router's state reads and which buttons it offers, through the app's routerCard" },
+  "tier": {
+    "tier": "T2",
+    "why": "owns how the router's state reads and which buttons it offers, through the app's routerCard"
+  },
   "drivers": [
-    { "need": "DEC-101: the left pane shows the router's state in words", "consequence": "a Pill with the state word and one line beside it, never a dot alone" },
-    { "need": "the owner starts and stops the router from the app (UC-APP-7, epic question 2: on the router chip)", "consequence": "the chip carries the buttons the state allows: Start router, Stop router…, Reconnect, Stop the outside router…" },
-    { "need": "the app already words the router's state (shared/router.ts routerCard: badge, tone, line, buttons)", "consequence": "the chip draws routerCard and does not word the states a second time" },
-    { "need": "a router that runs but writes nothing for 15 minutes looks alive in RouterInfo (the host) and silent in the log (view.router.heard)", "consequence": "one more state, Not heard since <time>, laid over a running router" }
+    {
+      "need": "DEC-101: the left pane shows the router's state in words",
+      "consequence": "a Pill with the state word and one line beside it, never a dot alone"
+    },
+    {
+      "need": "the owner starts and stops the router from the app (UC-APP-7, epic question 2: on the router chip)",
+      "consequence": "the chip carries the buttons the state allows: Start router, Stop router…, Reconnect, Stop the outside router…"
+    },
+    {
+      "need": "the app already words the router's state (shared/router.ts routerCard: badge, tone, line, buttons)",
+      "consequence": "the chip draws routerCard and does not word the states a second time"
+    },
+    {
+      "need": "a router that runs but writes nothing for 15 minutes looks alive in RouterInfo (the host) and silent in the log (view.router.heard)",
+      "consequence": "one more state, Not heard since <time>, laid over a running router"
+    }
   ],
   "behaviour": [
-    { "rule": "the word, tone, line and buttons are routerCard(info, starting); set, found and missing are Pill tones of the same names", "why": "one wording for the router in the app; the colours table's meanings match (set information, found good, missing bad)" },
-    { "rule": "a running router whose log is read and not heard reads 'Not heard' in the warn tone, the line 'Not heard since <time>: live states may be old.', and keeps Stop router…", "why": "the old window's not-heard rule; the host thinks it runs, so stopping it is still the cure" },
-    { "rule": "Starting is held by the caller while router.start runs; the chip then shows no button", "why": "one act at a time; routerCard words Starting already" },
-    { "rule": "Stop router… and Stop the outside router… end in an ellipsis because the main part asks first (DEC-87's confirm)", "why": "the words table's habit: an ellipsis means it asks" },
-    { "rule": "off turns every button off (a build mismatch); the words stay", "why": "UC-APP-12: nothing runs with a mismatched main part, everything still reads" },
-    { "rule": "a long line wraps under the word; nothing is cut", "why": "never-cut-silently in a fixed-width pane" }
+    {
+      "rule": "the word, tone, line and buttons are routerCard(info, starting); set, found and missing are Pill tones of the same names",
+      "why": "one wording for the router in the app; the colours table's meanings match (set information, found good, missing bad)"
+    },
+    {
+      "rule": "a running router whose log is read and not heard reads 'Not heard' in the warn tone, the line 'Not heard since <time>: live states may be old.', and keeps Stop router…",
+      "why": "the old window's not-heard rule; the host thinks it runs, so stopping it is still the cure"
+    },
+    {
+      "rule": "Starting is held by the caller while router.start runs; the chip then shows no button",
+      "why": "one act at a time; routerCard words Starting already"
+    },
+    {
+      "rule": "Stop router… and Stop the outside router… end in an ellipsis because the main part asks first (DEC-87's confirm)",
+      "why": "the words table's habit: an ellipsis means it asks"
+    },
+    {
+      "rule": "off turns every button off (a build mismatch); the words stay",
+      "why": "UC-APP-12: nothing runs with a mismatched main part, everything still reads"
+    },
+    {
+      "rule": "a long line wraps under the word; nothing is cut",
+      "why": "never-cut-silently in a fixed-width pane"
+    }
   ],
   "states": [
-    { "state": "not read", "shown-by": "set Pill Not read, the line Reading the router…, no button" },
-    { "state": "running", "shown-by": "found Pill Running, the line Running since 09:12., Stop router…" },
-    { "state": "running with a problem", "shown-by": "missing Pill Running, with a problem, the line with claude's words and the trust hint, Stop router…" },
-    { "state": "not heard", "shown-by": "warn Pill Not heard, the line Not heard since 09:58: live states may be old., Stop router…" },
-    { "state": "starting", "shown-by": "set Pill Starting, the line Starting the router…, no button" },
-    { "state": "not running", "shown-by": "set Pill Not running, the line Not running., Start router" },
-    { "state": "stopped", "shown-by": "set Pill Stopped, the line Stopped at 10:04, exit 0., Start router" },
-    { "state": "could not start", "shown-by": "missing Pill Could not start, the line with claude's words and the trust hint, Start router" },
-    { "state": "lost", "shown-by": "missing Pill Lost, the line Lost: the router is running but the app cannot reach it., Reconnect and Stop router…" },
-    { "state": "outside", "shown-by": "missing Pill Outside the app, the line with its start time and pid, Stop the outside router…" },
-    { "state": "off", "shown-by": "the state's words, every button off" }
+    {
+      "state": "not read",
+      "shown-by": "set Pill Not read, the line Reading the router…, no button"
+    },
+    {
+      "state": "running",
+      "shown-by": "found Pill Running, the line Running since 09:12., Stop router…"
+    },
+    {
+      "state": "running with a problem",
+      "shown-by": "missing Pill Running, with a problem, the line with claude's words and the trust hint, Stop router…"
+    },
+    {
+      "state": "not heard",
+      "shown-by": "warn Pill Not heard, the line Not heard since 09:58: live states may be old., Stop router…"
+    },
+    {
+      "state": "starting",
+      "shown-by": "set Pill Starting, the line Starting the router…, no button"
+    },
+    {
+      "state": "not running",
+      "shown-by": "set Pill Not running, the line Not running., Start router"
+    },
+    {
+      "state": "stopped",
+      "shown-by": "set Pill Stopped, the line Stopped at 10:04, exit 0., Start router"
+    },
+    {
+      "state": "could not start",
+      "shown-by": "missing Pill Could not start, the line with claude's words and the trust hint, Start router"
+    },
+    {
+      "state": "lost",
+      "shown-by": "missing Pill Lost, the line Lost: the router is running but the app cannot reach it., Reconnect and Stop router…"
+    },
+    {
+      "state": "outside",
+      "shown-by": "missing Pill Outside the app, the line with its start time and pid, Stop the outside router…"
+    },
+    {
+      "state": "off",
+      "shown-by": "the state's words, every button off"
+    }
   ],
   "forks": [
-    { "choice": "the state is a Pill with a word and a line, the buttons beside it", "rejected": "the mockup's coloured dot and a word", "why": "a dot is colour alone (colour-plus-words); the Pill is the app's one tinted label" },
-    { "choice": "the button words are the old window's: Start router, Stop router…, Reconnect, Stop the outside router…", "rejected": "a single On and Off switch", "why": "the four states need four acts, not two (lost needs Reconnect, an outside router its own stop); open question 2 of the W3 plan" },
-    { "choice": "routerCard from app/src/shared words the states", "rejected": "a word table inside the part, like the mockup's ROUTER_TONE", "why": "one wording for the router; two tables drift (Trawler DEC-30)" },
-    { "choice": "Not heard is laid over routerCard inside the part", "rejected": "change routerCard in app/src/shared", "why": "shared is not touched in this epic (non-goal); the overlay is one rule on two inputs the part already takes" },
-    { "choice": "the warn tone for Not heard", "rejected": "missing, as the mockup's lost", "why": "silence is not failure: the router may be thinking; warn is the colours table's warn" }
+    {
+      "choice": "the state is a Pill with a word and a line, the buttons beside it",
+      "rejected": "the mockup's coloured dot and a word",
+      "why": "a dot is colour alone (colour-plus-words); the Pill is the app's one tinted label",
+      "kept": "RouterChip contract (@use, @states) and rule colour-plus-words: a Pill with a word, never a dot alone"
+    },
+    {
+      "choice": "the button words are the old window's: Start router, Stop router…, Reconnect, Stop the outside router…",
+      "rejected": "a single On and Off switch",
+      "why": "the four states need four acts, not two (lost needs Reconnect, an outside router its own stop); open question 2 of the W3 plan",
+      "kept": "RouterChip contract (@states) and rule one-word-per-thing: the four button words"
+    },
+    {
+      "choice": "routerCard from app/src/shared words the states",
+      "rejected": "a word table inside the part, like the mockup's ROUTER_TONE",
+      "why": "one wording for the router; two tables drift (Trawler DEC-30)",
+      "kept": "RouterChip contract (@tier, @madeof): routerCard in app/src/shared words the states once"
+    },
+    {
+      "choice": "Not heard is laid over routerCard inside the part",
+      "rejected": "change routerCard in app/src/shared",
+      "why": "shared is not touched in this epic (non-goal); the overlay is one rule on two inputs the part already takes",
+      "kept": "RouterChip contract (@states: not heard) and rule one-word-per-thing: Not heard is laid over a running router"
+    },
+    {
+      "choice": "the warn tone for Not heard",
+      "rejected": "missing, as the mockup's lost",
+      "why": "silence is not failure: the router may be thinking; warn is the colours table's warn",
+      "kept": "RouterChip contract (@states: not heard) and rule one-meaning-per-colour: warn means warn"
+    }
   ],
   "props": [
-    { "name": "info", "why": "router.status's RouterInfo, or null before the first answer; useRouter gives it" },
-    { "name": "heard", "why": "the log's heard and lastAt from waiting.get's router; null when no run is read" },
-    { "name": "starting", "why": "true while the caller's router.start runs" },
-    { "name": "off", "why": "a build mismatch: every button off" },
-    { "name": "busy", "why": "another act is running (useAction busy): buttons are busy, not off" },
-    { "name": "onAct", "why": "the press of one of the four buttons, by its routerCard name; Board sends the request" }
+    {
+      "name": "info",
+      "why": "router.status's RouterInfo, or null before the first answer; useRouter gives it"
+    },
+    {
+      "name": "heard",
+      "why": "the log's heard and lastAt from waiting.get's router; null when no run is read"
+    },
+    {
+      "name": "starting",
+      "why": "true while the caller's router.start runs"
+    },
+    {
+      "name": "off",
+      "why": "a build mismatch: every button off"
+    },
+    {
+      "name": "busy",
+      "why": "another act is running (useAction busy): buttons are busy, not off"
+    },
+    {
+      "name": "onAct",
+      "why": "the press of one of the four buttons, by its routerCard name; Board sends the request"
+    }
   ],
   "contract": "/** RouterChip — the project's router: its state as a word and a line, and the button that starts or stops it. @tier T2 — owns how the router's state reads and which buttons it offers, through the app's routerCard @use the router of the project the window shows, in the left pane @avoid an item's status — use StatusPill · a label with no act — use Pill @states not read · running · running with a problem · not heard · starting · not running · stopped · could not start · lost · outside · off @madeof Pill · Button */",
-  "use": ["the router of the project the window shows, in the left pane"],
+  "use": [
+    "the router of the project the window shows, in the left pane"
+  ],
   "avoid": [
-    { "where": "an item's status", "instead": "StatusPill" },
-    { "where": "a label with no act", "instead": "Pill" }
+    {
+      "where": "an item's status",
+      "instead": "StatusPill"
+    },
+    {
+      "where": "a label with no act",
+      "instead": "Pill"
+    }
   ]
 }

@@ -113,27 +113,32 @@
     {
       "choice": "the counts and the parts line arrive computed as props",
       "rejected": "RootCard takes the rows and the worker list and counts",
-      "why": "the inputs are the screen's; a pure board.ts function is tested without rendering (Trawler DEC-20)"
+      "why": "the inputs are the screen's; a pure board.ts function is tested without rendering (Trawler DEC-20)",
+      "kept": "RootCard contract (@use) and board.ts: logic lives where its inputs live"
     },
     {
       "choice": "merged parts read ✓, the others their status word in lower case",
       "rejected": "a StatusPill per part on the card",
-      "why": "the mockup's line; seven pills in a narrow pane crowd out the name; the full status of each part is the graph's (W4)"
+      "why": "the mockup's line; seven pills in a narrow pane crowd out the name; the full status of each part is the graph's (W4)",
+      "kept": "RootCard contract (@states) and rule colour-plus-words: a merged part is a check mark, the others words"
     },
     {
       "choice": "the item's badges stand where the mockup put problem badges",
       "rejected": "the mockup's gate failed and conflict badges",
-      "why": "item/v2 carries no checks or stage; the app draws what it reads (data gap, settled in the epic)"
+      "why": "item/v2 carries no checks or stage; the app draws what it reads (data gap, settled in the epic)",
+      "kept": "RootCard contract (@states: with badges) and rule one-meaning-per-colour: badge tones are Pill's"
     },
     {
       "choice": "'N wait' counts the epic and its parts that need the owner or are to sign",
       "rejected": "LiveRow.waits of the top row alone (a yes or no)",
-      "why": "DEC-101 asks for a count; the mockup's waitOn counts the same way"
+      "why": "DEC-101 asks for a count; the mockup's waitOn counts the same way",
+      "kept": "RootCard contract (@states: N wait) and rule colour-plus-words: the count is words on a warn Pill"
     },
     {
       "choice": "one part for every root item, named RootCard",
       "rejected": "EpicCard, the module table's name, with a work unit drawn as an epic",
-      "why": "the owner: the left pane is for root items, not only epics (plan comment 6b15398c); a name that says epic for a work unit reads as two things (one-word-per-thing)"
+      "why": "the owner: the left pane is for root items, not only epics (plan comment 6b15398c); a name that says epic for a work unit reads as two things (one-word-per-thing)",
+      "kept": "RootCard contract (@use) and rule one-word-per-thing: RootCard, the root items of the left pane"
     }
   ],
   "props": [
