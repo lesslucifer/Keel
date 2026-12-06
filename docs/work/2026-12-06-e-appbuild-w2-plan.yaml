@@ -63,6 +63,7 @@ test-plan:
     là của W8 (appbuild.e2e.spec.ts và một spec mỗi flow giữ lại);
     frame.e2e.spec.ts không đổi và không cần chạy lại vì khung không đổi.
 details:
+  approval: {by: owner, date: "2026-12-06", tip: 2e36c0c1d7c4bb11266c793d8256aa8cd881af24, how: "duyệt kế hoạch, theo đề xuất cho cả năm câu hỏi mở (câu 4: tệp thiết kế JSON giữ tiếng Anh); router keel-dd chuyển lời", answers: ["1: một design doc cho trang part", "2: không vẽ hộp hover và focused", "3: StatusPill vẽ cả 12 trạng thái", "4: tệp thiết kế JSON tiếng Anh", "5: không dừng chờ duyệt thiết kế trước code"]}
   cheap-or-normal: "normal: tám part design là tám lựa chọn thiết kế (góp ý 6b14ea88); sửa trang part, sách luật và retire có nhiều chỗ nối"
   base: 6c22923daf157627724b53b15f34bc788a445a96
   language: "Trang này tiếng Việt. Các tệp thiết kế JSON, contract trong code, chữ trên giao diện và sách luật giữ tiếng Anh như hôm nay (bảng từ của sách luật bằng tiếng Anh; pnpm design so chữ với bảng đó); anh đọc ảnh, không đọc JSON (câu hỏi 4)."

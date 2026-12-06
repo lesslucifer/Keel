@@ -50,7 +50,8 @@ test('every module has a unique name, a tier, one work unit from W2 to W7, a moc
     assert.equal(file, 'docs/design/app-mockup/mockup.js', `${m.name} mockup file`);
     assert.ok(anchor !== undefined && mockup.includes(anchor), `${m.name} names ${anchor}, which is not in the mockup`);
     assert.ok(m.states.length > 0, `${m.name} lists its states`);
-    assert.match(m['design-doc'], /^docs\/work\/<date>-(part-[A-Za-z]+|[A-Za-z]+)-design\.json$/, `${m.name} design doc path`);
+    assert.match(m['design-doc'], /^docs\/work\/(<date>|\d{4}-\d{2}-\d{2})-(part-[A-Za-z]+|[A-Za-z]+)-design\.json$/, `${m.name} design doc path`);
+    if (m.wu === 'E-APPBUILD.W2') assert.doesNotMatch(m['design-doc'], /<date>/, `${m.name}: W2 has its design doc, so its path carries the real date`);
     assert.equal(m['design-doc'].includes('-part-'), m.tier !== 'T4', `${m.name}: a T4 screen has a screen design doc, any other tier a part design`);
   }
 });

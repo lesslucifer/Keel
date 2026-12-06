@@ -1,0 +1,38 @@
+{
+  "kind": "part-design",
+  "name": "Pill",
+  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
+  "status": "ready",
+  "summary": "a small label: one short text and one tone",
+  "tier": { "tier": "T1", "why": "a text and a tone; it knows nothing of Keel" },
+  "drivers": [
+    { "need": "an item's status, a badge and a count all read as one small label", "consequence": "one box that differs only by word and tone" },
+    { "need": "the four fills (set, found, missing, warn) must have one owner", "consequence": "Pill is the only part that draws them" },
+    { "need": "a long word must never be cut", "consequence": "the box grows taller and wraps; it has a least height, not a fixed one" }
+  ],
+  "behaviour": [
+    { "rule": "the text is always drawn; the tone only repeats what the words say", "why": "colour-plus-words: a grey picture and a screen reader must read it" },
+    { "rule": "outline has no fill, only an edge", "why": "the neutral tone: a plain state carries no meaning by colour" },
+    { "rule": "a filled tone has an edge of its own colour", "why": "every tone is the same height and width of edge, so tones differ by fill, never by shape" },
+    { "rule": "a long text wraps inside the pill, never ends in an ellipsis", "why": "never-cut-silently" }
+  ],
+  "states": [
+    { "state": "outline", "shown-by": "an edge and the quiet ink, no fill" },
+    { "state": "set", "shown-by": "the blue fill and its words" },
+    { "state": "found", "shown-by": "the green fill and its words" },
+    { "state": "missing", "shown-by": "the red fill and its words" },
+    { "state": "warn", "shown-by": "the amber fill and its words" },
+    { "state": "long value wraps", "shown-by": "a long text wrapping on several lines inside the pill" }
+  ],
+  "forks": [
+    { "choice": "a least height (a new token) so a wrapped text grows the box", "rejected": "the fixed badge height the old Pill had", "why": "a fixed height would cut or overflow a long text, against never-cut-silently" },
+    { "choice": "tone is one of outline, set, found, missing, warn, named by colour", "rejected": "the router's tone words (neutral, info, good, warn, bad)", "why": "Pill is T1 and knows nothing of Keel; StatusPill maps an item's tone to these" }
+  ],
+  "props": [
+    { "name": "text", "why": "the words; every caller has them" },
+    { "name": "tone", "why": "one of the five; defaults to outline, the cheap failure: no meaning by colour" }
+  ],
+  "contract": "/** Pill — a small label: one short text and one tone, always in words. @tier T1 — a text and a tone; it knows nothing of Keel @use a short label in a card, a row or a popup: a badge, a count, a state word @avoid something the owner presses — use Button @states outline · set · found · missing · warn · long value wraps @madeof — */",
+  "use": ["a short label in a card, a row or a popup: a badge, a count, a state word"],
+  "avoid": [{ "where": "something the owner presses", "instead": "Button" }]
+}

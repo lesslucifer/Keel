@@ -1,0 +1,106 @@
+{
+  "kind": "screen-design",
+  "screen": "Parts",
+  "for": { "wu": "E-APPBUILD.W2", "use-cases": [] },
+  "status": "ready",
+  "given": [
+    { "input": "the eight modules of the module table (W2 rows)", "answer": "used", "how": "one part each: Pill, StatusPill, Button, Fold, Link, TextBox, Section, ProblemLine" },
+    { "input": "the item statuses (LIVE_STATUSES) and their tones (LIVE_STATUS_TONES)", "answer": "used", "how": "StatusPill draws all twelve from the app's own table; the page shows one box each" },
+    { "input": "the mockup's drawing of each part (mockup.js)", "answer": "used", "how": "the look to match, read part by part in the part designs" },
+    { "input": "an item's links and actions (item/v2)", "answer": "unused", "how": "W2 has no item on screen: Link and Button take a label and a call, and the screens that hold items (W4 to W6) hand them in" },
+    { "input": "the bridge and the store state", "answer": "unused", "how": "a part knows nothing of Keel's state; the page draws fixed fake text only" }
+  ],
+  "not-given": "none",
+  "elements": [
+    { "what": "pill", "part": "proposed:Pill", "fit": "a short label: a status, a badge, a count", "states": ["outline", "set", "found", "missing", "warn", "long value wraps"] },
+    { "what": "status pill", "part": "proposed:StatusPill", "fit": "an item's status as a word and a tone", "states": ["planning", "to read", "approved", "building", "in review", "to sign", "merged", "waiting", "blocked", "failed", "done", "closed", "unknown"] },
+    { "what": "button", "part": "proposed:Button", "fit": "any act the owner presses", "states": ["rest", "pressed", "off", "solid", "small"] },
+    { "what": "fold", "part": "proposed:Fold", "fit": "a region that folds away", "states": ["open", "folded", "folded with last line"] },
+    { "what": "link", "part": "proposed:Link", "fit": "a word in a line of text that opens something", "states": ["rest", "long value wraps"] },
+    { "what": "text box", "part": "proposed:TextBox", "fit": "a one-line box the owner types into", "states": ["empty", "filled", "off"] },
+    { "what": "section", "part": "proposed:Section", "fit": "a labelled area in a card or a popup", "states": ["with label", "without label"] },
+    { "what": "problem line", "part": "proposed:ProblemLine", "fit": "one problem in words", "states": ["gate failed", "conflict", "read error", "run failed", "long value wraps"] }
+  ],
+  "states": [
+    { "state": "empty", "shown-by": "a part with no specimen is listed under 'No contract yet (waived)'; the list is drawn only while a ui file has no specimen, so with all eight built it is gone" },
+    { "state": "busy", "shown-by": "none: the page draws synchronously from fixed fake text, so nothing loads; a part has no busy state in W2" },
+    { "state": "error", "shown-by": "ProblemLine's 'read error' box: a problem as words in the problem colour" },
+    { "state": "long value", "shown-by": "every part that carries text has a 'long value wraps' box: Pill, Link, ProblemLine; Button and TextBox wrap or scroll their own text in their part design" }
+  ],
+  "overflow": [
+    { "zone": "the parts page", "scrolls": "yes", "cap": "none: one section per part, one box per drawable state" }
+  ],
+  "keys": [
+    { "action": "button", "keys": "Return or Space on the focused button; Tab and Shift-Tab to move to it" },
+    { "action": "fold", "keys": "Return or Space on the fold bar; Tab and Shift-Tab to move to it" },
+    { "action": "link", "keys": "Return or Space on the focused link; Tab and Shift-Tab to move to it" },
+    { "action": "text box", "keys": "Return sends, not while composing; Tab and Shift-Tab to move in and out" }
+  ],
+  "words": [
+    { "word": "planning", "in-table": "proposed" },
+    { "word": "to read", "in-table": "proposed" },
+    { "word": "approved", "in-table": "proposed" },
+    { "word": "building", "in-table": "proposed" },
+    { "word": "in review", "in-table": "proposed" },
+    { "word": "to sign", "in-table": "proposed" },
+    { "word": "merged", "in-table": "proposed" },
+    { "word": "waiting", "in-table": "proposed" },
+    { "word": "blocked", "in-table": "proposed" },
+    { "word": "failed", "in-table": "proposed" },
+    { "word": "done", "in-table": "proposed" },
+    { "word": "closed", "in-table": "proposed" }
+  ],
+  "colours": [
+    { "colour": "set", "meaning": "information: a Pill in the set tone; an item's info tone" },
+    { "colour": "found", "meaning": "good: a Pill in the found tone; an item's good tone" },
+    { "colour": "missing", "meaning": "bad: a Pill in the missing tone; an item's bad tone" },
+    { "colour": "warn", "meaning": "warn: a Pill in the warn tone; an item's warn tone" },
+    { "colour": "problem", "meaning": "a problem as words: ProblemLine draws it and nothing else does" }
+  ],
+  "rules": {
+    "closed-tokens": "every class is a token of the config; the two sizes the parts need that no token holds (a badge's and a control's least height) become tokens in tailwind.config.js, never a class",
+    "colour-plus-words": "a Pill and a ProblemLine always carry their words; a status is its word first and its tone second",
+    "one-meaning-per-colour": "Pill draws the four fills and ProblemLine the problem colour; StatusPill and every screen reach a colour only through them",
+    "keyboard-parity": "Button, Fold, Link and TextBox are native controls with the keys of the keys table; a test presses each with the keyboard",
+    "never-cut-silently": "a long label or problem wraps and is never cut with an ellipsis; each part with text has a long-value box on this page",
+    "one-word-per-thing": "the twelve status words are item/v2's own, hyphens replaced by a space; no never-word is used"
+  },
+  "proposals": ["Pill", "StatusPill", "Button", "Fold", "Link", "TextBox", "Section", "ProblemLine"],
+  "blocked-on": "none",
+  "decisions": [
+    {
+      "choice": "one design doc for the Parts page stands as the parent of all eight part designs",
+      "rejected": "change the checker so a part design stands alone",
+      "why": "the format ties each part design to a design doc that holds the review list and the retire command; W2 has no screen, and the page of parts is the only thing W2 draws"
+    },
+    {
+      "choice": "no box for hover and focused; the owner sees them in browser mode and a test presses them",
+      "rejected": "a prop that only exists to draw a specimen in those states",
+      "why": "a picture cannot hover, and a page has one focus; a prop nobody real uses is a lie (Trawler DEC-21)"
+    },
+    {
+      "choice": "StatusPill draws all twelve statuses of item/v2, with its tone from the app's own LIVE_STATUS_TONES",
+      "rejected": "the six of the mockup, and a tone table kept inside the part",
+      "why": "the router may write any of the twelve; a missing one would show raw; the mapping lives where its input lives (Trawler DEC-20)"
+    },
+    {
+      "choice": "the design JSON stays in English, like the rule book and the contracts in code",
+      "rejected": "Vietnamese design files",
+      "why": "the checker compares words with the English words table; the owner reads pictures, not JSON"
+    }
+  ],
+  "builds": [
+    "app/src/window/ui/Pill.tsx",
+    "app/src/window/ui/StatusPill.tsx",
+    "app/src/window/ui/Button.tsx",
+    "app/src/window/ui/Fold.tsx",
+    "app/src/window/ui/Link.tsx",
+    "app/src/window/ui/TextBox.tsx",
+    "app/src/window/ui/Section.tsx",
+    "app/src/window/ui/ProblemLine.tsx",
+    "app/src/window/ui/index.ts",
+    "app/src/window/fake/parts.tsx",
+    "app/src/window/fake/specimens.tsx"
+  ],
+  "review": []
+}

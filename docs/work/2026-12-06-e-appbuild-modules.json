@@ -33,8 +33,8 @@
     "solid",
     "small"
    ],
-   "design-doc": "docs/work/<date>-part-Button-design.json",
-   "note": "Một nút, một hộp; khác nhau ở chữ và độ đậm. Pin và Fold là Button có trạng thái pressed."
+   "design-doc": "docs/work/2026-12-06-part-Button-design.json",
+   "note": "Một nút, một hộp; khác nhau ở chữ và độ đậm. Pin và Fold là Button có trạng thái pressed. W2 chốt: thêm prop expanded (aria-expanded) cho thanh Fold."
   },
   {
    "name": "Pill",
@@ -52,7 +52,7 @@
     "missing",
     "warn"
    ],
-   "design-doc": "docs/work/<date>-part-Pill-design.json",
+   "design-doc": "docs/work/2026-12-06-part-Pill-design.json",
    "note": "Nhãn nhỏ có chữ và một tông; không biết gì về Keel."
   },
   {
@@ -65,14 +65,21 @@
    ],
    "states": [
     "planning",
+    "to read",
+    "approved",
     "building",
     "in review",
     "to sign",
     "merged",
-    "waiting"
+    "waiting",
+    "blocked",
+    "failed",
+    "done",
+    "closed",
+    "unknown"
    ],
-   "design-doc": "docs/work/<date>-part-StatusPill-design.json",
-   "note": "Ánh xạ trạng thái một mục sang chữ và tông của Pill (STATUS_WORD, STATUS_TONE). Đề xuất của W1: tách khỏi Pill vì Pill là T1."
+   "design-doc": "docs/work/2026-12-06-part-StatusPill-design.json",
+   "note": "Ánh xạ trạng thái một mục sang chữ và tông của Pill (STATUS_WORD, STATUS_TONE). Đề xuất của W1: tách khỏi Pill vì Pill là T1. W2 chốt: đủ 12 trạng thái của item/v2 (tông lấy từ LIVE_STATUS_TONES) và một trạng thái lạ."
   },
   {
    "name": "Link",
@@ -84,10 +91,10 @@
     "rest",
     "hover",
     "focused",
-    "no links"
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-Link-design.json",
-   "note": "Một link trong chữ; khi bấm, cửa sổ chỉ gọi link.open hoặc item.open, không tự mở gì."
+   "design-doc": "docs/work/2026-12-06-part-Link-design.json",
+   "note": "Một link trong chữ; khi bấm, cửa sổ chỉ gọi link.open hoặc item.open, không tự mở gì. W2 chốt: \"no links\" là trạng thái của danh sách link trong popup (ItemDetail, W6), không phải của một Link."
   },
   {
    "name": "Fold",
@@ -100,7 +107,7 @@
     "folded",
     "folded with last line"
    ],
-   "design-doc": "docs/work/<date>-part-Fold-design.json",
+   "design-doc": "docs/work/2026-12-06-part-Fold-design.json",
    "note": "Một vùng gập được, dùng cho khung thông báo và khung terminal."
   },
   {
@@ -115,7 +122,7 @@
     "focused",
     "off"
    ],
-   "design-doc": "docs/work/<date>-part-TextBox-design.json",
+   "design-doc": "docs/work/2026-12-06-part-TextBox-design.json",
    "note": "Một ô nhập chữ; Return gửi (không khi đang gõ dấu)."
   },
   {
@@ -130,7 +137,7 @@
     "with label",
     "without label"
    ],
-   "design-doc": "docs/work/<date>-part-Section-design.json",
+   "design-doc": "docs/work/2026-12-06-part-Section-design.json",
    "note": "Một vùng có nhãn trong thẻ hoặc popup (identity, name, checks, ...). Đề xuất của W1: mockup dùng sec cho mọi thẻ nên nó là part riêng."
   },
   {
@@ -149,8 +156,8 @@
     "read error",
     "run failed"
    ],
-   "design-doc": "docs/work/<date>-part-ProblemLine-design.json",
-   "note": "Một vấn đề luôn bằng chữ, màu problem; thay cho 10 chỗ vẽ text-problem. Chủ của màu problem trong sách luật."
+   "design-doc": "docs/work/2026-12-06-part-ProblemLine-design.json",
+   "note": "Một vấn đề luôn bằng chữ, màu problem; thay cho 10 chỗ vẽ text-problem. Chủ của màu problem trong sách luật. W2 chốt: \"none\" là không vẽ gì nên không có hộp trên trang part; test integration khẳng định."
   },
   {
    "name": "Board",

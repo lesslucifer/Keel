@@ -1,0 +1,52 @@
+{
+  "kind": "part-design",
+  "name": "Button",
+  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
+  "status": "ready",
+  "summary": "one pressed control: a label and one act, the same box in every state",
+  "tier": { "tier": "T1", "why": "a label and an act; it knows nothing of Keel" },
+  "drivers": [
+    { "need": "controls differ by word and weight, never by shape (Trawler DEC-18)", "consequence": "one box; solid, pressed and small change fill, wash and size only" },
+    { "need": "a pin and a fold bar are buttons that stay pressed", "consequence": "a pressed state that is told to a screen reader (aria-pressed)" },
+    { "need": "a fold bar says whether its region is open", "consequence": "an expanded flag that is told to a screen reader (aria-expanded); its one user is Fold" },
+    { "need": "an act can be off, and its words must still be read", "consequence": "off dims the label, keeps it, and takes the control out of the Tab order" }
+  ],
+  "behaviour": [
+    { "rule": "a press (pointer, Return or Space) calls onPress once", "why": "keyboard-parity: the native button gives the keys of the keys table" },
+    { "rule": "while off, no press calls onPress and Tab skips the control; the label is still read", "why": "colour-plus-words: off is dimmed, never hidden" },
+    { "rule": "pressed draws the faint wash of ink and says aria-pressed; it does not change the box", "why": "one small-control box" },
+    { "rule": "expanded says aria-expanded and nothing else; the caller holds the state", "why": "the region that opens is the caller's, so the bar cannot own the truth" },
+    { "rule": "solid is the one dark pill of a group, small is the smaller size; neither changes the shape", "why": "the group's main act reads first" },
+    { "rule": "a label wraps when long; the box grows, the text is never cut", "why": "never-cut-silently" },
+    { "rule": "the care level of an act (types the line, asks first) is not Button's: the row that holds acts owns it", "why": "Button knows nothing of Keel" }
+  ],
+  "states": [
+    { "state": "rest", "shown-by": "an outline pill, the label in ink" },
+    { "state": "hover", "shown-by": "a wash of ink over the rest look (browser mode; no picture)" },
+    { "state": "pressed", "shown-by": "the wash held on, aria-pressed" },
+    { "state": "off", "shown-by": "the label dimmed, no focus, no press" },
+    { "state": "focused", "shown-by": "a ring in the primary colour (browser mode; no picture)" },
+    { "state": "solid", "shown-by": "the dark pill with the light label" },
+    { "state": "small", "shown-by": "the same pill, smaller" }
+  ],
+  "forks": [
+    { "choice": "a native button element", "rejected": "a div with a role", "why": "the native control gives Return, Space, focus and off for free" },
+    { "choice": "off is the native disabled attribute", "rejected": "aria-disabled that stays focusable", "why": "an off act is not offered; Tab must skip it" },
+    { "choice": "the expanded prop on Button", "rejected": "Fold drawing its own summary element", "why": "one small-control box; the bar's one user is Fold (Trawler DEC-18, DEC-21)" }
+  ],
+  "props": [
+    { "name": "label", "why": "the act's word; every caller has one" },
+    { "name": "onPress", "why": "the act; the caller decides what it does" },
+    { "name": "off", "why": "an act that cannot run now; the caller knows why" },
+    { "name": "pressed", "why": "a pin or a held choice; the caller holds the state" },
+    { "name": "expanded", "why": "a fold bar says its region is open; the user is Fold" },
+    { "name": "solid", "why": "the group's main act" },
+    { "name": "small", "why": "a button in a dense line, such as an answer on a notice card" }
+  ],
+  "contract": "/** Button — one pressed control: a label and one act, the same box in every state. @tier T1 — a label and an act; it knows nothing of Keel @use any act the owner presses: a sign-off, a pin, a fold bar, a choice @avoid a word inside a line of text that opens something — use Link · a label that is only read — use Pill @states rest · hover · pressed · off · focused · solid · small @madeof — */",
+  "use": ["any act the owner presses: a sign-off, a pin, a fold bar, a choice"],
+  "avoid": [
+    { "where": "a word inside a line of text that opens something", "instead": "Link" },
+    { "where": "a label that is only read", "instead": "Pill" }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "kind": "part-design",
+  "name": "Fold",
+  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
+  "status": "ready",
+  "summary": "a region that folds: a bar with a title, and its content below while open",
+  "tier": { "tier": "T1", "why": "a bar, a title and content; it knows nothing of Keel" },
+  "drivers": [
+    { "need": "the notices frame and the terminal frame fold away", "consequence": "one fold used by both, the caller holding open or folded" },
+    { "need": "a folded frame still shows its latest line", "consequence": "an optional last line beside the bar while folded" },
+    { "need": "the bar is pressed by pointer and by keys", "consequence": "the bar is a Button, so Return and Space and the focus ring are already there" }
+  ],
+  "behaviour": [
+    { "rule": "open is given by the caller; a press on the bar calls onToggle and Fold changes nothing by itself", "why": "the open state is the caller's (a pin in W5 and W7 holds a frame open), so one truth" },
+    { "rule": "the bar says aria-expanded: true while open, false while folded", "why": "keyboard-parity and a screen reader's view of the region" },
+    { "rule": "open draws the content below the bar; folded draws no content", "why": "a folded region takes the room of a bar" },
+    { "rule": "folded with a last line draws that line beside the bar; open never draws it", "why": "the content already shows the line when open" },
+    { "rule": "a long title or last line wraps, never cut", "why": "never-cut-silently" }
+  ],
+  "states": [
+    { "state": "open", "shown-by": "the bar with aria-expanded true, the content below" },
+    { "state": "folded", "shown-by": "the bar alone, aria-expanded false" },
+    { "state": "folded with last line", "shown-by": "the bar, and the last line beside it" }
+  ],
+  "forks": [
+    { "choice": "the bar is a Button with aria-expanded", "rejected": "a native details and summary", "why": "the open state is the caller's, so the element must be controlled; one small-control box (Trawler DEC-18)" },
+    { "choice": "Fold is controlled: open and onToggle", "rejected": "an uncontrolled Fold that remembers its own state", "why": "a pinned frame in W5 and W7 has to be held open from outside" }
+  ],
+  "props": [
+    { "name": "title", "why": "the bar's words; every region has a name" },
+    { "name": "open", "why": "whether the content shows; the caller holds it" },
+    { "name": "onToggle", "why": "the press on the bar; the caller flips open" },
+    { "name": "lastLine", "why": "the frame's latest line while folded; the notices and terminal frames have one" },
+    { "name": "children", "why": "the content" }
+  ],
+  "contract": "/** Fold — a region that folds: a bar with a title, and its content below while open. @tier T1 — a bar, a title and content; it knows nothing of Keel @use a region the owner folds away: the notices frame, the terminal frame @avoid a region that is always shown — use Section · the act of folding itself on another control — use Button @states open · folded · folded with last line @madeof Button */",
+  "use": ["a region the owner folds away: the notices frame, the terminal frame"],
+  "avoid": [
+    { "where": "a region that is always shown", "instead": "Section" },
+    { "where": "the act of folding itself on another control", "instead": "Button" }
+  ]
+}

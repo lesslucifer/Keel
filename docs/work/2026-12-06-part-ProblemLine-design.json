@@ -1,0 +1,40 @@
+{
+  "kind": "part-design",
+  "name": "ProblemLine",
+  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
+  "status": "ready",
+  "summary": "one problem in words, in the problem colour; nothing when there is no problem",
+  "tier": { "tier": "T2", "why": "owns the problem colour and the rule that a problem is always words" },
+  "drivers": [
+    { "need": "ten places drew the problem colour by hand", "consequence": "one part owns it, and the rule book's colour table names it" },
+    { "need": "a problem must never be told by colour alone", "consequence": "the part draws a text, and no text means no line" },
+    { "need": "a gate that failed, a conflict, a read error and a run that failed all read the same way", "consequence": "one line, one weight, one colour; the words differ" }
+  ],
+  "behaviour": [
+    { "rule": "it draws the text it is given, in the problem colour, in the heavier weight", "why": "one-meaning-per-colour: the colour means a problem, and only this part draws it" },
+    { "rule": "an empty or missing text draws nothing at all, not an empty box", "why": "no problem is the usual case; an empty box would be a red on the parts page and noise on a screen" },
+    { "rule": "the text is a sentence the caller wrote from the item's own facts; a fact not yet given is a dash, not an invention", "why": "item/v2 has no checks or stage yet; the line says only what is known" },
+    { "rule": "a long text wraps, never cut", "why": "never-cut-silently" },
+    { "rule": "a Pill in the missing tone beside it (gate failed, conflict) is the caller's, drawn with Pill", "why": "ProblemLine is the sentence; the badge is another part's" }
+  ],
+  "states": [
+    { "state": "gate failed", "shown-by": "a sentence naming the red tests, in the problem colour" },
+    { "state": "conflict", "shown-by": "a sentence naming the conflict and its files" },
+    { "state": "read error", "shown-by": "a sentence saying what could not be read" },
+    { "state": "run failed", "shown-by": "a sentence saying which run failed" },
+    { "state": "long value wraps", "shown-by": "a long sentence wrapping on several lines" }
+  ],
+  "forks": [
+    { "choice": "the line is one prop, the text; empty means nothing", "rejected": "a kind prop (gate, conflict, read) that picks the words", "why": "the words come from facts the part does not own; a kind would put Keel's facts into the part" },
+    { "choice": "no 'Problem:' word is added before the text", "rejected": "a fixed prefix word", "why": "the sentence already says what failed; a second word for the same thing would read as two things" }
+  ],
+  "props": [
+    { "name": "text", "why": "the problem as a sentence; empty or missing draws nothing; every screen that has a failure has one" }
+  ],
+  "contract": "/** ProblemLine — one problem in words, in the problem colour; it draws nothing when there is no problem. @tier T2 — owns the problem colour and the rule that a problem is always words @use under an item or in an area when something failed: a gate, a conflict, a read, a run @avoid a state word of an item — use StatusPill · a short label — use Pill @states gate failed · conflict · read error · run failed · long value wraps @madeof — */",
+  "use": ["under an item or in an area when something failed: a gate, a conflict, a read, a run"],
+  "avoid": [
+    { "where": "a state word of an item", "instead": "StatusPill" },
+    { "where": "a short label", "instead": "Pill" }
+  ]
+}

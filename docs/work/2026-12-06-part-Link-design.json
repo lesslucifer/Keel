@@ -1,0 +1,37 @@
+{
+  "kind": "part-design",
+  "name": "Link",
+  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
+  "status": "ready",
+  "summary": "a word in a line of text that the owner presses to open something",
+  "tier": { "tier": "T1", "why": "a label and a call; it knows nothing of Keel" },
+  "drivers": [
+    { "need": "an item's links are words inside text, not boxes", "consequence": "an underlined word, not a pill" },
+    { "need": "the window never opens anything itself", "consequence": "a press only calls onOpen; the caller asks the app (link.open or item.open)" },
+    { "need": "a link has a key path", "consequence": "a native control, so Return and Space press it" }
+  ],
+  "behaviour": [
+    { "rule": "a press (pointer, Return or Space) calls onOpen once", "why": "keyboard-parity" },
+    { "rule": "it has no href and never calls window.open", "why": "the window opens nothing itself; the app opens, after its own checks" },
+    { "rule": "the label is underlined and in ink: the underline is what says it opens something", "why": "colour-plus-words: no colour carries the meaning" },
+    { "rule": "a long label wraps, never cut", "why": "never-cut-silently: a cut path can be the wrong path" },
+    { "rule": "an empty list of links is the list's state (the popup's), not a Link's", "why": "the module table's 'no links' belongs to the screen that holds the list" }
+  ],
+  "states": [
+    { "state": "rest", "shown-by": "the underlined label in ink" },
+    { "state": "hover", "shown-by": "a wash of ink behind the label (browser mode; no picture)" },
+    { "state": "focused", "shown-by": "a ring in the primary colour (browser mode; no picture)" },
+    { "state": "long value wraps", "shown-by": "a long label wrapping on several lines" }
+  ],
+  "forks": [
+    { "choice": "a native button styled as a link", "rejected": "an anchor element with href", "why": "an href leaves the window by itself, against the app's link rule; an anchor without href is not focusable" },
+    { "choice": "'no links' is dropped from Link's states", "rejected": "an empty Link", "why": "it is the state of the list in the popup (W6), not of one link" }
+  ],
+  "props": [
+    { "name": "label", "why": "the link's words, from the item's links" },
+    { "name": "onOpen", "why": "the press; the caller asks the app to open the link or the item" }
+  ],
+  "contract": "/** Link — a word in a line of text that the owner presses to open something; it opens nothing itself. @tier T1 — a label and a call; it knows nothing of Keel @use a link inside a line of text: a doc, a url, a path @avoid an act with a box of its own — use Button @states rest · hover · focused · long value wraps @madeof — */",
+  "use": ["a link inside a line of text: a doc, a url, a path"],
+  "avoid": [{ "where": "an act with a box of its own", "instead": "Button" }]
+}
