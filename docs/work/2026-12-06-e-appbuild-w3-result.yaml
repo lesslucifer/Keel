@@ -35,8 +35,7 @@ deviations: >-
   takes 1.2 s so Starting can be seen. fixtures.test.ts, fake.test.ts, browser.test.tsx and app/test/unit/shots-plan.test.ts (its 17 became the scenarios plus the views)
   follow. (9) StatusPill.tsx gained one export (pillTone, the tone map it already held) so RootCard draws badges in the same tones; its contract is unchanged and
   docs/work/2026-12-06-e-appbuild-w3-handoff.json explains the file. (10) frame.test.tsx (W1's empty-frame test) is replaced by board.test.tsx. (11) The module table
-  and the epic plan were edited without an htmldoc snapshot (the snapshot call goes to htmldoc.wfomobile.com, a host this task does not name); the commands are in
-  details.owner-steps. (12) The result page has no data-htmldoc-id yet, for the same reason. (13) app-rules.html is not edited: its words, keys and the
+  and the epic plan were edited and committed before their htmldoc snapshot; the snapshots taken afterwards hold the text before the edits (details.htmldoc-ids). (12) app-rules.html is not edited: its words, keys and the
   Look step change at the retire, which waits for the owner's review.
 evidence: >-
   Commits on wu/E-APPBUILD/w3-board after the plan's approval (9534191a): 17c0230d module table; 3da99c92 Card and the tokens; cf3d7179 board.ts; d73b40a0 RootCard;
@@ -65,9 +64,13 @@ details:
       new  app/src/window/ui/Splitter.tsx  built by 2026-12-06-board-design.json
       changed  app/src/window/ui/StatusPill.tsx  explained: one export added (pillTone, the item-tone map StatusPill already held) so RootCard draws an item's badges in the same tones; its contract and states are unchanged (E-APPBUILD.W3)
       design --since epic/E-APPBUILD: green
+  htmldoc-ids:
+    result: 6b1548149f34851f0dfb40c2
+    modules: 6b14f6709f34851f0dfb3f3a
+    epic-plan: 6b14e4629f34851f0dfb3e22
+    snapshots: "modules 2026-12-06T11-33-23-259Z and epic plan 2026-12-06T11-33-24-074Z (pre-edit text, from 9534191a); result: its creation state"
   owner-steps:
     browser-look: "from the worktree root: pnpm -C app dev:browser ; then open http://localhost:5173/browser.html (the page is browser.html). The banner links every state: scenarios (one-project, no-project, tool-missing, path-fallback, refusing = read error, failing, slow = loading, long-values, build-mismatch), views (its own view, not-heard, ...), routers (router not-running, running, stopped, could-not-start, lost, outside) and day and night (Follow the Mac, Light, Dark). Router not heard: ?state=one-project&view=not-heard&router=running. Parts page: ?page=parts. Try: click and Tab to cards, Return picks; Tab to an edge and Left, Right, Up, Down, Shift, Home, End; drag the three edges; shrink the window below 860 px (the side panes go to their least sizes, then the middle scrolls sideways); press Start router (Starting shows for 1.2 s, then the fake's answer) and Add project on ?state=no-project. Each remark is one row in board-design.json review: said, moved, contract."
-    htmldoc: "snapshot before the first edit (SERVER=https://htmldoc.wfomobile.com; id from the file's data-htmldoc-id): curl -sS -m 20 -X POST \"$SERVER/api/docs/$id/snapshots\" -H 'Content-Type: application/json' --data-binary \"{\\\"html\\\":$(jq -Rs . < docs/work/2026-12-06-e-appbuild-modules.html)}\" ; the same for docs/work/2026-12-06-e-appbuild-epic-plan.html (the edits are already committed: to snapshot the text before them, use git show 9534191a:<path> | jq -Rs . in place of jq -Rs . < file, for both pages). Mint the result page's id: curl -sS -m 20 -X POST \"$SERVER/api/docs\" -H 'Content-Type: application/json' -d '{\"title\":\"Keel — Kết quả E-APPBUILD.W3\"}' | jq -r .id, then stamp it as data-htmldoc-id on the page's html tag."
   for-review:
     - "Board.tsx: the effect that keeps the pick (picked, focused ref, pickAfterRead) and the pane svg spacers; board.ts paneBounds (shrink shares)."
     - "Splitter.tsx: pointer capture, the grows direction, key handling (the two axes)."
@@ -84,4 +87,4 @@ follow-ups: >-
   question 2 of the plan): a backlog row when the WU retires. (d) Several projects and switching them: backlog A5. (e) The graph that fills the middle for the picked
   root item (a root work unit or step is the root of its graph too): E-APPBUILD.W4. (f) The notices in the right pane: E-APPBUILD.W5; the terminal tabs in the bottom pane
   and Splitter's reuse there: E-APPBUILD.W7. (g) flow-router.e2e.spec.ts (start, stop a real router) and the epic's own e2e: E-APPBUILD.W8. (h) hooks.ts still holds hooks of
-  deleted screens: E-APPBUILD.W8 (carried from W1). (i) htmldoc snapshots and the result page's id: the router or the owner (details.owner-steps.htmldoc).
+  deleted screens: E-APPBUILD.W8 (carried from W1).
