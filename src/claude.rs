@@ -90,8 +90,16 @@ pub(crate) fn claude_md(current: Option<&str>, has_agents: bool) -> Option<Strin
     }
 }
 
-/// Write CLAUDE.md under `repo` as `claude_md` says; true when it wrote (created or appended).
+/// Is CLAUDE.md a symlink? Its target is often AGENTS.md or another project's file, so nothing here writes through it.
+pub(crate) fn is_link(repo: &Path) -> bool {
+    repo.join("CLAUDE.md").symlink_metadata().is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// Write CLAUDE.md under `repo` as `claude_md` says; true when it wrote (created or appended). A symlinked CLAUDE.md is refused: callers check `is_link` first and say what to do by hand.
 pub(crate) fn write_claude_md(repo: &Path) -> Result<bool, String> {
+    if is_link(repo) {
+        return Err(format!("keel: CLAUDE.md is a symlink; add the line {IMPORT_LINE} to the file it points at by hand"));
+    }
     let file = repo.join("CLAUDE.md");
     let current = match std::fs::read(&file) {
         Ok(b) => Some(String::from_utf8(b).map_err(|_| "keel: CLAUDE.md is not UTF-8 text; add the line @~/.keel/app/keel.md by hand".to_string())?),
@@ -106,6 +114,20 @@ pub(crate) fn write_claude_md(repo: &Path) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_symlinked_claude_md_is_never_written_through() {
+        let d = std::env::temp_dir().join(format!("keel-claude-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("AGENTS.md"), "rules\n").unwrap();
+        assert!(!is_link(&d), "no file is no link");
+        std::os::unix::fs::symlink("AGENTS.md", d.join("CLAUDE.md")).unwrap();
+        assert!(is_link(&d));
+        assert!(write_claude_md(&d).unwrap_err().contains("symlink"));
+        assert_eq!(std::fs::read_to_string(d.join("AGENTS.md")).unwrap(), "rules\n");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn a_new_claude_md_is_the_import_line_after_agents_when_the_project_has_one() {

@@ -514,7 +514,12 @@ pub fn run(repo: &Path, opts: Opts) -> Result<i32, String> {
     ignore(repo, &worktrees_dir(repo))?;
     // E-APPBUNDLE.W3: one import line so a hand-run claude reads Keel's index from the app; nothing else of CLAUDE.md moves.
     let claude_md_before = std::fs::read_to_string(repo.join("CLAUDE.md")).ok();
-    if crate::claude::write_claude_md(repo)? {
+    if crate::claude::is_link(repo) {
+        println!(
+            "  kept      CLAUDE.md (a symlink: its target is not init's to write; add the line {} to the file it points at yourself)",
+            crate::claude::IMPORT_LINE
+        );
+    } else if crate::claude::write_claude_md(repo)? {
         println!("  wrote     CLAUDE.md (+ {})", crate::claude::IMPORT_LINE);
     } else {
         println!("  unchanged CLAUDE.md (already imports {})", crate::claude::IMPORT_LINE);

@@ -110,6 +110,20 @@ fn init_twice_produces_the_same_tree_and_keeps_user_edits() {
 /// second init changes nothing and a worktree checkout carries the link.
 /// E-APPBUNDLE.W5: the minimum init writes - the app's Keel folder carries the rest.
 #[test]
+fn init_never_writes_through_a_symlinked_claude_md() {
+    let d = TempDir::new().unwrap();
+    let p = d.path();
+    assert!(common::cmd("git").args(["init", "-q", "-b", "main"]).current_dir(p).status().unwrap().success());
+    std::fs::write(p.join("AGENTS.md"), "rules\n").unwrap();
+    std::os::unix::fs::symlink("AGENTS.md", p.join("CLAUDE.md")).unwrap();
+    let o = keel(p, &["init"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert_eq!(std::fs::read_to_string(p.join("AGENTS.md")).unwrap(), "rules\n", "the link's target is not written: {}", text(&o));
+    assert_eq!(std::fs::read_link(p.join("CLAUDE.md")).unwrap(), Path::new("AGENTS.md"));
+    assert!(text(&o).contains("kept      CLAUDE.md (a symlink") && text(&o).contains("@~/.keel/app/keel.md"), "{}", text(&o));
+}
+
+#[test]
 fn a_bare_init_writes_only_the_policy_the_docs_folders_the_ignore_lines_and_the_claude_md_line() {
     let d = TempDir::new().unwrap();
     let p = d.path();

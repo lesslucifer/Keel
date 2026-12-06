@@ -129,6 +129,9 @@ fn tracked(repo: &Path, rel: &str) -> bool {
 
 /// Remove `rel`: `git rm` when tracked (so the deletion is staged), else the file alone.
 fn remove(repo: &Path, rel: &str) -> Result<(), String> {
+    if behind_link(repo, rel) {
+        return Err(format!("keel migrate: {rel} lies behind a symlink; migrate never deletes through one"));
+    }
     if tracked(repo, rel) {
         git(repo, &["rm", "-q", "--", rel], &[]).map(|_| ())
     } else {
@@ -136,7 +139,20 @@ fn remove(repo: &Path, rel: &str) -> Result<(), String> {
     }
 }
 
+/// Is `rel` a symlink, or does a symlink stand in its path? Migrate reads, writes and deletes only what lies in the
+/// project itself, never what a link leads to: the target may be another project's file, or the owner's own.
+fn behind_link(repo: &Path, rel: &str) -> bool {
+    let mut p = repo.to_path_buf();
+    Path::new(rel).components().any(|c| {
+        p.push(c);
+        p.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink())
+    })
+}
+
 fn read_regular(repo: &Path, rel: &str) -> Option<Vec<u8>> {
+    if behind_link(repo, rel) {
+        return None;
+    }
     let p = repo.join(rel);
     p.symlink_metadata().ok().filter(|m| m.is_file()).and_then(|_| std::fs::read(&p).ok())
 }
@@ -151,7 +167,7 @@ fn strangers(repo: &Path) -> Vec<String> {
         for e in rd.flatten() {
             let p = e.path();
             let rel = p.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
-            if p.is_dir() {
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
                 if d != root || rel.starts_with("keel-") {
                     stack.push(p);
                 }
@@ -177,10 +193,8 @@ pub fn run(repo: &Path) -> Result<i32, String> {
     let mut staged: Vec<String> = Vec::new();
     let mut changed = false;
 
-    let lock_text = match std::fs::symlink_metadata(repo.join(init::LOCK)) {
-        Ok(m) if m.is_file() => std::fs::read_to_string(repo.join(init::LOCK)).ok(),
-        _ => None,
-    };
+    let pin_text = pin_text(repo)?;
+    let lock_text = read_regular(repo, init::LOCK).and_then(|b| String::from_utf8(b).ok());
     let lock = lock_text.as_deref().map(init::parse_lock).unwrap_or_default();
     let present: Vec<(String, Option<Vec<u8>>)> =
         init::SKILLS.iter().map(|(p, _)| (p.to_string(), read_regular(repo, &format!("{SKILLS_ROOT}/{p}")))).collect();
@@ -218,12 +232,17 @@ pub fn run(repo: &Path) -> Result<i32, String> {
 
     changed |= settings(repo, &mut staged)?;
 
-    if crate::claude::write_claude_md(repo)? {
+    if crate::claude::is_link(repo) {
+        println!(
+            "  kept      CLAUDE.md (a symlink: its target is not migrate's to write; add the line {} to the file it points at yourself)",
+            crate::claude::IMPORT_LINE
+        );
+    } else if crate::claude::write_claude_md(repo)? {
         println!("  wrote     CLAUDE.md (+ {})", crate::claude::IMPORT_LINE);
         staged.push("CLAUDE.md".into());
         changed = true;
     }
-    changed |= raise_pin(repo, &mut staged)?;
+    changed |= raise_pin(repo, &pin_text, &mut staged)?;
 
     if !changed {
         println!("nothing to migrate");
@@ -242,6 +261,10 @@ pub fn run(repo: &Path) -> Result<i32, String> {
 /// Drop the two doc hooks from `.claude/settings.json`; true when the file changed or went.
 fn settings(repo: &Path, staged: &mut Vec<String>) -> Result<bool, String> {
     let p = repo.join(SETTINGS);
+    if behind_link(repo, SETTINGS) {
+        println!("  kept      {SETTINGS} (a symlink: its target is not migrate's to write; remove Keel's two doc hooks from it yourself)");
+        return Ok(false);
+    }
     let Ok(text) = std::fs::read_to_string(&p) else {
         if p.symlink_metadata().is_ok() {
             println!("  kept      {SETTINGS} (not a readable file)");
@@ -273,12 +296,22 @@ fn settings(repo: &Path, staged: &mut Vec<String>) -> Result<bool, String> {
     }
 }
 
-/// `[keel] requires` up to what the policy's keys need, never down; true when it moved.
-fn raise_pin(repo: &Path, staged: &mut Vec<String>) -> Result<bool, String> {
-    let rel = ".keel/config.toml";
-    let text = std::fs::read_to_string(repo.join(rel)).map_err(|e| format!("keel migrate: read {rel}: {e}"))?;
+const POLICY: &str = ".keel/config.toml";
+
+/// The policy's text, read and checked before anything is removed, so a policy migrate cannot raise stops it with the tree untouched.
+fn pin_text(repo: &Path) -> Result<String, String> {
+    if behind_link(repo, POLICY) {
+        return Err(format!("keel migrate: {POLICY} is a symlink; migrate does not write through one"));
+    }
+    let text = std::fs::read_to_string(repo.join(POLICY)).map_err(|e| format!("keel migrate: read {POLICY}: {e}"))?;
     pin::check(&text, "in .keel/config.toml")?;
-    let Some(r) = pin::raise(&text, pin::TABLE) else { return Ok(false) };
+    Ok(text)
+}
+
+/// `[keel] requires` up to what the policy's keys need, never down; true when it moved.
+fn raise_pin(repo: &Path, text: &str, staged: &mut Vec<String>) -> Result<bool, String> {
+    let rel = POLICY;
+    let Some(r) = pin::raise(text, pin::TABLE) else { return Ok(false) };
     std::fs::write(repo.join(rel), &r.text).map_err(|e| format!("keel migrate: write {rel}: {e}"))?;
     println!("  raised    {rel} ([keel] requires {}.{} -> {}.{})", r.from.0, r.from.1, r.to.0, r.to.1);
     staged.push(rel.into());
@@ -341,6 +374,23 @@ mod tests {
         assert!(strip_hooks(&json!([1])).is_err());
         assert!(strip_hooks(&json!({"hooks": 3})).is_err());
         assert!(strip_hooks(&json!({"hooks": {"Stop": {}}})).is_err());
+    }
+
+    #[test]
+    fn a_path_behind_a_symlink_is_not_the_projects_own() {
+        let d = std::env::temp_dir().join(format!("keel-behind-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("real/sub")).unwrap();
+        std::fs::write(d.join("real/sub/f"), "x").unwrap();
+        std::os::unix::fs::symlink("real", d.join("via")).unwrap();
+        std::os::unix::fs::symlink("real/sub/f", d.join("file-link")).unwrap();
+        assert!(!behind_link(&d, "real/sub/f") && !behind_link(&d, "absent/f"));
+        assert!(behind_link(&d, "via") && behind_link(&d, "via/sub/f") && behind_link(&d, "file-link"));
+        assert_eq!(read_regular(&d, "real/sub/f"), Some(b"x".to_vec()));
+        assert_eq!(read_regular(&d, "via/sub/f"), None);
+        assert_eq!(read_regular(&d, "file-link"), None);
+        assert!(remove(&d, "via/sub/f").is_err() && d.join("real/sub/f").exists());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     fn lock(entries: &[(&str, &[u8])]) -> BTreeMap<String, String> {

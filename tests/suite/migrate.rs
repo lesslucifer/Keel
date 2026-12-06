@@ -307,3 +307,98 @@ fn migrate_never_lowers_a_pin() {
     assert_eq!(read(p, ".keel/config.toml"), cfg);
     assert!(!staged(p).contains(&".keel/config.toml".to_string()));
 }
+
+fn link(p: &Path, rel: &str, target: &Path) {
+    std::fs::create_dir_all(p.join(rel).parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(target, p.join(rel)).unwrap();
+}
+
+/// `dir`'s files with their bytes, for "nothing outside the project moved".
+fn tree(dir: &Path) -> BTreeMap<String, String> {
+    snapshot(dir)
+}
+
+#[test]
+fn a_symlink_inside_a_keel_skill_folder_is_listed_and_never_followed() {
+    let d = old_install(false);
+    let p = d.path();
+    let outside = TempDir::new().unwrap();
+    write(outside.path(), "outside.txt", "not the project's");
+    link(p, ".claude/skills/keel-router/ext", outside.path());
+    link(p, ".claude/skills/keel-router/loop", Path::new("."));
+    common::commit_paths(p, &["."]);
+    let before = tree(outside.path());
+
+    let o = keel(p, &["migrate"]);
+    assert!(o.status.success(), "{}", text(&o));
+    let out = text(&o);
+    assert!(!out.contains("outside.txt"), "a link is not walked: {out}");
+    assert!(out.contains("keel-router/ext (not a file Keel ships: kept)"), "{out}");
+    assert!(out.contains("keel-router/loop (not a file Keel ships: kept)"), "{out}");
+    assert!(exists(p, ".claude/skills/keel-router/ext") && exists(p, ".claude/skills/keel-router/loop"));
+    assert_eq!(tree(outside.path()), before);
+}
+
+#[test]
+fn a_symlinked_claude_md_is_kept_and_its_target_is_not_written() {
+    let d = old_install(false);
+    let p = d.path();
+    std::fs::remove_file(p.join("CLAUDE.md")).unwrap();
+    link(p, "CLAUDE.md", Path::new("AGENTS.md"));
+    common::commit_paths(p, &["."]);
+    let agents = read(p, "AGENTS.md");
+
+    let o = keel(p, &["migrate"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert_eq!(read(p, "AGENTS.md"), agents, "the link's target is the project's own file: {}", text(&o));
+    assert_eq!(std::fs::read_link(p.join("CLAUDE.md")).unwrap(), Path::new("AGENTS.md"));
+    assert!(text(&o).contains("kept      CLAUDE.md (a symlink") && text(&o).contains("@~/.keel/app/keel.md"), "{}", text(&o));
+    assert!(!staged(p).contains(&"CLAUDE.md".to_string()), "{:?}", staged(p));
+}
+
+#[test]
+fn a_symlinked_settings_file_is_kept_and_its_target_is_not_written() {
+    let d = old_install(false);
+    let p = d.path();
+    let outside = TempDir::new().unwrap();
+    let body = read(p, ".claude/settings.json");
+    write(outside.path(), "settings.json", &body);
+    std::fs::remove_file(p.join(".claude/settings.json")).unwrap();
+    link(p, ".claude/settings.json", &outside.path().join("settings.json"));
+    common::commit_paths(p, &["."]);
+
+    let o = keel(p, &["migrate"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert_eq!(std::fs::read_to_string(outside.path().join("settings.json")).unwrap(), body, "{}", text(&o));
+    assert!(std::fs::symlink_metadata(p.join(".claude/settings.json")).unwrap().file_type().is_symlink());
+    assert!(text(&o).contains("kept      .claude/settings.json (a symlink"), "{}", text(&o));
+}
+
+#[test]
+fn a_symlinked_skills_folder_is_kept_and_nothing_behind_it_is_deleted() {
+    let d = old_install(false);
+    let p = d.path();
+    let outside = TempDir::new().unwrap();
+    std::fs::rename(p.join(".claude/skills"), outside.path().join("skills")).unwrap();
+    link(p, ".claude/skills", &outside.path().join("skills"));
+    common::commit_paths(p, &["."]);
+    let before = tree(outside.path());
+
+    let o = keel(p, &["migrate"]);
+    assert!(o.status.success(), "{}", text(&o));
+    assert_eq!(tree(outside.path()), before, "nothing behind the link is removed: {}", text(&o));
+    assert!(std::fs::symlink_metadata(p.join(".claude/skills")).unwrap().file_type().is_symlink());
+}
+
+#[test]
+fn a_pin_that_cannot_be_read_stops_migrate_before_it_removes_anything() {
+    let d = old_install(false);
+    let p = d.path();
+    write(p, ".keel/config.toml", "[keel]\nrequires = \"banana\"\n");
+    common::commit_paths(p, &["."]);
+    let before = snapshot(p);
+    let o = keel(p, &["migrate"]);
+    assert!(!o.status.success(), "{}", text(&o));
+    assert_eq!(snapshot(p), before, "{}", text(&o));
+    assert!(staged(p).is_empty(), "{:?}", staged(p));
+}
