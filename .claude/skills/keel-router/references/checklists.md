@@ -47,7 +47,7 @@ and "Talking to the owner" are the long form; this file never replaces them.
    ships an inbox script, armed before the first dispatch (`worker-ops.md` "The
    report channel (DSH)"); with none, your message says only the owner can wake
    you. Cost: a fleet that finishes into silence, or a watchdog guarding nothing.
-7. **Update log.** Where the project ships `scripts/router-app.sh`: at a first start
+7. **Update log.** `keel router app` is in every Keel folder: at a first start
    or after a restart (never after a compaction: the log survives it), run
    `keel router app start <router-name>`, then write every live WU's stage
    again (`commands.md` "Router: the update log"). Cost: the app shows a dead run,

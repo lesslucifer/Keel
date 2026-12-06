@@ -10,8 +10,8 @@
 # the owner's keel mr commit), so no branch and no uncommitted edit widens it. The launcher grants a worker
 # (never a reviewer) the exact string "<this file> <id>" for each entry of its worktree's kind, in the
 # session's sandbox excludedCommands and --allowedTools; any other shape of the call stays in the sandbox,
-# where this script can neither start a nested box nor write the run log. This file lives in the router's
-# checkout, which no worker may write.
+# where this script can neither start a nested box nor write the run log. This file lives in the Keel folder, which no worker may write (the launcher
+# refuses a spawn or resume whose Keel folder lies inside a worker's worktree); the router's checkout is KEEL_EXCEPT_ROOT.
 # A run: the caller's worktree is the registered worktree holding pwd -P - never the router's or the main
 # checkout, its .git linking to this repository as git made it - and its newest worker run (a run dir of the
 # launcher) must have been granted <id>, and the session's token must match the run's. The entry's command
@@ -39,13 +39,26 @@ die() { echo "router-except: $*" >&2; exit 2; }
 if [ "${SANDBOX_RUNTIME:-}" = 1 ] && [ "${1:-}" != list ] && [ "${1:-}" != profile ]; then
   die "this call ran inside Claude's sandbox: type the line exactly, alone (nothing before or after it; a cd, redirect or log belongs inside the request file)"
 fi
-# K: the Keel folder this script lives in (router-approve.py is its sibling). ROOT: the repository's main checkout,
-# the first line of the git worktree list of the caller's own git (a worker's worktree or the router's checkout) -
-# never a variable the caller sets, which would let a worker choose its own approval keys. An exception runs only
-# while the router's checkout is the main one, the one way the project and the app run it (E-APPBUNDLE.W4).
+# K: the Keel folder this script lives in (router-approve.py is its sibling). ROOT: the router's checkout, the repository's
+# main one, which the launcher names in the session's env (KEEL_EXCEPT_ROOT, in the settings it hands the session, which a
+# profile file cannot override and a worker cannot write) - never the caller's working directory: a worker can `git init
+# sub; cd sub` and the next call starts there, so a ROOT read from the caller's git would let it build its own run dir, token
+# hash and worker-exceptions.toml (box = none) and reach the unboxed /bin/sh below. An exception that runs a command (<id>,
+# approved) takes ROOT from that env alone and refuses without it; list and profile run nothing and read no key, so they fall
+# back to the caller's own repository (the launcher and the tests call them from the router's checkout). The router's checkout
+# must be the main one, the one way the project and the app run it (E-APPBUNDLE.W4, review round 1).
 K=$(cd "$(dirname "$0")/.." && pwd -P)
-ROOT=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
-[ -n "$ROOT" ] && ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P) || die "not inside a git checkout: run it from a worktree of the repository"
+case "${1:-}" in
+  list|profile) ROOT=${KEEL_EXCEPT_ROOT:-}
+    [ -n "$ROOT" ] || ROOT=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p');;
+  *) ROOT=${KEEL_EXCEPT_ROOT:-}
+    [ -n "$ROOT" ] || die "no router checkout in this session (KEEL_EXCEPT_ROOT): run it from the granted worker's own session";;
+esac
+case "$ROOT" in /*) ;; *) die "not inside a git checkout: run it from a worktree of the repository";; esac
+ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P) || die "not inside a git checkout: run it from a worktree of the repository"
+rm_main=$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+[ -n "$rm_main" ] && [ "$(cd "$rm_main" 2>/dev/null && pwd -P)" = "$ROOT" ] \
+  || die "the router's checkout $ROOT is not the main checkout of its repository"
 LIST=.keel/worker-exceptions.toml
 id_re='^[a-z][a-z0-9-]\{0,40\}$'
 
@@ -179,6 +192,7 @@ $wts
 EOF
 [ -n "$wt" ] || die "$here is in no registered worktree of this repository"
 [ "$wt" != "$ROOT" ] && [ "$wt" != "$main" ] || die "an exception never runs in the router or main checkout ($wt)"
+case "$ROOT/" in "$wt"/*) die "the router's checkout $ROOT lies inside the worktree $wt, whose files the worker may edit";; esac
 # the link as git made it (the launcher's linked_ok): checked before anything reads the worktree's files
 gd=$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)" 2>/dev/null && pwd -P) || die "cannot resolve this repository's git dir"
 # the same checks as router-worker.sh's linked_ok, in the same order (review round 1, I3)

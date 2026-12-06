@@ -84,7 +84,7 @@ if $ARGS.named.watchdog_to != null then
 elif (is_router | not) then empty
 elif (.tool_name | IN(tools[]) | not) then deny("tool \(.tool_name) is not one of the router's tools (\(tools | join(", ")))")
 elif app_mode and .tool_name == "AskUserQuestion" then deny("app mode: AskUserQuestion reaches no one; put an item with keel router app item put (keel-router 'App mode')")
-elif app_mode and .tool_name == "Bash" and ((.tool_input.command // "") | test("keel router notify")) then deny("app mode: no Telegram; put an item with keel router app item put (keel-router 'App mode')")
+elif app_mode and .tool_name == "Bash" and ((.tool_input.command // "") | test("notify-owner|keel router notify")) then deny("app mode: no Telegram; put an item with keel router app item put (keel-router 'App mode')")
 elif .tool_name == "Bash" then
   (.tool_input.command // "") as $c
   # length first: it bounds the regex work below (an unbounded trim once ran past the hook timeout)

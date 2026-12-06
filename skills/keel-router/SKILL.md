@@ -32,7 +32,7 @@ otherwise (briefs, 2026-11-08, below).
   `gh pr view|list|status …`,
   `ps aux` / `ps -ef`, and the launcher's `spawn` / `stop` / `prune`, `resume <name>`,
   `status [<name>]`, `worktree add|remove`
-  and `watchdog start|stop` shapes, and, where the project ships them, its
+  and `watchdog start|stop` shapes, and its
   owner-push sender (`keel router notify --check|--send|--dry-run`), its
   owner-action watch (`keel router watch <kind> <args>`), its report
   channel (`keel router inbox init|status|watch|consume …`) and its update
@@ -197,8 +197,8 @@ just saving it. Never author substantive content yourself."
   write `Sent to <channel> (id N)`. Never "I'll message you" as a promise. ≤ ~10
   lines, commands on their own lines with `cd`, self-contained. Send failure:
   retry once, then say so. Tell the owner the channel's limits once. Never print
-  a bot token. Where the project ships `scripts/notify-owner.py`, both hosts
-  send through it: write the body to `.router/notify/owner.md` and run
+  a bot token. Both hosts send through `keel router notify` (the Keel folder's
+  `scripts/notify-owner.py`): write the body to `.router/notify/owner.md` and run
   `keel router notify --send` in the same turn; it prints `id N`
   (`--send "<text>"` where the host allows it). `--check` reaches the API and
   names the bot; `--dry-run` validates the body and prints the request, sending
@@ -206,8 +206,8 @@ just saving it. Never author substantive content yourself."
   reads a header, a message about
   one work unit starts with the line `wu: <wu-id>`, and one that asks a question
   adds `question: <id>`: the sender writes the desk alert first and ends the
-  message with the app's link. Where the project ships `scripts/router-app.sh`
-  (the update log the local app reads), write each work unit's stage, and
+  message with the app's link. `keel router app` is the update log
+  the local app reads: write each work unit's stage, and
   delete each stage and each answered or defaulted question, at the moments
   `references/commands.md` "Router: the update log" lists, in the same turn.
 - **Watch, never wait to be told.** Never end on "tell me when done": for every
@@ -225,8 +225,8 @@ just saving it. Never author substantive content yourself."
 
 ## The owner's inbox, outside the app (UC-ROUTE-12)
 
-Where the project ships `scripts/router-app.sh` with `inbox wait` (DEC-90)
-and you run outside the app (no `KEEL_ROUTER_MODE=app`), the local app
+With `keel router app inbox wait` (DEC-90),
+when you run outside the app (no `KEEL_ROUTER_MODE=app`), the local app
 reaches you only through the owner's inbox: while your watch runs, his
 answers and messages from Items are written there; while none has run for
 10 minutes, the app shows him the line to type in your terminal instead.

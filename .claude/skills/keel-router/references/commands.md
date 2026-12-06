@@ -16,7 +16,8 @@ every one is `cd <abs> && …` with a full sha.
 
 **The router's tools are one command** (E-APPBUNDLE.W4): `keel router <tool> <args>`, tools `worker`
 (the launcher), `app` (the store), `watch`, `inbox`, `notify`; `scratch` is the workers'. `keel` runs the
-script of that tool from the Keel folder of the binary that was called, in the current directory, and the
+script of that tool from the Keel folder of the binary that was called (`KEEL_HOME`
+when it is set, else the folder two levels above the binary), in the current directory, and the
 script finds the project through git from there - so a project needs no `scripts/` of its own. The guard
 admits only the bare word `keel` (never a path); if `keel` cannot be called, stop and tell the owner.
 
@@ -96,8 +97,8 @@ one against `$T` never fires: the `--no-ff` merge pushes a new commit).
 
 ## Router: the update log
 
-Where the project ships `scripts/router-app.sh` (the update log the local app
-reads, `.router/app/` in the main checkout), the router writes what only it
+`keel router app` is the update log the local app
+reads (`.router/app/` in the main checkout); the router writes what only it
 knows: one plain-word command per moment, run in the turn the moment comes.
 Its `set`, `alert` and `note <code> <by> <text>` carry free JSON or free text and are the
 watchdog's and the sender's, never the router's.

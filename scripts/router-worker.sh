@@ -100,6 +100,18 @@ B="$ROOT/.router/briefs"
 C=${ROUTER_CLAUDE:-$HOME/.local/bin/claude}
 # Keel's branch policy (.keel/config.toml [branches], held equal by tests/suite/router/worktree.rs)
 main_b=main epic_p=epic/ wu_p=wu/
+# The [router] grammar the launcher's two readers share (review round 1, finding 2): read_project (the branch names and the
+# two switches, every mode) and read_policy (the worker policy, the modes that spawn or judge) are two awk programs over the
+# same table, so each takes its grammar from these patterns - through ENVIRON, which keeps their backslashes: the
+# table header and the two switch lines by both, the profile and look-alike headers by read_policy, which refuses them -
+# and neither keeps a copy. tests/suite/router/worktree.rs runs one set of switch lines through both readers
+# and through src/pin.rs's TOML view, so a line one accepts and the other refuses fails there.
+sw_router_hdr='^\[router\]([ \t]+#.*)?$'
+sw_profile_hdr='^\[router\.profile\.[a-z][a-z0-9-]*\]([ \t]+#.*)?$'
+sw_router_like='^[ \t]*\[+[ \t]*"?router"?[ \t]*(\]|\.)'
+sw_pnpm='^worktree_pnpm = "[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*"$'
+sw_lean='^worktree_lean_target = (true|false)$'
+sw_env() { env "SW_ROUTER_HDR=$sw_router_hdr" "SW_PROFILE_HDR=$sw_profile_hdr" "SW_ROUTER_LIKE=$sw_router_like" "SW_PNPM=$sw_pnpm" "SW_LEAN=$sw_lean" "$@"; }
 # What the project's committed policy says that is not the worker policy (E-APPBUNDLE.W4): [branches] may name only
 # main, epic/ and wu/ (the guard and the skills know these three words; another name is refused in every mode, naming
 # the key), and two [router] switches turn on the steps this repository's own launcher once did for every project:
@@ -108,19 +120,23 @@ main_b=main epic_p=epic/ wu_p=wu/
 # target/ past 10,000 entries). Absent is off. Read at HEAD of the router's checkout in wt_pnpm and wt_lean.
 read_project() {
   wt_pnpm= wt_lean=
-  rp_out=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
-    /^[ \t]*\[/ { h = $0; sub(/[ \t]*#.*$/, "", h); sub(/[ \t]+$/, "", h); br = (h == "[branches]"); rt = (h == "[router]"); next }
-    { l = $0; sub(/[ \t]*#.*$/, "", l); sub(/[ \t]+$/, "", l); k = l; sub(/[ \t]*=.*$/, "", k); v = l; sub(/^[^=]*=[ \t]*/, "", v) }
+  rp_out=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | sw_env awk '
+    BEGIN { hdr = ENVIRON["SW_ROUTER_HDR"]; pnpm_re = ENVIRON["SW_PNPM"]; lean_re = ENVIRON["SW_LEAN"] }
+    /^[ \t]*\[/ {
+      h = $0; sub(/[ \t]*#.*$/, "", h); sub(/[ \t]+$/, "", h); br = (h == "[branches]"); rt = ($0 ~ hdr)
+      next
+    }
+    { l = $0; sub(/[ \t]*#.*$/, "", l); sub(/[ \t]+$/, "", l); k = l; sub(/^[ \t]+/, "", k); sub(/[ \t]*=.*$/, "", k); v = l; sub(/^[^=]*=[ \t]*/, "", v) }
     br && (k == "main" || k == "epic_prefix" || k == "wu_prefix") {
       want = (k == "main" ? "main" : (k == "epic_prefix" ? "epic/" : "wu/")); gsub(/"/, "", v)
       if (v != want) { print "bad [branches] " k " = " v ": the launcher and the router guard know only main, epic/ and wu/"; exit }
     }
     rt && k == "worktree_pnpm" {
-      if (v !~ /^"[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*"$/ || (pn++)) { print "bad [router] worktree_pnpm must be given once as a plain relative folder, e.g. \"app\": " l; exit }
+      if (l !~ pnpm_re || (pn++)) { print "bad [router] worktree_pnpm must be given once as a plain relative folder, e.g. \"app\": " l; exit }
       gsub(/"/, "", v); print "pnpm " v
     }
     rt && k == "worktree_lean_target" {
-      if (v !~ /^(true|false)$/ || (ln++)) { print "bad [router] worktree_lean_target must be given once as true or false: " l; exit }
+      if (l !~ lean_re || (ln++)) { print "bad [router] worktree_lean_target must be given once as true or false: " l; exit }
       print "lean " v
     }') || die "the policy in .keel/config.toml at HEAD of $ROOT cannot be read"
   while read -r rp_k rp_v; do
@@ -622,20 +638,21 @@ listed() {
 # (E-WSANDBOX.W5) are `key = <digits>`, given together or not at all, the warm one not below the cold
 # one; only status needs them ("-" when absent).
 read_policy() {
-policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
+policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | sw_env awk '
   function lvl(x) { return x ~ /^(low|medium|high|xhigh|max)$/ }
   function words(v, a) { gsub(/[\[\]",]/, "", v); return split(v, a, " ") }
+  BEGIN { hdr = ENVIRON["SW_ROUTER_HDR"]; phdr = ENVIRON["SW_PROFILE_HDR"]; like = ENVIRON["SW_ROUTER_LIKE"]; pnpm_re = ENVIRON["SW_PNPM"]; lean_re = ENVIRON["SW_LEAN"] }
   /^[ \t]*\[/ {
-    on = /^\[router\]([ \t]+#.*)?$/
+    on = ($0 ~ hdr)
     if (on && seen++) bad = 1
     pf = ""
-    if (/^\[router\.profile\.[a-z][a-z0-9-]*\]([ \t]+#.*)?$/) {
+    if ($0 ~ phdr) {
       pf = $0; sub(/^\[router\.profile\./, "", pf); sub(/\].*$/, "", pf)
       if (length(pf) > 31 || (pf in P)) bad = 1
       P[pf] = 1; ids[++np] = pf
       next
     }
-    if (!on && /^[ \t]*\[+[ \t]*"?router"?[ \t]*(\]|\.)/) bad = 1
+    if (!on && $0 ~ like) bad = 1
     next
   }
   pf != "" {
@@ -678,8 +695,8 @@ policy=$(git -C "$ROOT" show HEAD:.keel/config.toml 2>/dev/null | awk '
   /^reuse_max_context_cold = [1-9][0-9]*$/ && c == "" { c = $3; next }
   /^reuse_max_context_warm = [1-9][0-9]*$/ && h == "" { h = $3; next }
   /^default_profile = "[a-z][a-z0-9-]*"$/ && dp == "" { dp = $3; next }
-  /^worktree_pnpm = "[^"]*"$/ && !wpn { wpn = 1; next }
-  /^worktree_lean_target = (true|false)$/ && !wln { wln = 1; next }
+  $0 ~ pnpm_re && !wpn { wpn = 1; next }
+  $0 ~ lean_re && !wln { wln = 1; next }
   { bad = 1; print "unaccepted [router] line " NR ": " $0 > "/dev/stderr" }
   END {
     gsub(/"/, "", m); gsub(/"/, "", d); gsub(/"/, "", r); gsub(/[",]/, "", e); gsub(/"/, "", w); gsub(/"/, "", p); gsub(/"/, "", dp)
@@ -1923,6 +1940,15 @@ main_checkout
 # could edit nothing, and a router checkout inside the worktree would be the worker's to edit
 case "$wt/" in "$ROOT"/*|"$main"/*) die "worktree $wt lies inside the router's or the main checkout, whose files a worker may not edit";; esac
 case "$ROOT/" in "$wt"/*) die "the router's checkout $ROOT lies inside the worktree $wt, whose files the worker may edit";; esac
+# the Keel folder holds the scripts a worker is granted unsandboxed (router-except.sh) and the file guard, so no worker may
+# write it: it may lie in the router's or the main checkout (this repository runs itself from its own folder), never in
+# any other worktree of the repository - the target's or another worker's (E-APPBUNDLE.W4, review round 1)
+while IFS= read -r kw_w; do
+  [ "$kw_w" != "$ROOT" ] && [ "$kw_w" != "$main" ] || continue
+  case "$K/" in "$kw_w"/*) die "the Keel folder $K lies inside the worktree $kw_w, whose files a worker may edit: run keel from a folder outside every worktree (KEEL_HOME)";; esac
+done <<KWEOF
+$(git -C "$ROOT" worktree list --porcelain | sed -n 's/^worktree //p')
+KWEOF
 common_dir || die "cannot resolve this repository's git dir"
 for v in "router checkout:$ROOT" "main checkout:$main" "git dir:$gd" "worktree:$wt" "home:$HOME"; do safe_path "${v%%:*}" "${v#*:}"; done
 linked_ok "$wt" || die "worktree $wt's .git does not link to this repository as git made it: the owner decides"
@@ -2106,7 +2132,7 @@ if [ -z "$review" ]; then
   excluded=$(jq -c -n --arg c "$approval" '[ $c ]')
   if [ "$prole" != finder ] && [ -n "$kind" ] && git -C "$ROOT" cat-file -e HEAD:.keel/worker-exceptions.toml 2>/dev/null; then
     [ -f "$except" ] || die "no exception wrapper at $except"
-    elist=$(sh "$except" list) || die "the exception list .keel/worker-exceptions.toml at HEAD of $ROOT cannot be read: the owner fixes it"
+    elist=$(KEEL_EXCEPT_ROOT=$ROOT sh "$except" list) || die "the exception list .keel/worker-exceptions.toml at HEAD of $ROOT cannot be read: the owner fixes it"
     while IFS=$(printf '\t') read -r e_id e_kind _; do
       [ -n "$e_id" ] && [ "$e_kind" = "$kind" ] || continue
       granted="${granted:+$granted }$e_id"
@@ -2140,7 +2166,7 @@ fi
 hoisted=
 if [ -n "$kind" ] && [ -d "$wt/$wt_pnpm/node_modules" ] && [ ! -L "$wt/$wt_pnpm/node_modules" ] && [ -f "$wt/$wt_pnpm/node_modules/.modules.yaml" ] \
   && grep -Eq '^[[:space:]]*"?nodeLinker"?:[[:space:]]*"?hoisted"?,?[[:space:]]*$' "$wt/$wt_pnpm/node_modules/.modules.yaml"; then hoisted=1; fi
-sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg ap "$approval" --arg rk "$ROOT/.router/keys" '{sandbox: ({enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg rt "$ROOT" --arg ap "$approval" --arg rk "$ROOT/.router/keys" '{sandbox: ({enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   filesystem: {allowWrite: ([$g, "~/.cargo/registry", "~/.cargo/git", "~/.cargo/.package-cache", "~/.cargo/.package-cache-mutate",
       "~/.cargo/.global-cache", "~/.cargo/.global-cache-journal", "~/.cargo/.global-cache-wal", "~/.cargo/.global-cache-shm"]
       + (if $ph == "" then [] else [$ph] end)),
@@ -2154,7 +2180,7 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
   hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $hook, timeout: 10}]}]}}
   + {env: ({pnpm_config_verify_deps_before_run: "false"}
     + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end)
-    + (if $tok == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok, KEEL_APPROVED: $ap} end))}')
+    + (if $tok == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok, KEEL_EXCEPT_ROOT: $rt, KEEL_APPROVED: $ap} end))}')
 # E-PROFENV: a profile with a settings file runs the worker on the whole file, with the launcher's guarded
 # settings over it (the rule in the E-WHOST comment above). A profile without one leaves the launcher's object
 # as it was, inline on the command line, byte for byte.
