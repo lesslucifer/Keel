@@ -38,6 +38,12 @@ test('the lead is the heavy weight and the detail the regular one, both in the p
   for (const part of [lead, detail]) expect(part.className).not.toMatch(/text-ink/);
 });
 
+test('the lead is underlined as well as heavy, and the detail is not underlined', () => {
+  render(<ProblemLine text="The run failed." detail="npm test exited with 1." />);
+  expect(screen.getByText('The run failed.').className).toContain('underline');
+  expect(screen.getByText('npm test exited with 1.').className).not.toContain('underline');
+});
+
 test('a lead with no detail draws the lead alone, with no empty span', () => {
   for (const detail of [undefined, null, '', '  ']) {
     const { container, unmount } = render(<ProblemLine text="The router is not running." detail={detail} />);

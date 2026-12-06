@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "an item's status as a word and a tone",
   "tier": {
     "tier": "T2",

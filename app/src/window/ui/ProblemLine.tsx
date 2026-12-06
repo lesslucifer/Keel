@@ -11,7 +11,7 @@ export function ProblemLine({ text, detail }: { text?: string | null; detail?: s
   const more = detail === undefined || detail === null || detail.trim() === '' ? null : detail;
   return (
     <p className="m-0 break-words leading-body text-ui-sm text-problem">
-      <span className="font-medium">{text}</span>
+      <span className="font-medium underline">{text}</span>
       {more === null ? null : <span className="font-regular">{` ${more}`}</span>}
     </p>
   );

@@ -78,6 +78,8 @@ export default {
       badge: '22px',
       // A button's height: a small pill, sized for a window.
       control: '32px',
+      // A small button's height, and its round form's side.
+      compact: '28px',
       // E-RUNFIX.W5: the run panel's bar, above the native run view at the window's bottom.
       bar: '36px',
     },
@@ -98,18 +100,23 @@ export default {
       // A round button's side (an icon-only Button is as wide as it is tall), and the parts page's cell and its two and three cell widths (a row of four cells and three gaps is the column).
       badge: '22px',
       control: '32px',
+      compact: '28px',
       cell: '152px',
       cell2: '320px',
       cell3: '488px',
     },
+    // A button's least width, so a short label or a lone icon never makes a speck: normal and small.
     minWidth: {
       0: '0px',
+      button: '88px',
+      'button-small': '64px',
     },
     // A badge's and a control's least height: a long text wraps and grows the box (never-cut-silently).
     minHeight: {
       full: '100%',
       badge: '22px',
       control: '32px',
+      compact: '28px',
     },
     // The widest a screen's column gets, so a line stays readable in a wide window.
     maxWidth: {

@@ -80,6 +80,34 @@ test('solid and small change the fill and the size; every state has the same edg
   for (const classes of [rest, solid, small, classesOf({ pressed: true }), classesOf({ off: true })]) expect(shape(classes)).toBe('rounded-pill border');
 });
 
+test('every size has a least width and a least height, and a circle at its size for icon only', () => {
+  const classesOf = (props: { small?: boolean; icon?: boolean; iconOnly?: boolean }): string => {
+    const { unmount } = render(<Button label="x" onPress={() => undefined} small={props.small} icon={props.icon ? <svg /> : undefined} iconOnly={props.iconOnly} />);
+    const classes = screen.getByRole('button').className;
+    unmount();
+    return classes;
+  };
+  const normal = classesOf({});
+  expect(normal).toContain('min-h-control');
+  expect(normal).toContain('min-w-button');
+  const small = classesOf({ small: true });
+  expect(small).toContain('min-h-compact');
+  expect(small).toContain('min-w-button-small');
+  expect(classesOf({ icon: true })).toContain('min-w-button');
+  expect(classesOf({ small: true, icon: true })).toContain('min-w-button-small');
+  const round = classesOf({ icon: true, iconOnly: true });
+  expect(round).toContain('h-control');
+  expect(round).toContain('w-control');
+  const smallRound = classesOf({ icon: true, iconOnly: true, small: true });
+  expect(smallRound).toContain('h-compact');
+  expect(smallRound).toContain('w-compact');
+  // A circle is as wide as it is tall: its width token is its height token.
+  for (const classes of [round, smallRound]) {
+    const h = /\bh-(control|compact)\b/.exec(classes)?.[1];
+    expect(classes).toContain(`w-${h}`);
+  }
+});
+
 test('a long label wraps and is never cut', () => {
   const long = 'a label '.repeat(30).trim();
   render(<Button label={long} onPress={() => undefined} />);
@@ -170,6 +198,6 @@ test('an icon-only button presses, with Return and Space, like any other', async
   await user.keyboard(' ');
   expect(onPress).toHaveBeenCalledTimes(2);
   const close = screen.getByRole('button', { name: 'Close' }).className;
-  expect(close).toContain('h-badge');
-  expect(close).toContain('w-badge');
+  expect(close).toContain('h-compact');
+  expect(close).toContain('w-compact');
 });

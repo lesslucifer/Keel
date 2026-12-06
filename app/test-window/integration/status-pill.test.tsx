@@ -9,12 +9,14 @@ const FILL = { neutral: null, info: 'bg-set', good: 'bg-found', warn: 'bg-warn',
 
 test('each of the twelve statuses draws its word, in the fill of its tone', () => {
   for (const status of LIVE_STATUSES) {
-    const word = status.split('-').join(' ');
+    const spaced = status.split('-').join(' ');
+    const word = `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`;
     const { unmount } = render(<StatusPill status={status} />);
     const box = screen.getByText(word);
     const fill = FILL[LIVE_STATUS_TONES[status]];
     if (fill === null) expect(box.className, status).not.toMatch(/\bbg-/);
     else expect(box.className, status).toContain(fill);
+    expect(box.className, status).toContain('font-medium');
     expect(screen.queryByText(status.includes('-') ? status : '\u0000'), status).not.toBeInTheDocument();
     unmount();
   }
@@ -25,4 +27,6 @@ test('a status the app does not know draws its own text, as outline', () => {
   const box = screen.getByText('on hold');
   expect(box.className).toContain('border-ink-secondary');
   expect(box.className).not.toMatch(/\bbg-/);
+  // An unknown status is the text it came as, in the same bold weight.
+  expect(box.className).toContain('font-medium');
 });

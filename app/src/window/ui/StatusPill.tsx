@@ -15,9 +15,11 @@ const PILL_TONE: Record<LiveTone, PillTone> = { neutral: 'outline', info: 'set',
 
 const isKnown = (status: string): status is LiveStatus => Object.hasOwn(LIVE_STATUS_TONES, status);
 
-/** The words of a status: a known one with its hyphens as spaces, an unknown one as it came. */
+/** The words of a status: a known one with its hyphens as spaces and its first letter in capitals ('To read'), an unknown one as it came. */
 export function statusWord(status: string): string {
-  return isKnown(status) ? status.replaceAll('-', ' ') : status;
+  if (!isKnown(status)) return status;
+  const words = status.replaceAll('-', ' ');
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
 /** The pill tone of a status: from the app's LIVE_STATUS_TONES, outline for one it does not know. */
@@ -26,5 +28,5 @@ export function statusTone(status: string): PillTone {
 }
 
 export function StatusPill({ status }: { status: LiveStatus | string }) {
-  return <Pill text={statusWord(status)} tone={statusTone(status)} />;
+  return <Pill text={statusWord(status)} tone={statusTone(status)} bold />;
 }

@@ -14,7 +14,10 @@ test('every status of the router has a word and a pill tone from its own tone, a
     const word = statusWord(status);
     expect(word.trim().length, status).toBeGreaterThan(0);
     expect(word, status).not.toContain('-');
-    expect(word, status).toBe(status.split('-').join(' '));
+    // Capitalised: the first letter in upper case, the rest as the code with spaces for hyphens.
+    const spaced = status.split('-').join(' ');
+    expect(word, status).toBe(spaced.charAt(0).toUpperCase() + spaced.slice(1));
+    expect(word.charAt(0), status).toBe(word.charAt(0).toUpperCase());
     expect(statusTone(status), status).toBe(PILL_OF_TONE[LIVE_STATUS_TONES[status]]);
   }
 });

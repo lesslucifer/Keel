@@ -110,7 +110,7 @@ test('shapes and depth: 12px cards, pills for every button and badge, a 3px bran
 });
 
 test('spacing is the 8px scale, a 4px half step, mx3a\'s 14px row, the control heights and the run panel\'s bar', () => {
-  expect(config.theme?.spacing).toEqual({ 0: '0px', px: '1px', half: '4px', xs: '8px', sm: '12px', row: '14px', md: '16px', lg: '20px', xl: '24px', xxl: '32px', huge: '40px', badge: '22px', control: '32px', bar: '36px' });
+  expect(config.theme?.spacing).toEqual({ 0: '0px', px: '1px', half: '4px', xs: '8px', sm: '12px', row: '14px', md: '16px', lg: '20px', xl: '24px', xxl: '32px', huge: '40px', badge: '22px', control: '32px', compact: '28px', bar: '36px' });
 });
 
 test('no gradient anywhere: no background-image and no gradient-stop scale, and no gradient in styles.css', () => {
@@ -184,10 +184,10 @@ test('the window\'s entry imports styles.css', () => {
 
 test('the spacing-derived scales the window uses are declared with exactly their members; padding and gap draw on the spacing tokens, height on them and full', () => {
   const theme = config.theme as Record<string, unknown>;
-  expect(theme.width).toEqual({ full: '100%', sm: '12px', badge: '22px', control: '32px', cell: '152px', cell2: '320px', cell3: '488px' });
-  expect(theme.minWidth).toEqual({ 0: '0px' });
+  expect(theme.width).toEqual({ full: '100%', sm: '12px', badge: '22px', control: '32px', compact: '28px', cell: '152px', cell2: '320px', cell3: '488px' });
+  expect(theme.minWidth).toEqual({ 0: '0px', button: '88px', 'button-small': '64px' });
   // A badge's and a control's least height are the spacing tokens of the same name (a wrapped text grows the box).
-  expect(theme.minHeight).toEqual({ full: '100%', badge: '22px', control: '32px' });
+  expect(theme.minHeight).toEqual({ full: '100%', badge: '22px', control: '32px', compact: '28px' });
   expect(theme.margin).toEqual({ 0: '0px', auto: 'auto' });
   const ours = resolveConfig(config).theme as Record<string, unknown>;
   for (const scale of ['padding', 'gap']) expect(ours[scale], scale).toEqual(ours.spacing);

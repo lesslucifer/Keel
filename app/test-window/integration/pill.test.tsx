@@ -55,6 +55,15 @@ test('a long text is drawn whole and wraps: no cut, no ellipsis, a least height 
   expect(box.className).not.toMatch(/(?:^|\s)h-badge/);
 });
 
+test('a pill is in the regular weight, and bold (the medium weight) when it is asked to be', () => {
+  const { rerender } = render(<Pill text="label" />);
+  expect(screen.getByText('label').className).toContain('font-regular');
+  expect(screen.getByText('label').className).not.toContain('font-medium');
+  rerender(<Pill text="label" bold />);
+  expect(screen.getByText('label').className).toContain('font-medium');
+  expect(screen.getByText('label').className).not.toContain('font-regular');
+});
+
 test('the text has room inside the edge: a full step at the sides and a half step above and below', () => {
   render(<Pill text="padded" tone="found" />);
   const box = screen.getByText('padded');
