@@ -16,7 +16,7 @@
   <main>
 
 <h2 id="happened">Chuyện gì đã xảy ra</h2>
-<p data-c="happened">Chọn một mục gốc bên trái, vùng giữa vẽ một ô cho nó và một ô cho mỗi mục dưới nó. Nét liền đi từ cha tới con, nét đứt đi từ mục được phụ thuộc tới mục phụ thuộc; ô xếp theo cột, gốc bên trái. Mỗi ô hiện hết những gì mục có: loại đậm ở đầu dòng, trạng thái, badge, Waits on you, tên, toàn bộ mô tả, Depends on bằng tên, worker, mọi link bấm được và mọi action bằng chữ kèm mức cẩn trọng. Kéo bằng chuột hoặc phím mũi tên để di ô; vị trí giữ đến khi đóng cửa sổ, Lay out again đưa về bố cục. Card có thêm foot cho link. Ba tệp thiết kế (Card foot, Graph, Tile) đã xanh trước code và nay là built. Mọi chữ trên màn hình là tiếng Anh, theo lời anh. Chưa cất thiết kế: chờ anh xem.</p>
+<p data-c="happened">Chọn một mục gốc bên trái, vùng giữa vẽ một ô cho nó và một ô cho mỗi mục dưới nó. Nét liền đi từ cha tới con, nét đứt đi từ mục được phụ thuộc tới mục phụ thuộc; ô xếp theo cột, gốc bên trái. Mỗi ô hiện hết những gì mục có: loại đậm ở đầu dòng, trạng thái, badge, Waits on you, tên, toàn bộ mô tả, Depends on bằng tên, worker, mọi link bấm được và mọi action bằng chữ kèm mức cẩn trọng. Kéo bằng chuột hoặc phím mũi tên để di ô; vị trí giữ đến khi đóng cửa sổ, Lay out again đưa về bố cục. Card có thêm foot cho link. Ba tệp thiết kế (Card foot, Graph, Tile) đã xanh trước code và nay là built. Mọi chữ trên màn hình là tiếng Anh, theo lời anh. Anh xem lần đầu, nói ba lời; cả ba đã thành dòng review và đã sửa: hover sáng cả ô (không chỉ nửa trên), huy hiệu trạng thái gọn lại (chấm màu và chữ, không nền), kéo thả nhanh không còn bật về chỗ cũ (Electron tự thu con trỏ giữa chừng; nay đồ thị nghe con trỏ ở cửa sổ). Chưa cất thiết kế: chờ anh xem tiếp.</p>
 
 <h2 id="checks">Biết là xong khi</h2>
 <table data-c="checks">
@@ -28,8 +28,8 @@
     <tr><td>Kéo và phím di ô, giữ vị trí khi đổi epic, Lay out again</td><td>Đạt; kéo trong Electron thật cũng đạt.</td></tr>
     <tr><td>Epic không phần, chữ dài, mục không đọc được, phụ thuộc ngoài đồ thị</td><td>Đạt (ba view mới).</td></tr>
     <tr><td>Build lệch tắt link và Lay out again, kéo vẫn được</td><td>Đạt.</td></tr>
-    <tr><td>typecheck, lint, test, design --since xanh; waiver rỗng</td><td>Đạt: 533 test cửa sổ, 988 + 29 test main.</td></tr>
-    <tr><td>Anh thử mọi trạng thái trong browser mode</td><td>Chưa: đến lượt anh.</td></tr>
+    <tr><td>typecheck, lint, test, design --since xanh; waiver rỗng</td><td>Đạt: 548 test cửa sổ, 988 + 29 test main.</td></tr>
+    <tr><td>Anh thử mọi trạng thái trong browser mode</td><td>Một lần: ba lời đã sửa; chờ anh xem lại.</td></tr>
   </tbody>
 </table>
 
@@ -49,13 +49,14 @@
   <li>Link tắt (build lệch) vẽ thành chữ mờ, không phải nút.</li>
   <li>Dòng “No parts yet.” nằm cạnh ô gốc; cửa sổ hẹp thì phải cuộn mới thấy.</li>
   <li>Cửa sổ mở ra thẻ đầu là work unit của E-GONE; anh bấm thẻ E-APPBUILD.</li>
+  <li>Thêm một thiết kế sau lời anh: Pill có kiểu gọn (compact).</li>
 </ul>
 
 <h2 id="left">Còn lại, ai làm</h2>
 <table data-c="left">
   <thead><tr><th>Việc</th><th>Ai</th></tr></thead>
   <tbody>
-    <tr><td>Xem trong browser mode, mỗi lời một dòng review</td><td>Anh</td></tr>
+    <tr><td>Xem lại trong browser mode, mỗi lời một dòng review</td><td>Anh</td></tr>
     <tr><td>Cất thiết kế, sửa sách luật (lệnh <code>keel mr commit</code>)</td><td>Worker; anh ký</td></tr>
     <tr><td>Popup khi bấm ô, nút action: W6; thẻ thông báo: W5</td><td>W5, W6</td></tr>
     <tr><td>Mã htmldoc của trang này</td><td>Router</td></tr>
