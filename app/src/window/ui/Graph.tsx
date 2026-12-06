@@ -124,7 +124,11 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
   }, []);
 
   useEffect(() => {
-    if (focus === null || focus === shown.current) return;
+    if (focus === null) {
+      shown.current = null;
+      return;
+    }
+    if (focus === shown.current) return;
     shown.current = focus;
     elements.current.get(focus)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [focus]);

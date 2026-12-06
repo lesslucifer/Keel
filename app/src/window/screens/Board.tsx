@@ -1,7 +1,8 @@
 // The Board (E-APPBUILD.W3, docs/work/2026-12-06-board-design.json): the window's one screen, four regions. The left
 // pane holds the project, the router and one card per root item (an epic, a work unit or a step with no parent);
-// the middle names the picked one (its graph is E-APPBUILD.W4's); the right and bottom panes are drawn empty
-// until W5 and W7. The left, right and bottom panes resize by their edges between a least and a most size, the
+// the middle draws the picked one as a Graph (E-APPBUILD.W4, docs/work/2026-12-06-board-graph-design.json): a tile for
+// it and for each item under it, moved by drag and keys, the places kept by item code until the window closes, a
+// link on a tile sent as live.link; the right and bottom panes are drawn empty until W5 and W7. The left, right and bottom panes resize by their edges between a least and a most size, the
 // middle keeping at least 360 px; a size lasts until the window closes. A build mismatch says so and turns every
 // button off; picking a card runs nothing and still works. A pane's size is an empty svg's width or height, as
 // the old run dock reserved its stage: an inline style is blocked by the packaged content policy.
@@ -10,12 +11,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { workerRows } from '../../shared/workers.ts';
 import type { RouterButton } from '../../shared/router.ts';
 import { pickAfterRead, paneBounds, rootCards, type PaneSizes } from '../board.ts';
+import { tilesOf, type Place } from '../graph.ts';
 import { WINDOW_BUILD, sameBuild } from '../build.ts';
 import { sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
-import { ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+import { Graph, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
 
 const NOTHING_YET = 'Nothing yet: the router has published no epic or work unit.';
-const REBUILT = 'This window is being rebuilt (E-APPBUILD). Sign and merge in the terminal for now.';
 
 export interface BoardProps {
   /** The main part's state as useAppState holds it. */
@@ -25,7 +26,7 @@ export interface BoardProps {
 }
 
 /** What the last act was, so its answer shows under the part that asked. */
-type Asked = 'add' | 'router' | null;
+type Asked = 'add' | 'router' | 'link' | null;
 
 export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const { state, error, loading } = app;
@@ -38,21 +39,37 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const [asked, setAsked] = useState<Asked>(null);
   const [sizes, setSizes] = useState<PaneSizes>({ left: null, right: null, bottom: null });
   const [picked, setPicked] = useState<string | null>(null);
+  const [tilePick, setTilePick] = useState<string | null>(null);
+  const [moves, setMoves] = useState<Readonly<Record<string, Place>>>({});
   const focused = useRef<number | null>(null);
 
   const mismatch = state !== null && !sameBuild(windowBuild, state.build);
-  const cards = useMemo(() => (view === null || project === undefined ? [] : rootCards(view, workerRows(view.router.values, new Date()))), [view, project]);
+  const workers = useMemo(() => (view === null ? [] : workerRows(view.router.values, new Date())), [view]);
+  const cards = useMemo(() => (view === null || project === undefined ? [] : rootCards(view, workers)), [view, project, workers]);
   const focus = view?.focus ?? null;
   const focusItem = focus !== null && focus.item !== undefined && focus.seq !== focused.current ? focus.item : null;
   const current = pickAfterRead(picked, cards, focusItem);
   useEffect(() => {
     if (focus !== null) focused.current = focus.seq;
     if (current !== picked) setPicked(current);
-  }, [focus, current, picked]);
+    if (focusItem !== null) setTilePick(focusItem);
+  }, [focus, focusItem, current, picked]);
 
   const bounds = paneBounds(frame, sizes);
   const resize = (pane: keyof PaneSizes) => (size: number) => setSizes((s) => ({ ...s, [pane]: size }));
   const card = cards.find((c) => c.id === current);
+  const tiles = useMemo(() => (view === null || card === undefined ? [] : tilesOf(view, card.id, workers)), [view, card, workers]);
+  const move = (id: string, place: Place) => setMoves((all) => ({ ...all, [id]: place }));
+  const layOut = () =>
+    setMoves((all) => {
+      const next = { ...all };
+      for (const t of tiles) delete next[t.id];
+      return next;
+    });
+  const openLink = (id: string, index: number) => {
+    setAsked('link');
+    void action.run({ name: 'live.link', args: { item: id, index: String(index) } });
+  };
 
   const press = (button: RouterButton) => {
     if (project === undefined) return;
@@ -109,7 +126,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
           </aside>
         </div>
         <Splitter orientation="vertical" size={bounds.left.size} min={bounds.left.min} max={bounds.left.max} onResize={resize('left')} label="Resize the left pane" grows="end" />
-        <main data-look="middle" className="min-h-0 min-w-middle flex-1 overflow-y-auto p-xxl">
+        <main data-look="middle" className="min-h-0 min-w-middle flex-1 overflow-x-auto overflow-y-auto p-xxl">
           <Section>
             {state === null && error !== '' ? <ProblemLine text="Keel could not read its state." detail={error} /> : null}
             {state === null && error === '' ? <p className="m-0 text-ink-secondary">Reading the project…</p> : null}
@@ -118,11 +135,18 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
             {project !== undefined && view === null && waitingError === '' ? <p className="m-0 text-ink-secondary">Reading the project…</p> : null}
             {project !== undefined && view !== null && card === undefined ? <p className="m-0 text-ink-secondary">{NOTHING_YET}</p> : null}
             {card === undefined ? null : (
-              <>
-                <h1 className="m-0 break-words font-serif text-heading font-regular text-ink">{`${card.kind} ${card.code}`}</h1>
-                <p className="m-0 break-words text-body-lg text-ink">{card.name}</p>
-                <p className="m-0 text-ink-secondary">{REBUILT}</p>
-              </>
+              <Graph
+                tiles={tiles}
+                moved={moves}
+                onMove={move}
+                onLayOut={layOut}
+                picked={tilePick}
+                onPick={setTilePick}
+                onOpenLink={openLink}
+                note={asked === 'link' ? action.note : ''}
+                focus={focusItem}
+                off={mismatch}
+              />
             )}
           </Section>
         </main>

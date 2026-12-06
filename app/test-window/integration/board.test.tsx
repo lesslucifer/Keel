@@ -6,7 +6,7 @@
 // still works; Start router and Add project sending their requests and showing the answer.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { KeelBridge } from '../../src/preload/bridge.ts';
 import type { RouterInfo, View } from '../../src/shared/contract.ts';
 import { workerRows } from '../../src/shared/workers.ts';
@@ -47,7 +47,12 @@ function show(bridge: KeelBridge, windowBuild?: string) {
 const onFake = (scenario: ScenarioName = 'one-project', options: FakeOptions = {}) => show(makeFakeBridge(scenario, { wait: now, ...options }));
 
 const CARD = /^(Epic|Work unit|Step|Item) /;
-const cardButtons = () => screen.getAllByRole('button', { name: CARD });
+/** The left pane's cards: the middle's tiles carry the same names, so the cards are asked for inside the left pane. */
+const cardButtons = () => within(screen.getByLabelText('Left pane')).getAllByRole('button', { name: CARD });
+const cardNamed = (name: string | RegExp) => within(screen.getByLabelText('Left pane')).getByRole('button', { name });
+const queryCardNamed = (name: string | RegExp) => within(screen.getByLabelText('Left pane')).queryByRole('button', { name });
+const findCardNamed = async (name: string | RegExp) => within(await screen.findByLabelText('Left pane')).findByRole('button', { name });
+const findCards = async () => within(await screen.findByLabelText('Left pane')).findAllByRole('button', { name: CARD });
 const pane = (name: string) => screen.getByLabelText(name);
 const edge = (name: string) => screen.getByRole('separator', { name });
 const expected = () => rootCards(VIEWS.live, workerRows(VIEWS.live.router.values, new Date()));
@@ -72,7 +77,7 @@ test('the left pane has the project\'s name, the router in words and one card pe
   const left = pane('Left pane');
   expect(await within(left).findByRole('heading', { name: 'keel' })).toBeInTheDocument();
   expect(await within(left).findByText('Not running', { selector: 'span' })).toBeInTheDocument();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const cards = expected();
   expect(cards).toHaveLength(6);
   expect(cardButtons().map((b) => b.getAttribute('aria-label'))).toEqual(cards.map((c) => (c.name === '' ? `${c.kind} ${c.code}` : `${c.kind} ${c.code}: ${c.name}`)));
@@ -81,57 +86,241 @@ test('the left pane has the project\'s name, the router in words and one card pe
 
 test('a work unit and a step whose epic left the store have a card of their own, with their problem in words', async () => {
   onFake();
-  const unit = await screen.findByRole('button', { name: 'Work unit e-gone-w2: A work unit whose epic left the store' });
+  const unit = await findCardNamed('Work unit e-gone-w2: A work unit whose epic left the store');
   expect(within(unit).getByText('its parent e-gone is not in the store')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Step e-gone-lint: A step whose epic left the store' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /^Item e-broken/ })).toBeInTheDocument();
+  expect(cardNamed('Step e-gone-lint: A step whose epic left the store')).toBeInTheDocument();
+  expect(cardNamed(/^Item e-broken/)).toBeInTheDocument();
 });
 
 test('each card says its parts, waits and workers from the rows under it', async () => {
   onFake();
-  const epic = await screen.findByRole('button', { name: /^Epic e-appbuild:/ });
+  const epic = await findCardNamed(/^Epic e-appbuild:/);
   for (const part of ['W1 ✓', 'W2 ✓', 'W3 building', 'W4 to sign', 'W5 planning']) expect(epic).toHaveTextContent(part);
   expect(epic).toHaveTextContent('1 wait');
   expect(epic).toHaveTextContent('1 worker');
-  const empty = screen.getByRole('button', { name: /^Epic e-empty:/ });
+  const empty = cardNamed(/^Epic e-empty:/);
   expect(empty).toHaveTextContent('No parts yet');
   expect(empty).toHaveTextContent('Nothing waits');
   expect(empty).toHaveTextContent('No workers');
 });
 
-test('the first card is picked, and the middle names its kind, code and name above the rebuilt line', async () => {
+const pickEpic = async (code = 'e-appbuild') => {
+  const card = await findCardNamed(new RegExp(`^Epic ${code}:`));
+  if (card.getAttribute('aria-current') !== 'true') await userEvent.setup().click(card);
+};
+const labelOf = (c: { kind: string; code: string; name: string }): string => (c.name === '' ? `${c.kind} ${c.code}` : `${c.kind} ${c.code}: ${c.name}`);
+const tileIn = (id: string): HTMLElement => document.querySelector(`[data-tile="${id}"]`) as HTMLElement;
+const tileButton = (id: string) => within(tileIn(id)).getByRole('button', { name: new RegExp(`^(Epic|Work unit|Step|Item) ${id}`) });
+const tilesShown = () => [...document.querySelectorAll('[data-tile]')].map((el) => el.getAttribute('data-tile'));
+const placeOf = (id: string) => ({ x: Number(tileIn(id).getAttribute('x')), y: Number(tileIn(id).getAttribute('y')) });
+
+test('the first card is picked, and the middle draws its graph: its own tile at the left and one tile for each work unit', async () => {
   onFake();
   const first = expected()[0];
-  const buttons = await screen.findAllByRole('button', { name: CARD });
+  const buttons = await findCards();
   expect(buttons[0]).toHaveAttribute('aria-current', 'true');
   expect(buttons.slice(1).every((b) => !b.hasAttribute('aria-current'))).toBe(true);
   const main = screen.getByRole('main');
-  expect(within(main).getByRole('heading', { level: 1 })).toHaveTextContent(`${first?.kind} ${first?.code}`);
-  expect(main).toHaveTextContent(first?.name ?? '');
-  expect(main).toHaveTextContent('This window is being rebuilt (E-APPBUILD)');
+  expect(within(main).getByRole('button', { name: labelOf(first as NonNullable<typeof first>) })).toBeInTheDocument();
+  expect(tilesShown()).toEqual(first?.members);
+  expect(main).not.toHaveTextContent('This window is being rebuilt');
+  expect(within(main).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
 });
 
-test('a click on another card picks it: aria-current moves and the middle changes', async () => {
+test('the graph of E-APPBUILD: the root at the left, W3 after W2, W4 and W5 after W3, solid lines from the root and dashed lines for the dependencies', async () => {
+  onFake();
+  await findCards();
+  await pickEpic();
+  const x = (id: string) => placeOf(id).x;
+  expect(x('e-appbuild')).toBeLessThan(x('e-appbuild-w1'));
+  expect(x('e-appbuild-w2')).toBe(x('e-appbuild-w1'));
+  expect(x('e-appbuild-w3')).toBeGreaterThan(x('e-appbuild-w2'));
+  expect(x('e-appbuild-w4')).toBeGreaterThan(x('e-appbuild-w3'));
+  expect(x('e-appbuild-w5')).toBe(x('e-appbuild-w4'));
+  const lines = (kind: string) => [...document.querySelectorAll(`path[data-line="${kind}"]`)].map((l) => `${l.getAttribute('data-from')}>${l.getAttribute('data-to')}`).sort();
+  expect(lines('child')).toHaveLength(5);
+  expect(lines('depends')).toEqual(['e-appbuild-w2>e-appbuild-w3', 'e-appbuild-w3>e-appbuild-w4', 'e-appbuild-w3>e-appbuild-w5']);
+});
+
+test('a click on another card picks it: aria-current moves and the middle draws that item\'s graph', async () => {
   const user = userEvent.setup();
   onFake();
   const cards = expected();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const second = cardButtons()[1] as HTMLElement;
   await user.click(second);
   expect(second).toHaveAttribute('aria-current', 'true');
   expect(cardButtons()[0]).not.toHaveAttribute('aria-current');
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${cards[1]?.kind} ${cards[1]?.code}`);
+  expect(tilesShown()).toEqual(cards[1]?.members);
+  expect(within(screen.getByRole('main')).getByRole('button', { name: labelOf(cards[1] as NonNullable<(typeof cards)[1]>) })).toBeInTheDocument();
 });
 
 test('Tab to a card and Return picks it', async () => {
   const user = userEvent.setup();
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const third = cardButtons()[2] as HTMLElement;
   third.focus();
   await user.keyboard('{Enter}');
   expect(third).toHaveAttribute('aria-current', 'true');
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${expected()[2]?.kind} ${expected()[2]?.code}`);
+  expect(tilesShown()).toEqual(expected()[2]?.members);
+});
+
+test('a tile picked by a press shows aria-current; picking a tile runs nothing', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState());
+  show(stub.bridge);
+  await findCards();
+  await pickEpic();
+  await user.click(tileButton('e-appbuild-w3'));
+  expect(tileButton('e-appbuild-w3')).toHaveAttribute('aria-current', 'true');
+  expect(tileButton('e-appbuild-w2')).not.toHaveAttribute('aria-current');
+  expect(stub.names().filter((n) => n.startsWith('live.'))).toEqual([]);
+});
+
+test('a drag moves a tile and picks nothing; the place is kept across a pick of another card and back, and Lay out again forgets it', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  const home = placeOf('e-appbuild-w1');
+  const press = tileButton('e-appbuild-w1');
+  fireEvent.pointerDown(press, { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+  fireEvent.pointerMove(press, { clientX: 220, clientY: 160, pointerId: 1 });
+  fireEvent.pointerUp(press, { clientX: 220, clientY: 160, pointerId: 1 });
+  fireEvent.click(press);
+  expect(placeOf('e-appbuild-w1')).toEqual({ x: home.x + 120, y: home.y + 60 });
+  expect(press).not.toHaveAttribute('aria-current');
+  await user.click(cardNamed(/^Epic e-keelfix:/));
+  expect(tileIn('e-appbuild-w1')).toBeNull();
+  await user.click(cardNamed(/^Epic e-appbuild:/));
+  expect(placeOf('e-appbuild-w1')).toEqual({ x: home.x + 120, y: home.y + 60 });
+  await user.click(screen.getByRole('button', { name: 'Lay out again' }));
+  expect(placeOf('e-appbuild-w1')).toEqual(home);
+});
+
+test('Lay out again forgets the moves of the shown graph only', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  tileButton('e-appbuild-w1').focus();
+  await user.keyboard('{ArrowRight}');
+  await user.click(cardNamed(/^Epic e-keelfix:/));
+  const other = tilesShown().find((id) => id === 'e-keelfix-w1') as string;
+  tileButton(other).focus();
+  await user.keyboard('{ArrowRight}');
+  const moved = placeOf(other);
+  await user.click(cardNamed(/^Epic e-appbuild:/));
+  await user.click(screen.getByRole('button', { name: 'Lay out again' }));
+  await user.click(cardNamed(/^Epic e-keelfix:/));
+  expect(placeOf(other)).toEqual(moved);
+});
+
+test('the arrow keys on a focused tile move it by 16 px, Shift by 64', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  const home = placeOf('e-appbuild-w4');
+  tileButton('e-appbuild-w4').focus();
+  await user.keyboard('{ArrowRight}');
+  expect(placeOf('e-appbuild-w4')).toEqual({ x: home.x + 16, y: home.y });
+  await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+  expect(placeOf('e-appbuild-w4')).toEqual({ x: home.x + 16, y: home.y + 64 });
+});
+
+test('a link on a tile sends live.link with the item and the link\'s index and the answer shows in words', async () => {
+  const user = userEvent.setup();
+  const stub = makeStub({
+    'state.get': () => ok(sampleState()),
+    'waiting.get': () => ok(VIEWS.live),
+    'router.status': () => ok(NOT_RUNNING),
+    'live.link': () => ok({ done: true }),
+  });
+  show(stub.bridge);
+  await findCards();
+  await pickEpic();
+  await user.click(within(tileIn('e-appbuild-w3')).getByRole('button', { name: 'Changes' }));
+  await waitFor(() => expect(stub.names()).toContain('live.link'));
+  expect(stub.asks.find((c) => c.name === 'live.link')?.args).toEqual({ item: 'e-appbuild-w3', index: '0' });
+  expect(await screen.findByText('Opened.')).toBeInTheDocument();
+  expect(tileButton('e-appbuild-w3')).not.toHaveAttribute('aria-current');
+});
+
+test('a refused link press says why in the top line of the graph', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  await user.click(within(tileIn('e-appbuild-w3')).getByRole('button', { name: 'Changes' }));
+  expect(await screen.findByText(/fake: the browser mode opens no link/)).toBeInTheDocument();
+});
+
+test('a focus on an item picks its root card, picks its tile and scrolls it into view', async () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  try {
+    const view: View = { ...structuredClone(VIEWS.live), focus: { wu: null, seq: 1, item: 'e-keelfix-w1' } };
+    show(stubFor(sampleState(), view).bridge);
+    await waitFor(() => expect(tileIn('e-keelfix-w1')).not.toBeNull());
+    await waitFor(() => expect(tileButton('e-keelfix-w1')).toHaveAttribute('aria-current', 'true'));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(tileIn('e-keelfix-w1'));
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
+});
+
+test('a build mismatch turns Lay out again and the links off; dragging and moving by keys still work', async () => {
+  const user = userEvent.setup();
+  show(makeFakeBridge('build-mismatch', { wait: now }), 'this-window @ ffffffff');
+  await findCards();
+  await pickEpic();
+  expect(screen.getByRole('button', { name: 'Lay out again' })).toBeDisabled();
+  expect(within(tileIn('e-appbuild-w3')).queryByRole('button', { name: 'Changes' })).not.toBeInTheDocument();
+  const home = placeOf('e-appbuild-w1');
+  tileButton('e-appbuild-w1').focus();
+  await user.keyboard('{ArrowRight}');
+  expect(placeOf('e-appbuild-w1').x).toBe(home.x + 16);
+});
+
+test('the graph views: graph, graph-long and graph-empty each pick their root and draw its tiles', async () => {
+  for (const [name, root, count] of [['graph', 'e-graph', 7], ['graph-long', 'e-graph-long', 4], ['graph-empty', 'e-empty', 1]] as const) {
+    const { unmount } = show(makeFakeBridge('one-project', { wait: now, view: name }));
+    await waitFor(() => expect(tileIn(root)).not.toBeNull());
+    expect(tilesShown(), name).toHaveLength(count);
+    unmount();
+  }
+});
+
+test('an epic with no part draws its tile and No parts yet', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await user.click(cardNamed(/^Epic e-empty:/));
+  expect(tilesShown()).toEqual(['e-empty']);
+  expect(screen.getByText('No parts yet.')).toBeInTheDocument();
+});
+
+test('an item the app cannot read draws an Item tile with its problem, an outside dependency draws no line and a loop draws both dashed lines', async () => {
+  show(makeFakeBridge('one-project', { wait: now, view: 'graph' }));
+  await waitFor(() => expect(tileIn('e-graph-bad')).not.toBeNull());
+  expect(within(tileIn('e-graph-bad')).getByText('Item')).toBeInTheDocument();
+  expect(tileIn('e-graph-w3').textContent).toContain('(outside this graph)');
+  const dashed = [...document.querySelectorAll('path[data-line="depends"]')].map((l) => `${l.getAttribute('data-from')}>${l.getAttribute('data-to')}`);
+  expect(dashed).toEqual(expect.arrayContaining(['e-graph-loop-a>e-graph-loop-b', 'e-graph-loop-b>e-graph-loop-a']));
+  expect(dashed.some((d) => d.startsWith('e-keelfix-w1'))).toBe(false);
+});
+
+test('no element of the Board carries a style attribute, with tiles drawn and moved', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  tileButton('e-appbuild-w1').focus();
+  await user.keyboard('{ArrowRight}');
+  expect(document.querySelectorAll('[style]')).toHaveLength(0);
 });
 
 test('the pick stays by code across a read, and goes to the first card when its item leaves', async () => {
@@ -139,19 +328,19 @@ test('the pick stays by code across a read, and goes to the first card when its 
   let view: View = structuredClone(VIEWS.live);
   const stub = makeStub({ 'state.get': () => ok(sampleState()), 'waiting.get': () => ok(structuredClone(view)), 'router.status': () => ok(NOT_RUNNING) });
   show(stub.bridge);
-  await screen.findAllByRole('button', { name: CARD });
-  const keelfix = screen.getByRole('button', { name: /^Epic e-keelfix:/ });
+  await findCards();
+  const keelfix = cardNamed(/^Epic e-keelfix:/);
   await user.click(keelfix);
   act(() => {
     stub.push('waiting.changed');
   });
   await waitFor(() => expect(stub.names().filter((n) => n === 'waiting.get').length).toBeGreaterThan(1));
-  expect(screen.getByRole('button', { name: /^Epic e-keelfix:/ })).toHaveAttribute('aria-current', 'true');
+  expect(cardNamed(/^Epic e-keelfix:/)).toHaveAttribute('aria-current', 'true');
   view = { ...view, live: { ...view.live, rows: view.live.rows.filter((r) => r.top !== 'e-keelfix') } };
   act(() => {
     stub.push('waiting.changed');
   });
-  await waitFor(() => expect(screen.queryByRole('button', { name: /^Epic e-keelfix:/ })).not.toBeInTheDocument());
+  await waitFor(() => expect(queryCardNamed(/^Epic e-keelfix:/)).not.toBeInTheDocument());
   expect(cardButtons()[0]).toHaveAttribute('aria-current', 'true');
 });
 
@@ -160,7 +349,7 @@ test('a focus on an item picks the card it sits in, once: a later pick is not un
   const view: View = { ...structuredClone(VIEWS.live), focus: { wu: null, seq: 1, item: 'e-keelfix-w1' } };
   const stub = stubFor(sampleState(), view);
   show(stub.bridge);
-  const keelfix = await screen.findByRole('button', { name: /^Epic e-keelfix:/ });
+  const keelfix = await findCardNamed(/^Epic e-keelfix:/);
   await waitFor(() => expect(keelfix).toHaveAttribute('aria-current', 'true'));
   await user.click(cardButtons()[0] as HTMLElement);
   act(() => {
@@ -173,7 +362,7 @@ test('a focus on an item picks the card it sits in, once: a later pick is not un
 test('the left edge: Right and Left move it by 16 px, Shift by 64, and it stops at the least and the most', async () => {
   const user = userEvent.setup();
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const left = edge('Resize the left pane');
   expect(left).toHaveAttribute('aria-valuenow', '360');
   left.focus();
@@ -190,7 +379,7 @@ test('the left edge: Right and Left move it by 16 px, Shift by 64, and it stops 
 test('the right edge grows toward the start: Left makes the right pane larger; the bottom edge: Up makes the bottom pane larger', async () => {
   const user = userEvent.setup();
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const right = edge('Resize the right pane');
   expect(right).toHaveAttribute('aria-valuenow', '400');
   right.focus();
@@ -205,7 +394,7 @@ test('the right edge grows toward the start: Left makes the right pane larger; t
 
 test('the bottom pane opens at a quarter of the window\'s height', async () => {
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   expect(edge('Resize the bottom pane')).toHaveAttribute('aria-valuenow', '225');
 });
 
@@ -213,7 +402,7 @@ test('at the main part\'s opening window, 820 px, both side panes fit beside a m
   window.innerWidth = 820;
   window.innerHeight = 520;
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const left = Number(edge('Resize the left pane').getAttribute('aria-valuenow'));
   const right = Number(edge('Resize the right pane').getAttribute('aria-valuenow'));
   expect(left + right).toBe(820 - 360);
@@ -225,7 +414,7 @@ test('at the main part\'s opening window, 820 px, both side panes fit beside a m
 test('the bottom edge stops between the dock\'s least panel and 80% of the window', async () => {
   const user = userEvent.setup();
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const bottom = edge('Resize the bottom pane');
   bottom.focus();
   await user.keyboard('{End}');
@@ -237,7 +426,7 @@ test('the bottom edge stops between the dock\'s least panel and 80% of the windo
 test('the middle keeps 360 px: both side panes at their most leave it no less, whichever edge is pushed first', async () => {
   const user = userEvent.setup();
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const left = edge('Resize the left pane');
   const right = edge('Resize the right pane');
   left.focus();
@@ -251,7 +440,7 @@ test('the middle keeps 360 px: both side panes at their most leave it no less, w
 
 test('dragging the left edge with the pointer changes its size and holds it at the bound', async () => {
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const left = edge('Resize the left pane');
   fireEvent.pointerDown(left, { clientX: 360, pointerId: 1 });
   fireEvent.pointerMove(left, { clientX: 390, pointerId: 1 });
@@ -263,7 +452,7 @@ test('dragging the left edge with the pointer changes its size and holds it at t
 
 test('a narrow window shrinks the side panes toward their least sizes before the middle gets under 360, and a wide one gives them back', async () => {
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   const left = edge('Resize the left pane');
   const right = edge('Resize the right pane');
   const wide = window.innerWidth;
@@ -283,7 +472,7 @@ test('a narrow window shrinks the side panes toward their least sizes before the
 
 test('the panes\' sizes are widths and heights of a spacer, never an inline style', async () => {
   onFake();
-  await screen.findAllByRole('button', { name: CARD });
+  await findCards();
   expect(document.querySelectorAll('[style]')).toHaveLength(0);
   expect(pane('Left pane').previousElementSibling).toHaveAttribute('width', '360');
   expect(pane('Right pane').previousElementSibling).toHaveAttribute('width', '400');
@@ -294,7 +483,7 @@ test('no project: No project and Add project, no router, no card, and the middle
   expect(await screen.findByRole('heading', { name: 'No project' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add project' })).toBeEnabled();
   expect(screen.queryByText('Router')).not.toBeInTheDocument();
-  expect(screen.queryAllByRole('button', { name: CARD })).toEqual([]);
+  expect(within(screen.getByLabelText('Left pane')).queryAllByRole('button', { name: CARD })).toEqual([]);
   expect(screen.getByRole('main')).toHaveTextContent('No project is open. Add one on the left.');
 });
 
@@ -303,7 +492,7 @@ test('loading: the left and the middle say the project is being read, with no ca
   const stub = makeStub({ 'state.get': () => gate.promise });
   show(stub.bridge);
   expect(screen.getAllByText('Reading the project…').length).toBeGreaterThanOrEqual(2);
-  expect(screen.queryAllByRole('button', { name: CARD })).toEqual([]);
+  expect(within(screen.getByLabelText('Left pane')).queryAllByRole('button', { name: CARD })).toEqual([]);
   await act(async () => gate.resolve(ok(sampleState())));
   expect(await screen.findByRole('heading', { name: 'keel' })).toBeInTheDocument();
 });
@@ -333,7 +522,7 @@ test('a project whose store holds no root item: no card, and the left and the mi
   const view: View = { ...structuredClone(VIEWS.live), live: { present: false, catchingUp: null, rows: [], problems: [], waiting: 0 } };
   show(stubFor(sampleState(), view).bridge);
   await waitFor(() => expect(screen.getAllByText('Nothing yet: the router has published no epic or work unit.')).toHaveLength(2));
-  expect(screen.queryAllByRole('button', { name: CARD })).toEqual([]);
+  expect(within(screen.getByLabelText('Left pane')).queryAllByRole('button', { name: CARD })).toEqual([]);
 });
 
 test('the router off: Not running with Start router, and the cards stay as the store last held them', async () => {
@@ -372,7 +561,7 @@ test('a long project name, root name and parts line wrap inside the left pane an
   onFake('long-values');
   const heading = await screen.findByRole('heading', { name: 'keel-design-system-and-window-parts-rework' });
   expect(heading.className).toContain('break-words');
-  const epic = await screen.findByRole('button', { name: /^Epic e-appbuild: E-APPBUILD: the window is rebuilt from parts, every screen designed before its code and read end to end by the owner$/ });
+  const epic = await findCardNamed(/^Epic e-appbuild: E-APPBUILD: the window is rebuilt from parts, every screen designed before its code and read end to end by the owner$/);
   expect(epic).toHaveTextContent('a badge with a long text');
   expect(pane('Left pane').innerHTML).not.toMatch(/truncate|text-ellipsis|whitespace-nowrap/);
 });
@@ -396,7 +585,7 @@ test('a build mismatch says restart Keel on top of the left pane and turns every
   expect(await screen.findByText("This window and Keel's main part are different builds:")).toBeInTheDocument();
   expect(screen.getByText('restart Keel.')).toBeInTheDocument();
   await screen.findByRole('button', { name: 'Start router' });
-  const others = screen.getAllByRole('button').filter((b) => !CARD.test(b.getAttribute('aria-label') ?? ''));
+  const others = within(screen.getByLabelText('Left pane')).getAllByRole('button').filter((b) => !CARD.test(b.getAttribute('aria-label') ?? ''));
   expect(others.map((b) => b.textContent)).toEqual(['Start router']);
   for (const b of others) expect(b).toBeDisabled();
   const second = cardButtons()[1] as HTMLElement;
@@ -475,9 +664,9 @@ test('the router\'s answer shows under the chip and not under the project, and t
 
 test('a card says its kind first and in a visible weight, and does not draw its code: the name below names the item', async () => {
   onFake();
-  const epic = await screen.findByRole('button', { name: /^Epic e-appbuild:/ });
+  const epic = await findCardNamed(/^Epic e-appbuild:/);
   expect(epic).not.toHaveTextContent('e-appbuild');
   expect(within(epic).getByText('Epic').className).toContain('font-medium');
-  const broken = screen.getByRole('button', { name: /^Item e-broken/ });
+  const broken = cardNamed(/^Item e-broken/);
   expect(within(broken).getByText('e-broken')).toBeInTheDocument();
 });
