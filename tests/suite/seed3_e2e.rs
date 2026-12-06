@@ -91,7 +91,7 @@ fn init_project() -> (TempDir, TempDir) {
     // DEC-8: the policy and the roster land once, ungated, before the hooks exist.
     git(p, &["add", "-A"]);
     git(p, &["commit", "-q", "--no-verify", "-m", "base: the policy and the roster"]);
-    let init = ok(keel(p, &["init"], ""));
+    let init = ok(keel(p, &["init", "--codex-dsh"], ""));
     assert!(text(&init).contains("hooks"), "init installs the hooks: {}", text(&init));
     // init prints this bootstrap commit itself: the first ungated landing on main.
     git(p, &["add", "-A"]);

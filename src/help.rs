@@ -6,8 +6,9 @@
 use crate::{gate, mr, notes};
 
 /// `run()`'s own usage errors print these; `tests/suite/verify_dod/surface.rs` keeps the copies equal.
-const TOP: &str = "usage: keel <init [-f] | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
-const INIT: &str = "usage: keel init [--force | -f]";
+const TOP: &str = "usage: keel <init [-f] [--agents-md] [--codex-dsh] | migrate | lint | check | verify-doc | doc-roles | bundle write <dir> | link | guide | claude [args] | router <tool> [args...] | verify-dod | preflight | mr <setup|commit|staged|roster|confirm> | hooks install [--force] | notes write <test|doc|cr>>";
+pub(crate) const INIT: &str = "usage: keel init [--force | -f] [--agents-md] [--codex-dsh]";
+const MIGRATE: &str = "usage: keel migrate   (removes the Keel copies an older keel init wrote - the skills nobody edited, their lock, the two doc hooks - and stages the change for a signed keel mr commit)";
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
 const CHECK: &str = "usage: keel check";
@@ -32,6 +33,7 @@ const ROUTER: &str =
 const TABLE: &[(&[&str], &str)] = &[
     (&[], TOP),
     (&["init"], INIT),
+    (&["migrate"], MIGRATE),
     (&["hooks"], HOOKS),
     (&["hooks", "install"], HOOKS),
     (&["lint"], LINT),
@@ -105,6 +107,7 @@ mod tests {
     const LINES: &[(&[&str], &str)] = &[
         (&[], TOP),
         (&["init", "-f"], super::INIT),
+        (&["migrate"], super::MIGRATE),
         (&["hooks", "install", "--force"], super::HOOKS),
         (&["lint"], super::LINT),
         (&["check"], super::CHECK),
@@ -239,6 +242,7 @@ mod tests {
         ("gate.rs", include_str!("gate.rs")),
         ("help.rs", include_str!("help.rs")),
         ("init.rs", include_str!("init.rs")),
+        ("migrate.rs", include_str!("migrate.rs")),
         ("mr.rs", include_str!("mr.rs")),
         ("notes.rs", include_str!("notes.rs")),
         ("notes_docs.rs", include_str!("notes_docs.rs")),

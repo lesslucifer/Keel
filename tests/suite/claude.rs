@@ -251,14 +251,14 @@ fn fresh(d: &Path, name: &str) -> PathBuf {
 fn init_writes_the_import_line_once_after_agents_and_a_rerun_changes_no_byte() {
     let d = TempDir::new().unwrap();
     let p = fresh(d.path(), "new");
-    let o = init(&p, &[]);
+    let o = init(&p, &["--agents-md"]);
     assert!(text(&o).contains("  wrote     CLAUDE.md (+ @~/.keel/app/keel.md)"), "{}", text(&o));
     let first = std::fs::read(p.join("CLAUDE.md")).unwrap();
     assert_eq!(String::from_utf8(first.clone()).unwrap(), format!("@AGENTS.md\n{IMPORT}\n"));
     assert!(!text(&o).contains("warning: CLAUDE.md exists"), "{}", text(&o));
     assert!(text(&o).contains("git add .keel AGENTS.md CLAUDE.md "), "the hand-off adds CLAUDE.md: {}", text(&o));
 
-    let o = init(&p, &["-f"]);
+    let o = init(&p, &["-f", "--agents-md"]);
     assert!(text(&o).contains("  unchanged CLAUDE.md (already imports @~/.keel/app/keel.md)"), "{}", text(&o));
     assert_eq!(std::fs::read(p.join("CLAUDE.md")).unwrap(), first);
 }
@@ -268,18 +268,18 @@ fn init_keeps_an_existing_claude_md_and_adds_only_the_line() {
     let d = TempDir::new().unwrap();
     let p = fresh(d.path(), "old");
     std::fs::write(p.join("CLAUDE.md"), "# dự án\nluật A").unwrap();
-    let o = init(&p, &[]);
+    let o = init(&p, &["--agents-md"]);
     assert_eq!(std::fs::read_to_string(p.join("CLAUDE.md")).unwrap(), format!("# dự án\nluật A\n{IMPORT}\n"));
     assert!(text(&o).contains("warning: CLAUDE.md exists"), "it still hides AGENTS.md: {}", text(&o));
     let again = std::fs::read(p.join("CLAUDE.md")).unwrap();
-    init(&p, &["-f"]);
-    init(&p, &[]);
+    init(&p, &["-f", "--agents-md"]);
+    init(&p, &["--agents-md"]);
     assert_eq!(std::fs::read(p.join("CLAUDE.md")).unwrap(), again, "the line is added once");
 
     // a CLAUDE.md that already pulls AGENTS.md in draws no warning
     let q = fresh(d.path(), "agents");
     std::fs::write(q.join("CLAUDE.md"), "@AGENTS.md\n").unwrap();
-    let o = init(&q, &[]);
+    let o = init(&q, &["--agents-md"]);
     assert_eq!(std::fs::read_to_string(q.join("CLAUDE.md")).unwrap(), format!("@AGENTS.md\n{IMPORT}\n"));
     assert!(!text(&o).contains("warning: CLAUDE.md exists"), "{}", text(&o));
 }
