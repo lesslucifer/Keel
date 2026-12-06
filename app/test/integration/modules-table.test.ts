@@ -46,9 +46,12 @@ test('every module has a unique name, a tier, one work unit from W2 to W7, a moc
   for (const m of table.modules) {
     assert.match(m.tier, /^T[1-4]$/, `${m.name} tier`);
     assert.match(m.wu, /^E-APPBUILD\.W[2-7]$/, `${m.name} work unit`);
-    const [file, anchor] = m.mockup.split('#');
-    assert.equal(file, 'docs/design/app-mockup/mockup.js', `${m.name} mockup file`);
-    assert.ok(anchor !== undefined && mockup.includes(anchor), `${m.name} names ${anchor}, which is not in the mockup`);
+    if (m.mockup === 'none') assert.deepEqual(m.functions, [], `${m.name} is outside the mockup, so it owns no mockup function`);
+    else {
+      const [file, anchor] = m.mockup.split('#');
+      assert.equal(file, 'docs/design/app-mockup/mockup.js', `${m.name} mockup file`);
+      assert.ok(anchor !== undefined && mockup.includes(anchor), `${m.name} names ${anchor}, which is not in the mockup`);
+    }
     assert.ok(m.states.length > 0, `${m.name} lists its states`);
     assert.match(m['design-doc'], /^docs\/work\/(<date>|\d{4}-\d{2}-\d{2})-(part-[A-Za-z]+|[A-Za-z]+)-design\.json$/, `${m.name} design doc path`);
     if (m.wu === 'E-APPBUILD.W2') assert.doesNotMatch(m['design-doc'], /<date>/, `${m.name}: W2 has its design doc, so its path carries the real date`);
