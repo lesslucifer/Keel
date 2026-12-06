@@ -4,7 +4,7 @@
 // pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Fold, Link, Pill, StatusPill } from '../ui/index.ts';
+import { Button, Fold, Link, Pill, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -57,5 +57,10 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
   Link: [
     { state: 'rest', draw: () => <Link label="the plan" onOpen={noop} /> },
     { state: 'long value wraps', draw: () => <Link label={`docs/work/${'a-long-folder-name/'.repeat(8)}plan.html`} onOpen={noop} /> },
+  ],
+  TextBox: [
+    { state: 'empty', draw: () => <TextBox label="Answer" placeholder="Or answer in your own words" value="" onChange={noop} onEnter={noop} /> },
+    { state: 'filled', draw: () => <TextBox label="Answer" value="Merge it after the gate is green" onChange={noop} onEnter={noop} /> },
+    { state: 'off', draw: () => <TextBox label="Answer" value="Sending" onChange={noop} off /> },
   ],
 });

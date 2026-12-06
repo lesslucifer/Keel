@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "TextBox",
   "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "a one-line box the owner types into; Return sends, not while composing",
   "tier": { "tier": "T1", "why": "a value and a send; it knows nothing of Keel" },
   "drivers": [
