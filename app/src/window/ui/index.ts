@@ -11,3 +11,4 @@ export { Card } from './Card.tsx';
 export { RootCard } from './RootCard.tsx';
 export { RouterChip } from './RouterChip.tsx';
 export { ProjectSwitch } from './ProjectSwitch.tsx';
+export { Splitter } from './Splitter.tsx';

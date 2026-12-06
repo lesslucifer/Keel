@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
-import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, StatusPill, TextBox } from '../ui/index.ts';
+import { Button, Card, Fold, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -16,8 +16,8 @@ export interface Specimen {
   readonly span?: 1 | 2 | 3 | 4;
 }
 
-/** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
-export const UNDRAWABLE = Object.freeze(['hover', 'active', 'focused']);
+/** The states a box cannot show: a pointer rests on one control, one control holds the focus, and a drag needs a pointer held. */
+export const UNDRAWABLE = Object.freeze(['hover', 'active', 'focused', 'dragging']);
 
 const noop = (): void => undefined;
 
@@ -66,6 +66,18 @@ const HEARD = { heard: true, lastAt: '2026-12-06T09:58:00+07:00' };
 const chip = (info: RouterInfo | null, extra: { heard?: typeof HEARD | { heard: false; lastAt: string }; starting?: boolean; off?: boolean } = {}) => (
   <RouterChip info={info} heard={extra.heard ?? null} starting={extra.starting ?? false} off={extra.off} onAct={noop} />
 );
+
+/** Two panes and the edge between them, with the pane's size beside it. */
+function edge(orientation: 'vertical' | 'horizontal', size: number, grows: 'start' | 'end') {
+  const vertical = orientation === 'vertical';
+  return (
+    <div className={vertical ? 'flex h-bar w-full items-stretch' : 'flex h-bar w-full flex-col items-stretch'}>
+      <span className="flex-1 px-xs text-legal text-ink-secondary">{vertical ? 'The left pane' : 'The middle'}</span>
+      <Splitter orientation={orientation} size={size} min={240} max={480} onResize={noop} label={vertical ? 'Resize the left pane' : 'Resize the bottom pane'} grows={grows} />
+      <span className="flex-1 px-xs text-legal text-ink-secondary">{vertical ? `${size} px, 240 to 480` : 'The bottom pane'}</span>
+    </div>
+  );
+}
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
 
@@ -192,6 +204,14 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'adding', draw: () => <ProjectSwitch project={null} onAdd={noop} busy />, span: 2 },
     { state: 'add refused', draw: () => <ProjectSwitch project={null} onAdd={noop} note="Keel refused the request (this version keeps one project: remove keel first)." />, span: 2 },
     { state: 'long value wraps', draw: () => <ProjectSwitch project="keel-design-system-and-window-parts-rework-with-a-very-long-folder-name" onAdd={noop} />, span: 4 },
+  ],
+  // Hover, dragging and focused are not boxes: a picture cannot hover, hold a drag or focus; the test drives them.
+  Splitter: [
+    { state: 'rest', draw: () => edge('vertical', 300, 'end'), span: 2 },
+    { state: 'at least', draw: () => edge('vertical', 240, 'end'), span: 2 },
+    { state: 'at most', draw: () => edge('vertical', 480, 'end'), span: 2 },
+    { state: 'vertical', draw: () => edge('vertical', 360, 'end'), span: 2 },
+    { state: 'horizontal', draw: () => edge('horizontal', 300, 'start'), span: 4 },
   ],
   // 'none' draws nothing, so it has no box (an empty box is a red of the shots run); the integration test holds it.
   ProblemLine: [

@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "Splitter",
   "for": { "wu": "E-APPBUILD.W3", "design-doc": "2026-12-06-board-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "the edge between two panes, dragged or moved by keys to resize one of them between its least and its most size",
   "tier": { "tier": "T1", "why": "a line, a size and its bounds; it knows nothing of Keel" },
   "drivers": [
