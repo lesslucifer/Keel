@@ -1,7 +1,7 @@
 // The parts page's specimens: each part's states, drawn with fake text, as the rule book's part-design
-// format holds them. One entry per part of ui/, one box per state a picture can show: hover and focused
-// are not drawn (a picture cannot hover, and a page has one focus), they are seen in browser mode and
-// pressed by the part's integration test.
+// format holds them. One entry per part of ui/, one box per state a picture can show: hover, active and
+// focused are not drawn (a picture cannot hover or press, and a page has one focus): they are seen in browser
+// mode and pressed by the part's integration test.
 import type { ReactNode } from 'react';
 import { LIVE_STATUSES } from '../../shared/live.ts';
 import { Button, Fold, Link, Pill, ProblemLine, Section, StatusPill, TextBox } from '../ui/index.ts';
@@ -16,9 +16,16 @@ export interface Specimen {
 }
 
 /** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
-export const UNDRAWABLE = Object.freeze(['hover', 'focused']);
+export const UNDRAWABLE = Object.freeze(['hover', 'active', 'focused']);
 
 const noop = (): void => undefined;
+
+/** A small picture for the Button specimens: the caller draws its icon, the app has no icon set. */
+const PIN = (
+  <svg viewBox="0 0 12 12" className="h-sm w-sm" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+    <path d="M6 1v6M3 7h6M6 7v4" />
+  </svg>
+);
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
 
@@ -36,13 +43,16 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     ...LIVE_STATUSES.map((status) => ({ state: status.replaceAll('-', ' '), draw: () => <StatusPill status={status} /> })),
     { state: 'unknown', draw: () => <StatusPill status="on hold" /> },
   ],
-  // Hover and focused are not boxes: a picture cannot hover and a page has one focus.
+  // Hover, active and focused are not boxes: a picture cannot hover or press, and a page has one focus.
   Button: [
     { state: 'rest', draw: () => <Button label="Sign off" onPress={noop} /> },
     { state: 'pressed', draw: () => <Button label="Pin" onPress={noop} pressed /> },
     { state: 'off', draw: () => <Button label="Merge" onPress={noop} off /> },
+    { state: 'busy', draw: () => <Button label="Merge" onPress={noop} busy /> },
     { state: 'solid', draw: () => <Button label="Sign off" onPress={noop} solid /> },
     { state: 'small', draw: () => <Button label="Seen" onPress={noop} small /> },
+    { state: 'icon and text', draw: () => <Button label="Pin" onPress={noop} icon={PIN} /> },
+    { state: 'icon only', draw: () => <Button label="Pin" onPress={noop} icon={PIN} iconOnly /> },
   ],
   Fold: [
     {

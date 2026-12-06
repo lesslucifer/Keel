@@ -29,8 +29,15 @@ export function PartsPage({ specimens = SPECIMENS }: { specimens?: Readonly<Reco
   return (
     <div className="mx-auto flex w-full max-w-column flex-col gap-xxl px-xxl py-xxl">
       <h1 className="m-0 font-serif text-heading font-regular text-ink">Parts</h1>
+      <nav aria-label="Parts" className="flex flex-wrap gap-sm text-ui-sm text-ink-secondary">
+        {built.map((name) => (
+          <a key={name} href={`#part-${name}`} className="text-ink underline">
+            {name}
+          </a>
+        ))}
+      </nav>
       {built.map((name) => (
-        <section key={name} aria-label={name} className="flex flex-col gap-sm">
+        <section key={name} id={`part-${name}`} aria-label={name} className="flex flex-col gap-sm">
           <h2 className="m-0 font-serif text-section font-regular text-ink">{name}</h2>
           <div className="flex flex-wrap gap-md">
             {(specimens[name] ?? []).map((specimen) => (

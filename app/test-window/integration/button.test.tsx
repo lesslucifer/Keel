@@ -85,3 +85,83 @@ test('a long label wraps and is never cut', () => {
   expect(button.className).not.toMatch(/\b(truncate|text-ellipsis|overflow-hidden|whitespace-nowrap)\b/);
   expect(button.className).toContain('min-h-control');
 });
+
+test('busy ignores a press, says aria-busy, stays in the Tab order and dims like off', async () => {
+  const user = userEvent.setup();
+  const onPress = vi.fn();
+  render(<Button label="Merge" onPress={onPress} busy />);
+  const button = screen.getByRole('button', { name: 'Merge' });
+  expect(button).toHaveAttribute('aria-busy', 'true');
+  expect(button).toBeEnabled();
+  expect(button.className).toContain('opacity-disabled');
+  await user.tab();
+  expect(button).toHaveFocus();
+  await user.keyboard('{Enter}');
+  await user.keyboard(' ');
+  await user.click(button);
+  expect(onPress).not.toHaveBeenCalled();
+  expect(button).toHaveFocus();
+});
+
+test('not busy says no aria-busy and presses as usual', async () => {
+  const user = userEvent.setup();
+  const onPress = vi.fn();
+  render(<Button label="Merge" onPress={onPress} />);
+  const button = screen.getByRole('button', { name: 'Merge' });
+  expect(button).not.toHaveAttribute('aria-busy');
+  expect(button.className).not.toMatch(/(?:^|\s)opacity-disabled/);
+  await user.click(button);
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('the pointer being down shows the wash (the active state) on a plain button, and not on solid', () => {
+  const plain = render(<Button label="a" onPress={() => undefined} />);
+  expect(screen.getByRole('button').className).toContain('active:bg-ink/hover');
+  plain.unmount();
+  render(<Button label="a" onPress={() => undefined} solid />);
+  expect(screen.getByRole('button').className).not.toContain('active:');
+});
+
+const ICON = <svg data-testid="icon" viewBox="0 0 12 12" />;
+
+test('icon and text: the icon comes before the label, is hidden from a screen reader, and the name is the label alone', () => {
+  render(<Button label="Pin" onPress={() => undefined} icon={ICON} />);
+  const button = screen.getByRole('button', { name: 'Pin' });
+  const icon = screen.getByTestId('icon');
+  expect(button).toContainElement(icon);
+  expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
+  expect(button.textContent).toBe('Pin');
+  expect(button.innerHTML.indexOf('<svg')).toBeLessThan(button.innerHTML.indexOf('Pin'));
+});
+
+test('icon only draws the picture, keeps the label as the accessible name and not as visible text, in a round pill of the same height', () => {
+  const { rerender } = render(<Button label="Pin" onPress={() => undefined} icon={ICON} />);
+  const withText = screen.getByRole('button', { name: 'Pin' }).className;
+  rerender(<Button label="Pin" onPress={() => undefined} icon={ICON} iconOnly />);
+  const button = screen.getByRole('button', { name: 'Pin' });
+  expect(screen.getByTestId('icon')).toBeInTheDocument();
+  expect(button.querySelector('.sr-only')).toHaveTextContent('Pin');
+  expect([...button.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(0);
+  expect(button.className).toContain('min-h-control');
+  expect(button.className).toContain('rounded-pill');
+  expect(button.className).not.toContain('px-md');
+  expect(withText).toContain('px-md');
+});
+
+test('icon only with no icon draws the label, so a button is never empty', () => {
+  render(<Button label="Pin" onPress={() => undefined} iconOnly />);
+  const button = screen.getByRole('button', { name: 'Pin' });
+  expect(button.querySelector('.sr-only')).toBeNull();
+  expect(button.textContent).toBe('Pin');
+});
+
+test('an icon-only button presses, with Return and Space, like any other', async () => {
+  const user = userEvent.setup();
+  const onPress = vi.fn();
+  render(<Button label="Close" onPress={onPress} icon={ICON} iconOnly small />);
+  await user.tab();
+  await user.keyboard('{Enter}');
+  await user.keyboard(' ');
+  expect(onPress).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('button', { name: 'Close' }).className).toContain('min-h-badge');
+});

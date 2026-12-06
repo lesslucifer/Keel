@@ -85,3 +85,13 @@ test('a wide specimen takes the page\'s whole width and a plain one does not; ev
   expect(boxes.length).toBeGreaterThan(0);
   for (const box of boxes) expect(box.wide, box.state).toBe(true);
 });
+
+test('the page opens with a jump list that names every part and links to its section', () => {
+  const { container } = render(<PartsPage />);
+  const nav = screen.getByRole('navigation', { name: 'Parts' });
+  const { entries } = readParts(UI);
+  const links = [...nav.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+  expect(links).toEqual(entries.map((part) => part.name).sort().map((name) => [name, `#part-${name}`]));
+  for (const part of entries) expect(container.querySelector(`section#part-${part.name}`), part.name).not.toBeNull();
+  expect(entries).toHaveLength(8);
+});
