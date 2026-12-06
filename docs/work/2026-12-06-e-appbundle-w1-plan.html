@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b14f4ae9f34851f0dfb3f24">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch WU E-APPBUNDLE.W1</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUNDLE.W1 · Thư mục Keel</h1>
+      <p>Xuất cả bộ Keel ra một thư mục, và một liên kết cố định cho mọi hook.</p>
+      <div class="meta">Kế hoạch WU · 2026-12-06 · Keel · T3 · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<p>Skill, script và cài đặt router chỉ có trong repo Keel. Muốn app là bản cài duy nhất, app phải xuất chúng ra một thư mục của riêng nó, và mọi hook git phải gọi đúng bản keel trong thư mục đó, không phải bản nào tình cờ có trên PATH.</p>
+
+<h2 id="get">Anh được gì</h2>
+<ul data-c="get">
+  <li>Một lệnh xuất cả bộ Keel ra một thư mục; chạy lại không đổi gì.</li>
+  <li>Một liên kết cố định <code>~/.keel/bin/keel</code> mà hook gọi trước PATH.</li>
+  <li>Liên kết hỏng thì hook nói rõ và chỉ việc mở app để sửa.</li>
+  <li><code>keel guide</code> in hướng dẫn cho phiên claude gõ tay.</li>
+</ul>
+
+<h2 id="how">Cách làm</h2>
+<ol data-c="how">
+  <li><code>keel bundle write &lt;thư mục&gt;</code>: chép chính binary keel đang chạy, rồi plugin (skill, agent router và worker, hook tài liệu), script router và hai tệp cài đặt router/worker. Cuối cùng ghi một manifest liệt kê sha256 từng tệp.</li>
+  <li><code>keel link</code>: đặt <code>~/.keel/bin/keel</code> trỏ binary trong thư mục Keel và <code>~/.keel/app</code> trỏ chính thư mục đó. Liên kết hỏng được sửa; chạy lại không đổi gì.</li>
+  <li><code>keel guide</code>: in tệp chỉ mục, nói việc nào đọc skill nào.</li>
+  <li>Shim hook git: gọi <code>~/.keel/bin/keel</code> nếu có; liên kết hỏng thì từ chối; không có thì gọi keel trên PATH như hôm nay.</li>
+</ol>
+
+<h2 id="makes">Nó tạo ra gì</h2>
+<p>Một thư mục Keel tự đủ: binary, plugin, script, cài đặt, manifest; và hai liên kết trong <code>~/.keel</code>. Không đụng gì trong dự án.</p>
+
+<h2 id="decide">Anh quyết định</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Xuất gặp tệp khác byte?</td><td><b>Ghi đè</b></td><td>Đây là thư mục build; giữ bản cũ chỉ làm lệch phiên bản.</td></tr>
+    <tr><td>2</td><td>Ai chép binary vào thư mục?</td><td><b>keel tự chép</b></td><td>Một lệnh, một phiên bản; app chỉ gọi lệnh.</td></tr>
+    <tr><td>3</td><td>Script nào vào bộ?</td><td><b>Cả thư mục script</b></td><td>Cả bộ router một phiên bản.</td></tr>
+    <tr><td>4</td><td>Liên kết hỏng thì hook?</td><td><b>Từ chối, in dòng mở app</b></td><td>Lặng lẽ dùng PATH sẽ chạy bản keel khác.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="done">Làm sao biết đã xong</h2>
+<ul data-c="done">
+  <li>Xuất hai lần ra cùng một cây; manifest đủ mọi skill.</li>
+  <li>Liên kết trỏ đúng binary; phá rồi chạy lại thì được sửa.</li>
+  <li>Hook với liên kết hỏng từ chối và in dòng sửa.</li>
+  <li><code>keel guide</code> in đúng tệp chỉ mục, mọi đường dẫn skill có thật.</li>
+</ul>
+<p>Cho agent: chi tiết, danh sách tệp và bài kiểm tra nằm trong tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

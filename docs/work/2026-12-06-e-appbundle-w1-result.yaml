@@ -1,0 +1,48 @@
+artifact: wu-result
+status: ready
+id: E-APPBUNDLE.W1
+epic: E-APPBUNDLE
+title: "W1 · Kết quả: thư mục Keel, liên kết cố định, và hook gọi liên kết trước PATH"
+date: "2026-12-06"
+page: 2026-12-06-e-appbundle-w1-result.html
+outcome: >-
+  Delivered. `keel bundle write <dir>` xuất binary đang chạy, plugin (17 skill, agent router/worker,
+  hook tài liệu, hooks.json), mọi script router, hai tệp cài đặt và manifest sha256; chạy lại không
+  đổi byte nào. `keel link` đặt ~/.keel/bin/keel và ~/.keel/app, sửa liên kết hỏng, KEEL_HOME chọn
+  thư mục nguồn; `keel guide` in tệp chỉ mục. Cả bốn shim git gọi ~/.keel/bin/keel trước PATH và từ
+  chối liên kết hỏng bằng dòng "open the Keel app to repair it". Ba lệnh chạy ngoài repository.
+  keel check xanh; toàn bộ 784 bài kiểm đạt. Dựng lại sạch trên nhánh mới sau khi nhánh cũ bị bỏ.
+deviations:
+  - "Thêm plugin/hooks/hooks.json (việc khai báo hook của plugin Claude) - kế hoạch chỉ đặt tên hook scripts; thiếu tệp khai báo thì plugin không chạy hook. Không đổi đầu ra nào khác."
+  - "Hook tài liệu DOC_POST/DOC_STOP cũng gọi ~/.keel/bin/keel trước PATH, không chỉ bốn shim git: kế hoạch chỉ nói shim git, nhưng plugin chạy hai hook này từ app nên chúng phải tìm cùng một keel."
+  - "templates/plugin.json không còn ghi cứng 0.1.0: nó mang dấu @KEEL_VERSION@, bundle write thay bằng CARGO_PKG_VERSION (hiện 0.2.0); có bài kiểm đơn vị the_plugin_manifest_takes_its_version_from_cargo. Bản cũ ghi cứng 0.1.0, lệch với keel 0.2.0 của W2."
+  - "Làm lại sạch theo phán quyết A của chủ dự án: nhánh cũ bị bỏ vì commit a58c7ac8 mang dòng Reviewed-By do agent gõ. Nhánh này dựng lại từ epic/E-APPBUNDLE (đã có W2), cùng mã, cùng bài kiểm, commit thường không có chữ ký; các tệp luật (templates/) để dành cho chủ dự án ký bằng keel mr commit."
+  - "templates/router-settings.json là bản sao nguyên byte của .claude/settings.json hôm nay (agent router, allow, guard, hook tài liệu); templates/worker-settings.json tối thiểu, chỉ {\"agent\": \"worker\"} - W4 mới đưa guard, sandbox và allow của worker vào đây."
+evidence:
+  tests_added:
+    - "src/bundle.rs mod tests: the_plugin_manifest_takes_its_version_from_cargo."
+    - "src/bundle.rs mod tests: the_manifest_is_shasum_form_sorted_and_names_every_file; every_bundle_path_is_listed_once_and_carries_every_skill; the_source_folder_is_keel_home_else_two_levels_above_the_binary."
+    - "src/main.rs mod tests: the_git_shim_tries_the_keel_folder_link_before_path_and_refuses_a_broken_one."
+    - "tests/suite/bundle.rs: bundle_write_writes_the_embedded_tree_and_reruns_unchanged; link_points_the_fixed_paths_and_repairs_a_broken_one; link_honours_keel_home; guide_prints_the_index_and_every_skill_path_in_it_exists; the_git_hook_shim_calls_the_linked_keel_and_refuses_a_broken_link; a_command_with_no_repository_does_not_need_one."
+    - "Cập nhật bài cũ theo shim mới: git_shims_guard_a_missing_keel_with_both_install_hints_then_exec_their_hook, harness_hooks_exit_0_on_a_foreign_keel_as_on_a_missing_one, doc_stop_tells_the_router_once_and_holds_every_other_session (HOME tạm để không đọc ~/.keel thật)."
+  docs_touched:
+    - "docs/work/2026-12-06-e-appbundle-w1-plan.html và .yaml (kế hoạch, đã duyệt)."
+    - "docs/work/2026-12-06-e-appbundle-w1-result.html và .yaml (báo cáo này)."
+  commits:
+    - "feat(E-APPBUNDLE.W1): the Keel folder - bundle write, link, guide, and hooks that call the link first (mã và bài kiểm, commit thường)"
+    - "docs(E-APPBUNDLE.W1): kế hoạch và kết quả của W1"
+    - "Bốn tệp templates/ (keel.md, plugin.json, router-settings.json, worker-settings.json) đang chờ chủ dự án ký bằng keel mr commit - mã commit đầu dựa vào chúng khi dựng."
+  run:
+    - "keel check: xanh (lint 1.9 s; rust 186 s, app 48.8 s). Lần chạy đầu stage app đỏ ở 69 s, quá ngân sách 60 s - máy bận; chạy riêng cả 977 bài song song và 29 bài serial đều đạt, lần chạy lại xanh."
+    - "cargo test: 784 passed, 0 failed."
+distillation: "nothing citable: W1 is a slice of the epic plan; docs/install.html, docs/local-app.html and docs/architecture.html get the truth at epic close (epic distillation-plan)."
+follow-ups:
+  - "E-APPBUNDLE.W3: run claude --plugin-dir ~/.keel/app/plugin (or KEEL_HOME's plugin) and write the @~/.keel/app/keel.md line into a project's CLAUDE.md; keel guide already prints that file."
+  - "E-APPBUNDLE.W4: the router scripts and templates/router-settings.json still carry repo-relative paths and router-only settings; W4 makes them find their project through git and fills worker-settings.json with the worker's guard and sandbox."
+  - "E-APPBUNDLE.W5: the app's packaging runs keel bundle write into Resources and keel link at startup; W1 ships both commands, nothing calls them yet."
+  - "Backlog: docs/install.html's hand-run upgrade line still describes copying Keel.app by hand; W5's distribution decision record and install page absorb it."
+details:
+  files:
+    - "src/bundle.rs (mới), src/main.rs (dispatch + git_shim + DOC_POST/DOC_STOP, pub(crate)), src/init.rs (SKILLS pub(crate)), src/help.rs (TABLE, TOP, LINES, SOURCES)."
+    - "templates/keel.md, templates/plugin.json, templates/router-settings.json, templates/worker-settings.json (mới)."
+    - "tests/suite/bundle.rs (mới), tests/suite/main.rs (mod bundle)."
