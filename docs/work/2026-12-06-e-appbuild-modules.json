@@ -263,10 +263,11 @@
     "picked",
     "hover",
     "focused",
+    "with a foot",
     "long value wraps"
    ],
    "design-doc": "docs/work/2026-12-06-part-Card-design.json",
-   "note": "Thêm ở W3, ngoài mockup (anh cho phép thêm module): một mặt bấm được để chọn hoặc mở thứ nó chứa. RootCard là T2 nên không được tự vẽ nút; Tile (W4) dùng lại."
+   "note": "Thêm ở W3, ngoài mockup (anh cho phép thêm module): một mặt bấm được để chọn hoặc mở thứ nó chứa. RootCard là T2 nên không được tự vẽ nút; Tile (W4) dùng lại. W4 chốt: thêm foot, các control nằm trong viền Card nhưng ngoài nút bấm (link của Tile; thẻ thông báo W5 dùng lại); part design docs/work/2026-12-06-part-Card-foot-design.json."
   },
   {
    "name": "Splitter",
@@ -303,15 +304,16 @@
     "sizeGraph"
    ],
    "states": [
-    "normal",
-    "empty-epic",
-    "router-off",
-    "router-not-heard",
-    "run-failed",
-    "dragging"
+    "laid out",
+    "one moved",
+    "dragging",
+    "no parts",
+    "a dependency outside",
+    "long value wraps",
+    "off"
    ],
-   "design-doc": "docs/work/<date>-part-Graph-design.json",
-   "note": "Đồ thị epic đang chọn: ô gốc, ô từng phần, nét đứt cho phụ thuộc, kéo thả không giữ chỗ."
+   "design-doc": "docs/work/2026-12-06-part-Graph-design.json",
+   "note": "Đồ thị của mục gốc đang chọn: một Tile mỗi mục, xếp theo cột (gốc bên trái, mỗi mục sau cha và sau mọi mục nó phụ thuộc), nét liền tới con, nét đứt từ phụ thuộc; kéo bằng chuột và phím mũi tên, vị trí giữ theo mã mục đến khi đóng cửa sổ. W4 chốt: tier T3 theo part design; bố cục là hàm thuần trong app/src/window/graph.ts; ô đặt bằng svg foreignObject (thuộc tính x, y, width) vì CSP cấm thuộc tính style."
   },
   {
    "name": "Tile",
@@ -325,19 +327,28 @@
     "typeLabel"
    ],
    "states": [
-    "every status",
-    "with problem",
+    "picked",
+    "not picked",
+    "waits on you",
+    "with badges",
+    "with workers",
     "no worker",
+    "with links",
     "no links",
-    "long name"
+    "with actions",
+    "no actions",
+    "depends on",
+    "with a problem",
+    "off",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-Tile-design.json",
-   "note": "Ô một phần: đủ thông tin; dữ kiện chưa có thì gạch ngang."
+   "design-doc": "docs/work/2026-12-06-part-Tile-design.json",
+   "note": "Ô của một mục trong đồ thị: hiện mọi thứ mục có, không cắt (A41): loại, trạng thái, badge, Waits on you, tên, toàn bộ mô tả, Depends on bằng tên, worker, Checks –, link và action bằng chữ kèm mức cẩn trọng. W4 chốt: không vẽ mã cạnh loại (lời anh, W3); link nằm ở foot của Card; action là chữ, nút chạy được đến ở W6; dữ kiện chưa có thì gạch ngang (Checks –)."
   },
   {
    "name": "ActionRow",
    "tier": "T2",
-   "wu": "E-APPBUILD.W4",
+   "wu": "E-APPBUILD.W6",
    "mockup": "docs/design/app-mockup/mockup.js#actionRow",
    "functions": [
     "actionRow",
@@ -355,24 +366,7 @@
     "busy"
    ],
    "design-doc": "docs/work/<date>-part-ActionRow-design.json",
-   "note": "Hàng nút của một mục, mức cẩn trọng theo sàn của app."
-  },
-  {
-   "name": "CheckPills",
-   "tier": "T2",
-   "wu": "E-APPBUILD.W4",
-   "mockup": "docs/design/app-mockup/mockup.js#checkPills",
-   "functions": [
-    "checkPills",
-    "checkPill"
-   ],
-   "states": [
-    "gate",
-    "tests",
-    "review: pass, fail, none"
-   ],
-   "design-doc": "docs/work/<date>-part-CheckPills-design.json",
-   "note": "Ba nhãn gate, tests, review."
+   "note": "Hàng nút của một mục, mức cẩn trọng theo sàn của app. W4 chốt (câu 2 của kế hoạch W4): chuyển sang W6; ô ở W4 ghi action bằng chữ kèm mức cẩn trọng, nút chạy được đặt cả trên ô và trong popup bằng một đường hành động dựng một lần ở W6."
   },
   {
    "name": "Notices",
@@ -509,7 +503,9 @@
   "renderStates": "các trạng thái của mockup; thay bằng kịch bản giả (fixtures) và shots",
   "applyStateBanner": "như renderStates",
   "setState": "như renderStates",
-  "renderStage": "như renderTopbar"
+  "renderStage": "như renderTopbar",
+  "checkPills": "W4 chốt (câu 3 của kế hoạch W4): không dựng trong epic này. item/v2 không có gate, tests, review của một mục; Tile vẽ một dòng Checks – theo lời chốt 'dữ kiện chưa có thì gạch ngang'. Dựng khi một epic sau thêm các dữ kiện đó (item/v3).",
+  "checkPill": "như checkPills"
  },
  "decisions": [
   {
@@ -531,6 +527,11 @@
    "choice": "Thêm Section và StatusPill (W2), NoticeDetail (W6) so với bản nháp của kế hoạch",
    "why": "Mockup vẽ chúng riêng; gộp vào module khác làm module đó biết hai việc.",
    "rejected": "gộp Section vào Pill, StatusPill vào Pill, NoticeDetail vào ItemDetail"
+  },
+  {
+   "choice": "W4 chuyển ActionRow sang W6 và không dựng CheckPills",
+   "why": "Mức cẩn trọng, sàn của app và các bước waiver là việc của W6: nút chạy được dựng một lần với đường hành động của popup. item/v2 không có gate, tests, review của một mục, nên Tile vẽ Checks – và không có gì để CheckPills hiện.",
+   "rejected": "dựng ActionRow ở W4 và chạy action ngay từ ô; dựng CheckPills với dữ kiện bịa"
   }
  ]
 }
