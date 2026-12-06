@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "Pill",
   "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "a small label: one short text and one tone",
   "tier": { "tier": "T1", "why": "a text and a tone; it knows nothing of Keel" },
   "drivers": [

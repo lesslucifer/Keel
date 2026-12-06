@@ -1,0 +1,53 @@
+// Pill (ui/Pill.tsx), through the parts index: its words are always drawn, a tone is a fill and
+// nothing else, outline has no fill, and a long text wraps whole.
+import { render, screen } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import { Pill } from '../../src/window/ui/index.ts';
+
+const FILLED = { set: 'bg-set', found: 'bg-found', missing: 'bg-missing', warn: 'bg-warn' } as const;
+
+test('every tone draws its words', () => {
+  for (const tone of ['outline', 'set', 'found', 'missing', 'warn'] as const) {
+    const { unmount } = render(<Pill text={`word-${tone}`} tone={tone} />);
+    expect(screen.getByText(`word-${tone}`), tone).toBeInTheDocument();
+    unmount();
+  }
+});
+
+test('each filled tone carries its own fill and its own words colour; no other tone carries it', () => {
+  for (const [tone, fill] of Object.entries(FILLED)) {
+    const { unmount } = render(<Pill text={tone} tone={tone as keyof typeof FILLED} />);
+    const box = screen.getByText(tone);
+    expect(box.className, tone).toContain(fill);
+    expect(box.className, tone).toContain(`text-on-${tone}`);
+    for (const other of Object.values(FILLED).filter((f) => f !== fill)) expect(box.className, `${tone} vs ${other}`).not.toContain(other);
+    unmount();
+  }
+});
+
+test('outline is the default and has no fill, only an edge', () => {
+  render(<Pill text="plain" />);
+  const box = screen.getByText('plain');
+  expect(box.className).toContain('border-outline');
+  expect(box.className).not.toMatch(/\bbg-/);
+});
+
+test('every tone has the same edge width, so tones differ by fill and never by shape', () => {
+  const widths = new Set<string>();
+  for (const tone of ['outline', 'set', 'found', 'missing', 'warn'] as const) {
+    const { unmount } = render(<Pill text={tone} tone={tone} />);
+    widths.add(/(?:^|\s)border(?=\s|$)/.test(screen.getByText(tone).className) ? 'edge' : 'none');
+    unmount();
+  }
+  expect([...widths]).toEqual(['edge']);
+});
+
+test('a long text is drawn whole and wraps: no cut, no ellipsis, a least height and no fixed one', () => {
+  const long = 'a '.repeat(80).trim();
+  render(<Pill text={long} tone="warn" />);
+  const box = screen.getByText(long);
+  expect(box.textContent).toBe(long);
+  expect(box.className).not.toMatch(/\b(truncate|text-ellipsis|overflow-hidden|whitespace-nowrap)\b/);
+  expect(box.className).toContain('min-h-badge');
+  expect(box.className).not.toMatch(/(?:^|\s)h-badge/);
+});

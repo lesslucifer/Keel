@@ -11,7 +11,7 @@ const UI_FILES = Object.keys(import.meta.glob('../../src/window/ui/*.tsx'))
   .sort();
 
 test('with no specimens, every ui file is listed as waived and no box is drawn', () => {
-  const { container } = render(<PartsPage />);
+  const { container } = render(<PartsPage specimens={{}} />);
   expect(screen.getByRole('heading', { level: 1, name: 'Parts' })).toBeInTheDocument();
   const waived = screen.getByRole('region', { name: 'No contract yet (waived)' });
   for (const name of UI_FILES) expect(within(waived).getByText(name), name).toBeInTheDocument();

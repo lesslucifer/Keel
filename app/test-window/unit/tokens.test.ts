@@ -186,7 +186,8 @@ test('the spacing-derived scales the window uses are declared with exactly their
   const theme = config.theme as Record<string, unknown>;
   expect(theme.width).toEqual({ full: '100%', sm: '12px' });
   expect(theme.minWidth).toEqual({ 0: '0px' });
-  expect(theme.minHeight).toEqual({ full: '100%' });
+  // A badge's and a control's least height are the spacing tokens of the same name (a wrapped text grows the box).
+  expect(theme.minHeight).toEqual({ full: '100%', badge: '22px', control: '32px' });
   expect(theme.margin).toEqual({ 0: '0px', auto: 'auto' });
   const ours = resolveConfig(config).theme as Record<string, unknown>;
   for (const scale of ['padding', 'gap']) expect(ours[scale], scale).toEqual(ours.spacing);

@@ -99,8 +99,11 @@ export default {
     minWidth: {
       0: '0px',
     },
+    // A badge's and a control's least height: a long text wraps and grows the box (never-cut-silently).
     minHeight: {
       full: '100%',
+      badge: '22px',
+      control: '32px',
     },
     // The widest a screen's column gets, so a line stays readable in a wide window.
     maxWidth: {

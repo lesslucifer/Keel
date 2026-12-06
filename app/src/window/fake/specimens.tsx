@@ -1,7 +1,9 @@
-// The parts page's specimens: each part's states, drawn with fake data, as the rule book's part-design
-// format holds them. Empty today - no part has a contract yet (the window's ui/ files are drawn by
-// screens); the later epic adds a part's states when it gives the part a contract.
+// The parts page's specimens: each part's states, drawn with fake text, as the rule book's part-design
+// format holds them. One entry per part of ui/, one box per state a picture can show: hover and focused
+// are not drawn (a picture cannot hover, and a page has one focus), they are seen in browser mode and
+// pressed by the part's integration test.
 import type { ReactNode } from 'react';
+import { Pill } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -10,4 +12,18 @@ export interface Specimen {
   readonly draw: () => ReactNode;
 }
 
-export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({});
+/** The states a box cannot show: a pointer rests on one control, and one control holds the focus. */
+export const UNDRAWABLE = Object.freeze(['hover', 'focused']);
+
+const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
+
+export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({
+  Pill: [
+    { state: 'outline', draw: () => <Pill text="outline" /> },
+    { state: 'set', draw: () => <Pill text="set" tone="set" /> },
+    { state: 'found', draw: () => <Pill text="found" tone="found" /> },
+    { state: 'missing', draw: () => <Pill text="missing" tone="missing" /> },
+    { state: 'warn', draw: () => <Pill text="warn" tone="warn" /> },
+    { state: 'long value wraps', draw: () => <Pill text={LONG} tone="set" /> },
+  ],
+});
