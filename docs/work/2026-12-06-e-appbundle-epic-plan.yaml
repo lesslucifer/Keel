@@ -1,5 +1,5 @@
 artifact: epic-plan
-status: draft
+status: ready
 id: E-APPBUNDLE
 title: Keel chạy trên mọi dự án, gần như không cần cài gì vào dự án
 date: "2026-12-06"
@@ -108,7 +108,7 @@ wu-summaries:
       skills.lock, tệp khóa và hai mục settings.json của init, giữ và báo bản đã sửa, đặt
       ghim, stage một commit cho keel mr commit. Repo Keel tự chuyển (KEEL_HOME trỏ bản build
       dev khi phát triển) và tài liệu cập nhật.
-    wu-maps-to: "UC-APP-* (sửa): Thêm dự án thiết lập clone; UC-INST-1: chuyển dự án cũ; bản ghi quyết định thay một phần DEC-2, DEC-5."
+    wu-maps-to: "UC-APP-* (sửa): Thêm dự án thiết lập clone; UC-INST-1: chuyển dự án cũ; phán quyết của anh ngày 2026-12-06: một bản ghi quyết định mới trong docs/decisions/distribution.html thay một phần DEC-2 và DEC-5, và sửa DEC-39, DEC-46 trong docs/decisions/router.html."
     wu-expected: >-
       Integration (normal): test phần main của app với HOME tạm và một keel giả đi kèm: khởi
       động đặt liên kết; Thêm chạy hooks install sau khi xác nhận; dự án ghim bản mới hơn hiện
@@ -133,10 +133,22 @@ distillation-plan:
   - "docs/decisions/router.html: sửa DEC-39 và DEC-46 cho script và cài đặt nằm ngoài repo."
   - "docs/use-cases: UC-INST-1 mới; sửa các dòng UC-APP và UC-ROUTE."
 open-questions:
-  - "Ai quản ghim? Keel tự nâng khi một commit chính sách dùng khóa cần bản mới hơn, không bao giờ tự hạ; anh có thể nâng tay để buộc cả nhóm cập nhật."
-  - "Gõ claude trong terminal riêng thì sao? Keel ghi một dòng vào CLAUDE.md của dự án: @~/.keel/app/keel.md. Claude nạp tệp đó mỗi phiên (lần đầu hỏi anh cho phép nạp tệp ngoài dự án); tệp nói skill nào đọc cho việc nào và nhắc chạy keel verify-doc sau khi viết tài liệu. Cách anh nêu (claude gọi keel rồi nhận hướng dẫn) cũng khả thi: keel guide in đúng nội dung đó, dùng cho host không có import. Còn thiếu: kiểm tra tài liệu tự động khi ghi chỉ có ở phiên mở qua app hoặc keel claude; git hook vẫn chặn ở mọi phiên."
-  - "Skill, script và guard của Keel rời khỏi diff có ký của dự án? Có: chúng chỉ đổi theo bản app anh cài, và nằm trong app đã ký nên worker không sửa được. Cần anh phán quyết vì thay một phần DEC-2, DEC-5 và sửa DEC-39, DEC-46."
+  - "Ai quản ghim? Đã chốt (anh, 2026-12-06): Keel tự nâng khi một commit chính sách dùng khóa cần bản mới hơn, không bao giờ tự hạ; anh có thể nâng tay để buộc cả nhóm cập nhật."
+  - "Gõ claude trong terminal riêng thì sao? Đã chốt (anh, 2026-12-06): keel init và keel migrate ghi một dòng @~/.keel/app/keel.md vào CLAUDE.md của dự án; keel guide in cùng nội dung."
+  - "Skill, script và guard của Keel rời khỏi diff có ký của dự án? Đã chốt (anh, 2026-12-06): có; chúng chỉ đổi theo bản app. Phán quyết này thay một phần DEC-2 và DEC-5, sửa DEC-39 và DEC-46; W5 ghi bản ghi quyết định."
 details:
+  approval:
+    who: "chủ dự án (owner)"
+    when: "2026-12-06"
+    tip: "ac717478ad4e5dad74ff8de8908f6892a45b93b6"
+    how: "duyệt từ app Keel, keel-dd chuyển lời"
+    answers:
+      - "1. Ghim: Keel tự nâng, không bao giờ tự hạ; anh có thể nâng tay."
+      - "2. claude gõ tay: dòng import trong CLAUDE.md."
+      - "3. Có: skill, script và guard của Keel rời khỏi diff có ký của dự án; thay một phần DEC-2, DEC-5, sửa DEC-39, DEC-46 (W5 ghi)."
+  wu_start_notes:
+    W1: "cheap: cần WU plan nhưng kế hoạch đã cố định tệp và test. Tệp: src/bundle.rs (mới: keel bundle write, keel link, keel guide), src/main.rs (lệnh con; shim hook gọi ~/.keel/bin/keel trước PATH, khoảng dòng 424-520), src/init.rs (dùng chung danh sách SKILLS), templates/keel.md (mới: tệp chỉ mục), templates/plugin.json (mới: manifest plugin), templates/router-settings.json và templates/worker-settings.json (mới, từ .claude/settings.json và .claude/agents hôm nay), tests/suite/bundle.rs (mới), tests/suite/main.rs (đăng ký)."
+    W2: "normal, cần planner: version trong Cargo.toml là 0.1.0 từ commit đầu tiên, nên ghim theo phiên bản phát hành chưa có nghĩa cho tới khi có quy tắc tăng phiên bản (ví dụ tăng minor mỗi lần merge epic) hoặc ghim theo số phiên bản chính sách riêng. Tệp: src/pin.rs (mới: bảng khóa -> phiên bản, dòng từ chối và lệnh nâng cấp), src/main.rs (Config thêm [keel]; load_config, load_config_at_head, load_config_committed, load_config_for_commit kiểm ghim; dòng 22-207), src/mr.rs (mr commit tự nâng requires), src/init.rs (ghi requires), templates/config.toml, Cargo.toml (nếu chọn quy tắc tăng phiên bản), tests/suite/pin.rs (mới), tests/suite/main.rs."
   inventory:
     # phần | nơi hôm nay | ai đọc | có ở lại repo?
     - {piece: "Chính sách", today: ".keel/config.toml, đã commit", reader: "keel và hook, từ bản đã commit trên nhánh đích (DEC-23)", stays: "có: một nhánh không thể tự đổi luật của nó"}
