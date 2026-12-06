@@ -202,13 +202,13 @@ details:
     - "3. Button rồi Fold (Fold làm từ Button)."
     - "4. Link, TextBox, Section, ProblemLine: mỗi cái một commit."
     - "5. Trang part: ẩn mục waived khi rỗng; parts.test.tsx; madeof qua support/specimens.tsx."
-    - "6. Look: worker thử exception shots (router-except.sh shots); bị từ chối thì báo router, anh chạy pnpm -C app exec node shots/run.ts và mở browser mode (pnpm -C app dev:browser, ?page=parts) để xem hover và focus; worker đọc từng ảnh cùng anh gửi."
+    - "6. Look: worker thử exception shots (router-except.sh shots); bị từ chối thì báo router, anh chạy pnpm -C app exec node shots/run.ts và mở browser mode (pnpm -C app dev:browser, browser.html?page=parts) để xem hover và focus; worker đọc từng ảnh cùng anh gửi."
     - "7. Review: mỗi lời anh một dòng review trong parts-design.json; sửa; lặp lại 6 đến khi anh nói xong."
     - "8. Retire: các tệp thiết kế status built, mỗi fork và decision có kept (DEC, tag contract kèm tên part, hoặc slug luật); pnpm design --retire xanh; git rm và keel notes write doc --distill; app-rules.html sửa trong cùng phiên."
     - "9. pnpm design --since 6c22923d dán vào kết quả; kết quả WU (tiếng Việt, htmldoc) với danh sách ảnh đã đọc."
   owner-hand-off:
     shots: "pnpm -C app exec node shots/run.ts (anh chạy; exception shots của worker đang hỏng: 'ran inside Claude's sandbox')"
-    browser: "pnpm -C app dev:browser rồi mở ?page=parts&scheme=night và &scheme=day: rê chuột và Tab để xem hover, focused"
+    browser: "pnpm -C app dev:browser rồi mở http://localhost:5173/browser.html?page=parts&scheme=dark và &scheme=light (trang là browser.html, không phải /; scheme là dark và light): rê chuột và Tab để xem hover, focused"
     reads: "worker đọc night/parts.png, day/parts.png từ thư mục lượt chạy anh gửi (app/.vite/shots/<run>/), đối chiếu từng hộp với states của part design"
   open-questions:
     - "1. W2 không có màn hình, mà part design cần một design doc 'cha' (nơi giữ review list và lệnh retire). Đề xuất: một design doc cho trang part, đề xuất cả tám part. Lựa chọn khác: sửa bộ kiểm để part design đứng một mình - sửa công cụ, ngoài W2. Vì: không đổi code bộ kiểm, lời anh có chỗ ghi."

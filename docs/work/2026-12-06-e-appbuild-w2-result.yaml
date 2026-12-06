@@ -70,7 +70,7 @@ details:
       design --since epic/E-APPBUILD: green
   owner-steps:
     shots: "from the worktree root: pnpm -C app exec node shots/run.ts ; send the run folder (app/.vite/shots/<run>/) to the router; the worker reads night/parts.png and day/parts.png and sets each box against its part design states"
-    browser: "pnpm -C app dev:browser, then open ?page=parts&scheme=night and ?page=parts&scheme=day: hover the Button, Link and Fold bar, Tab through them, type in a TextBox, to see hover and focused (no boxes for them)"
+    browser: "pnpm -C app dev:browser, then open http://localhost:5173/browser.html?page=parts&scheme=dark and ...&scheme=light (the page is browser.html, not /; the schemes are dark and light): hover the Button, Link and Fold bar, Tab through them, type in a TextBox, to see hover and focused (no boxes for them)"
     rule-book: "the router stages docs/decisions/app-rules.html alone and the owner signs it with keel mr commit (message proposed in the report)"
   pictures-read: "none: shots not run by the worker (broken exception); owner to run"
 distillation: >-
