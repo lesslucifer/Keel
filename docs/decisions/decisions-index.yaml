@@ -59,6 +59,12 @@ pages:
     scope: >-
       How a new worktree is seeded: the caches the post-checkout hook clones and the pnpm store the launcher seeds.
     topics: ["Seeding a new worktree"]
+  - file: worker-bounds.html
+    title: "Decisions: what bounds a worker without the sandbox"
+    scope: >-
+      What still bounds a worker's shell now that its Bash sandbox is off (the file guard's text check, the env, the
+      classifier's lines, the router folder's refusal), and the holes the owner accepted or must close.
+    topics: ["After the sandbox"]
 records:
   - id: DEC-1
     title: "One project-agnostic Rust CLI, extracted from Trawler"
@@ -426,5 +432,5 @@ records:
     status: live
   - id: DEC-102
     title: "After the sandbox: the file guard reads a worker's Bash text, the env drops the agent socket and tokens, the classifier is told Keel's work, the router's folder refuses workers; what is not closed is written down"
-    file: router.html
+    file: worker-bounds.html
     status: live

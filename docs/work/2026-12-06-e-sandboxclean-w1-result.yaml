@@ -30,14 +30,14 @@ evidence:
     the_test_helper_refuses_a_real_checkouts_root_and_router_folder_and_takes_a_temp_one; profiles.rs extended (autoMode, env).
   tests_changed: "sandbox.rs, whost_e2e.rs, guard.rs, file_guard.rs (Bash no longer passes untouched), mod.rs and router_app.rs (assert_not_a_real_router_root), fixture script lists in whost_e2e, revmodel_e2e, sandtrim_e2e, router/e2e, router/guard."
   run: "cargo test --test suite: 776 passed, 0 failed; cargo fmt --check and cargo clippy -D warnings clean."
-  docs_touched: "docs/decisions/router.html (DEC-102), decisions-index.yaml (next-free DEC-103), docs/use-cases/router.yaml (UC-ROUTE-15), use-cases-index.yaml; staged rule files: AGENTS.md, skills/keel-workflow and its .claude copy, .claude/skills/project-router, .keel/config.toml, scripts/router-app.sh, router-inbox.sh, router-file-guard.sh, router-worker.sh, router-bash-paths.jq."
+  docs_touched: "docs/decisions/worker-bounds.html (new page, DEC-102), decisions-index.yaml (next-free DEC-103), docs/use-cases/router.yaml (UC-ROUTE-15), use-cases-index.yaml; staged rule files: AGENTS.md, skills/keel-workflow and its .claude copy, .claude/skills/project-router, .keel/config.toml, scripts/router-app.sh, router-inbox.sh, router-file-guard.sh, router-worker.sh, router-bash-paths.jq."
   probes: >-
     Done: this worker's own --bg session has SSH_AUTH_SOCK (the daemon's, /var/run/com.apple.launchd.*/Listeners), no GH_TOKEN, no
     GITHUB_TOKEN, no KEEL_WORKER (it started before W1): emptying them in the settings env is needed. A cat of an absent
     ~/.netrc was denied in this session, which carries Read(~/.netrc): a Read deny rule (or the classifier) applies to Bash cat.
     Left for the owner: autoMode loaded from --settings and a fresh worker's env (commands in the report).
 distillation: >-
-  DEC-102 (docs/decisions/router.html, indexed), UC-ROUTE-15 (docs/use-cases/router.yaml, indexed), the test rule in AGENTS.md and
+  DEC-102 (docs/decisions/worker-bounds.html, indexed), UC-ROUTE-15 (docs/use-cases/router.yaml, indexed), the test rule in AGENTS.md and
   keel-workflow §8, the project-router rule-file list. Nothing else citable: the plan and this report are archived at epic close.
 follow-ups:
   - "E-SANDBOXCLEAN.W2: the rest of the cleanup (sandbox block, exceptions, approvals, pnpm home, rule texts); it rewrites the settings tests W1 only adjusted and closes backlog R80."

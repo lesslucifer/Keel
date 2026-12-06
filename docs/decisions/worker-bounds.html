@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="c2e8a51f6d0b49371a8e5c04">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Decisions: what bounds a worker without the sandbox</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>Decisions: what bounds a worker without the sandbox</h1>
+      <p>The worker's Bash sandbox is off. What still bounds its shell, and what does not.</p>
+      <div class="meta">T2 · decisions · current truth · 2026-12-06 · Keel · DEC-102</div>
+    </div>
+  </header>
+  <main>
+    <p data-c="how-to-read">Current truth: each record says what stands today, why, and what was rejected. Ids are never reused; git keeps the history. The router's posture and its workers' older bounds are in <a href="router.html">router.html</a>.</p>
+
+    <h2 id="after-sandbox">After the sandbox</h2>
+    <h3 id="dec-102">DEC-102 · After the sandbox: what still bounds a worker, and what no longer does</h3>
+    <table data-c="dec-102">
+      <tr><th>Choice</th><td>The worker's Claude Code Bash sandbox is off (E-NOSANDBOX, owner 2026-12-06; never back on, in any form). Its shell now runs as the owner, so four things take the sandbox's place, each an honest bound with a stated hole.
+<br><b>1. The file guard reads Bash.</b> <code>scripts/router-file-guard.sh</code> denies a Bash command whose text names a key or token path (<code>~/.ssh</code>, <code>~/.claude/channels</code>, <code>.git-credentials</code>, <code>.config/git/credentials</code>, <code>.config/gh</code>, <code>.netrc</code>, <code>.cargo/credentials*</code>), the router's own folder (<code>.router/</code> of its checkout and of the main checkout), the shared git dir's <code>config</code>, <code>hooks</code>, <code>keel-hooks</code>, <code>info</code>, <code>commondir</code> and <code>config.worktree</code> and every worktree admin dir's link files, the worktree's <code>.git</code> link and its two <code>.claude/settings*.json</code>. <code>scripts/router-bash-paths.jq</code> reads the words: quotes and backslashes dropped, <code>~</code> and <code>$HOME</code> opened, simple <code>NAME=value</code> assignments opened, <code>cd</code> followed, relative words made absolute, case and macOS's <code>/private</code> spellings folded, globs matched against the protected names. A <code>$(git rev-parse --git-common-dir)</code> substitution is denied as such.
+<br><b>2. The env.</b> The settings env of every worker sets <code>KEEL_WORKER=1</code> and empties <code>SSH_AUTH_SOCK</code>, <code>GH_TOKEN</code> and <code>GITHUB_TOKEN</code> (a <code>--bg</code> session takes no env from its caller, so the settings env is the one channel; a profile's own values for these keys never win).
+<br><b>3. The classifier is told.</b> The settings carry <code>autoMode</code> <code>environment</code>, <code>allow</code> and <code>soft_deny</code> lines: what Keel's work is (a reviewer's <code>keel notes write cr</code>, a finder's <code>candidates.json</code> in the brief folder, <code>router-scratch.sh</code>), and what it must refuse (keys, tokens, <code>.router/</code>, the git dir, <code>ssh-agent</code> signing). A profile file's own lines stay first.
+<br><b>4. The router's folder.</b> <code>router-app.sh</code> and <code>router-inbox.sh</code> refuse to write when they run from a linked worktree or with <code>KEEL_WORKER=1</code>, unless the folder they would write is a temp project; <code>git_dirs_ok</code> also checks <code>core.hooksPath</code> (unset, or exactly <code>&lt;git dir&gt;/keel-hooks</code>) and that <code>keel-hooks</code> holds only regular files equal to what <code>keel hooks install</code> writes. A test runs router scripts in a temp project only (<code>AGENTS.md</code>, skill <code>keel-workflow</code> §8).
+<br><b>Not closed.</b> The guard reads text, not a shell: a path built at run time (<code>$(echo ~)/.ssh/id</code>, a brace, an encoding), a word that only contains a protected directory (<code>grep -r x ~</code>, <code>find ~</code>), a <code>cd</code> the text does not show, and code the worker runs (<code>cargo test</code> runs worker code as the owner) all pass; the classifier's lines are advice to a model. <code>ssh-agent</code> is the one the owner must close: a worker can reach the agent's socket under <code>/private/tmp/com.apple.launchd.*</code> by guessing, so the owner's <code>mr</code> signing key should ask for confirmation at every use (<code>ssh-add -c</code>, or a hardware key). A bound that holds against a worker that tries needs its own OS user, which is out of proportion today.</td></tr>
+      <tr><th>Why</th><td>The sandbox's <code>denyRead</code>/<code>denyWrite</code> lists were the only bound on the shell; with it off, a Bash command read <code>~/.ssh</code> and wrote <code>.git/hooks</code> unchecked (R80), and on 2026-12-06 a worker's test ran <code>router-app.sh</code> from its worktree and wrote the real store. The guard already judged every other tool by path; extending it to Bash words costs one script and gives a deny with a reason on the common shapes. Probed 2026-12-06 in a live <code>--bg</code> worker: its env has <code>SSH_AUTH_SOCK</code> (the daemon's), so emptying it in the settings env is needed.</td></tr>
+      <tr><th>Rejected</th><td>The sandbox back on (the owner's ruling). A shell parser in the guard (a worker's quoting beats any text parser; the gap list above is the honest answer). An env scrub on the launcher's command line (the daemon does not pass it). A <code>Read(...)</code> deny rule as the Bash bound (it names the Read tool). Another OS user for the worker.</td></tr>
+    </table>
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
