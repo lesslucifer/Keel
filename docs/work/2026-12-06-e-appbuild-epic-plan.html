@@ -8,34 +8,34 @@
 <body>
   <header class="doc-hero">
     <div class="inner">
-      <h1>E-APPBUILD · Dựng màn hình anh đã duyệt vào app</h1>
-      <p>Bản nháp nhanh để anh đọc lần đầu. Sẽ chỉnh theo góp ý của anh.</p>
-      <div class="meta">Nháp v1 · 2026-12-06 · Keel · T3 kế hoạch epic · tệp dữ liệu nằm cạnh</div>
+      <h1>E-APPBUILD · Dựng lại giao diện app theo màn hình anh đã duyệt</h1>
+      <p>Bản nháp 2: theo năm góp ý của anh ngày 6/12.</p>
+      <div class="meta">Nháp v2 · 2026-12-06 · Keel · T3 kế hoạch epic · tệp dữ liệu nằm cạnh</div>
     </div>
   </header>
   <main>
 
 <h2 id="problem">Vấn đề</h2>
-<p data-c="problem">Ngày 4/12 anh đã duyệt một màn hình bốn khung. App vẫn là một cột dưới bốn tab, mỗi tab một kiểu. Tính năng mới nào cũng sẽ nằm trên màn hình anh đã thay.</p>
+<p data-c="problem">Ngày 4/12 anh đã duyệt một màn hình bốn khung. App vẫn là một cột dưới bốn tab, mỗi tab một kiểu. Sửa dần trên nền cũ dễ nhầm và rối. Nên epic này dựng lại giao diện từ đầu.</p>
 
 <h2 id="for-you">Anh thấy gì khác</h2>
 <table data-c="for-you">
   <thead><tr><th>Khi</th><th>Hôm nay</th><th>Sau epic</th></tr></thead>
   <tbody>
     <tr><td>Mở Keel</td><td>Một cột, bốn tab</td><td>Trái: epic. Giữa: đồ thị epic đang chọn. Phải: thông báo. Dưới: terminal</td></tr>
-    <tr><td>Xem một epic</td><td>Thẻ có các dòng</td><td>Đồ thị: mỗi phần một ô, phụ thuộc nét đứt, kéo được</td></tr>
+    <tr><td>Xem một epic</td><td>Thẻ có các dòng</td><td>Đồ thị: mỗi phần một ô hiện đủ thông tin, phụ thuộc nét đứt, kéo được</td></tr>
     <tr><td>Mở một mục</td><td>Các dòng mở ra</td><td>Popup lớn giữa màn hình mờ; Esc đóng</td></tr>
     <tr><td>Router báo tin</td><td>Một dòng trong danh sách</td><td>Thẻ bên phải, mới nhất trên cùng, trả lời ngay trên thẻ</td></tr>
-    <tr><td>Cần History hay Workers</td><td>Mỗi cái một tab</td><td>Vẫn màn đó, mở từ link bên trái</td></tr>
+    <tr><td>History, Workers, Projects, ô nhắn router</td><td>Có</td><td>Bỏ; thiết kế mới ở epic sau</td></tr>
   </tbody>
 </table>
 
 <h2 id="terms">Thuật ngữ</h2>
 <table data-c="terms">
   <tbody>
-    <tr><td>Part (của cửa sổ)</td><td>Mảnh giao diện dùng lại, như nút hay thẻ. Màn hình chỉ ghép từ part.</td></tr>
-    <tr><td>Ô (tile)</td><td>Hộp của một work unit trong đồ thị.</td></tr>
-    <tr><td>Shots</td><td>Ảnh chụp mọi trạng thái, ngày và đêm, worker xem trước khi giao.</td></tr>
+    <tr><td>Module</td><td>Một mảnh của mockup: một khung, một thẻ, một nút. Mỗi module có tệp thiết kế trước khi viết code.</td></tr>
+    <tr><td>Khung setup</td><td>Phần giữ lại: build, token màu, đường dữ liệu từ Keel tới cửa sổ.</td></tr>
+    <tr><td>Shots</td><td>Ảnh mọi trạng thái, ngày và đêm, anh xem trước khi duyệt.</td></tr>
   </tbody>
 </table>
 
@@ -43,59 +43,59 @@
 <div class="diagram" data-c="order">
 <pre class="mermaid">
 flowchart LR
-  W1["W1 Nền part"] --> W2["W2 Khung và khung trái"]
-  W2 --> W3["W3 Đồ thị"]
-  W2 --> W4["W4 Thông báo"]
-  W2 --> W5["W5 Popup"]
-  W2 --> W6["W6 Terminal thành tab"]
-  W3 --> W7["W7 Chuyển hẳn"]
-  W4 --> W7
-  W5 --> W7
-  W6 --> W7
+  W1["W1 Dọn nền, chia mockup"] --> W2["W2 Module cơ bản"]
+  W2 --> W3["W3 Khung và khung trái"]
+  W3 --> W4["W4 Đồ thị"]
+  W3 --> W5["W5 Thông báo"]
+  W3 --> W6["W6 Popup"]
+  W3 --> W7["W7 Terminal"]
+  W4 --> W8["W8 Chứng minh các flow"]
+  W5 --> W8
+  W6 --> W8
+  W7 --> W8
 </pre>
-<div class="caption">Mũi tên: "bắt đầu sau". W3–W6 chạy song song được.</div>
+<div class="caption">Mũi tên: "bắt đầu sau". W4–W7 chạy song song được. Mỗi phần: tệp thiết kế, anh xem, rồi mới code.</div>
 </div>
 <table data-c="parts">
   <thead><tr><th>Phần</th><th>Dựng gì</th><th>Anh được gì</th><th>Sau</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Nền part</td><td>Luật cho part dùng lại, ba part nhỏ mới.</td><td>Ít lỗi in ra; chưa thấy gì.</td><td>—</td></tr>
-    <tr><td>W2 · Khung</td><td>Bốn vùng, thẻ epic, sau một công tắc.</td><td>Epic bên trái.</td><td>W1</td></tr>
-    <tr><td>W3 · Đồ thị</td><td>Ô, nét đứt, kéo thả.</td><td>Nhìn epic một lần.</td><td>W2</td></tr>
-    <tr><td>W4 · Thông báo</td><td>Khung phải, trả lời trên thẻ.</td><td>Tin router, mới nhất trước.</td><td>W2</td></tr>
-    <tr><td>W5 · Popup</td><td>Chi tiết mục, ở giữa.</td><td>Mọi thứ của một mục.</td><td>W2</td></tr>
-    <tr><td>W6 · Terminal</td><td>Shell, Attach cạnh run.</td><td>Mọi terminal một chỗ.</td><td>W2</td></tr>
-    <tr><td>W7 · Chuyển hẳn</td><td>Màn mới thành trang chính; bỏ tab cũ.</td><td>Một màn hình.</td><td>W3–W6</td></tr>
+    <tr><td>W1 · Dọn nền</td><td>Ghi lại các flow; xoá giao diện cũ; chia mockup thành module, mỗi module một phần.</td><td>Danh sách module để duyệt.</td><td>—</td></tr>
+    <tr><td>W2 · Module cơ bản</td><td>Nút, nhãn trạng thái, link, gập.</td><td>Xem trên trang part.</td><td>W1</td></tr>
+    <tr><td>W3 · Khung</td><td>Bốn vùng, thẻ epic, chọn project, router.</td><td>Epic bên trái.</td><td>W2</td></tr>
+    <tr><td>W4 · Đồ thị</td><td>Ô đầy đủ, nét đứt, kéo thả.</td><td>Nhìn epic một lần.</td><td>W3</td></tr>
+    <tr><td>W5 · Thông báo</td><td>Khung phải, trả lời trên thẻ.</td><td>Tin router, mới nhất trước.</td><td>W3</td></tr>
+    <tr><td>W6 · Popup</td><td>Chi tiết mục, các nút.</td><td>Sign off, merge từ popup.</td><td>W3</td></tr>
+    <tr><td>W7 · Terminal</td><td>Shell, Attach, run thành tab.</td><td>Mọi terminal một chỗ.</td><td>W3</td></tr>
+    <tr><td>W8 · Flow</td><td>Test đầu-cuối cho từng flow ghi ở W1.</td><td>App lại dùng được hết.</td><td>W4–W7</td></tr>
   </tbody>
 </table>
 
 <h2 id="decide">Anh quyết</h2>
+<p data-c="settled">Đã chốt theo góp ý: ô hiện hết; dữ kiện chưa có thì gạch ngang; terminal thành tab; ô kéo không giữ chỗ; bỏ History, Workers, Projects và ô nhắn router.</p>
 <table data-c="decide">
   <thead><tr><th>#</th><th>Câu hỏi</th><th>Trả lời, vì sao</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>Góp ý của anh: ô hiện hết một mục?</td><td><b>Có: mọi nút, link, dòng; bỏ "⋯".</b> Anh đã xin; epic ít khi quá sáu phần. Khác: ô gọn đã duyệt, hoặc ô mở tại chỗ.</td></tr>
-    <tr><td>2</td><td>Mockup có dữ kiện mục chưa có (check, giai đoạn, nhánh).</td><td><b>Hiện cái app đã đọc được; còn lại gạch ngang.</b> Hình dạng mục mới là epic riêng.</td></tr>
-    <tr><td>3</td><td>History, Workers, Projects?</td><td><b>Giữ nguyên, mở từ link bên trái.</b> Không mất gì.</td></tr>
-    <tr><td>4</td><td>Shell và Attach thành tab dưới, không cửa sổ riêng?</td><td><b>Có, là W6,</b> vẫn tách khỏi trang. Khác: W6 để epic sau.</td></tr>
-    <tr><td>5</td><td>Ô nhắn router đặt đâu?</td><td><b>Dưới các thông báo.</b> Mockup không có.</td></tr>
-    <tr><td>6</td><td>Ô đã kéo có giữ chỗ sau khi mở lại?</td><td><b>Không.</b> Vẽ lại theo phụ thuộc.</td></tr>
+    <tr><td>1</td><td>Giữ lại gì?</td><td><b>Build, token, đường dữ liệu, dữ liệu giả, shots, bộ kiểm thiết kế.</b> Mọi thứ vẽ ra đều xoá.</td></tr>
+    <tr><td>2</td><td>Bật, tắt router từ app (đang ở Projects)?</td><td><b>Giữ, trên nhãn router bên trái.</b> Không thì phải dùng terminal.</td></tr>
+    <tr><td>3</td><td>Trong epic, app ở nhánh này chưa dùng được.</td><td><b>Chấp nhận; ký bằng terminal.</b> App từ main vẫn chạy.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">Biết là xong khi</h2>
 <ul data-c="done">
-  <li>Keel mở ra bốn khung, không còn hàng tab.</li>
-  <li>Chọn epic thì hiện đồ thị; bấm ô mở popup; Esc đóng.</li>
-  <li>Sign off, merge, nhắn tin, History chạy như hôm nay.</li>
+  <li>Keel mở ra bốn khung; không còn code giao diện cũ.</li>
+  <li>Mỗi module có tệp thiết kế anh đã xem.</li>
+  <li>Mỗi flow ghi ở W1 có test đầu-cuối qua.</li>
   <li>Shots hiện mọi trạng thái, ngày và đêm, không lỗi đỏ.</li>
 </ul>
 
 <h2 id="not">Ngoài epic này</h2>
 <ul data-c="not">
-  <li>Khung quản lý router và worker; màn History mới.</li>
+  <li>History, Workers, Projects, ô nhắn router.</li>
   <li>Nút chạy gì, mức cẩn trọng của nút.</li>
-  <li>Hình dạng mục mới.</li>
+  <li>Hình dạng mục mới; phần main của app.</li>
 </ul>
-<p>Cho agent: tệp dữ liệu có tệp và test từng phần, rẻ hay thường, use case, test đầu-cuối và kế hoạch chưng cất.</p>
+<p>Cho agent: tệp dữ liệu có tệp và test từng phần, use case, test đầu-cuối và kế hoạch chưng cất.</p>
 
   </main>
   <script type="module">

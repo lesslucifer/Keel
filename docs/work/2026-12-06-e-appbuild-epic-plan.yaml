@@ -1,200 +1,238 @@
 artifact: epic-plan
 status: draft
 id: E-APPBUILD
-title: "E-APPBUILD: dựng màn hình bốn khung đã duyệt vào app (bản nháp nhanh)"
+title: "E-APPBUILD: dựng lại giao diện app theo màn hình bốn khung đã duyệt (bản nháp 2)"
 date: "2026-12-06"
 page: 2026-12-06-e-appbuild-epic-plan.html
 intent: >-
   Anh đã duyệt một màn hình bốn khung khi đóng E-APPUI (DEC-101,
-  docs/design/app-mockup.html), nhưng app vẫn là một cột với bốn tab (Waits on
-  you hoặc Items, History, Workers, Projects), mỗi tab một kiểu. Epic này dựng
-  màn hình đó vào cửa sổ thật: khung trái cố định gồm các thẻ epic, đồ thị của
-  epic đang chọn ở giữa, thông báo của router bên phải, chi tiết một mục là
-  popup ở giữa, và terminal thành tab ở dưới. Dựng từ part, theo quy trình
-  thiết kế (DEC-97), nên phần nền part mà danh sách waiver hứa cho "epic dựng"
-  (backlog L10) đi trước. Làm ngay vì mockup đã duyệt, và mọi epic app mới nếu
-  không sẽ nằm trên màn hình sắp bị thay.
+  docs/design/app-mockup.html), nhưng app vẫn là một cột với bốn tab, mỗi tab
+  một kiểu. Theo góp ý của anh ngày 2026-12-06, epic này không sửa dần trên
+  nền cũ: nó ghi lại các flow và đường dữ liệu của cửa sổ cũ, xoá mọi code
+  giao diện cũ (chỉ giữ khung setup), chia mockup thành module, rồi dựng lại
+  từng module, mỗi module có tệp thiết kế trước khi viết code (quy trình
+  DEC-97). Kết quả: khung trái các thẻ epic, đồ thị epic đang chọn ở giữa,
+  thông báo router bên phải, popup chi tiết ở giữa, terminal thành tab ở dưới.
 owner-changes:
   - {when: "Anh mở Keel", today: "Một cột dưới bốn tab", after: "Một màn hình: epic bên trái, đồ thị epic đang chọn ở giữa, thông báo bên phải, terminal bên dưới"}
-  - {when: "Anh xem một epic", today: "Một thẻ trên Items, các phần là dòng bên dưới", after: "Đồ thị: mỗi phần một ô, phụ thuộc nét đứt, ô kéo được"}
+  - {when: "Anh xem một epic", today: "Một thẻ trên Items, các phần là dòng bên dưới", after: "Đồ thị: mỗi phần một ô hiện đủ thông tin, phụ thuộc nét đứt, ô kéo được"}
   - {when: "Anh mở một mục", today: "Các dòng mở ra trong danh sách, hoặc màn work unit", after: "Popup lớn trên màn hình mờ: hành động, link, nó là gì, ai làm, lịch sử gập lại; Esc đóng"}
   - {when: "Router báo anh điều gì", today: "Một dòng trên Waits on you hoặc Items", after: "Một thẻ bên phải, mới nhất trên cùng, trả lời ngay trên thẻ"}
-  - {when: "Một lệnh chạy, hoặc anh attach vào worker", today: "Chạy ở khung dưới; shell ở cửa sổ riêng", after: "Mọi terminal là một tab ở khung dưới (xem câu hỏi 4)"}
-  - {when: "Anh cần History hay Workers", today: "Mỗi cái một tab", after: "Vẫn màn hình cũ, mở từ link ở khung trái cho đến epic riêng của chúng"}
+  - {when: "Một lệnh chạy, hoặc anh attach vào worker", today: "Chạy ở khung dưới; shell ở cửa sổ riêng", after: "Mọi terminal là một tab ở khung dưới"}
+  - {when: "Anh cần History, Workers, Projects hay ô nhắn router", today: "Có trong app", after: "Bỏ khỏi app; thiết kế mới ở epic sau"}
+  - {when: "Anh ký hay merge trong lúc epic chạy", today: "Từ app", after: "App dựng từ nhánh epic chưa dùng được đến W6; ký bằng terminal. App dựng từ main không đổi"}
 use-cases:
   - "UC-APP-8, sửa: các mục của router trên một màn hình thành màn hình bốn khung (thẻ trái, đồ thị giữa, popup)."
   - "UC-APP-1 và UC-APP-2, sửa: mục đang chờ thấy trên thẻ epic của nó và ở khung phải, mở trong popup."
-  - "UC-APP-11, sửa: thẻ epic đếm worker; ô và popup ghi tên worker của mục."
-  - "UC-APP-6, chỉ sửa nếu câu hỏi 4 là có: shell và phiên Attach thành tab dưới."
-  - "UC-APP-3, UC-APP-4, UC-APP-9, UC-APP-10, UC-APP-12: các bước vẫn chạy; chỉ chỗ bấm đổi."
+  - "UC-APP-3, UC-APP-4, UC-APP-5, sửa: sign-off, merge, commit luật và push bấm từ popup."
+  - "UC-APP-6 và UC-APP-11, sửa: shell, Attach và run là tab ở khung dưới; ô và popup ghi tên worker."
+  - "UC-APP-7, sửa: bật, tắt router từ nhãn router ở khung trái (câu hỏi 2)."
+  - "UC-APP-9 và UC-APP-10: bỏ khỏi app trong epic này (lời anh 2026-12-06); use case ghi rõ là chưa có trong app."
+  - "UC-APP-12: giữ; dòng báo build lệch vẽ lại trong khung mới."
 expected:
+  - "Không còn code giao diện cũ: app/src/window/ui và screens chỉ chứa module mới, mỗi cái do một tệp thiết kế dựng (pnpm design --since main --epic-end xanh)."
   - "Cửa sổ mở ra màn hình bốn khung; không vẽ hàng tab."
-  - "Khung trái liệt kê một thẻ mỗi epic (không bao giờ cho notice) với loại, mã, trạng thái, tên, các phần và số đang chờ; bấm để chọn."
-  - "Khung giữa vẽ epic đang chọn thành đồ thị: epic là gốc, mỗi phần một ô, phụ thuộc nét đứt; ô kéo được và giữ chỗ đến khi đóng cửa sổ."
+  - "Khung trái liệt kê một thẻ mỗi epic (không cho notice) với loại, mã, trạng thái, tên, các phần và số đang chờ; bấm để chọn."
+  - "Khung giữa vẽ epic đang chọn thành đồ thị: epic là gốc, mỗi phần một ô hiện đủ thông tin, phụ thuộc nét đứt; ô kéo được, giữ chỗ đến khi đóng cửa sổ."
   - "Bấm ô, thẻ hoặc thông báo mở popup giữa màn hình mờ; Esc, nút đóng hoặc bấm ra ngoài thì đóng."
   - "Khung phải liệt kê thông báo của router, mới nhất trên cùng; thông báo hỏi thì trả lời ngay trên thẻ."
-  - "Mọi nút giữ mức cẩn trọng và chạy theo đường hôm nay (DEC-89, DEC-96); sign-off, merge, nhắn tin và History chạy như hôm nay."
-  - "pnpm design xanh với ít waiver hơn 26 hiện nay, và pnpm shots hiện mọi trạng thái của màn hình, ngày và đêm, không đỏ."
-  - "Test của epic qua."
+  - "Mỗi flow ghi ở W1 (danh sách flow) có test đầu-cuối qua trên màn mới, hoặc ghi rõ là bỏ theo lời anh."
+  - "pnpm shots hiện mọi trạng thái của mọi module, ngày và đêm, không đỏ; danh sách waiver rỗng."
 non-goals:
-  - "Khung quản lý router và worker, và màn History mới (DEC-101 để sau)."
+  - "History, Workers, Projects và ô nhắn router (lời anh 2026-12-06: bỏ, thiết kế mới sau); khung quản lý router và worker."
   - "Đổi việc một nút chạy, bước xác nhận hay mức cẩn trọng của nó."
-  - "Hợp đồng mục mới (item/v3); xem câu hỏi 2."
-  - "Phần còn lại của backlog L10 mà màn hình mới không chạm (các control vẽ tay của màn cũ bỏ cùng màn cũ, không dựng lại)."
+  - "Hợp đồng mục mới (item/v3): dữ kiện mục chưa có thì gạch ngang."
+  - "Phần main của app (app/src/main), contract chung (app/src/shared) và store."
   - "Windows và Linux; tray (L3)."
 wu-summaries:
   - wu: E-APPBUILD.W1
     wu-summary: >-
-      Nền part (backlog L10, phần màn hình mới cần): contract cho mỗi part màn
-      hình dùng lại (Badge gộp vào Pill, Button, Pill, TextBox, Linked, Path,
-      WorkerLine, Section, RunDock), parts index ui/index.ts và các screen
-      import qua nó, cùng các part T1 mới mockup cần, mỗi cái từ một part
-      design: Fold (một details), TextAction, và ProblemLine sở hữu màu
-      problem. Waiver của chúng rời danh sách.
-    wu-maps-to: "DEC-97 (dựng từ part, parts index); backlog L10; lời hứa của waiver cho epic dựng."
+      Dọn nền và chia mockup. (1) Ghi lại các flow và đường dữ liệu của cửa sổ
+      cũ (mỗi flow: ai bấm gì, gọi bridge nào, dữ liệu nào về, test nào chứng
+      minh nó) vào docs/local-app.html, đánh dấu flow nào giữ, flow nào bỏ
+      theo lời anh. (2) Xoá mọi code vẽ: App.tsx thành khung rỗng, ui/,
+      screens/, fake/parts.tsx, fake/specimens.tsx, các test cửa sổ và e2e
+      spec chỉ đi qua màn cũ; danh sách waiver rỗng. Giữ khung setup: build
+      (vite, forge), tailwind.config.js và styles.css, main.tsx, index.html,
+      browser.tsx, bridge.ts, hooks.ts, dock.ts, limits.ts, build.ts, fake
+      world (fake.ts, fixtures.ts), shots và bộ kiểm thiết kế. (3) Chia mockup
+      thành module: một bảng module (tên, tier, WU dựng nó, mảnh mockup nó
+      lấy), anh duyệt trước W2.
+    wu-maps-to: "Góp ý 6b14ea3d (dựng lại từ đầu, giữ khung setup, chưng cất flow) và 6b14ea88 (chia mockup, tệp thiết kế cho từng module); DEC-97."
     wu-expected: >-
-      Integration: pnpm design xanh, các waiver no-index và no-contract của
-      part đã có contract biến mất; trang part (?page=parts) hiện trạng thái
-      mỗi part mới; mọi màn hình vẫn vẽ như hôm nay (các test integration của
-      cửa sổ không đổi và xanh).
+      Integration: typecheck, lint và pnpm design xanh trên khung rỗng với
+      waiver rỗng; test của hooks, bridge, dock, fixtures, token còn xanh;
+      browser mode mở ra khung rỗng; danh sách flow liệt kê mọi e2e spec đã
+      xoá cùng flow nó chứng minh.
     wu-deps: none
   - wu: E-APPBUILD.W2
     wu-summary: >-
-      Khung và khung trái, từ một screen design doc: screen Board mới gồm bốn
-      vùng (trái cố định, giữa, phải, dưới = RunDock hiện có); ở khung trái:
-      chọn project, trạng thái router bằng chữ, một EpicCard mỗi mục epic (part
-      T2: loại, mã, pill trạng thái, tên, mã và trạng thái các phần, số đang
-      chờ, số worker) và link tới History, Workers, Projects. Nằm sau một công
-      tắc xem trong browser mode và trong app cho đến khi W7 đặt nó làm mặc
-      định.
-    wu-maps-to: "DEC-101 (khung trái; khung tổng); UC-APP-8 sửa."
+      Module cơ bản (T1), mỗi cái một part design trước code: những module
+      bảng W1 xếp vào W2 (dự kiến Button, Pill, Link, Fold, ProblemLine,
+      TextBox), contract đầy đủ, parts index ui/index.ts, hiện trên trang part
+      (?page=parts) với mọi trạng thái.
+    wu-maps-to: "Góp ý 6b14ea88; DEC-97 (dựng từ part, contract, parts index)."
     wu-expected: >-
-      Integration: trên fake world, Board liệt kê một thẻ mỗi epic, không thẻ
-      nào cho notice; bấm để chọn; các trạng thái empty, loading, read-error,
-      router-off và router-not-heard hiện bằng chữ; shots ngày và đêm, không
-      đỏ.
+      Integration: pnpm design xanh, không waiver; mỗi module có test trạng
+      thái và phím; shots trang part ngày và đêm, không đỏ.
     wu-deps: [E-APPBUILD.W1]
   - wu: E-APPBUILD.W3
     wu-summary: >-
-      Đồ thị ở vùng giữa: epic đang chọn là gốc, một Tile mỗi phần (part T2:
-      loại, mã, trạng thái, tên, mô tả, check, worker, link, nút chính, phần
-      còn lại theo câu trả lời câu hỏi 1), phụ thuộc là nét đứt từ deps, bố
-      cục theo tầng vẽ bằng đường SVG và ô HTML, không thêm dependency; mỗi ô
-      kéo được bằng chuột và di bằng phím, vị trí giữ trong bộ nhớ đến khi
-      đóng cửa sổ.
-    wu-maps-to: "DEC-101 (đồ thị giữa); backlog A41 (câu hỏi 1); UC-APP-8 sửa."
+      Khung và khung trái, từ screen design doc Board và part design cho mỗi
+      module mới: bốn vùng (trái cố định, giữa, phải, dưới); chọn project và
+      thêm project; nhãn router với trạng thái bằng chữ và Bật/Tắt (câu hỏi 2);
+      EpicCard mỗi epic (loại, mã, trạng thái, tên, các phần, số chờ, số
+      worker); dòng build lệch (UC-APP-12).
+    wu-maps-to: "DEC-101 (khung trái; khung tổng); UC-APP-7, UC-APP-8, UC-APP-12."
     wu-expected: >-
-      Integration: epic ba phần, một phụ thuộc vẽ ba ô và một nét đứt; kéo thì
-      ô và đường đi theo; phím mũi tên di ô đang focus; epic không có phần vẽ
-      gốc và một dòng chữ; tên dài thì xuống dòng (never-cut-silently).
+      Integration: trên fake world, một thẻ mỗi epic, không thẻ notice; bấm để
+      chọn; các trạng thái no-project, loading, read-error, router-off và
+      router-not-heard hiện bằng chữ; shots ngày và đêm, không đỏ.
     wu-deps: [E-APPBUILD.W2]
   - wu: E-APPBUILD.W4
     wu-summary: >-
-      Khung phải: thông báo của router (alert và mục notice) mới nhất trên
-      cùng, mỗi cái một NoticeCard (loại, giờ, tiêu đề, một dòng lý do, ô trả
-      lời trên thẻ khi nó hỏi); notice đã gỡ hiện là đã gỡ. Câu trả lời đi
-      theo đường trả lời hôm nay (DEC-90).
-    wu-maps-to: "DEC-101 (khung phải); UC-APP-1 sửa."
+      Đồ thị ở vùng giữa, từ part design của Graph và Tile: epic là gốc, mỗi
+      phần một Tile hiện đủ thông tin (mọi nút, mọi link, toàn bộ mô tả, xuống
+      dòng; không dấu ba chấm, A41), phụ thuộc nét đứt, bố cục theo tầng bằng
+      SVG và HTML không thêm dependency; kéo bằng chuột, di bằng phím, vị trí
+      giữ trong bộ nhớ.
+    wu-maps-to: "DEC-101 (đồ thị giữa); backlog A41; UC-APP-8."
     wu-expected: >-
-      Integration: ba thông báo vẽ mới nhất trước; trả lời một cái trên thẻ
-      thì gửi theo đường hôm nay và hiện Sent; cái đã gỡ hiện đã gỡ kèm giờ;
-      trạng thái trống hiện bằng chữ.
-    wu-deps: [E-APPBUILD.W2]
+      Integration: epic ba phần, một phụ thuộc vẽ ba ô và một nét đứt; kéo thì
+      ô và đường đi theo; phím mũi tên di ô đang focus; epic không có phần vẽ
+      gốc và một dòng chữ; tên dài xuống dòng.
+    wu-deps: [E-APPBUILD.W3]
   - wu: E-APPBUILD.W5
     wu-summary: >-
-      Popup chi tiết: part Popup (T1: giữa màn hình trên lớp mờ, giữ focus bên
-      trong, Esc, nút đóng và bấm ra ngoài thì đóng, không kéo, không ghim) và
-      panel ItemDetail với các mục theo thứ tự của anh: hành động (mỗi cái có
-      mức cẩn trọng, qua đường hành động hôm nay), link, nó là gì, ai làm, rồi
-      lịch sử và mục liên quan gập lại. Mở từ thẻ, ô và thông báo. Màn work
-      unit (các bước waiver) mở từ hành động sign-off như hôm nay.
-    wu-maps-to: "DEC-101 (popup chi tiết); UC-APP-2, UC-APP-3, UC-APP-4 sửa."
+      Khung phải, từ part design của NoticeCard: thông báo của router (alert
+      và mục notice) mới nhất trên cùng, mỗi thẻ có loại, giờ, tiêu đề, một
+      dòng lý do và ô trả lời khi nó hỏi; notice đã gỡ hiện là đã gỡ. Trả lời
+      theo đường hôm nay (DEC-90).
+    wu-maps-to: "DEC-101 (khung phải); UC-APP-1."
     wu-expected: >-
-      Integration: bấm ô mở popup với các mục đúng thứ tự; Esc, nút đóng và
-      bấm ra ngoài thì đóng và focus quay về ô; Sign off trong popup chạy theo
-      đường hôm nay; mục đã gỡ hiện là đã gỡ.
-    wu-deps: [E-APPBUILD.W2]
+      Integration: ba thông báo vẽ mới nhất trước; trả lời trên thẻ gửi theo
+      đường hôm nay và hiện đã gửi; thẻ đã gỡ ghi giờ gỡ; trạng thái trống
+      hiện bằng chữ.
+    wu-deps: [E-APPBUILD.W3]
   - wu: E-APPBUILD.W6
     wu-summary: >-
-      Terminal ở khung dưới, nếu câu hỏi 4 là có: shell của app và mỗi phiên
-      Attach thành tab dưới cạnh các tab Run, mỗi cái vẫn là native view và
-      pty riêng mà trang không bao giờ vẽ (giữ cách ly của DEC-87, sửa phần
-      cửa sổ riêng); khung gập thành thanh và ghim mở được.
-    wu-maps-to: "DEC-101 (khung dưới); DEC-87 sửa; UC-APP-6 và UC-APP-11 sửa."
+      Popup chi tiết, từ part design của Popup và ItemDetail: giữa màn hình
+      trên lớp mờ, giữ focus, Esc, nút đóng và bấm ra ngoài thì đóng, không
+      kéo, không ghim; các mục theo thứ tự của anh: hành động (mức cẩn trọng,
+      đường hành động hôm nay: sign-off, merge, commit luật, push, các bước
+      waiver), link, nó là gì, ai làm, lịch sử và mục liên quan gập lại.
+    wu-maps-to: "DEC-101 (popup chi tiết); UC-APP-2, UC-APP-3, UC-APP-4, UC-APP-5."
     wu-expected: >-
-      Integration: mở một shell và một Attach thêm hai tab cạnh tab của một
-      run; đổi tab chỉ hiện view của tab đó; gập và ghim giữ trạng thái; bridge
-      của cửa sổ chính vẫn chỉ nêu mục hoặc project, không bao giờ một dòng
-      lệnh.
-    wu-deps: [E-APPBUILD.W2]
+      Integration: bấm ô mở popup với các mục đúng thứ tự; Esc, nút đóng, bấm
+      ra ngoài thì đóng và focus quay về ô; Sign off chạy theo đường hôm nay;
+      một review bị waive đi qua các bước waiver; mục đã gỡ hiện là đã gỡ.
+    wu-deps: [E-APPBUILD.W3]
   - wu: E-APPBUILD.W7
     wu-summary: >-
-      Chuyển hẳn: Board thành trang chính duy nhất của cửa sổ, bỏ hàng tab,
-      Waits, Items và Nav nghỉ cùng waiver của chúng; History, Workers và
-      Projects vẫn mở được từ khung trái; các e2e spec đi qua màn cũ chuyển
-      sang màn mới; các design doc nghỉ vào decision; bảng màn hình trong
-      docs/local-app.html viết lại.
-    wu-maps-to: "DEC-101; UC-APP-1, UC-APP-2, UC-APP-8 sửa; DEC-97 bước 8 (retire)."
+      Khung dưới, từ part design của TerminalTabs: tab cho mỗi run, shell của
+      app và mỗi phiên Attach, mỗi cái vẫn là native view và pty riêng trang
+      không vẽ (giữ cách ly DEC-87, sửa phần cửa sổ riêng); gập thành thanh,
+      ghim mở, kéo chiều cao.
+    wu-maps-to: "DEC-101 (khung dưới); DEC-87 sửa; UC-APP-6, UC-APP-11."
     wu-expected: >-
-      Integration: cửa sổ mở ra Board, không hàng tab; mọi e2e spec hiện có qua
-      trên màn mới; pnpm design --since main --epic-end xanh.
-    wu-deps: [E-APPBUILD.W3, E-APPBUILD.W4, E-APPBUILD.W5, E-APPBUILD.W6]
+      Integration: một run, một shell, một Attach là ba tab; đổi tab chỉ hiện
+      view của tab đó; gập và ghim giữ trạng thái; bridge của cửa sổ chính chỉ
+      nêu mục hoặc project, không bao giờ một dòng lệnh.
+    wu-deps: [E-APPBUILD.W3]
+  - wu: E-APPBUILD.W8
+    wu-summary: >-
+      Chứng minh các flow: mỗi flow giữ lại trong danh sách của W1 có e2e spec
+      trên màn mới; các design doc nghỉ vào decision (DEC-97 bước 8); bảng màn
+      hình trong docs/local-app.html viết lại; use case cập nhật.
+    wu-maps-to: "Góp ý 6b14ea3d (giữ flow và data flow); DEC-97 bước 7 và 8."
+    wu-expected: >-
+      Integration: mọi flow giữ lại có e2e spec qua; pnpm design --since main
+      --epic-end xanh; không còn design doc nào trong docs/work.
+    wu-deps: [E-APPBUILD.W4, E-APPBUILD.W5, E-APPBUILD.W6, E-APPBUILD.W7]
 e2e-plan: >-
   Một e2e spec mới (app/e2e/appbuild.e2e.spec.ts) trên một sealed world: một
   project có store của router chứa hai epic (một epic ba work unit, một phụ
   thuộc), một notice đang hỏi và một worker. Mở Keel: không hàng tab; khung
   trái có hai thẻ epic, không thẻ notice; chọn epic đầu; đồ thị có ba ô và một
   nét đứt; kéo một ô; bấm nó thì popup mở ở giữa; Esc đóng; trả lời notice trên
-  thẻ bên phải và thấy Sent; bấm Sign off trong popup của một work unit và thấy
-  run của nó thành tab dưới. Các e2e spec hiện có vẫn qua trên màn mới (W7).
-  pnpm shots, ngày và đêm, đọc đối chiếu từng design doc.
+  thẻ bên phải; bấm Sign off trong popup của một work unit và thấy run của nó
+  thành tab dưới. Thêm (W8): một e2e spec cho mỗi flow giữ lại trong danh sách
+  flow của W1. pnpm shots, ngày và đêm, đọc đối chiếu từng tệp thiết kế.
 distillation-plan:
-  - "docs/decisions/app.html: sửa DEC-101 theo những gì việc dựng chốt (ô, bố cục đồ thị, dữ liệu hiện); sửa DEC-87 nếu W6 chạy; mỗi nhánh thiết kế giữ lại thành một record khi retire."
-  - "docs/decisions/app-rules.html: các từ mới (popup, thông báo, ô), phím (Esc đóng, mũi tên di ô) và màu mà các design thêm."
-  - "docs/use-cases/app.yaml: sửa UC-APP-1, 2, 6, 8, 11."
-  - "docs/local-app.html: bảng màn hình thành bốn khung."
-  - "docs/backlog/local-app.yaml: A41 đóng hoặc đổi phạm vi; L10 đóng một phần, phần còn lại viết lại."
+  - "docs/local-app.html: danh sách flow và đường dữ liệu (W1), rồi bảng màn hình bốn khung (W8)."
+  - "docs/decisions/app.html: sửa DEC-101 theo những gì việc dựng chốt (ô đầy đủ, bố cục đồ thị, bỏ History, Workers, Projects, ô nhắn); sửa DEC-87 (terminal thành tab); mỗi nhánh thiết kế giữ lại thành record khi retire."
+  - "docs/decisions/app-rules.html: các từ, phím, màu mới mà các tệp thiết kế thêm; bảng từ, phím, màu đo lại trên code mới."
+  - "docs/use-cases/app.yaml: sửa UC-APP-1 đến 8, 11, 12; UC-APP-9 và 10 ghi là chưa có trong app."
+  - "docs/backlog/local-app.yaml: A41 đóng (ô hiện hết); L10 đóng vì bị thay (nền cũ đã xoá); một dòng mới cho History, Workers, Projects và ô nhắn router thiết kế lại."
 open-questions:
-  - "A41, ô chính: hiện hết một mục? Đề xuất: có, ô hiện mọi thứ mục có (mọi nút, mọi link, toàn bộ mô tả, xuống dòng), bỏ dấu ba chấm; popup thêm lịch sử và mục liên quan. Lựa chọn khác: ô gọn đã duyệt với dấu ba chấm; ô gọn mở ra tại chỗ. Vì: anh đã xin, luật không-cắt-ngầm ủng hộ, và một epic ít khi quá sáu phần."
-  - "Mockup vẽ các dữ kiện mục hôm nay chưa có (giai đoạn, check gate, test và review, worker, nhánh, lý do chờ). Đề xuất: vẽ cái app đã đọc được (worker từ danh sách worker của router, gate từ check của keel, nhánh từ git) và gạch ngang cho phần còn lại; hình dạng mục mới là epic riêng sau. Lựa chọn khác: mở rộng hợp đồng mục trong epic này (thay đổi mang luật ở contract, check của store và skill router)."
-  - "History, Workers và Projects đặt đâu? Đề xuất: giữ nguyên màn hình, mở từ link ở khung trái đến epic riêng của chúng; không mất gì anh đang dùng. Lựa chọn khác: bỏ tab và chờ epic đó."
-  - "Shell và Attach thành tab dưới (DEC-101), sửa cửa sổ shell riêng của DEC-87? Đề xuất: có, là W6, mỗi cái vẫn là view cách ly mà trang không vẽ. Lựa chọn khác: chỉ tab Run lúc này; shell ở cửa sổ riêng và W6 dời sang epic sau."
-  - "Ô nhắn router (UC-APP-9) đặt đâu? Mockup không có. Đề xuất: ở chân khung phải, dưới các thông báo. Lựa chọn khác: trong popup trạng thái router ở khung trái."
-  - "Ô đã kéo có giữ chỗ sau khi khởi động lại? Đề xuất: không, chỉ đến khi đóng cửa sổ; bố cục vẽ lại theo phụ thuộc. Lựa chọn khác: lưu theo epic trong thư mục của app."
-  - "Nền part (W1) có nhận hết backlog L10? Đề xuất: chỉ các part màn hình mới dùng; control vẽ tay của màn cũ nghỉ cùng màn cũ ở W7, không dựng lại."
+  - "Khung setup giữ những gì? Đề xuất: build (vite, forge), tailwind.config.js và styles.css, main.tsx, index.html, browser.tsx, bridge.ts, hooks.ts, dock.ts, limits.ts, build.ts, fake world (fake.ts, fixtures.ts), shots, bộ kiểm thiết kế và test của chúng; mọi thứ vẽ ra đều xoá. Vì: góp ý của anh giữ khung setup và đường dữ liệu, bỏ mọi component."
+  - "Bật, tắt router từ app (UC-APP-7) đang nằm trên màn Projects sắp bỏ. Đề xuất: giữ, đặt trên nhãn router ở khung trái. Lựa chọn khác: bỏ, bật router bằng terminal."
+  - "Từ W1 đến W6, app dựng từ nhánh epic không ký hay merge được. Đề xuất: chấp nhận; trong epic này anh ký bằng keel mr confirm trong terminal; app dựng từ main không đổi đến khi merge. Lựa chọn khác: giữ giao diện cũ song song đến W8 (trái với góp ý xoá hết nền cũ)."
 details:
+  owner-comments-2026-12-06:
+    - {id: 6b14ea3d9f34851f0dfb3e58, section: work, said: "Không giữ code component, giữ khung setup FE; làm lại FE từ đầu, xoá nền cũ; có thể chưng cất flow và data flow.", moved: "W1 dọn nền và ghi flow; W8 chứng minh flow; L10 bị thay."}
+    - {id: 6b14ea889f34851f0dfb3e5b, section: parts, said: "Chia mockup, tệp thiết kế cho từng module của từng WU; không làm một lèo; không tạo component thiếu cân nhắc thiết kế.", moved: "W1 bảng module; mỗi WU bắt đầu bằng part design hoặc screen design doc, anh xem shots trước khi code tiếp."}
+    - {id: 6b14eaa69f34851f0dfb3e5e, section: decide, said: "History, Workers, Projects: bỏ, theo design mới hoàn toàn.", moved: "Bỏ khỏi epic và app; non-goals; câu hỏi 2 cho bật router."}
+    - {id: 6b14eaaf9f34851f0dfb3e61, section: decide, said: "Ô nhắn router: bỏ.", moved: "Bỏ; UC-APP-9 ghi là chưa có trong app."}
+    - {id: 6b14eabd9f34851f0dfb3e64, section: decide, said: "Cái nào không comment là ok.", moved: "Chốt: ô hiện hết (A41), dữ kiện chưa có thì gạch ngang, terminal thành tab, ô kéo không giữ chỗ."}
+  settled:
+    A41: "ô hiện hết mọi thứ mục có, không dấu ba chấm (W4)."
+    data-gap: "vẽ cái app đã đọc được; còn lại gạch ngang; không item/v3."
+    terminals: "shell và Attach thành tab dưới (W7), sửa DEC-87."
+    drag: "vị trí ô chỉ giữ đến khi đóng cửa sổ."
+    dropped: "History, Workers, Projects (màn), ô nhắn router."
   cheap-or-normal:
-    E-APPBUILD.W1: "normal: tier, dòng use và avoid của mỗi contract và ba part design là lựa chọn thiết kế"
-    E-APPBUILD.W2: "normal: screen design doc, công tắc xem và part EpicCard còn mở"
-    E-APPBUILD.W3: "normal: bố cục đồ thị, kéo và di bằng phím, và ô của A41 là các lựa chọn thiết kế lớn nhất của epic"
-    E-APPBUILD.W4: "cheap: mockup chốt các mục của thẻ, dữ liệu là alert và notice hôm nay, đường trả lời là của hôm nay; tệp và test ở dưới"
-    E-APPBUILD.W5: "normal: part Popup (focus, bấm ngoài, lớp mờ) và cách ánh xạ các mục từ ItemRow hôm nay"
-    E-APPBUILD.W6: "normal: native view cho mỗi loại terminal và phần sửa DEC-87"
-    E-APPBUILD.W7: "normal: chuyển các e2e spec đi qua màn cũ sang màn mới và cho ba màn nghỉ là phán đoán từng spec"
+    E-APPBUILD.W1: "normal: chưng cất flow và chia mockup thành module là phán đoán; danh sách xoá thì chốt sẵn ở trên"
+    E-APPBUILD.W2: "normal: mỗi part design là lựa chọn thiết kế (góp ý 6b14ea88)"
+    E-APPBUILD.W3: "normal: screen design doc và các part design"
+    E-APPBUILD.W4: "normal: bố cục đồ thị, kéo và di bằng phím, ô đầy đủ là lựa chọn thiết kế lớn nhất"
+    E-APPBUILD.W5: "normal: part design NoticeCard; phần code rẻ khi thiết kế đã duyệt"
+    E-APPBUILD.W6: "normal: part Popup (focus, bấm ngoài, lớp mờ) và các bước waiver"
+    E-APPBUILD.W7: "normal: native view cho mỗi loại terminal và phần sửa DEC-87"
+    E-APPBUILD.W8: "normal: một e2e spec mỗi flow là phán đoán từng flow"
+  keep-setup:
+    - app/package.json, app/vite.*.config.ts, app/forge.config.ts, app/tsconfig.json, app/eslint.config.js, app/eslint-rules/
+    - app/tailwind.config.js, app/src/window/styles.css
+    - app/src/window/main.tsx, index.html, browser.html, browser.tsx, env.d.ts
+    - app/src/window/bridge.ts, hooks.ts, dock.ts, limits.ts, build.ts
+    - app/src/window/fake/fake.ts, fixtures.ts, scheme.css
+    - app/shots/, app/design/ (waivers.json rỗng)
+    - "app/test-window/unit: bridge, build, classes, contrast, dock, fixtures, hooks, scheme, shots-probe, tokens"
+    - app/src/main/, app/src/shared/ (không đụng)
+  delete-in-w1:
+    - app/src/window/ui/ (mọi tệp)
+    - app/src/window/screens/ (mọi tệp)
+    - app/src/window/fake/parts.tsx, app/src/window/fake/specimens.tsx
+    - "app/src/window/App.tsx: thay bằng khung rỗng"
+    - "app/test-window/integration: các test màn cũ (history, items, madeof, nav, parts, projects, runs, terminal, unit, waits, workers, grounds); giữ browser, build, fake, guarantee, lint, shipped-css, styles nếu không phụ thuộc màn cũ"
+    - "app/test-window/unit: history-words, smoke nếu phụ thuộc màn cũ"
+    - "app/e2e: các spec đi qua màn cũ (applist, applive, appsign, apptalk, apphist, appwork, apprun, items); flow của chúng ghi vào danh sách flow, W8 viết lại"
   files:
-    E-APPBUILD.W1: [app/src/window/ui/index.ts, app/src/window/ui/Pill.tsx, app/src/window/ui/Badge.tsx, app/src/window/ui/Button.tsx, app/src/window/ui/TextBox.tsx, app/src/window/ui/Linked.tsx, app/src/window/ui/Path.tsx, app/src/window/ui/Section.tsx, app/src/window/ui/WorkerLine.tsx, app/src/window/ui/RunDock.tsx, app/src/window/ui/Fold.tsx, app/src/window/ui/TextAction.tsx, app/src/window/ui/ProblemLine.tsx, app/design/waivers.json, app/test-window/integration/parts.test.tsx]
-    E-APPBUILD.W2: [docs/work/2026-12-06-board-design.json, app/src/window/screens/Board.tsx, app/src/window/ui/EpicCard.tsx, app/src/window/App.tsx, app/src/window/fake/fixtures.ts, app/test-window/integration/board.test.tsx]
-    E-APPBUILD.W3: [app/src/window/ui/Graph.tsx, app/src/window/ui/Tile.tsx, app/src/window/graph.ts, app/test-window/integration/graph.test.tsx, app/test-window/unit/graph-layout.test.ts]
-    E-APPBUILD.W4: [app/src/window/ui/NoticeCard.tsx, app/src/window/ui/Notices.tsx, app/src/window/screens/Board.tsx, app/src/window/fake/fixtures.ts, app/test-window/integration/notices.test.tsx]
-    E-APPBUILD.W5: [app/src/window/ui/Popup.tsx, app/src/window/ui/ItemDetail.tsx, app/src/window/screens/Board.tsx, app/test-window/integration/popup.test.tsx]
-    E-APPBUILD.W6: [app/src/window/ui/RunDock.tsx, app/src/main/terminal/views.ts, app/test-window/integration/terminal.test.tsx, app/test/integration/handlers.test.ts]
-    E-APPBUILD.W7: [app/src/window/App.tsx, app/src/window/screens/Nav.tsx, app/src/window/screens/Items.tsx, app/src/window/screens/Waits.tsx, app/e2e/appbuild.e2e.spec.ts, app/e2e/applive.e2e.spec.ts, app/e2e/items.e2e.spec.ts, app/e2e/applist.e2e.spec.ts, docs/local-app.html]
-  w4-cheap-spec:
-    data: "LiveAlert (contract.ts) và các mục type notice từ useWaiting(); mới nhất trước theo seq, rồi theo giờ."
-    card-sections: "identity (loại, giờ), headline, why (dòng đầu của alert), answer (hành động trả lời của mục, khi nó hỏi). Theo sample-data.js SECTIONS['card-notice']."
-    expected-output: "notices.test.tsx: ba thẻ theo thứ tự mới nhất trước; ô trả lời chỉ có trên thẻ đang hỏi; Sent sau khi gửi; thẻ đã gỡ ghi 'gone at HH:MM'; trống ghi 'Nothing from the router yet' (chữ trong app giữ nguyên tiếng Anh: câu hỏi ngôn ngữ của app không thuộc kế hoạch này)."
+    E-APPBUILD.W1: [docs/local-app.html, docs/work/2026-12-06-e-appbuild-modules.json, app/src/window/App.tsx, app/design/waivers.json, app/shots/waivers.json]
+    E-APPBUILD.W2: [app/src/window/ui/index.ts, app/src/window/ui/Button.tsx, app/src/window/ui/Pill.tsx, app/src/window/ui/Link.tsx, app/src/window/ui/Fold.tsx, app/src/window/ui/ProblemLine.tsx, app/src/window/ui/TextBox.tsx, app/src/window/fake/parts.tsx, app/test-window/integration/parts.test.tsx]
+    E-APPBUILD.W3: [docs/work/2026-12-06-board-design.json, app/src/window/screens/Board.tsx, app/src/window/ui/EpicCard.tsx, app/src/window/ui/RouterChip.tsx, app/src/window/ui/ProjectSwitch.tsx, app/src/window/App.tsx, app/test-window/integration/board.test.tsx]
+    E-APPBUILD.W4: [app/src/window/ui/Graph.tsx, app/src/window/ui/Tile.tsx, app/src/window/graph.ts, app/test-window/integration/graph.test.tsx, app/test-window/unit/graph-layout.test.ts]
+    E-APPBUILD.W5: [app/src/window/ui/NoticeCard.tsx, app/src/window/ui/Notices.tsx, app/test-window/integration/notices.test.tsx]
+    E-APPBUILD.W6: [app/src/window/ui/Popup.tsx, app/src/window/ui/ItemDetail.tsx, app/test-window/integration/popup.test.tsx]
+    E-APPBUILD.W7: [app/src/window/ui/TerminalTabs.tsx, app/src/main/terminal/views.ts, app/test-window/integration/terminal.test.tsx, app/test/integration/handlers.test.ts]
+    E-APPBUILD.W8: [app/e2e/appbuild.e2e.spec.ts, docs/local-app.html, docs/use-cases/app.yaml]
+  module-design-rule: >-
+    Theo góp ý 6b14ea88: mỗi WU bắt đầu bằng tệp thiết kế cho từng module nó
+    dựng (screen design doc docs/work/<date>-<screen>-design.json, part design
+    docs/work/<date>-part-<Name>-design.json), pnpm design --doc xanh, rồi mới
+    code; anh xem shots và ghi vào review list trước khi WU xong.
   gap-mockup-vs-app:
-    have: "mục item/v2 có type, parent, deps, status, badges, links, actions và mức cẩn trọng (LiveItem); alert (LiveAlert); worker (workerRows); khung run ở dưới (RunDock, E-RUNFIX.W5); cửa sổ shell (DEC-87); các màn History, Workers, Projects, UnitScreen; fake world và browser mode; pnpm shots; pnpm design."
-    missing: "khung bốn vùng; thẻ epic; đồ thị và kéo thả; ô; popup; danh sách thông báo; shell và Attach thành tab dưới; contract cho 12 part và parts index (26 waiver); các trường mockup vẽ mà item/v2 không có: stage, checks, worker, why, branch, last change, review rounds."
+    have: "mục item/v2 có type, parent, deps, status, badges, links, actions và mức cẩn trọng (LiveItem); alert (LiveAlert); worker (workerRows); khung run (RunDock); cửa sổ shell (DEC-87); hooks và bridge; fake world và browser mode; pnpm shots; pnpm design."
+    missing: "khung bốn vùng; thẻ epic; đồ thị và kéo thả; ô; popup; danh sách thông báo; tab terminal; các trường mockup vẽ mà item/v2 không có: stage, checks, worker, why, branch, last change, review rounds."
   sources-read:
     - docs/decisions/app.html (DEC-101, DEC-97, DEC-100, DEC-87)
     - docs/decisions/app-rules.html
     - docs/design/app-mockup.html và docs/design/app-mockup/ (mockup.js, sample-data.js)
     - "kế hoạch E-APPUI đã lưu trữ và kết quả W3 (git show 6ab30b10^)"
     - docs/backlog/local-app.yaml (A41, A42, L10)
-    - app/src/window (App.tsx, ui/, screens/, RunDock.tsx), app/design/waivers.json
+    - app/src/window, app/design/waivers.json, app/test-window, app/e2e
   backlog-rows-for-the-build-epic:
-    A41: "câu hỏi 1."
-    L10: "W1 nhận phần màn hình cần; câu hỏi 7."
-    A42: "nêu 'the app's build epic (A5)' là một chủ có thể: tự khởi động lại bản dev dưới pnpm start. Bản nháp này không nhận; đó là sửa build của main part, không phải màn hình."
+    A41: "chốt: ô hiện hết (W4)."
+    L10: "bị thay: nền cũ xoá ở W1, module mới dựng từ đầu có contract."
+    A42: "nêu 'the app's build epic (A5)' là một chủ có thể: tự khởi động lại bản dev dưới pnpm start. Bản nháp này không nhận; đó là sửa build của main part."
   language: "Trang và các giá trị chữ cho người đọc bằng tiếng Việt theo lời anh ngày 2026-12-06; id, khoá trường, mã, đường dẫn, lệnh và htmldoc id giữ nguyên."
