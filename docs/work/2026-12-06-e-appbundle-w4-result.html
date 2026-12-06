@@ -21,7 +21,8 @@
   <li>Mọi script tìm dự án qua git của thư mục làm việc; launcher dựng persona worker từ <code>settings/agents.json</code> và truyền qua <code>--agents</code>.</li>
   <li>Guard, cài đặt và skill của router chỉ nhận chữ <code>keel router …</code>; guard coi cả <code>keel:router</code> là router.</li>
   <li>Hai khóa <code>[router]</code> bật bước pnpm và cargo; <code>[branches]</code> lạ bị từ chối. Keel bật cả hai khóa.</li>
-  <li>Cả bộ kiểm router chạy lại xanh với script đặt trong thư mục Keel tách riêng. <code>keel check</code> xanh: 800 bài Rust, 215 bài đơn vị, 978 + 29 bài node.</li>
+  <li>Bộ kiểm router chạy xanh với script trong thư mục Keel tách riêng; <code>keel check</code> xanh.</li>
+  <li>Vòng sửa sau review 1: router-except.sh nhận checkout của router từ env phiên, nên repo worker tự dựng không chạy được lệnh ngoài sandbox; hai bộ đọc <code>[router]</code> chung cú pháp; launcher từ chối thư mục Keel trong worktree; skill sửa theo mã. <code>cargo test</code> xanh.</li>
 </ul>
 
 <h2 id="done">Các mục "làm sao biết nó chạy"</h2>
@@ -49,14 +50,15 @@
 <h2 id="diff">Khác kế hoạch</h2>
 <ul data-c="diff">
   <li>Thêm bộ kiểm cách ly (<code>isolation.rs</code>, <code>router-isolation.test.ts</code>) và sửa mọi bài kiểm chạy script không có thư mục làm việc: chúng từng ghi nhầm kho thật của router (hai lần, đã báo).</li>
-  <li>Facts của watchdog không thoát khi không có git: in một dòng lý do.</li>
+  <li>Vòng sửa: hai bộ đọc vẫn là hai chương trình awk, chỉ chung cú pháp.</li>
+  <li>Facts của watchdog, không có git: in một dòng lý do.</li>
   <li>Ba thử nghiệm thật cần claude thật nên chưa chạy; lệnh nằm trong tệp dữ liệu.</li>
 </ul>
 
 <h2 id="left">Còn lại, ai làm</h2>
 <ul data-c="left">
-  <li>Chủ dự án: chạy ba lệnh thử trước W5, rồi <code>keel mr commit</code> các tệp luật đã stage.</li>
-  <li>W5: app đặt keel lên PATH của router, truyền <code>--settings</code> và <code>--agents</code>, gỡ <code>.claude/settings.json</code> của repo Keel, ghi quyết định DEC-39 và DEC-46.</li>
+  <li>Chủ dự án: chạy ba lệnh thử trước W5, rồi <code>keel mr commit</code> các tệp luật đã stage (cả vòng sửa).</li>
+  <li>W5: sửa vài câu "where the project ships" cũ trong skill; app đặt keel lên PATH của router, truyền <code>--settings</code> và <code>--agents</code>, gỡ <code>.claude/settings.json</code> của repo Keel, ghi quyết định DEC-39 và DEC-46.</li>
   <li>E-SANDBOXCLEAN: gỡ khối sandbox và router-except.sh.</li>
 </ul>
 <p>Cho agent: chi tiết, danh sách tệp, bài kiểm và lệnh thử nằm trong tệp dữ liệu.</p>

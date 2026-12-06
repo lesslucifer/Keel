@@ -1332,6 +1332,13 @@ fn app_mode_denies_ask_user_question_and_the_telegram_sender_and_nothing_else() 
             "{c} admitted in app mode"
         );
     }
+    // the old script's own path still reads as the sender (review round 1): app mode names Telegram, not the whitelist
+    for c in ["scripts/notify-owner.py --send", "python3 scripts/notify-owner.py --send"] {
+        assert!(
+            guard_event_in(ev("Bash", serde_json::json!({"command": c})), Some("app")).is_some_and(|r| r.contains("no Telegram")),
+            "{c} not named as Telegram in app mode"
+        );
+    }
     for c in ["keel router app item put probe-1", "keel router app start r1", "git log --oneline -1", "keel router inbox watch 60"] {
         assert_eq!(guard_event_in(ev("Bash", serde_json::json!({"command": c})), Some("app")), None, "{c} denied in app mode");
     }

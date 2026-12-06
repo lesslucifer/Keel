@@ -705,3 +705,107 @@ fn a_bad_switch_or_a_foreign_branch_policy_is_refused_in_every_mode_naming_the_k
     let (ok, out) = l.run(&["watchdog", "facts", "r1"]);
     assert!(ok, "{out}");
 }
+
+/// E-APPBUNDLE.W4 review round 1 (finding 2): `[router]` is read by two awk programs of the launcher - read_project
+/// (the branch names and the two switches, every mode; `prune` reaches only this one) and read_policy (the worker
+/// policy; `status` reaches both) - which take their header and switch grammar from the same five patterns. One set of
+/// header and switch lines goes through both: `prune` and `status` accept or refuse it together (the one reader
+/// that refuses decides, so a line one accepts and the other refuses fails here), whatever an accepted line is is also
+/// what TOML reads as that key (src/pin.rs's `has_key` sees it, so the pin that gates the key gates every line the
+/// launcher takes), and every switch the grammar names is in src/pin.rs's table.
+#[test]
+fn both_router_readers_take_the_same_header_and_switch_lines_and_the_pin_knows_every_switch() {
+    let l = launcher();
+    let base = KEYS_ROUTER.replace("worktree_pnpm = \"app\"\nworktree_lean_target = true\n", "");
+    assert_ne!(base, KEYS_ROUTER);
+    let pnpm = |v: &str| format!("worktree_pnpm = {v}\n");
+    let lean = |v: &str| format!("worktree_lean_target = {v}\n");
+    // (the lines after the policy keys, the header, accepted)
+    let mut cases: Vec<(String, &str, bool)> = vec![
+        (String::new(), "[router]", true),
+        (pnpm("\"app\""), "[router]", true),
+        (pnpm("\"app\" # the app"), "[router]", true),
+        (format!("{}   \n", pnpm("\"app\"").trim_end()), "[router]", true),
+        (pnpm("\"app/sub\""), "[router]", true),
+        (pnpm("\"_a.b-c/d\""), "[router]", true),
+        (lean("true"), "[router]", true),
+        (lean("false # off"), "[router]", true),
+        (format!("{}{}", pnpm("\"app\""), lean("true")), "[router]", true),
+        (pnpm("\"app\""), "[router] # the table", true),
+        (pnpm("\"app\""), "[router]#glued", false),
+        (pnpm("\"app\""), " [router]", false),
+        (pnpm("\"app\""), "[ router ]", false),
+        (pnpm("\"app\""), "[\"router\"]", false),
+    ];
+    for bad in ["\"\"", "app", "'app'", "\"app\" x", "\"a b\"", "\"app/\"", "\"-app\"", "\"/abs\"", "\"../up\"", "\"a//b\"", "\"a\\\\b\"", "[\"app\"]", "true"]
+    {
+        cases.push((pnpm(bad), "[router]", false));
+    }
+    for bad in ["True", "\"true\"", "yes", "1", "true x", "'true'", ""] {
+        cases.push((lean(bad), "[router]", false));
+    }
+    for line in [
+        "worktree_pnpm=\"app\"\n",
+        "  worktree_pnpm = \"app\"\n",
+        "\tworktree_pnpm = \"app\"\n",
+        "worktree_lean_target=true\n",
+        " worktree_lean_target = true\n",
+    ] {
+        cases.push((line.to_string(), "[router]", false));
+    }
+    cases.push((format!("{}{}", pnpm("\"app\""), pnpm("\"app\"")), "[router]", false));
+    cases.push((format!("{}{}", lean("true"), lean("true")), "[router]", false));
+    let mut accepted = 0;
+    for (extra, header, accept) in &cases {
+        let router = format!("{}{extra}", base.replacen("[router]", header, 1));
+        l.commit_config(Some(&config_with_router(&router)));
+        let (project_ok, project_out) = l.run(&["prune"]);
+        let (both_ok, both_out) = l.run(&["status"]);
+        // a header that is not exactly [router] is no table to read_project, which leaves its lines and the refusal to
+        // read_policy (spawn, status, resume, watchdog): its switches are then off, never half-read
+        if *header == "[router]" || *header == "[router] # the table" {
+            assert_eq!(project_ok, *accept, "read_project on {header:?} {extra:?}: {project_out}");
+        } else {
+            assert!(!project_out.contains("worktree_pnpm"), "{header:?}: {project_out}");
+        }
+        assert!(!both_ok || project_ok, "read_policy took what read_project refused: {header:?} {extra:?}");
+        assert!(
+            !project_ok || !both_out.contains("unaccepted [router]") && !both_out.contains("bad [router]"),
+            "read_project took what read_policy refuses ({header:?} {extra:?}): {both_out}"
+        );
+        assert_eq!(both_ok, *accept, "read_policy on {header:?} {extra:?}: {both_out}");
+        if *accept {
+            accepted += 1;
+            // the same line as TOML: the key the pin looks for, with the value the launcher took
+            let doc: toml::Table = router.parse().unwrap_or_else(|e| panic!("an accepted line is not TOML ({header:?} {extra:?}): {e}"));
+            let table = doc["router"].as_table().unwrap();
+            if let Some(v) = table.get("worktree_pnpm") {
+                assert!(
+                    v.as_str().is_some_and(|x| !x.is_empty() && !x.starts_with('/') && !x.starts_with('-') && !x.ends_with('/') && !x.contains("..")),
+                    "{v}"
+                );
+            }
+            if let Some(v) = table.get("worktree_lean_target") {
+                assert!(v.is_bool(), "{v}");
+            }
+        }
+    }
+    assert!(accepted >= 9, "{accepted} accepted cases");
+    // every worktree_* switch the grammar names has its pin
+    let script = std::fs::read_to_string(root().join("scripts/router-worker.sh")).unwrap();
+    let pins = std::fs::read_to_string(root().join("src/pin.rs")).unwrap();
+    let switches: Vec<&str> = script
+        .lines()
+        .filter_map(|x| x.strip_prefix("sw_"))
+        .filter_map(|x| x.split_once("='^worktree_").map(|(_, r)| r))
+        .filter_map(|r| r.split(' ').next())
+        .collect();
+    assert_eq!(switches, ["pnpm", "lean_target"], "the launcher's switch patterns changed: pin them in src/pin.rs and list them here");
+    for key in switches {
+        assert!(pins.contains(&format!("(\"router.worktree_{key}\", \"0.2\")")), "worktree_{key} is read by the launcher but not pinned in src/pin.rs");
+    }
+    // and neither reader keeps a copy of the grammar: both take it from the shared patterns
+    assert_eq!(script.matches("ENVIRON[\"SW_PNPM\"]").count(), 2, "a reader keeps its own pnpm pattern");
+    assert_eq!(script.matches("ENVIRON[\"SW_LEAN\"]").count(), 2, "a reader keeps its own lean pattern");
+    assert_eq!(script.matches("ENVIRON[\"SW_ROUTER_HDR\"]").count(), 2);
+}

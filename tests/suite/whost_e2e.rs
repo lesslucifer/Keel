@@ -289,7 +289,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
                 }
                 s["sandbox"].as_object_mut().unwrap().remove("excludedCommands");
                 if let Some(env) = s["env"].as_object_mut() {
-                    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_APPROVED"] {
+                    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_EXCEPT_ROOT", "KEEL_APPROVED"] {
                         env.remove(k);
                     }
                 }

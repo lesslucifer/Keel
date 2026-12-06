@@ -81,6 +81,7 @@ fn call(l: &Launcher, cwd: &Path, token: &str) -> (bool, String) {
         .env("HOME", l.state.join("home"))
         .env("TMPDIR", l.state.join("tmp"))
         .env("KEEL_EXCEPT_TOKEN", token)
+        .env("KEEL_EXCEPT_ROOT", &l.main)
         .output()
         .unwrap();
     (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
@@ -95,6 +96,7 @@ fn call_sandboxed(l: &Launcher, cwd: &Path, token: &str) -> (bool, String) {
         .env("HOME", l.state.join("home"))
         .env("TMPDIR", l.state.join("tmp"))
         .env("KEEL_EXCEPT_TOKEN", token)
+        .env("KEEL_EXCEPT_ROOT", &l.main)
         .env("SANDBOX_RUNTIME", "1")
         .output()
         .unwrap();
