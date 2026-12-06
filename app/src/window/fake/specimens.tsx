@@ -167,7 +167,16 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
   Card: [
     { state: 'rest', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop}>{CARD_TEXT}</Card>, span: 2 },
     { state: 'picked', draw: () => <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} picked>{CARD_TEXT}</Card>, span: 2 },
-    { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 4 },
+    {
+      state: 'with a foot',
+      draw: () => (
+        <Card label="E-APPBUILD, the app is rebuilt" onPress={noop} foot={<Link label="Epic plan" onOpen={noop} />}>
+          {CARD_TEXT}
+        </Card>
+      ),
+      span: 2,
+    },
+    { state: 'long value wraps', draw: () => <Card label="A long card" onPress={noop}><p className="m-0 break-words text-body text-ink">{LONG}</p></Card>, span: 2 },
   ],
   RootCard: [
     { state: 'picked', draw: () => root({ picked: true, waits: 2, workers: 2 }), span: 2 },

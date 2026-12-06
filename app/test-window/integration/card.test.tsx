@@ -81,3 +81,63 @@ test('it is compact: tight padding and gap, and the small type', () => {
   expect(card.className).toMatch(/\bgap-xs\b/);
   expect(card.className).toContain('text-ui-sm');
 });
+
+test('with a foot, its controls sit inside the card but outside the press: pressing one calls only it', async () => {
+  const user = userEvent.setup();
+  const onPress = vi.fn();
+  const onOpen = vi.fn();
+  render(
+    <Card label="E-X, an epic" onPress={onPress} foot={<button type="button" onClick={onOpen}>Plan</button>}>
+      <p>E-X</p>
+    </Card>,
+  );
+  const press = screen.getByRole('button', { name: 'E-X, an epic' });
+  const control = screen.getByRole('button', { name: 'Plan' });
+  expect(press).not.toContainElement(control);
+  expect(press.parentElement).toContainElement(control);
+  await user.click(control);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(onPress).not.toHaveBeenCalled();
+  await user.click(screen.getByText('E-X'));
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+});
+
+test('with a foot, one edge draws the card, picked or not, and the press keeps aria-current', () => {
+  const foot = <span>foot</span>;
+  const { rerender } = render(<Card label="A" onPress={() => undefined} foot={foot}>a</Card>);
+  const press = screen.getByRole('button', { name: 'A' });
+  const box = press.parentElement as HTMLElement;
+  expect(box.className).toContain('border-edge');
+  expect(press.className).not.toMatch(/\bborder-(edge|ink)\b/);
+  expect(press).not.toHaveAttribute('aria-current');
+  rerender(<Card label="A" onPress={() => undefined} foot={foot} picked>a</Card>);
+  expect(box.className).toContain('border-ink');
+  expect(box.className).not.toContain('border-edge');
+  expect(press).toHaveAttribute('aria-current', 'true');
+});
+
+test('with a foot, Tab goes from the press to the foot control', async () => {
+  const user = userEvent.setup();
+  render(<Card label="A" onPress={() => undefined} foot={<button type="button">Plan</button>}>a</Card>);
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'A' })).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'Plan' })).toHaveFocus();
+});
+
+test('with no foot the card is the one button of W3: no wrapper, the edge on the press', () => {
+  render(<Card label="A" onPress={() => undefined}>a</Card>);
+  const press = screen.getByRole('button', { name: 'A' });
+  expect(press.parentElement).toBe(document.body.firstElementChild);
+  expect(press.className).toContain('border-edge');
+  expect(press.nextElementSibling).toBeNull();
+});
+
+test('a long foot wraps inside the edge and the card grows', () => {
+  const long = 'A long link label that has to wrap over several lines inside the foot, because a foot is never cut';
+  render(<Card label="A" onPress={() => undefined} foot={<p className="break-words">{long}</p>}>a</Card>);
+  const box = screen.getByRole('button', { name: 'A' }).parentElement as HTMLElement;
+  expect(box).toHaveTextContent(long);
+  expect(box.className).not.toMatch(/truncate|overflow-hidden|text-ellipsis|whitespace-nowrap/);
+});
