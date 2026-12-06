@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "one problem in words, in the problem colour; nothing when there is no problem",
   "tier": {
     "tier": "T2",
@@ -65,6 +65,10 @@
     {
       "rule": "wrapped lines use the body line height (20px)",
       "why": "13px on 16px lines packed a long problem into a block"
+    },
+    {
+      "rule": "the lead is underlined, as well as heavy",
+      "why": "the owner found the problem not prominent enough; an underline marks what matters without a second colour (owner review)"
     }
   ],
   "states": [
@@ -113,6 +117,11 @@
       "choice": "the detail keeps the problem colour, in the regular weight",
       "rejected": "a grey detail in the quiet ink",
       "why": "one-meaning-per-colour: a problem's words are all in the problem colour; a grey detail would read as no problem"
+    },
+    {
+      "choice": "underline the lead",
+      "rejected": "a second colour or a larger size for the lead",
+      "why": "one-meaning-per-colour: the colour is the problem's; size would break the line's rhythm; the underline is a mark that needs no colour"
     }
   ],
   "props": [

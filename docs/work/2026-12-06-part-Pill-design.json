@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "a small label: one short text and one tone",
   "tier": {
     "tier": "T1",
@@ -57,6 +57,10 @@
     {
       "rule": "the outline tone's edge is the quiet ink, lighter than a button's black ring and still visible on the night card",
       "why": "the hairline edge all but vanished at night, leaving grey words with no shape (design critic, round 3); the black ring is an act's"
+    },
+    {
+      "rule": "a pill may be bold (the medium weight 600), for a word that must stand out; otherwise the regular weight",
+      "why": "StatusPill's words must read as strongly as a button's (owner review 2026-12-06); Pill stays the one place a label's weight is decided"
     }
   ],
   "states": [
@@ -115,6 +119,11 @@
       "choice": "the quiet ink (ink-secondary) for the outline tone's edge",
       "rejected": "the hairline edge colour, and the black outline colour",
       "why": "the hairline is invisible on the night card and the black ring reads as a button; the quiet ink is between them in both worlds"
+    },
+    {
+      "choice": "a bold prop on Pill",
+      "rejected": "a weight chosen by StatusPill's own classes",
+      "why": "Pill owns how a label looks; StatusPill only chooses"
     }
   ],
   "props": [
@@ -125,6 +134,10 @@
     {
       "name": "tone",
       "why": "one of the five; defaults to outline, the cheap failure: no meaning by colour"
+    },
+    {
+      "name": "bold",
+      "why": "a label that must stand out; its user is StatusPill"
     }
   ],
   "contract": "/** Pill — a small label: one short text and one tone, always in words. @tier T1 — a text and a tone; it knows nothing of Keel @use a short label in a card, a row or a popup: a badge, a count, a state word @avoid something the owner presses — use Button @states outline · set · found · missing · warn · long value wraps @madeof — */",

@@ -1,43 +1,133 @@
 {
   "kind": "part-design",
   "name": "StatusPill",
-  "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "built",
+  "for": {
+    "wu": "E-APPBUILD.W2",
+    "design-doc": "2026-12-06-parts-design.json"
+  },
+  "status": "ready",
   "summary": "an item's status as a word and a tone",
-  "tier": { "tier": "T2", "why": "owns one Keel mapping: an item's status to its word and its tone" },
+  "tier": {
+    "tier": "T2",
+    "why": "owns one Keel mapping: an item's status to its word and its tone"
+  },
   "drivers": [
-    { "need": "the router may write any of the twelve statuses of item/v2", "consequence": "all twelve have a word and a tone; none is drawn raw" },
-    { "need": "Pill is T1 and must not know Keel's statuses", "consequence": "the mapping is a T2 part made of Pill" },
-    { "need": "the app already holds the tone of each status", "consequence": "the tone is read from LIVE_STATUS_TONES, not written a second time" }
+    {
+      "need": "the router may write any of the twelve statuses of item/v2",
+      "consequence": "all twelve have a word and a tone; none is drawn raw"
+    },
+    {
+      "need": "Pill is T1 and must not know Keel's statuses",
+      "consequence": "the mapping is a T2 part made of Pill"
+    },
+    {
+      "need": "the app already holds the tone of each status",
+      "consequence": "the tone is read from LIVE_STATUS_TONES, not written a second time"
+    }
   ],
   "behaviour": [
-    { "rule": "the word is the status with its hyphens replaced by a space: to-read reads 'to read', in-review reads 'in review'", "why": "one word per thing, and a code with a hyphen is never shown to the owner" },
-    { "rule": "the tone is LIVE_STATUS_TONES: neutral is outline, info is set, good is found, warn is warn, bad is missing", "why": "logic lives where its input lives (Trawler DEC-20)" },
-    { "rule": "a status the app does not know is drawn as the text it was given, as outline", "why": "a new status is a contract change; until then the owner still reads it, and nothing claims a meaning for it" }
+    {
+      "rule": "the word is the status with its hyphens replaced by a space: to-read reads 'to read', in-review reads 'in review'",
+      "why": "one word per thing, and a code with a hyphen is never shown to the owner"
+    },
+    {
+      "rule": "the tone is LIVE_STATUS_TONES: neutral is outline, info is set, good is found, warn is warn, bad is missing",
+      "why": "logic lives where its input lives (Trawler DEC-20)"
+    },
+    {
+      "rule": "a status the app does not know is drawn as the text it was given, as outline",
+      "why": "a new status is a contract change; until then the owner still reads it, and nothing claims a meaning for it"
+    },
+    {
+      "rule": "the word is Capitalised (the first letter in upper case: 'To read', 'In review') and bold",
+      "why": "the owner wants a status to read as a name, in a firm weight; an unknown status is drawn as it came, in the same weight"
+    }
   ],
   "states": [
-    { "state": "planning", "shown-by": "outline, the word planning" },
-    { "state": "to read", "shown-by": "set, the words to read" },
-    { "state": "approved", "shown-by": "found, the word approved" },
-    { "state": "building", "shown-by": "set, the word building" },
-    { "state": "in review", "shown-by": "set, the words in review" },
-    { "state": "to sign", "shown-by": "warn, the words to sign" },
-    { "state": "merged", "shown-by": "found, the word merged" },
-    { "state": "waiting", "shown-by": "warn, the word waiting" },
-    { "state": "blocked", "shown-by": "warn, the word blocked" },
-    { "state": "failed", "shown-by": "missing, the word failed" },
-    { "state": "done", "shown-by": "found, the word done" },
-    { "state": "closed", "shown-by": "outline, the word closed" },
-    { "state": "unknown", "shown-by": "outline, the text it was given" }
+    {
+      "state": "planning",
+      "shown-by": "outline, the word planning"
+    },
+    {
+      "state": "to read",
+      "shown-by": "set, the words to read"
+    },
+    {
+      "state": "approved",
+      "shown-by": "found, the word approved"
+    },
+    {
+      "state": "building",
+      "shown-by": "set, the word building"
+    },
+    {
+      "state": "in review",
+      "shown-by": "set, the words in review"
+    },
+    {
+      "state": "to sign",
+      "shown-by": "warn, the words to sign"
+    },
+    {
+      "state": "merged",
+      "shown-by": "found, the word merged"
+    },
+    {
+      "state": "waiting",
+      "shown-by": "warn, the word waiting"
+    },
+    {
+      "state": "blocked",
+      "shown-by": "warn, the word blocked"
+    },
+    {
+      "state": "failed",
+      "shown-by": "missing, the word failed"
+    },
+    {
+      "state": "done",
+      "shown-by": "found, the word done"
+    },
+    {
+      "state": "closed",
+      "shown-by": "outline, the word closed"
+    },
+    {
+      "state": "unknown",
+      "shown-by": "outline, the text it was given"
+    }
   ],
   "forks": [
-    { "choice": "all twelve statuses of item/v2", "rejected": "the six of the mockup (planning, building, in review, to sign, merged, waiting)", "why": "the router can write any of twelve; the other six would show raw" },
-    { "choice": "the tone comes from LIVE_STATUS_TONES in the app", "rejected": "a tone table kept inside the part", "why": "two tables for one fact drift; the app's table is checked against the router" }
+    {
+      "choice": "all twelve statuses of item/v2",
+      "rejected": "the six of the mockup (planning, building, in review, to sign, merged, waiting)",
+      "why": "the router can write any of twelve; the other six would show raw"
+    },
+    {
+      "choice": "the tone comes from LIVE_STATUS_TONES in the app",
+      "rejected": "a tone table kept inside the part",
+      "why": "two tables for one fact drift; the app's table is checked against the router"
+    },
+    {
+      "choice": "Capitalise the first letter of the word the part draws",
+      "rejected": "an upper-case or title-case word, or the router's lower-case word",
+      "why": "the owner's example: 'To read', 'In review'; the code and the states stay lower-case, only the drawn word changes"
+    }
   ],
   "props": [
-    { "name": "status", "why": "an item's status, a LiveStatus or any string a row carried; every item has one" }
+    {
+      "name": "status",
+      "why": "an item's status, a LiveStatus or any string a row carried; every item has one"
+    }
   ],
   "contract": "/** StatusPill — an item's status as a word and a tone, from the twelve statuses of the router. @tier T2 — owns the mapping of an item's status to its word and its tone @use an item's status in a card, a row or a popup @avoid a label that is not an item's status — use Pill @states planning · to read · approved · building · in review · to sign · merged · waiting · blocked · failed · done · closed · unknown @madeof Pill */",
-  "use": ["an item's status in a card, a row or a popup"],
-  "avoid": [{ "where": "a label that is not an item's status", "instead": "Pill" }]
+  "use": [
+    "an item's status in a card, a row or a popup"
+  ],
+  "avoid": [
+    {
+      "where": "a label that is not an item's status",
+      "instead": "Pill"
+    }
+  ]
 }

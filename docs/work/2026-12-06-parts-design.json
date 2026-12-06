@@ -364,6 +364,21 @@
       "said": "design critic (sub-agent, round 3): 4/5; Link's long specimen stretches its neighbour, Section without label is a tall box with one line, the outline pill's ring vanishes at night",
       "moved": "the Link long sample is shorter, the unlabelled Section shows two lines like the labelled one, the Pill outline tone's edge is the quiet ink",
       "contract": "Pill behaviour; the parts page specimens"
+    },
+    {
+      "said": "button cái này phải có min size, không thì nhìn gớm",
+      "moved": "every Button size has a least width and height: normal 88x32, small 64x28; icon only stays a circle at 32px (28px small); new tokens",
+      "contract": "Button behaviour and @states; closed-tokens"
+    },
+    {
+      "said": "error không đủ nổi bật, nên thêm gạch chân cho phần quan trọng",
+      "moved": "ProblemLine's lead is underlined as well as heavy",
+      "contract": "ProblemLine behaviour; one-meaning-per-colour"
+    },
+    {
+      "said": "status vẫn nên giữ chữ in đậm + capitalized",
+      "moved": "StatusPill draws its word Capitalised ('To read') and bold; Pill gains a bold prop",
+      "contract": "StatusPill and Pill behaviour; one-word-per-thing (the words table keeps the lower-case router words)"
     }
   ]
 }

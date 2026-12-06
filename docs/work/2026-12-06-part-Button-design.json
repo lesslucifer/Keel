@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W2",
     "design-doc": "2026-12-06-parts-design.json"
   },
-  "status": "built",
+  "status": "ready",
   "summary": "one pressed control: a label and one act, the same box in every state",
   "tier": {
     "tier": "T1",
@@ -35,6 +35,10 @@
     {
       "need": "some acts read best as a small picture, with or without a word (the owner's review, 2026-12-06)",
       "consequence": "an icon slot that takes whatever the caller draws: icon beside the label, or icon only with the label kept as the accessible name"
+    },
+    {
+      "need": "the small, icon and icon-only buttons looked too tiny (owner review 2026-12-06)",
+      "consequence": "every size has a least width and a least height, so a short label or a lone icon never makes a speck"
     }
   ],
   "behaviour": [
@@ -97,6 +101,14 @@
     {
       "rule": "a small button has the Pill's box: the same padding and type, no fixed height",
       "why": "a 22px button beside a 27px pill read as an error; one small-control box (Trawler DEC-18)"
+    },
+    {
+      "rule": "every size has a least size: the normal button is at least 88px wide and 32px tall, the small one 64px wide and 28px tall; a longer label grows it",
+      "why": "a button the width of a three-letter word is hard to hit and ugly (owner review)"
+    },
+    {
+      "rule": "icon only is a circle at the least height of its size: 32px, or 28px small",
+      "why": "it keeps the one box shape, and a circle needs equal sides"
     }
   ],
   "states": [
@@ -180,6 +192,11 @@
       "choice": "a small button sized by its padding",
       "rejected": "a fixed 22px height",
       "why": "the pill's box is padding and type; two ways to reach nearly the same height drift apart"
+    },
+    {
+      "choice": "least sizes as tokens: min-h compact (28) and min-w button (88) and small (64), spacing and width compact (28)",
+      "rejected": "padding that happens to reach the size",
+      "why": "the closed vocabulary holds sizes as tokens, and padding cannot promise a least width"
     }
   ],
   "props": [
