@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b157fad9f34851f0dfb4132">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch E-APPBUILD.W5 (khung phải: thông báo)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W5 · Khung phải: thông báo</h1>
+      <p>Mọi điều router báo nằm bên phải, mới nhất trên cùng; câu hỏi trả lời ngay trên thẻ.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kế hoạch work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<p data-c="problem">Khung phải đang trống. Router báo anh điều gì hay hỏi anh một câu thì app không hiện; anh phải trả lời bằng terminal.</p>
+
+<h2 id="get">Anh được gì</h2>
+<table data-c="get">
+  <thead><tr><th>Chỗ</th><th>Anh thấy</th></tr></thead>
+  <tbody>
+    <tr><td>Danh sách</td><td>Nhãn Alerts; mỗi điều router báo một thẻ, mới nhất trên cùng, dù router ghi nó ở log hay ở store.</td></tr>
+    <tr><td>Thẻ</td><td>Loại đậm đầu dòng (Alert, hoặc Question khi nó hỏi), giờ, dấu trạng thái gọn, Waits on you, tiêu đề, mọi dòng. Không mã, không cắt chữ, di chuột sáng cả thẻ.</td></tr>
+    <tr><td>Trả lời</td><td>Mỗi lựa chọn một nút nhỏ; ô gõ và Send khi câu hỏi cho gõ. Thẻ ghi Sending, Sent at 10:12, hoặc Not sent kèm lý do. Router chạy ngoài app: dòng để gõ và Copy, như hôm nay.</td></tr>
+    <tr><td>Đã gỡ</td><td>Router gỡ một notice: thẻ ở lại, ghi Removed và giờ app thấy nó rời; nút tắt.</td></tr>
+    <tr><td>Trống, lỗi</td><td>No alerts yet. Mục không đọc được hiện lỗi bằng chữ.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="how">Cách anh duyệt</h2>
+<ol data-c="how">
+  <li>Bây giờ: anh đọc trang này. Ba tệp thiết kế qua bộ kiểm; chưa có code.</li>
+  <li>Anh duyệt thì worker dựng, trên dữ liệu giả.</li>
+  <li>Anh thử trong browser mode: mỗi trạng thái một link, ngày và đêm.</li>
+  <li>Lời anh ghi vào thiết kế; sửa đến khi anh nói xong.</li>
+</ol>
+
+<h2 id="makes">W5 làm ra gì</h2>
+<ul data-c="makes">
+  <li>Thiết kế khung phải của Board, và hai thiết kế mảnh: danh sách (Notices) và thẻ (NoticeCard). Thẻ dùng lại Card có chỗ cho nút từ W4; không mở lại mảnh nào.</li>
+  <li>Danh sách thay khung phải trống; browser mode có link tới mọi trạng thái.</li>
+</ul>
+
+<h2 id="decide">Anh quyết gì</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Notice đã gỡ: app không nhận mục đã gỡ, sửa phần main là ngoài epic.</td><td><b>Cửa sổ tự nhớ đến khi đóng</b>; giờ ghi là giờ app thấy nó rời. Khác: bỏ trạng thái này.</td></tr>
+    <tr><td>2</td><td>Bảng từ cấm chữ notice (một alert không gọi là notice).</td><td><b>Alert cho mọi điều router báo, Question khi nó hỏi.</b> Khác: thêm notice vào bảng từ, một commit luật anh ký trước code.</td></tr>
+    <tr><td>3</td><td>Ghim, gập, Show more như mockup?</td><td><b>Không</b>: kéo cạnh khung đã thu nhỏ được; danh sách cuộn.</td></tr>
+    <tr><td>4</td><td>Nút Seen như mockup?</td><td><b>Không</b>: không có đường nào đánh dấu đã xem; nút không làm gì là sai.</td></tr>
+    <tr><td>5</td><td>Bấm thẻ ở W5?</td><td><b>Chọn thẻ</b>, như ô ở W4; từ W6 bấm mở popup.</td></tr>
+    <tr><td>6</td><td>Lựa chọn đầu tiên đậm như mockup?</td><td><b>Không nút nào đậm</b>: không có đáp án mặc định. Nút còn sau khi gửi để trả lời lại.</td></tr>
+  </tbody>
+</table>
+<p>Không trả lời thì làm theo đề xuất.</p>
+
+<h2 id="done">Biết là xong khi</h2>
+<ul data-c="done">
+  <li>Mỗi mảnh có thiết kế trước code; anh thử trực tiếp trên browser.</li>
+  <li>Ba thông báo vẽ mới nhất trước.</li>
+  <li>Trả lời trên thẻ gửi theo đường hôm nay và hiện đã gửi.</li>
+  <li>Thẻ đã gỡ ghi giờ; trống hiện bằng chữ.</li>
+  <li>Bộ kiểm thiết kế xanh, không miễn trừ; anh nói xong.</li>
+</ul>
+<p>Chi tiết ở tệp dữ liệu.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

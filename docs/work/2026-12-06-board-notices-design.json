@@ -1,0 +1,471 @@
+{
+  "kind": "screen-design",
+  "screen": "Board",
+  "for": {
+    "wu": "E-APPBUILD.W5",
+    "use-cases": [
+      "UC-APP-1"
+    ]
+  },
+  "status": "ready",
+  "given": [
+    {
+      "input": "waiting.get: alerts (the router's last alert lines from its update log, at most 20, oldest first: n, at, headline, lines, wu, link, shown)",
+      "answer": "used",
+      "how": "one NoticeCard each in the right pane, kind word Alert, its time, its headline and every line, merged with the notices newest first"
+    },
+    {
+      "input": "waiting.get: live.rows at depth 0 whose item is of type notice (code, name, description, status, badges, links, actions, needs-user; the row's n and at)",
+      "answer": "used",
+      "how": "one NoticeCard each: kind word Question when an action is an answer, else Alert (the words table: a line the router raises for you is an alert, never a notice); its time (the row's at), status and badges as compact marks, Waits on you when it waits, the name as the headline, every description line, then its links and actions in the foot"
+    },
+    {
+      "input": "an answer action of a notice (prompt, choices, typed)",
+      "answer": "used",
+      "how": "on the card's foot: the prompt, one small Button per choice, and when typed a TextBox with Send; a press sends live.act with the item, the action and the choice or the text, by the path the app has today (useAction's answer, DEC-90)"
+    },
+    {
+      "input": "an answer's delivery (useAction marks, kept until the app quits: sending, sent, read, refused, not sent with why and, for a router outside the app, the line to type)",
+      "answer": "used",
+      "how": "a line under the answer controls in words (deliveryText); not sent and refused are a ProblemLine; a not-sent line for a router outside the app is drawn whole with Copy (live.copy)"
+    },
+    {
+      "input": "a notice's other actions (sign-off, merge, a line, ...) and the app's acts (levels after the floor)",
+      "answer": "used",
+      "how": "each as its label and its care in words in the foot (none, types the line, asks first), as Tile draws them; the buttons that run them come with the popup's action path, E-APPBUILD.W6"
+    },
+    {
+      "input": "a notice's links",
+      "answer": "used",
+      "how": "one Link per link in the foot; a press sends live.link with the item and the index, as on a tile (W4)"
+    },
+    {
+      "input": "a notice row that could not be read (item null, problem)",
+      "answer": "used",
+      "how": "a card with the kind word Alert and its ProblemLine, in its place by time"
+    },
+    {
+      "input": "a notice that left the store since the window first read it",
+      "answer": "used",
+      "how": "the window keeps every notice it has read until it closes; one gone from the store stays in its place, marked Removed with the time the window first read it gone; its answer controls and links are off (open question 1)"
+    },
+    {
+      "input": "an alert's wu and link (keel://)",
+      "answer": "unused",
+      "how": "kept in the card's accessible name; not drawn beside the kind (the owner, W3: no code beside the kind); a press that goes to the item is the popup's, E-APPBUILD.W6"
+    },
+    {
+      "input": "an alert's shown (the macOS alert was shown)",
+      "answer": "unused",
+      "how": "the macOS alerter's own mark; every alert reads the same in the pane"
+    },
+    {
+      "input": "waiting.get: items of the old hand-off list (questions from the router's question/<id> values, Mark sent)",
+      "answer": "unused",
+      "how": "the pre-item/v2 path of the deleted Waits screen; the router publishes a question as a notice item with an answer action, which the pane draws"
+    },
+    {
+      "input": "the router's state (useRouter: running, not running, outside the app)",
+      "answer": "used",
+      "how": "the pane draws every notice whatever the state (the store is still true); an answer while no router runs reads Not sent with what to do: press Start router"
+    },
+    {
+      "input": "the build mismatch (UC-APP-12)",
+      "answer": "used",
+      "how": "every Button, the TextBox and every Link in the pane off, as the rest of the window; a pick still works"
+    }
+  ],
+  "not-given": "the time the router removed a notice: the store keeps no removed item in waiting.get (History, which had it, is dropped); the pane says the time the window first read it gone",
+  "elements": [
+    {
+      "what": "right pane",
+      "part": "Section",
+      "fit": "a group in a card or a popup: identity, checks, a name, a list",
+      "states": [
+        "with label"
+      ]
+    },
+    {
+      "what": "notices",
+      "part": "proposed:Notices",
+      "fit": "the right pane's list: every alert, newest first",
+      "states": [
+        "list",
+        "empty",
+        "reading",
+        "with a removed alert",
+        "long value wraps"
+      ]
+    },
+    {
+      "what": "notice card",
+      "part": "proposed:NoticeCard",
+      "fit": "one alert in the right pane, from the log or the store, answered on the card when it asks",
+      "states": [
+        "alert from the log",
+        "alert from the store",
+        "question",
+        "waits on you",
+        "sending",
+        "sent",
+        "not sent",
+        "removed",
+        "with a problem",
+        "picked",
+        "off",
+        "long value wraps"
+      ]
+    },
+    {
+      "what": "card surface",
+      "part": "Card",
+      "fit": "a whole item pressed to pick or open it: a root item in the left pane, an item in the graph",
+      "states": [
+        "rest",
+        "picked",
+        "hover",
+        "with a foot"
+      ]
+    },
+    {
+      "what": "status mark",
+      "part": "StatusPill",
+      "fit": "an item's status in a card, a row or a popup",
+      "states": [
+        "done",
+        "waiting",
+        "blocked",
+        "unknown"
+      ]
+    },
+    {
+      "what": "badge and waits marks",
+      "part": "Pill",
+      "fit": "a short label in a card, a row or a popup: a badge, a count, a state word",
+      "states": [
+        "compact",
+        "warn",
+        "outline",
+        "long value wraps"
+      ]
+    },
+    {
+      "what": "choice",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "rest",
+        "small",
+        "busy",
+        "off"
+      ]
+    },
+    {
+      "what": "answer box",
+      "part": "TextBox",
+      "fit": "words the owner types: an answer, a message to the router, a search",
+      "states": [
+        "empty",
+        "filled",
+        "off"
+      ]
+    },
+    {
+      "what": "send",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "rest",
+        "small",
+        "busy",
+        "off"
+      ]
+    },
+    {
+      "what": "copy",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "rest",
+        "small",
+        "off"
+      ]
+    },
+    {
+      "what": "notice link",
+      "part": "Link",
+      "fit": "a link inside a line of text: a doc, a url, a path",
+      "states": [
+        "rest",
+        "long value wraps"
+      ]
+    },
+    {
+      "what": "pane problem",
+      "part": "ProblemLine",
+      "fit": "under an item or in an area when something failed: a gate, a conflict, a read, a run",
+      "states": [
+        "not sent",
+        "not read",
+        "unreadable notice",
+        "link refused"
+      ]
+    }
+  ],
+  "states": [
+    {
+      "state": "empty",
+      "shown-by": "a read with no alert: the words 'No alerts yet.'"
+    },
+    {
+      "state": "busy",
+      "shown-by": "before the first read: 'Reading the project…'; a later read keeps the list as it is and adds what is new at the top; an answer sending reads 'Sending: <answer>…' and its buttons are busy"
+    },
+    {
+      "state": "error",
+      "shown-by": "a failed read keeps the last list (the middle says the read error, W3); an answer not sent or not read is a ProblemLine under its controls with why and what to do; a refused link press is the answer in words under the pane's label"
+    },
+    {
+      "state": "long value",
+      "shown-by": "a long headline, description line, prompt, choice, link label or line to type wraps at the pane's width; the card grows down; nothing is cut (long-values scenario)"
+    },
+    {
+      "state": "list",
+      "shown-by": "every alert, from the update log and from the store, newest first by time; at the same time, the larger store or log number first"
+    },
+    {
+      "state": "question",
+      "shown-by": "a notice with an answer action: the kind word Question, the prompt, one button per choice and, when typed, the box and Send"
+    },
+    {
+      "state": "sent",
+      "shown-by": "under the controls: 'Sent at 10:12: Yes.', then 'Read by your router at 10:13: Yes.' for a router outside the app; the controls stay so a second answer can follow"
+    },
+    {
+      "state": "not sent, router outside the app",
+      "shown-by": "a ProblemLine with why, then the whole line to type in its terminal and Copy"
+    },
+    {
+      "state": "no router",
+      "shown-by": "an answer reads 'Not sent: the router is not running. Press Start router, then answer again.'"
+    },
+    {
+      "state": "removed",
+      "shown-by": "a notice gone from the store since the window read it: its card stays in its place with the mark Removed and 'Removed at 10:42' (the time the window first read it gone); answer controls and links off; until the window closes"
+    },
+    {
+      "state": "picked",
+      "shown-by": "a press on a card draws Card's picked edge; from W6 the same press opens the notice's popup"
+    },
+    {
+      "state": "build mismatch",
+      "shown-by": "every choice, Send, Copy, the box and every link off; a pick still works"
+    }
+  ],
+  "overflow": [
+    {
+      "zone": "the right pane's list",
+      "scrolls": "yes",
+      "cap": "none: alerts are at most 20 (the main part keeps the last 20); notices are as many as the store holds; removed ones until the window closes"
+    },
+    {
+      "zone": "a notice card",
+      "scrolls": "no",
+      "cap": "none: the pane's width, its height grows with what it holds; nothing is cut"
+    },
+    {
+      "zone": "the pane's label line (label, a link's answer)",
+      "scrolls": "no",
+      "cap": "none: it wraps"
+    }
+  ],
+  "keys": [
+    {
+      "action": "card surface",
+      "keys": "Tab and Shift-Tab move from card to card and through each card's controls; Return or Space picks the focused card"
+    },
+    {
+      "action": "notice card",
+      "keys": "Tab to the card, then Return or Space picks it; Tab on to its choices, box, Send, Copy and links"
+    },
+    {
+      "action": "choice",
+      "keys": "Return or Space on the focused choice sends it"
+    },
+    {
+      "action": "answer box",
+      "keys": "type; Return sends (not while composing), as Send does"
+    },
+    {
+      "action": "send",
+      "keys": "Return or Space on Send"
+    },
+    {
+      "action": "copy",
+      "keys": "Return or Space on Copy"
+    },
+    {
+      "action": "notice link",
+      "keys": "Tab to the link; Return or Space opens it"
+    },
+    {
+      "action": "notices",
+      "keys": "Tab into a card, then its keys; the pane scrolls by the platform's keys"
+    }
+  ],
+  "words": [
+    {
+      "word": "alert",
+      "in-table": "yes"
+    },
+    {
+      "word": "question",
+      "in-table": "yes"
+    },
+    {
+      "word": "answer",
+      "in-table": "yes"
+    },
+    {
+      "word": "wait",
+      "in-table": "yes"
+    },
+    {
+      "word": "types the line",
+      "in-table": "yes"
+    },
+    {
+      "word": "asks first",
+      "in-table": "yes"
+    },
+    {
+      "word": "No links",
+      "in-table": "yes"
+    },
+    {
+      "word": "Start router",
+      "in-table": "yes"
+    },
+    {
+      "word": "Alerts",
+      "in-table": "proposed"
+    },
+    {
+      "word": "No alerts yet",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Send",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Copy",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Removed",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Sending",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Sent",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Not sent",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Read by your router",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Not read",
+      "in-table": "proposed"
+    }
+  ],
+  "colours": [
+    {
+      "colour": "warn",
+      "meaning": "warn: Waits on you on a notice, through Pill"
+    },
+    {
+      "colour": "set",
+      "meaning": "information: a notice's info status and badges, through StatusPill and Pill"
+    },
+    {
+      "colour": "found",
+      "meaning": "good: a notice's good status and badges, through StatusPill and Pill"
+    },
+    {
+      "colour": "missing",
+      "meaning": "bad: a notice's bad status and badges, through StatusPill and Pill"
+    },
+    {
+      "colour": "problem",
+      "meaning": "a problem as words: an answer not sent or not read, a notice that could not be read, a refused link, through ProblemLine"
+    }
+  ],
+  "rules": {
+    "closed-tokens": "every class is a token; the pane's width is W3's Splitter number; NoticeCard adds no size of its own",
+    "colour-plus-words": "Waits on you, every status and badge are words beside their dot; Removed is a word; an answer not sent is words in the problem colour",
+    "one-meaning-per-colour": "the pane draws no state colour itself: the fills only through StatusPill and Pill, the problem colour only through ProblemLine",
+    "keyboard-parity": "every card is a native button inside Card; every choice, Send and Copy is a Button, the box is a TextBox with Return, every link a Link: Tab reaches each, Return or Space presses it",
+    "never-cut-silently": "a card has the pane's width and no fixed height: the headline, every line, the prompt, each choice and the line to type wrap; no ellipsis; the long-values scenario draws each",
+    "one-word-per-thing": "what the router tells the owner is an alert, wherever it wrote it (its update log or a store item of type notice); one that asks is a question; a reply is an answer; the section label is Alerts; the item's code is not drawn beside its kind"
+  },
+  "proposals": [
+    "Notices",
+    "NoticeCard"
+  ],
+  "blocked-on": "none",
+  "decisions": [
+    {
+      "choice": "the pane draws both sources, the update log's alerts and the store's notice items, in one list newest first",
+      "rejected": "two lists (alerts, notices); the notice items alone",
+      "why": "the epic names both; the owner reads what the router told him in time order, wherever the router wrote it"
+    },
+    {
+      "choice": "the pane's word is Alert for both sources and Question for one that asks; the label is Alerts",
+      "rejected": "the word notice for a store item of type notice, the label Notifications (the mockup)",
+      "why": "the words table: a line the router raises for you is an alert, never a notice; one thing for the owner, one word (open question 2)"
+    },
+    {
+      "choice": "a removed notice stays until the window closes, marked Removed with the time the window first read it gone",
+      "rejected": "drop the removed state from W5; a main part change that reports removals",
+      "why": "the epic asks for it; waiting.get carries no removed item and the main part is a non-goal; the window's memory is as long as a dragged tile's place (the epic's drag ruling)"
+    },
+    {
+      "choice": "an answer is sent from the card by today's path: live.act, its delivery under the controls, live.copy for a router outside the app",
+      "rejected": "a new answer path; an answer only in the popup",
+      "why": "DEC-90 and flow F10 keep the path; the epic: a notice that asks is answered on its card"
+    },
+    {
+      "choice": "the words for an answer while no router runs say Press Start router, not Start it on Projects",
+      "rejected": "the shared words as they are",
+      "why": "the Projects screen is dropped; the act is now on the router label (W3); the window maps that one sentence, the shared code is a non-goal"
+    },
+    {
+      "choice": "a press on a card picks it in W5; from W6 the same press opens the notice's popup",
+      "rejected": "a press that does nothing until W6; a press that goes to the item the alert names",
+      "why": "as the tile in W4: the owner sees which card he works on; going to an item and the popup are W6's (NoticeDetail)"
+    },
+    {
+      "choice": "no pin, no fold and no Show more in the pane",
+      "rejected": "the mockup's Pin, Fold and Show more",
+      "why": "W3's Splitter sizes the pane down to its least width; the list scrolls; alerts are at most 20 (open question 3)"
+    }
+  ],
+  "builds": [
+    "app/src/window/screens/Board.tsx",
+    "app/src/window/ui/Notices.tsx",
+    "app/src/window/ui/NoticeCard.tsx",
+    "app/src/window/ui/index.ts",
+    "app/src/window/browser.tsx",
+    "app/src/window/fake/specimens.tsx"
+  ],
+  "review": []
+}
