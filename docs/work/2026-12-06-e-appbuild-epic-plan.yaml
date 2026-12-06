@@ -1,7 +1,7 @@
 artifact: epic-plan
-status: draft
+status: ready
 id: E-APPBUILD
-title: "E-APPBUILD: dựng lại giao diện app theo màn hình bốn khung đã duyệt (bản nháp 2)"
+title: "E-APPBUILD: dựng lại giao diện app theo màn hình bốn khung đã duyệt (bản 2, đã duyệt)"
 date: "2026-12-06"
 page: 2026-12-06-e-appbuild-epic-plan.html
 intent: >-
@@ -165,10 +165,11 @@ distillation-plan:
   - "docs/use-cases/app.yaml: sửa UC-APP-1 đến 8, 11, 12; UC-APP-9 và 10 ghi là chưa có trong app."
   - "docs/backlog/local-app.yaml: A41 đóng (ô hiện hết); L10 đóng vì bị thay (nền cũ đã xoá); một dòng mới cho History, Workers, Projects và ô nhắn router thiết kế lại."
 open-questions:
-  - "Khung setup giữ những gì? Đề xuất: build (vite, forge), tailwind.config.js và styles.css, main.tsx, index.html, browser.tsx, bridge.ts, hooks.ts, dock.ts, limits.ts, build.ts, fake world (fake.ts, fixtures.ts), shots, bộ kiểm thiết kế và test của chúng; mọi thứ vẽ ra đều xoá. Vì: góp ý của anh giữ khung setup và đường dữ liệu, bỏ mọi component."
-  - "Bật, tắt router từ app (UC-APP-7) đang nằm trên màn Projects sắp bỏ. Đề xuất: giữ, đặt trên nhãn router ở khung trái. Lựa chọn khác: bỏ, bật router bằng terminal."
-  - "Từ W1 đến W6, app dựng từ nhánh epic không ký hay merge được. Đề xuất: chấp nhận; trong epic này anh ký bằng keel mr confirm trong terminal; app dựng từ main không đổi đến khi merge. Lựa chọn khác: giữ giao diện cũ song song đến W8 (trái với góp ý xoá hết nền cũ)."
+  - "Khung setup giữ những gì? Anh chốt ngày 2026-12-06 theo đề xuất: build (vite, forge), tailwind.config.js và styles.css, main.tsx, index.html, browser.tsx, bridge.ts, hooks.ts, dock.ts, limits.ts, build.ts, fake world (fake.ts, fixtures.ts), shots, bộ kiểm thiết kế và test của chúng; mọi thứ vẽ ra đều xoá. Vì: góp ý của anh giữ khung setup và đường dữ liệu, bỏ mọi component."
+  - "Bật, tắt router từ app (UC-APP-7) đang nằm trên màn Projects sắp bỏ. Đề xuất: giữ, đặt trên nhãn router ở khung trái. Lựa chọn khác: bỏ, bật router bằng terminal. Anh chốt ngày 2026-12-06: đặt trên nhãn router."
+  - "Từ W1 đến W6, app dựng từ nhánh epic không ký hay merge được. Đề xuất: chấp nhận; trong epic này anh ký bằng keel mr confirm trong terminal; app dựng từ main không đổi đến khi merge. Lựa chọn khác: giữ giao diện cũ song song đến W8 (trái với góp ý xoá hết nền cũ). Anh chốt ngày 2026-12-06: W1–W6 ký bằng terminal."
 details:
+  approval: {by: owner, date: "2026-12-06", tip: 4c6a77b93ed9fed819aa01d5bdaf9b34cb6cb3ff, how: "duyệt từ app, theo đề xuất cho cả ba câu hỏi mới; router keel-dd chuyển lời", answers: ["khung setup giữ như danh sách details.keep-setup", "bật, tắt router trên nhãn router ở khung trái (W3)", "W1–W6 ký bằng keel mr confirm trong terminal"]}
   owner-comments-2026-12-06:
     - {id: 6b14ea3d9f34851f0dfb3e58, section: work, said: "Không giữ code component, giữ khung setup FE; làm lại FE từ đầu, xoá nền cũ; có thể chưng cất flow và data flow.", moved: "W1 dọn nền và ghi flow; W8 chứng minh flow; L10 bị thay."}
     - {id: 6b14ea889f34851f0dfb3e5b, section: parts, said: "Chia mockup, tệp thiết kế cho từng module của từng WU; không làm một lèo; không tạo component thiếu cân nhắc thiết kế.", moved: "W1 bảng module; mỗi WU bắt đầu bằng part design hoặc screen design doc, anh xem shots trước khi code tiếp."}
