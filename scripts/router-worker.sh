@@ -113,8 +113,8 @@ sw_pnpm='^worktree_pnpm = "[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._
 sw_lean='^worktree_lean_target = (true|false)$'
 sw_env() { env "SW_ROUTER_HDR=$sw_router_hdr" "SW_PROFILE_HDR=$sw_profile_hdr" "SW_ROUTER_LIKE=$sw_router_like" "SW_PNPM=$sw_pnpm" "SW_LEAN=$sw_lean" "$@"; }
 # What the project's committed policy says that is not the worker policy (E-APPBUNDLE.W4): [branches] may name only
-# main, epic/ and wu/ (the guard and the skills know these three words; another name is refused in every mode, naming
-# the key), and two [router] switches turn on the steps this repository's own launcher once did for every project:
+# main (or master, which keel init writes for a master-only repository), epic/ and wu/ (the guard and the skills know
+# these words; another name is refused in every mode, naming the key), and two [router] switches turn on the steps this repository's own launcher once did for every project:
 # worktree_pnpm = "<dir>" (a relative folder of the repository holding a pnpm app: the main's install, the seed store,
 # each worker's pnpm home and the install exceptions) and worktree_lean_target = true (cargo clean of the main's
 # target/ past 10,000 entries). Absent is off. Read at HEAD of the router's checkout in wt_pnpm and wt_lean.
@@ -129,7 +129,8 @@ read_project() {
     { l = $0; sub(/[ \t]*#.*$/, "", l); sub(/[ \t]+$/, "", l); k = l; sub(/^[ \t]+/, "", k); sub(/[ \t]*=.*$/, "", k); v = l; sub(/^[^=]*=[ \t]*/, "", v) }
     br && (k == "main" || k == "epic_prefix" || k == "wu_prefix") {
       want = (k == "main" ? "main" : (k == "epic_prefix" ? "epic/" : "wu/")); gsub(/"/, "", v)
-      if (v != want) { print "bad [branches] " k " = " v ": the launcher and the router guard know only main, epic/ and wu/"; exit }
+      if (v != want && !(k == "main" && v == "master")) { print "bad [branches] " k " = " v ": the launcher and the router guard know only main (or master), epic/ and wu/"; exit }
+      if (k == "main") print "main " v
     }
     rt && k == "worktree_pnpm" {
       if (l !~ pnpm_re || (pn++)) { print "bad [router] worktree_pnpm must be given once as a plain relative folder, e.g. \"app\": " l; exit }
@@ -142,6 +143,7 @@ read_project() {
   while read -r rp_k rp_v; do
     case $rp_k in
       bad) die "$rp_v";;
+      main) main_b=$rp_v;;
       pnpm) wt_pnpm=$rp_v;;
       lean) [ "$rp_v" != true ] || wt_lean=true;;
     esac
@@ -2231,13 +2233,17 @@ for e_id in $granted; do set -- "$@" "Bash($except $e_id)"; done
 [ -n "$review" ] || set -- "$@" "Bash($approval)"
 # The deny list states intent and refuses at once with a reason; the sandbox is the bound (a wrapper
 # passes a deny). `cargo run -- mr` is keel mr; keel init / hooks and git config write the shared git
-# dir; switch / checkout drift the worktree's branch; -C / --git-dir / --work-tree reach other checkouts.
+# dir; switch / checkout drift the worktree's branch; -C / --git-dir / --work-tree reach other checkouts; keel claude and
+# keel router session start claude outside this launcher's settings and hooks, keel link and keel bundle write change the
+# user's ~/.keel and a Keel folder, keel migrate rewrites a project's Keel files. The keel router verbs are tied to the
+# tool table of src/router.rs by a test there.
 set -- "$@" --disallowedTools
 for c in "keel mr" "cargo run" "keel init" "keel hooks" "cargo install" "cargo publish" "cargo login" \
   "git push" "git config" "git update-ref" "git symbolic-ref" "git stash" "git notes" "git switch" "git checkout" \
   "git rebase" "git worktree add" "git worktree remove" "git worktree move" "git worktree prune" "git -C" \
   "git --git-dir" "git --work-tree" "claude" "scripts/router-worker.sh" "scripts/router-app.sh" \
-  "keel router worker" "keel router app" "keel router notify" "keel router watch" "keel router inbox"; do
+  "keel router worker" "keel router app" "keel router notify" "keel router watch" "keel router inbox" "keel router session" \
+  "keel claude" "keel link" "keel migrate" "keel bundle write"; do
   set -- "$@" "Bash($c)" "Bash($c *)"; done
 set -- "$@" "Bash(git --git-dir=*)" "Bash(git --work-tree=*)"
 if [ -n "$hoisted" ]; then for c in install i add remove rm update up; do set -- "$@" "Bash(pnpm $c)" "Bash(pnpm $c *)"; done; fi

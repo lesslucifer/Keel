@@ -113,9 +113,13 @@ fi
 set -- "$home/.ssh" "$home/.claude/channels"
 # E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either.
 # The keys live in the project's checkouts, not in the Keel folder this script is in (E-APPBUNDLE.W4): the main
-# checkout and the toplevel of the caller's working directory (the router's checkout, or the worker's worktree)
-# are both closed, found through git.
-ck=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'); top=$(git rev-parse --show-toplevel 2>/dev/null) || top=
+# checkout's are closed, found through git. A worker finds the main checkout from the worktree it was given (never
+# from its working directory: a nested repository it made and moved into would hide the main checkout); a linked
+# worktree holds no keys of its own, so closing its .router/keys would deny a Grep over its own root. The router finds
+# it from its working directory and closes the toplevel's too (its own checkout may be a linked worktree).
+if [ "$who" = router ]; then gd=.; else gd=$wt; fi
+ck=$(git -C "$gd" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+if [ "$who" = router ]; then top=$(git rev-parse --show-toplevel 2>/dev/null) || top=; else top=; fi
 [ -n "$ck$top" ] || { echo "router-file-guard: cannot find the project's checkout (not in a git directory)" >&2; exit 2; }
 set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc"
 [ -z "$ck" ] || set -- "$@" "$ck/.router/keys"
