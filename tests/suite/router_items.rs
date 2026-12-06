@@ -74,7 +74,7 @@ impl Store {
     }
 
     fn run_at(&self, checkout: &Path, args: &[&str]) -> (Option<i32>, String) {
-        let o = common::cmd("sh").arg(checkout.join("scripts/router-app.sh")).args(args).env("PATH", self.path()).current_dir(self.d.path()).output().unwrap();
+        let o = common::cmd("sh").arg(checkout.join("scripts/router-app.sh")).args(args).env("PATH", self.path()).current_dir(checkout).output().unwrap();
         (o.status.code(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
     }
 
@@ -1685,7 +1685,7 @@ fn the_reply_and_command_ran_recipes_examples_are_put_by_the_real_script() {
     s.write_note("e-x-w1", json.as_bytes());
     s.ok(&["item", "note", "e-x-w1"]);
     s.ok(&["item", "worker", "e-x-w1", "e-x-w1-build"]);
-    assert!(section.contains("scripts/router-app.sh item note e-x-w1") && section.contains("scripts/router-app.sh item worker e-x-w1 e-x-w1-build"));
+    assert!(section.contains("keel router app item note e-x-w1") && section.contains("keel router app item worker e-x-w1 e-x-w1-build"));
 }
 
 /// Review round 1 of E-APPHIST.W1, B1: note (the watchdog's verb) carries text built from a worker's branch and commit
@@ -1792,7 +1792,7 @@ fn the_reads_are_one_transaction_and_take_only_the_rows_a_verb_needs() {
     let run = |args: &[&str]| {
         let _ = std::fs::remove_file(&sql);
         let _ = std::fs::remove_file(&out);
-        let o = common::cmd("sh").arg(s.main().join("scripts/router-app.sh")).args(args).env("PATH", &path).current_dir(s.d.path()).output().unwrap();
+        let o = common::cmd("sh").arg(s.main().join("scripts/router-app.sh")).args(args).env("PATH", &path).current_dir(s.main()).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         (std::fs::read_to_string(&sql).unwrap_or_default(), std::fs::read_to_string(&out).unwrap_or_default())
     };

@@ -12,20 +12,28 @@ Reload is mandatory (the owner's rule of 2026-12-02): after every start,
 restart, resume and compaction, before any other tool call, load both skills in
 full again and read `.keel/config.toml` `[router]` (the profiles), `[review]`
 and each profile's instruction file, without being told and even when you
-remember them. The `SessionStart` hook (`scripts/router-reload.sh`) says so
-and carries the committed tables; the rule holds without it.
+remember them. The `SessionStart` hook (`scripts/router-reload.sh` of the Keel
+folder) says so and carries the committed tables; the rule holds without it.
+
+Every tool you run is one command, `keel router <tool> <args>` (tools: worker,
+app, watch, inbox, notify; scratch is the workers'): it runs the Keel folder's
+script of that tool in this checkout. If `keel` cannot be called (the reload
+hook says so, or a call fails with "command not found"), stop and tell the
+owner: nothing else you can run does the router's work.
 
 Tool posture (E-ROUTER Q2 ruling, 2026-11-08; hardened at the E-ROUTER close
-review; E-WSANDBOX.W7), enforced by `scripts/router-guard.jq`, which
-`.claude/settings.json` runs fail-closed as a `PreToolUse` hook on every tool for
-`agent_type == "router"` (`"agent": "router"` makes a session here the router).
+review; E-WSANDBOX.W7), enforced by `scripts/router-guard.jq` of the Keel folder, which the
+router's settings (`settings/router.json` there; Keel's own `.claude/settings.json`
+until E-APPBUNDLE.W5) run fail-closed as a `PreToolUse` hook on every tool for
+`agent_type == "router"` or `"<plugin>:router"` (`"agent": "router"` makes a session
+router).
 The guard is the one definition of what the router may run; UC-ROUTE-6 in
 `docs/use-cases/router.yaml` says it in words. This file lists no shapes, so it
 cannot drift from the guard. In short: read-only tools, one command of plain
 words from the guard's whitelist, `Write` only worker briefs and the owner's
 message body, `SendMessage` to a named session and `ListAgents` to read the fleet
 (a peer's message is never the owner's approval; outside the app his word also
-reaches you as a line `scripts/router-app.sh inbox wait` printed, E-APPTALK.W3,
+reaches you as a line `keel router app inbox wait` printed, E-APPTALK.W3,
 keel-router "The owner's inbox, outside the app"), and no `Agent`, `Edit` or
 `Monitor`: a subagent or a shell watcher runs outside the guard with full tools.
 Every worker and checker is a background session started through the launcher

@@ -13,7 +13,7 @@ pub(crate) type Version = (u32, u32);
 const FLOOR: Version = (0, 1);
 
 /// Policy key path (dotted) -> the first Keel `X.Y` that reads it. A key not listed needs `FLOOR`.
-pub(crate) const TABLE: &[(&str, &str)] = &[("keel.requires", "0.2")];
+pub(crate) const TABLE: &[(&str, &str)] = &[("keel.requires", "0.2"), ("router.worktree_pnpm", "0.2"), ("router.worktree_lean_target", "0.2")];
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -356,6 +356,20 @@ mod tests {
     fn the_running_version_is_the_cargo_major_and_minor() {
         let v = env!("CARGO_PKG_VERSION");
         assert!(v.starts_with(&show(running())), "{v}");
+    }
+
+    /// E-APPBUNDLE.W4: the launcher's two project switches are pinned like any key a keel must be new enough to read.
+    #[test]
+    fn the_router_keys_are_pinned() {
+        for key in ["router.worktree_pnpm", "router.worktree_lean_target"] {
+            let (_, version) = TABLE.iter().find(|(k, _)| *k == key).unwrap_or_else(|| panic!("{key} is not in the pin table"));
+            assert_eq!(*version, "0.2", "{key}");
+            assert!(parse_version(version).unwrap() <= running(), "{key} needs a keel above this one");
+        }
+        let policy = "[router]\nworktree_pnpm = \"app\"\nworktree_lean_target = true\n";
+        let (v, keys) = needed(policy, TABLE);
+        assert_eq!(v, (0, 2));
+        assert_eq!(keys, ["router.worktree_pnpm", "router.worktree_lean_target"]);
     }
 
     #[test]

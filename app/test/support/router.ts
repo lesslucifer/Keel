@@ -33,7 +33,10 @@ export function routerProject(t: { after: (fn: () => void) => void }, tag = 'rou
 
 /** Run the project's router-app.sh with `args`, as the router or the watchdog does; its stdout. */
 export function routerApp(dir: string, ...args: string[]): string {
+  // cwd: the script finds its project through git from the working directory (E-APPBUNDLE.W4); an inherited one would be
+  // the real checkout, whose .router/ store the test would then write
   return execFileSync(path.join(dir, 'scripts', 'router-app.sh'), args, {
+    cwd: dir,
     encoding: 'utf8',
     env: { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), path.dirname(onPath('sqlite3')), '/usr/bin', '/bin'].join(':'), HOME: dir, LANG: 'C' },
   });

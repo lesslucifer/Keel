@@ -267,15 +267,16 @@ fn launcher_passes_every_worker_the_file_guard_and_refuses_worktrees_it_cannot_b
         std::fs::create_dir_all(dir.join(".router/briefs")).unwrap();
         std::fs::write(dir.join(".router/briefs/b.md"), "do the thing\n").unwrap();
         let dir = dir.to_path_buf();
-        let (stub, state) = (l.stub.clone(), l.state.clone());
+        let (stub, state, k) = (l.stub.clone(), l.state.clone(), l.k.clone());
         // the fixture's own TMPDIR, as Launcher::cmd gives it (E-CHECKFAST.W4, G)
         let tmp = state.join("tmp");
         std::fs::create_dir_all(&tmp).unwrap();
         move |args: &[&str]| {
-            let o = common::cmd("sh")
-                .arg("scripts/router-worker.sh")
+            let o = common::cmd(env!("CARGO_BIN_EXE_keel"))
+                .args(["router", "worker"])
                 .args(args)
                 .current_dir(&dir)
+                .env("KEEL_HOME", &k)
                 .env("ROUTER_CLAUDE", &stub)
                 .env("STUB_STATE", &state)
                 .env("HOME", state.join("home"))
@@ -527,4 +528,63 @@ fn worker_file_guard_refuses_the_owners_inbox() {
             assert!(file_guard(&wt, &home, &ev("Edit", serde_json::json!({"file_path": p, "old_string": "a", "new_string": "b"}))).is_some(), "Edit {p}");
         }
     }
+}
+
+/// E-APPBUNDLE.W4: the guard lives in the Keel folder, so the approval keys it keeps from every reader are found through
+/// git from the working directory: the main checkout's `.router/keys` and the toplevel's, whichever the session runs in -
+/// the router's checkout (here a linked worktree) or a worker's worktree. With no git at all it fails closed.
+#[test]
+fn the_file_guard_closes_the_keys_of_the_main_checkout_and_of_the_session_s_own_toplevel() {
+    let l = launcher();
+    let home = l.state.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let ask = |dir: &Path, mode: &[&str], file: &Path| -> Option<String> {
+        let ev = serde_json::json!({"agent_type": "router", "tool_name": "Read", "tool_input": {"file_path": file}, "cwd": dir});
+        let mut p = common::cmd("sh")
+            .arg(l.k.join("scripts/router-file-guard.sh"))
+            .args(mode)
+            .arg(&home)
+            .current_dir(dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut p.stdin.take().unwrap(), ev.to_string().as_bytes()).unwrap();
+        decision(&ev, p.wait_with_output().unwrap())
+    };
+    let ok = l.main.join("README");
+    std::fs::write(&ok, "x").unwrap();
+    for (dir, mode) in [(&l.main, vec!["--router"]), (&l.wt2, vec!["--router"]), (&l.wt2, vec![]), (&l.wt, vec![])] {
+        let mode: Vec<&str> = if mode.is_empty() { vec![dir.to_str().unwrap()] } else { mode };
+        for keys in [l.main.join(".router/keys/approve.key"), l.wt2.join(".router/keys/approve.key"), l.wt.join(".router/keys/approve.key")] {
+            // the worker mode judges the worktree it is given; the keys of the main checkout and of its own toplevel stay closed
+            let in_scope = keys.starts_with(&l.main) || keys.starts_with(dir);
+            if in_scope {
+                assert!(ask(dir, &mode, &keys).is_some_and(|r| r.contains(".router/keys")), "{dir:?} {mode:?} read {keys:?}");
+            }
+        }
+        assert_eq!(ask(dir, &mode, &ok), None, "{dir:?} {mode:?} was denied an ordinary read");
+    }
+    // outside any checkout there is nothing to close and no way to tell: refused, never passed
+    let outside = TempDir::new().unwrap();
+    let mut p = common::cmd("sh")
+        .arg(l.k.join("scripts/router-file-guard.sh"))
+        .args(["--router"])
+        .arg(&home)
+        .current_dir(outside.path())
+        .env("GIT_CEILING_DIRECTORIES", outside.path().parent().unwrap())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        &mut p.stdin.take().unwrap(),
+        serde_json::json!({"agent_type": "router", "tool_name": "Read", "tool_input": {"file_path": ok}}).to_string().as_bytes(),
+    )
+    .unwrap();
+    let o = p.wait_with_output().unwrap();
+    assert_eq!(o.status.code(), Some(2), "{o:?}");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("cannot find the project's checkout"), "{o:?}");
 }

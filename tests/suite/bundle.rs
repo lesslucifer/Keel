@@ -228,3 +228,99 @@ fn a_command_with_no_repository_does_not_need_one() {
     assert!(link.status.success(), "{}", text(&link));
     assert!(!d.path().join(".git").exists(), "no repository was created");
 }
+
+/// A Keel folder whose six tool scripts are recorders: each prints its own path, its arguments one per line in
+/// brackets, its stdin and the working directory, and exits with the code in $FAKE_EXIT.
+fn recorder_folder(k: &Path) {
+    std::fs::create_dir_all(k.join("scripts")).unwrap();
+    for f in ["router-worker.sh", "router-app.sh", "router-watch.sh", "router-inbox.sh", "notify-owner.py", "router-scratch.sh"] {
+        let p = k.join("scripts").join(f);
+        std::fs::write(
+            &p,
+            "#!/bin/sh\necho \"self=$0\"\nfor a in \"$@\"; do echo \"[$a]\"; done\necho \"cwd=$PWD\"\necho \"stdin=$(cat)\"\nexit ${FAKE_EXIT:-0}\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+}
+
+/// `keel router <tool> <args>` (E-APPBUNDLE.W4) runs that tool's script from the Keel folder (`KEEL_HOME`) in the
+/// working directory, with every argument as given (an empty one, one with spaces, an option that is keel's own
+/// word), the caller's stdin, and the script's own exit code; each of the six tools reaches its own file.
+#[test]
+fn keel_router_runs_the_tools_script_from_the_keel_folder_with_its_arguments_untouched() {
+    let d = TempDir::new().unwrap();
+    let k = d.path().join("keel");
+    recorder_folder(&k);
+    let cwd = d.path().join("proj");
+    std::fs::create_dir_all(&cwd).unwrap();
+    let (k, cwd) = (k.canonicalize().unwrap(), cwd.canonicalize().unwrap());
+    for (tool, file) in [
+        ("worker", "router-worker.sh"),
+        ("app", "router-app.sh"),
+        ("watch", "router-watch.sh"),
+        ("inbox", "router-inbox.sh"),
+        ("notify", "notify-owner.py"),
+        ("scratch", "router-scratch.sh"),
+    ] {
+        let o = common::cmd(env!("CARGO_BIN_EXE_keel"))
+            .args(["router", tool, "a b", "", "--override", "x'y", "$HOME", "--help-not"])
+            .current_dir(&cwd)
+            .env("KEEL_HOME", &k)
+            .env("FAKE_EXIT", "7")
+            .output()
+            .unwrap();
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(7), "{tool}: the script's exit code is keel's: {out}");
+        assert_eq!(
+            out,
+            format!("self={}/scripts/{file}\n[a b]\n[]\n[--override]\n[x'y]\n[$HOME]\n[--help-not]\ncwd={}\nstdin=\n", k.display(), cwd.display()),
+            "{tool}"
+        );
+    }
+    // stdin passes through
+    let mut c = common::cmd(env!("CARGO_BIN_EXE_keel"))
+        .args(["router", "app", "put"])
+        .current_dir(&cwd)
+        .env("KEEL_HOME", &k)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut c.stdin.take().unwrap(), b"the body").unwrap();
+    let o = c.wait_with_output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("stdin=the body"), "{}", text(&o));
+}
+
+/// The script is of the folder the running keel belongs to: without `KEEL_HOME`, two levels above the binary
+/// (`<folder>/bin/keel`), so a script is always the version of the keel that calls it. A tool that does not exist, none
+/// at all and a folder with no script exit 2 with one line naming what to do.
+#[test]
+fn keel_router_finds_its_folder_from_the_binary_and_refuses_what_it_cannot_run() {
+    let d = TempDir::new().unwrap();
+    let k = d.path().join("keel");
+    recorder_folder(&k);
+    std::fs::create_dir_all(k.join("bin")).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_keel"), k.join("bin/keel")).unwrap();
+    let k = k.canonicalize().unwrap();
+    let cwd = d.path().join("proj");
+    std::fs::create_dir_all(&cwd).unwrap();
+    let o = common::cmd(k.join("bin/keel")).args(["router", "worker", "status"]).current_dir(&cwd).env_remove("KEEL_HOME").output().unwrap();
+    assert!(o.status.success() && text(&o).starts_with(&format!("self={}/scripts/router-worker.sh\n[status]\n", k.display())), "{}", text(&o));
+    // another word, and none
+    for args in [&["router", "nope", "x"][..], &["router"], &["router", "router-worker.sh"], &["router", "guard"]] {
+        let o = common::cmd(k.join("bin/keel")).args(args).current_dir(&cwd).env_remove("KEEL_HOME").output().unwrap();
+        let said = text(&o);
+        assert_eq!(o.status.code(), Some(2), "{args:?}: {said}");
+        assert_eq!(said.lines().count(), 1, "{args:?}: one line: {said}");
+        assert!(said.contains("the tools are worker, app, watch, inbox, notify, scratch"), "{said}");
+    }
+    // a folder with no such script
+    std::fs::remove_file(k.join("scripts/router-watch.sh")).unwrap();
+    let o = common::cmd(k.join("bin/keel")).args(["router", "watch", "signed", "x"]).current_dir(&cwd).env_remove("KEEL_HOME").output().unwrap();
+    let said = text(&o);
+    assert_eq!(o.status.code(), Some(2), "{said}");
+    assert!(said.contains("router-watch.sh does not exist: run keel bundle write, or open the Keel app"), "{said}");
+    // it needs no repository and loads no policy: the working directory above is none
+    assert!(!cwd.join(".git").exists());
+}

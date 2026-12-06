@@ -84,9 +84,8 @@ Claude Code 2.1.288: a plan-mode worker changed nothing and reported by
 `SendMessage`; the hold is the model obeying plan mode, the harness's own block
 was not exercised). A spawn option may only narrow the committed mode, and
 nothing else is accepted (never `bypassPermissions`, `dontAsk` or `default`). Grants travel on the launcher's command line only,
-never in the settings the router shares, so they never reach the router. `keel
-init` ships no launcher: a project commits its own and its project-router skill
-names it (`<launcher>` below). `ROOT` = the checkout holding the launcher; its
+never in the settings the router shares, so they never reach the router. The launcher is `keel router worker` (`<launcher>` below), run from the Keel
+folder, so a project commits none. `ROOT` = the router's checkout (git's toplevel of the working directory); its
 `.router/` is git-ignored and durable (`briefs/`, `runs/`, `rulings.md`), unlike
 `/tmp`.
 
@@ -296,9 +295,9 @@ idle, reaches you without a heartbeat of your own.
 
 On DSH a worker cannot message you: it posts one short report to a file inbox,
 and an armed watcher is the wake. One script, one watcher, no reminder. The
-script is the project's (`<inbox>`; Keel's is `scripts/router-inbox.sh`), named
-by its project-router skill; `keel init` ships none. Where the project ships
-none, a worker's report is its final transcript message alone, read at every
+script is `keel router inbox` (`<inbox>` below; the Keel folder's
+`scripts/router-inbox.sh`). Where it cannot be called (no `keel` on the
+PATH), a worker's report is its final transcript message alone, read at every
 wake, and a turn that ends with live workers says in one line that only the
 owner's next message can wake you. The router runs `<inbox>` bare (the guard's
 shape); a worker runs `sh <inbox> post`.
@@ -345,7 +344,7 @@ shape); a worker runs `sh <inbox> post`.
 ## Watch every staged owner action
 
 Under the router posture you don't run shell loops. Git-visible owner actions
-are watched by the project's committed watch script (`<watch>`; Keel's is
+are watched by the Keel folder's watch script (`<watch>` = `keel router watch`;
 `scripts/router-watch.sh`): read-only, fixed argv, every argument validated
 (none may start with `-`), whitelisted by the guard like the launcher. In the
 same turn you stage the action, run `<watch> <kind> <args…>` from your checkout

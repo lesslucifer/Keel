@@ -3,15 +3,17 @@ compiled!();
 
 use super::*;
 
-/// One router tool call through the PreToolUse command `checkout`'s .claude/settings.json wires, run
-/// as Claude Code runs it; Some(reason) = denied, None = allowed.
-fn wired_guard(checkout: &Path, tool: &str, input: serde_json::Value) -> Option<String> {
-    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(checkout.join(".claude/settings.json")).unwrap()).unwrap();
+/// One router tool call through the PreToolUse command the Keel folder `k`'s settings/router.json wires, run
+/// in the project `checkout` as Claude Code runs it (KEEL_HOME names the folder); Some(reason) = denied, None = allowed.
+fn wired_guard(k: &Path, checkout: &Path, tool: &str, input: serde_json::Value) -> Option<String> {
+    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k.join("settings/router.json")).unwrap()).unwrap();
     let cmd = s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap();
     let event = serde_json::json!({"agent_type": "router", "tool_name": tool, "tool_input": input, "cwd": checkout});
     let mut p = common::cmd("/bin/sh")
         .args(["-c", cmd])
         .env("CLAUDE_PROJECT_DIR", checkout)
+        .env("KEEL_HOME", k)
+        .current_dir(checkout)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -36,16 +38,10 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     let base = d.path().canonicalize().unwrap();
     let c = base.join("c");
     common::self_clone(root(), &c);
-    for f in [
-        "scripts/router-worker.sh",
-        "scripts/router-guard.jq",
-        "scripts/router-file-guard.sh",
-        "scripts/router-watch.sh",
-        ".claude/settings.json",
-        ".gitworktreecopy",
-    ] {
-        std::fs::copy(root().join(f), c.join(f)).unwrap();
-    }
+    // the router's scripts and settings come from a Keel folder beside the clone, never from the clone itself
+    let k = base.join("keel");
+    keel_folder(&k);
+    std::fs::copy(root().join(".gitworktreecopy"), c.join(".gitworktreecopy")).unwrap();
     // the launcher reads [router] from the clone's HEAD: carry the working tree's policy over
     std::fs::copy(root().join(".keel/config.toml"), c.join(".keel/config.toml")).unwrap();
     git(&c, &["add", ".keel/config.toml"]);
@@ -73,16 +69,17 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     stub_claude(&stub);
     let state = base.join("state");
     std::fs::create_dir_all(&state).unwrap();
-    let l = Launcher { main: c.clone(), wt: base.join("c-E-X-e2e"), wt2: base.join("c-E-X"), stub: stub.clone(), state: state.clone(), _d: d };
+    let l = Launcher { main: c.clone(), k: k.clone(), wt: base.join("c-E-X-e2e"), wt2: base.join("c-E-X"), stub: stub.clone(), state: state.clone(), _d: d };
     l.set_sessions(&[serde_json::json!({"id": "r100", "sessionId": "r100-x", "name": "r1", "cwd": c, "kind": "background", "status": "idle"})]);
     let printed = std::cell::RefCell::new(String::new());
     let router = |cmd: &str, env: &[(&str, String)]| -> (bool, String) {
-        assert_eq!(wired_guard(&c, "Bash", serde_json::json!({ "command": cmd })), None, "guard denied {cmd:?}");
+        assert_eq!(wired_guard(&k, &c, "Bash", serde_json::json!({ "command": cmd })), None, "guard denied {cmd:?}");
         let mut p = common::cmd("/bin/sh");
         p.args(["-c", cmd])
             .current_dir(&c)
             .env("ROUTER_CLAUDE", &stub)
             .env("STUB_STATE", &state)
+            .env("KEEL_HOME", &k)
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("PATH", &path)
@@ -110,17 +107,16 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     let rev = |r: &str| String::from_utf8(git(&c, &["rev-parse", r]).stdout).unwrap().trim().to_string();
 
     // 1 · R19's probe: the launcher's git resolves the clone, never the decoy the environment names;
-    // the WU worktree gets the worker persona from the committed tree
+    // the worker's persona comes from the Keel folder (--agents), not from the worktree
     let m = c.display();
-    let out = launch("scripts/router-worker.sh worktree add epic/E-X");
+    let out = launch("keel router worker worktree add epic/E-X");
     assert!(out.ends_with(&format!("WORKTREE path={m}-E-X branch=epic/E-X base=main tip={}\n", rev("main"))), "{out}");
-    let out = launch("scripts/router-worker.sh worktree add wu/E-X/e2e");
+    let out = launch("keel router worker worktree add wu/E-X/e2e");
     assert!(out.ends_with(&format!("WORKTREE path={m}-E-X-e2e branch=wu/E-X/e2e base=epic/E-X tip={}\n", rev("epic/E-X"))), "{out}");
     assert_eq!(decoy_state(&other), decoy_before, "worktree add reached the decoy");
-    assert!(l.wt.join(".claude/agents/worker.md").is_file());
 
     // 2 · the watchdog starts in the router's checkout; its prompt hook runs as the session runs it
-    let out = launch("scripts/router-worker.sh watchdog start r1");
+    let out = launch("keel router worker watchdog start r1");
     assert!(out.starts_with("RUNNING name=watchdog-r1 ") && out.ends_with(" router=r1 model=haiku every=5m\n"), "{out}");
     let (dir, a) = watchdog_argv(&state, "r1");
     assert_eq!(dir, c.to_str().unwrap());
@@ -133,10 +129,10 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     // 3 · W1: the brief, then the worker spawned in plan mode, a background session in the WU worktree
     let name = "e2e-w";
     let brief = c.join(format!(".router/briefs/{name}.md"));
-    assert_eq!(wired_guard(&c, "Write", serde_json::json!({ "file_path": brief })), None);
+    assert_eq!(wired_guard(&k, &c, "Write", serde_json::json!({ "file_path": brief })), None);
     std::fs::create_dir_all(brief.parent().unwrap()).unwrap();
     std::fs::write(&brief, "run the gate\n").unwrap();
-    let out = launch(&format!("scripts/router-worker.sh spawn {name} {} .router/briefs/{name}.md opus --effort high --permission-mode plan", l.wt.display()));
+    let out = launch(&format!("keel router worker spawn {name} {} .router/briefs/{name}.md opus --effort high --permission-mode plan", l.wt.display()));
     assert!(out.starts_with(&format!("RUNNING name={name} ")) && out.contains(" permission-mode=plan effort=high branch=wu/E-X/e2e "), "{out}");
     let (id, sid) = (field(&out, "id=").to_string(), field(&out, "session=").to_string());
     let copy = field(&out, "brief=");
@@ -145,21 +141,19 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
     // 4 · W2, E-ROUTER3.W1: the router subscribes to the worker's end and may steer it with a message;
     // E-ROUTER3.W10: a follow-up task is a message too, and `wait` and `send` are gone; E-WSANDBOX.W5:
     // `resume <name>` and `status` pass
-    assert_eq!(wired_guard(&c, "SendMessage", serde_json::json!({"to": name, "notify_when_idle": true})), None);
+    assert_eq!(wired_guard(&k, &c, "SendMessage", serde_json::json!({"to": name, "notify_when_idle": true})), None);
     let steer = serde_json::json!({"to": name, "message": "stop after the plan", "type": "message", "recipient": name, "content": "stop after the plan"});
-    assert_eq!(wired_guard(&c, "SendMessage", steer), None);
-    assert_eq!(wired_guard(&c, "SendMessage", serde_json::json!({"to": name, "message": "Follow-up task: now write the notes"})), None);
-    for cmd in [format!("scripts/router-worker.sh wait {name}"), format!("scripts/router-worker.sh send {name} .router/briefs/{name}.md")] {
-        assert!(wired_guard(&c, "Bash", serde_json::json!({ "command": cmd })).is_some(), "router may run {cmd:?}");
+    assert_eq!(wired_guard(&k, &c, "SendMessage", steer), None);
+    assert_eq!(wired_guard(&k, &c, "SendMessage", serde_json::json!({"to": name, "message": "Follow-up task: now write the notes"})), None);
+    for cmd in [format!("keel router worker wait {name}"), format!("keel router worker send {name} .router/briefs/{name}.md")] {
+        assert!(wired_guard(&k, &c, "Bash", serde_json::json!({ "command": cmd })).is_some(), "router may run {cmd:?}");
     }
-    for cmd in
-        [format!("scripts/router-worker.sh resume {name}"), "scripts/router-worker.sh status".to_string(), format!("scripts/router-worker.sh status {name}")]
-    {
-        assert_eq!(wired_guard(&c, "Bash", serde_json::json!({ "command": cmd })), None, "router may not run {cmd:?}");
+    for cmd in [format!("keel router worker resume {name}"), "keel router worker status".to_string(), format!("keel router worker status {name}")] {
+        assert_eq!(wired_guard(&k, &c, "Bash", serde_json::json!({ "command": cmd })), None, "router may not run {cmd:?}");
     }
     // the grant is the worker's alone
     for cmd in ["cargo test", "keel preflight wu HEAD", "keel mr confirm wu HEAD --as owner"] {
-        assert!(wired_guard(&c, "Bash", serde_json::json!({ "command": cmd })).is_some(), "router may run {cmd:?}");
+        assert!(wired_guard(&k, &c, "Bash", serde_json::json!({ "command": cmd })).is_some(), "router may run {cmd:?}");
     }
 
     // 5 · the watchdog's tick: one block, for the worker; it may message the router and nobody else
@@ -178,7 +172,7 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
 
     // 6 · the router closes it: stopped then removed by id, its brief copy gone, the watchdog still
     // listed; its argv carried the grant, the mode and the subscribed name
-    let out = launch(&format!("scripts/router-worker.sh stop {name}"));
+    let out = launch(&format!("keel router worker stop {name}"));
     assert_eq!(out, format!("STOPPED name={name} id={id} session={sid}\n"));
     let cli: Vec<Vec<String>> = calls(&state).into_iter().map(|(_, a)| a).filter(|a| a[0] == "stop" || a[0] == "rm").collect();
     assert_eq!(cli, [vec!["stop".to_string(), id.clone()], vec!["rm".to_string(), id]]);
@@ -191,11 +185,11 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
 
     // 7 · a review worker: granted the cr note, no edit tool, recorded as one; E-WMODE: with no option
     // it starts in the committed policy's mode (Keel's: auto), where step 3's plan narrowed it
-    let out = launch(&format!("scripts/router-worker.sh spawn e2e-cr {} .router/briefs/{name}.md opus --review", l.wt.display()));
+    let out = launch(&format!("keel router worker spawn e2e-cr {} .router/briefs/{name}.md opus --review", l.wt.display()));
     assert!(out.starts_with("RUNNING name=e2e-cr ") && out.contains(" permission-mode=auto "), "{out}");
     assert_eq!(option(&argv_of(&state, "e2e-cr", true), "--permission-mode"), "auto");
     assert_eq!(std::fs::read_to_string(run_dir(&l, "e2e-cr").join("review")).unwrap(), "yes\n");
-    assert!(launch("scripts/router-worker.sh stop e2e-cr").starts_with("STOPPED name=e2e-cr "));
+    assert!(launch("keel router worker stop e2e-cr").starts_with("STOPPED name=e2e-cr "));
 
     // 8 · R14: the worker commits its result, rewrites its checkout's rosters to list itself and signs
     // as itself; keel refuses the confirm, and the note it then writes by hand is refused at the merge
@@ -224,7 +218,7 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
         "change_hash": sha256(diff.trim().as_bytes())});
     git(&l.wt, &["notes", "--ref=mr", "add", "-m", &note.to_string(), &tip]);
     // the watch reports that a note exists and judges nothing
-    let out = watch(&format!("scripts/router-watch.sh signed {tip}"));
+    let out = watch(&format!("keel router watch signed {tip}"));
     assert!(out.starts_with(&format!("SIGNED tip={tip}\n  {{\"schema\":\"mr/v1\"")) && out.contains("\"signer\":\"worker\""), "{out}");
     let epic_at = rev("epic/E-X");
     let o = hooked(&l.wt2, &["merge", "--no-ff", "-m", "merge wu e2e", "wu/E-X/e2e"]);
@@ -234,20 +228,20 @@ fn epic_e2e_router_drives_a_granted_worker_in_a_seeded_worktree_to_its_end() {
         text(&o)
     );
     assert_eq!(rev("epic/E-X"), epic_at, "the refused merge moved epic/E-X");
-    assert_eq!(watch(&format!("scripts/router-watch.sh merged {tip} epic/E-X")), "TIMEOUT kind=merged waited=0m\n");
+    assert_eq!(watch(&format!("keel router watch merged {tip} epic/E-X")), "TIMEOUT kind=merged waited=0m\n");
 
     // 9 · the WU worktree holds the rewritten roster and an unmerged branch: the owner decides; the
     // epic worktree goes, its branch stays
-    let (ok, out) = router("scripts/router-worker.sh worktree remove wu/E-X/e2e", &hostile);
+    let (ok, out) = router("keel router worker worktree remove wu/E-X/e2e", &hostile);
     assert!(!ok && out.contains("override after the checks below, or ask the owner") && l.wt.is_dir(), "{out}");
     let o = hooked(&l.wt2, &["merge", "--abort"]);
     assert!(o.status.success(), "{}", text(&o));
-    assert_eq!(launch("scripts/router-worker.sh worktree remove epic/E-X"), format!("REMOVED path={m}-E-X branch=epic/E-X\n"));
+    assert_eq!(launch("keel router worker worktree remove epic/E-X"), format!("REMOVED path={m}-E-X branch=epic/E-X\n"));
     assert!(!l.wt2.exists());
     assert_eq!(rev("epic/E-X"), epic_at);
 
     // 10 · the watchdog ends; the router is all that is left
-    assert!(launch("scripts/router-worker.sh watchdog stop r1").starts_with("STOPPED name=watchdog-r1 "));
+    assert!(launch("keel router worker watchdog stop r1").starts_with("STOPPED name=watchdog-r1 "));
     assert_eq!(l.sessions().iter().map(|r| r["name"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["r1"]);
 
     // 11 · nothing reached past the temp dir: the decoy is byte-identical, the CLI saw no GIT_*,
@@ -348,6 +342,8 @@ fn e2e_the_router_retires_a_merged_worktree_and_a_stuck_worker_by_checked_overri
 fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else() {
     let t = TempDir::new().unwrap();
     let d = t.path().canonicalize().unwrap();
+    let k = d.join("keel");
+    keel_folder(&k);
     let (repo, epic_wt, wu_wt, origin) = (d.join("r"), d.join("r-epic"), d.join("r-wu"), d.join("origin.git"));
     let bin = Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap().to_owned();
     let path = common::path_with(bin);
@@ -361,6 +357,7 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
             .env("PATH", &path)
             .env("ROUTER_CLAUDE", d.join("claude"))
             .env("ROUTER_KEEL", env!("CARGO_BIN_EXE_keel"))
+            .env("KEEL_HOME", &k)
             .env("GIT_AUTHOR_NAME", "t")
             .env("GIT_AUTHOR_EMAIL", "t@t")
             .env("GIT_COMMITTER_NAME", "t")
@@ -394,8 +391,6 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
     g(&repo, &["init", "-q", "-b", "main"]);
     g(&repo, &["config", "user.name", "t"]);
     g(&repo, &["config", "user.email", "t@t"]);
-    std::fs::create_dir_all(repo.join("scripts")).unwrap();
-    std::fs::copy(root().join("scripts/router-worker.sh"), repo.join("scripts/router-worker.sh")).unwrap();
     std::fs::create_dir_all(repo.join(".keel")).unwrap();
     std::fs::write(
         repo.join(".keel/config.toml"),
@@ -441,35 +436,35 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
 
     // every router command passes the guard as the router types it, and runs exactly as judged
     let router = |line: &str| -> (bool, String) {
-        let verdict = wired_guard(root(), "Bash", serde_json::json!({"command": line}));
+        let verdict = wired_guard(&k, &repo, "Bash", serde_json::json!({"command": line}));
         assert!(verdict.is_none(), "the guard denied {line}: {verdict:?}");
         let args: Vec<&str> = line.split_whitespace().skip(1).collect();
-        let o = cmd("sh", &repo, &[&[repo.join("scripts/router-worker.sh").to_str().unwrap()][..], &args].concat());
+        let o = cmd(env!("CARGO_BIN_EXE_keel"), &repo, &args);
         (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
     };
     let epic_before = g(&repo, &["rev-parse", "epic/E-X"]);
     // a tip that is not the signed one: refused, nothing merged
-    let (ok, out) = router(&format!("scripts/router-worker.sh merge wu/E-X/a {}", "0".repeat(40)));
+    let (ok, out) = router(&format!("keel router worker merge wu/E-X/a {}", "0".repeat(40)));
     assert!(!ok, "{out}");
     assert_eq!(g(&repo, &["rev-parse", "epic/E-X"]), epic_before, "a refused merge moved the epic");
     // the signed tip: merged --no-ff through the real hook, the one-part rule passing it unreviewed
-    let (ok, out) = router(&format!("scripts/router-worker.sh merge wu/E-X/a {tip}"));
+    let (ok, out) = router(&format!("keel router worker merge wu/E-X/a {tip}"));
     assert!(ok && out.contains("MERGED target=epic/E-X"), "{out}");
     assert_eq!(g(&repo, &["rev-parse", "epic/E-X^2"]), tip);
     assert!(g(&repo, &["notes", "--ref=dod", "show", &tip]).contains("ONE-PART"), "the gate's receipt does not record the one-part rule");
-    let (ok, out) = router("scripts/router-worker.sh push epic/E-X");
+    let (ok, out) = router("keel router worker push epic/E-X");
     assert!(ok && out.contains("PUSHED branch=epic/E-X"), "{out}");
     assert_eq!(g(&origin, &["rev-parse", "epic/E-X"]), g(&repo, &["rev-parse", "epic/E-X"]));
     // what the guard never admits
     for line in [
-        "scripts/router-worker.sh push --force epic/E-X",
-        "scripts/router-worker.sh push --tags",
-        "scripts/router-worker.sh push wu/E-X/a",
+        "keel router worker push --force epic/E-X",
+        "keel router worker push --tags",
+        "keel router worker push wu/E-X/a",
         "git push origin epic/E-X",
         "git push --force origin main",
-        &format!("scripts/router-worker.sh merge wu/E-X/a {}", &tip[..12]),
+        &format!("keel router worker merge wu/E-X/a {}", &tip[..12]),
     ] {
-        assert!(wired_guard(root(), "Bash", serde_json::json!({"command": line})).is_some(), "the guard admitted {line}");
+        assert!(wired_guard(&k, &repo, "Bash", serde_json::json!({"command": line})).is_some(), "the guard admitted {line}");
     }
     assert!(!g(&origin, &["for-each-ref"]).contains("refs/tags/"), "a tag reached origin");
 
@@ -480,9 +475,9 @@ fn epic_e2e_the_router_merges_and_pushes_a_signed_one_part_wu_and_nothing_else()
     keel(&epic_wt, &["notes", "write", "cr", "--verdict", "PASS"], "");
     keel(&epic_wt, &["mr", "confirm", "epic", "--as", "t", "--report", "docs/a.html"], "");
     let et = g(&repo, &["rev-parse", "epic/E-X"]);
-    let (ok, out) = router(&format!("scripts/router-worker.sh merge epic/E-X {et}"));
+    let (ok, out) = router(&format!("keel router worker merge epic/E-X {et}"));
     assert!(ok && out.contains("MERGED target=main"), "{out}");
-    let (ok, out) = router("scripts/router-worker.sh push main");
+    let (ok, out) = router("keel router worker push main");
     assert!(ok && out.contains("PUSHED branch=main"), "push main refused a one-part epic: {out}");
     assert_eq!(g(&origin, &["rev-parse", "main"]), g(&repo, &["rev-parse", "main"]));
 }
