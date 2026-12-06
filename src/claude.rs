@@ -58,15 +58,18 @@ pub(crate) fn run(user: &[&str]) -> Result<i32, String> {
     Err(format!("keel claude: cannot run {}: {err}", claude.display()))
 }
 
-/// Is `line` the import line, outside a fenced code block? Lines are compared trimmed.
+/// Is `line` the import line, outside a fenced code block? Lines are compared trimmed. A fence opens with
+/// three backticks or three tildes and only the same mark closes it.
 fn has_import(text: &str) -> bool {
-    let mut fenced = false;
+    let mut fence: Option<&str> = None;
     for line in text.lines() {
         let t = line.trim();
-        if t.starts_with("```") || t.starts_with("~~~") {
-            fenced = !fenced;
-        } else if !fenced && t == IMPORT_LINE {
-            return true;
+        let mark = ["```", "~~~"].into_iter().find(|m| t.starts_with(m));
+        match (fence, mark) {
+            (None, Some(m)) => fence = Some(m),
+            (Some(open), Some(m)) if open == m => fence = None,
+            (None, None) if t == IMPORT_LINE => return true,
+            _ => {}
         }
     }
     false
@@ -132,6 +135,8 @@ mod tests {
             assert!(out.starts_with(t) && out.ends_with("\n@~/.keel/app/keel.md\n") && out.len() > t.len(), "{out:?}");
         }
         assert!(has_import("```\nx\n```\n@~/.keel/app/keel.md"), "after a closed fence it counts");
+        assert!(!has_import("```\n~~~\n@~/.keel/app/keel.md\n```\n"), "a tilde line does not close a backtick fence");
+        assert!(has_import("~~~\n```\n~~~\n@~/.keel/app/keel.md"), "a backtick line does not close a tilde fence");
         assert!(!has_import("see @~/.keel/app/keel.md for more\n"), "a line that only mentions it is not the line");
     }
 

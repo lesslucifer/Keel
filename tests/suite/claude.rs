@@ -75,6 +75,15 @@ fn keel_claude_runs_claude_with_the_plugin_flag_and_the_users_arguments_from_any
     let o = keel_claude(&cwd, &["--", "--plugin-dir", "/x", ""], &common::path_with(&fake), &home, Some(&k));
     assert_eq!(o.status.code(), Some(7));
     assert_eq!(calls(&log)[3..], ["--", "--plugin-dir", "/x", ""]);
+
+    // review round 1: a help word is claude's too - keel never answers it
+    for help in ["--help", "-h"] {
+        std::fs::remove_file(&log).unwrap();
+        let o = keel_claude(&cwd, &[help], &common::path_with(&fake), &home, Some(&k));
+        assert_eq!(o.status.code(), Some(7), "{help}: {}", text(&o));
+        assert_eq!(calls(&log), ["call", "--plugin-dir", &k.join("plugin").display().to_string(), help], "{help} reaches claude word for word");
+        assert!(!text(&o).contains("usage: keel"), "{}", text(&o));
+    }
 }
 
 #[test]

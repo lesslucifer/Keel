@@ -476,7 +476,7 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
     ignore(repo, "docs/.archive/")?;
     ignore(repo, &worktrees_dir(repo))?;
     // E-APPBUNDLE.W3: one import line so a hand-run claude reads Keel's index from the app; nothing else of CLAUDE.md moves.
-    let claude_md_existed = repo.join("CLAUDE.md").exists();
+    let claude_md_before = std::fs::read_to_string(repo.join("CLAUDE.md")).ok();
     if crate::claude::write_claude_md(repo)? {
         println!("  wrote     CLAUDE.md (+ {})", crate::claude::IMPORT_LINE);
     } else {
@@ -490,7 +490,8 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
     }
 
     // A CLAUDE.md that was already there and never pulls AGENTS.md in hides AGENTS.md from Claude Code.
-    if claude_md_existed && repo.join("AGENTS.md").exists() && !imports_agents(&std::fs::read_to_string(repo.join("CLAUDE.md")).unwrap_or_default()) {
+    // (init only appends to it, so the file as it was says whether it pulled AGENTS.md in.)
+    if claude_md_before.is_some_and(|t| !imports_agents(&t)) && repo.join("AGENTS.md").exists() {
         println!("warning: CLAUDE.md exists - Claude Code reads it instead of AGENTS.md; merge the two or add a line `@AGENTS.md` to CLAUDE.md");
     }
     match keel_on_path() {

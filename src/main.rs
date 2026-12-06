@@ -1314,6 +1314,52 @@ mod tests {
         assert!(DOC_STOP.contains(r#"[ "$who" = router ] || [ "$who" = keel:router ]"#), "{DOC_STOP}");
     }
 
+    /// E-APPBUNDLE.W3 review round 1: the hooks' shell test for "a Keel project" and the gate's own rule
+    /// (`load_config_at_head`: the policy committed at HEAD) answer alike on the same four repos, so the two
+    /// cannot drift apart: committed, only staged, absent, and no git at all.
+    #[test]
+    fn the_doc_hooks_and_the_gate_agree_on_what_a_keel_project_is() {
+        let policy = "[check]\nlint=\"true\"\ntest=\"true\"\n[branches]\nmain=\"main\"\n[docs]\nroot=\"docs/\"\n";
+        let d = tempfile::TempDir::new().unwrap();
+        let git = |dir: &Path, a: &[&str]| {
+            let o = no_git_env(Command::new("git"), false).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(a).current_dir(dir).output().unwrap();
+            assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        };
+        let make = |name: &str, shape: &str| {
+            let p = d.path().join(name);
+            std::fs::create_dir_all(p.join(".keel")).unwrap();
+            if shape != "no-git" {
+                git(&p, &["init", "-q", "-b", "main"]);
+                std::fs::write(p.join("README"), "x").unwrap();
+                git(&p, &["add", "README"]);
+                git(&p, &["commit", "-q", "--no-verify", "-m", "first"]);
+            }
+            if shape != "absent" {
+                std::fs::write(p.join(".keel/config.toml"), policy).unwrap();
+            }
+            match shape {
+                "committed" => {
+                    git(&p, &["add", ".keel"]);
+                    git(&p, &["commit", "-q", "--no-verify", "-m", "policy"]);
+                }
+                "staged" => git(&p, &["add", ".keel"]),
+                _ => {}
+            }
+            p
+        };
+        for hook in [DOC_POST, DOC_STOP] {
+            let line = hook.lines().find(|l| l.contains("git cat-file -e HEAD:.keel/config.toml")).expect("the hook has the project line");
+            for (shape, want) in [("committed", true), ("staged", false), ("absent", false), ("no-git", false)] {
+                let p = make(&format!("{shape}-{}", hook.len()), shape);
+                let gate = shape != "no-git" && super::load_config_at_head(&p).is_ok();
+                assert_eq!(gate, want, "{shape}: the gate's rule");
+                let out = no_git_env(Command::new("sh"), false).args(["-c", &format!("{line}\necho project")]).current_dir(&p).output().unwrap();
+                let hook_says = String::from_utf8_lossy(&out.stdout).trim() == "project";
+                assert_eq!(hook_says, gate, "{shape}: the hook and the gate disagree");
+            }
+        }
+    }
+
     /// E-DOCSPLIT.W2: the after-write hook passes a written page or data file on, nothing else.
     #[test]
     fn the_after_write_hook_takes_pages_and_data_files_only() {
