@@ -19,6 +19,6 @@ const TONE: Record<PillTone, string> = {
 
 export function Pill({ text, tone = 'outline' }: { text: string; tone?: PillTone }) {
   return (
-    <span className={`inline-flex min-h-badge max-w-full items-center rounded-pill border px-xs font-ui text-ui-sm ${TONE[tone]}`}>{text}</span>
+    <span className={`inline-flex min-h-badge max-w-full items-center break-words rounded-pill border px-xs font-ui text-ui-sm ${TONE[tone]}`}>{text}</span>
   );
 }

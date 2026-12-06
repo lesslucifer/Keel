@@ -2,7 +2,7 @@
   "kind": "part-design",
   "name": "Link",
   "for": { "wu": "E-APPBUILD.W2", "design-doc": "2026-12-06-parts-design.json" },
-  "status": "ready",
+  "status": "built",
   "summary": "a word in a line of text that the owner presses to open something",
   "tier": { "tier": "T1", "why": "a label and a call; it knows nothing of Keel" },
   "drivers": [
