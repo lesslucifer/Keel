@@ -1,6 +1,6 @@
 // The renderer's Vite config turns styles.css into Keel's tokens through Tailwind: transformed in
 // memory by Vite itself (middleware mode, no websocket, no port, no build), it holds the colour
-// variables for light and dark, the classes screen 6 authors, and nothing from Tailwind's default scales.
+// variables for light and dark, the classes the window's sources use, and nothing from Tailwind's default scales.
 import path from 'node:path';
 import { createServer } from 'vite';
 import { expect, test } from 'vitest';
@@ -16,7 +16,8 @@ test('vite.renderer.config.ts runs Tailwind on styles.css: tokens in, defaults o
     expect(css).toContain('--primary: 244 244 246');
     expect(css).toContain('--hover-alpha: 0.1');
     expect(css).toMatch(/prefers-color-scheme:\s*dark/);
-    for (const cls of ['.bg-canvas', '.bg-card', '.text-body', '.rounded-card', '.rounded-pill', '.border-edge', '.border-outline', '.font-serif', '.text-section', '.text-heading', '.bg-set', '.text-on-missing', '.text-problem', '.h-control', '.max-w-column', '.disabled\\:opacity-disabled:disabled', '.hover\\:bg-ink\\/hover:hover']) expect(css, cls).toContain(cls);
+    // Tailwind writes only the classes the sources use: after the E-APPBUILD.W1 reset that is the frame's (App.tsx, browser mode, the parts page).
+    for (const cls of ['.bg-canvas', '.bg-card', '.text-body', '.rounded-card', '.border-edge', '.font-serif', '.text-section', '.text-heading', '.text-ink-secondary', '.max-w-column']) expect(css, cls).toContain(cls);
     for (const cls of ['.text-sm', '.bg-red-500', '.rounded-2xl', '.p-5', '.dark\\:', '.shadow-lg', '.font-bold', '.uppercase', '.text-eyebrow', '.bg-gradient', '.bg-tint']) expect(css, cls).not.toContain(cls);
     expect(css).not.toMatch(/@font-face|url\(/);
   } finally {

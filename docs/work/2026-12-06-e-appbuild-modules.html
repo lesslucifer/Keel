@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b14f6709f34851f0dfb3f3a">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Bảng module E-APPBUILD (W1)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD · Bảng module</h1>
+      <p>Mockup anh đã duyệt, chia thành các mảnh để dựng: mỗi mảnh một tệp thiết kế, một phần của epic.</p>
+      <div class="meta">Anh duyệt tạm · 2026-12-06 · Keel · bảng nằm ở docs/work/2026-12-06-e-appbuild-modules.json</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="approved">Anh đã duyệt (tạm)</h2>
+<p data-c="approved">Ngày 2026-12-06, từ app, anh duyệt bảng này tạm thời: “ok, tạm vậy đi, mấy cái này lúc làm chi tiết từng WU có visual thì mới chốt 100% được, tới lúc đó phát sinh thì làm thêm, bây giờ tạm chốt vậy”. Nghĩa là W2 bắt đầu được. Mỗi WU chốt các module của mình khi đã có hình để xem, và được thêm module khi cần. Bảng ghi lần duyệt ở tệp dữ liệu (status approved, bản duyệt trên tip 914eb8a9).</p>
+
+<h2 id="problem">Vấn đề</h2>
+<p data-c="problem">Mockup là một tệp lớn vẽ cả màn hình. Dựng một lèo thì dễ nhầm và khó xem. Nên W1 chia nó thành 22 module. Mỗi module thuộc đúng một phần từ W2 đến W7, và có tệp thiết kế anh xem trước khi viết code. W2 chỉ bắt đầu khi anh duyệt bảng này.</p>
+
+<h2 id="terms">Thuật ngữ</h2>
+<table data-c="terms">
+  <thead><tr><th>Từ</th><th>Nghĩa</th></tr></thead>
+  <tbody>
+    <tr><td>Tier</td><td>T1: mảnh cơ bản, không biết gì về Keel. T2: mảnh của Keel, giữ một ánh xạ (trạng thái ra chữ và màu). T3: một khung gồm nhiều mảnh. T4: một màn hình.</td></tr>
+    <tr><td>Mảnh mockup</td><td>Hàm vẽ trong <code>mockup.js</code> mà module này dựng lại.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="modules">Các module, theo thứ tự dựng</h2>
+<table data-c="modules">
+  <thead><tr><th>Module</th><th>Tier</th><th>Phần</th><th>Mảnh mockup</th><th>Các trạng thái</th></tr></thead>
+  <tbody>
+    <tr><td><code>Button</code></td><td>T1</td><td>W2</td><td><code>actionButton</code></td><td>rest, hover, pressed, off, focused, solid, small</td></tr>
+    <tr><td><code>Pill</code></td><td>T1</td><td>W2</td><td><code>pill</code></td><td>outline, set, found, missing, warn</td></tr>
+    <tr><td><code>StatusPill</code></td><td>T2</td><td>W2</td><td><code>statusPill</code></td><td>planning, building, in review, to sign, merged, waiting</td></tr>
+    <tr><td><code>Link</code></td><td>T1</td><td>W2</td><td><code>mock-link</code></td><td>rest, hover, focused, no links</td></tr>
+    <tr><td><code>Fold</code></td><td>T1</td><td>W2</td><td><code>fold-bar</code></td><td>open, folded, folded with last line</td></tr>
+    <tr><td><code>TextBox</code></td><td>T1</td><td>W2</td><td><code>free-text</code></td><td>empty, filled, focused, off</td></tr>
+    <tr><td><code>Section</code></td><td>T1</td><td>W2</td><td><code>sec</code></td><td>with label, without label</td></tr>
+    <tr><td><code>ProblemLine</code></td><td>T2</td><td>W2</td><td><code>problemLine</code></td><td>none, gate failed, conflict, read error, run failed</td></tr>
+    <tr><td><code>Board</code></td><td>T4</td><td>W3</td><td><code>renderScreen</code></td><td>one project, no-project, loading, read-error, router-off, router-not-heard, empty-epic, gone-item</td></tr>
+    <tr><td><code>RouterChip</code></td><td>T2</td><td>W3</td><td><code>routerChip</code></td><td>running, starting, not-running, stopped, lost, outside, could-not-start</td></tr>
+    <tr><td><code>ProjectSwitch</code></td><td>T2</td><td>W3</td><td><code>projectSwitch</code></td><td>closed, open, no-project, several projects, add project</td></tr>
+    <tr><td><code>EpicCard</code></td><td>T2</td><td>W3</td><td><code>epicCard</code></td><td>picked, not picked, nothing waits, N wait, workers, problem badge, no parts</td></tr>
+    <tr><td><code>Graph</code></td><td>T3</td><td>W4</td><td><code>renderMain</code></td><td>normal, empty-epic, router-off, router-not-heard, run-failed, dragging</td></tr>
+    <tr><td><code>Tile</code></td><td>T2</td><td>W4</td><td><code>tile</code></td><td>every status, with problem, no worker, no links, long name</td></tr>
+    <tr><td><code>ActionRow</code></td><td>T2</td><td>W4</td><td><code>actionRow</code></td><td>no action, one action, many actions (more), care: none, care: types the line, care: asks first, busy</td></tr>
+    <tr><td><code>CheckPills</code></td><td>T2</td><td>W4</td><td><code>checkPills</code></td><td>gate, tests, review: pass, fail, none</td></tr>
+    <tr><td><code>Notices</code></td><td>T3</td><td>W5</td><td><code>renderRight</code></td><td>list, router-off (items hidden), pinned, folded, show more</td></tr>
+    <tr><td><code>NoticeCard</code></td><td>T2</td><td>W5</td><td><code>noticeCard</code></td><td>question with choices, notice with Seen, router-fed, no link</td></tr>
+    <tr><td><code>Popup</code></td><td>T1</td><td>W6</td><td><code>popupShell</code></td><td>open, closed, Esc closes</td></tr>
+    <tr><td><code>ItemDetail</code></td><td>T3</td><td>W6</td><td><code>buildItemDetail</code></td><td>epic, work unit, gone item, with worker, no worker, with problem</td></tr>
+    <tr><td><code>NoticeDetail</code></td><td>T3</td><td>W6</td><td><code>buildNoticeDetail</code></td><td>question, notice, link, no link</td></tr>
+    <tr><td><code>TerminalTabs</code></td><td>T3</td><td>W7</td><td><code>renderBottom</code></td><td>tabs, add, active tab, run in progress with Stop, folded, pinned, typed line</td></tr>
+  </tbody>
+</table>
+<p data-c="modules-note">Mọi hàm trong mockup thuộc đúng một module, trừ 14 hàm không dựng (công tắc ngày đêm, chế độ xem, trang part và trạng thái của mockup; thay bằng browser mode và shots). Bảng đầy đủ, từng hàm và lý do, ở tệp dữ liệu; <code>app/test/integration/modules-table.test.ts</code> giữ bảng khớp với mockup.</p>
+
+<h2 id="decide">Anh quyết</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất, vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Có dựng Toast (hộp nhỏ hiện sau khi bấm nút) không?</td><td><b>Không.</b> Toast của mockup chỉ nói “mockup không chạy gì”. Ở app thật, main part đã hiện hộp xác nhận dòng lệnh; kết quả hiện thành một dòng chữ trên mục.</td></tr>
+    <tr><td>2</td><td>Có dựng popup Project settings (tool, thử alert, số đếm) không?</td><td><b>Không.</b> Màn Projects đã bỏ theo lời anh; chọn tool và thử alert đi theo. Chọn và thêm project vẫn ở ProjectSwitch.</td></tr>
+    <tr><td>3</td><td>Có thêm Section, StatusPill (W2) và NoticeDetail (W6) so với bản nháp kế hoạch không?</td><td><b>Có.</b> Mockup vẽ chúng riêng; gộp vào mảnh khác làm mảnh đó biết hai việc.</td></tr>
+    <tr><td>4</td><td>Anh duyệt bảng này để W2 bắt đầu?</td><td><b>Đã duyệt tạm</b> (2026-12-06). Chốt hẳn khi từng WU có hình để xem.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="check">Biết là xong khi</h2>
+<ul data-c="check">
+  <li>Mỗi hàm vẽ của mockup có một module hoặc một lý do không dựng.</li>
+  <li>Mỗi module có đúng một phần trong W2 đến W7.</li>
+  <li>Anh đã duyệt (tạm) trước khi W2 bắt đầu.</li>
+</ul>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

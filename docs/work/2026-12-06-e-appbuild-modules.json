@@ -1,0 +1,482 @@
+{
+ "kind": "module-table",
+ "epic": "E-APPBUILD",
+ "wu": "E-APPBUILD.W1",
+ "status": "approved",
+ "approval": {
+  "by": "owner",
+  "date": "2026-12-06",
+  "tip": "914eb8a9c1ad3afd7cd53543120fb02e4b56dfda",
+  "how": "approved from the app, relayed by keel-dd; provisional: each WU settles its modules against visuals, and additions are allowed",
+  "words": "ok, tạm vậy đi, mấy cái này lúc làm chi tiết từng WU có visual thì mới chốt 100% được, tới lúc đó phát sinh thì làm thêm, bây giờ tạm chốt vậy",
+  "provisional": true
+ },
+ "source": "docs/design/app-mockup/mockup.js",
+ "page": "docs/work/2026-12-06-e-appbuild-modules.html",
+ "rule": "Mỗi hàm vẽ trong mockup.js thuộc đúng một module (functions) hoặc có lý do không dựng (not-built). Mỗi module đúng một WU trong W2 đến W7. W2 không bắt đầu khi status chưa là approved.",
+ "modules": [
+  {
+   "name": "Button",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#actionButton",
+   "functions": [
+    "actionButton",
+    "buttonSpecimen"
+   ],
+   "states": [
+    "rest",
+    "hover",
+    "pressed",
+    "off",
+    "focused",
+    "solid",
+    "small"
+   ],
+   "design-doc": "docs/work/<date>-part-Button-design.json",
+   "note": "Một nút, một hộp; khác nhau ở chữ và độ đậm. Pin và Fold là Button có trạng thái pressed."
+  },
+  {
+   "name": "Pill",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#pill",
+   "functions": [
+    "pill",
+    "badgeSpecimen"
+   ],
+   "states": [
+    "outline",
+    "set",
+    "found",
+    "missing",
+    "warn"
+   ],
+   "design-doc": "docs/work/<date>-part-Pill-design.json",
+   "note": "Nhãn nhỏ có chữ và một tông; không biết gì về Keel."
+  },
+  {
+   "name": "StatusPill",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#statusPill",
+   "functions": [
+    "statusPill"
+   ],
+   "states": [
+    "planning",
+    "building",
+    "in review",
+    "to sign",
+    "merged",
+    "waiting"
+   ],
+   "design-doc": "docs/work/<date>-part-StatusPill-design.json",
+   "note": "Ánh xạ trạng thái một mục sang chữ và tông của Pill (STATUS_WORD, STATUS_TONE). Đề xuất của W1: tách khỏi Pill vì Pill là T1."
+  },
+  {
+   "name": "Link",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#mock-link",
+   "functions": [],
+   "states": [
+    "rest",
+    "hover",
+    "focused",
+    "no links"
+   ],
+   "design-doc": "docs/work/<date>-part-Link-design.json",
+   "note": "Một link trong chữ; khi bấm, cửa sổ chỉ gọi link.open hoặc item.open, không tự mở gì."
+  },
+  {
+   "name": "Fold",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#fold-bar",
+   "functions": [],
+   "states": [
+    "open",
+    "folded",
+    "folded with last line"
+   ],
+   "design-doc": "docs/work/<date>-part-Fold-design.json",
+   "note": "Một vùng gập được, dùng cho khung thông báo và khung terminal."
+  },
+  {
+   "name": "TextBox",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#free-text",
+   "functions": [],
+   "states": [
+    "empty",
+    "filled",
+    "focused",
+    "off"
+   ],
+   "design-doc": "docs/work/<date>-part-TextBox-design.json",
+   "note": "Một ô nhập chữ; Return gửi (không khi đang gõ dấu)."
+  },
+  {
+   "name": "Section",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#sec",
+   "functions": [
+    "sec"
+   ],
+   "states": [
+    "with label",
+    "without label"
+   ],
+   "design-doc": "docs/work/<date>-part-Section-design.json",
+   "note": "Một vùng có nhãn trong thẻ hoặc popup (identity, name, checks, ...). Đề xuất của W1: mockup dùng sec cho mọi thẻ nên nó là part riêng."
+  },
+  {
+   "name": "ProblemLine",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W2",
+   "mockup": "docs/design/app-mockup/mockup.js#problemLine",
+   "functions": [
+    "problemLine",
+    "problemBadges"
+   ],
+   "states": [
+    "none",
+    "gate failed",
+    "conflict",
+    "read error",
+    "run failed"
+   ],
+   "design-doc": "docs/work/<date>-part-ProblemLine-design.json",
+   "note": "Một vấn đề luôn bằng chữ, màu problem; thay cho 10 chỗ vẽ text-problem. Chủ của màu problem trong sách luật."
+  },
+  {
+   "name": "Board",
+   "tier": "T4",
+   "wu": "E-APPBUILD.W3",
+   "mockup": "docs/design/app-mockup/mockup.js#renderScreen",
+   "functions": [
+    "renderScreen",
+    "renderLeft"
+   ],
+   "states": [
+    "one project",
+    "no-project",
+    "loading",
+    "read-error",
+    "router-off",
+    "router-not-heard",
+    "empty-epic",
+    "gone-item"
+   ],
+   "design-doc": "docs/work/<date>-Board-design.json",
+   "note": "Bốn vùng: trái, giữa, phải, dưới; trạng thái trống, đang đọc và lỗi đọc của vùng giữa. W3 chỉ dựng khung và vùng trái; vùng phải và dưới đầy ở W5 và W7. Screen design doc."
+  },
+  {
+   "name": "RouterChip",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W3",
+   "mockup": "docs/design/app-mockup/mockup.js#routerChip",
+   "functions": [
+    "routerChip"
+   ],
+   "states": [
+    "running",
+    "starting",
+    "not-running",
+    "stopped",
+    "lost",
+    "outside",
+    "could-not-start"
+   ],
+   "design-doc": "docs/work/<date>-part-RouterChip-design.json",
+   "note": "Nhãn router và Start, Stop (câu 2 của epic: bật, tắt router trên nhãn)."
+  },
+  {
+   "name": "ProjectSwitch",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W3",
+   "mockup": "docs/design/app-mockup/mockup.js#projectSwitch",
+   "functions": [
+    "projectSwitch",
+    "pickProject"
+   ],
+   "states": [
+    "closed",
+    "open",
+    "no-project",
+    "several projects",
+    "add project"
+   ],
+   "design-doc": "docs/work/<date>-part-ProjectSwitch-design.json",
+   "note": "Chọn và thêm project (F2)."
+  },
+  {
+   "name": "EpicCard",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W3",
+   "mockup": "docs/design/app-mockup/mockup.js#epicCard",
+   "functions": [
+    "epicCard",
+    "pickEpic",
+    "partsLine",
+    "partWord",
+    "waitOn",
+    "workersOn"
+   ],
+   "states": [
+    "picked",
+    "not picked",
+    "nothing waits",
+    "N wait",
+    "workers",
+    "problem badge",
+    "no parts"
+   ],
+   "design-doc": "docs/work/<date>-part-EpicCard-design.json",
+   "note": "Thẻ epic bên trái."
+  },
+  {
+   "name": "Graph",
+   "tier": "T3",
+   "wu": "E-APPBUILD.W4",
+   "mockup": "docs/design/app-mockup/mockup.js#renderMain",
+   "functions": [
+    "renderMain",
+    "rootNode",
+    "makeDraggable",
+    "redraw",
+    "place",
+    "edge",
+    "drawEdges",
+    "sizeGraph"
+   ],
+   "states": [
+    "normal",
+    "empty-epic",
+    "router-off",
+    "router-not-heard",
+    "run-failed",
+    "dragging"
+   ],
+   "design-doc": "docs/work/<date>-part-Graph-design.json",
+   "note": "Đồ thị epic đang chọn: ô gốc, ô từng phần, nét đứt cho phụ thuộc, kéo thả không giữ chỗ."
+  },
+  {
+   "name": "Tile",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W4",
+   "mockup": "docs/design/app-mockup/mockup.js#tile",
+   "functions": [
+    "tile",
+    "staticTile",
+    "workerLine",
+    "typeLabel"
+   ],
+   "states": [
+    "every status",
+    "with problem",
+    "no worker",
+    "no links",
+    "long name"
+   ],
+   "design-doc": "docs/work/<date>-part-Tile-design.json",
+   "note": "Ô một phần: đủ thông tin; dữ kiện chưa có thì gạch ngang."
+  },
+  {
+   "name": "ActionRow",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W4",
+   "mockup": "docs/design/app-mockup/mockup.js#actionRow",
+   "functions": [
+    "actionRow",
+    "careWord",
+    "careSpecimen",
+    "press"
+   ],
+   "states": [
+    "no action",
+    "one action",
+    "many actions (more)",
+    "care: none",
+    "care: types the line",
+    "care: asks first",
+    "busy"
+   ],
+   "design-doc": "docs/work/<date>-part-ActionRow-design.json",
+   "note": "Hàng nút của một mục, mức cẩn trọng theo sàn của app."
+  },
+  {
+   "name": "CheckPills",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W4",
+   "mockup": "docs/design/app-mockup/mockup.js#checkPills",
+   "functions": [
+    "checkPills",
+    "checkPill"
+   ],
+   "states": [
+    "gate",
+    "tests",
+    "review: pass, fail, none"
+   ],
+   "design-doc": "docs/work/<date>-part-CheckPills-design.json",
+   "note": "Ba nhãn gate, tests, review."
+  },
+  {
+   "name": "Notices",
+   "tier": "T3",
+   "wu": "E-APPBUILD.W5",
+   "mockup": "docs/design/app-mockup/mockup.js#renderRight",
+   "functions": [
+    "renderRight",
+    "togglePinNotices",
+    "toggleRight"
+   ],
+   "states": [
+    "list",
+    "router-off (items hidden)",
+    "pinned",
+    "folded",
+    "show more"
+   ],
+   "design-doc": "docs/work/<date>-part-Notices-design.json",
+   "note": "Khung phải: thông báo mới nhất trên cùng, ghim, gập."
+  },
+  {
+   "name": "NoticeCard",
+   "tier": "T2",
+   "wu": "E-APPBUILD.W5",
+   "mockup": "docs/design/app-mockup/mockup.js#noticeCard",
+   "functions": [
+    "noticeCard"
+   ],
+   "states": [
+    "question with choices",
+    "notice with Seen",
+    "router-fed",
+    "no link"
+   ],
+   "design-doc": "docs/work/<date>-part-NoticeCard-design.json",
+   "note": "Thẻ một thông báo; trả lời ngay trên thẻ."
+  },
+  {
+   "name": "Popup",
+   "tier": "T1",
+   "wu": "E-APPBUILD.W6",
+   "mockup": "docs/design/app-mockup/mockup.js#popupShell",
+   "functions": [
+    "popupShell",
+    "closePopup"
+   ],
+   "states": [
+    "open",
+    "closed",
+    "Esc closes"
+   ],
+   "design-doc": "docs/work/<date>-part-Popup-design.json",
+   "note": "Khung popup lớn giữa màn hình mờ; Esc đóng."
+  },
+  {
+   "name": "ItemDetail",
+   "tier": "T3",
+   "wu": "E-APPBUILD.W6",
+   "mockup": "docs/design/app-mockup/mockup.js#buildItemDetail",
+   "functions": [
+    "buildItemDetail",
+    "itemDetail",
+    "openItemPopup",
+    "openGonePopup"
+   ],
+   "states": [
+    "epic",
+    "work unit",
+    "gone item",
+    "with worker",
+    "no worker",
+    "with problem"
+   ],
+   "design-doc": "docs/work/<date>-part-ItemDetail-design.json",
+   "note": "Chi tiết một mục và các nút (Sign off, Merge, Code changes, ...)."
+  },
+  {
+   "name": "NoticeDetail",
+   "tier": "T3",
+   "wu": "E-APPBUILD.W6",
+   "mockup": "docs/design/app-mockup/mockup.js#buildNoticeDetail",
+   "functions": [
+    "buildNoticeDetail",
+    "noticeDetail",
+    "openNoticePopup"
+   ],
+   "states": [
+    "question",
+    "notice",
+    "link",
+    "no link"
+   ],
+   "design-doc": "docs/work/<date>-part-NoticeDetail-design.json",
+   "note": "Chi tiết một thông báo. Đề xuất của W1: mockup vẽ nó riêng, nên là module riêng."
+  },
+  {
+   "name": "TerminalTabs",
+   "tier": "T3",
+   "wu": "E-APPBUILD.W7",
+   "mockup": "docs/design/app-mockup/mockup.js#renderBottom",
+   "functions": [
+    "renderBottom",
+    "addTerm",
+    "togglePinBottom",
+    "toggleBottom",
+    "sessionById",
+    "terminalSpecimen"
+   ],
+   "states": [
+    "tabs",
+    "add",
+    "active tab",
+    "run in progress with Stop",
+    "folded",
+    "pinned",
+    "typed line"
+   ],
+   "design-doc": "docs/work/<date>-part-TerminalTabs-design.json",
+   "note": "Khung dưới: shell, Attach và run thành tab."
+  }
+ ],
+ "not-built": {
+  "el": "trợ giúp DOM của mockup, không phải giao diện",
+  "renderTopbar": "công tắc chế độ và ngày đêm của mockup; thay bằng browser mode và shots (ngày, đêm)",
+  "applyTheme": "như renderTopbar: ngày đêm theo Mac, shots chụp cả hai",
+  "setTheme": "như renderTopbar",
+  "setMode": "như renderTopbar: chế độ Screen, All parts, States của mockup",
+  "showToast": "quyết định của W1 (hỏi anh): không dựng. Hộp xác nhận dòng lệnh là của main part (DEC-87); kết quả một nút là một dòng chữ trên mục (ActionRow, W4) hoặc trong popup (W6)",
+  "projectSections": "quyết định của W1 (hỏi anh): không dựng popup Project settings (tool, thử alert, số đếm); màn Projects đã bỏ theo lời anh, flow F3 ghi ở docs/local-app.html",
+  "openProjectPopup": "như projectSections",
+  "renderAllParts": "trang part của mockup; thay bằng ?page=parts của browser mode (W2 trở đi)",
+  "specimenPopup": "như renderAllParts",
+  "renderStates": "các trạng thái của mockup; thay bằng kịch bản giả (fixtures) và shots",
+  "applyStateBanner": "như renderStates",
+  "setState": "như renderStates",
+  "renderStage": "như renderTopbar"
+ },
+ "decisions": [
+  {
+   "choice": "Toast (showToast): không dựng",
+   "why": "Toast của mockup chỉ nói “mockup không chạy gì”. Ở app thật, main part hiện hộp xác nhận dòng lệnh (DEC-87) và kết quả hiện thành một dòng chữ trên mục.",
+   "rejected": "một module Toast ở W6"
+  },
+  {
+   "choice": "Popup Project settings (projectSections): không dựng",
+   "why": "Màn Projects đã bỏ theo lời anh (6b14eaa6); chọn tool và thử alert đi theo.",
+   "rejected": "giữ popup ở W3"
+  },
+  {
+   "choice": "Thêm Section và StatusPill (W2), NoticeDetail (W6) so với bản nháp của kế hoạch",
+   "why": "Mockup vẽ chúng riêng; gộp vào module khác làm module đó biết hai việc.",
+   "rejected": "gộp Section vào Pill, StatusPill vào Pill, NoticeDetail vào ItemDetail"
+  }
+ ]
+}

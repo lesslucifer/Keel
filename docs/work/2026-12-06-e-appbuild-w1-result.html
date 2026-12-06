@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b14f8e99f34851f0dfb3f4b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả E-APPBUILD.W1 (dọn nền)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W1 · Kết quả: dọn nền</h1>
+      <p>Giao diện cũ đã xoá; các flow và danh sách module đã ghi lại. Ảnh shots đã chụp và xem.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kết quả work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Chuyện gì đã xảy ra</h2>
+<p data-c="happened">Cửa sổ giờ là một khung rỗng: không tab, không nút, một dòng nói Keel đang có project nào. 14 mảnh và 7 màn hình cũ, cùng test của chúng, đã xoá. Việc cửa sổ cũ làm được ghi thành 18 flow trong tài liệu app, anh đã ký. Mockup được chia thành 23 module; anh duyệt tạm. Anh chạy lệnh shots giúp, vì đường lệnh của worker bị từ chối: 36 ảnh, ngày và đêm, không đỏ, không bỏ qua.</p>
+
+<h2 id="checks">Biết là xong khi</h2>
+<table data-c="checks">
+  <thead><tr><th>Kiểm tra theo kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Mở Keel ra một khung rỗng, một dòng tên project</td><td>Đạt: test (7 trường hợp) và ảnh. Tôi đã xem một project, không project, tên dài, từ chối và chậm, cả ngày lẫn đêm: tiêu đề Keel, một dòng, một câu giải thích, không nút.</td></tr>
+    <tr><td>Không còn màn hình cũ; hai danh sách waiver rỗng</td><td>Đạt.</td></tr>
+    <tr><td>Tài liệu app có mục flow, mỗi request đúng một dòng</td><td>Đạt: test đọc bảng và kiểm từng tên.</td></tr>
+    <tr><td>Bảng module và trang để anh duyệt</td><td>Đạt: anh duyệt tạm ngày 6/12.</td></tr>
+    <tr><td>Kiểm tra kiểu, lint, test cửa sổ, test main, bộ kiểm thiết kế</td><td>Đạt, và keel check xanh.</td></tr>
+    <tr><td>Shots, ngày và đêm</td><td>Đạt: 36 ảnh (17 trạng thái và trang part, hai thế giới), 0 đỏ, 0 waiver. Trang part chỉ có tiêu đề và một khung rỗng “No contract yet”: hơi xấu, W2 điền.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Một ví dụ chạy thật</h2>
+<ol data-c="example">
+  <li>Chạy test của khung trên cầu nối giả.</li>
+  <li>Lần đọc đầu chưa trả lời: khung hiện “Loading…”.</li>
+  <li>Trả lời có project <code>keel</code>: khung hiện “keel”, không có nút nào.</li>
+  <li>Cầu nối báo thay đổi, project đi mất: khung hiện “No project”.</li>
+</ol>
+
+<h2 id="diffs">Khác kế hoạch</h2>
+<ul data-c="diffs">
+  <li>Một test Rust đòi ít nhất hai test đầu-cuối; chỉ còn một, nên sửa thành một. W8 thêm phần còn lại.</li>
+  <li>Thêm một test cho bảng module, không có trong kế hoạch.</li>
+  <li>Vài test cũ đếm 26 waiver hoặc lớp CSS của mảnh đã xoá; đã sửa theo khung.</li>
+  <li>Bảng module thêm Section, StatusPill, NoticeDetail; không dựng Toast và popup Project settings.</li>
+  <li>Test đầu-cuối của khung do anh chạy giúp (hộp cát không mở được Chromium): 1 đạt, 13,9 giây.</li>
+  <li>Dãy link “view” của browser mode còn đó nhưng khung chưa đọc nó; W3 dùng lại.</li>
+</ul>
+
+<h2 id="left">Còn lại, ai làm</h2>
+<table data-c="left">
+  <thead><tr><th>Việc</th><th>Ai</th></tr></thead>
+  <tbody>
+    <tr><td>Sửa sách luật: màu problem và danh sách waiver</td><td>E-APPBUILD.W2</td></tr>
+    <tr><td>Hook của màn đã xoá còn trong <code>hooks.ts</code></td><td>E-APPBUILD.W8</td></tr>
+  </tbody>
+</table>
+
+<p>Cho agent: tệp dữ liệu có commit, test, đầu ra của bộ kiểm thiết kế và id các trang.</p>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

@@ -702,7 +702,8 @@ fn every_app_e2e_spec_launches_through_the_shared_boxed_helper() {
         assert!(!s.contains("electron.launch(") && !s.contains("_electron"), "{} launches Electron itself", p.display());
         assert!(s.contains("from './launch.ts'"), "{} does not use the shared helper", p.display());
     }
-    assert!(specs >= 2, "found {specs} specs");
+    // E-APPBUILD.W1 deleted eight specs and left frame.e2e.spec.ts alone until W8 adds the epic's own; the rule is still every spec, so one is enough to prove the loop ran.
+    assert!(specs >= 1, "found {specs} specs");
 }
 
 /// W2: with no seam the run's temp dir is made under /private/tmp, so Chromium's singleton socket

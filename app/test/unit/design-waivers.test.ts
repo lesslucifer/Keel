@@ -54,5 +54,5 @@ test("today's waivers.json reads with no BAD", () => {
   const json: unknown = JSON.parse(readFileSync(path.join(REPO, 'app', 'design', 'waivers.json'), 'utf8'));
   const { waivers, bad } = readWaivers(json);
   assert.deepEqual(bad, []);
-  assert.equal(waivers.length, 26);
+  assert.equal(waivers.length, 0, 'the E-APPBUILD.W1 reset leaves no waiver; a new one needs a real red and a reason');
 });

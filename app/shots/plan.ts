@@ -1,4 +1,4 @@
-// The shots matrix, pure and package-free (the node test reaches it): the two worlds, the six screens,
+// The shots matrix, pure and package-free (the node test reaches it): the two worlds, the one screen (the frame),
 // the seventeen fake states (every scenario with its own view, then every waiting view on one-project),
 // a cell's file name and browser-mode URL, the parts page's URL, and the flags. run.ts draws from it;
 // no cell is decided anywhere else, so the test and the run cannot disagree.
@@ -24,14 +24,8 @@ export interface Screen {
   readonly name: string;
 }
 
-export const SCREENS: readonly Screen[] = Object.freeze([
-  Object.freeze({ name: 'waits' }),
-  Object.freeze({ name: 'history' }),
-  Object.freeze({ name: 'history-item' }),
-  Object.freeze({ name: 'workers' }),
-  Object.freeze({ name: 'projects' }),
-  Object.freeze({ name: 'unit' }),
-]);
+/** E-APPBUILD.W1: the window is an empty frame, so one screen; W3 to W7 add the screens they build. */
+export const SCREENS: readonly Screen[] = Object.freeze([Object.freeze({ name: 'frame' })]);
 
 export interface State {
   readonly name: string;
