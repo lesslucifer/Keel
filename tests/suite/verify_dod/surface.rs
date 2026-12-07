@@ -190,8 +190,12 @@ fn a_push_to_a_remote_named_like_help_is_still_gated() {
         assert!(push.status.success(), "{name}: {}", text(&push));
     }
 
+    // A WU merged past its gate: the push judges that merge (E-WALKWU: plain commits are not judged).
+    git(p, &["switch", "-q", "-c", "wu/e/c"]);
     write(p, "src/c.py", "def c():\n    return 3\n");
-    commit(p, "noteless code straight on the epic");
+    commit(p, "noteless code on a WU");
+    git(p, &["switch", "-q", "epic/e"]);
+    git(p, &["merge", "-q", "--no-ff", "--no-verify", "-m", "merge wu c, never gated", "wu/e/c"]);
     for (name, remote) in &remotes {
         let push = run("git", p, &["push", "-q", "--", name, "epic/e"], "");
         assert_red(&push, "1·notes");

@@ -550,7 +550,7 @@ open:
     taken-by: "unowned: the next epic that owns the gate, with B25"
   - id: B53
     title: "Getting a waiver into a sign-off takes hand work on almost every epic"
-    status: "backlog: the owner's ask, 2026-12-01; unowned"
+    status: "open in part: E-WALKWU (2026-12-07) closed paths (1) and (2) in the CLI - the walk judges only merges, and a waiver at sign-off takes one run with no code; the app's waiver screen (still two steps) and path (3) are left"
     problem: >-
       Nearly every epic now ends with the owner doing waiver steps by hand before he can sign, and he finds it very
       annoying. Three paths lead there. (1) A walk seam: the walk judges every plain commit on an epic's first-parent
@@ -569,7 +569,7 @@ open:
       may record them, how many typed steps the owner takes) and make the common cases need less of his hand work,
       without weakening what a waiver proves. No solution is chosen here.
     source: "The owner, 2026-12-01: \"MR with a waiver like that happen on every epic and is very annoying, add a backlog to review and enhance that\". Evidence: E-WHOST's walk seam, E-APPLIVE's cap waiver, E-APPTALK.W2's staged rule files and .claude/skills patch."
-    taken-by: "unowned: the next epic that owns the gate and the sign-off, with B25 and B52"
+    taken-by: "the app's waiver screen: the next app epic (one step, no code to type; the CLI already accepts it); path (3): unowned, with B25 and B52"
   - id: B55
     title: "Keel's own policy carries no [keel] requires"
     status: open

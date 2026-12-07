@@ -9,9 +9,23 @@ use tempfile::TempDir;
 use crate::common;
 use crate::common::{refused, text, write};
 
+/// An empty HOME, so the hooks run the keel under test, never an installed app's ~/.keel/bin/keel.
+fn home() -> &'static Path {
+    static HOME: std::sync::OnceLock<TempDir> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| TempDir::new().unwrap()).path()
+}
+
 fn run(prog: &str, d: &Path, a: &[&str]) -> Output {
     let bin = Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap().to_owned();
-    common::cmd(prog).args(a).current_dir(d).env("PATH", common::path_with(bin)).env_remove("SSH_AUTH_SOCK").stdin(Stdio::null()).output().unwrap()
+    common::cmd(prog)
+        .args(a)
+        .current_dir(d)
+        .env("HOME", home())
+        .env("PATH", common::path_with(bin))
+        .env_remove("SSH_AUTH_SOCK")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
 }
 
 fn git(d: &Path, a: &[&str]) -> String {

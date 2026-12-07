@@ -285,12 +285,26 @@ fn waive_reason(args: &[&str]) -> Result<Option<String>, String> {
     }
 }
 
-/// `keel mr confirm`'s positional arguments: every flag takes a value except `--roster-change`.
+/// A waiver code as `waiver_code` prints it: 12 hex digits.
+fn is_code(s: &str) -> bool {
+    s.len() == 12 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// `--accept-waiver [<code>]`: None when absent, else the code that follows it, if one does. The bare
+/// flag is the acceptance (E-WALKWU); a code given is still checked against the waiver shown.
+fn accept_code<'a>(args: &[&'a str]) -> Option<Option<&'a str>> {
+    let i = args.iter().position(|a| *a == "--accept-waiver")?;
+    Some(args.get(i + 1).copied().filter(|c| is_code(c)))
+}
+
+/// `keel mr confirm`'s positional arguments: every flag takes a value except `--roster-change`, and
+/// `--accept-waiver`, whose code is optional.
 fn positionals<'a>(args: &[&'a str]) -> Vec<&'a str> {
     let (mut pos, mut i) = (vec![], 0);
     while i < args.len() {
         match args[i] {
             "--roster-change" => i += 1,
+            "--accept-waiver" => i += if args.get(i + 1).is_some_and(|c| is_code(c)) { 2 } else { 1 },
             a if a.starts_with('-') => i += 2,
             a => {
                 pos.push(a);
@@ -611,7 +625,7 @@ fn landed(tip: &str, base: &str, target: &str) -> Option<String> {
     })
 }
 
-pub(crate) const CONFIRM_USAGE: &str = "usage: keel mr confirm <wu|epic> [<tip>] [--as <identity>] [--target R] [--report <path>] [--roster-change] [--accept-waiver <code> | --waive-review \"<reason>\" [--confirm-waiver <code>]]";
+pub(crate) const CONFIRM_USAGE: &str = "usage: keel mr confirm <wu|epic> [<tip>] [--as <identity>] [--target R] [--report <path>] [--roster-change] [--accept-waiver [<code>] | --waive-review \"<reason>\" [--confirm-waiver <code>]]";
 
 fn confirm(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
     let pos = positionals(args);
@@ -709,17 +723,12 @@ fn confirm(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
             let listing = waiver_listing(&tip, &cr, &history);
             eprint!("{listing}");
             let code = waiver_code(&tip, &base, &listing, &cr);
-            match flag(args, "--confirm-waiver") {
-                Some(c) if c == code => eprintln!("{id} waives the review of {}: {}", short(&tip), printable(reason)),
-                Some(_) => {
-                    eprintln!("mr confirm refused - the waiver above has changed since the preview whose code you gave (or the code is not its own); nothing is written\n  fix -> read the waiver above; to write it as shown, re-run with --confirm-waiver {code}");
-                    return Ok(1);
-                }
-                None => {
-                    eprintln!("mr confirm refused - a preview: nothing is written until you confirm the waiver above\n  fix -> to waive this review as shown, re-run the same command with --confirm-waiver {code}");
-                    return Ok(1);
-                }
+            // One run writes it, as a sign-off does (E-WALKWU); a code, when given, must still match.
+            if flag(args, "--confirm-waiver").is_some_and(|c| c != code) {
+                eprintln!("mr confirm refused - the waiver above has changed since the preview whose code you gave (or the code is not its own); nothing is written\n  fix -> read the waiver above; to write it as shown, re-run with --confirm-waiver {code}, or with none");
+                return Ok(1);
             }
+            eprintln!("{id} waives the review of {}: {}", short(&tip), printable(reason));
             let hash = cr.waiver_hash();
             owner_cr = Some(cr);
             hash
@@ -728,14 +737,15 @@ fn confirm(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
             let listing = waiver_listing(&tip, &cr, &history);
             eprint!("{listing}");
             let code = waiver_code(&tip, &base, &listing, &cr);
-            match flag(args, "--accept-waiver") {
-                Some(c) if c == code => {}
-                Some(_) => {
-                    eprintln!("mr confirm refused - the waiver above has changed since the run whose code you gave (or the code is not its own); nothing is written\n  fix -> read the waiver above; to accept it as shown, re-run with --accept-waiver {code}");
+            match accept_code(args) {
+                Some(None) => {}
+                Some(Some(c)) if c == code => {}
+                Some(Some(_)) => {
+                    eprintln!("mr confirm refused - the waiver above has changed since the run whose code you gave (or the code is not its own); nothing is written\n  fix -> read the waiver above; to accept it as shown, re-run with --accept-waiver");
                     return Ok(1);
                 }
                 None => {
-                    eprintln!("mr confirm refused - the review of {} did not pass; it was waived, and nothing is signed until you accept the waiver above\n  fix -> if you accept it as shown, re-run with --accept-waiver {code}", short(&tip));
+                    eprintln!("mr confirm refused - the review of {} did not pass; it was waived, and nothing is signed until you accept the waiver above\n  fix -> if you accept it as shown, re-run with --accept-waiver   (or --accept-waiver {code}, to sign only this listing)", short(&tip));
                     return Ok(1);
                 }
             }
@@ -1114,8 +1124,8 @@ pub fn run(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        default_tiers, landed, parse_roster, payload, positionals, printable, roster_change, roster_json, rule_bearing, rule_files, sha256, signer,
-        stale_change, tier_of, unlisted, waive_reason, waiver_code, waiver_drift, waiver_listing, KNOWN_TIERS,
+        accept_code, default_tiers, landed, parse_roster, payload, positionals, printable, roster_change, roster_json, rule_bearing, rule_files, sha256,
+        signer, stale_change, tier_of, unlisted, waive_reason, waiver_code, waiver_drift, waiver_listing, KNOWN_TIERS,
     };
     use crate::notes::CrNote;
 
@@ -1338,7 +1348,12 @@ mod tests {
     #[test]
     fn confirm_reads_every_flag_value_and_only_roster_change_as_valueless() {
         assert_eq!(positionals(&["wu", "--accept-waiver", "0123456789ab", "--as", "vu"]), ["wu"]);
-        assert_eq!(positionals(&["--roster-change", "epic", "tip", "--report", "r.html", "--accept-waiver", "c"]), ["epic", "tip"]);
+        assert_eq!(positionals(&["--roster-change", "epic", "tip", "--report", "r.html", "--accept-waiver", "c"]), ["epic", "tip", "c"]);
+        assert_eq!(positionals(&["wu", "--accept-waiver", "--as", "vu", "tip"]), ["wu", "tip"], "a bare --accept-waiver takes no value");
+        assert_eq!(accept_code(&["wu", "--accept-waiver"]), Some(None));
+        assert_eq!(accept_code(&["wu", "--accept-waiver", "--as", "vu"]), Some(None));
+        assert_eq!(accept_code(&["wu", "--accept-waiver", "0123456789ab"]), Some(Some("0123456789ab")));
+        assert_eq!(accept_code(&["wu", "--as", "vu"]), None);
         assert_eq!(positionals(&["wu", "--target", "epic/e", "t"]), ["wu", "t"]);
     }
 
