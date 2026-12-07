@@ -83,7 +83,7 @@
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
     <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
-    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away. The banner marks the active choice, says what is showing and where to look for the choice just made, switches in place and frames the region that changed; day and night are two links; <code>?banner=off</code> hides the banner (the shots run). Browser mode is the owner's look; the worker's check is the shots run, its pictures read. The WU result gives the owner the command and the address.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
+    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away; the banner says what is showing and where to look, and <code>?banner=off</code> hides it (the shots run). Browser mode is the owner's look; the worker's check is the shots run, its pictures read, and the WU result names the command.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
     <tr><td>6</td><td>Your review</td><td>The owner looks in browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
     <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
@@ -99,7 +99,7 @@
   <li>An input is never designed away in silence: every given input is used, unused with a reason, or blocked.</li>
   <li>A gap escalates to blocked-on; it is never invented in place.</li>
   <li>Cite parts by name and rules by slug.</li>
-  <li>A size the owner drags is a number, not a class: it is the width or height attribute of an empty <code>svg</code> that holds the room (a Splitter's pane lies over it), never a <code>style</code> attribute, which the lint and the content policy refuse. A dragged tile's place is the same: the <code>x</code> and <code>y</code> of its svg <code>foreignObject</code>. A drag is read on the window, not through one element's pointer capture, which the browser can take away.</li>
+  <li>A size the owner drags is a number, not a class: the width or height attribute of an empty <code>svg</code> that holds the room, never a <code>style</code> attribute (the lint and the content policy refuse it). A dragged tile's place is its <code>foreignObject</code>'s <code>x</code> and <code>y</code>, read on the window: a pointer capture can be taken away.</li>
   <li>Lists are short: one row, one fact.</li>
   <li>Edit in one batch, check once, fix, check again.</li>
 </ul>
@@ -145,7 +145,7 @@
  * @states busy · waiting · stuck · gone · Attach shown or not
  * @madeof Pill · Button
  */</pre>
-<p data-c="contract-example-note">Illustrative: WorkerLine is not a part of the window. The eight real contracts are the blocks in <code>app/src/window/ui</code>.</p>
+<p data-c="contract-example-note">Illustrative: WorkerLine is not a part. The real contracts are the blocks in <code>app/src/window/ui</code>.</p>
 
 <h2 id="part-principles">Part principles</h2>
 <table data-c="part-principles-table">
@@ -314,7 +314,7 @@
 <p data-c="colours-measured">Measured 2026-12-06: the four fills are drawn only in Pill.tsx and <code>text-problem</code> only in ProblemLine.tsx; no state-colour waiver is left.</p>
 
 <h2 id="words">Words</h2>
-<p data-c="words-how">One row per thing the window names, read from <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code>. The never column lists only a second word the text uses for the same thing, or one the router's docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic. The twelve status words are the router's, lower case here; the window draws each Capitalised and bold (<code>To read</code>). Added by E-APPBUILD.W3 (the project, the router's acts and states, the card's empty phrases; the states are <code>routerCard</code>'s) and by W4 (a tile's words).</p>
+<p data-c="words-how">One row per thing the window names, read from the window's screens and parts. The never column lists only a second word for the same thing; a clash found today is recorded and left in code. The twelve statuses are the router's, drawn capitalised and bold. Added by W3 (the project, the router, a card's empty phrases), W4 (a tile's words) and W5 (the notices pane and an answer's delivery).</p>
 <table data-c="words-table">
   <thead><tr><th>Word</th><th>Means</th><th>Never</th></tr></thead>
   <tbody>
@@ -344,18 +344,18 @@
     <tr><td>history</td><td>the store's recorded events</td><td>—</td></tr>
     <tr><td>timeline</td><td>an item's ordered events</td><td>—</td></tr>
     <tr><td>doc</td><td>a file the router changed</td><td>document</td></tr>
-    <tr><td>planning</td><td>an item's status: its plan is being written</td><td>—</td></tr>
-    <tr><td>to read</td><td>an item's status: a plan or result waits for you to read</td><td>—</td></tr>
-    <tr><td>approved</td><td>an item's status: you approved its plan</td><td>—</td></tr>
-    <tr><td>building</td><td>an item's status: a worker is building it</td><td>—</td></tr>
-    <tr><td>in review</td><td>an item's status: its review is running</td><td>—</td></tr>
-    <tr><td>to sign</td><td>an item's status: it waits for your sign off</td><td>—</td></tr>
-    <tr><td>merged</td><td>an item's status: its branch is put into its target</td><td>—</td></tr>
-    <tr><td>waiting</td><td>an item's status: it waits on something outside Keel</td><td>—</td></tr>
-    <tr><td>blocked</td><td>an item's status: it cannot go on</td><td>—</td></tr>
-    <tr><td>failed</td><td>an item's status: its run or its gate failed</td><td>—</td></tr>
-    <tr><td>done</td><td>an item's status: it is finished</td><td>—</td></tr>
-    <tr><td>closed</td><td>an item's status: it was stopped, not finished</td><td>—</td></tr>
+    <tr><td>planning</td><td>its plan is being written</td><td>—</td></tr>
+    <tr><td>to read</td><td>a plan or result waits for you to read</td><td>—</td></tr>
+    <tr><td>approved</td><td>you approved its plan</td><td>—</td></tr>
+    <tr><td>building</td><td>a worker is building it</td><td>—</td></tr>
+    <tr><td>in review</td><td>its review is running</td><td>—</td></tr>
+    <tr><td>to sign</td><td>it waits for your sign off</td><td>—</td></tr>
+    <tr><td>merged</td><td>its branch is put into its target</td><td>—</td></tr>
+    <tr><td>waiting</td><td>it waits on something outside Keel</td><td>—</td></tr>
+    <tr><td>blocked</td><td>it cannot go on</td><td>—</td></tr>
+    <tr><td>failed</td><td>its run or its gate failed</td><td>—</td></tr>
+    <tr><td>done</td><td>it is finished</td><td>—</td></tr>
+    <tr><td>closed</td><td>it was stopped, not finished</td><td>—</td></tr>
     <tr><td>No project</td><td>the window has no project listed</td><td>—</td></tr>
     <tr><td>Add project</td><td>the act that asks the main part to open the folder picker; offered only when there is no project</td><td>Add a project…, + Add project</td></tr>
     <tr><td>Start router</td><td>the act that starts the project's router</td><td>On</td></tr>
@@ -372,18 +372,29 @@
     <tr><td>Not heard</td><td>the router's state laid over a running one whose log has been silent for 15 minutes</td><td>—</td></tr>
     <tr><td>Not read</td><td>the router's state before the first answer</td><td>—</td></tr>
     <tr><td>Nothing waits</td><td>a card's words when neither the item nor a part waits on you</td><td>—</td></tr>
-    <tr><td>No parts yet</td><td>a card's or the graph's words for an item with no part</td><td>—</td></tr>
+    <tr><td>No parts yet</td><td>no part</td><td>—</td></tr>
     <tr><td>Depends on</td><td>a tile's line naming what the item depends on</td><td>—</td></tr>
     <tr><td>outside this graph</td><td>a dependency that is not a tile of the graph</td><td>—</td></tr>
-    <tr><td>No worker</td><td>a tile's words for an item with no worker</td><td>—</td></tr>
-    <tr><td>No links</td><td>a tile's words for an item with no link</td><td>—</td></tr>
-    <tr><td>No actions</td><td>a tile's words for an item with no action</td><td>—</td></tr>
+    <tr><td>No worker</td><td>no worker</td><td>—</td></tr>
+    <tr><td>No links</td><td>no link</td><td>—</td></tr>
+    <tr><td>No actions</td><td>no action</td><td>—</td></tr>
     <tr><td>Checks</td><td>a tile's quiet line; item/v2 has no checks, so <code>Checks –</code></td><td>—</td></tr>
     <tr><td>Lay out again</td><td>the act that puts every tile back in the layout</td><td>—</td></tr>
     <tr><td>Dashed line: depends on</td><td>the graph's legend</td><td>—</td></tr>
     <tr><td>types the line</td><td>the care of a normal action: typed, never run</td><td>—</td></tr>
     <tr><td>asks first</td><td>the care of a needs-review action</td><td>—</td></tr>
     <tr><td>restart Keel</td><td>what the build line asks when the window and the main part are different builds</td><td>—</td></tr>
+    <tr><td>Alerts</td><td>the right pane's list</td><td>Notifications, notices</td></tr>
+    <tr><td>No alerts yet</td><td>the right pane with no alert</td><td>—</td></tr>
+    <tr><td>Show more</td><td>add 20 older alerts</td><td>Load more</td></tr>
+    <tr><td>New</td><td>an alert not read yet; a press or answer marks it read</td><td>unread, Seen</td></tr>
+    <tr><td>Send</td><td>send the typed words</td><td>Submit</td></tr>
+    <tr><td>Copy</td><td>put an answer's line on the clipboard</td><td>—</td></tr>
+    <tr><td>Sending</td><td>an answer going</td><td>—</td></tr>
+    <tr><td>Sent</td><td>an answer that went, with its time</td><td>—</td></tr>
+    <tr><td>Not sent</td><td>an answer that did not go, with why</td><td>failed</td></tr>
+    <tr><td>Read by your router</td><td>a router outside the app took the answer</td><td>Seen</td></tr>
+    <tr><td>Not read (an answer)</td><td>that inbox refused it; RouterChip's pre-read state shares the word</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -397,6 +408,7 @@
     <tr><td>send a text box</td><td>Return (not while composing)</td><td>TextBox <code>onEnter</code></td></tr>
     <tr><td>open or close a fold</td><td>Return or Space on its bar</td><td>Fold (its bar is a Button)</td></tr>
     <tr><td>pick a card</td><td>Return or Space on the focused card; Tab / Shift-Tab move from card to card</td><td>Card (a native button)</td></tr>
+    <tr><td>answer on a notice card</td><td>Return on the box (not composing) or on a choice, Send or Copy; Tab reaches each and the links</td><td>NoticeCard</td></tr>
     <tr><td>move a tile</td><td>Tab to it; the arrow keys move it by 16 px, with Shift by 64; a drag from 4 px does the same</td><td>Graph (a tile is a Card)</td></tr>
     <tr><td>resize a pane</td><td>Tab to its edge; Left and Right (Up and Down for the bottom pane) move it by 16 px, with Shift by 64; Home the least size, End the most</td><td>Splitter (a focusable separator)</td></tr>
   </tbody>
