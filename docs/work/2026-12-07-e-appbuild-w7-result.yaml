@@ -43,8 +43,7 @@ evidence: >-
   changed: test/integration/terminal.test.ts (11, incl. the tab list, Close's SIGHUP and destroy,
   Attach reuse and focus), test/integration/handlers.test.ts (terminal.get/dock/close/focus,
   refusals), test/integration/bridge.test.ts (44 requests, 4 pushes, the whole slots only),
-  test/unit/dock.test.ts and test-window/unit/dock.test.ts, test-window/unit/terminals.test.ts (20
-  with terminal-tabs), test-window/integration/terminal-tabs.test.tsx (13), terminal.test.tsx (6),
+  test/unit/dock.test.ts and test-window/unit/dock.test.ts, test-window/unit/terminals.test.ts (8), test-window/integration/terminal-tabs.test.tsx (13), terminal.test.tsx (6),
   parts/madeof/board/fixtures/design-tree. Green: pnpm typecheck; pnpm lint (design: 0 red, 0
   waived, 0 open, 0 stale waivers, 0 design docs); pnpm test:window 614 in 47 files; pnpm test:main
   1026 unit + 30 serial; keel check green (lint, 840 Rust tests, every app test); app/design/
