@@ -18,6 +18,8 @@ export interface DetailStep {
   entry: ActionEntry;
   /** The git unit of a sign-off whose review is not a PASS: its waiver steps' requests name it. */
   unit: string | null;
+  /** Why the app's floor raised a command's level, or null. */
+  raised: string | null;
 }
 
 /** One item as the popup draws it. */
@@ -47,6 +49,8 @@ export interface Detail {
   problem: string | null;
   /** The live item when the store still holds it; null for a gone or unreadable one. */
   item: LiveItem | null;
+  /** The router is catching up: a command's button waits, and the popup says why. */
+  catchingUp: boolean;
 }
 
 /** One line of an item's history, as the popup draws it. */
@@ -105,6 +109,7 @@ const EMPTY: Omit<Detail, 'id' | 'kind' | 'name' | 'problem' | 'gone' | 'item'> 
   links: [],
   actions: [],
   steps: [],
+  catchingUp: false,
 };
 
 /** A detail for an item the store does not hold (or cannot read): its history's facts when found, else its id. */
@@ -159,7 +164,7 @@ export function detailOf(view: View, id: string, workers: readonly WorkerRow[], 
     const unit = unitOf(act);
     const entry = byId.get(act.id);
     if (entry === undefined) continue;
-    if (needsStep(act, unit)) steps.push({ act, entry, unit });
+    if (needsStep(act, unit)) steps.push({ act, entry, unit, raised: row.acts.find((a) => a.id === act.id)?.raised ?? null });
     else actions.push(entry);
   }
   const parent = item.parent === undefined ? null : view.live.rows.find((r) => r.id === item.parent) ?? null;
@@ -180,6 +185,7 @@ export function detailOf(view: View, id: string, workers: readonly WorkerRow[], 
     steps,
     problem: row.problem,
     item,
+    catchingUp: view.live.catchingUp !== null,
   };
 }
 

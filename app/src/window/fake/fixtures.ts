@@ -441,7 +441,7 @@ const POPUP_LONG_LINE = `${POPUP_LONG_NAME}. ${POPUP_LONG_NAME}.`;
 /** The store the popup views draw: one item for each state the design names (a rule commit, a command, a running sign-off, an unreadable row, a question, a long item). */
 export function popupStore(): Record<string, unknown> {
   const e = (n: number, item: Record<string, unknown>) => ({ n, at: POPUP_AT, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
-  const sign = (tip: string) => ({ id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-POPUP/w1-sign', tip });
+  const sign = (tip: string, branch: string) => ({ id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch, tip });
   const diff = (branch: string) => [{ label: 'Code changes', kind: 'diff', branch }];
   return {
     'e-popup': e(1, {
@@ -454,12 +454,12 @@ export function popupStore(): Record<string, unknown> {
       links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-12-07-board-popup-design.json', tip: EPIC_TIP }],
       actions: [{ id: 'push', label: 'Push main', level: 'predefined', kind: 'push' }],
     }),
-    'e-popup-w1': e(2, { code: 'e-popup-w1', type: 'wu', parent: 'e-popup', name: 'W1: to sign, the review passed', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP)], links: diff('wu/E-POPUP/w1-sign') }),
-    'e-popup-w2': e(3, { code: 'e-popup-w2', type: 'wu', parent: 'e-popup', name: 'W2: to sign, the review did not pass', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_FAIL_TIP)], links: diff('wu/E-POPUP/w2-waiver') }),
-    'e-popup-w3': e(4, { code: 'e-popup-w3', type: 'wu', parent: 'e-popup', name: 'W3: to sign, the review waived it', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_WAIVED_TIP)], links: diff('wu/E-POPUP/w3-accept') }),
+    'e-popup-w1': e(2, { code: 'e-popup-w1', type: 'wu', parent: 'e-popup', name: 'W1: to sign, the review passed', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP, 'wu/E-POPUP/w1-sign')], links: diff('wu/E-POPUP/w1-sign') }),
+    'e-popup-w2': e(3, { code: 'e-popup-w2', type: 'wu', parent: 'e-popup', name: 'W2: to sign, the review did not pass', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_FAIL_TIP, 'wu/E-POPUP/w2-waiver')], links: diff('wu/E-POPUP/w2-waiver') }),
+    'e-popup-w3': e(4, { code: 'e-popup-w3', type: 'wu', parent: 'e-popup', name: 'W3: to sign, the review waived it', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_WAIVED_TIP, 'wu/E-POPUP/w3-accept')], links: diff('wu/E-POPUP/w3-accept') }),
     'e-popup-w4': e(5, { code: 'e-popup-w4', type: 'wu', parent: 'e-popup', name: 'W4: a rule commit to type', status: 'building', actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: 'wu/E-POPUP/w4-rule' }] }),
     'e-popup-w5': e(6, { code: 'e-popup-w5', type: 'wu', parent: 'e-popup', name: 'W5: a command to read first', status: 'building', actions: [{ id: 'test', label: 'Run the window tests', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.', limit: 30 }] }),
-    'e-popup-w6': e(7, { code: 'e-popup-w6', type: 'wu', parent: 'e-popup', name: 'W6: a sign-off running', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP)] }),
+    'e-popup-w6': e(7, { code: 'e-popup-w6', type: 'wu', parent: 'e-popup', name: 'W6: a sign-off running', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP, 'wu/E-POPUP/w6-run')] }),
     'e-popup-bad': e(8, { code: 'e-popup-bad', type: 'wu', parent: 'e-popup', name: 'A row the app cannot read', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
     'e-popup-q': e(9, {
       code: 'e-popup-q',
@@ -480,7 +480,7 @@ export function popupStore(): Record<string, unknown> {
       description: [POPUP_LONG_LINE, POPUP_LONG_LINE],
       badges: [{ text: 'a badge with a long text', tone: 'info' }],
       links: [{ label: 'A link label at the cap, forty ch.', kind: 'diff', branch: 'wu/E-POPUP/long-item' }],
-      actions: [sign(POPUP_PASS_TIP), { id: 'test', label: 'A command whose label is as long as a label may be', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.' }],
+      actions: [sign(POPUP_PASS_TIP, 'wu/E-POPUP/long-item'), { id: 'test', label: 'A command whose label is as long as a label may be', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.' }],
     }),
   };
 }

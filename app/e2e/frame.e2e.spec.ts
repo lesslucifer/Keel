@@ -159,3 +159,36 @@ test('E-APPBUILD.W5: the right pane draws the store\'s notices under the label A
     w.close();
   }
 });
+
+test("E-APPBUILD.W6: a tile press opens the popup of its item, named by the item; Escape closes it and the tile has the focus", async () => {
+  const w = makeItemsWorld('e2e-popup');
+  try {
+    w.seed();
+    mkdirSync(w.appDir, { recursive: true });
+    writeFileSync(path.join(w.appDir, PROJECTS_FILE), JSON.stringify({ version: 1, projects: [{ id: 'p0a1b2c3d', path: w.project, name: w.name }] }));
+    const env = w.appEnv(process.env);
+    delete env.ELECTRON_RUN_AS_NODE;
+    delete env.NODE_OPTIONS;
+    const app = await launchApp(env);
+    try {
+      const page = await app.firstWindow();
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+      const part = page.locator('[data-tile="e-a-w1-plan"]');
+      await expect(part).toBeVisible({ timeout: 30_000 });
+      const tile = part.locator('button[aria-label]').first();
+      const box = await tile.boundingBox();
+      if (box === null) throw new Error('the part\'s tile has no box');
+      await page.mouse.click(box.x + box.width / 2, box.y + 12);
+      const dialog = page.getByRole('dialog', { name: /^Work unit · W1 plan: the items screen$/ });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute('aria-modal', 'true');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(tile).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  } finally {
+    w.close();
+  }
+});
