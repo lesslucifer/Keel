@@ -183,13 +183,9 @@ fn confirm_code(t: &str) -> Option<String> {
 }
 
 /// The owner's two steps: the preview prints the listing and refuses; the re-run with its code signs.
+/// The owner's waiver at sign-off: one run writes it, as a sign-off does (E-WALKWU).
 fn waive_at_sign_off(p: &Path, level: &str, report: &str, reason: &str) -> Output {
-    let args = ["mr", "confirm", level, "--as", "t", "--report", report, "--waive-review", reason];
-    let preview = keel(p, &args);
-    match confirm_code(&text(&preview)) {
-        Some(code) if !preview.status.success() => keel(p, &[&args[..], &["--confirm-waiver", &code]].concat()),
-        _ => preview,
-    }
+    keel(p, &["mr", "confirm", level, "--as", "t", "--report", report, "--waive-review", reason])
 }
 
 // E-CRCAP.W2, E-CRLIMIT.W1: the review schedule, the target's [review] settings (UC-REV-3).

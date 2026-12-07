@@ -130,15 +130,16 @@ areas:
       - id: UC-GATE-3
         title: "the epic gate re-walks every seam"
         expected: >-
-          The epic gate re-verifies every first-parent seam since the merge-base: a 2-parent merge as a WU, a plain
-          commit as a commit; a plain commit that changes no code and carries epic-range notes is judged on them over
-          the epic (checks 1, 2, 6); an octopus merge is always red; back-merges of landed history are skipped. A
-          fast-forward or `--no-verify` merge turns the epic red (`7·walk·<id>`). Only a `walk_waivers` entry with a
-          non-blank reason, on the epic tip's cr note, overrides one seam. The epic tip itself is covered by the epic's
-          own checks, not walked. A merged WU whose own review is WAIVED (UC-REV-2) passes its seam, and the epic prints
-          `WAIVED 7·walk [wu <sha>] 3·review: <reason>`; the first work unit of a one-part epic (UC-REV-4) passes its
-          seam with no review note and the epic prints why. A push of an epic branch skips plain commits already on main,
-          and judges a tip carrying epic-range notes the same way.
+          The epic gate re-verifies every first-parent merge since the merge-base: a 2-parent merge as a WU; an
+          octopus merge is always red; back-merges of landed history are skipped. A plain commit is not a seam: the
+          epic's own checks judge its code, at the walk and at the push of an epic branch (E-WALKWU). A `--no-verify`
+          WU merge turns the epic red (`7·walk·<id>`). A fast-forward, reset, `branch -f` or `update-ref` that moves
+          `main` onto a commit of an `epic/*` branch, or `epic/<e>` onto one of a `wu/<e>/*` branch, is refused by the
+          `reference-transaction` hook and the ref does not move; a keel that cannot answer lets it through. Only a
+          `walk_waivers` entry with a non-blank reason, on the epic tip's cr note, overrides one seam. The epic tip
+          itself is covered by the epic's own checks, not walked. A merged WU whose own review is WAIVED (UC-REV-2)
+          passes its seam, and the epic prints `WAIVED 7·walk [wu <sha>] 3·review: <reason>`; the first work unit of a
+          one-part epic (UC-REV-4) passes its seam with no review note and the epic prints why.
       - id: UC-GATE-4
         title: "keel check proves trees"
         expected: >-
@@ -226,10 +227,10 @@ areas:
           mr confirm` first prints the review history: every cr note on a first-parent commit of base..tip, newest
           first, tagged `[round n, full]`, `[round n, since <sha>]` or `[fix-PASS of round n on <sha>; no reviewers ran;
           changed: <files>]`; a note it cannot read shows as an unreadable row, never dropped. A waived tip is refused,
-          writing nothing, until the owner passes `--accept-waiver <code>` with the code that listing printed. The
-          owner's own waiver is the one exception to sign-last, in two steps: `--waive-review "<reason>"` previews and
-          writes nothing, the same command with `--confirm-waiver <code>` writes the WAIVED cr note and the sign-off
-          together; the tip's own review (its cr note, checks 3–5) is not required first, everything else is. It is
+          writing nothing, until the owner passes `--accept-waiver` (a code after it, the one the listing printed,
+          must match). The owner's own waiver is the one exception to sign-last, in one run as a sign-off is:
+          `--waive-review "<reason>"` shows the waiver and writes the WAIVED cr note and the sign-off together; an
+          optional `--confirm-waiver <code>` must match what was shown, else nothing is written (E-WALKWU); the tip's own review (its cr note, checks 3–5) is not required first, everything else is. It is
           refused over a PASS, with a blank reason, and with `--accept-waiver`. Only the owner types these three flags;
           an agent never stages them. The listing shows the whole waiver and its history: the reason, the open counts,
           whether a review ran, the open findings and the seam waivers, over every cr note on the branch's first-parent
@@ -349,7 +350,7 @@ areas:
         expected: >-
           A review that did not run or did not pass is recorded as `verdict: "WAIVED"` with the reason in `waiver`,
           never as PASS. Two writers only, both through one waiver rule: the owner at sign-off (`keel mr confirm …
-          --waive-review "<reason>"`, then `--confirm-waiver <code>`; UC-MR-1), and the review's cap (`keel notes write
+          --waive-review "<reason>"`, one run; UC-MR-1), and the review's cap (`keel notes write
           cr --verdict WAIVED` with no reason, UC-REV-3), written only for a last round whose blockers no fix-PASS may
           answer: from `fix_blockers_from` on the cap's waiver is refused. The cr writer has no reasoned form: `--reason` is refused with
           every verdict, because a session never writes a waiver in its own words (backlog B18); a blank reason and a

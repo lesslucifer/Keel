@@ -12,7 +12,8 @@ const MIGRATE: &str = "usage: keel migrate   (removes the Keel copies an older k
 const HOOKS: &str = "usage: keel hooks install [--force]";
 const LINT: &str = "usage: keel lint";
 const CHECK: &str = "usage: keel check";
-const HOOK: &str = "usage: keel hook <pre-commit | commit-msg <file> | pre-push <remote> <url>>\n       (git's hooks run these; you do not)";
+const HOOK: &str =
+    "usage: keel hook <pre-commit | commit-msg <file> | pre-push <remote> <url> | reference-transaction>\n       (git's hooks run these; you do not)";
 const VERIFY_DOC: &str = "usage: keel verify-doc [<path>...]";
 /// `keel doc-roles`' usage, also its own error with no path (main.rs).
 pub(crate) const DOC_ROLES: &str = "usage: keel doc-roles <data file>...\n       (prints each data file's roles, id and page as JSON, doc-roles/v1)";
@@ -42,6 +43,7 @@ const TABLE: &[(&[&str], &str)] = &[
     (&["hook", "pre-commit"], HOOK),
     (&["hook", "commit-msg"], HOOK),
     (&["hook", "pre-push"], HOOK),
+    (&["hook", "reference-transaction"], HOOK),
     (&["verify-doc"], VERIFY_DOC),
     (&["doc-roles"], DOC_ROLES),
     (&["bundle"], BUNDLE),

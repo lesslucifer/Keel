@@ -15,7 +15,7 @@
   <main>
 
 <h2 id="problem">The problem</h2>
-<p data-c="problem">When an epic merges, Keel walks every commit on it. A plain commit must carry its own test and doc notes, or the merge is red and you waive it by hand. A repo that adopts Keel late, or a branch made before Keel, has many such commits. The epic's own checks already judge all of its code, so this check adds work, not safety. Also, one router test fails about 3 runs in 10 on macOS and refused a push.</p>
+<p data-c="problem">When an epic merges, Keel walks every commit on it. A plain commit must carry its own test and doc notes, or the merge is red and you waive it by hand. A repo that adopts Keel late, or a branch made before Keel, has many such commits. The epic's own checks already judge all of its code, so this check adds work, not safety. Waiving a review at sign-off takes two runs and a typed code. And one router test fails about 3 runs in 10 on macOS and refused a push.</p>
 
 <h2 id="for-you">What changes for you</h2>
 <table data-c="for-you">
@@ -23,7 +23,9 @@
   <tbody>
     <tr><td>An epic holds plain commits without notes</td><td>Each one is red; you waive them one by one</td><td>They pass; the epic's checks cover their code</td></tr>
     <tr><td>You push such an epic branch</td><td>The push is refused</td><td>It goes through</td></tr>
-    <tr><td>A work unit lands without its gate</td><td>The epic is red</td><td>The same</td></tr>
+    <tr><td>A work unit is merged with <code>--no-verify</code></td><td>The epic is red</td><td>The same</td></tr>
+    <tr><td>A work unit or epic is fast-forwarded</td><td>The epic turns red later</td><td>Git refuses it at once</td></tr>
+    <tr><td>You waive a review at sign-off</td><td>Two runs and a code</td><td>One run</td></tr>
     <tr><td>The router tests run on macOS</td><td>One fails about 3 in 10 runs</td><td>It passes every run</td></tr>
   </tbody>
 </table>
@@ -32,7 +34,7 @@
 <table data-c="parts">
   <thead><tr><th>Part</th><th>What it builds</th><th>What you get</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>W1 · Walk only merges</td><td>The walk and the epic-branch push skip plain commits. The router script reads the open draft without <code>/dev/fd</code>.</td><td>Old branches merge without waivers; pushes stop failing at random.</td><td>—</td></tr>
+    <tr><td>W1 · Walk only merges</td><td>The walk and the epic-branch push skip plain commits. A new git hook refuses fast-forwards. A waiver takes one run. The router script reads the open draft without <code>/dev/fd</code>.</td><td>Old branches merge without waivers; no fast-forward slips through; pushes stop failing at random.</td><td>—</td></tr>
   </tbody>
 </table>
 
@@ -42,14 +44,16 @@
   <tbody>
     <tr><td>1</td><td>Does the epic-branch push skip plain commits too?</td><td><b>Yes.</b> An old branch is refused there too, and the merge into main judges the whole epic.</td></tr>
     <tr><td>2</td><td>Does a commit straight on main change?</td><td><b>No.</b> Main stays merge-only.</td></tr>
-    <tr><td>3</td><td>Who signs the workflow skill change?</td><td><b>You</b>, with <code>keel mr commit</code>: the skill is rule-bearing.</td></tr>
+    <tr><td>3</td><td>Does the app change for the one-run waiver?</td><td><b>Not here.</b> It still sends a code, which still works.</td></tr>
+    <tr><td>4</td><td>Who signs the workflow skill change?</td><td><b>You</b>, with <code>keel mr commit</code>: the skill is rule-bearing.</td></tr>
   </tbody>
 </table>
 
 <h2 id="done">How you'll know it worked</h2>
 <ul data-c="done">
   <li>An epic with a plain commit and no notes merges into main green.</li>
-  <li>A work unit merged by fast-forward still turns the epic red.</li>
+  <li>A fast-forward of a work unit or an epic is refused.</li>
+  <li>A waiver at sign-off takes one run.</li>
   <li>The router test passes 20 runs in a row.</li>
 </ul>
 

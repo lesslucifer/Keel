@@ -521,6 +521,17 @@ const PRE_COMMIT: &str = git_shim!("hook pre-commit");
 const PRE_MERGE_COMMIT: &str = git_shim!("verify-dod hook");
 const COMMIT_MSG: &str = git_shim!(r#"hook commit-msg "$1""#);
 const PRE_PUSH: &str = git_shim!(r#"hook pre-push "$1""#);
+// Runs on every ref update: only a prepared move of a branch reaches keel. It refuses only on
+// keel's own refusal (exit 3), so a keel that lacks the guard (an older app, none on PATH) never
+// blocks a branch move; the epic's checks still judge the code (E-WALKWU).
+const REFERENCE_TRANSACTION: &str = concat!(
+    "#!/bin/sh\n[ \"$1\" = prepared ] || exit 0\nin=$(cat)\ncase \"$in\" in *refs/heads/*) ;; *) exit 0 ;; esac\n",
+    keel_pick!(),
+    "command -v keel >/dev/null 2>&1 || exit 0\nkeel=keel\nfi\n",
+    r#"printf '%s\n' "$in" | "$keel" hook reference-transaction
+[ $? -ne 3 ]
+"#
+);
 
 // Harness hooks. Claude names the edited file in tool_input.file_path; Codex's
 // apply_patch carries patch text in tool_input.command, whose "*** Add/Update File:"
@@ -698,6 +709,7 @@ fn hooks_install(repo: &Path, force: bool) -> Result<i32, String> {
         ("commit-msg", COMMIT_MSG),
         ("pre-merge-commit", PRE_MERGE_COMMIT),
         ("pre-push", PRE_PUSH),
+        ("reference-transaction", REFERENCE_TRANSACTION),
         ("post-checkout", POST_CHECKOUT),
         ("verify-doc-post", DOC_POST),
         ("verify-doc-stop", DOC_STOP),
@@ -951,6 +963,10 @@ fn run() -> Result<i32, String> {
         // The commit level is judged by HEAD's committed rules, never the folder's file (E-KEELFIX.W1).
         ["hook", "pre-commit"] => pre_commit(&repo, &load_config_for_commit(&repo)?),
         ["hook", "commit-msg", file] => mr::commit_msg(&repo, &load_config_committed(&repo)?, file),
+        ["hook", "reference-transaction"] => match load_config(&repo) {
+            Ok(cfg) => gate::ref_guard(&repo, &cfg, &std::io::read_to_string(std::io::stdin()).map_err(|e| e.to_string())?),
+            Err(_) => Ok(0),
+        },
         ["hook", "pre-push", remote, ..] => pre_push(&repo, &load_config(&repo)?, remote),
         ["notes", "write", kind, rest @ ..] => notes::write(&repo, &load_config(&repo)?, kind, rest),
         ["verify-doc", paths @ ..] => verify_doc(&repo, paths),

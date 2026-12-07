@@ -177,7 +177,8 @@ fn an_owner_waiver_at_sign_off_is_key_signed_and_a_failed_signing_writes_neither
     // No signing key configured: the sign-off fails before anything is written.
     let key = git(p, &["config", "keel.signingkey"]);
     git(p, &["config", "--unset", "keel.signingkey"]);
-    let preview = keel(p, &["mr", "confirm", "wu", "--waive-review", WAIVER]);
+    // A wrong code refuses and prints the waiver's own (E-WALKWU: with no code, one run writes).
+    let preview = keel(p, &["mr", "confirm", "wu", "--waive-review", WAIVER, "--confirm-waiver", "000000000000"]);
     let re = regex::Regex::new(r"--confirm-waiver ([0-9a-f]{12})").unwrap();
     let code = re.captures(&text(&preview)).unwrap_or_else(|| panic!("no code: {}", text(&preview)))[1].to_string();
     let o = keel(p, &["mr", "confirm", "wu", "--waive-review", WAIVER, "--confirm-waiver", &code]);
@@ -202,7 +203,7 @@ fn an_owner_waiver_at_sign_off_is_key_signed_and_a_failed_signing_writes_neither
 // E-CRCAP.W1 code review round 1, I1: --accept-waiver signs the waiver it showed.
 
 #[test]
-fn accept_waiver_signs_the_waiver_it_showed_and_only_with_its_code() {
+fn accept_waiver_signs_the_waiver_it_shows_and_a_code_given_must_match() {
     let (d, _k) = fixture();
     let p = d.path();
     notes(p, &["test", "doc"]);
@@ -210,18 +211,17 @@ fn accept_waiver_signs_the_waiver_it_showed_and_only_with_its_code() {
     let preview = keel(p, &["mr", "confirm", "wu"]);
     let code = accept_code(&preview).unwrap_or_else(|| panic!("no accept code: {}", text(&preview)));
     assert!(mr_note(p, "HEAD").is_none());
-    for bad in [&["--accept-waiver"][..], &["--accept-waiver", "000000000000"]] {
-        let o = keel(p, &[&["mr", "confirm", "wu"][..], bad].concat());
-        assert!(!o.status.success() && text(&o).contains("fix ->"), "{bad:?}: {}", text(&o));
-        assert!(mr_note(p, "HEAD").is_none(), "{bad:?} signed");
-    }
+    let wrong = keel(p, &["mr", "confirm", "wu", "--accept-waiver", "000000000000"]);
+    assert!(!wrong.status.success() && text(&wrong).contains("fix ->"), "{}", text(&wrong));
+    assert!(mr_note(p, "HEAD").is_none(), "a wrong code signed");
     // The note changes between the refused run and the accepting one: the old code no longer signs.
     let reworded = "review cap: reworded after the preview";
     edit_cr(p, |n| n["waiver"] = json!(reworded));
     let stale = keel(p, &["mr", "confirm", "wu", "--accept-waiver", &code]);
     assert!(!stale.status.success() && text(&stale).contains("changed since"), "{}", text(&stale));
     assert!(mr_note(p, "HEAD").is_none());
-    accept(p, &[]);
+    // E-WALKWU: the bare flag is the acceptance; it signs the waiver it shows now.
+    ok(keel(p, &["mr", "confirm", "wu", "--accept-waiver"]));
     ok(keel(p, &["verify-dod", "wu", "wu/e/a"]));
     edit_cr(p, |n| n["waiver"] = json!(WAIVER));
     assert_red8(p, "waiver");

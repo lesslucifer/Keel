@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-htmldoc-id="6b160bee9f34851f0dfb41eb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-WALKWU · result</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-WALKWU · The epic walk checks only work-unit merges — result</h1>
+      <div class="meta">T3 · one-part epic result · data file beside this page</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Done, with two additions you asked for on the way. The walk and the epic-branch push now judge only merges. A new git hook refuses a fast-forward of a work unit into its epic, or of an epic into main. A waiver at sign-off takes one run. The flaky router test is fixed.</p>
+
+<h2 id="checklist">How you'll know it worked</h2>
+<ul data-c="checklist">
+  <li>Met: an epic with a plain commit and no notes merges into main green.</li>
+  <li>Met: a fast-forward of a work unit or an epic is refused, and the branch does not move.</li>
+  <li>Met: a waiver at sign-off takes one run.</li>
+  <li>Met: the router test passes 20 runs in a row (it failed 3 in 10 before).</li>
+</ul>
+
+<h2 id="example">Example, run for real</h2>
+<ol data-c="example">
+  <li>A scratch repo with Keel's hooks: <code>epic/e</code>, and <code>wu/e/a</code> with one commit.</li>
+  <li>On <code>epic/e</code>, <code>git merge --ff-only wu/e/a</code> prints <code>keel: refused - epic/e would take 55cab5dd26 straight from a refs/heads/wu/e/* branch</code>, and the epic stays put.</li>
+  <li>A plain commit on <code>epic/e</code> goes through.</li>
+  <li>On <code>main</code>, <code>git merge --ff-only epic/e</code> is refused the same way.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<table data-c="diff">
+  <thead><tr><th>What</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>The git hook that refuses fast-forwards</td><td>Walking only merges let a fast-forward through. You chose to stop it at the branch move.</td></tr>
+    <tr><td>One-run waiver, in the command line only</td><td>Your request. The app still sends a code, and that still works.</td></tr>
+    <tr><td>The hook lets a move through when keel cannot answer</td><td>An old keel must never lock your branches. Until you rebuild the app, it does not block.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>The app's waiver screen, one step with no code: a new epic.</li>
+  <li>Each existing clone runs <code>keel hooks install</code> once to get the new hook.</li>
+</ul>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
