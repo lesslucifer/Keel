@@ -143,12 +143,9 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert!(s["autoMode"]["environment"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("Keel worker")), "{s}");
     // E-SANDBOXCLEAN.W2: the file's approval token has no place in the worker's env
     assert!(env.get("KEEL_EXCEPT_TOKEN").is_none(), "the file's token reached the worker: {s}");
-    assert_eq!(env["pnpm_config_verify_deps_before_run"], "false", "the launcher's value must win: {s}");
-    // the launcher's sandbox replaces the file's whole
-    assert_eq!(s["sandbox"]["enabled"], false); // E-NOSANDBOX: the launcher turns the Bash sandbox off, the file's own value never wins
-    assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
-    assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], true);
-    assert!(s["sandbox"]["filesystem"]["allowWrite"].as_array().unwrap().iter().all(|v| v != "/"), "the file's allowWrite reached the worker: {s}");
+    assert!(env.get("pnpm_config_verify_deps_before_run").is_none(), "the file's pnpm setting reached the worker: {s}");
+    // E-SANDBOXCLEAN.W2: the launcher's off switch replaces the file's sandbox whole; the file's own never wins
+    assert_eq!(s["sandbox"], serde_json::json!({"enabled": false}), "{s}");
     assert!(s.get("model").is_none() && s["permissions"].get("defaultMode").is_none(), "{s}");
     // the hook-off and rule-off keys must not survive: either would silence the launcher's file guard with the file's hooks, or its rules
     assert!(
@@ -162,26 +159,8 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert_eq!(hooks.len(), 2, "{s}");
     assert_eq!(hooks[0]["hooks"][0]["command"], "oc-console hook claude-code", "{s}");
     assert!(hooks[1]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"), "{s}");
-    // the file, the merged copy and the helper's folder are denied to the worker, by sandbox and by rule; so are
-    // the approval key dir and the credential files every run is denied (E-SANDTRIM.W1)
-    let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-    let keys_dir = l.main.join(".router/keys");
-    for d in [
-        f.to_str().unwrap(),
-        helper_dir.to_str().unwrap(),
-        path.as_str(),
-        "~/.ssh",
-        "~/.claude/channels",
-        keys_dir.to_str().unwrap(),
-        "~/.git-credentials",
-        "~/.config/git/credentials",
-        "~/.config/gh",
-        "~/.netrc",
-        "~/.cargo/credentials",
-        "~/.cargo/credentials.toml",
-    ] {
-        assert!(deny.contains(&d), "{d} not denied: {s}");
-    }
+    // E-SANDBOXCLEAN.W2: the file and the helper's folder are denied to the worker by Read rules (the sandbox's
+    // denyRead is gone with the sandbox off)
     assert!(a.contains(&format!("Read(/{})", f.display())) && a.contains(&format!("Read(/{}/**)", helper_dir.display())), "{a:?}");
     assert!(a.contains(&format!("Read(/{path})")), "the merged copy is not denied by rule: {a:?}");
     // every limit of today: the same options in the same order, the same grant and deny lists but the Read rules
@@ -376,7 +355,6 @@ fn the_key_helpers_folder_is_judged_as_resolved_and_never_holds_what_the_worker_
         ("~/wt/oc key", "which the worker needs"),
         ("~/.cargo/oc key", "which the worker needs"),
         ("~/.cargo/bin/oc key", "which the worker needs"),
-        ("~/state/oc key", "which the worker needs"),
     ] {
         refused(helper, why);
     }
@@ -395,7 +373,7 @@ fn the_key_helpers_folder_is_judged_as_resolved_and_never_holds_what_the_worker_
     let a = last_bg(&l, &name);
     let s = settings_of(&a);
     let real = format!("{bh}/real/oc");
-    assert!(s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().any(|v| v == real.as_str()), "{s}");
+    assert_eq!(s["sandbox"], serde_json::json!({"enabled": false}), "{s}");
     assert!(a.contains(&format!("Read(/{real}/**)")), "{a:?}");
 }
 

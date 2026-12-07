@@ -1077,14 +1077,6 @@ fn brief_copies(wt: &Path) -> Vec<String> {
     std::fs::read_dir(wt).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|f| f.starts_with(".router-brief.")).collect()
 }
 
-/// The launcher's name for a worktree's pnpm home: `keel-worker-pnpm-<cksum of the worktree path>`
-/// under the temp root (E-WSANDBOX close, review round 1: one home per worktree, never one shared).
-fn pnpm_home_of(temp_root: &Path, wt: &Path) -> PathBuf {
-    let o = common::cmd("sh").arg("-c").arg("printf '%s\\n' \"$1\" | cksum | cut -d' ' -f1").arg("sh").arg(wt).output().unwrap();
-    let c = String::from_utf8(o.stdout).unwrap().trim().to_string();
-    temp_root.join(format!("keel-worker-pnpm-{c}"))
-}
-
 /// The transcript Claude Code keeps for session `sid` of a worker run in `wt` (the project dir is the
 /// path with every character but a letter or a digit made `-`), under the launcher's HOME.
 fn transcript_path(l: &Launcher, wt: &Path, sid: &str) -> PathBuf {

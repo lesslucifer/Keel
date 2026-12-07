@@ -462,8 +462,8 @@ fn a_commondir_file_in_the_main_git_dir_stops_the_launcher() {
 /// later worktree ran a worker's pre-commit): a worker spawned earlier could write the admin dir of a
 /// worktree made later, which its spawn-time deny list does not name. Every launcher run checks every
 /// admin dir as linked_ok does, so a commondir that is not ../.., a config.worktree or a gitdir naming
-/// no .git stops every mode before any session starts; an admin dir named as git names one after a
-/// checkout holding a quote is still denied to the worker, by name.
+/// no .git stops every mode before any session starts. (E-SANDBOXCLEAN.W2: the spawn's sandbox no longer
+/// names admin dirs - it is off - so the check here is git's own shape on every run.)
 #[test]
 fn every_worktree_admin_dir_is_checked_on_every_run() {
     let l = launcher();
@@ -498,15 +498,9 @@ fn every_worktree_admin_dir_is_checked_on_every_run() {
         }
     }
     assert!(calls(&l.state).is_empty(), "{:?}", calls(&l.state));
-    // restored, the launcher runs; an admin dir whose name holds a quote and a space (git names it
-    // after the checkout) is denied by name too (never skipped)
-    let odd = l.main.parent().unwrap().join("o'd d");
-    git(&l.main, &["worktree", "add", "-q", odd.to_str().unwrap(), "-b", "odd"]);
+    // restored, the launcher runs
     let (ok, out) = l.run(&["spawn", "a", wt, ".router/briefs/b.md", "opus"]);
     assert!(ok, "restored, the launcher runs: {out}");
-    let settings: serde_json::Value = serde_json::from_str(&option(&worker_argv(&l.state, "a"), "--settings")).unwrap();
-    let deny = settings["sandbox"]["filesystem"]["denyWrite"].to_string();
-    assert!(deny.contains("worktrees/o'd-d/commondir") && deny.contains("worktrees/later/config.worktree"), "{deny}");
     l.stop("a");
 }
 

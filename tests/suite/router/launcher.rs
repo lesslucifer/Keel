@@ -248,7 +248,7 @@ fn committed_worker_policy_lists_the_default_and_opengo_profiles_in_auto_mode() 
             "watchdog_model = \"haiku\"",
             "reuse_max_context_cold = 200000",
             "reuse_max_context_warm = 400000",
-            "worktree_pnpm = \"app\"            # E-APPBUNDLE.W4: a worktree add installs this folder's packages and seeds the pnpm store; a worker there gets a pnpm home",
+            "worktree_pnpm = \"app\"            # E-APPBUNDLE.W4: a worktree add installs this folder's packages in the main checkout, and the post-checkout hook copies the warm node_modules (E-SANDBOXCLEAN.W2: no seed store, no per-worker pnpm home)",
             "worktree_lean_target = true      # E-APPBUNDLE.W4: a worktree add cleans the main checkout's target/ past 10,000 entries",
             "[router.profile.default]",
             "models = [\"opus\"]",
@@ -739,7 +739,7 @@ fn the_git_shim_runs_from_a_path_with_quotes_and_spaces() {
 /// E-ROUTER3.W8 (DEC-46, points 6 and 7): a worker loads the project's and its worktree's local
 /// settings only and no MCP server (probe P1: the user source brought 42 allow entries, the user's
 /// plugins and the connectors); its prompt opens with the GIT_ check and asks every network command
-/// for a timeout (probe P3: a host outside the sandbox makes the call wait).
+/// for a timeout (probe P3: a host outside the local network makes the call wait).
 #[test]
 fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
     let l = launcher();
@@ -757,15 +757,15 @@ fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
             assert!(!a.iter().any(|x| x == no), "{no} in {a:?}");
         }
         let prompt = a.last().unwrap();
-        // the sandbox sets GIT_* of its own (proxy, safe.directory), so the check is where git
-        // resolves, not an empty environment (E-ROUTER3.W8 live run)
+        // the launcher drops every inherited GIT_* itself, so the check is where git resolves, not an
+        // empty environment (E-ROUTER3.W8 live run)
         assert!(
             prompt.contains(&format!("First action: git rev-parse --show-toplevel must print {} (", l.wt.canonicalize().unwrap().display()))
                 && prompt.contains("(if it prints anything else, report that and stop)")
                 && !prompt.contains("grep ^GIT_"),
             "{prompt}"
         );
-        assert!(prompt.contains("give every network command a timeout"), "{prompt}");
+        assert!(prompt.contains("Give every network command a timeout"), "{prompt}");
         // E-SANDBOXCLEAN.W2: a blocked command is reported, not approved; the request file and the literal
         // approval line are gone from the prompt
         assert!(
@@ -869,10 +869,10 @@ fn spawn_refuses_a_keel_folder_without_the_worker_persona_and_a_detached_worktre
     assert!(brief_copies(&l.wt).is_empty() && brief_copies(&l.wt2).is_empty());
 }
 
-/// E-APPBUNDLE.W4 review round 1 (finding 3): the Keel folder holds the scripts a worker is granted outside the sandbox
-/// (router-except.sh) and its file guard, so a folder inside any worktree a worker may edit - the target's or another
-/// worker's - starts nothing, on spawn and on resume. One inside the router's or the main checkout is how this repository
-/// runs itself and is allowed. Nothing is made before the refusal.
+/// E-APPBUNDLE.W4 review round 1 (finding 3): the Keel folder holds the launcher's scripts and the worker's file
+/// guard, so a folder inside any worktree a worker may edit - the target's or another worker's - starts nothing, on
+/// spawn and on resume. One inside the router's or the main checkout is how this repository runs itself and is
+/// allowed. Nothing is made before the refusal.
 #[test]
 fn a_keel_folder_inside_a_worktree_starts_nothing_on_spawn_or_resume() {
     let l = launcher();
@@ -1004,24 +1004,29 @@ fn stop_holds_a_worker_listed_only_as_working() {
     assert!(calls(&l.state).iter().all(|(_, c)| c[0] == "agents"), "stop closed a working worker");
 }
 
-/// E-CHECKFAST.W4 (G): a launcher run reads the fixture's TMPDIR, never the caller's: a worktree add
-/// seeds the new worktree's pnpm home from the seed under the fixture's temp root, so a real seed in
-/// the caller's temp folder is never cloned by a test.
+/// E-CHECKFAST.W4 (G), narrowed by E-SANDBOXCLEAN.W2: a launcher run reads the fixture's TMPDIR, never the
+/// caller's: a worktree add's main install records its stamp under the fixture's temp root.
 #[test]
 fn every_launcher_run_takes_the_fixtures_own_temp_root() {
     let l = launcher();
     let tmp = l.state.join("tmp");
-    std::fs::create_dir_all(tmp.join("keel-worker-pnpm-seed")).unwrap();
-    std::fs::write(tmp.join("keel-worker-pnpm-seed/marker"), "fixture seed\n").unwrap();
-    let (ok, out) = l.run(&["worktree", "add", "wu/E-X/w1"]);
+    std::fs::create_dir_all(l.main.join("app")).unwrap();
+    std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n").unwrap();
+    let bin = l.state.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let pnpm = bin.join("pnpm");
+    std::fs::write(&pnpm, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&pnpm, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let path = common::path_with(&bin);
+    let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/w1"], &[("PATH", &path)]);
     assert!(ok, "{out}");
-    let path = PathBuf::from(field(&out, "path="));
-    let home = pnpm_home_of(&tmp.canonicalize().unwrap(), &path);
-    assert_eq!(
-        std::fs::read_to_string(home.join("store/marker")).unwrap_or_default(),
-        "fixture seed\n",
-        "the add did not seed from the fixture's temp root: {out}"
-    );
+    let main = l.main.canonicalize().unwrap();
+    let sum = String::from_utf8(
+        common::cmd("sh").args(["-c", "printf '%s\\n' \"$1\" | cksum | cut -d' ' -f1", "-", main.to_str().unwrap()]).output().unwrap().stdout,
+    )
+    .unwrap();
+    let stamp = tmp.join(format!("keel-main-install-{}", sum.trim()));
+    assert!(stamp.is_file(), "the add recorded no stamp under the fixture's temp root: {out}");
 }
 
 /// E-WTCOPY.W1 review round 1: the launcher's cow() and the post-checkout hook's clone() are one rule

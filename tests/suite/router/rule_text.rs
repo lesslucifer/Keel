@@ -216,7 +216,7 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let launcher = read("scripts/router-worker.sh");
     for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
         let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
-        for said in ["judge it", "for the owner to run", "$blocksentence", "$installsentence"] {
+        for said in ["judge it", "for the owner to run", "$blocksentence"] {
             assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
         }
         assert!(!line.contains("$KEEL_APPROVED") && !line.contains("$KEEL_EXCEPT"), "the prompt {prompt:?} names a variable instead of the literal line");

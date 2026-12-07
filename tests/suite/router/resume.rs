@@ -489,7 +489,8 @@ fn resume_rebuilds_on_the_recorded_profile_or_refuses_when_the_list_drops_it() {
     let resumed = last_bg(&l, "p1");
     assert_eq!(option(&resumed, "--model"), "opencode-go/kimi-k3");
     assert_eq!(rebuilt_settings(&resumed), rebuilt_settings(&spawned));
-    assert!(settings_of(&resumed)["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().any(|v| v == f.to_str().unwrap()));
+    assert_eq!(settings_of(&resumed)["sandbox"], serde_json::json!({"enabled": false}));
+    assert!(resumed.contains(&format!("Read(/{})", f.display())), "the settings file is not denied by Read rule: {resumed:?}");
     let resume_dir = runs_of(&l, "p1", "resume")[0].clone();
     assert_eq!(std::fs::read_to_string(resume_dir.join("role")).unwrap(), "planner\n");
     l.stop("p1");

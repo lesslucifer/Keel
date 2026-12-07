@@ -247,9 +247,9 @@ fn watchdog_starts_on_a_profile_model_with_an_owner_only_merged_settings() {
     for k in ["SSH_AUTH_SOCK", "GH_TOKEN"] {
         assert_eq!(s["env"].get(k), None, "the profile's {k} reaches the watchdog: {s}");
     }
-    // E-RUNFIX.W7 review: the file's sandbox is dropped whole, as the worker's overlay replaces it, so the
-    // profile's own sandbox (enabled:false, any allowWrite) never reaches the watchdog's copy
-    assert_eq!(s.get("sandbox"), None, "the profile's sandbox reaches the watchdog: {s}");
+    // E-SANDBOXCLEAN.W2: the file's sandbox is replaced by the launcher's off switch, as the worker's overlay
+    // does, so the profile's own sandbox (enabled:true, any allowWrite) never reaches the watchdog's copy
+    assert_eq!(s["sandbox"], serde_json::json!({"enabled": false}), "the profile's sandbox reaches the watchdog: {s}");
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&v).unwrap().permissions().mode() & 0o777, 0o600, "{v}");
