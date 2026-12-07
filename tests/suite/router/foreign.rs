@@ -124,10 +124,10 @@ fn a_project_with_only_a_policy_runs_the_router_from_the_keel_folder() {
     assert!(out.contains("branch=wu/E-X/a base=epic/E-X "), "{out}");
     assert!(wt.is_dir() && !wt.join(".claude").exists(), "the worktree holds a persona or settings of the project's");
 
-    // 2 · no pnpm, cargo or seed step ran: none was switched on, though the project holds an app/ and a Cargo.toml
+    // 2 · no pnpm or cargo step ran: none was switched on, though the project holds an app/ and a Cargo.toml
     assert!(!f.state.join("pnpm.log").exists() && !f.state.join("cargo.log").exists(), "a step of Keel's own ran");
     let log = f.state.join("tmp").read_dir().unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("keel-")).count();
-    assert_eq!(log, 0, "a pnpm seed or store folder appeared in the temp folder");
+    assert_eq!(log, 0, "a pnpm store or scratch folder appeared in the temp folder");
 
     // 3 · the worker: started from the Keel folder, persona through --agents, file guard from the Keel folder
     let (ok, out) = f.run(&["router", "worker", "spawn", "a", wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
@@ -143,7 +143,7 @@ fn a_project_with_only_a_policy_runs_the_router_from_the_keel_folder() {
     let hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().to_string();
     assert!(hook.starts_with(&format!("sh '{}/scripts/router-file-guard.sh' '{}' ", f.k.display(), wt.display())), "{hook}");
     let allowed = a.iter().skip_while(|x| *x != "--allowedTools").take_while(|x| *x != "--disallowedTools").cloned().collect::<Vec<_>>();
-    assert!(allowed.contains(&format!("Bash({}/scripts/router-except.sh approved)", f.k.display())), "{allowed:?}");
+    assert!(!allowed.iter().any(|x| x.contains("router-except.sh")), "the exception wrapper is gone from --allowedTools: {allowed:?}");
     assert!(allowed.contains(&"Bash(keel router scratch)".to_string()) && !allowed.iter().any(|x| x.contains("scripts/router-scratch.sh")), "{allowed:?}");
 
     // 4 · that hook, run as the worker's session runs it: an Edit outside the worktree is denied, one inside passes
@@ -206,7 +206,7 @@ fn a_project_with_only_a_policy_runs_the_router_from_the_keel_folder() {
     let o = f.keel_with(&outside, &["router", "worker", "status"], &[("GIT_CEILING_DIRECTORIES", f.base.to_str().unwrap())]);
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("not inside a git checkout"), "{o:?}");
 
-    // 9 · the pnpm stub, the cargo stub and the seed store were never called (see step 2): the folder's scripts
+    // 9 · the pnpm stub and the cargo stub were never called (see step 2): the folder's scripts
     // ran nothing of Keel's own
     assert!(!f.state.join("pnpm.log").exists() && !f.state.join("cargo.log").exists());
 }

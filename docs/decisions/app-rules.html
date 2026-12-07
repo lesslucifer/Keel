@@ -9,7 +9,7 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>Decisions: the design workflow (rule book)</h1>
-      <p>The rules and formats an agent follows to design or change Keel's window, and the tables every screen agrees on.</p>
+      <p>The rules an agent follows to design or change Keel's window, and the tables every screen agrees on.</p>
       <div class="meta">T2 · decisions · current truth · 2026-12-06 · Keel · carries DEC-97 · the choice: <a href="app.html#dec-97">DEC-97</a> · the look: <a href="app.html#dec-72">DEC-72</a></div>
     </div>
   </header>
@@ -83,13 +83,13 @@
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
     <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
-    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away; the banner says what is showing and where to look, and <code>?banner=off</code> hides it. Browser mode is the owner's look; the worker's check is the shots run, read, named in the WU result.</td><td>the banner's links cover every state of the design doc; the WU result names the command</td></tr>
-    <tr><td>6</td><td>Your review</td><td>The owner looks in browser mode; each call goes in the design's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
+    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away; the banner says what is showing and where to look, and <code>?banner=off</code> hides it. Browser mode is the owner's look; the worker reads the shots run: <code>pnpm shots</code> from its worktree, every screen in every state, day and night, against the design doc's states, listed in the WU result; if it fails, the owner runs it there.</td><td>the banner's links cover every state; <code>pnpm shots</code>; the WU result lists the pictures it read</td></tr>
+    <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
     <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book now.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
   </tbody>
 </table>
-<p data-c="one-wu">Design and build may share one WU: the design doc is committed and green before the screen's code. A large screen may take two WUs in one epic. No design leaves its epic unbuilt (H1).</p>
+<p data-c="one-wu">Design and build may share one WU: the design doc is committed and green before the screen's code. A large screen may take two WUs per epic. No design leaves its epic unbuilt (H1).</p>
 
 <h2 id="principles">How an agent designs</h2>
 <ul data-c="design-principles">
@@ -161,7 +161,7 @@
 </table>
 
 <h2 id="design-doc">The screen design doc</h2>
-<p data-c="design-doc-where">A JSON checklist at <code>docs/work/&lt;date&gt;-&lt;screen&gt;-design.json</code>, T3, archived at retirement. JSON: no YAML parser.</p>
+<p data-c="design-doc-where">A JSON checklist at <code>docs/work/&lt;date&gt;-&lt;screen&gt;-design.json</code>, T3, archived at retirement: no YAML parser.</p>
 <p data-c="design-doc-when">Before any code of a WU that adds or changes a screen; the WU plan's data file names it.</p>
 <p data-c="design-doc-status">Status: draft → ready (<code>pnpm design --doc</code> green) → built (a review, complete builds; retire may run).</p>
 <table data-c="design-doc-fields">
@@ -209,7 +209,7 @@
  "review": [{"said": "Stop goes right", "moved": "Stop to the row's end", "contract": "WorkerLine @madeof"}]}</pre>
 
 <h2 id="part-design">The part design</h2>
-<p data-c="part-design-where">One JSON file per proposed part, <code>docs/work/&lt;date&gt;-part-&lt;Name&gt;-design.json</code>, T3, archived at retirement. Status: draft → ready → built (a complete contract) | dropped (with a reason).</p>
+<p data-c="part-design-where">One JSON file per proposed part, <code>docs/work/&lt;date&gt;-part-&lt;Name&gt;-design.json</code>, T3, archived at retirement. Status: draft → ready → built (complete contract) | dropped (reason).</p>
 <table data-c="part-design-fields">
   <thead><tr><th>Field</th><th>Holds</th></tr></thead>
   <tbody>
@@ -230,7 +230,7 @@
     <tr><td><code>dropped-why</code></td><td>a reason, when status is dropped; else absent</td></tr>
   </tbody>
 </table>
-<p data-c="part-design-why">Every spec has a why; a fork shows what lost. The contract is written once in the design, then in the code: the note is the summary, the design the reasoning. Look and tokens stay in code.</p>
+<p data-c="part-design-why">Every spec has a why; a fork shows what lost. The contract is written once, in the design then the code: the note is the summary, the design the reasoning. Look and tokens stay in code.</p>
 <pre data-c="example-part-design">{"kind": "part-design", "name": "ConfirmButton", "for": {"wu": "E-EXAMPLE.W1", "design-doc": "2026-12-04-workers-design.json"},
  "status": "built", "summary": "a button that asks once before an act that cannot be undone",
  "tier": {"tier": "T1", "why": "knows nothing of Keel: a label, a question, an act"},
@@ -244,7 +244,7 @@
 
 <h2 id="review">Your review</h2>
 <ul data-c="review-list">
-  <li>Where you look: browser mode on the real screen with fake data; <code>?page=parts</code> shows the parts page. Its banner links every state and says where to look.</li>
+  <li>Where you look: browser mode on the real screen with fake data; <code>?page=parts</code> shows the parts page; its banner links every state and says where to look.</li>
   <li>Each call is one row: <code>said</code>, <code>moved</code>, <code>contract</code>.</li>
   <li>The human judges hierarchy, grouping, words and idiom; checks judge the rest.</li>
   <li>A cut-value escape is declared here, never detected.</li>
@@ -257,12 +257,12 @@
   <li>Every other changed or deleted screen or part file is built by such a doc or explained by one row, never both.</li>
   <li>At the epic's end every part design the epic added is built or dropped with a reason, and every design file it added is retired.</li>
   <li>The hand-off list is <code>docs/work/&lt;date&gt;-&lt;wu-slug&gt;-handoff.json</code>: <code>[{path, why}]</code>, one row per changed screen or part file no <code>builds</code> list names; <code>why</code> is one line.</li>
-  <li>The accounting reads commits, never the working tree: commit first. It reads a retired design from history, so run it before retiring.</li>
+  <li>The accounting reads commits, never the working tree: commit first, before retiring, since a retired design is read from history.</li>
   <li>The WU result pastes <code>pnpm design --since &lt;base&gt;</code>; the epic result pastes <code>--epic-end</code>. Screens and parts are the <code>.tsx</code> files directly in <code>screens/</code> and <code>ui/</code>.</li>
 </ul>
 
 <h2 id="retire">Retiring a design</h2>
-<p data-c="retire-when">In the WU that builds the screen, after your review and before the WU result.</p>
+<p data-c="retire-when">In the WU that builds the screen, after your review, before the WU result.</p>
 <ol data-c="retire-order">
   <li>Every fork and decision goes into a decision record, or one line citing a contract tag or rule slug when that small.</li>
   <li>Every proposed part is built with a complete contract, or dropped with a reason.</li>
@@ -270,7 +270,7 @@
   <li>Then the doc and its part designs are archived: <code>git rm</code>, <code>keel notes write doc --distill</code>.</li>
   <li>In the same session, a new word, key, colour meaning or rule goes into this book.</li>
 </ol>
-<p data-c="retire-why">This order loses nothing: archiving first loses the why, which then lives only in the contract and the decision record (Trawler DEC-16).</p>
+<p data-c="retire-why">This order loses nothing: archiving first loses the why, which then lives only in the contract and decision record (Trawler DEC-16).</p>
 <p data-c="retire-held">Held by <code>pnpm design --retire</code>: a decision or fork with no <code>kept</code> (retire-fork), an unbuilt proposed part (retire-unbuilt) and a status not built (retire-status) are red.</p>
 
 <h2 id="rules">Six rules</h2>
@@ -294,7 +294,7 @@
     <tr><td>The owner looks at every state before a design is built</td><td>browser mode (<code>pnpm -C app dev:browser</code>) and the review list</td></tr>
   </tbody>
 </table>
-<p data-c="rules-trawler">Trawler mapping: colour-tokens-only, spacing-scale, type-tokens-only and radius-tokens became <code>closed-tokens</code>, colour-plus-text <code>colour-plus-words</code>, wrap-not-truncate <code>never-cut-silently</code>, the chromatic table <code>one-meaning-per-colour</code>, the lexicon <code>one-word-per-thing</code>; keyboard-parity is kept.</p>
+<p data-c="rules-trawler">Trawler mapping: colour-tokens-only, spacing-scale, type-tokens-only and radius-tokens became <code>closed-tokens</code>, colour-plus-text <code>colour-plus-words</code>, wrap-not-truncate <code>never-cut-silently</code>, the chromatic table <code>one-meaning-per-colour</code>, the lexicon <code>one-word-per-thing</code>; keyboard-parity kept.</p>
 <ul data-c="rules-dropped">
   <li>Dropped: <code>zero-accent</code>, <code>uppercase-mute-labels</code> (Warp's look); <code>mono-for-wire-data</code>, <code>wire-order-preserved</code>, <code>data-wire</code> (a proxy's payloads); <code>overflow-declared</code> as a rule (kept as the design doc's overflow item); Trawler's soft rules (Trawler DEC-53).</li>
 </ul>
@@ -314,7 +314,7 @@
 <p data-c="colours-measured">Measured 2026-12-06: the four fills live in Pill.tsx only, <code>text-problem</code> in ProblemLine.tsx; no waiver.</p>
 
 <h2 id="words">Words</h2>
-<p data-c="words-how">One row per thing the window names, read from the screens and parts. The never column lists only a second word for the same thing; a clash is recorded and left in code. The twelve statuses are the router's, capitalised and bold. Added by W3-W7.</p>
+<p data-c="words-how">One row per thing the window names, read from screens and parts. The never column lists only a second word for the same thing; a clash is recorded, left in code. The twelve statuses are the router's, capitalised and bold. Added by W3-W7.</p>
 <table data-c="words-table">
   <thead><tr><th>Word</th><th>Means</th><th>Never</th></tr></thead>
   <tbody>
@@ -449,19 +449,19 @@
 </table>
 
 <h2 id="waivers">Waivers</h2>
-<p data-c="waivers-why">A break of this book that cannot be fixed yet prints as a red with its reason on every run. The list is empty.</p>
+<p data-c="waivers-why">A break that cannot be fixed yet prints as a red with its reason on every run. The list is empty.</p>
 <p data-c="waivers-format">The waiver list is <code>app/design/waivers.json</code>: <code>[{check, subject, reason}]</code>.</p>
 <ul data-c="waivers-rules">
   <li>A reason is required; an empty one is refused.</li>
   <li>Every waived red prints on every run, with its reason.</li>
-  <li>A waiver no red needs fails (stale), so a fixed gap must leave the list.</li>
+  <li>A waiver no red needs fails (stale); a fixed gap must leave the list.</li>
   <li>A red no waiver names fails.</li>
   <li>Only the part checks are waivable: no-contract, bad-contract, no-index, index-mismatch, madeof-unknown, madeof-tier, unresolved, t1-imports, state-colour, hand-drawn.</li>
-  <li>A waiver with no reason, an unknown check, a duplicate, or the wrong shape prints as BAD waiver and fails.</li>
+  <li>A waiver with no reason, unknown check, duplicate or wrong shape prints as BAD waiver and fails.</li>
 </ul>
 
 <h2 id="checks">What the checker reports</h2>
-<p data-c="checks-what"><code>pnpm design</code> reads every part, design doc and part design, and this book's tables. It runs five ways: plain (every part and doc not in draft), <code>--doc &lt;file&gt;</code>, <code>--retire &lt;file&gt;</code>, <code>--parts</code>, and <code>--since &lt;base&gt; [--epic-end]</code> (hand-off accounting; it needs a base, so it runs at step 7 only). The first four run in <code>pnpm lint</code> and <code>keel check</code>.</p>
+<p data-c="checks-what"><code>pnpm design</code> reads every part, design doc and part design, and this book's tables. It runs five ways: plain (every part and doc not draft), <code>--doc &lt;file&gt;</code>, <code>--retire &lt;file&gt;</code>, <code>--parts</code>, and <code>--since &lt;base&gt; [--epic-end]</code> (hand-off accounting; it needs a base, so step 7 only). The first four run in <code>pnpm lint</code> and <code>keel check</code>.</p>
 <table data-c="checks-table">
   <thead><tr><th>Check</th><th>Red when</th><th>Holds</th></tr></thead>
   <tbody>
@@ -513,15 +513,15 @@ design  &lt;file&gt;  &lt;kind&gt;  &lt;status&gt;[  retired]
 new|changed|deleted  &lt;path&gt;  built by &lt;doc file&gt; | explained: &lt;why&gt;
 RED  &lt;check&gt;  &lt;subject&gt;  &lt;message&gt;
 design --since &lt;base&gt;[ --epic-end]: green | &lt;n&gt; red</pre>
-<p data-c="checks-exit">It exits 0 when nothing is open, stale or bad; 1 otherwise; 2 on a usage error.</p>
+<p data-c="checks-exit">Exits 0 when nothing is open, stale or bad; 1 otherwise; 2 on a usage error.</p>
 
 <h2 id="grows">How this book grows</h2>
 <ul data-c="lifecycle">
   <li>A slug is never renamed: a changed rule keeps it, or is deprecated with a pointer.</li>
-  <li>The book is frozen while a design is open; a change found during it lands at retirement (step 8).</li>
-  <li>It grows two ways: a design's proposals at its retirement, and an epic's distillation of a design convention.</li>
-  <li>Each rule says what it binds: a screen, a part, or both.</li>
-  <li>A change to this book is a normal commit; it names the design doc that brought it.</li>
+  <li>The book is frozen while a design is open; a change found then lands at retirement (step 8).</li>
+  <li>It grows two ways: a design's proposals at its retirement, and an epic's distillation of a convention.</li>
+  <li>Each rule says what it binds: screen, part, or both.</li>
+  <li>A change to this book is a normal commit naming the design doc that brought it.</li>
 </ul>
 
   </main>

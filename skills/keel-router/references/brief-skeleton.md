@@ -21,15 +21,10 @@ No questions mid-run: decide reversible choices with a stated recommendation, or
 - Never amend/rebase a gated branch; never hand-write or copy a gate note (`refs/notes/*`).
 - A permission denial or "Operation not permitted" is never routed around: stop and judge it. A right refusal (the
   command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not
-  name): report the exact command for the owner to run. A wrong one (your own work in your own worktree, blocked for a
-  technical reason): write the exact command to `requests/<n>.cmd` (the requests dir the launcher names) and ask the
-  router in one line, `request <n>: <why>`; on its approval type the exact line the start prompt printed, alone,
-  nothing before or after it (a cd, redirect or log belongs inside the request file). The router judges it: it approves,
-  refuses with a reason, or relays to the owner what the never list names or it cannot judge. A standing approval is a
-  drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve. In doubt, it is a
-  right refusal.
+  name) blocks it. Report the exact command and why to the router; the owner or the router runs it. A wrong one (your
+  own work in your own worktree, blocked for a technical reason) is reported the same way. In doubt, it is the owner's.
 - Stay on your worktree's branch: never switch, check out, stash, rebase, push, or touch git config, notes or hooks.
-- Your shell runs in a sandbox: give every network command a timeout (a host outside it makes the command wait).
+- Give every network command a timeout (a host that does not answer makes the command wait).
 - <the project's machine-safety rules from its project-router skill: temp HOME, held ports, real data dirs>
 - Follow AGENTS.md and the keel-workflow, keel-plan and keel-distill skills; docs per the project's doc
   convention (htmldoc: read `~/.claude/skills/htmldoc/SKILL.md`, a worker loads no user-level skill); a plan or

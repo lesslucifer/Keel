@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-104
+next-free: DEC-105
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -59,6 +59,12 @@ pages:
     scope: >-
       How a new worktree is seeded: the caches the post-checkout hook clones and the pnpm store the launcher seeds.
     topics: ["Seeding a new worktree"]
+  - file: worker-bounds.html
+    title: "Decisions: what bounds a worker without the sandbox"
+    scope: >-
+      What still bounds a worker's shell now that its Bash sandbox is off (the file guard's text check, the env, the
+      classifier's lines, the router folder's refusal), and the holes the owner accepted or must close.
+    topics: ["After the sandbox"]
 records:
   - id: DEC-1
     title: "One project-agnostic Rust CLI, extracted from Trawler"
@@ -375,7 +381,7 @@ records:
   - id: DEC-88
     title: "Sandbox exceptions: a committed list the owner approves, granted by worktree kind; a refused worker asks the router, which judges or relays"
     file: worker-exceptions.html
-    status: live
+    status: replaced-by DEC-104
   - id: DEC-89
     title: "The app runs a detached router that works for it only; the router lays out generic items, and each action carries its level"
     file: app.html
@@ -415,7 +421,7 @@ records:
   - id: DEC-99
     title: "The router's approval code: one command, one worker, signed with a key only the launcher reads, run in a box that keeps the owner's hard lines"
     file: worker-exceptions.html
-    status: live
+    status: replaced-by DEC-104
   - id: DEC-100
     title: "A worker looks at the window as pictures before handing over: pnpm shots draws every screen in every fake state, day and night, in Electron's own Chromium, and four checks judge each picture"
     file: app.html
@@ -431,4 +437,8 @@ records:
   - id: DEC-103
     title: "Add project sets the clone up by running keel after the owner confirms; the app writes into a project no other way"
     file: distribution.html
+    status: live
+  - id: DEC-104
+    title: "After the sandbox: the file guard reads a worker's Bash text, the env drops the agent socket and tokens, the classifier is told Keel's work, the router's folder refuses workers; what is not closed is written down"
+    file: worker-bounds.html
     status: live

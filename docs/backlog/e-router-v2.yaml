@@ -176,13 +176,13 @@ open:
       DEC-46).
     taken-by: "E-WSANDBOX.W7 C5 (the turn-end hook tells the router once; it sends a worker); the owner's post-merge install closes it"
   - id: R21
-    title: "`gh` for a sandboxed worker"
+    title: "`gh` for a worker"
     status: open
     problem: >-
-      `gh` needs the keychain and `api.github.com`, both outside the sandbox; no worker reads CI today.
+      `gh` needs the keychain and `api.github.com`; the launcher empties `GH_TOKEN` and `GITHUB_TOKEN` and the file
+      guard names `~/.config/gh` (DEC-104), so no worker reads CI today.
     proposal: >-
-      Add a sandbox exclusion with read-only grants when one is next needed. Since E-WEXCEPT (DEC-88) that is a
-      candidate entry of `.keel/worker-exceptions.toml` (one fixed read-only `gh` command per id), the owner's call.
+      Add a read-only grant (a launcher env value or a guard exception) when one is next needed; the owner's call.
     source: >-
       W8 point 19. Deferred by E-ROUTER3.W8 (owner, 2026-11-11; DEC-46).
     taken-by: "unowned: the next router epic (not yet proposed)"
@@ -191,9 +191,9 @@ open:
     status: open
     problem: >-
       A worker editing its own worktree's settings or hooks (`.claude/settings.json`, `.claude/settings.local.json`,
-      which `--setting-sources project,local` loads) is the remaining way around the sandbox. Probe P4 (a): an `Edit`
-      outside the worktree waits on a permission prompt (the watchdog reports it). P4 (b), a valid hook edit inside
-      the worktree, is unprobed (the probe's edit failed Claude Code's settings schema).
+      which `--setting-sources project,local` loads) changes what its next session runs: the file guard denies the
+      Edit tools on them and a Bash command that names them (DEC-104), but a path built at run time passes. Probe P4
+      (b), a valid hook edit inside the worktree, is unprobed (the probe's edit failed Claude Code's settings schema).
     proposal: >-
       Pairs with R3 (those files under a gate; R3 is done for the router's security files, see its entry).
     source: >-
@@ -225,10 +225,10 @@ open:
     title: "A worker repointing its worktree at a git dir it controls (the gitfile / `commondir` escape)"
     status: "unverified"
     problem: >-
-      The sandbox lets a worker write its worktree and the shared git dir except `config`, `hooks`, `keel-hooks` and
-      `info`. The worktree's `.git` file and the git dir's `worktrees/<name>/commondir` are both writable, so a worker
-      could point its worktree at a git dir whose config and hooks it controls. Read from the launcher, never
-      probed. Pairs with R22; residual of R3.
+      A worker's unboxed shell may write its worktree and the shared git dir except what the file guard names
+      (DEC-104). The worktree's `.git` file and the git dir's `worktrees/<name>/commondir` are writable to a path
+      built at run time, so a worker could point its worktree at a git dir whose config and hooks it controls. Read
+      from the launcher, never probed. Pairs with R22; residual of R3.
     source: >-
       Carried from E-ROUTER3.W4 into the E-ROUTER3.W5 plan (open point 7). Deferred by E-ROUTER3.W4 (owner,
       2026-11-12).
@@ -251,11 +251,11 @@ open:
     title: "A review worker can still write through Bash"
     status: open
     problem: >-
-      The `--review` worker is denied every edit tool, `git add` and `git commit` (DEC-46), but `cat > file` in the
-      sandboxed shell is not denied, and `sh -c 'git commit ...'` passes the deny list.
+      The `--review` worker is denied every edit tool, `git add` and `git commit` (DEC-46), but `cat > file` in its
+      unboxed shell is not denied, and `sh -c 'git commit ...'` passes the deny list.
     proposal: >-
-      Closing it needs a review-specific sandbox that denies writes to the worktree while the `target/` that
-      `keel check` needs stays writable. Pairs with R10 (R10 is done; see its entry).
+      Closing it needs a review-specific bound on the shell (a launcher check or a hook that refuses a write), with
+      the `target/` that `keel check` needs still writable. Pairs with R10 (R10 is done; see its entry).
     source: >-
       E-ROUTER3.W8 result. Found at the E-ROUTER3 close: follow-ups the E-ROUTER3 WU results named that no WU
       absorbed.
@@ -493,21 +493,21 @@ open:
     title: "A Claude Code worker cannot post"
     status: "open: owner change"
     problem: >-
-      The launcher's sandbox does not let a worker write `<main checkout>/.router/inbox`, so a Claude Code worker
-      reports by `SendMessage` only.
+      The file guard's Bash text check and the inbox script's own refusal keep a Claude Code worker out of
+      `<main checkout>/.router/inbox` (DEC-104), so it reports by `SendMessage` only.
     proposal: >-
-      Adding the inbox to its `allowWrite` would weaken DEC-46 for every worker, so it is the owner's call and a
-      launcher change.
+      Letting it post needs an exception in both the guard and the script, which would weaken DEC-46 for every
+      worker: the owner's call and a launcher change.
     source: >-
       E-RGUARD.W3 result, follow-ups (the report channel, from the E-RGUARD close, 2026-11-15; DEC-58).
     taken-by: "the owner (a launcher change)"
   - id: R51
-    title: "The worker sandbox is a deny list over a writable git dir"
+    title: "A worker's unboxed shell is a deny list over a writable git dir"
     status: "open: severity medium"
     problem: >-
-      A worker may write the whole shared git dir except the files named and globbed in its deny list. Every new
-      file git learns to read there is open until someone denies it; a glob does not stop renaming a whole admin
-      dir, which only the launcher's per-run check catches.
+      A worker may write the whole shared git dir except the files the file guard names and globs (DEC-104), and a
+      path built at run time passes it. Every new file git learns to read there is open until someone names it; a
+      glob does not stop renaming a whole admin dir, which only the launcher's per-run check catches.
     proposal: >-
       An allow list for the git dir: only what a commit and a notes write need (`objects/`, the worker's own branch
       ref and its reflog, `refs/notes/` but `cr` for an author, `index` and lock files in its own admin dir),
@@ -755,57 +755,22 @@ open:
       snapshot; or register the old ids on the server.
     source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html); seen again by E-APPWORK.W1 and W2, whose local-app.html edits took no snapshot."
     taken-by: "the owner's next rule-file commit, or the next router epic"
-  - id: R72
-    title: "The exception box's mach-lookup is a denylist and its loopback is open to later ports"
-    status: open
-    problem: >-
-      The keel box (scripts/router-except.sh, DEC-88) allows every mach-lookup but LaunchServices, the keychain and
-      the pasteboard, and every loopback port but those listening at the run's start: a server another session opens
-      during the run is reachable from the box.
-    proposal: >-
-      Trace the mach services and loopback ports Electron and Playwright use in the E-WEXCEPT probe run (sandbox-exec
-      with a report-only profile), then make both allowlists; seatbelt cannot name a port the box itself binds, so
-      the loopback part may stay a deny of known ports.
-    source: "E-WEXCEPT.W1 independent review round 2 (H3), 2026-11-30."
-    taken-by: "the next router epic"
-  - id: R73
-    title: "Two env values the launcher sets never reach a worker's shell"
-    status: open
-    problem: >-
-      In the second E-WEXCEPT probe, worker B's shell had KEEL_EXCEPTIONS but not KEEL_EXCEPT or
-      pnpm_config_verify_deps_before_run, though scripts/router-worker.sh (the --settings env, one jq object) sets all
-      three and the launcher's tests read them there. The E-WEXCEPT.W3 worker's own shell shows the same split:
-      PNPM_HOME, pnpm_config_store_dir, pnpm_config_virtual_store_dir and pnpm_config_node_linker from that object
-      arrive, pnpm_config_verify_deps_before_run does not. So the launcher builds them and they are lost downstream,
-      in Claude Code's handling of --settings env or the Bash tool's environment; which rule drops them is not known
-      (the worker's sandbox refuses ps, so the session process's env could not be read). Effect: the prompt's
-      $KEEL_EXCEPT is empty (the worker must spell the wrapper's path), and pnpm's pre-run install check is on.
-    proposal: >-
-      Read the env of a live worker's claude process from outside the sandbox (ps eww) and of its Bash tool, then
-      try the names one by one in a fake --settings; if Claude Code drops them by name or value, rename them (for
-      example KEEL_EXCEPT_CMD) or pass pnpm's setting as app/.npmrc or a CLI flag in the listed command, and say the
-      wrapper's absolute path in the prompt.
-    source: "E-WEXCEPT second probe e2e (VERDICT B.1 not met), 2026-11-30; checked by the E-WEXCEPT.W3 worker."
-    taken-by: "the next router epic"
   - id: R74
-    title: "A worker runs the app's e2e through the exception box"
+    title: "The app's e2e has not been run since the exception box was removed"
     status: open
     problem: >-
-      E-WEXCEPT listed app-e2e and closed without it (owner ruling 2026-11-30, option B): four probe runs in the
-      clone never passed it in the keel box. Found and fixed on the way: Electron aborted in -[NSApplication init]
-      without launchservicesd (W2, allowed, risk accepted); Chromium's singleton socket dir sat in the denied
-      per-user temp folder and passed the 104-byte socket limit (W2, MAC_CHROMIUM_TMPDIR under /private/tmp); the
-      /usr/bin/git xcrun shim cached in the per-user temp folder and fell back to xcodebuild (W3, developer dir's git
-      first on PATH, xcrun_db in the run's tmp); git died on the denied ~/.gitconfig and ~/.config (W4, no global or
-      system config, the applist world sealed). Probe 4 (bb20ab24): E-APPSIGN passed in the box; E-APPLIST failed at
-      step 4, app/e2e/applist.e2e.spec.ts:151, "Opened in your browser." not shown; the window read "Not done: keel
-      was not found: choose it in the settings." Likely the W4-sealed world's login-shell PATH lacks keel's folder
-      (inferred, not checked). Unknown: whether steps 5 on pass once keel is found, and whether the Open sink works
-      in the box.
+      E-WEXCEPT listed app-e2e and closed without it (owner ruling 2026-11-30, option B): four probe runs never
+      passed it in the keel box. The box is gone (E-SANDBOXCLEAN.W2 removed scripts/router-except.sh,
+      .keel/worker-exceptions.toml and the request/approve path; DEC-104), so the box's own causes (a denied
+      per-user temp folder, the xcrun shim, the sealed applist world) no longer apply; what stays unseen is a plain
+      run: a worker runs app-e2e as a normal command now, and nobody has run it unboxed. Probe 4 (bb20ab24) last
+      failed at step 4, app/e2e/applist.e2e.spec.ts:151, "Opened in your browser." not shown, the window reading
+      "Not done: keel was not found: choose it in the settings." - likely the sealed world's PATH, inferred, not
+      checked.
     proposal: >-
-      Put keel's folder (or the world's chosen keel) on the sealed applist world's PATH as sign-world does, re-run
-      app-e2e boxed in the probe clone, and fix what remains; then list app-e2e again by the owner's rule commit.
-    source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B."
+      Run the app's e2e as a normal command from a worker (no box, no exception) and fix whatever fails; then close
+      this row. A failure now is an ordinary test failure, not a box matter.
+    source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B; E-SANDBOXCLEAN.W2 removed the box (DEC-104), 2026-12-07."
     taken-by: "the next router epic"
 
   - id: R77
@@ -843,29 +808,12 @@ open:
     title: "The review session cannot read cr notes"
     status: open
     problem: >-
-      In E-APPWORK's reviews the review session could not read the cr notes (git notes was denied in its sandbox), so
-      it had to rely on the router for them.
+      In E-APPWORK's reviews the review session could not read the cr notes (`git notes` is on the launcher's deny
+      list, not a sandbox now), so it had to rely on the router for them.
     proposal: >-
       Let the review session read refs/notes/cr itself, or have the launcher hand it the notes it needs.
     source: "E-APPWORK's reviews, as reported to the router; the epic close, 2026-12-02."
     taken-by: "unowned: the next router epic"
-  - id: R80
-    title: "E-SANDBOXCLEAN: remove the worker's Bash sandbox for good"
-    status: open
-    problem: >-
-      E-NOSANDBOX (2026-12-06) turned the worker's Claude Code Bash sandbox off with one literal in
-      scripts/router-worker.sh (sandbox.enabled false) and left everything that still names the sandbox: the
-      $sandbox settings block, the filesystem and network lists, the exceptions wrapper (scripts/router-except.sh),
-      the rules and docs that cite the sandbox, and the tests that now assert enabled false. Meanwhile a worker's
-      Bash can read key and token paths, because scripts/router-file-guard.sh covers only the Read, Grep and Glob
-      tools, not Bash.
-    proposal: >-
-      One epic, E-SANDBOXCLEAN: remove the sandbox block, the lists, the exceptions wrapper, the rules and the docs
-      that cite the sandbox, and review the three test files E-NOSANDBOX changed
-      (tests/suite/router/profiles.rs, tests/suite/router/sandbox.rs, tests/suite/whost_e2e.rs). Decide in it what
-      guards a worker's Bash against key and token paths now that the sandbox is off.
-    source: "E-NOSANDBOX's result and epic close, 2026-12-06."
-    taken-by: "E-SANDBOXCLEAN (the next epic, not yet planned)"
   - id: R81
     title: "The live checks with a real claude of the Keel folder: the manual proofs E-APPBUNDLE could not run"
     status: "open: the owner runs them; a builder cannot"
@@ -893,18 +841,64 @@ open:
     proposal: "One epic: guard, launcher, app and skills read the names from the policy, with one test tying the four places; a project that renames its branches runs a router."
     source: "E-APPBUNDLE.W4 result, follow-ups; the E-APPBUNDLE close, 2026-12-06; E-APPBUNDLE epic review round 2, finding 2."
     taken-by: "unowned: the next router epic"
-  - id: R83
-    title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"
-    status: "open: E-SANDBOXCLEAN's sync with main"
+  - id: R84
+    title: "`router-worker.sh push` can reach the launcher's bound on a slow link"
+    status: open
     problem: >-
-      E-SANDBOXCLEAN adds scripts/router-bash-paths.jq, which router-file-guard.sh reads. The Keel folder lists its
-      scripts in src/bundle.rs SCRIPTS, so unless that list gains the file a folder written from main lacks it and the
-      guard fails. E-APPBUNDLE holds DEC-102 and DEC-103 (distribution.html); E-SANDBOXCLEAN minted DEC-102 too.
+      `push` and `sync` run `remote_git` under `KEEL_LAUNCHER_BOUND` (120 s by default). A large push or a slow link
+      reaches it: the launcher kills the transfer and prints "timed out ... the owner pushes", so a push that would
+      finish is left to the owner.
     proposal: >-
-      At its sync with main E-SANDBOXCLEAN adds the file to SCRIPTS (with the test that every bundle file is listed
-      once) and renumbers its DEC-102.
-    source: "E-APPBUNDLE.W5 result (review M4, H3); the E-APPBUNDLE close, 2026-12-06."
-    taken-by: "E-SANDBOXCLEAN"
+      Give a push a bound suited to it (or one the owner can raise per call), still failing with one "timed out" line
+      and never leaving a half-moved ref unexamined.
+    source: "E-SANDBOXCLEAN's plan, non-goals (2026-12-06): a push timing out is not a sandbox matter."
+    taken-by: "unowned: the next router epic"
+  - id: R85
+    title: "A worker's unboxed shell can reach the app router's inbox and socket"
+    status: open
+    problem: >-
+      The file guard names keys, tokens, the git dir and every worktree's .router/, but not the app folder
+      (~/Library/Application Support/Keel). A worker's Bash command can build that path, write a forged owner line into
+      the app router's per-project inbox, or reach its socket; the file tools are bounded, Bash is not (DEC-104's Not
+      closed). It predates E-SANDBOXCLEAN.W2: the launcher at the epic base 130dd7cd already wrote the worker settings
+      sandbox {enabled: false}. A forged line cannot sign or merge: a merge needs the owner's mr note in git.
+    proposal: >-
+      Name the app folder in the Bash path check (a fixed path from HOME in router-bash-paths.jq's protected list) or
+      give the app router's inbox and socket a bound the guard can check, with a test that a command naming the folder
+      is denied; decide whether a worker may reach the app router at all.
+    source: "E-SANDBOXCLEAN.W2 result, follow-up 1 (the app socket and inbox hole), 2026-12-07; the W2 code review's fix round."
+    taken-by: "unowned: the next router epic"
+  - id: R86
+    title: "The E-SANDBOXCLEAN real-worker live check has not run"
+    status: "open: the owner with the router; a worker cannot start a worker"
+    problem: >-
+      The epic plan's e2e-plan names a real-claude run on a runtime built from this epic: a real --bg worker started
+      through the launcher runs node shots/run.ts straight, a read of ~/.ssh/known_hosts is refused by the guard with
+      its reason, and a --review worker's keel notes write cr is not blocked by the classifier. E-SANDBOXCLEAN.W2's
+      e2e (tests/suite/sandboxclean_e2e.rs) uses a fake claude and calls the settings' hook directly: it proves the
+      settings the launcher writes and the guard's verdicts, not that Claude Code loads them or how autoMode judges a
+      command. A worker cannot run this check: the launcher is denied to it, a real claude needs the owner's login and
+      a trusted worktree, and ~/.ssh/known_hosts is the owner's real file.
+    proposal: >-
+      The owner, or the router on a launcher built from the epic's binary (cargo build --release; keel bundle write
+      into a temp folder; keel router check; spawn a --role worker whose brief has the three probes, and a --review
+      worker for the cr command), runs them and records what each shows here; a disagreement is fixed by a later WU.
+    source: "E-SANDBOXCLEAN epic plan e2e-plan and W2 result deviation 1; the epic close, 2026-12-07."
+    taken-by: "the owner with the router, then the next router epic for any fix"
+  - id: R87
+    title: "A worker's Bash can write the guard's own files, keel's link and the owner's settings"
+    status: open
+    problem: >-
+      The Bash path check names keys, tokens, the git dir and every worktree's .router/, but not the files the bound
+      rests on: scripts/router-file-guard.sh, scripts/router-bash-paths.jq and scripts/router-guard.jq in the Keel
+      folder, ~/.keel/bin/keel, and ~/.claude/settings.json. A worker's shell can rewrite any of them; the file tools
+      are bounded, Bash is not (DEC-104's Not closed). It predates E-SANDBOXCLEAN, and all five lie outside every
+      worktree and the protected list.
+    proposal: >-
+      Name those paths in the protected list router-bash-paths.jq reads (from HOME and the Keel folder the guard runs
+      from), with a test that a Bash write to each is denied; decide first whether a worker may reach them at all.
+    source: "E-SANDBOXCLEAN epic review round 1 (fix round), nit 2, 2026-12-07; DEC-104's Not closed."
+    taken-by: "unowned: the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
@@ -996,3 +990,15 @@ closed:
   - id: R75
     title: "A stray jq parse error line once seen in preflight"
     closed: "done by E-APPTALK.W1: the line came from the test itself (its last case fed non-JSON with stderr not piped); tests/suite/router/file_guard.rs captures and checks it, and cargo test prints no stray jq line"
+  - id: R72
+    title: "The exception box's mach-lookup is a denylist and its loopback is open to later ports"
+    closed: "closed as moot by E-SANDBOXCLEAN.W2: the exception box (scripts/router-except.sh) is gone, and what bounds a worker is DEC-104"
+  - id: R73
+    title: "Two env values the launcher sets never reach a worker's shell"
+    closed: "closed as moot by E-SANDBOXCLEAN.W2: KEEL_EXCEPT*, PNPM_HOME and pnpm_config_verify_deps_before_run are gone; the remaining env is the settings env DEC-104 names"
+  - id: R80
+    title: "E-SANDBOXCLEAN: remove the worker's Bash sandbox for good"
+    closed: "done by E-SANDBOXCLEAN: W1 reads a worker's Bash text for key, token and git paths (DEC-104); W2 removes the sandbox block, the pnpm home, the exceptions wrapper and the approval path, and rewrites their rules and docs"
+  - id: R83
+    title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"
+    closed: "done by E-SANDBOXCLEAN: src/bundle.rs SCRIPTS lists router-bash-paths.jq (with the bundle test that every bundle file is listed once), and E-APPBUNDLE's DEC-102/103 stay its own while E-SANDBOXCLEAN's record became DEC-104 at the main merge"

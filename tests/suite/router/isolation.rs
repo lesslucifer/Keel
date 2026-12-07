@@ -28,7 +28,6 @@ fn a_script_run_outside_a_checkout_refuses_and_never_falls_back_to_the_repositor
         ("router-watch.sh", vec!["signed", "abc1234"]),
         ("router-worker.sh", vec!["status"]),
         ("router-worker.sh", vec!["watchdog", "facts", "r1"]),
-        ("router-except.sh", vec!["list"]),
     ] {
         let o = common::cmd("sh")
             .arg(k.join("scripts").join(script))
@@ -63,7 +62,7 @@ fn no_test_spawns_a_router_script_or_keel_router_without_a_working_directory() {
         }
     }
     // the scripts that find a project, and the way a test names one
-    let scripts = ["router-app.sh", "router-inbox.sh", "router-watch.sh", "router-worker.sh", "router-except.sh", "notify-owner.py"];
+    let scripts = ["router-app.sh", "router-inbox.sh", "router-watch.sh", "router-worker.sh", "notify-owner.py"];
     let mut files = Vec::new();
     sources(&root().join("tests/suite"), &mut files);
     let mut bad = Vec::new();
