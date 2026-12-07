@@ -9,7 +9,9 @@
 # (. and ..; /private/var, /private/tmp and /private/etc fold to /var, /tmp and /etc, macOS's two spellings of one
 # place; no other symlink is followed: the guard cannot see the shell's own state). A word is a hit when it is, or
 # lies under, a protected path (compared lowercased: APFS is usually case-insensitive), or when its glob
-# characters (* ? [) could match one. gitdir, when given, adds the shared git dir's own files and every
+# characters (* ? [) could match one. E-SANDBOXCLEAN.W2: a `cd`/`pushd` target is matched as a pattern too, and a
+# later word is matched when its absolute path holds a glob character, so `cd ~/.s*; cat id_ed25519` is a hit.
+# gitdir, when given, adds the shared git dir's own files and every
 # worktree admin dir's commondir, gitdir and config.worktree. Known limits (decision DEC-104): a path the
 # command builds at run time ($(...), a variable set elsewhere, brace expansion, an escaped or encoded name),
 # a word that only contains a protected directory (grep -r over $HOME), and a `cd` the text does not show. One
@@ -66,7 +68,7 @@ def glob_hits($tok; $p):
     . as $s
     | if $s.cd then
         (if ($w == "--" or ($w | test("^-[PLe@]+$"))) then .
-         else (if $w == "-" then ($h | norm("/")) else ($w | norm($s.cwd)) end) as $d | .cd = false | .cwd = $d | .out += [$d] end)
+         else (if $w == "-" then ($h | norm("/")) else ($w | norm($s.cwd)) end) as $d | .cd = false | .cwd = $d | .out += [$d] | .glob += [{w: $d, cwd: $s.cwd}] end)
       elif ($w == "cd" or $w == "pushd") then .cd = true
       else .out += [($w | norm($s.cwd))] | .glob += [{w: $w, cwd: $s.cwd}]
       end)) as $st
@@ -76,7 +78,8 @@ def glob_hits($tok; $p):
 | ([ $paths[] as $p | select($g != "" and ($p | test("^" + $ge + "/worktrees/[^/]+/(commondir|gitdir|config\\.worktree)(/|$)")))
      | {w: $p, why: "the shared git dir's worktree link files (commondir, gitdir, config.worktree): git follows them, so a worker never writes them"} ] | first) as $hit1
 | ($hit0 // $hit1) as $hit
-| ([ $st.glob[] | select(.w | test("[*?\\[]")) | . as $g1 | (.w | if startswith("/") then . else ($g1.cwd + "/" + .) end) as $abs
+| ([ $st.glob[] | . as $g1 | (.w | if startswith("/") then . else ($g1.cwd + "/" + .) end) as $abs
+     | select($abs | test("[*?\\[]"))
      | $prot[] | select(glob_hits($abs | ascii_downcase | fold; .path)) | {w: $g1.w, why: .why} ] | first) as $ghit
 | ($in.command | test("(\\$\\(|`)[^)`]*--(absolute-)?git(-common)?-dir")) as $subst
 | {paths: $paths,
