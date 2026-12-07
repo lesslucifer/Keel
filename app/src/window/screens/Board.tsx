@@ -65,6 +65,8 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const lastStage = useRef('');
   const shownNow = useRef<number | null>(null);
   shownNow.current = terminalShown;
+  const foldedNow = useRef(terminalFolded);
+  foldedNow.current = terminalFolded;
   const tabIds = useMemo(() => tabs.map((t) => t.tab), [tabs]);
 
   useEffect(() => {
@@ -123,6 +125,9 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     const onKey = (event: KeyboardEvent) => {
       if (!focusSwap(event) || shownNow.current === null) return;
       event.preventDefault();
+      // E-APPBUILD.W7 fix round 1: a folded pane shows no terminal to focus; Cmd-J unfolds it first, as a tab's
+      // press does, so the keystrokes never land in a hidden shell.
+      if (foldedNow.current) setTerminalFolded(false);
       void ask(bridge, 'terminal.focus', { tab: String(shownNow.current) });
     };
     window.addEventListener('keydown', onKey);

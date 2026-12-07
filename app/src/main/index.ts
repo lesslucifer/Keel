@@ -17,7 +17,7 @@ import path from 'node:path';
 import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
-import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
+import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, onMainClosed, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
 import { routerFolder, type KeelParts } from './router/args.ts';
@@ -224,8 +224,14 @@ function openMain(): void {
     focus.loaded(loads === 0);
     loads += 1;
   });
-  win.on('closed', () => {
-    if (mainWindow === win) mainWindow = null;
+  // E-APPBUILD.W7 fix round 1: whether the owner closes it or a crash's replacement destroys it, the terminal views
+  // it held go and their shells hang up; none stays listed by terminal.get with no view.
+  onMainClosed(win, {
+    current: () => mainWindow === win,
+    clearMain: () => {
+      mainWindow = null;
+    },
+    terminalsGone: () => terminals.closeAll(),
   });
   // An aborted load (a reload or a navigation replacing it) is no failure; any other is shown, not left unhandled.
   win.loadURL(devServer ?? APP_PAGE).catch((e: unknown) => {
@@ -608,15 +614,6 @@ async function start(): Promise<void> {
     stopAll: () => runTerms?.stopAll(),
     running: (project) => runTerms?.list(project).some((r) => r.state === 'running') ?? false,
   };
-  /** E-APPBUILD.W7: the worker a router item's Attach action is for, read from the store now. */
-  const attachWorkerOf = (action: string): string | undefined => {
-    for (const row of reader.view().live.rows) {
-      for (const a of row.item?.actions ?? []) {
-        if (a.id === action && a.level === 'predefined' && a.kind === 'attach') return a.worker;
-      }
-    }
-    return undefined;
-  };
   // E-APPLIVE.W3: what a press on a router item needs; the answer goes to the app's router (W2), refused while none runs.
   const actParts: ActParts = {
     view: () => reader.view(),
@@ -630,17 +627,10 @@ async function start(): Promise<void> {
       return readWorktrees(git, main, parts.runOptions, reader.runnerFor(main) ?? undefined);
     },
     run: runCommand,
-    terminal: async (folder, line, from) => {
-      // E-APPBUILD.W7: an Attach's worker, so a second Attach shows its tab and types nothing. The Workers screen
-      // names it on the press; a router item's Attach action names its worker in the store.
-      const worker = from?.kind !== 'attach'
-        ? undefined
-        : 'item' in from && typeof from.item === 'string'
-          ? from.item
-          : 'code' in from
-            ? attachWorkerOf(from.action)
-            : undefined;
-      const opts = from?.kind === 'attach' ? { kind: 'attach' as const, ...(worker === undefined ? {} : { worker }) } : {};
+    terminal: async (folder, line, from, worker) => {
+      // E-APPBUILD.W7 fix round 1: an Attach carries its worker, so a second Attach shows its tab, types nothing,
+      // and two items whose actions share an id each name their own worker.
+      const opts = worker === undefined ? {} : { kind: 'attach' as const, worker };
       const open = () => terminals.open(folder, line, opts);
       if (from === undefined) return open();
       const u = await unitParts(reader.view());

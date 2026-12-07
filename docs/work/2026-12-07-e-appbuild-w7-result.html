@@ -16,7 +16,7 @@
   <main>
 
 <h2 id="happened">What happened</h2>
-<p data-c="happened">The bottom pane is a strip of tabs: every run with a view, every shell (New terminal, a hand-off, an item's terminal, a run needing input) and every Attach, in opening order. A tab says its words and a Running or Ended mark; shell and Attach have Close, a run does not. A press shows it and focuses it; Cmd-J moves the focus between the board and the shown terminal. New terminal opens a shell in the project's main folder; Stop… shows only on a running run. Fold keeps the bar, Pin keeps the pane after its last terminal, a long name wraps. Each terminal is a view of its own in the main window; the separate window is gone.</p>
+<p data-c="happened">The bottom pane is a strip of tabs: every run with a view, every shell (New terminal, a hand-off, an item's terminal, a run needing input) and every Attach, in opening order. A tab says its words and a Running or Ended mark; shell and Attach have Close, a run does not. A press shows it and focuses it; Cmd-J moves the focus between the board and the shown terminal, unfolding the pane first when it is folded. Closing the window, or replacing a crashed one, hangs up every terminal it held. New terminal opens a shell in the project's main folder; Stop… shows only on a running run. Fold keeps the bar, Pin keeps the pane after its last terminal, a long name wraps. Each terminal is a view of its own in the main window; the separate window is gone.</p>
 
 <h2 id="checks">Know it is done when</h2>
 <table data-c="checks">
@@ -43,7 +43,7 @@
   <li>A run tab names the run's item field, today a run code; the prettier code would need a Run slot outside this WU's files.</li>
   <li>The host tests sit in the existing boundary file, not the plan's two unit names.</li>
   <li>Button gained a wrap prop (one hand-off row) so a long tab name wraps.</li>
-  <li>A router Attach carries no worker, so the shell reads it from the store to reuse the tab.</li>
+  <li>A router Attach hands its worker to the terminal directly, so a second Attach reuses its tab and two items whose actions share an id each attach their own worker; the first cut looked the worker up by the action id, which review round 1 showed could pick another item's.</li>
   <li>The e2e compiles, not run here: Chromium runs in Keel's box.</li>
   <li>A folded pane keeps the Splitter's height with a blank room, as the part design says.</li>
 </ul>

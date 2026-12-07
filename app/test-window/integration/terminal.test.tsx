@@ -94,6 +94,21 @@ test('Fold docks height 0; Show docks the room again', async () => {
   await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args.height).toBe('271'));
 });
 
+test('Cmd-J on a folded pane unfolds it and focuses the shown terminal, never typing into a hidden shell (fix round 1, Board.tsx:121)', async () => {
+  const stub = answerTerminals([SHELL]);
+  mount(stub.bridge);
+  const bottom = await waitFor(() => within(pane()).getByRole('group', { name: 'Terminal tabs' }));
+  await waitFor(() => expect(within(bottom).getByRole('button', { name: 'Shell keel' })).toBeInTheDocument());
+  fireEvent.click(await waitFor(() => within(bottom).getByRole('button', { name: 'Fold' })));
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args).toEqual({ tab: '601', x: '0', y: '0', width: '0', height: '0' }));
+  const focused = asks(stub, 'terminal.focus').length;
+  fireEvent.keyDown(window, { key: 'j', metaKey: true });
+  await waitFor(() => expect(asks(stub, 'terminal.focus').length).toBe(focused + 1));
+  expect(asks(stub, 'terminal.focus').at(-1)?.args).toEqual({ tab: '601' });
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args.height).toBe('271'));
+  expect(within(bottom).getByRole('button', { name: 'Fold' })).toBeInTheDocument();
+});
+
 test('New terminal names the project only; a new tab from terminal.changed is read and shown', async () => {
   let terminals: Terminal[] = [];
   const stub = makeStub({

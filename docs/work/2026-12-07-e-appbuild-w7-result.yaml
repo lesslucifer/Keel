@@ -14,8 +14,9 @@ outcome: >-
   records kind, label, worker, opened and ended, lists, closes, focuses and reuses an Attach tab; one
   Dock shows any tab's view; contract.ts carries terminal.get, terminal.dock, terminal.close,
   terminal.focus and the terminal.changed push, and run.dock retires; a request carrying any other
-  key is refused. Cmd-J moves the focus between the board and the shown terminal. The separate
-  terminal window is gone. The part and screen designs are built and retired; the new words and
+  key is refused. Cmd-J moves the focus between the board and the shown terminal, unfolding the pane
+  first when it is folded; closing the window, or replacing a crashed one, hangs up every terminal it
+  held. The separate terminal window is gone. The part and screen designs are built and retired; the new words and
   DEC-87's amendment are staged for the owner's rule commit.
 deviations: >-
   (1) The plan named app/test/unit/terminal.test.ts and terminals.test.ts for TerminalHost; the tree
@@ -29,8 +30,10 @@ deviations: >-
   type has no code slot (adding one would reach main/run/run.ts and live/act.ts, outside W7's file
   exception). The browser fixture shows the plan's words. (3) Button gained a wrap prop so a long
   tab name wraps (one hand-off row); the plan did not list Button.tsx as changed. (4) A router item's
-  Attach action names no worker on the wire, so index.ts reads the worker from the store at the press
-  to reuse its tab; the Workers screen names it directly. (5) The real-Electron e2e was written and
+  Attach action names no worker on the wire. The first cut had index.ts read it from the store by the
+  action id; review round 1 showed two items sharing that id could pick the wrong worker, so live/act.ts
+  now hands the item's worker to the terminal explicitly and the store lookup is gone. The Workers
+  screen names it directly, as before. (5) The real-Electron e2e was written and
   compiles (frame.e2e.spec.ts); it was not run here - Chromium runs in Keel's box, not the sandbox -
   and its run is the owner's, below. (6) A folded pane keeps the Splitter's height with an empty
   room under the bar, as the part design says (the pane's size is W3's); the plan's "folded to its
@@ -39,16 +42,19 @@ evidence: >-
   Commits on wu/E-APPBUILD/w7-terminal-tabs after the plan: d5884b1f module table; 4a080d86 the main
   part (contract, host, one Dock, handlers, index, Cmd-J, no terminal window); c3e656cf
   window/terminals.ts, TerminalTabs, the part design built and its hand-off row; c01e5778 the Board's
-  bottom pane and the frame e2e; ef12b666 the two designs retired; then this pair. Tests added or
-  changed: test/integration/terminal.test.ts (11, incl. the tab list, Close's SIGHUP and destroy,
-  Attach reuse and focus), test/integration/handlers.test.ts (terminal.get/dock/close/focus,
+  bottom pane and the frame e2e; ef12b666 the two designs retired; then this pair, and the fix that
+  answers review round 1's three importants (this tip): a closed or replaced main window hangs its
+  terminals up, an Attach hands its worker over explicitly, and Cmd-J unfolds a folded pane. Tests
+  added or changed: test/integration/terminal.test.ts (11, incl. the tab list, Close's SIGHUP and
+  destroy, Attach reuse and focus), test/integration/handlers.test.ts (terminal.get/dock/close/focus,
   refusals), test/integration/bridge.test.ts (44 requests, 4 pushes, the whole slots only),
-  test/unit/dock.test.ts and test-window/unit/dock.test.ts, test-window/unit/terminals.test.ts (8), test-window/integration/terminal-tabs.test.tsx (13), terminal.test.tsx (6),
-  parts/madeof/board/fixtures/design-tree. Green: pnpm typecheck; pnpm lint (design: 0 red, 0
-  waived, 0 open, 0 stale waivers, 0 design docs); pnpm test:window 614 in 47 files; pnpm test:main
-  1026 unit + 30 serial; keel check green (lint, 840 Rust tests, every app test); app/design/
-  waivers.json is []; pnpm design --since epic/E-APPBUILD green (details.design-since); $KEEL_EXCEPT
-  shots 58 pictures, 0 reds (details.shots).
+  test/unit/dock.test.ts and test-window/unit/dock.test.ts, test-window/unit/terminals.test.ts (8), test-window/integration/terminal-tabs.test.tsx (13), terminal.test.tsx (7),
+  test/unit/window-options.test.ts (the main window's close teardown), test/integration/workers-attach.test.ts
+  (one action id on two items, each worker its own), parts/madeof/board/fixtures/design-tree. Green:
+  pnpm typecheck; pnpm lint (design: 0 red, 0 waived, 0 open, 0 stale waivers, 0 design docs);
+  pnpm test:window 615 in 47 files; pnpm test:main 1028 unit + 30 serial; keel check green (lint, 840
+  Rust tests, every app test); app/design/ waivers.json is []; pnpm design --since epic/E-APPBUILD
+  green (details.design-since); $KEEL_EXCEPT shots 58 pictures, 0 reds (details.shots).
 distillation: >-
   The two design files retired at ef12b666, every fork and decision carrying a kept that names the
   DEC, contract tag or rule it now lives in; copies in docs/.archive (untracked), history keeps them.
@@ -62,8 +68,8 @@ distillation: >-
 follow-ups: >-
   (a) The owner's keel mr commit of docs/decisions/app-rules.html, docs/decisions/app.html and
   docs/local-app.html (staged), then keel notes write doc --distill for the two archived files, the
-  test and doc notes, keel preflight wu and keel verify-dod wu on the final tip; this WU takes them
-  once the router gives that tip. (b) The owner's browser look: pnpm -C app dev:browser, the views
+  test and doc notes, keel preflight wu and keel verify-dod wu on the final tip; the router's fix tip
+  carries them. (b) The owner's browser look: pnpm -C app dev:browser, the views
   terminals, terminals-empty and terminals-long, day and night. (c) The real-Electron e2e in
   frame.e2e.spec.ts, run in Keel's box. (d) W6's popup and W7 share Board.tsx: whichever merges
   second wires TerminalTabs' covered prop (until then it is false). (e) The full flows F14, F15 and
@@ -93,7 +99,7 @@ details:
   gates: |
       keel check: green, run with this session's KEEL_EXCEPT_ROOT/TOKEN/KEEL_EXCEPT/KEEL_EXCEPTIONS/
       KEEL_APPROVED unset. lint green; rust 840 tests, 0 failed; app stage green (every app test:
-      614 window, 1026 + 30 main). pnpm typecheck green. app/design/waivers.json [].
+      615 window, 1028 + 30 main). pnpm typecheck green. app/design/waivers.json [].
   owner-steps:
     rule-commit: "from the worktree root: keel mr commit -m \"docs(E-APPBUILD.W7): the bottom pane's words, DEC-87's amendment and the flows\" --as vuluu  (stages docs/decisions/app-rules.html, docs/decisions/app.html and docs/local-app.html; the router gives the new tip)"
     browser-look: "from the worktree root: pnpm -C app dev:browser ; open http://localhost:5173/browser.html?view=terminals . The bottom pane shows the three tabs; New terminal adds a Shell keel tab; Close removes a shell or Attach tab; Stop… appears when a running run is shown; Pin and Fold keep the bar. Views: terminals, terminals-empty, terminals-long; ?scheme=light and ?scheme=dark."
@@ -102,5 +108,7 @@ details:
     - "main/terminal/host.ts: open reuses an Attach tab per worker; shellLabel numbers a second shell in the same folder; close destroys the view and hangs the shell up (SIGHUP); the view's destroyed callback and close both land in closed() once."
     - "main/index.ts: makeTerminalView is the one view factory (Cmd-J, load/error logs, the destroy that removes it from the dock); viewDock is the one Dock; terminalClose refuses a live run's tab."
     - "window/terminals.ts: shownAfter prefers a new tab over a gone shown tab; foldAfter unfolds on a new tab and folds on the last unless pinned; focusSwap is Cmd-J keydown alone."
-    - "window/screens/Board.tsx: sendStage dedups the dock request; tabs/fold effects own shown and folded; the pane's covered prop is false until W6 lands."
+    - "window/screens/Board.tsx: sendStage dedups the dock request; tabs/fold effects own shown and folded; Cmd-J unfolds a folded pane before it focuses the shown tab; the pane's covered prop is false until W6 lands."
+    - "main/window-options.ts onMainClosed: bind one main window's closed event, which the owner's Close and a crash's replacement both emit; the app's slot empties only for the window it still held, and every terminal it held hangs up either way."
+    - "live/act.ts terminal(folder, line, from, worker): an Attach hands its worker over; index.ts opens kind attach from that argument alone, so the item-local action id is never a store lookup."
     - "ui/TerminalTabs.tsx: the room's box is measured on layout, height, tab count and a ResizeObserver; Fold removes the room so the measurement is null."

@@ -201,6 +201,33 @@ export function onActivate(state: { windowOpen: boolean; painted: boolean; rende
   return state.painted ? 'show' : 'wait';
 }
 
+/** A window as onMainClosed needs it (Electron's BrowserWindow has on). */
+export interface ClosingWindow {
+  on(event: 'closed', listener: () => void): void;
+}
+
+/** What a main window's going away releases (E-APPBUILD.W7 fix round 1). */
+export interface MainCloseParts {
+  /** Whether this window is still the app's main window: false for the crashed one a replacement destroyed. */
+  current(): boolean;
+  /** The app's main window slot empties. */
+  clearMain(): void;
+  /** Its terminal views go with it and their shells hang up, so none stays listed with no view. */
+  terminalsGone(): void;
+}
+
+/**
+ * Bind a main window's one teardown (index.ts:227): the owner's Close and a crash's replacement both destroy it, and
+ * `closed` follows either way, so the terminal views it held go then; the app's slot empties only for the window it
+ * still held (the replace path cleared it before destroying).
+ */
+export function onMainClosed(win: ClosingWindow, parts: MainCloseParts): void {
+  win.on('closed', () => {
+    if (parts.current()) parts.clearMain();
+    parts.terminalsGone();
+  });
+}
+
 /**
  * One window's life, as onActivate reads it: painted once its first frame is ready (ready-to-show);
  * its renderer gone on render-process-gone, and alive again once a new renderer has a page (dom-ready,

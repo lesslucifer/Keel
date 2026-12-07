@@ -74,8 +74,8 @@ export interface ActParts {
   worktrees(main: string): Promise<string[] | { why: string }>;
   /** Today's checked run path (run.ts Runs.start, through handlers' parts.run) on a listed git item; `from` names the router item and action pressed (E-APPHIST.W2: the record keeps the press). */
   run(kind: RunKind, item: Item, view: View, typed: { message?: string }, from?: PressFrom): Promise<Change>;
-  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return; `from` as for run (a screen's button names a ScreenPress: the record keeps it as source screen). */
-  terminal(folder: string, line: string | null, from?: TerminalFrom): Promise<Change>;
+  /** The app's terminal in `folder` (terminal/host.ts), `line` typed there, never followed by Return; `from` as for run (a screen's button names a ScreenPress: the record keeps it as source screen); `worker` for an Attach, so a second Attach shows its tab and a reused id names the right worker. */
+  terminal(folder: string, line: string | null, from?: TerminalFrom, worker?: string): Promise<Change>;
   /** The answer function: routerAnswer over the app's router (index.ts); noRouter where none is wired. */
   answer: AnswerFn;
   /** E-APPTALK.W1, A23: put a text on the clipboard (Electron's, in index.ts); absent where none is wired. */
@@ -282,7 +282,7 @@ export async function attachWorker(parts: Pick<ActParts, 'main' | 'terminal' | '
   const main = await parts.main(view);
   if (typeof main !== 'string') return notDone(main.why);
   parts.log?.(`attach ${name}: typing claude attach ${short} in ${main}'s terminal, for his Return`);
-  return parts.terminal(main, `claude attach ${shQuote(short)}`, from);
+  return parts.terminal(main, `claude attach ${shQuote(short)}`, from, name);
 }
 
 /**
