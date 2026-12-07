@@ -540,7 +540,7 @@ main is ahead of origin after the owner's own epic merge: the predefined push, a
 
 ### Refused call
 
-The guard, a permission or a sandbox refused a call: the exact command, its folder and why, needs review.
+The guard or a permission refused a call: the exact command, its folder and why, needs review.
 The app runs it and posts its end line (Command ran, below); add no end answer. A `notice`, status `blocked`.
 
 <!-- app-mode-example -->
@@ -719,7 +719,7 @@ data) and put what comes next. A command that runs again becomes an entry in `.k
   "type": "notice",
   "name": "Run the app's tests in W2's worktree",
   "description": [
-    "The sandbox refuses the serial tests; the app runs them and posts the end line."
+    "The app runs the serial tests and posts the end line."
   ],
   "status": "waiting",
   "badges": [],
