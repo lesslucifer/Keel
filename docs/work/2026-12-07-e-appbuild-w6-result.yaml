@@ -70,8 +70,8 @@ evidence: >-
   0 open, 0 stale waivers, 0 design docs); pnpm test:window 683 passed in 52
   files; pnpm test:main 1025 + 30 passed; app/design/waivers.json is [].
   Design --since epic/E-APPBUILD: green (details.design-since). $KEEL_EXCEPT
-  shots: 74 pictures, 0 skipped, 0 reds, 0 waived, 0 stale (details.shots).
-  keel check: green (details.gates).
+  shots: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale (details.shots).
+  keel check: green - lint, the Rust stage with 840 tests and the app stage (details.gates).
 distillation: >-
   The screen design and its three built part designs retired at a9bb5938, and
   the dropped one at 4ee9a030, each decision and fork carrying a kept that
@@ -112,29 +112,25 @@ details:
       changed  app/src/window/ui/Tile.tsx  built by 2026-12-07-board-popup-design.json
       design --since epic/E-APPBUILD: green
   shots: |
-      $KEEL_EXCEPT shots (app/.vite/shots/20261207-185356/, not tracked): 74 pictures,
+      $KEEL_EXCEPT shots (app/.vite/shots/20261207-215343/, not tracked): 80 pictures,
       0 skipped, 0 reds, 0 waived, 0 stale.
-      Read, day and night: popup-epic (Epic, Building and the app badge, Push main…, the
-      Epic plan link, What it is, History); popup-sign (Sign off… solid, Code changes, the
-      three folds); popup-failed (review and gate in words, the reason box, Show the
-      waiver…); popup-waived (the code box and Accept the waiver…); popup-commit (the
-      message box and its button off while empty); popup-line (line, folder, up to 30
-      minutes, Review first and its why, the button with types the line); popup-running
-      (the spinner and "Sign off… - 30 s" in the button); popup-gone (Merged and Gone at
-      a time, No actions: the item is gone.); popup-broken (Item · e-popup-bad with its
-      ProblemLine); popup-question (the prompt, Yes and No, the box and Send); popup-long
-      (a title over three lines, the long link and action label wrap, the body scrolls).
-      Two fixes came out of the pictures: the title's focus ring drew the heading as a
-      text box, and two popup rows failed the store's own rule (a .json link path, an
-      action label past 40); both fixed, and a test now holds every popup view to the
-      store's rule. Not a picture: typing, Return, IME, Tab order and the waiver
-      requests (the integration tests drive them), and the e2e.
+      The merge added W7's terminal views beside W6's eleven popup views. Read, day and
+      night: popup-running (the popup over the dimmed Board; W7's bottom bar sits behind
+      it and no terminal room is docked, so the view is covered), terminals (three tabs,
+      New terminal, Pin, Fold, the browser-mode room), terminals-empty and terminals-long;
+      and the popup views' titles, rows and folds as before. Not pictures: typing, Return,
+      IME, Tab order, the waiver requests, the covered and uncovered dock (the integration
+      test drives it), and the e2e.
   gates: |
       keel check: green, run with this session's KEEL_EXCEPT_ROOT/TOKEN/KEEL_EXCEPT/
       KEEL_EXCEPTIONS/KEEL_APPROVED unset: lint green (cargo fmt --check, clippy
       --all-targets -D warnings); the Rust stage green with 840 tests, 0 failed; the app
-      stage green (every window and main test); the result cached. One earlier app-stage
-      red was this WU's own design-tree parts list, fixed at 75180fbc.
+      stage green (every window and main test); the result cached.
+      pnpm test:window: 683 passed in 52 files; pnpm test:main: 1025 + 30 passed;
+      pnpm -C app design --since epic/E-APPBUILD: green; shots: 80, 0 red.
+      keel verify-dod wu --target epic/E-APPBUILD --no-receipt: red on exactly 1·notes
+      (no cr/v1 note) and 8·manual-review (no mr/v1 note), as expected; a fresh review
+      session writes the cr note and the owner signs off.
   owner-steps:
     browser-look: "from the worktree root: pnpm -C app dev:browser ; open http://localhost:5173/browser.html . Press a tile: its popup opens over the dimmed Board; Escape, Close or a press outside closes it and the tile has the focus again. Views: popup-epic, popup-sign, popup-failed, popup-waived, popup-commit, popup-line, popup-running, popup-gone, popup-broken, popup-question, popup-long. Type in Sign off…'s boxes, press Show the waiver…, then Sign off…: the button shows the spinner and its time (the fake answers, so it ends). Scenario build-mismatch: every control in the popup off, the folds still open."
   for-review:
