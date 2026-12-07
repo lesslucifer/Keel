@@ -383,13 +383,13 @@ fn lint(repo: &Path, cfg: &Config) -> Result<i32, String> {
 
 /// `keel check` on the branch's path-scoped keys; see `check::check`.
 fn check(repo: &Path, cfg: &Config) -> Result<i32, String> {
-    check::check(repo, cfg, false)
+    check::check(repo, cfg, false, check::Order::SideBySide)
 }
 
 const ZERO_SHA: &str = "0000000000000000000000000000000000000000";
 
-/// pre-push check: every pushed tree proven - in place when it is the clean HEAD's
-/// tree, else in a scratch worktree at that sha. `refspecs` is git's pre-push stdin.
+/// pre-push check: every pushed tree proven, its stages one after the other - in place when it is the
+/// clean HEAD's tree, else in a scratch worktree at that sha. `refspecs` is git's pre-push stdin.
 fn check_push(repo: &Path, cfg: &Config, refspecs: &str) -> Result<i32, String> {
     let clean = git(repo, &["status", "--porcelain"], &[])?.is_empty();
     let head_tree = if clean { git(repo, &["rev-parse", "HEAD^{tree}"], &[]).ok() } else { None };
@@ -404,14 +404,14 @@ fn check_push(repo: &Path, cfg: &Config, refspecs: &str) -> Result<i32, String> 
             continue;
         }
         let code = if head_tree.as_ref() == Some(&tree) {
-            check(repo, cfg)?
+            check::check(repo, cfg, false, check::Order::OneByOne)?
         } else {
             // ponytail: the scratch worktree's check cache dies with it; re-pushing a non-HEAD sha re-runs check.
             let dir = git_dir(repo)?.join("keel-push-proof");
             let d = dir.to_string_lossy();
             let _ = git_scratch(repo, &["worktree", "remove", "--force", &d]);
             git_scratch(repo, &["worktree", "add", "-q", "--detach", &d, sha])?;
-            let code = load_config(&dir).and_then(|c| check(&dir, &c));
+            let code = load_config(&dir).and_then(|c| check::check(&dir, &c, false, check::Order::OneByOne));
             let _ = git_scratch(repo, &["worktree", "remove", "--force", &d]);
             code?
         };

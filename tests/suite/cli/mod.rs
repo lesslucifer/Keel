@@ -4,6 +4,7 @@ mod check_cache;
 mod commit_rules;
 mod git_env;
 mod hooks;
+mod push_gate;
 mod surface;
 mod worktree_copy;
 
