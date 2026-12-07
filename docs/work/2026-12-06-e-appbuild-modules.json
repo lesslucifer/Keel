@@ -374,19 +374,18 @@
    "wu": "E-APPBUILD.W5",
    "mockup": "docs/design/app-mockup/mockup.js#renderRight",
    "functions": [
-    "renderRight",
-    "togglePinNotices",
-    "toggleRight"
+    "renderRight"
    ],
    "states": [
     "list",
-    "router-off (items hidden)",
-    "pinned",
-    "folded",
-    "show more"
+    "empty",
+    "reading",
+    "more to show",
+    "link refused",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-Notices-design.json",
-   "note": "Khung phải: thông báo mới nhất trên cùng, ghim, gập."
+   "design-doc": "docs/work/2026-12-06-part-Notices-design.json",
+   "note": "Khung phải: mọi điều router báo (alert của update log và notice của store) mới nhất trên cùng, 20 điều một lần với Show more; không ghim, không gập (Splitter của W3 thu khung), không mã cạnh loại (W3)."
   },
   {
    "name": "NoticeCard",
@@ -397,13 +396,22 @@
     "noticeCard"
    ],
    "states": [
-    "question with choices",
-    "notice with Seen",
-    "router-fed",
-    "no link"
+    "alert from the log",
+    "alert from the store",
+    "question",
+    "unread",
+    "read",
+    "waits on you",
+    "sending",
+    "sent",
+    "not sent",
+    "with a problem",
+    "picked",
+    "off",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-NoticeCard-design.json",
-   "note": "Thẻ một thông báo; trả lời ngay trên thẻ."
+   "design-doc": "docs/work/2026-12-06-part-NoticeCard-design.json",
+   "note": "Thẻ một alert của log hoặc một mục notice của store: loại Alert/Question đậm đầu dòng, giờ, trạng thái và badge dạng dấu gọn, New khi chưa đọc (app giữ, không báo router), Waits on you, tiêu đề và mọi dòng, rồi foot: câu hỏi trả lời ngay trên thẻ (live.act, live.copy), link, action khác bằng chữ; không nút Seen, không trạng thái Removed."
   },
   {
    "name": "Popup",
@@ -505,7 +513,9 @@
   "setState": "như renderStates",
   "renderStage": "như renderTopbar",
   "checkPills": "W4 chốt (câu 3 của kế hoạch W4): không dựng trong epic này. item/v2 không có gate, tests, review của một mục; Tile vẽ một dòng Checks – theo lời chốt 'dữ kiện chưa có thì gạch ngang'. Dựng khi một epic sau thêm các dữ kiện đó (item/v3).",
-  "checkPill": "như checkPills"
+  "checkPill": "như checkPills",
+  "togglePinNotices": "W5 chốt (câu 2 của kế hoạch W5): không ghim. Splitter của W3 đã thu khung về bề ngang ít nhất; nút Pin của mockup không dựng.",
+  "toggleRight": "như togglePinNotices: không gập khung; Splitter của W3 thu khung."
  },
  "decisions": [
   {
