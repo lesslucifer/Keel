@@ -6,7 +6,7 @@
  * @states open · closed · Escape closes · press outside closes · focus kept inside · focus returned · long value scrolls
  * @madeof Button
  */
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 
 export interface PopupProps {
@@ -33,44 +33,52 @@ export function Popup({ title, onClose, children }: PopupProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const before = useRef<Element | null>(null);
+  // Read at render, before any child's layout effect can take the focus; a child that opens at its own step focuses before this effect runs.
+  const [before] = useState<Element | null>(() => document.activeElement);
   const downOnDim = useRef(false);
 
-  // The focus goes to the title at open, unless the content already took it; at close it goes back to what had it.
+  // The focus goes to the title at open, unless the content already took it; at close it goes back to the opener.
   useLayoutEffect(() => {
-    before.current = document.activeElement;
     if (!(box.current?.contains(document.activeElement))) titleRef.current?.focus();
     return () => {
-      const back = before.current;
+      const back = before;
       if (back instanceof HTMLElement && back.isConnected) back.focus();
     };
   }, []);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      if (event.nativeEvent.isComposing) return;
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab' || box.current === null) return;
-    const reachable = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (reachable.length === 0) {
-      event.preventDefault();
-      titleRef.current?.focus();
-      return;
-    }
-    const first = reachable[0] as HTMLElement;
-    const last = reachable[reachable.length - 1] as HTMLElement;
-    const here = document.activeElement;
-    if (event.shiftKey && (here === first || here === titleRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && here === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  // Escape and Tab are held on the document, not the dialog: a press on plain text inside the box lands the focus on the page, where the dialog's own keys never arrive.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (event.isComposing) return;
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || box.current === null) return;
+      const reachable = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const first = reachable[0];
+      const last = reachable[reachable.length - 1];
+      if (first === undefined || last === undefined) {
+        event.preventDefault();
+        box.current.focus();
+        return;
+      }
+      const here = document.activeElement;
+      if (!box.current.contains(here)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && (here === first || here === titleRef.current || here === box.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && here === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     downOnDim.current = event.target === event.currentTarget;
@@ -96,7 +104,7 @@ export function Popup({ title, onClose, children }: PopupProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        onKeyDown={onKeyDown}
+        tabIndex={-1}
         className="flex max-h-popup w-popup max-w-popup flex-col overflow-hidden rounded-card border border-thick border-edge bg-card"
       >
         <div className="flex items-start gap-sm border-0 border-b border-line p-md">

@@ -90,6 +90,26 @@ test('after it closes, the focus goes back to the element that had it', () => {
   }
 });
 
+test('Escape closes while the focus sits on the page, not in the box; the box takes a press so a click never drops the focus onto the page', () => {
+  const { dialog, onClose } = draw();
+  expect(dialog).toHaveAttribute('tabindex', '-1');
+  (document.activeElement as HTMLElement | null)?.blur();
+  expect(document.activeElement).toBe(document.body);
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('Tab while the focus sits outside the box brings it back inside: to the first control, or the last with Shift', () => {
+  const { dialog } = draw();
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.keyDown(document.body, { key: 'Tab' });
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.keyDown(document.body, { key: 'Tab', shiftKey: true });
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Two' }));
+});
+
 test('a long title wraps and the body scrolls; the head stays', () => {
   render(
     <Popup title={'A title '.repeat(20)} onClose={() => undefined}>

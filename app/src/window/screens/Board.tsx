@@ -79,6 +79,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   shownNow.current = terminalShown;
   const foldedNow = useRef(terminalFolded);
   foldedNow.current = terminalFolded;
+  const popupOpenNow = useRef(false);
   const tabIds = useMemo(() => tabs.map((t) => t.tab), [tabs]);
 
   useEffect(() => {
@@ -137,6 +138,8 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     const onKey = (event: KeyboardEvent) => {
       if (!focusSwap(event) || shownNow.current === null) return;
       event.preventDefault();
+      // E-APPBUILD.W6 fix round 1: a popup covers the pane, so its terminal is hidden; the key does nothing there.
+      if (popupOpenNow.current) return;
       // E-APPBUILD.W7 fix round 1: a folded pane shows no terminal to focus; Cmd-J unfolds it first, as a tab's
       // press does, so the keystrokes never land in a hidden shell.
       if (foldedNow.current) setTerminalFolded(false);
@@ -186,6 +189,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   );
   const unitId = detail === null ? null : (detail.steps.find((step) => step.unit !== null)?.unit ?? null);
   const unit = useUnit(unitId);
+  popupOpenNow.current = detail !== null;
 
   const move = (id: string, place: Place) => setMoves((all) => ({ ...all, [id]: place }));
   const layOut = () =>
@@ -346,7 +350,12 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
 
   const heard = view === null || view.router.run === null ? null : { heard: view.router.heard, lastAt: view.router.lastAt };
   const projectName = state === null ? (loading ? 'Reading the project…' : 'Project not read') : (project?.name ?? null);
-  const noteOf = (detailItem: Detail | null): string => (asked === 'act' && detailItem !== null && action.subject === detailItem.id ? action.note : '');
+  const noteOf = (detailItem: Detail | null): string => {
+    if (asked !== 'act' || detailItem === null || action.note === '') return '';
+    if (action.subject === detailItem.id) return action.note;
+    // E-APPBUILD.W6 fix round 1: a waiver step, Sign off, Accept or Code changes names the git unit, not the item.
+    return detailItem.steps.some((step) => step.unit !== null && step.unit === action.subject) ? action.note : '';
+  };
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
@@ -458,7 +467,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
             onPin={pinTerminal}
             height={bounds.bottom.size}
             onStage={sendStage}
-            covered={open !== null}
+            covered={detail !== null}
             drawn={drawnByApp}
             problem={terminalProblem}
             busy={newTerminalBusy}
@@ -469,6 +478,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
       {detail === null ? null : (
         <Popup title={`${detail.kind} · ${detail.name}`} onClose={closePopup}>
           <ItemDetail
+            key={detail.id}
             detail={detail}
             history={history}
             unit={unit}

@@ -14,7 +14,8 @@ import { rootCards } from '../../src/window/board.ts';
 import { alertsOf } from '../../src/window/notices.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
 import { makeFakeBridge, type FakeOptions } from '../../src/window/fake/fake.ts';
-import { VIEWS, type ScenarioName } from '../../src/window/fake/fixtures.ts';
+import { POPUP_HISTORY, VIEWS, popupStore, type ScenarioName } from '../../src/window/fake/fixtures.ts';
+import { buildLive } from '../../src/shared/live.ts';
 import { useAppState } from '../../src/window/hooks.ts';
 import { Board } from '../../src/window/screens/Board.tsx';
 import { deferred, makeStub, ok, sampleState } from '../support/stub-bridge.ts';
@@ -898,10 +899,12 @@ test('a review that did not pass goes through Show the waiver…, Confirm the wa
   await waitFor(() => expect(stub.names()).toContain('run.waive'));
   expect(stub.asks.find((a) => a.name === 'run.waive')?.args).toMatchObject({ reason: 'Markup only' });
   expect(stub.asks.find((a) => a.name === 'run.waive')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2@2{12}$/);
+  expect(await within(box).findByText('Started: keel shows the waiver and its code under the item. Type the code to confirm it.')).toBeInTheDocument();
   await user.type(within(box).getByRole('textbox', { name: 'The code keel showed' }), 'abcdef123456');
   await user.click(within(box).getByRole('button', { name: 'Confirm the waiver…' }));
   await waitFor(() => expect(stub.names()).toContain('run.waive-confirm'));
   expect(stub.asks.find((a) => a.name === 'run.waive-confirm')?.args).toMatchObject({ reason: 'Markup only', code: 'abcdef123456' });
+  expect(await within(box).findByText('Started: its words show under the item as they come.')).toBeInTheDocument();
   await user.click(within(box).getByRole('button', { name: 'Sign off…' }));
   await waitFor(() => expect(stub.names()).toContain('run.sign'));
 });
@@ -932,7 +935,52 @@ test('a tile\'s Commit… opens the popup at its box, with the message box focus
   await user.click(within(tile).getByRole('button', { name: 'Commit the rule files…' }));
   const box = await findDialog(/^Work unit · W4: a rule commit to type/);
   expect(within(box).getByRole('textbox', { name: 'Commit message' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(within(tile).getByRole('button', { name: 'Commit the rule files…' })).toHaveFocus();
   void opened;
+});
+
+test('text typed for one item never shows in the next: a related item opens with its boxes empty', async () => {
+  const user = userEvent.setup();
+  const store = popupStore();
+  store['e-popup-q2'] = {
+    n: 20,
+    at: '2026-12-07T09:20:00+07:00',
+    item: {
+      schema: 'item/v2',
+      type: 'notice',
+      code: 'e-popup-q2',
+      name: 'Another question',
+      status: 'waiting',
+      description: [],
+      badges: [],
+      links: [],
+      actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Which one?', choices: ['Yes', 'No'], typed: true }],
+      'needs-user': true,
+    },
+  };
+  const view: View = structuredClone(VIEWS['popup-question']);
+  view.live = buildLive(store, null);
+  view.focus = { wu: null, seq: 1, item: 'e-popup-q' };
+  const first = POPUP_HISTORY['e-popup-q'] as HistoryItem;
+  const histories: Record<string, HistoryItem> = {
+    'e-popup-q': { ...first, related: [{ code: 'e-popup-q2', name: 'Another question', status: 'waiting', left: false, how: 'related' }] },
+    'e-popup-q2': { ...first, code: 'e-popup-q2', name: 'Another question', related: [] },
+  };
+  const stub = makeStub({
+    'state.get': () => ok(sampleState()),
+    'waiting.get': () => ok(view),
+    'router.status': () => ok(NOT_RUNNING),
+    'history.item': (args) => ok(histories[args.item ?? ''] as HistoryItem),
+  });
+  show(stub.bridge);
+  const box = await findDialog(/^Question · Merge E-SANDTRIM first\?/);
+  await user.type(within(box).getByRole('textbox', { name: 'Answer' }), 'For the first item');
+  await user.click(within(box).getByRole('button', { name: 'Related items (1)' }));
+  await user.click(within(box).getByRole('button', { name: 'Another question' }));
+  const next = await findDialog(/^Question · Another question/);
+  expect(within(next).getByRole('textbox', { name: 'Answer' })).toHaveValue('');
 });
 
 test('an item that leaves the store with its popup open stays open as Gone at its time', async () => {
