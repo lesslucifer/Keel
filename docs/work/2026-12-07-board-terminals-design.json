@@ -1,0 +1,413 @@
+{
+  "kind": "screen-design",
+  "screen": "Board",
+  "for": {
+    "wu": "E-APPBUILD.W7",
+    "use-cases": [
+      "UC-APP-6",
+      "UC-APP-11"
+    ]
+  },
+  "status": "ready",
+  "given": [
+    {
+      "input": "run.get: runs (id, project, item, action, kind, state, view, line, folder, output, note, needsInput)",
+      "answer": "used",
+      "how": "one tab per run whose view is open (view true), named by its button word and item code, marked Running; Stop… while it runs; the run's words, line and folder are drawn by its own view's header, never by the page"
+    },
+    {
+      "input": "a run's output, note and needsInput",
+      "answer": "unused",
+      "how": "the run's view draws its words; its end line and note show under its item in the popup (E-APPBUILD.W6); a run that needs input opens a shell tab with its checked line typed, which arrives as a shell"
+    },
+    {
+      "input": "terminal.get (new): the open shells and Attach sessions (tab, kind shell or attach, label, ended, opened time)",
+      "answer": "used",
+      "how": "one tab each, merged with the run tabs in the order they opened; Shell and the folder's name, or Attach and the worker; Ended when its program ended; Close on each"
+    },
+    {
+      "input": "terminal.changed (new push) and run.changed",
+      "answer": "used",
+      "how": "each re-reads its list; a tab that appeared is shown and opens a folded pane; the shown tab gone gives way to its left neighbour"
+    },
+    {
+      "input": "terminal.project (project)",
+      "answer": "used",
+      "how": "New terminal: a shell in the project's main folder"
+    },
+    {
+      "input": "terminal.close (new: tab)",
+      "answer": "used",
+      "how": "Close on a shell or Attach tab; the main part refuses a run's tab"
+    },
+    {
+      "input": "terminal.dock (new: tab, x, y, width, height; replaces run.dock)",
+      "answer": "used",
+      "how": "the shown tab's number and the room's rectangle in whole px, sent on show, resize, fold (height 0), cover (height 0) and a new tab"
+    },
+    {
+      "input": "terminal.focus (new: tab)",
+      "answer": "used",
+      "how": "a press on a tab moves the keyboard focus into its view"
+    },
+    {
+      "input": "run.stop (project, run)",
+      "answer": "used",
+      "how": "Stop… for the shown running run; the main part shows the line and asks first (DEC-86)"
+    },
+    {
+      "input": "terminal.open, terminal.handoff, terminal.hooks and workers.attach answers",
+      "answer": "used",
+      "how": "pressed elsewhere (a tile, the popup, the project's hooks line); their shell now arrives as a tab through terminal.changed and is shown at once; their answer words show where they were pressed"
+    },
+    {
+      "input": "the bottom pane's height (W3's Splitter)",
+      "answer": "used",
+      "how": "TerminalTabs takes it; the room gets what the bar leaves"
+    },
+    {
+      "input": "the popup is open (E-APPBUILD.W6)",
+      "answer": "used",
+      "how": "while the Board draws its popup, TerminalTabs is covered and sends height 0, so no view draws over the popup; until W6 lands nothing covers"
+    },
+    {
+      "input": "browser mode (the fake bridge: no native view)",
+      "answer": "used",
+      "how": "the room says the app draws the shown terminal here"
+    },
+    {
+      "input": "the build mismatch (UC-APP-12)",
+      "answer": "used",
+      "how": "New terminal, Close and Stop… off; a press on a tab still shows it"
+    }
+  ],
+  "not-given": "whether the owner pressed Return on a line a button typed: the main part never reads a shell, so the pane never says a typed line ran",
+  "elements": [
+    {
+      "what": "terminal tabs",
+      "part": "proposed:TerminalTabs",
+      "fit": "the bottom pane: every open terminal as a tab, one shown",
+      "states": [
+        "tabs",
+        "no terminal",
+        "shown tab",
+        "running with Stop",
+        "ended",
+        "folded",
+        "pinned",
+        "covered",
+        "browser mode",
+        "problem",
+        "off",
+        "long value wraps"
+      ]
+    },
+    {
+      "what": "a tab",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "rest",
+        "pressed",
+        "small",
+        "focused"
+      ]
+    },
+    {
+      "what": "tab close",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "small",
+        "icon only",
+        "off"
+      ]
+    },
+    {
+      "what": "new terminal",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "small",
+        "busy",
+        "off"
+      ]
+    },
+    {
+      "what": "stop",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "small",
+        "off"
+      ]
+    },
+    {
+      "what": "pin",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "small",
+        "pressed"
+      ]
+    },
+    {
+      "what": "fold",
+      "part": "Button",
+      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+      "states": [
+        "small",
+        "expanded"
+      ]
+    },
+    {
+      "what": "tab mark",
+      "part": "Pill",
+      "fit": "a short label in a card, a row or a popup: a badge, a count, a state word",
+      "states": [
+        "compact",
+        "set",
+        "outline"
+      ]
+    },
+    {
+      "what": "pane problem",
+      "part": "ProblemLine",
+      "fit": "under an item or in an area when something failed: a gate, a conflict, a read, a run",
+      "states": [
+        "run failed",
+        "long value wraps"
+      ]
+    },
+    {
+      "what": "pane edge",
+      "part": "Splitter",
+      "fit": "the edge between two panes of a screen: left and middle, middle and right, above the bottom",
+      "states": [
+        "horizontal",
+        "at least",
+        "at most"
+      ]
+    }
+  ],
+  "states": [
+    {
+      "state": "empty",
+      "shown-by": "no open terminal: 'No terminal open.' and New terminal; unpinned, the pane is folded to its bar"
+    },
+    {
+      "state": "busy",
+      "shown-by": "New terminal busy until terminal.project answers; the new shell's tab shows at once and its own view says the shell is starting"
+    },
+    {
+      "state": "error",
+      "shown-by": "a refused act (New terminal, Close, Stop…, a show the main part refused) as a ProblemLine in the bar with why"
+    },
+    {
+      "state": "long value",
+      "shown-by": "a long worker, folder or item name wraps in its tab; the bar grows a line and the room takes what is left; nothing is cut"
+    },
+    {
+      "state": "three kinds",
+      "shown-by": "a run, a shell and an Attach as three tabs in the order they opened; only the shown one's view draws"
+    },
+    {
+      "state": "running run",
+      "shown-by": "its tab marked Running; Stop… in the bar while it is shown; at its end its tab goes"
+    },
+    {
+      "state": "folded",
+      "shown-by": "the bar with every tab and Show; no view"
+    },
+    {
+      "state": "pinned",
+      "shown-by": "Pin held; the pane stays open with 'No terminal open.' after its last terminal closes"
+    },
+    {
+      "state": "covered",
+      "shown-by": "the popup is open: the bar stays, no view draws over the popup"
+    },
+    {
+      "state": "browser mode",
+      "shown-by": "the room says 'Browser mode: the app draws this terminal here.' with the shown tab's name"
+    },
+    {
+      "state": "build mismatch",
+      "shown-by": "New terminal, Close and Stop… off; tabs still show"
+    }
+  ],
+  "overflow": [
+    {
+      "zone": "the bar (tabs, New terminal, Stop…, Pin, Fold)",
+      "scrolls": "no",
+      "cap": "none: it wraps to more lines; one tab per open terminal"
+    },
+    {
+      "zone": "the room",
+      "scrolls": "yes",
+      "cap": "the terminal page's own scrollback, 5000 lines; the page never scrolls it"
+    }
+  ],
+  "keys": [
+    {
+      "action": "terminal tabs",
+      "keys": "Tab and Shift-Tab move through the tabs and the bar's buttons; Cmd-J moves the focus from the board into the shown terminal and back (the main part catches it in a terminal view)"
+    },
+    {
+      "action": "a tab",
+      "keys": "Return or Space shows it and moves the focus into its terminal"
+    },
+    {
+      "action": "tab close",
+      "keys": "Tab to the tab's Close; Return or Space closes it"
+    },
+    {
+      "action": "new terminal",
+      "keys": "Return or Space on New terminal"
+    },
+    {
+      "action": "stop",
+      "keys": "Return or Space on Stop…; the main part's dialog asks first"
+    },
+    {
+      "action": "pin",
+      "keys": "Return or Space on Pin"
+    },
+    {
+      "action": "fold",
+      "keys": "Return or Space on Fold or Show"
+    },
+    {
+      "action": "pane edge",
+      "keys": "Tab to the edge; Up and Down move it by 16 px, with Shift by 64; Home the least, End the most"
+    }
+  ],
+  "words": [
+    {
+      "word": "run",
+      "in-table": "yes"
+    },
+    {
+      "word": "Attach",
+      "in-table": "yes"
+    },
+    {
+      "word": "worker",
+      "in-table": "yes"
+    },
+    {
+      "word": "project",
+      "in-table": "yes"
+    },
+    {
+      "word": "Running",
+      "in-table": "yes"
+    },
+    {
+      "word": "terminal",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Shell",
+      "in-table": "proposed"
+    },
+    {
+      "word": "No terminal open",
+      "in-table": "proposed"
+    },
+    {
+      "word": "New terminal",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Ended",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Close",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Stop…",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Pin",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Fold",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Show",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Browser mode",
+      "in-table": "proposed"
+    }
+  ],
+  "colours": [
+    {
+      "colour": "set",
+      "meaning": "information: a terminal is running, the word Running on a compact Pill"
+    },
+    {
+      "colour": "problem",
+      "meaning": "a problem as words: a refused act in the pane, through ProblemLine"
+    }
+  ],
+  "rules": {
+    "closed-tokens": "every class is a token; the pane's height is W3's Splitter number and the room an empty svg's height, never a style attribute",
+    "colour-plus-words": "Running and Ended are words on their marks; a refused act is words in the problem colour",
+    "one-meaning-per-colour": "the pane draws no state colour itself: set only through Pill, the problem colour only through ProblemLine",
+    "keyboard-parity": "every tab, Close, New terminal, Stop…, Pin and Fold is a Button; the edge is the Splitter; Cmd-J moves the focus between the board and the shown terminal",
+    "never-cut-silently": "tab labels wrap and the bar grows a line; the terminal's own words scroll in its view; no ellipsis",
+    "one-word-per-thing": "a terminal is any tab of the bottom pane; a shell is one the owner types in; Attach and run keep their words; Fold and Show are the pane's, never Hide or Collapse"
+  },
+  "proposals": [
+    "TerminalTabs"
+  ],
+  "blocked-on": "none",
+  "decisions": [
+    {
+      "choice": "every terminal is a native view inside the main window: a run's (as today), a shell's and an Attach's; the separate terminal window is retired",
+      "rejected": "a terminal window of its own for shells and Attach (DEC-87 as written); xterm.js drawn by the main window's page",
+      "why": "DEC-101: the bottom pane holds every terminal; a view of its own keeps DEC-87's rule that the page drawing workers' text never reaches a shell"
+    },
+    {
+      "choice": "the main window's bridge carries, for the bottom pane, only whole numbers (a tab and a rectangle) and today's project, item and worker names; never a line, a folder, a path or a key",
+      "rejected": "a request that runs or types a line from the window; keys from the main window to a shell",
+      "why": "DEC-87: a command line never comes from the window; keys reach a shell only from that terminal's own view, checked by its contents and page"
+    },
+    {
+      "choice": "terminal.dock replaces run.dock, with the same slots and one Dock for every view",
+      "rejected": "a second dock request for shells beside run.dock",
+      "why": "one room shows one view of any kind; two requests would let two views show at once"
+    },
+    {
+      "choice": "a line a button types goes into a shell tab that is shown and focused, never followed by Return",
+      "rejected": "the mockup's typed-line strip drawn by the page",
+      "why": "DEC-89: typed, never run; a line on the page is a line the page could send"
+    },
+    {
+      "choice": "while the popup is open the room hides every view (height 0); the bar stays",
+      "rejected": "the popup shrinking to clear the pane; leaving the view over the popup",
+      "why": "a native view always draws above the page; W6 and W7 share Board, so whichever lands second wires the covered prop"
+    },
+    {
+      "choice": "Cmd-J moves the keyboard focus between the board and the shown terminal",
+      "rejected": "the pointer alone to leave a terminal",
+      "why": "keyboard-parity: inside a terminal every key goes to its shell, so the way back must be a key the main part catches before the view"
+    }
+  ],
+  "builds": [
+    "app/src/window/screens/Board.tsx",
+    "app/src/window/ui/TerminalTabs.tsx",
+    "app/src/window/ui/index.ts",
+    "app/src/window/browser.tsx",
+    "app/src/window/fake/specimens.tsx"
+  ],
+  "review": []
+}
