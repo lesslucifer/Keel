@@ -44,6 +44,7 @@ mod router_app;
 mod router_app_inbox;
 mod router_inbox;
 mod router_items;
+mod sandboxclean_e2e;
 mod seed3_e2e;
 mod under_load;
 mod verify_doc;
