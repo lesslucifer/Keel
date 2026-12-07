@@ -12,8 +12,9 @@
 # characters (* ? [) could match one. E-SANDBOXCLEAN.W2: a `cd`/`pushd` target is matched as a pattern too, and a
 # later word is matched when its absolute path holds a glob character, so `cd ~/.s*; cat id_ed25519` is a hit. A glob
 # word is made absolute and folded like a plain one before it is matched (epic review round 1: `../*/.router` from
-# beside a checkout is a hit); a `..` after a wildcard folds the same way, since the parent of every match is one
-# directory.
+# beside a checkout is a hit); a component that can be `..` (`.?`, `.*`, `.[.]`, `[.][.]`, which bash and sh expand to
+# it) is matched both as the parent step and as a name. A `..` after a wildcard folds lexically, the wildcard with it:
+# `a*/../.router` is judged as the cwd's `.router` and denied even where no match exists (over-deny only; DEC-104).
 # gitdir, when given, adds the shared git dir's own files and every
 # worktree admin dir's commondir, gitdir and config.worktree. Known limits (decision DEC-104): a path the
 # command builds at run time ($(...), a variable set elsewhere, brace expansion, an escaped or encoded name),
@@ -39,6 +40,22 @@ def comp_re:
            elif length > 1 and startswith("[") then (if startswith("[!") then "[^" + .[2:] else . end)
            else esc end ]
         | join("")) + "$";
+# A component a shell can expand to `..`: its name language (comp_re) holds it. Only a component with a literal dot is
+# read so, because a shell's `*` matches no dotfile (the guard still compares `*` as if it did; DEC-104's known limit).
+def can_dotdot: . as $c | ($c | test("\\.")) and (try (".." | test($c | comp_re)) catch false);
+# Every folding a glob word's absolute path can take: `.` and `..` fold as norm does, and a component that can be `..`
+# branches into the parent step and into itself as a name. The parent-only fold comes first, so the cap keeps it.
+def fold_cands:
+  (split("/") | map(select(. != ""))) as $cs
+  | reduce $cs[] as $c ( [[]];
+      [ .[] as $p
+        | if $c == "." then $p
+          elif $c == ".." then $p[:-1]
+          elif ($c | can_dotdot) then $p[:-1], ($p + [$c])
+          else $p + [$c] end ]
+      | if length > 128 then .[:128] else . end )
+  | unique
+  | map("/" + join("/"));
 def glob_hits($tok; $p):
   ($tok | split("/") | map(select(. != ""))) as $t
   | ($p | split("/") | map(select(. != ""))) as $q
@@ -83,7 +100,8 @@ def glob_hits($tok; $p):
 | ($hit0 // $hit1) as $hit
 | ([ $st.glob[] | . as $g1 | (.w | if startswith("/") then . else ($g1.cwd + "/" + .) end) as $abs
      | select($abs | test("[*?\\[]"))
-     | $prot[] | select(glob_hits($abs | norm("/"); .path)) | {w: $g1.w, why: .why} ] | first) as $ghit
+     | ($abs | fold_cands | map(norm("/"))) as $toks
+     | $prot[] as $pr | select(any($toks[] as $t | glob_hits($t; $pr.path))) | {w: $g1.w, why: $pr.why} ] | first) as $ghit
 | ($in.command | test("(\\$\\(|`)[^)`]*--(absolute-)?git(-common)?-dir")) as $subst
 | {paths: $paths,
    deny: (if $hit then "the command names \($hit.w): \($hit.why)"
