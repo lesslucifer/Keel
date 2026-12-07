@@ -66,9 +66,15 @@ evidence: >-
   terminal suites, and the
   changed tile, graph, notice-card, notices, parts, madeof, fixtures, looks,
   tokens, classes, scheme, guarantee and browser suites, board.test.tsx with
-  its popup block. Green: pnpm typecheck; pnpm lint (design: 0 red, 0 waived,
-  0 open, 0 stale waivers, 0 design docs); pnpm test:window 683 passed in 52
-  files; pnpm test:main 1025 + 30 passed; app/design/waivers.json is [].
+  its popup block. Green at cf20dfb1, before the fix round: pnpm typecheck;
+  pnpm lint (design: 0 red, 0 waived, 0 open, 0 stale waivers, 0 design docs);
+  pnpm test:window 683 passed in 52 files; pnpm test:main 1025 + 30 passed;
+  app/design/waivers.json is []. 4e12f6de fixes round 1's five importants
+  (Cmd-J quiet under the popup, the opener's focus read at render, Escape and
+  Tab held on the document with a pressable box, ItemDetail keyed by item id,
+  notes matching the open item's git unit), each with its failing-first test;
+  targeted vitest green: board 69, popup 9, terminal 9, item-detail 17, parts
+  8, madeof 4; targeted eslint clean.
   Design --since epic/E-APPBUILD: green (details.design-since). $KEEL_EXCEPT
   shots: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale (details.shots).
   keel check: green - lint, the Rust stage with 840 tests and the app stage (details.gates).
@@ -82,11 +88,12 @@ distillation: >-
   for opening, acting, closing and keeping the keyboard in the popup, and dim
   in the colours table. That page now also carries W7's terminal rows, within
   its word cap: the merge resolution keeps both WUs. The --distill note, the
-  test and doc notes and preflight follow on this WU's final tip.
+  test and doc notes, preflight and verify-dod are on the WU's last tip.
 follow-ups: >-
-  (a) On this WU's final tip: keel notes write doc --distill for the archived
-  files, the test and doc notes, keel preflight wu and keel verify-dod wu. The
-  rule page landed at f3c8043e and W7's on the epic. (b) The owner's browser look:
+  (a) Done on the WU's last tip: keel notes write doc --distill for the archived
+  files, the test and doc notes, keel preflight wu and keel verify-dod wu; the
+  fix-PASS review and the owner's sign-off remain. The rule page landed at
+  f3c8043e and W7's on the epic. (b) The owner's browser look:
   pnpm -C app dev:browser, the views popup-epic, popup-sign, popup-failed,
   popup-waived, popup-commit, popup-line, popup-running, popup-gone,
   popup-broken, popup-question, popup-long. (c) Done: the bottom pane is covered
