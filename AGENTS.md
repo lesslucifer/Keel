@@ -17,13 +17,16 @@ Never produce work estimates (effort, timelines, sizing).
 - Write self-documenting code. Avoid comments unless essential: names and
   structure carry intent; a comment earns its place only when the *why* cannot
   be expressed in code.
-- Window work (`app/src/window/`) follows `docs/decisions/app-rules.html`: a design doc before code, screens built from parts, and before handing over, `$KEEL_EXCEPT shots` run (the sandbox refuses Chromium; Keel's box runs it) and the pictures read, and `pnpm -C app design --since <epic branch>` green, its output pasted in the WU result.
+- Window work (`app/src/window/`) follows `docs/decisions/app-rules.html`: a design doc before code, screens built from parts, and before handing over, `node shots/run.ts` run in `app/` and the pictures read, and `pnpm -C app design --since <epic branch>` green, its output pasted in the WU result.
 
 ## Testing (mandatory — no change lands without its test)
 
 Skill `keel-workflow` §8. **Epic → e2e** (full flow) · **Working Unit →
 integration** (its bounded contract) · **Commit → unit** (all code it adds or
 changes) — additive, never substitutes. Tests are deterministic and hermetic.
+A test that runs a router script (`scripts/router-*`) or touches the app's
+store takes a temp project as its root (`scripts/router-scratch.sh`, a temp
+dir), never the checkout it runs in or that checkout's `.router/`.
 
 ## Workflow (mandatory — how work lands)
 

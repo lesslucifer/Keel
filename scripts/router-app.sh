@@ -59,7 +59,7 @@
 # The router runs in the main checkout, so the guard's Write path <cwd>/.router/app/items/<code>.json
 # (and notes/<code>.json) is the folder this script reads (it finds the main checkout from git, from any
 # worktree). The settings' allow lines for these verbs apply to every session; a worker cannot use them,
-# because its sandbox does not let it write the main checkout's .router/app.
+# because its file guard denies a command that names the main checkout's .router/ (DEC-104).
 #
 # Each change is one numbered JSON line, keys in the contract's order: run, n, at, op, then key
 # (set, del) or id (item, item-del, item-note, note, item-worker; the item's code), then value (set,
@@ -106,6 +106,48 @@ nl='
 '
 die() { echo "router-app: $*" >&2; exit 2; }
 fail() { echo "router-app: $*" >&2; exit 1; }
+# the folder this script is in: a checkout's scripts/, or the Keel folder's (no git there), judged by not_from_worker
+HERE=$(cd "$(dirname "$0")" && pwd -P)
+# BEGIN not_from_worker (held byte-equal in router-app.sh and router-inbox.sh by tests/suite/router/file_guard.rs)
+# E-SANDBOXCLEAN.W1 (DEC-104): no worker, and no script run from a linked worktree, writes the router's own folder
+# (2026-12-06: a worker's test ran this script from its worktree and wrote the real store). With the Bash sandbox
+# off nothing else stops it, so the script refuses when its checkout or its working directory is a linked worktree
+# (git dir is not the common dir), or KEEL_WORKER is set at all (the launcher's flag in a worker's env: any value,
+# so KEEL_WORKER=0 does not lift it), unless the folder it would write belongs to a temp project, a place under /tmp
+# or /var/folders (a fixed list: the caller's TMPDIR is never trusted) that a test builds. A caller that unsets
+# the flag and runs the main checkout's script from outside a worktree is stopped earlier, by the worker file
+# guard denying a command that names the Keel folder's scripts. The folder written is the main checkout of the
+# working directory (E-APPBUNDLE.W4: a script finds its project through git from there, the script's own folder
+# only when that is no repository); $1: the folder written, when it is not that (the inbox override).
+not_from_worker() {
+  nw_why=
+  for nw_d in "$HERE" "$PWD"; do
+    nw_o=$(git -C "$nw_d" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || continue
+    nw_g=${nw_o%%"$nl"*} nw_x=${nw_o#*"$nl"}
+    nw_c=$nw_x
+    [ "$nw_g" = "$nw_x" ] || nw_why="this script runs from, or in, the linked worktree $nw_d, not the main checkout"
+  done
+  [ "${KEEL_WORKER+set}" != set ] || nw_why="this is a worker session (KEEL_WORKER is set)"
+  [ -n "$nw_why" ] || return 0
+  nw_t=${1:-}
+  if [ -z "$nw_t" ] && [ -n "${nw_c:-}" ]; then nw_t=$(dirname "$nw_c"); fi
+  [ -n "$nw_t" ] || die "refused: $nw_why, and the router folder it would write cannot be found"
+  nw_rest=
+  nw_a=$nw_t
+  while [ ! -d "$nw_a" ] && [ "$nw_a" != / ] && [ "$nw_a" != . ]; do
+    if [ -L "$nw_a" ]; then die "refused: $nw_why, and the folder $nw_t goes through $nw_a, a link that does not resolve"; fi
+    nw_rest=/${nw_a##*/}$nw_rest nw_a=$(dirname "$nw_a")
+  done
+  case "$nw_rest/" in */../*) die "refused: $nw_why, and the folder $nw_t cannot be resolved (a .. past a missing part)";; esac
+  nw_r=$(cd -P "$nw_a" 2>/dev/null && pwd -P) || die "refused: $nw_why, and the folder $nw_t cannot be resolved"
+  nw_r=${nw_r%/}$nw_rest
+  for nw_p in /tmp /private/tmp /var/folders /private/var/folders; do
+    case "$nw_r/" in "$nw_p"/*) return 0;; esac
+  done
+  die "refused: $nw_why, so it does not write the router's folder $nw_t; a test or script of a worker runs in a temp project (scripts/router-scratch.sh new)"
+}
+# END not_from_worker
+not_from_worker
 command -v jq >/dev/null 2>&1 || fail "jq is not on PATH"
 command -v sqlite3 >/dev/null 2>&1 || fail "sqlite3 is not on PATH"
 # sqlite3 as the script runs it: stops at the first error (and its exit rolls an open transaction back),

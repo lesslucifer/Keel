@@ -139,7 +139,7 @@ use-cases:
     title: "after the owner's sign-off, the router merges and pushes"
     file: router.yaml
   - id: UC-ROUTE-10
-    title: "a worker that meets a sandbox refusal asks the router, which judges it or asks the owner"
+    title: "a worker that meets a refusal reports the command and why; the owner or the router runs it"
     file: router.yaml
   - id: UC-ROUTE-11
     title: "a router started by the app works for the app only and marks each action's level"
@@ -152,6 +152,9 @@ use-cases:
     file: router.yaml
   - id: UC-ROUTE-14
     title: "the router reloads its workflow at every start and compaction without being told"
+    file: router.yaml
+  - id: UC-ROUTE-15
+    title: "a worker's Bash command that names a key, a token, the router's folder or the git dir is refused with the reason"
     file: router.yaml
   - id: UC-ROUTE-16
     title: "the router and its workers run from the Keel folder, on any project"

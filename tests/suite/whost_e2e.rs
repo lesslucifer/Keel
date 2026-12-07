@@ -128,8 +128,8 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert!(hooks.get("SessionStart").is_some(), "the file's hook must run: {s}");
     assert_eq!(s["hooks"]["PreToolUse"].as_array().map(Vec::len), Some(1), "the launcher's file guard: {s}");
     assert!(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().contains("router-file-guard.sh"), "{s}");
-    assert_eq!(s["sandbox"]["enabled"], false); // E-NOSANDBOX: the launcher turns the Bash sandbox off, the file's own value never wins
-    assert_eq!(s["sandbox"]["allowUnsandboxedCommands"], false);
+    // E-SANDBOXCLEAN.W2: the launcher's off switch replaces the file's sandbox whole
+    assert_eq!(s["sandbox"], serde_json::json!({"enabled": false}), "{s}");
     // --settings names an owner-only file in the run dir; no value of the file is on the command line
     let merged = option(&a, "--settings");
     assert!(merged.ends_with("/settings.json") && !merged.trim_start().starts_with('{'), "{merged}");
@@ -141,9 +141,7 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     for x in &a[..a.len() - 1] {
         assert!(!x.contains("never") && !x.contains("x: 1") && !x.contains("opencode-console hook"), "a file value reached the command line: {x:?}");
     }
-    // the fake cannot read the settings file, its merged copy or the helper's folder through its sandbox, nor by the Read tool
-    let deny: Vec<&str> = s["sandbox"]["filesystem"]["denyRead"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-    assert!(deny.contains(&settings.to_str().unwrap()) && deny.contains(&helper_dir.to_str().unwrap()) && deny.contains(&merged.as_str()), "{deny:?}");
+    // E-SANDBOXCLEAN.W2: the fake cannot read the settings file, its merged copy or the helper's folder by the Read tool
     for p in [settings.display().to_string(), merged.clone()] {
         assert!(a.contains(&format!("Read(/{p})")), "no Read rule for {p}: {a:?}");
     }
@@ -247,9 +245,9 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
         v.pop(); // the prompt names the brief copy, a fresh random dir per run
         v.into_iter().map(|x| x.replace(n, "N")).collect::<Vec<_>>()
     };
-    // E-SANDTRIM.W1: every non-review run now carries the approval grant (excludedCommands, the wrapper in
-    // --allowedTools, KEEL_APPROVED, its own exception token and env), the key dir and six token files in
-    // denyRead. Strip exactly those, in both argvs, so what a no-profile spawn was before W1 still compares.
+    // E-SANDBOXCLEAN.W2: the settings now carry exactly {sandbox: {enabled: false}}, the file guard hook and the
+    // autoMode lines, and the env only KEEL_WORKER plus the emptied tokens; normalize both argvs to that shape so
+    // what a no-profile spawn was before W1 still compares.
     // E-APPBUNDLE.W4: the persona travels as --agents, the scratch grant and the keel router denies are `keel router`
     // words, the file guard is the Keel folder's, where the base's was the checkout's, and --plugin-dir is the Keel folder's plugin: strip exactly those
     let (kstr, cstr) = (k.display().to_string(), c.display().to_string());
@@ -288,16 +286,9 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
                     return a;
                 }
                 let mut s: serde_json::Value = serde_json::from_str(&a).unwrap();
-                if let Some(d) = s["sandbox"]["filesystem"]["denyRead"].as_array_mut() {
-                    d.truncate(2); // the base's two; W1 appends the key dir and the six token files
-                }
-                s["sandbox"].as_object_mut().unwrap().remove("excludedCommands");
-                s["sandbox"]["enabled"] = serde_json::json!(false); // E-NOSANDBOX: the old launcher at the base had it on; only that flag differs now
-                if let Some(env) = s["env"].as_object_mut() {
-                    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_EXCEPT_ROOT", "KEEL_APPROVED"] {
-                        env.remove(k);
-                    }
-                }
+                s["sandbox"] = serde_json::json!({"enabled": false}); // E-SANDBOXCLEAN.W2: off, and nothing else
+                s.as_object_mut().unwrap().remove("autoMode"); // E-SANDBOXCLEAN.W1
+                s["env"] = serde_json::json!({}); // the launcher's flag, tokens and pnpm keys are W1/W2's
                 serde_json::to_string(&s).unwrap()
             })
             .collect::<Vec<_>>()
@@ -305,6 +296,6 @@ fn epic_e2e_a_router_runs_workers_on_the_committed_profiles_under_every_limit() 
     assert_eq!(
         w1_stripped(strip(bg(&state, "k1"), "k1")),
         w1_stripped(strip(bg(&state, "k2"), "k2")),
-        "a spawn with no profile changed beyond W1's approval grant"
+        "a spawn with no profile changed beyond the W1/W2 settings"
     );
 }

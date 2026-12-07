@@ -118,11 +118,6 @@ fn router_bash_guard_judges_plain_words_so_shell_cannot_reassemble_a_denied_flag
             Some(p) if p.ends_with("router worker merge") => format!("{p} wu/E-X/w1-a 0123456789abcdef0123456789abcdef01234567"),
             Some(p) if p.ends_with("router worker sync") => format!("{p} epic/E-X"),
             Some(p) if p.ends_with("router worker push") => format!("{p} main"),
-            // E-SANDTRIM.W2: a worker's refused command read, approved and revoked
-            Some(p) if p.ends_with("router worker request") || p.ends_with("router worker revoke") => format!("{p} n 1"),
-            Some(p) if p.ends_with("router worker approve") => {
-                format!("{p} n 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --minutes 120")
-            }
             Some(p) if p.starts_with("keel router ") => format!("{p} n /w .router/briefs/n.md opus"),
             Some(p) => format!("{p} HEAD"),
             None => a.to_string(),
@@ -1011,24 +1006,7 @@ fn settings_allow_exactly_the_launcher_shapes_the_guard_admits() {
     // E-WSANDBOX.W7 C10: prune, bare
     assert_eq!(
         modes,
-        [
-            "spawn",
-            "stop",
-            "resume",
-            "status",
-            "status",
-            "prune",
-            "merge",
-            "sync",
-            "push",
-            "request",
-            "approve",
-            "revoke",
-            "watchdog start",
-            "watchdog stop",
-            "worktree add",
-            "worktree remove"
-        ]
+        ["spawn", "stop", "resume", "status", "status", "prune", "merge", "sync", "push", "watchdog start", "watchdog stop", "worktree add", "worktree remove"]
     );
     assert_eq!(bash("keel router worker prune"), None, "the guard refuses the allowed prune");
     assert_eq!(bash("keel router worker status"), None, "the guard refuses the allowed bare status");
@@ -1137,9 +1115,6 @@ fn settings_allow_only_shapes_the_guard_admits() {
         ("Bash(keel router worker merge *)", "keel router worker merge epic/E-X 0123456789abcdef0123456789abcdef01234567"),
         ("Bash(keel router worker sync *)", "keel router worker sync epic/E-X"),
         ("Bash(keel router worker push *)", "keel router worker push epic/E-X"),
-        ("Bash(keel router worker request *)", "keel router worker request w1 3"),
-        ("Bash(keel router worker approve *)", "keel router worker approve w1 3 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
-        ("Bash(keel router worker revoke *)", "keel router worker revoke w1 3"),
         ("Bash(keel router worker resume *)", "keel router worker resume w1"),
         ("Bash(keel router worker status)", "keel router worker status"),
         ("Bash(keel router worker status *)", "keel router worker status w1"),
@@ -1396,79 +1371,25 @@ fn guard_admits_a_spawn_with_a_profile_and_an_opencode_go_model() {
     }
 }
 
-/// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-6) and E-RUNFIX.W3: the router reads, approves and revokes a worker's
-/// refused command in three plain shapes - a worker name, a request number of 1-4 digits, a lowercase sha256, an
-/// optional --minutes of 1-3 digits and an optional --net in either order; the launcher checks the rest. The
-/// network ask a request's first line makes is only runnable through the router's own `approve ... --net`, so the
-/// guard must admit it (epic review round 1, finding 1). Every near miss is denied with the whitelist message.
+/// E-SANDBOXCLEAN.W2 (DEC-88 replaced by DEC-104): the approval path is gone - request, approve and revoke are
+/// unknown modes, refused with the whitelist message, and the settings carry none of their shapes.
 #[test]
-fn the_guard_admits_request_approve_and_revoke_in_their_plain_shapes_only() {
+fn the_guard_refuses_the_removed_request_approve_and_revoke_modes() {
     let sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    for ok in [
+    for no in [
         "keel router worker request w1".to_string(),
         "keel router worker request w1 3".into(),
-        "keel router worker request e-sandtrim-w2-build 9999".into(),
         format!("keel router worker approve w1 3 {sha}"),
-        format!("keel router worker approve w1 3 {sha} --minutes 240"),
-        format!("keel router worker approve w1 3 {sha} --minutes 1"),
-        // E-RUNFIX.W3: a network ask, with and without a limit, in either order
-        format!("keel router worker approve w1 3 {sha} --net"),
-        format!("keel router worker approve w1 3 {sha} --minutes 120 --net"),
-        format!("keel router worker approve w1 3 {sha} --net --minutes 120"),
         "keel router worker revoke w1".into(),
         "keel router worker revoke w1 3".into(),
     ] {
-        assert_eq!(bash(&ok), None, "denied {ok:?}");
+        let why = bash(&no).unwrap_or_else(|| panic!("admitted the removed mode {no:?}"));
+        assert!(why.contains("Bash whitelist"), "{no:?}: {why}");
     }
-    for no in [
-        format!("keel router worker approve w1 3 {}", sha.to_uppercase()),
-        format!("keel router worker approve w1 3 {}", &sha[..63]),
-        format!("keel router worker approve w1 3 {sha}0"),
-        format!("keel router worker approve w1 3 {sha} --minutes"),
-        format!("keel router worker approve w1 3 {sha} --minutes 1000"),
-        format!("keel router worker approve w1 3 {sha} --minutes=240"),
-        // E-RUNFIX.W3 near misses: --net is a bare flag, once, never with a value or a repeat
-        format!("keel router worker approve w1 3 {sha} --net --net"),
-        format!("keel router worker approve w1 3 {sha} --net=1"),
-        format!("keel router worker approve w1 3 {sha} --net --net --minutes 120"),
-        format!("keel router worker approve w1 3 {sha} --minutes 120 --minutes 120 --net"),
-        format!("keel router worker approve w1 3 {sha} --minutes 120 --net extra"),
-        format!("keel router worker approve w1 12345 {sha}"),
-        format!("keel router worker approve w1 {sha}"),
-        format!("keel router worker approve w1 3 {sha} extra"),
-        format!("keel router worker approve W1 3 {sha}"),
-        format!("keel router worker approve 'w1' 3 {sha}"),
-        format!("keel router worker approve w1 3 \"{sha}\""),
-        "keel router worker approve w1 3 $SHA".to_string(),
-        format!("keel router worker approve w1 3 {sha}; git push"),
-        format!("keel router worker approve w1 3 {sha} > x"),
-        "keel router worker request w1 12345".into(),
-        "keel router worker request w1 3 4".into(),
-        "keel router worker request".into(),
-        "keel router worker request w1 3 > x".into(),
-        "keel router worker request w1 3; rm -rf x".into(),
-        "keel router worker request 'w1'".into(),
-        "keel router worker request $W".into(),
-        "keel router worker revoke w1 3 extra".into(),
-        "keel router worker revoke w1 12345".into(),
-        "keel router worker revoke w1 --all".into(),
-        "keel router worker revoke w1 3 | sh".into(),
-    ] {
-        let why = bash(&no).unwrap_or_else(|| panic!("admitted {no:?}"));
-        assert!(
-            why.contains("keel router worker request <name> [<n>]|approve <name> <n> <sha256> [--minutes <m>] [--net]|revoke <name> [<n>]"),
-            "{no:?}: {why}"
-        );
-    }
-}
-
-/// E-SANDTRIM.W2: .claude/settings.json allows the three approval shapes by prefix; the guard bounds them.
-#[test]
-fn the_router_settings_allow_the_three_approval_shapes() {
     let allow: Vec<String> = settings()["permissions"]["allow"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
     for m in ["request", "approve", "revoke"] {
         let line = format!("Bash(keel router worker {m} *)");
-        assert_eq!(allow.iter().filter(|a| **a == line).count(), 1, "{line} missing or doubled");
+        assert!(!allow.iter().any(|a| **a == line), "{line} is still allowed");
     }
 }
 

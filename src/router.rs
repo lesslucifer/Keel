@@ -65,7 +65,7 @@ fn check_lines(home: &Path, jq_ok: bool, python3_ok: bool, claude_ok: bool, link
     }
     out.extend(problems.into_iter().map(|l| (false, l)));
     out.push((jq_ok, format!("{} jq on PATH (the router's guard runs it)", if jq_ok { "has    " } else { "MISSING" })));
-    out.push((python3_ok, format!("{} python3 on PATH (the approval code, router-approve.py, runs it)", if python3_ok { "has    " } else { "MISSING" })));
+    out.push((python3_ok, format!("{} python3 on PATH (the ACL check, router-acl.py, runs it)", if python3_ok { "has    " } else { "MISSING" })));
     out.push((claude_ok, format!("{} claude on PATH", if claude_ok { "has    " } else { "MISSING" })));
     // The git hooks read ~/.keel/bin/keel and a hand-run claude reads ~/.keel/app: the link is the folder's, or the router is not the one they serve.
     let note = match linked {
@@ -280,7 +280,7 @@ mod tests {
         std::fs::remove_file(d.join("scripts/router-guard.jq")).unwrap();
         let skill = crate::init::SKILLS[0].0;
         std::fs::remove_file(d.join("plugin/skills").join(skill)).unwrap();
-        std::fs::remove_file(d.join("scripts/router-except.sh")).unwrap();
+        std::fs::remove_file(d.join("scripts/router-acl.py")).unwrap();
         std::fs::set_permissions(d.join("scripts/router-worker.sh"), std::fs::Permissions::from_mode(0o644)).unwrap();
         std::fs::set_permissions(d.join("scripts/router-app.sh"), std::fs::Permissions::from_mode(0o600)).unwrap();
         std::fs::set_permissions(d.join("bin/keel"), std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -288,7 +288,7 @@ mod tests {
         let mut want = vec![
             "MISSING scripts/router-guard.jq".to_string(),
             format!("MISSING plugin/skills/{skill}"),
-            "MISSING scripts/router-except.sh".to_string(),
+            "MISSING scripts/router-acl.py".to_string(),
             "NOT EXECUTABLE scripts/router-worker.sh".to_string(),
             "NOT EXECUTABLE scripts/router-app.sh".to_string(),
             "NOT EXECUTABLE bin/keel".to_string(),
@@ -320,9 +320,9 @@ mod tests {
             "settings/agents.json",
             "scripts/router-guard.jq",
             "scripts/router-file-guard.sh",
+            "scripts/router-bash-paths.jq",
             "scripts/router-reload.sh",
-            "scripts/router-except.sh",
-            "scripts/router-approve.py",
+            "scripts/router-acl.py",
         ] {
             assert!(has(rel), "{rel} is not in the bundle's list");
         }

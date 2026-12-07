@@ -29,9 +29,9 @@ const WORKER_AGENT: &str = include_str!("../templates/agents/worker.md");
 /// find their project through git rather than their own folder).
 pub(crate) const SCRIPTS: &[(&str, &str)] = &[
     ("notify-owner.py", include_str!("../scripts/notify-owner.py")),
+    ("router-acl.py", include_str!("../scripts/router-acl.py")),
     ("router-app.sh", include_str!("../scripts/router-app.sh")),
-    ("router-approve.py", include_str!("../scripts/router-approve.py")),
-    ("router-except.sh", include_str!("../scripts/router-except.sh")),
+    ("router-bash-paths.jq", include_str!("../scripts/router-bash-paths.jq")),
     ("router-file-guard.sh", include_str!("../scripts/router-file-guard.sh")),
     ("router-guard.jq", include_str!("../scripts/router-guard.jq")),
     ("router-inbox.sh", include_str!("../scripts/router-inbox.sh")),
