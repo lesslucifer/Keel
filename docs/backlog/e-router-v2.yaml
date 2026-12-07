@@ -841,18 +841,6 @@ open:
     proposal: "One epic: guard, launcher, app and skills read the names from the policy, with one test tying the four places; a project that renames its branches runs a router."
     source: "E-APPBUNDLE.W4 result, follow-ups; the E-APPBUNDLE close, 2026-12-06; E-APPBUNDLE epic review round 2, finding 2."
     taken-by: "unowned: the next router epic"
-  - id: R84
-    title: "`router-worker.sh push` can reach the launcher's bound on a slow link"
-    status: open
-    problem: >-
-      `push` and `sync` run `remote_git` under `KEEL_LAUNCHER_BOUND` (120 s by default). A large push or a slow link
-      reaches it: the launcher kills the transfer and prints "timed out ... the owner pushes", so a push that would
-      finish is left to the owner.
-    proposal: >-
-      Give a push a bound suited to it (or one the owner can raise per call), still failing with one "timed out" line
-      and never leaving a half-moved ref unexamined.
-    source: "E-SANDBOXCLEAN's plan, non-goals (2026-12-06): a push timing out is not a sandbox matter."
-    taken-by: "unowned: the next router epic"
   - id: R85
     title: "A worker's unboxed shell can reach the app router's inbox and socket"
     status: open
@@ -1002,3 +990,6 @@ closed:
   - id: R83
     title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"
     closed: "done by E-SANDBOXCLEAN: src/bundle.rs SCRIPTS lists router-bash-paths.jq (with the bundle test that every bundle file is listed once), and E-APPBUNDLE's DEC-102/103 stay its own while E-SANDBOXCLEAN's record became DEC-104 at the main merge"
+  - id: R84
+    title: "`router-worker.sh push` can reach the launcher's bound on a slow link"
+    closed: "done by E-PUSHGATE.W1 (2026-12-08): the push waits `[push] wait_seconds` (900 s by default) instead of the 120 s bound, and past it kills the push's process group, removes its scratch checkout and says so; ls-remote keeps the 120 s bound"

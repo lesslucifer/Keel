@@ -352,9 +352,12 @@ areas:
           one result line (`MERGED`, `SYNCED`, `CONFLICT`, `PUSHED`) or a refusal with one reason (exit 2). After the merge its
           first parent must be the target tip checked. A push reads where origin's branch is from origin itself
           (`ls-remote`), never a local tracking ref; pushes main only when each commit it adds is a two-parent merge
-          whose tree is exactly git's merge of its parents and whose merged tip is key-signed; refuses an origin with
+          whose tree is exactly git's merge of its parents and whose merged tip carries an `mr` note that `keel verify-dod
+          epic <tip> --target <first parent> --no-receipt` accepts (the owner's ruling of 2026-12-08: whoever merges
+          pushes, so after his hand merge the router pushes main); refuses an origin with
           a pushurl, an insteadOf rewrite, a receivepack, uploadpack or proxy, or `sslVerify`; sets
-          `GIT_TERMINAL_PROMPT=0`, bounds the run and strips `user:password@` from git's output; the router never sees
+          `GIT_TERMINAL_PROMPT=0`, bounds the run (the push by `[push] wait_seconds`, 900 s by default; past it the
+          push's process group is killed, its scratch checkout removed and the line says so) and strips `user:password@` from git's output; the router never sees
           the credential. The sign-off stays the owner's typed act; tags and releases stay his.
         failure: >-
           A merge of an unsigned, wrongly signed or moved tip; a merge into a dirty or busy folder; a half-merge left
@@ -420,7 +423,8 @@ areas:
           choice "Nothing now"); his typed answer there starts work only, never a sign-off, merge, rule commit or push,
           each of which still needs its own item and his answer; "Nothing now" does nothing; Ready comes down when it
           takes the work or as soon as another item needs him. The merges and pushes it runs itself after his sign-off
-          need no item; only one left to him (an epic into main without a key-backed sign-off, then its push) is one.
+          need no item; only one left to him (an epic into main without a key-backed sign-off) is one; its push is the router's once he
+          has merged.
           A call the guard or a permission refuses becomes a needs-review item holding the exact command, its folder
           and why. Tests: tests/suite/router/rule_text.rs (the App mode section and its
           copies; the one item per epic, part and step, its notes and worker ties, and commands.md's rows for the new verbs, tests/suite/init.rs), tests/suite/router_items.rs (each recipe's example item put by the real script; the Reply and
