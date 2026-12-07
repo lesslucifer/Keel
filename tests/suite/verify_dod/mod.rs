@@ -25,11 +25,18 @@ fn path_with_keel() -> String {
     common::path_with(bin)
 }
 
+/// An empty HOME, so the hooks run the keel under test, never an installed app's ~/.keel/bin/keel.
+fn home() -> &'static Path {
+    static HOME: std::sync::OnceLock<TempDir> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| TempDir::new().unwrap()).path()
+}
+
 fn run(prog: &str, d: &Path, a: &[&str], input: &str) -> Output {
     use std::io::Write;
     let mut c = common::cmd(prog)
         .args(a)
         .current_dir(d)
+        .env("HOME", home())
         .env("PATH", path_with_keel())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

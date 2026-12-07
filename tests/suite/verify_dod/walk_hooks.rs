@@ -92,10 +92,11 @@ fn hooks_refuse_an_unblessed_merge_then_land_it_and_push_syncs_notes() {
     let synced = git(remote.path(), &["for-each-ref", "--format=%(refname)", "refs/notes"]);
     assert!(synced.contains("refs/notes/dod") && synced.contains("refs/notes/cr"), "{synced}");
 
+    // E-WALKWU: a plain commit on an epic is not judged at the push; the merge into main judges the epic.
     write(p, "src/c.py", "def c():\n    return 3\n");
     commit(p, "noteless code straight on the epic");
     let push = run("git", p, &["push", "-q", "origin", "epic/e"], "");
-    assert_red(&push, "1·notes");
+    assert!(push.status.success(), "{}", text(&push));
 }
 
 /// cr blocker 1: a merge smuggled past the commit hooks (`--no-verify`), then fast-forwarded into
@@ -115,7 +116,9 @@ fn push_of_a_fast_forwarded_no_commit_wu_merge_is_gated() {
     // E-SEED3.W4 gates a merge finished by hand; the bypass is what leaves the push the only gate.
     assert!(run("git", p, &["commit", "-q", "--no-verify", "-m", "merge wu a, never gated"], "").status.success());
     git(p, &["switch", "-q", "main"]);
-    git(p, &["merge", "-q", "--ff-only", "epic/e"]);
+    // E-WALKWU: the reference-transaction hook refuses this fast-forward; a clone without Keel's hooks makes it.
+    assert_red(&run("git", p, &["merge", "-q", "--ff-only", "epic/e"], ""), "refused - main would take");
+    git(p, &["-c", "core.hooksPath=/dev/null", "merge", "-q", "--ff-only", "epic/e"]);
     let push = run("git", p, &["push", "-q", "origin", "main"], "");
     assert_red(&push, "1·notes");
     assert_ne!(git(remote.path(), &["rev-parse", "main"]), git(p, &["rev-parse", "main"]), "nothing landed");

@@ -307,7 +307,8 @@ fn the_ref_hook_lets_a_move_through_when_no_keel_answers() {
     write(p, "docs/b.html", "<p>b</p>");
     let b = commit(p, "wu b");
     git(p, &["switch", "-q", "epic/e"]);
-    ok(run_on("git", p, &["merge", "-q", "--ff-only", "wu/e/b"], "", common::path()));
+    // Only git, never a keel: the inherited PATH may hold an installed one.
+    ok(run_on("git", p, &["merge", "-q", "--ff-only", "wu/e/b"], "", &common::real_git_first("/usr/bin:/bin")));
     assert_eq!(git(p, &["rev-parse", "epic/e"]), b);
 }
 
