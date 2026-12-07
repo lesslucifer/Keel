@@ -13,7 +13,7 @@ wu-rollup:
   - "E-WALKWU.W1: delivered (walk, ref hook, one-run waiver, router-app fix)."
 deviations:
   - "Added the reference-transaction hook (owner, 2026-12-07): walking only merges let a fast-forwarded WU through, which the plan's expected list had wrongly kept red; the owner chose to stop it at the ref, for epics and main."
-  - "Added the one-run waiver, CLI only (owner, 2026-12-07); the app still sends a code, which is still checked."
+  - "Added the one-run waiver, CLI only (owner, 2026-12-07); the app still sends a code, which is still checked. Its Sign off with waiver run now writes at once, so app/test/integration/run-buttons.test.ts asserts the one run."
   - "The e2e is close_walk.rs through the real hooks and a bare remote, not seed3_e2e.rs."
   - "The ref hook refuses only on keel's exit 3, so an older keel (the app's, until it is rebuilt) lets every move through."
 evidence:
