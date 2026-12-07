@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-APPBUILD.W7 result: the bottom pane, every terminal a tab</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W7 · Result: the bottom pane, every terminal a tab</h1>
+      <p>The Board's bottom pane holds every terminal as a tab, each a native view inside the pane's room. Code done and green; the browser look and the e2e remain.</p>
+      <div class="meta">Ready v1 · 2026-12-07 · Keel · T3 work unit result · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">The bottom pane is a strip of tabs: every run with a view, every shell (New terminal, a hand-off, an item's terminal, a run needing input) and every Attach, in opening order. A tab says its words and a Running or Ended mark; shell and Attach have Close, a run does not. A press shows it and focuses it; Cmd-J moves the focus between the board and the shown terminal. New terminal opens a shell in the project's main folder; Stop… shows only on a running run. Fold keeps the bar, Pin keeps the pane after its last terminal, a long name wraps. Each terminal is a view of its own in the main window; the separate window is gone.</p>
+
+<h2 id="checks">Know it is done when</h2>
+<table data-c="checks">
+  <thead><tr><th>The plan's check</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Three tabs in opening order, with words and marks; one shown</td><td>Pictures and tests.</td></tr>
+    <tr><td>New terminal opens a shown shell tab; a press focuses it</td><td>Fake world and tests; e2e written, not run.</td></tr>
+    <tr><td>Attach types the line, no Return; a second Attach shows its tab</td><td>Host tests.</td></tr>
+    <tr><td>Fold keeps the bar; Pin keeps the pane; the last tab gone folds</td><td>Part and Board tests.</td></tr>
+    <tr><td>The bridge carries a tab and a rectangle only</td><td>Slot tables and a request audit.</td></tr>
+    <tr><td>Every state in browser mode, day and night; the owner looks</td><td>Pictures taken; look open.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">One run, for real</h2>
+<ol data-c="example">
+  <li>Run <code>pnpm -C app dev:browser</code>, open <code>browser.html?view=terminals</code>.</li>
+  <li>Three tabs: Sign off E-SANDTRIM.W2 (Running), Shell keel, Attach Keel-SAND-trim; the room says browser mode draws it here.</li>
+  <li>Press New terminal, Fold and Show; then try <code>?view=terminals-empty</code> and <code>?view=terminals-long</code>.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>A run tab names the run's item field, today a run code; the prettier code would need a Run slot outside this WU's files.</li>
+  <li>The host tests sit in the existing boundary file, not the plan's two unit names.</li>
+  <li>Button gained a wrap prop (one hand-off row) so a long tab name wraps.</li>
+  <li>A router Attach carries no worker, so the shell reads it from the store to reuse the tab.</li>
+  <li>The e2e compiles, not run here: Chromium runs in Keel's box.</li>
+  <li>A folded pane keeps the Splitter's height with a blank room, as the part design says.</li>
+</ul>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>The owner signs the rule commit (the words, DEC-87's amendment, the flow rows); then the notes, preflight and the gate on the new tip.</li>
+  <li>The browser look at the three terminal views, day and night, and the e2e in Keel's box.</li>
+  <li>W6 and W7 share the Board: the second to land wires TerminalTabs' covered prop.</li>
+  <li>Flows F14 to F16 and the epic's e2e: W8.</li>
+</ul>
+
+<p>For an agent: see the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
