@@ -996,6 +996,6 @@ test('a build mismatch opens the popup with every control in it off, and the fol
     expect(button).toBeDisabled();
   }
   expect(box.querySelectorAll('[style]')).toHaveLength(0);
-  await user.click(within(box).getByRole('button', { name: 'History (3)' }));
+  await user.click(await within(box).findByRole('button', { name: 'History (3)' }));
   expect(within(box).getByText(/Put on the router/)).toBeInTheDocument();
 });
