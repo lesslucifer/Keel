@@ -1,7 +1,7 @@
 # Keel decision index: data only, no page (DEC-69). Read it first, then open only the decision page you need.
 # Per record: id, title, the page that holds it, live or replaced-by. Ids are never reused: check every live
 # branch before minting next-free. Trawler lineage: git history of decisions-index.html; backlog B5 holds what is open.
-next-free: DEC-103
+next-free: DEC-105
 removed: >-
   Never reused: DEC-60 - DEC-68 were GitHub's flow (E-GHFLOW, E-GHFLOW2). E-GHREVERT removed them with the flow (the
   owner's ruling of 2026-11-19, DEC-70, amended); git history keeps their text.
@@ -431,6 +431,14 @@ records:
     file: app.html
     status: live
   - id: DEC-102
+    title: "The app is the one install: Keel's skills, scripts, guard and router settings live in its Keel folder, change with the app and stay out of a project's signed diff"
+    file: distribution.html
+    status: live
+  - id: DEC-103
+    title: "Add project sets the clone up by running keel after the owner confirms; the app writes into a project no other way"
+    file: distribution.html
+    status: live
+  - id: DEC-104
     title: "After the sandbox: the file guard reads a worker's Bash text, the env drops the agent socket and tokens, the classifier is told Keel's work, the router's folder refuses workers; what is not closed is written down"
     file: worker-bounds.html
     status: live

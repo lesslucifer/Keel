@@ -382,7 +382,7 @@ async function judged(dir: string, drafts: Array<Record<string, unknown>>, width
       const code = d.__code as string;
       const { __code: _c, ...draft } = d;
       writeFileSync(path.join(items, `${code}.json`), JSON.stringify(draft));
-      execFile(path.join(dir, 'scripts', 'router-app.sh'), ['item', 'put', code], { env }, (err, stdout, stderr) => {
+      execFile(path.join(dir, 'scripts', 'router-app.sh'), ['item', 'put', code], { env, cwd: dir }, (err, stdout, stderr) => {
         const status = err === null ? 0 : ((err as { code?: number }).code ?? 1);
         resolve([status, status === 0 ? stdout.trim() : String(stderr).trim().replace(/^router-app: /, '')]);
       });

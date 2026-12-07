@@ -53,7 +53,8 @@ flowchart LR
   <thead><tr><th>Command</th><th>What it does</th><th>Notes</th></tr></thead>
   <tbody>
     <tr><td><code>keel --version</code></td><td>Prints the version and <code>Keel: merge-gate workflow CLI</code>.</td><td>The hooks refuse a <code>keel</code> without that line.</td></tr>
-    <tr><td><code>keel init [--force|-f]</code></td><td>Wires a repository (<a href="#init">What setup installs</a>).</td><td>Idempotent; <code>-f</code> overwrites only differing skill files.</td></tr>
+    <tr><td><code>keel init [--force|-f] [--agents-md] [--codex-dsh]</code></td><td>Wires a repository with the minimum (<a href="#init">What setup installs</a>); <code>--agents-md</code> and <code>--codex-dsh</code> add the rest.</td><td>Idempotent; <code>-f</code> overwrites differing skills.</td></tr>
+    <tr><td><code>keel migrate</code></td><td>Removes an older install's unedited copies; stages it for <code>keel mr commit</code>.</td><td>Clean index, main checkout.</td></tr>
     <tr><td><code>keel hooks install [--force]</code></td><td>Writes the seven hooks into the common git dir and points <code>core.hooksPath</code> at them.</td><td>Refuses another hook manager unless <code>--force</code>.</td></tr>
     <tr><td><code>keel lint</code>, <code>keel check</code></td><td>Runs <code>[check] lint</code>; <code>check</code> runs lint alone, then every <code>[[check.stage]]</code> at once, each timed against its budget (a warning, never a failure) and skipped when its paths, command and config match its last green run; the merge into main and an epic preflight key each stage on the whole tree (DEC-80).</td><td></td></tr>
     <tr><td><code>keel verify-doc [path…]</code></td><td>Checks a doc's form: a plan's or result's data-file fields, the page's word cap, relative links, Mermaid label quoting.</td><td>Skill <code>keel-plan</code> §5. No path: every doc under <code>[docs] root</code>.</td></tr>
@@ -67,16 +68,17 @@ flowchart LR
 </table>
 
 <h2 id="init">What setup installs</h2>
-<p><code>keel init</code> is additive: a file it owns that holds other bytes is kept and reported. It installs no hooks when another tool owns them; Keel never chains another tool's hooks.</p>
+<p><code>keel init</code> is additive: a file it owns that holds other bytes is kept and reported. It installs no hooks when another tool owns them; Keel never chains another tool's hooks. Skills, router and doc check come from the app's Keel folder (<a href="decisions/distribution.html#dec-102">DEC-102</a>), except under <code>--codex-dsh</code>.</p>
 <table data-c="init-files">
   <thead><tr><th>What</th><th>Where</th><th>Notes</th></tr></thead>
   <tbody>
     <tr><td>Policy</td><td><code>.keel/config.toml</code></td><td>Written once; check commands detected from the first manifest.</td></tr>
-    <tr><td>Project rules</td><td><code>AGENTS.md</code></td><td>Written once; project-owned (T0, rule-bearing).</td></tr>
-    <tr><td>Skills</td><td><code>.claude/skills/keel-*/</code></td><td>Six skills, 17 files. <code>.keel/skills.lock</code> holds each file's SHA-256, so an unedited file upgrades without asking (DEC-3).</td></tr>
-    <tr><td>Project router</td><td><code>.claude/skills/project-router/SKILL.md</code></td><td>Written once from the template.</td></tr>
+    <tr><td>Project rules</td><td><code>AGENTS.md</code></td><td>Written once with <code>--agents-md</code>; project-owned (T0, rule-bearing).</td></tr>
+    <tr><td>Claude's index</td><td><code>CLAUDE.md</code></td><td>One line, <code>@~/.keel/app/keel.md</code>, appended.</td></tr>
+    <tr><td>Skills</td><td><code>.claude/skills/keel-*/</code></td><td>Six skills, 17 files, with <code>.keel/skills.lock</code> (DEC-3).</td></tr>
+    <tr><td>Project router</td><td><code>.claude/skills/project-router/SKILL.md</code></td><td>Written once.</td></tr>
     <tr><td>Shared skill root</td><td><code>.agents/skills</code></td><td>A relative link to <code>../.claude/skills</code> (DEC-53).</td></tr>
-    <tr><td>Host doc hooks</td><td><code>.claude/settings.json</code>, <code>.codex/hooks.json</code></td><td>The doc check on each write and at turn end. <code>settings.json</code> is merged, never overwritten (DEC-5); <code>hooks.json</code> is written once, then kept (DEC-3).</td></tr>
+    <tr><td>Host doc hooks</td><td><code>.claude/settings.json</code>, <code>.codex/hooks.json</code></td><td>The doc check on each write and at turn end. Only with <code>--codex-dsh</code>; else the plugin carries it (DEC-102). <code>settings.json</code> is merged, never overwritten (DEC-5); <code>hooks.json</code> is written once (DEC-3).</td></tr>
     <tr><td>Docs and ignores</td><td><code>docs/use-cases/</code>, <code>docs/decisions/</code>, <code>docs/work/</code>; <code>.gitignore</code></td><td>Appends <code>docs/.archive/</code> and the worktrees directory.</td></tr>
     <tr><td>Git hooks</td><td><code>&lt;git-common-dir&gt;/keel-hooks/</code></td><td>Seven shims, shared by every worktree.</td></tr>
     <tr><td>Signer roster</td><td><code>.keel/mr-allowed</code></td><td>Not written by init: <code>keel mr setup</code>, then <code>keel mr commit</code>.</td></tr>
@@ -84,7 +86,7 @@ flowchart LR
   </tbody>
 </table>
 
-<h3 id="hooks">The seven git hooks</h3>
+<h3 id="hooks">The eight git hooks</h3>
 <table data-c="hooks">
   <thead><tr><th>Hook</th><th>What it enforces</th></tr></thead>
   <tbody>
@@ -92,14 +94,15 @@ flowchart LR
     <tr><td><code>commit-msg</code></td><td>By <code>HEAD</code>'s committed policy and roster: a staged <code>rule_bearing</code> path needs a <code>Reviewed-By</code> trailer naming a roster signer.</td></tr>
     <tr><td><code>pre-merge-commit</code></td><td>By the target's committed policy: into <code>epic/*</code> the WU gate, into <code>main</code> the epic gate, then <code>keel check</code>.</td></tr>
     <tr><td><code>pre-push</code></td><td><code>keel check</code> on every pushed tree; <code>verify-dod range</code> on <code>main</code> and <code>epic/*</code>; then pushes the notes.</td></tr>
-    <tr><td><code>post-checkout</code></td><td>Sets <code>merge.ff=false</code>; copies <code>.gitworktreecopy</code> files into a new worktree and clones its directories copy-on-write, without <code>.vscode</code> folders (whole, or skipped with one line where it cannot clone).</td></tr>
+    <tr><td><code>reference-transaction</code></td><td>No fast-forward of an epic into <code>main</code>, or a WU into its epic.</td></tr>
+    <tr><td><code>post-checkout</code></td><td>Sets <code>merge.ff=false</code>; seeds a new worktree from <code>.gitworktreecopy</code> (copy-on-write, no <code>.vscode</code>).</td></tr>
     <tr><td><code>verify-doc-post</code>, <code>verify-doc-stop</code></td><td>The host's doc checks, per write and at turn end.</td></tr>
   </tbody>
 </table>
 <p>Each hook is a shim. It refuses when the first <code>keel</code> on <code>PATH</code> is missing or lacks Keel's marker, then runs the command; the two doc hooks exit 0 instead. The hooks: skill <code>keel-workflow</code> §7; the marker: <a href="install.html">install</a> §1.</p>
 
 <h2 id="config">The config keys</h2>
-<p><code>.keel/config.toml</code> is read three ways. The pre-merge-commit hook reads the copy committed on the target, so a branch cannot change the rules that judge its own merge. The pre-commit and commit-msg hooks and <code>keel mr commit</code> read the copy committed at <code>HEAD</code>, so an uncommitted edit changes no commit; where <code>HEAD</code> has none, the staged copy judges and says so (DEC-24). By-hand commands and the pre-push hook read the working copy (accepted, backlog local-app A7). Defaults and comments: <code>templates/config.toml</code>. <code>[review] modules</code>, <code>rubric</code> and <code>[router]</code> are read by the review skill and the launcher, never the CLI; the launcher reads <code>[router]</code> strictly, from <code>HEAD</code> (DEC-39).</p>
+<p><code>.keel/config.toml</code> is read three ways. The pre-merge-commit hook reads the copy committed on the target, so a branch cannot change the rules that judge its own merge. The pre-commit and commit-msg hooks and <code>keel mr commit</code> read the copy committed at <code>HEAD</code>, so an uncommitted edit changes no commit; where <code>HEAD</code> has none, the staged copy judges and says so (DEC-24). By-hand commands and the pre-push hook read the working copy. Defaults and comments: <code>templates/config.toml</code>. <code>[review] modules</code>, <code>rubric</code> and <code>[router]</code> are read by the review skill and the launcher, never the CLI; the launcher reads <code>[router]</code> strictly, from <code>HEAD</code> (DEC-39).</p>
 <table data-c="config">
   <thead><tr><th>Key</th><th>Default / example</th><th>Read by</th><th>What it decides</th></tr></thead>
   <tbody>
@@ -135,7 +138,7 @@ flowchart LR
 </table>
 
 <h2 id="router">The router tooling</h2>
-<p>The router coordinates the owner and the workers and never does the work (skill <code>keel-router</code>; decisions <a href="decisions/router.html">router</a> and <a href="decisions/router-hosts.html">router hosts</a>). Its tools are in <code>scripts/</code>. On Claude Code the guard is a fail-closed hook; on DeepSeek Harness no guard plugin exists, so the skill is the only guard (backlog D2).</p>
+<p>The router coordinates the owner and the workers and never does the work (skill <code>keel-router</code>; decisions <a href="decisions/router.html">router</a> and <a href="decisions/router-hosts.html">router hosts</a>). Its tools are the app's Keel folder's scripts (<a href="decisions/distribution.html#dec-102">DEC-102</a>), run as <code>keel router &lt;tool&gt;</code>. On Claude Code the guard is a fail-closed hook; on DeepSeek Harness no guard plugin exists, so the skill is the only guard (backlog D2).</p>
 <table data-c="router-tools">
   <thead><tr><th>Tool</th><th>What it may do</th><th>What it may not do</th></tr></thead>
   <tbody>
@@ -155,14 +158,14 @@ flowchart LR
 <table data-c="app-parts">
   <thead><tr><th>Part</th><th>Where</th><th>What it is</th></tr></thead>
   <tbody>
-    <tr><td>Main part</td><td><code>app/src/main/</code></td><td>The shell (<code>index.ts</code>, the only file that imports Electron) and pure modules: the reader of git and the log, the watcher, the alerter, the item rules' inputs, Open, the settings and the project list, the fixed git commands.</td></tr>
+    <tr><td>Main part</td><td><code>app/src/main/</code></td><td>The shell (<code>index.ts</code>, the only Electron import) and pure modules: reader, watcher, alerter, Open, settings, project list, setup, the fixed git commands.</td></tr>
     <tr><td>Preload</td><td><code>app/src/preload/</code></td><td>The bridge the window reaches the main part through: one request channel and one push channel.</td></tr>
-    <tr><td>Window</td><td><code>app/src/window/</code></td><td>React screens (History among them), the hooks over the bridge, and the fake bridge browser mode draws on.</td></tr>
-    <tr><td>Shared</td><td><code>app/src/shared/</code></td><td>The wire contract (request names and argument slots, the answers' types), the item rules and keel's branch names, read by both sides.</td></tr>
+    <tr><td>Window</td><td><code>app/src/window/</code></td><td>React screens, the hooks over the bridge, and browser mode's fake bridge.</td></tr>
+    <tr><td>Shared</td><td><code>app/src/shared/</code></td><td>The wire contract, the item rules and keel's branch names, read by both sides.</td></tr>
     <tr><td>Tests</td><td><code>app/test/</code>, <code>app/test-window/</code>, <code>app/e2e/</code></td><td>Node's runner for the main part (in <code>keel check</code>), Vitest for the window and Playwright for the epic (both by hand).</td></tr>
   </tbody>
 </table>
-<p>Keel's <code>keel check</code> runs the <code>app</code> stage (it builds keel, then <code>node --test 'app/test/**/*.test.ts'</code> with a 20 s cap per test) beside the <code>rust</code> stage (<code>cargo test</code>), with no package installed. The app tests run git from <code>git --exec-path</code>, never through macOS's <code>/usr/bin/git</code>, which cost about 42 ms a call under a temporary home (<code>app/test/support/fs.ts · realGit</code>, guarded by <code>app/test/unit/real-git.test.ts</code>): a node test may import only Node's own modules and the app's own files. The app reads one script's store: <code>scripts/router-app.sh</code>'s <code>store.db</code>, fed by the router, its watchdog's facts step (<code>scripts/router-worker.sh</code>) and <code>scripts/notify-owner.py</code>. Building and installing it: <a href="install.html#app">install.html</a>.</p>
+<p>Keel's <code>keel check</code> runs the <code>app</code> stage (it builds keel, then <code>node --test 'app/test/**/*.test.ts'</code> with a 20 s cap per test) beside the <code>rust</code> stage (<code>cargo test</code>), with no package installed. The app tests run git from <code>git --exec-path</code> (<code>app/test/support/fs.ts · realGit</code>) and may import only Node's own modules and the app's own files. The app reads one script's store: <code>scripts/router-app.sh</code>'s <code>store.db</code>, fed by the router, its watchdog's facts step (<code>scripts/router-worker.sh</code>) and <code>scripts/notify-owner.py</code>. Building and installing it: <a href="install.html#app">install.html</a>.</p>
 
 <h2 id="close">The epic close</h2>
 <p>An epic closes on its own branch, then lands on main. The code enforces the evidence at each step; the owner signs, the router merges and pushes. In full: skill <code>keel-workflow</code> §2, and skill <code>keel-distill</code> for distilling.</p>

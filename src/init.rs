@@ -1,17 +1,21 @@
-//! `keel init` (UC-INIT-1): wire a repo of any language to Keel. Idempotent. A project-owned file
+//! `keel init` (UC-INIT-1): wire a repo of any language to Keel. Idempotent. The minimum it writes is the
+//! policy, the docs folders, the ignore lines, the CLAUDE.md import line and the git hooks; `--agents-md`
+//! adds AGENTS.md and `--codex-dsh` the skill copies, project router, Claude settings and Codex hooks of
+//! a project whose workers are not Claude Code (E-APPBUNDLE.W5). A project-owned file
 //! that exists with other bytes is kept and reported; a Keel-owned skill file (`.claude/skills/keel-*`)
 //! that differs is overwritten without asking when `.keel/skills.lock` shows keel wrote those bytes,
 //! otherwise only after confirmation (or with `--force`/`-f`). The skills live once, in
 //! `.claude/skills`; `.agents/skills` is a relative link every other host reads, planted only
 //! under a real `.agents` directory at the repo root, where a relative target resolves.
-use crate::{git, hooks_install, INSTALL_PAGE, KEEL_MARK};
+use crate::{git, hooks_install, pin, INSTALL_PAGE, KEEL_MARK};
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-/// Every file under `skills/`, embedded; written to `.claude/skills/<path>`. The completeness
-/// test (tests/suite/init.rs) fails when a file under skills/ is missing here.
-const SKILLS: &[(&str, &str)] = &[
+/// Every file under `skills/`, embedded; written to `.claude/skills/<path>` by init and to the
+/// app's plugin by `keel bundle write` (W1). The completeness test (tests/suite/init.rs) fails when
+/// a file under skills/ is missing here.
+pub(crate) const SKILLS: &[(&str, &str)] = &[
     ("keel-workflow/SKILL.md", include_str!("../skills/keel-workflow/SKILL.md")),
     ("keel-plan/SKILL.md", include_str!("../skills/keel-plan/SKILL.md")),
     ("keel-code-review/SKILL.md", include_str!("../skills/keel-code-review/SKILL.md")),
@@ -33,12 +37,12 @@ const SKILLS: &[(&str, &str)] = &[
 
 /// The one shared skill root: a link relative to `.agents/`, so a checkout in another worktree still
 /// resolves it (E-DSH.W1).
-const SHARED_SKILLS: &str = "../.claude/skills";
-const SHARED_SKILLS_LINK: &str = ".agents/skills";
+pub(crate) const SHARED_SKILLS: &str = "../.claude/skills";
+pub(crate) const SHARED_SKILLS_LINK: &str = ".agents/skills";
 
 /// What is at `.agents/skills`, read without following it: fabricated input for `shared_root`.
 #[derive(Debug, PartialEq, Eq)]
-enum LinkState {
+pub(crate) enum LinkState {
     Missing,
     Symlink(PathBuf),
     Unreadable,
@@ -67,7 +71,7 @@ fn shared_root(state: LinkState) -> SharedRoot {
 }
 
 /// What is at `rel`, read without following it: fabricated input for `shared_root` and `agents_dir`.
-fn path_state(repo: &Path, rel: &str) -> LinkState {
+pub(crate) fn path_state(repo: &Path, rel: &str) -> LinkState {
     let p = repo.join(rel);
     if let Ok(target) = std::fs::read_link(&p) {
         return LinkState::Symlink(target);
@@ -135,8 +139,8 @@ fn shared_skills(repo: &Path) -> Result<(), String> {
     Ok(())
 }
 
-const POST_CMD: &str = r##"f="$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-post"; [ -f "$f" ] || exit 0; sh "$f""##;
-const STOP_CMD: &str = r##"f="$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-stop"; [ -f "$f" ] || exit 0; sh "$f""##;
+pub(crate) const POST_CMD: &str = r##"f="$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-post"; [ -f "$f" ] || exit 0; sh "$f""##;
+pub(crate) const STOP_CMD: &str = r##"f="$(git rev-parse --git-common-dir 2>/dev/null)/keel-hooks/verify-doc-stop"; [ -f "$f" ] || exit 0; sh "$f""##;
 
 const CONFIG: &str = include_str!("../templates/config.toml");
 const AGENTS: &str = include_str!("../templates/AGENTS.md");
@@ -164,7 +168,10 @@ fn config(repo: &Path) -> String {
     let has_branch = |b: &str| git(repo, &["rev-parse", "--verify", "-q", &format!("refs/heads/{b}")], &[]).is_ok();
     let main = if has_branch("master") && !has_branch("main") { "master" } else { "main" };
     // Debug-quoting gives a valid TOML basic string for these ASCII values.
-    CONFIG.replace("{{LINT}}", &format!("{lint:?}")).replace("{{TEST}}", &format!("{test:?}")).replace("{{MAIN}}", &format!("{main:?}"))
+    let body = CONFIG.replace("{{LINT}}", &format!("{lint:?}")).replace("{{TEST}}", &format!("{test:?}")).replace("{{MAIN}}", &format!("{main:?}"));
+    let unpinned = body.replace("{{REQUIRES}}", "\"0.1\"");
+    let (need, _) = pin::needed(&unpinned, pin::TABLE);
+    body.replace("{{REQUIRES}}", &format!("\"{}.{}\"", need.0, need.1))
 }
 
 fn write(repo: &Path, rel: &str, body: &str) -> Result<(), String> {
@@ -228,16 +235,16 @@ fn git_note(repo: &Path, rel: &str) -> &'static str {
     }
 }
 
-const LOCK: &str = ".keel/skills.lock";
+pub(crate) const LOCK: &str = ".keel/skills.lock";
 const LOCK_HEADER: &str =
     "# keel init: the SHA-256 of each keel skill file as init last wrote it (shasum -a 256 form). A file still matching is upgraded without asking.\n";
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     crate::notes::sha256(bytes).trim_start_matches("sha256:").to_string()
 }
 
 /// `<64 hex>  <path>` lines, path relative to .claude/skills; anything else is ignored (that file then asks).
-fn parse_lock(text: &str) -> BTreeMap<String, String> {
+pub(crate) fn parse_lock(text: &str) -> BTreeMap<String, String> {
     text.lines()
         .filter_map(|l| l.split_once("  "))
         .filter(|(h, _)| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
@@ -457,20 +464,66 @@ fn worktrees_dir(repo: &Path) -> String {
         .unwrap_or_else(|| ".claude/worktrees/".into())
 }
 
-pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
+/// What `keel init` writes beyond the minimum (E-APPBUNDLE.W5). The minimum is the policy, the docs folders, the
+/// ignore lines, the CLAUDE.md import line and Keel's git hooks: the skills, the project router and the Claude
+/// settings come from the app's Keel folder, so a project carries none of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Opts {
+    pub force: bool,
+    pub agents_md: bool,
+    pub codex_dsh: bool,
+}
+
+impl Opts {
+    /// `keel init`'s flags; `None` for a word it does not know.
+    pub fn parse(flags: &[&str]) -> Option<Opts> {
+        let mut o = Opts::default();
+        for f in flags {
+            match *f {
+                "--force" | "-f" => o.force = true,
+                "--agents-md" => o.agents_md = true,
+                "--codex-dsh" => o.codex_dsh = true,
+                _ => return None,
+            }
+        }
+        Some(o)
+    }
+
+    fn writes_agents_md(self) -> bool {
+        self.agents_md || self.codex_dsh
+    }
+}
+
+pub fn run(repo: &Path, opts: Opts) -> Result<i32, String> {
     println!("keel init in {}", repo.display());
     write(repo, ".keel/config.toml", &config(repo))?;
-    write(repo, "AGENTS.md", AGENTS)?;
-    skills(repo, force, &mut std::io::stdin().lock(), &mut std::io::stdout())?;
-    write(repo, ".claude/skills/project-router/SKILL.md", PROJECT_ROUTER)?;
-    shared_skills(repo)?;
-    settings(repo)?;
-    write(repo, ".codex/hooks.json", CODEX_HOOKS)?;
+    if opts.writes_agents_md() {
+        write(repo, "AGENTS.md", AGENTS)?;
+    }
+    if opts.codex_dsh {
+        skills(repo, opts.force, &mut std::io::stdin().lock(), &mut std::io::stdout())?;
+        write(repo, ".claude/skills/project-router/SKILL.md", PROJECT_ROUTER)?;
+        shared_skills(repo)?;
+        settings(repo)?;
+        write(repo, ".codex/hooks.json", CODEX_HOOKS)?;
+    }
     for d in ["docs/use-cases", "docs/decisions", "docs/work"] {
         std::fs::create_dir_all(repo.join(d)).map_err(|e| format!("keel: mkdir {d}: {e}"))?;
     }
     ignore(repo, "docs/.archive/")?;
     ignore(repo, &worktrees_dir(repo))?;
+    // E-APPBUNDLE.W3: one import line so a hand-run claude reads Keel's index from the app; nothing else of CLAUDE.md moves.
+    let claude_md_before = std::fs::read_to_string(repo.join("CLAUDE.md")).ok();
+    if crate::claude::is_link(repo) {
+        println!(
+            "  kept      CLAUDE.md (a symlink: its target is not init's to write; add the line {} to the file it points at yourself)",
+            crate::claude::IMPORT_LINE
+        );
+    } else if crate::claude::write_claude_md(repo)? {
+        println!("  wrote     CLAUDE.md (+ {})", crate::claude::IMPORT_LINE);
+    } else {
+        println!("  unchanged CLAUDE.md (already imports {})", crate::claude::IMPORT_LINE);
+    }
     // -f overwrites skills only: replacing another tool's hooks is its own explicit act.
     let code = hooks_install(repo, false)?;
     if code != 0 {
@@ -478,7 +531,9 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
         return Ok(code);
     }
 
-    if repo.join("CLAUDE.md").exists() {
+    // A CLAUDE.md that was already there and never pulls AGENTS.md in hides AGENTS.md from Claude Code.
+    // (init only appends to it, so the file as it was says whether it pulled AGENTS.md in.)
+    if claude_md_before.is_some_and(|t| !imports_agents(&t)) && repo.join("AGENTS.md").exists() {
         println!("warning: CLAUDE.md exists - Claude Code reads it instead of AGENTS.md; merge the two or add a line `@AGENTS.md` to CLAUDE.md");
     }
     match keel_on_path() {
@@ -488,8 +543,13 @@ pub fn run(repo: &Path, force: bool) -> Result<i32, String> {
         ),
         Some(_) => {}
     }
-    println!("{NEXT_STEPS}");
+    println!("{}", next_steps(opts, repo.join("AGENTS.md").exists()));
     Ok(0)
+}
+
+/// Does CLAUDE.md pull AGENTS.md in: a line that is `@AGENTS.md`, trimmed.
+fn imports_agents(claude_md: &str) -> bool {
+    claude_md.lines().any(|l| l.trim() == "@AGENTS.md")
 }
 
 fn is_keel(version_out: &str) -> bool {
@@ -504,26 +564,70 @@ fn keel_on_path() -> Option<(String, String)> {
     Some((String::from_utf8_lossy(&path.stdout).trim().to_string(), version))
 }
 
-/// The signer comes before the first commit, so the policy lands on main with its roster (DEC-47).
-/// `.agents` rides the first commit with the rest: the shared skill root is project state too.
-const NEXT_STEPS: &str = "next:\n  1. review .keel/config.toml (check commands, code_paths) and AGENTS.md; fill in .claude/skills/project-router/SKILL.md\n  \
-     2. the human owner registers as signer (never an agent): keel mr setup --as <identity> [--key ~/.ssh/<key>]\n  \
-     3. land the policy and the roster (.keel/mr-allowed) on main once, before any gated merge (main is merge-only from now on):\n     \
-     git add .keel AGENTS.md .claude/skills .claude/settings.json .codex .agents .gitignore && git commit --no-verify -m \"keel init\"\n  \
-     4. DeepSeek Harness reads the same skills through .agents/skills; a plugin lives in the DSH profile, never in the project - install the three:\n       \
-     dsh plugin --profile <name> add <path>/dsh-auto-review\n       \
-     dsh plugin --profile <name> add <path>/dsh-worker-workspace\n       \
-     dsh plugin --profile <name> add <path>/dsh-doc-gate";
+/// The hand-off, naming only what init wrote. The signer comes before the first commit, so the policy lands
+/// on main with its roster (DEC-47); `.agents` rides the first commit with the rest: the shared skill root
+/// is project state too.
+fn next_steps(opts: Opts, has_agents_md: bool) -> String {
+    let review = match (opts.codex_dsh, has_agents_md) {
+        (true, _) => "review .keel/config.toml (check commands, code_paths) and AGENTS.md; fill in .claude/skills/project-router/SKILL.md",
+        (false, true) => "review .keel/config.toml (check commands, code_paths) and AGENTS.md",
+        (false, false) => "review .keel/config.toml (check commands, code_paths)",
+    };
+    let mut add = vec![".keel"];
+    if has_agents_md {
+        add.push("AGENTS.md");
+    }
+    add.push("CLAUDE.md");
+    if opts.codex_dsh {
+        add.extend([".claude/skills", ".claude/settings.json", ".codex", ".agents"]);
+    }
+    add.push(".gitignore");
+    let mut out = format!(
+        "next:\n  1. {review}\n  \
+         2. the human owner registers as signer (never an agent): keel mr setup --as <identity> [--key ~/.ssh/<key>]\n  \
+         3. land the policy and the roster (.keel/mr-allowed) on main once, before any gated merge (main is merge-only from now on):\n     \
+         git add {} && git commit --no-verify -m \"keel init\"",
+        add.join(" ")
+    );
+    if opts.codex_dsh {
+        out.push_str(
+            "\n  4. DeepSeek Harness reads the same skills through .agents/skills; a plugin lives in the DSH profile, never in the project - install the three:\n       \
+             dsh plugin --profile <name> add <path>/dsh-auto-review\n       \
+             dsh plugin --profile <name> add <path>/dsh-worker-workspace\n       \
+             dsh plugin --profile <name> add <path>/dsh-doc-gate",
+        );
+    }
+    out
+}
 
 #[cfg(test)]
 mod tests {
     use super::{
-        agents_dir, confirm, format_lock, hex, is_keel, parse_lock, shared_root, skill_action, AgentsDir, LinkState, SharedRoot, SkillAction, NEXT_STEPS,
-        SKILLS,
+        agents_dir, confirm, format_lock, hex, is_keel, parse_lock, shared_root, skill_action, AgentsDir, LinkState, Opts, SharedRoot, SkillAction, SKILLS,
     };
     use crate::KEEL_MARK;
     use std::io::Cursor;
     use std::path::PathBuf;
+
+    #[test]
+    fn claude_md_pulls_agents_md_in_only_by_a_line_of_its_own() {
+        assert!(super::imports_agents("# x\n@AGENTS.md\n"));
+        assert!(super::imports_agents("  @AGENTS.md  "));
+        assert!(!super::imports_agents("see @AGENTS.md here\n"));
+        assert!(!super::imports_agents(""));
+    }
+
+    #[test]
+    fn the_written_policy_pins_the_keel_its_own_keys_need() {
+        let d = tempfile::TempDir::new().unwrap();
+        let text = super::config(d.path());
+        assert!(!text.contains("{{"), "{text}");
+        let doc: toml::Table = text.parse().expect("the written policy parses");
+        assert_eq!(doc["keel"]["requires"].as_str(), Some("0.2"));
+        assert_eq!(crate::pin::needed(&text, crate::pin::TABLE).0, (0, 2));
+        assert!(toml::from_str::<crate::Config>(&text).is_ok());
+        assert_eq!(crate::pin::raise(&text, crate::pin::TABLE).map(|r| r.text), None, "already pinned right");
+    }
 
     fn ask(input: &str) -> bool {
         confirm(&mut Cursor::new(input.to_string()), &mut Vec::new(), "q?")
@@ -570,23 +674,56 @@ mod tests {
         }
     }
 
+    const FULL: Opts = Opts { force: false, agents_md: false, codex_dsh: true };
+
     #[test]
     fn the_hand_off_installs_the_three_dsh_profile_plugins() {
+        let steps = super::next_steps(FULL, true);
         for plugin in ["dsh-auto-review", "dsh-worker-workspace", "dsh-doc-gate"] {
             let line = format!("dsh plugin --profile <name> add <path>/{plugin}");
-            assert!(NEXT_STEPS.contains(&line), "the hand-off misses {line:?}");
+            assert!(steps.contains(&line), "the hand-off misses {line:?}");
         }
-        assert!(NEXT_STEPS.contains("a plugin lives in the DSH profile, never in the project"), "{NEXT_STEPS}");
-        assert!(NEXT_STEPS.contains(".agents/skills"), "{NEXT_STEPS}");
-        assert!(NEXT_STEPS.contains(".agents .gitignore"), "the shared root rides the first commit: {NEXT_STEPS}");
+        assert!(steps.contains("a plugin lives in the DSH profile, never in the project"), "{steps}");
+        assert!(steps.contains(".agents/skills"), "{steps}");
+        assert!(steps.contains(".agents .gitignore"), "the shared root rides the first commit: {steps}");
     }
 
     #[test]
     fn the_next_steps_register_the_signer_before_the_one_time_first_commit() {
-        let setup = NEXT_STEPS.find("keel mr setup").unwrap();
-        let first = NEXT_STEPS.find("git commit --no-verify").unwrap();
-        assert!(setup < first, "{NEXT_STEPS}");
-        assert!(NEXT_STEPS.contains("git add .keel "), "the roster under .keel/ rides the first commit");
+        for steps in [super::next_steps(FULL, true), super::next_steps(Opts::default(), false)] {
+            let setup = steps.find("keel mr setup").unwrap();
+            let first = steps.find("git commit --no-verify").unwrap();
+            assert!(setup < first, "{steps}");
+            assert!(steps.contains("git add .keel "), "the roster under .keel/ rides the first commit");
+        }
+    }
+
+    #[test]
+    fn the_minimal_hand_off_names_only_the_files_it_wrote() {
+        let steps = super::next_steps(Opts::default(), false);
+        assert!(steps.contains("git add .keel CLAUDE.md .gitignore && git commit"), "{steps}");
+        for gone in ["AGENTS.md", ".claude", ".codex", ".agents", "dsh plugin", "project-router"] {
+            assert!(!steps.contains(gone), "a minimal init wrote no {gone}: {steps}");
+        }
+        let with_agents = super::next_steps(Opts { agents_md: true, ..Opts::default() }, true);
+        assert!(with_agents.contains("git add .keel AGENTS.md CLAUDE.md .gitignore"), "{with_agents}");
+        assert!(!with_agents.contains(".claude/skills"), "{with_agents}");
+    }
+
+    #[test]
+    fn the_flags_are_force_agents_md_and_codex_dsh_and_nothing_else() {
+        assert_eq!(Opts::parse(&[]), Some(Opts::default()));
+        assert_eq!(Opts::parse(&["-f"]), Some(Opts { force: true, ..Opts::default() }));
+        assert_eq!(Opts::parse(&["--force", "--agents-md"]), Some(Opts { force: true, agents_md: true, codex_dsh: false }));
+        assert_eq!(Opts::parse(&["--codex-dsh", "-f"]), Some(Opts { force: true, agents_md: false, codex_dsh: true }));
+        assert!(Opts::parse(&["--yes"]).is_none() && Opts::parse(&["--agents-md", "--bogus"]).is_none());
+    }
+
+    #[test]
+    fn agents_md_comes_with_agents_md_or_codex_dsh_only() {
+        assert!(!Opts::default().writes_agents_md());
+        assert!(Opts { agents_md: true, ..Opts::default() }.writes_agents_md());
+        assert!(FULL.writes_agents_md());
     }
 
     /// E-DOCSPLIT.W4: the embedded list names each path once, and ships keel-write's example as a

@@ -125,9 +125,9 @@ fn the_git_dir_asked_of_git_is_denied_and_the_run_time_forms_are_the_known_limit
         let r = denied(cmd).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
         assert!(r.contains("command substitution"), "{cmd:?}: {r}");
     }
-    // known limits (DEC-102): a path built at run time, and a word that only contains a protected directory
+    // known limits (DEC-104): a path built at run time, and a word that only contains a protected directory
     for cmd in ["cat \"$(echo ~)/.ssh/id\"", "cat $(printf %s /Users/u)/.ssh/id", "cat ~/.s{s,x}h/id", "grep -r secret ~", "find ~ -name id_rsa"] {
-        assert_eq!(denied(cmd), None, "{cmd:?}: a known limit now denied; update DEC-102");
+        assert_eq!(denied(cmd), None, "{cmd:?}: a known limit now denied; update DEC-104");
     }
 }
 

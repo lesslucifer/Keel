@@ -10,8 +10,6 @@ enum Level {
     Commit,
     Wu,
     Epic,
-    /// A plain commit on an epic branch judged by the epic-range notes it carries (B20, B23).
-    Close,
 }
 
 impl Level {
@@ -20,13 +18,12 @@ impl Level {
             Level::Commit => "commit",
             Level::Wu => "wu",
             Level::Epic => "epic",
-            Level::Close => "close",
         }
     }
     /// The ids of the checks this level runs, as the gate prints them: the one list of checks.
     fn ids(self) -> &'static [&'static str] {
         match self {
-            Level::Commit | Level::Close => &["1·notes", "2·manifest", "6·doc-note"],
+            Level::Commit => &["1·notes", "2·manifest", "6·doc-note"],
             Level::Wu => &["1·notes", "2·manifest", "3·review", "4·review-base", "5·diff-binding", "6·doc-note", "8·manual-review"],
             Level::Epic => &["1·notes", "2·manifest", "3·review", "4·review-base", "5·diff-binding", "6·doc-note", "7·walk", "8·manual-review"],
         }
@@ -171,7 +168,7 @@ fn check_tip(repo: &Path, cfg: &Config, r: &mut Report, names: &[String], full: 
         let (layer, have) = match r.level {
             Level::Commit => ("unit", &t.unit),
             Level::Wu => ("integration", &t.integration),
-            Level::Epic | Level::Close => ("e2e", &t.e2e),
+            Level::Epic => ("e2e", &t.e2e),
         };
         if have.is_none() {
             r.fail(
@@ -308,17 +305,24 @@ fn judge(repo: &Path, cfg: &Config, mut r: Report, names: &[String], target: &st
     Ok(r)
 }
 
-/// The note kinds a seam's gate reads: `verify` (via `check_tip`) reads all three, `verify_plain` the
-/// first two. The walk reads them ahead, so a kind added to the gate goes here.
+/// A first-parent commit an epic's walk and push judge: a merge (2 parents a WU, more an octopus).
+/// A plain commit is not one; the epic's own checks judge its code (E-WALKWU).
+fn epic_seam(parents: &[&str]) -> bool {
+    parents.len() > 2
+}
+
+/// The note kinds a seam's gate reads (via `check_tip`). The walk reads them ahead, so a kind added
+/// to the gate goes here.
 const SEAM_NOTES: [&str; 3] = ["test", "doc", "cr"];
 
-/// 7·walk: every first-parent seam since the base must pass its own gate.
+/// 7·walk: every WU merge since the base must pass its own gate; a plain commit is not a seam, the
+/// epic's own checks judge its code (E-WALKWU).
 fn walk(repo: &Path, cfg: &Config, r: &mut Report, target: &str) -> Result<(), String> {
     let waivers = notes::cr_note(repo, &r.tip).map(|n| n.walk_waivers).unwrap_or_default();
     let lines = git(repo, &["rev-list", "--first-parent", "--parents", &format!("{}..{}", r.base, r.tip)], &[])?;
     // Parent 2 already reachable from the mainline or the target: a back-merge, not a seam.
     let back_merge = |p: &[&str]| matches!(p, [_, main, wu] if is_ancestor(repo, wu, main) || is_ancestor(repo, wu, target));
-    let lines: Vec<Vec<&str>> = lines.lines().map(|l| l.split_whitespace().collect()).filter(|p: &Vec<&str>| !back_merge(p)).collect();
+    let lines: Vec<Vec<&str>> = lines.lines().map(|l| l.split_whitespace().collect()).filter(|p: &Vec<&str>| epic_seam(p) && !back_merge(p)).collect();
     // Every seam's notes are read below; read them all now in three git runs, not two per note (B26).
     let seams: Vec<&str> = lines.iter().flat_map(|p| p.iter().take(3).copied()).collect();
     notes::prefetch(repo, &SEAM_NOTES, &seams);
@@ -331,11 +335,6 @@ fn walk(repo: &Path, cfg: &Config, r: &mut Report, target: &str) -> Result<(), S
                     r.waived.extend(seam.waived.iter().map(|w| format!("7·walk [wu {}] {w}", short(m))));
                 }
                 (*m, seam.failures, "wu")
-            }
-            [c, _] if *c == r.tip => continue, // the epic's own checks cover its tip
-            [c, first] => {
-                let seam = verify_plain(repo, cfg, c, first, target, false)?;
-                (*c, seam.failures, seam.level.name())
             }
             [m, ..] if p.len() > 3 => {
                 let what = format!("{} is an octopus merge - parents beyond the second were never gated", short(m));
@@ -618,13 +617,64 @@ fn hook(repo: &Path, cfg: &Config) -> Result<i32, String> {
     }
 }
 
-/// pre-push: every first-parent seam in old..new of `branch` passes its own gate - a plain commit
-/// the commit gate, a merge its level's gate (into main: epic, else wu) and sign-off. A `--no-commit`
+/// The exit code the reference-transaction hook refuses on; any other code lets the move through.
+pub(crate) const REF_REFUSED: i32 = 3;
+
+/// reference-transaction (prepared): refuse a move of main or an epic whose new first-parent line
+/// takes a commit straight from one of its source branches (`ff_sources`) - a fast-forward, a reset or
+/// a `branch -f` that lands work no merge gate saw. The walk no longer judges plain commits, so this is
+/// where a smuggled WU or epic is stopped (E-WALKWU). Input: git's `<old> <new> <ref>` lines.
+pub(crate) fn ref_guard(repo: &Path, cfg: &Config, input: &str) -> Result<i32, String> {
+    let zero = |s: &str| s.bytes().all(|b| b == b'0');
+    for line in input.lines() {
+        let [old, new, refname] = line.split_whitespace().collect::<Vec<_>>()[..] else { continue };
+        let Some(name) = refname.strip_prefix("refs/heads/") else { continue };
+        if zero(new) {
+            continue;
+        }
+        // A zero old is "no expectation" (update-ref, branch -f) as often as a new branch: read the ref.
+        let current;
+        let old = if zero(old) {
+            match git(repo, &["rev-parse", "--verify", "-q", &format!("{refname}^{{commit}}")], &[]) {
+                Ok(c) => {
+                    current = c;
+                    current.as_str()
+                }
+                Err(_) => continue,
+            }
+        } else {
+            old
+        };
+        let Some(source) = notes::ff_sources(cfg, name) else { continue };
+        // The move's own first-parent line, then one ref lookup per commit: the cost is the move's size,
+        // never the sources' unmerged history (epic review round 1).
+        let line = git(repo, &["rev-list", "--first-parent", &format!("{old}..{new}")], &[])?;
+        let on_source = |c: &str| git(repo, &["for-each-ref", "--count=1", "--format=%(refname)", "--contains", c, &source], &[]).map(|r| !r.is_empty());
+        let mut found = None;
+        for c in line.lines() {
+            if on_source(c)? {
+                found = Some(c);
+                break;
+            }
+        }
+        if let Some(c) = found {
+            eprintln!(
+                "keel: refused - {name} would take {} straight from a {source}* branch, past its merge gate (a fast-forward, reset or branch -f)
+  fix -> git merge --no-ff <branch>   (the merge runs the gate)",
+                short(c)
+            );
+            return Ok(REF_REFUSED);
+        }
+    }
+    Ok(0)
+}
+
+/// pre-push: every first-parent seam in old..new of `branch` passes its own gate - a plain commit on
+/// main the commit gate (an epic's plain commits are not seams, E-WALKWU), a merge its level's gate (into main: epic, else wu) and sign-off. A `--no-commit`
 /// merge never ran pre-merge-commit and a `--ff-only` one made no merge commit, so this is the last gate.
 pub(crate) fn range(repo: &Path, cfg: &Config, old: &str, new: &str, branch: &str) -> Result<i32, String> {
     let merges = if branch == cfg.branches.main { Level::Epic } else { Level::Wu };
     let main = cfg.branches.main.as_str();
-    let tip = git(repo, &["rev-parse", &format!("{new}^{{commit}}")], &[])?;
     let mut list = vec!["rev-list".to_string(), "--first-parent".into(), "--parents".into(), format!("{old}..{new}")];
     // On an epic branch, what is already on main landed through a gated epic merge (B23): not walked.
     if merges == Level::Wu && git(repo, &["rev-parse", "--verify", "-q", &format!("{main}^{{commit}}")], &[]).is_ok() {
@@ -635,7 +685,7 @@ pub(crate) fn range(repo: &Path, cfg: &Config, old: &str, new: &str, branch: &st
         let p: Vec<&str> = line.split_whitespace().collect();
         let r = match p.as_slice() {
             [c, first] if merges == Level::Epic => verify(repo, cfg, Level::Commit, c, first)?,
-            [c, first] => verify_plain(repo, cfg, c, first, main, *c == tip)?,
+            _ if !epic_seam(&p) => continue,
             // Already landed on the remote branch, or a back-merge of main into an epic: not a seam.
             [_, first, wu] if is_ancestor(repo, wu, first) || is_ancestor(repo, wu, old) || (merges == Level::Wu && is_ancestor(repo, wu, main)) => continue,
             [m, first, wu] => {
@@ -658,57 +708,6 @@ pub(crate) fn range(repo: &Path, cfg: &Config, old: &str, new: &str, branch: &st
         }
     }
     Ok(red as i32)
-}
-
-/// Which range a plain commit's test and doc notes were written for. Every note names its range's
-/// base: the epic's when it equals where the branch left main and that is not the commit's own parent
-/// (there the two ranges are one commit, judged as a commit).
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum NoteRange {
-    Commit,
-    Epic,
-}
-
-fn note_range(bases: &[&str], parent: &str, epic_base: &str) -> NoteRange {
-    if epic_base != parent && !bases.is_empty() && bases.iter().all(|b| *b == epic_base) {
-        NoteRange::Epic
-    } else {
-        NoteRange::Commit
-    }
-}
-
-/// B23, B20: epic-range notes judge a plain commit over the epic when it is the pushed tip or changes
-/// no code (the archive commit). A code commit inside the range stays a commit (owner, 2026-11-13).
-fn judged_as(notes: NoteRange, pushed_tip: bool, changes_code: bool) -> Level {
-    if notes == NoteRange::Epic && (pushed_tip || !changes_code) {
-        Level::Close
-    } else {
-        Level::Commit
-    }
-}
-
-/// Judge a plain first-parent commit `c` (parent `parent`) of an epic branch: over the epic (`close`)
-/// or alone (`commit`), by `judged_as`. `main`: what the epic merges into. Its test and doc notes are
-/// read once, here, and judged from what was read. A note present but unreadable names no base, so the
-/// commit gate judges it and reports why.
-fn verify_plain(repo: &Path, cfg: &Config, c: &str, parent: &str, main: &str, pushed_tip: bool) -> Result<Report, String> {
-    let epic_base = git(repo, &["merge-base", main, c], &[])?;
-    let seen: Vec<(&'static str, Result<Option<String>, String>)> = SEAM_NOTES[..2].iter().copied().map(|kind| (kind, notes::raw(repo, kind, c))).collect();
-    let bases: Vec<String> = seen
-        .iter()
-        .filter_map(|(_, raw)| raw.as_ref().map(Option::as_deref).transpose())
-        .map(|raw| {
-            let v = raw.ok().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok());
-            v.and_then(|v| v["base"].as_str().map(String::from)).unwrap_or_default()
-        })
-        .collect();
-    let range = note_range(&bases.iter().map(String::as_str).collect::<Vec<_>>(), parent, &epic_base);
-    let changes_code = range == NoteRange::Epic && !pushed_tip && !notes::names(repo, parent, c, &cfg.code_paths)?.is_empty();
-    let level = judged_as(range, pushed_tip, changes_code);
-    let target = if level == Level::Close { main } else { parent };
-    let (mut r, names) = open(repo, cfg, level, c, target)?;
-    r.seen = seen;
-    judge(repo, cfg, r, &names, target, true)
 }
 
 /// Before a review starts: right checkout, clean tree, check green, checks 1-2 on the test note, and
@@ -856,34 +855,15 @@ pub fn preflight_cmd(repo: &Path, cfg: &Config, args: &[&str]) -> Result<i32, St
 mod tests {
     use super::inert;
     use super::review_verdict as review;
-    use super::{check_name, checks_json, judged_as, note_range, opts, top_id, Failure, Level, NoteRange, Out, Report};
+    use super::{check_name, checks_json, epic_seam, opts, top_id, Failure, Level, Out, Report};
     use crate::notes::CrNote;
 
     #[test]
-    fn notes_are_the_epics_only_when_every_one_names_the_epic_base_and_that_is_not_the_parent() {
-        let pool = ["parent", "epic", "other", ""];
-        let mut sets: Vec<Vec<&str>> = vec![vec![]];
-        sets.extend(pool.iter().map(|b| vec![*b]));
-        sets.extend(pool.iter().flat_map(|a| pool.iter().map(move |b| vec![*a, *b])));
-        for (parent, epic) in [("parent", "epic"), ("epic", "epic")] {
-            for bases in &sets {
-                let want = parent != epic && !bases.is_empty() && bases.iter().all(|b| *b == epic);
-                let got = note_range(bases, parent, epic);
-                assert_eq!(got == NoteRange::Epic, want, "bases {bases:?}, parent {parent}, epic base {epic}");
-            }
-        }
-    }
-
-    #[test]
-    fn epic_notes_judge_the_pushed_tip_or_a_commit_without_code_over_the_epic_and_nothing_else() {
-        for notes in [NoteRange::Commit, NoteRange::Epic] {
-            for tip in [false, true] {
-                for code in [false, true] {
-                    let want = if notes == NoteRange::Epic && (tip || !code) { Level::Close } else { Level::Commit };
-                    assert!(judged_as(notes, tip, code) == want, "{notes:?} tip={tip} code={code}");
-                }
-            }
-        }
+    fn only_a_merge_is_a_seam_of_an_epic() {
+        assert!(!epic_seam(&["c", "p"]));
+        assert!(epic_seam(&["m", "p", "wu"]));
+        assert!(epic_seam(&["m", "p", "a", "b"]));
+        assert!(!epic_seam(&["root"]));
     }
 
     fn cr(verdict: &str, waiver: Option<&str>) -> CrNote {
@@ -1069,7 +1049,7 @@ mod tests {
             assert_eq!(j["checks"][0]["id"], want, "{j}");
             assert_eq!(j["checks"][0]["failures"][0]["check"], check);
         }
-        for level in [Level::Commit, Level::Close, Level::Wu, Level::Epic] {
+        for level in [Level::Commit, Level::Wu, Level::Epic] {
             let names: Vec<String> = level.ids().iter().map(|id| id.split('·').nth(1).unwrap().to_string()).collect();
             assert_eq!(level.checks(), names, "the receipt names are the ids' names");
         }

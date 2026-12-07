@@ -124,6 +124,7 @@ fn a_worktree_copy_resolves_the_main_checkouts_inbox() {
         let o = common::cmd("sh")
             .arg(at.join("scripts/router-inbox.sh"))
             .args(args)
+            .current_dir(at)
             .env_remove("ROUTER_INBOX_DIR")
             .env_remove("ROUTER_INBOX_MAX_BYTES")
             .env_remove("ROUTER_INBOX_POLL")

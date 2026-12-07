@@ -15,9 +15,9 @@ areas:
       - id: UC-DSH-1
         title: "init gives DSH the skills through one shared root"
         trigger: >-
-          `keel init` in a repo of any host, then a DSH session in that repo or in a worktree of it.
+          `keel init --codex-dsh` in a repo (a plain `keel init` plants no skill copy and no link, UC-INIT-1), then a DSH session in that repo or in a worktree of it.
         expected: >-
-          The six `keel-*` skills are written once, under `.claude/skills`. Init then plants `.agents/skills` as a
+          The six `keel-*` skills are written once, under `.claude/skills`. Init `--codex-dsh` then plants `.agents/skills` as a
           relative link to `../.claude/skills`, so a DSH session's skill catalog lists all six and each load resolves
           its base directory under `.agents/skills/`. The link is relative, so a `git worktree add` checkout carries it
           and it resolves there too. `.agents/` is created when missing; a real `.agents/skills` directory, a regular

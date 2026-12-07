@@ -19,7 +19,10 @@ compiled!();
 #[path = "../common/mod.rs"]
 mod common;
 
+mod appbundle_e2e;
 mod appsign_reads;
+mod bundle;
+mod claude;
 mod cli;
 mod close_walk;
 mod docsplit_e2e;
@@ -29,8 +32,10 @@ mod gitreads;
 mod init;
 mod keelfix_e2e;
 mod layout;
+mod migrate;
 mod mr;
 mod notify_owner;
+mod pin;
 mod release;
 mod review;
 mod revmodel_e2e;
