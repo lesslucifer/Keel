@@ -59,7 +59,7 @@
 # The router runs in the main checkout, so the guard's Write path <cwd>/.router/app/items/<code>.json
 # (and notes/<code>.json) is the folder this script reads (it finds the main checkout from git, from any
 # worktree). The settings' allow lines for these verbs apply to every session; a worker cannot use them,
-# because its sandbox does not let it write the main checkout's .router/app.
+# because its file guard denies a command that names the main checkout's .router/ (DEC-104).
 #
 # Each change is one numbered JSON line, keys in the contract's order: run, n, at, op, then key
 # (set, del) or id (item, item-del, item-note, note, item-worker; the item's code), then value (set,

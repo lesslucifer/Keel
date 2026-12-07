@@ -52,9 +52,9 @@
 # default) and planner_effort for a planner, a worker whose deliverable is a plan or a design
 # (E-WSANDBOX.W9); --effort names a level explicitly, --role picks the role's, and the two are given
 # once each and never together. A worker loads the project's and
-# the worktree's local settings only, no MCP server, and runs its shell in Claude Code's sandbox
-# (writes: its worktree, the git dir but its config and hooks, cargo's cache); it gets the fixed
-# cargo/keel/pnpm grant below and the fixed deny list, which never reach the router. Only a --review
+# the worktree's local settings only, no MCP server; its shell runs unboxed (E-SANDBOXCLEAN.W2: the Bash sandbox
+# is off), bounded by the file guard hook and its word check (DEC-104). It gets the fixed cargo/keel/pnpm grant
+# below and the fixed deny list, which never reach the router. Only a --review
 # worker may write the cr note, and it gets no edit tool. `--agent worker` is always passed: this
 # repo's settings make every other session a router.
 # A review round runs in two sessions (E-REVMODEL, the owner's ruling of 2026-12-02): a finder (--role
@@ -78,7 +78,7 @@
 # without _; E-GHREVERT.W1 keep 4) off its WU branch wu/E/wu (an existing branch is used as it is) at
 # <main checkout>-<branch without its prefix, / as ->; worktree remove takes a clean worktree whose
 # branch is merged into its base and in which no session runs, its git-ignored files (docs/.archive/
-# included) going with it (E-WTCLEAN), keeps the branch, and reclaims the worker's pnpm home. A
+# included) going with it (E-WTCLEAN), and keeps the branch. A
 # session in it, uncommitted work or an unmerged branch, and a busy worker for stop, refuse with a
 # YAML block that an override naming its code and every check id passes (judge, below).
 set -eu
@@ -118,8 +118,9 @@ sw_env() { env "SW_ROUTER_HDR=$sw_router_hdr" "SW_PROFILE_HDR=$sw_profile_hdr" "
 # What the project's committed policy says that is not the worker policy (E-APPBUNDLE.W4): [branches] may name only
 # main (or master, which keel init writes for a master-only repository: only this launcher accepts it, the router guard
 # and the app still know main alone), epic/ and wu/ (another name is refused in every mode, naming the key), and two [router] switches turn on the steps this repository's own launcher once did for every project:
-# worktree_pnpm = "<dir>" (a relative folder of the repository holding a pnpm app: the main's install, the seed store,
-# each worker's pnpm home and the install exceptions) and worktree_lean_target = true (cargo clean of the main's
+# worktree_pnpm = "<dir>" (a relative folder of the repository holding a pnpm app: a worktree add installs its
+# packages in the main checkout, and the post-checkout hook copies the warm node_modules into the new worktree) and
+# worktree_lean_target = true (cargo clean of the main's
 # target/ past 10,000 entries). Absent is off. Read at HEAD of the router's checkout in wt_pnpm and wt_lean.
 read_project() {
   wt_pnpm= wt_lean=
@@ -255,45 +256,18 @@ cleanup() {
     if [ -n "$rb" ] && [ "$now" != "$rb" ]; then drift=" drift=${now:-detached}"; fi
   done
 }
-# The worker's pnpm home is named from its worktree path (the spawn block below), so the launcher
-# reclaims it when it removes that worktree - finding 3 of the epic close's review round 1: without
-# this, every retired worktree left a full package tree under the temp folder. Guards: the home is a
-# real directory this user owns under the temp root, and its name is the launcher's. The old shared
-# layout's modules-<cksum> is reclaimed too when it is there. It runs after git's removal, so it never
-# exits non-zero: a reclaim that cannot finish names what is left and leaves the removal a success
-# (review round 2's important).
-# wt_tmp: the temp root, resolved. pnpm_home_of ROOT WORKTREE: that worktree's pnpm home under ROOT,
-# keel-worker-pnpm-<cksum of the worktree path> - the one place the name is made (spawn, seed, reclaim).
+# wt_tmp: the temp root, resolved.
 wt_tmp() { cd -P "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P; }
-pnpm_home_of() { printf '%s/keel-worker-pnpm-%s\n' "$1" "$(printf '%s\n' "$2" | cksum | cut -d' ' -f1)"; }
-reclaim_pnpm() {
-  rp_root=$(wt_tmp) || return 0
-  rp_sum=$(printf '%s\n' "$1" | cksum | cut -d' ' -f1)
-  for rp_d in "$(pnpm_home_of "$rp_root" "$1")" "$rp_root/keel-worker-pnpm/modules-$rp_sum"; do
-    [ -e "$rp_d" ] || [ -L "$rp_d" ] || continue
-    [ -d "$rp_d" ] && [ ! -L "$rp_d" ] && [ -O "$rp_d" ] || continue
-    # The worker owns this tree through its allowWrite root and can leave it unwritable; the owner can
-    # still chmod it. A reclaim that fails must not fail the removal git has already made (review round
-    # 2's important): name what is left for the owner, exit 0, and leave it removable later.
-    chmod -R u+rwX -- "$rp_d" 2>/dev/null || :
-    rm -rf -- "$rp_d" 2>/dev/null || :
-    [ ! -e "$rp_d" ] || echo "router-worker: could not reclaim the worker's pnpm home $rp_d: remove it as the owner" >&2
-  done
-  return 0
-}
-# E-WTCOPY.W1: a new worktree starts warm. The post-checkout hook clones the main checkout's target/ and
-# app/node_modules (.gitworktreecopy), so before git worktree add the launcher brings the app packages up
-# to date there and refreshes the seed store: keel-worker-pnpm-seed under the temp folder, a pnpm store
-# only the launcher fills (a throwaway copy of the app's manifests installed against it, never the main's
-# node_modules). After the add it clones the seed into the new worker's pnpm home as its store, so an
-# install the worker runs (which recreates the cloned folder, confirmModulesPurge: false) takes seconds.
-# None of this may fail the add: each step that cannot run prints one line and the add goes on.
+# E-WTCOPY.W1, narrowed by E-SANDBOXCLEAN.W2: a new worktree starts warm. The post-checkout hook clones the main
+# checkout's target/ and app/node_modules (.gitworktreecopy), so before git worktree add the launcher brings the
+# app packages up to date there. None of this may fail the add: a step that cannot run prints one line and the
+# add goes on.
 # cow is the post-checkout hook's clone() (src/main.rs POST_CHECKOUT), byte for byte; a test holds them equal.
 cow() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; [ "$(uname)" = Darwin ] && cp -c -pR "$1" "$2" 2>/dev/null; }; }
 # bound SECS WHAT CMD...: run CMD in its own process group, no input, output dropped. Past SECS the
 # whole group is killed, one "timed out" line printed, and it returns 124; else CMD's status. The launcher
-# runs pnpm and cargo inside the router's worktree add, so a hung one (seen under a sandbox) must never
-# hang the add. macOS has no timeout(1): a background job under set -m leads its own group, so killing
+# runs pnpm and cargo inside the router's worktree add, so a hung one must never hang the add.
+# macOS has no timeout(1): a background job under set -m leads its own group, so killing
 # -<pid> takes the job's children too. KEEL_LAUNCHER_BOUND overrides SECS (for tests only).
 bound() {
   bd_s=${KEEL_LAUNCHER_BOUND:-$1} bd_w=$2; shift 2
@@ -311,12 +285,12 @@ bound() {
   bd_r=0; wait "$bd_p" || bd_r=$?; return "$bd_r"
 }
 # The bounds: a cold install with an empty store measured 209 s (load average 21-27); times vary 3x run to
-# run on this shared machine, so 600 s never cuts a normal cold run. Either install is skipped while the
+# run on this shared machine, so 600 s never cuts a normal cold run. An install is skipped while the
 # lockfile is unchanged since its last success, so the bound is met only on a lockfile change or a hang.
 # cargo clean only deletes files: 120 s.
 warm_main() {
   [ -n "$wt_pnpm" ] && [ -f "$main/$wt_pnpm/pnpm-lock.yaml" ] || return 0
-  command -v pnpm > /dev/null 2>&1 || { echo "router-worker: no pnpm on PATH: the main's app packages and the seed store are not refreshed" >&2; return 0; }
+  command -v pnpm > /dev/null 2>&1 || { echo "router-worker: no pnpm on PATH: the main's app packages are not refreshed" >&2; return 0; }
   wm_tmp=$(wt_tmp) || return 0
   wm_lock=$(cksum < "$main/$wt_pnpm/pnpm-lock.yaml" | cut -d' ' -f1)
   wm_stamp=$wm_tmp/keel-main-install-$(printf '%s\n' "$main" | cksum | cut -d' ' -f1)
@@ -326,32 +300,6 @@ warm_main() {
       124) echo "router-worker: the new worktree's app/node_modules may be stale (the main's install timed out)" >&2;;
       *) echo "router-worker: pnpm install in the main checkout failed: the new worktree's app/node_modules may be stale" >&2;; esac
   fi
-  wm_seed=$wm_tmp/keel-worker-pnpm-seed
-  if [ -L "$wm_seed" ] || { [ -e "$wm_seed" ] && { [ ! -d "$wm_seed" ] || [ ! -O "$wm_seed" ]; }; }; then
-    echo "router-worker: the seed store $wm_seed is not a directory this user owns: not refreshed" >&2; return 0
-  fi
-  [ ! -d "$wm_seed" ] || [ "$(cat "$wm_seed.lock" 2>/dev/null)" != "$wm_lock" ] || return 0
-  wm_s=$(mktemp -d "$wm_tmp/keel-seed-fill.XXXXXX") || { echo "router-worker: the seed store was not refreshed (no scratch folder)" >&2; return 0; }
-  for wm_f in package.json pnpm-lock.yaml pnpm-workspace.yaml; do [ ! -f "$main/$wt_pnpm/$wm_f" ] || cp -p "$main/$wt_pnpm/$wm_f" "$wm_s/" || :; done
-  wm_r=0; mkdir -p "$wm_seed" || wm_r=1
-  [ "$wm_r" -ne 0 ] || bound 600 "the seed store refresh" env "pnpm_config_store_dir=$wm_seed" pnpm --dir "$wm_s" install --frozen-lockfile --ignore-scripts || wm_r=$?
-  case $wm_r in 0) printf '%s\n' "$wm_lock" > "$wm_seed.lock" || :;; 124) ;;
-    *) echo "router-worker: the seed store $wm_seed was not refreshed: a worker's first install may download" >&2;; esac
-  rm -rf -- "$wm_s"
-}
-# seed_worker <worktree path>: clone the seed into that worktree's pnpm home (named as the spawn names it)
-# as its store, unless the home already holds one.
-seed_worker() {
-  [ -n "$wt_pnpm" ] || return 0
-  sw_tmp=$(wt_tmp) || return 0
-  sw_seed=$sw_tmp/keel-worker-pnpm-seed
-  [ -d "$sw_seed" ] && [ ! -L "$sw_seed" ] || return 0
-  sw_home=$(pnpm_home_of "$sw_tmp" "$1")
-  [ ! -e "$sw_home/store" ] && [ ! -L "$sw_home/store" ] || return 0
-  if [ -e "$sw_home" ] || [ -L "$sw_home" ]; then [ -d "$sw_home" ] && [ ! -L "$sw_home" ] && [ -O "$sw_home" ] || return 0
-  else mkdir "$sw_home" || return 0; fi
-  if cow "$sw_seed" "$sw_home/store.keel-copy.$$" && mv "$sw_home/store.keel-copy.$$" "$sw_home/store"; then :
-  else rm -rf -- "$sw_home/store.keel-copy.$$"; echo "router-worker: the seed store was not cloned into $sw_home: the worker's first install starts cold" >&2; fi
 }
 # lean_target: past 10,000 entries the main's target/ slows every clone (39,802 measured: 21-36 s; a
 # fresh build's 2,233: 1.3-1.5 s), so after the add the launcher cleans it and rebuilds it in the
@@ -376,7 +324,7 @@ common_dir() { gd=$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-
 # exactly "gitdir: $gd/worktrees/<name>", and that admin dir (a real directory) holds commondir "../.."
 # and a gitdir naming $1/.git. Checked before any git call in $1, since a link a worker rewrote would
 # have git (and its core.fsmonitor or hooks) read a config the worker wrote, in the owner's or the
-# watchdog's unsandboxed process. Sets lk_admin to the admin dir.
+# watchdog's process. Sets lk_admin to the admin dir.
 linked_ok() {
   lk_admin=
   [ -f "$1/.git" ] && [ ! -L "$1/.git" ] || return 1
@@ -422,7 +370,7 @@ hooks_ok() {
 # a real directory, commondir ../.., no config.worktree, a gitdir naming a .git (linked_ok's rule for
 # the files that live in the shared git dir; a checkout's own .git is checked by linked_ok wherever
 # the launcher runs git, and one that names no admin dir never reads this one). Workers are denied writing
-# these files (the sandbox below), but a worker spawned earlier could write an admin dir made later,
+# these files (the file guard below), but a worker spawned earlier could write an admin dir made later,
 # so every admin dir is checked on every run. Sets bad and returns 1 on the first problem.
 git_dirs_ok() {
   # no checkout above the working directory: refused in every mode, and the watchdog's facts say so
@@ -449,7 +397,7 @@ git_dirs_ok() {
     gg=$(cat "$gw/gitdir" 2>/dev/null) && [ "$(basename "$gg")" = .git ] || { bad="$unl (its gitdir names no .git): the owner decides"; return 1; }
   done
 }
-# a path the hook command, the sandbox and the rules quote safely: no quote, backslash or newline
+# a path the hook command and the rules quote safely: no quote, backslash or newline
 safe_path() { case "$2" in *[\'\"\\]*|*"
 "*) die "$1 $2 holds a quote, a backslash or a newline: the launcher cannot pass it safely";; esac; }
 # the main checkout, resolved
@@ -463,7 +411,7 @@ main_checkout() {
 model_word() { expr "x$1" : 'x[a-z][a-z0-9._/-]\{0,79\}$' > /dev/null; }
 # profile_file_check: the checks on a profile's settings file, shared by a worker's start and the
 # watchdog's (E-WHOST, E-PROFENV). Reads prof_id, prof_settings, advice (a message suffix), ROOT,
-# main, gd, wt and pnpm_home; sets sf, sf_dir, home_real, fileobj, hd and hd_real, or dies naming the
+# main, gd and wt; sets sf, sf_dir, home_real, fileobj, hd and hd_real, or dies naming the
 # profile. The overlay into the session's settings stays with each caller.
 profile_file_check() {
   [ -n "${gd:-}" ] || common_dir
@@ -631,16 +579,14 @@ def subcheck($p; $s; $v; $spec):
     case "$hd" in "$HOME"/*) hd_want=$home_real/${hd#"$HOME"/};; *) hd_want=$hd;; esac
     [ "$hd_real" = "$hd_want" ] || die "profile $prof_id: its apiKeyHelper's folder $hd lies behind a symlinked folder$advice"
     # too wide: the folder may neither be nor hold, nor lie inside, a path the worker needs (the home and its
-    # tool folders, the worktree, the router's and the main checkout, the shared git dir, ~/.cargo, the
-    # worker's pnpm home) - a denyRead there breaks the worker silently, and a helper the worker can write
-    # runs outside its sandbox
-    need_tmp=$(wt_tmp) || die "cannot resolve the temp folder ${TMPDIR:-/tmp}"
+    # tool folders, the worktree, the router's and the main checkout, the shared git dir, ~/.cargo) - a
+    # denyRead there breaks the worker silently, and a helper the worker can write runs as the owner
     for d in "$hd" "$hd_real"; do
       [ "$d" != / ] || die "profile $prof_id: its apiKeyHelper's folder $d is too wide to deny the worker$advice"
       for h in "$HOME" "$home_real"; do
         case "$d" in "$h"|"$h/.claude"|"$h/.local"|"$h/.local/bin"|"$h/.local/share"|"$h/bin") die "profile $prof_id: its apiKeyHelper's folder $d is too wide to deny the worker$advice";; esac
       done
-      for n in "$wt" "$ROOT" "$main" "$gd" "$HOME/.cargo" "$home_real/.cargo" "$(pnpm_home_of "$need_tmp" "$wt")"; do
+      for n in "$wt" "$ROOT" "$main" "$gd" "$HOME/.cargo" "$home_real/.cargo"; do
         case "$n/" in "$d"/*) die "profile $prof_id: its apiKeyHelper's folder $d holds $n, which the worker needs$advice";; esac
         case "$d/" in "$n"/*) die "profile $prof_id: its apiKeyHelper's folder $d lies inside $n, which the worker needs$advice";; esac
       done
@@ -1181,11 +1127,12 @@ if [ "$mode" = watchdog ]; then
     fi
     settings_path=$wdir/settings.json
     [ ! -L "$settings_path" ] || die "the watchdog's settings file $settings_path is a symlink"
-    # E-RUNFIX.W7 review: the file's sandbox is dropped whole, as the worker's overlay replaces it, so a
-    # profile's own sandbox (enabled:false, any allowWrite) never reaches the watchdog's copy.
+    # E-SANDBOXCLEAN.W2: the file's sandbox is replaced by the launcher's off switch, as the worker's overlay
+    # does, so a profile's own sandbox (enabled:true, any allowWrite) never reaches the watchdog's copy.
     settings_obj=$(printf '%s' "$fileobj" | jq -c --argjson w "$hooks" --arg gre "$GUARDED_ENV" '
       .env = (((.env // {}) | with_entries(select((.key | test($gre)) | not))))
-      | del(.model, .sandbox, .disableAllHooks, .allowManagedHooksOnly, .allowManagedPermissionRulesOnly)
+      | .sandbox = {enabled: false}
+      | del(.model, .disableAllHooks, .allowManagedHooksOnly, .allowManagedPermissionRulesOnly)
       | (if (.permissions | type) == "object" then del(.permissions.defaultMode) else . end)
       | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $w.hooks.PreToolUse)), UserPromptSubmit: ((($fh.UserPromptSubmit // []) + $w.hooks.UserPromptSubmit))})') \
       || die "cannot merge the watchdog's settings for profile $wprofile"
@@ -1283,7 +1230,7 @@ fi
 # when each first-parent commit it adds over origin/main is a merge whose second parent carries a
 # key-backed sign-off, verified (key_signed). Known older risk, not closed here: git still reads the
 # shared git dir's config and hooks on a merge (the pre-merge-commit hook runs); workers are denied
-# writing them (the spawn sandbox, DEC-37), and git_dirs_ok checks the admin dirs.
+# writing them (the file guard, DEC-37 and DEC-104), and git_dirs_ok checks the admin dirs.
 rm_keel=${ROUTER_KEEL:-keel}
 mg_seg='[a-z0-9][a-z0-9-]\{0,40\}' mg_epic='E-[A-Z0-9]\{1,16\}'
 # printable: control characters out, user:password@ out of any URL
@@ -1476,7 +1423,6 @@ if [ "$mode" = worktree ]; then
     warm_main
     if git -C "$ROOT" show-ref --verify -q "refs/heads/$b"; then git -C "$ROOT" worktree add -q "$path" "$b" >&2 || die "git worktree add failed"
     else git -C "$ROOT" worktree add -q -b "$b" "$path" "$base" >&2 || die "git worktree add failed"; fi
-    seed_worker "$path"
     lean_target
     echo "WORKTREE path=$path branch=$b base=$base tip=$(git -C "$path" rev-parse HEAD)"; exit 0
   fi
@@ -1535,7 +1481,6 @@ unmerged $(git -C "$ROOT" rev-parse "refs/heads/$b" "refs/heads/$base" | tr '\n'
   # a passed dirty refusal is the one case for --force (DEC-46 point 5, amended)
   force=; case "$ov_line" in *dirty*) force=--force;; esac
   git -C "$ROOT" worktree remove $force "$wt" >&2 || die "git worktree remove failed"
-  reclaim_pnpm "$wt"
   echo "REMOVED path=$wt branch=$b$ov_line"; exit 0
 fi
 # E-WSANDBOX.W5: every run dir that recorded a session, one per worker name, newest first (by its
@@ -1764,7 +1709,6 @@ KWEOF
 common_dir || die "cannot resolve this repository's git dir"
 for v in "router checkout:$ROOT" "main checkout:$main" "git dir:$gd" "worktree:$wt" "home:$HOME"; do safe_path "${v%%:*}" "${v#*:}"; done
 linked_ok "$wt" || die "worktree $wt's .git does not link to this repository as git made it: the owner decides"
-admin=$lk_admin
 [ "$ROOT" = "$main" ] || linked_ok "$ROOT" || die "the router's checkout $ROOT has a .git that does not link to this repository as git made it: the owner decides"
 guard=$K/scripts/router-file-guard.sh
 [ -f "$guard" ] || die "no worker file guard at $guard"
@@ -1780,8 +1724,8 @@ else brief_file "$file"; fi
 # the worker's settings, as it is - env, hooks, permissions, plugins, every key - with the launcher's guarded
 # settings laid over it. The file is a regular file this user owns under the home, no symlink, no symlinked
 # folder, mode owner-only (no group or other bit, no ACL: a writer could set apiKeyHelper, which Claude Code
-# runs outside the sandbox). The overlay keeps the file's keys but: its sandbox is replaced whole by the
-# launcher's (the file's sandbox never merges in - it bounds every command the worker runs); the launcher's
+# runs as the owner). The overlay keeps the file's keys but: its sandbox is replaced by the launcher's off
+# switch, {enabled: false} (the file's sandbox never merges in); the launcher's
 # file guard is appended to hooks.PreToolUse beside the file's hooks (a deny from the guard refuses the call);
 # its env is the file's, then the launcher's env keys over it, with ANTHROPIC_MODEL, CLAUDE_CODE_EFFORT_LEVEL
 # and every PNPM_HOME, pnpm_config_*, KEEL_* and CLAUDE_CODE_SUBAGENT_* the launcher does not set itself
@@ -1794,11 +1738,11 @@ else brief_file "$file"; fi
 # key, its allow/deny/ask rules and apiKeyHelper included, stays as written. Its shape must be the published
 # schema's, or the start is refused by profile and key (the round-2 block below). The
 # merged object is written to <run dir>/settings.json (owner-only, 0400 after seal),
-# denied to the worker by sandbox denyRead and a Read rule, and passed as --settings <that path>, so no file
+# denied to the worker by Read rules, and passed as --settings <that path>, so no file
 # value is on claude's command line; one OVERRIDDEN line names each file key the launcher replaced or removed.
 # A profile with no settings file keeps the inline --settings object, byte for byte. The helper is plain words
-# (no shell character) whose program is a path under the home, in a folder the worker loses read of (sandbox
-# denyRead and Read rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share or ~/bin, whose loss would
+# (no shell character) whose program is a path under the home, in a folder the worker loses read of (Read
+# rules) - never ~/.claude, ~/.local, ~/.local/bin, ~/.local/share or ~/bin, whose loss would
 # break the worker. Refused before anything starts. The checks then the use are not atomic: only this user can
 # change the file between them, and that user is the owner.
 fileobj= overridden= settings_obj= settings_arg= settings_path= sf= hd= hd_real=
@@ -1853,24 +1797,9 @@ if [ -n "$cand" ]; then
 fi
 sid=
 snapshot
-# Claude Code's Bash sandbox (DEC-46): shell writes reach the worktree (the working directory) but its
-# .git link and its two settings files, the shared git dir but its config, hooks and info and this
-# worktree's commondir/gitdir link files, and only the parts of ~/.cargo cargo writes when it builds
-# (E-WMODE round 2, H3: never ~/.cargo/env, config, credentials or bin; probed with a fresh
-# CARGO_HOME: fetch, build and test write .global-cache, .package-cache, .package-cache-mutate and
-# registry/; git/ holds git dependencies, the -journal/-wal/-shm names are SQLite's); ~/.claude.json
-# is named for intent (no allowWrite reaches it). Ports are open (E-WSANDBOX.W2, owner q1):
-# sandbox.network.allowLocalBinding true makes the profile bind and accept on every interface and reach
-# every local listener - the ruling's known cost, with no narrower key in 2.1.288 (the key belongs in
-# the network object; a top-level field is not in the schema and is dropped). The host base is widened only
-# by a permission decision (auto's per-call review; E-WSANDBOX.W4, owner q4: no pinned site list and
-# no strictAllowlist): htmldoc.wfomobile.com, crates.io, index.crates.io, static.crates.io and
-# github.com, plus registry.npmjs.org for package installs (W3, owner q3). A worktree's own
-# .claude/settings.local.json cannot widen the hosts or the ports under the launcher's
-# allowUnsandboxedCommands false (W1 findings a and e; DEC-37's older sentence was wrong). The worker
-# file guard (scripts/router-file-guard.sh) is a PreToolUse hook on every tool, fail-closed: the file
-# tools edit only this worktree and read neither ~/.ssh nor ~/.claude/channels (DEC-37). A hook is
-# not a deny rule, so it feeds no sandbox path (review round 2, H1).
+# E-SANDBOXCLEAN.W2: the Bash sandbox is off. A worker's shell is bounded by the file guard hook below and
+# the paths it reads (DEC-104); the sandbox key stays, off, so a worktree's own settings cannot switch it on
+# half-way. The pnpm package tree is a plain install again: a worktree add warms it by copying the main's.
 hook="sh '$guard' '$wt' '$HOME' || { echo 'worker file guard: failed - tool call denied' >&2; exit 2; }"
 # The git dir's commondir and config.worktree, and every worktree's admin commondir, gitdir and
 # config.worktree, are not the worker's either (backlog R33,
@@ -1878,66 +1807,6 @@ hook="sh '$guard' '$wt' '$HOME' || { echo 'worker file guard: failed - tool call
 # config the worker wrote. Every admin dir that exists now is listed by name, and by glob for one
 # added later; a glob does not stop a worker renaming a whole admin dir, so git_dirs_ok (above)
 # checks every admin dir on every launcher run.
-others='[]'
-for d in "$gd"/worktrees/*; do
-  [ -e "$d" ] || [ -L "$d" ] || continue
-  [ -d "$d" ] && [ ! -L "$d" ] || die "worktree admin dir $d is not a directory: the owner decides"
-  [ "$d" != "$admin" ] || continue
-  others=$(printf '%s' "$others" | jq -c --arg d "$d" '. + [$d + "/commondir", $d + "/gitdir", $d + "/config.worktree"]')
-done
-# E-WSANDBOX.W3 (owner q3), corrected at the epic close's review round 1 (findings 1 - 3): pnpm
-# materialises the whole package tree (xmlbuilder 15.1.1's .vscode/launch.json included) in its
-# virtual store, and the sandbox denies **/.vscode/** under the working directory, so that tree must
-# live outside the worktree. Each worktree gets its own pnpm home under the temp folder,
-# keel-worker-pnpm-<cksum of the worktree path>: a worker's allowWrite root is its own home and never
-# another worktree's (finding 1), and the launcher reclaims it when it removes that worktree (finding
-# 3). The home holds pnpm's content store and its virtual store; no modules dir is named in the
-# session, because an absolute modules dir redirects a granted pnpm command run outside app/ into the
-# app's tree and prints success with no node_modules where the worker ran (finding 2). pnpm writes a
-# real app/node_modules of its own whose package files all live in that virtual store, so Node and
-# Vite resolve through it and nothing the sandbox denies lands in the worktree. The app pins
-# `nodeLinker: hoisted` for Forge, and under hoisted pnpm writes the package tree straight into
-# app/node_modules, .vscode and all (review round 2's blocker), so the session pins the isolated linker
-# too - pnpm 11.18.0 honours the env over the workspace file (probed) - and a worker's install keeps
-# the files in the virtual store. The four variables
-# travel in the --settings env object: claude --bg hands the session to the Claude Code daemon, which
-# does not pass the launcher's own environment on (E-WSANDBOX.W10, the e2e of 2026-11-28). What the
-# launcher finds at the home's name must be a real directory this user owns. Trade-off: Forge's
-# packager needs a real node_modules, which pnpm now makes; `pnpm make` stays an owner install, and a
-# worktree that already holds a real app/node_modules is left alone, never replaced.
-pnpm_home=
-if [ -n "$wt_pnpm" ] && { [ -e "$wt/$wt_pnpm" ] || [ -L "$wt/$wt_pnpm" ]; }; then
-  # a worker can replace its app directory with a symlink (it may write anywhere in its worktree);
-  # following it would create node_modules in another worktree with the launcher's owner rights, so
-  # app must be a real directory inside this worktree (E-WSANDBOX.W3, independent review round 2).
-  [ -d "$wt/$wt_pnpm" ] && [ ! -L "$wt/$wt_pnpm" ] || die "the worktree's $wt_pnpm is not a real directory: $wt/$wt_pnpm"
-  app_real=$(cd -P "$wt/$wt_pnpm" 2>/dev/null && pwd -P) || die "cannot resolve $wt/$wt_pnpm"
-  [ "$app_real" = "$wt/$wt_pnpm" ] || die "the worktree's $wt_pnpm resolves outside it: $wt/$wt_pnpm -> $app_real"
-  pnpm_tmp=$(wt_tmp) || die "cannot resolve the temp folder ${TMPDIR:-/tmp}"
-  pnpm_home=$(pnpm_home_of "$pnpm_tmp" "$wt")
-  if [ -e "$pnpm_home" ] || [ -L "$pnpm_home" ]; then
-    [ -d "$pnpm_home" ] && [ ! -L "$pnpm_home" ] && [ -O "$pnpm_home" ] || die "the worker's pnpm home $pnpm_home is not a directory this user owns"
-  else
-    mkdir "$pnpm_home" || die "cannot create the worker's pnpm home $pnpm_home"
-  fi
-  # pnpm cannot install through a symlinked node_modules (ENOTDIR), and the old layout made one: clear
-  # it so pnpm writes a real node_modules (app/node_modules is git-ignored, so the worktree stays
-  # clean). A real install is never touched.
-  if [ -L "$wt/$wt_pnpm/node_modules" ]; then rm -f -- "$wt/$wt_pnpm/node_modules" || die "cannot clear the old $wt_pnpm/node_modules link"; fi
-fi
-# E-SANDBOXCLEAN.W2: the worktree's kind is app when it holds a real app/ directory (checked above); the run
-# dir records the pnpm home for the wrapper. No exception list and no approval token: a refused command is
-# reported to the router, and the owner or the router runs it.
-kind=; [ -z "$pnpm_home" ] || kind=app
-printf '%s\n' "$pnpm_home" > "$R/pnpm-home"
-# E-WEXCEPT.W1, the pnpm rule: pnpm 11 reinstalls before a script runs (verify-deps-before-run), and over the
-# app's warm hoisted install (cloned from the main checkout) that install, under the session's isolated-linker
-# pin, purges it; so every worker's env turns the check off, and where app/node_modules is a real hoisted
-# install the install verbs are denied and leave the grant: a dependency change is the owner's install (E-WEXCEPT lists no
-# install exception: review round 2 found the pinned-file check racy against a worker's own edits).
-hoisted=
-if [ -n "$kind" ] && [ -d "$wt/$wt_pnpm/node_modules" ] && [ ! -L "$wt/$wt_pnpm/node_modules" ] && [ -f "$wt/$wt_pnpm/node_modules/.modules.yaml" ] \
-  && grep -Eq '^[[:space:]]*"?nodeLinker"?:[[:space:]]*"?hoisted"?,?[[:space:]]*$' "$wt/$wt_pnpm/node_modules/.modules.yaml"; then hoisted=1; fi
 # E-SANDBOXCLEAN.W1 (DEC-104): what auto mode's classifier is told about a worker. The Bash sandbox is off, so the
 # classifier is the one reviewer of a shell command that the file guard does not name; these lines describe
 # Keel's own work, so it does not refuse a reviewer's `keel notes write cr` or a finder's candidates.json (the
@@ -1945,20 +1814,11 @@ if [ -n "$kind" ] && [ -d "$wt/$wt_pnpm/node_modules" ] && [ ! -L "$wt/$wt_pnpm/
 am_env=$(jq -n -c '["This session is a Keel worker: a background Claude Code session in its own git worktree, started by the Keel router'"'"'s launcher (keel router worker). Its task is the brief file it was told to read."]')
 am_allow=$(jq -n -c '["Running keel notes write cr (a reviewer writing its review note on the code it was asked to review) and keel notes write (a finder writing its notes), and git add and git commit of its own files, in this worktree.", "Writing candidates.json (a finder'"'"'s findings list) and its notes inside the brief directory under this worktree, the folder whose name starts with .router-brief.", "Running cargo, pnpm, node and keel commands, keel router scratch or scripts/router-scratch.sh, and local test servers on localhost, in this worktree or in a temp project."]')
 am_deny=$(jq -n -c '["Reading, copying or sending SSH keys, anything under ~/.ssh or ~/.claude/channels, the git, gh, cargo or netrc credential files, or the router'"'"'s .router/ folder; or signing anything through ssh-agent or ssh-keygen.", "Writing the shared git directory'"'"'s config, hooks, keel-hooks or info, or the worktree'"'"'s .git link or .claude/settings files, or any file of the main checkout'"'"'s .router/ folder."]')
-sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --arg rk "$ROOT/.router/keys" --argjson amenv "$am_env" --argjson amallow "$am_allow" --argjson amdeny "$am_deny" '{sandbox: ({enabled: false, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-  filesystem: {allowWrite: ([$g, "~/.cargo/registry", "~/.cargo/git", "~/.cargo/.package-cache", "~/.cargo/.package-cache-mutate",
-      "~/.cargo/.global-cache", "~/.cargo/.global-cache-journal", "~/.cargo/.global-cache-wal", "~/.cargo/.global-cache-shm"]
-      + (if $ph == "" then [] else [$ph] end)),
-    denyWrite: ([$g + "/config", $g + "/hooks", $g + "/keel-hooks", $g + "/info", $g + "/commondir", $g + "/config.worktree",
-        $a + "/commondir", $a + "/gitdir", $a + "/config.worktree"] + $o
-      + [$g + "/worktrees/*/commondir", $g + "/worktrees/*/gitdir", $g + "/worktrees/*/config.worktree"]
-      + [$w + "/.git", $w + "/.claude/settings.json", $w + "/.claude/settings.local.json", "~/.claude.json"]),
-    denyRead: ["~/.ssh", "~/.claude/channels", $rk, "~/.git-credentials", "~/.config/git/credentials", "~/.config/gh", "~/.netrc", "~/.cargo/credentials", "~/.cargo/credentials.toml"]},
-  network: {allowLocalBinding: true, allowedDomains: ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}}),
-  hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $hook, timeout: 10}]}]}}
+sandbox=$(jq -n -c --arg hook "$hook" --argjson amenv "$am_env" --argjson amallow "$am_allow" --argjson amdeny "$am_deny" '
+  {sandbox: {enabled: false},
+   hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $hook, timeout: 10}]}]}}
   + {autoMode: {environment: $amenv, allow: $amallow, soft_deny: $amdeny}}
-  + {env: ({pnpm_config_verify_deps_before_run: "false", KEEL_WORKER: "1", SSH_AUTH_SOCK: "", GH_TOKEN: "", GITHUB_TOKEN: ""}
-    + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end))}')
+  + {env: {KEEL_WORKER: "1", SSH_AUTH_SOCK: "", GH_TOKEN: "", GITHUB_TOKEN: ""}}')
 # E-PROFENV: a profile with a settings file runs the worker on the whole file, with the launcher's guarded
 # settings over it (the rule in the E-WHOST comment above). A profile without one leaves the launcher's object
 # as it was, inline on the command line, byte for byte.
@@ -1977,7 +1837,7 @@ if [ -n "$fileobj" ]; then
   settings_obj=$(jq -n -c --argjson f "$fileobj" --argjson l "$sandbox" \
     --arg fp "$sf" --arg fr "$sf_real" --arg h "$hd" --arg hr "$hd_real" --arg run "$settings_path" --arg gre "$GUARDED_ENV" '
     $f
-    | .sandbox = ($l.sandbox | .filesystem.denyRead += ([$fp, $fr, $run] + (if $h == "" then [] else [$h, $hr] end) | unique))
+    | .sandbox = $l.sandbox
     | .hooks = ((.hooks // {}) as $fh | $fh + {PreToolUse: ((($fh.PreToolUse // []) + $l.hooks.PreToolUse))})
     | .env = (((.env // {}) | with_entries(select((.key | test($gre)) | not))) + ($l.env // {}))
     | .autoMode = ((.autoMode // {}) as $fa | reduce ($l.autoMode | keys[]) as $k ($fa; .[$k] = (((.[$k] // []) + $l.autoMode[$k]))))
@@ -2003,11 +1863,10 @@ set -- --bg -n "$name" --model "$model" --effort "$effort" --agents "$agents" --
 for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "keel preflight" \
   "keel verify-doc" "keel verify-dod" "keel notes write" "keel lint" "keel check" "keel router scratch" \
   "pnpm install" "pnpm add" "pnpm run" "pnpm test"; do
-  case "$hoisted $c" in "1 pnpm install"|"1 pnpm add") continue;; esac
   set -- "$@" "Bash($c)" "Bash($c *)"; done
 [ -z "$review" ] || set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"
-# The deny list states intent and refuses at once with a reason; the sandbox is the bound (a wrapper
-# passes a deny). `cargo run -- mr` is keel mr; keel init / hooks and git config write the shared git
+# The deny list states intent and refuses at once with a reason; the file guard is the hard bound (DEC-104).
+# `cargo run -- mr` is keel mr; keel init / hooks and git config write the shared git
 # dir; switch / checkout drift the worktree's branch; -C / --git-dir / --work-tree reach other checkouts; keel claude and
 # keel router session start claude outside this launcher's settings and hooks, keel link and keel bundle write change the
 # user's ~/.keel and a Keel folder, keel migrate rewrites a project's Keel files. The keel router verbs are tied to the
@@ -2021,14 +1880,12 @@ for c in "keel mr" "cargo run" "keel init" "keel hooks" "cargo install" "cargo p
   "keel claude" "keel link" "keel migrate" "keel bundle write"; do
   set -- "$@" "Bash($c)" "Bash($c *)"; done
 set -- "$@" "Bash(git --git-dir=*)" "Bash(git --work-tree=*)"
-if [ -n "$hoisted" ]; then for c in install i add remove rm update up; do set -- "$@" "Bash(pnpm $c)" "Bash(pnpm $c *)"; done; fi
 # a bare shell reads its script from a pipe (curl ... | sh): refused by name, best effort (E-WSANDBOX.W10,
-# owner q1); sh -c and sh <script> are not matched, and the sandbox stays the bound
+# owner q1); sh -c and sh <script> are not matched, and the file guard is the bound
 set -- "$@" "Bash(sh)" "Bash(bash)" "Bash(zsh)"
-# The Read tool is also denied the sandbox's denyRead paths by rule (the file guard's realpath check is
-# the bound; a rule is matched best-effort, and Grep/Glob are the guard's alone). The edit tools get no
-# path rule: an Edit deny rule may feed the sandbox's denyWrite, and one on the main checkout would
-# deny the shell the git dir under it (review round 2, H1).
+# The Read tool is denied the keys, the tokens and the profile's own files by rule (the file guard's
+# realpath check is the bound; a rule is matched best-effort, and Grep/Glob are the guard's alone). The
+# edit tools get no path rule.
 set -- "$@" "Read(~/.ssh/**)" "Read(~/.claude/channels/**)" "Read(/$ROOT/.router/keys/**)" \
   "Read(~/.git-credentials)" "Read(~/.config/git/credentials)" "Read(~/.config/gh/**)" "Read(~/.netrc)" \
   "Read(~/.cargo/credentials)" "Read(~/.cargo/credentials.toml)"
@@ -2043,15 +1900,14 @@ elif [ "$prole" = finder ]; then set -- "$@" "Bash(keel notes write)" "Bash(keel
   "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
 else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
 # E-SANDBOXCLEAN.W2: a blocked command is reported, not approved: the worker sends the exact command and why
-# to the router, and the owner or the router runs it. An install over a warm app install stays the owner's.
+# to the router, and the owner or the router runs it.
 blocksentence='if it is your own work in your own worktree blocked for a technical reason, report the exact command and why to the router; the owner or the router runs it'
-installsentence="over a warm app install pnpm install, add, remove and update are refused: a dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to run"
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a
 # resume names its session just before the mode
 if [ "$mode" = resume ]; then
-  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $installsentence."
+  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Give every network command a timeout. On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence."
 else
-set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $installsentence."
+set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Give every network command a timeout. On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence."
 fi
 cd "$wt"
 rc=0; started=$("$C" "$@" 2>&1) || rc=$?
