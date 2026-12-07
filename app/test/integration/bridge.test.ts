@@ -38,12 +38,15 @@ function recorded() {
     'run.push': h('run.push'),
     'run.commit': h('run.commit'),
     'run.stop': h('run.stop'),
-    'run.dock': h('run.dock'),
     'run.get': h('run.get'),
     'terminal.open': h('terminal.open'),
     'terminal.project': h('terminal.project'),
     'terminal.hooks': h('terminal.hooks'),
     'terminal.handoff': h('terminal.handoff'),
+    'terminal.get': h('terminal.get'),
+    'terminal.dock': h('terminal.dock'),
+    'terminal.close': h('terminal.close'),
+    'terminal.focus': h('terminal.focus'),
     'link.open': h('link.open'),
     'router.status': h('router.status'),
     'router.start': h('router.start'),
@@ -92,13 +95,16 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['run.commit', { item: 'result/E-APPSIGN.W3@0f1e2d3', message: 'chore: the roster gains a key, as I typed it' }],
   ['run.stop', { project: 'p00c0ffee' }],
   ['run.stop', { project: 'p00c0ffee', run: '500' }],
-  // E-RUNFIX.W5: the run panel's one request, five whole numbers on the wire.
-  ['run.dock', { run: '500', x: '0', y: '497', width: '1024', height: '271' }],
   ['run.get', {}],
   ['terminal.open', { item: 'result/E-APPSIGN.W4@0f1e2d3' }],
   ['terminal.project', { project: 'p00c0ffee' }],
   ['terminal.hooks', { project: 'p00c0ffee' }],
   ['terminal.handoff', { project: 'p00c0ffee' }],
+  // E-APPBUILD.W7: the bottom pane's tabs and its one dock rectangle, whole numbers on the wire.
+  ['terminal.get', {}],
+  ['terminal.dock', { tab: '500', x: '0', y: '497', width: '1024', height: '271' }],
+  ['terminal.close', { tab: '500' }],
+  ['terminal.focus', { tab: '500' }],
   ['link.open', { link: 'https://example.com/a?b=c#d' }],
   ['router.status', { project: 'p00c0ffee' }],
   ['router.start', { project: 'p00c0ffee' }],
@@ -140,7 +146,7 @@ const GOOD: Array<[string, Record<string, string>]> = [
   ['workers.attach', { project: 'p00c0ffee', name: '0' }],
 ];
 
-test('the wire contract is locked: two channels, forty-one request names with their slots, three push events (a change here changes what the window may do)', () => {
+test('the wire contract is locked: two channels, forty-four request names with their slots, four push events (a change here changes what the window may do)', () => {
   assert.equal(ASK_CHANNEL, 'keel:ask');
   assert.equal(PUSH_CHANNEL, 'keel:push');
   assert.deepEqual(contract(), {
@@ -157,7 +163,6 @@ test('the wire contract is locked: two channels, forty-one request names with th
       'run.push': { item: `item-id ${ITEM}` },
       'run.sign': { item: `item-id ${ITEM}` },
       'run.stop': { project: 'project-id ^p[0-9a-f]{8}$', run: 'optional: whole, decimal digits 0-999999999' },
-      'run.dock': { run: 'whole, decimal digits 0-999999999', x: 'whole, decimal digits 0-999999999', y: 'whole, decimal digits 0-999999999', width: 'whole, decimal digits 0-999999999', height: 'whole, decimal digits 0-999999999' },
       'run.waive': { item: `item-id ${ITEM}`, reason: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -' },
       'run.waive-confirm': { item: `item-id ${ITEM}`, reason: 'typed by the owner, 1-500 characters, one line, no hidden character, not starting with -', code: 'code ^[0-9a-f]{12}$' },
       'projects.remove': { project: 'project-id ^p[0-9a-f]{8}$' },
@@ -170,6 +175,10 @@ test('the wire contract is locked: two channels, forty-one request names with th
       'terminal.project': { project: 'project-id ^p[0-9a-f]{8}$' },
       'terminal.hooks': { project: 'project-id ^p[0-9a-f]{8}$' },
       'terminal.handoff': { project: 'project-id ^p[0-9a-f]{8}$' },
+      'terminal.get': {},
+      'terminal.dock': { tab: 'whole, decimal digits 0-999999999', x: 'whole, decimal digits 0-999999999', y: 'whole, decimal digits 0-999999999', width: 'whole, decimal digits 0-999999999', height: 'whole, decimal digits 0-999999999' },
+      'terminal.close': { tab: 'whole, decimal digits 0-999999999' },
+      'terminal.focus': { tab: 'whole, decimal digits 0-999999999' },
       'link.open': { link: 'link, 1-2048 characters, no control character; opened only by the link rule' },
       'live.act': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', hash: 'optional: sha256, 64 lowercase hex (a free line as shown)' },
       'live.copy': { item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', action: 'action-id ^[a-z0-9][a-z0-9-]{0,24}$', choice: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument', text: 'optional: an answer, 1-1000 visible characters by the item rule (no control or format character); matched against the item, never an argument' },
@@ -188,7 +197,7 @@ test('the wire contract is locked: two channels, forty-one request names with th
       'history.link': { project: 'project-id ^p[0-9a-f]{8}$', item: 'live-id ^[a-z0-9][a-z0-9-]{0,40}$', index: 'one of 0|1|2|3|4|5|6|7' },
       'workers.attach': { project: 'project-id ^p[0-9a-f]{8}$', name: 'worker-name ^[a-z0-9][a-z0-9-]{0,40}$' },
     },
-    push: { 'run.changed': 'none', 'state.changed': 'none', 'waiting.changed': 'none' },
+    push: { 'run.changed': 'none', 'state.changed': 'none', 'terminal.changed': 'none', 'waiting.changed': 'none' },
   });
   assert.deepEqual(Object.keys(REQUESTS).sort(), Object.keys(contract().requests));
   assert.deepEqual(Object.keys(PUSH_EVENTS).sort(), Object.keys(contract().push));
@@ -234,12 +243,16 @@ test('refused calls run nothing: an unknown name, a foreign page, a subframe, an
     [own, { name: 'run.waive-confirm', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', reason: 'ok', code: '0123456789AB' } }, 'bad-slot:code'],
     [own, { name: 'run.accept', args: { item: 'result/E-APPSIGN.W3@0f1e2d3', code: '0123456789ab --x' } }, 'bad-slot:code'],
     [own, { name: 'run.stop', args: { project: '/Users/owner/code' } }, 'bad-slot:project'],
-    // E-RUNFIX.W5: run.dock takes five whole numbers; a float, a negative, a non-numeric and a missing one are refused.
-    [own, { name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024', height: '271', folded: 'yes' } }, 'bad-args'],
-    [own, { name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024', height: '271.5' } }, 'bad-slot:height'],
-    [own, { name: 'run.dock', args: { run: '500', x: '-1', y: '497', width: '1024', height: '271' } }, 'bad-slot:x'],
-    [own, { name: 'run.dock', args: { run: 'five', x: '0', y: '497', width: '1024', height: '271' } }, 'bad-slot:run'],
-    [own, { name: 'run.dock', args: { run: '500', x: '0', y: '497', width: '1024' } }, 'bad-args'],
+    // E-APPBUILD.W7: the tab and the dock rectangle are whole numbers; a float, a negative, a non-numeric, an extra key and a missing one are refused.
+    [own, { name: 'terminal.dock', args: { tab: '500', x: '0', y: '497', width: '1024', height: '271', folded: 'yes' } }, 'bad-args'],
+    [own, { name: 'terminal.dock', args: { tab: '500', x: '0', y: '497', width: '1024', height: '271.5' } }, 'bad-slot:height'],
+    [own, { name: 'terminal.dock', args: { tab: '500', x: '-1', y: '497', width: '1024', height: '271' } }, 'bad-slot:x'],
+    [own, { name: 'terminal.dock', args: { tab: 'five', x: '0', y: '497', width: '1024', height: '271' } }, 'bad-slot:tab'],
+    [own, { name: 'terminal.dock', args: { tab: '500', x: '0', y: '497', width: '1024' } }, 'bad-args'],
+    [own, { name: 'terminal.close', args: { tab: '500', line: 'rm -rf ~' } }, 'bad-args'],
+    [own, { name: 'terminal.close', args: { tab: '-1' } }, 'bad-slot:tab'],
+    [own, { name: 'terminal.focus', args: { tab: '500', folder: '/' } }, 'bad-args'],
+    [own, { name: 'terminal.focus', args: { tab: '1.5' } }, 'bad-slot:tab'],
     // E-APPSIGN.W4: the terminal requests name an item or a project, never a folder or a line; a link has no control character.
     [own, { name: 'terminal.open', args: { item: '/Users/owner/code' } }, 'bad-slot:item'],
     [own, { name: 'terminal.open', args: { item: 'result/E-APPSIGN.W4@0f1e2d3', line: 'echo hi' } }, 'bad-args'],

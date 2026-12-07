@@ -17,7 +17,7 @@ import path from 'node:path';
 import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
-import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages, terminalWindowOptions } from './window-options.ts';
+import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
 import { routerFolder, type KeelParts } from './router/args.ts';
@@ -45,13 +45,13 @@ import { toolState } from './tools.ts';
 import { RouterApp } from './router/app.ts';
 import { hostProgram, hostScript } from './router/host-program.ts';
 import { Runs, folderOfBranch, headOfFolder, runsOfMain, terminalFolder, type CommandStart, type CommandStarter, type Confirm, type RunParts } from './run/run.ts';
-import { RunTerminals, type RunViewLike } from './terminal/views.ts';
+import { RunTerminals } from './terminal/views.ts';
 import { Dock } from './terminal/dock.ts';
 import { RunPoster } from './run/poster.ts';
 import { runRouter } from './router/client.ts';
 import { psStartAsync } from './router/run-file.ts';
 import { inboxArmed, writeInbox } from './router/inbox.ts';
-import { loginShell, shellEnv, TerminalHost, type SpawnPty } from './terminal/host.ts';
+import { loginShell, shellEnv, TerminalHost, type SpawnPty, type TermViewLike } from './terminal/host.ts';
 import { realSpawn } from './terminal/pty.ts';
 import { openClicked, pageRoots } from './terminal/links.ts';
 import { makeLog, traceValue } from './log.ts';
@@ -110,11 +110,11 @@ const log = makeLog(app.isPackaged, process.env, (text) => process.stdout.write(
 
 let mainWindow: BrowserWindow | null = null;
 
-/** E-APPRUN.W3: the run terminals (terminal/views.ts) and where their lines go (run/poster.ts). */
+/** The run terminals (terminal/views.ts) and where their lines go (run/poster.ts). */
 let runTerms: RunTerminals | null = null;
 let runPoster: RunPoster | null = null;
-/** The run views open in the main window, shown only inside the panel's rectangle (E-RUNFIX.W5: the dock). */
-const runDock = new Dock(log);
+/** E-APPBUILD.W7: every terminal view (a run's, a shell's, an Attach's) shown only inside the bottom pane's rectangle. */
+const viewDock = new Dock(log);
 /** When the queued run lines were last tried (at most every 15 s: no connect storm while no router runs). */
 let lastFlush = 0;
 
@@ -328,8 +328,66 @@ async function confirmLink(c: { address: string; site: string; written: string |
   return r.response === 1;
 }
 
-/** W4: the real pty, loaded on the first terminal (a missing native build says so in that window). */
+/** W4: the real pty, loaded on the first terminal (a missing native build says so in that view). */
 let spawner: SpawnPty | null = null;
+
+/**
+ * E-APPBUILD.W7: a terminal view inside the main window (a run's, a shell's or an Attach's) on the terminal page,
+ * added hidden to the one dock; Cmd-J inside it moves the keyboard focus back to the board (DEC-101).
+ */
+function makeTerminalView(tag: string, title: string, closed: () => void, loaded: (id: number) => void): TermViewLike {
+  const view = new WebContentsView({
+    webPreferences: {
+      preload: path.join(__dirname, 'terminal_preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  const win = liveWindow();
+  if (win === null) throw new Error('the main window is not open');
+  win.contentView.addChildView(view);
+  viewDock.add(view.webContents.id, view);
+  viewDock.bind(win);
+  const contents = view.webContents;
+  // E-APPBUILD.W7: inside a terminal every key goes to its shell, so the way back to the board is a key the main
+  // part catches before the view (the design's keys row).
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.key.toLowerCase() !== 'j' || !input.meta || input.control || input.alt || input.shift) return;
+    event.preventDefault();
+    liveWindow()?.webContents.focus();
+  });
+  contents.on('did-finish-load', () => {
+    log(`${tag} ${contents.id}: page loaded (${contents.getURL()})`);
+    loaded(contents.id);
+  });
+  contents.on('did-fail-load', (_e, code, description, url) => log(`${tag} ${contents.id}: page failed to load ${url}: ${code} ${description}`));
+  contents.on('preload-error', (_e, preload, error) => log(`${tag} ${contents.id}: preload ${preload} failed: ${error.message}`));
+  contents.on('render-process-gone', (_e, details) => log(`${tag} ${contents.id}: its renderer is gone (${details.reason})`));
+  contents.loadURL(termDevServer ?? TERMINAL_PAGE).catch((e: unknown) => {
+    if (!contents.isDestroyed()) log(`${tag} ${contents.id}: its page could not load: ${e instanceof Error ? e.message : String(e)}`);
+  });
+  log(`${tag} ${contents.id}: opened (${title})`);
+  return {
+    contentsId: contents.id,
+    isDestroyed: () => contents.isDestroyed(),
+    send: (channel, value) => contents.send(channel, value),
+    focus: () => contents.focus(),
+    destroy: () => {
+      viewDock.remove(contents.id);
+      try {
+        win.contentView.removeChildView(view);
+      } catch {
+        // gone
+      }
+      if (!contents.isDestroyed()) contents.close();
+      log(`${tag} ${contents.id}: closed`);
+      closed();
+    },
+  };
+}
+
 const terminals = new TerminalHost({
   spawn: (file, args, o) => (spawner ??= realSpawn())(file, args, o),
   shell: loginShell((() => {
@@ -342,43 +400,11 @@ const terminals = new TerminalHost({
   env: {},
   pages: termPages,
   log,
-  makeWindow: (title, closed) => {
-    const win = new BrowserWindow(terminalWindowOptions(path.join(__dirname, 'terminal_preload.cjs'), plain(title, 300)));
-    const contents = win.webContents;
-    // The page's own <title> never replaces the folder in the window's title; a shell's title sequence is not drawn.
-    win.on('page-title-updated', (event) => event.preventDefault());
-    win.on('closed', closed);
-    // The owner's live check (a blank window): the page's load, its console and its preload, in the trace.
-    const id = contents.id;
-    let loads = 0;
-    let sized = false;
-    contents.on('did-finish-load', () => {
-      loads += 1;
-      log(`terminal ${id}: page loaded (${contents.getURL()})${loads > 1 ? ', again' : ''}`);
-      if (loads > 1) terminals.pageLoaded(id);
-      const at = loads;
-      setTimeout(() => {
-        if (!sized && at === loads && !win.isDestroyed()) log(`terminal ${id}: the page sent no size within 5 s of loading: its script did not run (see the console lines above, or View > Toggle Developer Tools)`);
-      }, 5000).unref();
-    });
-    contents.on('did-fail-load', (_e, code, description, url) => log(`terminal ${id}: page failed to load ${url}: ${code} ${description}`));
-    contents.on('preload-error', (_e, preload, error) => log(`terminal ${id}: preload ${preload} failed: ${error.message}`));
-    contents.on('render-process-gone', (_e, details) => log(`terminal ${id}: its renderer is gone (${details.reason})`));
-    contents.on('console-message', (e) => {
-      if (e.message.includes('first size')) sized = true;
-      log(`terminal ${id} page ${e.level}: ${e.message}${e.level === 'error' || e.level === 'warning' ? ` (${e.sourceId}:${e.lineNumber})` : ''}`);
-    });
-    win.loadURL(termDevServer ?? TERMINAL_PAGE).catch((e: unknown) => {
-      if (win.isDestroyed()) return;
-      dialog.showErrorBox('Keel could not load its terminal', plain(e instanceof Error ? e.message : String(e), 500));
-    });
-    return {
-      contentsId: contents.id,
-      isDestroyed: () => win.isDestroyed() || contents.isDestroyed(),
-      send: (channel, value) => contents.send(channel, value),
-      focus: () => win.focus(),
-    };
+  changed: () => {
+    push('terminal.changed');
+    void watcher?.kick();
   },
+  makeView: (title, closed) => makeTerminalView('terminal', title, closed, (id) => terminals.pageLoaded(id)),
 });
 
 function notify() {
@@ -447,54 +473,7 @@ async function start(): Promise<void> {
       push('run.changed');
       void watcher?.kick();
     },
-    makeView: (title, closed) => {
-      const view = new WebContentsView({
-        webPreferences: {
-          preload: path.join(__dirname, 'terminal_preload.cjs'),
-          sandbox: true,
-          contextIsolation: true,
-          nodeIntegration: false,
-          webviewTag: false,
-        },
-      });
-      const win = liveWindow();
-      if (win === null) throw new Error('the main window is not open');
-      win.contentView.addChildView(view);
-      // E-RUNFIX.W5: the dock takes the new view hidden (never the full window) and binds its one resize listener.
-      runDock.add(view.webContents.id, view);
-      runDock.bind(win);
-      const contents = view.webContents;
-      contents.on('did-finish-load', () => {
-        log(`run view ${contents.id}: page loaded (${contents.getURL()})`);
-        runTerms?.pageLoaded(contents.id);
-      });
-      contents.on('did-fail-load', (_e, code, description, url) => log(`run view ${contents.id}: page failed to load ${url}: ${code} ${description}`));
-      contents.on('preload-error', (_e, preload, error) => log(`run view ${contents.id}: preload ${preload} failed: ${error.message}`));
-      contents.on('render-process-gone', (_e, details) => log(`run view ${contents.id}: its renderer is gone (${details.reason})`));
-      contents.loadURL(termDevServer ?? TERMINAL_PAGE).catch((e: unknown) => {
-        if (!contents.isDestroyed()) log(`run view ${contents.id}: its page could not load: ${e instanceof Error ? e.message : String(e)}`);
-      });
-      const viewLike: RunViewLike = {
-        contentsId: contents.id,
-        isDestroyed: () => contents.isDestroyed(),
-        send: (channel, value) => contents.send(channel, value),
-        focus: () => contents.focus(),
-        destroy: () => {
-          // E-RUNFIX.W5: the run's own end takes its view out of the window here, never a click in the page.
-          runDock.remove(contents.id);
-          try {
-            win.contentView.removeChildView(view);
-          } catch {
-            // gone
-          }
-          if (!contents.isDestroyed()) contents.close();
-          log(`run view ${contents.id}: closed`);
-          closed();
-        },
-      };
-      log(`run view ${contents.id}: opened (${title})`);
-      return viewLike;
-    },
+    makeView: (title, closed) => makeTerminalView('run view', title, closed, (id) => runTerms?.pageLoaded(id)),
   });
   // E-APPRUN.W3: a record left with no end whose pid is gone is a run lost to the crash; post it once, now,
   // for every listed project (finding 8: not the first alone).
@@ -629,6 +608,15 @@ async function start(): Promise<void> {
     stopAll: () => runTerms?.stopAll(),
     running: (project) => runTerms?.list(project).some((r) => r.state === 'running') ?? false,
   };
+  /** E-APPBUILD.W7: the worker a router item's Attach action is for, read from the store now. */
+  const attachWorkerOf = (action: string): string | undefined => {
+    for (const row of reader.view().live.rows) {
+      for (const a of row.item?.actions ?? []) {
+        if (a.id === action && a.level === 'predefined' && a.kind === 'attach') return a.worker;
+      }
+    }
+    return undefined;
+  };
   // E-APPLIVE.W3: what a press on a router item needs; the answer goes to the app's router (W2), refused while none runs.
   const actParts: ActParts = {
     view: () => reader.view(),
@@ -643,9 +631,20 @@ async function start(): Promise<void> {
     },
     run: runCommand,
     terminal: async (folder, line, from) => {
-      if (from === undefined) return terminals.open(folder, line);
+      // E-APPBUILD.W7: an Attach's worker, so a second Attach shows its tab and types nothing. The Workers screen
+      // names it on the press; a router item's Attach action names its worker in the store.
+      const worker = from?.kind !== 'attach'
+        ? undefined
+        : 'item' in from && typeof from.item === 'string'
+          ? from.item
+          : 'code' in from
+            ? attachWorkerOf(from.action)
+            : undefined;
+      const opts = from?.kind === 'attach' ? { kind: 'attach' as const, ...(worker === undefined ? {} : { worker }) } : {};
+      const open = () => terminals.open(folder, line, opts);
+      if (from === undefined) return open();
       const u = await unitParts(reader.view());
-      return typeof u === 'string' ? terminals.open(folder, line) : recordTerminal(presses, u.project.path, folder, line, from, () => terminals.open(folder, line));
+      return typeof u === 'string' ? open() : recordTerminal(presses, u.project.path, folder, line, from, open);
     },
     command: async (req: TerminalRunAsk) => {
       if (runTerms === null) return { done: false, why: 'run terminals are not available' };
@@ -780,11 +779,19 @@ async function start(): Promise<void> {
       }
       return runs.stop(project, confirmRun);
     },
-    // E-RUNFIX.W5: the run panel asks for one run's rectangle; the dock clamps it, shows that view, hides the rest.
-    dock: (run, rect) => {
+    // E-APPBUILD.W7: the bottom pane's terminals - its tabs, the one view shown in the pane's rectangle, Close on a
+    // shell or Attach tab (a run's tab is refused), and the keyboard focus into a tab's view. One Dock for every view.
+    terminals: () => ({ terminals: terminals.list() }),
+    terminalDock: (tab, rect) => {
       const win = liveWindow();
-      return win !== null && runDock.show(win, run, rect) ? { done: true } : { done: false, why: "that run's view is not open" };
+      return win !== null && viewDock.show(win, tab, rect) ? { done: true } : { done: false, why: "that tab's view is not open" };
     },
+    terminalClose: (tab) => {
+      // A run's tab is its running run's: Stop… interrupts it, and its own view's Close stays as today.
+      if (runTerms?.list().some((r) => r.id === String(tab) && r.view === true)) return { done: false, why: "a run's tab closes with its run: Stop… interrupts it, and its own view has Close" };
+      return terminals.close(tab);
+    },
+    terminalFocus: (tab) => (viewDock.focus(tab) ? { done: true } : { done: false, why: "that tab's view is not open" }),
     // E-APPRUN.W3: the run terminals and today's runs, each once (a sign-off started there is in both).
     runs: () => {
       const view = reader.view();
@@ -862,7 +869,7 @@ async function start(): Promise<void> {
   ipcMain.handle(TERM_LINK, async (event, url) => (terminals.allowed(event) || runTerms?.allowed(event) === true ? clicked(url) : { done: false, why: 'refused' }));
   // Every request and its answer in the trace, but for the three the window polls (unless refused or failed).
   const answer = dispatcher(expected, handlers);
-  const QUIET = new Set(['state.get', 'waiting.get', 'run.get']);
+  const QUIET = new Set(['state.get', 'waiting.get', 'run.get', 'terminal.get', 'terminal.dock']);
   ipcMain.handle(ASK_CHANNEL, async (event, call) => {
     const name = typeof (call as { name?: unknown } | null)?.name === 'string' ? (call as { name: string }).name : '?';
     const loud = !QUIET.has(name);
