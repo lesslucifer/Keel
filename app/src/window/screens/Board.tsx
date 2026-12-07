@@ -11,11 +11,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { workerRows } from '../../shared/workers.ts';
 import type { RouterButton } from '../../shared/router.ts';
+import type { AnswerArgs, Delivery } from '../../shared/router.ts';
 import { pickAfterRead, paneBounds, rootCards, type PaneSizes } from '../board.ts';
 import { tilesOf, type Place } from '../graph.ts';
+import { alertsOf, markRead, PAGE_SIZE, readMarks, windowStorage, type NoticeAnswer, type NoticeEntry } from '../notices.ts';
 import { WINDOW_BUILD, sameBuild } from '../build.ts';
-import { sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
-import { Button, Graph, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+import { deliveryKey, sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
+import { Button, Graph, Notices, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
 
 const NOTHING_YET = 'Nothing yet: the router has published no epic or work unit.';
 
@@ -27,7 +29,7 @@ export interface BoardProps {
 }
 
 /** What the last act was, so its answer shows under the part that asked. */
-type Asked = 'add' | 'hooks' | 'router' | 'link' | null;
+type Asked = 'add' | 'hooks' | 'router' | 'link' | 'notice-link' | null;
 
 export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const { state, error, loading } = app;
@@ -42,6 +44,9 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [tilePick, setTilePick] = useState<string | null>(null);
   const [moves, setMoves] = useState<Readonly<Record<string, Place>>>({});
+  const [noticePick, setNoticePick] = useState<string | null>(null);
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const [read, setRead] = useState<ReadonlySet<string>>(() => readMarks(windowStorage(), ''));
   const focused = useRef<number | null>(null);
 
   const mismatch = state !== null && !sameBuild(windowBuild, state.build);
@@ -70,6 +75,54 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const openLink = (id: string, index: number) => {
     setAsked('link');
     void action.run({ name: 'live.link', args: { item: id, index: String(index) } });
+  };
+
+  const projectId = project?.id ?? '';
+  useEffect(() => {
+    setRead(readMarks(windowStorage(), projectId));
+    setShown(PAGE_SIZE);
+    setNoticePick(null);
+  }, [projectId]);
+  const addresses = useMemo(() => (view === null ? [] : alertsOf(view, read)), [view, read]);
+  const deliveries = useMemo(() => {
+    const map = new Map<string, Delivery>();
+    if (project === undefined) return map;
+    const prefix = `${project.id} `;
+    for (const [key, delivery] of action.marks) if (key.startsWith(prefix)) map.set(key.slice(prefix.length), delivery);
+    return map;
+  }, [action.marks, project]);
+  const pickNotice = (key: string) => {
+    setNoticePick(key);
+    if (project !== undefined) setRead(markRead(windowStorage(), project.id, key));
+  };
+  const answerNotice = (entry: NoticeEntry, answer: NoticeAnswer) => {
+    if (project === undefined || entry.item === null) return;
+    const args: AnswerArgs = { item: entry.item, action: answer.action };
+    if (answer.choice !== undefined) args.choice = answer.choice;
+    else args.text = answer.text ?? '';
+    setRead(markRead(windowStorage(), project.id, entry.key));
+    void action.run(
+      { name: 'live.act', args: { item: entry.item, action: answer.action, ...(answer.choice !== undefined ? { choice: answer.choice } : { text: answer.text ?? '' }) } },
+      { answer: { project: project.id, args, words: answer.choice ?? answer.text ?? '' } },
+    );
+  };
+  const copyNotice = (entry: NoticeEntry) => {
+    if (project === undefined || entry.item === null) return;
+    const delivery = action.marks.get(deliveryKey(project.id, entry.item));
+    if (delivery === undefined) return;
+    void action.run({
+      name: 'live.copy',
+      args: {
+        item: entry.item,
+        action: delivery.args.action,
+        ...(delivery.args.choice !== undefined ? { choice: delivery.args.choice } : delivery.args.text !== undefined ? { text: delivery.args.text } : {}),
+      },
+    });
+  };
+  const openNoticeLink = (entry: NoticeEntry, index: number) => {
+    if (entry.item === null) return;
+    setAsked('notice-link');
+    void action.run({ name: 'live.link', args: { item: entry.item, index: String(index) } });
   };
 
   const press = (button: RouterButton) => {
@@ -168,8 +221,21 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
         <Splitter orientation="vertical" size={bounds.right.size} min={bounds.right.min} max={bounds.right.max} onResize={resize('right')} label="Resize the right pane" grows="start" />
         <div className="relative shrink-0">
           <svg aria-hidden="true" width={bounds.right.size} height="0" className="block" />
-          <aside aria-label="Right pane" className="absolute inset-0 overflow-hidden">
-            <Section />
+          <aside aria-label="Right pane" data-look="notices" className="absolute inset-0 flex flex-col overflow-hidden p-md">
+            <Notices
+              alerts={addresses}
+              shown={shown}
+              onShowMore={() => setShown((n) => n + PAGE_SIZE)}
+              reading={view === null}
+              deliveries={deliveries}
+              onAnswer={answerNotice}
+              onCopy={copyNotice}
+              onOpenLink={openNoticeLink}
+              note={asked === 'notice-link' ? action.note : ''}
+              picked={noticePick}
+              onPick={pickNotice}
+              off={mismatch}
+            />
           </aside>
         </div>
       </div>

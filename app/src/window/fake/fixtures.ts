@@ -53,7 +53,7 @@ const with_ = (change: (s: AppState) => void): AppState => {
 
 // ---- The waiting view (waiting.get): named views the tests draw from; each scenario carries one. ----
 
-export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty'] as const);
+export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty'] as const);
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 const RUN = 'keel-1c.20261122-083000.4242';
@@ -239,10 +239,14 @@ export function liveStore(): Record<string, unknown> {
  * read, and a notice (never a root card). `long` gives every text of the first epic a length that must wrap.
  */
 const LONG_EPIC = 'E-APPBUILD: the window is rebuilt from parts, every screen designed before its code and read end to end by the owner';
+const LONG_NOTICE = 'A notice with a headline long enough to wrap over several lines inside the pane, never cut and never ending in dots';
+const LONG_NOTICE_LINE = `${LONG_NOTICE}. ${LONG_NOTICE}.`;
+const LONG_NOTICE_LINK = 'A link label at the cap, forty ch.';
 
 export function boardStore(long = false): Record<string, unknown> {
   const at = '2026-12-06T09:00:00+07:00';
   const e = (n: number, item: Record<string, unknown>) => ({ n, at, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
+  const visit = (n: number, when: string, item: Record<string, unknown>) => ({ n, at: when, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
   const diff = (branch: string) => [{ label: 'Changes', kind: 'diff', branch }];
   return {
     'e-appbuild': e(1, {
@@ -265,6 +269,49 @@ export function boardStore(long = false): Record<string, unknown> {
     'e-gone-lint': e(12, { code: 'e-gone-lint', type: 'step', parent: 'e-gone', name: 'A step whose epic left the store', status: 'building' }),
     'e-broken': e(13, { code: 'e-broken', type: 'epic', name: 'An item the app cannot read', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
     'n-merged': e(14, { code: 'n-merged', type: 'notice', name: 'Review passed for W2', status: 'done' }),
+    'n-question': visit(15, '2026-12-06T09:20:00+07:00', {
+      code: 'n-question',
+      type: 'notice',
+      name: 'Merge E-SANDTRIM first?',
+      status: 'waiting',
+      description: ['Both change the same files.', 'W5 and E-SANDTRIM touch the same paths.'],
+      badges: [{ text: 'app', tone: 'info' }],
+      'needs-user': true,
+      actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true }],
+    }),
+    'n-link': visit(16, '2026-12-06T09:10:00+07:00', {
+      code: 'n-link',
+      type: 'notice',
+      name: 'The W5 plan is ready to read',
+      status: 'to-read',
+      badges: [{ text: 'rule files', tone: 'bad' }],
+      links: [{ label: 'Plan', kind: 'doc', path: 'docs/work/2026-12-06-e-appbuild-w5-plan.html', tip: EPIC_TIP }],
+    }),
+    'n-waits': visit(17, '2026-12-06T09:05:00+07:00', {
+      code: 'n-waits',
+      type: 'notice',
+      name: 'W5 waits on your look',
+      status: 'to-sign',
+      description: ['Look at the notices pane in browser mode.'],
+      'needs-user': true,
+    }),
+    'n-broken': visit(18, '2026-12-06T09:00:00+07:00', {
+      code: 'n-broken',
+      type: 'notice',
+      name: 'A notice the app cannot read',
+      status: 'to-read',
+      badges: [{ text: 'x'.repeat(25), tone: 'info' }],
+    }),
+    'n-long': visit(19, long ? '2026-12-06T09:30:00+07:00' : '2026-12-06T08:50:00+07:00', {
+      code: 'n-long',
+      type: 'notice',
+      name: long ? LONG_NOTICE : 'A short notice',
+      status: 'building',
+      description: long ? [LONG_NOTICE_LINE] : ['One line.'],
+      badges: [{ text: long ? 'a badge with a long text' : 'app', tone: 'info' }],
+      links: [{ label: long ? LONG_NOTICE_LINK : 'Plan', kind: 'diff', branch: 'wu/E-APPBUILD/w5-notices' }],
+      actions: [{ id: 'test', label: long ? 'Remove the scratch' : 'Run the tests', level: 'needs-review', line: `pwd > ${MAIN_FOLDER}/notice-proof.txt`, folder: MAIN_FOLDER, why: 'It writes a proof file.' }],
+    }),
   };
 }
 
@@ -367,6 +414,19 @@ const viewWith = (change: (v: View) => void): View => {
   return withItems(v);
 };
 
+/** The store of the Show more view: `count` notices of type notice, their times apart. */
+function noticesStore(count: number): Record<string, unknown> {
+  const items: Record<string, unknown> = {};
+  for (let at = 0; at < count; at += 1) {
+    items[`n-many-${at}`] = {
+      n: at + 1,
+      at: `2026-12-06T07:${String(at % 60).padStart(2, '0')}:00+07:00`,
+      item: { schema: 'item/v2', type: 'notice', code: `n-many-${at}`, name: `A notice, number ${at + 1}`, description: [], status: 'done', badges: [], links: [], actions: [], 'needs-user': false },
+    };
+  }
+  return items;
+}
+
 export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
   live: liveView(),
   'every-kind': everyKindView(),
@@ -404,6 +464,13 @@ export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
     v.focus = { wu: null, seq: 1, item: 'e-graph-long' };
   }),
   'graph-empty': viewWith((v) => (v.focus = { wu: null, seq: 1, item: 'e-empty' })),
+  'notices-many': viewWith((v) => {
+    v.live = buildLive(noticesStore(25), null, fixtureFloor);
+  }),
+  'notices-empty': viewWith((v) => {
+    v.live = emptyLive();
+    v.alerts = [];
+  }),
 });
 
 /** The view a ?view= value names, or null for the scenario's own. */

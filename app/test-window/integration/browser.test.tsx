@@ -21,7 +21,7 @@ test('?state=no-project draws the board under the banner: the left pane says No 
 test('no ?state= draws the default, one project: the board names the fixture project and holds its root cards', async () => {
   render(<BrowserApp search="" />);
   expect(await screen.findByRole('heading', { name: 'keel' })).toBeInTheDocument();
-  expect((await findLeftCards(/^(Epic|Work unit|Step|Item) /)).length).toBe(6);
+  expect((await findLeftCards(/^(Epic|Work unit|Step|Item) /)).length).toBe(7);
 });
 
 test('the page says it runs on fixtures, names the scenario and links each one', async () => {
@@ -78,6 +78,19 @@ test('the view links pick a waiting view and keep the scenario and the forced wo
   expect(within(states).getByRole('link', { name: 'no-project' })).toHaveAttribute('href', '?state=no-project&view=every-kind&scheme=dark');
   const looks = screen.getByRole('navigation', { name: 'Appearance' });
   expect(within(looks).getByRole('link', { name: 'Light' })).toHaveAttribute('href', '?state=tool-missing&view=every-kind&scheme=light');
+});
+
+test('the banner links to the two notices views, and ?view= draws each pane', async () => {
+  render(<BrowserApp search="?view=notices-many" />);
+  const views = screen.getByRole('navigation', { name: 'Fixture views' });
+  expect(within(views).getByRole('link', { name: 'notices-many' })).toHaveAttribute('aria-current', 'page');
+  expect(within(views).getByRole('link', { name: 'notices-empty' })).toHaveAttribute('href', '?state=one-project&view=notices-empty');
+  expect(await screen.findByRole('button', { name: 'Show more' })).toBeInTheDocument();
+});
+
+test('?view=notices-empty says No alerts yet in the right pane', async () => {
+  render(<BrowserApp search="?view=notices-empty" />);
+  expect(await screen.findByText('No alerts yet.')).toBeInTheDocument();
 });
 
 test('the router links pick a router state and keep the scenario, the view and the forced world; every other link keeps the router', () => {

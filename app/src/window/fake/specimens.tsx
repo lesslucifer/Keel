@@ -5,8 +5,10 @@
 import type { ReactNode } from 'react';
 import type { RouterInfo } from '../../shared/contract.ts';
 import { LIVE_STATUSES } from '../../shared/live.ts';
+import type { AnswerArgs, Delivery } from '../../shared/router.ts';
 import type { TileData } from '../graph.ts';
-import { Button, Card, Fold, Graph, Link, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
+import type { NoticeEntry } from '../notices.ts';
+import { Button, Card, Fold, Graph, Link, NoticeCard, Notices, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -138,6 +140,69 @@ function edge(orientation: 'vertical' | 'horizontal', size: number, grows: 'star
 }
 
 const LONG = 'A long text that has to wrap over several lines inside its own box, because a text is never cut and never ends in dots';
+
+/** A notice card's usual facts: a store alert that waits; each specimen changes the ones its state is about. */
+const NOTICE_ARGS: AnswerArgs = { item: 'n-sample', action: 'answer', choice: 'Yes' };
+const NOTICE: NoticeEntry = {
+  source: 'store',
+  key: 'store:n-sample:7',
+  kind: 'Alert',
+  run: null,
+  code: 'n-sample',
+  wu: null,
+  item: 'n-sample',
+  n: 7,
+  at: '2026-12-06T09:12:00+07:00',
+  headline: 'Review passed for W2',
+  lines: ['The gate is green and the review passed.'],
+  status: 'done',
+  badges: [{ text: 'app', tone: 'info' }],
+  waits: false,
+  links: ['Plan'],
+  actions: [{ label: 'Sign off', care: 'none' }],
+  answer: null,
+  problem: null,
+  unread: true,
+};
+const QUESTION = {
+  kind: 'Question',
+  headline: 'Merge E-SANDTRIM first?',
+  lines: ['Both change the same files.'],
+  status: 'waiting',
+  badges: [{ text: 'app', tone: 'info' }],
+  waits: true,
+  links: ['Plan', 'Changes'],
+  actions: [
+    { label: 'Merge later', care: 'types the line' },
+    { label: 'Remove the scratch', care: 'asks first' },
+  ],
+  answer: { id: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true },
+} satisfies Partial<NoticeEntry>;
+
+const notice = (change: Partial<NoticeEntry> = {}, extra: { delivery?: Delivery | null; picked?: boolean; off?: boolean } = {}) => {
+  const p = { ...NOTICE, ...change };
+  return (
+    <NoticeCard alert={p} unread={p.unread} delivery={extra.delivery ?? null} onAnswer={noop} onCopy={noop} onOpenLink={noop} picked={extra.picked ?? false} onPick={noop} off={extra.off ?? false} />
+  );
+};
+const noticeList = (count: number): NoticeEntry[] =>
+  Array.from({ length: count }, (_, at) => ({ ...NOTICE, key: `store:n-${at}:${at + 1}`, code: `n-${at}`, item: `n-${at}`, n: at + 1, headline: `Alert ${at + 1}`, at: `2026-12-06T09:${String(at % 60).padStart(2, '0')}:00+07:00` }));
+const notices = (alerts: readonly NoticeEntry[], extra: { shown?: number; reading?: boolean; note?: string; picked?: string | null; off?: boolean } = {}) => (
+  <Notices
+    alerts={alerts}
+    shown={extra.shown ?? 20}
+    onShowMore={noop}
+    reading={extra.reading ?? false}
+    deliveries={new Map()}
+    onAnswer={noop}
+    onCopy={noop}
+    onOpenLink={noop}
+    note={extra.note ?? ''}
+    picked={extra.picked ?? null}
+    onPick={noop}
+    off={extra.off ?? false}
+  />
+);
 
 export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({
   Pill: [
@@ -326,5 +391,61 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'run failed', draw: () => <ProblemLine text="The run failed." detail="npm test exited with 1 after 41 seconds." />, span: 2 },
     { state: 'lead only', draw: () => <ProblemLine text="The router is not running." />, span: 1 },
     { state: 'long value wraps', draw: () => <ProblemLine text="The run failed because the gate stopped it before the review." detail={LONG} />, span: 3 },
+  ],
+  // 'question' first: it renders every member of the card's @madeof (status, badges, choices, the typed box, links, a ProblemLine).
+  NoticeCard: [
+    { state: 'question', draw: () => notice(QUESTION, { delivery: { state: 'not-sent', answer: 'Yes', args: NOTICE_ARGS, why: 'a router outside the app is running', line: 'Owner (app): n-sample answer: Yes' } }), span: 2 },
+    {
+      state: 'alert from the log',
+      draw: () =>
+        notice({
+          source: 'log',
+          key: 'log:keel-1c.20261206-080000.1:40',
+          code: null,
+          item: null,
+          wu: 'E-APPBUILD.W5',
+          n: 40,
+          headline: 'Plan to read: E-APPBUILD.W5',
+          lines: ['The plan is committed.', 'Five choices, each on a stated default.'],
+          status: null,
+          badges: [],
+          links: [],
+          actions: [],
+          unread: true,
+        }),
+      span: 2,
+    },
+    { state: 'alert from the store', draw: () => notice({}), span: 2 },
+    { state: 'unread', draw: () => notice({ unread: true }), span: 2 },
+    { state: 'read', draw: () => notice({ unread: false }), span: 2 },
+    { state: 'waits on you', draw: () => notice({ status: 'to-read', waits: true }), span: 2 },
+    { state: 'sending', draw: () => notice(QUESTION, { delivery: { state: 'sending', answer: 'Yes', args: NOTICE_ARGS } }), span: 2 },
+    { state: 'sent', draw: () => notice(QUESTION, { delivery: { state: 'sent', at: '2026-12-06T09:13:00+07:00', answer: 'Yes', args: NOTICE_ARGS } }), span: 2 },
+    { state: 'not sent', draw: () => notice(QUESTION, { delivery: { state: 'not-sent', answer: 'Yes', args: NOTICE_ARGS, why: 'The router is not running: start it to answer.', line: null } }), span: 2 },
+    { state: 'with a problem', draw: () => notice({ item: null, code: 'n-broken', key: 'store:n-broken:6', n: 6, headline: '', lines: [], status: null, badges: [], links: [], actions: [], problem: 'An item could not be read: n-broken: its name is missing' }), span: 2 },
+    { state: 'picked', draw: () => notice({}, { picked: true }), span: 2 },
+    { state: 'off', draw: () => notice(QUESTION, { off: true }), span: 2 },
+    {
+      state: 'long value wraps',
+      draw: () =>
+        notice({
+          headline: LONG,
+          lines: [LONG],
+          links: [LONG],
+          actions: [{ label: LONG, care: 'asks first' }],
+          badges: [{ text: LONG, tone: 'info' }],
+          answer: { id: 'answer', prompt: LONG, choices: [LONG], typed: true },
+          waits: true,
+        }),
+      span: 4,
+    },
+  ],
+  Notices: [
+    { state: 'more to show', draw: () => notices(noticeList(21), { shown: 20 }), span: 4 },
+    { state: 'list', draw: () => notices(noticeList(3)), span: 4 },
+    { state: 'empty', draw: () => notices([]), span: 4 },
+    { state: 'reading', draw: () => notices([], { reading: true }), span: 4 },
+    { state: 'link refused', draw: () => notices(noticeList(3), { note: 'Not done: fake: the browser mode opens no link.' }), span: 4 },
+    { state: 'long value wraps', draw: () => notices([...noticeList(1).map((a) => ({ ...a, headline: LONG, lines: [LONG], links: [LONG] })), ...noticeList(1).map((a) => ({ ...a, headline: LONG }))]), span: 4 },
   ],
 });

@@ -55,7 +55,7 @@ test('the waived section is not drawn when every ui file has specimens', () => {
 test('the real page has every part, each with a box for every state of its contract that a picture can show, and no empty box', () => {
   const { container } = render(<PartsPage />);
   const { entries } = readParts(UI);
-  expect(entries.map((part) => part.name).sort()).toEqual(['Button', 'Card', 'Fold', 'Graph', 'Link', 'Pill', 'ProblemLine', 'ProjectSwitch', 'RootCard', 'RouterChip', 'Section', 'Splitter', 'StatusPill', 'TextBox', 'Tile']);
+  expect(entries.map((part) => part.name).sort()).toEqual(['Button', 'Card', 'Fold', 'Graph', 'Link', 'NoticeCard', 'Notices', 'Pill', 'ProblemLine', 'ProjectSwitch', 'RootCard', 'RouterChip', 'Section', 'Splitter', 'StatusPill', 'TextBox', 'Tile']);
   expect(screen.queryByRole('region', { name: 'No contract yet (waived)' })).not.toBeInTheDocument();
   for (const part of entries) {
     expect(screen.getByRole('heading', { level: 2, name: part.name }), part.name).toBeInTheDocument();
@@ -116,5 +116,5 @@ test('the page opens with a jump list that names every part and links to its sec
   const links = [...nav.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
   expect(links).toEqual(entries.map((part) => part.name).sort().map((name) => [name, `#part-${name}`]));
   for (const part of entries) expect(container.querySelector(`section#part-${part.name}`), part.name).not.toBeNull();
-  expect(entries).toHaveLength(15);
+  expect(entries).toHaveLength(17);
 });

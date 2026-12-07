@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kết quả E-APPBUILD.W5 (khung phải: thông báo)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W5 · Kết quả: khung phải, thông báo</h1>
+      <p>Khung phải đã là danh sách tin của router, mỗi tin một thẻ trả lời được ngay trên thẻ. Code xong và xanh; còn lượt anh xem trong browser mode.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-07 · Keel · T3 kết quả work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">Chuyện gì đã xảy ra</h2>
+<p data-c="happened">Khung phải giờ là danh sách tin: mọi điều router báo, từ update log và từ store, mới nhất trên cùng. Mỗi tin một thẻ: loại <b>Alert</b> hoặc <b>Question</b> đậm, giờ, trạng thái và badge dạng dấu gọn, New khi chưa đọc, Waits on you, tiêu đề và mọi dòng. Câu hỏi trả lời ngay trên thẻ: chọn Yes hay No, hoặc gõ rồi Return hay Send; thẻ ghi Sending rồi Sent at …; router ngoài app không nhận thì Not sent, cả dòng để gõ và Copy. Bấm thẻ hoặc trả lời là đã đọc; app tự nhớ qua các lần mở và không báo router. Hiện 20 tin mới nhất, Show more thêm 20; chưa có tin thì No alerts yet. Mọi chữ trên màn hình là tiếng Anh.</p>
+
+<h2 id="checks">Biết là xong khi</h2>
+<table data-c="checks">
+  <thead><tr><th>Kiểm tra theo kế hoạch</th><th>Kết quả</th></tr></thead>
+  <tbody>
+    <tr><td>Ba tin hiện mới nhất trên cùng</td><td>Đạt: test và ảnh chụp.</td></tr>
+    <tr><td>Bấm trả lời trên thẻ thì router nhận được, thẻ ghi đã gửi</td><td>Đạt với router giả và test; router thật là e2e của W8.</td></tr>
+    <tr><td>Bấm thẻ thì mất New, mở lại vẫn mất, router không nhận gì</td><td>Đạt: test với storage của cửa sổ.</td></tr>
+    <tr><td>Anh thử mọi trạng thái trong browser mode</td><td>Chưa: chờ anh xem.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">Một ví dụ chạy thật</h2>
+<ol data-c="example">
+  <li>Chạy <code>pnpm -C app dev:browser</code>, mở trang browser.html.</li>
+  <li>Khung phải hiện Alerts; trên cùng là câu hỏi “Merge E-SANDTRIM first?”, có New và Waits on you.</li>
+  <li>Bấm Yes: thẻ ghi Sent at …: Yes. (Trong mode giả, live.act được trả lời như router thật; router thật chưa chạy trong trình duyệt.)</li>
+  <li>Bấm vào thẻ: viền đậm, New mất; mở lại trang, New vẫn mất. Chuyển view notices-many: 20 tin và Show more; notices-empty: No alerts yet.</li>
+</ol>
+
+<h2 id="diff">Khác kế hoạch</h2>
+<ul data-c="diff">
+  <li>Một dòng không đọc được vẫn hiện thành thẻ Alert trong khung phải, dù nó vốn là epic hay work unit: view không cho biết loại của dòng hỏng. Vì vậy epic hỏng e-broken của W3 cũng hiện ở đây.</li>
+  <li>Tệp kết quả mang ngày 2026-12-07 (kế hoạch ghi 2026-12-06).</li>
+  <li>Từ mới của app-rules.html (Alerts, No alerts yet, New, Show more, Send, Copy, Sending, Sent, Not sent, Read by your router) là commit luật riêng, đang staged chờ anh ký; trang đã cắt xuống dưới 5.000 từ.</li>
+  <li>e2e trên Electron thật đã viết và biên dịch, chưa chạy ở đây: Chromium chạy trong hộp của Keel, không chạy trong sandbox.</li>
+</ul>
+
+<h2 id="left">Còn lại</h2>
+<ul data-c="left">
+  <li>Anh ký commit luật (app-rules.html); sau đó worker ghi note distill, note test và doc, preflight và verify-dod trên tip cuối: W5 này.</li>
+  <li>Lượt anh xem trong browser mode: W5.</li>
+  <li>Bấm thẻ mở cửa sổ chi tiết và nút cho action khác: W6.</li>
+  <li>e2e với router thật, trả lời notice trên thẻ (flow F10): W8.</li>
+  <li>Bề ngang ít nhất của khung phải và cỡ cửa sổ mặc định: từ W3, anh quyết (main part).</li>
+</ul>
+
+<p>Cho agent: xem tệp dữ liệu.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi" data-htmldoc-id="6b157fad9f34851f0dfb4132">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — Kế hoạch E-APPBUILD.W5 (khung phải: thông báo)</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-APPBUILD.W5 · Khung phải: thông báo</h1>
+      <p>Mọi điều router báo nằm bên phải, mới nhất trên cùng; câu hỏi trả lời ngay trên thẻ.</p>
+      <div class="meta">Sẵn sàng v1 · 2026-12-06 · Keel · T3 kế hoạch work unit · tệp dữ liệu nằm cạnh</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="problem">Vấn đề</h2>
+<p data-c="problem">Router thỉnh thoảng báo anh một tin, ví dụ “W2 đã merge”, hoặc hỏi anh một câu, ví dụ “Merge E-SANDTRIM trước nhé?”. Hôm nay app không hiện những tin này: khung bên phải màn hình còn trống, và anh phải trả lời trong terminal.</p>
+
+<h2 id="get">Anh sẽ thấy gì</h2>
+<p data-c="get">Khung phải thành một danh sách thẻ, tin mới nhất ở trên cùng. Một thẻ câu hỏi trông như sau (chữ trên app vẫn bằng tiếng Anh):</p>
+<pre data-c="card">Question   10:12   ● New    ● Waits on you
+Merge E-SANDTRIM first?
+Both change the same files.
+[ Yes ]  [ No ]   [ type an answer… ]  [ Send ]
+Sent at 10:13: Yes.</pre>
+<ul data-c="get-list">
+  <li>Dòng đầu: loại tin (in đậm), giờ, dấu nhỏ. Không có mã.</li>
+  <li>“New” là tin anh chưa đọc. Bấm vào thẻ hoặc trả lời là đã đọc; app tự nhớ, mở lại vẫn vậy, không báo router.</li>
+  <li>Rồi tiêu đề và toàn bộ nội dung, không cắt chữ.</li>
+  <li>Câu hỏi trả lời ngay trên thẻ; tin thường chỉ để đọc.</li>
+  <li>Hiện 20 tin mới nhất; “Show more” để xem thêm 20 tin cũ hơn. Chưa có tin: “No alerts yet.”</li>
+</ul>
+
+<h2 id="example">Ví dụ: anh trả lời một câu hỏi</h2>
+<ol data-c="example">
+  <li>Router hỏi: thẻ mới hiện trên cùng khung phải.</li>
+  <li>Anh bấm Yes.</li>
+  <li>Thẻ ghi “Sending…”, rồi “Sent at 10:13: Yes.”</li>
+  <li>Router không chạy: thẻ ghi bằng chữ đỏ là chưa gửi được, và bảo anh bấm Start router rồi trả lời lại.</li>
+  </ol>
+
+<h2 id="makes">W5 làm ra gì</h2>
+<p data-c="makes">Danh sách tin và thẻ, mỗi thứ có bản thiết kế trước code.</p>
+
+<h2 id="decide">Anh quyết gì</h2>
+<table data-c="decide">
+  <thead><tr><th>#</th><th>Câu hỏi</th><th>Đề xuất: anh thấy gì</th><th>Cách khác</th></tr></thead>
+  <tbody>
+        <tr><td>1</td><td>Trên màn hình gọi tin là gì?</td><td><b>“Alert” cho tin, “Question” cho câu hỏi</b>; khung tên “Alerts”.</td><td>“Notice” như mockup. Muốn vậy phải sửa bảng từ của app trước, một commit anh ký.</td></tr>
+    <tr><td>2</td><td>Có nút ghim, gập khung như mockup không?</td><td><b>Không.</b> Anh kéo cạnh khung để thu nhỏ.</td><td>Thêm hai nút Pin và Fold.</td></tr>
+        <tr><td>3</td><td>Bấm vào một thẻ thì sao?</td><td><b>Viền đậm</b> (đang chọn) và thành đã đọc. Từ W6: mở cửa sổ chi tiết.</td><td>Chỉ thành đã đọc, đến W6.</td></tr>
+    <tr><td>4</td><td>Nút trả lời trông thế nào?</td><td><b>Các nút cùng kiểu, không nút nào tô đậm</b>: app không gợi ý đáp án. Trả lời rồi vẫn trả lời lại được.</td><td>Nút đầu tô đậm như mockup.</td></tr>
+  </tbody>
+</table>
+<p>Anh không trả lời thì worker làm theo đề xuất.</p>
+
+<h2 id="how">Sau khi anh duyệt</h2>
+<ol data-c="how">
+  <li>Worker dựng khung phải trên dữ liệu giả.</li>
+  <li>Anh thử trong trình duyệt, mỗi trường hợp một link; góp ý đến khi anh nói xong.</li>
+</ol>
+
+<h2 id="done">Biết là xong khi</h2>
+<ul data-c="done">
+  <li>Ba tin hiện mới nhất trên cùng.</li>
+  <li>Bấm trả lời trên thẻ thì router nhận được, thẻ ghi đã gửi.</li>
+  <li>Bấm thẻ thì mất dấu New, mở lại app vẫn mất; anh thử hết và nói xong.</li>
+</ul>
+
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    // keep diagram source readable for the diff layer (mermaid replaces it with SVG)
+    document.querySelectorAll('.diagram').forEach((d) => {
+      const pre = d.querySelector('pre.mermaid');
+      if (pre) d.dataset.mermaidSrc = pre.textContent;
+    });
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', themeVariables: { darkMode: true, background: '#181b22' } });
+  </script>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
