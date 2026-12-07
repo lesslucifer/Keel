@@ -120,7 +120,7 @@ function viewProblems(v: View): string[] {
 }
 
 test('the views are exactly the ones the fixtures name, and each passes the contract\'s shapes', () => {
-  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty']);
+  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty']);
   expect(Object.keys(VIEWS).sort()).toEqual([...VIEW_NAMES].sort());
   for (const name of VIEW_NAMES) expect(viewProblems(VIEWS[name]), name).toEqual([]);
 });
@@ -169,15 +169,16 @@ test('every-kind holds each item kind in its group, nothing-waits holds none, an
   for (const v of [null, '', 'x', 'constructor', '<b>live</b>']) expect(viewOf(v)).toBeNull();
 });
 
-test('the live view draws the board: six root rows that are not notices (two epics with parts, an epic with none, a work unit and a step whose epic left, a row that could not be read), and a notice that is no root', () => {
+test('the live view draws the board: seven root rows that are not notices (two epics with parts, an epic with none, a work unit and a step whose epic left, two rows that could not be read), and the notices that are no root', () => {
   const rows = VIEWS.live.live.rows;
   const roots = rows.filter((r) => r.depth === 0);
-  expect(roots.map((r) => r.id).sort()).toEqual(['e-appbuild', 'e-broken', 'e-empty', 'e-gone-lint', 'e-gone-w2', 'e-keelfix', 'n-merged']);
-  expect(roots.filter((r) => r.item?.type === 'notice').map((r) => r.id)).toEqual(['n-merged']);
+  expect(roots.map((r) => r.id).sort()).toEqual(['e-appbuild', 'e-broken', 'e-empty', 'e-gone-lint', 'e-gone-w2', 'e-keelfix', 'n-broken', 'n-link', 'n-long', 'n-merged', 'n-question', 'n-waits']);
+  expect(roots.filter((r) => r.item?.type === 'notice').map((r) => r.id).sort()).toEqual(['n-link', 'n-long', 'n-merged', 'n-question', 'n-waits']);
   expect(rows.filter((r) => r.top === 'e-appbuild' && r.depth === 1)).toHaveLength(5);
   expect(rows.filter((r) => r.top === 'e-keelfix' && r.depth === 1)).toHaveLength(2);
   expect(rows.filter((r) => r.top === 'e-empty')).toHaveLength(1);
   expect(roots.find((r) => r.id === 'e-broken')).toMatchObject({ item: null, problem: expect.stringMatching(/\S/) });
+  expect(roots.find((r) => r.id === 'n-broken')).toMatchObject({ item: null, problem: expect.stringMatching(/\S/) });
   expect(roots.find((r) => r.id === 'e-gone-w2')?.problem).toBe('its parent e-gone is not in the store');
   expect(rows.some((r) => r.item?.deps !== undefined)).toBe(true);
   expect(Object.keys(VIEWS.live.router.values).filter((k) => k.startsWith('worker/')).length).toBeGreaterThanOrEqual(2);

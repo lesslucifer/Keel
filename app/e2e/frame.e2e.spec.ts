@@ -15,6 +15,7 @@ import { launchApp } from './launch.ts';
 import { makeItemsWorld } from './items-world.ts';
 import { makeWorld } from './world.ts';
 import { PROJECTS_FILE } from '../src/main/projects.ts';
+import { bareItem } from '../test/support/router.ts';
 
 const PAGE = /^app:\/\/keel\//;
 
@@ -121,6 +122,36 @@ test('E-APPBUILD.W4: the middle draws the first card\'s graph from the router\'s
         await expect.poll(async () => (await placeOf()).x, { timeout: 5000 }).toBe(was.x + toward * 40);
         expect((await placeOf()).y).toBe(was.y + toward * 16);
       }
+    } finally {
+      await app.close();
+    }
+  } finally {
+    w.close();
+  }
+});
+
+test('E-APPBUILD.W5: the right pane draws the store\'s notices under the label Alerts, newest first', async () => {
+  const w = makeItemsWorld('e2e-notices');
+  try {
+    w.seed();
+    w.put(bareItem('n-first', { type: 'notice', name: 'First notice', status: 'done' }));
+    w.put(bareItem('n-second', { type: 'notice', name: 'Second notice', status: 'done' }));
+    mkdirSync(w.appDir, { recursive: true });
+    writeFileSync(path.join(w.appDir, PROJECTS_FILE), JSON.stringify({ version: 1, projects: [{ id: 'p0a1b2c3d', path: w.project, name: w.name }] }));
+    const env = w.appEnv(process.env);
+    delete env.ELECTRON_RUN_AS_NODE;
+    delete env.NODE_OPTIONS;
+    const app = await launchApp(env);
+    try {
+      const page = await app.firstWindow();
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+      const right = page.getByRole('complementary', { name: 'Right pane' });
+      await expect(right.getByText('Alerts')).toBeVisible({ timeout: 30_000 });
+      await expect.poll(async () => right.getByRole('button', { name: /^Alert / }).count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+      const labels = await right.getByRole('button', { name: /^Alert / }).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? ''));
+      expect(labels.some((label) => label.includes('Second notice'))).toBe(true);
+      expect(labels.some((label) => label.includes('First notice'))).toBe(true);
+      expect(labels.findIndex((label) => label.includes('Second notice'))).toBeLessThan(labels.findIndex((label) => label.includes('First notice')));
     } finally {
       await app.close();
     }

@@ -11,6 +11,7 @@ import type { KeelBridge } from '../../src/preload/bridge.ts';
 import type { RouterInfo, View } from '../../src/shared/contract.ts';
 import { workerRows } from '../../src/shared/workers.ts';
 import { rootCards } from '../../src/window/board.ts';
+import { alertsOf } from '../../src/window/notices.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
 import { makeFakeBridge, type FakeOptions } from '../../src/window/fake/fake.ts';
 import { VIEWS, type ScenarioName } from '../../src/window/fake/fixtures.ts';
@@ -26,6 +27,7 @@ const JSDOM_SIZE = { width: window.innerWidth, height: window.innerHeight };
 beforeEach(() => {
   window.innerWidth = 1600;
   window.innerHeight = 900;
+  localStorage.clear();
 });
 afterEach(() => {
   window.innerWidth = JSDOM_SIZE.width;
@@ -79,9 +81,10 @@ test('the left pane has the project\'s name, the router in words and one card pe
   expect(await within(left).findByText('Not running', { selector: 'span' })).toBeInTheDocument();
   await findCards();
   const cards = expected();
-  expect(cards).toHaveLength(6);
+  expect(cards).toHaveLength(7);
   expect(cardButtons().map((b) => b.getAttribute('aria-label'))).toEqual(cards.map((c) => (c.name === '' ? `${c.kind} ${c.code}` : `${c.kind} ${c.code}: ${c.name}`)));
-  expect(screen.queryByText('Review passed for W2')).not.toBeInTheDocument();
+  expect(within(pane('Left pane')).queryByText('Review passed for W2')).not.toBeInTheDocument();
+  expect(within(pane('Right pane')).getByText('Review passed for W2')).toBeInTheDocument();
 });
 
 test('a work unit and a step whose epic left the store have a card of their own, with their problem in words', async () => {
@@ -529,7 +532,7 @@ test('the router off: Not running with Start router, and the cards stay as the s
   onFake();
   expect(await screen.findByRole('button', { name: 'Start router' })).toBeEnabled();
   expect(screen.getByText('Not running', { selector: 'span' })).toBeInTheDocument();
-  expect(cardButtons().length).toBe(6);
+  expect(cardButtons().length).toBe(7);
 });
 
 test('a running router whose log is silent reads Not heard since the time, with Stop router…', async () => {
@@ -687,4 +690,88 @@ test('E-APPBUNDLE.W5: a project git does not gate shows "not gated: hooks not in
   show(stubFor(gated).bridge);
   await within(pane('Left pane')).findByRole('heading', { name: 'keel' });
   expect(screen.queryByRole('group', { name: 'Not gated' })).toBeNull();
+});
+
+test('the right pane draws Notices from the view: the label Alerts and one card per alert, newest first', async () => {
+  onFake();
+  const right = within(await screen.findByLabelText('Right pane'));
+  expect(await right.findByText('Alerts')).toBeInTheDocument();
+  const wanted = alertsOf(VIEWS.live);
+  const cards = await right.findAllByRole('button', { name: /^(Alert|Question) / });
+  expect(wanted).toHaveLength(9);
+  expect(cards).toHaveLength(wanted.length);
+  for (let at = 0; at < wanted.length; at += 1) {
+    const alert = wanted[at];
+    if (alert === undefined) throw new Error('the wanted alert is missing');
+    expect(cards[at]?.getAttribute('aria-label'), alert.headline).toContain(alert.headline === '' ? (alert.code ?? '') : alert.headline);
+  }
+});
+
+test('an answer on a question sends live.act with the item, the action and the choice, shows Sent, and marks the card read', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS.live);
+  stub.answer('live.act', () => ok({ done: true }));
+  show(stub.bridge);
+  const question = await within(pane('Right pane')).findByRole('button', { name: /^Question / });
+  const card = question.parentElement as HTMLElement;
+  expect(within(card).getByText('New')).toBeInTheDocument();
+  await user.click(within(card).getByRole('button', { name: 'Yes' }));
+  expect(stub.asks.filter((a) => a.name === 'live.act')).toEqual([{ name: 'live.act', args: { item: 'n-question', action: 'answer', choice: 'Yes' } }]);
+  expect(await within(card).findByText(/^Sent at .*: Yes\.$/)).toBeInTheDocument();
+  expect(within(card).queryByText('New')).not.toBeInTheDocument();
+});
+
+test('a typed answer sends live.act with the text', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS.live);
+  stub.answer('live.act', () => ok({ done: true }));
+  show(stub.bridge);
+  const question = await within(pane('Right pane')).findByRole('button', { name: /^Question / });
+  await user.type(within(question.parentElement as HTMLElement).getByRole('textbox', { name: 'Answer' }), 'After the gate{Enter}');
+  expect(stub.asks.filter((a) => a.name === 'live.act')).toEqual([{ name: 'live.act', args: { item: 'n-question', action: 'answer', text: 'After the gate' } }]);
+});
+
+test('a router outside the app does not take the answer: the card says Not sent, draws the line, and Copy sends live.copy', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS.live);
+  stub.answer('live.act', () => ok({ done: false, why: 'a router outside the app is running', line: 'Owner (app): n-question answer: Yes' }));
+  stub.answer('live.copy', () => ok({ done: true }));
+  show(stub.bridge);
+  const question = await within(pane('Right pane')).findByRole('button', { name: /^Question / });
+  await user.click(within(question.parentElement as HTMLElement).getByRole('button', { name: 'Yes' }));
+  expect(await screen.findByText(/^Not sent: a router outside the app is running\. Type this line in its terminal:$/)).toBeInTheDocument();
+  expect(screen.getByText('Owner (app): n-question answer: Yes')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Copy' }));
+  expect(stub.asks.filter((a) => a.name === 'live.copy')).toEqual([{ name: 'live.copy', args: { item: 'n-question', action: 'answer', choice: 'Yes' } }]);
+});
+
+test('a press on a card marks it read and sends nothing to the router; the mark stays when the Board draws again with the same storage', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS.live);
+  const first = show(stub.bridge);
+  const right = within(await screen.findByLabelText('Right pane'));
+  const card = await right.findByRole('button', { name: /^Alert .*n-merged:/ });
+  const box = card.parentElement as HTMLElement;
+  expect(within(box).getByText('New')).toBeInTheDocument();
+  await user.click(card);
+  expect(within(box).queryByText('New')).not.toBeInTheDocument();
+  expect(stub.names().filter((name) => name.startsWith('live.'))).toEqual([]);
+  expect(localStorage.getItem('keel.notices.read.p0a1b2c3d')).toContain('store:n-merged:14');
+  first.unmount();
+  show(stub.bridge);
+  const again = await within(await screen.findByLabelText('Right pane')).findByRole('button', { name: /^Alert .*n-merged:/ });
+  await waitFor(() => expect(within(again.parentElement as HTMLElement).queryByText('New')).not.toBeInTheDocument());
+});
+
+test('a build mismatch turns every notice control off while a press still picks', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS.live);
+  show(stub.bridge, 'older @ 00000000');
+  const right = within(await screen.findByLabelText('Right pane'));
+  expect(await right.findByRole('button', { name: 'Yes' })).toBeDisabled();
+  expect(right.getByRole('textbox', { name: 'Answer' })).toBeDisabled();
+  expect(right.queryByRole('button', { name: 'Plan' })).not.toBeInTheDocument();
+  const card = right.getByRole('button', { name: /^Alert .*n-link:/ });
+  await user.click(card);
+  expect(card).toHaveAttribute('aria-current', 'true');
 });

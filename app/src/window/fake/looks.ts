@@ -6,7 +6,7 @@
 import type { RouterName, ScenarioName, ViewName } from './fixtures.ts';
 
 /** The regions Board.tsx marks with data-look. */
-export const REGIONS = Object.freeze(['left', 'project', 'router', 'cards', 'middle'] as const);
+export const REGIONS = Object.freeze(['left', 'project', 'router', 'cards', 'middle', 'notices'] as const);
 export type Region = (typeof REGIONS)[number];
 
 /** Where a region is, in words, for the banner. */
@@ -16,6 +16,7 @@ export const REGION_WORDS: Readonly<Record<Region, string>> = Object.freeze({
   router: 'the router chip in the left pane',
   cards: 'the cards in the left pane',
   middle: 'the middle',
+  notices: 'the notices in the right pane',
 });
 
 export interface Look {
@@ -64,6 +65,8 @@ export const VIEW_LOOKS: Readonly<Record<ViewName | 'own', Look>> = Object.freez
   'graph-long': { text: 'E-GRAPH-LONG, picked by a focus: a name, description line, link label and action long enough to wrap; each tile grows and the tile below it in its column moves down.', where: 'middle' },
   'graph-empty': { text: "E-EMPTY, picked by a focus, has no part: its tile at the left and 'No parts yet.' beside it.", where: 'middle' },
   'focus-item': { text: 'A focus on an item of E-KEELFIX: its card is picked, not the first, and the middle draws its graph with the focused tile picked and in view.', where: 'cards' },
+  'notices-many': { text: '25 notices: the right pane draws the 20 newest at once, and Show more under them adds the rest.', where: 'notices' },
+  'notices-empty': { text: 'The store and the update log hold nothing: the right pane says No alerts yet.', where: 'notices' },
 });
 
 export const SCHEME_LOOKS = Object.freeze({
